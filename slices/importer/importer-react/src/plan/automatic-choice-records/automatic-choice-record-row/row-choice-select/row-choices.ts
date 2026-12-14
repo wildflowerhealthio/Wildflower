@@ -6,7 +6,11 @@
  * @packageDocumentation
  */
 import { sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { PlanEntry, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import {
+  type PlanEntry,
+  RecordChoice,
+  RecordDecision,
+} from '@wildflowerhealthio/importer-core/domain'
 import type { PossibleMerge } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option } from 'effect'
 
@@ -35,10 +39,6 @@ type Merge = Extract<RecordChoice.Type, { readonly _tag: 'MergeIntoExistingRecor
 const mergesInto = (merge: Merge, possibleMerge: PossibleMerge): boolean =>
   sameStoredResource(possibleMerge.existing, merge.existing)
 
-/** The merge `entry`'s choice is, when it merges into an existing record. */
-const effectiveMergeOf = (entry: PlanEntry.Type): Option.Option<Merge> =>
-  Option.filter(PlanEntry.effectiveChoice(entry), RecordChoice.is('MergeIntoExistingRecord'))
-
 /**
  * Whether `choice` updates `possibleMerge`: it merges into it and takes at
  * least one of its current differences (`MergeDifferences.takenAmong`).
@@ -61,7 +61,7 @@ const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boole
  * (`RecordChoice.mergeFillingGaps`).
  */
 const choicesOf = (row: AutomaticChoiceRecordRows.Row): readonly RowChoice[] => {
-  const ownMerge = effectiveMergeOf(row.entry)
+  const ownMerge = RecordDecision.effectiveChoiceIfMerge(row.entry)
   return [
     ...row.possibleMerges.map(({ possibleMerge, title }): RowChoice => {
       const choice = RecordChoice.mergeFillingGaps(
@@ -103,7 +103,7 @@ const selectedIndexOf = (
   entry: PlanEntry.Type,
   choices: readonly RowChoice[]
 ): Option.Option<number> =>
-  Option.flatMap(PlanEntry.effectiveChoice(entry), (effectiveChoice) =>
+  Option.flatMap(RecordDecision.effectiveChoiceOf(entry), (effectiveChoice) =>
     Arr.findFirstIndex(choices, (rowChoice) => isRowChoice(effectiveChoice, rowChoice))
   )
 

@@ -517,24 +517,46 @@ the page.
   with its constructors. A server record under the id Place
   derived for the record counts for the identifier reasons too, until
   #1467. Whether fields differ is no part of a reason: it is read from
-  `differencesOf`. **`make(choice, reason)`**; **`needsDecision(reason)`**
-  (`NameMatchReferenced` and `SeveralIdentifierMatches`).
+  `differencesOf`. **`make(choice, reason)`**; **`isAskedOfReviewer(reason)`**,
+  whether the reviewer is asked about a record suggested for the reason,
+  which lists it under Needs a decision (`NameMatchReferenced` and
+  `SeveralIdentifierMatches`).
+- **`RecordDecision`** (`record-decision.ts`) — the trait of a value that
+  holds what is decided for one record: **`Decision`** `{ suggestion,
+  chosen }`, what the plan suggested and why, and the choice the reviewer
+  made over it. A method under **`symbol`** answers with it. A `PlanEntry`
+  answers with its own `suggestion` and `chosen`, and a
+  `PlanResolution.ResolvedRecord` by asking its entry
+  (**`decisionOf(holder)`**, for a holder to answer with).
+  **`effectiveChoiceOf(holder)`** is the choice the import makes for the
+  record: the reviewer's, else the suggestion's, `None` while neither
+  chose. **`effectiveChoiceIfMerge(holder)`** is that choice when it merges
+  the record into an existing record; **`isUndecided(holder)`** is whether
+  there is none; **`suggestedChoiceOf(holder)`** is the suggestion's own
+  choice; **`isChanged(holder)`** is whether the reviewer chose other than
+  the suggestion's choice; **`isAskedOfReviewer(holder)`** reads the
+  suggestion's reason alone (`Suggestion.isAskedOfReviewer`), so it stays
+  true once the reviewer chose. The decision is what is chosen, never what
+  the choice makes of the record (its id, its label, what is written), and
+  not the reviewer's edit. Only a plan entry changes one
+  (`PlanEntry.withChoice`, `withChoiceCleared`).
 - **`PlanEntry`** (`plan-entry.ts`) — the plan's entry for one incoming
   record. **`Type`** extends `RecordWithCandidates.Type` with
   `{ suggestion, chosen, edit }`. It holds the `IncomingRecord` whole, its
   search result, the server record under its derived id and its
   `idIfSavedAsNew`, as Find candidates gave them. **`make(recordWithCandidates,
   suggestion)`** takes a `RecordWithCandidates.Type`, with nothing chosen or
-  edited. **`effectiveChoice`** is the reviewer's choice, else
-  the suggestion's; how the plan counts the entry is
+  edited. It is record keyed (`RecordKeyed`), holds an incoming resource
+  (`IncomingResource`) and holds its record's decision (`RecordDecision`),
+  which gives its effective choice; how the plan counts the entry is
   `PlanResolution.Label`. **`idIfAdded(entry)`** is the id the record is
-  written under or links to, by the effective choice: the existing
+  written under or links to, by the effective choice
+  (`RecordDecision.effectiveChoiceOf`): the existing
   record's for a merge, the entry's `idIfSavedAsNew` for save as new, none
   for don't add and for no choice. It reads the entry alone, so resolving
   has every id before any record lands, and a resolved record's `id` is
   the same one. It also has
-  **`needsDecision`**, **`isChanged`** (a choice that differs from the
-  suggestion's), **`reviewedResourceOf`** (the reviewer's edit, else the
+  **`reviewedResourceOf`** (the reviewer's edit, else the
   record's resource), **`reviewedResourceIfChosen(entry, choice)`** (the
   resource as reviewed once `choice` is made: the edit when `choice` keeps
   it, else the record's resource; what a choice on offer reads its values

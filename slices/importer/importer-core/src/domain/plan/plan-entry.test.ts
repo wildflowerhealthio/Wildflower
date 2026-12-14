@@ -17,12 +17,13 @@ import * as RecordKeyed from '../records/record-keyed.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
+import * as RecordDecision from './record-decision.ts'
 import * as Suggestion from './suggestion.ts'
 
 /**
- * Covers what a plan entry says of itself: its effective choice, whether
- * it needs a decision, whether the reviewer changed it, and whether an
- * edit stands under another choice.
+ * Covers what a plan entry says of itself: what the reviewer's choice and
+ * edit make of it, the id it is written under, its resource as reviewed, and
+ * whether an edit stands under another choice.
  */
 
 const prescriptionKey = RecordKeyed.keyOf(prescription)
@@ -31,38 +32,6 @@ const drBrownKey = RecordKeyed.keyOf(drBrown)
 /** The entry of the record under `key` in `plan`. */
 const entryUnder = (plan: ImportPlan.Type, key: RecordKey.Type): PlanEntry.Type =>
   Option.getOrThrow(ImportPlan.get(plan, key))
-
-describe('PlanEntry.needsDecision', () => {
-  it('should list an entry under Needs a decision by its suggestion’s reason alone', () => {
-    // Arrange / Act
-    const needsDecision = samplePlan().entries.map(PlanEntry.needsDecision)
-
-    // Assert
-    expect(needsDecision).toEqual([false, false, true])
-  })
-})
-
-describe('PlanEntry.isChanged', () => {
-  it('should mark an entry changed when the reviewer chooses other than the suggestion', () => {
-    // Arrange / Act
-    const chosen = ImportPlan.choose(samplePlan(), [prescriptionKey], RecordChoice.DontAdd())
-
-    // Assert
-    expect(PlanEntry.isChanged(entryUnder(chosen, prescriptionKey))).toBe(true)
-  })
-
-  it('should not mark an entry changed when the reviewer chooses what was suggested', () => {
-    // Arrange / Act
-    const chosen = ImportPlan.choose(
-      samplePlan(),
-      [drBrownKey],
-      RecordChoice.MergeIntoExistingRecord({ existing: storedBrown, fieldsTaken: HashSet.empty() })
-    )
-
-    // Assert
-    expect(PlanEntry.isChanged(entryUnder(chosen, drBrownKey))).toBe(false)
-  })
-})
 
 describe('PlanEntry.withChoice, withChoiceCleared and withEdit', () => {
   it('should set the reviewer’s choice over the suggestion, and clear it back to the suggestion', () => {
@@ -74,10 +43,10 @@ describe('PlanEntry.withChoice, withChoiceCleared and withEdit', () => {
     const cleared = PlanEntry.withChoiceCleared(chosen)
 
     // Assert
-    expect([PlanEntry.effectiveChoice(chosen), PlanEntry.effectiveChoice(cleared)]).toEqual([
-      Option.some(RecordChoice.DontAdd()),
-      suggested.suggestion.choice,
-    ])
+    expect([
+      RecordDecision.effectiveChoiceOf(chosen),
+      RecordDecision.effectiveChoiceOf(cleared),
+    ]).toEqual([Option.some(RecordChoice.DontAdd()), suggested.suggestion.choice])
     expect(cleared).toEqual(suggested)
   })
 

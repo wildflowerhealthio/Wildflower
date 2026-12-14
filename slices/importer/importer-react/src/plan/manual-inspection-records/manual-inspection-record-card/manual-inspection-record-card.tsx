@@ -3,6 +3,7 @@ import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   PlanEntry,
   RecordChoice,
+  RecordDecision,
   type RecordKey,
   RecordKeyed,
   IncomingResource,
@@ -88,7 +89,7 @@ const UnmemoisedManualInspectionRecordCard = ({
   const radioName = useId()
   const titleDomId = useId()
   const { record } = entry
-  const choice = PlanEntry.effectiveChoice(entry)
+  const choice = RecordDecision.effectiveChoiceOf(entry)
   const isOpen = Option.isNone(choice)
   const title = RowText.rowTitleOf(now, entry)
   const resourceType = IncomingResource.resourceTypeOf(record)

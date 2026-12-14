@@ -9,6 +9,7 @@ import {
   type PlacedResource,
   PlanEntry,
   RecordChoice,
+  RecordDecision,
   RecordKeyed,
 } from '../../domain/index.ts'
 import {
@@ -350,7 +351,7 @@ const reachableEntriesIn = (
 
 /** The stored literal of the server record `entry`'s effective choice merges it into; `None` for any other choice. */
 const mergedIntoOf = (entry: PlanEntry.Type): Option.Option<string> =>
-  Option.flatMap(PlanEntry.effectiveChoice(entry), (choice) =>
+  Option.flatMap(RecordDecision.effectiveChoiceOf(entry), (choice) =>
     choice._tag === 'MergeIntoExistingRecord'
       ? Option.some(literalReferenceOf(choice.existing))
       : Option.none()
@@ -398,7 +399,7 @@ const resolvedFromOf = (
               Option.isSome(other.written)
           )
           .flatMap(({ entry: merging }) => fromEntry(merging)),
-        ...Option.match(PlanEntry.effectiveChoice(entry), {
+        ...Option.match(RecordDecision.effectiveChoiceOf(entry), {
           onNone: () => [],
           onSome: (choice) =>
             choice._tag === 'MergeIntoExistingRecord'
