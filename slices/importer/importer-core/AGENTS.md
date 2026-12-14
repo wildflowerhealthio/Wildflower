@@ -271,15 +271,28 @@ the page.
   `importerAssignedKey`, which the importer assigns to this copy in this batch (the
   batch reader numbers the picks, the format's decoder names the record
   within its file), unique within the batch, meaningless outside it, and
-  shared by no other copy. A `Data` tagged enum, so it keys a `HashMap`.
+  shared by no other copy. Each kind is a `Data` tagged class, so it keys a
+  `HashMap`, and is record keyed (`RecordKeyed`), answering with itself.
   The constructors are not exported: **`make({ resource, sourceUrl,
   importerAssignedKey })`** is the one way to build one;
-  **`isKeyedByIdentifier`** (`ByIdentifier`: the record has a key
-  identifier); **`logicalReferenceIfKeyedByIdentifier(resource)`**,
+  **`logicalReferenceIfKeyedByIdentifier(resource)`**,
   the logical reference a record keyed by identifier is keyed by, `None`
   for one with no key identifier.
+- **`RecordKeyed`** (`record-keyed.ts`) — the trait of a value of exactly
+  one record of the import: a method under **`symbol`** that answers with
+  the record's key. A `RecordKey` answers with itself, an `IncomingRecord`
+  with its `key`, and a `PlanEntry` and a `PlanResolution.ResolvedRecord`
+  by asking what they hold, so the key has one home. Each of these is a
+  class whose constructor is not exported; an object spread or a
+  hand-written literal of one does not type-check. **`keyOf(keyed)`** is
+  the key, for a map or set of keys or a caller that takes one;
+  **`sameKey(left, right)`** is whether two record-keyed values are of the
+  same record; **`isKeyedByIdentifier(keyed)`** is whether the record has
+  a key identifier (`ByIdentifier`); **`isRecordKeyed(value)`** is the
+  guard.
 - **`IncomingRecord`** (`incoming-record.ts`) — what the import says of
-  one record, however many file sets brought it. It is flat:
+  one record, however many file sets brought it. It is flat and record
+  keyed (`RecordKeyed`):
   `{ key, resource, isPlaceholder, provisionalId, title, sourceUrl,
   listedUnder, broughtBy, provisionalLiterals, importerAssignedKeys }`.
   Nothing after Group reads a placed resource of the record.

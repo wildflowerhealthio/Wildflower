@@ -5,12 +5,13 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  RecordWithCandidates,
   ImportPlan,
-  PlanEntry,
-  RecordChoice,
   IncomingRecord,
   PlacedResource,
+  PlanEntry,
+  RecordChoice,
+  RecordKeyed,
+  RecordWithCandidates,
 } from '../domain/index.ts'
 import {
   exactMatches,
@@ -140,9 +141,9 @@ const differingFieldsOf = (
   existing: FhirResourceWithId
 ): HashSet.HashSet<string> =>
   HashSet.fromIterable(
-    Option.getOrThrow(possibleMergeIntoPicked(plan, entry.record.key, existing)).differences.map(
-      ({ field }) => field
-    )
+    Option.getOrThrow(
+      possibleMergeIntoPicked(plan, RecordKeyed.keyOf(entry), existing)
+    ).differences.map(({ field }) => field)
   )
 
 const FIELDS = ['gender', 'birthDate', 'name', 'status'] as const
@@ -185,7 +186,7 @@ const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
       (reviewed, { record }, index) =>
         Option.match(Option.fromNullable(choices[index]), {
           onNone: () => reviewed,
-          onSome: (choice) => ImportPlan.choose(reviewed, [record.key], choice),
+          onSome: (choice) => ImportPlan.choose(reviewed, [RecordKeyed.keyOf(record)], choice),
         }),
       suggested
     )
@@ -202,7 +203,7 @@ const choiceOfPick = (
   pick: ConsistentPick
 ): Option.Option<RecordChoice.Type> => {
   const { differences } = Option.getOrThrow(
-    possibleMergeIntoPicked(plan, entry.record.key, existing)
+    possibleMergeIntoPicked(plan, RecordKeyed.keyOf(entry), existing)
   )
   const choices: Record<ConsistentPick, Option.Option<RecordChoice.Type>> = {
     None: Option.none(),
@@ -242,7 +243,7 @@ const consistentPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
         const { pick, existing } = picks[index] ?? { pick: 'None', existing: sharedTyra }
         return Option.match(choiceOfPick(reviewed, entry, existing, pick), {
           onNone: () => reviewed,
-          onSome: (choice) => ImportPlan.choose(reviewed, [entry.record.key], choice),
+          onSome: (choice) => ImportPlan.choose(reviewed, [RecordKeyed.keyOf(entry)], choice),
         })
       },
       suggested
@@ -596,22 +597,26 @@ describe('keepChoices properties', () => {
           from.entries
             .filter(
               ({ record, chosen }) =>
-                Option.isSome(chosen) && Option.isNone(ImportPlan.get(onto, record.key))
+                Option.isSome(chosen) &&
+                Option.isNone(ImportPlan.get(onto, RecordKeyed.keyOf(record)))
             )
-            .map(({ record }) => record.key)
+            .map(RecordKeyed.keyOf)
         )
         const chosenInFrom = (entry: PlanEntry.Type): boolean =>
-          Option.exists(ImportPlan.get(from, entry.record.key), ({ chosen }) =>
+          Option.exists(ImportPlan.get(from, RecordKeyed.keyOf(entry)), ({ chosen }) =>
             Option.isSome(chosen)
           )
         expect({
           entries: withChoicesKept.entries.map(({ record, suggestion }) => ({
-            key: record.key,
+            key: RecordKeyed.keyOf(record),
             suggestion,
           })),
           chosen: withChoicesKept.entries.map((entry) => Option.isSome(entry.chosen)),
         }).toEqual({
-          entries: onto.entries.map(({ record, suggestion }) => ({ key: record.key, suggestion })),
+          entries: onto.entries.map(({ record, suggestion }) => ({
+            key: RecordKeyed.keyOf(record),
+            suggestion,
+          })),
           chosen: onto.entries.map(chosenInFrom),
         })
       }),
@@ -645,7 +650,7 @@ describe('keepChoices properties', () => {
 
         // Assert
         const changedBeforeAndAfter = Arr.filterMap(withChoicesKept.entries, (entry) =>
-          ImportPlan.get(from, entry.record.key).pipe(
+          ImportPlan.get(from, RecordKeyed.keyOf(entry)).pipe(
             Option.filter(
               (before) =>
                 sameSuggestion(before, entry) &&

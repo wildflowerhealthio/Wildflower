@@ -1,6 +1,6 @@
 import { cleanup, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import { RecordChoice, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../../../use-import-machine.ts'
@@ -39,7 +39,9 @@ describe('SetEveryRecordMenu', () => {
     await chooseFromMenu(RESET_TO_SUGGESTED_LABEL)
 
     // Assert
-    const everyKey = plan.entries.map(({ record }) => recordKeyText(record.key)).toSorted()
+    const everyKey = plan.entries
+      .map(({ record }) => recordKeyText(RecordKeyed.keyOf(record)))
+      .toSorted()
     expect(
       makeChoice.mock.calls.map(([keys, choice]) => [
         [...keys].map(recordKeyText).toSorted(),

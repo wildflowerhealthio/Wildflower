@@ -9,6 +9,8 @@ import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Option } from 'effect'
 
+import * as RecordKeyed from './record-keyed.ts'
+
 /**
  * Placed resources with equal keys are one record; its plan entry, its
  * final id and the references that name it are all looked up by its key.
@@ -28,17 +30,45 @@ import { Data, Option } from 'effect'
  * @remarks
  * Structurally equal (`Data`), so it keys a `HashMap` or a `HashSet`. The
  * source URL is held as its `href`, since two `URL`s are never equal.
+ *
+ * Each kind is record keyed (`RecordKeyed.Type`) and answers with itself, so
+ * a key goes wherever a value of one record does.
  */
-type Type = Data.TaggedEnum<{
-  ByIdentifier: { readonly logicalReferenceKey: LogicalReference.Key }
-  BySourceUrl: { readonly sourceUrl: string }
-  ByImporterAssignedKey: { readonly importerAssignedKey: string }
-}>
+type Type = ByIdentifier | BySourceUrl | ByImporterAssignedKey
 
-const { ByIdentifier, BySourceUrl, ByImporterAssignedKey, $is: is } = Data.taggedEnum<Type>()
+/** The key of a record with a key identifier: its logical reference key. */
+class ByIdentifier
+  extends Data.TaggedClass('ByIdentifier')<{
+    readonly logicalReferenceKey: LogicalReference.Key
+  }>
+  implements RecordKeyed.Type
+{
+  [RecordKeyed.symbol](): Type {
+    return this
+  }
+}
 
-/** Whether `key` keys a record by identifier, one with a key identifier: `ByIdentifier`. */
-const isKeyedByIdentifier = is('ByIdentifier')
+/** The key of a record with no key identifier that a source served at a URL: that URL's `href`. */
+class BySourceUrl
+  extends Data.TaggedClass('BySourceUrl')<{ readonly sourceUrl: string }>
+  implements RecordKeyed.Type
+{
+  [RecordKeyed.symbol](): Type {
+    return this
+  }
+}
+
+/** The key of any other record: the key the importer assigned its one placed resource. */
+class ByImporterAssignedKey
+  extends Data.TaggedClass('ByImporterAssignedKey')<{
+    readonly importerAssignedKey: string
+  }>
+  implements RecordKeyed.Type
+{
+  [RecordKeyed.symbol](): Type {
+    return this
+  }
+}
 
 /**
  * The logical reference the record `resource` is of is keyed by:
@@ -71,13 +101,13 @@ const make = ({
 }): Type =>
   Option.match(logicalReferenceIfKeyedByIdentifier(resource), {
     onSome: (logicalReference) =>
-      ByIdentifier({ logicalReferenceKey: LogicalReference.key(logicalReference) }),
+      new ByIdentifier({ logicalReferenceKey: LogicalReference.key(logicalReference) }),
     onNone: () =>
       Option.match(sourceUrl, {
-        onSome: ({ href }) => BySourceUrl({ sourceUrl: href }),
-        onNone: () => ByImporterAssignedKey({ importerAssignedKey }),
+        onSome: ({ href }) => new BySourceUrl({ sourceUrl: href }),
+        onNone: () => new ByImporterAssignedKey({ importerAssignedKey }),
       }),
   })
 
-export { isKeyedByIdentifier, logicalReferenceIfKeyedByIdentifier, make }
+export { logicalReferenceIfKeyedByIdentifier, make }
 export type { Type }

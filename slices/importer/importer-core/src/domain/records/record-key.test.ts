@@ -176,32 +176,6 @@ describe('RecordKey equality by source URL', () => {
   })
 })
 
-describe('RecordKey.isKeyedByIdentifier', () => {
-  it('should tell a key by identifier from one by source URL and one by an importer-assigned key', () => {
-    // Arrange / Act
-    const keyedByIdentifier = [
-      RecordKey.make({
-        resource: detached(tyraWire('tyra')),
-        sourceUrl: Option.none(),
-        importerAssignedKey: 'a.har/tyra',
-      }),
-      RecordKey.make({
-        resource: binary,
-        sourceUrl: Option.some(binaryUrl),
-        importerAssignedKey: 'a.har/b',
-      }),
-      RecordKey.make({
-        resource: binary,
-        sourceUrl: Option.none(),
-        importerAssignedKey: 'a.har/binary',
-      }),
-    ].map(RecordKey.isKeyedByIdentifier)
-
-    // Assert
-    expect(keyedByIdentifier).toEqual([true, false, false])
-  })
-})
-
 describe('RecordKey.logicalReferenceIfKeyedByIdentifier', () => {
   it('should give the key identifier of a record keyed by identifier under its type, and nothing for one with no key identifier', () => {
     // Arrange

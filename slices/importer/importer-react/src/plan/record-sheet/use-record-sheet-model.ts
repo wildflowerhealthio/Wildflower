@@ -8,7 +8,12 @@
  *
  * @packageDocumentation
  */
-import { IncomingRecord, PlanEntry, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import {
+  IncomingRecord,
+  PlanEntry,
+  type RecordKey,
+  RecordKeyed,
+} from '@wildflowerhealthio/importer-core/domain'
 import {
   type PlanResolution,
   resourceEditStartsFrom,
@@ -98,7 +103,7 @@ const useRecordSheetModel = (
         consequence: editConsequenceOf(PlanEntry.effectiveChoice(entry)),
         resource: resourceEditStartsFrom(possibleMerges, entry),
         onEdit: (edit) => {
-          setRecordEdit(entry.record.key, Option.some(edit))
+          setRecordEdit(RecordKeyed.keyOf(entry), Option.some(edit))
         },
         onClosed: () => {
           setResourceEditorOpen(false)
