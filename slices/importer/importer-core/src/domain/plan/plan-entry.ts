@@ -46,11 +46,7 @@ class PlanEntry
       readonly edit: Option.Option<FhirResource>
     }
   >
-  implements
-    RecordKeyed.Type,
-    IncomingResource.Type,
-    RecordDesignation.Type,
-    RecordReviewed.Type
+  implements RecordKeyed.Type, IncomingResource.Type, RecordDesignation.Type, RecordReviewed.Type
 {
   /** The key of the entry's record. */
   [RecordKeyed.symbol](): RecordKey.Type {

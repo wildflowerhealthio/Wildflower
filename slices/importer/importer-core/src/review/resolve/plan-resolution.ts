@@ -76,11 +76,7 @@ class ResolvedRecord
     /** What is written for it; `None` when nothing is. */
     readonly written: Option.Option<FhirResourceWithId>
   }>
-  implements
-    RecordKeyed.Type,
-    IncomingResource.Type,
-    RecordDesignation.Type,
-    RecordReviewed.Type
+  implements RecordKeyed.Type, IncomingResource.Type, RecordDesignation.Type, RecordReviewed.Type
 {
   /** The key of the record its entry is for. */
   [RecordKeyed.symbol](): RecordKey.Type {

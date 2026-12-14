@@ -11,7 +11,6 @@ import {
   literalReferenceOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type PlanEntry,
   RecordDesignation,
   type RecordKey,
   RecordKeyed,
@@ -52,13 +51,16 @@ const nameIfAny = (now: DateTime.DateTime, resource: FhirResource): Option.Optio
 }
 
 /**
- * The name a row lists `entry`'s record under, read off its resource as reviewed
+ * The name a row lists `record` under, read off its resource as reviewed
  * ({@link nameIfAny}), else its designation
  * (`RecordDesignation.designationOf`).
  */
-const rowTitleOf = (now: DateTime.DateTime, entry: PlanEntry.Type): string =>
-  nameIfAny(now, RecordReviewed.reviewedResourceOf(entry)).pipe(
-    Option.getOrElse(() => RecordDesignation.designationOf(entry))
+const rowTitleOf = (
+  now: DateTime.DateTime,
+  record: RecordReviewed.Type & RecordDesignation.Type
+): string =>
+  nameIfAny(now, RecordReviewed.reviewedResourceOf(record)).pipe(
+    Option.getOrElse(() => RecordDesignation.designationOf(record))
   )
 
 /**
@@ -90,7 +92,7 @@ const referencedRecordsOf = (
       {
         key: RecordKeyed.keyOf(resolved),
         resourceType: IncomingResource.resourceTypeOf(resolved),
-        title: rowTitleOf(now, resolved.entry),
+        title: rowTitleOf(now, resolved),
         label: resolved.label,
       } satisfies ReferencedRecord,
     ])
