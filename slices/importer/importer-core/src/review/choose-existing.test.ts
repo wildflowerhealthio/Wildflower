@@ -1,7 +1,7 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, RecordChoice, PlacedResource } from '../domain/index.ts'
+import { ImportPlan, RecordChoice, RecordKeyed } from '../domain/index.ts'
 import {
   copyOf,
   detached,
@@ -23,7 +23,7 @@ import { chooseExisting } from './choose-existing.ts'
 const tyraMergeIn = (
   plan: ImportPlan.Type
 ): Option.Option<{ readonly existing: unknown; readonly fieldsTaken: readonly string[] }> =>
-  ImportPlan.get(plan, PlacedResource.recordKeyOf(tyraA)).pipe(
+  ImportPlan.get(plan, RecordKeyed.keyOf(tyraA)).pipe(
     Option.flatMap(({ chosen }) => chosen),
     Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
     Option.map(({ existing, fieldsTaken }) => ({ existing, fieldsTaken: [...fieldsTaken] }))
@@ -35,7 +35,7 @@ describe('chooseExisting', () => {
     const picked = storedTyraUnder('p-9')
 
     // Act
-    const chosen = chooseExisting(samplePlan(), PlacedResource.recordKeyOf(tyraA), picked)
+    const chosen = chooseExisting(samplePlan(), RecordKeyed.keyOf(tyraA), picked)
 
     // Assert
     expect(Option.flatMap(chosen, tyraMergeIn)).toEqual(
@@ -48,7 +48,7 @@ describe('chooseExisting', () => {
     const picked = stored({ ...tyraWire('tyra'), id: 'p-9', gender: 'male' })
 
     // Act
-    const chosen = chooseExisting(samplePlan(), PlacedResource.recordKeyOf(tyraA), picked)
+    const chosen = chooseExisting(samplePlan(), RecordKeyed.keyOf(tyraA), picked)
 
     // Assert
     expect(Option.flatMap(chosen, tyraMergeIn)).toEqual(
@@ -61,7 +61,7 @@ describe('chooseExisting', () => {
     const ada = copyOf(detached(tyraWire('ada')), 'ada', 'c.har')
 
     // Act
-    const chosen = chooseExisting(samplePlan(), PlacedResource.recordKeyOf(ada), storedTyra)
+    const chosen = chooseExisting(samplePlan(), RecordKeyed.keyOf(ada), storedTyra)
 
     // Assert
     expect(chosen).toEqual(Option.none())
@@ -69,7 +69,7 @@ describe('chooseExisting', () => {
 
   it('should read the gaps off the record’s own resource, not its edit, and remove the edit', () => {
     // Arrange — the edit states a phone number the picked record lacks; the record itself does not
-    const key = PlacedResource.recordKeyOf(tyraA)
+    const key = RecordKeyed.keyOf(tyraA)
     const picked = stored({ ...tyraWire('tyra', { gender: 'female' }), id: 'p-9' })
     const edited = ImportPlan.setEdit(
       samplePlan(),
@@ -101,7 +101,7 @@ describe('chooseExisting', () => {
 
   it('should keep the edit when the record already merges into the existing record picked', () => {
     // Arrange — the sample's Tyra, suggested a merge into her stored record, edited
-    const key = PlacedResource.recordKeyOf(tyraA)
+    const key = RecordKeyed.keyOf(tyraA)
     const edit = detached(tyraWire('tyra', { gender: 'other' }))
     const edited = ImportPlan.setEdit(samplePlan(), key, Option.some(edit))
 

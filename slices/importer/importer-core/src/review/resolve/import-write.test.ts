@@ -2,7 +2,13 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { HashMap, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type PlanEntry, Suggestion, IncomingRecord, PlacedResource } from '../../domain/index.ts'
+import {
+  IncomingResource,
+  type PlacedResource,
+  type PlanEntry,
+  RecordKeyed,
+  Suggestion,
+} from '../../domain/index.ts'
 import {
   drBrown,
   entryOf,
@@ -28,11 +34,7 @@ const resolutionOf = (
 ): PlanResolution.Type =>
   entries.map((entry, index) =>
     PlanResolution.makeResolvedRecord(
-      PlanResolution.makeLandedRecord(
-        entry,
-        HashMap.empty(),
-        IncomingRecord.resourceOf(entry.record)
-      ),
+      PlanResolution.makeLandedRecord(entry, HashMap.empty(), IncomingResource.resourceOf(entry)),
       Option.fromNullable(writes[index])
     )
   )
@@ -75,7 +77,7 @@ describe('ImportWrite.of', () => {
         Ready: () => [],
         Blocked: ({ undecided: keys }) => keys,
       })
-    ).toEqual([PlacedResource.recordKeyOf(tyraA), PlacedResource.recordKeyOf(drBrown)])
+    ).toEqual([RecordKeyed.keyOf(tyraA), RecordKeyed.keyOf(drBrown)])
   })
 
   it('should write each resource once, in plan order, a server record two records share once', () => {

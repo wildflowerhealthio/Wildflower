@@ -3,10 +3,10 @@ import { userEvent } from '@testing-library/user-event'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   ImportPlan,
-  IncomingRecord,
   type PlanEntry,
   RecordChoice,
   RecordKeyed,
+  IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
@@ -43,7 +43,7 @@ const editedPlan = (): {
       ImportPlan.setEdit(
         planSoFar,
         RecordKeyed.keyOf(entry),
-        Option.some(IncomingRecord.resourceOf(entry.record))
+        Option.some(IncomingResource.resourceOf(entry))
       ),
     suggested
   )
@@ -204,10 +204,10 @@ describe('ImportActionsProvider', () => {
     const notAddedThenEdited = ImportPlan.setEdit(
       ImportPlan.choose(plan, [key], RecordChoice.DontAdd()),
       key,
-      Option.some(IncomingRecord.resourceOf(storedEntry.record))
+      Option.some(IncomingResource.resourceOf(storedEntry.record))
     )
     const other: FhirResourceWithId = {
-      ...IncomingRecord.resourceOf(storedEntry.record),
+      ...IncomingResource.resourceOf(storedEntry.record),
       id: 'other-stored',
     }
     const changeChoices = vi.fn<ImportActions['changeChoices']>()

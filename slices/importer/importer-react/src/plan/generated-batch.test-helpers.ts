@@ -14,7 +14,7 @@ import {
 import {
   ExternalReferenceExactMatches,
   RecordWithCandidates,
-  type PlacedResource,
+  PlacedResource,
   type PlannedBatch,
 } from '@wildflowerhealthio/importer-core/domain'
 import { groupPlacedResources, suggestPlan } from '@wildflowerhealthio/importer-core/planning'
@@ -34,15 +34,16 @@ const copyOf = (
   id: string,
   title: string,
   isPlaceholder = false
-): PlacedResource.Type => ({
-  fileSetId: fileSetIdOf('har', [PICKED_FILE]),
-  importerAssignedKey: `0:a.har/${String(fields['resourceType'])}/${id}`,
-  title,
-  isPlaceholder,
-  resource: { ...Schema.decodeUnknownSync(FhirResourceSchema)({ id, ...fields }), id: null },
-  sourceUrl: Option.none(),
-  provisionalId: { _tag: 'Minted', id },
-})
+): PlacedResource.Type =>
+  PlacedResource.fromParts({
+    fileSetId: fileSetIdOf('har', [PICKED_FILE]),
+    importerAssignedKey: `0:a.har/${String(fields['resourceType'])}/${id}`,
+    title,
+    isPlaceholder,
+    resource: { ...Schema.decodeUnknownSync(FhirResourceSchema)({ id, ...fields }), id: null },
+    sourceUrl: Option.none(),
+    provisionalId: { _tag: 'Minted', id },
+  })
 
 /** A stored resource of the wire `fields`, decoded. */
 const storedOf = (fields: object): FhirResourceWithId =>

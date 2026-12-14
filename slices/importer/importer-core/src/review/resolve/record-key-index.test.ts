@@ -1,7 +1,7 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { PlacedResource, type RecordKey } from '../../domain/index.ts'
+import { PlacedResource, type RecordKey, RecordKeyed } from '../../domain/index.ts'
 import {
   copyOf,
   detached,
@@ -23,7 +23,7 @@ import * as RecordKeyIndex from './record-key-index.ts'
  * record by, and what names none.
  */
 
-const keyOf = PlacedResource.recordKeyOf
+const keyOf = RecordKeyed.keyOf
 
 /** A Practitioner keyed by the identifier Tyra's Patient is keyed by. */
 const practitionerKeyedLikeTyra = copyOf(

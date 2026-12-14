@@ -2,7 +2,7 @@ import { DateTime } from 'effect'
 
 import * as ImportPlan from '../domain/plan/import-plan.ts'
 import type * as RecordChoice from '../domain/plan/record-choice.ts'
-import * as PlacedResource from '../domain/records/placed-resource.ts'
+import type * as PlacedResource from '../domain/records/placed-resource.ts'
 import * as RecordKeyed from '../domain/records/record-keyed.ts'
 import * as RecordsWithCandidates from '../planning/plan-batch/find-on-server/records-with-candidates.ts'
 import { groupPlacedResources } from '../planning/plan-batch/group-placed-resources.ts'
@@ -47,7 +47,7 @@ const planOf = (
 const withChoiceFor = (
   plan: ImportPlan.Type,
   [copy, choice]: readonly [PlacedResource.Type, RecordChoice.Type]
-): ImportPlan.Type => ImportPlan.choose(plan, [PlacedResource.recordKeyOf(copy)], choice)
+): ImportPlan.Type => ImportPlan.choose(plan, [RecordKeyed.keyOf(copy)], choice)
 
 /** {@link planOf} `copies`, the record of each copy of `choices` given its choice ({@link withChoiceFor}). */
 const planWith = (
@@ -66,7 +66,7 @@ const resolvedOf = (
   resolution: PlanResolution.Type,
   copy: PlacedResource.Type
 ): PlanResolution.ResolvedRecord => {
-  const key = PlacedResource.recordKeyOf(copy)
+  const key = RecordKeyed.keyOf(copy)
   const resolved = resolution.find(({ entry }) => RecordKeyed.sameKey(entry, key))
   if (resolved === undefined)
     throw new Error(`No record of ${copy.importerAssignedKey} is resolved`)

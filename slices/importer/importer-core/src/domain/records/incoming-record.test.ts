@@ -12,6 +12,7 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as IncomingRecord from './incoming-record.ts'
+import * as IncomingResource from './incoming-resource.ts'
 import type * as PlacedResource from './placed-resource.ts'
 
 /**
@@ -28,9 +29,15 @@ const recordOf = (placedResources: readonly PlacedResource.Type[]): IncomingReco
 }
 
 /** Tyra's Patient as one file holds her, its provisional id derived as `id`. */
-const tyraCopy = (fileName: string, fields: object, id: string): ReturnType<typeof copyOf> =>
+const tyraCopy = (
+  fileName: string,
+  fields: object,
+  id: string,
+  overrides: Partial<PlacedResource.Parts> = {}
+): PlacedResource.Type =>
   copyOf(detached(tyraWire('tyra', fields)), 'tyra', fileName, {
     provisionalId: { _tag: 'Derived', id },
+    ...overrides,
   })
 
 describe('groupPlacedResources, the records', () => {
@@ -64,8 +71,8 @@ describe('groupPlacedResources, what a record holds', () => {
       },
       'p'
     )
-    const fromB = { ...tyraCopy('b.pdf', {}, 'p-b'), title: 'Tyra from b.pdf' }
-    const placeholder = { ...tyraCopy('b.pdf', {}, 'p'), isPlaceholder: true }
+    const fromB = tyraCopy('b.pdf', {}, 'p-b', { title: 'Tyra from b.pdf' })
+    const placeholder = tyraCopy('b.pdf', {}, 'p', { isPlaceholder: true })
 
     // Act
     const record = recordOf([fromA, fromB, placeholder])
@@ -79,7 +86,7 @@ describe('groupPlacedResources, what a record holds', () => {
       broughtBy: record.broughtBy,
       provisionalLiterals: record.provisionalLiterals,
       importerAssignedKeys: record.importerAssignedKeys,
-      resourceOfIsHeld: IncomingRecord.resourceOf(record) === record.resource,
+      resourceOfIsHeld: IncomingResource.resourceOf(record) === record.resource,
       identifiers:
         record.resource.resourceType === 'Patient'
           ? record.resource.identifier.map(({ value }) => value)
@@ -118,7 +125,7 @@ describe('groupPlacedResources by source URL', () => {
       records.map((record) => ({
         importerAssignedKeys: record.importerAssignedKeys,
         provisionalLiterals: record.provisionalLiterals,
-        resource: IncomingRecord.resourceOf(record),
+        resource: IncomingResource.resourceOf(record),
         provisionalLiteral: IncomingRecord.provisionalLiteralOf(record),
         literalReferenceIfDerived: IncomingRecord.literalReferenceIfDerived(record),
       }))
@@ -166,17 +173,17 @@ describe('IncomingRecord.mergeOrder', () => {
   })
 })
 
-describe('IncomingRecord.resourceOf', () => {
+describe('IncomingResource.resourceOf', () => {
   it('should be the resource of the last decoded placed resource, a placeholder after it not counting', () => {
     // Arrange
     const record = recordOf([
       tyraCopy('a.har', { gender: 'male' }, 'p'),
       tyraCopy('b.pdf', { gender: 'female' }, 'p'),
-      { ...tyraCopy('c.pdf', { gender: 'other' }, 'p'), isPlaceholder: true },
+      tyraCopy('c.pdf', { gender: 'other' }, 'p', { isPlaceholder: true }),
     ])
 
     // Act
-    const resource = IncomingRecord.resourceOf(record)
+    const resource = IncomingResource.resourceOf(record)
 
     // Assert
     expect(resource.resourceType === 'Patient' ? resource.gender : null).toBe('female')
@@ -185,12 +192,12 @@ describe('IncomingRecord.resourceOf', () => {
   it('should be the last placed resource’s when every one is a placeholder', () => {
     // Arrange
     const record = recordOf([
-      { ...tyraCopy('a.har', { gender: 'male' }, 'p'), isPlaceholder: true },
-      { ...tyraCopy('b.pdf', { gender: 'female' }, 'p'), isPlaceholder: true },
+      tyraCopy('a.har', { gender: 'male' }, 'p', { isPlaceholder: true }),
+      tyraCopy('b.pdf', { gender: 'female' }, 'p', { isPlaceholder: true }),
     ])
 
     // Act
-    const resource = IncomingRecord.resourceOf(record)
+    const resource = IncomingResource.resourceOf(record)
 
     // Assert
     expect(resource.resourceType === 'Patient' ? resource.gender : null).toBe('female')
@@ -210,23 +217,21 @@ describe('IncomingRecord.resourceOf', () => {
         'p'
       ),
       tyraCopy('b.pdf', {}, 'p'),
-      {
-        ...tyraCopy(
-          'c.pdf',
-          {
-            identifier: [
-              { system: SOURCE, value: 'tyra' },
-              { system: 'https://placeholder.example/id', value: 'from-a-reference' },
-            ],
-          },
-          'p'
-        ),
-        isPlaceholder: true,
-      },
+      tyraCopy(
+        'c.pdf',
+        {
+          identifier: [
+            { system: SOURCE, value: 'tyra' },
+            { system: 'https://placeholder.example/id', value: 'from-a-reference' },
+          ],
+        },
+        'p',
+        { isPlaceholder: true }
+      ),
     ])
 
     // Act
-    const resource = IncomingRecord.resourceOf(record)
+    const resource = IncomingResource.resourceOf(record)
 
     // Assert
     expect(
@@ -286,7 +291,7 @@ describe('IncomingRecord, what the placed resource that prevails says of it', ()
         IncomingRecord.isPlaceholder(record),
         IncomingRecord.isPlaceholder(onlyPlaceholders),
       ],
-      under: IncomingRecord.literalReferenceUnder(record, 'p-1'),
+      under: IncomingResource.literalReferenceUnder(record, 'p-1'),
     }).toEqual({
       provisionalId: { _tag: 'Derived', id: 'p' },
       title: 'Tyra Ashford',

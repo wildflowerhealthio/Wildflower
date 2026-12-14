@@ -3,7 +3,7 @@ import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { Cause, Deferred, Effect, Exit, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { IncomingRecord } from '../../../domain/index.ts'
+import { IncomingRecord, IncomingResource } from '../../../domain/index.ts'
 import { countingMinter } from '../../../testing/import-plan.test-helpers.ts'
 import {
   ANSWERS_AT_ONCE,
@@ -102,12 +102,12 @@ describe('buildCandidateQueries', () => {
       records: [
         {
           record: 'tyra',
-          search: MatchQuery.fromResource(IncomingRecord.resourceOf(records[0])),
+          search: MatchQuery.fromResource(IncomingResource.resourceOf(records[0])),
           derivedLiteralReference: Option.some(`Patient/${derivedId('Patient', 'tyra')}`),
         },
         {
           record: 'binary',
-          search: MatchQuery.fromResource(IncomingRecord.resourceOf(records[1])),
+          search: MatchQuery.fromResource(IncomingResource.resourceOf(records[1])),
           derivedLiteralReference: Option.none(),
         },
       ],

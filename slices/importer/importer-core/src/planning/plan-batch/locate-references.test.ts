@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   type IncomingRecord,
-  PlacedResource,
+  type PlacedResource,
   type RecordKey,
   RecordKeyed,
   RecordReferences,
@@ -89,7 +89,7 @@ describe('groupPlacedResources, the references between records', () => {
       referenced: [...HashMap.keys(references.referrers)],
       external: references.external.map(LogicalReference.key),
     }).toEqual({
-      referenced: [PlacedResource.recordKeyOf(drBrown)],
+      referenced: [RecordKeyed.keyOf(drBrown)],
       external: [LogicalReference.key(tyraReference)],
     })
   })
@@ -112,9 +112,7 @@ describe('groupPlacedResources, the references between records', () => {
     const references = groupPlacedResources([byLicence, brownByLicence]).recordReferences
 
     // Assert
-    expect([...HashMap.keys(references.referrers)]).toEqual([
-      PlacedResource.recordKeyOf(brownByLicence),
-    ])
+    expect([...HashMap.keys(references.referrers)]).toEqual([RecordKeyed.keyOf(brownByLicence)])
   })
 
   it('should name neither of two decoded records carrying a reference’s identifier, though one is keyed by it, and not count it as external', () => {
@@ -199,9 +197,9 @@ describe('groupPlacedResources, the references between records', () => {
     const references = groupPlacedResources(placedResources).recordReferences
 
     // Assert
-    expect(
-      RecordReferences.referrersOf(references, PlacedResource.recordKeyOf(selfNamingEhrTyra))
-    ).toEqual([PlacedResource.recordKeyOf(labObservation)])
+    expect(RecordReferences.referrersOf(references, RecordKeyed.keyOf(selfNamingEhrTyra))).toEqual([
+      RecordKeyed.keyOf(labObservation),
+    ])
   })
 
   it('should name each record by every qualified identifier only it carries, and neither record by one both carry', () => {
@@ -230,8 +228,8 @@ describe('groupPlacedResources, the references between records', () => {
         key,
       }))
     ).toEqual([
-      { value: 'twin', key: PlacedResource.recordKeyOf(twin) },
-      { value: hcn.value, key: PlacedResource.recordKeyOf(twin) },
+      { value: 'twin', key: RecordKeyed.keyOf(twin) },
+      { value: hcn.value, key: RecordKeyed.keyOf(twin) },
     ])
   })
 
@@ -303,7 +301,7 @@ describe('groupPlacedResources, the references between records, by outcome', () 
     expect({
       referenced: [...HashMap.keys(references.referrers)],
       external: references.external.map(({ identifier: [{ value }] }) => value),
-    }).toEqual({ referenced: [PlacedResource.recordKeyOf(ehrTyra)], external: ['someone-else'] })
+    }).toEqual({ referenced: [RecordKeyed.keyOf(ehrTyra)], external: ['someone-else'] })
   })
 })
 
@@ -386,7 +384,7 @@ const resourcesOf = (
 ): readonly DetachedResource.Type[] =>
   placedResources
     .filter((placedResource) =>
-      Equal.equals(PlacedResource.recordKeyOf(placedResource), RecordKeyed.keyOf(record))
+      Equal.equals(RecordKeyed.keyOf(placedResource), RecordKeyed.keyOf(record))
     )
     .map(({ resource }) => resource)
 

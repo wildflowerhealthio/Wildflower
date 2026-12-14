@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   Difference,
   ImportPlan,
-  PlacedResource,
   type PlannedBatch,
   RecordChoice,
   RecordKeyed,
@@ -38,7 +37,7 @@ import { reviewOf } from './review.ts'
 
 const { Event } = ReviewMachine
 
-const keyOf = PlacedResource.recordKeyOf
+const keyOf = RecordKeyed.keyOf
 
 /** Tyra's Patient from `b.pdf`, which states her gender, as the sample plan's second copy of her. */
 const tyraB = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'b.pdf')

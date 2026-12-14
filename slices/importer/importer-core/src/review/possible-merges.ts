@@ -19,11 +19,11 @@ import {
   DifferencesMemo,
   ExistingRecord,
   type ImportPlan,
-  IncomingRecord,
   PlanEntry,
   RecordChoice,
   type RecordKey,
   RecordKeyed,
+  IncomingResource,
 } from '../domain/index.ts'
 import {
   Contribution,
@@ -253,7 +253,7 @@ const mergedResourceOf = (
     Arr.of(
       Contribution.TakenFields({
         existing: existingWithContributionsApplied,
-        incomingResource: IncomingRecord.resourceOf(entry.record),
+        incomingResource: IncomingResource.resourceOf(entry),
         fieldsTaken: merge.fieldsTaken,
       })
     )
@@ -281,7 +281,7 @@ const resourceEditStartsFrom = (
     PlanEntry.effectiveChoice(entry).pipe(
       Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
       Option.map((merge) => mergedResourceOf(possibleMerges, entry, merge)),
-      Option.getOrElse(() => IncomingRecord.resourceOf(entry.record))
+      Option.getOrElse(() => IncomingResource.resourceOf(entry))
     )
   )
 

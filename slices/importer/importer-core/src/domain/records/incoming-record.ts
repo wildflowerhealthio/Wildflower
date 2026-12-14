@@ -6,12 +6,11 @@
  */
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
-import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
 import type { FormatDecode, ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, Option, Order } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
+import * as IncomingResource from './incoming-resource.ts'
 import * as PlacedResource from './placed-resource.ts'
 import type * as RecordKey from './record-key.ts'
 import * as RecordKeyed from './record-keyed.ts'
@@ -27,7 +26,8 @@ import * as RecordKeyed from './record-keyed.ts'
  * The last three fields have one entry per placed resource, or per file set.
  * Nothing after Group reads a placed resource of the record.
  *
- * A class, so that it is keyed (`RecordKeyed.Type`) and only
+ * A class, so that it is record keyed (`RecordKeyed.Type`), holds an
+ * incoming resource (`IncomingResource.Type`), and only
  * {@link fromPlacedResources} makes one.
  */
 class IncomingRecord
@@ -61,11 +61,16 @@ class IncomingRecord
     /** The key the importer assigned each placed resource of the record, in plan order. */
     readonly importerAssignedKeys: Arr.NonEmptyReadonlyArray<string>
   }>
-  implements RecordKeyed.Type
+  implements RecordKeyed.Type, IncomingResource.Type
 {
   /** The record's own key: the one every later step answers with. */
   [RecordKeyed.symbol](): RecordKey.Type {
     return this.key
+  }
+
+  /** The resource Group settled for the record: `resource`. */
+  [IncomingResource.symbol](): DetachedResource.Type {
+    return this.resource
   }
 }
 
@@ -185,13 +190,6 @@ const titleOf = (record: Type): string => record.title
 /** The URL a source served the record at. */
 const sourceUrlOf = (record: Type): Option.Option<URL> => record.sourceUrl
 
-/** The record's resource type. */
-const resourceTypeOf = (record: Type): ResourceType.Type => record.resource.resourceType
-
-/** The literal reference to the record under `id`: `<Type>/<id>`. */
-const literalReferenceUnder = (record: Type, id: string): string =>
-  `${resourceTypeOf(record)}/${id}`
-
 /**
  * The literal reference Place gives the record, `<Type>/<id>` under its
  * provisional id ({@link provisionalIdOf}).
@@ -202,7 +200,7 @@ const literalReferenceUnder = (record: Type, id: string): string =>
  * the id of the placed resource that prevails.
  */
 const provisionalLiteralOf = (record: Type): string =>
-  literalReferenceUnder(record, record.provisionalId.id)
+  IncomingResource.literalReferenceUnder(record, record.provisionalId.id)
 
 /**
  * The literal reference a server copy of the record from an earlier import
@@ -212,28 +210,12 @@ const provisionalLiteralOf = (record: Type): string =>
 const literalReferenceIfDerived = (record: Type): Option.Option<string> =>
   Option.liftPredicate(provisionalLiteralOf(record), () => record.provisionalId._tag === 'Derived')
 
-/**
- * The record's key identifier (`DetachedResource.keyIdentifierOf`); `None`
- * when it has none.
- */
-const keyIdentifierOf = (
-  record: Type
-): Option.Option<IdentifierAndReference.QualifiedIdentifierType> =>
-  DetachedResource.keyIdentifierOf(record.resource)
-
-/** What the import says of the record: `resource`. */
-const resourceOf = (record: Type): DetachedResource.Type => record.resource
-
 export {
   fromPlacedResources,
   inMergeOrder,
   isPlaceholder,
   literalReferenceIfDerived,
-  literalReferenceUnder,
-  keyIdentifierOf,
   mergeOrder,
-  resourceOf,
-  resourceTypeOf,
   sourceUrlOf,
   provisionalIdOf,
   provisionalLiteralOf,

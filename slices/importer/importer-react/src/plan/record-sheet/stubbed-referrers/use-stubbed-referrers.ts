@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { IncomingRecord, PlanEntry, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import { PlanEntry, RecordChoice, IncomingResource } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option } from 'effect'
 import { useMemo } from 'react'
@@ -42,7 +42,7 @@ const stubbedReferrersOf = (
   const isNotAdded = Option.exists(PlanEntry.effectiveChoice(entry), RecordChoice.is('DontAdd'))
   const leavesReferrersStubbed = isNotAdded && Arr.isNonEmptyReadonlyArray(referrers)
   const subjectReferrers = subjectReferrersIn(referrers)
-  const isPatient = IncomingRecord.resourceTypeOf(entry.record) === 'Patient'
+  const isPatient = IncomingResource.resourceTypeOf(entry) === 'Patient'
   return leavesReferrersStubbed
     ? Option.some({
         withoutLinkedPatient:

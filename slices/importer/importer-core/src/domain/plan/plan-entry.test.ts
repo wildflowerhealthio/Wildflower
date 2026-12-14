@@ -11,9 +11,9 @@ import {
   storedBrown,
   storedTyra,
 } from '../../testing/import-plan.test-helpers.ts'
-import * as IncomingRecord from '../records/incoming-record.ts'
-import * as PlacedResource from '../records/placed-resource.ts'
+import * as IncomingResource from '../records/incoming-resource.ts'
 import type * as RecordKey from '../records/record-key.ts'
+import * as RecordKeyed from '../records/record-keyed.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
@@ -25,8 +25,8 @@ import * as Suggestion from './suggestion.ts'
  * edit stands under another choice.
  */
 
-const prescriptionKey = PlacedResource.recordKeyOf(prescription)
-const drBrownKey = PlacedResource.recordKeyOf(drBrown)
+const prescriptionKey = RecordKeyed.keyOf(prescription)
+const drBrownKey = RecordKeyed.keyOf(drBrown)
 
 /** The entry of the record under `key` in `plan`. */
 const entryUnder = (plan: ImportPlan.Type, key: RecordKey.Type): PlanEntry.Type =>
@@ -132,7 +132,7 @@ describe('PlanEntry.reviewedResourceOf', () => {
     )
 
     // Assert
-    expect(reviewed).toEqual([IncomingRecord.resourceOf(suggested.record), edit])
+    expect(reviewed).toEqual([IncomingResource.resourceOf(suggested), edit])
   })
 })
 
@@ -182,7 +182,7 @@ describe('PlanEntry, an edit when the choice changes', () => {
   /** The entry of the record under `key` as suggested, edited to its own resource. */
   const editedUnder = (key: RecordKey.Type): PlanEntry.Type => {
     const suggested = entryUnder(samplePlan(), key)
-    return PlanEntry.withEdit(suggested, Option.some(IncomingRecord.resourceOf(suggested.record)))
+    return PlanEntry.withEdit(suggested, Option.some(IncomingResource.resourceOf(suggested)))
   }
 
   it('should keep the edit when the choice moves among no choice, Save as new and Don’t add, each of which starts it from the record’s own resource', () => {
@@ -249,7 +249,7 @@ describe('PlanEntry, an edit when the choice changes', () => {
     // Arrange — Dr. Brown, suggested a merge, and the prescription, suggested Save as new, each not added, then edited
     const notAddedThenEdited = (key: RecordKey.Type): PlanEntry.Type => {
       const notAdded = PlanEntry.withChoice(entryUnder(samplePlan(), key), RecordChoice.DontAdd())
-      return PlanEntry.withEdit(notAdded, Option.some(IncomingRecord.resourceOf(notAdded.record)))
+      return PlanEntry.withEdit(notAdded, Option.some(IncomingResource.resourceOf(notAdded.record)))
     }
     const brown = notAddedThenEdited(drBrownKey)
     const prescriptionEntry = notAddedThenEdited(prescriptionKey)
@@ -277,7 +277,7 @@ describe('PlanEntry.reviewedResourceIfChosen', () => {
     ]
 
     // Assert
-    const own = IncomingRecord.resourceOf(suggested.record)
+    const own = IncomingResource.resourceOf(suggested)
     expect(brought).toEqual([edit, own, own])
   })
 })

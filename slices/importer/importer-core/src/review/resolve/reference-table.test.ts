@@ -3,7 +3,12 @@ import { ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { DateTime, HashMap, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type ImportPlan, PlacedResource, RecordChoice } from '../../domain/index.ts'
+import {
+  type ImportPlan,
+  type PlacedResource,
+  RecordChoice,
+  RecordKeyed,
+} from '../../domain/index.ts'
 import { copyOf, detached, SOURCE, tyraWire } from '../../testing/import-plan.test-helpers.ts'
 import { planWith } from '../../testing/resolve-plan.test-helpers.ts'
 import { landReferences } from './land-references.ts'
@@ -59,7 +64,7 @@ const tableOf = (
     NOW,
     RecordKeyIndex.fromPlan(plan),
     plan,
-    HashMap.fromIterable(ids.map(([copy, id]) => [PlacedResource.recordKeyOf(copy), id] as const))
+    HashMap.fromIterable(ids.map(([copy, id]) => [RecordKeyed.keyOf(copy), id] as const))
   )
 
 /** `copies`, none of them added. */

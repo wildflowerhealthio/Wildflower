@@ -9,10 +9,10 @@
  * @packageDocumentation
  */
 import {
-  IncomingRecord,
   PlanEntry,
   type RecordKey,
   RecordKeyed,
+  IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PlanResolution,
@@ -121,7 +121,7 @@ const useRecordSheetModel = (
     titleRef,
     title,
     literalReference: Option.map(id, (idIfAdded) =>
-      IncomingRecord.literalReferenceUnder(entry.record, idIfAdded)
+      IncomingResource.literalReferenceUnder(entry, idIfAdded)
     ),
     openExistingRecordPicker,
     existingRecordPicker,

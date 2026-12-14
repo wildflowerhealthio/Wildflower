@@ -5,11 +5,11 @@ import { userEvent } from '@testing-library/user-event'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
-  IncomingRecord,
   type PlanEntry,
   RecordChoice,
   RecordKeyed,
   RequestedSettings,
+  IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
@@ -352,7 +352,9 @@ describe('useExistingRecordPicking, the picker it gives', () => {
     const entryOfType = (resourceType: string): PlanEntry.Type =>
       Option.getOrThrow(
         Option.fromNullable(
-          plan.entries.find(({ record }) => IncomingRecord.resourceTypeOf(record) === resourceType)
+          plan.entries.find(
+            ({ record }) => IncomingResource.resourceTypeOf(record) === resourceType
+          )
         )
       )
     const patient = entryOfType('Patient')
@@ -378,7 +380,7 @@ describe('useExistingRecordPicking, the picker it gives', () => {
       result.current.openExistingRecordPicker(RecordKeyed.keyOf(patient))
     })
     const forPatient = Option.getOrThrow(result.current.existingRecordPicker)
-    void forPatient.onPick({ ...IncomingRecord.resourceOf(patient.record), id: 's-1' })
+    void forPatient.onPick({ ...IncomingResource.resourceOf(patient.record), id: 's-1' })
 
     // Assert
     expect({

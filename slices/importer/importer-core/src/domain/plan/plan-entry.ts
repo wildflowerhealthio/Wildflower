@@ -5,13 +5,14 @@
  *
  * @packageDocumentation
  */
+import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResource, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Data, Option } from 'effect'
 
 import * as ExistingRecord from '../candidates/existing-record.ts'
 import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
-import * as IncomingRecord from '../records/incoming-record.ts'
+import * as IncomingResource from '../records/incoming-resource.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import * as RecordChoice from './record-choice.ts'
@@ -23,7 +24,7 @@ import * as Suggestion from './suggestion.ts'
  *
  * @remarks
  * `record` is the incoming record whole, every copy of it, given candidates, suggested
- * and written by its resource (`IncomingRecord.resourceOf`).
+ * and written by its resource (`IncomingResource.resourceOf`).
  * `idIfSavedAsNew` is the id the record is written under if it is saved as
  * new. Find candidates decides it (`RecordWithCandidates.make`). `chosen` is the reviewer's
  * choice, over the suggestion's. `edit` is the reviewer's edit of the
@@ -40,11 +41,16 @@ class PlanEntry
       readonly edit: Option.Option<FhirResource>
     }
   >
-  implements RecordKeyed.Type
+  implements RecordKeyed.Type, IncomingResource.Type
 {
   /** The key of the entry's record. */
   [RecordKeyed.symbol](): RecordKey.Type {
     return RecordKeyed.keyOf(this.record)
+  }
+
+  /** The incoming resource of the entry's record: never the reviewer's edit ({@link reviewedResourceOf}). */
+  [IncomingResource.symbol](): DetachedResource.Type {
+    return IncomingResource.resourceOf(this.record)
   }
 }
 
@@ -123,9 +129,9 @@ const withChoiceCleared = (entry: Type): Type => {
 const withEdit = (entry: Type, edit: Option.Option<FhirResource>): Type =>
   withReviewerChanges(entry, { edit })
 
-/** `entry`'s resource as reviewed: the reviewer's edit, else its record's resource (`IncomingRecord.resourceOf`). */
+/** `entry`'s resource as reviewed: the reviewer's edit, else its record's resource (`IncomingResource.resourceOf`). */
 const reviewedResourceOf = (entry: Type): FhirResource =>
-  Option.getOrElse(entry.edit, () => IncomingRecord.resourceOf(entry.record))
+  Option.getOrElse(entry.edit, () => IncomingResource.resourceOf(entry))
 
 /**
  * `entry`'s resource as reviewed once `choice` is made

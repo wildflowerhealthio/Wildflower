@@ -24,8 +24,7 @@ import * as PlanEntry from '../domain/plan/plan-entry.ts'
 import * as RecordChoice from '../domain/plan/record-choice.ts'
 import * as Suggestion from '../domain/plan/suggestion.ts'
 import * as PlacedResource from '../domain/records/placed-resource.ts'
-import type { RecordsWithCandidates } from '../planning/index.ts'
-import { groupPlacedResources } from '../planning/index.ts'
+import { groupPlacedResources, type RecordsWithCandidates } from '../planning/index.ts'
 
 /**
  * Builders for the import plan's tests, entities and operations alike:
@@ -62,17 +61,18 @@ const copyOf = (
   resource: DetachedResource.Type,
   importerAssignedKey: string,
   fileName = 'a.har',
-  overrides: Partial<PlacedResource.Type> = {}
-): PlacedResource.Type => ({
-  fileSetId: fileSetIdOf(fileName),
-  importerAssignedKey: `${fileName}/${importerAssignedKey}`,
-  title: importerAssignedKey,
-  isPlaceholder: false,
-  resource,
-  sourceUrl: Option.none(),
-  provisionalId: { _tag: 'Minted', id: `minted/${fileName}/${importerAssignedKey}` },
-  ...overrides,
-})
+  overrides: Partial<PlacedResource.Parts> = {}
+): PlacedResource.Type =>
+  PlacedResource.fromParts({
+    fileSetId: fileSetIdOf(fileName),
+    importerAssignedKey: `${fileName}/${importerAssignedKey}`,
+    title: importerAssignedKey,
+    isPlaceholder: false,
+    resource,
+    sourceUrl: Option.none(),
+    provisionalId: { _tag: 'Minted', id: `minted/${fileName}/${importerAssignedKey}` },
+    ...overrides,
+  })
 
 /**
  * The key of a record with no key identifier or source URL that the importer
@@ -179,21 +179,27 @@ const serverHolding =
   }
 
 /** Tyra's Patient from `a.har`, as the sample import's first file holds her. */
-const tyraA = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
+const tyraA: PlacedResource.Type = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
 /** Tyra's record of `a.har` alone. */
 const tyraRecord: IncomingRecord.Type = Option.getOrThrow(
   Arr.head(groupPlacedResources([tyraA]).records)
 )
 /** Tyra's Patient from `b.pdf`, which states her gender. */
-const tyraB = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'b.pdf')
+const tyraB: PlacedResource.Type = copyOf(
+  detached(tyraWire('tyra', { gender: 'female' })),
+  'tyra',
+  'b.pdf'
+)
 /** Tyra's prescription from `a.har`, its requester Dr. Brown by his printed name. */
-const prescription = copyOf(
+const prescription: PlacedResource.Type = copyOf(
   detached(prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' })),
   'rx-1',
   'a.har'
 )
 /** The placeholder Dr. Brown the prescription names. */
-const drBrown = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', { isPlaceholder: true })
+const drBrown: PlacedResource.Type = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', {
+  isPlaceholder: true,
+})
 
 /** Tyra as the server holds her. */
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
@@ -210,8 +216,8 @@ const SAMPLE_COPIES: readonly PlacedResource.Type[] = [tyraA, prescription, drBr
 /** Find candidates on what the server holds of the sample import: Tyra by identifier, Dr. Brown by name. */
 const sampleServer = (): CandidatesBy =>
   serverHolding([
-    [PlacedResource.recordKeyOf(tyraA), exactMatches(storedTyra)],
-    [PlacedResource.recordKeyOf(drBrown), fuzzyMatches([storedBrown, 'probable'])],
+    [RecordKeyed.keyOf(tyraA), exactMatches(storedTyra)],
+    [RecordKeyed.keyOf(drBrown), fuzzyMatches([storedBrown, 'probable'])],
   ])
 
 /** The entry of `copies`, one record's copies, suggested `suggestion`. */

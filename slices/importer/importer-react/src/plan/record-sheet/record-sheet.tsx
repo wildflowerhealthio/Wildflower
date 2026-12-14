@@ -1,5 +1,5 @@
 // oxlint-disable import/max-dependencies -- the sheet lays out its heading, its six sections, its edit links, the picker and the editor, each a file of its own
-import { IncomingRecord, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import { type RecordKey, IncomingResource } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { Dialog } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
@@ -77,7 +77,7 @@ const RecordSheet = ({
   } = useRecordSheetModel(switchActiveRecord, review, referencedRecords, resolved)
   return (
     <>
-      <Dialog open onClose={onClosed} title={IncomingRecord.resourceTypeOf(resolved.entry.record)}>
+      <Dialog open onClose={onClosed} title={IncomingResource.resourceTypeOf(resolved)}>
         <div className={styles['record-sheet']}>
           <RecordSheetHeading
             ref={recordSheetTitleRef}

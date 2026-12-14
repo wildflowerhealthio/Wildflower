@@ -16,6 +16,7 @@ import {
   PlanEntry,
   type RecordKey,
   RecordKeyed,
+  IncomingResource,
 } from '../../domain/index.ts'
 import type * as RecordKeyIndex from './record-key-index.ts'
 import * as ReferenceTable from './reference-table.ts'
@@ -29,7 +30,7 @@ const personNameOf = (
   now: DateTime.DateTime,
   record: IncomingRecord.Type
 ): Option.Option<string> => {
-  const resource = IncomingRecord.resourceOf(record)
+  const resource = IncomingResource.resourceOf(record)
   return resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
     ? Option.fromNullable(HumanName.displayName(resource.name, now))
     : Option.none()
@@ -43,7 +44,7 @@ const personNameOf = (
  */
 const keylessTitleOf = (record: IncomingRecord.Type): Option.Option<string> =>
   Option.liftPredicate(IncomingRecord.titleOf(record), () =>
-    Option.isNone(IncomingRecord.keyIdentifierOf(record))
+    Option.isNone(IncomingResource.keyIdentifierOf(record))
   )
 
 /**
@@ -74,8 +75,8 @@ const targetOf = (
       Match.tag('DontAdd', () =>
         Option.some(
           ReferenceTable.Stub({
-            resourceType: IncomingRecord.resourceTypeOf(entry.record),
-            keyIdentifier: IncomingRecord.keyIdentifierOf(entry.record),
+            resourceType: IncomingResource.resourceTypeOf(entry),
+            keyIdentifier: IncomingResource.keyIdentifierOf(entry),
             display: stubDisplayOf(now, entry.record),
           })
         )
@@ -83,7 +84,7 @@ const targetOf = (
       Match.orElse(() =>
         Option.map(HashMap.get(ids, RecordKeyed.keyOf(entry)), (id) =>
           ReferenceTable.Literal({
-            literalReference: IncomingRecord.literalReferenceUnder(entry.record, id),
+            literalReference: IncomingResource.literalReferenceUnder(entry, id),
           })
         )
       )

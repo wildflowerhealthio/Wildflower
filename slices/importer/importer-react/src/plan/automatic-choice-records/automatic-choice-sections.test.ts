@@ -4,8 +4,9 @@ import {
   Difference,
   FileSet,
   ImportPlan,
-  IncomingRecord,
-  type PlacedResource,
+  type IncomingRecord,
+  IncomingResource,
+  PlacedResource,
   PlanEntry,
   RecordChoice,
   RecordKeyed,
@@ -103,15 +104,16 @@ const recordOf = (
     ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: provisionalId, ...fields }),
     id: null,
   }
-  const copyFrom = (file: string, isPlaceholderCopy: boolean): PlacedResource.Type => ({
-    fileSetId: fileSetIdOf('har', [{ id: `0:${file}`, fileName: file, bytes: new Uint8Array() }]),
-    importerAssignedKey: provisionalId,
-    title: `${resource.resourceType}/${provisionalId}`,
-    isPlaceholder: isPlaceholderCopy,
-    resource,
-    sourceUrl: Option.none(),
-    provisionalId: { _tag: 'Minted', id: provisionalId },
-  })
+  const copyFrom = (file: string, isPlaceholderCopy: boolean): PlacedResource.Type =>
+    PlacedResource.fromParts({
+      fileSetId: fileSetIdOf('har', [{ id: `0:${file}`, fileName: file, bytes: new Uint8Array() }]),
+      importerAssignedKey: provisionalId,
+      title: `${resource.resourceType}/${provisionalId}`,
+      isPlaceholder: isPlaceholderCopy,
+      resource,
+      sourceUrl: Option.none(),
+      provisionalId: { _tag: 'Minted', id: provisionalId },
+    })
   return recordOfPlacedResources([
     ...Option.toArray(Option.map(alsoIn, (file) => copyFrom(file, false))),
     copyFrom(fileName, isPlaceholder),
@@ -234,15 +236,14 @@ describe('automaticChoiceSectionsOf', () => {
           ['Patient', 'Practitioner'].filter((type) =>
             plan.entries.some(
               (entry) =>
-                !PlanEntry.needsDecision(entry) &&
-                IncomingRecord.resourceTypeOf(entry.record) === type
+                !PlanEntry.needsDecision(entry) && IncomingResource.resourceTypeOf(entry) === type
             )
           )
         )
         for (const fileSet of fileSets) {
           for (const row of fileSet.rowsByResourceType.flatMap(ResourceTypeRows.everyRowOf)) {
             expect(['Patient', 'Practitioner']).not.toContain(
-              IncomingRecord.resourceTypeOf(row.entry.record)
+              IncomingResource.resourceTypeOf(row.entry)
             )
             expect(row.entry.record.listedUnder).toBe(fileSet.placed.id)
           }
@@ -435,7 +436,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
     file: PickedFile.Type,
     reason: 'NameMatchReferenced' | 'NoMatch'
   ): PlanEntry.Type => {
-    const copy: PlacedResource.Type = {
+    const copy = PlacedResource.fromParts({
       fileSetId: fileSetIdOf(format, [file]),
       importerAssignedKey: `${file.id}/observation`,
       title: `Observation of ${file.fileName}`,
@@ -449,7 +450,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
       },
       sourceUrl: Option.none(),
       provisionalId: { _tag: 'Minted', id: `stage-${file.id}` },
-    }
+    })
     return PlanEntry.make(
       RecordWithCandidates.nothingFound(recordOfPlacedResources([copy])),
       reason === 'NoMatch'

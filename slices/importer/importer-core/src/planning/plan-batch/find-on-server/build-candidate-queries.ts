@@ -6,12 +6,12 @@
  */
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 
-import { IncomingRecord } from '../../../domain/index.ts'
+import { IncomingRecord, IncomingResource } from '../../../domain/index.ts'
 import * as CandidateQueries from './candidate-queries.ts'
 
 /**
  * The queries of `records`: for each, a search by its resource
- * (`IncomingRecord.resourceOf`) and the read of its derived provisional id
+ * (`IncomingResource.resourceOf`) and the read of its derived provisional id
  * (`IncomingRecord.literalReferenceIfDerived`).
  *
  * @param records - The import's records, in plan order
@@ -20,7 +20,7 @@ const buildCandidateQueries = (records: readonly IncomingRecord.Type[]): Candida
   records.map((record) =>
     CandidateQueries.makeRecordQuery({
       record,
-      search: MatchQuery.fromResource(IncomingRecord.resourceOf(record)),
+      search: MatchQuery.fromResource(IncomingResource.resourceOf(record)),
       derivedLiteralReference: IncomingRecord.literalReferenceIfDerived(record),
     })
   )

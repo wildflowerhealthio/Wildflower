@@ -11,8 +11,9 @@ import fc from 'fast-check'
 import {
   ExternalReferenceExactMatches,
   ImportPlan,
-  IncomingRecord,
-  PlacedResource,
+  type IncomingRecord,
+  IncomingResource,
+  type PlacedResource,
   RecordChoice,
   RecordKeyed,
   RecordWithCandidates,
@@ -283,7 +284,7 @@ interface GeneratedImport {
 
 /** Whether `record` is the record `copy` brings. */
 const isRecordOf = (record: IncomingRecord.Type, copy: PlacedResource.Type): boolean =>
-  RecordKeyed.sameKey(record, PlacedResource.recordKeyOf(copy))
+  RecordKeyed.sameKey(record, RecordKeyed.keyOf(copy))
 
 /** What `server`'s search finds for `record`: the Patients it holds of it exactly, Dr. Brown by name, the prescription exactly, or nothing. */
 const searchResultFor = (
@@ -408,7 +409,7 @@ const afterPlanStep = (
   Option.match(Arr.get(plan.entries, index % plan.entries.length), {
     onNone: () => plan,
     onSome: ({ record }) => {
-      const resourceType = IncomingRecord.resourceTypeOf(record)
+      const resourceType = IncomingResource.resourceTypeOf(record)
       if (change === 'reset') return ImportPlan.reset(plan, [RecordKeyed.keyOf(record)])
       if (change === 'clearEdit')
         return ImportPlan.setEdit(plan, RecordKeyed.keyOf(record), Option.none())
@@ -416,7 +417,7 @@ const afterPlanStep = (
         return ImportPlan.setEdit(
           plan,
           RecordKeyed.keyOf(record),
-          Option.some(IncomingRecord.resourceOf(record))
+          Option.some(IncomingResource.resourceOf(record))
         )
       if (change === 'edit')
         return ImportPlan.setEdit(

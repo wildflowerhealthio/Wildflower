@@ -3,7 +3,7 @@ import { HashSet } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, RecordChoice, PlacedResource } from '../../domain/index.ts'
+import { ImportPlan, type PlacedResource, RecordChoice, RecordKeyed } from '../../domain/index.ts'
 import {
   afterSteps,
   copyOf,
@@ -92,7 +92,7 @@ describe('countTotals', () => {
     // Arrange
     const plan = ImportPlan.choose(
       samplePlan(),
-      [PlacedResource.recordKeyOf(prescription)],
+      [RecordKeyed.keyOf(prescription)],
       RecordChoice.DontAdd()
     )
 
