@@ -11,6 +11,7 @@ import {
   IncomingResource,
   notesOf,
   type FileSet as PlacedFileSet,
+  FileSetMember,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind } from '@wildflowerhealthio/importer-core/formats'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
@@ -59,9 +60,6 @@ interface Sections {
  */
 type ReviewedPlan = Pick<Review, 'fileSets' | 'plan' | 'resolution' | 'possibleMerges' | 'readAt'>
 
-/** The id of the file set a row's record is listed under. */
-const fileSetIdOf = (row: Row): PlacedFileSet.Id<FormatKind> => row.entry.record.listedUnder
-
 /** Whether `format` has settings a reviewer can change: a settings picker in the registry. */
 const hasSettings = (format: FormatKind): boolean =>
   formatRegistry[format].SettingsPicker !== undefined
@@ -87,7 +85,7 @@ const groupByResourceType = (rows: readonly Row[]): readonly ResourceTypeRows.Ty
  * again; a file set that could not be read is one section, whatever number
  * of files it holds. A set's records are by resource type in the order the
  * types first come; a record several file sets bring is listed under one of
- * them (`IncomingRecord.Type`'s `listedUnder`). A set has a section when it
+ * them (`FileSetMember.takenFrom`). A set has a section when it
  * has a record, when it has a note its section says, or when its format has
  * settings, so its notes and its settings have a home.
  */
@@ -110,7 +108,7 @@ const sectionsFromReview = (
     )
   )
   const rowsByFileSet = HashMap.fromIterable(
-    groupInOrder(others, fileSetIdOf).map(({ key, items }) => [key, items] as const)
+    groupInOrder(others, FileSetMember.takenFrom).map(({ key, items }) => [key, items] as const)
   )
   const fileSets = Arr.filterMap(review.fileSets, (placed) => {
     const rows = HashMap.get(rowsByFileSet, placed.id).pipe(

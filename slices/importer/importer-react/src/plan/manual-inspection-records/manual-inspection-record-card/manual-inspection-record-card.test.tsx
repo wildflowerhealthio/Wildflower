@@ -106,7 +106,7 @@ const renderEntry = (
       suggestedDifferences,
     }),
     now: NOW,
-    fileTitle: RecordText.fileTitleOf(batchOf(plan), entry.record),
+    fileTitle: RecordText.fileTitleOf(batchOf(plan), entry),
     domId: 'import-plan-record-0',
     openExistingRecordPicker: vi.fn(),
   }

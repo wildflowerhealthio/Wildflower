@@ -1,3 +1,4 @@
+import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 /**
  * A record with candidates: an incoming record beside what the server holds of it,
  * and the id its record is written under if it is saved as new. Find candidates
@@ -8,13 +9,17 @@
 import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
-import { Option } from 'effect'
+import { Data, Option } from 'effect'
 
+import * as FileSetMember from '../records/file-set-member.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
+import * as IncomingResource from '../records/incoming-resource.ts'
+import type * as RecordKey from '../records/record-key.ts'
+import * as RecordKeyed from '../records/record-keyed.ts'
 
 /**
- * One incoming record, what the server holds of it, and the id its record
- * is written under if it is saved as new.
+ * What a record with candidates is made of: every field of
+ * {@link RecordWithCandidates}.
  *
  * @remarks
  * `searchResult` is what `ResourceMatch.search` found for it:
@@ -24,12 +29,45 @@ import * as IncomingRecord from '../records/incoming-record.ts'
  * identifier; `None` when its id is minted or the server holds nothing there.
  * `idIfSavedAsNew` follows from it ({@link make}).
  */
-interface Type {
+interface Parts {
   readonly record: IncomingRecord.Type
   readonly searchResult: ResourceMatch.SearchResult
   readonly serverRecordUnderDerivedId: Option.Option<FhirResourceWithId>
   readonly idIfSavedAsNew: string
 }
+
+/**
+ * One incoming record, what the server holds of it, and the id its record
+ * is written under if it is saved as new ({@link Parts}).
+ *
+ * @remarks
+ * A class, so that it is record keyed (`RecordKeyed.Type`), holds its
+ * record's incoming resource (`IncomingResource.Type`) and is of a member
+ * of file sets (`FileSetMember.Type`), each by asking its record, and only
+ * {@link make} and {@link nothingFound} make one.
+ */
+class RecordWithCandidates
+  extends Data.Class<Parts>
+  implements RecordKeyed.Type, IncomingResource.Type, FileSetMember.Type
+{
+  /** The key of its record. */
+  [RecordKeyed.symbol](): RecordKey.Type {
+    return RecordKeyed.keyOf(this.record)
+  }
+
+  /** The incoming resource of its record. */
+  [IncomingResource.symbol](): DetachedResource.Type {
+    return IncomingResource.resourceOf(this.record)
+  }
+
+  /** Its record's membership of file sets. */
+  [FileSetMember.symbol](): FileSetMember.Membership {
+    return FileSetMember.membershipOf(this.record)
+  }
+}
+
+/** A record with candidates ({@link RecordWithCandidates}). */
+type Type = RecordWithCandidates
 
 /**
  * `record` beside what was found for it: its `searchResult`, the server record under its derived
@@ -46,28 +84,30 @@ interface Type {
  */
 const make = (
   mintId: () => string,
-  { record, searchResult, serverRecordUnderDerivedId }: Omit<Type, 'idIfSavedAsNew'>
-): Type => ({
-  record,
-  searchResult,
-  serverRecordUnderDerivedId,
-  idIfSavedAsNew: Option.match(serverRecordUnderDerivedId, {
-    onNone: () => IncomingRecord.provisionalIdOf(record).id,
-    onSome: () => mintId(),
-  }),
-})
+  { record, searchResult, serverRecordUnderDerivedId }: Omit<Parts, 'idIfSavedAsNew'>
+): Type =>
+  new RecordWithCandidates({
+    record,
+    searchResult,
+    serverRecordUnderDerivedId,
+    idIfSavedAsNew: Option.match(serverRecordUnderDerivedId, {
+      onNone: () => IncomingRecord.provisionalIdOf(record).id,
+      onSome: () => mintId(),
+    }),
+  })
 
 /**
  * `record` with nothing found: nothing by search, and nothing under its derived
  * id. Nothing sits under its provisional id, so that is its id if saved as
  * new ({@link make}'s rule), and no id is drawn.
  */
-const nothingFound = (record: IncomingRecord.Type): Type => ({
-  record,
-  searchResult: ResourceMatch.NothingFound(),
-  serverRecordUnderDerivedId: Option.none(),
-  idIfSavedAsNew: IncomingRecord.provisionalIdOf(record).id,
-})
+const nothingFound = (record: IncomingRecord.Type): Type =>
+  new RecordWithCandidates({
+    record,
+    searchResult: ResourceMatch.NothingFound(),
+    serverRecordUnderDerivedId: Option.none(),
+    idIfSavedAsNew: IncomingRecord.provisionalIdOf(record).id,
+  })
 
 /** The server resources the record's search found exactly, by identifier: each carries an identifier of the record. */
 const resourcesFoundExactlyByIdentifier = (
@@ -106,4 +146,4 @@ export {
   candidateServerResources,
   nothingFound,
 }
-export type { Type }
+export type { Parts, Type }

@@ -334,7 +334,7 @@ const possibleMergeBuiltWhole = (
   { resource: existing, knownBy }: ExistingRecord.Type
 ): PossibleMerge => {
   const entriesBefore = Arr.takeWhile(
-    IncomingRecord.inMergeOrder(plan.entries, ({ record }) => record),
+    IncomingRecord.inMergeOrder(plan.entries),
     ({ record }) => !RecordKeyed.sameKey(record, entry)
   )
   // The edit only for a merge into the existing record the entry already
