@@ -29,7 +29,8 @@ import {
   REPORT_PICKS,
 } from '../testing/read-picked-files.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
-import * as FindCandidates from './plan-batch/find-candidates/find-candidates.ts'
+import * as FindCandidates from './plan-batch/find-on-server/find-candidates.ts'
+import * as FindExternalReferenceTargets from './plan-batch/find-on-server/find-external-reference-targets.ts'
 import { planImport } from './plan-batch/plan-import.ts'
 import * as PlanningMachine from './planning-machine.ts'
 import type { ReadRegistry } from './read-files/claim-picks.ts'
@@ -478,13 +479,21 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
   it('should plan the side effect’s batch against the server, answering that very side effect', async () => {
     // Arrange
     const { result: expected } = await runAgainst(
-      planImport(SAMPLE_COPIES, FindCandidates.findCandidatesOnServer),
+      planImport(
+        SAMPLE_COPIES,
+        FindCandidates.findCandidatesOnServer,
+        FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
+      ),
       [storedTyra]
     )
 
     // Act
     const { result: answer } = await runAgainst(
-      PlanningMachine.handlePlanBatchSideEffect(FindCandidates.findCandidatesOnServer, PLAN_BATCH),
+      PlanningMachine.handlePlanBatchSideEffect(
+        FindCandidates.findCandidatesOnServer,
+        FindExternalReferenceTargets.findExternalReferenceTargetsOnServer,
+        PLAN_BATCH
+      ),
       [storedTyra]
     )
 
@@ -505,9 +514,21 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
     // Act
     const answers = await Effect.runPromise(
       Effect.all([
-        PlanningMachine.handlePlanBatchSideEffect(unreachable, PLAN_BATCH),
-        PlanningMachine.handlePlanBatchSideEffect(dies, PLAN_BATCH),
-        PlanningMachine.handlePlanBatchSideEffect(interrupted, PLAN_BATCH),
+        PlanningMachine.handlePlanBatchSideEffect(
+          unreachable,
+          FindExternalReferenceTargets.nothingFound,
+          PLAN_BATCH
+        ),
+        PlanningMachine.handlePlanBatchSideEffect(
+          dies,
+          FindExternalReferenceTargets.nothingFound,
+          PLAN_BATCH
+        ),
+        PlanningMachine.handlePlanBatchSideEffect(
+          interrupted,
+          FindExternalReferenceTargets.nothingFound,
+          PLAN_BATCH
+        ),
       ]).pipe(Effect.provide(layer))
     )
 
@@ -530,7 +551,11 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
 describe('PlanningMachine.handleSideEffect', () => {
   it('should read again and plan the batch under the read again’s settings, at the instant the batch was first read, through each side effect’s own handler', async () => {
     // Arrange
-    const environment = { registry, findCandidates: FindCandidates.nothingFound }
+    const environment = {
+      registry,
+      findCandidates: FindCandidates.nothingFound,
+      findExternalReferenceTargets: FindExternalReferenceTargets.nothingFound,
+    }
     const read = await Effect.runPromise(
       PlanningMachine.handleReadFilesSideEffect(registry, readOf())
     )
