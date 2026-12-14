@@ -74,7 +74,7 @@ const useExistingRecordPicking = (
   const existingRecordPicker = pickingForEntry.pipe(
     Option.flatMap((entry) =>
       Option.map(
-        ExistingRecordQuery.queriableResourceTypeOf(entry.record),
+        ExistingRecordQuery.queriableResourceTypeOf(entry),
         (resourceType): ExistingPickerProps => ({
           now,
           plan,
