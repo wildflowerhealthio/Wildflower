@@ -70,15 +70,36 @@ describe('identifyLocalFile', () => {
     sameBytes(staged.file.bytes, bytes)
   })
 
-  it('should stage a file no registered format claims as not recognised, by its name alone', async () => {
-    // Arrange
-    const notes = fileOf('notes.txt', bytesOf('this is not a HAR or a PDF'))
+  it('should stage a file no registered format claims as not recognised, by its name and the hash of its bytes', async () => {
+    // Arrange — no bytes, whose SHA-256 is well known
+    const empty = fileOf('empty.txt', new Uint8Array())
 
     // Act
-    const staged = await identify(notes)
+    const staged = await identify(empty)
 
     // Assert
-    expect(staged).toEqual(StagedBatch.LocalFile.Unrecognised({ fileName: 'notes.txt' }))
+    expect(staged).toEqual(
+      StagedBatch.LocalFile.Unrecognised({
+        fileName: 'empty.txt',
+        contentHash: '47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=',
+      })
+    )
+  })
+
+  it('should give two files one hash when their bytes are the same, whatever their names', async () => {
+    // Arrange
+    const bytes = bytesOf('{"log":{"version":"1.2"}}')
+
+    // Act
+    const [first, renamedCopy, other] = await Promise.all([
+      identify(fileOf('a.har', bytes)),
+      identify(fileOf('a (1).har', bytes)),
+      identify(fileOf('a.har', bytesOf('{"log":{"version":"1.1"}}'))),
+    ])
+
+    // Assert
+    expect(renamedCopy.contentHash).toBe(first.contentHash)
+    expect(other.contentHash).not.toBe(first.contentHash)
   })
 
   it('should recognise a file by the first registered format that claims it, in registry order', async () => {

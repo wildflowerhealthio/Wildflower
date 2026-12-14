@@ -57,9 +57,20 @@ const registryWithDefaults = (
   },
 })
 
-/** The LifeLabs report picked as `fileName`. */
-const reportPick = (fileName: string): Effect.Effect<PickedFile.NamedBytes> =>
-  Effect.map(lifeLabsPick(), (pick) => ({ ...pick, fileName }))
+/**
+ * The LifeLabs report picked as `fileName`, its bytes ending in
+ * `trailingNewlines` newlines: the printed text reads the same, but two
+ * picks of different endings are two files, not one file picked twice,
+ * which the read would skip.
+ */
+const reportPick = (fileName: string, trailingNewlines = 0): Effect.Effect<PickedFile.NamedBytes> =>
+  Effect.map(lifeLabsPick(), (pick) => ({
+    fileName,
+    bytes: new Uint8Array([
+      ...pick.bytes,
+      ...new TextEncoder().encode('\n'.repeat(trailingNewlines)),
+    ]),
+  }))
 
 /** `effect` run with the printed-text extractor. */
 const run = <A>(effect: Effect.Effect<A, unknown, PositionedTextExtractor>): Promise<A> =>
@@ -92,7 +103,7 @@ describe('file sets of one format read under different settings', () => {
         dicomPick('study-a.dcm', 'chest-x-ray'),
         dicomPick('study-b.dcm', 'chest-x-ray-again'),
         reportPick('report-a.pdf'),
-        reportPick('report-b.pdf'),
+        reportPick('report-b.pdf', 1),
       ])
     )
     const read = await run(
