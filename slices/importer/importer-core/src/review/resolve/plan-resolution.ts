@@ -199,16 +199,16 @@ const contributionIfMerged = ({ landedChoice }: LandedRecord): Option.Option<Con
 const isSavedAsNew = ({ landedChoice }: LandedRecord): boolean => $is('SavedAsNew')(landedChoice)
 
 /**
- * How `landed`'s record is counted, `written` written for it, by its
- * entry's effective choice: save as new is `Create`; merge into existing is
+ * How `record` is counted, `written` written for it, by its effective
+ * choice: save as new is `Create`; merge into existing is
  * `Update` when something is written for the server record it merges into
  * (a taken field, an edit, an identifier or a link it gains) and
  * `LinkToExisting` when nothing is; don't add is `DontAdd`; no choice is
  * `Open`.
  */
-const labelOf = ({ entry }: LandedRecord, written: Option.Option<FhirResourceWithId>): Label =>
+const labelOf = (record: RecordReviewed.Type, written: Option.Option<FhirResourceWithId>): Label =>
   pipe(
-    RecordReviewed.effectiveChoiceOf(entry),
+    RecordReviewed.effectiveChoiceOf(record),
     Option.map(
       RecordChoice.match({
         SaveAsNewRecord: (): Label => 'Create',
@@ -227,7 +227,7 @@ const makeResolvedRecord = (
 ): ResolvedRecord =>
   resolvedRecordFromParts({
     entry: landed.entry,
-    label: labelOf(landed, written),
+    label: labelOf(landed.entry, written),
     id: PlanEntry.idIfAdded(landed.entry),
     resolvedReferences: landed.references,
     written,

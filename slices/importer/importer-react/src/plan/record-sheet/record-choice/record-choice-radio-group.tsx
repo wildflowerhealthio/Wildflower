@@ -77,7 +77,7 @@ const RecordChoiceRadioGroup = ({
     Option.exists(RecordReviewed.suggestedChoiceOf(entry), RecordChoice.is(tag))
       ? Option.some(suggestionReason)
       : Option.none()
-  const isQueriable = Option.isSome(ExistingRecordQuery.queriableResourceTypeOf(entry.record))
+  const isQueriable = Option.isSome(ExistingRecordQuery.queriableResourceTypeOf(entry))
   const suggestedMerge = MergeDifferences.possibleMergeChosenBy(
     possibleMerges,
     RecordReviewed.suggestedChoiceOf(entry)
