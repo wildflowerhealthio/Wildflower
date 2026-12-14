@@ -86,7 +86,7 @@ const pageOf = (review: Review, writeInFlight = false): JSX.Element => (
 /** `review` with `choice` made for the record titled `title`, as the Review machine makes it. */
 const withChoice = (review: Review, title: string, choice: RecordChoice.Type): Review => {
   const entry = Option.getOrThrow(
-    Option.fromNullable(review.plan.entries.find(({ record }) => record.title === title))
+    Option.fromNullable(review.plan.entries.find(({ record }) => record.designation === title))
   )
   const outcome = ReviewMachine.apply({
     state: { review, choicesNotKept: [], editsNotKept: [] },
@@ -193,7 +193,9 @@ describe('the plan page after one step', () => {
     // Arrange
     const before = reviewAsRead()
     const sharedPatient = Option.getOrThrow(
-      Option.fromNullable(before.plan.entries.find(({ record }) => record.title === 'U0')).pipe(
+      Option.fromNullable(
+        before.plan.entries.find(({ record }) => record.designation === 'U0')
+      ).pipe(
         Option.flatMap(({ searchResult }) =>
           Arr.findFirst(
             ResourceMatch.fuzzyMatchesOf(searchResult),

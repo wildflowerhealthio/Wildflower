@@ -40,7 +40,9 @@ const asRead = (): Review => ReviewMachine.startReviewing(generatedBatchOf(8)).r
 
 /** The record of `review` whose copies are titled `title`, resolved. */
 const resolvedOf = (review: Review, title: string): PlanResolution.ResolvedRecord =>
-  Option.getOrThrow(Arr.findFirst(review.resolution, ({ entry }) => entry.record.title === title))
+  Option.getOrThrow(
+    Arr.findFirst(review.resolution, ({ entry }) => entry.record.designation === title)
+  )
 
 /** The key of the record of `review` whose copies are titled `title`. */
 const keyOf = (review: Review, title: string): RecordKey.Type =>
