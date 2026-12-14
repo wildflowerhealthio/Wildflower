@@ -865,7 +865,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     made by `rowFromResolved`, for each record of the resolution that is
     decided (`isDecidedRecord`). Its entry is a `DecidedEntry` (`wording/reason-tag.ts`),
     one suggested for a `DecidedReason`, so the reason is read off the entry
-    and held nowhere else. A row is a `Data` value of only what its row
+    and held nowhere else. A row is a class (`Row`) that is record keyed
+    (`RecordKeyed`) and holds its record as reviewed (`RecordReviewed`),
+    each by asking its entry, so its key, its resource type, whether it is
+    changed or edited and its effective choice are asked of the row itself
+    (`RecordKeyed.keyOf(row)`, `RecordReviewed.isChanged(row)`);
+    `rowFromParts` builds one from exactly the parts given, for a test. A
+    row is a `Data` value of only what its row
     shows, not the record's resolution: two rows are `Equal.equals` when each
     part is (the entry and the differences the same objects, the text the
     same, the possible merges equal), so a choice that resolves a record
@@ -954,7 +960,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     makes, takes at least one of that possible merge's current differences, the
     neutral tone otherwise), then Save
     as a new record (accent) and Don't add (muted). The selected choice is
-    the entry's (`selectedIndexOf`): a merge selects its existing record's
+    the row's effective choice (`selectedIndexOf`): a merge selects its existing record's
     choice whatever fields it takes. While none is, "Select…" fills the
     select in the warning tone. The select holds choices only. A Patient's or
     a Practitioner's row also carries a link into the existing-record

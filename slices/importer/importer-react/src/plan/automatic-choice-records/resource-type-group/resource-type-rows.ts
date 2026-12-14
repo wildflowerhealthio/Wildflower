@@ -10,6 +10,7 @@ import {
   type PlanEntry,
   type RecordKey,
   RecordKeyed,
+  RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Order } from 'effect'
@@ -47,7 +48,7 @@ const isSameAsExisting = (row: Row): boolean =>
   AutomaticChoiceRecordRows.reasonOf(row)._tag === 'OneIdentifierMatch' &&
   row.suggestedDifferences.length === 0 &&
   row.label === 'LinkToExisting' &&
-  !AutomaticChoiceRecordRows.isChanged(row)
+  !RecordReviewed.isChanged(row)
 
 /** Where a label sorts among the listed rows: Update, Create, then not added or needed, then linked. */
 const LABEL_RANK: { readonly [Label in AutomaticChoiceRecordRows.RowLabel]: number } = {
@@ -60,7 +61,7 @@ const LABEL_RANK: { readonly [Label in AutomaticChoiceRecordRows.RowLabel]: numb
 
 /** Whether the reviewer changed a row's choice or edited its record: such a row sorts first. */
 const isChangedOrEdited = (row: Row): boolean =>
-  AutomaticChoiceRecordRows.isChanged(row) || AutomaticChoiceRecordRows.isEdited(row)
+  RecordReviewed.isChanged(row) || RecordReviewed.isEdited(row)
 
 /**
  * The order of the listed rows: the rows the reviewer changed or edited
@@ -90,8 +91,7 @@ const everyRowOf = (rows: Type): readonly Row[] => [...rows.listed, ...rows.fold
 const recordCountOf = (rows: Type): number => rows.listed.length + rows.folded.length
 
 /** The key of every record of `rows`, folded ones included: what setting every record acts on. */
-const keysOf = (rows: Type): readonly RecordKey.Type[] =>
-  everyRowOf(rows).map(({ entry }) => RecordKeyed.keyOf(entry))
+const keysOf = (rows: Type): readonly RecordKey.Type[] => everyRowOf(rows).map(RecordKeyed.keyOf)
 
 /** The plan entry of every record of `rows`, folded ones included. */
 const entriesOf = (rows: Type): readonly PlanEntry.Type[] =>

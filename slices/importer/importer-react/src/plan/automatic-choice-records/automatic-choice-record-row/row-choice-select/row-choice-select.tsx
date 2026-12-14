@@ -32,7 +32,7 @@ interface RowChoiceSelectProps {
 const RowChoiceSelect = ({ row }: RowChoiceSelectProps): JSX.Element => {
   const { makeChoice } = useImportActions()
   const choices = RowChoices.choicesOf(row)
-  const selectedIndex = RowChoices.selectedIndexOf(row.entry, choices)
+  const selectedIndex = RowChoices.selectedIndexOf(row, choices)
   const selectedTone = selectedIndex.pipe(
     Option.flatMap((index) => Arr.get(choices, index)),
     Option.map(({ tone }): SelectTone => tone),
@@ -40,7 +40,7 @@ const RowChoiceSelect = ({ row }: RowChoiceSelectProps): JSX.Element => {
   )
   const handleChange = (event: ChangeEvent<HTMLSelectElement>): void => {
     const picked = Arr.get(choices, Number(event.target.value))
-    if (Option.isSome(picked)) void makeChoice([RecordKeyed.keyOf(row.entry)], picked.value.choice)
+    if (Option.isSome(picked)) void makeChoice([RecordKeyed.keyOf(row)], picked.value.choice)
   }
   return (
     <span className={cn(styles['row-choice-select'], styles[`row-choice-select--${selectedTone}`])}>
