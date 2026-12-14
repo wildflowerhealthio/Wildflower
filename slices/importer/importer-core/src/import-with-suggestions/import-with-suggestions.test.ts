@@ -1,5 +1,5 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   FhirResourceSchema,
@@ -23,7 +23,7 @@ import {
   copiesOf,
   DifferencesMemo,
   FileSet,
-  ExternalReferenceCandidates,
+  ExternalReferenceExactMatches,
   ImportPlan,
   PlanEntry,
   RecordChoice,
@@ -33,9 +33,7 @@ import { formatRegistry } from '../formats/index.ts'
 import {
   groupPlacedResources,
   CandidateAnswers,
-  findCandidatesOnServer,
-  type FindCandidates,
-  noServer,
+  FindCandidates,
   type ReadRegistry,
 } from '../planning/index.ts'
 import { possibleMergeIntoPicked, ImportWrite } from '../review/index.ts'
@@ -151,7 +149,7 @@ const pick = (fileName: string): PickedFile.NamedBytes => ({
 })
 
 /** A stored Patient that matches Tyra by name, under `id`. */
-const namesake = (id: string): ResourceMatch.Candidate => ({
+const namesake = (id: string): ResourceMatch.GradedMatch => ({
   resource: Schema.decodeUnknownSync(StoredResourceSchema)({
     resourceType: 'Patient',
     id,
@@ -159,25 +157,25 @@ const namesake = (id: string): ResourceMatch.Candidate => ({
     birthDate: '1990-01-02',
   }),
   grade: 'probable',
-  by: 'name',
 })
 
 /** A server in which two Patients match every Patient of the import by name, and nothing else matches. */
-const twoNamesakes: FindCandidates<never, never> = (queries) =>
-  Effect.succeed(
-    CandidateAnswers.make({
-      externalReferences: queries.externalReferences.map(() => []),
-      records: queries.records.map(({ record }) =>
-        CandidateAnswers.makeRecordAnswer({
-          candidates:
-            IncomingRecord.resourceOf(record).resourceType === 'Patient'
-              ? [namesake('p-1'), namesake('p-2')]
-              : [],
-          serverRecordUnderDerivedId: Option.none(),
-        })
-      ),
-    })
-  )
+const twoNamesakes: FindCandidates.Type<never, never> = (
+  candidateQueries,
+  externalReferenceQueries
+) =>
+  Effect.succeed({
+    candidateAnswers: candidateQueries.map(({ record }) =>
+      CandidateAnswers.makeRecordAnswer({
+        searchResult:
+          IncomingRecord.resourceOf(record).resourceType === 'Patient'
+            ? ResourceMatch.FuzzyMatches({ matches: [namesake('p-1'), namesake('p-2')] })
+            : ResourceMatch.NothingFound(),
+        serverRecordUnderDerivedId: Option.none(),
+      })
+    ),
+    externalReferenceAnswers: externalReferenceQueries.map(() => []),
+  })
 
 /** The title of every record `exit`'s failure names, or how else it ended. */
 const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
@@ -209,7 +207,7 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
     entries,
     differencesMemo: DifferencesMemo.make(entries),
     recordReferences,
-    externalReferenceCandidates: ExternalReferenceCandidates.fromEntries(
+    externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
   })
@@ -227,7 +225,7 @@ describe('importWithSuggestions', () => {
   it('should save every record as new with no server, writing each', async () => {
     // Arrange / Act
     const imported = await Effect.runPromise(
-      importWithSuggestions(registry, [pick('a.har')], noServer)
+      importWithSuggestions(registry, [pick('a.har')], FindCandidates.nothingFound)
     )
 
     // Assert
@@ -253,7 +251,11 @@ describe('importWithSuggestions', () => {
   it('should read a file set Place cannot finish as unreadable, the other sets written', async () => {
     // Arrange / Act
     const imported = await Effect.runPromise(
-      importWithSuggestions(registry, [pick('a.har'), pick('lost.har')], noServer)
+      importWithSuggestions(
+        registry,
+        [pick('a.har'), pick('lost.har')],
+        FindCandidates.nothingFound
+      )
     )
 
     // Assert
@@ -271,7 +273,11 @@ describe('importWithSuggestions', () => {
   it('should report the picks no format claimed beside what the claimed formats read', async () => {
     // Arrange / Act
     const imported = await Effect.runPromise(
-      importWithSuggestions(registry, [pick('a.har'), pick('notes.txt')], noServer)
+      importWithSuggestions(
+        registry,
+        [pick('a.har'), pick('notes.txt')],
+        FindCandidates.nothingFound
+      )
     )
 
     // Assert
@@ -284,11 +290,13 @@ describe('importWithSuggestions', () => {
   it('should find every record the same as existing, results naming their Patient, when run again against a server holding the first run’s writes', async () => {
     // Arrange
     const picks = [pick('a.har'), pick('b.har')]
-    const first = await Effect.runPromise(importWithSuggestions(registry, picks, noServer))
+    const first = await Effect.runPromise(
+      importWithSuggestions(registry, picks, FindCandidates.nothingFound)
+    )
 
     // Act
     const { result: again } = await runAgainst(
-      importWithSuggestions(registry, picks, findCandidatesOnServer),
+      importWithSuggestions(registry, picks, FindCandidates.findCandidatesOnServer),
       first.resources
     )
 
@@ -326,7 +334,7 @@ const writtenOf = (
   Effect.runPromise(
     Effect.gen(function* () {
       const copies = yield* placedCopiesOf({ sourceFileFormat }, decodedOfRecords(records))
-      const { resources } = yield* importCopiesWithSuggestions(copies, noServer)
+      const { resources } = yield* importCopiesWithSuggestions(copies, FindCandidates.nothingFound)
       return resources
     })
   )

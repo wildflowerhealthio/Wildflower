@@ -27,7 +27,7 @@ import {
   RequestedSettings,
 } from '../domain/index.ts'
 import type { FormatKind } from '../formats/index.ts'
-import type { FindCandidates } from './plan-batch/find-candidates/find-candidates.ts'
+import type * as FindCandidates from './plan-batch/find-candidates/find-candidates.ts'
 import { planImport } from './plan-batch/plan-import.ts'
 import type { ReadRegistry } from './read-files/claim-picks.ts'
 import { readFileSetAgain, readPickedFiles } from './read-files/read-picked-files.ts'
@@ -303,7 +303,7 @@ const handleReadFilesAgainSideEffect = <R>(
  * @param planBatch - The batch to plan
  */
 const handlePlanBatchSideEffect = <E, R>(
-  findCandidates: FindCandidates<E, R>,
+  findCandidates: FindCandidates.Type<E, R>,
   planBatch: PlanBatch
 ): Effect.Effect<Event, never, R> =>
   planImport(copiesOf(planBatch.batch), findCandidates).pipe(
@@ -316,7 +316,7 @@ const handlePlanBatchSideEffect = <E, R>(
 
 /**
  * What the Planning machine's handlers run with: the formats they read
- * with, and how they find what the server holds (`findCandidatesOnServer` on
+ * with, and how they find what the server holds (`FindCandidates.findCandidatesOnServer` on
  * the page).
  *
  * @typeParam E - What `findCandidates` fails with
@@ -324,7 +324,7 @@ const handlePlanBatchSideEffect = <E, R>(
  */
 interface Environment<E, R> {
   readonly registry: ReadRegistry<R>
-  readonly findCandidates: FindCandidates<E, R>
+  readonly findCandidates: FindCandidates.Type<E, R>
 }
 
 /**
