@@ -4,9 +4,9 @@
  *
  * @packageDocumentation
  */
+import type { FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { Number as Num, Record } from 'effect'
 
-import type { FileSet } from '../../domain/index.ts'
 import type { FormatKind } from '../../formats/index.ts'
 import type * as PlanResolution from './plan-resolution.ts'
 
@@ -28,7 +28,7 @@ interface Counts {
 
 /** The counts of the records one file set brought. */
 interface FileSetCounts {
-  readonly fileSetId: FileSet.Id<FormatKind>
+  readonly fileSetId: FileSetId.Type<FormatKind>
   readonly counts: Counts
 }
 
@@ -59,7 +59,10 @@ const makeCounts = (
 })
 
 /** The counts of the records the file set of `fileSetId` brought. */
-const makeFileSetCounts = (fileSetId: FileSet.Id<FormatKind>, counts: Counts): FileSetCounts => ({
+const makeFileSetCounts = (
+  fileSetId: FileSetId.Type<FormatKind>,
+  counts: Counts
+): FileSetCounts => ({
   fileSetId,
   counts,
 })

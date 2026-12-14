@@ -17,6 +17,7 @@ import {
   PickedFile,
   Section,
   SectionedList,
+  FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effect'
@@ -478,15 +479,15 @@ describe("decode and import (across a format's files)", () => {
   })
 
   it('should give two batches of same-named files distinct result ids', () => {
-    const one = FormatDecode.makeId(
+    const one = FileSetId.make(
       'test',
       asBatch([oneFile('a.bin', new Uint8Array()), oneFile('b.bin', new Uint8Array())])
     )
-    const swapped = FormatDecode.makeId(
+    const swapped = FileSetId.make(
       'test',
       asBatch([oneFile('b.bin', new Uint8Array()), oneFile('a.bin', new Uint8Array())])
     )
-    const duplicated = FormatDecode.makeId(
+    const duplicated = FileSetId.make(
       'test',
       asBatch([oneFile('a.bin', new Uint8Array()), oneFile('a.bin', new Uint8Array())])
     )

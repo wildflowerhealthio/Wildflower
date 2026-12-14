@@ -6,6 +6,7 @@ import {
   type PickedFile,
   Section,
   SectionedList,
+  FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -21,7 +22,7 @@ import * as FileSetRecord from './file-set-record.ts'
 
 const PICKED_FILE: PickedFile.Type = { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }
 
-const FILE_SET_ID = FileSet.idOf('har', [PICKED_FILE])
+const FILE_SET_ID = FileSetId.make('har', [PICKED_FILE])
 
 const KEY_PREFIX = FileSet.keyPrefixOf([PICKED_FILE])
 
