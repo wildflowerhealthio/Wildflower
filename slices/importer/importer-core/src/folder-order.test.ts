@@ -47,7 +47,7 @@ const TESTING = 'testing'
  */
 const SUB_FOLDER_ORDER: Readonly<Record<string, readonly string[]>> = {
   domain: ['records', 'batch', 'candidates', 'differences', 'plan'],
-  planning: ['read-files', 'plan-batch/find-candidates', 'plan-batch'],
+  planning: ['read-files', 'plan-batch/find-on-server', 'plan-batch'],
   review: ['resolve'],
 }
 
@@ -379,10 +379,10 @@ describe('violationsOf', () => {
     },
     {
       name: 'suggesting a plan, from finding its records’ candidates',
-      file: 'planning/plan-batch/find-candidates/find-candidates.ts',
+      file: 'planning/plan-batch/find-on-server/find-candidates.ts',
       source: "import { suggestPlan } from '../suggest-plan.ts'\n",
       violations: [
-        'planning/plan-batch/find-candidates/find-candidates.ts imports ../suggest-plan.ts: planning/plan-batch/ does not come before planning/plan-batch/find-candidates/',
+        'planning/plan-batch/find-on-server/find-candidates.ts imports ../suggest-plan.ts: planning/plan-batch/ does not come before planning/plan-batch/find-on-server/',
       ],
     },
     {
@@ -532,7 +532,7 @@ describe('violationsOf', () => {
     {
       name: 'finding records’ candidates, from planning a batch',
       file: 'planning/plan-batch/plan-import.ts',
-      source: "import type * as FindCandidates from './find-candidates/find-candidates.ts'\n",
+      source: "import type * as FindCandidates from './find-on-server/find-candidates.ts'\n",
     },
     {
       name: "each of a folder's sub-folders, from its own file",

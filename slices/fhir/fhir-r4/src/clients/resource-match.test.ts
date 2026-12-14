@@ -412,6 +412,56 @@ describe('ResourceMatch.search: batching', () => {
   })
 })
 
+describe('ResourceMatch.searchExactly', () => {
+  it('should give each query the stored resources carrying its identifiers, and search nothing by name', async () => {
+    // Arrange: a stored Ann Brown a name search would find, but no stored
+    // resource carries the identifier asked for
+    const queries = [
+      MatchQuery.fromLogicalReference(logicalReference('Patient', SHOPPERS_1)),
+      queryOf(patientWire({ identifier: [SHOPPERS_2], name: [ANN_BROWN], birthDate: BORN })),
+    ]
+    const server = inMemoryServer([
+      patientWire({ id: 'p-1', identifier: [SHOPPERS_1] }),
+      patientWire({ id: 'p-9', name: [ANN_BROWN], birthDate: BORN }),
+    ])
+
+    // Act
+    const { requests, result } = await runWith(ResourceMatch.searchExactly(queries), server)
+
+    // Assert
+    expect({
+      found: result.map((resources) => resources.map(literalReferenceOf)),
+      urls: requests.map(({ url }) => url),
+    }).toEqual({ found: [['Patient/p-1'], []], urls: ['/Patient/_search'] })
+  })
+
+  it('property: gives each query the exact matches ResourceMatch.search finds for it', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(storedWireArbitrary, { maxLength: 8 }),
+        fc.array(queryArbitrary, { maxLength: 6 }),
+        async (storedWithoutIds, queries) => {
+          const server = inMemoryServer(
+            storedWithoutIds.map((stored, index) => ({ ...stored, id: `s-${index}` }))
+          )
+
+          const exactly = await runWith(ResourceMatch.searchExactly(queries), server)
+          const searched = await runWith(ResourceMatch.search(queries, CERTAIN_ONLY), server)
+
+          expect(exactly.result.map((resources) => resources.map(literalReferenceOf))).toEqual(
+            searched.result.map((searchResult) =>
+              ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult).map(
+                literalReferenceOf
+              )
+            )
+          )
+        }
+      ),
+      { numRuns: RUNS }
+    )
+  })
+})
+
 // Helpers
 
 interface Wire {

@@ -4,7 +4,11 @@ import { type FhirResource, hasId } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import { copiesOf } from '@wildflowerhealthio/importer-core/domain'
 import { importCopiesWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
-import { fileSetsOf, FindCandidates } from '@wildflowerhealthio/importer-core/planning'
+import {
+  fileSetsOf,
+  FindCandidates,
+  FindExternalReferenceTargets,
+} from '@wildflowerhealthio/importer-core/planning'
 import { sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { Array as Arr, Effect, Either, Option, pipe } from 'effect'
@@ -45,7 +49,11 @@ const importHar = (bytes: Uint8Array, fileName: string): Promise<readonly FhirRe
     harImporter.decode([{ id: `0:${fileName}`, fileName, bytes }], null).pipe(
       Effect.flatMap((decoded) => fileSetsOf(harImporter, null, decoded)),
       Effect.flatMap((fileSets) =>
-        importCopiesWithSuggestions(copiesOf({ fileSets }), FindCandidates.nothingFound)
+        importCopiesWithSuggestions(
+          copiesOf({ fileSets }),
+          FindCandidates.nothingFound,
+          FindExternalReferenceTargets.nothingFound
+        )
       )
     )
   ).then(({ resources }) => resources)
