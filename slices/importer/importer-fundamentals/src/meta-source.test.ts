@@ -1,14 +1,8 @@
-import { withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
-import { type FhirResourceWithId, Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { FastCheck as fc, Schema, Option } from 'effect'
+import { FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as MetaSource from './meta-source.ts'
-import * as SectionedList from './sectioned-list.ts'
-
-const fakeResource = (id: string): FhirResourceWithId =>
-  Schema.decodeUnknownSync(withMandatoryId(Patient.Schema))({ resourceType: 'Patient', id })
 
 interface Marker {
   readonly resourceType: 'Basic'
@@ -53,45 +47,6 @@ describe('MetaSource.stamp', () => {
     expect(after.meta?.source).toBe('DocumentReference/d')
     expect(after.meta?.profile).toEqual(['p'])
     expect(after.meta?.versionId).toBe('3')
-  })
-})
-
-describe('MetaSource.stampAdopted', () => {
-  it('property: stamping links every resource in every section and changes nothing else', () => {
-    fc.assert(
-      fc.property(
-        fc.array(
-          fc.record({
-            title: fc.string(),
-            rows: fc.array(
-              fc.record({
-                importerAssignedKey: fc.string(),
-                title: fc.string(),
-                isPlaceholder: fc.constant(false),
-                resource: fc.string().map(fakeResource),
-              })
-            ),
-          })
-        ),
-        fc.string({ minLength: 1 }).map(MetaSource.makeReference),
-        (sections, source) => {
-          const stamped = MetaSource.stampAdopted(
-            { sectionedList: SectionedList.make(sections), notes: [] },
-            source
-          )
-          expect(stamped.sectionedList.sections.map((section) => section.title)).toEqual(
-            sections.map((section) => section.title)
-          )
-          for (const [index, section] of stamped.sectionedList.sections.entries()) {
-            expect(section.rows.map((row) => row.importerAssignedKey)).toEqual(
-              sections[index]?.rows.map((row) => row.importerAssignedKey)
-            )
-            for (const row of section.rows) expect(row.resource.meta?.source).toBe(source)
-          }
-        }
-      ),
-      { numRuns: numRunsFor({ base: 100 }) }
-    )
   })
 })
 

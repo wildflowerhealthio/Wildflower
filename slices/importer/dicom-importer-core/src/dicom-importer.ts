@@ -86,7 +86,7 @@ const sourceFileIdsByIdentity = (
  * source file storing its file; any other resource as it is. The DICOM
  * importer's `linkToSourceFiles`.
  *
- * @param resource - One adopted resource of the study
+ * @param resource - One resource of the study, under its provisional id
  * @param sourceFiles - Each picked file of the study and its source file, its
  *   `masterIdentifier` the file's SOP Instance UID
  * @returns The resource, or a `SourceFileNotFound` for the first instance whose

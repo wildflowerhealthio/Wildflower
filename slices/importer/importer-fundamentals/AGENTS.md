@@ -2,7 +2,7 @@
 
 The **format-agnostic upstream** of the importer slice: the
 contract every file-format binding implements, a file set's records under
-local keys and their placing into file set rows under per-set importer-assigned keys, and the
+local keys and their placing beside their provisional ids, and the
 structural failure record the sinks report against. It is the
 layer a concrete binding (`har-importer-core`, `lifelabs-pdf-importer-core`)
 sits on top of.
@@ -33,14 +33,15 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   applying those to the same `sourceFileFormat`, which is why that value is
   spelled **once** per binding. Two optional hooks sit beside it, both run by
   Place, one each way between a set's source files and its
-  records. **`linkSourceFile(sourceFile, adopted)`** makes a source file name
-  the records read out of it: it runs once per picked file of a set, with that
-  file's source file, as minted, and the set's records, each under its
-  provisional id, and returns
+  records. **`linkSourceFile(sourceFile, fileSetResources)`** makes a source
+  file name the records read out of it: it runs once per picked file of a set,
+  with that file's source file, as minted, and the resource of every record
+  of the set, under its provisional id, in the set's sections
+  (`SectionedList.Type<FhirResourceWithId>`), and returns
   the source file to list and stamp with (its `id` must not change; left out,
   the source file is stored exactly as minted). **`linkToSourceFiles(resource,
   sourceFiles)`** makes a record name the source files it was read from: an
-  effect run over every row of the set once its source files are
+  effect run over every record of the set once its source files are
   linked, with each **`PickedSourceFile`** (`{ pickedFile, sourceFile }`) of
   the set, and returning the record to write (left out, every record is kept
   as it is). A record matches a source file by the source file's
@@ -87,7 +88,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   **`Id<TFormat>`**, the template literal `` `${TFormat}/${string}` `` its
   text is, so what is keyed by it can be typed by its format; **`makeFileId`**
   one pick among them, and **`keyPrefix`** is the namespace every importer-assigned key of
-  one file set carries: Place builds each row's importer-assigned key as the
+  one file set carries: Place builds each copy's importer-assigned key as the
   prefix of the set's first picked file before the record's local key
   (**`importerAssignedKey(prefix, localKey)`**, the one rule for it, which
   `sourceFileKey` uses too), which
@@ -114,24 +115,11 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `localKey` is the decoder's stable name for the record within its set: it
   only has to be unique within the set and stable across a settings
   re-decode, and its one job is to become the record's importer-assigned key, which Place
-  builds from it (`DecodedFileSet.placedRowsOf`). `sourceUrl` is the URL a
+  builds from it (`FormatDecode.importerAssignedKey`, in `importer-core`'s
+  `PlacedResource.fromPlacedRecord`). `sourceUrl` is the URL a
   source served the record at, for a record nothing else names: a FHIR server's `Binary`, at the server's URL for it,
   which a reference or an `Attachment.url` naming it is detached to; `None` for
   every other record.
-- `src/file-set-row.ts` — the **`FileSetRow`** namespace: **`Type`**, one row
-  of a file set once its records have ids,
-  `{ importerAssignedKey, title, isPlaceholder, resource }`: the `importerAssignedKey` its copy is
-  keyed by in the import plan (`PlacedResource`), the `title` the plan shows it
-  under, `isPlaceholder` (the record is a placeholder, built from a reference to a
-  record no file of its set holds; a set's source file is not one), and
-  the record, under its provisional id.
-- `src/adopted-file-set.ts` — the **`AdoptedFileSet`** namespace, type-only:
-  **`Type`**, one file set's records, each under its provisional id, what
-  Place
-  (`importer-core`'s `linkAndStamp`) hands a format's `linkSourceFile`: its
-  **`sectionedList`**, a `SectionedList.Type` of `FileSetRow` (or of any row
-  that is one, such as a `DecodedFileSet.PlacedRow`, the type parameter
-  defaulting to `FileSetRow`), beside its `notes`.
 - `src/file-set-note.ts` — the **`FileSetNote`** namespace: one thing a
   format's decode says about a file set beside its records, as its `text`
   and the job it does for the reviewer, a `Data.TaggedEnum`:
@@ -158,18 +146,16 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   decoder builds one section per report, study or response URL and writes or
   detaches its own records, so a section carries no source base URL or
   system. A set's source files are minted by Place, never
-  decoded. **`writtenReferenceTitle(resourceType, provisionalId, importerAssignedKey)`** is every decoded
-  record's review title, read off its `ProvisionalId`: for a `Derived` one
-  the literal reference Place writes it under, `<Type>/<id>`, or
-  `<Type> (<importerAssignedKey>)` for a `Minted` one, whose id changes on every
-  re-decode; `placedRowsOf` titles each row with it, so no decoder titles
-  its records.
+  decoded.
   **`placedRecordsOf(sectionedList, mintId)`** places a file set's records
   before anything is chosen for them, each a **`PlacedRecord`**
-  `{ record, provisionalId, isPlaceholder }`, an Effect failing with the
-  `ParseError` a placeholder's schema rejects it with. It is the step the
-  import plan reads every set's records through (`importer-core`'s
-  `fileSetsOf`). Placing gives every record its
+  `{ record, provisionalId, isPlaceholder }` (`isPlaceholder`: Place built
+  the record from a reference to a record no file of its set holds), in
+  sections, an Effect failing with the
+  `ParseError` a placeholder's schema rejects it with. It is what this
+  package gives `importer-core`'s Place (`fileSetsOf`), which builds each
+  record's copy from it, the importer-assigned key and the title its own
+  (`PlacedResource.fromPlacedRecord`). Placing gives every record its
   provisional id (`assignProvisionalIds`: `ProvisionalId.make`, none a
   placeholder), a keyed record the id its key derives and a keyless one an
   id `mintId` mints (a random UUID unless a test injects one), in record
@@ -207,15 +193,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   source's own statement of who received the fill. It is how a source that
   knows who a prescription is for, but not who a fill was for, files the
   fill. No reference is resolved: where each lands is the import plan's
-  Resolve. The format decode tests read a decode through it and
-  `placedRowsOf`, each record under its provisional id and its references
-  as decoded.
-  **`placedRowsOf(placed, keyPrefix)`** is each placed record in the same
-  row, a **`PlacedRow`** (the `FileSetRow` beside its `PlacedRecord`), under
-  its provisional id with its references as decoded: no reference is
-  resolved. It is what the import plan's copies are linked and stamped
-  through, since there the reviewer's choices decide where each reference
-  lands.
+  Resolve. The format decode tests read a decode through it, each record
+  detached beside its provisional id, its references as decoded.
 - `src/placeholder.ts` — the **`Placeholder`** namespace: the record a
   reference names when no record of its file set is that record, built from
   what the reference says of it.
@@ -236,8 +215,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   **`localKeyOf(referencingLocalKey, logicalReference)`** is
   `<referencingLocalKey>#placeholder:<Type>|<system>|<value>`, only a key: stable
   across a settings re-decode, and unique within the set since the
-  referencing record's local key is. Nothing reads it back; a row says it is
-  a placeholder by its `isPlaceholder`.
+  referencing record's local key is. Nothing reads it back; a placed record
+  says it is a placeholder by its `isPlaceholder`.
 - `src/provisional-id.ts` — the **`ProvisionalId`** namespace: where one
   resource of a file set is written, decided by Place before anything is
   chosen for any record of its set, as a FHIR server decides each transaction
@@ -324,9 +303,9 @@ Depends on `effect`, `kitchen-sink` (its test helpers alone), `fhir-r4-adoption`
 depends on no importer package), plus `fhir-r4` for the
 `DocumentReference` schema and the `Identifier` a picked file identifies itself
 as, `fhir-r4/resources` for
-`FhirResourceWithId` (`file-set-row.ts` is concrete over
-it, not generic — every format binds it, so there is no `TParsed` left to
-abstract over; a reviewed resource always has the id it is written under), for the `Patient` and `Practitioner` schemas a placeholder decodes through, and for
+`FhirResourceWithId`, the resource a format's hooks read and return under
+its provisional id (concrete, not generic — every format binds it, so there
+is no `TParsed` left to abstract over), for the `Patient` and `Practitioner` schemas a placeholder decodes through, and for
 `ResourceReferences`, its one reference walk,
 `fhir-r4/data-types` for `Meta` (the slot `MetaSource.stamp` writes into),
 `IdentifierAndReference`, and `HumanName`, the parts an
@@ -392,7 +371,7 @@ but `fhir-r4-adoption`.
   file set of the batch together, and a copy's importer-assigned key is what
   a keyless record's `RecordKey` and the reviewer's choices fall back to. Place builds each importer-assigned key as the prefix
   of the set's first picked file (`FormatDecode.keyPrefix`) before the local
-  key (`FormatDecode.importerAssignedKey`, in `DecodedFileSet.placedRowsOf`), which is what makes a
+  key (`FormatDecode.importerAssignedKey`, in `importer-core`'s `PlacedResource.fromPlacedRecord`), which is what makes a
   fixed local key safe. Do not push that obligation down into a
   `decodeFileSet` — one that tries to be unique across its format's file sets
   cannot be, since it is given one set.

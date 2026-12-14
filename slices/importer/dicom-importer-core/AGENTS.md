@@ -167,7 +167,8 @@ carrying the one `ImagingStudy` its files make up.
   fails to decode is one `unreadableFileSets` entry, its files and why,
   leaving the other studies reviewable.
   **`linkToPatientAndStudy`**, the importer's `linkSourceFile`, links each
-  source file to the study's own records:
+  source file to the study's own records, read off the study's resources
+  under their provisional ids in their sections:
   `subject` = the synthesized `Patient`, `context.related` = the study's
   `ImagingStudy`, its `display` the title of the study's section
   (`CT Chest · 2024-03-02`) — `subject` alone cannot separate two studies of one

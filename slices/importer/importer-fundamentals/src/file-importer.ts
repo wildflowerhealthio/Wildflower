@@ -8,10 +8,10 @@ import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-ty
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, type Effect } from 'effect'
 
-import type * as AdoptedFileSet from './adopted-file-set.ts'
 import type * as DecodeFunction from './decode-function.ts'
 import type * as FileSetNote from './file-set-note.ts'
 import type * as PickedFile from './picked-file.ts'
+import type * as SectionedList from './sectioned-list.ts'
 
 /** One picked file of a set, beside the source file Place stores it as. */
 interface PickedSourceFile {
@@ -86,22 +86,26 @@ interface Type<TSettings, TFormat extends string, R = never> {
    * @remarks
    * Place calls it once for each picked file, after it has decoded
    * the file's set and built the file's source-file `DocumentReference`. It is
-   * given that `DocumentReference` and every record of the set, under its
-   * provisional id, and returns the `DocumentReference` to write. DICOM's sets `subject` to the
-   * study's `Patient` and `context.related` to its `ImagingStudy`, so the
-   * stored file sits in the patient's record beside the study it holds.
+   * given that `DocumentReference` and the resource of every record of the
+   * set, under its provisional id, in the set's sections, and returns the
+   * `DocumentReference` to write. DICOM's sets `subject` to the study's
+   * `Patient` and `context.related` to its `ImagingStudy`, so the stored file
+   * sits in the patient's record beside the study it holds.
    *
    * **It must return the `id` it was given.** That id is a hash of the file's
    * bytes and name, which is what makes importing the same file again update
-   * the one server copy instead of adding a second; its file set row and every
-   * record's `meta.source` use whatever id comes back.
+   * the one server copy instead of adding a second; its placed resource and
+   * every record's `meta.source` use whatever id comes back.
    *
    * Left out, the source file is stored as built, with no `subject` and no
    * `related`, which keeps a file that is not about a patient out of
    * `Patient/$everything`.
    */
   readonly linkSourceFile?:
-    | ((sourceFile: PickedFile.SourceFile, adopted: AdoptedFileSet.Type) => PickedFile.SourceFile)
+    | ((
+        sourceFile: PickedFile.SourceFile,
+        fileSetResources: SectionedList.Type<FhirResourceWithId>
+      ) => PickedFile.SourceFile)
     | undefined
   /**
    * Points a record at the source files it was read from, for a format whose

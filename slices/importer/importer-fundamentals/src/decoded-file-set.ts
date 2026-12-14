@@ -12,34 +12,11 @@ import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'ef
 
 import type * as FileSetNote from './file-set-note.ts'
 import type * as FileSetRecord from './file-set-record.ts'
-import type * as FileSetRow from './file-set-row.ts'
-import * as FormatDecode from './format-decode.ts'
 import type * as PickedFile from './picked-file.ts'
 import * as Placeholder from './placeholder.ts'
 import * as ProvisionalId from './provisional-id.ts'
 import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
-
-/**
- * A record's review title, the one title every record of a set is reviewed
- * under, read off its provisional id: for a keyed record, the literal reference Place
- * writes it under, `<Type>/<id>`, its derived id; for a keyless record, whose
- * minted id changes on every re-decode, its type and its importer-assigned key, `<Type>
- * (<importerAssignedKey>)`.
- *
- * @param resourceType - The record's type
- * @param provisionalId - The provisional id of the record
- * @param importerAssignedKey - The record's importer-assigned key
- */
-const writtenReferenceTitle = (
-  resourceType: DetachedResource.Type['resourceType'],
-  provisionalId: ProvisionalId.Type,
-  importerAssignedKey: string
-): string =>
-  ProvisionalId.match(provisionalId, {
-    Derived: (derived) => ProvisionalId.literalReference(resourceType, derived),
-    Minted: () => `${resourceType} (${importerAssignedKey})`,
-  })
 
 /**
  * One picked file of a set, beside what its own content identifies it as.
@@ -450,39 +427,5 @@ const placedRecordsOf = (
     )
   })
 
-/**
- * A placed record in its row (a `FileSetRow`), under its provisional id and with
- * its references as decoded: what a format's hooks are given. Where each
- * reference lands is the import plan's to decide.
- */
-interface PlacedRow extends FileSetRow.Type {
-  readonly placed: PlacedRecord
-}
-
-/**
- * Each placed record of `allPlaced` in its row: keyed by its
- * importer-assigned key (`FormatDecode.importerAssignedKey`), titled by
- * {@link writtenReferenceTitle}, saying whether it is a placeholder, and its
- * record given its provisional id and nothing else: no reference is resolved.
- */
-const placedRowsOf = (
-  allPlaced: SectionedList.Type<PlacedRecord>,
-  keyPrefix: string
-): SectionedList.Type<PlacedRow> =>
-  SectionedList.map(allPlaced, (placed) => {
-    const importerAssignedKey = FormatDecode.importerAssignedKey(keyPrefix, placed.record.localKey)
-    return {
-      importerAssignedKey,
-      title: writtenReferenceTitle(
-        placed.record.resource.resourceType,
-        placed.provisionalId,
-        importerAssignedKey
-      ),
-      isPlaceholder: placed.isPlaceholder,
-      resource: { ...placed.record.resource, id: placed.provisionalId.id },
-      placed,
-    }
-  })
-
-export { placedRecordsOf, placedRowsOf, unidentified, writtenReferenceTitle }
-export type { PickedFileIdentity, PlacedRecord, PlacedRow, Type }
+export { placedRecordsOf, unidentified }
+export type { PickedFileIdentity, PlacedRecord, Type }
