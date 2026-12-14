@@ -1,6 +1,6 @@
 import { DateTime, Option } from 'effect'
 
-import type * as Report from '../../entities/report.ts'
+import type * as Report from '../../models/report.ts'
 import { parsePrintedDateTime } from '../dates.ts'
 import { ucumCodeFor, UCUM_SYSTEM } from '../units.ts'
 

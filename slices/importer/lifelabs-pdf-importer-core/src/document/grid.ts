@@ -1,6 +1,6 @@
-import type * as Group from '../entities/group.ts'
-import type * as Section from '../entities/section.ts'
-import type * as TestTableRow from '../entities/test-table-row.ts'
+import type * as Group from '../models/group.ts'
+import type * as Section from '../models/section.ts'
+import type * as TestTableRow from '../models/test-table-row.ts'
 import * as Column from './column.ts'
 import * as Table from './table.ts'
 
