@@ -55,13 +55,13 @@ const suggestIdentifierMatch = (
     Suggestion.OneIdentifierMatch()
   )
 
-/** Needs a decision: the one look-alike pre-selected, taking only gap-filling fields; several leave it undecided. */
+/** Needs a decision: the one fuzzy match pre-selected, taking only gap-filling fields; several leave it undecided. */
 const suggestNameMatchReferenced = (
   facts: SuggestionFacts,
-  probableLookAlikes: readonly FhirResourceWithId[]
+  probableFuzzyMatches: readonly FhirResourceWithId[]
 ): Suggestion.Type =>
   Suggestion.make(
-    Option.map(onlyElement(probableLookAlikes), (existing) =>
+    Option.map(onlyElement(probableFuzzyMatches), (existing) =>
       RecordChoice.mergeFillingGaps(existing, differencesFor(facts, existing))
     ),
     Suggestion.NameMatchReferenced()
@@ -80,11 +80,11 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  *    identifier, or one found by identifier and another under the id Place derived for it.
  * 2. One server copy: merge into it, taking the fields that fill a gap (none
  *    when no difference fills one).
- * 3. No look-alike that may not need more review: save as new (no match).
+ * 3. No fuzzy match that may not need more review: save as new (no match).
  *    Only `possible` matches count as none.
- * 4. Look-alikes, and another incoming record references it: Needs a
+ * 4. Fuzzy matches, and another incoming record references it: Needs a
  *    decision, the one match pre-selected, undecided when there are several.
- * 5. Look-alikes, and nothing references it: save as new (look-alike not
+ * 5. Fuzzy matches, and nothing references it: save as new (fuzzy match not
  *    referenced).
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
@@ -94,10 +94,12 @@ const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
   }
   const serverCopy = onlyElement(serverCopies)
   if (Option.isSome(serverCopy)) return suggestIdentifierMatch(facts, serverCopy.value)
-  const probableLookAlikes = RecordWithCandidates.probableLookAlikesOf(facts.recordWithCandidates)
-  if (probableLookAlikes.length === 0) return saveAsNew(Suggestion.NoMatch())
+  const probableFuzzyMatches = RecordWithCandidates.probableFuzzyMatchesOf(
+    facts.recordWithCandidates
+  )
+  if (probableFuzzyMatches.length === 0) return saveAsNew(Suggestion.NoMatch())
   return facts.isReferenced
-    ? suggestNameMatchReferenced(facts, probableLookAlikes)
+    ? suggestNameMatchReferenced(facts, probableFuzzyMatches)
     : saveAsNew(Suggestion.NameMatchNotReferenced())
 }
 

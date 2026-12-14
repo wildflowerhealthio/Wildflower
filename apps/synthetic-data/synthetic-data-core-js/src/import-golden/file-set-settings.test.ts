@@ -8,7 +8,7 @@ import {
   importWithSuggestions,
 } from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import {
-  noServer,
+  FindCandidates,
   readFileSetAgain,
   readPickedFiles,
 } from '@wildflowerhealthio/importer-core/planning'
@@ -126,16 +126,23 @@ describe('file sets of one format read under different settings', () => {
       ])
     )
     const fileSets = [studyA, studyBInTokyo, reportA, reportBOther]
-    const { resources } = await run(importCopiesWithSuggestions(copiesOf({ fileSets }), noServer))
+    const { resources } = await run(
+      importCopiesWithSuggestions(copiesOf({ fileSets }), FindCandidates.nothingFound)
+    )
     const [studyBAloneInTokyo] = await run(
       Effect.map(
-        importWithSuggestions(registryWithDefaults(TOKYO, 'ON'), [studyBPick], noServer),
+        importWithSuggestions(
+          registryWithDefaults(TOKYO, 'ON'),
+          [studyBPick],
+          FindCandidates.nothingFound
+        ),
         ({ resources: alone }) => studyStartsOf(alone)
       )
     )
     const [studyAAloneInToronto] = await run(
-      Effect.map(importWithSuggestions(registry, [studyAPick], noServer), ({ resources: alone }) =>
-        studyStartsOf(alone)
+      Effect.map(
+        importWithSuggestions(registry, [studyAPick], FindCandidates.nothingFound),
+        ({ resources: alone }) => studyStartsOf(alone)
       )
     )
 

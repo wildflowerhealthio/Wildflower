@@ -10,12 +10,11 @@ import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, Match, Option } from 'effect'
 
 import {
-  type ExternalReferenceCandidates,
+  type ExternalReferenceExactMatches,
   type ImportPlan,
   PlanEntry,
   IncomingRecord,
   type RecordKey,
-  RecordWithCandidates,
 } from '../../domain/index.ts'
 import type * as RecordKeyIndex from './record-key-index.ts'
 import * as ReferenceTable from './reference-table.ts'
@@ -92,20 +91,21 @@ const targetOf = (
 
 /**
  * The link of each external reference, by `LogicalReference.key`: the
- * literal of the one server copy of the record it names, its one candidate
- * found by identifier (`RecordWithCandidates.resourceFoundByIdentifier`);
- * absent when there are several or none.
+ * literal of the one server copy of the record it names, the one resource
+ * found exactly for it by identifier; absent when there are several or none.
  */
 const externalLinksOf = (
-  externalReferenceCandidates: ExternalReferenceCandidates.Type
+  externalReferenceExactMatches: ExternalReferenceExactMatches.Type
 ): HashMap.HashMap<LogicalReference.Key, string> =>
   HashMap.fromIterable(
-    Arr.filterMap(externalReferenceCandidates, ([externalReference, candidates]) =>
-      Option.map(
-        onlyElement(RecordWithCandidates.resourceFoundByIdentifier(candidates)),
-        (serverCopy) =>
-          [LogicalReference.key(externalReference), literalReferenceOf(serverCopy)] as const
-      )
+    Arr.filterMap(
+      externalReferenceExactMatches,
+      ([externalReference, resourcesFoundExactlyByIdentifier]) =>
+        Option.map(
+          onlyElement(resourcesFoundExactlyByIdentifier),
+          (serverCopy) =>
+            [LogicalReference.key(externalReference), literalReferenceOf(serverCopy)] as const
+        )
     )
   )
 
@@ -130,7 +130,7 @@ const externalLinksOf = (
  *   holds, for a record a source served (a `Binary`); a record not added
  *   keeps the source's URL.
  *
- * An external reference (the plan's external reference candidates) lands
+ * An external reference (the plan's external reference exact matches) lands
  * on the one server record found for it by identifier.
  */
 const landReferences = (
@@ -145,7 +145,7 @@ const landReferences = (
       Option.map(targetOf(now, ids, entry), (target) => [entry.record.key, target] as const)
     )
   ),
-  externalLinks: externalLinksOf(plan.externalReferenceCandidates),
+  externalLinks: externalLinksOf(plan.externalReferenceExactMatches),
 })
 
 export { landReferences }

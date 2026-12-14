@@ -35,11 +35,8 @@ import {
 import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
 import * as CandidateAnswers from './find-candidates/candidate-answers.ts'
 import type * as CandidateQueries from './find-candidates/candidate-queries.ts'
-import {
-  findCandidatesOnServer,
-  type FindCandidates,
-  noServer,
-} from './find-candidates/find-candidates.ts'
+import * as ExternalReferenceLookups from './find-candidates/external-reference-lookups.ts'
+import * as FindCandidates from './find-candidates/find-candidates.ts'
 import { planImport } from './plan-import.ts'
 
 /**
@@ -164,7 +161,7 @@ describe('planImport', () => {
     const storedTyra = stored({ ...tyraWire, identifier: [], id: derivedId('Patient', 'tyra') })
 
     // Act
-    const { result } = await runAgainst(planImport(copies, findCandidatesOnServer), [
+    const { result } = await runAgainst(planImport(copies, FindCandidates.findCandidatesOnServer), [
       storedSourceFile,
       storedTyra,
     ])
@@ -196,7 +193,9 @@ describe('planImport', () => {
     const storedTyra = stored({ ...tyraWire, identifier: [], id: derivedId('Patient', 'tyra') })
 
     // Act
-    const { result } = await runAgainst(planImport(copies, findCandidatesOnServer), [storedTyra])
+    const { result } = await runAgainst(planImport(copies, FindCandidates.findCandidatesOnServer), [
+      storedTyra,
+    ])
 
     // Assert
     expect(
@@ -216,7 +215,10 @@ describe('planImport', () => {
     )
 
     // Act
-    const { result } = await runAgainst(planImport(copies, findCandidatesOnServer), [])
+    const { result } = await runAgainst(
+      planImport(copies, FindCandidates.findCandidatesOnServer),
+      []
+    )
 
     // Assert
     expect(
@@ -240,7 +242,10 @@ describe('planImport', () => {
     const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, ehrAndLabFile()))
 
     // Act
-    const { result } = await runAgainst(planImport(copies, findCandidatesOnServer), [])
+    const { result } = await runAgainst(
+      planImport(copies, FindCandidates.findCandidatesOnServer),
+      []
+    )
 
     // Assert
     const records = result.entries.map(({ record }) => record)
@@ -266,11 +271,14 @@ describe('planImport', () => {
     ])
     const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, decoded))
     const { resources: written } = await Effect.runPromise(
-      importCopiesWithSuggestions(copies, noServer)
+      importCopiesWithSuggestions(copies, FindCandidates.nothingFound)
     )
 
     // Act
-    const { result } = await runAgainst(planImport(copies, findCandidatesOnServer), written)
+    const { result } = await runAgainst(
+      planImport(copies, FindCandidates.findCandidatesOnServer),
+      written
+    )
 
     // Assert
     expect({
@@ -298,7 +306,10 @@ describe('planImport', () => {
     )
 
     // Act
-    const { result, requests } = await runAgainst(planImport(copies, noServer), [])
+    const { result, requests } = await runAgainst(
+      planImport(copies, FindCandidates.nothingFound),
+      []
+    )
 
     // Assert
     expect({
@@ -309,30 +320,30 @@ describe('planImport', () => {
 
   it.each<{
     readonly miscounted: string
-    readonly answersOf: (queries: CandidateQueries.Type) => CandidateAnswers.Type
+    readonly answersOf: (
+      candidateQueries: CandidateQueries.Type,
+      externalReferenceQueries: readonly ExternalReferenceLookups.Query[]
+    ) => FindCandidates.Answers
     readonly defect: string
   }>([
     {
       miscounted: 'one answer too few to its record queries',
-      answersOf: (queries) => {
-        const nothingFound = CandidateAnswers.nothingFound(queries)
-        return CandidateAnswers.make({
-          ...nothingFound,
-          records: nothingFound.records.slice(0, -1),
-        })
-      },
+      answersOf: (candidateQueries, externalReferenceQueries) => ({
+        candidateAnswers: CandidateAnswers.nothingFound(candidateQueries).slice(0, -1),
+        externalReferenceAnswers: ExternalReferenceLookups.nothingFound(externalReferenceQueries),
+      }),
       defect:
         'Find candidates gave the wrong number of answers to the record queries: 4 asked, 3 answered',
     },
     {
       miscounted: 'one answer too many to its external reference queries',
-      answersOf: (queries) => {
-        const nothingFound = CandidateAnswers.nothingFound(queries)
-        return CandidateAnswers.make({
-          ...nothingFound,
-          externalReferences: [...nothingFound.externalReferences, []],
-        })
-      },
+      answersOf: (candidateQueries, externalReferenceQueries) => ({
+        candidateAnswers: CandidateAnswers.nothingFound(candidateQueries),
+        externalReferenceAnswers: [
+          ...ExternalReferenceLookups.nothingFound(externalReferenceQueries),
+          [],
+        ],
+      }),
       defect:
         'Find candidates gave the wrong number of answers to the external reference queries: 0 asked, 1 answered',
     },
@@ -347,8 +358,10 @@ describe('planImport', () => {
         ])
       )
     )
-    const miscounting: FindCandidates<never, never> = (queries) =>
-      Effect.succeed(answersOf(queries))
+    const miscounting: FindCandidates.Type<never, never> = (
+      candidateQueries,
+      externalReferenceQueries
+    ) => Effect.succeed(answersOf(candidateQueries, externalReferenceQueries))
 
     // Act
     const exit = await Effect.runPromiseExit(planImport(copies, miscounting))
