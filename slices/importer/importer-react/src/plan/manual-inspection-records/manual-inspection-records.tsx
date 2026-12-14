@@ -1,4 +1,4 @@
-import { RecordKeyed, PlanEntry } from '@wildflowerhealthio/importer-core/domain'
+import { RecordDecision, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf, type Review } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
@@ -23,8 +23,8 @@ interface ManualInspectionRecordsProps {
  * The records that need a decision, one card each in plan order, under the
  * heading and why they are asked about; nothing when no record needs one.
  * Each card is given what the review says of its record (`recordReviewOf`).
- * A record stays listed once it is decided: `PlanEntry.needsDecision` reads
- * its suggestion.
+ * A record stays listed once it is decided:
+ * `RecordDecision.isAskedOfReviewer` reads its suggestion.
  * The list holds which of its records the existing-record picker is open
  * for, and shows the picker after its cards (`useExistingRecordPicking`),
  * which it asks before it shows nothing, so a record that stops needing a
@@ -32,7 +32,7 @@ interface ManualInspectionRecordsProps {
  */
 const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.Element | null => {
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const entriesNeedingDecision = review.plan.entries.filter(PlanEntry.needsDecision)
+  const entriesNeedingDecision = review.plan.entries.filter(RecordDecision.isAskedOfReviewer)
   const { openExistingRecordPicker, existingRecordPicker } = useExistingRecordPicking(
     headingRef,
     review.readAt,
@@ -50,7 +50,7 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
         <p className={styles['manual-inspection-records__line']}>{NEEDS_A_DECISION_LINE}</p>
       </div>
       {review.resolution.map((resolved, index) =>
-        PlanEntry.needsDecision(resolved.entry) ? (
+        RecordDecision.isAskedOfReviewer(resolved) ? (
           <ManualInspectionRecordCard
             key={recordKeyText(RecordKeyed.keyOf(resolved))}
             recordReview={recordReviewOf(review, resolved)}

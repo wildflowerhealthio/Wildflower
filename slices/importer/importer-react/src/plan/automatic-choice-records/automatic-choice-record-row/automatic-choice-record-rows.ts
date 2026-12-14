@@ -6,7 +6,7 @@
  */
 import {
   type BatchAsRead,
-  PlanEntry,
+  RecordDecision,
   RecordKeyed,
   IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -71,8 +71,8 @@ interface RowPossibleMerge {
 /** Why the record a row shows was suggested what it was: its entry's suggestion's reason. */
 const reasonOf = (row: Pick<Row, 'entry'>): ReasonTag.DecidedReason => row.entry.suggestion.reason
 
-/** Whether the reviewer chose something other than the row's suggestion (`PlanEntry.isChanged`). */
-const isChanged = (row: Pick<Row, 'entry'>): boolean => PlanEntry.isChanged(row.entry)
+/** Whether the reviewer chose something other than the row's suggestion (`RecordDecision.isChanged`). */
+const isChanged = (row: Pick<Row, 'entry'>): boolean => RecordDecision.isChanged(row.entry)
 
 /** Whether the reviewer edited the record a row shows (`PlanEntry.edit`). */
 const isEdited = (row: Pick<Row, 'entry'>): boolean => Option.isSome(row.entry.edit)

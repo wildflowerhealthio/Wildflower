@@ -22,7 +22,7 @@ describe('Suggestion.make', () => {
   })
 })
 
-describe('Suggestion.needsDecision', () => {
+describe('Suggestion.isAskedOfReviewer', () => {
   it('should list a record under Needs a decision when a fuzzy match is referenced or several server records are it', () => {
     // Arrange
     const reasons: readonly Suggestion.Reason[] = [
@@ -34,7 +34,10 @@ describe('Suggestion.needsDecision', () => {
     ]
 
     // Act
-    const needsDecision = reasons.map((reason) => [reason._tag, Suggestion.needsDecision(reason)])
+    const needsDecision = reasons.map((reason) => [
+      reason._tag,
+      Suggestion.isAskedOfReviewer(reason),
+    ])
 
     // Assert
     expect(needsDecision).toEqual([

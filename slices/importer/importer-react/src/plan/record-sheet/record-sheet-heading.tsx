@@ -1,4 +1,4 @@
-import { PlanEntry } from '@wildflowerhealthio/importer-core/domain'
+import { type PlanEntry, RecordDecision } from '@wildflowerhealthio/importer-core/domain'
 import { Chip } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import type { JSX, Ref } from 'react'
@@ -34,7 +34,7 @@ const RecordSheetHeading = ({
       <h3 ref={ref} tabIndex={-1} className={styles['record-sheet-heading__title']}>
         {title}
       </h3>
-      {PlanEntry.isChanged(entry) ? <Chip>{CHANGED_CHIP}</Chip> : null}
+      {RecordDecision.isChanged(entry) ? <Chip>{CHANGED_CHIP}</Chip> : null}
       {Option.isSome(entry.edit) ? <Chip>{EDITED_CHIP}</Chip> : null}
     </div>
     <span className={styles['record-sheet-heading__file']}>{fileTitle}</span>
