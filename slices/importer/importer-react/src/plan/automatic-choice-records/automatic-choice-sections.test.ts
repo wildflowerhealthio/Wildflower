@@ -109,7 +109,7 @@ const recordOf = (
     PlacedResource.fromParts({
       fileSetId: fileSetIdOf('har', [{ id: `0:${file}`, fileName: file, bytes: new Uint8Array() }]),
       importerAssignedKey: provisionalId,
-      title: `${resource.resourceType}/${provisionalId}`,
+      designation: `${resource.resourceType}/${provisionalId}`,
       isPlaceholder: isPlaceholderCopy,
       resource,
       sourceUrl: Option.none(),
@@ -441,7 +441,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
     const copy = PlacedResource.fromParts({
       fileSetId: fileSetIdOf(format, [file]),
       importerAssignedKey: `${file.id}/observation`,
-      title: `Observation of ${file.fileName}`,
+      designation: `Observation of ${file.fileName}`,
       isPlaceholder: false,
       resource: {
         ...Schema.decodeUnknownSync(FhirResourceSchema)({
