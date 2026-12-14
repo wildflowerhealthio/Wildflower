@@ -16,7 +16,8 @@ import * as IncomingResource from '../records/incoming-resource.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import * as RecordChoice from './record-choice.ts'
-import * as Suggestion from './suggestion.ts'
+import * as RecordDecision from './record-decision.ts'
+import type * as Suggestion from './suggestion.ts'
 
 /**
  * The plan's entry for one incoming record: the record with candidates, its
@@ -30,8 +31,10 @@ import * as Suggestion from './suggestion.ts'
  * choice, over the suggestion's. `edit` is the reviewer's edit of the
  * record's resource, which replaces that resource as it stands.
  *
- * A class, so that it is keyed (`RecordKeyed.Type`). An object spread of one is
- * no entry, so each `with…` below goes through {@link withReviewerChanges}.
+ * A class, so that it is keyed (`RecordKeyed.Type`), holds an incoming
+ * resource (`IncomingResource.Type`) and holds its record's decision
+ * (`RecordDecision.Type`). An object spread of one is no entry, so each
+ * `with…` below goes through {@link withReviewerChanges}.
  */
 class PlanEntry
   extends Data.Class<
@@ -41,7 +44,7 @@ class PlanEntry
       readonly edit: Option.Option<FhirResource>
     }
   >
-  implements RecordKeyed.Type, IncomingResource.Type
+  implements RecordKeyed.Type, IncomingResource.Type, RecordDecision.Type
 {
   /** The key of the entry's record. */
   [RecordKeyed.symbol](): RecordKey.Type {
@@ -51,6 +54,11 @@ class PlanEntry
   /** The incoming resource of the entry's record: never the reviewer's edit ({@link reviewedResourceOf}). */
   [IncomingResource.symbol](): DetachedResource.Type {
     return IncomingResource.resourceOf(this.record)
+  }
+
+  /** The decision for the entry's record: its own `suggestion` and `chosen`. */
+  [RecordDecision.symbol](): RecordDecision.Decision {
+    return { suggestion: this.suggestion, chosen: this.chosen }
   }
 }
 
@@ -89,15 +97,16 @@ const withReviewerChanges = (entry: Type, changes: Partial<Pick<Type, 'chosen' |
   })
 
 /**
- * Whether an edit made under `before`'s effective choice still stands under
+ * Whether an edit made under `before`'s effective choice
+ * (`RecordDecision.effectiveChoiceOf`) still stands under
  * `after`'s, one entry under two choices: it does when both merge into the
  * same existing record (`sameStoredResource`), whatever fields each takes,
  * or neither merges.
  */
 const keepsEdit = (before: Type, after: Type): boolean =>
   Option.getEquivalence(sameStoredResource)(
-    Option.flatMap(effectiveChoice(before), RecordChoice.existingIfMerge),
-    Option.flatMap(effectiveChoice(after), RecordChoice.existingIfMerge)
+    Option.flatMap(RecordDecision.effectiveChoiceOf(before), RecordChoice.existingIfMerge),
+    Option.flatMap(RecordDecision.effectiveChoiceOf(after), RecordChoice.existingIfMerge)
   )
 
 /**
@@ -143,15 +152,11 @@ const reviewedResourceOf = (entry: Type): FhirResource =>
 const reviewedResourceIfChosen = (entry: Type, choice: RecordChoice.Type): FhirResource =>
   reviewedResourceOf(withChoice(entry, choice))
 
-/** The choice the import makes for `entry`: the reviewer's, else the suggestion's. */
-const effectiveChoice = (entry: Type): Option.Option<RecordChoice.Type> =>
-  Option.orElse(entry.chosen, () => entry.suggestion.choice)
-
 /**
  * The id `entry`'s record is written under or links to, by its effective
- * choice: the existing record's for merge into existing, its
- * `idIfSavedAsNew` for save as new. `None` for don't add, and for no
- * choice.
+ * choice (`RecordDecision.effectiveChoiceOf`): the existing record's for
+ * merge into existing, its `idIfSavedAsNew` for save as new. `None` for
+ * don't add, and for no choice.
  *
  * @remarks
  * Read off the entry alone, so every record's id is known before any
@@ -160,7 +165,7 @@ const effectiveChoice = (entry: Type): Option.Option<RecordChoice.Type> =>
  */
 const idIfAdded = (entry: Type): Option.Option<string> =>
   Option.flatMap(
-    effectiveChoice(entry),
+    RecordDecision.effectiveChoiceOf(entry),
     RecordChoice.match({
       MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
       SaveAsNewRecord: () => Option.some(entry.idIfSavedAsNew),
@@ -210,27 +215,11 @@ const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
     (left, right) => sameStoredResource(left.resource, right.resource)
   )
 
-/** Whether `entry` is listed under Needs a decision, by its suggestion's reason. */
-const needsDecision = (entry: Type): boolean => Suggestion.needsDecision(entry.suggestion.reason)
-
-/** Whether the reviewer chose something other than the suggestion's choice. */
-const isChanged = (entry: Type): boolean =>
-  Option.exists(
-    entry.chosen,
-    (chosen) =>
-      !Option.exists(entry.suggestion.choice, (suggested) =>
-        RecordChoice.equivalence(suggested, chosen)
-      )
-  )
-
 export {
-  effectiveChoice,
   existingRecordsOf,
   idIfAdded,
-  isChanged,
   keepsEdit,
   make,
-  needsDecision,
   reviewedResourceIfChosen,
   reviewedResourceOf,
   withChoice,

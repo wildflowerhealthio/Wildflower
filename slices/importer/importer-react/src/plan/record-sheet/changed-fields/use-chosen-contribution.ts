@@ -13,6 +13,7 @@ import {
   fieldsRemovedBy,
   PlanEntry,
   type RecordChoice,
+  RecordDecision,
   RecordKeyed,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
@@ -199,7 +200,7 @@ const chosenContributionOf = (
 ): Option.Option<ChosenContribution> => {
   const { entry } = resolved
   const possibleMerges = possibleMergesOfRecord(review.possibleMerges, RecordKeyed.keyOf(entry))
-  const choice = PlanEntry.effectiveChoice(entry)
+  const choice = RecordDecision.effectiveChoiceOf(entry)
   return Option.match(entry.edit, {
     onNone: () =>
       Option.map(
