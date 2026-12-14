@@ -17,11 +17,7 @@ import {
   type PlacedResource,
   type PlannedBatch,
 } from '@wildflowerhealthio/importer-core/domain'
-import {
-  groupPlacedResources,
-  RecordsWithCandidates,
-  suggestPlan,
-} from '@wildflowerhealthio/importer-core/planning'
+import { groupPlacedResources, suggestPlan } from '@wildflowerhealthio/importer-core/planning'
 import { Array as Arr, Option, Schema } from 'effect'
 
 import { fileSetIdOf, READ_AT, readUnderDefaultSettings } from './plan.test-helpers.ts'
@@ -257,12 +253,10 @@ const generatedBatchOf = (
     })
   )
   const plan = suggestPlan(
-    RecordsWithCandidates.make({
-      records: recordsWithCandidates,
-      externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
-        recordReferences.external.map((externalReference) => [externalReference, []])
-      ),
-    }),
+    recordsWithCandidates,
+    ExternalReferenceExactMatches.fromEntries(
+      recordReferences.external.map((externalReference) => [externalReference, []])
+    ),
     recordReferences
   )
   return {

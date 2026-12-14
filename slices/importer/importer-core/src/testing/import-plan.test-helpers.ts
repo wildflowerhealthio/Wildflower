@@ -23,7 +23,8 @@ import * as PlanEntry from '../domain/plan/plan-entry.ts'
 import * as RecordChoice from '../domain/plan/record-choice.ts'
 import * as Suggestion from '../domain/plan/suggestion.ts'
 import * as PlacedResource from '../domain/records/placed-resource.ts'
-import { groupPlacedResources, RecordsWithCandidates } from '../planning/index.ts'
+import type { RecordsWithCandidates } from '../planning/index.ts'
+import { groupPlacedResources } from '../planning/index.ts'
 
 /**
  * Builders for the import plan's tests, entities and operations alike:
@@ -135,42 +136,45 @@ const countingMinter = (): (() => string) => {
   }
 }
 
-/** What Find candidates gives for an import's records and external references, read without a server. */
-type CandidatesBy = (
-  records: readonly IncomingRecord.Type[],
+/** What Find candidates gives for an import's records, read without a server. */
+type CandidatesBy = (records: readonly IncomingRecord.Type[]) => RecordsWithCandidates.Type
+
+/** What Find external reference targets gives for an import's external references, read without a server. */
+type ExternalReferenceTargetsBy = (
   externalReferences: readonly LogicalReference.Type[]
-) => RecordsWithCandidates.Type
+) => ExternalReferenceExactMatches.Type
+
+/** Find external reference targets with nothing found for any external reference. */
+const noExternalReferenceTargets: ExternalReferenceTargetsBy = (externalReferences) =>
+  ExternalReferenceExactMatches.fromEntries(
+    externalReferences.map((externalReference) => [externalReference, []])
+  )
 
 /**
  * Find candidates on a server holding `candidatesByKey`: each record under one of
  * their keys with its candidates and nothing under its derived id, every other
- * record and every external reference nothing found.
+ * record nothing found.
  */
 const serverHolding =
   (
     searchResultsByKey: readonly (readonly [RecordKey.Type, ResourceMatch.SearchResult])[]
   ): CandidatesBy =>
-  (records, externalReferences) => {
+  (records) => {
     const mintId = countingMinter()
-    return RecordsWithCandidates.make({
-      records: records.map((record) =>
-        RecordWithCandidates.make(mintId, {
-          record,
-          searchResult: Arr.findFirst(searchResultsByKey, ([key]) =>
-            Equal.equals(key, record.key)
-          ).pipe(
-            Option.match({
-              onNone: () => ResourceMatch.NothingFound(),
-              onSome: ([, searchResult]) => searchResult,
-            })
-          ),
-          serverRecordUnderDerivedId: Option.none(),
-        })
-      ),
-      externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
-        externalReferences.map((externalReference) => [externalReference, []])
-      ),
-    })
+    return records.map((record) =>
+      RecordWithCandidates.make(mintId, {
+        record,
+        searchResult: Arr.findFirst(searchResultsByKey, ([key]) =>
+          Equal.equals(key, record.key)
+        ).pipe(
+          Option.match({
+            onNone: () => ResourceMatch.NothingFound(),
+            onSome: ([, searchResult]) => searchResult,
+          })
+        ),
+        serverRecordUnderDerivedId: Option.none(),
+      })
+    )
   }
 
 /** Tyra's Patient from `a.har`, as the sample import's first file holds her. */
@@ -214,7 +218,7 @@ const entryOf = (
   copies: readonly PlacedResource.Type[],
   suggestion: Suggestion.Type
 ): PlanEntry.Type => {
-  const [recordWithCandidates] = sampleServer()(groupPlacedResources(copies).records, []).records
+  const [recordWithCandidates] = sampleServer()(groupPlacedResources(copies).records)
   if (recordWithCandidates === undefined) throw new Error('An entry needs a copy')
   return PlanEntry.make(recordWithCandidates, suggestion)
 }
@@ -375,6 +379,7 @@ export {
   fuzzyMatches,
   keyByImporterAssignedKey,
   NAMES,
+  noExternalReferenceTargets,
   OTHER_SOURCE,
   prescription,
   prescriptionWire,
@@ -393,4 +398,4 @@ export {
   tyraRecord,
   tyraWire,
 }
-export type { CandidatesBy }
+export type { CandidatesBy, ExternalReferenceTargetsBy }

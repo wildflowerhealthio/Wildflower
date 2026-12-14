@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   ExternalReferenceExactMatches,
-  RecordWithCandidates,
   type ImportPlan,
   RecordChoice,
   PlacedResource,
@@ -280,13 +279,10 @@ describe('landReferences, a logical reference naming no record of the import', (
       0,
       count
     )
-    const plan = planWith([prescription], [], (records) =>
-      RecordsWithCandidates.make({
-        records: records.map(RecordWithCandidates.nothingFound),
-        externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries([
-          [tyraReference, resourcesFoundExactlyByIdentifier],
-        ]),
-      })
+    const plan = planWith([prescription], [], RecordsWithCandidates.nothingFound, () =>
+      ExternalReferenceExactMatches.fromEntries([
+        [tyraReference, resourcesFoundExactlyByIdentifier],
+      ])
     )
 
     // Act

@@ -1,6 +1,6 @@
 # Pipeline Explanation
 
-The importer turns files a person picked into FHIR records on the server. An import does that in eight pipeline steps: **Batch**, **Decode**, **Place**, **Group**, **Find candidates**, **Suggest**, **Resolve** and **Write**. The steps run inside three machines: the Planning machine, the Review machine and the Writing machine. The import itself is a fourth machine, their parent.
+The importer turns files a person picked into FHIR records on the server. An import does that in eight pipeline steps: **Batch**, **Decode**, **Place**, **Group**, **Find on server**, **Suggest**, **Resolve** and **Write**. The steps run inside three machines: the Planning machine, the Review machine and the Writing machine. The import itself is a fourth machine, their parent.
 
 This page draws how those pieces fit. It names each value the steps hand each other, and says which machine runs each step and which folder holds it. The [importer-core AGENTS.md](../importer-core/AGENTS.md) is the reference for each file and export.
 
@@ -85,7 +85,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - A **placeholder** is a record only a reference names. Place adds it to the file set from what the reference says of it. A **decoded record** is one a file brought.
 - A **record key** is what makes two copies one record (`RecordKey`). Copies with the same type and key identifier are one record. Copies with no key identifier, served at the same source URL, are one record. Any other copy is a record of its own, keyed by its importer-assigned key.
 - An **incoming record** is what the import says of one record, however many file sets brought it (`IncomingRecord`).
-- The **record references** say which records of the import name which (`RecordReferences`): each record's referrers, each identifier that names one record of the import, and the external references. An **external reference** is a reference by an identifier no record of the import carries. Find candidates asks the server about it.
+- The **record references** say which records of the import name which (`RecordReferences`): each record's referrers, each identifier that names one record of the import, and the external references. An **external reference** is a reference by an identifier no record of the import carries. Find external reference targets asks the server about it.
 - **Plan order** is the order of the placed resources: format by format in registry order, file set by file set, each set's source files before its records. Records are in the order of their first copies. **Merge order** is the decoded records, then the placeholders, each group in plan order (`IncomingRecord.mergeOrder`).
 - A search's **result** is what it found for a record: **exact matches**, server records carrying one of its identifiers (one is certain, each of several probable); **fuzzy matches**, server records its name and birth date resemble, graded certain, probable or possible; or nothing. Never both kinds: a record is searched by name only when nothing was found by identifier (`ResourceMatch.SearchResult`).
 - A **record with candidates** is an incoming record beside what the server holds of it (`RecordWithCandidates`): its search result, the server record under its derived provisional id, and its `idIfSavedAsNew`.
@@ -115,7 +115,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 
 ## Planning
 
-The Planning machine turns picks into a planned batch. It waits twice, so it has two states. In `ReadingFiles` it waits on the files: Batch, Decode and Place. In `PlanningBatch` it waits on the server's searches: Group, Find candidates and Suggest.
+The Planning machine turns picks into a planned batch. It waits twice, so it has two states. In `ReadingFiles` it waits on the files: Batch, Decode and Place. In `PlanningBatch` it waits on the server's searches: Group, Find on server and Suggest.
 
 ```mermaid
 flowchart TB
@@ -134,9 +134,12 @@ flowchart TB
         direction TB
         group("<b>Group</b>")
         findCandidates("<b>Find candidates</b>")
+        findTargets("<b>Find external reference targets</b>")
         suggest("<b>Suggest</b>")
-        group -- "incoming records,<br/>record references" --> findCandidates
+        group -- "incoming records" --> findCandidates
+        group -- "external references" --> findTargets
         findCandidates -- "records with candidates" --> suggest
+        findTargets -- "external reference exact matches" --> suggest
     end
     server{{"the server"}}
     planned["<b>the planned batch</b><br/>the batch as read, and the import plan:<br/>one plan entry per incoming record,<br/>each with its suggestion"]
@@ -147,20 +150,22 @@ flowchart TB
     batchAsRead -- "PlanBatch" --> group
     findCandidates -- "searches and reads" --> server
     server -- "candidates, and the server records<br/>under derived provisional ids" --> findCandidates
+    findTargets -- "identifier searches" --> server
+    server -- "the resources each target's<br/>identifier names" --> findTargets
     suggest -- "BatchWasPlanned" --> planned
 ```
 
 Each state waits on one side effect:
 
-| State           | Side effect      | Runs                               | Answered with        | Or, when it fails     |
-| --------------- | ---------------- | ---------------------------------- | -------------------- | --------------------- |
-| `ReadingFiles`  | `ReadFiles`      | Batch, Decode and Place            | `FilesWereRead`      | `ReadingFilesFailed`  |
-| `ReadingFiles`  | `ReadFilesAgain` | Decode and Place                   | `FilesWereReadAgain` | `ReadingFilesFailed`  |
-| `PlanningBatch` | `PlanBatch`      | Group, Find candidates and Suggest | `BatchWasPlanned`    | `PlanningBatchFailed` |
+| State           | Side effect      | Runs                              | Answered with        | Or, when it fails     |
+| --------------- | ---------------- | --------------------------------- | -------------------- | --------------------- |
+| `ReadingFiles`  | `ReadFiles`      | Batch, Decode and Place           | `FilesWereRead`      | `ReadingFilesFailed`  |
+| `ReadingFiles`  | `ReadFilesAgain` | Decode and Place                  | `FilesWereReadAgain` | `ReadingFilesFailed`  |
+| `PlanningBatch` | `PlanBatch`      | Group, Find on server and Suggest | `BatchWasPlanned`    | `PlanningBatchFailed` |
 
 When the files are read, the machine continues with `PlanBatch` on the batch as read. When the batch is planned, the machine hands on the planned batch. On a failed answer the machine fails with the side effect that failed. A handler never fails itself: it logs what went wrong and answers with the failed answer (`PlanningMachine.failedAnswerTo`).
 
-The handlers run with an environment: the formats to read with, and how candidates are found (`PlanningMachine.Environment`).
+The handlers run with an environment: the formats to read with, and the two finders (`PlanningMachine.Environment`).
 
 A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and places again only the file sets whose requested settings are not those they were read under, each through its format's decode on its own picks (`readFileSetAgain`): a decode groups the picks it is given, so given one file set's picks it gives that file set back. It keeps every other file set as it was, and the instant the files were first read. Then it plans the whole batch.
 
@@ -192,20 +197,31 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 - **Folder**: `planning/plan-batch/`, `groupPlacedResources`, with `locateReferences`.
 - **Rule**: placed resources under one record key are one record. Group is the only place a record is made, and nothing after it sees which copies a record was made of. What a record says is what its last decoded copy says, with the identifiers of its other decoded copies added. When every copy is a placeholder, it is the last one.
 
-### Find candidates
+### Find on server
 
-- **Takes**: the incoming records, and the external references.
-- **Gives**: the records with candidates: one record with candidates per incoming record, and the exact matches of each external reference (`RecordsWithCandidates`, `ExternalReferenceExactMatches`). An external reference carries no resource to grade, so its target is only ever found exactly. A failed search or read fails the Planning machine: it is never read as "no match".
-- **Folder**: `planning/plan-batch/find-candidates/`. `buildCandidateQueries` builds the records' queries: a search for each record and a read of each derived provisional id. `ExternalReferenceLookups.queryOf` builds each external reference's: the search for its target. A `FindCandidates.Type` is any function from the two lists of queries to their answers (`FindCandidates.Answers`: the `CandidateAnswers` and each external reference's exact matches), one answer per query, in the queries' order. `FindCandidates.findCandidatesOnServer` is the one that asks the server. `FindCandidates.nothingFound` is Find candidates with no server: nothing is found for any query. `attributeAnswers` gives each answer to the record or the external reference whose query it answers.
+Two independent finders, one for the records and one for the references that point outside the import. Each has the same shape: build its queries, have its `Type` answer them (`…OnServer` asks the server, `nothingFound` is an import with no server: nothing is found for any query), and assign each answer to the one whose query it answers, by position. They share no query, answer or request, and `planImport` runs them at once. A failed search or read fails the Planning machine: it is never read as "no match". A finder that gives more or fewer answers than it was asked queries is a defect, not a failure: its assigning dies naming the finder and the two counts.
+
+- **Folder**: `planning/plan-batch/find-on-server/`.
+
+#### Find candidates
+
+- **Takes**: the incoming records.
+- **Gives**: the records with candidates: one record with candidates per incoming record (`RecordsWithCandidates`).
+- **Parts**: `buildCandidateQueries` builds the records' queries: a search for each record and a read of each derived provisional id. A `FindCandidates.Type` answers them (`CandidateAnswers`). `FindCandidates.findCandidatesOnServer` sends its searches and its reads at once. `assignCandidateAnswers` assigns each answer to its record.
 - **Rule**: Find candidates decides each record's `idIfSavedAsNew`. It is the record's provisional id, unless a server record already sits under that id. Then it is a new random id.
 
-`planImport` builds the queries, has its `FindCandidates.Type` answer them and attributes the answers, so a `FindCandidates.Type` never handles the records: the answer at each position is the answer to the query at that position. `FindCandidates.findCandidatesOnServer` sends its searches and its reads at once. A `FindCandidates.Type` that gives more or fewer answers than it was asked queries is a defect, not a failure: `attributeAnswers` dies naming the list and the two counts.
+#### Find external reference targets
+
+- **Takes**: the external references.
+- **Gives**: the exact matches of each external reference (`ExternalReferenceExactMatches`).
+- **Parts**: `buildExternalReferenceTargetQueries` builds each external reference's query: the search for its target. A `FindExternalReferenceTargets.Type` answers them (`ExternalReferenceTargetAnswers`). `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` searches by identifier only (`ResourceMatch.searchExactly`). `assignExternalReferenceTargetAnswers` assigns each answer to its external reference.
+- **Rule**: an external reference carries no resource to grade, so its target is only ever found exactly, by identifier.
 
 ### Suggest
 
 - **Takes**: the records with candidates, and the record references.
 - **Gives**: the import plan, each entry with its suggestion. The plan holds the differences memo its suggestions were measured with.
-- **Folder**: `planning/plan-batch/`, `suggestPlan` and `suggestRecord`. `planImport` runs Group, Find candidates and Suggest together.
+- **Folder**: `planning/plan-batch/`, `suggestPlan` and `suggestRecord`. `planImport` runs Group, Find on server and Suggest together.
 - **Rule**: `suggestRecord` is the rule list, one reason each.
   1. Several server copies: undecided (`SeveralIdentifierMatches`).
   2. One server copy: merge into it, taking the fields that fill a gap (`OneIdentifierMatch`).
@@ -450,7 +466,7 @@ Folders at one place in the order never import each other, so no machine imports
 A folder's sub-folders are in an order too:
 
 - `domain/`: `records/`, `batch/`, `matches/`, `differences/`, `plan/`.
-- `planning/`, as the pipeline runs: `read-files/`, then `plan-batch/find-candidates/`, then `plan-batch/`.
+- `planning/`, as the pipeline runs: `read-files/`, then `plan-batch/find-on-server/`, then `plan-batch/`.
 - `review/`: `resolve/`.
 
 `folder-order.test.ts` holds the folders to that order. The [importer-core AGENTS.md](../importer-core/AGENTS.md#shape) states the rules in full.
@@ -462,7 +478,7 @@ The contract a format implements, and the placing of one file set, are in `impor
 - **Minted ids are drawn again on every read.** A read again of its file set gives a resource with no key identifier a new provisional id. A record that only sits under its derived provisional id counts as an identifier match (#1467).
 - **A merge takes fields three ways only**: those that fill a gap, every differing field, or none. Choosing field by field is #1469.
 - **Two incoming records that are the same thing cannot be merged.** A reference by an identifier several of them carry names none, even when one of them is keyed by it, stays as it is, and the server is not asked about it (#1470).
-- **The server is read at Find candidates and not checked again at Write.** A server that changes during the review is not noticed.
+- **The server is read at Find on server and not checked again at Write.** A server that changes during the review is not noticed.
 
 ## Further Reading
 
