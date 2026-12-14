@@ -1,7 +1,11 @@
 import { act, cleanup, fireEvent } from '@testing-library/react'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { RecordChoice, RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
+import {
+  RecordChoice,
+  RecordKeyed,
+  RequestedSettings,
+} from '@wildflowerhealthio/importer-core/domain'
 import {
   possibleMergesOfRecord,
   type Review,
@@ -78,12 +82,13 @@ const afterStep = (review: Review, step: Step): Review => {
     if (step._tag === 'ReadAgain') throw new Error('A read again is no reviewer event')
     const entry = entries[step.entry % entries.length]
     if (entry === undefined) throw new Error('The plan has entries')
-    if (step._tag === 'Reset') return ReviewMachine.Event.ChoicesReset({ keys: [entry.record.key] })
+    if (step._tag === 'Reset')
+      return ReviewMachine.Event.ChoicesReset({ keys: [RecordKeyed.keyOf(entry)] })
     if (step._tag === 'ExistingPicked') {
       const resourcesFound = entries.flatMap(({ searchResult }) => resourcesFoundBy(searchResult))
       const existing = resourcesFound[step.existing % resourcesFound.length]
       if (existing === undefined) throw new Error('The plan has records with candidates')
-      return ReviewMachine.Event.ExistingRecordPicked({ key: entry.record.key, existing })
+      return ReviewMachine.Event.ExistingRecordPicked({ key: RecordKeyed.keyOf(entry), existing })
     }
     const choices: readonly RecordChoice.Type[] = [
       RecordChoice.SaveAsNewRecord(),
@@ -95,13 +100,13 @@ const afterStep = (review: Review, step: Step): Review => {
       ),
       ...Option.toArray(
         Option.map(
-          Arr.head(possibleMergesOfRecord(review.possibleMerges, entry.record.key)),
+          Arr.head(possibleMergesOfRecord(review.possibleMerges, RecordKeyed.keyOf(entry))),
           ({ existing, differences }) => RecordChoice.mergeFillingGaps(existing, differences)
         )
       ),
     ]
     const choice = choices[step.choice % choices.length] ?? RecordChoice.DontAdd()
-    return ReviewMachine.Event.ChoiceMade({ keys: [entry.record.key], choice })
+    return ReviewMachine.Event.ChoiceMade({ keys: [RecordKeyed.keyOf(entry)], choice })
   }
   if (step._tag === 'ReadAgain') {
     return ReviewMachine.applyReadAgainFinished({

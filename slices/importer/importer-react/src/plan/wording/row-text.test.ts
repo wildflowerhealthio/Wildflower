@@ -3,10 +3,11 @@ import { FhirResourceSchema, ResourceReferences } from '@wildflowerhealthio/fhir
 import {
   PlanEntry,
   RecordChoice,
+  RecordKeyed,
   RecordWithCandidates,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
-import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
+import { PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { HashMap, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -31,26 +32,27 @@ const resolvedOf = (
   id: Option.Option<string>,
   resolvedFields: object = {},
   namedEntries: Readonly<Record<string, PlanEntry.Type>> = {}
-): PlanResolution.ResolvedRecord => ({
-  entry,
-  label,
-  id,
-  resolvedReferences: ResourceReferences.collect(
-    Schema.decodeUnknownSync(FhirResourceSchema)({
-      resourceType: 'Observation',
-      status: 'final',
-      code: { text: 'Resolved' },
-      ...resolvedFields,
-    })
-  ).map((resolvedReference) => ({
-    ...resolvedReference,
-    namedRecordKey: Option.map(
-      Option.fromNullable(namedEntries[resolvedReference.path]),
-      ({ record }) => record.key
-    ),
-  })),
-  written: Option.none(),
-})
+): PlanResolution.ResolvedRecord =>
+  PlanResolution.resolvedRecordFromParts({
+    entry,
+    label,
+    id,
+    resolvedReferences: ResourceReferences.collect(
+      Schema.decodeUnknownSync(FhirResourceSchema)({
+        resourceType: 'Observation',
+        status: 'final',
+        code: { text: 'Resolved' },
+        ...resolvedFields,
+      })
+    ).map((resolvedReference) => ({
+      ...resolvedReference,
+      namedRecordKey: Option.map(
+        Option.fromNullable(namedEntries[resolvedReference.path]),
+        RecordKeyed.keyOf
+      ),
+    })),
+    written: Option.none(),
+  })
 
 /** The CPSO identifier Dr. Brown carries. */
 const CPSO = { system: 'https://cpso.example/licence', value: '0083412' }

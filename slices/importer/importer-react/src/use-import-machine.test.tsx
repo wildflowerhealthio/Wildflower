@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, renderHook, type RenderHookResult, waitFor } from '@testing-library/react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import { RecordChoice, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import type * as ImporterCoreImportMachine from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
@@ -183,7 +183,10 @@ describe('useImportMachine', () => {
     // Act — each lands before the next
     const beforeChoice = settledReview()
     act(() => {
-      void result.current.actions.makeChoice([firstEntry.record.key], RecordChoice.DontAdd())
+      void result.current.actions.makeChoice(
+        [RecordKeyed.keyOf(firstEntry)],
+        RecordChoice.DontAdd()
+      )
     })
     await settledOtherThan(beforeChoice)
     const beforeSettings = settledReview()
@@ -228,14 +231,14 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.actions.setRecordEdit(first.record.key, edit)
+      result.current.actions.setRecordEdit(RecordKeyed.keyOf(first), edit)
     })
     await waitFor(() => {
       expect(edits().some(Option.isSome)).toBe(true)
     })
     const edited = edits()
     act(() => {
-      result.current.actions.setRecordEdit(first.record.key, Option.none())
+      result.current.actions.setRecordEdit(RecordKeyed.keyOf(first), Option.none())
     })
     await waitFor(() => {
       expect(edits().some(Option.isSome)).toBe(false)

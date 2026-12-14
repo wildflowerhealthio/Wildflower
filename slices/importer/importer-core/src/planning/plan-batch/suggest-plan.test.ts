@@ -10,10 +10,11 @@ import {
   Difference,
   ExternalReferenceExactMatches,
   ImportPlan,
-  PlanEntry,
-  RecordChoice,
   IncomingRecord,
   PlacedResource,
+  PlanEntry,
+  RecordChoice,
+  RecordKeyed,
 } from '../../domain/index.ts'
 import { possibleMergeIntoPicked, possibleMergesOf } from '../../review/index.ts'
 import {
@@ -108,7 +109,7 @@ describe('suggestPlan', () => {
     const plan = planOf([binary('first'), binary('second')], RecordsWithCandidates.nothingFound)
 
     // Assert
-    expect(plan.entries.map(({ record }) => record.key)).toEqual([
+    expect(plan.entries.map(RecordKeyed.keyOf)).toEqual([
       keyByImporterAssignedKey('a.har/first'),
       keyByImporterAssignedKey('a.har/second'),
     ])
@@ -169,7 +170,9 @@ describe('suggestPlan', () => {
       [IncomingRecord.resourceOf(tyra.record), storedTyra],
       () => notFoundBySuggest
     )
-    const [possibleMerge] = Option.getOrThrow(HashMap.get(possibleMergesOf(plan), tyra.record.key))
+    const [possibleMerge] = Option.getOrThrow(
+      HashMap.get(possibleMergesOf(plan), RecordKeyed.keyOf(tyra))
+    )
 
     // Assert
     expect({
