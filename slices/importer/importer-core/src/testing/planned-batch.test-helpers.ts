@@ -66,6 +66,7 @@ const BATCH: Omit<BatchAsRead, 'readAt'> = {
   fileSets: [reportReadUnder(LIFELABS_DEFAULT)],
   unreadableFiles: [],
   unrecognizedFiles: [],
+  duplicateFiles: [],
 }
 
 /** {@link BATCH} read again under {@link SETTINGS_BY_ID_WITH_VANCOUVER}. */

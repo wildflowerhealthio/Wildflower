@@ -641,11 +641,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`file-set-lines.ts`' `fileSetLinesOf`: each count's file set, looked
     up in the batch by its id (`fileSetWithId`), titled, beside
     `fileSetLine`, which Import complete lists too; the card shows the
-    title's file names), and one red line per
+    title's file names), one red line per
     unreadable or unrecognised file (`fileLinesFromBatch`): each pick in no
     file set, then each picked file of a file set that could not be read,
-    then each pick no format claimed, each keyed by `FormatDecode.makeFileId`
-    under its format (`unrecognized` for the last) and titled by its file name.
+    then each pick no format claimed, and then one line per duplicate,
+    "Skipped: the same file as" the pick it duplicates
+    (`skippedAsSameFileLine`), each keyed by `FormatDecode.makeFileId`
+    under its format (`unrecognized` and `duplicate` for the last two) and
+    titled by its file name.
   - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
     record needs one (`PlanEntry.needsDecision`, read off its
     suggestion, so a decided record stays listed): the heading, why these
@@ -1218,10 +1221,21 @@ The importer has no HTTP wire union to derive, so there is no separate
     gathered at Choose files and not yet read. A file from this device is a
     `LocalFile` once identified, `Recognised` by the registered format whose
     `detect` claimed it (a `FormatKind`, which keys the registry that titles
-    it), with its bytes, or `Unrecognised`, its name alone, and a
+    it), with its bytes, or `Unrecognised`, its name alone, either with
+    its `contentHash` (the base64 SHA-256 of its bytes, the digest a source
+    file's `Attachment.hash` carries), and a
     `StagedLocalFile` in the batch: that `LocalFile` under an `id` no other
-    file staged since the batch was empty has, so a file staged twice is two
-    files, each with its own Remove. The ticked source files are a
+    file staged since the batch was empty has, each with its own Remove.
+    Two files with one hash are the same file, whatever their names or
+    sources: a ticked row is known by its `SourceFileRow.contentHash`, when
+    it carries one. `withLocalFiles` stages a file at most once, and
+    `withServerFiles` ticks a row only if it is a new file: each skips a
+    file already staged or brought earlier in the same drop, dialog or
+    tick, and names the files it skipped in `skippedDuplicateFileNames`
+    until the batch's next change. Two copies of one file would be read as
+    two file sets whose records share their provisional ids; a row with no
+    hash is staged, and the read sets aside a pick that is the same file as
+    an earlier one (`importer-core`'s `claimPicks`). The ticked source files are a
     `SourceFileSelection`. `localFilesToRead` is the recognised files in the
     order staged, and `countToRead` how many files Continue sends: an
     unrecognised file is never sent and never counted.
@@ -1229,14 +1243,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     staged batch it is given (`batch`, `applyBatchChange`): the drop zone (a
     button that opens the file dialog), a line naming the formats read,
     **Choose a folder** (a browser opens a folder in a dialog of its own),
-    the read failure, the files staged **From this device**
+    the read failure, a warning naming the files the latest drop, dialog
+    or tick skipped as already added, the files staged **From this device**
     (`staged-local-file-item.tsx`'s `StagedLocalFileItem`: titled by the
     format's registry title over the file name, with **Remove**; an
     unrecognised one titled by its name, tinted and saying so), the server source file rows (`ServerSourceFileRows`,
     their selection the batch's ticked source files), and **Continue with N
     files**. A drop or a dialog stages every file it yields, recognised or
-    not; `local-file.ts`'s `identifyLocalFile` reads a file's bytes and
-    identifies it as a `LocalFile` against the registry's formats in
+    not, but for a file already added; `local-file.ts`'s
+    `identifyLocalFile` reads a file's bytes, hashes them, and identifies it as a `LocalFile` against the registry's formats in
     registry order (no format's `decode` runs while staging); the picker,
     its rows and the server rows all read the registry themselves. Continue fetches the
     ticked source files (`fetchSourceFiles`, in the order the selection
@@ -1376,7 +1391,8 @@ The importer has no HTTP wire union to derive, so there is no separate
 - **The list carries rows, not source files.** A source file's bytes are the whole
   file, potentially megabytes (a multi-MB HAR, a PDF); `SourceFileRow` holds
   only the id, its classified format, and, each as an `Option`, the title,
-  the reference to what it is a source of, and the stored resource's
+  the attachment's `hash` (`contentHash`, which Choose files compares a tick
+  by), the reference to what it is a source of, and the stored resource's
   `meta.lastUpdated`.
   `fetchSourceFile` reads a file the reviewer selected or previewed. Listing
   the bytes to render a title would pull every source file onto the device to
@@ -1460,8 +1476,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   requests. It holds the staged batch above the picker as the screen does
   (`StagingPicker`). The three-paths test synthesizes a `DataTransfer` for the drop,
   uploads to the hidden input for the pick, and ticks a row for the server source,
-  then sends all three with one Continue; the rest stage over two picks,
-  Remove one copy of a file staged twice, list an unrecognised file without
+  then sends all three with one Continue (each local `harFile` carries its
+  own HAR text, so two names are two files); the rest stage over two picks
+  and skip a file already added and its renamed copy, saying so,
+  Remove one file of two, list an unrecognised file without
   sending or counting it, disable Continue while it would send nothing, show
   it busy while the batch is read and keep the batch when the read fails,
   and keep it when a ticked source file cannot be fetched;

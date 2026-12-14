@@ -48,14 +48,16 @@ const readFormat = <K extends FormatKind, R>(
 /**
  * Read `picks` as file sets: each format that claims a pick decodes its
  * picks under its `defaultSettings`, and Place finishes each file set it
- * decoded (`fileSetsOf`).
+ * decoded (`fileSetsOf`). A pick that is the same file as an earlier one is
+ * read by no format (`claimPicks`).
  *
  * @param registry - The registered formats' `detect`s, `defaultSettings`
  *   and `decode`s
  * @param picks - The batch, in pick order
  * @returns Every file set, format by format in registry order, each
  *   format's in the order of their first picked files; the picks a format
- *   claimed that are in no file set; and the unrecognized picks. It requires
+ *   claimed that are in no file set; the unrecognized picks; and the
+ *   duplicates. It requires
  *   what the registry's decodes require.
  *
  * @remarks
@@ -65,21 +67,22 @@ const readFormat = <K extends FormatKind, R>(
 const readPickedFiles = <R>(
   registry: ReadRegistry<R>,
   picks: readonly PickedFile.NamedBytes[]
-): Effect.Effect<Omit<BatchAsRead, 'readAt'>, never, R> => {
-  const { claimed, unrecognized } = claimPicks(registry, picks)
-  return Effect.map(
-    Effect.forEach(
-      claimedEntries(claimed),
-      ([format, files]) => readFormat(registry, format, files),
-      { concurrency: 'unbounded' }
-    ),
-    (formats): Omit<BatchAsRead, 'readAt'> => ({
-      fileSets: formats.flatMap(({ fileSets }) => fileSets),
-      unreadableFiles: formats.flatMap(({ unreadableFiles }) => unreadableFiles),
-      unrecognizedFiles: unrecognized,
-    })
+): Effect.Effect<Omit<BatchAsRead, 'readAt'>, never, R> =>
+  Effect.flatMap(claimPicks(registry, picks), ({ claimed, unrecognized, duplicates }) =>
+    Effect.map(
+      Effect.forEach(
+        claimedEntries(claimed),
+        ([format, files]) => readFormat(registry, format, files),
+        { concurrency: 'unbounded' }
+      ),
+      (formats): Omit<BatchAsRead, 'readAt'> => ({
+        fileSets: formats.flatMap(({ fileSets }) => fileSets),
+        unreadableFiles: formats.flatMap(({ unreadableFiles }) => unreadableFiles),
+        unrecognizedFiles: unrecognized,
+        duplicateFiles: duplicates,
+      })
+    )
   )
-}
 
 /**
  * The one file set of `decoded`, the decode of one file set's picked files

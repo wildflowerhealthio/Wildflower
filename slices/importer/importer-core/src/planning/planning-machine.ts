@@ -113,10 +113,10 @@ const startReadingFiles = (
  */
 const startReadingFilesAgain = (
   settings: RequestedSettings.Type,
-  { fileSets, unreadableFiles, unrecognizedFiles, readAt }: PlannedBatch
+  { fileSets, unreadableFiles, unrecognizedFiles, duplicateFiles, readAt }: PlannedBatch
 ): Machine.Transition<State, SideEffect> => {
   const readFilesAgain = SideEffect.ReadFilesAgain({
-    batch: { fileSets, unreadableFiles, unrecognizedFiles, readAt },
+    batch: { fileSets, unreadableFiles, unrecognizedFiles, duplicateFiles, readAt },
     settings,
   })
   return {
