@@ -131,12 +131,14 @@ const linkAndStamp = (
       )
     )
     const linkToSourceFiles = importer.linkToSourceFiles ?? Effect.succeed
-    const recordCopies = yield* Effect.forEach(SectionedList.rows(placedRecords), (placed) =>
+    const recordCopies = yield* Effect.forEach(SectionedList.rows(placedRecords), (recordAndId) =>
       pipe(
-        linkToSourceFiles(resourceUnderProvisionalId(placed), linked),
+        recordAndId,
+        resourceUnderProvisionalId,
+        (resource) => linkToSourceFiles(resource, linked),
         Effect.map((linkedResource) => MetaSource.stamp(linkedResource, representative)),
         Effect.map((stampedResource) =>
-          PlacedResource.fromPlacedRecord(fileSetId, keyPrefix, placed, stampedResource)
+          PlacedResource.fromPlacedRecord(fileSetId, keyPrefix, recordAndId, stampedResource)
         )
       )
     )
