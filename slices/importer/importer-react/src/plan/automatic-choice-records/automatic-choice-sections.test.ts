@@ -33,7 +33,7 @@ import {
   reviewedPlanOf,
   storedOf,
 } from '../plan.test-helpers.ts'
-import * as AutomaticChoiceRecordRows from './automatic-choice-record-row/automatic-choice-record-rows.ts'
+import type * as AutomaticChoiceRecordRows from './automatic-choice-record-row/automatic-choice-record-rows.ts'
 import * as AutomaticChoiceSections from './automatic-choice-sections.ts'
 import * as ResourceTypeRows from './resource-type-group/resource-type-rows.ts'
 
@@ -207,7 +207,7 @@ const planOf = (shapes: readonly RecordShape[]): ImportPlan.Type =>
 
 /** The key of a row's record as text. */
 const keyTextOf = (row: AutomaticChoiceRecordRows.Row): string =>
-  recordKeyText(RecordKeyed.keyOf(row.entry))
+  recordKeyText(RecordKeyed.keyOf(row))
 
 const arbitraryPlan = fc.array(arbitraryShape, { maxLength: 24 }).map(planOf)
 
@@ -244,9 +244,7 @@ describe('automaticChoiceSectionsOf', () => {
         )
         for (const fileSet of fileSets) {
           for (const row of fileSet.rowsByResourceType.flatMap(ResourceTypeRows.everyRowOf)) {
-            expect(['Patient', 'Practitioner']).not.toContain(
-              IncomingResource.resourceTypeOf(row.entry)
-            )
+            expect(['Patient', 'Practitioner']).not.toContain(IncomingResource.resourceTypeOf(row))
             expect(row.entry.record.listedUnder).toBe(fileSet.placed.id)
           }
         }
@@ -265,7 +263,7 @@ describe('automaticChoiceSectionsOf', () => {
           automaticChoiceSectionsOf(reviewedPlanOf(plan))
         )
         for (const { listed } of resourceTypeRows) {
-          const changed = listed.map(AutomaticChoiceRecordRows.isChanged)
+          const changed = listed.map(RecordReviewed.isChanged)
           expect(changed).toEqual(changed.toSorted((left, right) => Number(right) - Number(left)))
         }
         const shapeOf = (row: AutomaticChoiceRecordRows.Row): RecordShape | undefined =>
@@ -326,7 +324,7 @@ describe('automaticChoiceSectionsOf', () => {
       observationRows?.listed.map((row) => [
         Number(keyTextOf(row).split('stage-')[1]),
         row.label,
-        AutomaticChoiceRecordRows.isChanged(row),
+        RecordReviewed.isChanged(row),
       ])
     ).toEqual([
       [3, 'DontAdd', true],
@@ -382,8 +380,8 @@ describe('automaticChoiceSectionsOf, a record the reviewer edited', () => {
     expect(
       rows?.listed.map((row) => [
         Number(keyTextOf(row).split('stage-')[1]),
-        AutomaticChoiceRecordRows.isEdited(row),
-        AutomaticChoiceRecordRows.isChanged(row),
+        RecordReviewed.isEdited(row),
+        RecordReviewed.isChanged(row),
       ])
     ).toEqual([
       [1, true, false],
