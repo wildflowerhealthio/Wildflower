@@ -21,7 +21,7 @@ import {
   importWithSuggestions,
   type SuggestedImport,
 } from '@wildflowerhealthio/importer-core/import-with-suggestions'
-import { FindCandidates } from '@wildflowerhealthio/importer-core/planning'
+import { PlanLookups } from '@wildflowerhealthio/importer-core/planning'
 import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { type FileSetNote, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, Effect, Option, Order, Predicate, Schema } from 'effect'
@@ -29,7 +29,7 @@ import { DateTime, Effect, Option, Order, Predicate, Schema } from 'effect'
 /**
  * A picked batch imported headless through `importer-core` with every
  * suggestion taken, onto a device that holds nothing
- * (`importWithSuggestions` with `FindCandidates.nothingFound`), so every record is saved as new.
+ * (`importWithSuggestions` with `PlanLookups.nothingFound`), so every record is saved as new.
  * What comes back is what the transaction writes and the plan it is written
  * from, as the golden JSON the import golden pin compares.
  *
@@ -90,7 +90,7 @@ const encodeResource = Schema.encodeSync(FhirResourceSchema)
 const suggestedImportOf = (
   picks: readonly PickedFile.NamedBytes[]
 ): Effect.Effect<SuggestedImport, unknown, DecodeRequirements> =>
-  importWithSuggestions(REGISTRY, picks, FindCandidates.nothingFound)
+  importWithSuggestions(REGISTRY, picks, PlanLookups.nothingFound)
 
 /** Every format that read a file set of `imported`, in registry order. */
 const claimedFormatsOf = (imported: SuggestedImport): readonly FormatKind[] =>
