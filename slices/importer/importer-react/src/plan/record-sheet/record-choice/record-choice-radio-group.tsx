@@ -1,6 +1,6 @@
 import {
   RecordChoice,
-  RecordDecision,
+  RecordReviewed,
   type RecordKey,
   RecordKeyed,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -71,16 +71,16 @@ const RecordChoiceRadioGroup = ({
   const { makeChoice } = useImportActions()
   const radioName = useId()
   const key = RecordKeyed.keyOf(entry)
-  const choice = RecordDecision.effectiveChoiceOf(entry)
+  const choice = RecordReviewed.effectiveChoiceOf(entry)
   const isChosen = (tag: ChoiceTag): boolean => Option.exists(choice, RecordChoice.is(tag))
   const suggestionReasonIfSuggested = (tag: ChoiceTag): Option.Option<string> =>
-    Option.exists(RecordDecision.suggestedChoiceOf(entry), RecordChoice.is(tag))
+    Option.exists(RecordReviewed.suggestedChoiceOf(entry), RecordChoice.is(tag))
       ? Option.some(suggestionReason)
       : Option.none()
   const isQueriable = Option.isSome(ExistingRecordQuery.queriableResourceTypeOf(entry.record))
   const suggestedMerge = MergeDifferences.possibleMergeChosenBy(
     possibleMerges,
-    RecordDecision.suggestedChoiceOf(entry)
+    RecordReviewed.suggestedChoiceOf(entry)
   )
   const existingToUse = MergeDifferences.possibleMergeChosenBy(possibleMerges, choice).pipe(
     Option.orElse(() => suggestedMerge),

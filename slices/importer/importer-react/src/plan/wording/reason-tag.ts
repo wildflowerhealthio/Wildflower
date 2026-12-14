@@ -10,8 +10,9 @@ import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type Difference,
   RecordWithCandidates,
-  PlanEntry,
+  type PlanEntry,
   Suggestion,
+  RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PlanResolution,
@@ -112,7 +113,7 @@ const decisionMatchesOf = (
       DecisionMatches.NameMatches({
         count: ResourceMatch.fuzzyMatchesOf(entry.searchResult).length,
         sameFields: MergeDifferences.sameIdentityFieldsOf(
-          RecordText.statedIdentityFieldsOf(PlanEntry.reviewedResourceOf(entry)),
+          RecordText.statedIdentityFieldsOf(RecordReviewed.reviewedResourceOf(entry)),
           possibleMerges
         ),
       })

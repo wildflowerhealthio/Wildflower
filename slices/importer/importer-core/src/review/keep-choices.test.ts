@@ -10,7 +10,7 @@ import {
   type PlacedResource,
   PlanEntry,
   RecordChoice,
-  RecordDecision,
+  RecordReviewed,
   RecordKeyed,
   RecordWithCandidates,
 } from '../domain/index.ts'
@@ -632,8 +632,8 @@ describe('keepChoices properties', () => {
         })
 
         // Assert
-        expect(withChoicesKept.entries.map(RecordDecision.isChanged)).toEqual(
-          plan.entries.map(RecordDecision.isChanged)
+        expect(withChoicesKept.entries.map(RecordReviewed.isChanged)).toEqual(
+          plan.entries.map(RecordReviewed.isChanged)
         )
       }),
       { numRuns: numRunsFor({ base: 60 }) }
@@ -655,8 +655,8 @@ describe('keepChoices properties', () => {
                 !Option.exists(before.chosen, RecordChoice.is('MergeIntoExistingRecord'))
             ),
             Option.map((before) => [
-              RecordDecision.isChanged(before),
-              RecordDecision.isChanged(entry),
+              RecordReviewed.isChanged(before),
+              RecordReviewed.isChanged(entry),
             ])
           )
         )

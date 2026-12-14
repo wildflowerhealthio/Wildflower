@@ -7,7 +7,7 @@
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, type HashSet, Option } from 'effect'
 
-import { type PlanEntry, type RecordChoice, RecordDecision } from '../domain/index.ts'
+import { type RecordChoice, RecordReviewed } from '../domain/index.ts'
 
 /**
  * What one incoming record brings to `existing`, the existing record it
@@ -57,11 +57,11 @@ type MergeChoice = Data.TaggedEnum.Value<RecordChoice.Type, 'MergeIntoExistingRe
  * `incomingResource`, the edit; else it takes the fields `merge` takes.
  */
 const fromMerge = (
-  entry: PlanEntry.Type,
+  entry: RecordReviewed.Type,
   merge: MergeChoice,
   incomingResource: FhirResource
 ): Type =>
-  Option.isSome(entry.edit)
+  RecordReviewed.isEdited(entry)
     ? Rewrite({ existing: merge.existing, edit: incomingResource })
     : TakenFields({
         existing: merge.existing,
@@ -73,14 +73,14 @@ const fromMerge = (
  * What `entry`'s record contributes, bringing `incomingResource`
  * ({@link fromMerge}). It contributes only when the entry's effective
  * choice merges it into an existing record
- * (`RecordDecision.effectiveChoiceIfMerge`). `None` when the choice is not a
+ * (`RecordReviewed.effectiveChoiceIfMerge`). `None` when the choice is not a
  * merge, or there is no choice.
  */
 const fromEntryIfMerge = (
-  entry: PlanEntry.Type,
+  entry: RecordReviewed.Type,
   incomingResource: FhirResource
 ): Option.Option<Type> =>
-  Option.map(RecordDecision.effectiveChoiceIfMerge(entry), (merge) =>
+  Option.map(RecordReviewed.effectiveChoiceIfMerge(entry), (merge) =>
     fromMerge(entry, merge, incomingResource)
   )
 

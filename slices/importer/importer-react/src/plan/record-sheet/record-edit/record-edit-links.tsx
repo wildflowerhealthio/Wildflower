@@ -1,6 +1,5 @@
-import { type PlanEntry, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import { RecordKeyed, RecordReviewed } from '@wildflowerhealthio/importer-core/domain'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
-import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
 import { CHANGE_EDIT_LABEL, EDIT_JSON_LABEL } from '../../wording/plan-text.ts'
@@ -10,8 +9,8 @@ import styles from './record-edit-links.module.css'
 
 /** What {@link RecordEditLinks} shows and does. */
 interface RecordEditLinksProps {
-  /** The record's entry in the plan, edited or not. */
-  readonly entry: PlanEntry.Type
+  /** The record, edited or not. */
+  readonly record: RecordKeyed.Type & RecordReviewed.Type
   /**
    * Whether the files are read again under changed settings: the read
    * again keeps no edit, so none is started or changed until it settles.
@@ -34,14 +33,14 @@ interface RecordEditLinksProps {
  * sheet's title instead.
  */
 const RecordEditLinks = ({
-  entry,
+  record,
   isReadingAgain,
   openResourceEditor,
   titleRef,
 }: RecordEditLinksProps): JSX.Element => {
   const writeInFlight = useWriteInFlight()
   const editLinkRef = useRef<HTMLButtonElement>(null)
-  const isEdited = Option.isSome(entry.edit)
+  const isEdited = RecordReviewed.isEdited(record)
   return (
     <fieldset disabled={writeInFlight} className={styles['record-edit-links']}>
       <LinkButton ref={editLinkRef} onClick={openResourceEditor} disabled={isReadingAgain}>
@@ -49,7 +48,7 @@ const RecordEditLinks = ({
       </LinkButton>
       {isEdited ? (
         <RemoveEditButton
-          recordKey={RecordKeyed.keyOf(entry)}
+          recordKey={RecordKeyed.keyOf(record)}
           onRemoved={() => {
             const focusTarget = isReadingAgain ? titleRef : editLinkRef
             focusTarget.current?.focus()
