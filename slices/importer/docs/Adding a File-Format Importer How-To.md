@@ -101,8 +101,8 @@ system: everything Place needs is on the records. A record's
 `localKey` is your stable name for it within the set: it only has to be unique
 within the set, and Place builds the record's importer-assigned key from it;
 for a format with settings it must be stable across a settings re-decode. Place
-titles every row by the reference it will be written under
-(`DecodedFileSet.writtenReferenceTitle`), and makes every `wf-` id; the decode
+titles every record by the reference it will be written under
+(`PlacedResource.fromPlacedRecord`), and makes every `wf-` id; the decode
 makes neither.
 
 A format whose files stand alone reads `pickedFiles[0]` and says nothing more:
@@ -123,14 +123,11 @@ over every format's `decode`) then, per set:
 
 - mints a source file for **every** picked file, its `masterIdentifier` what
   the picked file identified itself as (§1);
-- places the set's records (`DecodedFileSet.placedRecordsOf`): each record's
-  importer-assigned key is the set's first picked file's prefix
-  (`FormatDecode.keyPrefix`) before its local key, so two sets cannot collide
-  on a key (see the obligations below); a keyed record is placed under the
-  `wf-` id its key derives and a keyless one under a random id, so every
-  record has its id before the hooks below run. No reference is resolved
-  here: the import plan lands every reference where the record it names is
-  written or linked;
+- places the set's records (`DecodedFileSet.placedRecordsOf`): a keyed
+  record is placed under the `wf-` id its key derives and a keyless one under
+  a random id, so every record has its id before the hooks below run. No
+  reference is resolved here: the import plan lands every reference where
+  the record it names is written or linked;
 - lets the format link each source file to the set's placed records
   (`linkSourceFile`, §4) and each record to the source files it was read from
   (`linkToSourceFiles`, §4), and leads the set's copies with its source
@@ -138,6 +135,11 @@ over every format's `decode`) then, per set:
 - stamps every extracted resource's `meta.source` with the set's representative
   source file — the one with the lexicographically smallest id, which is a content
   hash, so the stamp is the same however the files were picked;
+- gives each record its copy (`PlacedResource.fromPlacedRecord`), its
+  importer-assigned key the set's first picked file's prefix
+  (`FormatDecode.keyPrefix`) before its local key
+  (`FormatDecode.importerAssignedKey`), so two sets cannot collide on a key
+  (see the obligations below);
 - reads a set as unreadable when its source files cannot be built or
   `linkToSourceFiles` fails (`FileImporter.SourceFileNotFound`), leaving the
   other sets in the plan.
@@ -176,7 +178,7 @@ each picked file identifying as nothing.
 Four obligations:
 
 - **Stable local keys.** A record's `localKey` becomes its importer-assigned key when
-  it is placed (`FileSetRow`'s `importerAssignedKey`), so it must be unique within one
+  it is placed (`PlacedResource`'s `importerAssignedKey`), so it must be unique within one
   decode of a set (HAR uses `<response id>:<index>`). For a format with
   settings it must also be stable across settings changes where the
   underlying resource is unchanged (DICOM names it by the resource's role),
@@ -304,19 +306,19 @@ source file back yields the stored one, so decode-then-encode is the identity on
 State **`linkSourceFile`** on the importer when the format's source files should
 point at what was read out of them. Place calls it once for each
 picked file, with that file's source-file `DocumentReference` as built and
-the set's records, placed under the ids they are written under (an
-`AdoptedFileSet`), and stores the
-`DocumentReference` it returns. It reads the links off the records already produced rather than
-parsing the files a second time:
+the resource of every record of the set, under the id it is written under,
+in the set's sections (a `SectionedList.Type<FhirResourceWithId>`), and
+stores the `DocumentReference` it returns. It reads the links off the
+records already produced rather than parsing the files a second time:
 
 ```ts
 const linkToPatientAndStudy = (
   sourceFile: PickedFile.SourceFile,
-  adopted: AdoptedFileSet.Type
+  studyResources: SectionedList.Type<FhirResourceWithId>
 ): PickedFile.SourceFile => ({
   ...sourceFile,
-  subject: patientReferenceOf(adopted),
-  context: { ...(sourceFile.context ?? emptyContext), related: relatedOf(adopted) },
+  subject: patientReferenceOf(studyResources),
+  context: { ...(sourceFile.context ?? emptyContext), related: relatedOf(studyResources) },
 })
 ```
 

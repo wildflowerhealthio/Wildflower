@@ -9,17 +9,16 @@ import {
 import { type ReferenceType, withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   DocumentReference,
+  type FhirResource,
   type FhirResourceWithId,
   type ImagingStudy,
   LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type AdoptedFileSet,
   DecodedFileSet,
   type FileImporter,
   FileSetNote,
-  type FileSetRow,
-  FormatDecode,
+  type FormatDecode,
   type PickedFile,
   type Section,
   SectionedList,
@@ -99,17 +98,29 @@ const sample = (overrides: DicomTagMap = {}): Arr.NonEmptyReadonlyArray<PickedFi
 ]
 
 /**
- * A decode's records placed in their rows as Place places them
- * (`DecodedFileSet.placedRecordsOf`, `placedRowsOf`): each record under its
+ * A decode's records placed as Place places them
+ * (`DecodedFileSet.placedRecordsOf`): each record detached, beside its
  * provisional id, its references as decoded.
  */
-const placedOf = (decoded: DecodedFileSet.Type): AdoptedFileSet.Type => ({
-  sectionedList: DecodedFileSet.placedRowsOf(
-    Effect.runSync(DecodedFileSet.placedRecordsOf(decoded.sectionedList, randomResourceId)),
-    FormatDecode.keyPrefix(decoded.pickedFiles[0].pickedFile)
-  ),
-  notes: decoded.notes,
+const placedOf = (decoded: DecodedFileSet.Type): SectionedList.Type<DecodedFileSet.PlacedRecord> =>
+  Effect.runSync(DecodedFileSet.placedRecordsOf(decoded.sectionedList, randomResourceId))
+
+/** The resource of `placed` under its provisional id, as a format's hooks are given it. */
+const underProvisionalId = ({
+  record,
+  provisionalId,
+}: DecodedFileSet.PlacedRecord): FhirResourceWithId => ({
+  ...record.resource,
+  id: provisionalId.id,
 })
+
+/** The resource of the record of `decoded` under `localKey`, placed and detached. */
+const placedResourceUnder = (
+  decoded: DecodedFileSet.Type,
+  localKey: string
+): FhirResource | undefined =>
+  SectionedList.rows(placedOf(decoded)).find(({ record }) => record.localKey === localKey)?.record
+    .resource
 
 /**
  * The key of the logical reference `heldReference` is, as the decode wrote it
@@ -129,7 +140,7 @@ const logicalKeyOfHeld = (heldReference: ReferenceType | null | undefined): stri
  * (`DetachedResource.keyIdentifierOf`); throws for no resource or a keyless
  * one, so a comparison with {@link logicalKeyOfHeld} cannot pass empty.
  */
-const logicalKeyOfResource = (resource: FhirResourceWithId | undefined): string => {
+const logicalKeyOfResource = (resource: FhirResource | undefined): string => {
   if (resource === undefined) throw new Error('expected a resource')
   const keyIdentifier = Option.getOrThrowWith(
     DetachedResource.keyIdentifierOf({ ...resource, id: null }),
@@ -142,19 +153,10 @@ const logicalKeyOfResource = (resource: FhirResourceWithId | undefined): string 
 const localKeysOf = (decoded: DecodedFileSet.Type): readonly string[] =>
   SectionedList.rows(decoded.sectionedList).map(({ localKey }) => localKey)
 
-/** The importer-assigned key Place gives the record of `decoded` under `localKey`. */
-const importerAssignedKeyOf = (decoded: DecodedFileSet.Type, localKey: string): string =>
-  FormatDecode.importerAssignedKey(
-    FormatDecode.keyPrefix(decoded.pickedFiles[0].pickedFile),
-    localKey
-  )
-
 describe('decodeStudy', () => {
   it('resolves ImagingStudy.started against the settings time zone', async () => {
     const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
-    const study = placedOf(result).sectionedList.sections[0].rows.find(
-      (r) => r.importerAssignedKey === importerAssignedKeyOf(result, 'imaging-study')
-    )?.resource
+    const study = placedResourceUnder(result, 'imaging-study')
     expect(study?.resourceType).toBe('ImagingStudy')
     if (study?.resourceType !== 'ImagingStudy') return
     // StudyTime 14:30:22 in Toronto on Mar 15 is EDT (UTC-4).
@@ -166,9 +168,7 @@ describe('decodeStudy', () => {
       const result = await Effect.runPromise(
         decodeStudy(sample(), makeDicomSettings({ timeZone: DateTime.zoneUnsafeMakeNamed(name) }))
       )
-      const study = placedOf(result).sectionedList.sections[0].rows.find(
-        (r) => r.importerAssignedKey === importerAssignedKeyOf(result, 'imaging-study')
-      )?.resource
+      const study = placedResourceUnder(result, 'imaging-study')
       return study?.resourceType === 'ImagingStudy' ? study.started : undefined
     }
     expect(await startedIn('America/Toronto')).not.toBe(await startedIn('America/Vancouver'))
@@ -193,9 +193,7 @@ describe('decodeStudy', () => {
 
   it('names no file on an ImagingStudy instance', async () => {
     const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
-    const study = placedOf(result).sectionedList.sections[0].rows.find(
-      (r) => r.importerAssignedKey === importerAssignedKeyOf(result, 'imaging-study')
-    )?.resource
+    const study = placedResourceUnder(result, 'imaging-study')
     if (study?.resourceType !== 'ImagingStudy') throw new Error('expected ImagingStudy')
     expect(study.series[0].instance[0].extension).toEqual([])
   })
@@ -358,9 +356,7 @@ describe('decodeStudy', () => {
   it('resource keys are stable across the empty settings', async () => {
     const keysOf = async (): Promise<readonly string[]> => {
       const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
-      return placedOf(result).sectionedList.sections.flatMap((s) =>
-        s.rows.map((r) => r.importerAssignedKey)
-      )
+      return SectionedList.rows(placedOf(result)).map(({ record }) => record.localKey)
     }
     expect(await keysOf()).toEqual(await keysOf())
   })
@@ -373,9 +369,7 @@ describe('decodeStudy', () => {
       )
     )
 
-    const resources = SectionedList.rows(placedOf(result).sectionedList).map(
-      ({ resource }) => resource
-    )
+    const resources = SectionedList.rows(placedOf(result)).map(({ record }) => record.resource)
     const physician = resources.find((resource) => resource.resourceType === 'Practitioner')
     const request = resources.find((resource) => resource.resourceType === 'ServiceRequest')
 
@@ -451,9 +445,7 @@ describe('decodeStudy', () => {
           'Files disagree on AccessionNumber (ACC002, ACC001) — the ServiceRequest uses ACC002.'
         )
       )
-      const request = placedOf(result).sectionedList.sections[0].rows.find(
-        (r) => r.importerAssignedKey === importerAssignedKeyOf(result, 'service-request')
-      )?.resource
+      const request = placedResourceUnder(result, 'service-request')
       if (request?.resourceType !== 'ServiceRequest') throw new Error('expected a ServiceRequest')
       // One request, built from the first accession in *study* order — a.dcm
       // is series 1 — with the other nowhere on it: the two are not merged.
@@ -563,20 +555,21 @@ const asBatch = (files: readonly PickedFile.NamedBytes[]): readonly PickedFile.T
 const run = (files: readonly PickedFile.NamedBytes[]): Promise<FormatDecode.Decoded<string>> =>
   Effect.runPromise(decode(asBatch(files), SETTINGS))
 
-const rowsOf = (result: FormatDecode.Decoded<string>): readonly FileSetRow.Type[] =>
-  result.fileSets.flatMap((fileSet) => SectionedList.rows(placedOf(fileSet).sectionedList))
+/** Every resource of every file set of `result`, placed, under its provisional id. */
+const resourcesOf = (result: FormatDecode.Decoded<string>): readonly FhirResourceWithId[] =>
+  result.fileSets.flatMap((fileSet) =>
+    SectionedList.rows(placedOf(fileSet)).map(underProvisionalId)
+  )
 
 /** Every decoded resource of one type, across every section. */
 const of = <K extends FhirResourceWithId['resourceType']>(
   result: FormatDecode.Decoded<string>,
   resourceType: K
 ): readonly Extract<FhirResourceWithId, { readonly resourceType: K }>[] =>
-  rowsOf(result)
-    .map((row) => row.resource)
-    .filter(
-      (resource): resource is Extract<FhirResourceWithId, { readonly resourceType: K }> =>
-        resource.resourceType === resourceType
-    )
+  resourcesOf(result).filter(
+    (resource): resource is Extract<FhirResourceWithId, { readonly resourceType: K }> =>
+      resource.resourceType === resourceType
+  )
 
 const studiesOf = (result: FormatDecode.Decoded<string>): readonly ImagingStudy.Type[] =>
   of(result, 'ImagingStudy')
@@ -584,19 +577,20 @@ const studiesOf = (result: FormatDecode.Decoded<string>): readonly ImagingStudy.
 /** The sections a study was decoded into. */
 const studySections = (
   result: FormatDecode.Decoded<string>
-): readonly Section.Type<FileSetRow.Type>[] =>
+): readonly Section.Type<DecodedFileSet.PlacedRecord>[] =>
   result.fileSets
-    .flatMap((fileSet) => placedOf(fileSet).sectionedList.sections)
-    .filter((section) =>
-      section.rows.some((row) => row.importerAssignedKey.endsWith('imaging-study'))
-    )
+    .flatMap((fileSet) => placedOf(fileSet).sections)
+    .filter((section) => section.rows.some(({ record }) => record.localKey === 'imaging-study'))
 
 /** Each file set's source file as `linkToPatientAndStudy` links it, minted under `doc`. */
 const linkedSourceFilesOf = (
   result: FormatDecode.Decoded<string>
 ): readonly PickedFile.SourceFile[] =>
   result.fileSets.map((fileSet) =>
-    linkToPatientAndStudy(sourceFileWithId('doc'), placedOf(fileSet))
+    linkToPatientAndStudy(
+      sourceFileWithId('doc'),
+      SectionedList.map(placedOf(fileSet), underProvisionalId)
+    )
   )
 
 /** The notes each file set of `result` earns from the others, from its decoded records (`sharedStudyNotesOf`). */
@@ -771,9 +765,9 @@ describe('the DICOM decode', () => {
     ): Promise<readonly (readonly string[])[]> => {
       const result = await run(files)
       return ['Patient', 'ServiceRequest', 'ImagingStudy'].map((resourceType) =>
-        rowsOf(result)
-          .filter(({ resource }) => resource.resourceType === resourceType)
-          .map(({ resource }) => resource.id)
+        resourcesOf(result)
+          .filter((resource) => resource.resourceType === resourceType)
+          .map(({ id }) => id)
       )
     }
     const firstDisc = [
@@ -900,9 +894,7 @@ describe('the DICOM decode', () => {
           const forward = await run(files)
           const reversed = await run(files.toReversed())
           const bodies = (result: FormatDecode.Decoded<string>): readonly unknown[] =>
-            rowsOf(result)
-              .map((row) => row.resource)
-              .toSorted((left, right) => left.id.localeCompare(right.id))
+            resourcesOf(result).toSorted((left, right) => left.id.localeCompare(right.id))
           expect(bodies(reversed)).toEqual(bodies(forward))
         }),
         { numRuns: numRunsFor({ base: 20 }) }
