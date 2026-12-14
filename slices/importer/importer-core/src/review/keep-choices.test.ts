@@ -239,16 +239,13 @@ const consistentPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
   )
   .map((picks) => {
     const suggested = planOfCopies(COPIES_AND_READ_AGAIN.map(([asRead]) => asRead))
-    return IncomingRecord.inMergeOrder(suggested.entries, ({ record }) => record).reduce(
-      (reviewed, entry, index) => {
-        const { pick, existing } = picks[index] ?? { pick: 'None', existing: sharedTyra }
-        return Option.match(choiceOfPick(reviewed, entry, existing, pick), {
-          onNone: () => reviewed,
-          onSome: (choice) => ImportPlan.choose(reviewed, [RecordKeyed.keyOf(entry)], choice),
-        })
-      },
-      suggested
-    )
+    return IncomingRecord.inMergeOrder(suggested.entries).reduce((reviewed, entry, index) => {
+      const { pick, existing } = picks[index] ?? { pick: 'None', existing: sharedTyra }
+      return Option.match(choiceOfPick(reviewed, entry, existing, pick), {
+        onNone: () => reviewed,
+        onSome: (choice) => ImportPlan.choose(reviewed, [RecordKeyed.keyOf(entry)], choice),
+      })
+    }, suggested)
   })
 
 /** Whether two entries' suggestions are one: the same reason and an equivalent choice, or none. */
@@ -524,9 +521,10 @@ describe('keepChoices, the plan read again', () => {
     )
     const onto = planOf([first], (records) => {
       const mintId = countingMinter()
-      return SERVER(records).map((recordWithCandidates) =>
+      return SERVER(records).map(({ record, searchResult }) =>
         RecordWithCandidates.make(mintId, {
-          ...recordWithCandidates,
+          record,
+          searchResult,
           serverRecordUnderDerivedId: Option.some(sharedTyra),
         })
       )

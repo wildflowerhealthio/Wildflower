@@ -1,6 +1,6 @@
 /**
  * The walk in merge order: the entries of a plan taken in merge order of
- * their records (`IncomingRecord.inMergeOrder`), each beside what has
+ * their records (`IncomingRecord.mergeOrder`), each beside what has
  * accumulated into existing when its record's turn comes
  * (`EntryWithAccumulatedMergeSequences`). Several incoming records can
  * merge into one existing record. So what merging one would change depends
@@ -10,7 +10,12 @@
  */
 import { Array as Arr, Option, Order, pipe } from 'effect'
 
-import { type PlanEntry, IncomingRecord, RecordReviewed } from '../domain/index.ts'
+import {
+  type FileSetMember,
+  IncomingRecord,
+  type PlanEntry,
+  RecordReviewed,
+} from '../domain/index.ts'
 import * as Contribution from './contribution.ts'
 import * as MergeSequencesByExistingRecord from './merge-sequences-by-existing-record.ts'
 
@@ -59,18 +64,20 @@ const withContributionOf = (
  * values are taken in merge order (`IncomingRecord.inMergeOrder`). The walk
  * starts with nothing accumulated into existing.
  *
- * @param valuesInPlanOrder - One value per record of a plan, each holding
- *   its `record`
+ * @param valuesInPlanOrder - One value per record of a plan, each of a
+ *   member of file sets, which is what merge order is read from
  * @param step - What the walk gives for the next value, and what has
  *   accumulated into existing once it is passed
  */
-const walkInMergeOrder = <A extends { readonly record: IncomingRecord.Type }, B>(
+const walkInMergeOrder = <A extends FileSetMember.Type, B>(
   valuesInPlanOrder: readonly A[],
   step: WalkStep<A, B>
 ): readonly B[] => {
-  const positionedInMergeOrder = IncomingRecord.inMergeOrder(
-    Arr.map(valuesInPlanOrder, (value, planPosition) => ({ value, planPosition })),
-    ({ value }) => value.record
+  const positioned = Arr.map(valuesInPlanOrder, (value, planPosition) => ({ value, planPosition }))
+  const positionedInMergeOrder = Arr.sortWith(
+    positioned,
+    ({ value }) => value,
+    IncomingRecord.mergeOrder
   )
   const valuesInMergeOrder: readonly A[] = Arr.map(positionedInMergeOrder, ({ value }) => value)
   const [, resultsInMergeOrder] = Arr.mapAccum(
@@ -91,8 +98,8 @@ const walkInMergeOrder = <A extends { readonly record: IncomingRecord.Type }, B>
  * into existing when each value's turn comes. The entries come back in plan
  * order.
  *
- * @param values - One value per record, each holding its `record`, in plan
- *   order
+ * @param values - One value per record, each of a member of file sets, in
+ *   plan order
  * @param decideEntry - The record's entry, its choice decided, from what
  *   has accumulated into existing and its value
  *
@@ -102,7 +109,7 @@ const walkInMergeOrder = <A extends { readonly record: IncomingRecord.Type }, B>
  * accumulated into existing for every record after it, and never for
  * itself.
  */
-const decideEntriesInMergeOrder = <A extends { readonly record: IncomingRecord.Type }>(
+const decideEntriesInMergeOrder = <A extends FileSetMember.Type>(
   values: readonly A[],
   decideEntry: (
     accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,

@@ -83,7 +83,7 @@ const RecordSheet = ({
             ref={recordSheetTitleRef}
             title={recordSheetTitle}
             record={resolved}
-            fileTitle={RecordText.fileTitleOf(review, resolved.entry.record)}
+            fileTitle={RecordText.fileTitleOf(review, resolved)}
           />
           <RecordChoiceSection
             review={review}
