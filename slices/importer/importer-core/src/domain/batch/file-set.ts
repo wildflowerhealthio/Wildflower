@@ -36,7 +36,7 @@ const idOf = <K extends FormatKind>(
 /**
  * What every importer-assigned key of the file set of `pickedFiles` starts
  * with: its first picked file's prefix (`FormatDecode.keyPrefix`), as Place
- * keys the set's rows.
+ * keys the set's copies.
  */
 const keyPrefixOf = (pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>): string =>
   FormatDecode.keyPrefix(Arr.headNonEmpty(pickedFiles))
