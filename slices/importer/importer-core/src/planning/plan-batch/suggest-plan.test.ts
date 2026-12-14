@@ -12,8 +12,8 @@ import {
   ImportPlan,
   IncomingResource,
   type PlacedResource,
-  PlanEntry,
   RecordChoice,
+  RecordDecision,
   RecordKeyed,
 } from '../../domain/index.ts'
 import { possibleMergeIntoPicked, possibleMergesOf } from '../../review/index.ts'
@@ -72,7 +72,7 @@ const planOf = (
 const suggestionsOf = (plan: ImportPlan.Type): unknown =>
   resolutionOf(plan).map(({ entry, label }) => ({
     reason: entry.suggestion.reason._tag,
-    needsDecision: PlanEntry.needsDecision(entry),
+    needsDecision: RecordDecision.isAskedOfReviewer(entry),
     label,
   }))
 

@@ -59,7 +59,7 @@ const factsFor = (
 /** A suggestion as its reason's tag, whether it needs a decision, and its choice summarised. */
 const summaryOf = (suggestion: Suggestion.Type): unknown => ({
   reason: suggestion.reason._tag,
-  needsDecision: Suggestion.needsDecision(suggestion.reason),
+  needsDecision: Suggestion.isAskedOfReviewer(suggestion.reason),
   choice: Option.map(suggestion.choice, (choice) =>
     Match.value(choice).pipe(
       Match.tagsExhaustive({

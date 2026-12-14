@@ -64,15 +64,18 @@ const make = (choice: Option.Option<RecordChoice.Type>, reason: Reason): Type =>
   reason,
 })
 
-/** Whether a record suggested for `reason` is listed under Needs a decision. */
-const needsDecision = (reason: Reason): boolean =>
+/**
+ * Whether the reviewer is asked about a record suggested for `reason`, which
+ * lists it under Needs a decision.
+ */
+const isAskedOfReviewer = (reason: Reason): boolean =>
   reason._tag === 'NameMatchReferenced' || reason._tag === 'SeveralIdentifierMatches'
 
 export {
+  isAskedOfReviewer,
   make,
   NameMatchNotReferenced,
   NameMatchReferenced,
-  needsDecision,
   NoMatch,
   OneIdentifierMatch,
   SeveralIdentifierMatches,

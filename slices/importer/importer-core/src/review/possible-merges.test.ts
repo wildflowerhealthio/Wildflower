@@ -15,6 +15,7 @@ import {
   type PlacedResource,
   PlanEntry,
   RecordChoice,
+  RecordDecision,
   RecordKeyed,
 } from '../domain/index.ts'
 import { Contribution, MergeSequencesByExistingRecord } from '../merging/index.ts'
@@ -339,7 +340,7 @@ const possibleMergeBuiltWhole = (
   // The edit only for a merge into the existing record the entry already
   // merges into: a merge anywhere else removes it.
   const mergesIntoExisting = Option.exists(
-    PlanEntry.effectiveChoice(entry),
+    RecordDecision.effectiveChoiceOf(entry),
     (choice) =>
       RecordChoice.is('MergeIntoExistingRecord')(choice) &&
       sameStoredResource(choice.existing, existing)
@@ -533,7 +534,7 @@ describe('possibleMergesOfRecord', () => {
 
     // Assert
     expect({
-      needsDecision: plan.entries.map(PlanEntry.needsDecision),
+      needsDecision: plan.entries.map(RecordDecision.isAskedOfReviewer),
       differences: possibleMerges.map(({ differences }) => differences),
     }).toEqual({
       needsDecision: [false],

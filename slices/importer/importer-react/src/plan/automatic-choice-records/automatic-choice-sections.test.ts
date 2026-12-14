@@ -9,6 +9,7 @@ import {
   PlacedResource,
   PlanEntry,
   RecordChoice,
+  RecordDecision,
   RecordKeyed,
   RecordWithCandidates,
   Suggestion,
@@ -219,7 +220,7 @@ describe('automaticChoiceSectionsOf', () => {
         ).flatMap(ResourceTypeRows.everyRowOf)
         expect(rows.map(keyTextOf).toSorted()).toEqual(
           plan.entries
-            .filter((entry) => !PlanEntry.needsDecision(entry))
+            .filter((entry) => !RecordDecision.isAskedOfReviewer(entry))
             .map(({ record }) => recordKeyText(RecordKeyed.keyOf(record)))
             .toSorted()
         )
@@ -236,7 +237,8 @@ describe('automaticChoiceSectionsOf', () => {
           ['Patient', 'Practitioner'].filter((type) =>
             plan.entries.some(
               (entry) =>
-                !PlanEntry.needsDecision(entry) && IncomingResource.resourceTypeOf(entry) === type
+                !RecordDecision.isAskedOfReviewer(entry) &&
+                IncomingResource.resourceTypeOf(entry) === type
             )
           )
         )
