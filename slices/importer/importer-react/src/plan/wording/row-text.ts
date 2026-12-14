@@ -11,11 +11,12 @@ import {
   literalReferenceOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  PlanEntry,
+  type PlanEntry,
   RecordDesignation,
   type RecordKey,
   RecordKeyed,
   IncomingResource,
+  RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Data, DateTime, HashMap, Match, Option, pipe } from 'effect'
@@ -56,7 +57,7 @@ const nameIfAny = (now: DateTime.DateTime, resource: FhirResource): Option.Optio
  * (`RecordDesignation.designationOf`).
  */
 const rowTitleOf = (now: DateTime.DateTime, entry: PlanEntry.Type): string =>
-  nameIfAny(now, PlanEntry.reviewedResourceOf(entry)).pipe(
+  nameIfAny(now, RecordReviewed.reviewedResourceOf(entry)).pipe(
     Option.getOrElse(() => RecordDesignation.designationOf(entry))
   )
 
@@ -212,7 +213,7 @@ const detailOf = (
   referencedRecords: ReferencedRecords,
   resolved: PlanResolution.ResolvedRecord
 ): RowDetail => {
-  const resource = PlanEntry.reviewedResourceOf(resolved.entry)
+  const resource = RecordReviewed.reviewedResourceOf(resolved)
   const textOf = (field: string): Option.Option<string> =>
     Option.map(FieldValueText.shownValueOf(now, resource, field), ({ text }) => text)
   return Match.value(resource.resourceType).pipe(

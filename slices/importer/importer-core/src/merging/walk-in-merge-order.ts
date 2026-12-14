@@ -10,7 +10,7 @@
  */
 import { Array as Arr, Option, Order, pipe } from 'effect'
 
-import { PlanEntry, IncomingRecord } from '../domain/index.ts'
+import { type PlanEntry, IncomingRecord, RecordReviewed } from '../domain/index.ts'
 import * as Contribution from './contribution.ts'
 import * as MergeSequencesByExistingRecord from './merge-sequences-by-existing-record.ts'
 
@@ -47,7 +47,7 @@ const withContributionOf = (
   entry: PlanEntry.Type
 ): MergeSequencesByExistingRecord.Type =>
   pipe(
-    Contribution.fromEntryIfMerge(entry, PlanEntry.reviewedResourceOf(entry)),
+    Contribution.fromEntryIfMerge(entry, RecordReviewed.reviewedResourceOf(entry)),
     Option.map((contribution) =>
       MergeSequencesByExistingRecord.withContribution(accumulatedIntoExisting, contribution)
     ),

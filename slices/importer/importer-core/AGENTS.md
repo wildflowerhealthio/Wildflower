@@ -303,7 +303,7 @@ the page.
   `PlacedResource` answers with its own resource, an `IncomingRecord` with
   the one Group settled for the record, and a `PlanEntry` and a
   `PlanResolution.ResolvedRecord` by asking what they hold. It is never
-  the resource as reviewed (`PlanEntry.reviewedResourceOf`), resolved or
+  the resource as reviewed (`RecordReviewed.reviewedResourceOf`), resolved or
   written. **`resourceOf(holder)`** is the resource;
   **`resourceTypeOf(holder)`** its FHIR type; **`keyIdentifierOf(holder)`**
   its key identifier (`DetachedResource.keyIdentifierOf`), `None` when it
@@ -534,25 +534,39 @@ the page.
   whether the reviewer is asked about a record suggested for the reason,
   which lists it under Needs a decision (`NameMatchReferenced` and
   `SeveralIdentifierMatches`).
-- **`RecordDecision`** (`record-decision.ts`) — the trait of a value that
-  holds what is decided for one record: **`Decision`** `{ suggestion,
-  chosen }`, what the plan suggested and why, and the choice the reviewer
-  made over it. A method under **`symbol`** answers with it. A `PlanEntry`
-  answers with its own `suggestion` and `chosen`, and a
+- **`RecordReviewed`** (`record-reviewed.ts`) — the trait of a value that
+  holds one record as reviewed. Its **`Type`** extends
+  `IncomingResource.Type`, and a method under **`symbol`** answers with the
+  **`Review`** `{ suggestion, chosen, edit }`: what the plan suggested and
+  why, the choice the reviewer made over it, and the reviewer's edit of the
+  incoming resource. A `PlanEntry` answers with its own three fields, and a
   `PlanResolution.ResolvedRecord` by asking its entry
-  (**`decisionOf(holder)`**, for a holder to answer with).
-  **`effectiveChoiceOf(holder)`** is the choice the import makes for the
-  record: the reviewer's, else the suggestion's, `None` while neither
-  chose. **`effectiveChoiceIfMerge(holder)`** is that choice when it merges
-  the record into an existing record; **`isUndecided(holder)`** is whether
-  there is none; **`suggestedChoiceOf(holder)`** is the suggestion's own
-  choice; **`isChanged(holder)`** is whether the reviewer chose other than
-  the suggestion's choice; **`isAskedOfReviewer(holder)`** reads the
-  suggestion's reason alone (`Suggestion.isAskedOfReviewer`), so it stays
-  true once the reviewer chose. The decision is what is chosen, never what
-  the choice makes of the record (its id, its label, what is written), and
-  not the reviewer's edit. Only a plan entry changes one
-  (`PlanEntry.withChoice`, `withChoiceCleared`).
+  (**`reviewOf(holder)`**, for a holder to answer with). A `PlacedResource`
+  and an `IncomingRecord` do not answer: nothing has reviewed them. Review
+  does the same to the choice and to the resource, each with what came,
+  what the reviewer put over it, and the result:
+  - The choice: **`suggestedChoiceOf(holder)`** is the suggestion's;
+    **`effectiveChoiceOf(holder)`** the choice the import makes, the
+    reviewer's, else the suggestion's, `None` while neither chose;
+    **`effectiveChoiceIfMerge(holder)`** that choice when it merges the
+    record into an existing record; **`isUndecided(holder)`** whether
+    there is none; **`isChanged(holder)`** whether the reviewer chose
+    other than the suggestion's choice.
+  - The resource: **`editIfAny(holder)`** is the reviewer's edit;
+    **`reviewedResourceOf(holder)`** the resource as reviewed, the edit,
+    else the incoming resource; **`isEdited(holder)`** whether there is an
+    edit.
+
+  **`isAskedOfReviewer(holder)`** reads the suggestion's reason alone
+  (`Suggestion.isAskedOfReviewer`), so it stays true once the reviewer
+  chose. The trait is where review ends, never what resolving makes of it
+  (the record's id, its label, its resource as resolved, what is written).
+  Only a plan entry changes a review (`PlanEntry.withChoice`,
+  `withChoiceCleared`, `withEdit`), since a choice the edit does not stand
+  under removes it (`PlanEntry.keepsEdit`). A function that reads several
+  traits of one value takes their intersection, as `RecordEditLinks` in
+  `importer-react` takes a `RecordKeyed.Type & RecordReviewed.Type`.
+
 - **`PlanEntry`** (`plan-entry.ts`) — the plan's entry for one incoming
   record. **`Type`** extends `RecordWithCandidates.Type` with
   `{ suggestion, chosen, edit }`. It holds the `IncomingRecord` whole, its
@@ -560,17 +574,17 @@ the page.
   `idIfSavedAsNew`, as Find candidates gave them. **`make(recordWithCandidates,
   suggestion)`** takes a `RecordWithCandidates.Type`, with nothing chosen or
   edited. It is record keyed (`RecordKeyed`), holds an incoming resource
-  (`IncomingResource`) and holds its record's decision (`RecordDecision`),
-  which gives its effective choice; how the plan counts the entry is
+  (`IncomingResource`) and holds its record as reviewed (`RecordReviewed`),
+  which gives its effective choice and its resource as reviewed; how the
+  plan counts the entry is
   `PlanResolution.Label`. **`idIfAdded(entry)`** is the id the record is
   written under or links to, by the effective choice
-  (`RecordDecision.effectiveChoiceOf`): the existing
+  (`RecordReviewed.effectiveChoiceOf`): the existing
   record's for a merge, the entry's `idIfSavedAsNew` for save as new, none
   for don't add and for no choice. It reads the entry alone, so resolving
   has every id before any record lands, and a resolved record's `id` is
   the same one. It also has
-  **`reviewedResourceOf`** (the reviewer's edit, else the
-  record's resource), **`reviewedResourceIfChosen(entry, choice)`** (the
+  **`reviewedResourceIfChosen(entry, choice)`** (the
   resource as reviewed once `choice` is made: the edit when `choice` keeps
   it, else the record's resource; what a choice on offer reads its values
   and differences off), **`existingRecordsOf`** and its transitions
@@ -727,7 +741,7 @@ Merge vocabulary:
   **`withContribution(mergeSequencesByExistingRecord, contribution)`** adds
   one after those already there, from **`empty`**. The walk in merge order
   adds each entry's as it goes, made from
-  `PlanEntry.reviewedResourceOf(entry)`.
+  `RecordReviewed.reviewedResourceOf(entry)`.
   **`fromContributions(contributions)`** makes the whole of contributions
   in merge order. Resolve makes each record's contribution once, from its
   resource with its references resolved, and makes its records' merge
@@ -1563,7 +1577,7 @@ own. `landReferences` is a step of resolving.
      (`PlanEntry.idIfAdded`), read off its entry, since the reference
      table needs every id before any record lands.
   2. `landReferences` says where a reference to each record lands.
-  3. Each entry's resource as reviewed (`PlanEntry.reviewedResourceOf`),
+  3. Each entry's resource as reviewed (`RecordReviewed.reviewedResourceOf`),
      its edit or its record's resource, is resolved by that table (a
      `PlanResolution.LandedRecord`, the one the memo holds).
   4. The decoded records' writes are made alone. A placeholder is left out

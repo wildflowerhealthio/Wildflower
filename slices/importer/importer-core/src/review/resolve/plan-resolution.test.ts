@@ -5,8 +5,8 @@ import {
   IncomingResource,
   PlanEntry,
   RecordChoice,
-  RecordDecision,
   RecordDesignation,
+  RecordReviewed,
   Suggestion,
 } from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
@@ -165,28 +165,34 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
     expect(labels).toEqual(['Update', 'LinkToExisting', 'Update', 'LinkToExisting'])
   })
 
-  it('should answer with its entry’s decision, whatever its label', () => {
-    // Arrange — Tyra, suggested a merge, chosen not to add
+  it('should answer with its entry’s review, as reviewed and not as resolved, whatever its label', () => {
+    // Arrange — Tyra, suggested a merge, chosen not to add and edited, landed with another resource as her resolved one
     const [suggested] = samplePlan().entries
     if (suggested === undefined) throw new Error('The sample plan has three records')
-    const entry = PlanEntry.withChoice(suggested, RecordChoice.DontAdd())
+    const edit = { ...IncomingResource.resourceOf(suggested), gender: 'other' as const }
+    const entry = PlanEntry.withEdit(
+      PlanEntry.withChoice(suggested, RecordChoice.DontAdd()),
+      Option.some(edit)
+    )
     const landed = PlanResolution.makeLandedRecord(
       entry,
       HashMap.empty(),
       IncomingResource.resourceOf(entry)
     )
+    const review = {
+      suggestion: suggested.suggestion,
+      chosen: Option.some(RecordChoice.DontAdd()),
+      edit: Option.some(edit),
+    }
 
     // Act
-    const decisions = [
+    const reviews = [
       PlanResolution.makeResolvedRecord(landed, Option.none()),
       PlanResolution.makeUnneededRecord(landed),
-    ].map(RecordDecision.decisionOf)
+    ].map(RecordReviewed.reviewOf)
 
     // Assert
-    expect(decisions).toEqual([
-      { suggestion: suggested.suggestion, chosen: Option.some(RecordChoice.DontAdd()) },
-      { suggestion: suggested.suggestion, chosen: Option.some(RecordChoice.DontAdd()) },
-    ])
+    expect(reviews).toEqual([review, review])
   })
 
   it('should answer with its entry’s designation', () => {
