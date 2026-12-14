@@ -7,7 +7,16 @@ import {
   PickedFile,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Effect, Function, Option, Order, type ParseResult, Schema } from 'effect'
+import {
+  Array as Arr,
+  Effect,
+  Function,
+  Option,
+  Order,
+  type ParseResult,
+  pipe,
+  Schema,
+} from 'effect'
 
 import { PlacedResource } from '../../domain/index.ts'
 import type { FormatKind } from '../../formats/index.ts'
@@ -123,12 +132,11 @@ const linkAndStamp = (
     )
     const linkToSourceFiles = importer.linkToSourceFiles ?? Effect.succeed
     const recordCopies = yield* Effect.forEach(SectionedList.rows(placedRecords), (placed) =>
-      Effect.map(linkToSourceFiles(resourceUnderProvisionalId(placed), linked), (linkedResource) =>
-        PlacedResource.fromPlacedRecord(
-          fileSetId,
-          keyPrefix,
-          placed,
-          MetaSource.stamp(linkedResource, representative)
+      pipe(
+        linkToSourceFiles(resourceUnderProvisionalId(placed), linked),
+        Effect.map((linkedResource) => MetaSource.stamp(linkedResource, representative)),
+        Effect.map((stampedResource) =>
+          PlacedResource.fromPlacedRecord(fileSetId, keyPrefix, placed, stampedResource)
         )
       )
     )
