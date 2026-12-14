@@ -1,11 +1,10 @@
 /**
  * Stamping `meta.source` onto FHIR resources and reading it back: the typed
- * {@link Reference} a stamp names, the single-resource {@link stamp},
- * {@link stampAdopted} that walks every resource in an adopted file set's
- * sections, and {@link sourceOf}, the source file a resource names.
+ * {@link Reference} a stamp names, {@link stamp}, and {@link sourceOf}, the
+ * source file a resource names.
  *
  * @remarks
- * Both stamps take a {@link Reference} rather than a bare `string` — the
+ * {@link stamp} takes a {@link Reference} rather than a bare `string` — the
  * slice's one currency for "which source file" — so the only place it could be
  * laundered back into an unconstrained string is closed. The vocabulary lives
  * here, beside its one consumer, which keeps this module free of the codec and
@@ -16,10 +15,6 @@
 
 import type { Meta } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Option, pipe } from 'effect'
-
-import type * as AdoptedFileSet from './adopted-file-set.ts'
-import type * as FileSetRow from './file-set-row.ts'
-import * as SectionedList from './sectioned-list.ts'
 
 const REFERENCE_PREFIX = 'DocumentReference/'
 
@@ -39,6 +34,7 @@ interface Sourceable {
   readonly meta: typeof Meta.Schema.Type | null
 }
 
+/** `resource` with its `meta.source` naming `source`, the rest of its `meta` kept. */
 const stamp = <TResource extends Sourceable>(
   resource: TResource,
   source: Reference
@@ -55,17 +51,6 @@ const stamp = <TResource extends Sourceable>(
   },
 })
 
-const stampAdopted = <TRow extends FileSetRow.Type>(
-  adopted: AdoptedFileSet.Type<TRow>,
-  source: Reference
-): AdoptedFileSet.Type<TRow> => ({
-  ...adopted,
-  sectionedList: SectionedList.map(adopted.sectionedList, (row) => ({
-    ...row,
-    resource: stamp(row.resource, source),
-  })),
-})
-
 /** The source file `resource`'s `meta.source` names; `None` when it names none. */
 const sourceOf = (resource: Sourceable): Option.Option<Reference> =>
   pipe(
@@ -74,5 +59,5 @@ const sourceOf = (resource: Sourceable): Option.Option<Reference> =>
     Option.filter(isReference)
   )
 
-export { isReference, makeReference, sourceOf, stamp, stampAdopted }
+export { isReference, makeReference, sourceOf, stamp }
 export type { Reference, Sourceable }
