@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import { Keyed } from '@wildflowerhealthio/importer-core/domain'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import type { JSX, ReactNode, RefObject } from 'react'
@@ -65,7 +66,7 @@ const RecordSheetHost = ({
     openRecord: openRecordSheet,
     switchActiveRecord: switchActiveRecordInSheet,
     close: closeRecordSheet,
-  } = useRecordDialog(fallbackFocus, ({ entry }) => entry.record.key, review.resolution)
+  } = useRecordDialog(fallbackFocus, Keyed.keyOf, review.resolution)
   return (
     <>
       <OpenRecordActionContext value={openRecordSheet}>{children}</OpenRecordActionContext>

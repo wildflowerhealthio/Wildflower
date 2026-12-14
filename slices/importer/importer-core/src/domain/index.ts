@@ -8,6 +8,7 @@
  */
 export * as PlacedResource from './records/placed-resource.ts'
 export * as RecordKey from './records/record-key.ts'
+export * as Keyed from './records/keyed.ts'
 export * as IncomingRecord from './records/incoming-record.ts'
 export * as RecordReferences from './records/record-references.ts'
 export * as FileSet from './batch/file-set.ts'

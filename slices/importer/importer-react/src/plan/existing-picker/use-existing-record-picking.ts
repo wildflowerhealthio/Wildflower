@@ -5,11 +5,12 @@
  *
  * @packageDocumentation
  */
-import type {
-  BatchAsRead,
-  ImportPlan,
-  PlanEntry,
-  RecordKey,
+import {
+  type BatchAsRead,
+  type ImportPlan,
+  Keyed,
+  type PlanEntry,
+  type RecordKey,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type DateTime, Option } from 'effect'
 import type { RefObject } from 'react'
@@ -69,7 +70,7 @@ const useExistingRecordPicking = (
     activeRecord: pickingForEntry,
     openRecord: openExistingRecordPicker,
     close: closeExistingRecordPicker,
-  } = useRecordDialog(heading, (entry) => entry.record.key, entries)
+  } = useRecordDialog(heading, Keyed.keyOf, entries)
   const existingRecordPicker = pickingForEntry.pipe(
     Option.flatMap((entry) =>
       Option.map(

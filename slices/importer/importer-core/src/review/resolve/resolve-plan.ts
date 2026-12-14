@@ -7,7 +7,13 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option } from 'effect'
 
-import { type ImportPlan, IncomingRecord, PlanEntry, type RecordKey } from '../../domain/index.ts'
+import {
+  type ImportPlan,
+  IncomingRecord,
+  Keyed,
+  PlanEntry,
+  type RecordKey,
+} from '../../domain/index.ts'
 import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import * as ExistingWrites from './existing-writes.ts'
 import { landReferences } from './land-references.ts'
@@ -18,7 +24,7 @@ import * as ResolutionMemo from './resolution-memo.ts'
 const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =>
   HashMap.fromIterable(
     Arr.filterMap(plan.entries, (entry) =>
-      Option.map(PlanEntry.idIfAdded(entry), (id) => [entry.record.key, id] as const)
+      Option.map(PlanEntry.idIfAdded(entry), (id) => [Keyed.keyOf(entry), id] as const)
     )
   )
 

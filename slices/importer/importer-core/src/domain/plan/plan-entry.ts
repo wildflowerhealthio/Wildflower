@@ -7,11 +7,13 @@
  */
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResource, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Option } from 'effect'
+import { Array as Arr, Data, Option } from 'effect'
 
 import * as ExistingRecord from '../candidates/existing-record.ts'
 import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
+import * as Keyed from '../records/keyed.ts'
+import type * as RecordKey from '../records/record-key.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as Suggestion from './suggestion.ts'
 
@@ -26,26 +28,59 @@ import * as Suggestion from './suggestion.ts'
  * new. Find candidates decides it (`RecordWithCandidates.make`). `chosen` is the reviewer's
  * choice, over the suggestion's. `edit` is the reviewer's edit of the
  * record's resource, which replaces that resource as it stands.
+ *
+ * A class, so that it is keyed (`Keyed.Type`). An object spread of one is
+ * no entry, so each `with…` below goes through {@link withReviewerChanges}.
  */
-interface Type extends RecordWithCandidates.Type {
-  readonly suggestion: Suggestion.Type
-  readonly chosen: Option.Option<RecordChoice.Type>
-  readonly edit: Option.Option<FhirResource>
+class PlanEntry
+  extends Data.Class<
+    RecordWithCandidates.Type & {
+      readonly suggestion: Suggestion.Type
+      readonly chosen: Option.Option<RecordChoice.Type>
+      readonly edit: Option.Option<FhirResource>
+    }
+  >
+  implements Keyed.Type
+{
+  /** The key of the entry's record. */
+  [Keyed.symbol](): RecordKey.Type {
+    return Keyed.keyOf(this.record)
+  }
 }
+
+/** A plan entry ({@link PlanEntry}). */
+type Type = PlanEntry
 
 /** The entry of `recordWithCandidates` as suggested `suggestion`: nothing chosen and nothing edited. */
 const make = (
   { record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }: RecordWithCandidates.Type,
   suggestion: Suggestion.Type
-): Type => ({
-  record,
-  searchResult,
-  serverRecordUnderDerivedId,
-  idIfSavedAsNew,
-  suggestion,
-  chosen: Option.none(),
-  edit: Option.none(),
-})
+): Type =>
+  new PlanEntry({
+    record,
+    searchResult,
+    serverRecordUnderDerivedId,
+    idIfSavedAsNew,
+    suggestion,
+    chosen: Option.none(),
+    edit: Option.none(),
+  })
+
+/**
+ * `entry` with what the reviewer made of it replaced by `changes`: the only
+ * two things of an entry that change once it is made.
+ */
+const withReviewerChanges = (entry: Type, changes: Partial<Pick<Type, 'chosen' | 'edit'>>): Type =>
+  new PlanEntry({
+    record: entry.record,
+    searchResult: entry.searchResult,
+    serverRecordUnderDerivedId: entry.serverRecordUnderDerivedId,
+    idIfSavedAsNew: entry.idIfSavedAsNew,
+    suggestion: entry.suggestion,
+    chosen: entry.chosen,
+    edit: entry.edit,
+    ...changes,
+  })
 
 /**
  * Whether an edit made under `before`'s effective choice still stands under
@@ -68,7 +103,7 @@ const keepsEdit = (before: Type, after: Type): boolean =>
  * edit.
  */
 const withChoice = (entry: Type, choice: RecordChoice.Type): Type => {
-  const chosen: Type = { ...entry, chosen: Option.some(choice) }
+  const chosen = withReviewerChanges(entry, { chosen: Option.some(choice) })
   return keepsEdit(entry, chosen) ? chosen : withEdit(chosen, Option.none())
 }
 
@@ -80,12 +115,13 @@ const withChoice = (entry: Type, choice: RecordChoice.Type): Type => {
  * ({@link keepsEdit} false) removes the edit.
  */
 const withChoiceCleared = (entry: Type): Type => {
-  const cleared: Type = { ...entry, chosen: Option.none() }
+  const cleared = withReviewerChanges(entry, { chosen: Option.none() })
   return keepsEdit(entry, cleared) ? cleared : withEdit(cleared, Option.none())
 }
 
 /** `entry` edited to `edit`, or with its edit cleared by `None`. */
-const withEdit = (entry: Type, edit: Option.Option<FhirResource>): Type => ({ ...entry, edit })
+const withEdit = (entry: Type, edit: Option.Option<FhirResource>): Type =>
+  withReviewerChanges(entry, { edit })
 
 /** `entry`'s resource as reviewed: the reviewer's edit, else its record's resource (`IncomingRecord.resourceOf`). */
 const reviewedResourceOf = (entry: Type): FhirResource =>

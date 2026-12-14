@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import { Keyed, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Equal, HashMap, Option } from 'effect'
@@ -79,7 +79,7 @@ const useReferrers = (
   referencedRecords: RowText.ReferencedRecords,
   resolved: PlanResolution.ResolvedRecord
 ): readonly Referrer[] => {
-  const { key } = resolved.entry.record
+  const key = Keyed.keyOf(resolved)
   return useMemo(
     () => referrersOf(review, referencedRecords, key),
     [review, referencedRecords, key]
