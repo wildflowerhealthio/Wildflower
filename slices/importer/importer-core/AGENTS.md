@@ -87,17 +87,19 @@ another folder of the package uses; each folder's section says which.
 
 Tests and test helpers may reach any file of any folder.
 
-A **resource** is a FHIR value in hand and a **record** the identity several
-resources are copies of, so the plan is about records.
+An **entity** is the real thing: a person, a prescription, a result. A
+**record** is one system's account of an entity: a file set's, the import's,
+the server's. A **resource** is the FHIR data a record holds. The plan is
+about the import's records.
 
-The import plan's files, in every folder, follow one rule. An **entity** owns its representation and
+The import plan's files, in every folder, follow one rule. A **model** owns its representation and
 invariants: its type, constructors, accessors, predicates and its own
 transitions, and it is exported as a namespace. An **operation** owns one
-rule that could change without the entities changing: one verb, its argument
-struct and private helpers beside it, exported flat. Entities never import
-operations. Outside its own file nobody builds an entity with an object
+rule that could change without the models changing: one verb, its argument
+struct and private helpers beside it, exported flat. Models never import
+operations. Outside its own file nobody builds a model with an object
 literal or re-derives a decision it owns, so every decision is written in one
-file. An entity two or more machines know is in `domain/`. An entity one
+file. A model two or more machines know is in `domain/`. A model one
 machine owns (`RecordsWithCandidates`, `PlanResolution`, `PlanTotals`,
 `ImportWrite`, `WriteFailure`) stays in that machine's folder. Tests sit
 beside the file whose behaviour they pin; the builders several folders'
@@ -226,7 +228,7 @@ record and an existing one, and the import plan. No file here runs a
 pipeline step: the step that makes a value is in the folder of the machine
 that runs it. It imports `formats/` alone.
 
-Exports every entity below as its namespace, and the batch's types flat.
+Exports every model below as its namespace, and the batch's types flat.
 `EquivalentLiteralReferences` and the plain `differencesOf` stay inside
 `differences/`: other folders read differences through `DifferencesMemo`.
 `fieldsRemovedBy` is exported for the page.
@@ -1875,7 +1877,7 @@ indexes, and names no machine. Exports `importWithSuggestions`,
 index, production never imports it, and it is not packed.
 
 - `import-plan.test-helpers.ts` — the sample copies, server records and
-  plan, built from entities alone but for a plan's record references
+  plan, built from models alone but for a plan's record references
   (`groupPlacedResources`).
 - `resolve-plan.test-helpers.ts` — a plan with choices made, and its
   resolution at one instant (`NOW`).
@@ -2020,7 +2022,7 @@ Planning's and Review's steps and names no machine.
   folded by `DecodeFunction.make`; there is no `catchAll` in the read half, and a
   format that raised would be a contract bug, not a case to handle here.
 - **Nothing here is exported twice.** A symbol has one route: one
-  folder's `index.ts` exports it, an entity as its namespace, and a flat
+  folder's `index.ts` exports it, a model as its namespace, and a flat
   re-export beside it would give the same symbol a second spelling.
   Everything else (an operation, a type beside it, the registry) exports
   flat, once. No index re-exports another folder's names, and there is no

@@ -14,10 +14,10 @@ import { DateTime, Effect, Either, FastCheck as fc, Layer, Option, ParseResult }
 import { describe, expect, it } from 'vite-plus/test'
 
 import { decodeLifeLabsPdf, decodeLifeLabsPdfDocument } from './decode.ts'
-import * as LabNumber from './entities/lab-number.ts'
-import { arbitrary as reportArbitrary } from './entities/report-arbitrary.ts'
-import type * as Report from './entities/report.ts'
 import { patientKeyOf } from './fhir/to-fhir.ts'
+import * as LabNumber from './models/lab-number.ts'
+import { arbitrary as reportArbitrary } from './models/report-arbitrary.ts'
+import type * as Report from './models/report.ts'
 import { makeLifeLabsPdfSettings } from './settings.ts'
 import { LifeLabsIdentifierSystem } from './source-system.ts'
 import { reportSectionTitle } from './synthesis.ts'

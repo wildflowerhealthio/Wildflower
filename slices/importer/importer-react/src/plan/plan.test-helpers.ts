@@ -1,6 +1,6 @@
 /**
  * Builders for the import plan page's tests: incoming records, stored
- * resources and plan entries, built from the model's own entities.
+ * resources and plan entries, built from `importer-core`'s own models.
  *
  * @packageDocumentation
  */
