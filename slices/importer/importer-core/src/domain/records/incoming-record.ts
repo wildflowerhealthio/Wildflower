@@ -12,6 +12,7 @@ import { Array as Arr, Data, Option, Order } from 'effect'
 import type { FormatKind } from '../../formats/index.ts'
 import * as IncomingResource from './incoming-resource.ts'
 import * as PlacedResource from './placed-resource.ts'
+import * as RecordDesignation from './record-designation.ts'
 import type * as RecordKey from './record-key.ts'
 import * as RecordKeyed from './record-keyed.ts'
 
@@ -22,12 +23,14 @@ import * as RecordKeyed from './record-keyed.ts'
  * @remarks
  * What the record is comes from the one of them that prevails
  * ({@link lastDecodedElseLast}): `resource` but for its identifiers,
- * `isPlaceholder`, `provisionalId`, `title`, `sourceUrl` and `listedUnder`.
+ * `isPlaceholder`, `provisionalId`, `designation`, `sourceUrl` and
+ * `listedUnder`.
  * The last three fields have one entry per placed resource, or per file set.
  * Nothing after Group reads a placed resource of the record.
  *
  * A class, so that it is record keyed (`RecordKeyed.Type`), holds an
- * incoming resource (`IncomingResource.Type`), and only
+ * incoming resource (`IncomingResource.Type`) and a designation
+ * (`RecordDesignation.Type`), and only
  * {@link fromPlacedResources} makes one.
  */
 class IncomingRecord
@@ -44,8 +47,8 @@ class IncomingRecord
     readonly isPlaceholder: boolean
     /** The id Place gave the record: that of the placed resource that prevails. */
     readonly provisionalId: ProvisionalId.Type
-    /** The title the plan shows the record under. */
-    readonly title: string
+    /** The record's designation (`RecordDesignation.Type`): that of the placed resource that prevails. */
+    readonly designation: string
     /** The URL a source served the record at. */
     readonly sourceUrl: Option.Option<URL>
     /** The id of the file set the plan lists the record under: that of the placed resource that prevails. */
@@ -61,7 +64,7 @@ class IncomingRecord
     /** The key the importer assigned each placed resource of the record, in plan order. */
     readonly importerAssignedKeys: Arr.NonEmptyReadonlyArray<string>
   }>
-  implements RecordKeyed.Type, IncomingResource.Type
+  implements RecordKeyed.Type, IncomingResource.Type, RecordDesignation.Type
 {
   /** The record's own key: the one every later step answers with. */
   [RecordKeyed.symbol](): RecordKey.Type {
@@ -71,6 +74,11 @@ class IncomingRecord
   /** The resource Group settled for the record: `resource`. */
   [IncomingResource.symbol](): DetachedResource.Type {
     return this.resource
+  }
+
+  /** The designation Group settled for the record: `designation`. */
+  [RecordDesignation.symbol](): string {
+    return this.designation
   }
 }
 
@@ -144,7 +152,7 @@ const fromPlacedResources = (
     resource: withIdentifiersAdded({ to: prevailing.resource, from: placedResources }),
     isPlaceholder: prevailing.isPlaceholder,
     provisionalId: prevailing.provisionalId,
-    title: prevailing.title,
+    designation: RecordDesignation.designationOf(prevailing),
     sourceUrl: prevailing.sourceUrl,
     listedUnder: prevailing.fileSetId,
     broughtBy: Arr.dedupe(placedResources.map(({ fileSetId }) => fileSetId)),
@@ -184,9 +192,6 @@ const mergeOrder: Order.Order<Type> = Order.mapInput(Order.boolean, isPlaceholde
 const inMergeOrder = <A>(values: readonly A[], recordOf: (value: A) => Type): readonly A[] =>
   Arr.sort(values, Order.mapInput(mergeOrder, recordOf))
 
-/** The title the plan shows the record under. */
-const titleOf = (record: Type): string => record.title
-
 /** The URL a source served the record at. */
 const sourceUrlOf = (record: Type): Option.Option<URL> => record.sourceUrl
 
@@ -219,6 +224,5 @@ export {
   sourceUrlOf,
   provisionalIdOf,
   provisionalLiteralOf,
-  titleOf,
 }
 export type { Type }

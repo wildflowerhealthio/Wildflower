@@ -66,7 +66,7 @@ const copyOf = (
   PlacedResource.fromParts({
     fileSetId: fileSetIdOf(fileName),
     importerAssignedKey: `${fileName}/${importerAssignedKey}`,
-    title: importerAssignedKey,
+    designation: importerAssignedKey,
     isPlaceholder: false,
     resource,
     sourceUrl: Option.none(),
