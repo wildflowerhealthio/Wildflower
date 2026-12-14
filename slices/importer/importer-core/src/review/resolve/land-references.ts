@@ -13,7 +13,8 @@ import {
   type ExternalReferenceExactMatches,
   type ImportPlan,
   IncomingRecord,
-  PlanEntry,
+  type PlanEntry,
+  RecordDecision,
   type RecordKey,
   RecordKeyed,
   IncomingResource,
@@ -70,25 +71,27 @@ const targetOf = (
   ids: HashMap.HashMap<RecordKey.Type, string>,
   entry: PlanEntry.Type
 ): Option.Option<ReferenceTable.Target> =>
-  Option.flatMap(PlanEntry.effectiveChoice(entry), (choice): Option.Option<ReferenceTable.Target> =>
-    Match.value(choice).pipe(
-      Match.tag('DontAdd', () =>
-        Option.some(
-          ReferenceTable.Stub({
-            resourceType: IncomingResource.resourceTypeOf(entry),
-            keyIdentifier: IncomingResource.keyIdentifierOf(entry),
-            display: stubDisplayOf(now, entry.record),
-          })
-        )
-      ),
-      Match.orElse(() =>
-        Option.map(HashMap.get(ids, RecordKeyed.keyOf(entry)), (id) =>
-          ReferenceTable.Literal({
-            literalReference: IncomingResource.literalReferenceUnder(entry, id),
-          })
+  Option.flatMap(
+    RecordDecision.effectiveChoiceOf(entry),
+    (choice): Option.Option<ReferenceTable.Target> =>
+      Match.value(choice).pipe(
+        Match.tag('DontAdd', () =>
+          Option.some(
+            ReferenceTable.Stub({
+              resourceType: IncomingResource.resourceTypeOf(entry),
+              keyIdentifier: IncomingResource.keyIdentifierOf(entry),
+              display: stubDisplayOf(now, entry.record),
+            })
+          )
+        ),
+        Match.orElse(() =>
+          Option.map(HashMap.get(ids, RecordKeyed.keyOf(entry)), (id) =>
+            ReferenceTable.Literal({
+              literalReference: IncomingResource.literalReferenceUnder(entry, id),
+            })
+          )
         )
       )
-    )
   )
 
 /**

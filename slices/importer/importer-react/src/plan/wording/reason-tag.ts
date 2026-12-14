@@ -34,7 +34,7 @@ import * as RecordText from './record-text.ts'
 /**
  * The reason of a record decided automatically: any suggestion's reason but
  * the two a record is listed under Needs a decision for
- * (`Suggestion.needsDecision`), which get a card, never a row.
+ * (`Suggestion.isAskedOfReviewer`), which get a card, never a row.
  */
 type DecidedReason = Exclude<
   Suggestion.Reason,
@@ -43,10 +43,10 @@ type DecidedReason = Exclude<
 
 /**
  * Whether `reason` is one a record decided automatically has: not listed
- * under Needs a decision, as `Suggestion.needsDecision` alone decides.
+ * under Needs a decision, as `Suggestion.isAskedOfReviewer` alone decides.
  */
 const isDecided = (reason: Suggestion.Reason): reason is DecidedReason =>
-  !Suggestion.needsDecision(reason)
+  !Suggestion.isAskedOfReviewer(reason)
 
 /**
  * The plan entry of a record decided automatically: one suggested for a
