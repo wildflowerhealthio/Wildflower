@@ -11,7 +11,7 @@ import { Array as Arr, Data, HashMap, identity, Option } from 'effect'
 
 import {
   type IncomingRecord,
-  RecordFileSets,
+  FileSetMember,
   type PlacedResource,
   type RecordKey,
   RecordReferences,
@@ -114,7 +114,7 @@ const carriedBy = ({ record, placedResources }: GroupedRecord): readonly Carried
  * @remarks
  * A decoded record beats a placeholder: when any record carrying it is
  * decoded, the placeholders are out
- * (`RecordFileSets.isPlaceholder`). Then the one left is named, and several
+ * (`FileSetMember.isPlaceholder`). Then the one left is named, and several
  * left name none, even when one of them is keyed by that identifier: a
  * reference to it stays logical until two incoming records can be merged
  * (#1470).
@@ -126,8 +126,8 @@ const namedRecordKeyOf = (
     carrying.map(({ record }) => record),
     ({ key }) => key
   )
-  const decodedRecords = records.filter((record) => !RecordFileSets.isPlaceholder(record))
-  const placeholders = records.filter(RecordFileSets.isPlaceholder)
+  const decodedRecords = records.filter((record) => !FileSetMember.isPlaceholder(record))
+  const placeholders = records.filter(FileSetMember.isPlaceholder)
   const contenders = decodedRecords.length > 0 ? decodedRecords : placeholders
   return Option.map(onlyElement(contenders), ({ key }) => key)
 }

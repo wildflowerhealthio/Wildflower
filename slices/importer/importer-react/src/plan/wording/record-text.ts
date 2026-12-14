@@ -9,7 +9,7 @@ import { type FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type BatchAsRead,
   fileSetWithId,
-  RecordFileSets,
+  FileSetMember,
 } from '@wildflowerhealthio/importer-core/domain'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, Option, Record } from 'effect'
@@ -25,11 +25,11 @@ const updatedOnOf = (resource: FhirResource): Option.Option<string> =>
 
 /**
  * The title of the file set of `batch` that `holder`'s record is listed
- * under, the one its resource was taken from (`RecordFileSets.takenFrom`):
+ * under, the one its resource was taken from (`FileSetMember.takenFrom`):
  * its picked files' names.
  */
-const fileTitleOf = (batch: Pick<BatchAsRead, 'fileSets'>, holder: RecordFileSets.Type): string =>
-  FormatDecode.titleOf(fileSetWithId(batch, RecordFileSets.takenFrom(holder)).pickedFiles)
+const fileTitleOf = (batch: Pick<BatchAsRead, 'fileSets'>, holder: FileSetMember.Type): string =>
+  FormatDecode.titleOf(fileSetWithId(batch, FileSetMember.takenFrom(holder)).pickedFiles)
 
 /**
  * The fields that say who a resource of each type is, in the order a reader

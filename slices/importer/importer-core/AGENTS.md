@@ -320,42 +320,43 @@ the page.
   name a person knows the record by, which `importer-react` reads off a
   resource at a moment (`RowText.rowTitleOf`) and which falls back to the
   designation.
-- **`RecordFileSets`** (`record-file-sets.ts`) — the trait of a value
-  that holds the file sets one record is in. A file set is in a record in
-  one of two ways: it **holds** the record (one of its files contains the
-  record itself) or it **names** it (one of its resources references the
-  record and none of its files contains it, so Place built a placeholder).
-  A method under **`symbol`** answers with **`FileSets`**
+- **`FileSetMember`** (`file-set-member.ts`) — the trait of a value
+  of a record that is a member of file sets. A record is a member of a
+  file set in one of two ways: the file set **holds** the record (one of
+  its files contains the record itself) or it **names** it (one of its
+  resources references the record and none of its files contains it, so
+  Place built a placeholder).
+  A method under **`symbol`** answers with the record's **`Membership`**
   `{ appearances, takenFrom }`: one **`Appearance`** `{ fileSetId, holds }`
   per copy of the record, in plan order, and the id of the file set its
   resource was taken from. A `PlacedResource` answers with its one
   appearance, an `IncomingRecord` with every copy's and the file set Group
-  took its resource from, and a `PlanEntry`, a
-  `PlanResolution.ResolvedRecord`, a `RecordReview` and a row by asking
-  what they hold. **`heldBy(holder)`** and **`namedBy(holder)`** are the
+  took its resource from, and a `RecordWithCandidates`, a `PlanEntry`, a
+  `PlanResolution.LandedRecord` and `ResolvedRecord`, a `RecordReview` and
+  a row by asking what they hold. **`heldBy(holder)`** and **`namedBy(holder)`** are the
   ids of the file sets that hold it, and of those that name it and do not
-  hold it, each once; **`heldOrNamedBy(holder)`** is both (the per-set
+  hold it, each once; **`memberOf(holder)`** is both (the per-set
   totals); **`takenFrom(holder)`** is the file set the plan lists the
   record under; **`isPlaceholder(holder)`** is whether no file set holds
-  it. **`fileSetsOf(holder)`** is the answer whole, for a value that holds
+  it. **`membershipOf(holder)`** is the answer whole, for a value that holds
   `holder` to answer with.
 - **`IncomingRecord`** (`incoming-record.ts`) — what the import says of
   one record, however many file sets it is in. It is flat, record
   keyed (`RecordKeyed`), holds an incoming resource (`IncomingResource`)
-  and its file sets (`RecordFileSets`):
+  and is a member of file sets (`FileSetMember`):
   `{ key, resource, provisionalId, designation, sourceUrl,
-  fileSets, provisionalLiterals, importerAssignedKeys }`.
+  membership, provisionalLiterals, importerAssignedKeys }`.
   Nothing after Group reads a placed resource of the record.
   **`fromPlacedResources(key, placedResources)`** settles a record from
   the placed resources that are it, and owns which one the record is taken
   from, the one that prevails (`lastDecodedElseLast`): the last decoded
   one in plan order (one whose file set holds the record), else the last when every one is
   a placeholder. It gives
-  `provisionalId`, `designation`, `sourceUrl`, `fileSets.takenFrom`
+  `provisionalId`, `designation`, `sourceUrl`, `membership.takenFrom`
   (the id of the file set the plan lists the record under) and `resource`,
   which carries as well every qualified identifier of every decoded
   placed resource (`fhir-r4`'s `IdentifierUnion.union`). Three
-  fields hold what they all say: `fileSets.appearances`, each one's file
+  fields hold what they all say: `membership.appearances`, each one's file
   set and whether it holds the record; `provisionalLiterals`,
   `<Type>/<id>` under each one's provisional id, how each file set's
   resources and a format's hooks name the record (a record keyed by its
@@ -366,7 +367,9 @@ the page.
   only when something written names it and no other record's merge may
   wait on it. Plan order itself does not change. This is the one place the
   order is explained: everything else that says merge order means it.
-  **`inMergeOrder(values, recordOf)`** sorts values by it, each group
+  It orders any member of file sets (`FileSetMember.Type`), so a value
+  that holds a record sorts as its record does.
+  **`inMergeOrder(values)`** sorts such values by it, each group
   keeping the order the values came in, so plan order within it. It is how
   the walk in merge order (`merging/walk-in-merge-order.ts`) and Resolve's
   `existingWritesOf` put records in merge order. **`provisionalLiteralOf`** is `<Type>/<id>` under the record's
@@ -376,7 +379,7 @@ the page.
   none. Readers of single fields: **`provisionalIdOf`** and
   **`sourceUrlOf`**. Its resource is read through
   `IncomingResource`, its `designation` through `RecordDesignation` and
-  its file sets, and whether it is a placeholder, through `RecordFileSets`.
+  its file sets, and whether it is a placeholder, through `FileSetMember`.
 - **`RecordReferences`** (`record-references.ts`) — **`Type`** `{ referrers, named, external }`:
   `referrers`, each record another record references by a logical
   reference beside the records holding one that names it, in plan order,
@@ -430,7 +433,9 @@ the page.
 
 #### `candidates/` — what the server holds of a record
 
-- **`RecordWithCandidates`** (`record-with-candidates.ts`) — **`Type`** `{ record,
+- **`RecordWithCandidates`** (`record-with-candidates.ts`) — **`Type`**, a
+  class that answers `RecordKeyed`, `IncomingResource` and `FileSetMember`
+  by asking its record, with the fields **`Parts`** `{ record,
   searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }`: the incoming
   record, what `fhir-r4`'s `ResourceMatch.search` found for it (a
   `ResourceMatch.SearchResult`: **exact matches** by identifier, **fuzzy
@@ -672,7 +677,7 @@ the page.
   format's `notesAcrossFileSets`, which `ReadRegistry` and both registries
   satisfy. **`fileSetWithId(batch, fileSetId)`** is the one lookup from a
   file set's id to the file set of the batch, for whatever names a file set
-  by its id (`RecordFileSets.takenFrom` of a record, a per-file-set count, the settings
+  by its id (`FileSetMember.takenFrom` of a record, a per-file-set count, the settings
   status). It throws for an id that names no file set of the batch, a
   defect: every such id is read off the batch's own file sets, and a read
   again gives each file set back under its id.
@@ -1544,7 +1549,9 @@ own. `landReferences` is a step of resolving.
   a link it gains) and `LinkToExisting` when nothing is; don't add is
   `DontAdd`; no choice is `Open`. **`makeUnneededRecord(landed)`** labels it
   `Unneeded` and writes nothing, each from a **`LandedRecord`**
-  `{ entry, references, landedChoice }`, a record of the plan once its
+  `{ entry, references, landedChoice }` (a class that answers `RecordKeyed`,
+  `IncomingResource`, `FileSetMember` and `RecordReviewed` by asking its
+  entry), a record of the plan once its
   references have landed, beside what its resolved resource gives: its
   references, and what the entry's choice makes of it. That is a
   **`LandedChoice`**: `MergedIntoExisting { contribution }`, what the
@@ -1639,7 +1646,7 @@ own. `landReferences` is a step of resolving.
 - **`countTotals(resolution)`** (`count-totals.ts`) — the counts
   overall and per file set, grouping the resolved records by label; a
   record counts in the line of each set that holds or names it
-  (`RecordFileSets.heldOrNamedBy`), once however many copies of it the set
+  (`FileSetMember.memberOf`), once however many copies of it the set
   has, the sets in the order a record is first in them.
 - `import-write-links.test.ts` runs two imports through `fileSetsOf`,
   `planImport`, `resolvePlan` and `ImportWrite.of`, the second against the

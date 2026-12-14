@@ -11,11 +11,11 @@ import {
   SOURCE,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
+import * as FileSetMember from './file-set-member.ts'
 import * as IncomingRecord from './incoming-record.ts'
 import * as IncomingResource from './incoming-resource.ts'
 import type * as PlacedResource from './placed-resource.ts'
 import * as RecordDesignation from './record-designation.ts'
-import * as RecordFileSets from './record-file-sets.ts'
 
 /**
  * Covers an incoming record: the records placed resources make in plan
@@ -83,10 +83,10 @@ describe('groupPlacedResources, what a record holds', () => {
     expect({
       designation: record.designation,
       provisionalId: record.provisionalId,
-      isPlaceholder: RecordFileSets.isPlaceholder(record),
-      takenFrom: RecordFileSets.takenFrom(record),
-      heldBy: RecordFileSets.heldBy(record),
-      namedBy: RecordFileSets.namedBy(record),
+      isPlaceholder: FileSetMember.isPlaceholder(record),
+      takenFrom: FileSetMember.takenFrom(record),
+      heldBy: FileSetMember.heldBy(record),
+      namedBy: FileSetMember.namedBy(record),
       provisionalLiterals: record.provisionalLiterals,
       importerAssignedKeys: record.importerAssignedKeys,
       resourceOfIsHeld: IncomingResource.resourceOf(record) === record.resource,
@@ -292,8 +292,8 @@ describe('IncomingRecord, what the placed resource that prevails says of it', ()
       designation: RecordDesignation.designationOf(record),
       sourceUrl: IncomingRecord.sourceUrlOf(record),
       isPlaceholder: [
-        RecordFileSets.isPlaceholder(record),
-        RecordFileSets.isPlaceholder(onlyPlaceholders),
+        FileSetMember.isPlaceholder(record),
+        FileSetMember.isPlaceholder(onlyPlaceholders),
       ],
       under: IncomingResource.literalReferenceUnder(record, 'p-1'),
     }).toEqual({
@@ -316,8 +316,8 @@ describe('IncomingRecord, the file sets it is in', () => {
 
     // Act
     const fileSetIds = {
-      decoded: RecordFileSets.takenFrom(recordOf([fromA, fromB, placeholderIn('c.har')])),
-      placeholder: RecordFileSets.takenFrom(
+      decoded: FileSetMember.takenFrom(recordOf([fromA, fromB, placeholderIn('c.har')])),
+      placeholder: FileSetMember.takenFrom(
         recordOf([placeholderIn('c.har'), placeholderIn('d.har')])
       ),
     }
@@ -339,10 +339,10 @@ describe('IncomingRecord, the file sets it is in', () => {
 
     // Act
     const fileSets = [held, onlyNamed].map((record) => ({
-      heldBy: RecordFileSets.heldBy(record),
-      namedBy: RecordFileSets.namedBy(record),
-      heldOrNamedBy: RecordFileSets.heldOrNamedBy(record),
-      isPlaceholder: RecordFileSets.isPlaceholder(record),
+      heldBy: FileSetMember.heldBy(record),
+      namedBy: FileSetMember.namedBy(record),
+      heldOrNamedBy: FileSetMember.memberOf(record),
+      isPlaceholder: FileSetMember.isPlaceholder(record),
     }))
 
     // Assert

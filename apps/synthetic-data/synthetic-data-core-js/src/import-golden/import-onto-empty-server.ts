@@ -8,7 +8,7 @@ import {
   FileSet,
   notesOf,
   RecordDesignation,
-  RecordFileSets,
+  FileSetMember,
   type Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
@@ -52,7 +52,7 @@ interface ResolvedRecordRow {
   readonly title: string
   readonly reason: Suggestion.Reason['_tag']
   readonly label: PlanResolution.Label
-  /** Whether the record is a placeholder (`RecordFileSets.isPlaceholder`). */
+  /** Whether the record is a placeholder (`FileSetMember.isPlaceholder`). */
   readonly isPlaceholder: boolean
   readonly written: string | null
 }
@@ -141,7 +141,7 @@ const resolvedRecordRowsOf = (imported: SuggestedImport): readonly ResolvedRecor
     title: RecordDesignation.designationOf(entry),
     reason: entry.suggestion.reason._tag,
     label,
-    isPlaceholder: RecordFileSets.isPlaceholder(entry),
+    isPlaceholder: FileSetMember.isPlaceholder(entry),
     written: Option.getOrNull(Option.map(written, literalReferenceOf)),
   }))
 

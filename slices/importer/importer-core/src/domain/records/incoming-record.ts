@@ -9,10 +9,10 @@ import { IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
 import type { ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, Option, Order } from 'effect'
 
+import * as FileSetMember from './file-set-member.ts'
 import * as IncomingResource from './incoming-resource.ts'
 import * as PlacedResource from './placed-resource.ts'
 import * as RecordDesignation from './record-designation.ts'
-import * as RecordFileSets from './record-file-sets.ts'
 import type * as RecordKey from './record-key.ts'
 import * as RecordKeyed from './record-keyed.ts'
 
@@ -24,15 +24,15 @@ import * as RecordKeyed from './record-keyed.ts'
  * What the record is comes from the one of them that prevails
  * ({@link lastDecodedElseLast}): `resource` but for its identifiers,
  * `provisionalId`, `designation`, `sourceUrl` and the file set it is taken
- * from (`fileSets.takenFrom`).
- * `fileSets.appearances` and the last two fields have one entry per placed
+ * from (`membership.takenFrom`).
+ * `membership.appearances` and the last two fields have one entry per placed
  * resource.
  * Nothing after Group reads a placed resource of the record.
  *
  * A class, so that it is record keyed (`RecordKeyed.Type`), holds an
  * incoming resource (`IncomingResource.Type`), a designation
- * (`RecordDesignation.Type`) and the file sets it is in
- * (`RecordFileSets.Type`), and only
+ * (`RecordDesignation.Type`) and is a member of file sets
+ * (`FileSetMember.Type`), and only
  * {@link fromPlacedResources} makes one.
  */
 class IncomingRecord
@@ -52,11 +52,11 @@ class IncomingRecord
     /** The URL a source served the record at. */
     readonly sourceUrl: Option.Option<URL>
     /**
-     * The file sets the record is in (`RecordFileSets.FileSets`): the
+     * The record's membership of file sets (`FileSetMember.Membership`): the
      * appearance of each placed resource of it, in plan order, taken from the
      * file set of the one that prevails.
      */
-    readonly fileSets: RecordFileSets.FileSets
+    readonly membership: FileSetMember.Membership
     /**
      * The literal reference each placed resource of the record has under its
      * provisional id, `<Type>/<id>`, in plan order: how the other resources of
@@ -66,7 +66,7 @@ class IncomingRecord
     /** The key the importer assigned each placed resource of the record, in plan order. */
     readonly importerAssignedKeys: Arr.NonEmptyReadonlyArray<string>
   }>
-  implements RecordKeyed.Type, IncomingResource.Type, RecordDesignation.Type, RecordFileSets.Type
+  implements RecordKeyed.Type, IncomingResource.Type, RecordDesignation.Type, FileSetMember.Type
 {
   /** The record's own key: the one every later step answers with. */
   [RecordKeyed.symbol](): RecordKey.Type {
@@ -83,9 +83,9 @@ class IncomingRecord
     return this.designation
   }
 
-  /** The file sets Group settled for the record: `fileSets`. */
-  [RecordFileSets.symbol](): RecordFileSets.FileSets {
-    return this.fileSets
+  /** The membership Group settled for the record: `membership`. */
+  [FileSetMember.symbol](): FileSetMember.Membership {
+    return this.membership
   }
 }
 
@@ -96,7 +96,7 @@ type Type = IncomingRecord
  * The placed resource that prevails among those that are one record: the
  * last decoded one, in plan order, else, when every one is a placeholder,
  * the last one. A decoded one is one whose file set holds the record
- * (`RecordFileSets.Appearance`; `isPlaceholder` false).
+ * (`FileSetMember.Appearance`; `isPlaceholder` false).
  *
  * @remarks
  * A decoded resource says more than a placeholder does. Among decoded ones
@@ -161,12 +161,12 @@ const fromPlacedResources = (
     provisionalId: prevailing.provisionalId,
     designation: RecordDesignation.designationOf(prevailing),
     sourceUrl: prevailing.sourceUrl,
-    fileSets: {
+    membership: {
       appearances: Arr.flatMap(
         placedResources,
-        (placedResource) => RecordFileSets.fileSetsOf(placedResource).appearances
+        (placedResource) => FileSetMember.membershipOf(placedResource).appearances
       ),
-      takenFrom: RecordFileSets.takenFrom(prevailing),
+      takenFrom: FileSetMember.takenFrom(prevailing),
     },
     provisionalLiterals: Arr.map(placedResources, PlacedResource.provisionalLiteralOf),
     importerAssignedKeys: Arr.map(
@@ -181,7 +181,7 @@ const provisionalIdOf = (record: Type): ProvisionalId.Type => record.provisional
 
 /**
  * The order records merge into one existing record in: decoded records
- * (`RecordFileSets.isPlaceholder` false) before placeholders, so a sort keeping equal
+ * (`FileSetMember.isPlaceholder` false) before placeholders, so a sort keeping equal
  * records in place (`Array.sort` is stable) leaves each group in plan order.
  *
  * @remarks
@@ -191,15 +191,18 @@ const provisionalIdOf = (record: Type): ProvisionalId.Type => record.provisional
  * not change: only the order in which the records merging into one
  * existing record are merged.
  */
-const mergeOrder: Order.Order<Type> = Order.mapInput(Order.boolean, RecordFileSets.isPlaceholder)
+const mergeOrder: Order.Order<FileSetMember.Type> = Order.mapInput(
+  Order.boolean,
+  FileSetMember.isPlaceholder
+)
 
 /**
- * `values` in merge order ({@link mergeOrder}), each read as its record by
- * `recordOf`: decoded records first, placeholders after, each group
- * in the order `values` came in, which for values in plan order is plan order.
+ * `values` in merge order ({@link mergeOrder}), each a record or a value
+ * that holds one: decoded records first, placeholders after, each group in
+ * the order `values` came in, which for values in plan order is plan order.
  */
-const inMergeOrder = <A>(values: readonly A[], recordOf: (value: A) => Type): readonly A[] =>
-  Arr.sort(values, Order.mapInput(mergeOrder, recordOf))
+const inMergeOrder = <A extends FileSetMember.Type>(values: readonly A[]): readonly A[] =>
+  Arr.sort(values, mergeOrder)
 
 /** The URL a source served the record at. */
 const sourceUrlOf = (record: Type): Option.Option<URL> => record.sourceUrl

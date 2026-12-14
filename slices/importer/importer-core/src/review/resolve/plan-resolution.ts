@@ -19,7 +19,7 @@ import {
   PlanEntry,
   RecordChoice,
   RecordDesignation,
-  RecordFileSets,
+  FileSetMember,
   type RecordKey,
   RecordKeyed,
   RecordReviewed,
@@ -63,7 +63,7 @@ interface ResolvedReference extends ResourceReferences.ReferenceAt {
  *
  * A class, so that it is keyed (`RecordKeyed.Type`), holds its record's
  * designation (`RecordDesignation.Type`) and file sets
- * (`RecordFileSets.Type`), and holds its record as reviewed
+ * (`FileSetMember.Type`), and holds its record as reviewed
  * (`RecordReviewed.Type`), which takes holding the record's incoming
  * resource (`IncomingResource.Type`), and only {@link makeResolvedRecord} and
  * {@link makeUnneededRecord} make one.
@@ -82,7 +82,7 @@ class ResolvedRecord
     RecordKeyed.Type,
     IncomingResource.Type,
     RecordDesignation.Type,
-    RecordFileSets.Type,
+    FileSetMember.Type,
     RecordReviewed.Type
 {
   /** The key of the record its entry is for. */
@@ -101,8 +101,8 @@ class ResolvedRecord
   }
 
   /** The file sets its entry's record is in. */
-  [RecordFileSets.symbol](): RecordFileSets.FileSets {
-    return RecordFileSets.fileSetsOf(this.entry)
+  [FileSetMember.symbol](): FileSetMember.Membership {
+    return FileSetMember.membershipOf(this.entry)
   }
 
   /** What review made of its entry's record: what `label`, `id`, `resolvedReferences` and `written` were resolved from. */
@@ -153,12 +153,42 @@ const { MergedIntoExisting, SavedAsNew, NotAdded, $is } = Data.taggedEnum<Landed
  * what the entry's resource as reviewed (its edit, else the record's
  * resource) gives once its references are resolved: that resolved
  * resource's references, and what the entry's choice makes of it.
+ *
+ * @remarks
+ * A class, so that it is keyed (`RecordKeyed.Type`), is of a member of file
+ * sets (`FileSetMember.Type`) and holds its record as reviewed
+ * (`RecordReviewed.Type`), which takes holding the record's incoming
+ * resource (`IncomingResource.Type`): each by asking its entry. Only
+ * {@link makeLandedRecord} makes one.
  */
-interface LandedRecord {
-  readonly entry: PlanEntry.Type
-  /** Every reference of the resolved resource, beside the record of the import it names. */
-  readonly references: readonly ResolvedReference[]
-  readonly landedChoice: LandedChoice
+class LandedRecord
+  extends Data.Class<{
+    readonly entry: PlanEntry.Type
+    /** Every reference of the resolved resource, beside the record of the import it names. */
+    readonly references: readonly ResolvedReference[]
+    readonly landedChoice: LandedChoice
+  }>
+  implements RecordKeyed.Type, IncomingResource.Type, FileSetMember.Type, RecordReviewed.Type
+{
+  /** The key of the record its entry is for. */
+  [RecordKeyed.symbol](): RecordKey.Type {
+    return RecordKeyed.keyOf(this.entry)
+  }
+
+  /** The incoming resource of its entry's record: the record as it came, not as landed. */
+  [IncomingResource.symbol](): DetachedResource.Type {
+    return IncomingResource.resourceOf(this.entry)
+  }
+
+  /** Its entry's record's membership of file sets. */
+  [FileSetMember.symbol](): FileSetMember.Membership {
+    return FileSetMember.membershipOf(this.entry)
+  }
+
+  /** What review made of its entry's record, which `landedChoice` was made from. */
+  [RecordReviewed.symbol](): RecordReviewed.Review {
+    return RecordReviewed.reviewOf(this.entry)
+  }
 }
 
 /**
@@ -192,16 +222,17 @@ const makeLandedRecord = (
   entry: PlanEntry.Type,
   namedRecordKeys: RecordKeyIndex.NamedRecordKeys,
   resolvedResource: FhirResource
-): LandedRecord => ({
-  entry,
-  references: ResourceReferences.collect(resolvedResource).map(
-    (resolvedReference): ResolvedReference => ({
-      ...resolvedReference,
-      namedRecordKey: HashMap.get(namedRecordKeys, resolvedReference.path),
-    })
-  ),
-  landedChoice: landedChoiceOf(entry, resolvedResource),
-})
+): LandedRecord =>
+  new LandedRecord({
+    entry,
+    references: ResourceReferences.collect(resolvedResource).map(
+      (resolvedReference): ResolvedReference => ({
+        ...resolvedReference,
+        namedRecordKey: HashMap.get(namedRecordKeys, resolvedReference.path),
+      })
+    ),
+    landedChoice: landedChoiceOf(entry, resolvedResource),
+  })
 
 /** What `landed`'s record contributes to the existing record it merges into; `None` when its choice is not a merge. */
 const contributionIfMerged = ({ landedChoice }: LandedRecord): Option.Option<Contribution.Type> =>
@@ -239,7 +270,7 @@ const makeResolvedRecord = (
 ): ResolvedRecord =>
   resolvedRecordFromParts({
     entry: landed.entry,
-    label: labelOf(landed.entry, written),
+    label: labelOf(landed, written),
     id: PlanEntry.idIfAdded(landed.entry),
     resolvedReferences: landed.references,
     written,

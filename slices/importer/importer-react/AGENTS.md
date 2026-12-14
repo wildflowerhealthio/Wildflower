@@ -850,7 +850,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     setting may be why and its Settings are where that is put right. A set
     has a section when it has a row, a note its section says, or settings
     (`hasSettings`). A record several sets bring is under the set it is listed
-    under (`RecordFileSets.takenFrom`). Its rows come from
+    under (`FileSetMember.takenFrom`). Its rows come from
     `automatic-choice-record-row/automatic-choice-record-rows.ts`, the
     `AutomaticChoiceRecordRows` namespace: a `Row` holds what the review says
     of the record (the fields of importer-core's `RecordReview`, from `recordReviewOf`:

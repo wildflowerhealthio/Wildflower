@@ -1,7 +1,7 @@
 /**
- * Record file sets: what it means for a value to hold the file sets one
- * record of the import is in, and what can be asked of them through the
- * value.
+ * File set member: what it means for a value to be of a record that is a
+ * member of file sets of the import, and what can be asked of its
+ * membership through the value.
  *
  * @packageDocumentation
  */
@@ -11,10 +11,10 @@ import { Array as Arr } from 'effect'
 import type { FormatKind } from '../../formats/index.ts'
 
 /**
- * The property a value answers with its record's file sets under. Registered
+ * The property a value answers with its record's membership under. Registered
  * (`Symbol.for`), so two copies of this module in one bundle agree on it.
  */
-const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/RecordFileSets')
+const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/FileSetMember')
 
 /**
  * The id of a file set: a `FileSet.Id`, spelled `FormatDecode.Id` because
@@ -24,11 +24,12 @@ type FileSetId = FormatDecode.Id<FormatKind>
 
 /**
  * One appearance of a record in a file set, which is one copy of it
- * (`PlacedResource.Type`). A file set is in a record in one of two ways:
+ * (`PlacedResource.Type`). A record is a member of a file set in one of two
+ * ways:
  *
- * - It **holds** the record: one of its files contains the record itself,
+ * - The file set **holds** the record: one of its files contains the record itself,
  *   which the format decoded.
- * - It **names** the record: one of its resources references the record and
+ * - The file set **names** the record: one of its resources references the record and
  *   none of its files contains it, so Place built a placeholder from the
  *   reference.
  */
@@ -39,21 +40,22 @@ interface Appearance {
 }
 
 /**
- * The file sets one record is in: each of its appearances, in plan order,
- * and the file set its resource was taken from.
+ * One record's membership of the import's file sets: each of its
+ * appearances, in plan order, and the file set its resource was taken from.
  *
  * @remarks
  * `takenFrom` is the file set of the appearance that prevails, which Group
  * decides (`IncomingRecord.fromPlacedResources`): it is always the file set
  * of one of `appearances`, and of one that holds the record when any does.
  */
-interface FileSets {
+interface Membership {
   readonly appearances: Arr.NonEmptyReadonlyArray<Appearance>
   readonly takenFrom: FileSetId
 }
 
 /**
- * A value that holds the file sets of one record ({@link FileSets}).
+ * A value of a record that is a member of file sets: it answers with the
+ * record's membership ({@link Membership}).
  *
  * @remarks
  * A placed resource, one copy of a record, answers with its one appearance,
@@ -71,19 +73,19 @@ interface FileSets {
  * (`RecordKeyed.Type` says why).
  */
 interface Type {
-  readonly [symbol]: () => FileSets
+  readonly [symbol]: () => Membership
 }
 
 /**
- * The file sets `holder`'s record is in, for a value that holds `holder` to
- * answer with. To ask something of them, use the functions below.
+ * The membership of `holder`'s record, for a value that holds `holder` to
+ * answer with. To ask something of it, use the functions below.
  */
-const fileSetsOf = (holder: Type): FileSets => holder[symbol]()
+const membershipOf = (holder: Type): Membership => holder[symbol]()
 
 /** The id of every file set that holds `holder`'s record, each once, in plan order. */
 const heldBy = (holder: Type): readonly FileSetId[] =>
   Arr.dedupe(
-    fileSetsOf(holder)
+    membershipOf(holder)
       .appearances.filter(({ holds }) => holds)
       .map(({ fileSetId }) => fileSetId)
   )
@@ -94,25 +96,28 @@ const heldBy = (holder: Type): readonly FileSetId[] =>
  */
 const namedBy = (holder: Type): readonly FileSetId[] => {
   const holding = heldBy(holder)
-  return heldOrNamedBy(holder).filter((fileSetId) => !holding.includes(fileSetId))
+  return memberOf(holder).filter((fileSetId) => !holding.includes(fileSetId))
 }
 
-/** The id of every file set `holder`'s record is in, held or named, each once, in plan order. */
-const heldOrNamedBy = (holder: Type): Arr.NonEmptyReadonlyArray<FileSetId> =>
-  Arr.dedupe(Arr.map(fileSetsOf(holder).appearances, ({ fileSetId }) => fileSetId))
+/**
+ * The id of every file set `holder`'s record is a member of, held by it or
+ * named by it, each once, in plan order.
+ */
+const memberOf = (holder: Type): Arr.NonEmptyReadonlyArray<FileSetId> =>
+  Arr.dedupe(Arr.map(membershipOf(holder).appearances, ({ fileSetId }) => fileSetId))
 
 /**
  * The id of the file set `holder`'s resource was taken from, which the plan
  * lists the record under.
  */
-const takenFrom = (holder: Type): FileSetId => fileSetsOf(holder).takenFrom
+const takenFrom = (holder: Type): FileSetId => membershipOf(holder).takenFrom
 
 /**
  * Whether `holder`'s record is a placeholder: no file set holds it, so each
  * of its copies was built from a reference that names it.
  */
 const isPlaceholder = (holder: Type): boolean =>
-  !fileSetsOf(holder).appearances.some(({ holds }) => holds)
+  !membershipOf(holder).appearances.some(({ holds }) => holds)
 
-export { fileSetsOf, heldBy, heldOrNamedBy, isPlaceholder, namedBy, symbol, takenFrom }
-export type { Appearance, FileSetId, FileSets, Type }
+export { heldBy, isPlaceholder, memberOf, membershipOf, namedBy, symbol, takenFrom }
+export type { Appearance, FileSetId, Membership, Type }

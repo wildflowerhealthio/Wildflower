@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   type ImportPlan,
   IncomingRecord,
-  RecordFileSets,
+  FileSetMember,
   RecordReviewed,
   RecordKeyed,
   RecordReferences,
@@ -274,7 +274,7 @@ describe('planImport', () => {
       records
         .filter(({ resource }) => resource.resourceType === 'Patient')
         .map((record) => ({
-          isPlaceholder: RecordFileSets.isPlaceholder(record),
+          isPlaceholder: FileSetMember.isPlaceholder(record),
           isReferenced: RecordReferences.isReferenced(references, RecordKeyed.keyOf(record)),
         }))
     ).toEqual([

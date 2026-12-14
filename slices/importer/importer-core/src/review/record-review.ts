@@ -12,7 +12,7 @@ import {
   IncomingResource,
   type PlanEntry,
   RecordDesignation,
-  RecordFileSets,
+  FileSetMember,
   type RecordKey,
   RecordKeyed,
   RecordReferences,
@@ -47,7 +47,7 @@ interface RecordReviewParts {
  * @remarks
  * A class, so that it is record keyed (`RecordKeyed.Type`), holds its
  * record's designation (`RecordDesignation.Type`) and file sets
- * (`RecordFileSets.Type`), and holds its record as
+ * (`FileSetMember.Type`), and holds its record as
  * reviewed (`RecordReviewed.Type`), which takes holding the record's
  * incoming resource (`IncomingResource.Type`): each by asking its entry.
  * Only {@link recordReviewOf} makes one.
@@ -64,7 +64,7 @@ class RecordReview
     RecordKeyed.Type,
     IncomingResource.Type,
     RecordDesignation.Type,
-    RecordFileSets.Type,
+    FileSetMember.Type,
     RecordReviewed.Type
 {
   /** The key of the record reviewed. */
@@ -83,8 +83,8 @@ class RecordReview
   }
 
   /** The file sets the record reviewed is in. */
-  [RecordFileSets.symbol](): RecordFileSets.FileSets {
-    return RecordFileSets.fileSetsOf(this.entry)
+  [FileSetMember.symbol](): FileSetMember.Membership {
+    return FileSetMember.membershipOf(this.entry)
   }
 
   /** What review made of the record: its entry's suggestion, choice and edit. */

@@ -12,9 +12,9 @@ import { Array as Arr, Data, Option } from 'effect'
 
 import * as ExistingRecord from '../candidates/existing-record.ts'
 import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
+import * as FileSetMember from '../records/file-set-member.ts'
 import * as IncomingResource from '../records/incoming-resource.ts'
 import * as RecordDesignation from '../records/record-designation.ts'
-import * as RecordFileSets from '../records/record-file-sets.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import * as RecordChoice from './record-choice.ts'
@@ -35,14 +35,14 @@ import type * as Suggestion from './suggestion.ts'
  *
  * A class, so that it is keyed (`RecordKeyed.Type`), holds its record's
  * designation (`RecordDesignation.Type`) and file sets
- * (`RecordFileSets.Type`), and holds its record as reviewed
+ * (`FileSetMember.Type`), and holds its record as reviewed
  * (`RecordReviewed.Type`), which takes holding the record's incoming
  * resource (`IncomingResource.Type`). An object spread of one is no entry, so each
  * `with…` below goes through {@link withReviewerChanges}.
  */
 class PlanEntry
   extends Data.Class<
-    RecordWithCandidates.Type & {
+    RecordWithCandidates.Parts & {
       readonly suggestion: Suggestion.Type
       readonly chosen: Option.Option<RecordChoice.Type>
       readonly edit: Option.Option<FhirResource>
@@ -52,7 +52,7 @@ class PlanEntry
     RecordKeyed.Type,
     IncomingResource.Type,
     RecordDesignation.Type,
-    RecordFileSets.Type,
+    FileSetMember.Type,
     RecordReviewed.Type
 {
   /** The key of the entry's record. */
@@ -71,8 +71,8 @@ class PlanEntry
   }
 
   /** The file sets the entry's record is in. */
-  [RecordFileSets.symbol](): RecordFileSets.FileSets {
-    return RecordFileSets.fileSetsOf(this.record)
+  [FileSetMember.symbol](): FileSetMember.Membership {
+    return FileSetMember.membershipOf(this.record)
   }
 
   /** What review made of the entry's record: the entry itself, which holds the `suggestion`, `chosen` and `edit`. */

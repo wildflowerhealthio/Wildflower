@@ -7,7 +7,7 @@
 import {
   type BatchAsRead,
   IncomingResource,
-  RecordFileSets,
+  FileSetMember,
   type RecordKey,
   RecordKeyed,
   RecordReviewed,
@@ -67,7 +67,7 @@ interface RowParts extends DecidedRecordReview {
  * (`reasonOf`), not held beside it.
  *
  * A class, so that it is record keyed (`RecordKeyed.Type`), holds its
- * record's file sets (`RecordFileSets.Type`) and holds its
+ * record's file sets (`FileSetMember.Type`) and holds its
  * record as reviewed (`RecordReviewed.Type`), each by asking its entry, and
  * only {@link rowFromResolved} makes one.
  *
@@ -79,7 +79,7 @@ interface RowParts extends DecidedRecordReview {
  */
 class Row
   extends Data.Class<RowParts>
-  implements RecordKeyed.Type, IncomingResource.Type, RecordFileSets.Type, RecordReviewed.Type
+  implements RecordKeyed.Type, IncomingResource.Type, FileSetMember.Type, RecordReviewed.Type
 {
   /** The key of the record the row shows. */
   [RecordKeyed.symbol](): RecordKey.Type {
@@ -92,8 +92,8 @@ class Row
   }
 
   /** The file sets the record the row shows is in. */
-  [RecordFileSets.symbol](): RecordFileSets.FileSets {
-    return RecordFileSets.fileSetsOf(this.entry)
+  [FileSetMember.symbol](): FileSetMember.Membership {
+    return FileSetMember.membershipOf(this.entry)
   }
 
   /** What review made of the record the row shows. */

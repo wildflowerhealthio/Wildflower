@@ -7,7 +7,7 @@
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option, Record } from 'effect'
 
-import { type FileSet, RecordFileSets, RecordReviewed } from '../../domain/index.ts'
+import { type FileSet, FileSetMember, RecordReviewed } from '../../domain/index.ts'
 import type { FormatKind } from '../../formats/index.ts'
 import type * as PlanResolution from './plan-resolution.ts'
 import * as PlanTotals from './plan-totals.ts'
@@ -34,9 +34,9 @@ interface RecordInFileSet {
   readonly resolved: PlanResolution.ResolvedRecord
 }
 
-/** `resolved` beside each file set that holds or names its record (`RecordFileSets.heldOrNamedBy`). */
+/** `resolved` beside each file set that its record is a member of (`FileSetMember.memberOf`). */
 const inEachFileSet = (resolved: PlanResolution.ResolvedRecord): readonly RecordInFileSet[] =>
-  RecordFileSets.heldOrNamedBy(resolved).map((fileSetId) => ({ fileSetId, resolved }))
+  FileSetMember.memberOf(resolved).map((fileSetId) => ({ fileSetId, resolved }))
 
 /**
  * `resolution`'s counts: overall, and for each file set the records it

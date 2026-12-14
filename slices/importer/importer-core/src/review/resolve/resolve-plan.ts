@@ -10,7 +10,7 @@ import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option } from 'ef
 import {
   type ImportPlan,
   IncomingRecord,
-  RecordFileSets,
+  FileSetMember,
   RecordKeyed,
   PlanEntry,
   type RecordKey,
@@ -44,7 +44,7 @@ const existingWritesOf = (
   memoForPlan: ResolutionMemo.ForPlan,
   records: readonly PlanResolution.LandedRecord[]
 ): ExistingWrites.Type => {
-  const recordsInMergeOrder = IncomingRecord.inMergeOrder(records, ({ entry }) => entry.record)
+  const recordsInMergeOrder = IncomingRecord.inMergeOrder(records)
   const contributions = Arr.filterMap(recordsInMergeOrder, PlanResolution.contributionIfMerged)
   const mergeSequencesByExistingRecord =
     MergeSequencesByExistingRecord.fromContributions(contributions)
@@ -71,7 +71,7 @@ const literalReferencesWritten = (
 
 /**
  * Whether `record` is left out: a placeholder
- * (`RecordFileSets.isPlaceholder`), written or linked under an id, that no
+ * (`FileSetMember.isPlaceholder`), written or linked under an id, that no
  * decoded record's write names by literal reference among `namedByDecodedWrites`. Nothing
  * is written for it and its merge is not made. A decoded record is never
  * left out.
@@ -80,14 +80,11 @@ const isLeftOut = (
   namedByDecodedWrites: HashSet.HashSet<string>,
   landed: PlanResolution.LandedRecord
 ): boolean =>
-  RecordFileSets.isPlaceholder(landed.entry) &&
+  FileSetMember.isPlaceholder(landed) &&
   Option.exists(
     PlanEntry.idIfAdded(landed.entry),
     (recordId) =>
-      !HashSet.has(
-        namedByDecodedWrites,
-        IncomingResource.literalReferenceUnder(landed.entry, recordId)
-      )
+      !HashSet.has(namedByDecodedWrites, IncomingResource.literalReferenceUnder(landed, recordId))
   )
 
 /**
@@ -209,7 +206,7 @@ const resolvePlanThrough = (
   const landedRecords = plan.entries.map((entry) =>
     ResolutionMemo.landedRecordOf(memoForPlan, entry)
   )
-  const decoded = landedRecords.filter(({ entry }) => !RecordFileSets.isPlaceholder(entry))
+  const decoded = landedRecords.filter((landed) => !FileSetMember.isPlaceholder(landed))
   const decodedWrites = existingWritesOf(memoForPlan, decoded)
   const namedByDecodedWrites = literalReferencesWritten(decoded, decodedWrites)
 
