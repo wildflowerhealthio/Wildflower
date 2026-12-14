@@ -182,8 +182,8 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 
 - **Takes**: one format's decode, and the settings it ran under.
 - **Gives**: the format's file sets, in the order of their first picks, each read or unreadable and holding those settings (`FileSet`). The formats' file sets, with the unreadable and unrecognized files, are the batch as read.
-- **Folder**: `planning/read-files/`, `fileSetsOf`. The placing of one file set is `importer-fundamentals`' (`DecodedFileSet.placedRecordsOf`).
-- **Rule**: Place finishes each file set without looking outside it. It makes the set's source files, gives every resource a provisional id, adds the placeholders, runs the format's links, and stamps every record's `meta.source`. It resolves no reference between the set's records: where a reference lands is the reviewer's choice of the record it names. A set Place cannot finish is unreadable, and so is a set the decode rejected; the other sets keep their records.
+- **Folder**: `planning/read-files/`, `fileSetsOf`. The placing of one file set's records is `importer-fundamentals`' (`DecodedFileSet.placedRecordsOf`): each a `PlacedRecord`, beside its provisional id, in sections. The rest is `importer-core`'s.
+- **Rule**: Place finishes each file set without looking outside it. It makes the set's source files, gives every resource a provisional id, adds the placeholders, runs the format's links over the resources under their provisional ids, and stamps every record's `meta.source`. It gives each record its copy (`PlacedResource.fromPlacedRecord`): its importer-assigned key, the set's key prefix before the record's local key, and its title, read off its provisional id. It resolves no reference between the set's records: where a reference lands is the reviewer's choice of the record it names. A set Place cannot finish is unreadable, and so is a set the decode rejected; the other sets keep their records.
 
 ### Group
 
