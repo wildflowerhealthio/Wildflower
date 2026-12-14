@@ -6,9 +6,10 @@
  */
 import {
   type BatchAsRead,
-  RecordReviewed,
-  RecordKeyed,
   IncomingResource,
+  type RecordKey,
+  RecordKeyed,
+  RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PlanResolution,
@@ -34,31 +35,6 @@ type DecidedRecordReview = RecordReview & {
   readonly label: RowLabel
 }
 
-/**
- * One record decided automatically, as its row shows it: what the review
- * says of it, each of its possible merges titled, and the row's own text.
- *
- * @remarks
- * `reason` and `suggestedDifferences` are the suggestion's, whatever the
- * reviewer chose since. The suggestion's reason is read off the entry
- * (`reasonOf`), not held beside it.
- *
- * A row is a `Data` value: it is `Equal.equals` to another when each of its
- * parts is, its entry and its differences the same objects, its text the
- * same, and its possible merges equal. It holds only what its row shows, not
- * the record's resolution, so a choice that resolves a record again but
- * changes nothing its row shows gives an equal row.
- */
-interface Row extends Omit<DecidedRecordReview, 'possibleMerges'> {
-  /** The name the row lists the record under (`RowText.rowTitleOf`). */
-  readonly title: string
-  readonly detail: RowText.RowDetail
-  /** Its last line: its reason tag, and, for a person, its file and how many records reference it ({@link reasonLineOf}). */
-  readonly reasonLine: string
-  /** The existing records it could merge into, each with the title its option names it by. */
-  readonly possibleMerges: readonly RowPossibleMerge[]
-}
-
 /** How the plan counts a record decided automatically: any label but `Open`. */
 type RowLabel = Exclude<PlanResolution.Label, 'Open'>
 
@@ -68,24 +44,72 @@ interface RowPossibleMerge {
   readonly title: string
 }
 
+/** What a row is made of: every field of {@link Row}. */
+interface RowParts extends Omit<DecidedRecordReview, 'possibleMerges'> {
+  /** The name the row lists the record under (`RowText.rowTitleOf`). */
+  readonly title: string
+  readonly detail: RowText.RowDetail
+  /** Its last line: its reason tag, and, for a person, its file and how many records reference it ({@link reasonLineOf}). */
+  readonly reasonLine: string
+  /** The existing records it could merge into, each with the title its option names it by. */
+  readonly possibleMerges: readonly RowPossibleMerge[]
+}
+
+/**
+ * One record decided automatically, as its row shows it: what the review
+ * says of it, each of its possible merges titled, and the row's own text.
+ *
+ * @remarks
+ * `reason` and `suggestedDifferences` are the suggestion's, whatever the
+ * reviewer chose since. The suggestion's reason is read off the entry
+ * (`reasonOf`), not held beside it.
+ *
+ * A class, so that it is record keyed (`RecordKeyed.Type`) and holds its
+ * record as reviewed (`RecordReviewed.Type`), each by asking its entry, and
+ * only {@link rowFromResolved} makes one.
+ *
+ * A row is a `Data` value: it is `Equal.equals` to another when each of its
+ * parts is, its entry and its differences the same objects, its text the
+ * same, and its possible merges equal. It holds only what its row shows, not
+ * the record's resolution, so a choice that resolves a record again but
+ * changes nothing its row shows gives an equal row.
+ */
+class Row
+  extends Data.Class<RowParts>
+  implements RecordKeyed.Type, IncomingResource.Type, RecordReviewed.Type
+{
+  /** The key of the record the row shows. */
+  [RecordKeyed.symbol](): RecordKey.Type {
+    return RecordKeyed.keyOf(this.entry)
+  }
+
+  /** The incoming resource of the record the row shows. */
+  [IncomingResource.symbol](): ReturnType<typeof IncomingResource.resourceOf> {
+    return IncomingResource.resourceOf(this.entry)
+  }
+
+  /** What review made of the record the row shows. */
+  [RecordReviewed.symbol](): RecordReviewed.Review {
+    return RecordReviewed.reviewOf(this.entry)
+  }
+}
+
+/**
+ * The row with exactly these parts, taken as given: nothing here checks that
+ * its text is what its entry gives. {@link rowFromResolved} decides it; a
+ * test that needs a row no review gives builds it here.
+ */
+const rowFromParts = (parts: RowParts): Row => new Row(parts)
+
 /** Why the record a row shows was suggested what it was: its entry's suggestion's reason. */
 const reasonOf = (row: Pick<Row, 'entry'>): ReasonTag.DecidedReason => row.entry.suggestion.reason
-
-/** Whether the reviewer chose something other than the row's suggestion (`RecordReviewed.isChanged`). */
-const isChanged = (row: Pick<Row, 'entry'>): boolean => RecordReviewed.isChanged(row.entry)
-
-/** Whether the reviewer edited the record a row shows (`RecordReviewed.isEdited`). */
-const isEdited = (row: Pick<Row, 'entry'>): boolean => RecordReviewed.isEdited(row.entry)
-
-/** The resource type of the record a row shows. */
-const resourceTypeOf = (row: Pick<Row, 'entry'>): string =>
-  IncomingResource.resourceTypeOf(row.entry)
 
 /** The types of the people, in the order the people's section lists them. */
 const PEOPLE_TYPES: readonly string[] = ['Patient', 'Practitioner']
 
-/** Whether a row shows a Patient or a Practitioner: the people's section lists it. */
-const isPerson = (row: Pick<Row, 'entry'>): boolean => PEOPLE_TYPES.includes(resourceTypeOf(row))
+/** Whether `row` shows a Patient or a Practitioner: the people's section lists it. */
+const isPerson = (row: IncomingResource.Type): boolean =>
+  PEOPLE_TYPES.includes(IncomingResource.resourceTypeOf(row))
 
 /**
  * The last line of `decided`'s row: its reason tag (`ReasonTag.reasonTagOf`),
@@ -98,7 +122,7 @@ const reasonLineOf = (
 ): string => {
   const tag = ReasonTag.reasonTagOf(reasonOf(decided), decided.suggestedDifferences, decided.label)
   const isUnneeded = decided.label === 'Unneeded'
-  return isPerson(decided)
+  return isPerson(decided.entry)
     ? personReasonLine({
         fileTitle: RecordText.fileTitleOf(batch, decided.entry.record),
         tag,
@@ -148,7 +172,7 @@ const rowFromResolved = (
     label: rowLabelOf(decided.label),
   }
   const key = RecordKeyed.keyOf(decided)
-  return Data.struct({
+  return rowFromParts({
     ...decidedReview,
     title: RowText.titleOf(referencedRecords, key),
     detail: RowText.detailOf(review.readAt, referencedRecords, decided),
@@ -164,14 +188,5 @@ const rowFromResolved = (
   })
 }
 
-export {
-  isChanged,
-  isDecidedRecord,
-  isEdited,
-  isPerson,
-  PEOPLE_TYPES,
-  reasonOf,
-  resourceTypeOf,
-  rowFromResolved,
-}
+export { isDecidedRecord, isPerson, PEOPLE_TYPES, reasonOf, rowFromParts, rowFromResolved }
 export type { DecidedRecord, ReviewedRecords, Row, RowLabel }

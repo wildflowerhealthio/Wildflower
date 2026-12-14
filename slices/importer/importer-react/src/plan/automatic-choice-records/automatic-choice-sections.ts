@@ -7,7 +7,11 @@
  *
  * @packageDocumentation
  */
-import { notesOf, type FileSet as PlacedFileSet } from '@wildflowerhealthio/importer-core/domain'
+import {
+  IncomingResource,
+  notesOf,
+  type FileSet as PlacedFileSet,
+} from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind } from '@wildflowerhealthio/importer-core/formats'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
@@ -64,7 +68,7 @@ const hasSettings = (format: FormatKind): boolean =>
 
 /** `rows` by resource type, in the order the types first come (`ResourceTypeRows.fromRows`). */
 const groupByResourceType = (rows: readonly Row[]): readonly ResourceTypeRows.Type[] =>
-  groupInOrder(rows, AutomaticChoiceRecordRows.resourceTypeOf).map(({ key, items }) =>
+  groupInOrder(rows, IncomingResource.resourceTypeOf).map(({ key, items }) =>
     ResourceTypeRows.fromRows(key, items)
   )
 

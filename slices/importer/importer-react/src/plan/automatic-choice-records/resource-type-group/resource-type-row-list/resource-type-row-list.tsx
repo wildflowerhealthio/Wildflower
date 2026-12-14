@@ -44,7 +44,7 @@ const ResourceTypeRowList = ({
   }
   const rowItemOf = (row: AutomaticChoiceRecordRows.Row): JSX.Element => (
     <li
-      key={recordKeyText(RecordKeyed.keyOf(row.entry))}
+      key={recordKeyText(RecordKeyed.keyOf(row))}
       className={styles['resource-type-row-list__item']}
     >
       <AutomaticChoiceRecordRow row={row} openExistingRecordPicker={openExistingRecordPicker} />
