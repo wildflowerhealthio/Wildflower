@@ -1,7 +1,7 @@
 /**
  * Attribute the answers: each answer of Find candidates given to the record
- * whose query it answers, and each answer of External reference lookups to
- * the external reference whose query it answers.
+ * whose query it answers, and each answer of Find external reference targets
+ * to the external reference whose query it answers.
  *
  * @packageDocumentation
  */
@@ -10,7 +10,8 @@ import { Array as Arr, Effect } from 'effect'
 import { ExternalReferenceExactMatches, RecordWithCandidates } from '../../../domain/index.ts'
 import type * as CandidateAnswers from './candidate-answers.ts'
 import type * as CandidateQueries from './candidate-queries.ts'
-import type * as ExternalReferenceLookups from './external-reference-lookups.ts'
+import type * as ExternalReferenceTargetAnswers from './external-reference-target-answers.ts'
+import type * as ExternalReferenceTargetQueries from './external-reference-target-queries.ts'
 import type * as RecordsWithCandidates from './records-with-candidates.ts'
 
 /**
@@ -57,25 +58,28 @@ const attributeCandidateAnswers = (
   )
 
 /**
- * The exact matches of each external reference of `queries` from `answers`:
- * each beside the resources found exactly for it.
+ * The exact matches of each external reference of
+ * `externalReferenceTargetQueries` from `answers`: each beside the resources
+ * found exactly for it.
  *
- * @param queries - What was asked about the external references (`ExternalReferenceLookups.queryOf`)
- * @param answers - What the `ExternalReferenceLookups.Type` found, one answer per query,
- *   in the queries' order
- * @returns The exact matches; dies when the `ExternalReferenceLookups.Type` gives more
- *   or fewer answers than queries, since only one with a mistake in it does
+ * @param externalReferenceTargetQueries - What was asked about the external
+ *   references (`buildExternalReferenceTargetQueries`)
+ * @param answers - What the `FindExternalReferenceTargets.Type` found, one
+ *   answer per query, in the queries' order
+ * @returns The exact matches; dies when the `FindExternalReferenceTargets.Type`
+ *   gives more or fewer answers than queries, since only one with a mistake in
+ *   it does
  */
-const attributeExternalReferenceAnswers = (
-  queries: readonly ExternalReferenceLookups.Query[],
-  answers: readonly ExternalReferenceLookups.Answer[]
+const attributeExternalReferenceTargetAnswers = (
+  externalReferenceTargetQueries: ExternalReferenceTargetQueries.Type,
+  answers: ExternalReferenceTargetAnswers.Type
 ): Effect.Effect<ExternalReferenceExactMatches.Type> =>
   attributeInOrder(
-    'External reference lookups',
-    queries,
+    'Find external reference targets',
+    externalReferenceTargetQueries,
     answers,
     ({ externalReference }, resourcesFoundExactlyByIdentifier) =>
       [externalReference, resourcesFoundExactlyByIdentifier] as const
   ).pipe(Effect.map(ExternalReferenceExactMatches.fromEntries))
 
-export { attributeCandidateAnswers, attributeExternalReferenceAnswers }
+export { attributeCandidateAnswers, attributeExternalReferenceTargetAnswers }

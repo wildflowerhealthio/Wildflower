@@ -7,7 +7,11 @@ import {
   importCopiesWithSuggestions,
   type UndecidedRecords,
 } from '@wildflowerhealthio/importer-core/import-with-suggestions'
-import { fileSetsOf, PlanLookups } from '@wildflowerhealthio/importer-core/planning'
+import {
+  fileSetsOf,
+  FindCandidates,
+  FindExternalReferenceTargets,
+} from '@wildflowerhealthio/importer-core/planning'
 import type { FileImporter } from '@wildflowerhealthio/importer-fundamentals'
 import * as Seeding from '@wildflowerhealthio/synthetic-data-fundamentals/seeding'
 import { Person, StoryDay } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
@@ -387,7 +391,8 @@ const reidentify = (
  * Read a re-identified file as an import of it does, through the DICOM
  * importer and the import plan with every suggestion taken onto a server that
  * holds nothing (`importer-core`'s `fileSetsOf`, then
- * `importCopiesWithSuggestions` with `PlanLookups.nothingFound`), and file what it makes on a
+ * `importCopiesWithSuggestions` with `FindCandidates.nothingFound` and
+ * `FindExternalReferenceTargets.nothingFound`), and file what it makes on a
  * Patient another source's import made for the person.
  *
  * @param reidentifiedFile - A file {@link reidentify} wrote
@@ -429,7 +434,8 @@ const importWithSubject = (
     }
     const { resources } = yield* importCopiesWithSuggestions(
       copiesOf({ fileSets }),
-      PlanLookups.nothingFound
+      FindCandidates.nothingFound,
+      FindExternalReferenceTargets.nothingFound
     )
     return resources
       .filter((resource) => resource.resourceType !== 'Patient')

@@ -18,7 +18,8 @@ import {
   type RecordKey,
 } from '../domain/index.ts'
 import {
-  type PlanLookups,
+  type FindCandidates,
+  type FindExternalReferenceTargets,
   planImport,
   type ReadRegistry,
   readPickedFiles,
@@ -78,24 +79,30 @@ const undecidedRecordsOf = (
 
 /**
  * Import copies already read with every suggestion taken: the copies are
- * looked up on the server by `lookups` and planned (`planImport`), resolved
+ * given their candidates by `findCandidates`, their external references'
+ * targets by `findExternalReferenceTargets`, and planned (`planImport`), resolved
  * (`resolvePlan`) at the clock's instant, read once, and written
  * (`ImportWrite.of`).
  *
  * @param copies - Every copy of the import, in plan order (`copiesOf`)
- * @param lookups - `PlanLookups.onServer` to look on the FHIR server, or
- *   `PlanLookups.nothingFound` for an import with no server, every record
- *   then saved as new
+ * @param findCandidates - `FindCandidates.findCandidatesOnServer` to find
+ *   the records' candidates on the FHIR server, or `FindCandidates.nothingFound`
+ *   for an import with no server, every record then saved as new
+ * @param findExternalReferenceTargets -
+ *   `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` to find
+ *   the external references' targets on the FHIR server, or
+ *   `FindExternalReferenceTargets.nothingFound` for an import with no server
  * @returns The resolution and the resources to write, which nothing here
  *   sends; fails with {@link UndecidedRecords} naming every record a reviewer
- *   has to decide, and with whatever `lookups` fails with
+ *   has to decide, and with whatever either finder fails with
  */
 const importCopiesWithSuggestions = <E, R>(
   copies: readonly PlacedResource.Type[],
-  lookups: PlanLookups.Type<E, R>
+  findCandidates: FindCandidates.Type<E, R>,
+  findExternalReferenceTargets: FindExternalReferenceTargets.Type<E, R>
 ): Effect.Effect<SuggestedWrite, E | UndecidedRecords, R> =>
   Effect.gen(function* () {
-    const plan = yield* planImport(copies, lookups)
+    const plan = yield* planImport(copies, findCandidates, findExternalReferenceTargets)
     const now = yield* DateTime.now
     const resolution = resolvePlan(now, plan)
     const resources = yield* ImportWrite.match(ImportWrite.of(resolution), {
@@ -114,12 +121,16 @@ const importCopiesWithSuggestions = <E, R>(
  * @param registry - The registered formats, each file set read under its
  *   format's `defaultSettings`
  * @param picks - The batch, in pick order
- * @param lookups - `PlanLookups.onServer` to look on the FHIR server, or
- *   `PlanLookups.nothingFound` for an import with no server, every record
- *   then saved as new
+ * @param findCandidates - `FindCandidates.findCandidatesOnServer` to find
+ *   the records' candidates on the FHIR server, or `FindCandidates.nothingFound`
+ *   for an import with no server, every record then saved as new
+ * @param findExternalReferenceTargets -
+ *   `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` to find
+ *   the external references' targets on the FHIR server, or
+ *   `FindExternalReferenceTargets.nothingFound` for an import with no server
  * @returns The resolution and the resources to write, which nothing here
  *   sends; fails with {@link UndecidedRecords} naming every record a reviewer
- *   has to decide, and with whatever `lookups` fails with
+ *   has to decide, and with whatever either finder fails with
  *
  * @remarks
  * A file set its decode rejects, or Place cannot finish, is `Unreadable`,
@@ -128,11 +139,16 @@ const importCopiesWithSuggestions = <E, R>(
 const importWithSuggestions = <E, R, RMatch>(
   registry: ReadRegistry<R>,
   picks: readonly PickedFile.NamedBytes[],
-  lookups: PlanLookups.Type<E, RMatch>
+  findCandidates: FindCandidates.Type<E, RMatch>,
+  findExternalReferenceTargets: FindExternalReferenceTargets.Type<E, RMatch>
 ): Effect.Effect<SuggestedImport, E | UndecidedRecords, R | RMatch> =>
   Effect.gen(function* () {
     const read = yield* readPickedFiles(registry, picks)
-    const suggestedWrite = yield* importCopiesWithSuggestions(copiesOf(read), lookups)
+    const suggestedWrite = yield* importCopiesWithSuggestions(
+      copiesOf(read),
+      findCandidates,
+      findExternalReferenceTargets
+    )
     return { ...read, ...suggestedWrite }
   })
 

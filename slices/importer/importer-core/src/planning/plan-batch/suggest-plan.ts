@@ -56,7 +56,7 @@ const suggestedEntryOf = (
  * @param recordsWithCandidates - What Find candidates gives: the import's records, in plan
  *   order, each beside what the server holds of it and the id it is written
  *   under if it is saved as new
- * @param externalReferenceExactMatches - What External reference lookups
+ * @param externalReferenceExactMatches - What Find external reference targets
  *   gives: the import's external references, each beside the server records
  *   found for its target
  * @param recordReferences - The references between the records
