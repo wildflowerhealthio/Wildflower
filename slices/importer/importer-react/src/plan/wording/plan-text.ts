@@ -992,7 +992,7 @@ const NEW_RECORD_EDIT_CONSEQUENCE =
 const NOT_ADDED_EDIT_CONSEQUENCE =
   "Used in place of the record read from the file if you save it. Its resourceType and identifiers can't be changed."
 
-/** What keeping an edit does to the record, said under its title in its editor, by its effective choice (`RecordDecision.effectiveChoiceOf`). */
+/** What keeping an edit does to the record, said under its title in its editor, by its effective choice (`RecordReviewed.effectiveChoiceOf`). */
 const editConsequenceOf = (choice: Option.Option<RecordChoice.Type>): string =>
   Option.match(choice, {
     onNone: () => NOT_ADDED_EDIT_CONSEQUENCE,

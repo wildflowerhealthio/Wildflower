@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   ImportPlan,
   type PlacedResource,
-  PlanEntry,
+  type PlanEntry,
   RecordChoice,
-  RecordDecision,
+  RecordReviewed,
   RecordKeyed,
 } from '../../domain/index.ts'
 import {
@@ -351,7 +351,7 @@ const reachableEntriesIn = (
 
 /** The stored literal of the server record `entry`'s effective choice merges it into; `None` for any other choice. */
 const mergedIntoOf = (entry: PlanEntry.Type): Option.Option<string> =>
-  Option.flatMap(RecordDecision.effectiveChoiceOf(entry), (choice) =>
+  Option.flatMap(RecordReviewed.effectiveChoiceOf(entry), (choice) =>
     choice._tag === 'MergeIntoExistingRecord'
       ? Option.some(literalReferenceOf(choice.existing))
       : Option.none()
@@ -382,7 +382,7 @@ const resolvedFromOf = (
   const isUnneeded = label === 'Unneeded'
   const fromEntry = (merging: PlanEntry.Type): readonly unknown[] => [
     merging,
-    ...reachableEntriesIn(memo, plan, PlanEntry.reviewedResourceOf(merging)),
+    ...reachableEntriesIn(memo, plan, RecordReviewed.reviewedResourceOf(merging)),
     LIST_END,
   ]
   return Option.match(
@@ -399,7 +399,7 @@ const resolvedFromOf = (
               Option.isSome(other.written)
           )
           .flatMap(({ entry: merging }) => fromEntry(merging)),
-        ...Option.match(RecordDecision.effectiveChoiceOf(entry), {
+        ...Option.match(RecordReviewed.effectiveChoiceOf(entry), {
           onNone: () => [],
           onSome: (choice) =>
             choice._tag === 'MergeIntoExistingRecord'

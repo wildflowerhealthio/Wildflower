@@ -1,6 +1,5 @@
-import { type PlanEntry, RecordDecision } from '@wildflowerhealthio/importer-core/domain'
+import { RecordReviewed } from '@wildflowerhealthio/importer-core/domain'
 import { Chip } from '@wildflowerhealthio/react-tundraish'
-import { Option } from 'effect'
 import type { JSX, Ref } from 'react'
 
 import { CHANGED_CHIP, EDITED_CHIP } from '../wording/plan-text.ts'
@@ -10,8 +9,8 @@ import styles from './record-sheet-heading.module.css'
 interface RecordSheetHeadingProps {
   /** The record's title, which its sections name it by. */
   readonly title: string
-  /** The record's entry in the plan. */
-  readonly entry: PlanEntry.Type
+  /** The record as reviewed, which its Changed and Edited chips read. */
+  readonly record: RecordReviewed.Type
   /** The title of the file the record is listed under (`RecordText.fileTitleOf`). */
   readonly fileTitle: string
   /** The title's element, focusable from script, which focus goes to when what had it is gone. */
@@ -25,7 +24,7 @@ interface RecordSheetHeadingProps {
  */
 const RecordSheetHeading = ({
   title,
-  entry,
+  record,
   fileTitle,
   ref,
 }: RecordSheetHeadingProps): JSX.Element => (
@@ -34,8 +33,8 @@ const RecordSheetHeading = ({
       <h3 ref={ref} tabIndex={-1} className={styles['record-sheet-heading__title']}>
         {title}
       </h3>
-      {RecordDecision.isChanged(entry) ? <Chip>{CHANGED_CHIP}</Chip> : null}
-      {Option.isSome(entry.edit) ? <Chip>{EDITED_CHIP}</Chip> : null}
+      {RecordReviewed.isChanged(record) ? <Chip>{CHANGED_CHIP}</Chip> : null}
+      {RecordReviewed.isEdited(record) ? <Chip>{EDITED_CHIP}</Chip> : null}
     </div>
     <span className={styles['record-sheet-heading__file']}>{fileTitle}</span>
   </div>

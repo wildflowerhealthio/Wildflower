@@ -18,10 +18,10 @@ import {
   IncomingResource,
   PlanEntry,
   RecordChoice,
-  RecordDecision,
   RecordDesignation,
   type RecordKey,
   RecordKeyed,
+  RecordReviewed,
 } from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
 import type * as RecordKeyIndex from './record-key-index.ts'
@@ -60,10 +60,10 @@ interface ResolvedReference extends ResourceReferences.ReferenceAt {
  * one write, the server record with every one of their contributions
  * applied, so each of them has that write as its `written`.
  *
- * A class, so that it is keyed (`RecordKeyed.Type`), holds an incoming
- * resource (`IncomingResource.Type`), its record's designation
- * (`RecordDesignation.Type`) and its record's decision
- * (`RecordDecision.Type`), and only {@link makeResolvedRecord} and
+ * A class, so that it is keyed (`RecordKeyed.Type`), holds its record's
+ * designation (`RecordDesignation.Type`) and holds its record as reviewed
+ * (`RecordReviewed.Type`), which takes holding the record's incoming
+ * resource (`IncomingResource.Type`), and only {@link makeResolvedRecord} and
  * {@link makeUnneededRecord} make one.
  */
 class ResolvedRecord
@@ -76,7 +76,7 @@ class ResolvedRecord
     /** What is written for it; `None` when nothing is. */
     readonly written: Option.Option<FhirResourceWithId>
   }>
-  implements RecordKeyed.Type, IncomingResource.Type, RecordDesignation.Type, RecordDecision.Type
+  implements RecordKeyed.Type, IncomingResource.Type, RecordDesignation.Type, RecordReviewed.Type
 {
   /** The key of the record its entry is for. */
   [RecordKeyed.symbol](): RecordKey.Type {
@@ -93,9 +93,9 @@ class ResolvedRecord
     return RecordDesignation.designationOf(this.entry)
   }
 
-  /** The decision for its entry's record: what `label`, `id` and `written` were resolved from. */
-  [RecordDecision.symbol](): RecordDecision.Decision {
-    return RecordDecision.decisionOf(this.entry)
+  /** What review made of its entry's record: what `label`, `id`, `resolvedReferences` and `written` were resolved from. */
+  [RecordReviewed.symbol](): RecordReviewed.Review {
+    return RecordReviewed.reviewOf(this.entry)
   }
 }
 
@@ -156,7 +156,7 @@ interface LandedRecord {
  */
 const landedChoiceOf = (entry: PlanEntry.Type, resolvedResource: FhirResource): LandedChoice =>
   pipe(
-    RecordDecision.effectiveChoiceOf(entry),
+    RecordReviewed.effectiveChoiceOf(entry),
     Option.map(
       RecordChoice.match({
         MergeIntoExistingRecord: (merge) =>
@@ -208,7 +208,7 @@ const isSavedAsNew = ({ landedChoice }: LandedRecord): boolean => $is('SavedAsNe
  */
 const labelOf = ({ entry }: LandedRecord, written: Option.Option<FhirResourceWithId>): Label =>
   pipe(
-    RecordDecision.effectiveChoiceOf(entry),
+    RecordReviewed.effectiveChoiceOf(entry),
     Option.map(
       RecordChoice.match({
         SaveAsNewRecord: (): Label => 'Create',

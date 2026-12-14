@@ -9,7 +9,7 @@ import { sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type PlanEntry,
   RecordChoice,
-  RecordDecision,
+  RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import type { PossibleMerge } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option } from 'effect'
@@ -61,7 +61,7 @@ const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boole
  * (`RecordChoice.mergeFillingGaps`).
  */
 const choicesOf = (row: AutomaticChoiceRecordRows.Row): readonly RowChoice[] => {
-  const ownMerge = RecordDecision.effectiveChoiceIfMerge(row.entry)
+  const ownMerge = RecordReviewed.effectiveChoiceIfMerge(row.entry)
   return [
     ...row.possibleMerges.map(({ possibleMerge, title }): RowChoice => {
       const choice = RecordChoice.mergeFillingGaps(
@@ -103,7 +103,7 @@ const selectedIndexOf = (
   entry: PlanEntry.Type,
   choices: readonly RowChoice[]
 ): Option.Option<number> =>
-  Option.flatMap(RecordDecision.effectiveChoiceOf(entry), (effectiveChoice) =>
+  Option.flatMap(RecordReviewed.effectiveChoiceOf(entry), (effectiveChoice) =>
     Arr.findFirstIndex(choices, (rowChoice) => isRowChoice(effectiveChoice, rowChoice))
   )
 

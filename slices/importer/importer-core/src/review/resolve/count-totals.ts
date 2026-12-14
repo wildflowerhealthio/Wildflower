@@ -7,7 +7,7 @@
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option, Record } from 'effect'
 
-import { type FileSet, RecordDecision } from '../../domain/index.ts'
+import { type FileSet, RecordReviewed } from '../../domain/index.ts'
 import type { FormatKind } from '../../formats/index.ts'
 import type * as PlanResolution from './plan-resolution.ts'
 import * as PlanTotals from './plan-totals.ts'
@@ -15,7 +15,7 @@ import * as PlanTotals from './plan-totals.ts'
 /**
  * The counts of `records`: grouped by their resolution's label, a label no
  * record has counting zero, and those the reviewer is asked about
- * (`RecordDecision.isAskedOfReviewer`).
+ * (`RecordReviewed.isAskedOfReviewer`).
  */
 const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals.Counts => {
   const byLabel = Arr.groupBy(records, ({ label }) => label)
@@ -24,7 +24,7 @@ const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals
       Record.get(byLabel, label).pipe(
         Option.match({ onNone: () => 0, onSome: (labelled) => labelled.length })
       ),
-    Arr.filter(records, RecordDecision.isAskedOfReviewer).length
+    Arr.filter(records, RecordReviewed.isAskedOfReviewer).length
   )
 }
 

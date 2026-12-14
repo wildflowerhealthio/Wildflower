@@ -18,7 +18,7 @@ import * as RecordKeyed from '../records/record-keyed.ts'
 import * as ImportPlan from './import-plan.ts'
 import type * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
-import * as RecordDecision from './record-decision.ts'
+import * as RecordReviewed from './record-reviewed.ts'
 
 /**
  * Covers the plan's own transitions: reading a record by its key, the
@@ -162,7 +162,7 @@ describe('ImportPlan properties', () => {
           reset.entries.every(
             (entry, index) =>
               Option.isNone(entry.chosen) &&
-              !RecordDecision.isChanged(entry) &&
+              !RecordReviewed.isChanged(entry) &&
               Option.exists(Arr.get(suggested.entries, index), (suggestedEntry) =>
                 RecordKeyed.sameKey(entry, suggestedEntry)
               )

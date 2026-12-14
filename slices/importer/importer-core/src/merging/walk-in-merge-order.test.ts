@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   PlanEntry,
   RecordChoice,
-  RecordDecision,
+  RecordReviewed,
   Suggestion,
   type PlacedResource,
 } from '../domain/index.ts'
@@ -52,7 +52,7 @@ const genderWith = (accumulatedIntoExisting: MergeSequencesByExistingRecord.Type
 
 /** The gender `entry`'s resource states, `null` when none. */
 const statedGenderOf = (entry: PlanEntry.Type): unknown => {
-  const resource = PlanEntry.reviewedResourceOf(entry)
+  const resource = RecordReviewed.reviewedResourceOf(entry)
   return resource.resourceType === 'Patient' ? (resource.gender ?? null) : null
 }
 
@@ -82,7 +82,7 @@ describe('decideEntriesInMergeOrder', () => {
     expect(
       decided.map((entry) => ({
         states: statedGenderOf(entry),
-        fieldsTaken: Option.map(RecordDecision.effectiveChoiceOf(entry), (choice) =>
+        fieldsTaken: Option.map(RecordReviewed.effectiveChoiceOf(entry), (choice) =>
           choice._tag === 'MergeIntoExistingRecord' ? [...HashSet.values(choice.fieldsTaken)] : []
         ),
       }))

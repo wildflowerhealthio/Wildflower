@@ -2,9 +2,7 @@ import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  detached,
   drBrown,
-  drBrownWire,
   entryOf,
   prescription,
   samplePlan,
@@ -17,13 +15,13 @@ import * as RecordKeyed from '../records/record-keyed.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
-import * as RecordDecision from './record-decision.ts'
+import * as RecordReviewed from './record-reviewed.ts'
 import * as Suggestion from './suggestion.ts'
 
 /**
  * Covers what a plan entry says of itself: what the reviewer's choice and
- * edit make of it, the id it is written under, its resource as reviewed, and
- * whether an edit stands under another choice.
+ * edit make of it, the id it is written under, and whether an edit stands
+ * under another choice.
  */
 
 const prescriptionKey = RecordKeyed.keyOf(prescription)
@@ -44,8 +42,8 @@ describe('PlanEntry.withChoice, withChoiceCleared and withEdit', () => {
 
     // Assert
     expect([
-      RecordDecision.effectiveChoiceOf(chosen),
-      RecordDecision.effectiveChoiceOf(cleared),
+      RecordReviewed.effectiveChoiceOf(chosen),
+      RecordReviewed.effectiveChoiceOf(cleared),
     ]).toEqual([Option.some(RecordChoice.DontAdd()), suggested.suggestion.choice])
     expect(cleared).toEqual(suggested)
   })
@@ -86,22 +84,6 @@ describe('PlanEntry.idIfAdded', () => {
       Option.some('pr-1'),
       Option.none(),
     ])
-  })
-})
-
-describe('PlanEntry.reviewedResourceOf', () => {
-  it('should be the reviewer’s edit when there is one, else the record’s resource', () => {
-    // Arrange
-    const suggested = entryUnder(samplePlan(), drBrownKey)
-    const edit = detached({ ...drBrownWire, name: [{ text: 'Dr. J. Brown' }] })
-
-    // Act
-    const reviewed = [suggested, PlanEntry.withEdit(suggested, Option.some(edit))].map(
-      PlanEntry.reviewedResourceOf
-    )
-
-    // Assert
-    expect(reviewed).toEqual([IncomingResource.resourceOf(suggested), edit])
   })
 })
 

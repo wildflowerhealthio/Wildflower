@@ -650,7 +650,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     under its format (`unrecognized` and `duplicate` for the last two) and
     titled by its file name.
   - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
-    record needs one (`RecordDecision.isAskedOfReviewer`, read off its
+    record needs one (`RecordReviewed.isAskedOfReviewer`, read off its
     suggestion, so a decided record stays listed): the heading, why these
     records are asked about, and one `ManualInspectionRecordCard` per record in plan
     order, rendered inline, each given what the review says of its record
@@ -937,7 +937,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `AutomaticChoiceRecordRow`, one row, its own markup: the
     row's title, detail and last line as one button that opens the record's
     sheet (`openRecord`), with a chevron at its end and a fill on hover, a Changed `Chip` and Reset (the import's `resetChoices`) only when
-    the reviewer changed its choice (`RecordDecision.isChanged`; Reset takes
+    the reviewer changed its choice (`RecordReviewed.isChanged`; Reset takes
     itself away, so it moves focus to the row's select), an Edited `Chip`
     once the reviewer edited the record, and its
     choice. Reset moves focus once its reset resolves `Changed`, so a

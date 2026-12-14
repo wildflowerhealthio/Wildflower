@@ -28,7 +28,7 @@ const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/Inco
  * that holds one of those (a plan entry, a resolved record) answers by asking
  * it.
  *
- * This is never the resource as reviewed (`PlanEntry.reviewedResourceOf`),
+ * This is never the resource as reviewed (`RecordReviewed.reviewedResourceOf`),
  * as resolved, or as written: a reviewer's edit and a landed reference change
  * those and leave this one as it came.
  *

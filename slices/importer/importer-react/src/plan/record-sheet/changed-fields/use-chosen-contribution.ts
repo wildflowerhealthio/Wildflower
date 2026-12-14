@@ -11,9 +11,8 @@ import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Difference,
   fieldsRemovedBy,
-  PlanEntry,
   type RecordChoice,
-  RecordDecision,
+  RecordReviewed,
   RecordKeyed,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
@@ -198,15 +197,14 @@ const chosenContributionOf = (
   review: Pick<Review, 'readAt' | 'possibleMerges'>,
   resolved: PlanResolution.ResolvedRecord
 ): Option.Option<ChosenContribution> => {
-  const { entry } = resolved
-  const possibleMerges = possibleMergesOfRecord(review.possibleMerges, RecordKeyed.keyOf(entry))
-  const choice = RecordDecision.effectiveChoiceOf(entry)
-  return Option.match(entry.edit, {
+  const possibleMerges = possibleMergesOfRecord(review.possibleMerges, RecordKeyed.keyOf(resolved))
+  const choice = RecordReviewed.effectiveChoiceOf(resolved)
+  return Option.match(RecordReviewed.editIfAny(resolved), {
     onNone: () =>
       Option.map(
         MergeDifferences.chosenMergeWithDifferencesOf(possibleMerges, choice),
         (chosenMerge) =>
-          takenFieldsOf(review.readAt, PlanEntry.reviewedResourceOf(entry), chosenMerge)
+          takenFieldsOf(review.readAt, RecordReviewed.reviewedResourceOf(resolved), chosenMerge)
       ),
     onSome: (edit) =>
       Option.flatMap(MergeDifferences.possibleMergeChosenBy(possibleMerges, choice), (chosen) =>

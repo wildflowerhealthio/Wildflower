@@ -3,7 +3,13 @@ import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { PlanEntry, RecordChoice, Suggestion, type PlacedResource } from '../domain/index.ts'
+import {
+  type PlanEntry,
+  RecordChoice,
+  Suggestion,
+  type PlacedResource,
+  RecordReviewed,
+} from '../domain/index.ts'
 import {
   copyOf,
   detached,
@@ -32,7 +38,7 @@ const withContributionOfReviewed = (
   mergeSequencesByExistingRecord: MergeSequencesByExistingRecord.Type,
   entry: PlanEntry.Type
 ): MergeSequencesByExistingRecord.Type =>
-  Option.match(Contribution.fromEntryIfMerge(entry, PlanEntry.reviewedResourceOf(entry)), {
+  Option.match(Contribution.fromEntryIfMerge(entry, RecordReviewed.reviewedResourceOf(entry)), {
     onNone: () => mergeSequencesByExistingRecord,
     onSome: (contribution) =>
       MergeSequencesByExistingRecord.withContribution(mergeSequencesByExistingRecord, contribution),
@@ -221,7 +227,7 @@ describe('MergeSequencesByExistingRecord.fromContributions', () => {
         entrySuggesting(tyraStating('tyra-other', 'other'), intoOtherTyra),
         entrySuggesting(tyraStating('tyra-again', 'female'), takingGender),
       ],
-      (entry) => Contribution.fromEntryIfMerge(entry, PlanEntry.reviewedResourceOf(entry))
+      (entry) => Contribution.fromEntryIfMerge(entry, RecordReviewed.reviewedResourceOf(entry))
     )
     const addedOneByOne = Arr.reduce(
       contributions,
