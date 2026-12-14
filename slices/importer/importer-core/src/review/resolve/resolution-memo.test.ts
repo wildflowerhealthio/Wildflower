@@ -453,7 +453,7 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
                 ) && resolved !== resolvedBefore[index]
             )
           )
-          expect(changedIdentity.map(({ entry }) => entry.record.title)).toEqual([])
+          expect(changedIdentity.map(({ entry }) => entry.record.designation)).toEqual([])
         }
       ),
       { numRuns: numRunsFor({ base: 40, minimum: 10 }) }

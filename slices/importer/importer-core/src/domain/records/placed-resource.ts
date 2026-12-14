@@ -16,6 +16,7 @@ import { Data, Option } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
 import * as IncomingResource from './incoming-resource.ts'
+import * as RecordDesignation from './record-designation.ts'
 import * as RecordKey from './record-key.ts'
 import * as RecordKeyed from './record-keyed.ts'
 
@@ -28,8 +29,8 @@ interface Parts {
   readonly fileSetId: FormatDecode.Id<FormatKind>
   /** The copy's importer-assigned key, unique within the batch. */
   readonly importerAssignedKey: string
-  /** The title the plan shows the copy under. */
-  readonly title: string
+  /** The copy's designation (`RecordDesignation.Type`): the handle the plan shows it under when its resource gives no name. */
+  readonly designation: string
   /** Whether the record is a placeholder, built from a reference to it (`DecodedFileSet.PlacedRecord`'s `isPlaceholder`). */
   readonly isPlaceholder: boolean
   readonly resource: DetachedResource.Type
@@ -47,10 +48,14 @@ interface Parts {
  *
  * @remarks
  * A class, so that it holds an incoming resource (`IncomingResource.Type`),
- * is record keyed (`RecordKeyed.Type`), and only {@link fromPlacedRecord} and
+ * is record keyed (`RecordKeyed.Type`), holds a designation
+ * (`RecordDesignation.Type`), and only {@link fromPlacedRecord} and
  * {@link fromSourceFile} make one.
  */
-class PlacedResource extends Data.Class<Parts> implements IncomingResource.Type, RecordKeyed.Type {
+class PlacedResource
+  extends Data.Class<Parts>
+  implements IncomingResource.Type, RecordKeyed.Type, RecordDesignation.Type
+{
   /** The copy's own resource. */
   [IncomingResource.symbol](): DetachedResource.Type {
     return this.resource
@@ -67,6 +72,11 @@ class PlacedResource extends Data.Class<Parts> implements IncomingResource.Type,
       importerAssignedKey: this.importerAssignedKey,
     })
   }
+
+  /** The copy's own designation: `designation`. */
+  [RecordDesignation.symbol](): string {
+    return this.designation
+  }
 }
 
 /** A placed resource ({@link PlacedResource}). */
@@ -80,13 +90,13 @@ type Type = PlacedResource
 const fromParts = (parts: Parts): Type => new PlacedResource(parts)
 
 /**
- * A record's review title, the one title every record of a set is reviewed
- * under, read off its provisional id: for a keyed record, the literal reference Place
+ * A record's designation (`RecordDesignation.Type`), the one handle every
+ * record of a set is reviewed under, read off its provisional id: for a keyed record, the literal reference Place
  * writes it under, `<Type>/<id>`, its derived id; for a keyless record, whose
  * minted id changes on every re-decode, its type and its importer-assigned key, `<Type>
  * (<importerAssignedKey>)`.
  */
-const writtenReferenceTitle = (
+const designationUnder = (
   resourceType: DetachedResource.Type['resourceType'],
   provisionalId: ProvisionalId.Type,
   importerAssignedKey: string
@@ -100,7 +110,7 @@ const writtenReferenceTitle = (
  * The copy of a record of the file set of `fileSetId`, as Place finished it:
  * keyed by its importer-assigned key, `keyPrefix` before its local key
  * (`FormatDecode.importerAssignedKey`), and
- * titled by {@link writtenReferenceTitle}.
+ * designated by {@link designationUnder}.
  *
  * @param fileSetId - The id of the file set the record came from
  * @param keyPrefix - What every importer-assigned key of the file set starts with (`FileSet.keyPrefixOf`)
@@ -118,7 +128,7 @@ const fromPlacedRecord = (
   return new PlacedResource({
     fileSetId,
     importerAssignedKey,
-    title: writtenReferenceTitle(record.resource.resourceType, provisionalId, importerAssignedKey),
+    designation: designationUnder(record.resource.resourceType, provisionalId, importerAssignedKey),
     isPlaceholder,
     resource: { ...finishedResource, id: null },
     sourceUrl: record.sourceUrl,
@@ -139,7 +149,7 @@ const fromSourceFile = (
   new PlacedResource({
     fileSetId,
     importerAssignedKey: FormatDecode.sourceFileKey(pickedFile),
-    title: pickedFile.fileName,
+    designation: pickedFile.fileName,
     isPlaceholder: false,
     resource: { ...sourceFile, id: null },
     sourceUrl: Option.none(),

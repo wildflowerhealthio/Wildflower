@@ -32,7 +32,7 @@ const stagedCopyOf = (
   overrides: Partial<PlacedResource.Type> = {}
 ): PlacedResource.Type =>
   copyOf(detached(wire), name, 'a.har', {
-    title: 'Lab report',
+    designation: 'Lab report',
     provisionalId: { _tag: 'Minted', id: `stage-${name}` },
     ...overrides,
   })
