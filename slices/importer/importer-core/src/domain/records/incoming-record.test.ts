@@ -15,6 +15,7 @@ import * as IncomingRecord from './incoming-record.ts'
 import * as IncomingResource from './incoming-resource.ts'
 import type * as PlacedResource from './placed-resource.ts'
 import * as RecordDesignation from './record-designation.ts'
+import * as RecordFileSets from './record-file-sets.ts'
 
 /**
  * Covers an incoming record: the records placed resources make in plan
@@ -82,9 +83,10 @@ describe('groupPlacedResources, what a record holds', () => {
     expect({
       designation: record.designation,
       provisionalId: record.provisionalId,
-      isPlaceholder: record.isPlaceholder,
-      listedUnder: record.listedUnder,
-      broughtBy: record.broughtBy,
+      isPlaceholder: RecordFileSets.isPlaceholder(record),
+      takenFrom: RecordFileSets.takenFrom(record),
+      heldBy: RecordFileSets.heldBy(record),
+      namedBy: RecordFileSets.namedBy(record),
       provisionalLiterals: record.provisionalLiterals,
       importerAssignedKeys: record.importerAssignedKeys,
       resourceOfIsHeld: IncomingResource.resourceOf(record) === record.resource,
@@ -96,8 +98,9 @@ describe('groupPlacedResources, what a record holds', () => {
       designation: 'Tyra from b.pdf',
       provisionalId: { _tag: 'Derived', id: 'p-b' },
       isPlaceholder: false,
-      listedUnder: fromB.fileSetId,
-      broughtBy: [fromA.fileSetId, fromB.fileSetId],
+      takenFrom: fromB.fileSetId,
+      heldBy: [fromA.fileSetId, fromB.fileSetId],
+      namedBy: [],
       provisionalLiterals: ['Patient/p', 'Patient/p-b', 'Patient/p'],
       importerAssignedKeys: ['a.har/tyra', 'b.pdf/tyra', 'b.pdf/tyra'],
       resourceOfIsHeld: true,
@@ -289,8 +292,8 @@ describe('IncomingRecord, what the placed resource that prevails says of it', ()
       designation: RecordDesignation.designationOf(record),
       sourceUrl: IncomingRecord.sourceUrlOf(record),
       isPlaceholder: [
-        IncomingRecord.isPlaceholder(record),
-        IncomingRecord.isPlaceholder(onlyPlaceholders),
+        RecordFileSets.isPlaceholder(record),
+        RecordFileSets.isPlaceholder(onlyPlaceholders),
       ],
       under: IncomingResource.literalReferenceUnder(record, 'p-1'),
     }).toEqual({
@@ -303,8 +306,8 @@ describe('IncomingRecord, what the placed resource that prevails says of it', ()
   })
 })
 
-describe('IncomingRecord, the file set it is listed under', () => {
-  it('should list a record under the file set of the last decoded placed resource, else of the last when every one is a placeholder', () => {
+describe('IncomingRecord, the file sets it is in', () => {
+  it('should take a record from the file set of the last decoded placed resource, else of the last when every one is a placeholder', () => {
     // Arrange
     const placeholderIn = (fileName: string): ReturnType<typeof copyOf> =>
       copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isPlaceholder: true })
@@ -313,8 +316,10 @@ describe('IncomingRecord, the file set it is listed under', () => {
 
     // Act
     const fileSetIds = {
-      decoded: recordOf([fromA, fromB, placeholderIn('c.har')]).listedUnder,
-      placeholder: recordOf([placeholderIn('c.har'), placeholderIn('d.har')]).listedUnder,
+      decoded: RecordFileSets.takenFrom(recordOf([fromA, fromB, placeholderIn('c.har')])),
+      placeholder: RecordFileSets.takenFrom(
+        recordOf([placeholderIn('c.har'), placeholderIn('d.har')])
+      ),
     }
 
     // Assert
@@ -322,5 +327,34 @@ describe('IncomingRecord, the file set it is listed under', () => {
       decoded: fromB.fileSetId,
       placeholder: placeholderIn('d.har').fileSetId,
     })
+  })
+
+  it('should say which file sets hold a record and which only name it, each once, in plan order', () => {
+    // Arrange
+    const placeholderIn = (fileName: string): ReturnType<typeof copyOf> =>
+      copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isPlaceholder: true })
+    const fromB = copyOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf')
+    const held = recordOf([placeholderIn('a.har'), fromB, fromB, placeholderIn('c.har')])
+    const onlyNamed = recordOf([placeholderIn('a.har'), placeholderIn('c.har')])
+
+    // Act
+    const fileSets = [held, onlyNamed].map((record) => ({
+      heldBy: RecordFileSets.heldBy(record),
+      namedBy: RecordFileSets.namedBy(record),
+      heldOrNamedBy: RecordFileSets.heldOrNamedBy(record),
+      isPlaceholder: RecordFileSets.isPlaceholder(record),
+    }))
+
+    // Assert
+    const [a, c] = [placeholderIn('a.har').fileSetId, placeholderIn('c.har').fileSetId]
+    expect(fileSets).toEqual([
+      {
+        heldBy: [fromB.fileSetId],
+        namedBy: [a, c],
+        heldOrNamedBy: [a, fromB.fileSetId, c],
+        isPlaceholder: false,
+      },
+      { heldBy: [], namedBy: [a, c], heldOrNamedBy: [a, c], isPlaceholder: true },
+    ])
   })
 })

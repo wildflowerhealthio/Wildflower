@@ -10,6 +10,7 @@ import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option } from 'ef
 import {
   type ImportPlan,
   IncomingRecord,
+  RecordFileSets,
   RecordKeyed,
   PlanEntry,
   type RecordKey,
@@ -70,7 +71,7 @@ const literalReferencesWritten = (
 
 /**
  * Whether `record` is left out: a placeholder
- * (`IncomingRecord.isPlaceholder`), written or linked under an id, that no
+ * (`RecordFileSets.isPlaceholder`), written or linked under an id, that no
  * decoded record's write names by literal reference among `namedByDecodedWrites`. Nothing
  * is written for it and its merge is not made. A decoded record is never
  * left out.
@@ -79,7 +80,7 @@ const isLeftOut = (
   namedByDecodedWrites: HashSet.HashSet<string>,
   landed: PlanResolution.LandedRecord
 ): boolean =>
-  IncomingRecord.isPlaceholder(landed.entry.record) &&
+  RecordFileSets.isPlaceholder(landed.entry) &&
   Option.exists(
     PlanEntry.idIfAdded(landed.entry),
     (recordId) =>
@@ -208,7 +209,7 @@ const resolvePlanThrough = (
   const landedRecords = plan.entries.map((entry) =>
     ResolutionMemo.landedRecordOf(memoForPlan, entry)
   )
-  const decoded = landedRecords.filter(({ entry }) => !IncomingRecord.isPlaceholder(entry.record))
+  const decoded = landedRecords.filter(({ entry }) => !RecordFileSets.isPlaceholder(entry))
   const decodedWrites = existingWritesOf(memoForPlan, decoded)
   const namedByDecodedWrites = literalReferencesWritten(decoded, decodedWrites)
 

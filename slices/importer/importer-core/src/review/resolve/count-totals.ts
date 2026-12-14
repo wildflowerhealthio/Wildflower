@@ -7,7 +7,7 @@
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option, Record } from 'effect'
 
-import { type FileSet, RecordReviewed } from '../../domain/index.ts'
+import { type FileSet, RecordFileSets, RecordReviewed } from '../../domain/index.ts'
 import type { FormatKind } from '../../formats/index.ts'
 import type * as PlanResolution from './plan-resolution.ts'
 import * as PlanTotals from './plan-totals.ts'
@@ -28,29 +28,29 @@ const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals
   )
 }
 
-/** A resolved record beside one file set that brought it. */
-interface BroughtRecord {
+/** A resolved record beside one file set it is in. */
+interface RecordInFileSet {
   readonly fileSetId: FileSet.Id<FormatKind>
   readonly resolved: PlanResolution.ResolvedRecord
 }
 
-/** `resolved` beside each file set that brought its record (`IncomingRecord.Type`'s `broughtBy`). */
-const broughtBy = (resolved: PlanResolution.ResolvedRecord): readonly BroughtRecord[] =>
-  resolved.entry.record.broughtBy.map((fileSetId) => ({ fileSetId, resolved }))
+/** `resolved` beside each file set that holds or names its record (`RecordFileSets.heldOrNamedBy`). */
+const inEachFileSet = (resolved: PlanResolution.ResolvedRecord): readonly RecordInFileSet[] =>
+  RecordFileSets.heldOrNamedBy(resolved).map((fileSetId) => ({ fileSetId, resolved }))
 
 /**
  * `resolution`'s counts: overall, and for each file set the records it
- * brought, so a record two sets bring counts in each set's line,
- * the sets in the order they first bring a record.
+ * holds or names, so a record in two sets counts in each set's line,
+ * the sets in the order a record is first in them.
  */
 const countTotals = (resolution: PlanResolution.Type): PlanTotals.Type =>
   PlanTotals.make(
     countsOf(resolution),
-    groupInOrder(resolution.flatMap(broughtBy), ({ fileSetId }) => fileSetId).map(
-      ({ items: brought }) =>
+    groupInOrder(resolution.flatMap(inEachFileSet), ({ fileSetId }) => fileSetId).map(
+      ({ items: inFileSet }) =>
         PlanTotals.makeFileSetCounts(
-          Arr.headNonEmpty(brought).fileSetId,
-          countsOf(brought.map(({ resolved }) => resolved))
+          Arr.headNonEmpty(inFileSet).fileSetId,
+          countsOf(inFileSet.map(({ resolved }) => resolved))
         )
     )
   )

@@ -7,6 +7,7 @@
 import {
   type BatchAsRead,
   IncomingResource,
+  RecordFileSets,
   type RecordKey,
   RecordKeyed,
   RecordReviewed,
@@ -65,7 +66,8 @@ interface RowParts extends DecidedRecordReview {
  * reviewer chose since. The suggestion's reason is read off the entry
  * (`reasonOf`), not held beside it.
  *
- * A class, so that it is record keyed (`RecordKeyed.Type`) and holds its
+ * A class, so that it is record keyed (`RecordKeyed.Type`), holds its
+ * record's file sets (`RecordFileSets.Type`) and holds its
  * record as reviewed (`RecordReviewed.Type`), each by asking its entry, and
  * only {@link rowFromResolved} makes one.
  *
@@ -77,7 +79,7 @@ interface RowParts extends DecidedRecordReview {
  */
 class Row
   extends Data.Class<RowParts>
-  implements RecordKeyed.Type, IncomingResource.Type, RecordReviewed.Type
+  implements RecordKeyed.Type, IncomingResource.Type, RecordFileSets.Type, RecordReviewed.Type
 {
   /** The key of the record the row shows. */
   [RecordKeyed.symbol](): RecordKey.Type {
@@ -87,6 +89,11 @@ class Row
   /** The incoming resource of the record the row shows. */
   [IncomingResource.symbol](): ReturnType<typeof IncomingResource.resourceOf> {
     return IncomingResource.resourceOf(this.entry)
+  }
+
+  /** The file sets the record the row shows is in. */
+  [RecordFileSets.symbol](): RecordFileSets.FileSets {
+    return RecordFileSets.fileSetsOf(this.entry)
   }
 
   /** What review made of the record the row shows. */
@@ -125,7 +132,7 @@ const reasonLineOf = (
   const isUnneeded = decided.label === 'Unneeded'
   return isPerson(decided.entry)
     ? personReasonLine({
-        fileTitle: RecordText.fileTitleOf(batch, decided.entry.record),
+        fileTitle: RecordText.fileTitleOf(batch, decided.entry),
         tag,
         referrers: decided.referrers,
         isUnneeded,

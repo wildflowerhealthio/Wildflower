@@ -9,6 +9,7 @@ import {
   PlacedResource,
   PlanEntry,
   RecordChoice,
+  RecordFileSets,
   RecordReviewed,
   RecordKeyed,
   RecordWithCandidates,
@@ -245,7 +246,7 @@ describe('automaticChoiceSectionsOf', () => {
         for (const fileSet of fileSets) {
           for (const row of fileSet.rowsByResourceType.flatMap(ResourceTypeRows.everyRowOf)) {
             expect(['Patient', 'Practitioner']).not.toContain(IncomingResource.resourceTypeOf(row))
-            expect(row.entry.record.listedUnder).toBe(fileSet.placed.id)
+            expect(RecordFileSets.takenFrom(row)).toBe(fileSet.placed.id)
           }
         }
         const fileSetIds = fileSets.map(({ placed }) => placed.id)

@@ -14,6 +14,7 @@ import * as ExistingRecord from '../candidates/existing-record.ts'
 import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import * as IncomingResource from '../records/incoming-resource.ts'
 import * as RecordDesignation from '../records/record-designation.ts'
+import * as RecordFileSets from '../records/record-file-sets.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import * as RecordChoice from './record-choice.ts'
@@ -33,7 +34,8 @@ import type * as Suggestion from './suggestion.ts'
  * record's resource, which replaces that resource as it stands.
  *
  * A class, so that it is keyed (`RecordKeyed.Type`), holds its record's
- * designation (`RecordDesignation.Type`) and holds its record as reviewed
+ * designation (`RecordDesignation.Type`) and file sets
+ * (`RecordFileSets.Type`), and holds its record as reviewed
  * (`RecordReviewed.Type`), which takes holding the record's incoming
  * resource (`IncomingResource.Type`). An object spread of one is no entry, so each
  * `with…` below goes through {@link withReviewerChanges}.
@@ -46,7 +48,12 @@ class PlanEntry
       readonly edit: Option.Option<FhirResource>
     }
   >
-  implements RecordKeyed.Type, IncomingResource.Type, RecordDesignation.Type, RecordReviewed.Type
+  implements
+    RecordKeyed.Type,
+    IncomingResource.Type,
+    RecordDesignation.Type,
+    RecordFileSets.Type,
+    RecordReviewed.Type
 {
   /** The key of the entry's record. */
   [RecordKeyed.symbol](): RecordKey.Type {
@@ -61,6 +68,11 @@ class PlanEntry
   /** The designation of the entry's record. */
   [RecordDesignation.symbol](): string {
     return RecordDesignation.designationOf(this.record)
+  }
+
+  /** The file sets the entry's record is in. */
+  [RecordFileSets.symbol](): RecordFileSets.FileSets {
+    return RecordFileSets.fileSetsOf(this.record)
   }
 
   /** What review made of the entry's record: the entry itself, which holds the `suggestion`, `chosen` and `edit`. */

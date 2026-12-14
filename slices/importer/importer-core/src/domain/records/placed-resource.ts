@@ -17,6 +17,7 @@ import { Data, Option } from 'effect'
 import type { FormatKind } from '../../formats/index.ts'
 import * as IncomingResource from './incoming-resource.ts'
 import * as RecordDesignation from './record-designation.ts'
+import * as RecordFileSets from './record-file-sets.ts'
 import * as RecordKey from './record-key.ts'
 import * as RecordKeyed from './record-keyed.ts'
 
@@ -31,7 +32,7 @@ interface Parts {
   readonly importerAssignedKey: string
   /** The copy's designation (`RecordDesignation.Type`): the handle the plan shows it under when its resource gives no name. */
   readonly designation: string
-  /** Whether the record is a placeholder, built from a reference to it (`DecodedFileSet.PlacedRecord`'s `isPlaceholder`). */
+  /** Whether the copy is a placeholder, built from a reference to the record (`DecodedFileSet.PlacedRecord`'s `isPlaceholder`): its file set names the record and does not hold it (`RecordFileSets.Appearance`). */
   readonly isPlaceholder: boolean
   readonly resource: DetachedResource.Type
   /** The URL a source served the record at (`FileSetRecord.Type`'s `sourceUrl`). */
@@ -49,12 +50,13 @@ interface Parts {
  * @remarks
  * A class, so that it holds an incoming resource (`IncomingResource.Type`),
  * is record keyed (`RecordKeyed.Type`), holds a designation
- * (`RecordDesignation.Type`), and only {@link fromPlacedRecord} and
+ * (`RecordDesignation.Type`) and the file set it is in
+ * (`RecordFileSets.Type`), and only {@link fromPlacedRecord} and
  * {@link fromSourceFile} make one.
  */
 class PlacedResource
   extends Data.Class<Parts>
-  implements IncomingResource.Type, RecordKeyed.Type, RecordDesignation.Type
+  implements IncomingResource.Type, RecordKeyed.Type, RecordDesignation.Type, RecordFileSets.Type
 {
   /** The copy's own resource. */
   [IncomingResource.symbol](): DetachedResource.Type {
@@ -76,6 +78,14 @@ class PlacedResource
   /** The copy's own designation: `designation`. */
   [RecordDesignation.symbol](): string {
     return this.designation
+  }
+
+  /** The copy's one appearance: its file set, which holds the record unless the copy is a placeholder. */
+  [RecordFileSets.symbol](): RecordFileSets.FileSets {
+    return {
+      appearances: [{ fileSetId: this.fileSetId, holds: !this.isPlaceholder }],
+      takenFrom: this.fileSetId,
+    }
   }
 }
 

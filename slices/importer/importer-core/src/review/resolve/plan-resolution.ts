@@ -19,6 +19,7 @@ import {
   PlanEntry,
   RecordChoice,
   RecordDesignation,
+  RecordFileSets,
   type RecordKey,
   RecordKeyed,
   RecordReviewed,
@@ -61,7 +62,8 @@ interface ResolvedReference extends ResourceReferences.ReferenceAt {
  * applied, so each of them has that write as its `written`.
  *
  * A class, so that it is keyed (`RecordKeyed.Type`), holds its record's
- * designation (`RecordDesignation.Type`) and holds its record as reviewed
+ * designation (`RecordDesignation.Type`) and file sets
+ * (`RecordFileSets.Type`), and holds its record as reviewed
  * (`RecordReviewed.Type`), which takes holding the record's incoming
  * resource (`IncomingResource.Type`), and only {@link makeResolvedRecord} and
  * {@link makeUnneededRecord} make one.
@@ -76,7 +78,12 @@ class ResolvedRecord
     /** What is written for it; `None` when nothing is. */
     readonly written: Option.Option<FhirResourceWithId>
   }>
-  implements RecordKeyed.Type, IncomingResource.Type, RecordDesignation.Type, RecordReviewed.Type
+  implements
+    RecordKeyed.Type,
+    IncomingResource.Type,
+    RecordDesignation.Type,
+    RecordFileSets.Type,
+    RecordReviewed.Type
 {
   /** The key of the record its entry is for. */
   [RecordKeyed.symbol](): RecordKey.Type {
@@ -91,6 +98,11 @@ class ResolvedRecord
   /** The designation of its entry's record. */
   [RecordDesignation.symbol](): string {
     return RecordDesignation.designationOf(this.entry)
+  }
+
+  /** The file sets its entry's record is in. */
+  [RecordFileSets.symbol](): RecordFileSets.FileSets {
+    return RecordFileSets.fileSetsOf(this.entry)
   }
 
   /** What review made of its entry's record: what `label`, `id`, `resolvedReferences` and `written` were resolved from. */

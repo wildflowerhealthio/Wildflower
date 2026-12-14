@@ -11,6 +11,7 @@ import {
   IncomingResource,
   notesOf,
   type FileSet as PlacedFileSet,
+  RecordFileSets,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind } from '@wildflowerhealthio/importer-core/formats'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
@@ -59,8 +60,8 @@ interface Sections {
  */
 type ReviewedPlan = Pick<Review, 'fileSets' | 'plan' | 'resolution' | 'possibleMerges' | 'readAt'>
 
-/** The id of the file set a row's record is listed under. */
-const fileSetIdOf = (row: Row): PlacedFileSet.Id<FormatKind> => row.entry.record.listedUnder
+/** The id of the file set a row's record is listed under: the one its resource was taken from. */
+const fileSetIdOf = (row: Row): PlacedFileSet.Id<FormatKind> => RecordFileSets.takenFrom(row)
 
 /** Whether `format` has settings a reviewer can change: a settings picker in the registry. */
 const hasSettings = (format: FormatKind): boolean =>
@@ -87,7 +88,7 @@ const groupByResourceType = (rows: readonly Row[]): readonly ResourceTypeRows.Ty
  * again; a file set that could not be read is one section, whatever number
  * of files it holds. A set's records are by resource type in the order the
  * types first come; a record several file sets bring is listed under one of
- * them (`IncomingRecord.Type`'s `listedUnder`). A set has a section when it
+ * them (`RecordFileSets.takenFrom`). A set has a section when it
  * has a record, when it has a note its section says, or when its format has
  * settings, so its notes and its settings have a home.
  */

@@ -6,13 +6,13 @@
  */
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
-import type { FormatDecode, ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
+import type { ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, Option, Order } from 'effect'
 
-import type { FormatKind } from '../../formats/index.ts'
 import * as IncomingResource from './incoming-resource.ts'
 import * as PlacedResource from './placed-resource.ts'
 import * as RecordDesignation from './record-designation.ts'
+import * as RecordFileSets from './record-file-sets.ts'
 import type * as RecordKey from './record-key.ts'
 import * as RecordKeyed from './record-keyed.ts'
 
@@ -23,14 +23,16 @@ import * as RecordKeyed from './record-keyed.ts'
  * @remarks
  * What the record is comes from the one of them that prevails
  * ({@link lastDecodedElseLast}): `resource` but for its identifiers,
- * `isPlaceholder`, `provisionalId`, `designation`, `sourceUrl` and
- * `listedUnder`.
- * The last three fields have one entry per placed resource, or per file set.
+ * `provisionalId`, `designation`, `sourceUrl` and the file set it is taken
+ * from (`fileSets.takenFrom`).
+ * `fileSets.appearances` and the last two fields have one entry per placed
+ * resource.
  * Nothing after Group reads a placed resource of the record.
  *
  * A class, so that it is record keyed (`RecordKeyed.Type`), holds an
- * incoming resource (`IncomingResource.Type`) and a designation
- * (`RecordDesignation.Type`), and only
+ * incoming resource (`IncomingResource.Type`), a designation
+ * (`RecordDesignation.Type`) and the file sets it is in
+ * (`RecordFileSets.Type`), and only
  * {@link fromPlacedResources} makes one.
  */
 class IncomingRecord
@@ -43,18 +45,18 @@ class IncomingRecord
      * decoded one carries and it lacks, after its own.
      */
     readonly resource: DetachedResource.Type
-    /** Whether no file brought the record: every placed resource of it is a placeholder, built from a reference to it. */
-    readonly isPlaceholder: boolean
     /** The id Place gave the record: that of the placed resource that prevails. */
     readonly provisionalId: ProvisionalId.Type
     /** The record's designation (`RecordDesignation.Type`): that of the placed resource that prevails. */
     readonly designation: string
     /** The URL a source served the record at. */
     readonly sourceUrl: Option.Option<URL>
-    /** The id of the file set the plan lists the record under: that of the placed resource that prevails. */
-    readonly listedUnder: FormatDecode.Id<FormatKind>
-    /** The id of every file set that brought the record, each once, in plan order. */
-    readonly broughtBy: readonly FormatDecode.Id<FormatKind>[]
+    /**
+     * The file sets the record is in (`RecordFileSets.FileSets`): the
+     * appearance of each placed resource of it, in plan order, taken from the
+     * file set of the one that prevails.
+     */
+    readonly fileSets: RecordFileSets.FileSets
     /**
      * The literal reference each placed resource of the record has under its
      * provisional id, `<Type>/<id>`, in plan order: how the other resources of
@@ -64,7 +66,7 @@ class IncomingRecord
     /** The key the importer assigned each placed resource of the record, in plan order. */
     readonly importerAssignedKeys: Arr.NonEmptyReadonlyArray<string>
   }>
-  implements RecordKeyed.Type, IncomingResource.Type, RecordDesignation.Type
+  implements RecordKeyed.Type, IncomingResource.Type, RecordDesignation.Type, RecordFileSets.Type
 {
   /** The record's own key: the one every later step answers with. */
   [RecordKeyed.symbol](): RecordKey.Type {
@@ -80,6 +82,11 @@ class IncomingRecord
   [RecordDesignation.symbol](): string {
     return this.designation
   }
+
+  /** The file sets Group settled for the record: `fileSets`. */
+  [RecordFileSets.symbol](): RecordFileSets.FileSets {
+    return this.fileSets
+  }
 }
 
 /** An incoming record ({@link IncomingRecord}). */
@@ -88,7 +95,8 @@ type Type = IncomingRecord
 /**
  * The placed resource that prevails among those that are one record: the
  * last decoded one, in plan order, else, when every one is a placeholder,
- * the last one. A decoded one is one a file brought (`isPlaceholder` false).
+ * the last one. A decoded one is one whose file set holds the record
+ * (`RecordFileSets.Appearance`; `isPlaceholder` false).
  *
  * @remarks
  * A decoded resource says more than a placeholder does. Among decoded ones
@@ -139,7 +147,7 @@ const withIdentifiersAdded = ({
 /**
  * The record under `key` that `placedResources` are, in plan order: what the
  * one that prevails says of it ({@link lastDecodedElseLast}), with every
- * identifier, file set, provisional literal and importer-assigned key of
+ * identifier, appearance, provisional literal and importer-assigned key of
  * them all.
  */
 const fromPlacedResources = (
@@ -150,12 +158,16 @@ const fromPlacedResources = (
   return new IncomingRecord({
     key,
     resource: withIdentifiersAdded({ to: prevailing.resource, from: placedResources }),
-    isPlaceholder: prevailing.isPlaceholder,
     provisionalId: prevailing.provisionalId,
     designation: RecordDesignation.designationOf(prevailing),
     sourceUrl: prevailing.sourceUrl,
-    listedUnder: prevailing.fileSetId,
-    broughtBy: Arr.dedupe(placedResources.map(({ fileSetId }) => fileSetId)),
+    fileSets: {
+      appearances: Arr.flatMap(
+        placedResources,
+        (placedResource) => RecordFileSets.fileSetsOf(placedResource).appearances
+      ),
+      takenFrom: RecordFileSets.takenFrom(prevailing),
+    },
     provisionalLiterals: Arr.map(placedResources, PlacedResource.provisionalLiteralOf),
     importerAssignedKeys: Arr.map(
       placedResources,
@@ -167,12 +179,9 @@ const fromPlacedResources = (
 /** The id Place gave the record. */
 const provisionalIdOf = (record: Type): ProvisionalId.Type => record.provisionalId
 
-/** Whether no file brought the record: a reference only named it. */
-const isPlaceholder = (record: Type): boolean => record.isPlaceholder
-
 /**
  * The order records merge into one existing record in: decoded records
- * ({@link isPlaceholder} false) before placeholders, so a sort keeping equal
+ * (`RecordFileSets.isPlaceholder` false) before placeholders, so a sort keeping equal
  * records in place (`Array.sort` is stable) leaves each group in plan order.
  *
  * @remarks
@@ -182,7 +191,7 @@ const isPlaceholder = (record: Type): boolean => record.isPlaceholder
  * not change: only the order in which the records merging into one
  * existing record are merged.
  */
-const mergeOrder: Order.Order<Type> = Order.mapInput(Order.boolean, isPlaceholder)
+const mergeOrder: Order.Order<Type> = Order.mapInput(Order.boolean, RecordFileSets.isPlaceholder)
 
 /**
  * `values` in merge order ({@link mergeOrder}), each read as its record by
@@ -218,7 +227,6 @@ const literalReferenceIfDerived = (record: Type): Option.Option<string> =>
 export {
   fromPlacedResources,
   inMergeOrder,
-  isPlaceholder,
   literalReferenceIfDerived,
   mergeOrder,
   sourceUrlOf,
