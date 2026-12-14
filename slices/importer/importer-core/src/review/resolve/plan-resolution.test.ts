@@ -6,6 +6,7 @@ import {
   PlanEntry,
   RecordChoice,
   RecordDecision,
+  RecordDesignation,
   Suggestion,
 } from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
@@ -186,6 +187,21 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
       { suggestion: suggested.suggestion, chosen: Option.some(RecordChoice.DontAdd()) },
       { suggestion: suggested.suggestion, chosen: Option.some(RecordChoice.DontAdd()) },
     ])
+  })
+
+  it('should answer with its entry’s designation', () => {
+    // Arrange
+    const landed = sampleLandedRecords()
+
+    // Act
+    const designations = landed.map((landedRecord) =>
+      RecordDesignation.designationOf(
+        PlanResolution.makeResolvedRecord(landedRecord, Option.none())
+      )
+    )
+
+    // Assert
+    expect(designations).toEqual(['tyra', 'rx-1', 'rx-1#placeholder'])
   })
 
   it('should list every label of a choice, then Unneeded', () => {

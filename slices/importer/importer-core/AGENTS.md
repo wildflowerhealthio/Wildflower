@@ -239,7 +239,7 @@ the page.
 - **`PlacedResource`** (`placed-resource.ts`) — one copy of a record from one
   file set, as Place finished it: its file set's id (`fileSetId`, a
   `FileSet.Id`, spelled `FormatDecode.Id` here since `records/` comes before
-  `batch/`), importer-assigned key, title,
+  `batch/`), importer-assigned key, designation,
   `isPlaceholder`, the resource detached, `sourceUrl` and its provisional id
   (`importer-fundamentals`' `ProvisionalId.Type`), the id Place gave it:
   **`Derived`**, the same on every import, from the key of a record keyed by
@@ -249,18 +249,19 @@ the page.
   builds a record's from its `DecodedFileSet.PlacedRecord` and its resource
   as the format's hooks linked it and Place stamped it: its importer-assigned
   key is `keyPrefix` before the record's local key
-  (`FormatDecode.importerAssignedKey`), and its title, the one every record
-  is reviewed under, is read off its provisional id
-  (`writtenReferenceTitle`: `<Type>/<id>` for a `Derived` one, or
+  (`FormatDecode.importerAssignedKey`), and its designation, the one every
+  record is reviewed under, is read off its provisional id
+  (`designationUnder`: `<Type>/<id>` for a `Derived` one, or
   `<Type> (<importerAssignedKey>)` for a `Minted` one, whose id changes on
-  every re-decode), so no decoder titles its records.
+  every re-decode), so no decoder designates its records.
   **`fromSourceFile(fileSetId, pickedSourceFile)`** builds a source file's.
   Each composes its importer-assigned key, which is unique within the batch;
   **`provisionalLiteralOf`**, `<Type>/<id>` under its
   provisional id. It is a class that holds an incoming resource
-  (`IncomingResource`, its own resource) and is record keyed
+  (`IncomingResource`, its own resource), is record keyed
   (`RecordKeyed`, the key `RecordKey.make` gives its resource, `sourceUrl`
-  and importer-assigned key). **`fromParts(parts)`** builds one from
+  and importer-assigned key) and holds a designation (`RecordDesignation`,
+  its `designation`). **`fromParts(parts)`** builds one from
   exactly the **`Parts`** given, for a test that needs a copy of its own
   making.
 - **`RecordKey`** (`record-key.ts`) — what the plan addresses a record by, so one key covers
@@ -307,10 +308,22 @@ the page.
   **`resourceTypeOf(holder)`** its FHIR type; **`keyIdentifierOf(holder)`**
   its key identifier (`DetachedResource.keyIdentifierOf`), `None` when it
   has none; **`literalReferenceUnder(holder, id)`** is `<Type>/<id>`.
+- **`RecordDesignation`** (`record-designation.ts`) — the trait of a value
+  that holds the designation of one record: the stable handle the record
+  is called by when its content gives no name, `<Type>/<id>` under a
+  derived id, `<Type> (<importer-assigned key>)` under a minted one, and
+  the file name for a source file. A method under **`symbol`** answers
+  with it. A `PlacedResource` answers with its own `designation`, an
+  `IncomingRecord` with that of the placed resource that prevails, and a
+  `PlanEntry` and a `PlanResolution.ResolvedRecord` by asking what they
+  hold. **`designationOf(holder)`** is the designation. It is never the
+  name a person knows the record by, which `importer-react` reads off a
+  resource at a moment (`RowText.rowTitleOf`) and which falls back to the
+  designation.
 - **`IncomingRecord`** (`incoming-record.ts`) — what the import says of
   one record, however many file sets brought it. It is flat, record
   keyed (`RecordKeyed`) and holds an incoming resource (`IncomingResource`):
-  `{ key, resource, isPlaceholder, provisionalId, title, sourceUrl,
+  `{ key, resource, isPlaceholder, provisionalId, designation, sourceUrl,
   listedUnder, broughtBy, provisionalLiterals, importerAssignedKeys }`.
   Nothing after Group reads a placed resource of the record.
   **`fromPlacedResources(key, placedResources)`** settles a record from
@@ -318,7 +331,7 @@ the page.
   from, the one that prevails (`lastDecodedElseLast`): the last decoded
   one in plan order (one a file brought), else the last when every one is
   a placeholder. It gives
-  `isPlaceholder`, `provisionalId`, `title`, `sourceUrl`, `listedUnder`
+  `isPlaceholder`, `provisionalId`, `designation`, `sourceUrl`, `listedUnder`
   (the id of the file set the plan lists the record under) and `resource`,
   which carries as well every qualified identifier of every decoded
   placed resource (`fhir-r4`'s `IdentifierUnion.union`). Three
@@ -341,8 +354,8 @@ the page.
   the provisional id is `Derived`, where a server copy from an earlier
   import sits, so a record keyed by its source URL, its ids minted, has
   none. Readers of single fields: **`provisionalIdOf`**,
-  **`titleOf`**, **`sourceUrlOf`** and **`isPlaceholder`**. Its resource is
-  read through `IncomingResource`.
+  **`sourceUrlOf`** and **`isPlaceholder`**. Its resource is read through
+  `IncomingResource` and its `designation` through `RecordDesignation`.
 - **`RecordReferences`** (`record-references.ts`) — **`Type`** `{ referrers, named, external }`:
   `referrers`, each record another record references by a logical
   reference beside the records holding one that names it, in plan order,
@@ -1527,7 +1540,7 @@ own. `landReferences` is a step of resolving.
   Patient or a Practitioner, the name the person goes by at `now`
   (`HumanName.displayName`; which records have a name to show is this
   operation's rule, `stubDisplayOf`), else, for a record with no key
-  identifier, its title, else with no display (never the title of a
+  identifier, its designation, else with no display (never that of a
   record keyed by identifier, which is the literal it would be written
   under); one with no choice nowhere, so its references stay logical. A
   stub names the record by `IncomingResource.resourceTypeOf` and

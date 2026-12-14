@@ -15,7 +15,7 @@ import * as FileSet from '../batch/file-set.ts'
 import * as PlacedResource from './placed-resource.ts'
 
 /**
- * Covers the two copy constructors: the importer-assigned key, title, provisional id and
+ * Covers the two copy constructors: the importer-assigned key, designation, provisional id and
  * detached resource each gives a copy.
  */
 
@@ -61,7 +61,7 @@ const underProvisionalId = ({
 })
 
 describe('PlacedResource.fromPlacedRecord', () => {
-  it('should give a keyed record its derived id, its importer-assigned key, its literal as its title, and its resource detached', () => {
+  it('should give a keyed record its derived id, its importer-assigned key, its literal as its designation, and its resource detached', () => {
     // Arrange
     const [placed] = placedRecordsOf([detached(tyraWire('tyra'))])
     if (placed === undefined) throw new Error('One record places one record')
@@ -78,7 +78,7 @@ describe('PlacedResource.fromPlacedRecord', () => {
     expect(copy).toEqual({
       fileSetId: FILE_SET_ID,
       importerAssignedKey: '0:a.har/record-0',
-      title: `Patient/${placed.provisionalId.id}`,
+      designation: `Patient/${placed.provisionalId.id}`,
       isPlaceholder: false,
       resource: placed.record.resource,
       sourceUrl: Option.none(),
@@ -86,7 +86,7 @@ describe('PlacedResource.fromPlacedRecord', () => {
     })
   })
 
-  it('should give a record with no key identifier a minted id, titled by its type and importer-assigned key', () => {
+  it('should give a record with no key identifier a minted id, designated by its type and importer-assigned key', () => {
     // Arrange
     const [placed] = placedRecordsOf([
       detached({ resourceType: 'Binary', contentType: 'text/plain' }),
@@ -104,11 +104,11 @@ describe('PlacedResource.fromPlacedRecord', () => {
     // Assert
     expect({
       importerAssignedKey: copy.importerAssignedKey,
-      title: copy.title,
+      designation: copy.designation,
       provisionalId: copy.provisionalId,
     }).toEqual({
       importerAssignedKey: '0:a.har/record-0',
-      title: 'Binary (0:a.har/record-0)',
+      designation: 'Binary (0:a.har/record-0)',
       provisionalId: { _tag: 'Minted', id: 'minted-1' },
     })
   })
@@ -133,7 +133,7 @@ describe('PlacedResource.fromPlacedRecord, the resource', () => {
 })
 
 describe('PlacedResource.fromSourceFile', () => {
-  it('should key the source file by its picked file, title it by the file name, and give it its content-derived id', () => {
+  it('should key the source file by its picked file, designate it by the file name, and give it its content-derived id', () => {
     // Arrange
     const sourceFile = Schema.decodeUnknownSync(withMandatoryId(DocumentReference.Schema))({
       resourceType: 'DocumentReference',
@@ -149,7 +149,7 @@ describe('PlacedResource.fromSourceFile', () => {
     expect(copy).toEqual({
       fileSetId: FILE_SET_ID,
       importerAssignedKey: '0:a.har/source-file/a.har',
-      title: 'a.har',
+      designation: 'a.har',
       isPlaceholder: false,
       resource: { ...sourceFile, id: null },
       sourceUrl: Option.none(),

@@ -28,17 +28,17 @@ const PICKED_FILE = { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() 
 /** The identifier system every generated record is keyed by. */
 const SYSTEM = 'https://a.example/id'
 
-/** The copy of the wire `fields`, keyed and provisionally identified by `id`, titled `title`. */
+/** The copy of the wire `fields`, keyed and provisionally identified by `id`, designated `designation`. */
 const copyOf = (
   fields: Readonly<Record<string, unknown>>,
   id: string,
-  title: string,
+  designation: string,
   isPlaceholder = false
 ): PlacedResource.Type =>
   PlacedResource.fromParts({
     fileSetId: fileSetIdOf('har', [PICKED_FILE]),
     importerAssignedKey: `0:a.har/${String(fields['resourceType'])}/${id}`,
-    title,
+    designation,
     isPlaceholder,
     resource: { ...Schema.decodeUnknownSync(FhirResourceSchema)({ id, ...fields }), id: null },
     sourceUrl: Option.none(),
@@ -241,15 +241,15 @@ const generatedBatchOf = (
       searchResult: ResourceMatch.NothingFound(),
     })),
   ]
-  const copies = allCopies.filter(({ copy }) => !leftOut.includes(copy.title))
+  const copies = allCopies.filter(({ copy }) => !leftOut.includes(copy.designation))
   const { records, recordReferences } = groupPlacedResources(copies.map(({ copy }) => copy))
   const searchResultByTitle = new Map(
-    copies.map(({ copy, searchResult }) => [copy.title, searchResult])
+    copies.map(({ copy, searchResult }) => [copy.designation, searchResult])
   )
   const recordsWithCandidates = records.map((record, index) =>
     RecordWithCandidates.make(() => `minted-${index}`, {
       record,
-      searchResult: searchResultByTitle.get(record.title) ?? ResourceMatch.NothingFound(),
+      searchResult: searchResultByTitle.get(record.designation) ?? ResourceMatch.NothingFound(),
       serverRecordUnderDerivedId: Option.none(),
     })
   )

@@ -14,6 +14,7 @@ import {
 import * as IncomingRecord from './incoming-record.ts'
 import * as IncomingResource from './incoming-resource.ts'
 import type * as PlacedResource from './placed-resource.ts'
+import * as RecordDesignation from './record-designation.ts'
 
 /**
  * Covers an incoming record: the records placed resources make in plan
@@ -71,7 +72,7 @@ describe('groupPlacedResources, what a record holds', () => {
       },
       'p'
     )
-    const fromB = tyraCopy('b.pdf', {}, 'p-b', { title: 'Tyra from b.pdf' })
+    const fromB = tyraCopy('b.pdf', {}, 'p-b', { designation: 'Tyra from b.pdf' })
     const placeholder = tyraCopy('b.pdf', {}, 'p', { isPlaceholder: true })
 
     // Act
@@ -79,7 +80,7 @@ describe('groupPlacedResources, what a record holds', () => {
 
     // Assert
     expect({
-      title: record.title,
+      designation: record.designation,
       provisionalId: record.provisionalId,
       isPlaceholder: record.isPlaceholder,
       listedUnder: record.listedUnder,
@@ -92,7 +93,7 @@ describe('groupPlacedResources, what a record holds', () => {
           ? record.resource.identifier.map(({ value }) => value)
           : [],
     }).toEqual({
-      title: 'Tyra from b.pdf',
+      designation: 'Tyra from b.pdf',
       provisionalId: { _tag: 'Derived', id: 'p-b' },
       isPlaceholder: false,
       listedUnder: fromB.fileSetId,
@@ -266,16 +267,16 @@ describe('IncomingRecord.provisionalLiteralOf and literalReferenceIfDerived', ()
 })
 
 describe('IncomingRecord, what the placed resource that prevails says of it', () => {
-  it('should read its provisional id, title, source URL and whether it is a placeholder off the placed resource it is taken from, and name it under any id', () => {
+  it('should read its provisional id, designation, source URL and whether it is a placeholder off the placed resource it is taken from, and name it under any id', () => {
     // Arrange
     const sourceUrl = new URL('https://source.example/fhir/Patient/tyra')
     const placeholder = copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', 'a.har', {
       isPlaceholder: true,
-      title: 'Tyra (placeholder)',
+      designation: 'Tyra (placeholder)',
       provisionalId: { _tag: 'Derived', id: 'p' },
     })
     const decoded = copyOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf', {
-      title: 'Tyra Ashford',
+      designation: 'Tyra Ashford',
       sourceUrl: Option.some(sourceUrl),
       provisionalId: { _tag: 'Derived', id: 'p' },
     })
@@ -285,7 +286,7 @@ describe('IncomingRecord, what the placed resource that prevails says of it', ()
     // Act / Assert
     expect({
       provisionalId: IncomingRecord.provisionalIdOf(record),
-      title: IncomingRecord.titleOf(record),
+      designation: RecordDesignation.designationOf(record),
       sourceUrl: IncomingRecord.sourceUrlOf(record),
       isPlaceholder: [
         IncomingRecord.isPlaceholder(record),
@@ -294,7 +295,7 @@ describe('IncomingRecord, what the placed resource that prevails says of it', ()
       under: IncomingResource.literalReferenceUnder(record, 'p-1'),
     }).toEqual({
       provisionalId: { _tag: 'Derived', id: 'p' },
-      title: 'Tyra Ashford',
+      designation: 'Tyra Ashford',
       sourceUrl: Option.some(sourceUrl),
       isPlaceholder: [false, true],
       under: 'Patient/p-1',

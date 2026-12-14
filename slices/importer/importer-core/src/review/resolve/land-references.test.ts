@@ -149,7 +149,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
       }),
       'report',
       'a.har',
-      { title: 'lab-report.pdf' }
+      { designation: 'lab-report.pdf' }
     )
     const observation = detached({
       resourceType: 'Observation',

@@ -156,7 +156,9 @@ describe('the existing-record picker a list holds', () => {
     const asRead = ReviewMachine.startReviewing(generatedBatchOf(6)).review
     const ames = RecordKeyed.keyOf(
       Option.getOrThrow(
-        Option.fromNullable(asRead.plan.entries.find(({ record }) => record.title === 'Dr Ames'))
+        Option.fromNullable(
+          asRead.plan.entries.find(({ record }) => record.designation === 'Dr Ames')
+        )
       )
     )
     renderPage(
@@ -189,7 +191,9 @@ describe('the existing-record picker a list holds', () => {
     const asRead = ReviewMachine.startReviewing(generatedBatchOf(6)).review
     const ames = RecordKeyed.keyOf(
       Option.getOrThrow(
-        Option.fromNullable(asRead.plan.entries.find(({ record }) => record.title === 'Dr Ames'))
+        Option.fromNullable(
+          asRead.plan.entries.find(({ record }) => record.designation === 'Dr Ames')
+        )
       )
     )
     renderPage(
@@ -312,7 +316,10 @@ describe('the existing-record picker a list holds', () => {
     // changed rows lead the group and Dr Cole, first in plan order, is on its first page
     const asRead = ReviewMachine.startReviewing(generatedBatchOf(6, '', [], 7)).review
     const notAdded = asRead.plan.entries
-      .filter(({ record }) => record.title === 'Dr Cole' || record.title.startsWith('Dr Other'))
+      .filter(
+        ({ record }) =>
+          record.designation === 'Dr Cole' || record.designation.startsWith('Dr Other')
+      )
       .map(RecordKeyed.keyOf)
     renderPage(
       afterEvent(

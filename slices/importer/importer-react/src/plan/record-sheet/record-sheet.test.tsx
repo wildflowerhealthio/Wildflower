@@ -90,7 +90,9 @@ const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
 /** The key of the record of `review` whose copies are titled `title`. */
 const keyOf = (review: Review, title: string): RecordKey.Type =>
   RecordKeyed.keyOf(
-    Option.getOrThrow(Arr.findFirst(review.plan.entries, ({ record }) => record.title === title))
+    Option.getOrThrow(
+      Arr.findFirst(review.plan.entries, ({ record }) => record.designation === title)
+    )
   )
 
 /** What a sheet rendered by {@link renderSheet} was asked to do. */

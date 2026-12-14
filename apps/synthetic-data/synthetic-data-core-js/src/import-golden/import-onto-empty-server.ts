@@ -8,6 +8,7 @@ import {
   FileSet,
   IncomingRecord,
   notesOf,
+  RecordDesignation,
   type Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
@@ -137,7 +138,7 @@ const rePickedIdsOf = (
 const resolvedRecordRowsOf = (imported: SuggestedImport): readonly ResolvedRecordRow[] =>
   imported.resolution.map(({ entry, label, written }) => ({
     keys: entry.record.importerAssignedKeys,
-    title: IncomingRecord.titleOf(entry.record),
+    title: RecordDesignation.designationOf(entry),
     reason: entry.suggestion.reason._tag,
     label,
     isPlaceholder: IncomingRecord.isPlaceholder(entry.record),

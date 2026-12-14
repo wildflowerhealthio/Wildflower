@@ -251,7 +251,7 @@ describe('the source files Place mints', () => {
     const labeled = result.copies[0]
 
     expect(labeled?.importerAssignedKey).toBe(`${FormatDecode.keyPrefix(file)}source-file/scan.bin`)
-    expect(labeled?.title).toBe('scan.bin')
+    expect(labeled?.designation).toBe('scan.bin')
   })
 
   it('should carry no upload instant on the source file it mints', async () => {

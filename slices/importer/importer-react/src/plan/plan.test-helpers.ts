@@ -105,14 +105,14 @@ const placedResourcesOf = (
   records.flatMap((record) =>
     Option.getOrThrowWith(
       Option.fromNullable(placedResourcesByRecord.get(record)),
-      () => new Error(`${record.title} was not made by recordOfPlacedResources`)
+      () => new Error(`${record.designation} was not made by recordOfPlacedResources`)
     )
   )
 
-/** The one record the file `fileName` brings, a copy of the resource of the wire `fields`, titled `title`. */
+/** The one record the file `fileName` brings, a copy of the resource of the wire `fields`, designated `designation`. */
 const incomingRecordOf = (
   fields: object,
-  title: string,
+  designation: string,
   fileName = 'a.har'
 ): IncomingRecord.Type => {
   const resource: PlacedResource.Type['resource'] = {
@@ -121,8 +121,8 @@ const incomingRecordOf = (
   }
   const copy = PlacedResource.fromParts({
     fileSetId: fileSetIdOf('har', [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }]),
-    importerAssignedKey: `0:${fileName}/${title}`,
-    title,
+    importerAssignedKey: `0:${fileName}/${designation}`,
+    designation,
     isPlaceholder: false,
     resource,
     sourceUrl: Option.none(),

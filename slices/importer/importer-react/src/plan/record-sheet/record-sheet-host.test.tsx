@@ -247,7 +247,9 @@ describe('the record sheet the import plan page’s RecordSheetHost holds', () =
     const asRead = ReviewMachine.startReviewing(generatedBatchOf(6)).review
     const ames = RecordKeyed.keyOf(
       Option.getOrThrow(
-        Option.fromNullable(asRead.plan.entries.find(({ record }) => record.title === 'Dr Ames'))
+        Option.fromNullable(
+          asRead.plan.entries.find(({ record }) => record.designation === 'Dr Ames')
+        )
       )
     )
     renderPage(

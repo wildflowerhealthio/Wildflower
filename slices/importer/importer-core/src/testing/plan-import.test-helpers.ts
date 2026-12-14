@@ -91,7 +91,7 @@ const copyOf = (resource: DetachedResource.Type, localKey: string): PlacedResour
   PlacedResource.fromParts({
     fileSetId: FileSet.idOf('har', [PICKED_FILE]),
     importerAssignedKey: `${PICKED_FILE.id}/${localKey}`,
-    title: localKey,
+    designation: localKey,
     isPlaceholder: false,
     resource,
     sourceUrl: Option.none(),
