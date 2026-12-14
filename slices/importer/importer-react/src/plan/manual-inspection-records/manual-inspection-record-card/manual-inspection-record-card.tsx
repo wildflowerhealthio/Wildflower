@@ -88,21 +88,20 @@ const UnmemoisedManualInspectionRecordCard = ({
   const { makeChoice } = useImportActions()
   const radioName = useId()
   const titleDomId = useId()
-  const { record } = entry
   const choice = RecordReviewed.effectiveChoiceOf(entry)
   const isOpen = Option.isNone(choice)
   const title = RowText.rowTitleOf(now, entry)
-  const resourceType = IncomingResource.resourceTypeOf(record)
+  const resourceType = IncomingResource.resourceTypeOf(entry)
   const fields = MergeDifferences.differingFieldsOf(possibleMerges).filter(
     (field) => field !== 'name'
   )
   const handleChoose = (chosen: RecordChoice.Type): void => {
-    void makeChoice([RecordKeyed.keyOf(record)], chosen)
+    void makeChoice([RecordKeyed.keyOf(entry)], chosen)
   }
   const handlePickExisting = (): void => {
-    openExistingRecordPicker(RecordKeyed.keyOf(record))
+    openExistingRecordPicker(RecordKeyed.keyOf(entry))
   }
-  const queriableType = ExistingRecordQuery.queriableResourceTypeOf(record)
+  const queriableType = ExistingRecordQuery.queriableResourceTypeOf(entry)
   return (
     <section
       id={domId}

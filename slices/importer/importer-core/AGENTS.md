@@ -1279,9 +1279,10 @@ Beside it:
   every review: never stale, only new. Comparing costs one `Equal.equals`
   per part of each possible merge a row or card holds.
   **`possibleMergeInto(possibleMerges, key, existing)`** finds the one into a server record the plan lists for
-  the record. **`suggestedDifferencesOf(possibleMerges, entry)`** gives the
-  differences of the merge the entry's suggestion makes: none when the suggestion is no merge, or a merge
-  into an existing record the entry has no possible merge into, and the
+  the record. **`suggestedDifferencesOf(possibleMerges, record)`**, for any record-keyed value that holds its record as
+  reviewed, gives the
+  differences of the merge the record's suggestion makes: none when the suggestion is no merge, or a merge
+  into an existing record the record has no possible merge into, and the
   same empty list for each, so a value holding it compares equal by
   reference. **`possibleMergeIntoPicked(plan, key, picked)`** makes the
   one into a server record the reviewer picks, which need not be one the
@@ -1289,8 +1290,8 @@ Beside it:
   becomes once picked. It reads what has accumulated into existing at that
   one record's turn. It is `None` when the plan holds no entry for a record under `key`. Then
   `chooseExisting` gives `None` and the picker previews nothing.
-  **`resourceEditStartsFrom(possibleMerges, entry)`** is the resource an
-  edit of the entry starts from, which the page's JSON editor opens on:
+  **`resourceEditStartsFrom(possibleMerges, record)`**, of the same kind of value, is the resource an
+  edit of the record starts from, which the page's JSON editor opens on:
   its edit, when it has one; else, when its effective choice is a merge
   into an existing record, what that merge writes before any edit, under the existing
   record's id: the possible merge's `existingWithContributionsApplied`
