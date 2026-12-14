@@ -2,25 +2,29 @@ import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  detached,
   drBrown,
+  drBrownWire,
   entryOf,
   prescription,
   samplePlan,
   storedBrown,
   storedTyra,
 } from '../../testing/import-plan.test-helpers.ts'
+import * as IncomingResource from '../records/incoming-resource.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import * as ImportPlan from './import-plan.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
-import * as RecordDecision from './record-decision.ts'
+import * as RecordReviewed from './record-reviewed.ts'
 import * as Suggestion from './suggestion.ts'
 
 /**
- * Covers what can be asked of a record's decision through a value that
- * holds it: what was suggested, the effective choice, whether the
- * reviewer changed it, and whether the reviewer is asked about it.
+ * Covers what can be asked of a record's review through a value that holds
+ * it: what was suggested, the effective choice, whether the reviewer changed
+ * it, whether the reviewer is asked about it, and the reviewer's edit and
+ * the resource as reviewed.
  */
 
 const prescriptionKey = RecordKeyed.keyOf(prescription)
@@ -36,13 +40,13 @@ const tyraMerge = RecordChoice.MergeIntoExistingRecord({
   fieldsTaken: HashSet.make('gender'),
 })
 
-describe('RecordDecision.suggestedChoiceOf', () => {
+describe('RecordReviewed.suggestedChoiceOf', () => {
   it('should give what each record was suggested, whatever the reviewer chose', () => {
     // Arrange
     const plan = ImportPlan.choose(samplePlan(), [prescriptionKey], RecordChoice.DontAdd())
 
     // Act
-    const suggested = plan.entries.map(RecordDecision.suggestedChoiceOf)
+    const suggested = plan.entries.map(RecordReviewed.suggestedChoiceOf)
 
     // Assert
     expect(suggested).toEqual([
@@ -53,7 +57,7 @@ describe('RecordDecision.suggestedChoiceOf', () => {
   })
 })
 
-describe('RecordDecision.effectiveChoiceOf, effectiveChoiceIfMerge and isUndecided', () => {
+describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMerge and isUndecided', () => {
   it('should take the reviewer’s choice over the suggestion’s, and leave a record neither chose for undecided', () => {
     // Arrange — suggested a merge, the same then chosen not to add, and a record left undecided
     const [suggestedMerge] = samplePlan().entries
@@ -66,9 +70,9 @@ describe('RecordDecision.effectiveChoiceOf, effectiveChoiceIfMerge and isUndecid
 
     // Act
     const decided = entries.map((entry) => ({
-      effectiveChoice: RecordDecision.effectiveChoiceOf(entry),
-      effectiveChoiceIfMerge: RecordDecision.effectiveChoiceIfMerge(entry),
-      isUndecided: RecordDecision.isUndecided(entry),
+      effectiveChoice: RecordReviewed.effectiveChoiceOf(entry),
+      effectiveChoiceIfMerge: RecordReviewed.effectiveChoiceIfMerge(entry),
+      isUndecided: RecordReviewed.isUndecided(entry),
     }))
 
     // Assert
@@ -92,7 +96,7 @@ describe('RecordDecision.effectiveChoiceOf, effectiveChoiceIfMerge and isUndecid
   })
 })
 
-describe('RecordDecision.isAskedOfReviewer', () => {
+describe('RecordReviewed.isAskedOfReviewer', () => {
   it('should list a record under Needs a decision by its suggestion’s reason alone, chosen for or not', () => {
     // Arrange
     const plan = samplePlan()
@@ -100,7 +104,7 @@ describe('RecordDecision.isAskedOfReviewer', () => {
 
     // Act
     const isAskedOfReviewer = [plan, chosen].map(({ entries }) =>
-      entries.map(RecordDecision.isAskedOfReviewer)
+      entries.map(RecordReviewed.isAskedOfReviewer)
     )
 
     // Assert
@@ -111,13 +115,13 @@ describe('RecordDecision.isAskedOfReviewer', () => {
   })
 })
 
-describe('RecordDecision.isChanged', () => {
+describe('RecordReviewed.isChanged', () => {
   it('should mark a record changed when the reviewer chooses other than the suggestion', () => {
     // Arrange / Act
     const chosen = ImportPlan.choose(samplePlan(), [prescriptionKey], RecordChoice.DontAdd())
 
     // Assert
-    expect(RecordDecision.isChanged(entryUnder(chosen, prescriptionKey))).toBe(true)
+    expect(RecordReviewed.isChanged(entryUnder(chosen, prescriptionKey))).toBe(true)
   })
 
   it('should not mark a record changed when the reviewer chooses what was suggested', () => {
@@ -129,6 +133,27 @@ describe('RecordDecision.isChanged', () => {
     )
 
     // Assert
-    expect(RecordDecision.isChanged(entryUnder(chosen, drBrownKey))).toBe(false)
+    expect(RecordReviewed.isChanged(entryUnder(chosen, drBrownKey))).toBe(false)
+  })
+})
+
+describe('RecordReviewed.reviewedResourceOf, editIfAny and isEdited', () => {
+  it('should be the reviewer’s edit when there is one, else the incoming resource', () => {
+    // Arrange
+    const unedited = entryUnder(samplePlan(), drBrownKey)
+    const edit = detached({ ...drBrownWire, name: [{ text: 'Dr. J. Brown' }] })
+
+    // Act
+    const reviewed = [unedited, PlanEntry.withEdit(unedited, Option.some(edit))].map((entry) => ({
+      resource: RecordReviewed.reviewedResourceOf(entry),
+      edit: RecordReviewed.editIfAny(entry),
+      isEdited: RecordReviewed.isEdited(entry),
+    }))
+
+    // Assert
+    expect(reviewed).toEqual([
+      { resource: IncomingResource.resourceOf(unedited), edit: Option.none(), isEdited: false },
+      { resource: edit, edit: Option.some(edit), isEdited: true },
+    ])
   })
 })

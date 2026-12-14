@@ -82,7 +82,7 @@ const RecordSheet = ({
           <RecordSheetHeading
             ref={recordSheetTitleRef}
             title={recordSheetTitle}
-            entry={resolved.entry}
+            record={resolved}
             fileTitle={RecordText.fileTitleOf(review, resolved.entry.record)}
           />
           <RecordChoiceSection
@@ -104,7 +104,7 @@ const RecordSheet = ({
             switchActiveRecord={handleFollowReference}
           />
           <RecordEditLinks
-            entry={resolved.entry}
+            record={resolved}
             isReadingAgain={isReadingAgain}
             openResourceEditor={openResourceEditor}
             titleRef={recordSheetTitleRef}

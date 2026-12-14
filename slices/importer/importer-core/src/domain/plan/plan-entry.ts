@@ -17,7 +17,7 @@ import * as RecordDesignation from '../records/record-designation.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import * as RecordChoice from './record-choice.ts'
-import * as RecordDecision from './record-decision.ts'
+import * as RecordReviewed from './record-reviewed.ts'
 import type * as Suggestion from './suggestion.ts'
 
 /**
@@ -32,10 +32,10 @@ import type * as Suggestion from './suggestion.ts'
  * choice, over the suggestion's. `edit` is the reviewer's edit of the
  * record's resource, which replaces that resource as it stands.
  *
- * A class, so that it is keyed (`RecordKeyed.Type`), holds an incoming
- * resource (`IncomingResource.Type`), its record's designation
- * (`RecordDesignation.Type`) and its record's decision
- * (`RecordDecision.Type`). An object spread of one is no entry, so each
+ * A class, so that it is keyed (`RecordKeyed.Type`), holds its record's
+ * designation (`RecordDesignation.Type`) and holds its record as reviewed
+ * (`RecordReviewed.Type`), which takes holding the record's incoming
+ * resource (`IncomingResource.Type`). An object spread of one is no entry, so each
  * `with…` below goes through {@link withReviewerChanges}.
  */
 class PlanEntry
@@ -46,14 +46,14 @@ class PlanEntry
       readonly edit: Option.Option<FhirResource>
     }
   >
-  implements RecordKeyed.Type, IncomingResource.Type, RecordDesignation.Type, RecordDecision.Type
+  implements RecordKeyed.Type, IncomingResource.Type, RecordDesignation.Type, RecordReviewed.Type
 {
   /** The key of the entry's record. */
   [RecordKeyed.symbol](): RecordKey.Type {
     return RecordKeyed.keyOf(this.record)
   }
 
-  /** The incoming resource of the entry's record: never the reviewer's edit ({@link reviewedResourceOf}). */
+  /** The incoming resource of the entry's record: never the reviewer's edit (`RecordReviewed.reviewedResourceOf`). */
   [IncomingResource.symbol](): DetachedResource.Type {
     return IncomingResource.resourceOf(this.record)
   }
@@ -63,9 +63,9 @@ class PlanEntry
     return RecordDesignation.designationOf(this.record)
   }
 
-  /** The decision for the entry's record: its own `suggestion` and `chosen`. */
-  [RecordDecision.symbol](): RecordDecision.Decision {
-    return { suggestion: this.suggestion, chosen: this.chosen }
+  /** What review made of the entry's record: the entry itself, which holds the `suggestion`, `chosen` and `edit`. */
+  [RecordReviewed.symbol](): RecordReviewed.Review {
+    return this
   }
 }
 
@@ -105,15 +105,15 @@ const withReviewerChanges = (entry: Type, changes: Partial<Pick<Type, 'chosen' |
 
 /**
  * Whether an edit made under `before`'s effective choice
- * (`RecordDecision.effectiveChoiceOf`) still stands under
+ * (`RecordReviewed.effectiveChoiceOf`) still stands under
  * `after`'s, one entry under two choices: it does when both merge into the
  * same existing record (`sameStoredResource`), whatever fields each takes,
  * or neither merges.
  */
 const keepsEdit = (before: Type, after: Type): boolean =>
   Option.getEquivalence(sameStoredResource)(
-    Option.flatMap(RecordDecision.effectiveChoiceOf(before), RecordChoice.existingIfMerge),
-    Option.flatMap(RecordDecision.effectiveChoiceOf(after), RecordChoice.existingIfMerge)
+    Option.flatMap(RecordReviewed.effectiveChoiceOf(before), RecordChoice.existingIfMerge),
+    Option.flatMap(RecordReviewed.effectiveChoiceOf(after), RecordChoice.existingIfMerge)
   )
 
 /**
@@ -145,23 +145,19 @@ const withChoiceCleared = (entry: Type): Type => {
 const withEdit = (entry: Type, edit: Option.Option<FhirResource>): Type =>
   withReviewerChanges(entry, { edit })
 
-/** `entry`'s resource as reviewed: the reviewer's edit, else its record's resource (`IncomingResource.resourceOf`). */
-const reviewedResourceOf = (entry: Type): FhirResource =>
-  Option.getOrElse(entry.edit, () => IncomingResource.resourceOf(entry))
-
 /**
  * `entry`'s resource as reviewed once `choice` is made
- * ({@link reviewedResourceOf} of {@link withChoice}): the resource a choice
+ * (`RecordReviewed.reviewedResourceOf` of {@link withChoice}): the resource a choice
  * on offer brings. That is its edit when `choice` keeps it, else its
  * record's resource, since `choice` removes the edit. A choice offered
  * beside an edit reads its values and differences off it.
  */
 const reviewedResourceIfChosen = (entry: Type, choice: RecordChoice.Type): FhirResource =>
-  reviewedResourceOf(withChoice(entry, choice))
+  RecordReviewed.reviewedResourceOf(withChoice(entry, choice))
 
 /**
  * The id `entry`'s record is written under or links to, by its effective
- * choice (`RecordDecision.effectiveChoiceOf`): the existing record's for
+ * choice (`RecordReviewed.effectiveChoiceOf`): the existing record's for
  * merge into existing, its `idIfSavedAsNew` for save as new. `None` for
  * don't add, and for no choice.
  *
@@ -172,7 +168,7 @@ const reviewedResourceIfChosen = (entry: Type, choice: RecordChoice.Type): FhirR
  */
 const idIfAdded = (entry: Type): Option.Option<string> =>
   Option.flatMap(
-    RecordDecision.effectiveChoiceOf(entry),
+    RecordReviewed.effectiveChoiceOf(entry),
     RecordChoice.match({
       MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
       SaveAsNewRecord: () => Option.some(entry.idIfSavedAsNew),
@@ -228,7 +224,6 @@ export {
   keepsEdit,
   make,
   reviewedResourceIfChosen,
-  reviewedResourceOf,
   withChoice,
   withChoiceCleared,
   withEdit,

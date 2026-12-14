@@ -11,7 +11,13 @@ import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-
 import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, Option } from 'effect'
 
-import { type ImportPlan, RecordKeyed, PlanEntry, type RecordKey } from '../../domain/index.ts'
+import {
+  type ImportPlan,
+  RecordKeyed,
+  type PlanEntry,
+  type RecordKey,
+  RecordReviewed,
+} from '../../domain/index.ts'
 import { type Contribution, MergeSequence } from '../../merging/index.ts'
 import * as ExistingWrites from './existing-writes.ts'
 import * as PlanResolution from './plan-resolution.ts'
@@ -165,7 +171,7 @@ const landedRecordOf = (
   memoForPlan: ForPlan,
   entry: PlanEntry.Type
 ): PlanResolution.LandedRecord => {
-  const reviewed = PlanEntry.reviewedResourceOf(entry)
+  const reviewed = RecordReviewed.reviewedResourceOf(entry)
   return WeakTupleMap.getOrInsertComputed(
     memoForPlan.memo.landedRecordsFound,
     [entry, ...reachableEntriesOf(memoForPlan, reviewed)],
