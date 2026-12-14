@@ -2,7 +2,7 @@ import { HealthCardIdentifier, type HealthCardProvince } from '@wildflowerhealth
 import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { Array as Arr, Effect, Option, type ParseResult, Schema } from 'effect'
 
-import type * as Report from '../../entities/report.ts'
+import type * as Report from '../../models/report.ts'
 import { LifeLabsIdentifierSystem } from '../../source-system.ts'
 import { parsePrintedDate } from '../dates.ts'
 import type { Wire } from './shared.ts'

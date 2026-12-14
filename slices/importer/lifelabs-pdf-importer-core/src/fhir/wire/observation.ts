@@ -1,8 +1,8 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { DateTime } from 'effect'
 
-import type * as Report from '../../entities/report.ts'
-import type * as TestTableRow from '../../entities/test-table-row.ts'
+import type * as Report from '../../models/report.ts'
+import type * as TestTableRow from '../../models/test-table-row.ts'
 import { LifeLabsIdentifierSystem } from '../../source-system.ts'
 import { parseReferenceRange } from '../reference-range.ts'
 import { parseResultValue } from '../result-value.ts'

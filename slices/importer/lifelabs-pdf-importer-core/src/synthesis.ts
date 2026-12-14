@@ -21,8 +21,8 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect, type ParseResult } from 'effect'
 
-import type * as Report from './entities/report.ts'
 import { type SynthesisOptions, toFhirResources } from './fhir/to-fhir.ts'
+import type * as Report from './models/report.ts'
 
 /**
  * The section title one report's resources are reviewed under: the report's
@@ -64,11 +64,11 @@ const decodedReportsOf = (
   }))
 
 export { decodedReportsOf, reportSectionTitle }
-export * as LabNumber from './entities/lab-number.ts'
-export type { Type as ReportGroup } from './entities/group.ts'
-export type { Type as ReportLab } from './entities/lab.ts'
-export type { Type as ReportPatient } from './entities/patient.ts'
-export type { Type as LifeLabsReport } from './entities/report.ts'
-export type { Type as ReportSection } from './entities/section.ts'
-export type { Type as ReportRow } from './entities/test-table-row.ts'
+export * as LabNumber from './models/lab-number.ts'
+export type { Type as ReportGroup } from './models/group.ts'
+export type { Type as ReportLab } from './models/lab.ts'
+export type { Type as ReportPatient } from './models/patient.ts'
+export type { Type as LifeLabsReport } from './models/report.ts'
+export type { Type as ReportSection } from './models/section.ts'
+export type { Type as ReportRow } from './models/test-table-row.ts'
 export { toFhirResources, type ReportResources, type SynthesisOptions } from './fhir/to-fhir.ts'

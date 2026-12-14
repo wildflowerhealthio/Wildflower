@@ -3,7 +3,7 @@ import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-ty
 import { Practitioner } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, type DateTime, pipe } from 'effect'
 
-import type * as Report from '../../entities/report.ts'
+import type * as Report from '../../models/report.ts'
 import { LifeLabsIdentifierSystem } from '../../source-system.ts'
 import { performerWire, reportStatus, timingWire, type Wire } from './shared.ts'
 

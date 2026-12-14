@@ -31,8 +31,8 @@ that hands back a hand-written positioned-text document.
   / footer; `grid.ts` (`Grid`) is the mutable per-report grid accumulator
   (`create` / `read` / `freeze`, opaque state) fed line by line (section →
   group → row → comment); `printed-text.ts` holds the shared `fast-check` text
-  primitives the entity arbitraries use.
-- `src/entities/` — **the report model, one namespace per shape** (`Patient`,
+  primitives the model arbitraries use.
+- `src/models/` — **the report model, one namespace per shape** (`Patient`,
   `Lab`, `LabNumber`, `TestTableRow`, `Group`, `Section`, `Report`). Each
   `<name>.ts` holds its `Type` (the report's own text, nothing interpreted)
   and — for the header-derived blocks — a `fromPageHeader` reader.
@@ -195,7 +195,7 @@ that hands back a hand-written positioned-text document.
   `layoutDocument`, the print's inverse: a `LifeLabsReport` laid out as
   positioned text at the real column x's, header labels and footer. The
   dialect is pinned as `Report.tryFromDocument ∘ layoutReport = id` over the
-  reports `entities/report-arbitrary.ts` generates.
+  reports `models/report-arbitrary.ts` generates.
 
 ## Layering
 
