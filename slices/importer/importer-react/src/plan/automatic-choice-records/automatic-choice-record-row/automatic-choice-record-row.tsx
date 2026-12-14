@@ -64,7 +64,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
   const isChanged = RecordReviewed.isChanged(row)
   const rowRef = useRef<HTMLDivElement>(null)
   const key = RecordKeyed.keyOf(row)
-  const queriableType = ExistingRecordQuery.queriableResourceTypeOf(row.entry.record)
+  const queriableType = ExistingRecordQuery.queriableResourceTypeOf(row)
   const handleReset = (): void => {
     // The Reset link takes itself away: once the reset is made, focus the
     // row's choice, so focus is not left on nothing.

@@ -170,22 +170,22 @@ const possibleMergeInto = (
 const NO_DIFFERENCES: readonly Difference.Type[] = []
 
 /**
- * The differences of the merge `entry`'s suggestion makes ({@link
+ * The differences of the merge `record`'s suggestion makes ({@link
  * possibleMergeInto}); none when it suggests no merge, or a merge into an
  * existing record it has no possible merge into.
  *
  * @remarks
- * An entry with none gets the same empty list on every call, so a value
+ * A record with none gets the same empty list on every call, so a value
  * holding it compares equal by reference.
  */
 const suggestedDifferencesOf = (
   possibleMerges: PossibleMerges,
-  entry: PlanEntry.Type
+  record: RecordKeyed.Type & RecordReviewed.Type
 ): readonly Difference.Type[] =>
-  RecordReviewed.suggestedChoiceOf(entry).pipe(
+  RecordReviewed.suggestedChoiceOf(record).pipe(
     Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
     Option.flatMap(({ existing }) =>
-      possibleMergeInto(possibleMerges, RecordKeyed.keyOf(entry), existing)
+      possibleMergeInto(possibleMerges, RecordKeyed.keyOf(record), existing)
     ),
     Option.map(({ differences }) => differences),
     Option.getOrElse(() => NO_DIFFERENCES)
@@ -230,31 +230,31 @@ const possibleMergeIntoPicked = (
   )
 
 /**
- * What `merge`, `entry`'s choice, writes before any edit: the existing
+ * What `merge`, `record`'s choice, writes before any edit: the existing
  * record with what has accumulated into it applied (its possible merge's
  * `existingWithContributionsApplied`), then the fields `merge` takes from
  * the record's resource laid over it and the record's identifiers added
  * (`MergeSequence.existingWithContributionsApplied`), under the existing
  * record's id.
  *
- * @throws When `entry` has no possible merge into `merge`'s existing
- *   record. Every existing record a choice names is among the entry's
+ * @throws When `record` has no possible merge into `merge`'s existing
+ *   record. Every existing record a choice names is among its entry's
  *   (`PlanEntry.existingRecordsOf`), so that is a defect.
  */
 const mergedResourceOf = (
   possibleMerges: PossibleMerges,
-  entry: PlanEntry.Type,
+  record: RecordKeyed.Type & IncomingResource.Type,
   merge: Contribution.MergeChoice
 ): FhirResourceWithId => {
   const { existingWithContributionsApplied } = Option.getOrThrowWith(
-    possibleMergeInto(possibleMerges, RecordKeyed.keyOf(entry), merge.existing),
-    () => new Error('A merge into an existing record the entry has no possible merge into')
+    possibleMergeInto(possibleMerges, RecordKeyed.keyOf(record), merge.existing),
+    () => new Error('A merge into an existing record the record has no possible merge into')
   )
   return MergeSequence.existingWithContributionsApplied(
     Arr.of(
       Contribution.TakenFields({
         existing: existingWithContributionsApplied,
-        incomingResource: IncomingResource.resourceOf(entry),
+        incomingResource: IncomingResource.resourceOf(record),
         fieldsTaken: merge.fieldsTaken,
       })
     )
@@ -262,7 +262,7 @@ const mergedResourceOf = (
 }
 
 /**
- * The resource an edit of `entry` starts from: its edit, when it has one;
+ * The resource an edit of `record` starts from: its edit, when it has one;
  * else, when its effective choice merges into an existing record, what the
  * merge writes ({@link mergedResourceOf}), under the existing record's id;
  * else the record's own resource, which has no id until it is written.
@@ -276,12 +276,12 @@ const mergedResourceOf = (
  */
 const resourceEditStartsFrom = (
   possibleMerges: PossibleMerges,
-  entry: PlanEntry.Type
+  record: RecordKeyed.Type & RecordReviewed.Type
 ): FhirResource =>
-  Option.getOrElse(RecordReviewed.editIfAny(entry), () =>
-    RecordReviewed.effectiveChoiceIfMerge(entry).pipe(
-      Option.map((merge) => mergedResourceOf(possibleMerges, entry, merge)),
-      Option.getOrElse(() => IncomingResource.resourceOf(entry))
+  Option.getOrElse(RecordReviewed.editIfAny(record), () =>
+    RecordReviewed.effectiveChoiceIfMerge(record).pipe(
+      Option.map((merge) => mergedResourceOf(possibleMerges, record, merge)),
+      Option.getOrElse(() => IncomingResource.resourceOf(record))
     )
   )
 
