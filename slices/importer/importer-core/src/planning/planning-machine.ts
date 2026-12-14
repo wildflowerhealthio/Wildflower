@@ -27,7 +27,8 @@ import {
   RequestedSettings,
 } from '../domain/index.ts'
 import type { FormatKind } from '../formats/index.ts'
-import type * as FindCandidates from './plan-batch/find-candidates/find-candidates.ts'
+import type * as FindCandidates from './plan-batch/find-on-server/find-candidates.ts'
+import type * as FindExternalReferenceTargets from './plan-batch/find-on-server/find-external-reference-targets.ts'
 import { planImport } from './plan-batch/plan-import.ts'
 import type { ReadRegistry } from './read-files/claim-picks.ts'
 import { readFileSetAgain, readPickedFiles } from './read-files/read-picked-files.ts'
@@ -293,20 +294,24 @@ const handleReadFilesAgainSideEffect = <R>(
 
 /**
  * The answer to `planBatch`: its batch's copies given their candidates
- * by `findCandidates` and planned (`planImport`).
+ * by `findCandidates`, their external references' targets by
+ * `findExternalReferenceTargets`, and planned (`planImport`).
  *
  * @remarks
  * It never fails. A failure, a defect or an interruption raised inside
  * the run is logged and answered with `PlanningBatchFailed`.
  *
- * @param findCandidates - How the plan finds what the server holds
+ * @param findCandidates - How the plan finds what the server holds of the records
+ * @param findExternalReferenceTargets - How the plan finds what the server
+ *   holds of the external references' targets
  * @param planBatch - The batch to plan
  */
 const handlePlanBatchSideEffect = <E, R>(
   findCandidates: FindCandidates.Type<E, R>,
+  findExternalReferenceTargets: FindExternalReferenceTargets.Type<E, R>,
   planBatch: PlanBatch
 ): Effect.Effect<Event, never, R> =>
-  planImport(copiesOf(planBatch.batch), findCandidates).pipe(
+  planImport(copiesOf(planBatch.batch), findCandidates, findExternalReferenceTargets).pipe(
     Effect.map((plan) => Event.BatchWasPlanned({ answers: planBatch, plan })),
     answeredOrLoggedAs(
       "The files' records could not be matched against the server",
@@ -316,21 +321,24 @@ const handlePlanBatchSideEffect = <E, R>(
 
 /**
  * What the Planning machine's handlers run with: the formats they read
- * with, and how they find what the server holds (`FindCandidates.findCandidatesOnServer` on
- * the page).
+ * with, and how they find what the server holds of the records and of the
+ * external references' targets (`FindCandidates.findCandidatesOnServer` and
+ * `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` on the
+ * page).
  *
- * @typeParam E - What `findCandidates` fails with
- * @typeParam R - What `registry`'s decodes and `findCandidates` require between them
+ * @typeParam E - What either finder fails with
+ * @typeParam R - What `registry`'s decodes and the finders require between them
  */
 interface Environment<E, R> {
   readonly registry: ReadRegistry<R>
   readonly findCandidates: FindCandidates.Type<E, R>
+  readonly findExternalReferenceTargets: FindExternalReferenceTargets.Type<E, R>
 }
 
 /**
  * The answer to `sideEffect`, from its own handler. It never fails.
  *
- * @param environment - The formats to read with and how candidates are found
+ * @param environment - The formats to read with and how the server's records are found
  * @param sideEffect - The side effect to run
  */
 const handleSideEffect = <E, R>(
@@ -341,7 +349,12 @@ const handleSideEffect = <E, R>(
     ReadFiles: (readFiles) => handleReadFilesSideEffect(environment.registry, readFiles),
     ReadFilesAgain: (readFilesAgain) =>
       handleReadFilesAgainSideEffect(environment.registry, readFilesAgain),
-    PlanBatch: (planBatch) => handlePlanBatchSideEffect(environment.findCandidates, planBatch),
+    PlanBatch: (planBatch) =>
+      handlePlanBatchSideEffect(
+        environment.findCandidates,
+        environment.findExternalReferenceTargets,
+        planBatch
+      ),
   })
 
 export {

@@ -9,7 +9,6 @@ import * as EquivalentLiteralReferences from '../../domain/differences/equivalen
 import {
   Difference,
   ExternalReferenceExactMatches,
-  RecordWithCandidates,
   ImportPlan,
   PlanEntry,
   RecordChoice,
@@ -24,6 +23,8 @@ import {
   drBrownWire,
   keyByImporterAssignedKey,
   type CandidatesBy,
+  type ExternalReferenceTargetsBy,
+  noExternalReferenceTargets,
   OTHER_SOURCE,
   prescription,
   SAMPLE_COPIES,
@@ -37,7 +38,7 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
-import * as RecordsWithCandidates from './find-candidates/records-with-candidates.ts'
+import * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
 import { groupPlacedResources } from './group-placed-resources.ts'
 import { suggestPlan } from './suggest-plan.ts'
 
@@ -48,14 +49,22 @@ import { suggestPlan } from './suggest-plan.ts'
  * entries in plan order.
  */
 
-/** The plan of `copies`, grouped into records as `planImport` groups them, given candidates by `candidatesBy` and suggested. */
+/**
+ * The plan of `copies`, grouped into records as `planImport` groups them,
+ * given candidates by `candidatesBy` and external reference targets by
+ * `externalReferenceTargetsBy` (nothing found by default) and suggested.
+ */
 const planOf = (
   copies: readonly PlacedResource.Type[],
-  candidatesBy: CandidatesBy
+  candidatesBy: CandidatesBy,
+  externalReferenceTargetsBy: ExternalReferenceTargetsBy = noExternalReferenceTargets
 ): ImportPlan.Type => {
   const { records, recordReferences } = groupPlacedResources(copies)
-  const recordsWithCandidates = candidatesBy(records, recordReferences.external)
-  return suggestPlan(recordsWithCandidates, recordReferences)
+  return suggestPlan(
+    candidatesBy(records),
+    externalReferenceTargetsBy(recordReferences.external),
+    recordReferences
+  )
 }
 
 /** A plan's entries by what a reviewer sees of their suggestion, labelled as the plan resolves. */
@@ -116,10 +125,14 @@ describe('suggestPlan', () => {
   it('should hold each record with its candidates, and a differences memo of the equivalent literal references of those records', () => {
     // Arrange
     const { records, recordReferences } = groupPlacedResources(SAMPLE_COPIES)
-    const recordsWithCandidates = sampleServer()(records, recordReferences.external)
+    const recordsWithCandidates = sampleServer()(records)
 
     // Act
-    const plan = suggestPlan(recordsWithCandidates, recordReferences)
+    const plan = suggestPlan(
+      recordsWithCandidates,
+      noExternalReferenceTargets(recordReferences.external),
+      recordReferences
+    )
 
     // Assert
     expect({
@@ -133,16 +146,20 @@ describe('suggestPlan', () => {
       ),
       equivalentLiteralReferences: plan.differencesMemo.equivalentLiteralReferences,
     }).toEqual({
-      records: recordsWithCandidates.records,
-      equivalentLiteralReferences: EquivalentLiteralReferences.make(recordsWithCandidates.records),
+      records: recordsWithCandidates,
+      equivalentLiteralReferences: EquivalentLiteralReferences.make(recordsWithCandidates),
     })
   })
 
   it('should hold the differences memo it suggested with, so the first possible merges of the plan read the differences Suggest found', () => {
     // Arrange
     const { records, recordReferences } = groupPlacedResources(SAMPLE_COPIES)
-    const recordsWithCandidates = sampleServer()(records, recordReferences.external)
-    const plan = suggestPlan(recordsWithCandidates, recordReferences)
+    const recordsWithCandidates = sampleServer()(records)
+    const plan = suggestPlan(
+      recordsWithCandidates,
+      noExternalReferenceTargets(recordReferences.external),
+      recordReferences
+    )
     const tyra = Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(tyraA)))
     const notFoundBySuggest: readonly Difference.Type[] = []
 
@@ -164,7 +181,7 @@ describe('suggestPlan', () => {
       held: differencesOf(
         IncomingRecord.resourceOf(tyra.record),
         storedTyra,
-        EquivalentLiteralReferences.make(recordsWithCandidates.records)
+        EquivalentLiteralReferences.make(recordsWithCandidates)
       ),
       readByPossibleMerge: true,
     })
@@ -306,13 +323,10 @@ describe('suggestPlan', () => {
     const resourcesFoundExactlyByIdentifier = [storedTyra]
 
     // Act
-    const plan = planOf([prescription], (records) =>
-      RecordsWithCandidates.make({
-        records: records.map(RecordWithCandidates.nothingFound),
-        externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries([
-          [tyraReference, resourcesFoundExactlyByIdentifier],
-        ]),
-      })
+    const plan = planOf([prescription], RecordsWithCandidates.nothingFound, () =>
+      ExternalReferenceExactMatches.fromEntries([
+        [tyraReference, resourcesFoundExactlyByIdentifier],
+      ])
     )
 
     // Assert

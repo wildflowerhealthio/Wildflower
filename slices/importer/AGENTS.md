@@ -145,14 +145,16 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   another's) with no reference between a set's records resolved.
   `readFileSetAgain` reads one file set again under
   other settings. The steps they run stay inside `planning/`. `FindCandidates.findCandidatesOnServer`
-  answers an import's candidate queries once against the server, `FindCandidates.nothingFound`
-  against none; `planImport` builds the queries, attributes the
-  answers and builds its `ImportPlan`; `importWithSuggestions` imports a
+  answers an import's candidate queries once against the server, and
+  `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` its
+  external references' queries; their `nothingFound`s answer against none;
+  `planImport` builds the queries, assigns the answers and builds its
+  `ImportPlan`; `importWithSuggestions` imports a
   picked batch with no reviewer, every suggestion taken, and gives back the
   resources of one transaction for the caller to persist. No DOM and no React; the one
   client it asks is the server's (`FhirR4ResourcesHttpApiClient`), which
-  `FindCandidates.findCandidatesOnServer` requires, and `planImport` and `importWithSuggestions`
-  when handed it. It also holds the **import plan** (`ImportPlan`: one
+  the two on-server finders require, and `planImport` and `importWithSuggestions`
+  when handed them. It also holds the **import plan** (`ImportPlan`: one
   entry per record across files, each holding a choice suggested from what
   the server holds of the record, resolved by those choices into a `PlanResolution` and written as one
   `ImportWrite`, and its `PlanTotals`). Its code is grouped by the machine

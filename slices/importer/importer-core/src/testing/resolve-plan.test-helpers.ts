@@ -3,12 +3,16 @@ import { DateTime, Equal } from 'effect'
 import * as ImportPlan from '../domain/plan/import-plan.ts'
 import type * as RecordChoice from '../domain/plan/record-choice.ts'
 import * as PlacedResource from '../domain/records/placed-resource.ts'
-import * as RecordsWithCandidates from '../planning/plan-batch/find-candidates/records-with-candidates.ts'
+import * as RecordsWithCandidates from '../planning/plan-batch/find-on-server/records-with-candidates.ts'
 import { groupPlacedResources } from '../planning/plan-batch/group-placed-resources.ts'
 import { suggestPlan } from '../planning/plan-batch/suggest-plan.ts'
 import type * as PlanResolution from '../review/resolve/plan-resolution.ts'
 import { resolvePlan } from '../review/resolve/resolve-plan.ts'
-import type { CandidatesBy } from './import-plan.test-helpers.ts'
+import {
+  type CandidatesBy,
+  type ExternalReferenceTargetsBy,
+  noExternalReferenceTargets,
+} from './import-plan.test-helpers.ts'
 
 /**
  * Builders for the tests of resolving a plan: a plan of copies as
@@ -21,16 +25,21 @@ const NOW = DateTime.unsafeMake('2026-11-28T12:00:00Z')
 
 /**
  * The plan of `copies`, grouped into records as `planImport` groups them,
- * given candidates by `candidatesBy` (nothing found by default) and suggested
+ * given candidates by `candidatesBy` and external reference targets by
+ * `externalReferenceTargetsBy` (nothing found by default) and suggested
  * (`suggestPlan`).
  */
 const planOf = (
   copies: readonly PlacedResource.Type[],
-  candidatesBy: CandidatesBy = RecordsWithCandidates.nothingFound
+  candidatesBy: CandidatesBy = RecordsWithCandidates.nothingFound,
+  externalReferenceTargetsBy: ExternalReferenceTargetsBy = noExternalReferenceTargets
 ): ImportPlan.Type => {
   const { records, recordReferences } = groupPlacedResources(copies)
-  const recordsWithCandidates = candidatesBy(records, recordReferences.external)
-  return suggestPlan(recordsWithCandidates, recordReferences)
+  return suggestPlan(
+    candidatesBy(records),
+    externalReferenceTargetsBy(recordReferences.external),
+    recordReferences
+  )
 }
 
 /** `plan` with the record of `copy` given `choice`. */
@@ -43,8 +52,10 @@ const withChoiceFor = (
 const planWith = (
   copies: readonly PlacedResource.Type[],
   choices: readonly (readonly [PlacedResource.Type, RecordChoice.Type])[] = [],
-  candidatesBy: CandidatesBy = RecordsWithCandidates.nothingFound
-): ImportPlan.Type => choices.reduce(withChoiceFor, planOf(copies, candidatesBy))
+  candidatesBy: CandidatesBy = RecordsWithCandidates.nothingFound,
+  externalReferenceTargetsBy: ExternalReferenceTargetsBy = noExternalReferenceTargets
+): ImportPlan.Type =>
+  choices.reduce(withChoiceFor, planOf(copies, candidatesBy, externalReferenceTargetsBy))
 
 /** `plan` resolved at {@link NOW}. */
 const resolutionOf = (plan: ImportPlan.Type): PlanResolution.Type => resolvePlan(NOW, plan)

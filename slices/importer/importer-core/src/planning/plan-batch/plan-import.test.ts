@@ -33,10 +33,10 @@ import {
   tyraWire,
 } from '../../testing/plan-import.test-helpers.ts'
 import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
-import * as CandidateAnswers from './find-candidates/candidate-answers.ts'
-import type * as CandidateQueries from './find-candidates/candidate-queries.ts'
-import * as ExternalReferenceLookups from './find-candidates/external-reference-lookups.ts'
-import * as FindCandidates from './find-candidates/find-candidates.ts'
+import * as CandidateAnswers from './find-on-server/candidate-answers.ts'
+import * as ExternalReferenceTargetAnswers from './find-on-server/external-reference-target-answers.ts'
+import * as FindCandidates from './find-on-server/find-candidates.ts'
+import * as FindExternalReferenceTargets from './find-on-server/find-external-reference-targets.ts'
 import { planImport } from './plan-import.ts'
 
 /**
@@ -161,10 +161,14 @@ describe('planImport', () => {
     const storedTyra = stored({ ...tyraWire, identifier: [], id: derivedId('Patient', 'tyra') })
 
     // Act
-    const { result } = await runAgainst(planImport(copies, FindCandidates.findCandidatesOnServer), [
-      storedSourceFile,
-      storedTyra,
-    ])
+    const { result } = await runAgainst(
+      planImport(
+        copies,
+        FindCandidates.findCandidatesOnServer,
+        FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
+      ),
+      [storedSourceFile, storedTyra]
+    )
 
     // Assert
     expect({
@@ -193,9 +197,14 @@ describe('planImport', () => {
     const storedTyra = stored({ ...tyraWire, identifier: [], id: derivedId('Patient', 'tyra') })
 
     // Act
-    const { result } = await runAgainst(planImport(copies, FindCandidates.findCandidatesOnServer), [
-      storedTyra,
-    ])
+    const { result } = await runAgainst(
+      planImport(
+        copies,
+        FindCandidates.findCandidatesOnServer,
+        FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
+      ),
+      [storedTyra]
+    )
 
     // Assert
     expect(
@@ -216,7 +225,11 @@ describe('planImport', () => {
 
     // Act
     const { result } = await runAgainst(
-      planImport(copies, FindCandidates.findCandidatesOnServer),
+      planImport(
+        copies,
+        FindCandidates.findCandidatesOnServer,
+        FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
+      ),
       []
     )
 
@@ -243,7 +256,11 @@ describe('planImport', () => {
 
     // Act
     const { result } = await runAgainst(
-      planImport(copies, FindCandidates.findCandidatesOnServer),
+      planImport(
+        copies,
+        FindCandidates.findCandidatesOnServer,
+        FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
+      ),
       []
     )
 
@@ -271,12 +288,20 @@ describe('planImport', () => {
     ])
     const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, decoded))
     const { resources: written } = await Effect.runPromise(
-      importCopiesWithSuggestions(copies, FindCandidates.nothingFound)
+      importCopiesWithSuggestions(
+        copies,
+        FindCandidates.nothingFound,
+        FindExternalReferenceTargets.nothingFound
+      )
     )
 
     // Act
     const { result } = await runAgainst(
-      planImport(copies, FindCandidates.findCandidatesOnServer),
+      planImport(
+        copies,
+        FindCandidates.findCandidatesOnServer,
+        FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
+      ),
       written
     )
 
@@ -307,7 +332,7 @@ describe('planImport', () => {
 
     // Act
     const { result, requests } = await runAgainst(
-      planImport(copies, FindCandidates.nothingFound),
+      planImport(copies, FindCandidates.nothingFound, FindExternalReferenceTargets.nothingFound),
       []
     )
 
@@ -320,62 +345,59 @@ describe('planImport', () => {
 
   it.each<{
     readonly miscounted: string
-    readonly answersOf: (
-      candidateQueries: CandidateQueries.Type,
-      externalReferenceQueries: readonly ExternalReferenceLookups.Query[]
-    ) => FindCandidates.Answers
+    readonly findCandidates: FindCandidates.Type<never, never>
+    readonly findExternalReferenceTargets: FindExternalReferenceTargets.Type<never, never>
     readonly defect: string
   }>([
     {
-      miscounted: 'one answer too few to its record queries',
-      answersOf: (candidateQueries, externalReferenceQueries) => ({
-        candidateAnswers: CandidateAnswers.nothingFound(candidateQueries).slice(0, -1),
-        externalReferenceAnswers: ExternalReferenceLookups.nothingFound(externalReferenceQueries),
-      }),
+      miscounted: 'its findCandidates gives one answer too few',
+      findCandidates: (candidateQueries) =>
+        Effect.succeed(CandidateAnswers.nothingFound(candidateQueries).slice(0, -1)),
+      findExternalReferenceTargets: FindExternalReferenceTargets.nothingFound,
       defect:
-        'Find candidates gave the wrong number of answers to the record queries: 4 asked, 3 answered',
+        'Find candidates gave the wrong number of answers to its queries: 4 asked, 3 answered',
     },
     {
-      miscounted: 'one answer too many to its external reference queries',
-      answersOf: (candidateQueries, externalReferenceQueries) => ({
-        candidateAnswers: CandidateAnswers.nothingFound(candidateQueries),
-        externalReferenceAnswers: [
-          ...ExternalReferenceLookups.nothingFound(externalReferenceQueries),
+      miscounted: 'its findExternalReferenceTargets gives one answer too many',
+      findCandidates: FindCandidates.nothingFound,
+      findExternalReferenceTargets: (externalReferenceTargetQueries) =>
+        Effect.succeed([
+          ...ExternalReferenceTargetAnswers.nothingFound(externalReferenceTargetQueries),
           [],
-        ],
-      }),
+        ]),
       defect:
-        'Find candidates gave the wrong number of answers to the external reference queries: 0 asked, 1 answered',
+        'Find external reference targets gave the wrong number of answers to its queries: 0 asked, 1 answered',
     },
-  ])('should die when its findCandidates gives $miscounted', async ({ answersOf, defect }) => {
-    // Arrange
-    const copies = await Effect.runPromise(
-      placedCopiesOf(
-        { sourceFileFormat },
-        decodedOf([
-          ['tyra', detached(tyraWire)],
-          ['rx-1', detached(prescriptionWire)],
-        ])
+  ])(
+    'should die when $miscounted',
+    async ({ findCandidates, findExternalReferenceTargets, defect }) => {
+      // Arrange
+      const copies = await Effect.runPromise(
+        placedCopiesOf(
+          { sourceFileFormat },
+          decodedOf([
+            ['tyra', detached(tyraWire)],
+            ['rx-1', detached(prescriptionWire)],
+          ])
+        )
       )
-    )
-    const miscounting: FindCandidates.Type<never, never> = (
-      candidateQueries,
-      externalReferenceQueries
-    ) => Effect.succeed(answersOf(candidateQueries, externalReferenceQueries))
 
-    // Act
-    const exit = await Effect.runPromiseExit(planImport(copies, miscounting))
+      // Act
+      const exit = await Effect.runPromiseExit(
+        planImport(copies, findCandidates, findExternalReferenceTargets)
+      )
 
-    // Assert
-    expect(
-      Exit.match(exit, {
-        onSuccess: () => 'planned',
-        onFailure: (cause) =>
-          Option.match(Cause.dieOption(cause), {
-            onNone: () => 'another ending',
-            onSome: (died) => (died instanceof Error ? died.message : 'not an Error'),
-          }),
-      })
-    ).toEqual(defect)
-  })
+      // Assert
+      expect(
+        Exit.match(exit, {
+          onSuccess: () => 'planned',
+          onFailure: (cause) =>
+            Option.match(Cause.dieOption(cause), {
+              onNone: () => 'another ending',
+              onSome: (died) => (died instanceof Error ? died.message : 'not an Error'),
+            }),
+        })
+      ).toEqual(defect)
+    }
+  )
 })

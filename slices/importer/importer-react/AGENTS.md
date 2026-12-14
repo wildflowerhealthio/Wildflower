@@ -1335,7 +1335,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   only the PDF extractor, and planning only searches and reads the server —
   and Import writes exactly the resolution on screen (`ImportWrite.of`) with
   no re-parse. A test pins this on the wire (no writes to reach the plan, and
-  the reads are the source list, one identifier search per type and one batch
+  the reads are the source list, the identifier searches (one per type for
+  the records, one per type for the external references) and one batch
   reading what is stored under the ids the import would write); do not add a
   write to the read path (e.g. an "auto-upload on pick") that would collapse
   the opt-in seam.

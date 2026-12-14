@@ -16,7 +16,6 @@ import {
   PlacedResource,
   RecordChoice,
 } from '../../domain/index.ts'
-import { RecordsWithCandidates } from '../../planning/index.ts'
 import {
   exactMatches,
   fuzzyMatches,
@@ -25,6 +24,7 @@ import {
   detached,
   drBrownWire,
   type CandidatesBy,
+  type ExternalReferenceTargetsBy,
   NAMES,
   OTHER_SOURCE,
   prescriptionWire,
@@ -315,29 +315,32 @@ const elsewhereKey = LogicalReference.key(
 /** Find candidates on `server`. */
 const candidatesByGenerated =
   (server: GeneratedServer): CandidatesBy =>
-  (records, externalReferences) => {
+  (records) => {
     const mintId = countingMinter()
-    return RecordsWithCandidates.make({
-      records: records.map((record) =>
-        RecordWithCandidates.make(mintId, {
-          record,
-          searchResult: searchResultFor(server, record),
-          serverRecordUnderDerivedId:
-            server.sourceFileUnderDerivedId && isRecordOf(record, generatedSourceFile)
-              ? Option.some(storedSourceFile)
-              : Option.none(),
-        })
-      ),
-      externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
-        externalReferences.map((externalReference) => [
-          externalReference,
-          server.elsewhereFound && LogicalReference.key(externalReference) === elsewhereKey
-            ? [storedElsewhere]
-            : [],
-        ])
-      ),
-    })
+    return records.map((record) =>
+      RecordWithCandidates.make(mintId, {
+        record,
+        searchResult: searchResultFor(server, record),
+        serverRecordUnderDerivedId:
+          server.sourceFileUnderDerivedId && isRecordOf(record, generatedSourceFile)
+            ? Option.some(storedSourceFile)
+            : Option.none(),
+      })
+    )
   }
+
+/** Find external reference targets on `server`. */
+const externalReferenceTargetsByGenerated =
+  (server: GeneratedServer): ExternalReferenceTargetsBy =>
+  (externalReferences) =>
+    ExternalReferenceExactMatches.fromEntries(
+      externalReferences.map((externalReference) => [
+        externalReference,
+        server.elsewhereFound && LogicalReference.key(externalReference) === elsewhereKey
+          ? [storedElsewhere]
+          : [],
+      ])
+    )
 
 /** A generated import: Tyra, a prescription and Dr. Brown always, any of the other copies, and any server. */
 const generatedImportArbitrary: fc.Arbitrary<GeneratedImport> = fc.record({
@@ -358,7 +361,7 @@ const generatedImportArbitrary: fc.Arbitrary<GeneratedImport> = fc.record({
 
 /** The plan of `generated`, as suggested. */
 const generatedPlanOf = ({ copies, server }: GeneratedImport): ImportPlan.Type =>
-  planOf(copies, candidatesByGenerated(server))
+  planOf(copies, candidatesByGenerated(server), externalReferenceTargetsByGenerated(server))
 
 /**
  * One reviewer's step over a generated plan: a choice for the record at

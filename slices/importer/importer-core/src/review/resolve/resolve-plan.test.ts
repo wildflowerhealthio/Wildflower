@@ -58,21 +58,17 @@ const serverUnder =
     underDerivedId: FhirResourceWithId,
     searchResult: ResourceMatch.SearchResult = ResourceMatch.NothingFound()
   ): CandidatesBy =>
-  (records, externalReferences) => {
-    const nothingFound = RecordsWithCandidates.nothingFound(records, externalReferences)
+  (records) => {
     const mintId = countingMinter()
-    return RecordsWithCandidates.make({
-      ...nothingFound,
-      records: nothingFound.records.map((recordWithCandidates) =>
-        Equal.equals(recordWithCandidates.record.key, PlacedResource.recordKeyOf(copy))
-          ? RecordWithCandidates.make(mintId, {
-              record: recordWithCandidates.record,
-              searchResult,
-              serverRecordUnderDerivedId: Option.some(underDerivedId),
-            })
-          : recordWithCandidates
-      ),
-    })
+    return RecordsWithCandidates.nothingFound(records).map((recordWithCandidates) =>
+      Equal.equals(recordWithCandidates.record.key, PlacedResource.recordKeyOf(copy))
+        ? RecordWithCandidates.make(mintId, {
+            record: recordWithCandidates.record,
+            searchResult,
+            serverRecordUnderDerivedId: Option.some(underDerivedId),
+          })
+        : recordWithCandidates
+    )
   }
 
 /** The written form of `copy`'s record in `plan` as wire JSON, or `None`. */

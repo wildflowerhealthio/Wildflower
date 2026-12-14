@@ -349,9 +349,8 @@ describe('differencesOf', () => {
       })
     const equivalentLiteralReferences = EquivalentLiteralReferences.make(
       RecordsWithCandidates.nothingFound(
-        groupPlacedResources([binaryCopy('a.har'), binaryCopy('b.har')]).records,
-        []
-      ).records
+        groupPlacedResources([binaryCopy('a.har'), binaryCopy('b.har')]).records
+      )
     )
     const observationWire = {
       resourceType: 'Observation',
