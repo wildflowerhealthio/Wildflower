@@ -55,7 +55,7 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
             key={recordKeyText(RecordKeyed.keyOf(resolved))}
             recordReview={recordReviewOf(review, resolved)}
             now={review.readAt}
-            fileTitle={RecordText.fileTitleOf(review, resolved.entry.record)}
+            fileTitle={RecordText.fileTitleOf(review, resolved)}
             domId={manualInspectionRecordCardDomId(index)}
             openExistingRecordPicker={openExistingRecordPicker}
           />
