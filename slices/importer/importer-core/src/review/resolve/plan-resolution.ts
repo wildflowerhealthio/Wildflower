@@ -12,7 +12,15 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, HashMap, Option, pipe } from 'effect'
 
-import { RecordKeyed, PlanEntry, RecordChoice, type RecordKey } from '../../domain/index.ts'
+import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+
+import {
+  IncomingResource,
+  PlanEntry,
+  RecordChoice,
+  type RecordKey,
+  RecordKeyed,
+} from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
 import type * as RecordKeyIndex from './record-key-index.ts'
 
@@ -63,11 +71,16 @@ class ResolvedRecord
     /** What is written for it; `None` when nothing is. */
     readonly written: Option.Option<FhirResourceWithId>
   }>
-  implements RecordKeyed.Type
+  implements RecordKeyed.Type, IncomingResource.Type
 {
   /** The key of the record its entry is for. */
   [RecordKeyed.symbol](): RecordKey.Type {
     return RecordKeyed.keyOf(this.entry)
+  }
+
+  /** The incoming resource of its entry's record: the record as it came, not as resolved or written. */
+  [IncomingResource.symbol](): DetachedResource.Type {
+    return IncomingResource.resourceOf(this.entry)
   }
 }
 

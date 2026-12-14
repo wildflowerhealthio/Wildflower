@@ -15,6 +15,7 @@ import {
   PlanEntry,
   type RecordKey,
   RecordKeyed,
+  IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Data, DateTime, HashMap, Match, Option, pipe } from 'effect'
@@ -87,7 +88,7 @@ const referencedRecordsOf = (
       RecordKeyed.keyOf(entry),
       {
         key: RecordKeyed.keyOf(entry),
-        resourceType: IncomingRecord.resourceTypeOf(entry.record),
+        resourceType: IncomingResource.resourceTypeOf(entry),
         title: rowTitleOf(now, entry),
         label,
       } satisfies ReferencedRecord,
@@ -198,7 +199,7 @@ const referenceDisplayOf = (
 /**
  * The detail under a row's title, read off its record as reviewed: a
  * Patient's birthDate and gender ("No birthDate" when it states none); a
- * Practitioner's key identifier (`IncomingRecord.keyIdentifierOf`), in mono
+ * Practitioner's key identifier (`IncomingResource.keyIdentifierOf`), in mono
  * ("No identifier" when it has none); any other record's references,
  * resolved, each that shows a reader something ({@link readableDisplayOf})
  * as `field: display`, two that read the same printed once, but those held
@@ -221,7 +222,7 @@ const detailOf = (
       })
     ),
     Match.when('Practitioner', () =>
-      Option.match(IncomingRecord.keyIdentifierOf(resolved.entry.record), {
+      Option.match(IncomingResource.keyIdentifierOf(resolved), {
         onNone: () => RowDetail.Text({ text: NO_IDENTIFIER }),
         onSome: ({ value }) => RowDetail.Identifier({ value }),
       })

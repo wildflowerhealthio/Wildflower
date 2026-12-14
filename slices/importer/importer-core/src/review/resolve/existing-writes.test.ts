@@ -7,12 +7,7 @@ import {
 import { DateTime, HashMap, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import {
-  type ImportPlan,
-  PlacedResource,
-  RecordChoice,
-  type RecordKey,
-} from '../../domain/index.ts'
+import { type ImportPlan, RecordChoice, type RecordKey, RecordKeyed } from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
 import {
   copyOf,
@@ -131,7 +126,7 @@ describe('ExistingWrites.writeOfOneExisting, an unlinked reference of the existi
   const tableChoosing = (choice: RecordChoice.Type): ReferenceTable.Type =>
     tableOf(
       planWith([drBrown], [[drBrown, choice]]),
-      HashMap.make([PlacedResource.recordKeyOf(drBrown), 'pr-1'])
+      HashMap.make([RecordKeyed.keyOf(drBrown), 'pr-1'])
     )
 
   it('should write the existing record with the reference linked, its type, identifier and display kept, when the table lands it on a literal', () => {

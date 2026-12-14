@@ -18,7 +18,7 @@ import {
 import { Effect, Either, type Exit, Layer, Option, Schema } from 'effect'
 import * as FileSet from '../domain/batch/file-set.ts'
 import { copiesOf } from '../domain/plan/planned-batch.ts'
-import type * as PlacedResource from '../domain/records/placed-resource.ts'
+import * as PlacedResource from '../domain/records/placed-resource.ts'
 import { fileSetsOf } from '../planning/read-files/file-sets-of.ts'
 import type { PlacingFormat } from '../planning/read-files/place-decoded.ts'
 
@@ -87,19 +87,20 @@ const derivedId = (resourceType: string, value: string): string =>
   localResourceId(SOURCE, resourceType, value)
 
 /** The copy of `resource` the test's one file brings under `localKey`. */
-const copyOf = (resource: DetachedResource.Type, localKey: string): PlacedResource.Type => ({
-  fileSetId: FileSet.idOf('har', [PICKED_FILE]),
-  importerAssignedKey: `${PICKED_FILE.id}/${localKey}`,
-  title: localKey,
-  isPlaceholder: false,
-  resource,
-  sourceUrl: Option.none(),
-  provisionalId: Option.match(DetachedResource.keyIdentifierOf(resource), {
-    onNone: () => ({ _tag: 'Minted', id: `minted/${localKey}` }) as const,
-    onSome: ({ value }) =>
-      ({ _tag: 'Derived', id: derivedId(resource.resourceType, value) }) as const,
-  }),
-})
+const copyOf = (resource: DetachedResource.Type, localKey: string): PlacedResource.Type =>
+  PlacedResource.fromParts({
+    fileSetId: FileSet.idOf('har', [PICKED_FILE]),
+    importerAssignedKey: `${PICKED_FILE.id}/${localKey}`,
+    title: localKey,
+    isPlaceholder: false,
+    resource,
+    sourceUrl: Option.none(),
+    provisionalId: Option.match(DetachedResource.keyIdentifierOf(resource), {
+      onNone: () => ({ _tag: 'Minted', id: `minted/${localKey}` }) as const,
+      onSome: ({ value }) =>
+        ({ _tag: 'Derived', id: derivedId(resource.resourceType, value) }) as const,
+    }),
+  })
 
 /** A stored resource as the server holds it: its wire JSON. */
 interface Wire {

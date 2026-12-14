@@ -12,18 +12,15 @@ import {
   FormatDecode,
   ProvisionalId,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Option } from 'effect'
+import { Data, Option } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
+import * as IncomingResource from './incoming-resource.ts'
 import * as RecordKey from './record-key.ts'
+import * as RecordKeyed from './record-keyed.ts'
 
-/**
- * One copy of a record, from one file set: the record as Place
- * finished it (placed, linked to its source files and stamped, its
- * references as decoded), detached, beside where it came from, how the plan
- * shows it, and the id Place gave it.
- */
-interface Type {
+/** What a placed resource is made of: every field of {@link PlacedResource}. */
+interface Parts {
   /**
    * The id of the file set the copy came from: a `FileSet.Id`, spelled
    * `FormatDecode.Id` because `records/` comes before `batch/`.
@@ -41,6 +38,46 @@ interface Type {
   /** The id Place gave the copy (`ProvisionalId`). */
   readonly provisionalId: ProvisionalId.Type
 }
+
+/**
+ * One copy of a record, from one file set: the record as Place
+ * finished it (placed, linked to its source files and stamped, its
+ * references as decoded), detached, beside where it came from, how the plan
+ * shows it, and the id Place gave it.
+ *
+ * @remarks
+ * A class, so that it holds an incoming resource (`IncomingResource.Type`),
+ * is record keyed (`RecordKeyed.Type`), and only {@link fromPlacedRecord} and
+ * {@link fromSourceFile} make one.
+ */
+class PlacedResource extends Data.Class<Parts> implements IncomingResource.Type, RecordKeyed.Type {
+  /** The copy's own resource. */
+  [IncomingResource.symbol](): DetachedResource.Type {
+    return this.resource
+  }
+
+  /**
+   * The key of the record the copy is a copy of (`RecordKey.make`): copies
+   * with equal keys are one record.
+   */
+  [RecordKeyed.symbol](): RecordKey.Type {
+    return RecordKey.make({
+      resource: this.resource,
+      sourceUrl: this.sourceUrl,
+      importerAssignedKey: this.importerAssignedKey,
+    })
+  }
+}
+
+/** A placed resource ({@link PlacedResource}). */
+type Type = PlacedResource
+
+/**
+ * The placed resource with exactly these parts, taken as given. Place's two
+ * makers ({@link fromPlacedRecord}, {@link fromSourceFile}) decide them; a
+ * test that needs a copy of its own making builds it here.
+ */
+const fromParts = (parts: Parts): Type => new PlacedResource(parts)
 
 /**
  * A record's review title, the one title every record of a set is reviewed
@@ -78,7 +115,7 @@ const fromPlacedRecord = (
   finishedResource: FhirResourceWithId
 ): Type => {
   const importerAssignedKey = FormatDecode.importerAssignedKey(keyPrefix, record.localKey)
-  return {
+  return new PlacedResource({
     fileSetId,
     importerAssignedKey,
     title: writtenReferenceTitle(record.resource.resourceType, provisionalId, importerAssignedKey),
@@ -86,7 +123,7 @@ const fromPlacedRecord = (
     resource: { ...finishedResource, id: null },
     sourceUrl: record.sourceUrl,
     provisionalId,
-  }
+  })
 }
 
 /**
@@ -98,23 +135,20 @@ const fromPlacedRecord = (
 const fromSourceFile = (
   fileSetId: FormatDecode.Id<FormatKind>,
   { pickedFile, sourceFile }: FileImporter.PickedSourceFile
-): Type => ({
-  fileSetId,
-  importerAssignedKey: FormatDecode.sourceFileKey(pickedFile),
-  title: pickedFile.fileName,
-  isPlaceholder: false,
-  resource: { ...sourceFile, id: null },
-  sourceUrl: Option.none(),
-  provisionalId: ProvisionalId.Derived({ id: sourceFile.id }),
-})
+): Type =>
+  new PlacedResource({
+    fileSetId,
+    importerAssignedKey: FormatDecode.sourceFileKey(pickedFile),
+    title: pickedFile.fileName,
+    isPlaceholder: false,
+    resource: { ...sourceFile, id: null },
+    sourceUrl: Option.none(),
+    provisionalId: ProvisionalId.Derived({ id: sourceFile.id }),
+  })
 
 /** The literal reference Place gives `copy`, `<Type>/<id>` under its provisional id. */
 const provisionalLiteralOf = ({ resource, provisionalId }: Type): string =>
   ProvisionalId.literalReference(resource.resourceType, provisionalId)
 
-/** The key of the record `copy` is a copy of (`RecordKey.make`). */
-const recordKeyOf = ({ resource, sourceUrl, importerAssignedKey }: Type): RecordKey.Type =>
-  RecordKey.make({ resource, sourceUrl, importerAssignedKey })
-
-export { fromPlacedRecord, fromSourceFile, recordKeyOf, provisionalLiteralOf }
-export type { Type }
+export { fromParts, fromPlacedRecord, fromSourceFile, provisionalLiteralOf }
+export type { Parts, Type }

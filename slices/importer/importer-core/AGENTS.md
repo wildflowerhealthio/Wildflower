@@ -257,8 +257,12 @@ the page.
   **`fromSourceFile(fileSetId, pickedSourceFile)`** builds a source file's.
   Each composes its importer-assigned key, which is unique within the batch;
   **`provisionalLiteralOf`**, `<Type>/<id>` under its
-  provisional id; **`recordKeyOf`**, from its resource, `sourceUrl` and importer-assigned
-  key.
+  provisional id. It is a class that holds an incoming resource
+  (`IncomingResource`, its own resource) and is record keyed
+  (`RecordKeyed`, the key `RecordKey.make` gives its resource, `sourceUrl`
+  and importer-assigned key). **`fromParts(parts)`** builds one from
+  exactly the **`Parts`** given, for a test that needs a copy of its own
+  making.
 - **`RecordKey`** (`record-key.ts`) — what the plan addresses a record by, so one key covers
   every file's copy and survives a settings re-decode. Two kinds are
   values the source supplies: keyed by identifier, **`ByIdentifier`**
@@ -282,7 +286,8 @@ the page.
   one record of the import: a method under **`symbol`** that answers with
   the record's key. A `RecordKey` answers with itself, an `IncomingRecord`
   with its `key`, and a `PlanEntry` and a `PlanResolution.ResolvedRecord`
-  by asking what they hold, so the key has one home. Each of these is a
+  by asking what they hold, so the key has one home. A `PlacedResource`
+  answers with the key of the record it is a copy of. Each of these is a
   class whose constructor is not exported; an object spread or a
   hand-written literal of one does not type-check. **`keyOf(keyed)`** is
   the key, for a map or set of keys or a caller that takes one;
@@ -290,9 +295,21 @@ the page.
   same record; **`isKeyedByIdentifier(keyed)`** is whether the record has
   a key identifier (`ByIdentifier`); **`isRecordKeyed(value)`** is the
   guard.
+- **`IncomingResource`** (`incoming-resource.ts`) — the trait of a value
+  that holds one incoming resource: the resource the import brought,
+  detached, as Place finished it and before the reviewer or the resolver
+  changes anything. A method under **`symbol`** answers with it. A
+  `PlacedResource` answers with its own resource, an `IncomingRecord` with
+  the one Group settled for the record, and a `PlanEntry` and a
+  `PlanResolution.ResolvedRecord` by asking what they hold. It is never
+  the resource as reviewed (`PlanEntry.reviewedResourceOf`), resolved or
+  written. **`resourceOf(holder)`** is the resource;
+  **`resourceTypeOf(holder)`** its FHIR type; **`keyIdentifierOf(holder)`**
+  its key identifier (`DetachedResource.keyIdentifierOf`), `None` when it
+  has none; **`literalReferenceUnder(holder, id)`** is `<Type>/<id>`.
 - **`IncomingRecord`** (`incoming-record.ts`) — what the import says of
-  one record, however many file sets brought it. It is flat and record
-  keyed (`RecordKeyed`):
+  one record, however many file sets brought it. It is flat, record
+  keyed (`RecordKeyed`) and holds an incoming resource (`IncomingResource`):
   `{ key, resource, isPlaceholder, provisionalId, title, sourceUrl,
   listedUnder, broughtBy, provisionalLiterals, importerAssignedKeys }`.
   Nothing after Group reads a placed resource of the record.
@@ -323,11 +340,9 @@ the page.
   own provisional id; **`literalReferenceIfDerived`** is that literal when
   the provisional id is `Derived`, where a server copy from an earlier
   import sits, so a record keyed by its source URL, its ids minted, has
-  none. Readers of single fields: **`resourceOf`**, **`provisionalIdOf`**,
-  **`titleOf`**, **`sourceUrlOf`**, **`isPlaceholder`**,
-  **`resourceTypeOf`** and **`keyIdentifierOf`**
-  (`DetachedResource.keyIdentifierOf` of its resource); and
-  **`literalReferenceUnder(record, id)`**, `<Type>/<id>`.
+  none. Readers of single fields: **`provisionalIdOf`**,
+  **`titleOf`**, **`sourceUrlOf`** and **`isPlaceholder`**. Its resource is
+  read through `IncomingResource`.
 - **`RecordReferences`** (`record-references.ts`) — **`Type`** `{ referrers, named, external }`:
   `referrers`, each record another record references by a logical
   reference beside the records holding one that names it, in plan order,
@@ -929,7 +944,7 @@ Find candidates, for the records:
 - **`buildCandidateQueries(records)`** (`build-candidate-queries.ts`) —
   takes the records; gives their **`CandidateQueries`**
   (`candidate-queries.ts`), one **`RecordQuery`** per record: its search by
-  its resource (`MatchQuery.fromResource(IncomingRecord.resourceOf(record))`)
+  its resource (`MatchQuery.fromResource(IncomingResource.resourceOf(record))`)
   and the literal reference of its derived provisional id, to be read
   (`derivedLiteralReference`, `IncomingRecord.literalReferenceIfDerived`;
   `None` when its id is minted). Pure. **`derivedLiteralReferencesOf`** is
@@ -1493,8 +1508,8 @@ own. `landReferences` is a step of resolving.
   identifier, its title, else with no display (never the title of a
   record keyed by identifier, which is the literal it would be written
   under); one with no choice nowhere, so its references stay logical. A
-  stub names the record by `IncomingRecord.resourceTypeOf` and
-  `IncomingRecord.keyIdentifierOf`. Each record's
+  stub names the record by `IncomingResource.resourceTypeOf` and
+  `IncomingResource.keyIdentifierOf`. Each record's
   target is reached by a logical reference that names it
   (the plan's record references' `named`; an ambiguous one
   lands nowhere), by the provisional literal of each of its copies, and by the
