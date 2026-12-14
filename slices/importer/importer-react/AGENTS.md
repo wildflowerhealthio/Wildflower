@@ -852,8 +852,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`hasSettings`). A record several sets bring is under the set it is listed
     under (`IncomingRecord.Type`'s `listedUnder`). Its rows come from
     `automatic-choice-record-row/automatic-choice-record-rows.ts`, the
-    `AutomaticChoiceRecordRows` namespace: a `Row` is what the review says
-    of the record (importer-core's `RecordReview`, from `recordReviewOf`:
+    `AutomaticChoiceRecordRows` namespace: a `Row` holds what the review says
+    of the record (the fields of importer-core's `RecordReview`, from `recordReviewOf`:
     its plan entry, its label, how many records reference it and the
     differences of the merge its suggestion makes), its label a `RowLabel`,
     never `Open`, since a record decided automatically always has a choice,

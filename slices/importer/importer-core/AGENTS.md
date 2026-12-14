@@ -1328,7 +1328,12 @@ Beside it:
   the resolved record's, how many records of the import reference it
   (`RecordReferences.referrersOf`), its possible merges
   (`possibleMergesOfRecord`) and the differences of its suggested merge
-  (`suggestedDifferencesOf`). It is a `Data` value, so after a choice the
+  (`suggestedDifferencesOf`). It is a class that answers the record traits
+  by asking its entry (`RecordKeyed`, `IncomingResource`,
+  `RecordDesignation`, `RecordReviewed`), so a reader asks the record
+  review for its record's key, type, choice and edit.
+  **`recordReviewFromParts(parts)`** builds one from parts taken as given,
+  for a test. It is a `Data` value, so after a choice the
   record review of a record the choice changes nothing for is equal to the
   one before, and a memoised row or card handed it renders nothing again.
   It costs two map lookups and a search of the record's possible merges,
