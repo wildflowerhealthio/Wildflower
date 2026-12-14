@@ -12,7 +12,7 @@ import {
   DecodeFunction,
   FileImporter,
   FileSetNote,
-  type FileSetRecord,
+  type DecodedRecord,
   FormatDecode,
   PickedFile,
   Section,
@@ -23,7 +23,7 @@ import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effec
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { copiesOf, FileSet, type PlacedResource } from '../../domain/index.ts'
+import { copiesOf, FileSet, type FileSetRecord } from '../../domain/index.ts'
 import { fileSetsOf } from './file-sets-of.ts'
 import type { PlacingFormat } from './place-decoded.ts'
 
@@ -99,7 +99,7 @@ const sourceFileFormat: PickedFile.FormatValue = {
  * in no file set first.
  */
 interface Placed {
-  readonly copies: readonly PlacedResource.Type[]
+  readonly copies: readonly FileSetRecord.Type[]
   readonly notes: readonly {
     readonly fileSetId: FileSet.Type['id']
     readonly notes: readonly FileSetNote.Type[]
@@ -180,18 +180,18 @@ const asBatch = (files: readonly PickedFile.Type[]): readonly PickedFile.Type[] 
   files.map((file, index) => pickedFile(index, file.fileName, file.bytes))
 
 /** A source file's copy as the source file it stores, under the id Place minted it. */
-const sourceFileOf = ({ resource, provisionalId }: PlacedResource.Type): PickedFile.SourceFile => {
+const sourceFileOf = ({ resource, provisionalId }: FileSetRecord.Type): PickedFile.SourceFile => {
   if (resource.resourceType !== 'DocumentReference')
     throw expect.fail('Expected a source file DocumentReference')
   return { ...resource, id: provisionalId.id }
 }
 
 /** The copies of `result` that are source files, in copy order. */
-const sourceFileCopiesOf = (result: Pick<Placed, 'copies'>): readonly PlacedResource.Type[] =>
+const sourceFileCopiesOf = (result: Pick<Placed, 'copies'>): readonly FileSetRecord.Type[] =>
   result.copies.filter(({ resource }) => resource.resourceType === 'DocumentReference')
 
 /** The copies of `result` read out of its files, the source files left out. */
-const recordCopiesOf = (result: Pick<Placed, 'copies'>): readonly PlacedResource.Type[] =>
+const recordCopiesOf = (result: Pick<Placed, 'copies'>): readonly FileSetRecord.Type[] =>
   result.copies.filter(({ resource }) => resource.resourceType !== 'DocumentReference')
 
 /** Every note's text of `result`, set by set. */
@@ -720,7 +720,7 @@ const scan = oneFile('scan.bin', new Uint8Array([1]))
 
 /** One file set of `scan`, holding `sections`, as a format's decode returns it. */
 const decodedOf = (
-  sections: readonly Section.Type<FileSetRecord.Type>[]
+  sections: readonly Section.Type<DecodedRecord.Type>[]
 ): FormatDecode.Decoded<typeof testFormat> => ({
   format: testFormat,
   files: [scan],

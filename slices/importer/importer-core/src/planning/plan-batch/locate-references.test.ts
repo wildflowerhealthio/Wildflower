@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   type IncomingRecord,
-  type PlacedResource,
+  type FileSetRecord,
   type RecordKey,
   RecordKeyed,
   RecordReferences,
@@ -23,7 +23,7 @@ import {
   SOURCE,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
-import { groupPlacedResources } from './group-placed-resources.ts'
+import { groupFileSetRecords } from './group-file-set-records.ts'
 
 const prescription = copyOf(
   detached(prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' })),
@@ -40,7 +40,7 @@ const tyraCarrying = (
   importerAssignedKey: string,
   fileName: string,
   fields: object = {}
-): PlacedResource.Type =>
+): FileSetRecord.Type =>
   copyOf(detached(tyraWire('tyra', { identifier, ...fields })), importerAssignedKey, fileName)
 
 /** The lab file's Observation, its `subject` Tyra by her health card number alone. */
@@ -61,9 +61,9 @@ const ehrTyra = tyraCarrying([{ system: SOURCE, value: 'tyra' }, hcn], 'tyra', '
 
 /** What `copies` reference: the importer-assigned keys of the referenced records' first copies, and how many references are external. */
 const referencesOf = (
-  copies: readonly PlacedResource.Type[]
+  copies: readonly FileSetRecord.Type[]
 ): { readonly referenced: readonly string[]; readonly external: number } => {
-  const { records, recordReferences: references } = groupPlacedResources(copies)
+  const { records, recordReferences: references } = groupFileSetRecords(copies)
   return {
     referenced: records
       .filter(({ key }) => RecordReferences.isReferenced(references, key))
@@ -72,17 +72,17 @@ const referencesOf = (
   }
 }
 
-describe('groupPlacedResources, the references between records', () => {
+describe('groupFileSetRecords, the references between records', () => {
   it('should find the records another record references and the references that name no record', () => {
     // Arrange
-    const placedResources = [prescription, drBrown]
+    const fileSetRecords = [prescription, drBrown]
     const tyraReference = LogicalReference.make(
       'Patient',
       Option.getOrThrow(DetachedResource.keyIdentifierOf(detached(tyraWire('tyra'))))
     )
 
     // Act
-    const references = groupPlacedResources(placedResources).recordReferences
+    const references = groupFileSetRecords(fileSetRecords).recordReferences
 
     // Assert
     expect({
@@ -109,7 +109,7 @@ describe('groupPlacedResources, the references between records', () => {
     )
 
     // Act
-    const references = groupPlacedResources([byLicence, brownByLicence]).recordReferences
+    const references = groupFileSetRecords([byLicence, brownByLicence]).recordReferences
 
     // Assert
     expect([...HashMap.keys(references.referrers)]).toEqual([RecordKeyed.keyOf(brownByLicence)])
@@ -191,10 +191,10 @@ describe('groupPlacedResources, the references between records', () => {
       'lab.pdf',
       { isPlaceholder: true }
     )
-    const placedResources = [selfNamingEhrTyra, labObservation, placeholderTyra]
+    const fileSetRecords = [selfNamingEhrTyra, labObservation, placeholderTyra]
 
     // Act
-    const references = groupPlacedResources(placedResources).recordReferences
+    const references = groupFileSetRecords(fileSetRecords).recordReferences
 
     // Assert
     expect(RecordReferences.referrersOf(references, RecordKeyed.keyOf(selfNamingEhrTyra))).toEqual([
@@ -219,7 +219,7 @@ describe('groupPlacedResources, the references between records', () => {
     )
 
     // Act
-    const references = groupPlacedResources([tyra, twin]).recordReferences
+    const references = groupFileSetRecords([tyra, twin]).recordReferences
 
     // Assert
     expect(
@@ -250,7 +250,7 @@ describe('groupPlacedResources, the references between records', () => {
     )
 
     // Act
-    const references = groupPlacedResources([selfNaming]).recordReferences
+    const references = groupFileSetRecords([selfNaming]).recordReferences
 
     // Assert
     expect({
@@ -261,11 +261,7 @@ describe('groupPlacedResources, the references between records', () => {
 })
 
 /** An Observation keyed by `value`, its `subject` the Patient keyed by `subject` under the source's system. */
-const observationAbout = (
-  value: string,
-  subject: object,
-  fileName = 'a.har'
-): PlacedResource.Type =>
+const observationAbout = (value: string, subject: object, fileName = 'a.har'): FileSetRecord.Type =>
   copyOf(
     detached({
       resourceType: 'Observation',
@@ -278,7 +274,7 @@ const observationAbout = (
     fileName
   )
 
-describe('groupPlacedResources, the references between records, by outcome', () => {
+describe('groupFileSetRecords, the references between records, by outcome', () => {
   it('should link a reference in the import, leave an ambiguous one alone, and ask about an external one', () => {
     // Arrange
     const pharmacyTyra = tyraCarrying(
@@ -295,7 +291,7 @@ describe('groupPlacedResources, the references between records, by outcome', () 
     ]
 
     // Act
-    const references = groupPlacedResources(copies).recordReferences
+    const references = groupFileSetRecords(copies).recordReferences
 
     // Assert
     expect({
@@ -305,7 +301,7 @@ describe('groupPlacedResources, the references between records, by outcome', () 
   })
 })
 
-describe('groupPlacedResources, the references between records, its rules', () => {
+describe('groupFileSetRecords, the references between records, its rules', () => {
   it('should list each external reference once, in record order of its first holder', () => {
     // Arrange
     const copies = [
@@ -315,7 +311,7 @@ describe('groupPlacedResources, the references between records, its rules', () =
     ]
 
     // Act
-    const { external } = groupPlacedResources(copies).recordReferences
+    const { external } = groupFileSetRecords(copies).recordReferences
 
     // Assert
     expect(external.map(({ identifier: [{ value }] }) => value)).toEqual(['b', 'a'])
@@ -353,7 +349,7 @@ describe('groupPlacedResources, the references between records, its rules', () =
     ]
 
     // Act
-    const { external } = groupPlacedResources(copies).recordReferences
+    const { external } = groupFileSetRecords(copies).recordReferences
 
     // Assert
     expect(external.map(({ identifier: [{ value, use }] }) => ({ value, use }))).toEqual([
@@ -377,36 +373,36 @@ const selfNamingTyra = copyOf(
   'tyra'
 )
 
-/** The resources of those of `placedResources` that are `record`: the ones under its key. */
+/** The resources of those of `fileSetRecords` that are `record`: the ones under its key. */
 const resourcesOf = (
-  placedResources: readonly PlacedResource.Type[],
+  fileSetRecords: readonly FileSetRecord.Type[],
   record: IncomingRecord.Type
 ): readonly DetachedResource.Type[] =>
-  placedResources
-    .filter((placedResource) =>
-      Equal.equals(RecordKeyed.keyOf(placedResource), RecordKeyed.keyOf(record))
+  fileSetRecords
+    .filter((fileSetRecord) =>
+      Equal.equals(RecordKeyed.keyOf(fileSetRecord), RecordKeyed.keyOf(record))
     )
     .map(({ resource }) => resource)
 
-/** Each qualified identifier a placed resource of `record` carries, under its type, as a `LogicalReference.key`. */
+/** Each qualified identifier a file-set record of `record` carries, under its type, as a `LogicalReference.key`. */
 const carriedKeysOf = (
-  placedResources: readonly PlacedResource.Type[],
+  fileSetRecords: readonly FileSetRecord.Type[],
   record: IncomingRecord.Type
 ): ReadonlySet<string> =>
   new Set(
-    resourcesOf(placedResources, record).flatMap((resource) =>
+    resourcesOf(fileSetRecords, record).flatMap((resource) =>
       MatchQuery.qualifiedIdentifiersOf(resource).map((identifier) =>
         LogicalReference.key(LogicalReference.make(resource.resourceType, identifier))
       )
     )
   )
 
-/** Each unlinked reference a placed resource of `record` holds, as a `LogicalReference.key`. */
+/** Each unlinked reference a file-set record of `record` holds, as a `LogicalReference.key`. */
 const heldKeysOf = (
-  placedResources: readonly PlacedResource.Type[],
+  fileSetRecords: readonly FileSetRecord.Type[],
   record: IncomingRecord.Type
 ): readonly string[] =>
-  resourcesOf(placedResources, record).flatMap((resource) =>
+  resourcesOf(fileSetRecords, record).flatMap((resource) =>
     Arr.filterMap(ResourceReferences.collect(resource), ({ reference }) =>
       Option.map(LogicalReference.tryFromReference(reference), LogicalReference.key)
     )
@@ -414,16 +410,16 @@ const heldKeysOf = (
 
 /**
  * Whether `holder` holds an unlinked reference whose identifier, under its
- * type, a placed resource of `named` carries: what naming a record takes,
+ * type, a file-set record of `named` carries: what naming a record takes,
  * read without the naming rule.
  */
 const holdsReferenceTo = (
-  placedResources: readonly PlacedResource.Type[],
+  fileSetRecords: readonly FileSetRecord.Type[],
   holder: IncomingRecord.Type,
   named: IncomingRecord.Type
 ): boolean => {
-  const carried = carriedKeysOf(placedResources, named)
-  return heldKeysOf(placedResources, holder).some((key) => carried.has(key))
+  const carried = carriedKeysOf(fileSetRecords, named)
+  return heldKeysOf(fileSetRecords, holder).some((key) => carried.has(key))
 }
 
 /**
@@ -431,18 +427,18 @@ const holdsReferenceTo = (
  * carries and no other of `records` does, so it names `named`.
  */
 const holdsUnambiguousReferenceTo = (
-  placedResources: readonly PlacedResource.Type[],
+  fileSetRecords: readonly FileSetRecord.Type[],
   records: readonly IncomingRecord.Type[],
   holder: IncomingRecord.Type,
   named: IncomingRecord.Type
 ): boolean => {
-  const carried = carriedKeysOf(placedResources, named)
+  const carried = carriedKeysOf(fileSetRecords, named)
   const carriedByOthers = new Set(
     records
       .filter((record) => !RecordKeyed.sameKey(record, named.key))
-      .flatMap((record) => [...carriedKeysOf(placedResources, record)])
+      .flatMap((record) => [...carriedKeysOf(fileSetRecords, record)])
   )
-  return heldKeysOf(placedResources, holder).some(
+  return heldKeysOf(fileSetRecords, holder).some(
     (key) => carried.has(key) && !carriedByOthers.has(key)
   )
 }
@@ -453,7 +449,7 @@ const holdsUnambiguousReferenceTo = (
  * card number the EHR's Tyra carries too. No placeholder carries an
  * identifier a decoded record carries.
  */
-const REFERRING_COPIES: readonly PlacedResource.Type[] = [
+const REFERRING_COPIES: readonly FileSetRecord.Type[] = [
   selfNamingTyra,
   observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }),
   observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }, 'b.har'),
@@ -466,10 +462,10 @@ const REFERRING_COPIES: readonly PlacedResource.Type[] = [
   tyraCarrying([hcn], 'patient', 'lab.pdf'),
 ]
 
-describe('groupPlacedResources, the references between records, referrers', () => {
+describe('groupFileSetRecords, the references between records, referrers', () => {
   it('should give each record’s referrers in plan order, each once, and never the record itself', () => {
     // Arrange
-    const placedResources = [
+    const fileSetRecords = [
       observationAbout('a1c-2', { system: SOURCE, value: 'tyra' }, 'b.har'),
       selfNamingTyra,
       observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }),
@@ -478,7 +474,7 @@ describe('groupPlacedResources, the references between records, referrers', () =
     ]
 
     // Act
-    const { records, recordReferences: references } = groupPlacedResources(placedResources)
+    const { records, recordReferences: references } = groupFileSetRecords(fileSetRecords)
 
     // Assert
     expect(records.map(({ key }) => RecordReferences.referrersOf(references, key))).toEqual([
@@ -491,7 +487,7 @@ describe('groupPlacedResources, the references between records, referrers', () =
 
   it('should give a referrer once however many of its references, in however many copies, name the record', () => {
     // Arrange — a1c-2 names Tyra as its subject and its performer, in two files
-    const tyraTwice = (fileName: string): PlacedResource.Type =>
+    const tyraTwice = (fileName: string): FileSetRecord.Type =>
       copyOf(
         detached({
           resourceType: 'Observation',
@@ -504,7 +500,7 @@ describe('groupPlacedResources, the references between records, referrers', () =
         'a1c-2',
         fileName
       )
-    const placedResources = [
+    const fileSetRecords = [
       tyraTwice('a.har'),
       observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }),
       selfNamingTyra,
@@ -513,7 +509,7 @@ describe('groupPlacedResources, the references between records, referrers', () =
     ]
 
     // Act
-    const { records, recordReferences: references } = groupPlacedResources(placedResources)
+    const { records, recordReferences: references } = groupFileSetRecords(fileSetRecords)
 
     // Assert
     expect(records.map(({ key }) => RecordReferences.referrersOf(references, key))).toEqual([
@@ -527,7 +523,7 @@ describe('groupPlacedResources, the references between records, referrers', () =
     fc.assert(
       fc.property(fc.shuffledSubarray([...REFERRING_COPIES]), (copies) => {
         // Act
-        const { records, recordReferences: references } = groupPlacedResources(copies)
+        const { records, recordReferences: references } = groupFileSetRecords(copies)
 
         // Assert
         const planIndexOf = (key: RecordKey.Type): number =>
@@ -567,7 +563,7 @@ describe('groupPlacedResources, the references between records, referrers', () =
     fc.assert(
       fc.property(fc.shuffledSubarray([...REFERRING_COPIES]), (copies) => {
         // Act
-        const { records, recordReferences: references } = groupPlacedResources(copies)
+        const { records, recordReferences: references } = groupFileSetRecords(copies)
 
         // Assert
         expect(

@@ -13,7 +13,7 @@ import {
 import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { copiesOf, FileSet, type PlacedResource } from '../../domain/index.ts'
+import { copiesOf, FileSet, type FileSetRecord } from '../../domain/index.ts'
 import { formatRegistry } from '../../formats/index.ts'
 import {
   decodedOf,
@@ -220,9 +220,9 @@ const studyFile = (instance: number): PickedFile.Type => ({
 
 /** The copy of `resourceType` among `copies`. */
 const copyOfType = (
-  copies: readonly PlacedResource.Type[],
+  copies: readonly FileSetRecord.Type[],
   resourceType: string
-): PlacedResource.Type => {
+): FileSetRecord.Type => {
   const found = copies.find(({ resource }) => resource.resourceType === resourceType)
   if (found === undefined) throw new Error(`No ${resourceType} copy`)
   return found

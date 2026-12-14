@@ -7,7 +7,7 @@ import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4Smart from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
-import type { PlacedResource } from '@wildflowerhealthio/importer-core/domain'
+import type { FileSetRecord } from '@wildflowerhealthio/importer-core/domain'
 import {
   DecodedFileSet,
   DecodeFunction,
@@ -85,7 +85,7 @@ let currentRunAuthed: RunSmart
 let queryClient: QueryClient
 
 /** A resource of the wire `fields` as a decode yields it: detached, with no id. */
-const detached = (fields: object): PlacedResource.Type['resource'] => ({
+const detached = (fields: object): FileSetRecord.Type['resource'] => ({
   ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: 'detached', ...fields }),
   id: null,
 })

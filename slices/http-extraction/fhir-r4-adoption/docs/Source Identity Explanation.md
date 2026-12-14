@@ -106,7 +106,7 @@ they stand outside any server (`DetachedResource` in this package).
 - **Except a `Binary`, which has no identifier to be named by.** A FHIR
   server's `Binary` is named by the server's absolute URL for it,
   `<baseUrl>/Binary/<id>`: its decoder gives its record that URL as its
-  source URL (`FileSetRecord.sourceUrl`), and a reference or an
+  source URL (`DecodedRecord.sourceUrl`), and a reference or an
   `Attachment.url` naming it is that URL, as a FHIR transaction bundle names
   an entry with no identifier by its `fullUrl`.
 
@@ -229,7 +229,7 @@ A detached record's references are resolved with no base URL or system:
 everything needed is on the records.
 
 A file set is placed as one: before any of its records is written Place
-(`importer-fundamentals`' `DecodedFileSet.placedRecordsOf`) decides where each
+(`importer-fundamentals`' `DecodedFileSet.recordsWithProvisionalIdsOf`) decides where each
 one is written: its **provisional id** (`importer-fundamentals`' `ProvisionalId`),
 kept beside its record.
 
@@ -243,14 +243,14 @@ kept beside its record.
 
 It then adds the records the set's references name and none of its records
 is, each given its provisional id from the reference that calls for it ([Placeholders](#placeholders), below).
-From those provisional ids Place (`DecodedFileSet.placedRecordsOf`) builds
+From those provisional ids Place (`DecodedFileSet.recordsWithProvisionalIdsOf`) builds
 the set's **literal reference map** (`LiteralReferenceMap`, here): for each
 logical reference (`fhir-r4`'s `LogicalReference`, a resource type and one
 qualified identifier), the literal reference it resolves to, and for each source
 URL, the literal reference a literal reference or an `Attachment.url` spelling
 it resolves to. The literal reference map is a plain data structure that holds
 what it is given; which identifiers go in is the caller's choice, and
-`DecodedFileSet.placedRecordsOf` puts in every qualified identifier of each
+`DecodedFileSet.recordsWithProvisionalIdsOf` puts in every qualified identifier of each
 keyed record, its key and every other, each resolving to its record's
 provisional literal, as a FHIR conditional reference matches a record by any
 of its identifiers. A keyless record's id is minted at import, so it puts no identifier
@@ -258,7 +258,7 @@ in for one, whatever identifiers it carries; a keyless record a source served at
 a URL (a FHIR server's `Binary`) gets a source URL entry instead, resolving to
 its provisional literal. A keyed record is named by its identifiers alone.
 
-`DecodedFileSet.placedRecordsOf` puts that literal reference map in force
+`DecodedFileSet.recordsWithProvisionalIdsOf` puts that literal reference map in force
 (`LiteralReferenceMap.InForce`) while it files the set's dispenses, and asks
 it which references call for a placeholder; it resolves no reference. The
 import plan lands references through its own reference table
@@ -337,7 +337,7 @@ what the record is (its type), who it is (its identifier) and what it is
 called (its `display`), which for a person or a provider is a record. So
 before any reference is resolved, Place adds that record as a
 placeholder
-(`DecodedFileSet.placedRecordsOf`'s `placeholderSectionOf`):
+(`DecodedFileSet.recordsWithProvisionalIdsOf`'s `placeholderSectionOf`):
 
 - Every logical reference of the set (`ResourceReferences.collect`, then
   `LogicalReference.tryFromReference`: typed, by a qualified identifier and
@@ -359,8 +359,8 @@ placeholder
 - The placeholder's local key is
   `<referencing local key>#placeholder:<Type>|<system>|<value>`, a stable key and
   nothing more. The placeholders come in a section of their own,
-  `Placeholders`, after the set's decoded sections, and each placed record
-  says it is a placeholder by its `isPlaceholder` (`DecodedFileSet.PlacedRecord`).
+  `Placeholders`, after the set's decoded sections, and each record with its provisional id
+  says it is a placeholder by its `isPlaceholder` (`DecodedFileSet.RecordWithProvisionalId`).
 
 It is keyed by the identifier of the reference that calls for it, so its provisional id
 is `Derived` (`ProvisionalId.derived`) and every reference to it resolves to
@@ -424,7 +424,7 @@ or systems:
   one another by logical reference.
 
 `importer-core`'s Place step then places every record of a file set
-(`DecodedFileSet.placedRecordsOf`), knowing nothing of any source.
+(`DecodedFileSet.recordsWithProvisionalIdsOf`), knowing nothing of any source.
 
 ## web-trace mints its own ids, at its codec
 

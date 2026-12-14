@@ -49,7 +49,7 @@ interface Review {
  * A plan entry holds the three as its own fields, so it answers with
  * itself. A value that holds an entry (a resolved record) answers by asking
  * it. A
- * placed resource and an incoming record do not answer: nothing has reviewed
+ * file-set record and an incoming record do not answer: nothing has reviewed
  * them.
  *
  * This is where review ends, never what resolving makes of it: the id the

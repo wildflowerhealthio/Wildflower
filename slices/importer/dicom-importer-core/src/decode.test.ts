@@ -99,28 +99,33 @@ const sample = (overrides: DicomTagMap = {}): Arr.NonEmptyReadonlyArray<PickedFi
 
 /**
  * A decode's records placed as Place places them
- * (`DecodedFileSet.placedRecordsOf`): each record detached, beside its
+ * (`DecodedFileSet.recordsWithProvisionalIdsOf`): each record detached, beside its
  * provisional id, its references as decoded.
  */
-const placedOf = (decoded: DecodedFileSet.Type): SectionedList.Type<DecodedFileSet.PlacedRecord> =>
-  Effect.runSync(DecodedFileSet.placedRecordsOf(decoded.sectionedList, randomResourceId))
+const recordsWithProvisionalIdsOf = (
+  decoded: DecodedFileSet.Type
+): SectionedList.Type<DecodedFileSet.RecordWithProvisionalId> =>
+  Effect.runSync(
+    DecodedFileSet.recordsWithProvisionalIdsOf(decoded.sectionedList, randomResourceId)
+  )
 
-/** The resource of `placed` under its provisional id, as a format's hooks are given it. */
+/** The resource of a record under its provisional id, as a format's hooks are given it. */
 const underProvisionalId = ({
   record,
   provisionalId,
-}: DecodedFileSet.PlacedRecord): FhirResourceWithId => ({
+}: DecodedFileSet.RecordWithProvisionalId): FhirResourceWithId => ({
   ...record.resource,
   id: provisionalId.id,
 })
 
 /** The resource of the record of `decoded` under `localKey`, placed and detached. */
-const placedResourceUnder = (
+const resourceUnderLocalKey = (
   decoded: DecodedFileSet.Type,
   localKey: string
 ): FhirResource | undefined =>
-  SectionedList.rows(placedOf(decoded)).find(({ record }) => record.localKey === localKey)?.record
-    .resource
+  SectionedList.rows(recordsWithProvisionalIdsOf(decoded)).find(
+    ({ record }) => record.localKey === localKey
+  )?.record.resource
 
 /**
  * The key of the logical reference `heldReference` is, as the decode wrote it
@@ -156,7 +161,7 @@ const localKeysOf = (decoded: DecodedFileSet.Type): readonly string[] =>
 describe('decodeStudy', () => {
   it('resolves ImagingStudy.started against the settings time zone', async () => {
     const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
-    const study = placedResourceUnder(result, 'imaging-study')
+    const study = resourceUnderLocalKey(result, 'imaging-study')
     expect(study?.resourceType).toBe('ImagingStudy')
     if (study?.resourceType !== 'ImagingStudy') return
     // StudyTime 14:30:22 in Toronto on Mar 15 is EDT (UTC-4).
@@ -168,7 +173,7 @@ describe('decodeStudy', () => {
       const result = await Effect.runPromise(
         decodeStudy(sample(), makeDicomSettings({ timeZone: DateTime.zoneUnsafeMakeNamed(name) }))
       )
-      const study = placedResourceUnder(result, 'imaging-study')
+      const study = resourceUnderLocalKey(result, 'imaging-study')
       return study?.resourceType === 'ImagingStudy' ? study.started : undefined
     }
     expect(await startedIn('America/Toronto')).not.toBe(await startedIn('America/Vancouver'))
@@ -193,7 +198,7 @@ describe('decodeStudy', () => {
 
   it('names no file on an ImagingStudy instance', async () => {
     const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
-    const study = placedResourceUnder(result, 'imaging-study')
+    const study = resourceUnderLocalKey(result, 'imaging-study')
     if (study?.resourceType !== 'ImagingStudy') throw new Error('expected ImagingStudy')
     expect(study.series[0].instance[0].extension).toEqual([])
   })
@@ -356,7 +361,9 @@ describe('decodeStudy', () => {
   it('resource keys are stable across the empty settings', async () => {
     const keysOf = async (): Promise<readonly string[]> => {
       const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
-      return SectionedList.rows(placedOf(result)).map(({ record }) => record.localKey)
+      return SectionedList.rows(recordsWithProvisionalIdsOf(result)).map(
+        ({ record }) => record.localKey
+      )
     }
     expect(await keysOf()).toEqual(await keysOf())
   })
@@ -369,7 +376,9 @@ describe('decodeStudy', () => {
       )
     )
 
-    const resources = SectionedList.rows(placedOf(result)).map(({ record }) => record.resource)
+    const resources = SectionedList.rows(recordsWithProvisionalIdsOf(result)).map(
+      ({ record }) => record.resource
+    )
     const physician = resources.find((resource) => resource.resourceType === 'Practitioner')
     const request = resources.find((resource) => resource.resourceType === 'ServiceRequest')
 
@@ -445,7 +454,7 @@ describe('decodeStudy', () => {
           'Files disagree on AccessionNumber (ACC002, ACC001) — the ServiceRequest uses ACC002.'
         )
       )
-      const request = placedResourceUnder(result, 'service-request')
+      const request = resourceUnderLocalKey(result, 'service-request')
       if (request?.resourceType !== 'ServiceRequest') throw new Error('expected a ServiceRequest')
       // One request, built from the first accession in *study* order — a.dcm
       // is series 1 — with the other nowhere on it: the two are not merged.
@@ -558,7 +567,7 @@ const run = (files: readonly PickedFile.NamedBytes[]): Promise<FormatDecode.Deco
 /** Every resource of every file set of `result`, placed, under its provisional id. */
 const resourcesOf = (result: FormatDecode.Decoded<string>): readonly FhirResourceWithId[] =>
   result.fileSets.flatMap((fileSet) =>
-    SectionedList.rows(placedOf(fileSet)).map(underProvisionalId)
+    SectionedList.rows(recordsWithProvisionalIdsOf(fileSet)).map(underProvisionalId)
   )
 
 /** Every decoded resource of one type, across every section. */
@@ -577,9 +586,9 @@ const studiesOf = (result: FormatDecode.Decoded<string>): readonly ImagingStudy.
 /** The sections a study was decoded into. */
 const studySections = (
   result: FormatDecode.Decoded<string>
-): readonly Section.Type<DecodedFileSet.PlacedRecord>[] =>
+): readonly Section.Type<DecodedFileSet.RecordWithProvisionalId>[] =>
   result.fileSets
-    .flatMap((fileSet) => placedOf(fileSet).sections)
+    .flatMap((fileSet) => recordsWithProvisionalIdsOf(fileSet).sections)
     .filter((section) => section.rows.some(({ record }) => record.localKey === 'imaging-study'))
 
 /** Each file set's source file as `linkToPatientAndStudy` links it, minted under `doc`. */
@@ -589,7 +598,7 @@ const linkedSourceFilesOf = (
   result.fileSets.map((fileSet) =>
     linkToPatientAndStudy(
       sourceFileWithId('doc'),
-      SectionedList.map(placedOf(fileSet), underProvisionalId)
+      SectionedList.map(recordsWithProvisionalIdsOf(fileSet), underProvisionalId)
     )
   )
 

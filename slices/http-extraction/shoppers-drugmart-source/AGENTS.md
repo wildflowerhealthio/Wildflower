@@ -107,7 +107,7 @@ and `rexall-be-well-source` alike:
   Patient stands for the account. Place files it on the person its
   `authorizingPrescription` is for when that `MedicationRequest` is in the
   same import and its `subject` names a Patient there
-  (`importer-fundamentals`' `DecodedFileSet.placedRecordsOf`). An
+  (`importer-fundamentals`' `DecodedFileSet.recordsWithProvisionalIdsOf`). An
   `authorizingPrescription` naming a prescription the import does not hold
   stays logical: a `MedicationRequest` needs a `subject` a reference cannot
   supply, so Place adds no placeholder for it.
@@ -117,7 +117,7 @@ and `rexall-be-well-source` alike:
   prescriber only by that name: a logical reference stating `type`
   Practitioner, the name identifier and its value, the name as keyed, in `display`. No
   Practitioner is synthesized; Place adds one placeholder per name
-  (`DecodedFileSet.placedRecordsOf`), named by that display. The system is
+  (`DecodedFileSet.recordsWithProvisionalIdsOf`), named by that display. The system is
   Shoppers' own, so the same name from another source is another record of
   the import plan. A blank or absent name writes no `requester`.
 - **DIN** — one coding on `medicationCodeableConcept` under `fhir-r4`'s

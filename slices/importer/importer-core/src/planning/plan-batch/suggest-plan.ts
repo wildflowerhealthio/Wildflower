@@ -61,7 +61,7 @@ const suggestedEntryOf = (
  *   gives: the import's external references, each beside the server records
  *   found for its target
  * @param recordReferences - The references between the records
- *   (`groupPlacedResources`)
+ *   (`groupFileSetRecords`)
  *
  * @remarks
  * Records are suggested in merge order (`decideEntriesInMergeOrder`,

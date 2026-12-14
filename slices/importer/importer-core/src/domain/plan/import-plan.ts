@@ -20,7 +20,7 @@ import * as RecordReviewed from './record-reviewed.ts'
 /**
  * One entry per record of an import, in plan order, each holding what the
  * server holds of its record. Beside them: the references between the records
- * (`groupPlacedResources`), the differences memo their references are
+ * (`groupFileSetRecords`), the differences memo their references are
  * compared by (`DifferencesMemo`), and each external reference beside the
  * server records found for its target.
  *

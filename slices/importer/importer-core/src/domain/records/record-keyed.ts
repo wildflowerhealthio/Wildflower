@@ -16,13 +16,13 @@ const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/Reco
 
 /**
  * A value of exactly one record of the import: it answers with that record's
- * key (`RecordKey.Type`), which is what makes two placed resources the same
+ * key (`RecordKey.Type`), which is what makes two file-set records the same
  * record and what the plan addresses the record by. Two record-keyed values
  * are of the same record exactly when their keys are equal ({@link sameKey}),
  * whatever each of them is and at whichever step it was made.
  *
  * @remarks
- * The record key answers with itself. A placed resource, one copy of a
+ * The record key answers with itself. A file-set record, one copy of a
  * record, answers with the key its resource, source URL and importer-assigned
  * key make (`RecordKey.make`). The incoming record answers with the key Group
  * gave it, the key its copies share, and a value that holds a record-keyed
