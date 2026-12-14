@@ -1,12 +1,12 @@
 import * as fc from 'fast-check'
 
 /**
- * The fast-check text primitives the report entity arbitraries share: a
+ * The fast-check text primitives the report model arbitraries share: a
  * printable value the header parser never mistakes for a label, and its
  * optional (blank) form.
  *
  * @remarks
- * Test-only, imported by the per-entity `arbitrary`s. The constraints are the
+ * Test-only, imported by the per-model `arbitrary`s. The constraints are the
  * print's: a value is a trimmed, non-blank run of printable text (a blank run
  * is not printed at all) and never ends in a colon (which would read as a
  * header label).

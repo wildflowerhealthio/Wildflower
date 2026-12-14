@@ -77,7 +77,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 
 ### Records
 
-- A **resource** is a FHIR value in hand. A **record** is the identity several resources are copies of. The plan is about records.
+- An **entity** is the real thing: a person, a prescription, a result. A **record** is one system's account of an entity: a file set's, the import's, the server's. A **resource** is the FHIR data a record holds. The plan is about the import's records.
 - A **copy** is one record as one file set brought it. Its value is a **placed resource** (`PlacedResource`): its resource, its file set, its importer-assigned key, its provisional id, its title, and whether it is a placeholder.
 - A **provisional id** is the id Place gives a resource before it is written (`importer-fundamentals`' `ProvisionalId`). A `Derived` one comes from the record's key identifier, or from a source file's bytes and name, and is the same on every import. A `Minted` one is random, and new on every read.
 - A record's **key identifier** is its first identifier, when that one has both a system and a value.

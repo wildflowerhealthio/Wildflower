@@ -1,7 +1,7 @@
 import type { Document, Page, Run } from '@wildflowerhealthio/positioned-text'
 
-import type * as Report from './entities/report.ts'
-import type * as TestTableRow from './entities/test-table-row.ts'
+import type * as Report from './models/report.ts'
+import type * as TestTableRow from './models/test-table-row.ts'
 
 /**
  * Lay a {@link Report.Type} out as the positioned text a LifeLabs PDF

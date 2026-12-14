@@ -6,9 +6,9 @@ import { DateTime, Effect, Layer, Option, ParseResult, Schema } from 'effect'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { arbitrary as reportArbitrary } from './entities/report-arbitrary.ts'
-import type * as Report from './entities/report.ts'
 import { lifeLabsPdfImporter } from './lifelabs-pdf-importer.ts'
+import { arbitrary as reportArbitrary } from './models/report-arbitrary.ts'
+import type * as Report from './models/report.ts'
 import { defaultLifeLabsPdfSettings, makeLifeLabsPdfSettings } from './settings.ts'
 import {
   LIFELABS_PDF_SOURCE_FILE_CODE,

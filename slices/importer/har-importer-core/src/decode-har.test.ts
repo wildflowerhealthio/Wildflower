@@ -235,7 +235,7 @@ describe('decodeHar + runExtraction', () => {
       const extraction = extract(bytesOf(JSON.stringify(chromeHar)))
 
       // fonts, analytics, and the app bundle are the browser noise around the
-      // FHIR traffic — matched by no entity.
+      // FHIR traffic — matched by no response kind.
       expect(extraction.unmatched).toHaveLength(3)
       expect(extraction.bodyAbsent).toHaveLength(0)
       expect(extraction.parseFailures).toEqual([])
