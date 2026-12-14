@@ -20,7 +20,7 @@ describe('ReasonTag.isDecided', () => {
       REASONS.map((reason) => [
         reason._tag,
         ReasonTag.isDecided(reason),
-        Suggestion.needsDecision(reason),
+        Suggestion.isAskedOfReviewer(reason),
       ])
     ).toEqual([
       ['SeveralIdentifierMatches', false, true],

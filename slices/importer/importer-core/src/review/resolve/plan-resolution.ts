@@ -18,6 +18,7 @@ import {
   IncomingResource,
   PlanEntry,
   RecordChoice,
+  RecordDecision,
   type RecordKey,
   RecordKeyed,
 } from '../../domain/index.ts'
@@ -58,8 +59,10 @@ interface ResolvedReference extends ResourceReferences.ReferenceAt {
  * one write, the server record with every one of their contributions
  * applied, so each of them has that write as its `written`.
  *
- * A class, so that it is keyed (`RecordKeyed.Type`) and only
- * {@link makeResolvedRecord} and {@link makeUnneededRecord} make one.
+ * A class, so that it is keyed (`RecordKeyed.Type`), holds an incoming
+ * resource (`IncomingResource.Type`) and its record's decision
+ * (`RecordDecision.Type`), and only {@link makeResolvedRecord} and
+ * {@link makeUnneededRecord} make one.
  */
 class ResolvedRecord
   extends Data.Class<{
@@ -71,7 +74,7 @@ class ResolvedRecord
     /** What is written for it; `None` when nothing is. */
     readonly written: Option.Option<FhirResourceWithId>
   }>
-  implements RecordKeyed.Type, IncomingResource.Type
+  implements RecordKeyed.Type, IncomingResource.Type, RecordDecision.Type
 {
   /** The key of the record its entry is for. */
   [RecordKeyed.symbol](): RecordKey.Type {
@@ -81,6 +84,11 @@ class ResolvedRecord
   /** The incoming resource of its entry's record: the record as it came, not as resolved or written. */
   [IncomingResource.symbol](): DetachedResource.Type {
     return IncomingResource.resourceOf(this.entry)
+  }
+
+  /** The decision for its entry's record: what `label`, `id` and `written` were resolved from. */
+  [RecordDecision.symbol](): RecordDecision.Decision {
+    return RecordDecision.decisionOf(this.entry)
   }
 }
 
@@ -141,7 +149,7 @@ interface LandedRecord {
  */
 const landedChoiceOf = (entry: PlanEntry.Type, resolvedResource: FhirResource): LandedChoice =>
   pipe(
-    PlanEntry.effectiveChoice(entry),
+    RecordDecision.effectiveChoiceOf(entry),
     Option.map(
       RecordChoice.match({
         MergeIntoExistingRecord: (merge) =>
@@ -193,7 +201,7 @@ const isSavedAsNew = ({ landedChoice }: LandedRecord): boolean => $is('SavedAsNe
  */
 const labelOf = ({ entry }: LandedRecord, written: Option.Option<FhirResourceWithId>): Label =>
   pipe(
-    PlanEntry.effectiveChoice(entry),
+    RecordDecision.effectiveChoiceOf(entry),
     Option.map(
       RecordChoice.match({
         SaveAsNewRecord: (): Label => 'Create',

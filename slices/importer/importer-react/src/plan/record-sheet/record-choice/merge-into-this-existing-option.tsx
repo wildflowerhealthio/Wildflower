@@ -42,7 +42,7 @@ const MergeIntoThisExistingOption = ({
   readonly now: DateTime.DateTime
   /** The existing record it uses, with what merging into it would change. */
   readonly possibleMerge: PossibleMerge
-  /** The record's choice as it stands (`PlanEntry.effectiveChoice`). */
+  /** The record's choice as it stands (`RecordDecision.effectiveChoiceOf`). */
   readonly choice: Option.Option<RecordChoice.Type>
   /** How many records of the import reference the record. */
   readonly referrers: number

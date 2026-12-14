@@ -1,7 +1,13 @@
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { PlanEntry, RecordChoice, Suggestion, type PlacedResource } from '../domain/index.ts'
+import {
+  PlanEntry,
+  RecordChoice,
+  RecordDecision,
+  Suggestion,
+  type PlacedResource,
+} from '../domain/index.ts'
 import {
   copyOf,
   detached,
@@ -76,7 +82,7 @@ describe('decideEntriesInMergeOrder', () => {
     expect(
       decided.map((entry) => ({
         states: statedGenderOf(entry),
-        fieldsTaken: Option.map(PlanEntry.effectiveChoice(entry), (choice) =>
+        fieldsTaken: Option.map(RecordDecision.effectiveChoiceOf(entry), (choice) =>
           choice._tag === 'MergeIntoExistingRecord' ? [...HashSet.values(choice.fieldsTaken)] : []
         ),
       }))

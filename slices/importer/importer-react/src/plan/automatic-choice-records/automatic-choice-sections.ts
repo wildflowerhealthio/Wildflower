@@ -71,7 +71,7 @@ const groupByResourceType = (rows: readonly Row[]): readonly ResourceTypeRows.Ty
 /**
  * The sections of the automatic-choice records, from `review`, each record
  * titled as `referencedRecords` titles it: every record that
- * needs no decision (`PlanEntry.needsDecision` false), each in exactly
+ * needs no decision (`RecordDecision.isAskedOfReviewer` false), each in exactly
  * one section's rows of its resource type.
  *
  * @remarks

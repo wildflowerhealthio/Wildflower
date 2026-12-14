@@ -25,8 +25,7 @@ import {
   ExternalReferenceExactMatches,
   FileSet,
   ImportPlan,
-  PlanEntry,
-  RecordChoice,
+  RecordDecision,
   RecordKeyed,
   IncomingResource,
 } from '../domain/index.ts'
@@ -212,7 +211,7 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
   return entries.map((entry) => ({
     reason: entry.suggestion.reason._tag,
     differences: Option.map(
-      Option.filter(PlanEntry.effectiveChoice(entry), RecordChoice.is('MergeIntoExistingRecord')),
+      RecordDecision.effectiveChoiceIfMerge(entry),
       ({ existing }) =>
         Option.getOrThrow(possibleMergeIntoPicked(plan, RecordKeyed.keyOf(entry), existing))
           .differences

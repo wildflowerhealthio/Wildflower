@@ -22,6 +22,7 @@ export * as DifferencesMemo from './differences/differences-memo.ts'
 export { fieldsRemovedBy } from './differences/differences-of.ts'
 export * as RecordChoice from './plan/record-choice.ts'
 export * as Suggestion from './plan/suggestion.ts'
+export * as RecordDecision from './plan/record-decision.ts'
 export * as PlanEntry from './plan/plan-entry.ts'
 export * as ImportPlan from './plan/import-plan.ts'
 export {

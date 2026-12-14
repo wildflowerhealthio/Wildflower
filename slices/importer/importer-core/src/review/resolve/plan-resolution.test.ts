@@ -1,7 +1,13 @@
 import { HashMap, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { PlanEntry, RecordChoice, Suggestion, IncomingResource } from '../../domain/index.ts'
+import {
+  IncomingResource,
+  PlanEntry,
+  RecordChoice,
+  RecordDecision,
+  Suggestion,
+} from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
 import {
   entryOf,
@@ -156,6 +162,30 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
 
     // Assert
     expect(labels).toEqual(['Update', 'LinkToExisting', 'Update', 'LinkToExisting'])
+  })
+
+  it('should answer with its entry’s decision, whatever its label', () => {
+    // Arrange — Tyra, suggested a merge, chosen not to add
+    const [suggested] = samplePlan().entries
+    if (suggested === undefined) throw new Error('The sample plan has three records')
+    const entry = PlanEntry.withChoice(suggested, RecordChoice.DontAdd())
+    const landed = PlanResolution.makeLandedRecord(
+      entry,
+      HashMap.empty(),
+      IncomingResource.resourceOf(entry)
+    )
+
+    // Act
+    const decisions = [
+      PlanResolution.makeResolvedRecord(landed, Option.none()),
+      PlanResolution.makeUnneededRecord(landed),
+    ].map(RecordDecision.decisionOf)
+
+    // Assert
+    expect(decisions).toEqual([
+      { suggestion: suggested.suggestion, chosen: Option.some(RecordChoice.DontAdd()) },
+      { suggestion: suggested.suggestion, chosen: Option.some(RecordChoice.DontAdd()) },
+    ])
   })
 
   it('should list every label of a choice, then Unneeded', () => {

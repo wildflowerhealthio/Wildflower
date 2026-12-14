@@ -5,9 +5,9 @@
  * @packageDocumentation
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { Data, type HashSet, Option, pipe } from 'effect'
+import { Data, type HashSet, Option } from 'effect'
 
-import { PlanEntry, RecordChoice } from '../domain/index.ts'
+import { type PlanEntry, type RecordChoice, RecordDecision } from '../domain/index.ts'
 
 /**
  * What one incoming record brings to `existing`, the existing record it
@@ -72,17 +72,16 @@ const fromMerge = (
 /**
  * What `entry`'s record contributes, bringing `incomingResource`
  * ({@link fromMerge}). It contributes only when the entry's effective
- * choice (`PlanEntry.effectiveChoice`) merges it into an existing record.
- * `None` when the choice is not a merge, or there is no choice.
+ * choice merges it into an existing record
+ * (`RecordDecision.effectiveChoiceIfMerge`). `None` when the choice is not a
+ * merge, or there is no choice.
  */
 const fromEntryIfMerge = (
   entry: PlanEntry.Type,
   incomingResource: FhirResource
 ): Option.Option<Type> =>
-  pipe(
-    PlanEntry.effectiveChoice(entry),
-    Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
-    Option.map((merge) => fromMerge(entry, merge, incomingResource))
+  Option.map(RecordDecision.effectiveChoiceIfMerge(entry), (merge) =>
+    fromMerge(entry, merge, incomingResource)
   )
 
 export { fromEntryIfMerge, fromMerge, is, match, resourceOf, Rewrite, TakenFields }
