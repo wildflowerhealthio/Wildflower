@@ -10,8 +10,8 @@ import {
   Difference,
   ExternalReferenceExactMatches,
   ImportPlan,
-  IncomingRecord,
-  PlacedResource,
+  IncomingResource,
+  type PlacedResource,
   PlanEntry,
   RecordChoice,
   RecordKeyed,
@@ -161,13 +161,13 @@ describe('suggestPlan', () => {
       noExternalReferenceTargets(recordReferences.external),
       recordReferences
     )
-    const tyra = Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(tyraA)))
+    const tyra = Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(tyraA)))
     const notFoundBySuggest: readonly Difference.Type[] = []
 
     // Act — what the plan's memo holds for Tyra against her server record, before anything reads the plan
     const heldAfterSuggest = WeakTupleMap.getOrInsertComputed(
       plan.differencesMemo.differencesFound,
-      [IncomingRecord.resourceOf(tyra.record), storedTyra],
+      [IncomingResource.resourceOf(tyra.record), storedTyra],
       () => notFoundBySuggest
     )
     const [possibleMerge] = Option.getOrThrow(
@@ -182,7 +182,7 @@ describe('suggestPlan', () => {
     }).toEqual({
       foundBySuggest: true,
       held: differencesOf(
-        IncomingRecord.resourceOf(tyra.record),
+        IncomingResource.resourceOf(tyra.record),
         storedTyra,
         EquivalentLiteralReferences.make(recordsWithCandidates)
       ),
@@ -196,7 +196,7 @@ describe('suggestPlan', () => {
       detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' })),
       'tyra'
     )
-    const key = PlacedResource.recordKeyOf(tyra)
+    const key = RecordKeyed.keyOf(tyra)
 
     // Act
     const plan = planOf([tyra], serverHolding([[key, exactMatches(storedTyra)]]))
@@ -242,8 +242,8 @@ describe('suggestPlan', () => {
       'b.pdf'
     )
     const match = serverHolding([
-      [PlacedResource.recordKeyOf(first), exactMatches(sharedStored)],
-      [PlacedResource.recordKeyOf(second), exactMatches(sharedStored)],
+      [RecordKeyed.keyOf(first), exactMatches(sharedStored)],
+      [RecordKeyed.keyOf(second), exactMatches(sharedStored)],
     ])
 
     // Act
@@ -285,8 +285,8 @@ describe('suggestPlan', () => {
       'b.pdf'
     )
     const match = serverHolding([
-      [PlacedResource.recordKeyOf(placeholder), exactMatches(namelessStored)],
-      [PlacedResource.recordKeyOf(decoded), exactMatches(namelessStored)],
+      [RecordKeyed.keyOf(placeholder), exactMatches(namelessStored)],
+      [RecordKeyed.keyOf(decoded), exactMatches(namelessStored)],
     ])
 
     // Act

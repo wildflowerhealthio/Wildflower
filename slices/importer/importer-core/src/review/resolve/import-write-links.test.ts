@@ -10,7 +10,7 @@ import {
 import { Array as Arr, DateTime, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, RecordChoice, RecordKeyed } from '../../domain/index.ts'
+import { ImportPlan, RecordChoice, RecordKeyed, IncomingResource } from '../../domain/index.ts'
 import { FindCandidates, FindExternalReferenceTargets, planImport } from '../../planning/index.ts'
 import {
   detached,
@@ -125,7 +125,7 @@ const referenceAt = (resource: FhirResourceWithId, path: string): ReferenceType 
 
 /** The resolved label of the record of `resourceType` in `resolution`. */
 const labelOf = (resolution: PlanResolution.Type, resourceType: string): string | undefined =>
-  resolution.find(({ entry }) => entry.record.resource.resourceType === resourceType)?.label
+  resolution.find((resolved) => IncomingResource.resourceTypeOf(resolved) === resourceType)?.label
 
 const observation = {
   ...observationWire,
@@ -148,7 +148,7 @@ describe('a server record’s unlinked reference on a later import', () => {
       ImportPlan.choose(
         plan,
         plan.entries
-          .filter(({ record }) => record.resource.resourceType === 'Patient')
+          .filter((entry) => IncomingResource.resourceTypeOf(entry) === 'Patient')
           .map(RecordKeyed.keyOf),
         RecordChoice.DontAdd()
       )

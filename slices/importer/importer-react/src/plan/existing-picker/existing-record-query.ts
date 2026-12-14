@@ -10,7 +10,7 @@
  */
 import type { SearchableResourceType } from '@wildflowerhealthio/fhir-r4/clients'
 import { DateSearchParam } from '@wildflowerhealthio/fhir-r4/resources'
-import { IncomingRecord } from '@wildflowerhealthio/importer-core/domain'
+import { type IncomingRecord, IncomingResource } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Data, Option, Schema } from 'effect'
 
 /**
@@ -70,7 +70,7 @@ const isQueriableResourceType = Schema.is(Schema.Literal(...QUERIABLE_RESOURCE_T
 const queriableResourceTypeOf = (
   record: IncomingRecord.Type
 ): Option.Option<QueriableResourceType> =>
-  Option.liftPredicate(IncomingRecord.resourceTypeOf(record), isQueriableResourceType)
+  Option.liftPredicate(IncomingResource.resourceTypeOf(record), isQueriableResourceType)
 
 /** `text` as a date search value, when it is typed as a date and is one. */
 const birthdateIfDate = (text: string): Option.Option<DateSearchParam.Type> =>

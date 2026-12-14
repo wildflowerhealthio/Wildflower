@@ -22,11 +22,13 @@ const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/Reco
  * whatever each of them is and at whichever step it was made.
  *
  * @remarks
- * The record key answers with itself. The incoming record answers with the
- * key Group gave it, and a value that holds a record-keyed value (a plan
- * entry, a resolved record) answers by asking it. So the key has one home and
- * no step copies it. A value of several records (a merge sequence, a file
- * set) is not record keyed.
+ * The record key answers with itself. A placed resource, one copy of a
+ * record, answers with the key its resource, source URL and importer-assigned
+ * key make (`RecordKey.make`). The incoming record answers with the key Group
+ * gave it, the key its copies share, and a value that holds a record-keyed
+ * value (a plan entry, a resolved record) answers by asking it. So from Group
+ * on the key has one home and no step copies it. A value of several records
+ * (a merge sequence, a file set) is not record keyed.
  *
  * Only a class implements this, as a method on its prototype. An object
  * spread drops the prototype, so the compiler refuses a spread or a

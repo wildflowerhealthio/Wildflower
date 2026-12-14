@@ -11,7 +11,8 @@ import {
   ExistingRecord,
   ImportPlan,
   IncomingRecord,
-  PlacedResource,
+  IncomingResource,
+  type PlacedResource,
   PlanEntry,
   RecordChoice,
   RecordKeyed,
@@ -54,7 +55,7 @@ const possibleMergeOfCopy = (
   copy: PlacedResource.Type,
   picked: FhirResourceWithId
 ): PossibleMerge =>
-  Option.getOrThrow(possibleMergeIntoPicked(plan, PlacedResource.recordKeyOf(copy), picked))
+  Option.getOrThrow(possibleMergeIntoPicked(plan, RecordKeyed.keyOf(copy), picked))
 
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
@@ -83,8 +84,8 @@ const twoRecordsIntoOne = (): ImportPlan.Type =>
   planOf(
     [first, second],
     serverHolding([
-      [PlacedResource.recordKeyOf(first), exactMatches(sharedStored)],
-      [PlacedResource.recordKeyOf(second), exactMatches(sharedStored)],
+      [RecordKeyed.keyOf(first), exactMatches(sharedStored)],
+      [RecordKeyed.keyOf(second), exactMatches(sharedStored)],
     ])
   )
 
@@ -97,7 +98,7 @@ describe('possibleMergeIntoPicked', () => {
     )
     const plan = planOf(
       [tyra],
-      serverHolding([[PlacedResource.recordKeyOf(tyra), exactMatches(storedTyra)]])
+      serverHolding([[RecordKeyed.keyOf(tyra), exactMatches(storedTyra)]])
     )
 
     // Act
@@ -139,7 +140,7 @@ describe('possibleMergeIntoPicked', () => {
     const plan = twoRecordsIntoOne()
     const withFirstNotAdded = ImportPlan.choose(
       plan,
-      [PlacedResource.recordKeyOf(first)],
+      [RecordKeyed.keyOf(first)],
       RecordChoice.DontAdd()
     )
 
@@ -160,8 +161,8 @@ describe('possibleMergeIntoPicked', () => {
     const tyra = copyOf(detached(tyraWire('tyra')), 'tyra')
     const edit = detached(tyraWire('tyra', { birthDate: '1990-01-03' }))
     const plan = ImportPlan.setEdit(
-      planOf([tyra], serverHolding([[PlacedResource.recordKeyOf(tyra), exactMatches(storedTyra)]])),
-      PlacedResource.recordKeyOf(tyra),
+      planOf([tyra], serverHolding([[RecordKeyed.keyOf(tyra), exactMatches(storedTyra)]])),
+      RecordKeyed.keyOf(tyra),
       Option.some(edit)
     )
 
@@ -175,7 +176,7 @@ describe('possibleMergeIntoPicked', () => {
   it('should compare an edited entry by its own resource against an existing record it does not merge into, since merging there removes the edit', () => {
     // Arrange — Tyra, suggested a merge into her stored record, edited to another birth date
     const tyra = copyOf(detached(tyraWire('tyra')), 'tyra')
-    const key = PlacedResource.recordKeyOf(tyra)
+    const key = RecordKeyed.keyOf(tyra)
     const unedited = planOf([tyra], serverHolding([[key, exactMatches(storedTyra)]]))
     const edited = ImportPlan.setEdit(
       unedited,
@@ -198,11 +199,7 @@ describe('possibleMergeIntoPicked', () => {
     const plan = planOf([first])
 
     // Act
-    const possibleMerge = possibleMergeIntoPicked(
-      plan,
-      PlacedResource.recordKeyOf(second),
-      storedTyra
-    )
+    const possibleMerge = possibleMergeIntoPicked(plan, RecordKeyed.keyOf(second), storedTyra)
 
     // Assert
     expect(possibleMerge).toEqual(Option.none())
@@ -212,7 +209,7 @@ describe('possibleMergeIntoPicked', () => {
     // Arrange
     const plan = ImportPlan.choose(
       twoRecordsIntoOne(),
-      [PlacedResource.recordKeyOf(second)],
+      [RecordKeyed.keyOf(second)],
       RecordChoice.MergeIntoExistingRecord({
         existing: sharedStored,
         fieldsTaken: HashSet.make('gender'),
@@ -254,14 +251,14 @@ const fourRecords = (): ImportPlan.Type =>
     [placeholderTyra, first, unmatchedPrescription, second],
     serverHolding([
       [
-        PlacedResource.recordKeyOf(placeholderTyra),
+        RecordKeyed.keyOf(placeholderTyra),
         fuzzyMatches(
           [sharedStored, 'probable'],
           [stored({ ...tyraWire('tyra'), id: 'p-2' }), 'possible']
         ),
       ],
-      [PlacedResource.recordKeyOf(first), exactMatches(sharedStored)],
-      [PlacedResource.recordKeyOf(second), exactMatches(sharedStored)],
+      [RecordKeyed.keyOf(first), exactMatches(sharedStored)],
+      [RecordKeyed.keyOf(second), exactMatches(sharedStored)],
     ])
   )
 
@@ -349,7 +346,7 @@ const possibleMergeBuiltWhole = (
   )
   const incoming = mergesIntoExisting
     ? PlanEntry.reviewedResourceOf(entry)
-    : IncomingRecord.resourceOf(entry.record)
+    : IncomingResource.resourceOf(entry)
   const existingWithContributionsApplied = MergeSequencesByExistingRecord.applyTo(
     Arr.reduce(entriesBefore, MergeSequencesByExistingRecord.empty, withContributionOfReviewed),
     existing
@@ -392,8 +389,8 @@ describe('possibleMergesOf', () => {
   it('should give an entry the same possible merge, the same objects, after a choice that leaves what has accumulated into existing at its turn as it was', () => {
     // Arrange — `first` merges into another stored Tyra, so what has accumulated at `second`’s turn goes to another record
     const otherStored = stored({ ...tyraWire('other'), id: 'p-9' })
-    const firstKey = PlacedResource.recordKeyOf(first)
-    const secondKey = PlacedResource.recordKeyOf(second)
+    const firstKey = RecordKeyed.keyOf(first)
+    const secondKey = RecordKeyed.keyOf(second)
     const plan = ImportPlan.choose(
       fourRecords(),
       [firstKey],
@@ -405,7 +402,7 @@ describe('possibleMergesOf', () => {
     const before = possibleMergesOf(plan)
     const chosen = ImportPlan.choose(
       plan,
-      [PlacedResource.recordKeyOf(unmatchedPrescription)],
+      [RecordKeyed.keyOf(unmatchedPrescription)],
       RecordChoice.DontAdd()
     )
 
@@ -444,17 +441,13 @@ describe('possibleMergesOf', () => {
   it('should give an entry with nothing accumulated into existing equal possible merges after a choice, and the later of two records into one existing record new ones after every choice', () => {
     // Arrange — `first` and `second` both merge into shared Tyra, `first` ahead
     const plan = fourRecords()
-    const firstKey = PlacedResource.recordKeyOf(first)
-    const secondKey = PlacedResource.recordKeyOf(second)
+    const firstKey = RecordKeyed.keyOf(first)
+    const secondKey = RecordKeyed.keyOf(second)
     const before = possibleMergesOf(plan)
 
     // Act
     const afterUnrelated = possibleMergesOf(
-      ImportPlan.choose(
-        plan,
-        [PlacedResource.recordKeyOf(unmatchedPrescription)],
-        RecordChoice.DontAdd()
-      )
+      ImportPlan.choose(plan, [RecordKeyed.keyOf(unmatchedPrescription)], RecordChoice.DontAdd())
     )
     const afterFirstNotAdded = possibleMergesOf(
       ImportPlan.choose(plan, [firstKey], RecordChoice.DontAdd())
@@ -484,7 +477,7 @@ describe('possibleMergesOf', () => {
     // Assert
     expect(
       [first, second].map((copy) =>
-        HashMap.get(possibleMerges, PlacedResource.recordKeyOf(copy)).pipe(
+        HashMap.get(possibleMerges, RecordKeyed.keyOf(copy)).pipe(
           Option.map((merges) => merges.map(({ differences }) => differences))
         )
       )
@@ -523,7 +516,7 @@ const planOfTyraFuzzyMatched = (
     [tyraWithPhone],
     serverHolding([
       [
-        PlacedResource.recordKeyOf(tyraWithPhone),
+        RecordKeyed.keyOf(tyraWithPhone),
         fuzzyMatches(...Arr.map(fuzzyMatched, (resource) => [resource, 'probable'] as const)),
       ],
     ])
@@ -533,7 +526,7 @@ describe('possibleMergesOfRecord', () => {
   it('should give a record that does not need a decision its possible merges too', () => {
     // Arrange
     const plan = planOfTyraFuzzyMatched(storedWithPhone)
-    const key = PlacedResource.recordKeyOf(tyraWithPhone)
+    const key = RecordKeyed.keyOf(tyraWithPhone)
 
     // Act
     const possibleMerges = possibleMergesOfRecord(possibleMergesOf(plan), key)
@@ -553,7 +546,7 @@ describe('possibleMergesOfRecord', () => {
   it('should give no possible merge for a record with no existing record, the same empty list each time', () => {
     // Arrange
     const plan = planOf([tyraWithPhone])
-    const key = PlacedResource.recordKeyOf(tyraWithPhone)
+    const key = RecordKeyed.keyOf(tyraWithPhone)
 
     // Act
     const possibleMerges = possibleMergesOf(plan)
@@ -573,7 +566,7 @@ describe('possibleMergeInto', () => {
   it('should find the possible merge into a server record, and none for a server record that is not one', () => {
     // Arrange
     const possibleMerges = possibleMergesOf(planOfTyraFuzzyMatched(storedWithPhone))
-    const key = PlacedResource.recordKeyOf(tyraWithPhone)
+    const key = RecordKeyed.keyOf(tyraWithPhone)
 
     // Act
     const intoWithPhone = possibleMergeInto(possibleMerges, key, storedWithPhone)
@@ -597,7 +590,7 @@ describe('possibleMergeInto', () => {
       [tyraWithPhone, tyraFromB],
       serverHolding(
         [tyraWithPhone, tyraFromB].map((copy) => [
-          PlacedResource.recordKeyOf(copy),
+          RecordKeyed.keyOf(copy),
           fuzzyMatches([storedBare, 'probable']),
         ])
       )
@@ -607,9 +600,9 @@ describe('possibleMergeInto', () => {
       Option.map(
         possibleMergeInto(
           possibleMergesOf(
-            ImportPlan.choose(plan, [PlacedResource.recordKeyOf(tyraWithPhone)], firstChoice)
+            ImportPlan.choose(plan, [RecordKeyed.keyOf(tyraWithPhone)], firstChoice)
           ),
-          PlacedResource.recordKeyOf(tyraFromB),
+          RecordKeyed.keyOf(tyraFromB),
           storedBare
         ),
         ({ differences }) => differences
@@ -632,7 +625,7 @@ describe('possibleMergeInto', () => {
 describe('possibleMergeIntoPicked, a server record the reviewer chose', () => {
   it('should give the differences from a server record no search found that the reviewer chose', () => {
     // Arrange — two server Tyras found by identifier leave her undecided; the reviewer picks a third
-    const key = PlacedResource.recordKeyOf(tyraWithPhone)
+    const key = RecordKeyed.keyOf(tyraWithPhone)
     const plan = ImportPlan.choose(
       planOf([tyraWithPhone], serverHolding([[key, exactMatches(storedWithPhone, storedBare)]])),
       [key],
@@ -669,7 +662,7 @@ describe('suggestedDifferencesOf', () => {
     ]
     const plan = planOf(
       [tyra, ...prescriptions],
-      serverHolding([[PlacedResource.recordKeyOf(tyra), exactMatches(storedTyra)]])
+      serverHolding([[RecordKeyed.keyOf(tyra), exactMatches(storedTyra)]])
     )
     const possibleMerges = possibleMergesOf(plan)
     const differencesOfCopy = (copy: PlacedResource.Type): readonly Difference.Type[] =>
@@ -677,7 +670,7 @@ describe('suggestedDifferencesOf', () => {
         possibleMerges,
         Option.getOrThrow(
           Arr.findFirst(plan.entries, ({ record }) =>
-            RecordKeyed.sameKey(record, PlacedResource.recordKeyOf(copy))
+            RecordKeyed.sameKey(record, RecordKeyed.keyOf(copy))
           )
         )
       )
@@ -716,19 +709,19 @@ const tyraWithGender = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 
 const planOfTyraWithGender = (): ImportPlan.Type =>
   planOf(
     [tyraWithGender],
-    serverHolding([[PlacedResource.recordKeyOf(tyraWithGender), exactMatches(storedTyraWithPhone)]])
+    serverHolding([[RecordKeyed.keyOf(tyraWithGender), exactMatches(storedTyraWithPhone)]])
   )
 
 /** The entry of `copy`'s record in `plan`. */
 const entryOf = (plan: ImportPlan.Type, copy: PlacedResource.Type): PlanEntry.Type =>
-  Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(copy)))
+  Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(copy)))
 
 describe('resourceEditStartsFrom', () => {
   it('should start an edit of a merge from what the merge writes: the existing record with the fields taken, under its id', () => {
     // Arrange
     const plan = ImportPlan.choose(
       planOfTyraWithGender(),
-      [PlacedResource.recordKeyOf(tyraWithGender)],
+      [RecordKeyed.keyOf(tyraWithGender)],
       RecordChoice.MergeIntoExistingRecord({
         existing: storedTyraWithPhone,
         fieldsTaken: HashSet.make('gender'),
@@ -754,7 +747,7 @@ describe('resourceEditStartsFrom', () => {
     // Arrange
     const plan = ImportPlan.choose(
       twoRecordsIntoOne(),
-      [PlacedResource.recordKeyOf(first)],
+      [RecordKeyed.keyOf(first)],
       RecordChoice.MergeIntoExistingRecord({
         existing: sharedStored,
         fieldsTaken: HashSet.make('gender'),
@@ -776,7 +769,7 @@ describe('resourceEditStartsFrom', () => {
     const start = resourceEditStartsFrom(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
 
     // Assert
-    expect(start).toEqual(IncomingRecord.resourceOf(entryOf(plan, tyraWithGender).record))
+    expect(start).toEqual(IncomingResource.resourceOf(entryOf(plan, tyraWithGender).record))
   })
 
   it('should start an edit of an edited record from its edit', () => {
@@ -784,7 +777,7 @@ describe('resourceEditStartsFrom', () => {
     const edit = stored({ ...tyraWire('tyra', { gender: 'other' }), id: 'p-1' })
     const plan = ImportPlan.setEdit(
       planOfTyraWithGender(),
-      PlacedResource.recordKeyOf(tyraWithGender),
+      RecordKeyed.keyOf(tyraWithGender),
       Option.some(edit)
     )
 
@@ -809,7 +802,7 @@ describe('resourceEditStartsFrom', () => {
     const start = resourceEditStartsFrom(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
     const edited = ImportPlan.setEdit(
       plan,
-      PlacedResource.recordKeyOf(tyraWithGender),
+      RecordKeyed.keyOf(tyraWithGender),
       Option.some(stored(editWire))
     )
 
