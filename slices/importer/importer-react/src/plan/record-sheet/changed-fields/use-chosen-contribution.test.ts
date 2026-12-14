@@ -1,3 +1,4 @@
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   RecordWithCandidates,
@@ -48,7 +49,7 @@ const reviewOfTyra = (choice: RecordChoice.Type): Review =>
       PlanEntry.make(
         RecordWithCandidates.make(countingMinter(), {
           record: tyra,
-          candidates: [{ resource: storedTyra, grade: 'certain', by: 'identifier' }],
+          searchResult: ResourceMatch.ExactMatches({ resources: [storedTyra] }),
           serverRecordUnderDerivedId: Option.none(),
         }),
         Suggestion.make(Option.some(choice), Suggestion.OneIdentifierMatch())

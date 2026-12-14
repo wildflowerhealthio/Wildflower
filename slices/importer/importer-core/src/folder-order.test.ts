@@ -532,7 +532,7 @@ describe('violationsOf', () => {
     {
       name: 'finding records’ candidates, from planning a batch',
       file: 'planning/plan-batch/plan-import.ts',
-      source: "import type { FindCandidates } from './find-candidates/find-candidates.ts'\n",
+      source: "import type * as FindCandidates from './find-candidates/find-candidates.ts'\n",
     },
     {
       name: "each of a folder's sub-folders, from its own file",
