@@ -19,7 +19,11 @@ import {
   storedOf,
   tyraWire,
 } from '../plan.test-helpers.ts'
-import { NOT_RECOGNISED_LINE, UNREADABLE_LINE } from '../wording/plan-text.ts'
+import {
+  NOT_RECOGNISED_LINE,
+  skippedAsSameFileLine,
+  UNREADABLE_LINE,
+} from '../wording/plan-text.ts'
 import * as SummaryFiles from './summary-files.ts'
 
 /**
@@ -65,7 +69,7 @@ const unreadableStudy = FileSet.unreadable({
 })
 
 describe('SummaryFiles', () => {
-  it('lists the file set, then the files nothing was read from, each file of a file set that could not be read among them, each keyed by its format and pick, and counts every picked file', () => {
+  it('lists the file set, then the files nothing was read from, each file of a file set that could not be read among them, then the files skipped as the same file as an earlier one, each keyed by its format and pick, and counts every picked file', () => {
     const tyra = needingDecision(incomingRecordOf(tyraWire(), 'Tyra'), [
       probableMatch(storedOf({ ...tyraWire(), id: 's-1' })),
     ])
@@ -75,6 +79,7 @@ describe('SummaryFiles', () => {
       fileSets: [...review.fileSets, unreadableStudy],
       unreadableFiles: [unreadableHar(pickedFile('broken.har'))],
       unrecognizedFiles: [pickedFile('notes.txt')],
+      duplicateFiles: [{ pickedFile: pickedFile('a (1).har'), sameFileAs: pickedFile('a.har') }],
     }
 
     const fileLines = SummaryFiles.fileLinesFromBatch(review.totals, batch)
@@ -83,7 +88,7 @@ describe('SummaryFiles', () => {
       pickedFileCount: SummaryFiles.pickedFileCountOf(review.totals, batch),
       fileLines,
     }).toEqual({
-      pickedFileCount: 5,
+      pickedFileCount: 6,
       fileLines: [
         { key: fileLines[0]?.key, title: 'a.har', failed: false, line: fileLines[0]?.line },
         { key: 'har/0:broken.har', title: 'broken.har', failed: true, line: UNREADABLE_LINE },
@@ -94,6 +99,12 @@ describe('SummaryFiles', () => {
           title: 'notes.txt',
           failed: true,
           line: NOT_RECOGNISED_LINE,
+        },
+        {
+          key: 'duplicate/0:a (1).har',
+          title: 'a (1).har',
+          failed: false,
+          line: skippedAsSameFileLine('a.har'),
         },
       ],
     })
