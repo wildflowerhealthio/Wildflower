@@ -226,6 +226,30 @@ const storedSourceFile = async (
   return { id: resource.id, fileName, wire }
 }
 
+/**
+ * The source file of {@link storedSourceFile}, as a server holds it whose
+ * attachment carries no `hash`: one Choose files cannot tell from another
+ * file before its bytes are read.
+ */
+const storedSourceFileWithNoHash = async (
+  format: PickedFile.FormatValue,
+  fileName: string,
+  text: string
+): Promise<StoredSourceFile> => {
+  const stored = await storedSourceFile(format, fileName, text)
+  const resource = Schema.decodeUnknownSync(DocumentReference.Schema)(stored.wire)
+  const wire = await Effect.runPromise(
+    Schema.encode(DocumentReference.Schema)({
+      ...resource,
+      content: resource.content.map((content) => ({
+        ...content,
+        attachment: { ...content.attachment, hash: null },
+      })),
+    })
+  )
+  return { ...stored, wire }
+}
+
 export {
   dicomFile,
   dicomPick,
@@ -234,6 +258,7 @@ export {
   SERVER_A,
   SERVER_B,
   storedSourceFile,
+  storedSourceFileWithNoHash,
   tyraBanksHar,
 }
 export type { CapturedServer, DicomTagMap, StoredSourceFile }

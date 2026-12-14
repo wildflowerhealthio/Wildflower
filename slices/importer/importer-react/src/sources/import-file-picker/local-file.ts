@@ -1,4 +1,4 @@
-import { FormatDetector } from '@wildflowerhealthio/importer-fundamentals'
+import { FormatDetector, sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect } from 'effect'
 
 import { formatRegistry } from '../../registry.ts'
@@ -6,9 +6,10 @@ import { formatRegistry } from '../../registry.ts'
 import * as StagedBatch from '../staged-batch.ts'
 
 /**
- * Reading a file the reviewer dropped or chose and identifying it against
- * the registered formats' `detect`, so it is staged as recognised, with its
- * bytes, or as not recognised, by name alone.
+ * Reading a file the reviewer dropped or chose, hashing its bytes, and
+ * identifying it against the registered formats' `detect`, so it is staged
+ * as recognised, with its bytes, or as not recognised, by name alone, and
+ * known by its content when it is staged again.
  *
  * @remarks
  * The check is syntactic: each registered format's cheap `detect` (extension
@@ -46,30 +47,34 @@ interface ReadableFile {
 }
 
 /**
- * Reads a local file's bytes and identifies it against the registered
- * formats' `detect`.
+ * Reads a local file's bytes, hashes them, and identifies the file against
+ * the registered formats' `detect`.
  *
  * @param file - The dropped or chosen file
  * @returns A lazy `Effect` that yields the file identified: `Recognised` by
  *   the claiming detector's format, with its name and bytes, or
- *   `Unrecognised`, its name alone
+ *   `Unrecognised`, its name alone; either with the hash of its bytes
  *
  * @remarks
  * The bytes are wrapped as `new Uint8Array(buffer)` so downstream consumers
  * hold a concrete view rather than a `SharedArrayBuffer`-compatible one.
+ *
+ * The hash is `sha256Base64`'s, the digest a source file's `Attachment.hash`
+ * carries. A runtime that cannot digest is a defect: it could mint no source
+ * file either.
  */
 const identifyLocalFile = (file: ReadableFile): Effect.Effect<StagedBatch.LocalFile> =>
-  Effect.promise(() => file.arrayBuffer()).pipe(
-    Effect.map((buffer): StagedBatch.LocalFile => {
-      const bytes = new Uint8Array(buffer)
-      const claim = FormatDetector.claiming(registeredFormats, { fileName: file.name, bytes })
-      return claim === undefined
-        ? StagedBatch.LocalFile.Unrecognised({ fileName: file.name })
-        : StagedBatch.LocalFile.Recognised({
-            file: { fileName: file.name, bytes },
-            format: claim.format,
-          })
-    })
-  )
+  Effect.gen(function* () {
+    const bytes = new Uint8Array(yield* Effect.promise(() => file.arrayBuffer()))
+    const contentHash = yield* Effect.orDie(sha256Base64(bytes))
+    const claim = FormatDetector.claiming(registeredFormats, { fileName: file.name, bytes })
+    return claim === undefined
+      ? StagedBatch.LocalFile.Unrecognised({ fileName: file.name, contentHash })
+      : StagedBatch.LocalFile.Recognised({
+          file: { fileName: file.name, bytes },
+          format: claim.format,
+          contentHash,
+        })
+  })
 
 export { identifyLocalFile, type ReadableFile }
