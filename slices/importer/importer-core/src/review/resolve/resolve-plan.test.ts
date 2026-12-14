@@ -660,7 +660,9 @@ describe('resolvePlan, what each choice writes', () => {
     // Assert
     expect(written).toMatchObject(
       Option.some({
-        derivedFrom: [{ reference: undefined, type: 'DocumentReference', display: report.title }],
+        derivedFrom: [
+          { reference: undefined, type: 'DocumentReference', display: report.designation },
+        ],
       })
     )
   })

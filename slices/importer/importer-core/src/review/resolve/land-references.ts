@@ -12,7 +12,7 @@ import { Array as Arr, type DateTime, HashMap, Match, Option } from 'effect'
 import {
   type ExternalReferenceExactMatches,
   type ImportPlan,
-  IncomingRecord,
+  RecordDesignation,
   type PlanEntry,
   RecordDecision,
   type RecordKey,
@@ -29,7 +29,7 @@ import * as ReferenceTable from './reference-table.ts'
  */
 const personNameOf = (
   now: DateTime.DateTime,
-  record: IncomingRecord.Type
+  record: IncomingResource.Type
 ): Option.Option<string> => {
   const resource = IncomingResource.resourceOf(record)
   return resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
@@ -38,27 +38,30 @@ const personNameOf = (
 }
 
 /**
- * The record's title (`IncomingRecord.titleOf`) when it has no key
- * identifier; `None` when it has one, since the title of a record keyed by
- * identifier is the literal it would be written under, and a record not
- * added is never written there.
+ * The record's designation (`RecordDesignation.designationOf`) when it has
+ * no key identifier; `None` when it has one, since the designation of a
+ * record keyed by identifier is the literal it would be written under, and a
+ * record not added is never written there.
  */
-const keylessTitleOf = (record: IncomingRecord.Type): Option.Option<string> =>
-  Option.liftPredicate(IncomingRecord.titleOf(record), () =>
+const designationIfKeyless = (
+  record: IncomingResource.Type & RecordDesignation.Type
+): Option.Option<string> =>
+  Option.liftPredicate(RecordDesignation.designationOf(record), () =>
     Option.isNone(IncomingResource.keyIdentifierOf(record))
   )
 
 /**
  * What a stub to `record` shows when the reference has no `display` of its
  * own: a person's name ({@link personNameOf}), else, for a record with no
- * key identifier, its title ({@link keylessTitleOf}), so a stub that has no
+ * key identifier, its designation ({@link designationIfKeyless}), so a stub that has no
  * identifier to name the record by still shows what it was; `None`
  * otherwise.
  */
 const stubDisplayOf = (
   now: DateTime.DateTime,
-  record: IncomingRecord.Type
-): Option.Option<string> => Option.orElse(personNameOf(now, record), () => keylessTitleOf(record))
+  record: IncomingResource.Type & RecordDesignation.Type
+): Option.Option<string> =>
+  Option.orElse(personNameOf(now, record), () => designationIfKeyless(record))
 
 /**
  * Where a reference to `entry`'s record lands, by the entry's effective
@@ -80,7 +83,7 @@ const targetOf = (
             ReferenceTable.Stub({
               resourceType: IncomingResource.resourceTypeOf(entry),
               keyIdentifier: IncomingResource.keyIdentifierOf(entry),
-              display: stubDisplayOf(now, entry.record),
+              display: stubDisplayOf(now, entry),
             })
           )
         ),

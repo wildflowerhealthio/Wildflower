@@ -13,8 +13,8 @@ import {
   type BatchAsRead,
   copiesOf,
   ImportPlan,
-  IncomingRecord,
   type PlacedResource,
+  RecordDesignation,
   type RecordKey,
 } from '../domain/index.ts'
 import {
@@ -71,9 +71,9 @@ const undecidedRecordsOf = (
   keys: readonly RecordKey.Type[]
 ): readonly UndecidedRecord[] =>
   Arr.filterMap(keys, (key) =>
-    Option.map(ImportPlan.get(plan, key), ({ record }) => ({
+    Option.map(ImportPlan.get(plan, key), (entry) => ({
       key,
-      title: IncomingRecord.titleOf(record),
+      title: RecordDesignation.designationOf(entry),
     }))
   )
 
