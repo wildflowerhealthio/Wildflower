@@ -1,11 +1,11 @@
 // oxlint-disable import/max-dependencies -- the card shows a record's choice over the plan's values and the review's possible merges, each importer-core sub-path its own module, and each of its options is its own part
 import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  IncomingRecord,
   PlanEntry,
   RecordChoice,
   type RecordKey,
   RecordKeyed,
+  IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type RecordReview } from '@wildflowerhealthio/importer-core/review'
 import { cn, propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
@@ -91,7 +91,7 @@ const UnmemoisedManualInspectionRecordCard = ({
   const choice = PlanEntry.effectiveChoice(entry)
   const isOpen = Option.isNone(choice)
   const title = RowText.rowTitleOf(now, entry)
-  const resourceType = IncomingRecord.resourceTypeOf(record)
+  const resourceType = IncomingResource.resourceTypeOf(record)
   const fields = MergeDifferences.differingFieldsOf(possibleMerges).filter(
     (field) => field !== 'name'
   )

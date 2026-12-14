@@ -4,7 +4,13 @@ import { Array as Arr, HashSet, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, PlacedResource, PlanEntry, RecordChoice } from '../../domain/index.ts'
+import {
+  ImportPlan,
+  type PlacedResource,
+  PlanEntry,
+  RecordChoice,
+  RecordKeyed,
+} from '../../domain/index.ts'
 import {
   copyOf,
   detached,
@@ -39,7 +45,7 @@ import { resolvePlanThrough } from './resolve-plan.ts'
  * out.
  */
 
-const keyOf = PlacedResource.recordKeyOf
+const keyOf = RecordKeyed.keyOf
 
 /** What a resolution says, as JSON: each record's label, id, resolved references and write. */
 const jsonOf = (resolution: PlanResolution.Type): string =>

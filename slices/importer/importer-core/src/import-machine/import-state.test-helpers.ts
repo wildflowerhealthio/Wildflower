@@ -4,10 +4,11 @@ import { Option } from 'effect'
 import {
   FileSet,
   ImportPlan,
+  type PlacedResource,
   type PlannedBatch,
   RecordChoice,
-  PlacedResource,
   type RecordKey,
+  RecordKeyed,
   RequestedSettings,
 } from '../domain/index.ts'
 import type { FormatKind, FormatSettings } from '../formats/index.ts'
@@ -47,7 +48,11 @@ const PICKS: readonly PickedFile.NamedBytes[] = [
 ]
 
 /** Tyra's Patient from `b.pdf`, which states her gender, as the sample plan's second copy of her. */
-const tyraB = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'b.pdf')
+const tyraB: PlacedResource.Type = copyOf(
+  detached(tyraWire('tyra', { gender: 'female' })),
+  'tyra',
+  'b.pdf'
+)
 
 /** The Planning machine's `event`, as the import's. */
 const planningEvent = (event: PlanningMachine.Event): Event => Event.PlanningMachine({ event })
@@ -220,7 +225,7 @@ const settingsStatusIn = (state: State): Option.Option<SettingsStatus> => {
 }
 
 /** The key of `copy`'s record. */
-const keyOf = PlacedResource.recordKeyOf
+const keyOf = RecordKeyed.keyOf
 
 /** A choice not to add the prescription. */
 const DONT_ADD_PRESCRIPTION = reviewEvent(

@@ -12,6 +12,7 @@ import {
   RecordKeyed,
   RecordWithCandidates,
   Suggestion,
+  IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PlanResolution,
@@ -57,7 +58,7 @@ const referrerOf = (
 ): Referrer => ({
   record: {
     key: keyOf(review, titled),
-    resourceType: resolvedOf(review, titled).entry.record.resource.resourceType,
+    resourceType: IncomingResource.resourceTypeOf(resolvedOf(review, titled)),
     title: titled,
     label: 'Create',
   },

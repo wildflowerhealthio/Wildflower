@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   ImportPlan,
   IncomingRecord,
-  PlacedResource,
+  type PlacedResource,
   PlanEntry,
   RecordChoice,
   RecordKeyed,
@@ -108,9 +108,9 @@ const COPIES_AND_READ_AGAIN: readonly (readonly [PlacedResource.Type, PlacedReso
 /** What the server holds of the batch: each Tyra by identifier as the shared Tyra, Dr. Brown by name. */
 const SERVER = serverHolding([
   ...[placeholderTyra, first, second].map(
-    (copy) => [PlacedResource.recordKeyOf(copy), exactMatches(sharedTyra)] as const
+    (copy) => [RecordKeyed.keyOf(copy), exactMatches(sharedTyra)] as const
   ),
-  [PlacedResource.recordKeyOf(drBrown), fuzzyMatches([storedBrown, 'probable'])],
+  [RecordKeyed.keyOf(drBrown), fuzzyMatches([storedBrown, 'probable'])],
 ])
 
 /** The plan of `copies` as `planImport` suggests it against {@link SERVER}. */
@@ -132,7 +132,7 @@ const reviewerChoicesOf = (plan: ImportPlan.Type): readonly (readonly [string, s
 
 /** The entry of `copy`'s record in `plan`. */
 const entryOfCopy = (plan: ImportPlan.Type, copy: PlacedResource.Type): PlanEntry.Type =>
-  Option.getOrThrow(ImportPlan.get(plan, PlacedResource.recordKeyOf(copy)))
+  Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(copy)))
 
 /** The fields `entry`, an entry of `plan`, differs from `existing` on there. */
 const differingFieldsOf = (
@@ -261,10 +261,10 @@ describe('keepChoices', () => {
     const from = ImportPlan.choose(
       ImportPlan.choose(
         planOfCopies([first, prescription]),
-        [PlacedResource.recordKeyOf(prescription)],
+        [RecordKeyed.keyOf(prescription)],
         RecordChoice.DontAdd()
       ),
-      [PlacedResource.recordKeyOf(first)],
+      [RecordKeyed.keyOf(first)],
       RecordChoice.MergeIntoExistingRecord({
         existing: sharedTyra,
         fieldsTaken: HashSet.make('gender'),
@@ -288,7 +288,7 @@ describe('keepChoices', () => {
     // Arrange
     const from = ImportPlan.choose(
       planOfCopies([first]),
-      [PlacedResource.recordKeyOf(first)],
+      [RecordKeyed.keyOf(first)],
       RecordChoice.MergeIntoExistingRecord({
         existing: sharedTyra,
         fieldsTaken: HashSet.make('gender'),
@@ -315,7 +315,7 @@ describe('keepChoices', () => {
     // Arrange
     const from = ImportPlan.choose(
       planOfCopies([first, prescription]),
-      [PlacedResource.recordKeyOf(prescription)],
+      [RecordKeyed.keyOf(prescription)],
       RecordChoice.DontAdd()
     )
 
@@ -331,7 +331,7 @@ describe('keepChoices', () => {
         ['a.har/tyra', null],
         ['b.pdf/tyra', null],
       ],
-      keysNoLongerInPlan: [PlacedResource.recordKeyOf(prescription)],
+      keysNoLongerInPlan: [RecordKeyed.keyOf(prescription)],
     })
   })
 
@@ -347,10 +347,10 @@ describe('keepChoices', () => {
     const from = ImportPlan.setEdit(
       ImportPlan.setEdit(
         planOfCopies([first, prescription]),
-        PlacedResource.recordKeyOf(prescription),
+        RecordKeyed.keyOf(prescription),
         prescriptionEdited
       ),
-      PlacedResource.recordKeyOf(first),
+      RecordKeyed.keyOf(first),
       tyraEdited
     )
 
@@ -366,10 +366,7 @@ describe('keepChoices', () => {
       keysOfEditsNotKept,
     }).toEqual({
       edits: [Option.none(), Option.none()],
-      keysOfEditsNotKept: [
-        PlacedResource.recordKeyOf(first),
-        PlacedResource.recordKeyOf(prescription),
-      ],
+      keysOfEditsNotKept: [RecordKeyed.keyOf(first), RecordKeyed.keyOf(prescription)],
     })
   })
 
@@ -382,7 +379,7 @@ describe('keepChoices', () => {
     )
     const from = ImportPlan.choose(
       planOfCopies([first, prescription]),
-      [PlacedResource.recordKeyOf(first), PlacedResource.recordKeyOf(prescription)],
+      [RecordKeyed.keyOf(first), RecordKeyed.keyOf(prescription)],
       RecordChoice.DontAdd()
     )
 
@@ -398,7 +395,7 @@ describe('keepChoices', () => {
         ['a.har/tyra', null],
         ['a.har/rx-1', 'DontAdd'],
       ],
-      keysNoLongerInPlan: [PlacedResource.recordKeyOf(first)],
+      keysNoLongerInPlan: [RecordKeyed.keyOf(first)],
     })
   })
 
@@ -407,7 +404,7 @@ describe('keepChoices', () => {
     const tyraUnderOtherKey = copyOf(detached(tyraWire('tyra-under-another-card')), 'tyra', 'a.har')
     const from = ImportPlan.choose(
       planOfCopies([first, prescription]),
-      [PlacedResource.recordKeyOf(prescription)],
+      [RecordKeyed.keyOf(prescription)],
       RecordChoice.DontAdd()
     )
     const onto = planOfCopies([tyraUnderOtherKey, prescription])
@@ -429,7 +426,7 @@ describe('keepChoices', () => {
     const sharedTyraNow = stored({ ...sharedTyraWire, gender: 'female' })
     const from = ImportPlan.choose(
       planOfCopies([first]),
-      [PlacedResource.recordKeyOf(first)],
+      [RecordKeyed.keyOf(first)],
       RecordChoice.MergeIntoExistingRecord({
         existing: sharedTyra,
         fieldsTaken: HashSet.make('gender'),
@@ -437,7 +434,7 @@ describe('keepChoices', () => {
     )
     const onto = planOf(
       [first],
-      serverHolding([[PlacedResource.recordKeyOf(first), exactMatches(sharedTyraNow)]])
+      serverHolding([[RecordKeyed.keyOf(first), exactMatches(sharedTyraNow)]])
     )
 
     // Act
@@ -458,7 +455,7 @@ describe('keepChoices', () => {
     const pickedByHand = stored({ ...tyraWire('tyra'), id: 'p-9' })
     const from = ImportPlan.choose(
       planOfCopies([first]),
-      [PlacedResource.recordKeyOf(first)],
+      [RecordKeyed.keyOf(first)],
       RecordChoice.MergeIntoExistingRecord({
         existing: pickedByHand,
         fieldsTaken: HashSet.make('gender'),
@@ -500,7 +497,7 @@ describe('keepChoices', () => {
         }),
       ] as const,
     ].reduce(
-      (plan, [copy, choice]) => ImportPlan.choose(plan, [PlacedResource.recordKeyOf(copy)], choice),
+      (plan, [copy, choice]) => ImportPlan.choose(plan, [RecordKeyed.keyOf(copy)], choice),
       planOfCopies(copies)
     )
 
@@ -518,7 +515,7 @@ describe('keepChoices', () => {
 describe('keepChoices, the plan read again', () => {
   it('should keep the ids if saved as new and the differences memo of the plan read again', () => {
     // Arrange
-    const firstKey = PlacedResource.recordKeyOf(first)
+    const firstKey = RecordKeyed.keyOf(first)
     const from = ImportPlan.choose(
       planOfCopies([first]),
       [firstKey],

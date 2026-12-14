@@ -13,7 +13,6 @@ import {
   tyraA,
 } from '../../testing/import-plan.test-helpers.ts'
 import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
-import * as PlacedResource from '../records/placed-resource.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import * as ImportPlan from './import-plan.ts'
@@ -25,8 +24,8 @@ import * as RecordChoice from './record-choice.ts'
  * reviewer's choice, a reset back to the suggestion, and an edit.
  */
 
-const prescriptionKey = PlacedResource.recordKeyOf(prescription)
-const drBrownKey = PlacedResource.recordKeyOf(drBrown)
+const prescriptionKey = RecordKeyed.keyOf(prescription)
+const drBrownKey = RecordKeyed.keyOf(drBrown)
 
 /** The entry of the record under `key`, which the test's plan holds. */
 const entryUnder = (plan: ImportPlan.Type, key: RecordKey.Type): PlanEntry.Type =>
@@ -42,7 +41,7 @@ describe('ImportPlan.get', () => {
     const plan = samplePlan()
 
     // Act
-    const found = ImportPlan.get(plan, PlacedResource.recordKeyOf(tyraA))
+    const found = ImportPlan.get(plan, RecordKeyed.keyOf(tyraA))
     const missing = ImportPlan.get(plan, keyByImporterAssignedKey('nowhere'))
 
     // Assert
@@ -59,7 +58,7 @@ describe('ImportPlan.has', () => {
     const plan = samplePlan()
 
     // Act
-    const held = ImportPlan.has(plan, PlacedResource.recordKeyOf(tyraA))
+    const held = ImportPlan.has(plan, RecordKeyed.keyOf(tyraA))
     const notHeld = ImportPlan.has(plan, keyByImporterAssignedKey('nowhere'))
 
     // Assert
@@ -179,7 +178,7 @@ describe('ImportPlan, its differences memo', () => {
   it('should share one differences memo between a plan and every copy its transitions make', () => {
     // Arrange
     const plan = samplePlan()
-    const tyraKey = PlacedResource.recordKeyOf(tyraA)
+    const tyraKey = RecordKeyed.keyOf(tyraA)
 
     // Act
     const copies = [

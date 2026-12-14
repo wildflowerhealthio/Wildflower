@@ -9,6 +9,7 @@ import {
   RecordChoice,
   PlacedResource,
   type RecordKey,
+  RecordKeyed,
 } from '../../domain/index.ts'
 import { RecordsWithCandidates } from '../../planning/index.ts'
 import {
@@ -43,7 +44,7 @@ type Ids = readonly (readonly [PlacedResource.Type, string])[]
 
 /** The ids `ids` gives each copy's record, by key. */
 const idsOf = (ids: Ids): HashMap.HashMap<RecordKey.Type, string> =>
-  HashMap.fromIterable(ids.map(([copy, id]) => [PlacedResource.recordKeyOf(copy), id] as const))
+  HashMap.fromIterable(ids.map(([copy, id]) => [RecordKeyed.keyOf(copy), id] as const))
 
 /** `resource` resolved by the reference table `plan` lands, its records under `ids`. */
 const resolvedBy = <TResource extends DetachedResource.Type>(
@@ -188,7 +189,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
       [],
       serverHolding([
         [
-          PlacedResource.recordKeyOf(drBrown),
+          RecordKeyed.keyOf(drBrown),
           fuzzyMatches([storedBrown, 'probable'], [{ ...storedBrown, id: 'pr-2' }, 'probable']),
         ],
       ])
@@ -413,7 +414,7 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
     })
     const twoLookAlikes = serverHolding([
       [
-        PlacedResource.recordKeyOf(pickedAgain),
+        RecordKeyed.keyOf(pickedAgain),
         fuzzyMatches(
           [stored({ ...sourceFile.resource, id: 'f-1' }), 'probable'],
           [stored({ ...sourceFile.resource, id: 'f-2' }), 'probable']

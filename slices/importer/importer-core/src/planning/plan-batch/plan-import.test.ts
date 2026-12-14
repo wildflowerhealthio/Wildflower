@@ -16,6 +16,7 @@ import {
   RecordChoice,
   RecordKeyed,
   RecordReferences,
+  IncomingResource,
 } from '../../domain/index.ts'
 import { importCopiesWithSuggestions } from '../../import-with-suggestions/index.ts'
 import { possibleMergeIntoPicked } from '../../review/index.ts'
@@ -238,7 +239,7 @@ describe('planImport', () => {
     // Assert
     expect(
       result.entries.map(({ record }) => ({
-        resourceType: record.resource.resourceType,
+        resourceType: IncomingResource.resourceTypeOf(record),
         copies: record.importerAssignedKeys,
       }))
     ).toEqual([

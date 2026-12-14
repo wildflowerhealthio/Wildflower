@@ -6,9 +6,9 @@
  */
 import {
   type BatchAsRead,
-  IncomingRecord,
   PlanEntry,
   RecordKeyed,
+  IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PlanResolution,
@@ -79,7 +79,7 @@ const isEdited = (row: Pick<Row, 'entry'>): boolean => Option.isSome(row.entry.e
 
 /** The resource type of the record a row shows. */
 const resourceTypeOf = (row: Pick<Row, 'entry'>): string =>
-  IncomingRecord.resourceTypeOf(row.entry.record)
+  IncomingResource.resourceTypeOf(row.entry)
 
 /** The types of the people, in the order the people's section lists them. */
 const PEOPLE_TYPES: readonly string[] = ['Patient', 'Practitioner']

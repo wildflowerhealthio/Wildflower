@@ -1,7 +1,13 @@
 import { Equal } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { Difference, ImportPlan, PlacedResource, RecordChoice } from '../domain/index.ts'
+import {
+  Difference,
+  ImportPlan,
+  type PlacedResource,
+  RecordChoice,
+  RecordKeyed,
+} from '../domain/index.ts'
 import {
   exactMatches,
   copyOf,
@@ -43,7 +49,7 @@ const reviewAsRead = (): Review =>
     plannedBatchOf(
       planOf(
         [tyra, ...prescriptions],
-        serverHolding([[PlacedResource.recordKeyOf(tyra), exactMatches(storedTyra)]])
+        serverHolding([[RecordKeyed.keyOf(tyra), exactMatches(storedTyra)]])
       )
     )
   )
@@ -54,7 +60,7 @@ const recordReviewOfCopy = (review: Review, copy: PlacedResource.Type): RecordRe
 
 /** `review` with the record of `copy` given `choice`, resolved through its memo. */
 const withChoice = (review: Review, copy: PlacedResource.Type, choice: RecordChoice.Type): Review =>
-  reviewWithPlan(review, ImportPlan.choose(review.plan, [PlacedResource.recordKeyOf(copy)], choice))
+  reviewWithPlan(review, ImportPlan.choose(review.plan, [RecordKeyed.keyOf(copy)], choice))
 
 describe('recordReviewOf', () => {
   it('should give a record’s entry, label, referrers, possible merges and the differences of its suggested merge', () => {
