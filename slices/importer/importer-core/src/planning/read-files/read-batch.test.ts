@@ -18,6 +18,7 @@ import {
   Effect,
   Layer,
   Option,
+  Order,
   ParseResult,
   Predicate,
   Schema,
@@ -27,7 +28,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { type BatchAsRead, FileSet, type PlacedResource } from '../../domain/index.ts'
 import { type FormatKind, formatKinds, formatRegistry } from '../../formats/index.ts'
-import { claimPicks, type ReadRegistry } from './claim-picks.ts'
+import { type ClaimedPicks, claimPicks, type ReadRegistry } from './claim-picks.ts'
 import { readFileSetAgain, readPickedFiles } from './read-picked-files.ts'
 
 /**
@@ -47,9 +48,24 @@ const pickArbitrary: fc.Arbitrary<PickedFile.NamedBytes> = fc
   )
   .map(([prefix, stem, bytes]) => ({ fileName: `${prefix}-${stem}`, bytes }))
 
-/** A batch of picks with unique file names, so a test can name one by its name alone. */
+/** Whether two picks hold the same bytes, so are the same file. */
+const sameBytes = (one: PickedFile.NamedBytes, other: PickedFile.NamedBytes): boolean =>
+  one.bytes.length === other.bytes.length &&
+  one.bytes.every((byte, index) => byte === other.bytes[index])
+
+/**
+ * A batch of picks with unique file names and unique bytes: a test can name
+ * one by its name alone, and no pick is the same file as another.
+ */
 const batchArbitrary = (maxLength: number): fc.Arbitrary<PickedFile.NamedBytes[]> =>
-  fc.uniqueArray(pickArbitrary, { maxLength, selector: (pick) => pick.fileName })
+  fc.uniqueArray(pickArbitrary, {
+    maxLength,
+    comparator: (one, other) => one.fileName === other.fileName || sameBytes(one, other),
+  })
+
+/** `picks` split by the fake registry: claimed, unrecognized, and duplicates. */
+const claim = (picks: readonly PickedFile.NamedBytes[]): Promise<ClaimedPicks> =>
+  Effect.runPromise(claimPicks(fakeRegistry, picks))
 
 /** The picks with the ids `claimPicks` stamps them with — its own derivation, restated. */
 const withIds = (picks: readonly PickedFile.NamedBytes[]): readonly PickedFile.Type[] =>
@@ -146,13 +162,14 @@ const fakeRegistry: ReadRegistry<never> = {
 }
 
 describe('claimPicks', () => {
-  it('property: every pick is claimed by exactly one format (or unrecognized), pick order kept within each', () => {
-    fc.assert(
-      fc.property(fc.array(pickArbitrary), (picks) => {
+  it('property: every pick is claimed by exactly one format (or unrecognized), pick order kept within each', async () => {
+    await fc.assert(
+      fc.asyncProperty(batchArbitrary(12), async (picks) => {
         const stamped = withIds(picks)
-        const { claimed, unrecognized } = claimPicks(fakeRegistry, picks)
+        const { claimed, unrecognized, duplicates } = await claim(picks)
         const reclaimed = Object.values(claimed).flat().concat(unrecognized)
         expect(reclaimed.length).toBe(picks.length)
+        expect(duplicates).toEqual([])
         for (const [kind, files] of Object.entries(claimed)) {
           expect(files).toEqual(stamped.filter((pick) => kindOf(pick.fileName) === kind))
         }
@@ -162,11 +179,15 @@ describe('claimPicks', () => {
     )
   })
 
-  it('property: the id it stamps is the slot in the whole batch, whatever format claimed it', () => {
-    fc.assert(
-      fc.property(fc.array(pickArbitrary, { maxLength: 8 }), (picks) => {
-        const { claimed, unrecognized } = claimPicks(fakeRegistry, picks)
-        const everyPick = Object.values(claimed).flat().concat(unrecognized)
+  it('property: the id it stamps is the slot in the whole batch, whatever format claimed it or whether it is a duplicate', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(pickArbitrary, { maxLength: 8 }), async (picks) => {
+        const { claimed, unrecognized, duplicates } = await claim(picks)
+        const everyPick = [
+          ...Object.values(claimed).flat(),
+          ...unrecognized,
+          ...duplicates.map(({ pickedFile }) => pickedFile),
+        ]
         const ids = new Map(everyPick.map((pick) => [pick.id, pick]))
         expect(ids.size).toBe(picks.length)
         for (const [index, pick] of picks.entries()) {
@@ -175,6 +196,59 @@ describe('claimPicks', () => {
       }),
       { numRuns: numRunsFor({ base: 60 }) }
     )
+  })
+
+  it('property: a pick with the bytes of an earlier pick is handed to no format, and names the first pick of those bytes', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(pickArbitrary, { maxLength: 10 }), async (picks) => {
+        const stamped = withIds(picks)
+        const firstOfEachContent = Arr.dedupeWith(stamped, sameBytes)
+        const { claimed, unrecognized, duplicates } = await claim(picks)
+        const read = [...Object.values(claimed).flat(), ...unrecognized]
+        expect(
+          Arr.sort(
+            read.map(({ id }) => id),
+            Order.string
+          )
+        ).toEqual(
+          Arr.sort(
+            firstOfEachContent.map(({ id }) => id),
+            Order.string
+          )
+        )
+        expect(duplicates).toEqual(
+          stamped
+            .filter((pick) => !firstOfEachContent.includes(pick))
+            .map((pick) => ({
+              pickedFile: pick,
+              sameFileAs: firstOfEachContent.find((first) => sameBytes(first, pick)),
+            }))
+        )
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
+  it('should read the first of two picks of one file under two names, and set the second aside', async () => {
+    // Arrange
+    const bytes = new TextEncoder().encode('{"log":{}}')
+
+    // Act
+    const { claimed, duplicates } = await claim([
+      { fileName: 'har-report', bytes },
+      { fileName: 'har-report (1)', bytes },
+    ])
+
+    // Assert
+    expect({ claimed, duplicates }).toEqual({
+      claimed: { har: [{ id: '0:har-report', fileName: 'har-report', bytes }] },
+      duplicates: [
+        {
+          pickedFile: { id: '1:har-report (1)', fileName: 'har-report (1)', bytes },
+          sameFileAs: { id: '0:har-report', fileName: 'har-report', bytes },
+        },
+      ],
+    })
   })
 })
 
@@ -351,12 +425,12 @@ describe('readPickedFiles, the formats that take part', () => {
 })
 
 describe('unrecognized picks', () => {
-  it('gives two same-named unrecognized picks distinct ids', async () => {
-    const pick = (): PickedFile.NamedBytes => ({
+  it('gives two same-named unrecognized picks of different bytes distinct ids', async () => {
+    const pick = (byte: number): PickedFile.NamedBytes => ({
       fileName: 'txt-same',
-      bytes: new Uint8Array([1]),
+      bytes: new Uint8Array([byte]),
     })
-    const batch = await Effect.runPromise(readPickedFiles(fakeRegistry, [pick(), pick()]))
+    const batch = await Effect.runPromise(readPickedFiles(fakeRegistry, [pick(1), pick(2)]))
     const ids = batch.unrecognizedFiles.map((file) => file.id)
     expect(ids.length).toBe(2)
     expect(new Set(ids).size).toBe(2)
