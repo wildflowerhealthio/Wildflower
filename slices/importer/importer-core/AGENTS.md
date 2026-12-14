@@ -539,7 +539,8 @@ the page.
   `IncomingResource.Type`, and a method under **`symbol`** answers with the
   **`Review`** `{ suggestion, chosen, edit }`: what the plan suggested and
   why, the choice the reviewer made over it, and the reviewer's edit of the
-  incoming resource. A `PlanEntry` answers with its own three fields, and a
+  incoming resource. A `PlanEntry` holds the three as its own fields and
+  answers with itself, and a
   `PlanResolution.ResolvedRecord` by asking its entry
   (**`reviewOf(holder)`**, for a holder to answer with). A `PlacedResource`
   and an `IncomingRecord` do not answer: nothing has reviewed them. Review

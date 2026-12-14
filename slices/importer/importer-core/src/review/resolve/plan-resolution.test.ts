@@ -179,19 +179,22 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
       HashMap.empty(),
       IncomingResource.resourceOf(entry)
     )
-    const review = {
-      suggestion: suggested.suggestion,
-      chosen: Option.some(RecordChoice.DontAdd()),
-      edit: Option.some(edit),
-    }
 
     // Act
     const reviews = [
       PlanResolution.makeResolvedRecord(landed, Option.none()),
       PlanResolution.makeUnneededRecord(landed),
-    ].map(RecordReviewed.reviewOf)
+    ].map((resolved) => {
+      const { suggestion, chosen, edit: reviewersEdit } = RecordReviewed.reviewOf(resolved)
+      return { suggestion, chosen, edit: reviewersEdit }
+    })
 
     // Assert
+    const review = {
+      suggestion: suggested.suggestion,
+      chosen: Option.some(RecordChoice.DontAdd()),
+      edit: Option.some(edit),
+    }
     expect(reviews).toEqual([review, review])
   })
 

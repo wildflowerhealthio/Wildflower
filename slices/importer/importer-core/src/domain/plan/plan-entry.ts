@@ -67,9 +67,9 @@ class PlanEntry
     return RecordDesignation.designationOf(this.record)
   }
 
-  /** What review made of the entry's record: its own `suggestion`, `chosen` and `edit`. */
+  /** What review made of the entry's record: the entry itself, which holds the `suggestion`, `chosen` and `edit`. */
   [RecordReviewed.symbol](): RecordReviewed.Review {
-    return { suggestion: this.suggestion, chosen: this.chosen, edit: this.edit }
+    return this
   }
 }
 

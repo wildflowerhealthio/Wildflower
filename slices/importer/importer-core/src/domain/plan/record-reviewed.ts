@@ -46,8 +46,9 @@ interface Review {
  *   reviewed ({@link reviewedResourceOf}); {@link isEdited} when there is an
  *   edit.
  *
- * A plan entry answers with its own `suggestion`, `chosen` and `edit`. A
- * value that holds an entry (a resolved record) answers by asking it. A
+ * A plan entry holds the three as its own fields, so it answers with
+ * itself. A value that holds an entry (a resolved record) answers by asking
+ * it. A
  * placed resource and an incoming record do not answer: nothing has reviewed
  * them.
  *
