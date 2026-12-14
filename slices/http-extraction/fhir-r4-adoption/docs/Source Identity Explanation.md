@@ -574,4 +574,4 @@ identifier.
 - [web-trace-core AGENTS.md](../../../web-trace-core/AGENTS.md) — the codec that
   mints trace ids.
 - [importer-core AGENTS.md](../../../importer/importer-core/AGENTS.md)
-  — the import plan's entities and operations.
+  — the import plan's models and operations.

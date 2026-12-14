@@ -27,10 +27,10 @@ import * as PlacedResource from '../domain/records/placed-resource.ts'
 import { groupPlacedResources, type RecordsWithCandidates } from '../planning/index.ts'
 
 /**
- * Builders for the import plan's tests, entities and operations alike:
+ * Builders for the import plan's tests, models and operations alike:
  * detached and server resources, the copies a file set brings, candidates,
  * a server's matches, and the sample import with its plan as suggested, built
- * from entities alone.
+ * from models alone.
  */
 
 const SOURCE = 'https://source.example/id'
@@ -231,7 +231,7 @@ const entryOf = (
 }
 
 /**
- * The sample import's plan as `suggestPlan` suggests it, built from entities
+ * The sample import's plan as `suggestPlan` suggests it, built from models
  * alone but for the references between its records (`groupPlacedResources`):
  * Tyra merges into her server record taking her gender, the prescription is
  * new, and Dr. Brown, referenced and matched by name, is in Needs a decision

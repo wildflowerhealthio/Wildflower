@@ -5,10 +5,10 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Effect, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as LabNumber from '../entities/lab-number.ts'
-import { arbitrary as reportArbitrary } from '../entities/report-arbitrary.ts'
-import type * as Report from '../entities/report.ts'
-import type * as TestTableRow from '../entities/test-table-row.ts'
+import * as LabNumber from '../models/lab-number.ts'
+import { arbitrary as reportArbitrary } from '../models/report-arbitrary.ts'
+import type * as Report from '../models/report.ts'
+import type * as TestTableRow from '../models/test-table-row.ts'
 import { LifeLabsIdentifierSystem } from '../source-system.ts'
 import {
   observationKeyOf,

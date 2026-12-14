@@ -66,7 +66,7 @@ component needs more than those expose, widen them rather than reaching around
 them.
 
 **Presentation and interaction only.** Nothing here parses a file, mints or
-encodes a source file, runs entities, or writes resources. The parsers, the
+encodes a source file, runs response kinds, or writes resources. The parsers, the
 source-file mint, `decode` (including each format's recognition),
 and the batch machinery all live below this package; it drives them and
 reimplements none.

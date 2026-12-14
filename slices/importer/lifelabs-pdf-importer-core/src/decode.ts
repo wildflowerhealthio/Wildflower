@@ -10,7 +10,7 @@ import {
 } from '@wildflowerhealthio/positioned-text'
 import { Effect, ParseResult, Schema } from 'effect'
 
-import * as Report from './entities/report.ts'
+import * as Report from './models/report.ts'
 import type { LifeLabsPdfSettings } from './settings.ts'
 import { decodedReportsOf } from './synthesis.ts'
 

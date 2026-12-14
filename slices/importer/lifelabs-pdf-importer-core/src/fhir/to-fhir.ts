@@ -4,7 +4,7 @@ import { DiagnosticReport, Observation, Patient } from '@wildflowerhealthio/fhir
 import type { FileSetRecord } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, DateTime, Effect, Option, Order, type ParseResult } from 'effect'
 
-import type * as Report from '../entities/report.ts'
+import type * as Report from '../models/report.ts'
 import { parsePrintedDateTime } from './dates.ts'
 import { diagnosticReportWire, reportKeyOf } from './wire/diagnostic-report.ts'
 import { observationKeyOf, observationWire } from './wire/observation.ts'

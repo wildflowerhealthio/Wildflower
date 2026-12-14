@@ -2,15 +2,15 @@ import type * as Table from './table.ts'
 
 /**
  * The per-page header a LifeLabs report repeats on every page — the block of
- * `Label: value` fields the patient and laboratory entities read from.
+ * `Label: value` fields the patient and laboratory models read from.
  *
  * @remarks
  * {@link fromLines} reads one {@link Type} off the lines above a page's grid
- * heading; the header-derived entities (`Patient`, `Lab`) and the report
+ * heading; the header-derived models (`Patient`, `Lab`) and the report
  * assembly read their fields back out of it by label text through
  * {@link get}. Owning both the shape and its parser here — as `column.ts`
  * and `table.ts` own theirs — keeps every "what the header says" concern in
- * one place, and lets the entities' `fromPageHeader` readers depend on the
+ * one place, and lets the models' `fromPageHeader` readers depend on the
  * shape without importing the page splitter that produces it.
  *
  * @packageDocumentation
