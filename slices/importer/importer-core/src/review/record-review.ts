@@ -4,9 +4,19 @@
  *
  * @packageDocumentation
  */
+import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { Data } from 'effect'
 
-import { type Difference, type PlanEntry, RecordKeyed, RecordReferences } from '../domain/index.ts'
+import {
+  type Difference,
+  IncomingResource,
+  type PlanEntry,
+  RecordDesignation,
+  type RecordKey,
+  RecordKeyed,
+  RecordReferences,
+  RecordReviewed,
+} from '../domain/index.ts'
 import {
   type PossibleMerge,
   possibleMergesOfRecord,
@@ -15,19 +25,8 @@ import {
 import type * as PlanResolution from './resolve/plan-resolution.ts'
 import type { Review } from './review.ts'
 
-/**
- * What a review says of one of its records: its entry, how the plan counts
- * it, how many records of the import reference it, the existing records it
- * could merge into, and what the merge its suggestion makes would change.
- *
- * @remarks
- * A `Data` value: equal to another when its entry and its suggested
- * differences are the same objects, its label and count the same, and its
- * possible merges equal. So after a choice, the record review of a record
- * the choice changes nothing for is equal to the one before
- * (`reviewWithPlan`, `possibleMergesOfRecord`, `suggestedDifferencesOf`).
- */
-interface RecordReview {
+/** What a record review is made of: every field of {@link RecordReview}. */
+interface RecordReviewParts {
   readonly entry: PlanEntry.Type
   /** How the plan counts it now (its resolved record's `label`). */
   readonly label: PlanResolution.Label
@@ -39,21 +38,71 @@ interface RecordReview {
   readonly suggestedDifferences: readonly Difference.Type[]
 }
 
+/**
+ * What a review says of one of its records: its entry, how the plan counts
+ * it, how many records of the import reference it, the existing records it
+ * could merge into, and what the merge its suggestion makes would change.
+ *
+ * @remarks
+ * A class, so that it is record keyed (`RecordKeyed.Type`), holds its
+ * record's designation (`RecordDesignation.Type`) and holds its record as
+ * reviewed (`RecordReviewed.Type`), which takes holding the record's
+ * incoming resource (`IncomingResource.Type`): each by asking its entry.
+ * Only {@link recordReviewOf} makes one.
+ *
+ * A `Data` value: equal to another when its entry and its suggested
+ * differences are the same objects, its label and count the same, and its
+ * possible merges equal. So after a choice, the record review of a record
+ * the choice changes nothing for is equal to the one before
+ * (`reviewWithPlan`, `possibleMergesOfRecord`, `suggestedDifferencesOf`).
+ */
+class RecordReview
+  extends Data.Class<RecordReviewParts>
+  implements RecordKeyed.Type, IncomingResource.Type, RecordDesignation.Type, RecordReviewed.Type
+{
+  /** The key of the record reviewed. */
+  [RecordKeyed.symbol](): RecordKey.Type {
+    return RecordKeyed.keyOf(this.entry)
+  }
+
+  /** The incoming resource of the record reviewed. */
+  [IncomingResource.symbol](): DetachedResource.Type {
+    return IncomingResource.resourceOf(this.entry)
+  }
+
+  /** The designation of the record reviewed. */
+  [RecordDesignation.symbol](): string {
+    return RecordDesignation.designationOf(this.entry)
+  }
+
+  /** What review made of the record: its entry's suggestion, choice and edit. */
+  [RecordReviewed.symbol](): RecordReviewed.Review {
+    return RecordReviewed.reviewOf(this.entry)
+  }
+}
+
+/**
+ * The record review with exactly these parts, taken as given: nothing here
+ * checks that they are what a review says of `entry`'s record.
+ * {@link recordReviewOf} decides them; a test that needs a record review no
+ * review gives builds it here.
+ */
+const recordReviewFromParts = (parts: RecordReviewParts): RecordReview => new RecordReview(parts)
+
 /** What `review` says of `resolved`, one of its resolved records. */
 const recordReviewOf = (
   review: Pick<Review, 'plan' | 'possibleMerges'>,
   resolved: PlanResolution.ResolvedRecord
 ): RecordReview => {
-  const { entry, label } = resolved
-  const key = RecordKeyed.keyOf(entry)
-  return Data.struct({
-    entry,
-    label,
+  const key = RecordKeyed.keyOf(resolved)
+  return recordReviewFromParts({
+    entry: resolved.entry,
+    label: resolved.label,
     referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
     possibleMerges: possibleMergesOfRecord(review.possibleMerges, key),
-    suggestedDifferences: suggestedDifferencesOf(review.possibleMerges, entry),
+    suggestedDifferences: suggestedDifferencesOf(review.possibleMerges, resolved),
   })
 }
 
-export { recordReviewOf }
+export { recordReviewFromParts, recordReviewOf }
 export type { RecordReview }
