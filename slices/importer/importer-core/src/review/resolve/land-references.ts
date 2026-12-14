@@ -12,9 +12,10 @@ import { Array as Arr, type DateTime, HashMap, Match, Option } from 'effect'
 import {
   type ExternalReferenceExactMatches,
   type ImportPlan,
-  PlanEntry,
   IncomingRecord,
+  PlanEntry,
   type RecordKey,
+  RecordKeyed,
 } from '../../domain/index.ts'
 import type * as RecordKeyIndex from './record-key-index.ts'
 import * as ReferenceTable from './reference-table.ts'
@@ -80,7 +81,7 @@ const targetOf = (
         )
       ),
       Match.orElse(() =>
-        Option.map(HashMap.get(ids, entry.record.key), (id) =>
+        Option.map(HashMap.get(ids, RecordKeyed.keyOf(entry)), (id) =>
           ReferenceTable.Literal({
             literalReference: IncomingRecord.literalReferenceUnder(entry.record, id),
           })
@@ -142,7 +143,7 @@ const landReferences = (
   recordKeyIndex,
   targets: HashMap.fromIterable(
     Arr.filterMap(plan.entries, (entry) =>
-      Option.map(targetOf(now, ids, entry), (target) => [entry.record.key, target] as const)
+      Option.map(targetOf(now, ids, entry), (target) => [RecordKeyed.keyOf(entry), target] as const)
     )
   ),
   externalLinks: externalLinksOf(plan.externalReferenceExactMatches),

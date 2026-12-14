@@ -22,12 +22,13 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   copiesOf,
   DifferencesMemo,
-  FileSet,
   ExternalReferenceExactMatches,
+  FileSet,
   ImportPlan,
+  IncomingRecord,
   PlanEntry,
   RecordChoice,
-  IncomingRecord,
+  RecordKeyed,
 } from '../domain/index.ts'
 import { formatRegistry } from '../formats/index.ts'
 import {
@@ -213,7 +214,8 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
     differences: Option.map(
       Option.filter(PlanEntry.effectiveChoice(entry), RecordChoice.is('MergeIntoExistingRecord')),
       ({ existing }) =>
-        Option.getOrThrow(possibleMergeIntoPicked(plan, entry.record.key, existing)).differences
+        Option.getOrThrow(possibleMergeIntoPicked(plan, RecordKeyed.keyOf(entry), existing))
+          .differences
     ),
   }))
 }

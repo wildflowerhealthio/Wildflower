@@ -7,13 +7,14 @@
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy, groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, Equal, HashMap, identity, Option } from 'effect'
+import { Array as Arr, Data, HashMap, identity, Option } from 'effect'
 
 import {
   IncomingRecord,
   type PlacedResource,
-  RecordKey,
+  type RecordKey,
   RecordReferences,
+  RecordKeyed,
 } from '../../domain/index.ts'
 
 /**
@@ -95,7 +96,7 @@ interface Located {
  * importer-assigned key.
  */
 const carriedBy = ({ record, placedResources }: GroupedRecord): readonly Carried[] =>
-  RecordKey.isKeyedByIdentifier(record.key)
+  RecordKeyed.isKeyedByIdentifier(record)
     ? placedResources.flatMap(({ resource }) =>
         MatchQuery.qualifiedIdentifiersOf(resource).map((identifier): Carried => ({
           logicalReference: LogicalReference.make(resource.resourceType, identifier),
@@ -135,7 +136,7 @@ const heldBy = ({ record, placedResources }: GroupedRecord): readonly Held[] =>
   placedResources.flatMap(({ resource }) =>
     Arr.filterMap(ResourceReferences.collect(resource), ({ reference: heldReference }) =>
       Option.map(LogicalReference.tryFromReference(heldReference), (unlinkedReference): Held => ({
-        holder: record.key,
+        holder: RecordKeyed.keyOf(record),
         unlinkedReference,
       }))
     )
@@ -190,7 +191,7 @@ const locateReferences = (records: readonly GroupedRecord[]): RecordReferences.T
   const held = records.flatMap(heldBy)
   const referralOf = ({ holder, unlinkedReference }: Held): Option.Option<Referral> => {
     const outcome = outcomeOf(unlinkedReference)
-    return isOutcome('InImport')(outcome) && !Equal.equals(holder, outcome.key)
+    return isOutcome('InImport')(outcome) && !RecordKeyed.sameKey(holder, outcome.key)
       ? Option.some(Data.struct({ referenced: outcome.key, referrer: holder }))
       : Option.none()
   }

@@ -1,3 +1,4 @@
+import { RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Array as Arr, Option } from 'effect'
 import type { ChangeEvent, JSX } from 'react'
@@ -39,7 +40,7 @@ const RowChoiceSelect = ({ row }: RowChoiceSelectProps): JSX.Element => {
   )
   const handleChange = (event: ChangeEvent<HTMLSelectElement>): void => {
     const picked = Arr.get(choices, Number(event.target.value))
-    if (Option.isSome(picked)) void makeChoice([row.entry.record.key], picked.value.choice)
+    if (Option.isSome(picked)) void makeChoice([RecordKeyed.keyOf(row.entry)], picked.value.choice)
   }
   return (
     <span className={cn(styles['row-choice-select'], styles[`row-choice-select--${selectedTone}`])}>

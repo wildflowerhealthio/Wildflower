@@ -1,13 +1,14 @@
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Equal, Option } from 'effect'
+import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
   Difference,
   ImportPlan,
+  PlacedResource,
   type PlannedBatch,
   RecordChoice,
-  PlacedResource,
+  RecordKeyed,
 } from '../domain/index.ts'
 import {
   exactMatches,
@@ -192,7 +193,7 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
     const tyraOf = (state: ReviewMachine.State): unknown =>
       Option.getOrThrow(
         Arr.findFirst(state.review.resolution, ({ entry }) =>
-          Equal.equals(entry.record.key, keyOf(tyraA))
+          RecordKeyed.sameKey(entry, keyOf(tyraA))
         )
       )
     expect(chosen._tag === 'Continues' && tyraOf(chosen.destination) === tyraOf(before)).toBe(true)

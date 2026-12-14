@@ -7,15 +7,16 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Either, Equal, HashSet, Option, Schema } from 'effect'
+import { Array as Arr, Either, HashSet, Option, Schema } from 'effect'
 import fc from 'fast-check'
 
 import * as FileSet from '../domain/batch/file-set.ts'
 import * as DifferencesMemo from '../domain/differences/differences-memo.ts'
 import {
+  ExternalReferenceExactMatches,
   type IncomingRecord,
   RecordKey,
-  ExternalReferenceExactMatches,
+  RecordKeyed,
   RecordWithCandidates,
 } from '../domain/index.ts'
 import * as ImportPlan from '../domain/plan/import-plan.ts'
@@ -165,7 +166,7 @@ const serverHolding =
       RecordWithCandidates.make(mintId, {
         record,
         searchResult: Arr.findFirst(searchResultsByKey, ([key]) =>
-          Equal.equals(key, record.key)
+          RecordKeyed.sameKey(key, record)
         ).pipe(
           Option.match({
             onNone: () => ResourceMatch.NothingFound(),
@@ -358,7 +359,7 @@ const reviewerStepArbitrary: fc.Arbitrary<ReviewerStep> = fc.record({
 
 /** `plan` after one reviewer's step: a choice for the entry at its index, or a reset of it. */
 const afterStep = (plan: ImportPlan.Type, { index, choice }: ReviewerStep): ImportPlan.Type => {
-  const keys = plan.entries.slice(index, index + 1).map(({ record }) => record.key)
+  const keys = plan.entries.slice(index, index + 1).map(RecordKeyed.keyOf)
   return choice === null ? ImportPlan.reset(plan, keys) : ImportPlan.choose(plan, keys, choice)
 }
 

@@ -7,10 +7,11 @@ import {
   Difference,
   ImportPlan,
   IncomingRecord,
-  RecordWithCandidates,
   PlanEntry,
   RecordChoice,
   type RecordKey,
+  RecordKeyed,
+  RecordWithCandidates,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
@@ -88,8 +89,9 @@ const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
 
 /** The key of the record of `review` whose copies are titled `title`. */
 const keyOf = (review: Review, title: string): RecordKey.Type =>
-  Option.getOrThrow(Arr.findFirst(review.plan.entries, ({ record }) => record.title === title))
-    .record.key
+  RecordKeyed.keyOf(
+    Option.getOrThrow(Arr.findFirst(review.plan.entries, ({ record }) => record.title === title))
+  )
 
 /** What a sheet rendered by {@link renderSheet} was asked to do. */
 interface RenderedSheet {
@@ -146,7 +148,7 @@ const renderSheet = (initial: Review, title: string, isReadingAgain = false): Re
           review={review}
           referencedRecords={referencedRecords}
           resolved={Option.getOrThrow(
-            Arr.findFirst(review.resolution, ({ entry }) => Equal.equals(entry.record.key, key))
+            Arr.findFirst(review.resolution, ({ entry }) => RecordKeyed.sameKey(entry, key))
           )}
           isReadingAgain={isReadingAgain}
           switchActiveRecord={setKey}

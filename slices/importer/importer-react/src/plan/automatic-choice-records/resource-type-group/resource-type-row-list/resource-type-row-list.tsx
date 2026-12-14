@@ -1,4 +1,4 @@
-import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import { type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { type JSX, useState } from 'react'
 
 import { recordKeyText } from '../../../manual-inspection-record-card-ids.ts'
@@ -44,7 +44,7 @@ const ResourceTypeRowList = ({
   }
   const rowItemOf = (row: AutomaticChoiceRecordRows.Row): JSX.Element => (
     <li
-      key={recordKeyText(row.entry.record.key)}
+      key={recordKeyText(RecordKeyed.keyOf(row.entry))}
       className={styles['resource-type-row-list__item']}
     >
       <AutomaticChoiceRecordRow row={row} openExistingRecordPicker={openExistingRecordPicker} />

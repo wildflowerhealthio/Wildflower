@@ -8,6 +8,7 @@ import {
   type BatchAsRead,
   IncomingRecord,
   PlanEntry,
+  RecordKeyed,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PlanResolution,
@@ -146,7 +147,7 @@ const rowFromResolved = (
     entry: decided.entry,
     label: rowLabelOf(decided.label),
   }
-  const { key } = decided.entry.record
+  const key = RecordKeyed.keyOf(decided)
   return Data.struct({
     ...decidedReview,
     title: RowText.titleOf(referencedRecords, key),

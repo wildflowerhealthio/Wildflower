@@ -17,7 +17,7 @@ import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
 import { dedupeInOrderBy, TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Function, HashMap, Option } from 'effect'
 
-import { type ImportPlan, IncomingRecord, type RecordKey } from '../../domain/index.ts'
+import { type ImportPlan, IncomingRecord, type RecordKey, RecordKeyed } from '../../domain/index.ts'
 
 /**
  * The record keys under each index key of one kind (`TextKeyedMap`): a
@@ -88,7 +88,7 @@ const fromPlan = (plan: ImportPlan.Type): Type => ({
     textOf: Function.identity,
     entries: plan.entries.flatMap(({ record }) =>
       record.provisionalLiterals.map(
-        (provisionalLiteral) => [provisionalLiteral, record.key] as const
+        (provisionalLiteral) => [provisionalLiteral, RecordKeyed.keyOf(record)] as const
       )
     ),
   }),
@@ -103,7 +103,7 @@ const fromPlan = (plan: ImportPlan.Type): Type => ({
     entries: Arr.filterMap(plan.entries, ({ record }) =>
       Option.map(
         IncomingRecord.sourceUrlOf(record),
-        (sourceUrl) => [sourceUrl, record.key] as const
+        (sourceUrl) => [sourceUrl, RecordKeyed.keyOf(record)] as const
       )
     ),
   }),
@@ -116,7 +116,7 @@ const fromPlan = (plan: ImportPlan.Type): Type => ({
     Arr.filterMap(plan.entries, ({ record }) =>
       Option.map(
         IncomingRecord.keyIdentifierOf(record),
-        (identifier) => [record.key, identifier] as const
+        (identifier) => [RecordKeyed.keyOf(record), identifier] as const
       )
     )
   ),

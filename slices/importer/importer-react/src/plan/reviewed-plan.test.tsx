@@ -4,7 +4,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import { RecordChoice, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, DateTime, Match, Option } from 'effect'
 import { type JSX, StrictMode } from 'react'
@@ -206,7 +206,7 @@ describe('ReviewedPlan', () => {
     const pages: ImportOnScreen[] = []
     await reviewingPage(pages)
     const before = Option.getOrThrow(reviewIn(pages))
-    const keys = before.plan.entries.map(({ record }) => record.key)
+    const keys = before.plan.entries.map(RecordKeyed.keyOf)
 
     // Act
     act(() => {

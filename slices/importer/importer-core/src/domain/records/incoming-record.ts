@@ -9,11 +9,12 @@ import { IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
 import type { FormatDecode, ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Option, Order } from 'effect'
+import { Array as Arr, Data, Option, Order } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
 import * as PlacedResource from './placed-resource.ts'
 import type * as RecordKey from './record-key.ts'
+import * as RecordKeyed from './record-keyed.ts'
 
 /**
  * One record of an import, as Group settles it from the placed resources
@@ -25,37 +26,51 @@ import type * as RecordKey from './record-key.ts'
  * `isPlaceholder`, `provisionalId`, `title`, `sourceUrl` and `listedUnder`.
  * The last three fields have one entry per placed resource, or per file set.
  * Nothing after Group reads a placed resource of the record.
+ *
+ * A class, so that it is keyed (`RecordKeyed.Type`) and only
+ * {@link fromPlacedResources} makes one.
  */
-interface Type {
-  /** What makes two placed resources this one record. */
-  readonly key: RecordKey.Type
-  /**
-   * What the import says of the record: the resource of the placed resource
-   * that prevails, carrying as well every qualified identifier another
-   * decoded one carries and it lacks, after its own.
-   */
-  readonly resource: DetachedResource.Type
-  /** Whether no file brought the record: every placed resource of it is a placeholder, built from a reference to it. */
-  readonly isPlaceholder: boolean
-  /** The id Place gave the record: that of the placed resource that prevails. */
-  readonly provisionalId: ProvisionalId.Type
-  /** The title the plan shows the record under. */
-  readonly title: string
-  /** The URL a source served the record at. */
-  readonly sourceUrl: Option.Option<URL>
-  /** The id of the file set the plan lists the record under: that of the placed resource that prevails. */
-  readonly listedUnder: FormatDecode.Id<FormatKind>
-  /** The id of every file set that brought the record, each once, in plan order. */
-  readonly broughtBy: readonly FormatDecode.Id<FormatKind>[]
-  /**
-   * The literal reference each placed resource of the record has under its
-   * provisional id, `<Type>/<id>`, in plan order: how the other resources of
-   * that file set, a format's hooks and `meta.source` name the record.
-   */
-  readonly provisionalLiterals: Arr.NonEmptyReadonlyArray<string>
-  /** The key the importer assigned each placed resource of the record, in plan order. */
-  readonly importerAssignedKeys: Arr.NonEmptyReadonlyArray<string>
+class IncomingRecord
+  extends Data.Class<{
+    /** What makes two placed resources this one record. */
+    readonly key: RecordKey.Type
+    /**
+     * What the import says of the record: the resource of the placed resource
+     * that prevails, carrying as well every qualified identifier another
+     * decoded one carries and it lacks, after its own.
+     */
+    readonly resource: DetachedResource.Type
+    /** Whether no file brought the record: every placed resource of it is a placeholder, built from a reference to it. */
+    readonly isPlaceholder: boolean
+    /** The id Place gave the record: that of the placed resource that prevails. */
+    readonly provisionalId: ProvisionalId.Type
+    /** The title the plan shows the record under. */
+    readonly title: string
+    /** The URL a source served the record at. */
+    readonly sourceUrl: Option.Option<URL>
+    /** The id of the file set the plan lists the record under: that of the placed resource that prevails. */
+    readonly listedUnder: FormatDecode.Id<FormatKind>
+    /** The id of every file set that brought the record, each once, in plan order. */
+    readonly broughtBy: readonly FormatDecode.Id<FormatKind>[]
+    /**
+     * The literal reference each placed resource of the record has under its
+     * provisional id, `<Type>/<id>`, in plan order: how the other resources of
+     * that file set, a format's hooks and `meta.source` name the record.
+     */
+    readonly provisionalLiterals: Arr.NonEmptyReadonlyArray<string>
+    /** The key the importer assigned each placed resource of the record, in plan order. */
+    readonly importerAssignedKeys: Arr.NonEmptyReadonlyArray<string>
+  }>
+  implements RecordKeyed.Type
+{
+  /** The record's own key: the one every later step answers with. */
+  [RecordKeyed.symbol](): RecordKey.Type {
+    return this.key
+  }
 }
+
+/** An incoming record ({@link IncomingRecord}). */
+type Type = IncomingRecord
 
 /**
  * The placed resource that prevails among those that are one record: the
@@ -119,7 +134,7 @@ const fromPlacedResources = (
   placedResources: Arr.NonEmptyReadonlyArray<PlacedResource.Type>
 ): Type => {
   const prevailing = lastDecodedElseLast(placedResources)
-  return {
+  return new IncomingRecord({
     key,
     resource: withIdentifiersAdded({ to: prevailing.resource, from: placedResources }),
     isPlaceholder: prevailing.isPlaceholder,
@@ -133,7 +148,7 @@ const fromPlacedResources = (
       placedResources,
       ({ importerAssignedKey }) => importerAssignedKey
     ),
-  }
+  })
 }
 
 /** The id Place gave the record. */

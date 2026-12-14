@@ -6,7 +6,7 @@
  */
 import { Data } from 'effect'
 
-import { type Difference, type PlanEntry, RecordReferences } from '../domain/index.ts'
+import { type Difference, type PlanEntry, RecordKeyed, RecordReferences } from '../domain/index.ts'
 import {
   type PossibleMerge,
   possibleMergesOfRecord,
@@ -45,7 +45,7 @@ const recordReviewOf = (
   resolved: PlanResolution.ResolvedRecord
 ): RecordReview => {
   const { entry, label } = resolved
-  const { key } = entry.record
+  const key = RecordKeyed.keyOf(entry)
   return Data.struct({
     entry,
     label,

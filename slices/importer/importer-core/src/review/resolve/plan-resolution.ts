@@ -12,7 +12,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, HashMap, Option, pipe } from 'effect'
 
-import { PlanEntry, RecordChoice, type RecordKey } from '../../domain/index.ts'
+import { RecordKeyed, PlanEntry, RecordChoice, type RecordKey } from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
 import type * as RecordKeyIndex from './record-key-index.ts'
 
@@ -49,16 +49,42 @@ interface ResolvedReference extends ResourceReferences.ReferenceAt {
  * added or has no choice. Records that merge into one server record share
  * one write, the server record with every one of their contributions
  * applied, so each of them has that write as its `written`.
+ *
+ * A class, so that it is keyed (`RecordKeyed.Type`) and only
+ * {@link makeResolvedRecord} and {@link makeUnneededRecord} make one.
  */
-interface ResolvedRecord {
+class ResolvedRecord
+  extends Data.Class<{
+    readonly entry: PlanEntry.Type
+    readonly label: Label
+    readonly id: Option.Option<string>
+    /** Every reference of the entry's resource as reviewed (its edit, else its record's resource), once resolved, in the order it holds them. */
+    readonly resolvedReferences: readonly ResolvedReference[]
+    /** What is written for it; `None` when nothing is. */
+    readonly written: Option.Option<FhirResourceWithId>
+  }>
+  implements RecordKeyed.Type
+{
+  /** The key of the record its entry is for. */
+  [RecordKeyed.symbol](): RecordKey.Type {
+    return RecordKeyed.keyOf(this.entry)
+  }
+}
+
+/**
+ * The resolved record with exactly these parts, taken as given: nothing here
+ * checks that `label`, `id` and `written` are what `entry`'s choice makes of
+ * it. The resolver's two makers ({@link makeResolvedRecord},
+ * {@link makeUnneededRecord}) decide them; a test that needs a resolved
+ * record under a label of its choosing builds it here.
+ */
+const resolvedRecordFromParts = (parts: {
   readonly entry: PlanEntry.Type
   readonly label: Label
   readonly id: Option.Option<string>
-  /** Every reference of the entry's resource as reviewed (its edit, else its record's resource), once resolved, in the order it holds them. */
   readonly resolvedReferences: readonly ResolvedReference[]
-  /** What is written for it; `None` when nothing is. */
   readonly written: Option.Option<FhirResourceWithId>
-}
+}): ResolvedRecord => new ResolvedRecord(parts)
 
 /** Every record of a plan resolved, in plan order. */
 type Type = readonly ResolvedRecord[]
@@ -170,22 +196,24 @@ const labelOf = ({ entry }: LandedRecord, written: Option.Option<FhirResourceWit
 const makeResolvedRecord = (
   landed: LandedRecord,
   written: Option.Option<FhirResourceWithId>
-): ResolvedRecord => ({
-  entry: landed.entry,
-  label: labelOf(landed, written),
-  id: PlanEntry.idIfAdded(landed.entry),
-  resolvedReferences: landed.references,
-  written,
-})
+): ResolvedRecord =>
+  resolvedRecordFromParts({
+    entry: landed.entry,
+    label: labelOf(landed, written),
+    id: PlanEntry.idIfAdded(landed.entry),
+    resolvedReferences: landed.references,
+    written,
+  })
 
 /** The record of `entry` resolved as unneeded: its choice would write something, but nothing written names it, so nothing is written for it. */
-const makeUnneededRecord = (landed: LandedRecord): ResolvedRecord => ({
-  entry: landed.entry,
-  label: 'Unneeded',
-  id: PlanEntry.idIfAdded(landed.entry),
-  resolvedReferences: landed.references,
-  written: Option.none(),
-})
+const makeUnneededRecord = (landed: LandedRecord): ResolvedRecord =>
+  resolvedRecordFromParts({
+    entry: landed.entry,
+    label: 'Unneeded',
+    id: PlanEntry.idIfAdded(landed.entry),
+    resolvedReferences: landed.references,
+    written: Option.none(),
+  })
 
 export {
   contributionIfMerged,
@@ -194,5 +222,6 @@ export {
   makeLandedRecord,
   makeResolvedRecord,
   makeUnneededRecord,
+  resolvedRecordFromParts,
 }
 export type { Label, LandedChoice, LandedRecord, ResolvedRecord, ResolvedReference, Type }

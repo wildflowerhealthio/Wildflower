@@ -4,8 +4,12 @@
  *
  * @packageDocumentation
  */
-import type { ImportPlan, RecordKey } from '@wildflowerhealthio/importer-core/domain'
-import { Array as Arr, Equal, Match, Option } from 'effect'
+import {
+  type ImportPlan,
+  type RecordKey,
+  RecordKeyed,
+} from '@wildflowerhealthio/importer-core/domain'
+import { Array as Arr, Match, Option } from 'effect'
 
 /**
  * The DOM id of the card of the entry at `index` in its plan's entries.
@@ -20,7 +24,7 @@ const manualInspectionRecordCardDomIdOf = (
   key: RecordKey.Type
 ): Option.Option<string> =>
   Option.map(
-    Arr.findFirstIndex(plan.entries, (entry) => Equal.equals(entry.record.key, key)),
+    Arr.findFirstIndex(plan.entries, (entry) => RecordKeyed.sameKey(entry, key)),
     manualInspectionRecordCardDomId
   )
 

@@ -8,10 +8,11 @@
 import {
   DifferencesMemo,
   type ExternalReferenceExactMatches,
-  type RecordWithCandidates,
   ImportPlan,
   PlanEntry,
+  RecordKeyed,
   RecordReferences,
+  type RecordWithCandidates,
 } from '../../domain/index.ts'
 import {
   type MergeSequencesByExistingRecord,
@@ -38,7 +39,7 @@ const suggestedEntryOf = (
       recordWithCandidates,
       isReferenced: RecordReferences.isReferenced(
         recordReferences,
-        recordWithCandidates.record.key
+        RecordKeyed.keyOf(recordWithCandidates.record)
       ),
       mergeSequencesSoFar: accumulatedIntoExisting,
       differencesMemo,

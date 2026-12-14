@@ -10,11 +10,12 @@ import { Array as Arr, Cause, Effect, Exit, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  IncomingRecord,
-  RecordReferences,
   type ImportPlan,
+  IncomingRecord,
   PlanEntry,
   RecordChoice,
+  RecordKeyed,
+  RecordReferences,
 } from '../../domain/index.ts'
 import { importCopiesWithSuggestions } from '../../import-with-suggestions/index.ts'
 import { possibleMergeIntoPicked } from '../../review/index.ts'
@@ -55,7 +56,8 @@ const reasonsAndDifferencesOf = (plan: ImportPlan.Type): readonly unknown[] =>
     differences: Option.map(
       Option.filter(PlanEntry.effectiveChoice(entry), RecordChoice.is('MergeIntoExistingRecord')),
       ({ existing }) =>
-        Option.getOrThrow(possibleMergeIntoPicked(plan, entry.record.key, existing)).differences
+        Option.getOrThrow(possibleMergeIntoPicked(plan, RecordKeyed.keyOf(entry), existing))
+          .differences
     ),
   }))
 
@@ -272,7 +274,7 @@ describe('planImport', () => {
         .filter(({ resource }) => resource.resourceType === 'Patient')
         .map((record) => ({
           isPlaceholder: IncomingRecord.isPlaceholder(record),
-          isReferenced: RecordReferences.isReferenced(references, record.key),
+          isReferenced: RecordReferences.isReferenced(references, RecordKeyed.keyOf(record)),
         }))
     ).toEqual([
       { isPlaceholder: false, isReferenced: true },

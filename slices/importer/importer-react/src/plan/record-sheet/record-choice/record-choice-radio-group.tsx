@@ -1,4 +1,9 @@
-import { PlanEntry, RecordChoice, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import {
+  PlanEntry,
+  RecordChoice,
+  type RecordKey,
+  RecordKeyed,
+} from '@wildflowerhealthio/importer-core/domain'
 import { type RecordReview } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, type DateTime, Option } from 'effect'
 import { type JSX, useId } from 'react'
@@ -65,7 +70,7 @@ const RecordChoiceRadioGroup = ({
   const writeInFlight = useWriteInFlight()
   const { makeChoice } = useImportActions()
   const radioName = useId()
-  const { key } = entry.record
+  const key = RecordKeyed.keyOf(entry)
   const choice = PlanEntry.effectiveChoice(entry)
   const isChosen = (tag: ChoiceTag): boolean => Option.exists(choice, RecordChoice.is(tag))
   const suggestionReasonIfSuggested = (tag: ChoiceTag): Option.Option<string> =>

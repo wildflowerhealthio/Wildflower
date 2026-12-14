@@ -4,7 +4,13 @@ import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Deferred, Effect, Fiber, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, RecordChoice, IncomingRecord, type RecordKey } from '../domain/index.ts'
+import {
+  ImportPlan,
+  IncomingRecord,
+  RecordChoice,
+  type RecordKey,
+  RecordKeyed,
+} from '../domain/index.ts'
 import { FindCandidates, FindExternalReferenceTargets } from '../planning/index.ts'
 import { ReviewMachine } from '../review/index.ts'
 import {
@@ -115,12 +121,14 @@ const machineOf = (
 
 /** The key of the Practitioner's record in `plan`, the record no setting changes. */
 const practitionerKeyIn = (plan: ImportPlan.Type): RecordKey.Type =>
-  Option.getOrThrow(
-    Arr.findFirst(
-      plan.entries,
-      ({ record }) => IncomingRecord.resourceOf(record).resourceType === 'Practitioner'
+  RecordKeyed.keyOf(
+    Option.getOrThrow(
+      Arr.findFirst(
+        plan.entries,
+        ({ record }) => IncomingRecord.resourceOf(record).resourceType === 'Practitioner'
+      )
     )
-  ).record.key
+  )
 
 /** The choice for the record under `key` in `plan`. */
 const choiceIn = (plan: ImportPlan.Type, key: RecordKey.Type): Option.Option<RecordChoice.Type> =>

@@ -1,4 +1,4 @@
-import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import { type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { Chip, LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
@@ -59,7 +59,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
   const openRecord = useOpenRecordAction()
   const isChanged = AutomaticChoiceRecordRows.isChanged(row)
   const rowRef = useRef<HTMLDivElement>(null)
-  const { key } = row.entry.record
+  const key = RecordKeyed.keyOf(row.entry)
   const queriableType = ExistingRecordQuery.queriableResourceTypeOf(row.entry.record)
   const handleReset = (): void => {
     // The Reset link takes itself away: once the reset is made, focus the

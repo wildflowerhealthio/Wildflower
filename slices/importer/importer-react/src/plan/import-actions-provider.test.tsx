@@ -6,6 +6,7 @@ import {
   IncomingRecord,
   type PlanEntry,
   RecordChoice,
+  RecordKeyed,
 } from '@wildflowerhealthio/importer-core/domain'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
@@ -41,7 +42,7 @@ const editedPlan = (): {
     (planSoFar, entry) =>
       ImportPlan.setEdit(
         planSoFar,
-        entry.record.key,
+        RecordKeyed.keyOf(entry),
         Option.some(IncomingRecord.resourceOf(entry.record))
       ),
     suggested
@@ -101,7 +102,10 @@ describe('ImportActionsProvider', () => {
     const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
 
     // Act
-    const outcome = providedActions().makeChoice([newEntry.record.key], RecordChoice.DontAdd())
+    const outcome = providedActions().makeChoice(
+      [RecordKeyed.keyOf(newEntry)],
+      RecordChoice.DontAdd()
+    )
 
     // Assert
     expect({
@@ -113,7 +117,7 @@ describe('ImportActionsProvider', () => {
       made: [
         [
           ReviewMachine.Event.ChoiceMade({
-            keys: [newEntry.record.key],
+            keys: [RecordKeyed.keyOf(newEntry)],
             choice: RecordChoice.DontAdd(),
           }),
         ],
@@ -132,7 +136,10 @@ describe('ImportActionsProvider', () => {
     const dontAddStored = (): Promise<ChoiceChangeOutcome> => {
       let outcome: Promise<ChoiceChangeOutcome> = Promise.resolve('Cancelled')
       act(() => {
-        outcome = providedActions().makeChoice([storedEntry.record.key], RecordChoice.DontAdd())
+        outcome = providedActions().makeChoice(
+          [RecordKeyed.keyOf(storedEntry)],
+          RecordChoice.DontAdd()
+        )
       })
       return outcome
     }
@@ -161,7 +168,7 @@ describe('ImportActionsProvider', () => {
       made: [
         [
           ReviewMachine.Event.ChoiceMade({
-            keys: [storedEntry.record.key],
+            keys: [RecordKeyed.keyOf(storedEntry)],
             choice: RecordChoice.DontAdd(),
           }),
         ],
@@ -178,7 +185,7 @@ describe('ImportActionsProvider', () => {
     // Act
     act(() => {
       void providedActions().makeChoice(
-        [newEntry.record.key, storedEntry.record.key],
+        [RecordKeyed.keyOf(newEntry), RecordKeyed.keyOf(storedEntry)],
         RecordChoice.DontAdd()
       )
     })
@@ -193,7 +200,7 @@ describe('ImportActionsProvider', () => {
   it('asks before a reset or a pick that removes an edit, and on Cancel makes neither, each resolving Cancelled', async () => {
     // Arrange — the stored one's edit made while not added, so a reset back to its merge moves where it starts; a pick of another server record moves it too
     const { plan, storedEntry } = editedPlan()
-    const key = storedEntry.record.key
+    const key = RecordKeyed.keyOf(storedEntry)
     const notAddedThenEdited = ImportPlan.setEdit(
       ImportPlan.choose(plan, [key], RecordChoice.DontAdd()),
       key,
@@ -236,7 +243,7 @@ describe('ImportActionsProvider', () => {
   it('provides one actions object while the screen’s stay the same, reading the plan as it is when called', () => {
     // Arrange — the plan given first has no edit, so only the plan given after can ask
     const { plan, storedEntry } = editedPlan()
-    const unedited = ImportPlan.setEdit(plan, storedEntry.record.key, Option.none())
+    const unedited = ImportPlan.setEdit(plan, RecordKeyed.keyOf(storedEntry), Option.none())
     const changeChoices = changeChoicesChanging()
     const { providedActions, renderOver } = renderHost(unedited, importActionsOf({ changeChoices }))
     const first = providedActions()
@@ -244,7 +251,7 @@ describe('ImportActionsProvider', () => {
     // Act
     renderOver(plan)
     act(() => {
-      void providedActions().makeChoice([storedEntry.record.key], RecordChoice.DontAdd())
+      void providedActions().makeChoice([RecordKeyed.keyOf(storedEntry)], RecordChoice.DontAdd())
     })
 
     // Assert

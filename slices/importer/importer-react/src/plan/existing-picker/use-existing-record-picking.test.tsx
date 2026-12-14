@@ -8,6 +8,7 @@ import {
   IncomingRecord,
   type PlanEntry,
   RecordChoice,
+  RecordKeyed,
   RequestedSettings,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
@@ -153,9 +154,11 @@ describe('the existing-record picker a list holds', () => {
   it('does not open again when the row a pick folded away is unfolded', async () => {
     // Arrange — Dr Ames, the same as his stored record, set to Don't add, so he is listed
     const asRead = ReviewMachine.startReviewing(generatedBatchOf(6)).review
-    const ames = Option.getOrThrow(
-      Option.fromNullable(asRead.plan.entries.find(({ record }) => record.title === 'Dr Ames'))
-    ).record.key
+    const ames = RecordKeyed.keyOf(
+      Option.getOrThrow(
+        Option.fromNullable(asRead.plan.entries.find(({ record }) => record.title === 'Dr Ames'))
+      )
+    )
     renderPage(
       afterEvent(
         asRead,
@@ -184,9 +187,11 @@ describe('the existing-record picker a list holds', () => {
   it('puts focus on its group’s heading when a pick folded away the row that opened it', async () => {
     // Arrange — Dr Ames set to Don't add, his stored record selected in the picker
     const asRead = ReviewMachine.startReviewing(generatedBatchOf(6)).review
-    const ames = Option.getOrThrow(
-      Option.fromNullable(asRead.plan.entries.find(({ record }) => record.title === 'Dr Ames'))
-    ).record.key
+    const ames = RecordKeyed.keyOf(
+      Option.getOrThrow(
+        Option.fromNullable(asRead.plan.entries.find(({ record }) => record.title === 'Dr Ames'))
+      )
+    )
     renderPage(
       afterEvent(
         asRead,
@@ -308,7 +313,7 @@ describe('the existing-record picker a list holds', () => {
     const asRead = ReviewMachine.startReviewing(generatedBatchOf(6, '', [], 7)).review
     const notAdded = asRead.plan.entries
       .filter(({ record }) => record.title === 'Dr Cole' || record.title.startsWith('Dr Other'))
-      .map(({ record }) => record.key)
+      .map(RecordKeyed.keyOf)
     renderPage(
       afterEvent(
         asRead,
@@ -366,11 +371,11 @@ describe('useExistingRecordPicking, the picker it gives', () => {
 
     // Act
     act(() => {
-      result.current.openExistingRecordPicker(observation.record.key)
+      result.current.openExistingRecordPicker(RecordKeyed.keyOf(observation))
     })
     const forObservation = result.current.existingRecordPicker
     act(() => {
-      result.current.openExistingRecordPicker(patient.record.key)
+      result.current.openExistingRecordPicker(RecordKeyed.keyOf(patient))
     })
     const forPatient = Option.getOrThrow(result.current.existingRecordPicker)
     void forPatient.onPick({ ...IncomingRecord.resourceOf(patient.record), id: 's-1' })
@@ -385,7 +390,7 @@ describe('useExistingRecordPicking, the picker it gives', () => {
       whenClosed: false,
       forObservation: false,
       forPatient: { entry: patient, resourceType: 'Patient' },
-      picked: [patient.record.key],
+      picked: [RecordKeyed.keyOf(patient)],
     })
   })
 })

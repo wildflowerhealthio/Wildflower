@@ -1,6 +1,6 @@
 import { cleanup, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { PlanEntry, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import { PlanEntry, RecordChoice, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Data, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -54,7 +54,7 @@ describe('RowChoiceSelect', () => {
 
     expect({ before, made: makeChoice.mock.calls }).toEqual({
       before: { options: [SAVE_AS_NEW_LABEL, DONT_ADD_LABEL], selected: SAVE_AS_NEW_LABEL },
-      made: [[[row.entry.record.key], RecordChoice.DontAdd()]],
+      made: [[[RecordKeyed.keyOf(row.entry)], RecordChoice.DontAdd()]],
     })
   })
 

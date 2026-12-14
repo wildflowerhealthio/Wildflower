@@ -6,10 +6,11 @@
  */
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
-  RecordWithCandidates,
   PlanEntry,
   RecordChoice,
   type RecordKey,
+  RecordKeyed,
+  RecordWithCandidates,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
@@ -42,7 +43,7 @@ const resolvedOf = (review: Review, title: string): PlanResolution.ResolvedRecor
 
 /** The key of the record of `review` whose copies are titled `title`. */
 const keyOf = (review: Review, title: string): RecordKey.Type =>
-  resolvedOf(review, title).entry.record.key
+  RecordKeyed.keyOf(resolvedOf(review, title))
 
 /** The referrers of `review`'s record titled `title`, as its sheet reads them (`referrersOf`). */
 const referrersIn = (review: Review, title: string): readonly Referrer[] =>

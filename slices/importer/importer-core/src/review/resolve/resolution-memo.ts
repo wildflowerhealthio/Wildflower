@@ -11,7 +11,7 @@ import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-
 import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, HashMap, Option } from 'effect'
 
-import { type ImportPlan, PlanEntry, type RecordKey } from '../../domain/index.ts'
+import { type ImportPlan, RecordKeyed, PlanEntry, type RecordKey } from '../../domain/index.ts'
 import { type Contribution, MergeSequence } from '../../merging/index.ts'
 import * as ExistingWrites from './existing-writes.ts'
 import * as PlanResolution from './plan-resolution.ts'
@@ -143,7 +143,7 @@ const forPlan = (memo: Type, plan: ImportPlan.Type, table: ReferenceTable.Type):
   memo,
   table,
   entriesByKey: HashMap.fromIterable(
-    plan.entries.map((entry) => [entry.record.key, entry] as const)
+    plan.entries.map((entry) => [RecordKeyed.keyOf(entry), entry] as const)
   ),
 })
 

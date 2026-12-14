@@ -6,15 +6,16 @@ import {
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Equal, HashSet, Option, Schema } from 'effect'
+import { HashSet, Option, Schema } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  RecordWithCandidates,
   ImportPlan,
-  RecordChoice,
   PlacedResource,
+  RecordChoice,
+  RecordKeyed,
+  RecordWithCandidates,
 } from '../../domain/index.ts'
 import { RecordsWithCandidates } from '../../planning/index.ts'
 import {
@@ -61,7 +62,7 @@ const serverUnder =
   (records) => {
     const mintId = countingMinter()
     return RecordsWithCandidates.nothingFound(records).map((recordWithCandidates) =>
-      Equal.equals(recordWithCandidates.record.key, PlacedResource.recordKeyOf(copy))
+      RecordKeyed.sameKey(recordWithCandidates.record, PlacedResource.recordKeyOf(copy))
         ? RecordWithCandidates.make(mintId, {
             record: recordWithCandidates.record,
             searchResult,
@@ -877,7 +878,11 @@ describe('resolvePlan properties', () => {
           )
           const plan = suggested.entries.reduce(
             (chosen, { record }, index) =>
-              ImportPlan.choose(chosen, [record.key], choices[index] ?? RecordChoice.DontAdd()),
+              ImportPlan.choose(
+                chosen,
+                [RecordKeyed.keyOf(record)],
+                choices[index] ?? RecordChoice.DontAdd()
+              ),
             suggested
           )
 
