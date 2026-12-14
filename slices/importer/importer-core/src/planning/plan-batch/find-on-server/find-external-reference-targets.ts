@@ -20,8 +20,8 @@ import type * as ExternalReferenceTargetQueries from './external-reference-targe
  *
  * @remarks
  * It never sees the external references themselves: `planImport` builds the
- * queries and gives each answer to the external reference that asked it
- * (`attributeExternalReferenceTargetAnswers`).
+ * queries and assigns each answer to the external reference that asked it
+ * (`assignExternalReferenceTargetAnswers`).
  */
 type Type<out E, out R> = (
   externalReferenceTargetQueries: ExternalReferenceTargetQueries.Type

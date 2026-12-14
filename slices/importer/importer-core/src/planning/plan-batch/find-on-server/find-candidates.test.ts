@@ -27,7 +27,7 @@ import {
   FindCandidates,
   groupPlacedResources,
 } from '../../index.ts'
-import { attributeAnswers } from './attribute-answers.ts'
+import { attributeAnswers } from './assign-answers.ts'
 import { buildCandidateQueries } from './build-candidate-queries.ts'
 import * as CandidateQueries from './candidate-queries.ts'
 import * as ExternalReferenceLookups from './external-reference-lookups.ts'

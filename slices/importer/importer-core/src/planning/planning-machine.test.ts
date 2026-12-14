@@ -29,7 +29,7 @@ import {
   REPORT_PICKS,
 } from '../testing/read-picked-files.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
-import * as FindCandidates from './plan-batch/find-candidates/find-candidates.ts'
+import * as FindCandidates from './plan-batch/find-on-server/find-candidates.ts'
 import { planImport } from './plan-batch/plan-import.ts'
 import * as PlanningMachine from './planning-machine.ts'
 import type { ReadRegistry } from './read-files/claim-picks.ts'

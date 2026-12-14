@@ -37,7 +37,7 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
-import * as RecordsWithCandidates from './find-candidates/records-with-candidates.ts'
+import * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
 import { groupPlacedResources } from './group-placed-resources.ts'
 import { suggestPlan } from './suggest-plan.ts'
 

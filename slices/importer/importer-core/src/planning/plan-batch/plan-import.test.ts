@@ -33,10 +33,10 @@ import {
   tyraWire,
 } from '../../testing/plan-import.test-helpers.ts'
 import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
-import * as CandidateAnswers from './find-candidates/candidate-answers.ts'
-import type * as CandidateQueries from './find-candidates/candidate-queries.ts'
-import * as ExternalReferenceLookups from './find-candidates/external-reference-lookups.ts'
-import * as FindCandidates from './find-candidates/find-candidates.ts'
+import * as CandidateAnswers from './find-on-server/candidate-answers.ts'
+import type * as CandidateQueries from './find-on-server/candidate-queries.ts'
+import * as ExternalReferenceLookups from './find-on-server/external-reference-lookups.ts'
+import * as FindCandidates from './find-on-server/find-candidates.ts'
 import { planImport } from './plan-import.ts'
 
 /**

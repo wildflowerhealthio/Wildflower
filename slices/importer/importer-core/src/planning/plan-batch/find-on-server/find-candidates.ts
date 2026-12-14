@@ -24,7 +24,7 @@ import * as CandidateQueries from './candidate-queries.ts'
  *
  * @remarks
  * It never sees the records themselves: `planImport` builds the queries and
- * gives each answer to the record that asked it (`attributeCandidateAnswers`).
+ * assigns each answer to the record that asked it (`assignCandidateAnswers`).
  */
 type Type<out E, out R> = (
   candidateQueries: CandidateQueries.Type

@@ -9,13 +9,13 @@ import { Effect } from 'effect'
 
 import type { ImportPlan, PlacedResource } from '../../domain/index.ts'
 import {
-  attributeCandidateAnswers,
-  attributeExternalReferenceTargetAnswers,
-} from './find-candidates/attribute-answers.ts'
-import { buildCandidateQueries } from './find-candidates/build-candidate-queries.ts'
-import { buildExternalReferenceTargetQueries } from './find-candidates/build-external-reference-target-queries.ts'
-import type * as FindCandidates from './find-candidates/find-candidates.ts'
-import type * as FindExternalReferenceTargets from './find-candidates/find-external-reference-targets.ts'
+  assignCandidateAnswers,
+  assignExternalReferenceTargetAnswers,
+} from './find-on-server/assign-answers.ts'
+import { buildCandidateQueries } from './find-on-server/build-candidate-queries.ts'
+import { buildExternalReferenceTargetQueries } from './find-on-server/build-external-reference-target-queries.ts'
+import type * as FindCandidates from './find-on-server/find-candidates.ts'
+import type * as FindExternalReferenceTargets from './find-on-server/find-external-reference-targets.ts'
 import { groupPlacedResources } from './group-placed-resources.ts'
 import { suggestPlan } from './suggest-plan.ts'
 
@@ -24,9 +24,9 @@ import { suggestPlan } from './suggest-plan.ts'
  * (`buildCandidateQueries`) and `findCandidates` answers; their external
  * references are asked about (`buildExternalReferenceTargetQueries`) and
  * `findExternalReferenceTargets` answers. The two are independent and run at
- * once. Each answer is given to the record or the external reference that
- * asked it (`attributeCandidateAnswers`,
- * `attributeExternalReferenceTargetAnswers`), each record with its id if
+ * once. Each answer is assigned to the record or the external reference that
+ * asked it (`assignCandidateAnswers`,
+ * `assignExternalReferenceTargetAnswers`), each record with its id if
  * saved as new, a random one (`randomResourceId`) when a server record sits
  * under its provisional id. The records are then suggested from what was found
  * ({@link suggestPlan}).
@@ -56,14 +56,14 @@ const planImport = <E, R>(
     {
       recordsWithCandidates: findCandidates(candidateQueries).pipe(
         Effect.flatMap((answers) =>
-          attributeCandidateAnswers(randomResourceId, candidateQueries, answers)
+          assignCandidateAnswers(randomResourceId, candidateQueries, answers)
         )
       ),
       externalReferenceExactMatches: findExternalReferenceTargets(
         externalReferenceTargetQueries
       ).pipe(
         Effect.flatMap((answers) =>
-          attributeExternalReferenceTargetAnswers(externalReferenceTargetQueries, answers)
+          assignExternalReferenceTargetAnswers(externalReferenceTargetQueries, answers)
         )
       ),
     },

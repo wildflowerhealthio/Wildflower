@@ -17,7 +17,7 @@ import {
   type MergeSequencesByExistingRecord,
   decideEntriesInMergeOrder,
 } from '../../merging/index.ts'
-import type * as RecordsWithCandidates from './find-candidates/records-with-candidates.ts'
+import type * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
 import { suggestRecord } from './suggest-record.ts'
 
 /**

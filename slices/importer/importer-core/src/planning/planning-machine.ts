@@ -27,8 +27,8 @@ import {
   RequestedSettings,
 } from '../domain/index.ts'
 import type { FormatKind } from '../formats/index.ts'
-import type * as FindCandidates from './plan-batch/find-candidates/find-candidates.ts'
-import type * as FindExternalReferenceTargets from './plan-batch/find-candidates/find-external-reference-targets.ts'
+import type * as FindCandidates from './plan-batch/find-on-server/find-candidates.ts'
+import type * as FindExternalReferenceTargets from './plan-batch/find-on-server/find-external-reference-targets.ts'
 import { planImport } from './plan-batch/plan-import.ts'
 import type { ReadRegistry } from './read-files/claim-picks.ts'
 import { readFileSetAgain, readPickedFiles } from './read-files/read-picked-files.ts'

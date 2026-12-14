@@ -1,7 +1,7 @@
 /**
- * Attribute the answers: each answer of Find candidates given to the record
- * whose query it answers, and each answer of Find external reference targets
- * to the external reference whose query it answers.
+ * Assign the answers: each answer of Find candidates to the record whose
+ * query it answers, and each answer of Find external reference targets to
+ * the external reference whose query it answers.
  *
  * @packageDocumentation
  */
@@ -15,20 +15,20 @@ import type * as ExternalReferenceTargetQueries from './external-reference-targe
 import type * as RecordsWithCandidates from './records-with-candidates.ts'
 
 /**
- * Each of `queries` beside the answer at its position by `attribute`,
- * in order; dies, naming `lookupName` and the two counts, when there are not
+ * Each of `queries` beside the answer at its position by `assign`,
+ * in order; dies, naming `finderName` and the two counts, when there are not
  * as many answers as queries.
  */
-const attributeInOrder = <Query, Answer, Matched>(
-  lookupName: string,
+const assignInOrder = <Query, Answer, Assigned>(
+  finderName: string,
   queries: readonly Query[],
   answers: readonly Answer[],
-  attribute: (query: Query, answer: Answer) => Matched
-): Effect.Effect<readonly Matched[]> =>
+  assign: (query: Query, answer: Answer) => Assigned
+): Effect.Effect<readonly Assigned[]> =>
   queries.length === answers.length
-    ? Effect.sync(() => Arr.zipWith(queries, answers, attribute))
+    ? Effect.sync(() => Arr.zipWith(queries, answers, assign))
     : Effect.dieMessage(
-        `${lookupName} gave the wrong number of answers to its queries: ${queries.length} asked, ${answers.length} answered`
+        `${finderName} gave the wrong number of answers to its queries: ${queries.length} asked, ${answers.length} answered`
       )
 
 /**
@@ -44,12 +44,12 @@ const attributeInOrder = <Query, Answer, Matched>(
  * @returns The records with candidates; dies when the `FindCandidates.Type` gives more
  *   or fewer answers than queries, since only one with a mistake in it does
  */
-const attributeCandidateAnswers = (
+const assignCandidateAnswers = (
   mintId: () => string,
   candidateQueries: CandidateQueries.Type,
   answers: CandidateAnswers.Type
 ): Effect.Effect<RecordsWithCandidates.Type> =>
-  attributeInOrder(
+  assignInOrder(
     'Find candidates',
     candidateQueries,
     answers,
@@ -70,11 +70,11 @@ const attributeCandidateAnswers = (
  *   gives more or fewer answers than queries, since only one with a mistake in
  *   it does
  */
-const attributeExternalReferenceTargetAnswers = (
+const assignExternalReferenceTargetAnswers = (
   externalReferenceTargetQueries: ExternalReferenceTargetQueries.Type,
   answers: ExternalReferenceTargetAnswers.Type
 ): Effect.Effect<ExternalReferenceExactMatches.Type> =>
-  attributeInOrder(
+  assignInOrder(
     'Find external reference targets',
     externalReferenceTargetQueries,
     answers,
@@ -82,4 +82,4 @@ const attributeExternalReferenceTargetAnswers = (
       [externalReference, resourcesFoundExactlyByIdentifier] as const
   ).pipe(Effect.map(ExternalReferenceExactMatches.fromEntries))
 
-export { attributeCandidateAnswers, attributeExternalReferenceTargetAnswers }
+export { assignCandidateAnswers, assignExternalReferenceTargetAnswers }
