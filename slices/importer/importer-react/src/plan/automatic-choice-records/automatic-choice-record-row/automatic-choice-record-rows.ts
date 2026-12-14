@@ -26,11 +26,12 @@ import * as RecordText from '../../wording/record-text.ts'
 import * as RowText from '../../wording/row-text.ts'
 
 /**
- * What the review says of a record decided automatically
- * (`recordReviewOf`): its entry suggested for a reason a row shows, and its
- * label, which is never `Open`.
+ * What of a record review (`recordReviewOf`) the row of a record decided
+ * automatically holds: its entry, suggested for a reason a row shows; its
+ * label, which is never `Open`; its referrers and its suggested differences.
+ * Its possible merges the row holds titled ({@link RowPossibleMerge}).
  */
-type DecidedRecordReview = RecordReview & {
+interface DecidedRecordReview extends Pick<RecordReview, 'referrers' | 'suggestedDifferences'> {
   readonly entry: ReasonTag.DecidedEntry
   readonly label: RowLabel
 }
@@ -45,7 +46,7 @@ interface RowPossibleMerge {
 }
 
 /** What a row is made of: every field of {@link Row}. */
-interface RowParts extends Omit<DecidedRecordReview, 'possibleMerges'> {
+interface RowParts extends DecidedRecordReview {
   /** The name the row lists the record under (`RowText.rowTitleOf`). */
   readonly title: string
   readonly detail: RowText.RowDetail
@@ -166,10 +167,12 @@ const rowFromResolved = (
   referencedRecords: RowText.ReferencedRecords,
   decided: DecidedRecord
 ): Row => {
+  const { referrers, suggestedDifferences, possibleMerges } = recordReviewOf(review, decided)
   const decidedReview: DecidedRecordReview = {
-    ...recordReviewOf(review, decided),
     entry: decided.entry,
     label: rowLabelOf(decided.label),
+    referrers,
+    suggestedDifferences,
   }
   const key = RecordKeyed.keyOf(decided)
   return rowFromParts({
@@ -178,7 +181,7 @@ const rowFromResolved = (
     detail: RowText.detailOf(review.readAt, referencedRecords, decided),
     reasonLine: reasonLineOf(review, decidedReview),
     possibleMerges: Data.array(
-      decidedReview.possibleMerges.map((possibleMerge) =>
+      possibleMerges.map((possibleMerge) =>
         Data.struct({
           possibleMerge,
           title: RowText.existingRecordTitleOf(review.readAt, possibleMerge.existing),

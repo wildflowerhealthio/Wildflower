@@ -4,9 +4,12 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   Difference,
   ImportPlan,
+  IncomingResource,
   type PlacedResource,
   RecordChoice,
+  RecordDesignation,
   RecordKeyed,
+  RecordReviewed,
 } from '../domain/index.ts'
 import {
   exactMatches,
@@ -25,8 +28,9 @@ import { type Review, reviewOf, reviewWithPlan } from './review.ts'
 
 /**
  * Covers what a review says of one record: its entry, label, referrers,
- * possible merges and suggested differences, and that a choice that changes
- * nothing for a record leaves what the review says of it equal.
+ * possible merges and suggested differences; that it answers the record
+ * traits as its entry does; and that a choice that changes nothing for a
+ * record leaves what the review says of it equal.
  */
 
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
@@ -100,6 +104,31 @@ describe('recordReviewOf', () => {
       },
       { label: 'Create', referrers: 0, possibleMerges: 0, suggestedDifferences: [] },
     ])
+  })
+
+  it('should answer with its entry’s key, incoming resource, designation and review', () => {
+    // Arrange
+    const review = withChoice(reviewAsRead(), tyra, RecordChoice.DontAdd())
+
+    // Act
+    const tyraReview = recordReviewOfCopy(review, tyra)
+
+    // Assert
+    const { entry } = tyraReview
+    expect({
+      isSameKey: RecordKeyed.sameKey(tyraReview, entry),
+      isSameResource:
+        IncomingResource.resourceOf(tyraReview) === IncomingResource.resourceOf(entry),
+      designation: RecordDesignation.designationOf(tyraReview),
+      isSameReview: RecordReviewed.reviewOf(tyraReview) === RecordReviewed.reviewOf(entry),
+      isChanged: RecordReviewed.isChanged(tyraReview),
+    }).toEqual({
+      isSameKey: true,
+      isSameResource: true,
+      designation: RecordDesignation.designationOf(entry),
+      isSameReview: true,
+      isChanged: true,
+    })
   })
 
   it('should give a new but equal value for a record a choice changes nothing for, and an unequal one for the record chosen for', () => {

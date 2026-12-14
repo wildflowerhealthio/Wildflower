@@ -65,22 +65,22 @@ const RecordChoiceRadioGroup = ({
   title,
   openExistingRecordPicker,
 }: RecordChoiceRadioGroupProps): JSX.Element => {
-  const { entry, referrers, possibleMerges } = recordReview
+  const { referrers, possibleMerges } = recordReview
   const suggestionReason = ReasonTag.suggestionReasonOf(recordReview)
   const writeInFlight = useWriteInFlight()
   const { makeChoice } = useImportActions()
   const radioName = useId()
-  const key = RecordKeyed.keyOf(entry)
-  const choice = RecordReviewed.effectiveChoiceOf(entry)
+  const key = RecordKeyed.keyOf(recordReview)
+  const choice = RecordReviewed.effectiveChoiceOf(recordReview)
   const isChosen = (tag: ChoiceTag): boolean => Option.exists(choice, RecordChoice.is(tag))
   const suggestionReasonIfSuggested = (tag: ChoiceTag): Option.Option<string> =>
-    Option.exists(RecordReviewed.suggestedChoiceOf(entry), RecordChoice.is(tag))
+    Option.exists(RecordReviewed.suggestedChoiceOf(recordReview), RecordChoice.is(tag))
       ? Option.some(suggestionReason)
       : Option.none()
-  const isQueriable = Option.isSome(ExistingRecordQuery.queriableResourceTypeOf(entry))
+  const isQueriable = Option.isSome(ExistingRecordQuery.queriableResourceTypeOf(recordReview))
   const suggestedMerge = MergeDifferences.possibleMergeChosenBy(
     possibleMerges,
-    RecordReviewed.suggestedChoiceOf(entry)
+    RecordReviewed.suggestedChoiceOf(recordReview)
   )
   const existingToUse = MergeDifferences.possibleMergeChosenBy(possibleMerges, choice).pipe(
     Option.orElse(() => suggestedMerge),
