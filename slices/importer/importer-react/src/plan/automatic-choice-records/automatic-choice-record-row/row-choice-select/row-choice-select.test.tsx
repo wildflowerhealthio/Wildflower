@@ -20,7 +20,7 @@ import {
   SELECT_PLACEHOLDER,
 } from '../../../wording/plan-text.ts'
 import * as ReasonTag from '../../../wording/reason-tag.ts'
-import type * as AutomaticChoiceRecordRows from '../automatic-choice-record-rows.ts'
+import * as AutomaticChoiceRecordRows from '../automatic-choice-record-rows.ts'
 import { RowChoiceSelect } from './row-choice-select.tsx'
 
 /** The row of `entry`, alone in its plan. */
@@ -54,7 +54,7 @@ describe('RowChoiceSelect', () => {
 
     expect({ before, made: makeChoice.mock.calls }).toEqual({
       before: { options: [SAVE_AS_NEW_LABEL, DONT_ADD_LABEL], selected: SAVE_AS_NEW_LABEL },
-      made: [[[RecordKeyed.keyOf(row.entry)], RecordChoice.DontAdd()]],
+      made: [[[RecordKeyed.keyOf(row)], RecordChoice.DontAdd()]],
     })
   })
 
@@ -67,8 +67,13 @@ describe('RowChoiceSelect', () => {
       id: 's-elsewhere',
     })
     const row = rowOf(newObservationOf(0))
-    const mergedElsewhere = Data.struct({
-      ...row,
+    const mergedElsewhere = AutomaticChoiceRecordRows.rowFromParts({
+      label: row.label,
+      referrers: row.referrers,
+      suggestedDifferences: row.suggestedDifferences,
+      title: row.title,
+      detail: row.detail,
+      reasonLine: row.reasonLine,
       entry: Option.getOrThrow(
         Option.liftPredicate(
           PlanEntry.withChoice(row.entry, RecordChoice.mergeTakingNoField(elsewhere)),

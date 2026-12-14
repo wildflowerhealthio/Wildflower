@@ -1,4 +1,5 @@
 import {
+  IncomingResource,
   RecordWithCandidates,
   PlanEntry,
   RecordChoice,
@@ -30,7 +31,7 @@ describe('AutomaticChoiceRecordRows.rowFromResolved', () => {
 
     expect(
       rows.map((row) => [
-        AutomaticChoiceRecordRows.resourceTypeOf(row),
+        IncomingResource.resourceTypeOf(row),
         AutomaticChoiceRecordRows.isPerson(row),
         row.reasonLine.startsWith('a.har · '),
       ])

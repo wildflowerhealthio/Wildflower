@@ -1,4 +1,8 @@
-import { type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import {
+  type RecordKey,
+  RecordKeyed,
+  RecordReviewed,
+} from '@wildflowerhealthio/importer-core/domain'
 import { propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { Chip, LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
@@ -15,7 +19,7 @@ import {
   RESET_LABEL,
   USE_EXISTING_LINK_LABEL,
 } from '../../wording/plan-text.ts'
-import * as AutomaticChoiceRecordRows from './automatic-choice-record-rows.ts'
+import type * as AutomaticChoiceRecordRows from './automatic-choice-record-rows.ts'
 import { RowChoiceSelect } from './row-choice-select/row-choice-select.tsx'
 import styles from './automatic-choice-record-row.module.css'
 
@@ -57,9 +61,9 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
 }: AutomaticChoiceRecordRowProps): JSX.Element => {
   const { resetChoices } = useImportActions()
   const openRecord = useOpenRecordAction()
-  const isChanged = AutomaticChoiceRecordRows.isChanged(row)
+  const isChanged = RecordReviewed.isChanged(row)
   const rowRef = useRef<HTMLDivElement>(null)
-  const key = RecordKeyed.keyOf(row.entry)
+  const key = RecordKeyed.keyOf(row)
   const queriableType = ExistingRecordQuery.queriableResourceTypeOf(row.entry.record)
   const handleReset = (): void => {
     // The Reset link takes itself away: once the reset is made, focus the
@@ -85,7 +89,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
           <span className={styles['automatic-choice-record-row__title']}>
             <span>{row.title}</span>
             {isChanged ? <Chip>{CHANGED_CHIP}</Chip> : null}
-            {AutomaticChoiceRecordRows.isEdited(row) ? <Chip>{EDITED_CHIP}</Chip> : null}
+            {RecordReviewed.isEdited(row) ? <Chip>{EDITED_CHIP}</Chip> : null}
           </span>
           <span className={styles['automatic-choice-record-row__detail']}>
             <RowDetailText detail={row.detail} />
