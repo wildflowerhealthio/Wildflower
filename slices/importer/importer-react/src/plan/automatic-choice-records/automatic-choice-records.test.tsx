@@ -163,7 +163,7 @@ describe('the plan page after one step', () => {
     ])
   })
 
-  it('renders a placeholder whose label changes, as nothing written names it', () => {
+  it('renders an implied record whose label changes, as nothing written names it', () => {
     // Arrange
     const before = reviewAsRead()
 

@@ -4,11 +4,11 @@ import { LogicalReference, ResourceType } from '@wildflowerhealthio/fhir-r4/reso
 import { Either, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as Placeholder from './placeholder.ts'
+import * as ImpliedRecord from './implied-record.ts'
 import * as ProvisionalId from './provisional-id.ts'
 
 /**
- * Covers the placeholder: the placeholder a logical reference and its display call for
+ * Covers the implied record a logical reference and its display call for
  * for each type, that each is keyed by the reference's identifier, and the
  * local key its row is reviewed under.
  */
@@ -32,7 +32,7 @@ const qualified = (
 
 const SMITH = qualified(SYSTEM, 'Dr. A Smith')
 
-describe('Placeholder.tryFromLogicalReference', () => {
+describe('ImpliedRecord.tryFromLogicalReference', () => {
   it.each([
     {
       resourceType: 'Patient',
@@ -67,15 +67,15 @@ describe('Placeholder.tryFromLogicalReference', () => {
       name: { text: 'Dr.', family: null, given: [], prefix: [], suffix: [] },
     },
   ] as const)(
-    'calls for a placeholder $resourceType keyed by the identifier, named $name.text with family $name.family',
+    'calls for an implied $resourceType keyed by the identifier, named $name.text with family $name.family',
     ({ resourceType, display, name }) => {
-      const placeholder = Placeholder.tryFromLogicalReference(
+      const implied = ImpliedRecord.tryFromLogicalReference(
         LogicalReference.make(resourceType, SMITH),
         display
       ).pipe(Option.map(Either.getOrThrow))
 
       expect(
-        Option.map(placeholder, (record) =>
+        Option.map(implied, (record) =>
           record.resourceType === 'Patient' || record.resourceType === 'Practitioner'
             ? {
                 resourceType: record.resourceType,
@@ -105,19 +105,19 @@ describe('Placeholder.tryFromLogicalReference', () => {
   it.each([
     { name: 'a type whose record needs more than a reference says', resourceType: 'Observation' },
     { name: 'a type fhir-r4 does not model', resourceType: 'Organization' },
-  ] as const)('calls for no placeholder for $name', ({ resourceType }) => {
+  ] as const)('calls for no implied record for $name', ({ resourceType }) => {
     expect(
-      Placeholder.tryFromLogicalReference(LogicalReference.make(resourceType, SMITH), 'Anyone')
+      ImpliedRecord.tryFromLogicalReference(LogicalReference.make(resourceType, SMITH), 'Anyone')
     ).toEqual(Option.none())
   })
 })
 
-describe('Placeholder.tryFromLogicalReference, over every type a reference calls for a placeholder of', () => {
+describe('ImpliedRecord.tryFromLogicalReference, over every type a reference calls for an implied record of', () => {
   // Every R4 type, so every type the registry gives a maker is among them.
-  const placeholder = ResourceType.VALUES.flatMap((resourceType) =>
+  const implied = ResourceType.VALUES.flatMap((resourceType) =>
     Option.toArray(
       Option.map(
-        Placeholder.tryFromLogicalReference(
+        ImpliedRecord.tryFromLogicalReference(
           LogicalReference.make(resourceType, SMITH),
           'DR A SMITH'
         ),
@@ -126,15 +126,15 @@ describe('Placeholder.tryFromLogicalReference, over every type a reference calls
     )
   )
 
-  it('finds some type a reference calls for a placeholder of', () => {
-    expect(placeholder.length).toBeGreaterThan(0)
+  it('finds some type a reference calls for an implied record of', () => {
+    expect(implied.length).toBeGreaterThan(0)
   })
 
-  // Place gives a placeholder its provisional id from the reference that calls for
+  // Place gives an implied record its provisional id from the reference that calls for
   // it (`ProvisionalId.derived`), so the record has to be keyed by exactly
   // that reference's identifier.
-  it.each(placeholder.map(({ resourceType, record }) => [resourceType, record] as const))(
-    'keys the placeholder %s by the identifier of the reference that calls for it',
+  it.each(implied.map(({ resourceType, record }) => [resourceType, record] as const))(
+    'keys the implied %s by the identifier of the reference that calls for it',
     (resourceType, record) => {
       const key = DetachedResource.keyIdentifierOf(record)
       expect(record.resourceType).toBe(resourceType)
@@ -148,12 +148,12 @@ describe('Placeholder.tryFromLogicalReference, over every type a reference calls
   )
 })
 
-describe('Placeholder.localKeyOf', () => {
+describe('ImpliedRecord.localKeyOf', () => {
   it('keys the record by the referencing local key and the logical reference, one per target', () => {
     expect([
-      Placeholder.localKeyOf('rx:0', LogicalReference.make('Practitioner', SMITH)),
-      Placeholder.localKeyOf('rx:0', LogicalReference.make('Patient', SMITH)),
-      Placeholder.localKeyOf('rx:1', LogicalReference.make('Practitioner', SMITH)),
+      ImpliedRecord.localKeyOf('rx:0', LogicalReference.make('Practitioner', SMITH)),
+      ImpliedRecord.localKeyOf('rx:0', LogicalReference.make('Patient', SMITH)),
+      ImpliedRecord.localKeyOf('rx:1', LogicalReference.make('Practitioner', SMITH)),
     ]).toEqual([
       `rx:0#placeholder:Practitioner|${SYSTEM}|Dr. A Smith`,
       `rx:0#placeholder:Patient|${SYSTEM}|Dr. A Smith`,

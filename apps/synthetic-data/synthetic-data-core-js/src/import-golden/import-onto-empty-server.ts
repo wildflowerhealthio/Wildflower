@@ -44,7 +44,7 @@ import { DateTime, Effect, Option, Order, Predicate, Schema } from 'effect'
 /**
  * One resolved record of the plan as a row of the golden: the
  * importer-assigned keys of its copies, its title, why it is suggested what
- * it is, its label, whether it is a placeholder, and the resource written
+ * it is, its label, whether it is implied, and the resource written
  * for it (`null` when nothing is).
  */
 interface ResolvedRecordRow {
@@ -52,7 +52,10 @@ interface ResolvedRecordRow {
   readonly title: string
   readonly reason: Suggestion.Reason['_tag']
   readonly label: PlanResolution.Label
-  /** Whether the record is a placeholder (`FileSetMember.isPlaceholder`). */
+  /**
+   * Whether the record is implied (`FileSetMember.isImplied`). The field keeps
+   * the name the goldens were written with.
+   */
   readonly isPlaceholder: boolean
   readonly written: string | null
 }
@@ -141,7 +144,7 @@ const resolvedRecordRowsOf = (imported: SuggestedImport): readonly ResolvedRecor
     title: RecordDesignation.designationOf(entry),
     reason: entry.suggestion.reason._tag,
     label,
-    isPlaceholder: FileSetMember.isPlaceholder(entry),
+    isPlaceholder: FileSetMember.isImplied(entry),
     written: Option.getOrNull(Option.map(written, literalReferenceOf)),
   }))
 

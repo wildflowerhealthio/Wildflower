@@ -9,7 +9,7 @@ import { type MedicationRequest, Practitioner } from '@wildflowerhealthio/fhir-r
  * (`fhir-r4`'s `Practitioner.nameIdentifier`).
  *
  * @remarks
- * **Persisted wire format.** The key of every placeholder Practitioner a
+ * **Persisted wire format.** The key of every implied Practitioner a
  * Rexall import adds from a printed name, and so part of the id it is stored under.
  */
 const REXALL_PRACTITIONER_NAME_SYSTEM =
@@ -32,11 +32,11 @@ const isDisplayOnly = ({ reference, identifier }: IdentifierAndReference.Referen
  * Carebook may send `requester.agent` with an empty `reference` and the
  * prescriber's name, so the prescriber is known only by that name. A
  * `display`-only reference names an identity nobody can key; as a logical
- * reference to the name, Place adds one placeholder Practitioner for every
+ * reference to the name, Place adds one implied Practitioner for every
  * prescription that names it. A requester that already carries a literal or
  * an identifier is left as it is: a `Practitioner/<id>` carebook never serves
- * is detached to a logical reference by that id, which calls for a
- * placeholder Practitioner the same way.
+ * is detached to a logical reference by that id, which calls for an
+ * implied Practitioner the same way.
  */
 const nameRequester = (
   requester: IdentifierAndReference.ReferenceType | null

@@ -64,10 +64,10 @@ describe('countTotals', () => {
   })
 
   it('should count a record once in each file set that brings it, however many copies it brings, the sets in the order they first bring one', () => {
-    // Arrange — Tyra from b.pdf, then twice from a.har, a decoded copy and a placeholder
-    const tyraFrom = (fileName: string, isPlaceholder: boolean): FileSetRecord.Type =>
-      copyOf(detached(tyraWire('tyra')), isPlaceholder ? 'rx-1#placeholder' : 'tyra', fileName, {
-        isPlaceholder,
+    // Arrange — Tyra from b.pdf, then twice from a.har, a decoded copy and an implied copy
+    const tyraFrom = (fileName: string, isImplied: boolean): FileSetRecord.Type =>
+      copyOf(detached(tyraWire('tyra')), isImplied ? 'rx-1#placeholder' : 'tyra', fileName, {
+        isImplied,
       })
     const plan = planWith([
       tyraFrom('b.pdf', false),
@@ -121,7 +121,7 @@ describe('countTotals', () => {
     expect(overall.byLabel).toMatchObject({ Create: 0, DontAdd: 1, Unneeded: 1 })
   })
 
-  it('should count a placeholder that links to a server record and adds nothing under LinkToExisting, though nothing written names it', () => {
+  it('should count an implied record that links to a server record and adds nothing under LinkToExisting, though nothing written names it', () => {
     // Arrange
     const storedBrownCarryingHisName = stored({
       resourceType: 'Practitioner',

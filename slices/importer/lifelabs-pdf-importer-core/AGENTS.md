@@ -6,7 +6,7 @@ decode asks `positioned-text`'s `PositionedTextExtractor` service for the
 PDF's text, runs the positioned-text dialect over the extracted
 `wildflower-positioned-text` document to typed `LifeLabsReport` records, and
 synthesizes Patient, DiagnosticReport, and Observation FHIR resources, Place
-adding a placeholder Practitioner for each provider a report names — the
+adding an implied Practitioner for each provider a report names — the
 importer's opt-in write happens through the shell's shared
 `persistTransactionBundle` afterwards. The picker's user hands in the PDF
 itself, not the anonymizer's JSON output: this binding does its own extraction.
@@ -69,7 +69,7 @@ that hands back a hand-written positioned-text document.
   `Practitioner.tryReferenceWireFromName` in
   `LifeLabsIdentifierSystem.PractitionerName` (the printed name, its
   whitespace collapsed, also its `display`), and Place adds one
-  placeholder Practitioner per name across the document
+  implied Practitioner per name across the document
   (`DecodedFileSet.recordsWithProvisionalIdsOf`). The
   keys: the Patient's printed `Patient ID`, else its `HC #` in the settings'
   province's health card system (decoded by `fhir-ca-infoway`'s
@@ -102,7 +102,7 @@ that hands back a hand-written positioned-text document.
   identifier systems the synthesis keys its records and references in — the
   printed `Lab No` and `Patient ID`, and the Wildflower-minted
   name-and-birth-date, result and practitioner-name systems for what the
-  report prints no number for (the last keys the placeholder Practitioners
+  report prints no number for (the last keys the implied Practitioners
   Place adds). The health card number is not among them: it is written in
   its province's health card system, which `fhir-ca-infoway` declares. A leaf
   module so the

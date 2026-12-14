@@ -932,7 +932,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     a choice a row renders again only when what it shows changed: the
     record chosen for; a record whose detail names a record whose title or
     "not added" changes; a record whose label, and so its last line,
-    changes, a placeholder becoming needed or not among them; and a record
+    changes, an implied record becoming needed or not among them; and a record
     whose possible merges change. A card renders again when it is chosen
     for, when its possible merges change, and, every card, when the write
     starts or settles. A record merging into an existing record that
@@ -1625,7 +1625,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   and tested there, `suggestedDifferencesOf` among them;
   `plan/automatic-choice-records/automatic-choice-sections.test.ts`
   pins as properties over arbitrary plans (records two file sets bring,
-  placeholder copies, records not needed, identifier matches whose suggestion
+  implied copies, records not needed, identifier matches whose suggestion
   fills gaps) that every record that needs no decision is in exactly one
   group and none that needs one is, that the people's section holds
   exactly the Patients and Practitioners and each file set's section its

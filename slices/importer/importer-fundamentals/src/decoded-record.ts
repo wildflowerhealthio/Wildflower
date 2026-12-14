@@ -1,6 +1,6 @@
 /**
  * A decoded record: one record a format read from a file set, not yet given an id, beside its
- * local key. A placeholder Place builds for a record the set's references call for has the same
+ * local key. An implied record, which Place builds when the set's references call for one, has the same
  * shape.
  *
  * @packageDocumentation
