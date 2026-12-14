@@ -6,10 +6,10 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   ImportPlan,
-  IncomingRecord,
   RecordChoice,
   type RecordKey,
   RecordKeyed,
+  IncomingResource,
 } from '../domain/index.ts'
 import { FindCandidates, FindExternalReferenceTargets } from '../planning/index.ts'
 import { ReviewMachine } from '../review/index.ts'
@@ -125,7 +125,7 @@ const practitionerKeyIn = (plan: ImportPlan.Type): RecordKey.Type =>
     Option.getOrThrow(
       Arr.findFirst(
         plan.entries,
-        ({ record }) => IncomingRecord.resourceOf(record).resourceType === 'Practitioner'
+        ({ record }) => IncomingResource.resourceOf(record).resourceType === 'Practitioner'
       )
     )
   )

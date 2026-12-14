@@ -13,7 +13,7 @@ import {
 import {
   type BatchAsRead,
   FileSet,
-  type PlacedResource,
+  PlacedResource,
   type IncomingRecord,
   ImportPlan,
   ExternalReferenceExactMatches,
@@ -119,7 +119,7 @@ const incomingRecordOf = (
     ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: 'stage-id', ...fields }),
     id: null,
   }
-  const copy: PlacedResource.Type = {
+  const copy = PlacedResource.fromParts({
     fileSetId: fileSetIdOf('har', [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }]),
     importerAssignedKey: `0:${fileName}/${title}`,
     title,
@@ -127,7 +127,7 @@ const incomingRecordOf = (
     resource,
     sourceUrl: Option.none(),
     provisionalId: { _tag: 'Minted', id: 'stage-id' },
-  }
+  })
   return recordOfPlacedResources([copy])
 }
 

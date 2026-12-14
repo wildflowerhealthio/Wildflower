@@ -62,7 +62,7 @@ const serverUnder =
   (records) => {
     const mintId = countingMinter()
     return RecordsWithCandidates.nothingFound(records).map((recordWithCandidates) =>
-      RecordKeyed.sameKey(recordWithCandidates.record, PlacedResource.recordKeyOf(copy))
+      RecordKeyed.sameKey(recordWithCandidates.record, RecordKeyed.keyOf(copy))
         ? RecordWithCandidates.make(mintId, {
             record: recordWithCandidates.record,
             searchResult,
@@ -226,7 +226,7 @@ describe('resolvePlan, each record’s label', () => {
     // Arrange
     const plan = ImportPlan.choose(
       samplePlan(),
-      [PlacedResource.recordKeyOf(prescription)],
+      [RecordKeyed.keyOf(prescription)],
       RecordChoice.DontAdd()
     )
 
@@ -241,7 +241,7 @@ describe('resolvePlan, each record’s label', () => {
     // Arrange
     const plan = ImportPlan.setEdit(
       planWith([tyra], [[tyra, useStoredTyra()]]),
-      PlacedResource.recordKeyOf(tyra),
+      RecordKeyed.keyOf(tyra),
       Option.some(detached(tyraWire('tyra', { gender: 'other' })))
     )
 
@@ -257,7 +257,7 @@ describe('resolvePlan, each record’s label', () => {
     const plan = planOf(
       [tyra],
       serverHolding([
-        [PlacedResource.recordKeyOf(tyra), exactMatches(storedTyra, { ...storedTyra, id: 'p-2' })],
+        [RecordKeyed.keyOf(tyra), exactMatches(storedTyra, { ...storedTyra, id: 'p-2' })],
       ])
     )
 
@@ -289,8 +289,8 @@ describe('resolvePlan, the record each reference names', () => {
     expect(
       resolved.resolvedReferences.map(({ path, namedRecordKey }) => ({ path, namedRecordKey }))
     ).toEqual([
-      { path: 'subject', namedRecordKey: Option.some(PlacedResource.recordKeyOf(tyra)) },
-      { path: 'requester', namedRecordKey: Option.some(PlacedResource.recordKeyOf(drBrown)) },
+      { path: 'subject', namedRecordKey: Option.some(RecordKeyed.keyOf(tyra)) },
+      { path: 'requester', namedRecordKey: Option.some(RecordKeyed.keyOf(drBrown)) },
       { path: 'performer', namedRecordKey: Option.none() },
     ])
   })
@@ -303,7 +303,7 @@ describe('resolvePlan, the record each reference names', () => {
     })
     const plan = ImportPlan.setEdit(
       planWith([tyra, prescription, drBrown], [[tyra, useStoredTyra()]]),
-      PlacedResource.recordKeyOf(prescription),
+      RecordKeyed.keyOf(prescription),
       Option.some(edit)
     )
 
@@ -321,7 +321,7 @@ describe('resolvePlan, the record each reference names', () => {
       {
         path: 'subject',
         literal: literalReferenceOf(storedTyra),
-        namedRecordKey: Option.some(PlacedResource.recordKeyOf(tyra)),
+        namedRecordKey: Option.some(RecordKeyed.keyOf(tyra)),
       },
       { path: 'requester', literal: 'Practitioner/elsewhere', namedRecordKey: Option.none() },
     ])
@@ -487,7 +487,7 @@ describe('resolvePlan, what each choice writes', () => {
           ],
         ]
       ),
-      PlacedResource.recordKeyOf(tyra),
+      RecordKeyed.keyOf(tyra),
       Option.some(edit)
     )
 
@@ -513,7 +513,7 @@ describe('resolvePlan, what each choice writes', () => {
     const edit = detached(tyraWire('tyra', { gender: 'other', birthDate: '1991-01-01' }))
     const plan = ImportPlan.setEdit(
       planWith([tyra], [[tyra, RecordChoice.SaveAsNewRecord()]]),
-      PlacedResource.recordKeyOf(tyra),
+      RecordKeyed.keyOf(tyra),
       Option.some(edit)
     )
 
@@ -534,7 +534,7 @@ describe('resolvePlan, what each choice writes', () => {
     })
     const plan = ImportPlan.setEdit(
       planWith([prescription, tyra]),
-      PlacedResource.recordKeyOf(prescription),
+      RecordKeyed.keyOf(prescription),
       Option.some(edit)
     )
 

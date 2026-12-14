@@ -11,7 +11,7 @@ import { Array as Arr, DateTime, Effect, Either, Option } from 'effect'
 
 import type * as ImportPlan from '../domain/plan/import-plan.ts'
 import { type BatchAsRead, copiesOf } from '../domain/plan/planned-batch.ts'
-import * as IncomingRecord from '../domain/records/incoming-record.ts'
+import * as IncomingResource from '../domain/records/incoming-resource.ts'
 import { formatRegistry } from '../formats/registry.ts'
 import type { ReadRegistry } from '../planning/read-files/claim-picks.ts'
 
@@ -115,7 +115,7 @@ const patientsReadIn = (batch: Pick<BatchAsRead, 'fileSets'>): readonly string[]
 /** The identifier values of the Patients `plan` holds. */
 const patientsPlannedIn = (plan: ImportPlan.Type): readonly string[] =>
   plan.entries.flatMap(({ record }) => {
-    const resource = IncomingRecord.resourceOf(record)
+    const resource = IncomingResource.resourceOf(record)
     return resource.resourceType === 'Patient'
       ? (resource.identifier ?? []).map(({ value }) => value ?? '')
       : []
