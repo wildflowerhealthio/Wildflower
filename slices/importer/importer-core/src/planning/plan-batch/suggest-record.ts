@@ -14,7 +14,7 @@ import {
   RecordWithCandidates,
   RecordChoice,
   Suggestion,
-  IncomingRecord,
+  IncomingResource,
 } from '../../domain/index.ts'
 import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
 
@@ -31,7 +31,7 @@ interface SuggestionFacts {
 }
 
 /**
- * The differences of the record's resource (`IncomingRecord.resourceOf`)
+ * The differences of the record's resource (`IncomingResource.resourceOf`)
  * from `existing` with what has accumulated into it applied
  * (`MergeSequencesByExistingRecord.applyTo`).
  */
@@ -41,7 +41,7 @@ const differencesFor = (
 ): readonly Difference.Type[] =>
   DifferencesMemo.differencesOf(
     facts.differencesMemo,
-    IncomingRecord.resourceOf(facts.recordWithCandidates.record),
+    IncomingResource.resourceOf(facts.recordWithCandidates.record),
     MergeSequencesByExistingRecord.applyTo(facts.mergeSequencesSoFar, existing)
   )
 

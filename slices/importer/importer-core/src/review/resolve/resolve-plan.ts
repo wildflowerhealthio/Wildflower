@@ -13,6 +13,7 @@ import {
   RecordKeyed,
   PlanEntry,
   type RecordKey,
+  IncomingResource,
 } from '../../domain/index.ts'
 import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import * as ExistingWrites from './existing-writes.ts'
@@ -84,7 +85,7 @@ const isLeftOut = (
     (recordId) =>
       !HashSet.has(
         namedByDecodedWrites,
-        IncomingRecord.literalReferenceUnder(landed.entry.record, recordId)
+        IncomingResource.literalReferenceUnder(landed.entry, recordId)
       )
   )
 

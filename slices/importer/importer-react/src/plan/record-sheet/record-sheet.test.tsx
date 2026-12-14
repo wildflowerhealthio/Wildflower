@@ -6,13 +6,13 @@ import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
   Difference,
   ImportPlan,
-  IncomingRecord,
   PlanEntry,
   RecordChoice,
   type RecordKey,
   RecordKeyed,
   RecordWithCandidates,
   Suggestion,
+  IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
@@ -1080,7 +1080,7 @@ describe('RecordSheet edit', () => {
       review,
       ReviewMachine.Event.RecordEditSet({
         key,
-        edit: Option.some(IncomingRecord.resourceOf(record)),
+        edit: Option.some(IncomingResource.resourceOf(record)),
       })
     )
 

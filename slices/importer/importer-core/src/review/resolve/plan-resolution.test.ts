@@ -1,7 +1,7 @@
 import { HashMap, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { IncomingRecord, PlanEntry, RecordChoice, Suggestion } from '../../domain/index.ts'
+import { PlanEntry, RecordChoice, Suggestion, IncomingResource } from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
 import {
   entryOf,
@@ -25,7 +25,7 @@ describe('PlanResolution.makeLandedRecord', () => {
     // Arrange
     const [tyra] = samplePlan().entries
     if (tyra === undefined) throw new Error('The sample plan has three records')
-    const resolved = IncomingRecord.resourceOf(tyra.record)
+    const resolved = IncomingResource.resourceOf(tyra.record)
 
     // Act
     const { landedChoice } = PlanResolution.makeLandedRecord(tyra, HashMap.empty(), resolved)
@@ -45,7 +45,7 @@ describe('PlanResolution.makeLandedRecord', () => {
     // Arrange
     const [, prescription] = samplePlan().entries
     if (prescription === undefined) throw new Error('The sample plan has three records')
-    const resolved = IncomingRecord.resourceOf(prescription.record)
+    const resolved = IncomingResource.resourceOf(prescription.record)
 
     // Act
     const { landedChoice } = PlanResolution.makeLandedRecord(
@@ -74,11 +74,8 @@ describe('PlanResolution.makeLandedRecord', () => {
     // Act
     const landedChoices = [notAdded, undecided].map(
       (entry) =>
-        PlanResolution.makeLandedRecord(
-          entry,
-          HashMap.empty(),
-          IncomingRecord.resourceOf(entry.record)
-        ).landedChoice
+        PlanResolution.makeLandedRecord(entry, HashMap.empty(), IncomingResource.resourceOf(entry))
+          .landedChoice
     )
 
     // Assert
@@ -124,7 +121,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
       const facts = PlanResolution.makeLandedRecord(
         entry,
         HashMap.empty(),
-        IncomingRecord.resourceOf(entry.record)
+        IncomingResource.resourceOf(entry)
       )
       return [
         PlanResolution.makeResolvedRecord(facts, Option.none()).label,
@@ -148,11 +145,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
     if (tyra === undefined || drBrown === undefined)
       throw new Error('The sample plan has three records')
     const factsOf = (entry: PlanEntry.Type): PlanResolution.LandedRecord =>
-      PlanResolution.makeLandedRecord(
-        entry,
-        HashMap.empty(),
-        IncomingRecord.resourceOf(entry.record)
-      )
+      PlanResolution.makeLandedRecord(entry, HashMap.empty(), IncomingResource.resourceOf(entry))
     const written = Option.some(stored({ ...tyraWire('tyra'), id: 'p-1' }))
 
     // Act
@@ -179,5 +172,5 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
 /** Each record of the sample plan landed, its resource as decoded. */
 const sampleLandedRecords = (): readonly PlanResolution.LandedRecord[] =>
   samplePlan().entries.map((entry) =>
-    PlanResolution.makeLandedRecord(entry, HashMap.empty(), IncomingRecord.resourceOf(entry.record))
+    PlanResolution.makeLandedRecord(entry, HashMap.empty(), IncomingResource.resourceOf(entry))
   )
