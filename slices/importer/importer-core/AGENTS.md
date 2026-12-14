@@ -12,12 +12,14 @@ from its hooks.
 No DOM, no `fs`, no React. Every export is a value or an Effect whose only
 requirement is **`DecodeRequirements`**, what the registered formats' decodes
 need to read their bytes (LifeLabs' `PositionedTextExtractor`), but for
-`FindCandidates.findCandidatesOnServer`, which asks the server and so also requires the FHIR
-client, `FhirR4ResourcesHttpApiClient`, and for `planImport`, the
-Planning machine's handlers (`PlanningMachine.handleSideEffect`, and
-`ImportMachine.handleSideEffect` over it), `importWithSuggestions` and
-`importCopiesWithSuggestions`, which also require what the `FindCandidates.Type` they
-are handed requires (nothing for `FindCandidates.nothingFound`), and for the Writing machine's
+`FindCandidates.findCandidatesOnServer` and
+`FindExternalReferenceTargets.findExternalReferenceTargetsOnServer`, which ask
+the server and so also require the FHIR client, `FhirR4ResourcesHttpApiClient`,
+and for `planImport`, the Planning machine's handlers
+(`PlanningMachine.handleSideEffect`, and `ImportMachine.handleSideEffect` over
+it), `importWithSuggestions` and `importCopiesWithSuggestions`, which also
+require what the two finders they are handed require (nothing for the
+`nothingFound`s), and for the Writing machine's
 handler (`WritingMachine.handleWriteResourcesSideEffect`, and
 `ImportMachine.handleSideEffect` over it), which requires the FHIR client.
 A read over a registry other than `formatRegistry` (`readPickedFiles`, the
@@ -106,7 +108,7 @@ tests share are in `testing/` (see below).
 The [Pipeline Explanation](../docs/Pipeline%20Explanation.md) draws what
 follows.
 
-A **pipeline step** transforms: Batch, Decode, Place, Group, Find candidates,
+A **pipeline step** transforms: Batch, Decode, Place, Group, Find on server,
 Suggest, Resolve and Write each take a value and give another. A
 **phase** is where the import is: each of the six (`ImportMachine.State`,
 see `src/import-machine/`) exists because the import waits on something outside
@@ -115,11 +117,11 @@ and apply. The import runs a machine at a phase. A machine runs pipeline
 steps inside it. Those steps are its own business. The page sees the
 phases and the machines, not the steps inside them.
 
-| Machine           | File                           | Run at                               | Waits on                         | Pipeline steps inside it                              | Hands on                                                    |
-| ----------------- | ------------------------------ | ------------------------------------ | -------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------- |
-| `PlanningMachine` | `planning/planning-machine.ts` | Planning; Reviewing, as a read again | the files, the server's searches | Batch, Decode, Place; Group, Find candidates, Suggest | a `PlannedBatch`, or fails with the side effect that failed |
-| `ReviewMachine`   | `review/review-machine.ts`     | Reviewing                            | a person                         | Resolve (`reviewOf`)                                  | its write's resources                                       |
-| `WritingMachine`  | `writing/writing-machine.ts`   | Writing                              | the server's write               | Write                                                 | nothing, or fails with a `WriteFailure`                     |
+| Machine           | File                           | Run at                               | Waits on                         | Pipeline steps inside it                             | Hands on                                                    |
+| ----------------- | ------------------------------ | ------------------------------------ | -------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------- |
+| `PlanningMachine` | `planning/planning-machine.ts` | Planning; Reviewing, as a read again | the files, the server's searches | Batch, Decode, Place; Group, Find on server, Suggest | a `PlannedBatch`, or fails with the side effect that failed |
+| `ReviewMachine`   | `review/review-machine.ts`     | Reviewing                            | a person                         | Resolve (`reviewOf`)                                 | its write's resources                                       |
+| `WritingMachine`  | `writing/writing-machine.ts`   | Writing                              | the server's write               | Write                                                | nothing, or fails with a `WriteFailure`                     |
 
 At Picking, Failed and Done the import runs no machine: it waits on a
 person to pick files or start over.
@@ -127,20 +129,20 @@ person to pick files or start over.
 A step's operations are in the folder of the machine that runs them. The
 values it hands on are in `domain/` when another machine knows them:
 
-| Step            | Its operations                                                          | The values it hands on                                                                           |
-| --------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Batch           | `planning/read-files/claim-picks.ts`                                    | none of its own                                                                                  |
-| Decode          | `planning/read-files/read-picked-files.ts`                              | none of its own                                                                                  |
-| Place           | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`               | `PlacedResource` (`domain/records/`), `FileSet` (`domain/batch/`)                                |
-| Group           | `planning/plan-batch/group-placed-resources.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                            |
-| Find candidates | `planning/plan-batch/find-candidates/`                                  | `RecordWithCandidates`, `ExternalReferenceExactMatches`, `ExistingRecord` (`domain/candidates/`) |
-| Suggest         | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`              | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                         |
-| Resolve         | `review/resolve/`                                                       | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                                |
-| Write           | the Writing machine's handler (`writing/writing-machine.ts`)            | `WriteFailure` (`writing/`)                                                                      |
+| Step           | Its operations                                                          | The values it hands on                                                                           |
+| -------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Batch          | `planning/read-files/claim-picks.ts`                                    | none of its own                                                                                  |
+| Decode         | `planning/read-files/read-picked-files.ts`                              | none of its own                                                                                  |
+| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`               | `PlacedResource` (`domain/records/`), `FileSet` (`domain/batch/`)                                |
+| Group          | `planning/plan-batch/group-placed-resources.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                            |
+| Find on server | `planning/plan-batch/find-on-server/`                                   | `RecordWithCandidates`, `ExternalReferenceExactMatches`, `ExistingRecord` (`domain/candidates/`) |
+| Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`              | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                         |
+| Resolve        | `review/resolve/`                                                       | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                                |
+| Write          | the Writing machine's handler (`writing/writing-machine.ts`)            | `WriteFailure` (`writing/`)                                                                      |
 
 `planning/read-files/read-picked-files.ts` composes Batch, Decode and Place
 into the read of a batch (`BatchAsRead`, `domain/plan/`), and
-`planning/plan-batch/plan-import.ts` composes Group, Find candidates and Suggest into
+`planning/plan-batch/plan-import.ts` composes Group, Find on server and Suggest into
 its plan.
 
 **`Machine`** (kitchen-sink's `machine.ts`) runs a state machine.
@@ -538,7 +540,7 @@ the page.
   plan shares it, and a read again makes a new one.
   `externalReferenceExactMatches` holds each external reference beside the
   server resources found exactly for its target, one entry per `recordReferences`'
-  external reference, as Find candidates gave them. **`make(plan)`** takes the whole
+  external reference, as Find external reference targets gave them. **`make(plan)`** takes the whole
   `Type`. Its caller keeps one rule: `differencesMemo` is the memo made from
   the records with candidates the entries were suggested from (`DifferencesMemo.make`).
   Outside tests, `suggestPlan` is where a plan is made.
@@ -698,14 +700,15 @@ A picked batch read as file sets and planned against what the server
 holds, and the machine that waits on the files and the server's searches to
 do it. It imports `formats/`, `domain/` and `merging/`.
 
-Exports `FindCandidates`, `CandidateAnswers`,
+Exports `FindCandidates`, `CandidateAnswers`, `FindExternalReferenceTargets`,
+`ExternalReferenceTargetAnswers`,
 `fileSetsOf` and `PlacingFormat`. `PlanningMachine` is exported for
 `import-machine/`; the page names only its `Environment`, what the Planning
 machine's handlers run with. `readPickedFiles`, `readFileSetAgain`,
 `ReadRegistry` and `planImport` are exported for
 `import-with-suggestions/` and headless callers. `groupPlacedResources`,
 `suggestPlan` and `RecordsWithCandidates` are exported for importer-react's test
-builder. `claimPicks` and the parts of Find candidates stay inside the folder.
+builder. `claimPicks` and the other parts of Find on server stay inside the folder.
 
 #### `PlanningMachine` (`planning-machine.ts`)
 
@@ -721,7 +724,7 @@ file sets of `batch` whose settings in `settings` are not the ones they
 were read under; and `PlanBatch { batch }`: match `batch`'s copies against
 the server and plan them. Each `batch` is a
 `BatchAsRead`. `ReadFiles` and `ReadFilesAgain` run Batch, Decode and
-Place. `PlanBatch` runs Group, Find candidates and Suggest, so in `PlanningBatch`
+Place. `PlanBatch` runs Group, Find on server and Suggest, so in `PlanningBatch`
 the machine waits on the server's searches.
 
 Its events:
@@ -740,12 +743,13 @@ clock's instant when the read starts.
 concurrently, each file set whose settings changed (`readFileSetAgain`)
 and answers with the batch as read again: every other file set as it was,
 each in its place, and the instant the batch was first read.
-**`handlePlanBatchSideEffect(findCandidates, planBatch)`** finds candidates for
-the batch's copies and plans them (`planImport`).
+**`handlePlanBatchSideEffect(findCandidates, findExternalReferenceTargets,
+planBatch)`** finds what the server holds of the batch's records and external
+references and plans them (`planImport`).
 **`handleSideEffect(environment, sideEffect)`** runs any of them. Its **`Environment<E, R>`**
-`{ registry, findCandidates }` is the formats it reads with and how it finds what
-the server holds. `R` is what the registry's decodes and `findCandidates`
-require between them. **`failedAnswerTo`** answers `ReadFiles` and
+`{ registry, findCandidates, findExternalReferenceTargets }` is the formats it
+reads with and how it finds what the server holds. `R` is what the registry's
+decodes and the two finders require between them. **`failedAnswerTo`** answers `ReadFiles` and
 `ReadFilesAgain` with `ReadingFilesFailed`, and `PlanBatch` with
 `PlanningBatchFailed`.
 
@@ -840,28 +844,36 @@ and Place finishes each file set.
   decode's `unreadableFiles`. It provides `PickedFile.Format` from the
   importer's `sourceFileFormat`, so what it returns requires nothing.
 
-#### `plan-batch/` — Group, Find candidates and Suggest
+#### `plan-batch/` — Group, Find on server and Suggest
 
 The plan of a batch as read, which `PlanBatch` runs. Group takes the
 batch's placed resources and gives its records and the references between
-them. Find candidates gives each record, and each reference that points outside the
-import, beside what the server holds of it. Suggest gives each record its
-plan entry.
+them. Find on server is two independent finders: Find candidates gives each
+record beside what the server holds of it, and Find external reference
+targets gives each reference that points outside the import beside the
+server resources it names. Suggest gives each record its plan entry.
 
-- `plan-import.ts` — **`planImport(copies, findCandidates)`** groups the
+- `plan-import.ts` — **`planImport(copies, findCandidates,
+  findExternalReferenceTargets)`** groups the
   copies into records and finds the references between them once
   (`groupPlacedResources`, by `RecordKey`). So two file sets bringing one
   record by its key identifier, or one `Binary` at one source URL, plan it
-  once. It builds their queries (`buildCandidateQueries` for the records,
-  `ExternalReferenceLookups.queryOf` for the external references), has `findCandidates`
-  (`FindCandidates.findCandidatesOnServer` or `FindCandidates.nothingFound`) answer them, and gives each answer
-  to the record or reference that asked it (`attributeAnswers`, with
-  `randomResourceId` as the minter), each record with its id if saved as
-  new. Then it suggests the plan from the records with candidates (`suggestPlan`).
-  A `FindCandidates.Type` never handles the records, so the plan is of the records it
-  was asked about. Its tests pin that one giving more or fewer
-  answers than queries, for the records or for the external references,
-  dies. They pin that
+  once. It builds the records' queries (`buildCandidateQueries`) and has
+  `findCandidates` (`FindCandidates.findCandidatesOnServer` or
+  `FindCandidates.nothingFound`) answer them. It builds the external
+  references' queries (`buildExternalReferenceTargetQueries`) and has
+  `findExternalReferenceTargets`
+  (`FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` or
+  `FindExternalReferenceTargets.nothingFound`) answer them. The two are
+  independent and run at once (`Effect.all`, unbounded). Each finder's
+  answers are assigned to the records or references that asked them
+  (`assignCandidateAnswers`, with `randomResourceId` as the minter, and
+  `assignExternalReferenceTargetAnswers`), each record with its id if saved
+  as new. Then it suggests the plan from the records with candidates and
+  the external reference exact matches (`suggestPlan`).
+  Neither finder handles the records or the references, so the plan is of
+  the records it was asked about. Its tests pin that either finder giving
+  more or fewer answers than queries dies, naming that finder. They pin that
   an entry a server record sits under the provisional id of has another id
   if saved as new, and every other entry its provisional id. They pin that
   a re-import is the same as existing.
@@ -893,8 +905,13 @@ plan entry.
   other than itself, in plan order, each once, however many of its
   references name it, so one that only names itself is not referenced.
 
-Find candidates (`find-candidates/`) is three parts, and only the
-`FindCandidates.Type` in the middle sends anything:
+Find on server (`find-on-server/`) is two finders with one shape: each
+builds its queries, has its `Type` answer them, and assigns each answer to
+the one that asked it. Only the `Type`s send anything. The two share no
+query, answer or request: a type that both a record and an external
+reference name is searched by identifier once by each.
+
+Find candidates, for the records:
 
 - **`buildCandidateQueries(records)`** (`build-candidate-queries.ts`) —
   takes the records; gives their **`CandidateQueries`**
@@ -904,60 +921,68 @@ Find candidates (`find-candidates/`) is three parts, and only the
   (`derivedLiteralReference`, `IncomingRecord.literalReferenceIfDerived`;
   `None` when its id is minted). Pure. **`derivedLiteralReferencesOf`** is
   every literal reference to read, in record order.
-- **`ExternalReferenceLookups`** (`external-reference-lookups.ts`) — what
-  is asked about an external reference (`RecordReferences.Type`'s
-  `external`) and what it answers. A **`Query`** is the search for its
-  target (**`queryOf(externalReference)`**,
-  `MatchQuery.fromLogicalReference`). An **`Answer`** is the server
-  resources found exactly for it, by identifier: a logical reference
-  carries no resource to grade, so there is nothing to choose among.
-  **`nothingFound(queries)`**.
-- **`FindCandidates`** (`find-candidates.ts`) — how an import finds what the server
-  holds of its records and its external references: a **`Type`** takes the candidate
-  queries and the external reference queries, gives their **`Answers`**
-  `{ candidateAnswers, externalReferenceAnswers }`, one answer per query,
-  each in its queries' order. **`CandidateAnswers`** (`candidate-answers.ts`)
-  is one **`RecordAnswer`** per record query: its `searchResult` and the
-  `serverRecordUnderDerivedId` (`None` when its id is minted or nothing
-  sits there). **`makeRecordAnswer`** and **`nothingFound(queries)`**, an
-  empty answer to every query. A `FindCandidates.Type`
-  never sees the records themselves. `planImport` and the imports with no
-  reviewer take one. There are two:
-  - **`findCandidatesOnServer(candidateQueries, externalReferenceQueries)`**
-    (`find-candidates.ts`): one `ResourceMatch.search` over every
-    search, the records' and the external references', every grade, and
-    one `readInBatch` of every derived literal reference
+- **`FindCandidates`** (`find-candidates.ts`) — how an import finds what the
+  server holds of its records: a **`Type`** takes the candidate queries and
+  gives their **`CandidateAnswers`** (`candidate-answers.ts`), one
+  **`RecordAnswer`** per record query, in their order: its `searchResult`
+  and the `serverRecordUnderDerivedId` (`None` when its id is minted or
+  nothing sits there). **`makeRecordAnswer`** and **`nothingFound(queries)`**,
+  an empty answer to every query. A `FindCandidates.Type` never sees the
+  records themselves. `planImport` and the imports with no reviewer take
+  one. There are two:
+  - **`findCandidatesOnServer(candidateQueries)`**: one
+    `ResourceMatch.search` over every record's search, every grade, and one
+    `readInBatch` of every derived literal reference
     (`CandidateQueries.derivedLiteralReferencesOf`), sent at once
     (`Effect.all`, unbounded), since neither needs the other's answer. The
-    two lists of searches go as one, the records' first, and the search
-    results are split back into the same two lists as they come in. An
-    external reference's answer is its exact matches
-    (`ResourceMatch.resourcesFoundExactlyByIdentifierOf`). The server
-    records the reads found are held by literal reference, and each record
-    looks up its own. There is one search result per search by
-    `fhir-r4`'s contract: `ResourceMatch.search` answers every query.
-    The grading, certain, probable or possible, is `ResourceMatch.search`'s
-    own: exact matches by identifier, else fuzzy matches
-    by name for a Patient or a Practitioner. Any failed search or
-    read fails it (**`Failure`**): a failed search is not "no match".
-  - **`nothingFound`** is Find candidates with no server: nothing found for any
-    query, and nothing is sent.
-- **`attributeAnswers(mintId, candidateQueries, externalReferenceQueries, answers)`**
-  (`attribute-answers.ts`) — takes a minter, the queries and a
-  `FindCandidates.Type`'s answers; gives the `RecordsWithCandidates`: each
-  record beside its answer, each external reference beside its exact
-  matches, by position. Each record gets its id if saved as
-  new (`RecordWithCandidates.make`). One id is drawn from `mintId` for each record
-  a server record sits under the provisional id of, in plan order. A
-  `FindCandidates.Type` that gives more or fewer answers than queries, for the records
-  or for the external references, is a defect, not a `FindCandidates.Failure`: it
-  dies (`Effect.dieMessage`) naming the list and the two counts, and never
+    server records the reads found are held by literal reference, and each
+    record looks up its own. There is one search result per search by
+    `fhir-r4`'s contract: `ResourceMatch.search` answers every query. The
+    grading, certain, probable or possible, is `ResourceMatch.search`'s own:
+    exact matches by identifier, else fuzzy matches by name for a Patient or
+    a Practitioner. Any failed search or read fails it (**`Failure`**): a
+    failed search is not "no match".
+  - **`nothingFound`** is Find candidates with no server: nothing found for
+    any query, and nothing is sent.
+- **`RecordsWithCandidates`** (`records-with-candidates.ts`) — **`Type`**:
+  one `RecordWithCandidates` per incoming record, in plan order, so no
+  record's search result is looked up by key. **`nothingFound(records)`**.
+
+Find external reference targets, for the references that point outside the
+import (`RecordReferences.Type`'s `external`):
+
+- **`buildExternalReferenceTargetQueries(externalReferences)`**
+  (`build-external-reference-target-queries.ts`) — gives their
+  **`ExternalReferenceTargetQueries`** (`external-reference-target-queries.ts`),
+  one **`ExternalReferenceQuery`** per external reference, in their order:
+  the search for its target (`MatchQuery.fromLogicalReference`). Pure.
+- **`FindExternalReferenceTargets`** (`find-external-reference-targets.ts`)
+  — how an import finds what the server holds of its external references'
+  targets: a **`Type`** takes the queries and gives their
+  **`ExternalReferenceTargetAnswers`** (`external-reference-target-answers.ts`),
+  one **`ExternalReferenceAnswer`** per query, in their order: the server
+  resources found exactly for it, by identifier. A logical reference
+  carries no resource to grade, so there is nothing to choose among.
+  **`ExternalReferenceTargetAnswers.nothingFound(queries)`**. There are two:
+  - **`findExternalReferenceTargetsOnServer(externalReferenceTargetQueries)`**:
+    one `ResourceMatch.searchExactly` over every query, one identifier
+    search per type, and no read. Any failed search fails it
+    (**`Failure`**, `ResourceMatch.Failure`).
+  - **`nothingFound`**: nothing found for any query, and nothing is sent.
+
+Both:
+
+- **`assignCandidateAnswers(mintId, candidateQueries, answers)`** and
+  **`assignExternalReferenceTargetAnswers(externalReferenceTargetQueries,
+  answers)`** (`assign-answers.ts`) — assign each answer to the record or
+  external reference whose query it answers, by position. The first gives
+  the `RecordsWithCandidates`, each record with its id if saved as new
+  (`RecordWithCandidates.make`): one id is drawn from `mintId` for each
+  record a server record sits under the provisional id of, in plan order.
+  The second gives the `ExternalReferenceExactMatches`. A finder that gives
+  more or fewer answers than queries is a defect, not a failure: it dies
+  (`Effect.dieMessage`) naming the finder and the two counts, and never
   pairs a shorter list.
-- **`RecordsWithCandidates`** (`records-with-candidates.ts`) — **`Type`** `{ records,
-  externalReferenceExactMatches }`: one `RecordWithCandidates` per incoming record, in plan
-  order, and the `ExternalReferenceExactMatches`, one entry per external reference, in its
-  order, so no record's search result is looked up by key. **`make`**;
-  **`nothingFound(records, externalReferences)`**.
 
 Suggest:
 
@@ -973,10 +998,12 @@ Suggest:
   references pre-selects its one fuzzy match, or is left undecided with
   several. A record nothing references is saved as new whatever its
   fuzzy matches.
-- **`suggestPlan(recordsWithCandidates, recordReferences)`** (`suggest-plan.ts`)
-  is a function of data alone. `recordsWithCandidates` is what Find candidates gives
-  (`RecordsWithCandidates.Type`): the records with candidates, in plan order, and the
-  external reference exact matches. It makes the differences memo of the records with candidates
+- **`suggestPlan(recordsWithCandidates, externalReferenceExactMatches,
+  recordReferences)`** (`suggest-plan.ts`) is a function of data alone.
+  `recordsWithCandidates` is what Find candidates gives
+  (`RecordsWithCandidates.Type`): the records with candidates, in plan
+  order. `externalReferenceExactMatches` is what Find external reference
+  targets gives. It makes the differences memo of the records with candidates
   (`DifferencesMemo.make`) and suggests every record in merge order with it.
   It returns the plan (`ImportPlan.make`): its entries in plan order, the
   record references, that same memo, and the external reference exact matches.
@@ -1671,7 +1698,7 @@ next write.
 - **`handleSideEffect(environment, sideEffect)`**
   (`handle-side-effect.ts`) — the event that answers a side effect, from
   its machine's handler. `environment` is the Planning machine's. It requires the
-  decodes' and `findCandidates`' requirements and the FHIR client. It never fails.
+  decodes' and the finders' requirements and the FHIR client. It never fails.
 - **`failedAnswerTo(sideEffect)`** (`handle-side-effect.ts`) — the event
   that answers a side effect that failed or never ran, as its machine says.
   A page that runs side effects through a runner of its own answers with
@@ -1701,13 +1728,15 @@ indexes, and names no machine. Exports `importWithSuggestions`,
 `UndecidedRecord` and `UndecidedRecords`.
 
 - `import-with-suggestions.ts` — an import with no reviewer.
-  **`importCopiesWithSuggestions(copies, findCandidates)`** imports copies
-  already read: it plans them with `planImport`, given candidates by
-  `findCandidates`, takes every suggestion, resolves the plan
+  **`importCopiesWithSuggestions(copies, findCandidates,
+  findExternalReferenceTargets)`** imports copies already read: it plans them
+  with `planImport`, given candidates by `findCandidates` and external
+  reference targets by `findExternalReferenceTargets`, takes every suggestion, resolves the plan
   (`resolvePlan`) at the clock's instant, read once, and writes it
   (`ImportWrite.of`), giving a
   **`SuggestedWrite`**, the resolution and the transaction's resources in
-  plan order. **`importWithSuggestions(registry, picks, findCandidates)`** reads
+  plan order. **`importWithSuggestions(registry, picks, findCandidates,
+  findExternalReferenceTargets)`** reads
   the batch first (`readPickedFiles`), each file set under its format's
   `defaultSettings` in `registry`, and imports its copies (`copiesOf`)
   through it. Neither sends anything: a **`SuggestedImport`** is the batch
@@ -1722,11 +1751,11 @@ indexes, and names no machine. Exports `importWithSuggestions`,
   and is new on every import; its tests pin that the second run's every
   record is `OneIdentifierMatch` with no difference (`possibleMergeIntoPicked`)
   from the server record it merges into. The import golden pin in
-  `synthetic-data-core-js` runs `importWithSuggestions` with `FindCandidates.nothingFound`,
+  `synthetic-data-core-js` runs `importWithSuggestions` with the two `nothingFound` finders,
   over a registry whose DICOM default time zone is fixed; the
   synthetic-data generators and their round-trip tests read one format's
   decode with `fileSetsOf` and run `importCopiesWithSuggestions` over its
-  copies (`copiesOf`) with `FindCandidates.nothingFound`.
+  copies (`copiesOf`) with the two `nothingFound` finders.
 
 ### `src/testing/` and the tests
 
@@ -1847,8 +1876,8 @@ ids and the ids `planImport` draws for records saved as new),
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,
 `diffJson`) and `fhir-r4/data-types`' `HumanName` for the name its stubs show
-a person by; of the whole package, only Find candidates (its
-`FindCandidates.findCandidatesOnServer`) and the Writing machine's handler (`fhir-r4/clients`'
+a person by; of the whole package, only Find on server (its
+`findCandidatesOnServer` and `findExternalReferenceTargetsOnServer`) and the Writing machine's handler (`fhir-r4/clients`'
 `persistTransactionBundle`) send a request. Depended on by
 `importer-react` and by `apps/synthetic-data`, which imports what it generates
 through `importWithSuggestions` (the import golden) and

@@ -396,6 +396,34 @@ const makeSearchResult = (
 }
 
 /**
+ * The stored resources found exactly for each of `queries`: those carrying
+ * any of its identifiers, each once, in the order the identifier search
+ * found them. A query with no qualified identifier, or of a type with no
+ * identifier search (`Binary`), finds none.
+ *
+ * @returns One list per query, in the order of `queries`
+ *
+ * @remarks
+ * One `searchByIdentifiers` per resource type for the whole batch, every
+ * qualified identifier of every query of the type in it. This is
+ * {@link search}'s identifier stage, without the grading or the name stage:
+ * for a caller that only ever wants what an identifier names.
+ */
+const searchExactly = (
+  queries: readonly MatchQuery.Type[]
+): Effect.Effect<
+  readonly (readonly FhirResourceWithId[])[],
+  Failure,
+  FhirR4ResourcesHttpApiClient
+> =>
+  fetchStoredByIdentifiers(queries).pipe(
+    Effect.map(indexByIdentifier),
+    Effect.map((storedByIdentifier) =>
+      queries.map((query) => exactMatchesOf(query, storedByIdentifier))
+    )
+  )
+
+/**
  * What each of `queries` matches in the store, as `$match` answers, in two
  * stages: by identifier for every searchable type, then by name for a query
  * of a type with a rule ({@link nameRulesByType}) nothing was found for by
@@ -406,7 +434,7 @@ const makeSearchResult = (
  * @returns One search result per query, in the order of `queries`
  *
  * @remarks
- * The identifier stage takes one `searchByIdentifiers` per resource type for
+ * The identifier stage ({@link searchExactly}) takes one `searchByIdentifiers` per resource type for
  * the whole batch, every qualified identifier of every query of the type in
  * it. A stored resource carrying any of a query's identifiers is one of its
  * exact matches; one exact match is `certain`, each of several is `probable`
@@ -435,11 +463,12 @@ const search = (
   options: Options
 ): Effect.Effect<readonly SearchResult[], Failure, FhirR4ResourcesHttpApiClient> =>
   Effect.gen(function* () {
-    const storedByIdentifier = indexByIdentifier(yield* fetchStoredByIdentifiers(queries))
-    const identifierStage = queries.map((query) => {
-      const exactMatches = exactMatchesOf(query, storedByIdentifier)
-      return { query, exactMatches, toNameStage: goesToNameStage(query, exactMatches, options) }
-    })
+    const exactMatchesOfEach = yield* searchExactly(queries)
+    const identifierStage = Array.zipWith(queries, exactMatchesOfEach, (query, exactMatches) => ({
+      query,
+      exactMatches,
+      toNameStage: goesToNameStage(query, exactMatches, options),
+    }))
     const storedByType = yield* searchGradableByType(
       identifierStage.filter(({ toNameStage }) => toNameStage).map(({ query }) => query)
     )
@@ -496,6 +525,7 @@ export {
   fuzzyMatchesOf,
   gradedMatchesOf,
   search,
+  searchExactly,
   NothingFound,
   resourcesFoundExactlyByIdentifierOf,
 }
