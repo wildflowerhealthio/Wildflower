@@ -8,7 +8,7 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Option } from 'effect'
 
-import { Keyed, PlanEntry, type RecordKey } from '../../domain/index.ts'
+import { RecordKeyed, PlanEntry, type RecordKey } from '../../domain/index.ts'
 import type * as PlanResolution from './plan-resolution.ts'
 
 /**
@@ -35,7 +35,7 @@ const { Ready, Blocked, $match: match } = Data.taggedEnum<Type>()
 const of = (resolution: PlanResolution.Type): Type => {
   const undecided = resolution
     .filter(({ entry }) => Option.isNone(PlanEntry.effectiveChoice(entry)))
-    .map(Keyed.keyOf)
+    .map(RecordKeyed.keyOf)
   return Arr.isNonEmptyReadonlyArray(undecided)
     ? Blocked({ undecided })
     : Ready({

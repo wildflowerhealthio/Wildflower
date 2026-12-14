@@ -10,7 +10,7 @@ import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option } from 'ef
 import {
   type ImportPlan,
   IncomingRecord,
-  Keyed,
+  RecordKeyed,
   PlanEntry,
   type RecordKey,
 } from '../../domain/index.ts'
@@ -24,7 +24,7 @@ import * as ResolutionMemo from './resolution-memo.ts'
 const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =>
   HashMap.fromIterable(
     Arr.filterMap(plan.entries, (entry) =>
-      Option.map(PlanEntry.idIfAdded(entry), (id) => [Keyed.keyOf(entry), id] as const)
+      Option.map(PlanEntry.idIfAdded(entry), (id) => [RecordKeyed.keyOf(entry), id] as const)
     )
   )
 

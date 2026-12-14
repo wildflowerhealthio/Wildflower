@@ -12,8 +12,8 @@ import { Array as Arr, Data, Option } from 'effect'
 import * as ExistingRecord from '../candidates/existing-record.ts'
 import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
-import * as Keyed from '../records/keyed.ts'
 import type * as RecordKey from '../records/record-key.ts'
+import * as RecordKeyed from '../records/record-keyed.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as Suggestion from './suggestion.ts'
 
@@ -29,7 +29,7 @@ import * as Suggestion from './suggestion.ts'
  * choice, over the suggestion's. `edit` is the reviewer's edit of the
  * record's resource, which replaces that resource as it stands.
  *
- * A class, so that it is keyed (`Keyed.Type`). An object spread of one is
+ * A class, so that it is keyed (`RecordKeyed.Type`). An object spread of one is
  * no entry, so each `with…` below goes through {@link withReviewerChanges}.
  */
 class PlanEntry
@@ -40,11 +40,11 @@ class PlanEntry
       readonly edit: Option.Option<FhirResource>
     }
   >
-  implements Keyed.Type
+  implements RecordKeyed.Type
 {
   /** The key of the entry's record. */
-  [Keyed.symbol](): RecordKey.Type {
-    return Keyed.keyOf(this.record)
+  [RecordKeyed.symbol](): RecordKey.Type {
+    return RecordKeyed.keyOf(this.record)
   }
 }
 

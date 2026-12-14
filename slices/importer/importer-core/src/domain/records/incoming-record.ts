@@ -12,9 +12,9 @@ import type { FormatDecode, ProvisionalId } from '@wildflowerhealthio/importer-f
 import { Array as Arr, Data, Option, Order } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
-import * as Keyed from './keyed.ts'
 import * as PlacedResource from './placed-resource.ts'
 import type * as RecordKey from './record-key.ts'
+import * as RecordKeyed from './record-keyed.ts'
 
 /**
  * One record of an import, as Group settles it from the placed resources
@@ -27,7 +27,7 @@ import type * as RecordKey from './record-key.ts'
  * The last three fields have one entry per placed resource, or per file set.
  * Nothing after Group reads a placed resource of the record.
  *
- * A class, so that it is keyed (`Keyed.Type`) and only
+ * A class, so that it is keyed (`RecordKeyed.Type`) and only
  * {@link fromPlacedResources} makes one.
  */
 class IncomingRecord
@@ -61,10 +61,10 @@ class IncomingRecord
     /** The key the importer assigned each placed resource of the record, in plan order. */
     readonly importerAssignedKeys: Arr.NonEmptyReadonlyArray<string>
   }>
-  implements Keyed.Type
+  implements RecordKeyed.Type
 {
   /** The record's own key: the one every later step answers with. */
-  [Keyed.symbol](): RecordKey.Type {
+  [RecordKeyed.symbol](): RecordKey.Type {
     return this.key
   }
 }

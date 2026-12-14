@@ -12,7 +12,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, HashMap, Option, pipe } from 'effect'
 
-import { Keyed, PlanEntry, RecordChoice, type RecordKey } from '../../domain/index.ts'
+import { RecordKeyed, PlanEntry, RecordChoice, type RecordKey } from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
 import type * as RecordKeyIndex from './record-key-index.ts'
 
@@ -50,7 +50,7 @@ interface ResolvedReference extends ResourceReferences.ReferenceAt {
  * one write, the server record with every one of their contributions
  * applied, so each of them has that write as its `written`.
  *
- * A class, so that it is keyed (`Keyed.Type`) and only
+ * A class, so that it is keyed (`RecordKeyed.Type`) and only
  * {@link makeResolvedRecord} and {@link makeUnneededRecord} make one.
  */
 class ResolvedRecord
@@ -63,11 +63,11 @@ class ResolvedRecord
     /** What is written for it; `None` when nothing is. */
     readonly written: Option.Option<FhirResourceWithId>
   }>
-  implements Keyed.Type
+  implements RecordKeyed.Type
 {
   /** The key of the record its entry is for. */
-  [Keyed.symbol](): RecordKey.Type {
-    return Keyed.keyOf(this.entry)
+  [RecordKeyed.symbol](): RecordKey.Type {
+    return RecordKeyed.keyOf(this.entry)
   }
 }
 

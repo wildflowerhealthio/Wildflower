@@ -8,7 +8,7 @@
 import {
   type BatchAsRead,
   type ImportPlan,
-  Keyed,
+  RecordKeyed,
   type PlanEntry,
   type RecordKey,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -70,7 +70,7 @@ const useExistingRecordPicking = (
     activeRecord: pickingForEntry,
     openRecord: openExistingRecordPicker,
     close: closeExistingRecordPicker,
-  } = useRecordDialog(heading, Keyed.keyOf, entries)
+  } = useRecordDialog(heading, RecordKeyed.keyOf, entries)
   const existingRecordPicker = pickingForEntry.pipe(
     Option.flatMap((entry) =>
       Option.map(

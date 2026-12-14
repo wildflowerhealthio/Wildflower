@@ -1,4 +1,4 @@
-import { Keyed, PlanEntry } from '@wildflowerhealthio/importer-core/domain'
+import { RecordKeyed, PlanEntry } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf, type Review } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
@@ -52,7 +52,7 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
       {review.resolution.map((resolved, index) =>
         PlanEntry.needsDecision(resolved.entry) ? (
           <ManualInspectionRecordCard
-            key={recordKeyText(Keyed.keyOf(resolved))}
+            key={recordKeyText(RecordKeyed.keyOf(resolved))}
             recordReview={recordReviewOf(review, resolved)}
             now={review.readAt}
             fileTitle={RecordText.fileTitleOf(review, resolved.entry.record)}

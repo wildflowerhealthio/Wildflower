@@ -6,12 +6,12 @@
  * @packageDocumentation
  */
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Equal, HashSet, Option } from 'effect'
+import { Array as Arr, HashSet, Option } from 'effect'
 
 import type * as ExternalReferenceExactMatches from '../candidates/external-reference-exact-matches.ts'
 import type * as DifferencesMemo from '../differences/differences-memo.ts'
-import * as Keyed from '../records/keyed.ts'
 import type * as RecordKey from '../records/record-key.ts'
+import * as RecordKeyed from '../records/record-keyed.ts'
 import type * as RecordReferences from '../records/record-references.ts'
 import * as PlanEntry from './plan-entry.ts'
 import type * as RecordChoice from './record-choice.ts'
@@ -80,11 +80,11 @@ const withEntries = (plan: Type, entries: readonly PlanEntry.Type[]): Type => ({
 
 /** The entry of `plan` for the record under `key`. */
 const get = (plan: Type, key: RecordKey.Type): Option.Option<PlanEntry.Type> =>
-  Arr.findFirst(plan.entries, (entry) => Equal.equals(Keyed.keyOf(entry), key))
+  Arr.findFirst(plan.entries, (entry) => RecordKeyed.sameKey(entry, key))
 
 /** Whether `plan` holds an entry for the record under `key`. */
 const has = (plan: Type, key: RecordKey.Type): boolean =>
-  Arr.some(plan.entries, (entry) => Equal.equals(Keyed.keyOf(entry), key))
+  Arr.some(plan.entries, (entry) => RecordKeyed.sameKey(entry, key))
 
 /** `plan` with `f` applied to the entry of each record under one of `keys`. */
 const modifyEntries = (
@@ -96,7 +96,7 @@ const modifyEntries = (
   return {
     ...plan,
     entries: plan.entries.map((entry) =>
-      HashSet.has(modified, Keyed.keyOf(entry)) ? f(entry) : entry
+      HashSet.has(modified, RecordKeyed.keyOf(entry)) ? f(entry) : entry
     ),
   }
 }

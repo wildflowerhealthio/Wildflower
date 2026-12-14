@@ -12,7 +12,7 @@ import {
   type FhirResourceWithId,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Data, Equal, HashMap, Option } from 'effect'
+import { Array as Arr, Data, HashMap, Option } from 'effect'
 
 import {
   type Difference,
@@ -23,6 +23,7 @@ import {
   PlanEntry,
   RecordChoice,
   type RecordKey,
+  RecordKeyed,
 } from '../domain/index.ts'
 import {
   Contribution,
@@ -216,7 +217,7 @@ const possibleMergeIntoPicked = (
 ): Option.Option<PossibleMerge> =>
   Option.map(
     Arr.findFirst(accumulatedIntoExistingOfEach(plan.entries), ({ entry }) =>
-      Equal.equals(entry.record.key, key)
+      RecordKeyed.sameKey(entry, key)
     ),
     ({ entry, accumulatedIntoExisting }) =>
       possibleMergeOf(plan.differencesMemo, accumulatedIntoExisting, entry, {
