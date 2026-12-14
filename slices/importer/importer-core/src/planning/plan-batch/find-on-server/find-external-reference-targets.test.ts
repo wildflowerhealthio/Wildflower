@@ -1,0 +1,176 @@
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
+import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+import { Cause, Effect, Exit, Option } from 'effect'
+import { describe, expect, it } from 'vite-plus/test'
+
+import type { ExternalReferenceExactMatches } from '../../../domain/index.ts'
+import {
+  ANSWERS_AT_ONCE,
+  detached,
+  exitAgainst,
+  NAMES,
+  runAgainst,
+  SOURCE,
+  stored,
+  tyraWire,
+} from '../../../testing/plan-import.test-helpers.ts'
+import { FindExternalReferenceTargets } from '../../index.ts'
+import { assignExternalReferenceTargetAnswers } from './assign-answers.ts'
+import { buildExternalReferenceTargetQueries } from './build-external-reference-target-queries.ts'
+import type * as ExternalReferenceTargetAnswers from './external-reference-target-answers.ts'
+
+/**
+ * Covers Find external reference targets: the queries built, the answers
+ * assigned, and what answers them:
+ * `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` against
+ * an in-memory server, and `FindExternalReferenceTargets.nothingFound`.
+ */
+
+/** A `FindExternalReferenceTargets.Type`'s answers as literal references, for a whole-value assertion. */
+const answersSummaryOf = (answers: ExternalReferenceTargetAnswers.Type): unknown =>
+  answers.map((resources) => resources.map(literalReferenceOf))
+
+/** External reference exact matches as keys and literal references, for a whole-value assertion. */
+const exactMatchesSummaryOf = (exactMatches: ExternalReferenceExactMatches.Type): unknown =>
+  exactMatches.map(([externalReference, resourcesFoundExactlyByIdentifier]) => ({
+    externalReference: LogicalReference.key(externalReference),
+    resourcesFoundExactlyByIdentifier: resourcesFoundExactlyByIdentifier.map(literalReferenceOf),
+  }))
+
+/** `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` asked about `externalReferences`. */
+const findOnServer = (
+  externalReferences: readonly LogicalReference.Type[]
+): ReturnType<typeof FindExternalReferenceTargets.findExternalReferenceTargetsOnServer> =>
+  FindExternalReferenceTargets.findExternalReferenceTargetsOnServer(
+    buildExternalReferenceTargetQueries(externalReferences)
+  )
+
+/** The logical reference naming the `resourceType` record of `wire` by its key identifier. */
+const referenceTo = (
+  resourceType: 'Patient' | 'Practitioner',
+  wire: object
+): LogicalReference.Type =>
+  LogicalReference.make(
+    resourceType,
+    Option.getOrThrow(DetachedResource.keyIdentifierOf(detached(wire)))
+  )
+
+const BROWN_WIRE = {
+  resourceType: 'Practitioner',
+  identifier: [{ system: NAMES, value: 'Dr. Brown' }],
+}
+const TYRA_REFERENCE = referenceTo('Patient', tyraWire)
+const BROWN_REFERENCE = referenceTo('Practitioner', BROWN_WIRE)
+
+describe('buildExternalReferenceTargetQueries', () => {
+  it('should search for the target of each external reference by its identifier, in their order', () => {
+    // Arrange / Act
+    const queries = buildExternalReferenceTargetQueries([TYRA_REFERENCE, BROWN_REFERENCE])
+
+    // Assert
+    expect(queries).toEqual([
+      {
+        externalReference: TYRA_REFERENCE,
+        search: MatchQuery.fromLogicalReference(TYRA_REFERENCE),
+      },
+      {
+        externalReference: BROWN_REFERENCE,
+        search: MatchQuery.fromLogicalReference(BROWN_REFERENCE),
+      },
+    ])
+  })
+})
+
+describe('assignExternalReferenceTargetAnswers', () => {
+  it('should assign each external reference the answer at its query’s position', () => {
+    // Arrange
+    const queries = buildExternalReferenceTargetQueries([TYRA_REFERENCE, BROWN_REFERENCE])
+    const storedBrown = stored({ ...BROWN_WIRE, id: 'pr-1' })
+
+    // Act
+    const exactMatches = Effect.runSync(
+      assignExternalReferenceTargetAnswers(queries, [[], [storedBrown]])
+    )
+
+    // Assert
+    expect(exactMatchesSummaryOf(exactMatches)).toEqual([
+      {
+        externalReference: LogicalReference.key(TYRA_REFERENCE),
+        resourcesFoundExactlyByIdentifier: [],
+      },
+      {
+        externalReference: LogicalReference.key(BROWN_REFERENCE),
+        resourcesFoundExactlyByIdentifier: ['Practitioner/pr-1'],
+      },
+    ])
+  })
+})
+
+describe('FindExternalReferenceTargets.findExternalReferenceTargetsOnServer', () => {
+  it('should search each type once for the targets of all its external references, and read nothing', async () => {
+    // Arrange
+    const storedResources = [
+      stored({ ...tyraWire, id: 'p-1' }),
+      stored({ ...BROWN_WIRE, id: 'pr-1' }),
+      stored({ ...BROWN_WIRE, id: 'pr-2' }),
+    ]
+
+    // Act
+    const { result, requests } = await runAgainst(
+      findOnServer([TYRA_REFERENCE, BROWN_REFERENCE]),
+      storedResources
+    )
+
+    // Assert
+    expect({ requests: [...requests].toSorted(), answers: answersSummaryOf(result) }).toEqual({
+      requests: [`Patient ${SOURCE}|tyra`, `Practitioner ${NAMES}|Dr. Brown`],
+      answers: [['Patient/p-1'], ['Practitioner/pr-1', 'Practitioner/pr-2']],
+    })
+  })
+
+  it('should answer an external reference whose target the server does not hold with nothing', async () => {
+    // Arrange / Act
+    const { result } = await runAgainst(findOnServer([BROWN_REFERENCE]), [])
+
+    // Assert
+    expect(answersSummaryOf(result)).toEqual([[]])
+  })
+
+  it('should send nothing when there is no external reference', async () => {
+    // Arrange / Act
+    const { result, requests } = await runAgainst(findOnServer([]), [])
+
+    // Assert
+    expect({ requests, answers: answersSummaryOf(result) }).toEqual({ requests: [], answers: [] })
+  })
+
+  it('should fail with ResponseError when the server refuses a search, rather than find nothing', async () => {
+    // Arrange / Act
+    const { exit } = await exitAgainst(findOnServer([TYRA_REFERENCE]), [], {
+      ...ANSWERS_AT_ONCE,
+      refuses: Option.some('search'),
+    })
+
+    // Assert
+    expect(
+      Exit.match(exit, {
+        onSuccess: () => Option.none(),
+        onFailure: (cause) => Option.map(Cause.failureOption(cause), ({ _tag }) => _tag),
+      })
+    ).toEqual(Option.some('ResponseError'))
+  })
+})
+
+describe('FindExternalReferenceTargets.nothingFound', () => {
+  it('should answer every external reference query with nothing found, in their order', async () => {
+    // Arrange
+    const queries = buildExternalReferenceTargetQueries([TYRA_REFERENCE, BROWN_REFERENCE])
+
+    // Act
+    const answers = await Effect.runPromise(FindExternalReferenceTargets.nothingFound(queries))
+
+    // Assert
+    expect(answersSummaryOf(answers)).toEqual([[], []])
+  })
+})

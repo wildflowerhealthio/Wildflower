@@ -34,6 +34,7 @@ import {
   groupPlacedResources,
   CandidateAnswers,
   FindCandidates,
+  FindExternalReferenceTargets,
   type ReadRegistry,
 } from '../planning/index.ts'
 import { possibleMergeIntoPicked, ImportWrite } from '../review/index.ts'
@@ -160,12 +161,9 @@ const namesake = (id: string): ResourceMatch.GradedMatch => ({
 })
 
 /** A server in which two Patients match every Patient of the import by name, and nothing else matches. */
-const twoNamesakes: FindCandidates.Type<never, never> = (
-  candidateQueries,
-  externalReferenceQueries
-) =>
-  Effect.succeed({
-    candidateAnswers: candidateQueries.map(({ record }) =>
+const twoNamesakes: FindCandidates.Type<never, never> = (candidateQueries) =>
+  Effect.succeed(
+    candidateQueries.map(({ record }) =>
       CandidateAnswers.makeRecordAnswer({
         searchResult:
           IncomingRecord.resourceOf(record).resourceType === 'Patient'
@@ -173,9 +171,8 @@ const twoNamesakes: FindCandidates.Type<never, never> = (
             : ResourceMatch.NothingFound(),
         serverRecordUnderDerivedId: Option.none(),
       })
-    ),
-    externalReferenceAnswers: externalReferenceQueries.map(() => []),
-  })
+    )
+  )
 
 /** The title of every record `exit`'s failure names, or how else it ended. */
 const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
@@ -225,7 +222,12 @@ describe('importWithSuggestions', () => {
   it('should save every record as new with no server, writing each', async () => {
     // Arrange / Act
     const imported = await Effect.runPromise(
-      importWithSuggestions(registry, [pick('a.har')], FindCandidates.nothingFound)
+      importWithSuggestions(
+        registry,
+        [pick('a.har')],
+        FindCandidates.nothingFound,
+        FindExternalReferenceTargets.nothingFound
+      )
     )
 
     // Assert
@@ -241,7 +243,12 @@ describe('importWithSuggestions', () => {
   it('should fail naming a record two stored namesakes leave undecided, Tyra referenced by her result', async () => {
     // Arrange / Act
     const exit = await Effect.runPromiseExit(
-      importWithSuggestions(registry, [pick('a.har')], twoNamesakes)
+      importWithSuggestions(
+        registry,
+        [pick('a.har')],
+        twoNamesakes,
+        FindExternalReferenceTargets.nothingFound
+      )
     )
 
     // Assert
@@ -254,7 +261,8 @@ describe('importWithSuggestions', () => {
       importWithSuggestions(
         registry,
         [pick('a.har'), pick('lost.har')],
-        FindCandidates.nothingFound
+        FindCandidates.nothingFound,
+        FindExternalReferenceTargets.nothingFound
       )
     )
 
@@ -276,7 +284,8 @@ describe('importWithSuggestions', () => {
       importWithSuggestions(
         registry,
         [pick('a.har'), pick('notes.txt')],
-        FindCandidates.nothingFound
+        FindCandidates.nothingFound,
+        FindExternalReferenceTargets.nothingFound
       )
     )
 
@@ -294,13 +303,19 @@ describe('importWithSuggestions', () => {
     // Act
     const [once, twice] = await Promise.all([
       Effect.runPromise(
-        importWithSuggestions(registry, [pick('a.har')], FindCandidates.nothingFound)
+        importWithSuggestions(
+          registry,
+          [pick('a.har')],
+          FindCandidates.nothingFound,
+          FindExternalReferenceTargets.nothingFound
+        )
       ),
       Effect.runPromise(
         importWithSuggestions(
           registry,
           [pick('a.har'), pick('a.har'), copy],
-          FindCandidates.nothingFound
+          FindCandidates.nothingFound,
+          FindExternalReferenceTargets.nothingFound
         )
       ),
     ])
@@ -325,12 +340,22 @@ describe('importWithSuggestions', () => {
     // Arrange
     const picks = [pick('a.har'), pick('b.har')]
     const first = await Effect.runPromise(
-      importWithSuggestions(registry, picks, FindCandidates.nothingFound)
+      importWithSuggestions(
+        registry,
+        picks,
+        FindCandidates.nothingFound,
+        FindExternalReferenceTargets.nothingFound
+      )
     )
 
     // Act
     const { result: again } = await runAgainst(
-      importWithSuggestions(registry, picks, FindCandidates.findCandidatesOnServer),
+      importWithSuggestions(
+        registry,
+        picks,
+        FindCandidates.findCandidatesOnServer,
+        FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
+      ),
       first.resources
     )
 
@@ -368,7 +393,11 @@ const writtenOf = (
   Effect.runPromise(
     Effect.gen(function* () {
       const copies = yield* placedCopiesOf({ sourceFileFormat }, decodedOfRecords(records))
-      const { resources } = yield* importCopiesWithSuggestions(copies, FindCandidates.nothingFound)
+      const { resources } = yield* importCopiesWithSuggestions(
+        copies,
+        FindCandidates.nothingFound,
+        FindExternalReferenceTargets.nothingFound
+      )
       return resources
     })
   )

@@ -1,6 +1,5 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option, Record } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -9,15 +8,12 @@ import {
   exactMatches,
   fuzzyMatches,
   countingMinter,
-  detached,
   storedBrown,
   storedTyra,
   storedTyraUnder,
   tyraA,
-  tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
-import * as ExternalReferenceExactMatches from './external-reference-exact-matches.ts'
 import * as RecordWithCandidates from './record-with-candidates.ts'
 
 /**
@@ -41,33 +37,23 @@ const spyingMinter = (): { readonly mintId: () => string; readonly calls: () => 
 const [tyraRecord] = groupPlacedResources([tyraA]).records
 if (tyraRecord === undefined) throw new Error('Tyra makes a record')
 
-const TYRA_REFERENCE = LogicalReference.make(
-  'Patient',
-  Option.getOrThrow(DetachedResource.keyIdentifierOf(detached(tyraWire('tyra'))))
-)
-
 describe('RecordsWithCandidates.nothingFound', () => {
-  it('should give every record and every external reference nothing found, one each in their order', () => {
+  it('should give every record nothing found, one each in its order', () => {
     // Arrange
     const records = groupPlacedResources([tyraA]).records
 
     // Act
-    const withCandidates = RecordsWithCandidates.nothingFound(records, [TYRA_REFERENCE])
+    const withCandidates = RecordsWithCandidates.nothingFound(records)
 
     // Assert
-    expect(withCandidates).toEqual({
-      records: [
-        {
-          record: tyraRecord,
-          searchResult: ResourceMatch.NothingFound(),
-          serverRecordUnderDerivedId: Option.none(),
-          idIfSavedAsNew: IncomingRecord.provisionalIdOf(tyraRecord).id,
-        },
-      ],
-      externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries([
-        [TYRA_REFERENCE, []],
-      ]),
-    })
+    expect(withCandidates).toEqual([
+      {
+        record: tyraRecord,
+        searchResult: ResourceMatch.NothingFound(),
+        serverRecordUnderDerivedId: Option.none(),
+        idIfSavedAsNew: IncomingRecord.provisionalIdOf(tyraRecord).id,
+      },
+    ])
   })
 })
 

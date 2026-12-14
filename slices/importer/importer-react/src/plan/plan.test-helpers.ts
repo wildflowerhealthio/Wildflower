@@ -27,11 +27,7 @@ import {
   formatRegistry,
   type FormatSettings,
 } from '@wildflowerhealthio/importer-core/formats'
-import {
-  groupPlacedResources,
-  RecordsWithCandidates,
-  suggestPlan,
-} from '@wildflowerhealthio/importer-core/planning'
+import { groupPlacedResources, suggestPlan } from '@wildflowerhealthio/importer-core/planning'
 import { type Review, reviewOf } from '@wildflowerhealthio/importer-core/review'
 import type { FileSetNote, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
@@ -209,12 +205,10 @@ const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type => {
     placedResourcesOf(entries.map(({ record }) => record))
   ).recordReferences
   const suggested = suggestPlan(
-    RecordsWithCandidates.make({
-      records: entries,
-      externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
-        recordReferences.external.map((externalReference) => [externalReference, []])
-      ),
-    }),
+    entries,
+    ExternalReferenceExactMatches.fromEntries(
+      recordReferences.external.map((externalReference) => [externalReference, []])
+    ),
     recordReferences
   )
   return ImportPlan.withEntries(suggested, entries)

@@ -12,7 +12,6 @@ import {
   IncomingRecord,
   PlacedResource,
 } from '../domain/index.ts'
-import { RecordsWithCandidates } from '../planning/index.ts'
 import {
   exactMatches,
   fuzzyMatches,
@@ -524,18 +523,14 @@ describe('keepChoices, the plan read again', () => {
       [firstKey],
       RecordChoice.SaveAsNewRecord()
     )
-    const onto = planOf([first], (records, externalReferences) => {
-      const recordsWithCandidates = SERVER(records, externalReferences)
+    const onto = planOf([first], (records) => {
       const mintId = countingMinter()
-      return RecordsWithCandidates.make({
-        ...recordsWithCandidates,
-        records: recordsWithCandidates.records.map((recordWithCandidates) =>
-          RecordWithCandidates.make(mintId, {
-            ...recordWithCandidates,
-            serverRecordUnderDerivedId: Option.some(sharedTyra),
-          })
-        ),
-      })
+      return SERVER(records).map((recordWithCandidates) =>
+        RecordWithCandidates.make(mintId, {
+          ...recordWithCandidates,
+          serverRecordUnderDerivedId: Option.some(sharedTyra),
+        })
+      )
     })
 
     // Act
