@@ -1,13 +1,14 @@
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  ImportPlan,
   Difference,
   FileSet,
-  type PlacedResource,
+  ImportPlan,
   IncomingRecord,
+  type PlacedResource,
   PlanEntry,
   RecordChoice,
+  RecordKeyed,
   RecordWithCandidates,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -203,7 +204,7 @@ const planOf = (shapes: readonly RecordShape[]): ImportPlan.Type =>
 
 /** The key of a row's record as text. */
 const keyTextOf = (row: AutomaticChoiceRecordRows.Row): string =>
-  recordKeyText(row.entry.record.key)
+  recordKeyText(RecordKeyed.keyOf(row.entry))
 
 const arbitraryPlan = fc.array(arbitraryShape, { maxLength: 24 }).map(planOf)
 
@@ -217,7 +218,7 @@ describe('automaticChoiceSectionsOf', () => {
         expect(rows.map(keyTextOf).toSorted()).toEqual(
           plan.entries
             .filter((entry) => !PlanEntry.needsDecision(entry))
-            .map(({ record }) => recordKeyText(record.key))
+            .map(({ record }) => recordKeyText(RecordKeyed.keyOf(record)))
             .toSorted()
         )
       }),
@@ -351,7 +352,7 @@ describe('automaticChoiceSectionsOf, a record the reviewer edited', () => {
   const withEdited = (plan: ImportPlan.Type, index: number): ImportPlan.Type =>
     ImportPlan.setEdit(
       plan,
-      Option.getOrThrow(Arr.get(plan.entries, index)).record.key,
+      RecordKeyed.keyOf(Option.getOrThrow(Arr.get(plan.entries, index))),
       Option.some(
         Schema.decodeUnknownSync(FhirResourceSchema)({
           ...wireOf('Observation', `record-${index}`),

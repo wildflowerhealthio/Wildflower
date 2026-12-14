@@ -10,7 +10,7 @@ import {
 import { Array as Arr, DateTime, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, RecordChoice } from '../../domain/index.ts'
+import { ImportPlan, RecordChoice, RecordKeyed } from '../../domain/index.ts'
 import { FindCandidates, FindExternalReferenceTargets, planImport } from '../../planning/index.ts'
 import {
   detached,
@@ -149,7 +149,7 @@ describe('a server record’s unlinked reference on a later import', () => {
         plan,
         plan.entries
           .filter(({ record }) => record.resource.resourceType === 'Patient')
-          .map(({ record }) => record.key),
+          .map(RecordKeyed.keyOf),
         RecordChoice.DontAdd()
       )
     )

@@ -1,4 +1,4 @@
-import type { PlanEntry } from '@wildflowerhealthio/importer-core/domain'
+import { type PlanEntry, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
@@ -49,7 +49,7 @@ const RecordEditLinks = ({
       </LinkButton>
       {isEdited ? (
         <RemoveEditButton
-          recordKey={entry.record.key}
+          recordKey={RecordKeyed.keyOf(entry)}
           onRemoved={() => {
             const focusTarget = isReadingAgain ? titleRef : editLinkRef
             focusTarget.current?.focus()

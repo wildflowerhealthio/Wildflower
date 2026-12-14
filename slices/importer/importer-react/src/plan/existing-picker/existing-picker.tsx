@@ -11,6 +11,7 @@ import {
   type ImportPlan,
   PlanEntry,
   RecordChoice,
+  RecordKeyed,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PossibleMerge,
@@ -421,7 +422,7 @@ const ExistingPicker = ({
   const selectedPossibleMerge = useMemo(
     () =>
       Option.flatMap(Option.fromNullable(selectedResource), (picked) =>
-        possibleMergeIntoPicked(plan, entry.record.key, picked)
+        possibleMergeIntoPicked(plan, RecordKeyed.keyOf(entry), picked)
       ),
     [plan, entry, selectedResource]
   )

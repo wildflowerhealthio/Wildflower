@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import { RecordKeyed, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Equal, HashMap, Option } from 'effect'
@@ -63,8 +63,8 @@ const referrersOf = (
 ): readonly Referrer[] =>
   Arr.filterMap(resolution, (referrer) =>
     Option.all({
-      record: HashMap.get(referencedRecords, referrer.entry.record.key).pipe(
-        Option.filter((referencing) => !Equal.equals(referencing.key, key))
+      record: HashMap.get(referencedRecords, RecordKeyed.keyOf(referrer)).pipe(
+        Option.filter((referencing) => !RecordKeyed.sameKey(referencing.key, key))
       ),
       fields: Option.liftPredicate(fieldsNamingIn(key, referrer), Arr.isNonEmptyReadonlyArray),
     })
@@ -79,7 +79,7 @@ const useReferrers = (
   referencedRecords: RowText.ReferencedRecords,
   resolved: PlanResolution.ResolvedRecord
 ): readonly Referrer[] => {
-  const { key } = resolved.entry.record
+  const key = RecordKeyed.keyOf(resolved)
   return useMemo(
     () => referrersOf(review, referencedRecords, key),
     [review, referencedRecords, key]

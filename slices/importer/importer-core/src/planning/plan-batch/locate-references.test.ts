@@ -10,6 +10,7 @@ import {
   type IncomingRecord,
   PlacedResource,
   type RecordKey,
+  RecordKeyed,
   RecordReferences,
 } from '../../domain/index.ts'
 import {
@@ -385,7 +386,7 @@ const resourcesOf = (
 ): readonly DetachedResource.Type[] =>
   placedResources
     .filter((placedResource) =>
-      Equal.equals(PlacedResource.recordKeyOf(placedResource), record.key)
+      Equal.equals(PlacedResource.recordKeyOf(placedResource), RecordKeyed.keyOf(record))
     )
     .map(({ resource }) => resource)
 
@@ -440,7 +441,7 @@ const holdsUnambiguousReferenceTo = (
   const carried = carriedKeysOf(placedResources, named)
   const carriedByOthers = new Set(
     records
-      .filter((record) => !Equal.equals(record.key, named.key))
+      .filter((record) => !RecordKeyed.sameKey(record, named.key))
       .flatMap((record) => [...carriedKeysOf(placedResources, record)])
   )
   return heldKeysOf(placedResources, holder).some(
@@ -532,14 +533,14 @@ describe('groupPlacedResources, the references between records, referrers', () =
 
         // Assert
         const planIndexOf = (key: RecordKey.Type): number =>
-          records.findIndex((record) => Equal.equals(record.key, key))
+          records.findIndex((record) => RecordKeyed.sameKey(record, key))
         expect(
           records.map((record) => {
-            const referrers = RecordReferences.referrersOf(references, record.key)
+            const referrers = RecordReferences.referrersOf(references, RecordKeyed.keyOf(record))
             const indices = referrers.map(planIndexOf)
             return {
-              isReferenced: RecordReferences.isReferenced(references, record.key),
-              selfReferring: referrers.some((key) => Equal.equals(key, record.key)),
+              isReferenced: RecordReferences.isReferenced(references, RecordKeyed.keyOf(record)),
+              selfReferring: referrers.some((key) => RecordKeyed.sameKey(key, record)),
               indices,
               holdingAReferenceToIt: Arr.filterMap(indices, (index) =>
                 Option.fromNullable(records[index])
@@ -548,7 +549,9 @@ describe('groupPlacedResources, the references between records, referrers', () =
           })
         ).toEqual(
           records.map((record) => {
-            const indices = RecordReferences.referrersOf(references, record.key).map(planIndexOf)
+            const indices = RecordReferences.referrersOf(references, RecordKeyed.keyOf(record)).map(
+              planIndexOf
+            )
             return {
               isReferenced: indices.length > 0,
               selfReferring: false,
@@ -570,13 +573,15 @@ describe('groupPlacedResources, the references between records, referrers', () =
 
         // Assert
         expect(
-          records.map((record) => RecordReferences.referrersOf(references, record.key))
+          records.map((record) =>
+            RecordReferences.referrersOf(references, RecordKeyed.keyOf(record))
+          )
         ).toEqual(
           records.map((record) =>
             records
               .filter(
                 (holder) =>
-                  !Equal.equals(holder.key, record.key) &&
+                  !RecordKeyed.sameKey(holder.key, record) &&
                   holdsUnambiguousReferenceTo(copies, records, holder, record)
               )
               .map(({ key }) => key)
