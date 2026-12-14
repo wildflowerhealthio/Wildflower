@@ -6,7 +6,7 @@ import * as Contribution from '../../merging/contribution.ts'
 import * as MergeSequence from '../../merging/merge-sequence.ts'
 import { groupPlacedResources, RecordsWithCandidates } from '../../planning/index.ts'
 import {
-  candidate,
+  exactMatches,
   copyOf,
   countingMinter,
   detached,
@@ -276,7 +276,7 @@ describe('differencesOf', () => {
       groupPlacedResources([tyra]).records.map((record) =>
         RecordWithCandidates.make(countingMinter(), {
           record,
-          candidates: [candidate(storedTyra, 'certain', 'identifier')],
+          searchResult: exactMatches(storedTyra),
           serverRecordUnderDerivedId: Option.none(),
         })
       )
@@ -311,7 +311,7 @@ describe('differencesOf', () => {
       groupPlacedResources([tyra]).records.map((record) =>
         RecordWithCandidates.make(countingMinter(), {
           record,
-          candidates: [candidate(storedTyra, 'certain', 'identifier')],
+          searchResult: exactMatches(storedTyra),
           serverRecordUnderDerivedId: Option.none(),
         })
       )

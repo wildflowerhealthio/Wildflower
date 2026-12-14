@@ -33,7 +33,7 @@ interface UndecidedRecord {
 
 /**
  * The run's plan left records with no choice: their suggestions need a
- * reviewer (several server records are the record, or several look-alikes
+ * reviewer (several server records are the record, or several fuzzy matches
  * on a record other records reference), so nothing can be written.
  */
 class UndecidedRecords extends Data.TaggedError('UndecidedRecords')<{
@@ -83,8 +83,8 @@ const undecidedRecordsOf = (
  * (`ImportWrite.of`).
  *
  * @param copies - Every copy of the import, in plan order (`copiesOf`)
- * @param findCandidates - `findCandidatesOnServer` to find candidates on the FHIR
- *   server, or `noServer` for an import with no server, every record then
+ * @param findCandidates - `FindCandidates.findCandidatesOnServer` to find candidates on the FHIR
+ *   server, or `FindCandidates.nothingFound` for an import with no server, every record then
  *   saved as new
  * @returns The resolution and the resources to write, which nothing here
  *   sends; fails with {@link UndecidedRecords} naming every record a reviewer
@@ -92,7 +92,7 @@ const undecidedRecordsOf = (
  */
 const importCopiesWithSuggestions = <E, R>(
   copies: readonly PlacedResource.Type[],
-  findCandidates: FindCandidates<E, R>
+  findCandidates: FindCandidates.Type<E, R>
 ): Effect.Effect<SuggestedWrite, E | UndecidedRecords, R> =>
   Effect.gen(function* () {
     const plan = yield* planImport(copies, findCandidates)
@@ -114,8 +114,8 @@ const importCopiesWithSuggestions = <E, R>(
  * @param registry - The registered formats, each file set read under its
  *   format's `defaultSettings`
  * @param picks - The batch, in pick order
- * @param findCandidates - `findCandidatesOnServer` to find candidates on the FHIR
- *   server, or `noServer` for an import with no server, every record then
+ * @param findCandidates - `FindCandidates.findCandidatesOnServer` to find candidates on the FHIR
+ *   server, or `FindCandidates.nothingFound` for an import with no server, every record then
  *   saved as new
  * @returns The resolution and the resources to write, which nothing here
  *   sends; fails with {@link UndecidedRecords} naming every record a reviewer
@@ -128,7 +128,7 @@ const importCopiesWithSuggestions = <E, R>(
 const importWithSuggestions = <E, R, RMatch>(
   registry: ReadRegistry<R>,
   picks: readonly PickedFile.NamedBytes[],
-  findCandidates: FindCandidates<E, RMatch>
+  findCandidates: FindCandidates.Type<E, RMatch>
 ): Effect.Effect<SuggestedImport, E | UndecidedRecords, R | RMatch> =>
   Effect.gen(function* () {
     const read = yield* readPickedFiles(registry, picks)

@@ -32,10 +32,10 @@ walkthrough itself is the host's.
 
 `importer-react` is an adapter and follows the rule in
 [slices/AGENTS.md](../../../slices/AGENTS.md): it depends on its sources, never the reverse.
-It depends on `importer-core` (the importer registry, `findCandidatesOnServer`,
+It depends on `importer-core` (the importer registry, `FindCandidates.findCandidatesOnServer`,
 the import and its machines, `ImportMachine`, `ReviewMachine`,
 `PlanningMachine.Environment`, `Review` (and `reviewOf`, for its tests),
-`SettingsStatus` and `settingsStatusOf`, the match's `FindCandidatesFailure`, the
+`SettingsStatus` and `settingsStatusOf`, the match's `FindCandidates.Failure`, the
 write's
 `WriteFailure`, and the import
 plan the components read: `ImportPlan`, `PlanTotals`, `ImportWrite`,
@@ -206,7 +206,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     chain of side effects runs on the services of the action that began
     it. The handler runs each side effect with
     `ImportMachine.handleSideEffect` over this package's `formatRegistry`
-    and `findCandidatesOnServer` (`PLANNING_ENVIRONMENT`), under the pdfjs
+    and `FindCandidates.findCandidatesOnServer` (`PLANNING_ENVIRONMENT`), under the pdfjs
     layer, through `runAuthed`. The machine gives each side effect once,
     so each is run once. When the runner's promise rejects, the rejection
     is logged as the cause (`Effect.logError`) and the side effect is

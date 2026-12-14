@@ -22,6 +22,8 @@ import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   countingMinter,
+  exactMatches,
+  fuzzyMatches,
   incomingRecordOf,
   planOfEntries,
   probableMatch,
@@ -230,7 +232,7 @@ const reviewOfMatch = (
       PlanEntry.make(
         RecordWithCandidates.make(countingMinter(), {
           record,
-          candidates: [{ resource: stored, grade: 'certain', by: 'identifier' }],
+          searchResult: exactMatches(stored),
           serverRecordUnderDerivedId: Option.none(),
         }),
         suggestion
@@ -238,11 +240,11 @@ const reviewOfMatch = (
     ])
   )
 
-/** A stored Patient who only looks like Tyra, a `possible` match by name. */
-const lookAlikeTyra = storedOf({ ...tyraWire({ birthDate: '1985-05-06' }), id: 's-look-alike' })
+/** A stored Patient who only resembles Tyra, a `possible` fuzzy match by name. */
+const fuzzyMatchTyra = storedOf({ ...tyraWire({ birthDate: '1985-05-06' }), id: 's-fuzzy-match' })
 
 /**
- * The review of a plan of Tyra alone: {@link lookAlikeTyra} found by name,
+ * The review of a plan of Tyra alone: {@link fuzzyMatchTyra} found by name,
  * listed ahead of {@link storedTyra} stored under her derived id, which her
  * suggestion merges her into, filling its gap; `chosen` is the reviewer's choice, when any.
  */
@@ -250,7 +252,7 @@ const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): R
   const suggested = PlanEntry.make(
     RecordWithCandidates.make(countingMinter(), {
       record: tyra,
-      candidates: [{ resource: lookAlikeTyra, grade: 'possible', by: 'name' }],
+      searchResult: fuzzyMatches({ resource: fuzzyMatchTyra, grade: 'possible' }),
       serverRecordUnderDerivedId: Option.some(storedTyra),
     }),
     Suggestion.make(
@@ -452,7 +454,7 @@ describe('RecordSheet', () => {
           PlanEntry.make(
             RecordWithCandidates.make(countingMinter(), {
               record: tyra,
-              candidates: [probableMatch(storedTyra)],
+              searchResult: fuzzyMatches(probableMatch(storedTyra)),
               serverRecordUnderDerivedId: Option.none(),
             }),
             Suggestion.make(
@@ -515,7 +517,7 @@ describe('RecordSheet', () => {
   })
 
   it('uses the existing record its suggestion merges into, not the first listed, once another option was chosen', async () => {
-    // Arrange — a look-alike listed ahead of the record stored under Tyra's derived id, which her suggestion merges into
+    // Arrange — a fuzzy match listed ahead of the record stored under Tyra's derived id, which her suggestion merges into
     const { choicesMade } = renderSheet(reviewOfTyraUnderDerivedId(Option.none()), 'Tyra')
     await userEvent.click(option('Save as a new record'))
 
@@ -534,7 +536,7 @@ describe('RecordSheet', () => {
 
   it('does not mark an existing record Suggested when the suggestion merges into another', () => {
     renderSheet(
-      reviewOfTyraUnderDerivedId(Option.some(RecordChoice.mergeTakingNoField(lookAlikeTyra))),
+      reviewOfTyraUnderDerivedId(Option.some(RecordChoice.mergeTakingNoField(fuzzyMatchTyra))),
       'Tyra'
     )
 
@@ -837,8 +839,8 @@ describe('RecordSheet references', () => {
     const review = reviewedPlanOf(
       planOfEntries([
         PlanEntry.make(
-          RecordWithCandidates.make(countingMinter(), {
-            record: incomingRecordOf(
+          RecordWithCandidates.nothingFound(
+            incomingRecordOf(
               {
                 resourceType: 'Observation',
                 status: 'final',
@@ -847,10 +849,8 @@ describe('RecordSheet references', () => {
                 performer: [{ reference: 'Practitioner/elsewhere' }],
               },
               'Weight'
-            ),
-            candidates: [],
-            serverRecordUnderDerivedId: Option.none(),
-          }),
+            )
+          ),
           Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
         ),
       ])

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { Difference, ImportPlan, PlacedResource, RecordChoice } from '../domain/index.ts'
 import {
-  candidate,
+  exactMatches,
   copyOf,
   detached,
   prescriptionWire,
@@ -43,9 +43,7 @@ const reviewAsRead = (): Review =>
     plannedBatchOf(
       planOf(
         [tyra, ...prescriptions],
-        serverHolding([
-          [PlacedResource.recordKeyOf(tyra), [candidate(storedTyra, 'certain', 'identifier')]],
-        ])
+        serverHolding([[PlacedResource.recordKeyOf(tyra), exactMatches(storedTyra)]])
       )
     )
   )

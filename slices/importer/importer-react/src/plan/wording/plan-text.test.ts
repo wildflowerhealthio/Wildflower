@@ -248,11 +248,11 @@ describe('existingKicker', () => {
     expect([
       existingKicker({
         updatedOn: Option.some('2026-06-02'),
-        knownBy: ExistingRecord.FoundBySearch({ grade: 'probable', evidence: 'name' }),
+        knownBy: ExistingRecord.FoundBySearch({ grade: 'probable' }),
       }),
       existingKicker({
         updatedOn: Option.none(),
-        knownBy: ExistingRecord.FoundBySearch({ grade: 'possible', evidence: 'name' }),
+        knownBy: ExistingRecord.FoundBySearch({ grade: 'possible' }),
       }),
       existingKicker({
         updatedOn: Option.some('2025-02-11'),

@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResource, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Option } from 'effect'
 
@@ -34,11 +35,11 @@ interface Type extends RecordWithCandidates.Type {
 
 /** The entry of `recordWithCandidates` as suggested `suggestion`: nothing chosen and nothing edited. */
 const make = (
-  { record, candidates, serverRecordUnderDerivedId, idIfSavedAsNew }: RecordWithCandidates.Type,
+  { record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }: RecordWithCandidates.Type,
   suggestion: Suggestion.Type
 ): Type => ({
   record,
-  candidates,
+  searchResult,
   serverRecordUnderDerivedId,
   idIfSavedAsNew,
   suggestion,
@@ -126,24 +127,33 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
   )
 
 /**
+ * The existing records `searchResult` found, each at the grade the search
+ * gave it (`ResourceMatch.gradedMatchesOf`), in the search's order.
+ */
+const existingRecordsFoundBy = (
+  searchResult: ResourceMatch.SearchResult
+): readonly ExistingRecord.Type[] =>
+  ResourceMatch.gradedMatchesOf(searchResult).map(({ resource, grade }): ExistingRecord.Type => ({
+    resource,
+    knownBy: ExistingRecord.FoundBySearch({ grade }),
+  }))
+
+/**
  * Every existing record `entry`'s record could merge into, each stored resource once
- * (`sameStoredResource`, the first one listed): the search's candidates in the
- * search's order, best grade first, `possible` ones included; then the record
- * stored under its derived id, when no candidate is that stored resource;
+ * (`sameStoredResource`, the first one listed): what its search found
+ * ({@link existingRecordsFoundBy}), `possible` fuzzy matches included; then the record
+ * stored under its derived id, when the search did not find that stored resource;
  * then the existing record the reviewer's own choice merges into, when
  * none of those is it.
  *
  * @remarks
  * A `possible` match is listed though no suggestion counts it
- * (`RecordWithCandidates.probableLookAlikesOf`).
+ * (`RecordWithCandidates.probableFuzzyMatchesOf`).
  */
 const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
   Arr.dedupeWith(
     [
-      ...entry.candidates.map(({ resource, grade, by }): ExistingRecord.Type => ({
-        resource,
-        knownBy: ExistingRecord.FoundBySearch({ grade, evidence: by }),
-      })),
+      ...existingRecordsFoundBy(entry.searchResult),
       ...Option.toArray(entry.serverRecordUnderDerivedId).map((resource): ExistingRecord.Type => ({
         resource,
         knownBy: ExistingRecord.FoundUnderDerivedId(),

@@ -1,3 +1,4 @@
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   ImportPlan,
@@ -136,16 +137,17 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
     `stage-${index}`,
     shape
   )
-  const found = (resource: FhirResourceWithId) =>
-    ({ resource, grade: 'certain', by: 'identifier' }) as const
+  const fuzzyMatch = ResourceMatch.FuzzyMatches({
+    matches: [{ resource: existing, grade: 'probable' }],
+  })
   const linkExisting = RecordChoice.mergeTakingNoField(existing)
-  const { candidates, suggestion } = {
+  const { searchResult, suggestion } = {
     SeveralIdentifierMatches: {
-      candidates: [found(existing), found(other)],
+      searchResult: ResourceMatch.ExactMatches({ resources: [existing, other] }),
       suggestion: Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches()),
     },
     OneIdentifierMatch: {
-      candidates: [found(existing)],
+      searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),
       suggestion: Suggestion.make(
         Option.some(
           RecordChoice.mergeFillingGaps(
@@ -157,18 +159,18 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
       ),
     },
     NoMatch: {
-      candidates: [],
+      searchResult: ResourceMatch.NothingFound(),
       suggestion: Suggestion.make(
         Option.some(RecordChoice.SaveAsNewRecord()),
         Suggestion.NoMatch()
       ),
     },
     NameMatchReferenced: {
-      candidates: [found(existing)],
+      searchResult: fuzzyMatch,
       suggestion: Suggestion.make(Option.some(linkExisting), Suggestion.NameMatchReferenced()),
     },
     NameMatchNotReferenced: {
-      candidates: [found(existing)],
+      searchResult: fuzzyMatch,
       suggestion: Suggestion.make(
         Option.some(RecordChoice.SaveAsNewRecord()),
         Suggestion.NameMatchNotReferenced()
@@ -178,7 +180,7 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
   const entry = PlanEntry.make(
     RecordWithCandidates.make(countingMinter(), {
       record: record,
-      candidates: candidates,
+      searchResult,
       serverRecordUnderDerivedId: Option.none(),
     }),
     suggestion

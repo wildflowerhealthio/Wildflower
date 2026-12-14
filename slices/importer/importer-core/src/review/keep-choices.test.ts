@@ -14,7 +14,8 @@ import {
 } from '../domain/index.ts'
 import { RecordsWithCandidates } from '../planning/index.ts'
 import {
-  candidate,
+  exactMatches,
+  fuzzyMatches,
   copyOf,
   countingMinter,
   detached,
@@ -107,10 +108,9 @@ const COPIES_AND_READ_AGAIN: readonly (readonly [PlacedResource.Type, PlacedReso
 /** What the server holds of the batch: each Tyra by identifier as the shared Tyra, Dr. Brown by name. */
 const SERVER = serverHolding([
   ...[placeholderTyra, first, second].map(
-    (copy) =>
-      [PlacedResource.recordKeyOf(copy), [candidate(sharedTyra, 'certain', 'identifier')]] as const
+    (copy) => [PlacedResource.recordKeyOf(copy), exactMatches(sharedTyra)] as const
   ),
-  [PlacedResource.recordKeyOf(drBrown), [candidate(storedBrown, 'probable', 'name')]],
+  [PlacedResource.recordKeyOf(drBrown), fuzzyMatches([storedBrown, 'probable'])],
 ])
 
 /** The plan of `copies` as `planImport` suggests it against {@link SERVER}. */
@@ -437,9 +437,7 @@ describe('keepChoices', () => {
     )
     const onto = planOf(
       [first],
-      serverHolding([
-        [PlacedResource.recordKeyOf(first), [candidate(sharedTyraNow, 'certain', 'identifier')]],
-      ])
+      serverHolding([[PlacedResource.recordKeyOf(first), exactMatches(sharedTyraNow)]])
     )
 
     // Act

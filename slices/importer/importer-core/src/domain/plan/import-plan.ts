@@ -8,7 +8,7 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
 
-import type * as ExternalReferenceCandidates from '../candidates/external-reference-candidates.ts'
+import type * as ExternalReferenceExactMatches from '../candidates/external-reference-exact-matches.ts'
 import type * as DifferencesMemo from '../differences/differences-memo.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import type * as RecordReferences from '../records/record-references.ts'
@@ -39,14 +39,14 @@ interface Type {
   readonly entries: readonly PlanEntry.Type[]
   readonly recordReferences: RecordReferences.Type
   readonly differencesMemo: DifferencesMemo.Type
-  readonly externalReferenceCandidates: ExternalReferenceCandidates.Type
+  readonly externalReferenceExactMatches: ExternalReferenceExactMatches.Type
 }
 
 /**
  * The plan of `entries`, in plan order, beside the references between their
  * records (`recordReferences`), the differences memo their differences are
  * measured by (`differencesMemo`) and the import's
- * `externalReferenceCandidates`, one entry per `recordReferences`' external
+ * `externalReferenceExactMatches`, one entry per `recordReferences`' external
  * reference.
  *
  * @remarks
@@ -59,18 +59,18 @@ const make = ({
   entries,
   recordReferences,
   differencesMemo,
-  externalReferenceCandidates,
+  externalReferenceExactMatches,
 }: Type): Type => ({
   entries,
   recordReferences,
   differencesMemo,
-  externalReferenceCandidates,
+  externalReferenceExactMatches,
 })
 
 /**
  * `plan` with `entries` in place of its own, each the entry of `plan` for
  * the same record, in plan order, maybe with another choice. Its references,
- * differences memo and external reference candidates stay as they are.
+ * differences memo and external reference exact matches stay as they are.
  */
 const withEntries = (plan: Type, entries: readonly PlanEntry.Type[]): Type => ({
   ...plan,

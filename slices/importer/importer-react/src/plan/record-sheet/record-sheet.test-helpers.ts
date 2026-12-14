@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   RecordWithCandidates,
   PlanEntry,
@@ -70,7 +71,7 @@ const weightOf = (title: string, subject: object): PlanEntry.Type =>
         { resourceType: 'Observation', status: 'final', code: { text: title }, subject },
         title
       ),
-      candidates: [],
+      searchResult: ResourceMatch.NothingFound(),
       serverRecordUnderDerivedId: Option.none(),
     }),
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
@@ -97,7 +98,7 @@ const reviewOfReferenced = (
             { ...fields, resourceType, identifier: [{ system: SYSTEM, value: 'referenced' }] },
             title
           ),
-          candidates: [],
+          searchResult: ResourceMatch.NothingFound(),
           serverRecordUnderDerivedId: Option.none(),
         }),
         Suggestion.make(Option.some(choice), Suggestion.NoMatch())
@@ -159,7 +160,7 @@ const reviewOfSharedIdentifier = (): Review => {
         PlanEntry.make(
           RecordWithCandidates.make(minter, {
             record,
-            candidates: [],
+            searchResult: ResourceMatch.NothingFound(),
             serverRecordUnderDerivedId: Option.none(),
           }),
           Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())

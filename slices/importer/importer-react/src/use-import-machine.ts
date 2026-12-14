@@ -22,11 +22,7 @@ import {
   type FormatSettings,
 } from '@wildflowerhealthio/importer-core/formats'
 import { ImportMachine } from '@wildflowerhealthio/importer-core/import-machine'
-import {
-  findCandidatesOnServer,
-  type FindCandidatesFailure,
-  type PlanningMachine,
-} from '@wildflowerhealthio/importer-core/planning'
+import { FindCandidates, type PlanningMachine } from '@wildflowerhealthio/importer-core/planning'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
@@ -145,12 +141,12 @@ class SideEffectServices extends Context.Tag('importer-react/SideEffectServices'
 /**
  * What the Planning machine's side effects run with on the screen: this
  * package's format registry (`formatRegistry`), and candidates found on the
- * server (`findCandidatesOnServer`).
+ * server (`FindCandidates.findCandidatesOnServer`).
  */
 const PLANNING_ENVIRONMENT: PlanningMachine.Environment<
-  FindCandidatesFailure,
+  FindCandidates.Failure,
   DecodeRequirements | FhirR4ResourcesHttpApiClient
-> = { registry: formatRegistry, findCandidates: findCandidatesOnServer }
+> = { registry: formatRegistry, findCandidates: FindCandidates.findCandidatesOnServer }
 
 /**
  * The event that answers `sideEffect`, from `ImportMachine.handleSideEffect`
