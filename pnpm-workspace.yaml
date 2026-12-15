@@ -61,17 +61,17 @@ packages:
 catalog:
   # Assistant's chat calls Claude from the browser
   # (apps/assistant/assistant-core-js). Apache-2.0.
-  '@anthropic-ai/sdk': ^1.17.0
+  '@anthropic-ai/sdk': ^1.20.0
   '@effect/language-service': ^0.87.5
   '@effect/opentelemetry': 0.64.2
   '@effect/platform': 0.97.4
-  '@cornerstonejs/core': 5.27.4
-  '@cornerstonejs/dicom-image-loader': 5.27.4
+  '@cornerstonejs/core': 5.29.5
+  '@cornerstonejs/dicom-image-loader': 5.29.5
   '@dnd-kit/core': ^6.3.1
   '@dnd-kit/sortable': ^10.0.0
   '@dnd-kit/utilities': ^3.2.2
-  '@fontsource-variable/atkinson-hyperlegible-mono': ^5.3.0
-  '@fontsource-variable/atkinson-hyperlegible-next': ^5.3.0
+  '@fontsource-variable/atkinson-hyperlegible-mono': ^5.3.1
+  '@fontsource-variable/atkinson-hyperlegible-next': ^5.3.1
   '@observablehq/plot': 0.6.19
   '@opentelemetry/api': 1.9.1
   '@opentelemetry/exporter-trace-otlp-http': ^0.223.2
@@ -92,10 +92,10 @@ catalog:
   '@sentry/cli': 2.58.6
   # The Scalar API reference, vendored through npm (never the CDN script) so the
   # static server-docs console at /server-docs ships self-contained.
-  '@scalar/api-reference': ^1.87.0
-  '@tanstack/react-query': ^5.108.4
-  '@tanstack/react-router': ^1.170.46
-  '@tanstack/router-plugin': ^1.170.0
+  '@scalar/api-reference': ^1.88.0
+  '@tanstack/react-query': ^5.108.7
+  '@tanstack/react-router': ^1.171.0
+  '@tanstack/router-plugin': ^1.170.1
   '@tanstack/virtual-file-routes': ^1.162.0
   '@tauri-apps/api': ^2
   '@tauri-apps/plugin-fs': ~2.5.2
@@ -103,8 +103,8 @@ catalog:
   '@tauri-apps/plugin-opener': ^2
   '@testing-library/dom': ^10.4.2
   '@testing-library/react': ^16.3.3
-  '@testing-library/user-event': ^14.6.14
-  '@tsdown/css': ^0.23.8
+  '@testing-library/user-event': ^14.6.15
+  '@tsdown/css': ^0.23.10
   '@types/fhir': ^0.0.44
   # `har-schema` is the published HAR 1.2 JSON Schema and `ajv` compiles it —
   # together they are how `web-trace-core` holds its emitter to the real spec
@@ -114,7 +114,7 @@ catalog:
   # every package.
   # acorn parses a watchapp's PebbleKit JS bundle at ES5 to prove its language
   # level (global/pebble/pebble-pkjs).
-  acorn: ^8.19.0
+  acorn: ^8.19.2
   ajv: ^8.20.0
   bumpp: ^12.3.0
   '@types/node': ^26
@@ -139,11 +139,11 @@ catalog:
   # (relay-core-js), and the structured-field codec it is built on, which
   # relay-core-js uses to serialize the signature input itself.
   http-message-signatures: ^1.1.2
-  jsdom: ^31.0.1
+  jsdom: ^31.2.0
   # `vp run lint:deps`: fails on an import its package's manifest doesn't
   # declare, which the package graph check (scripts/package-graph.ts) trusts.
   elkjs: 0.12.2
-  knip: ^6.51.1
+  knip: ^6.55.0
   # The book (apps/wildflower-site/book-web) renders its diagrams with mermaid,
   # vendored into the build so the pages load nothing from another origin.
   mermaid: 12.4.1
@@ -181,7 +181,7 @@ catalog:
   # when two packages named `typescript` both ship it, so `tsc` is this copy.
   typescript-7: npm:typescript@7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vite-plus: 1.8.0
+  vite-plus: 1.10.0
   web-tree-sitter: 0.27.2
 catalogMode: prefer
 
