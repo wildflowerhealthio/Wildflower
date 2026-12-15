@@ -1,4 +1,4 @@
-import { Data, Effect, Encoding } from 'effect'
+import { Brand, Data, Effect, Encoding } from 'effect'
 
 /**
  * Raised when `globalThis.crypto.subtle` is missing or its digest refuses.
@@ -14,22 +14,43 @@ class DigestUnavailable extends Data.TaggedError('DigestUnavailable')<{
 }> {}
 
 /**
+ * The base64 SHA-256 of a file's bytes, the digest a source file's
+ * `Attachment.hash` carries. Only {@link sha256Base64} makes one, so a
+ * string that is not a digest of some bytes cannot stand in for it.
+ */
+type ContentHash = string & Brand.Brand<'ContentHash'>
+
+const ContentHash = Brand.nominal<ContentHash>()
+
+/**
+ * A view of `bytes` over an `ArrayBuffer`, what `crypto.subtle.digest`'s
+ * `BufferSource` parameter requires: the same memory when `bytes` is over
+ * one, which every file read or decoded is, and a copy only when it is over
+ * a `SharedArrayBuffer`.
+ */
+const overArrayBuffer = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => {
+  const { buffer } = bytes
+  return buffer instanceof ArrayBuffer
+    ? new Uint8Array(buffer, bytes.byteOffset, bytes.byteLength)
+    : new Uint8Array(bytes)
+}
+
+/**
  * The base64-encoded SHA-256 of `bytes`, matching FHIR's `Attachment.hash`
  * (a `base64Binary`).
  *
  * @remarks
- * A verbatim copy of `web-trace-core`'s `sha256Base64` — the standard digest,
- * no project-specific behaviour — kept here so `importer-fundamentals` (the
- * home of the shared {@link sourceFileCodec | source-file codec}) needs no
- * dependency on `web-trace-core`. Web Crypto rather than `node:crypto`: the
- * importer runs in a WebView, and Web Crypto's digest is `Promise`-returning,
- * which is why the source-file encode is `Effect`-shaped.
+ * The standard digest, no project-specific behaviour, the same as
+ * `web-trace-core`'s `sha256Base64`, kept here so `importer-fundamentals`
+ * (the home of the shared {@link sourceFileCodec | source-file codec}) needs
+ * no dependency on `web-trace-core`. Web Crypto rather than `node:crypto`:
+ * the importer runs in a WebView, and Web Crypto's digest is
+ * `Promise`-returning, which is why it is an `Effect`.
  *
- * @param bytes - The raw file bytes, backed by a real `ArrayBuffer` (what
- *   `crypto.subtle.digest`'s `BufferSource` parameter requires)
+ * @param bytes - The raw file bytes
  * @returns The digest, base64-encoded
  */
-const sha256Base64 = (bytes: Uint8Array<ArrayBuffer>): Effect.Effect<string, DigestUnavailable> =>
+const sha256Base64 = (bytes: Uint8Array): Effect.Effect<ContentHash, DigestUnavailable> =>
   Effect.suspend(() =>
     globalThis.crypto?.subtle === undefined
       ? Effect.fail(
@@ -40,12 +61,16 @@ const sha256Base64 = (bytes: Uint8Array<ArrayBuffer>): Effect.Effect<string, Dig
         )
       : Effect.tryPromise({
           try: async () =>
-            Encoding.encodeBase64(
-              new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes))
+            ContentHash(
+              Encoding.encodeBase64(
+                new Uint8Array(
+                  await globalThis.crypto.subtle.digest('SHA-256', overArrayBuffer(bytes))
+                )
+              )
             ),
           catch: (cause) =>
             new DigestUnavailable({ reason: `SHA-256 digest failed: ${String(cause)}` }),
         })
   )
 
-export { DigestUnavailable, sha256Base64 }
+export { type ContentHash, DigestUnavailable, sha256Base64 }
