@@ -30,8 +30,8 @@ interface Parts {
   readonly importerAssignedKey: string
   /** The copy's designation (`RecordDesignation.Type`): the handle the plan shows it under when its resource gives no name. */
   readonly designation: string
-  /** Whether the copy is a placeholder, built from a reference to the record (`DecodedFileSet.RecordWithProvisionalId`'s `isPlaceholder`): its file set names the record and does not hold it (`FileSetMember.Appearance`). */
-  readonly isPlaceholder: boolean
+  /** Whether the copy is implied, built from a reference to the record (`DecodedFileSet.RecordWithProvisionalId`'s `isImplied`): its file set names the record and does not hold it (`FileSetMember.Appearance`). */
+  readonly isImplied: boolean
   readonly resource: DetachedResource.Type
   /** The URL a source served the record at (`DecodedRecord.Type`'s `sourceUrl`). */
   readonly sourceUrl: Option.Option<URL>
@@ -78,10 +78,10 @@ class FileSetRecord
     return this.designation
   }
 
-  /** The copy's one appearance: its file set, which holds the record unless the copy is a placeholder. */
+  /** The copy's one appearance: its file set, which holds the record unless the copy is implied. */
   [FileSetMember.symbol](): FileSetMember.Membership {
     return {
-      appearances: [{ fileSetId: this.fileSetId, holds: !this.isPlaceholder }],
+      appearances: [{ fileSetId: this.fileSetId, holds: !this.isImplied }],
       takenFrom: this.fileSetId,
     }
   }
@@ -129,7 +129,7 @@ const designationUnder = (
 const fromRecordWithProvisionalId = (
   fileSetId: FileSetId.Type<FormatKind>,
   keyPrefix: string,
-  { record, provisionalId, isPlaceholder }: DecodedFileSet.RecordWithProvisionalId,
+  { record, provisionalId, isImplied }: DecodedFileSet.RecordWithProvisionalId,
   finishedResource: FhirResourceWithId
 ): Type => {
   const importerAssignedKey = FormatDecode.importerAssignedKey(keyPrefix, record.localKey)
@@ -137,7 +137,7 @@ const fromRecordWithProvisionalId = (
     fileSetId,
     importerAssignedKey,
     designation: designationUnder(record.resource.resourceType, provisionalId, importerAssignedKey),
-    isPlaceholder,
+    isImplied,
     resource: { ...finishedResource, id: null },
     sourceUrl: record.sourceUrl,
     provisionalId,
@@ -158,7 +158,7 @@ const fromSourceFile = (
     fileSetId,
     importerAssignedKey: FormatDecode.sourceFileKey(pickedFile),
     designation: pickedFile.fileName,
-    isPlaceholder: false,
+    isImplied: false,
     resource: { ...sourceFile, id: null },
     sourceUrl: Option.none(),
     provisionalId: ProvisionalId.Derived({ id: sourceFile.id }),

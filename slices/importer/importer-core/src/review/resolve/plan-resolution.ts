@@ -35,7 +35,7 @@ const labels = ['Create', 'Update', 'LinkToExisting', 'DontAdd', 'Open', 'Unneed
 
 /**
  * How the plan counts a resolved record: by its choice ({@link labelOf}),
- * or `Unneeded` for a placeholder that nothing written names, whose choice
+ * or `Unneeded` for an implied record that nothing written names, whose choice
  * would write something (save it as new, or add a field, an edit, an
  * identifier or a link to the server record it merges into), so nothing is
  * written for it.

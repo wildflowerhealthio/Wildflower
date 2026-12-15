@@ -55,7 +55,7 @@ const pageWithoutLabNoNote = (pageNumber: number): FileSetNote.Type =>
  * `decodeLifeLabsPdf` is `decodeLifeLabsPdfDocument ∘ PositionedTextExtractor`.
  * A `Patient` shared across reports appears in the section of the first
  * report naming it — the synthesis deduplicates by key; Place adds
- * each provider's placeholder Practitioner the same way.
+ * each provider's implied Practitioner the same way.
  */
 const decodeLifeLabsPdfDocument = (
   document: Document.Type,

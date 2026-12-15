@@ -491,7 +491,7 @@ const NO_MATCH_TAG = 'New · no match'
 const NOT_REFERENCED_TAG = 'New · not referenced'
 
 /**
- * Said of a placeholder that nothing written references,
+ * Said of an implied record that nothing written references,
  * so it is not written whatever its choice.
  */
 const UNNEEDED_LINE = 'Not written: no record written references it'

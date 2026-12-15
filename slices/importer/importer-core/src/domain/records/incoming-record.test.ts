@@ -74,16 +74,16 @@ describe('groupFileSetRecords, what a record holds', () => {
       'p'
     )
     const fromB = tyraCopy('b.pdf', {}, 'p-b', { designation: 'Tyra from b.pdf' })
-    const placeholder = tyraCopy('b.pdf', {}, 'p', { isPlaceholder: true })
+    const implied = tyraCopy('b.pdf', {}, 'p', { isImplied: true })
 
     // Act
-    const record = recordOf([fromA, fromB, placeholder])
+    const record = recordOf([fromA, fromB, implied])
 
     // Assert
     expect({
       designation: record.designation,
       provisionalId: record.provisionalId,
-      isPlaceholder: FileSetMember.isPlaceholder(record),
+      isImplied: FileSetMember.isImplied(record),
       takenFrom: FileSetMember.takenFrom(record),
       heldBy: FileSetMember.heldBy(record),
       namedBy: FileSetMember.namedBy(record),
@@ -97,7 +97,7 @@ describe('groupFileSetRecords, what a record holds', () => {
     }).toEqual({
       designation: 'Tyra from b.pdf',
       provisionalId: { _tag: 'Derived', id: 'p-b' },
-      isPlaceholder: false,
+      isImplied: false,
       takenFrom: fromB.fileSetId,
       heldBy: [fromA.fileSetId, fromB.fileSetId],
       namedBy: [],
@@ -146,20 +146,20 @@ describe('groupFileSetRecords by source URL', () => {
 })
 
 describe('IncomingRecord.mergeOrder', () => {
-  it('should put decoded records before placeholders, each in plan order, a record with a decoded file-set record counting as decoded', () => {
+  it('should put decoded records before implied records, each in plan order, a record with a decoded file-set record counting as decoded', () => {
     // Arrange
     const tyraAs = (
       value: string,
-      isPlaceholder: boolean,
+      isImplied: boolean,
       fileName = 'a.har'
     ): ReturnType<typeof copyOf> =>
-      copyOf(detached(tyraWire(value)), value, fileName, { isPlaceholder })
+      copyOf(detached(tyraWire(value)), value, fileName, { isImplied })
     const records = groupFileSetRecords([
-      tyraAs('placeholder-1', true),
+      tyraAs('implied-1', true),
       tyraAs('decoded-1', false),
       tyraAs('both', true),
       tyraAs('both', false, 'b.pdf'),
-      tyraAs('placeholder-2', true),
+      tyraAs('implied-2', true),
       tyraAs('decoded-2', false),
     ]).records
 
@@ -171,19 +171,19 @@ describe('IncomingRecord.mergeOrder', () => {
       'a.har/decoded-1',
       'a.har/both',
       'a.har/decoded-2',
-      'a.har/placeholder-1',
-      'a.har/placeholder-2',
+      'a.har/implied-1',
+      'a.har/implied-2',
     ])
   })
 })
 
 describe('IncomingResource.resourceOf', () => {
-  it('should be the resource of the last decoded file-set record, a placeholder after it not counting', () => {
+  it('should be the resource of the last decoded file-set record, an implied record after it not counting', () => {
     // Arrange
     const record = recordOf([
       tyraCopy('a.har', { gender: 'male' }, 'p'),
       tyraCopy('b.pdf', { gender: 'female' }, 'p'),
-      tyraCopy('c.pdf', { gender: 'other' }, 'p', { isPlaceholder: true }),
+      tyraCopy('c.pdf', { gender: 'other' }, 'p', { isImplied: true }),
     ])
 
     // Act
@@ -193,11 +193,11 @@ describe('IncomingResource.resourceOf', () => {
     expect(resource.resourceType === 'Patient' ? resource.gender : null).toBe('female')
   })
 
-  it('should be the last file-set record’s when every one is a placeholder', () => {
+  it('should be the last file-set record’s when every one is implied', () => {
     // Arrange
     const record = recordOf([
-      tyraCopy('a.har', { gender: 'male' }, 'p', { isPlaceholder: true }),
-      tyraCopy('b.pdf', { gender: 'female' }, 'p', { isPlaceholder: true }),
+      tyraCopy('a.har', { gender: 'male' }, 'p', { isImplied: true }),
+      tyraCopy('b.pdf', { gender: 'female' }, 'p', { isImplied: true }),
     ])
 
     // Act
@@ -226,11 +226,11 @@ describe('IncomingResource.resourceOf', () => {
         {
           identifier: [
             { system: SOURCE, value: 'tyra' },
-            { system: 'https://placeholder.example/id', value: 'from-a-reference' },
+            { system: 'https://implied.example/id', value: 'from-a-reference' },
           ],
         },
         'p',
-        { isPlaceholder: true }
+        { isImplied: true }
       ),
     ])
 
@@ -270,12 +270,12 @@ describe('IncomingRecord.provisionalLiteralOf and literalReferenceIfDerived', ()
 })
 
 describe('IncomingRecord, what the file-set record that prevails says of it', () => {
-  it('should read its provisional id, designation, source URL and whether it is a placeholder off the file-set record it is taken from, and name it under any id', () => {
+  it('should read its provisional id, designation, source URL and whether it is implied off the file-set record it is taken from, and name it under any id', () => {
     // Arrange
     const sourceUrl = new URL('https://source.example/fhir/Patient/tyra')
-    const placeholder = copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', 'a.har', {
-      isPlaceholder: true,
-      designation: 'Tyra (placeholder)',
+    const implied = copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', 'a.har', {
+      isImplied: true,
+      designation: 'Tyra (implied)',
       provisionalId: { _tag: 'Derived', id: 'p' },
     })
     const decoded = copyOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf', {
@@ -283,78 +283,73 @@ describe('IncomingRecord, what the file-set record that prevails says of it', ()
       sourceUrl: Option.some(sourceUrl),
       provisionalId: { _tag: 'Derived', id: 'p' },
     })
-    const record = recordOf([decoded, placeholder])
-    const onlyPlaceholders = recordOf([placeholder])
+    const record = recordOf([decoded, implied])
+    const onlyImplied = recordOf([implied])
 
     // Act / Assert
     expect({
       provisionalId: IncomingRecord.provisionalIdOf(record),
       designation: RecordDesignation.designationOf(record),
       sourceUrl: IncomingRecord.sourceUrlOf(record),
-      isPlaceholder: [
-        FileSetMember.isPlaceholder(record),
-        FileSetMember.isPlaceholder(onlyPlaceholders),
-      ],
+      isImplied: [FileSetMember.isImplied(record), FileSetMember.isImplied(onlyImplied)],
       under: IncomingResource.literalReferenceUnder(record, 'p-1'),
     }).toEqual({
       provisionalId: { _tag: 'Derived', id: 'p' },
       designation: 'Tyra Ashford',
       sourceUrl: Option.some(sourceUrl),
-      isPlaceholder: [false, true],
+      isImplied: [false, true],
       under: 'Patient/p-1',
     })
   })
 })
 
 describe('IncomingRecord, the file sets it is in', () => {
-  it('should take a record from the file set of the last decoded file-set record, else of the last when every one is a placeholder', () => {
+  it('should take a record from the file set of the last decoded file-set record, else of the last when every one is implied', () => {
     // Arrange
-    const placeholderIn = (fileName: string): ReturnType<typeof copyOf> =>
-      copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isPlaceholder: true })
+    const impliedIn = (fileName: string): ReturnType<typeof copyOf> =>
+      copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isImplied: true })
     const fromA = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
     const fromB = copyOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf')
 
     // Act
     const fileSetIds = {
-      decoded: FileSetMember.takenFrom(recordOf([fromA, fromB, placeholderIn('c.har')])),
-      placeholder: FileSetMember.takenFrom(
-        recordOf([placeholderIn('c.har'), placeholderIn('d.har')])
-      ),
+      decoded: FileSetMember.takenFrom(recordOf([fromA, fromB, impliedIn('c.har')])),
+      implied: FileSetMember.takenFrom(recordOf([impliedIn('c.har'), impliedIn('d.har')])),
     }
 
     // Assert
     expect(fileSetIds).toEqual({
       decoded: fromB.fileSetId,
-      placeholder: placeholderIn('d.har').fileSetId,
+      implied: impliedIn('d.har').fileSetId,
     })
   })
 
   it('should say which file sets hold a record and which only name it, each once, in plan order', () => {
     // Arrange
-    const placeholderIn = (fileName: string): ReturnType<typeof copyOf> =>
-      copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isPlaceholder: true })
+    const impliedIn = (fileName: string): ReturnType<typeof copyOf> =>
+      copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isImplied: true })
     const fromB = copyOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf')
-    const held = recordOf([placeholderIn('a.har'), fromB, fromB, placeholderIn('c.har')])
-    const onlyNamed = recordOf([placeholderIn('a.har'), placeholderIn('c.har')])
+    const held = recordOf([impliedIn('a.har'), fromB, fromB, impliedIn('c.har')])
+    const onlyNamed = recordOf([impliedIn('a.har'), impliedIn('c.har')])
 
     // Act
     const fileSets = [held, onlyNamed].map((record) => ({
       heldBy: FileSetMember.heldBy(record),
       namedBy: FileSetMember.namedBy(record),
       heldOrNamedBy: FileSetMember.memberOf(record),
-      isPlaceholder: FileSetMember.isPlaceholder(record),
+      isImplied: FileSetMember.isImplied(record),
     }))
 
     // Assert
-    const [a, c] = [placeholderIn('a.har').fileSetId, placeholderIn('c.har').fileSetId]
+    const [a, c] = [impliedIn('a.har').fileSetId, impliedIn('c.har').fileSetId]
     expect(fileSets).toEqual([
       {
         heldBy: [fromB.fileSetId],
         namedBy: [a, c],
         heldOrNamedBy: [a, fromB.fileSetId, c],
-        isPlaceholder: false,
+        isImplied: false,
       },
-      { heldBy: [], namedBy: [a, c], heldOrNamedBy: [a, c], isPlaceholder: true },
+      { heldBy: [], namedBy: [a, c], heldOrNamedBy: [a, c], isImplied: true },
     ])
   })
 })
