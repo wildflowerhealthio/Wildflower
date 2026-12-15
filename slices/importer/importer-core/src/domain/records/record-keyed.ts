@@ -16,16 +16,15 @@ const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/Reco
 
 /**
  * A value of exactly one record of the import: it answers with that record's
- * key (`RecordKey.Type`), which is what makes two file-set records the same
- * record and what the plan addresses the record by. Two record-keyed values
+ * key (`RecordKey.Type`), which its file-set records were grouped by and the
+ * plan addresses the record by. Two record-keyed values
  * are of the same record exactly when their keys are equal ({@link sameKey}),
  * whatever each of them is and at whichever step it was made.
  *
  * @remarks
- * The record key answers with itself. A file-set record, one copy of a
- * record, answers with the key its resource, source URL and importer-assigned
+ * The record key answers with itself. A file-set record answers with the key its resource, source URL and importer-assigned
  * key make (`RecordKey.make`). The incoming record answers with the key Group
- * gave it, the key its copies share, and a value that holds a record-keyed
+ * gave it, the key its file-set records share, and a value that holds a record-keyed
  * value (a plan entry, a resolved record) answers by asking it. So from Group
  * on the key has one home and no step copies it. A value of several records
  * (a merge sequence, a file set) is not record keyed.

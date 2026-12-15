@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { ImportPlan, RecordChoice, RecordKeyed } from '../domain/index.ts'
 import {
-  copyOf,
+  fileSetRecordOf,
   detached,
   samplePlan,
   stored,
@@ -58,7 +58,7 @@ describe('chooseExisting', () => {
 
   it('should give nothing when the plan holds no entry for a record under the key', () => {
     // Arrange
-    const ada = copyOf(detached(tyraWire('ada')), 'ada', 'c.har')
+    const ada = fileSetRecordOf(detached(tyraWire('ada')), 'ada', 'c.har')
 
     // Act
     const chosen = chooseExisting(samplePlan(), RecordKeyed.keyOf(ada), storedTyra)

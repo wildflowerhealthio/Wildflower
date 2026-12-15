@@ -28,8 +28,8 @@ const PICKED_FILE = { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() 
 /** The identifier system every generated record is keyed by. */
 const SYSTEM = 'https://a.example/id'
 
-/** The copy of the wire `fields`, keyed and provisionally identified by `id`, designated `designation`. */
-const copyOf = (
+/** The file-set record of the wire `fields`, keyed and provisionally identified by `id`, designated `designation`. */
+const fileSetRecordOf = (
   fields: Readonly<Record<string, unknown>>,
   id: string,
   designation: string,
@@ -81,7 +81,7 @@ const personWire = (
  *
  * `nameSuffix` is appended to every Practitioner's family name and every
  * medication's text, as a read again under other settings might read them.
- * The copies titled one of `leftOut` are not read, as a read again under
+ * The file-set records titled one of `leftOut` are not read, as a read again under
  * other settings might drop them. `otherPractitioners` more Practitioners,
  * Dr Other 0, Dr Other 1, …, each new, come after the four, so the
  * Practitioners' group can be longer than its first page.
@@ -102,12 +102,12 @@ const generatedBatchOf = (
     name: [{ family: 'Other', given: ['U'] }],
     birthDate: '1980-01-01',
   })
-  const allCopies: {
-    readonly copy: FileSetRecord.Type
+  const allFileSetRecords: {
+    readonly fileSetRecord: FileSetRecord.Type
     readonly searchResult: ResourceMatch.SearchResult
   }[] = [
     {
-      copy: copyOf(
+      fileSetRecord: fileSetRecordOf(
         personWire('Patient', 'pat', 'Tyra', 'Banks', {
           birthDate: '1990-01-02',
           gender: 'female',
@@ -126,7 +126,7 @@ const generatedBatchOf = (
       }),
     },
     {
-      copy: copyOf(
+      fileSetRecord: fileSetRecordOf(
         personWire('Practitioner', 'ames', 'Ann', `Ames${nameSuffix}`),
         'ames',
         'Dr Ames'
@@ -141,7 +141,7 @@ const generatedBatchOf = (
       }),
     },
     {
-      copy: copyOf(
+      fileSetRecord: fileSetRecordOf(
         personWire('Practitioner', 'bell', 'Bo', `Bell${nameSuffix}`),
         'bell',
         'Dr Bell'
@@ -149,7 +149,7 @@ const generatedBatchOf = (
       searchResult: ResourceMatch.NothingFound(),
     },
     {
-      copy: copyOf(
+      fileSetRecord: fileSetRecordOf(
         personWire('Practitioner', 'cole', 'Cole', `Cole${nameSuffix}`, { gender: 'male' }),
         'cole',
         'Dr Cole'
@@ -157,7 +157,7 @@ const generatedBatchOf = (
       searchResult: ResourceMatch.ExactMatches({ resources: [sharedPractitioner] }),
     },
     {
-      copy: copyOf(
+      fileSetRecord: fileSetRecordOf(
         personWire('Practitioner', 'dunn', 'Dee', `Dunn${nameSuffix}`, {
           telecom: [{ system: 'phone', value: '555-0100' }],
         }),
@@ -167,7 +167,7 @@ const generatedBatchOf = (
       searchResult: ResourceMatch.ExactMatches({ resources: [sharedPractitioner] }),
     },
     {
-      copy: copyOf(
+      fileSetRecord: fileSetRecordOf(
         { resourceType: 'Practitioner', name: [{ text: `Dr Unnamed${nameSuffix}` }] },
         'unnamed',
         'Dr Unnamed',
@@ -177,7 +177,7 @@ const generatedBatchOf = (
     },
     ...[0, 1, 2].flatMap((index) => [
       {
-        copy: copyOf(
+        fileSetRecord: fileSetRecordOf(
           personWire('Patient', `u-${index}`, `U${index}`, 'Other', { birthDate: '1980-01-01' }),
           `u-${index}`,
           `U${index}`
@@ -199,7 +199,7 @@ const generatedBatchOf = (
         }),
       },
       {
-        copy: copyOf(
+        fileSetRecord: fileSetRecordOf(
           {
             resourceType: 'Observation',
             status: 'final',
@@ -213,7 +213,7 @@ const generatedBatchOf = (
       },
     ]),
     ...Array.from({ length: otherPractitioners }, (_, index) => ({
-      copy: copyOf(
+      fileSetRecord: fileSetRecordOf(
         personWire('Practitioner', `other-${index}`, 'Olive', `Other${index}`),
         `other-${index}`,
         `Dr Other ${index}`
@@ -221,7 +221,7 @@ const generatedBatchOf = (
       searchResult: ResourceMatch.NothingFound(),
     })),
     ...Array.from({ length: prescriptions }, (_, index) => ({
-      copy: copyOf(
+      fileSetRecord: fileSetRecordOf(
         {
           resourceType: 'MedicationRequest',
           status: 'active',
@@ -241,10 +241,17 @@ const generatedBatchOf = (
       searchResult: ResourceMatch.NothingFound(),
     })),
   ]
-  const copies = allCopies.filter(({ copy }) => !leftOut.includes(copy.designation))
-  const { records, recordReferences } = groupFileSetRecords(copies.map(({ copy }) => copy))
+  const fileSetRecords = allFileSetRecords.filter(
+    ({ fileSetRecord }) => !leftOut.includes(fileSetRecord.designation)
+  )
+  const { records, recordReferences } = groupFileSetRecords(
+    fileSetRecords.map(({ fileSetRecord }) => fileSetRecord)
+  )
   const searchResultByTitle = new Map(
-    copies.map(({ copy, searchResult }) => [copy.designation, searchResult])
+    fileSetRecords.map(({ fileSetRecord, searchResult }) => [
+      fileSetRecord.designation,
+      searchResult,
+    ])
   )
   const recordsWithCandidates = records.map((record, index) =>
     RecordWithCandidates.make(() => `minted-${index}`, {
@@ -264,7 +271,7 @@ const generatedBatchOf = (
     fileSets: [
       readUnderDefaultSettings(
         { format: 'har', pickedFiles: [PICKED_FILE] },
-        copies.map(({ copy }) => copy)
+        fileSetRecords.map(({ fileSetRecord }) => fileSetRecord)
       ),
     ],
     unreadableFiles: [],

@@ -14,14 +14,14 @@ import {
 import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { copiesOf, FileSet, type FileSetRecord } from '../../domain/index.ts'
+import { fileSetRecordsOf, FileSet, type FileSetRecord } from '../../domain/index.ts'
 import { formatRegistry } from '../../formats/index.ts'
 import {
   decodedOf,
   detached,
   NAMES,
   PICKED_FILE,
-  placedCopiesOf,
+  placedFileSetRecordsOf,
   prescriptionWire,
   sourceFileFormat,
   tyraWire,
@@ -35,7 +35,7 @@ import { fileSetsOf } from './file-sets-of.ts'
  */
 
 describe('fileSetsOf', () => {
-  it('should carry its decode’s format, and every copy should name its file set by its id', async () => {
+  it('should carry its decode’s format, and every file-set record should name its file set by its id', async () => {
     // Arrange
     const decoded = decodedOf([['tyra', detached(tyraWire)]])
 
@@ -45,7 +45,7 @@ describe('fileSetsOf', () => {
     // Assert
     expect({
       formats: fileSets.map(({ format }) => format),
-      fileSetIds: copiesOf({ fileSets }).map(({ fileSetId }) => fileSetId),
+      fileSetIds: fileSetRecordsOf({ fileSets }).map(({ fileSetId }) => fileSetId),
     }).toEqual({
       formats: ['har'],
       fileSetIds: Arr.replicate(FileSetId.make('har', [PICKED_FILE]), 2),
@@ -60,11 +60,13 @@ describe('fileSetsOf', () => {
     ])
 
     // Act
-    const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, decoded))
+    const fileSetRecords = await Effect.runPromise(
+      placedFileSetRecordsOf({ sourceFileFormat }, decoded)
+    )
 
     // Assert
     expect(
-      copies.map(({ importerAssignedKey, resource, isImplied, provisionalId }) => ({
+      fileSetRecords.map(({ importerAssignedKey, resource, isImplied, provisionalId }) => ({
         importerAssignedKey,
         resourceType: resource.resourceType,
         id: resource.id,
@@ -111,10 +113,12 @@ describe('fileSetsOf', () => {
     ])
 
     // Act
-    const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, decoded))
+    const fileSetRecords = await Effect.runPromise(
+      placedFileSetRecordsOf({ sourceFileFormat }, decoded)
+    )
 
     // Assert
-    const prescription = copies.find(
+    const prescription = fileSetRecords.find(
       ({ resource }) => resource.resourceType === 'MedicationRequest'
     )
     expect(
@@ -128,7 +132,7 @@ describe('fileSetsOf', () => {
     })
   })
 
-  it('should read a set Place cannot finish as unreadable, keeping the other sets’ copies and notes', async () => {
+  it('should read a set Place cannot finish as unreadable, keeping the other sets’ file-set records and notes', async () => {
     // Arrange
     const goodFile: PickedFile.Type = {
       id: '0:good.test',
@@ -219,13 +223,13 @@ const studyFile = (instance: number): PickedFile.Type => ({
   }),
 })
 
-/** The copy of `resourceType` among `copies`. */
-const copyOfType = (
-  copies: readonly FileSetRecord.Type[],
+/** The file-set record of `resourceType` among `fileSetRecords`. */
+const fileSetRecordOfType = (
+  fileSetRecords: readonly FileSetRecord.Type[],
   resourceType: string
 ): FileSetRecord.Type => {
-  const found = copies.find(({ resource }) => resource.resourceType === resourceType)
-  if (found === undefined) throw new Error(`No ${resourceType} copy`)
+  const found = fileSetRecords.find(({ resource }) => resource.resourceType === resourceType)
+  if (found === undefined) throw new Error(`No ${resourceType} file-set record`)
   return found
 }
 
@@ -239,14 +243,14 @@ describe('fileSetsOf over the DICOM importer', () => {
 
     // Act
     const fileSets = await Effect.runPromise(fileSetsOf(dicom, dicom.defaultSettings, decoded))
-    const copies = copiesOf({ fileSets })
+    const fileSetRecords = fileSetRecordsOf({ fileSets })
 
     // Assert
-    const sourceFiles = copies.filter(
+    const sourceFiles = fileSetRecords.filter(
       ({ resource }) => resource.resourceType === 'DocumentReference'
     )
-    const patient = copyOfType(copies, 'Patient')
-    const study = copyOfType(copies, 'ImagingStudy')
+    const patient = fileSetRecordOfType(fileSetRecords, 'Patient')
+    const study = fileSetRecordOfType(fileSetRecords, 'ImagingStudy')
     const sourceFileIds = sourceFiles.map(({ provisionalId }) => provisionalId.id)
     expect({
       read: fileSets.map(FileSet.isRead),
@@ -264,7 +268,7 @@ describe('fileSetsOf over the DICOM importer', () => {
           : [],
       sources: [
         ...new Set(
-          copies
+          fileSetRecords
             .filter(({ resource }) => resource.resourceType !== 'DocumentReference')
             .map(({ resource }) => resource.meta?.source)
         ),

@@ -16,8 +16,8 @@ import * as FileSet from '../batch/file-set.ts'
 import * as FileSetRecord from './file-set-record.ts'
 
 /**
- * Covers the two copy constructors: the importer-assigned key, designation, provisional id and
- * detached resource each gives a copy.
+ * Covers the two constructors: the importer-assigned key, designation, provisional id and
+ * detached resource each gives a file-set record.
  */
 
 const PICKED_FILE: PickedFile.Type = { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }
@@ -68,7 +68,7 @@ describe('FileSetRecord.fromRecordWithProvisionalId', () => {
     if (placed === undefined) throw new Error('One record places one record')
 
     // Act
-    const copy = FileSetRecord.fromRecordWithProvisionalId(
+    const fileSetRecord = FileSetRecord.fromRecordWithProvisionalId(
       FILE_SET_ID,
       KEY_PREFIX,
       placed,
@@ -76,7 +76,7 @@ describe('FileSetRecord.fromRecordWithProvisionalId', () => {
     )
 
     // Assert
-    expect(copy).toEqual({
+    expect(fileSetRecord).toEqual({
       fileSetId: FILE_SET_ID,
       importerAssignedKey: '0:a.har/record-0',
       designation: `Patient/${placed.provisionalId.id}`,
@@ -95,7 +95,7 @@ describe('FileSetRecord.fromRecordWithProvisionalId', () => {
     if (placed === undefined) throw new Error('One record places one record')
 
     // Act
-    const copy = FileSetRecord.fromRecordWithProvisionalId(
+    const fileSetRecord = FileSetRecord.fromRecordWithProvisionalId(
       FILE_SET_ID,
       KEY_PREFIX,
       placed,
@@ -104,9 +104,9 @@ describe('FileSetRecord.fromRecordWithProvisionalId', () => {
 
     // Assert
     expect({
-      importerAssignedKey: copy.importerAssignedKey,
-      designation: copy.designation,
-      provisionalId: copy.provisionalId,
+      importerAssignedKey: fileSetRecord.importerAssignedKey,
+      designation: fileSetRecord.designation,
+      provisionalId: fileSetRecord.provisionalId,
     }).toEqual({
       importerAssignedKey: '0:a.har/record-0',
       designation: 'Binary (0:a.har/record-0)',
@@ -126,10 +126,15 @@ describe('FileSetRecord.fromRecordWithProvisionalId, the resource', () => {
     )
 
     // Act
-    const copy = FileSetRecord.fromRecordWithProvisionalId(FILE_SET_ID, KEY_PREFIX, placed, stamped)
+    const fileSetRecord = FileSetRecord.fromRecordWithProvisionalId(
+      FILE_SET_ID,
+      KEY_PREFIX,
+      placed,
+      stamped
+    )
 
     // Assert
-    expect(copy.resource).toEqual({ ...stamped, id: null })
+    expect(fileSetRecord.resource).toEqual({ ...stamped, id: null })
   })
 })
 
@@ -144,10 +149,13 @@ describe('FileSetRecord.fromSourceFile', () => {
     })
 
     // Act
-    const copy = FileSetRecord.fromSourceFile(FILE_SET_ID, { pickedFile: PICKED_FILE, sourceFile })
+    const fileSetRecord = FileSetRecord.fromSourceFile(FILE_SET_ID, {
+      pickedFile: PICKED_FILE,
+      sourceFile,
+    })
 
     // Assert
-    expect(copy).toEqual({
+    expect(fileSetRecord).toEqual({
       fileSetId: FILE_SET_ID,
       importerAssignedKey: '0:a.har/source-file/a.har',
       designation: 'a.har',

@@ -28,7 +28,7 @@ const contributionTo = (
 
 describe('MergeSequence.existingWithContributionsApplied', () => {
   it('should be the existing record itself when no contribution is an edit, takes a field or adds an identifier', () => {
-    // Arrange — two links, one from a copy saying more than the server record does
+    // Arrange — two links, one from a record saying more than the server record does
     const contributionsToTyra = [
       contributionTo(storedTyra, detached(tyraWire('tyra')), HashSet.empty()),
       contributionTo(storedTyra, detached(tyraWire('tyra', { gender: 'female' })), HashSet.empty()),

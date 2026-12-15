@@ -19,7 +19,7 @@ import { Contribution, MergeSequencesByExistingRecord } from '../../merging/inde
 import {
   exactMatches,
   fuzzyMatches,
-  copyOf,
+  fileSetRecordOf,
   countingMinter,
   detached,
   drBrownWire,
@@ -32,7 +32,7 @@ import { type SuggestionFacts, suggestRecord } from './suggest-record.ts'
 
 /** The facts of the record of `resource` with `searchResult`, nothing under its derived id unless given, nothing taken earlier. */
 const factsFor = (
-  resource: Parameters<typeof copyOf>[0],
+  resource: Parameters<typeof fileSetRecordOf>[0],
   searchResult: ResourceMatch.SearchResult,
   {
     serverRecordUnderDerivedId = Option.none(),
@@ -41,7 +41,7 @@ const factsFor = (
     readonly serverRecordUnderDerivedId?: Option.Option<FhirResourceWithId>
   } = {}
 ): SuggestionFacts => {
-  const [record] = groupFileSetRecords([copyOf(resource, 'record')]).records
+  const [record] = groupFileSetRecords([fileSetRecordOf(resource, 'record')]).records
   if (record === undefined) throw new Error('A resource makes a record')
   return {
     recordWithCandidates: RecordWithCandidates.make(countingMinter(), {

@@ -14,7 +14,7 @@ import {
   RecordReferences,
 } from '../../domain/index.ts'
 import {
-  copyOf,
+  fileSetRecordOf,
   detached,
   drBrownWire,
   NAMES,
@@ -25,11 +25,13 @@ import {
 } from '../../testing/import-plan.test-helpers.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
 
-const prescription = copyOf(
+const prescription = fileSetRecordOf(
   detached(prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' })),
   'rx-1'
 )
-const drBrown = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', { isImplied: true })
+const drBrown = fileSetRecordOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', {
+  isImplied: true,
+})
 
 const HCN = 'https://health-card.example/hcn'
 const hcn = { system: HCN, value: '3648223849' }
@@ -41,10 +43,14 @@ const tyraCarrying = (
   fileName: string,
   fields: object = {}
 ): FileSetRecord.Type =>
-  copyOf(detached(tyraWire('tyra', { identifier, ...fields })), importerAssignedKey, fileName)
+  fileSetRecordOf(
+    detached(tyraWire('tyra', { identifier, ...fields })),
+    importerAssignedKey,
+    fileName
+  )
 
 /** The lab file's Observation, its `subject` Tyra by her health card number alone. */
-const labObservation = copyOf(
+const labObservation = fileSetRecordOf(
   detached({
     resourceType: 'Observation',
     identifier: [{ system: SOURCE, value: 'a1c-1' }],
@@ -59,11 +65,11 @@ const labObservation = copyOf(
 /** The EHR file's Tyra: keyed in the source's system, carrying her health card number too. */
 const ehrTyra = tyraCarrying([{ system: SOURCE, value: 'tyra' }, hcn], 'tyra', 'ehr.har')
 
-/** What `copies` reference: the importer-assigned keys of the referenced records' first copies, and how many references are external. */
+/** What `fileSetRecords` reference: the importer-assigned keys of the referenced records' first file-set records, and how many references are external. */
 const referencesOf = (
-  copies: readonly FileSetRecord.Type[]
+  fileSetRecords: readonly FileSetRecord.Type[]
 ): { readonly referenced: readonly string[]; readonly external: number } => {
-  const { records, recordReferences: references } = groupFileSetRecords(copies)
+  const { records, recordReferences: references } = groupFileSetRecords(fileSetRecords)
   return {
     referenced: records
       .filter(({ key }) => RecordReferences.isReferenced(references, key))
@@ -96,14 +102,14 @@ describe('groupFileSetRecords, the references between records', () => {
 
   it('should find a record referenced by an identifier other than its key', () => {
     // Arrange
-    const brownByLicence = copyOf(
+    const brownByLicence = fileSetRecordOf(
       detached({
         ...drBrownWire,
         identifier: [...drBrownWire.identifier, { system: SOURCE, value: 'licence-7' }],
       }),
       'brown'
     )
-    const byLicence = copyOf(
+    const byLicence = fileSetRecordOf(
       detached(prescriptionWire('rx-2', { system: SOURCE, value: 'licence-7' })),
       'rx-2'
     )
@@ -129,7 +135,7 @@ describe('groupFileSetRecords, the references between records', () => {
 
   it('should name the decoded record carrying a reference’s identifier over the implied record the reference names', () => {
     // Arrange
-    const impliedTyra = copyOf(
+    const impliedTyra = fileSetRecordOf(
       detached({ resourceType: 'Patient', identifier: [hcn], name: [{ text: 'Tyra Ashford' }] }),
       'a1c-1#placeholder',
       'lab.pdf',
@@ -185,7 +191,7 @@ describe('groupFileSetRecords, the references between records', () => {
         link: [{ type: 'seealso', other: { type: 'Patient', identifier: hcn } }],
       }
     )
-    const impliedTyra = copyOf(
+    const impliedTyra = fileSetRecordOf(
       detached({ resourceType: 'Patient', identifier: [hcn], name: [{ text: 'Tyra Ashford' }] }),
       'a1c-1#placeholder',
       'lab.pdf',
@@ -204,8 +210,8 @@ describe('groupFileSetRecords, the references between records', () => {
 
   it('should name each record by every qualified identifier only it carries, and neither record by one both carry', () => {
     // Arrange
-    const tyra = copyOf(detached(tyraWire('tyra')), 'tyra')
-    const twin = copyOf(
+    const tyra = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra')
+    const twin = fileSetRecordOf(
       detached(
         tyraWire('twin', {
           identifier: [
@@ -235,7 +241,7 @@ describe('groupFileSetRecords, the references between records', () => {
 
   it('should not count a record naming itself as referenced', () => {
     // Arrange
-    const selfNaming = copyOf(
+    const selfNaming = fileSetRecordOf(
       detached(
         tyraWire('tyra', {
           link: [
@@ -262,7 +268,7 @@ describe('groupFileSetRecords, the references between records', () => {
 
 /** An Observation keyed by `value`, its `subject` the Patient keyed by `subject` under the source's system. */
 const observationAbout = (value: string, subject: object, fileName = 'a.har'): FileSetRecord.Type =>
-  copyOf(
+  fileSetRecordOf(
     detached({
       resourceType: 'Observation',
       identifier: [{ system: SOURCE, value }],
@@ -282,7 +288,7 @@ describe('groupFileSetRecords, the references between records, by outcome', () =
       'tyra',
       'pharmacy.har'
     )
-    const copies = [
+    const fileSetRecords = [
       ehrTyra,
       pharmacyTyra,
       observationAbout('in-import', { system: SOURCE, value: 'tyra' }),
@@ -291,7 +297,7 @@ describe('groupFileSetRecords, the references between records, by outcome', () =
     ]
 
     // Act
-    const references = groupFileSetRecords(copies).recordReferences
+    const references = groupFileSetRecords(fileSetRecords).recordReferences
 
     // Assert
     expect({
@@ -304,14 +310,14 @@ describe('groupFileSetRecords, the references between records, by outcome', () =
 describe('groupFileSetRecords, the references between records, its rules', () => {
   it('should list each external reference once, in record order of its first holder', () => {
     // Arrange
-    const copies = [
+    const fileSetRecords = [
       observationAbout('first', { system: SOURCE, value: 'b' }),
       observationAbout('second', { system: SOURCE, value: 'a' }),
       observationAbout('third', { system: SOURCE, value: 'b' }),
     ]
 
     // Act
-    const { external } = groupFileSetRecords(copies).recordReferences
+    const { external } = groupFileSetRecords(fileSetRecords).recordReferences
 
     // Assert
     expect(external.map(({ identifier: [{ value }] }) => value)).toEqual(['b', 'a'])
@@ -319,7 +325,7 @@ describe('groupFileSetRecords, the references between records, its rules', () =>
 
   it('should count a record named by itself and by another record as referenced', () => {
     // Arrange
-    const selfNaming = copyOf(
+    const selfNaming = fileSetRecordOf(
       detached(
         tyraWire('tyra', {
           link: [
@@ -332,10 +338,13 @@ describe('groupFileSetRecords, the references between records, its rules', () =>
       ),
       'tyra'
     )
-    const copies = [selfNaming, observationAbout('a1c-1', { system: SOURCE, value: 'tyra' })]
+    const fileSetRecords = [
+      selfNaming,
+      observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }),
+    ]
 
     // Act
-    const references = referencesOf(copies)
+    const references = referencesOf(fileSetRecords)
 
     // Assert
     expect(references).toEqual({ referenced: ['a.har/tyra'], external: 0 })
@@ -343,13 +352,13 @@ describe('groupFileSetRecords, the references between records, its rules', () =>
 
   it('should keep the first-seen value of a reference several records hold', () => {
     // Arrange
-    const copies = [
+    const fileSetRecords = [
       observationAbout('first', { system: SOURCE, value: 'someone', use: 'official' }),
       observationAbout('second', { system: SOURCE, value: 'someone', use: 'secondary' }),
     ]
 
     // Act
-    const { external } = groupFileSetRecords(copies).recordReferences
+    const { external } = groupFileSetRecords(fileSetRecords).recordReferences
 
     // Assert
     expect(external.map(({ identifier: [{ value, use }] }) => ({ value, use }))).toEqual([
@@ -359,7 +368,7 @@ describe('groupFileSetRecords, the references between records, its rules', () =>
 })
 
 /** Tyra naming herself by her own key identifier, in a `link`. */
-const selfNamingTyra = copyOf(
+const selfNamingTyra = fileSetRecordOf(
   detached(
     tyraWire('tyra', {
       link: [
@@ -444,12 +453,12 @@ const holdsUnambiguousReferenceTo = (
 }
 
 /**
- * Copies an import may hold: Tyra naming herself, results, a prescription
+ * File-set records an import may hold: Tyra naming herself, results, a prescription
  * and the implied Dr. Brown it names, and a lab Tyra keyed by the health
  * card number the EHR's Tyra carries too. No implied record carries an
  * identifier a decoded record carries.
  */
-const REFERRING_COPIES: readonly FileSetRecord.Type[] = [
+const REFERRING_FILE_SET_RECORDS: readonly FileSetRecord.Type[] = [
   selfNamingTyra,
   observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }),
   observationAbout('a1c-1', { system: SOURCE, value: 'tyra' }, 'b.har'),
@@ -485,10 +494,10 @@ describe('groupFileSetRecords, the references between records, referrers', () =>
     ])
   })
 
-  it('should give a referrer once however many of its references, in however many copies, name the record', () => {
+  it('should give a referrer once however many of its references, in however many file-set records, name the record', () => {
     // Arrange — a1c-2 names Tyra as its subject and its performer, in two files
     const tyraTwice = (fileName: string): FileSetRecord.Type =>
-      copyOf(
+      fileSetRecordOf(
         detached({
           resourceType: 'Observation',
           identifier: [{ system: SOURCE, value: 'a1c-2' }],
@@ -521,9 +530,9 @@ describe('groupFileSetRecords, the references between records, referrers', () =>
 
   it('should make every referrer another record holding a reference that names the record, and a record referenced exactly when it has one', () => {
     fc.assert(
-      fc.property(fc.shuffledSubarray([...REFERRING_COPIES]), (copies) => {
+      fc.property(fc.shuffledSubarray([...REFERRING_FILE_SET_RECORDS]), (fileSetRecords) => {
         // Act
-        const { records, recordReferences: references } = groupFileSetRecords(copies)
+        const { records, recordReferences: references } = groupFileSetRecords(fileSetRecords)
 
         // Assert
         const planIndexOf = (key: RecordKey.Type): number =>
@@ -538,7 +547,7 @@ describe('groupFileSetRecords, the references between records, referrers', () =>
               indices,
               holdingAReferenceToIt: Arr.filterMap(indices, (index) =>
                 Option.fromNullable(records[index])
-              ).filter((referrer) => holdsReferenceTo(copies, referrer, record)).length,
+              ).filter((referrer) => holdsReferenceTo(fileSetRecords, referrer, record)).length,
             }
           })
         ).toEqual(
@@ -561,9 +570,9 @@ describe('groupFileSetRecords, the references between records, referrers', () =>
 
   it('should make a record’s referrers exactly the other records holding a reference that names it unambiguously, in plan order', () => {
     fc.assert(
-      fc.property(fc.shuffledSubarray([...REFERRING_COPIES]), (copies) => {
+      fc.property(fc.shuffledSubarray([...REFERRING_FILE_SET_RECORDS]), (fileSetRecords) => {
         // Act
-        const { records, recordReferences: references } = groupFileSetRecords(copies)
+        const { records, recordReferences: references } = groupFileSetRecords(fileSetRecords)
 
         // Assert
         expect(
@@ -576,7 +585,7 @@ describe('groupFileSetRecords, the references between records, referrers', () =>
               .filter(
                 (holder) =>
                   !RecordKeyed.sameKey(holder.key, record) &&
-                  holdsUnambiguousReferenceTo(copies, records, holder, record)
+                  holdsUnambiguousReferenceTo(fileSetRecords, records, holder, record)
               )
               .map(({ key }) => key)
           )
