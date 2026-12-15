@@ -276,10 +276,13 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   as the **`Format`** `Context.Tag`: **`FromDocumentReference`**, whose read leg
   accepts only a source file of this format carrying attachment data (so a rejected
   source file reports through the schema's own issue) and projects it — stored id,
-  attachment title, decoded bytes — and whose write leg **mints**: SHA-256 of the
-  bytes, an id from `fhir-r4/identity`'s `localResourceId` over that hash plus
-  the file name namespaced by the coding system, and the resource built around
-  them. The encode ignores the value's own `id`, so decoding a source file and
+  attachment title, decoded bytes — and whose write leg hashes the bytes and
+  mints with that hash. **`mintSourceFile(picked, contentHash)`** is the
+  mint: an id from `fhir-r4/identity`'s `localResourceId` over the hash plus
+  the file name namespaced by the coding system, and the resource built
+  around them. `importer-core`'s Place calls it with the hash its read took
+  when it claimed the pick; the write leg serves a caller holding a picked
+  file and no hash of it. The encode ignores the value's own `id`, so decoding a source file and
   encoding it again is the identity on the id — which is what makes a file
   re-picked off the server mint the source file it came from rather than a second
   copy. The source file states **no instant**: what it is, not when it arrived; the
@@ -294,10 +297,15 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `Schema.typeSchema(DocumentReference.Schema)`, whose encode walks the struct
   and turns a `null` optional into `undefined`.
 - `src/sha256.ts` — **`sha256Base64`** (+ `DigestUnavailable`), the base64
-  SHA-256 the source file attachment's `hash` carries, over Web Crypto. A verbatim
-  copy of `web-trace-core`'s helper (the standard digest, no project-specific
-  behaviour), kept here so the codec above needs no `web-trace-core` dependency
-  — a copy, because moving it would invert the importer → web-trace direction.
+  SHA-256 the source file attachment's `hash` carries, over Web Crypto, as a
+  **`ContentHash`**: a branded string only `sha256Base64` makes, so nothing
+  but a digest of some bytes can stand where one is asked for. It digests
+  the bytes where they lie, copying them only when they are over a
+  `SharedArrayBuffer`, which Web Crypto refuses. The same digest as
+  `web-trace-core`'s helper (the standard digest, no project-specific
+  behaviour), kept here so the codec above needs no `web-trace-core`
+  dependency — a copy, because moving it would invert the importer →
+  web-trace direction.
 
 ## Layering
 

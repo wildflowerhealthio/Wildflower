@@ -169,14 +169,14 @@ When the files are read, the machine continues with `PlanBatch` on the batch as 
 
 The handlers run with an environment: the formats to read with, and the two finders (`PlanningMachine.Environment`).
 
-A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and places again only the file sets whose requested settings are not those they were read under, each through its format's decode on its own picks (`readFileSetAgain`): a decode groups the picks it is given, so given one file set's picks it gives that file set back. It keeps every other file set as it was, and the instant the files were first read. Then it plans the whole batch.
+A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and places again only the file sets whose requested settings are not those they were read under, each through its format's decode on its own picks (`readFileSetAgain`): a decode groups the picks it is given, so given one file set's picks it gives that file set back. Place mints its source files again under the content hashes the file set holds, so no pick is hashed again. It keeps every other file set as it was, and the instant the files were first read. Then it plans the whole batch.
 
 ### Batch
 
 - **Takes**: the picks.
-- **Gives**: each format's claimed picks, the unrecognized files, and the duplicates (`ClaimedPicks`).
+- **Gives**: each format's claimed picks, every pick's content hash, the unrecognized files, and the duplicates (`ClaimedPicks`).
 - **Folder**: `planning/read-files/`, `claimPicks`.
-- **Rule**: Batch is the one place a pick gets its id: its position in the batch and its file name. So a read again of the same files gives the same ids. A pick whose bytes are an earlier pick's is the same file, whatever its name: it goes to no format, and the batch reports it as a duplicate of the first. Every other pick goes to the first format, in registry order, whose `detect` claims it.
+- **Rule**: Batch is the one place a pick gets its id: its position in the batch and its file name. So a read again of the same files gives the same ids. It is also the one place a pick is hashed: the SHA-256 of its bytes, which its source file is minted under. A pick whose bytes are an earlier pick's is the same file, whatever its name: it goes to no format, and the batch reports it as a duplicate of the first. Every other pick goes to the first format, in registry order, whose `detect` claims it.
 
 ### Decode
 
@@ -187,10 +187,10 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 
 ### Place
 
-- **Takes**: one format's decode, and the settings it ran under.
-- **Gives**: the format's file sets, in the order of their first picks, each read or unreadable and holding those settings (`FileSet`). The formats' file sets, with the unreadable and unrecognized files, are the batch as read.
+- **Takes**: one format's decode, the settings it ran under, and the content hashes of its picks.
+- **Gives**: the format's file sets, in the order of their first picks, each read or unreadable and holding those settings and its picks' content hashes (`FileSet`). The formats' file sets, with the unreadable and unrecognized files, are the batch as read.
 - **Folder**: `planning/read-files/`, `fileSetsOf`. The placing of one file set's records is `importer-fundamentals`' (`DecodedFileSet.recordsWithProvisionalIdsOf`): each a `RecordWithProvisionalId`, in sections. The rest is `importer-core`'s.
-- **Rule**: Place finishes each file set without looking outside it. It makes the set's source files, gives every resource a provisional id, adds the implied records, runs the format's links over the resources under their provisional ids, and stamps every record's `meta.source`. It finishes each record as a file-set record (`FileSetRecord.fromRecordWithProvisionalId`): its batch-scoped key, the set's key prefix before the record's file-set-scoped key, and its title, read off its provisional id. It resolves no reference between the set's records: where a reference lands is the reviewer's choice of the record it names. A set Place cannot finish is unreadable, and so is a set the decode rejected; the other sets keep their records.
+- **Rule**: Place finishes each file set without looking outside it. It makes the set's source files, each under its pick's content hash, gives every resource a provisional id, adds the implied records, runs the format's links over the resources under their provisional ids, and stamps every record's `meta.source`. It finishes each record as a file-set record (`FileSetRecord.fromRecordWithProvisionalId`): its batch-scoped key, the set's key prefix before the record's file-set-scoped key, and its title, read off its provisional id. It resolves no reference between the set's records: where a reference lands is the reviewer's choice of the record it names. A set Place cannot finish is unreadable, and so is a set the decode rejected; the other sets keep their records.
 
 ### Group
 
