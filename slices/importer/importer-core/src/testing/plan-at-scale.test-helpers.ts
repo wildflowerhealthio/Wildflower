@@ -1,11 +1,13 @@
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+import { ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, HashMap, HashSet, Option } from 'effect'
 
 import * as RecordWithCandidates from '../domain/candidates/record-with-candidates.ts'
 import * as ImportPlan from '../domain/plan/import-plan.ts'
 import * as RecordChoice from '../domain/plan/record-choice.ts'
 import type * as FileSetRecord from '../domain/records/file-set-record.ts'
+import * as IncomingRecord from '../domain/records/incoming-record.ts'
 import type * as RecordKey from '../domain/records/record-key.ts'
 import * as RecordKeyed from '../domain/records/record-keyed.ts'
 import type * as PlanResolution from '../review/resolve/plan-resolution.ts'
@@ -54,24 +56,37 @@ const practitionerWire = (index: number): object => ({
 })
 
 /**
+ * The file-set record of `wire`, a keyed record, that the file `a.har`
+ * brings under `batchScopedKey`, under the provisional id Place gives it:
+ * the one its key derives, the same on every import.
+ */
+const keyedFileSetRecordOf = (wire: object, batchScopedKey: string): FileSetRecord.Type => {
+  const resource = detached(wire)
+  return fileSetRecordOf(resource, batchScopedKey, 'a.har', {
+    provisionalId: ProvisionalId.make(resource, countingMinter()),
+  })
+}
+
+/**
  * A prescribing import's file-set records, from one file, in plan order:
  * Tyra's Patient with `tyraFields` over her, {@link PRACTITIONERS}
  * Practitioners, and `prescriptions` MedicationRequests for Tyra, the
  * prescription at `index` naming Practitioner `index` modulo
- * {@link PRACTITIONERS} as its requester. Every reference names its record
- * by identifier.
+ * {@link PRACTITIONERS} as its requester. Each is keyed
+ * ({@link keyedFileSetRecordOf}), and every reference names its record by
+ * identifier.
  */
 const prescribingFileSetRecordsOf = (
   prescriptions: number,
   tyraFields: object
 ): readonly FileSetRecord.Type[] => [
-  fileSetRecordOf(detached(tyraWire('tyra', tyraFields)), 'tyra'),
+  keyedFileSetRecordOf(tyraWire('tyra', tyraFields), 'tyra'),
   ...Arr.makeBy(PRACTITIONERS, (index) =>
-    fileSetRecordOf(detached(practitionerWire(index)), `pr-${index}`)
+    keyedFileSetRecordOf(practitionerWire(index), `pr-${index}`)
   ),
   ...Arr.makeBy(prescriptions, (index) =>
-    fileSetRecordOf(
-      detached(prescriptionWire(`rx-${index}`, practitionerIdentifierOf(index % PRACTITIONERS))),
+    keyedFileSetRecordOf(
+      prescriptionWire(`rx-${index}`, practitionerIdentifierOf(index % PRACTITIONERS)),
       `rx-${index}`
     )
   ),
@@ -88,6 +103,7 @@ const prescribingImportAgainOf = (prescriptions: number): readonly FileSetRecord
 /**
  * Find candidates on a server holding `written`, each server record by the
  * key of the record it was written for: each such record found exactly,
+ * and found under its derived id too when the server record sits there;
  * every other record nothing found.
  *
  * @remarks
@@ -98,18 +114,22 @@ const serverHoldingByKey =
   (written: HashMap.HashMap<RecordKey.Type, FhirResourceWithId>): CandidatesBy =>
   (records) => {
     const mintId = countingMinter()
-    return records.map((record) =>
-      RecordWithCandidates.make(mintId, {
+    return records.map((record) => {
+      const serverRecordFound = HashMap.get(written, RecordKeyed.keyOf(record))
+      return RecordWithCandidates.make(mintId, {
         record,
-        searchResult: HashMap.get(written, RecordKeyed.keyOf(record)).pipe(
-          Option.match({
-            onNone: () => ResourceMatch.NothingFound(),
-            onSome: (serverRecord) => exactMatches(serverRecord),
-          })
+        searchResult: Option.match(serverRecordFound, {
+          onNone: () => ResourceMatch.NothingFound(),
+          onSome: (serverRecord) => exactMatches(serverRecord),
+        }),
+        serverRecordUnderDerivedId: Option.filter(serverRecordFound, (serverRecord) =>
+          Option.contains(
+            IncomingRecord.literalReferenceIfDerived(record),
+            literalReferenceOf(serverRecord)
+          )
         ),
-        serverRecordUnderDerivedId: Option.none(),
       })
-    )
+    })
   }
 
 /** What `resolution` writes for each of its records that has a write, by the record's key. */
@@ -130,7 +150,7 @@ const firstImportOf = (prescriptions: number): ImportPlan.Type =>
  * Find candidates on the server after a prescribing import of
  * `prescriptions` was imported first: it holds what that import wrote
  * ({@link firstImportOf}, resolved), so every record of the import is
- * found exactly as written for it.
+ * found exactly as written for it, under its derived id.
  */
 const serverAfterFirstImportOf = (prescriptions: number): CandidatesBy =>
   serverHoldingByKey(writtenByKeyOf(resolutionOf(firstImportOf(prescriptions))))
@@ -140,17 +160,16 @@ const serverAfterFirstImportOf = (prescriptions: number): CandidatesBy =>
  * again ({@link prescribingImportAgainOf}), as suggested against the server
  * after the first import ({@link serverAfterFirstImportOf}). Tyra merges
  * into her server record taking her gender, and every other record merges
- * into its own taking nothing.
+ * into its own taking nothing. A server record sits under each record's
+ * derived id, so a record saved as new is written under a minted id.
  */
 const reImportOf = (prescriptions: number): ImportPlan.Type =>
   planOf(prescribingImportAgainOf(prescriptions), serverAfterFirstImportOf(prescriptions))
 
 /** Tyra's Patient `index`, keyed by `tyra-<index>`, stating a phone number her server record lacks. */
 const mergingTyraOf = (index: number): FileSetRecord.Type =>
-  fileSetRecordOf(
-    detached(
-      tyraWire(`tyra-${index}`, { [TAKEN_FIELD]: [{ system: 'phone', value: `555-01${index}` }] })
-    ),
+  keyedFileSetRecordOf(
+    tyraWire(`tyra-${index}`, { [TAKEN_FIELD]: [{ system: 'phone', value: `555-01${index}` }] }),
     `tyra-${index}`
   )
 
