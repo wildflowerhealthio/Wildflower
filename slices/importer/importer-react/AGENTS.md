@@ -307,8 +307,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     at Failed, which holds nothing of the failure: the screen says one
     sentence for it.
   - `merge-differences.ts` — the `MergeDifferences` namespace: the page's
-    reading of each entry's **possible merges**. The review holds them as
-    `importer-core`'s `PossibleMerges` (`possibleMergesOf`), read once per
+    reading of each entry's **possible merges**. The review holds them
+    (`Review.possibleMerges`), read once per
     plan value: every choice makes a new plan and reads them again. A
     possible merge is a `PossibleMerge`: the stored resource a choice names
     (`existing`), how the plan knows of it (`knownBy`, an
@@ -324,8 +324,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     first, then the record under its derived id, then the one the reviewer
     chose when it is none of those. Every entry that has an existing record
     has them, since a card's options and a row's reason tag, fold and
-    options all read them. `importer-core`'s `possibleMergesOfRecord` and
-    `possibleMergeInto` find a record's. This namespace reads off possible
+    options all read them. `importer-core`'s `possibleMergesOfRecord`
+    finds a record's. This namespace reads off possible
     merges whether one differs on a field, the fields they differ on, the
     identity fields none differs on, the fields a choice takes into one, how
     much of its differences a merge takes (`takenShareOf`: `Every`, `Some`
