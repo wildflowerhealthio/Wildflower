@@ -407,8 +407,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       Details
       (`details/written-reference-details.tsx`, `WrittenReferenceDetails`, a
       `<details>` holding the literal reference the record is written under
-      or links to, the resolved record's `id`, in mono on the sunken
-      surface, or that it is not written). It knows no section's rules: each
+      or links to, `PlanResolution.idIfWrittenOrLinked`, in mono on the
+      sunken surface, or that it is not written). It knows no section's rules: each
       section decides what it shows, and whether it shows, in its own
       folder.
     - `use-record-sheet-model.ts` — `useRecordSheetModel`, the sheet's logic, data

@@ -6,10 +6,10 @@
  */
 import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, Option } from 'effect'
+import { Array as Arr, Data } from 'effect'
 
 import { type RecordKey, RecordReviewed, RecordKeyed } from '../../domain/index.ts'
-import type * as PlanResolution from './plan-resolution.ts'
+import * as PlanResolution from './plan-resolution.ts'
 
 /**
  * `Ready` with the resources of one transaction, each once, in plan order,
@@ -38,7 +38,7 @@ const of = (resolution: PlanResolution.Type): Type => {
     ? Blocked({ undecided })
     : Ready({
         resources: dedupeInOrderBy(
-          Arr.flatMap(resolution, ({ written }) => Option.toArray(written)),
+          Arr.filterMap(resolution, PlanResolution.writtenOf),
           literalReferenceOf
         ),
       })

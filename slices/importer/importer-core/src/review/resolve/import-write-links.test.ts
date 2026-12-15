@@ -23,7 +23,7 @@ import {
   tyraWire,
 } from '../../testing/plan-import.test-helpers.ts'
 import * as ImportWrite from './import-write.ts'
-import type * as PlanResolution from './plan-resolution.ts'
+import * as PlanResolution from './plan-resolution.ts'
 import { resolvePlan } from './resolve-plan.ts'
 
 /**
@@ -127,7 +127,15 @@ const referenceAt = (resource: FhirResourceWithId, path: string): ReferenceType 
 
 /** The resolved label of the record of `resourceType` in `resolution`. */
 const labelOf = (resolution: PlanResolution.Type, resourceType: string): string | undefined =>
-  resolution.find((resolved) => IncomingResource.resourceTypeOf(resolved) === resourceType)?.label
+  Option.getOrUndefined(
+    Option.map(
+      Arr.findFirst(
+        resolution,
+        (resolved) => IncomingResource.resourceTypeOf(resolved) === resourceType
+      ),
+      PlanResolution.labelOf
+    )
+  )
 
 const observation = {
   ...observationWire,
