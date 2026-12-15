@@ -26,7 +26,7 @@ import {
   FindCandidates,
   FindExternalReferenceTargets,
 } from '@wildflowerhealthio/importer-core/planning'
-import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
+import { PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { type FileSetNote, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, Effect, Option, Order, Predicate, Schema } from 'effect'
 
@@ -139,13 +139,13 @@ const rePickedIdsOf = (
 
 /** Every resolved record of `imported`'s resolution as a {@link ResolvedRecordRow}, in plan order. */
 const resolvedRecordRowsOf = (imported: SuggestedImport): readonly ResolvedRecordRow[] =>
-  imported.resolution.map(({ entry, label, written }) => ({
-    keys: entry.record.batchScopedKeys,
-    title: RecordDesignation.designationOf(entry),
-    reason: entry.suggestion.reason._tag,
-    label,
-    isPlaceholder: FileSetMember.isImplied(entry),
-    written: Option.getOrNull(Option.map(written, literalReferenceOf)),
+  imported.resolution.map((resolved) => ({
+    keys: resolved.entry.record.batchScopedKeys,
+    title: RecordDesignation.designationOf(resolved),
+    reason: resolved.entry.suggestion.reason._tag,
+    label: PlanResolution.labelOf(resolved),
+    isPlaceholder: FileSetMember.isImplied(resolved),
+    written: Option.getOrNull(Option.map(PlanResolution.writtenOf(resolved), literalReferenceOf)),
   }))
 
 /**

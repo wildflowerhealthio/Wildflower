@@ -45,6 +45,7 @@ import {
   resolvedOf,
 } from '../../testing/resolve-plan.test-helpers.ts'
 import * as ImportWrite from './import-write.ts'
+import * as PlanResolution from './plan-resolution.ts'
 
 /**
  * Covers resolving a plan: the id each record is written under, what each
@@ -77,7 +78,7 @@ const writtenWireOf = (
   plan: ImportPlan.Type,
   fileSetRecord: FileSetRecord.Type
 ): Option.Option<unknown> =>
-  Option.map(resolvedOf(resolutionOf(plan), fileSetRecord).written, (resource) =>
+  Option.map(PlanResolution.writtenOf(resolvedOf(resolutionOf(plan), fileSetRecord)), (resource) =>
     Schema.encodeSync(FhirResourceSchema)(resource)
   )
 
@@ -104,8 +105,8 @@ describe('resolvePlan, the id each record is written under', () => {
 
     // Assert
     expect({
-      id: resolved.id,
-      written: Option.map(resolved.written, literalReferenceOf),
+      id: PlanResolution.idIfWrittenOrLinked(resolved),
+      written: Option.map(PlanResolution.writtenOf(resolved), literalReferenceOf),
     }).toEqual({
       id: Option.some(tyra.provisionalId.id),
       written: Option.some(`Patient/${tyra.provisionalId.id}`),
@@ -130,8 +131,8 @@ describe('resolvePlan, the id each record is written under', () => {
 
     // Assert
     expect({
-      id: resolved.id,
-      written: Option.map(resolved.written, literalReferenceOf),
+      id: PlanResolution.idIfWrittenOrLinked(resolved),
+      written: Option.map(PlanResolution.writtenOf(resolved), literalReferenceOf),
     }).toEqual({ id: Option.some('minted-1'), written: Option.some('Patient/minted-1') })
   })
 
@@ -152,7 +153,7 @@ describe('resolvePlan, the id each record is written under', () => {
     const [first, second] = [resolutionOf(plan), resolutionOf(plan)]
 
     // Assert
-    expect({ ids: first.map(({ id }) => id), same: second }).toEqual({
+    expect({ ids: first.map(PlanResolution.idIfWrittenOrLinked), same: second }).toEqual({
       ids: [Option.some('minted-1'), Option.some(prescription.provisionalId.id)],
       same: first,
     })
@@ -222,7 +223,7 @@ describe('resolvePlan, the id each record is written under', () => {
 describe('resolvePlan, each record’s label', () => {
   it('should label each suggested record by its effective choice and what is written for it, Dr. Brown Update for the identifier he adds though he takes no field', () => {
     // Arrange / Act
-    const labels = resolutionOf(samplePlan()).map(({ label }) => label)
+    const labels = resolutionOf(samplePlan()).map(PlanResolution.labelOf)
 
     // Assert
     expect(labels).toEqual(['Update', 'Create', 'Update'])
@@ -237,7 +238,7 @@ describe('resolvePlan, each record’s label', () => {
     )
 
     // Act
-    const { label } = resolvedOf(resolutionOf(plan), prescription)
+    const label = PlanResolution.labelOf(resolvedOf(resolutionOf(plan), prescription))
 
     // Assert
     expect(label).toBe('DontAdd')
@@ -252,7 +253,7 @@ describe('resolvePlan, each record’s label', () => {
     )
 
     // Act
-    const { label } = resolvedOf(resolutionOf(plan), tyra)
+    const label = PlanResolution.labelOf(resolvedOf(resolutionOf(plan), tyra))
 
     // Assert
     expect(label).toBe('Update')
@@ -268,7 +269,7 @@ describe('resolvePlan, each record’s label', () => {
     )
 
     // Act
-    const { label } = resolvedOf(resolutionOf(plan), tyra)
+    const label = PlanResolution.labelOf(resolvedOf(resolutionOf(plan), tyra))
 
     // Assert
     expect(label).toBe('Open')
@@ -462,7 +463,11 @@ describe('resolvePlan, what each choice writes', () => {
     const resolved = resolvedOf(resolutionOf(plan), tyra)
 
     // Assert
-    expect({ id: resolved.id, written: resolved.written, label: resolved.label }).toEqual({
+    expect({
+      id: PlanResolution.idIfWrittenOrLinked(resolved),
+      written: PlanResolution.writtenOf(resolved),
+      label: PlanResolution.labelOf(resolved),
+    }).toEqual({
       id: Option.some('p-1'),
       written: Option.none(),
       label: 'LinkToExisting',
@@ -575,7 +580,9 @@ describe('resolvePlan, what each choice writes', () => {
 
     // Act
     const resolution = resolutionOf(plan)
-    const writes = resolution.flatMap(({ written }) => Option.toArray(written))
+    const writes = resolution.flatMap((resolved) =>
+      Option.toArray(PlanResolution.writtenOf(resolved))
+    )
 
     // Assert
     expect({
@@ -628,7 +635,10 @@ describe('resolvePlan, what each choice writes', () => {
     const resolved = resolvedOf(resolutionOf(plan), tyra)
 
     // Assert
-    expect({ id: resolved.id, written: resolved.written }).toEqual({
+    expect({
+      id: PlanResolution.idIfWrittenOrLinked(resolved),
+      written: PlanResolution.writtenOf(resolved),
+    }).toEqual({
       id: Option.none(),
       written: Option.none(),
     })
@@ -705,8 +715,8 @@ describe('resolvePlan, a server record’s unlinked references', () => {
 
     // Assert
     expect({
-      label: resolved.label,
-      subject: Option.map(resolved.written, (written) =>
+      label: PlanResolution.labelOf(resolved),
+      subject: Option.map(PlanResolution.writtenOf(resolved), (written) =>
         written.resourceType === 'MedicationRequest' ? written.subject : null
       ),
     }).toMatchObject({
@@ -734,7 +744,10 @@ describe('resolvePlan, a server record’s unlinked references', () => {
     const resolved = resolvedOf(resolutionOf(plan), prescription)
 
     // Assert
-    expect({ label: resolved.label, written: resolved.written }).toEqual({
+    expect({
+      label: PlanResolution.labelOf(resolved),
+      written: PlanResolution.writtenOf(resolved),
+    }).toEqual({
       label: 'LinkToExisting',
       written: Option.none(),
     })
@@ -753,12 +766,29 @@ describe('resolvePlan, an implied record', () => {
 
     // Assert
     expect([
-      [Option.isSome(keptBrown.written), keptBrown.label],
-      [Option.isSome(notNamedBrown.written), notNamedBrown.label],
+      [Option.isSome(PlanResolution.writtenOf(keptBrown)), PlanResolution.labelOf(keptBrown)],
+      [
+        Option.isSome(PlanResolution.writtenOf(notNamedBrown)),
+        PlanResolution.labelOf(notNamedBrown),
+      ],
     ]).toEqual([
       [true, 'Create'],
       [false, 'Unneeded'],
     ])
+  })
+
+  it('should give it no id while nothing written names it, though its choice saves it as new', () => {
+    // Arrange
+    const kept = planWith([prescription, drBrown])
+    const notNamed = planWith([prescription, drBrown], [[prescription, RecordChoice.DontAdd()]])
+
+    // Act
+    const ids = [kept, notNamed].map((plan) =>
+      PlanResolution.idIfWrittenOrLinked(resolvedOf(resolutionOf(plan), drBrown))
+    )
+
+    // Assert
+    expect(ids).toEqual([Option.some(drBrown.provisionalId.id), Option.none()])
   })
 
   it('should label it by its choice, not unneeded, when it merges into a server record it has nothing to add to and nothing written names it', () => {
@@ -787,7 +817,10 @@ describe('resolvePlan, an implied record', () => {
     const resolved = resolvedOf(resolutionOf(plan), drBrown)
 
     // Assert
-    expect({ label: resolved.label, written: resolved.written }).toEqual({
+    expect({
+      label: PlanResolution.labelOf(resolved),
+      written: PlanResolution.writtenOf(resolved),
+    }).toEqual({
       label: 'LinkToExisting',
       written: Option.none(),
     })
@@ -826,7 +859,10 @@ describe('resolvePlan, an implied record', () => {
     const resolved = resolvedOf(resolutionOf(plan), brownWithLicence)
 
     // Assert
-    expect({ label: resolved.label, written: resolved.written }).toEqual({
+    expect({
+      label: PlanResolution.labelOf(resolved),
+      written: PlanResolution.writtenOf(resolved),
+    }).toEqual({
       label: 'Unneeded',
       written: Option.none(),
     })
