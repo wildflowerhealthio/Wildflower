@@ -400,7 +400,7 @@ the page.
   `id`, its `format`, its `pickedFiles` in pick order, their
   `contentHashes`, and the settings it was read under, of its own format's
   settings type. Reading it again mints its source files under the hashes
-  it holds, so a pick is hashed only where its batch was read. Its id is
+  it holds, so the read hashes a pick only where it claims its batch. Its id is
   a `FileSetId.Type<K>` (`importer-fundamentals`), the text `FileSetId.make` gives over its format and
   picked files, typed as the template literal `` `${K}/${string}` ``, so
   it is the same before and after a settings change and what is keyed by
@@ -906,7 +906,7 @@ and Place finishes each file set.
   **`ClaimedPicks`**: the picks each format `claimed`, keyed by format, the
   `contentHashes` of every pick, the `unrecognized` ones, and the
   `duplicates`; and **`claimedEntries`** walks the claimed formats in
-  registry order. **`claimPicks` is the one place a pick is hashed**
+  registry order. **`claimPicks` is the one place a read hashes a pick**
   (`ContentHashes.of`, the digest a source file's `Attachment.hash`
   carries), so it is an `Effect`: a pick whose bytes are an earlier
   pick's, whatever its name or where it was picked from, is handed to no

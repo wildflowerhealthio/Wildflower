@@ -176,7 +176,7 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 - **Takes**: the picks.
 - **Gives**: each format's claimed picks, every pick's content hash, the unrecognized files, and the duplicates (`ClaimedPicks`).
 - **Folder**: `planning/read-files/`, `claimPicks`.
-- **Rule**: Batch is the one place a pick gets its id: its position in the batch and its file name. So a read again of the same files gives the same ids. It is also the one place a pick is hashed: the SHA-256 of its bytes, which its source file is minted under. A pick whose bytes are an earlier pick's is the same file, whatever its name: it goes to no format, and the batch reports it as a duplicate of the first. Every other pick goes to the first format, in registry order, whose `detect` claims it.
+- **Rule**: Batch is the one place a pick gets its id: its position in the batch and its file name. So a read again of the same files gives the same ids. It is also the one place the read hashes a pick: the SHA-256 of its bytes, which its source file is minted under. A pick whose bytes are an earlier pick's is the same file, whatever its name: it goes to no format, and the batch reports it as a duplicate of the first. Every other pick goes to the first format, in registry order, whose `detect` claims it.
 
 ### Decode
 
