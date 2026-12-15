@@ -113,7 +113,7 @@ function decodeKeyedByZone(): DecodeFunction.Type<
             sectionedList: SectionedList.make([
               Section.make('records', [
                 {
-                  localKey: 'patient',
+                  fileSetScopedKey: 'patient',
                   resource: detached({
                     resourceType: 'Patient',
                     identifier: [
@@ -124,7 +124,7 @@ function decodeKeyedByZone(): DecodeFunction.Type<
                   sourceUrl: Option.none(),
                 },
                 {
-                  localKey: 'observation',
+                  fileSetScopedKey: 'observation',
                   resource: detached({
                     resourceType: 'Observation',
                     identifier: [{ system: 'https://zone.example/obs', value: file.fileName }],

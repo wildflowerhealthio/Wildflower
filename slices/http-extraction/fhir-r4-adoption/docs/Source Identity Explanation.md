@@ -357,8 +357,8 @@ implied record
   `MedicationRequest`'s `subject`, `status`, `intent` and `medication[x]`,
   for one). So a Shoppers history fill's `authorizingPrescription` by a
   prescription the set lacks stays logical.
-- The implied record's local key is
-  `<referencing local key>#placeholder:<Type>|<system>|<value>`, a stable key and
+- The implied record's file-set-scoped key is
+  `<referencing file-set-scoped key>#placeholder:<Type>|<system>|<value>`, a stable key and
   nothing more. The implied records come in a section of their own,
   `Implied records`, after the set's decoded sections, and each record with its provisional id
   says it is implied by its `isImplied` (`DecodedFileSet.RecordWithProvisionalId`).
