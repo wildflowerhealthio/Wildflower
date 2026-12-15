@@ -1237,8 +1237,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     it carries one. `withLocalFiles` stages a file at most once, and
     `withServerFiles` ticks a row only if it is a new file: each skips a
     file already staged or brought earlier in the same drop, dialog or
-    tick, and names the files it skipped in `skippedDuplicateFileNames`
-    until the batch's next change. Two copies of one file would be read as
+    tick, and holds the files it skipped in `skippedDuplicateFiles`
+    until the batch's next change: each a `SkippedFile`, a `LocalFile`
+    (`Local`) or a row (`Server`), which the picker names. Two copies of one file would be read as
     two file sets whose records share their provisional ids; a row with no
     hash is staged, and the read sets aside a pick that is the same file as
     an earlier one (`importer-core`'s `claimPicks`). The ticked source files are a
