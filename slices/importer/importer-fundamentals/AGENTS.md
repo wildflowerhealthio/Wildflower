@@ -73,6 +73,12 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   against (a format whose settings are `null` has none), below every format's
   React package. Its own module rather than a member of `file-importer.ts`: it
   describes a _component_, not the importer value.
+- `src/file-set-id.ts` — the **`FileSetId`** namespace: **`Type<TFormat>`**,
+  a file set's id, the template literal `` `${TFormat}/${string}` ``, so what
+  is keyed by it can be typed by its format, and **`make(format,
+  pickedFiles)`**, the one place an id is built: over the format and every
+  picked file's id, in order, so it is the same before and after a settings
+  change.
 - `src/format-decode.ts` — the **`FormatDecode`** namespace: **`Decoded<K>`**
   (what a format's `decode` returns: its files, its **`DecodedFileSet`**s
   apart, an **`UnreadableFile`** `{ format, pickedFile, error }` for each
@@ -84,10 +90,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   They all read a picked file's **`id`** — minted once, over the whole batch in
   pick order, by `importer-core`'s `claimPicks`, so two picks of the same name
   (two `report.pdf`s out of two folders) stay distinct and a settings re-decode
-  yields the same ids. **`makeId`** names one format's picks, an
-  **`Id<TFormat>`**, the template literal `` `${TFormat}/${string}` `` its
-  text is, so what is keyed by it can be typed by its format; **`makeFileId`**
-  one pick among them, and **`keyPrefix`** is the namespace every importer-assigned key of
+  yields the same ids. **`makeFileId`** names
+  one pick of a format, and **`keyPrefix`** is the namespace every importer-assigned key of
   one file set carries: Place builds each copy's importer-assigned key as the
   prefix of the set's first picked file before the record's local key
   (**`importerAssignedKey(prefix, localKey)`**, the one rule for it, which

@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import type { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
+import type { FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
@@ -15,12 +15,6 @@ import type { FormatKind } from '../../formats/index.ts'
  * (`Symbol.for`), so two copies of this module in one bundle agree on it.
  */
 const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/FileSetMember')
-
-/**
- * The id of a file set: a `FileSet.Id`, spelled `FormatDecode.Id` because
- * `records/` comes before `batch/`.
- */
-type FileSetId = FormatDecode.Id<FormatKind>
 
 /**
  * One appearance of a record in a file set, which is one copy of it
@@ -34,7 +28,7 @@ type FileSetId = FormatDecode.Id<FormatKind>
  *   reference.
  */
 interface Appearance {
-  readonly fileSetId: FileSetId
+  readonly fileSetId: FileSetId.Type<FormatKind>
   /** Whether the file set holds the record; `false` when it only names it. */
   readonly holds: boolean
 }
@@ -50,7 +44,7 @@ interface Appearance {
  */
 interface Membership {
   readonly appearances: Arr.NonEmptyReadonlyArray<Appearance>
-  readonly takenFrom: FileSetId
+  readonly takenFrom: FileSetId.Type<FormatKind>
 }
 
 /**
@@ -83,7 +77,7 @@ interface Type {
 const membershipOf = (holder: Type): Membership => holder[symbol]()
 
 /** The id of every file set that holds `holder`'s record, each once, in plan order. */
-const heldBy = (holder: Type): readonly FileSetId[] =>
+const heldBy = (holder: Type): readonly FileSetId.Type<FormatKind>[] =>
   Arr.dedupe(
     membershipOf(holder)
       .appearances.filter(({ holds }) => holds)
@@ -94,7 +88,7 @@ const heldBy = (holder: Type): readonly FileSetId[] =>
  * The id of every file set that names `holder`'s record and does not hold
  * it, each once, in plan order.
  */
-const namedBy = (holder: Type): readonly FileSetId[] => {
+const namedBy = (holder: Type): readonly FileSetId.Type<FormatKind>[] => {
   const holding = heldBy(holder)
   return memberOf(holder).filter((fileSetId) => !holding.includes(fileSetId))
 }
@@ -103,14 +97,14 @@ const namedBy = (holder: Type): readonly FileSetId[] => {
  * The id of every file set `holder`'s record is a member of, held by it or
  * named by it, each once, in plan order.
  */
-const memberOf = (holder: Type): Arr.NonEmptyReadonlyArray<FileSetId> =>
+const memberOf = (holder: Type): Arr.NonEmptyReadonlyArray<FileSetId.Type<FormatKind>> =>
   Arr.dedupe(Arr.map(membershipOf(holder).appearances, ({ fileSetId }) => fileSetId))
 
 /**
  * The id of the file set `holder`'s resource was taken from, which the plan
  * lists the record under.
  */
-const takenFrom = (holder: Type): FileSetId => membershipOf(holder).takenFrom
+const takenFrom = (holder: Type): FileSetId.Type<FormatKind> => membershipOf(holder).takenFrom
 
 /**
  * Whether `holder`'s record is a placeholder: no file set holds it, so each
@@ -120,4 +114,4 @@ const isPlaceholder = (holder: Type): boolean =>
   !membershipOf(holder).appearances.some(({ holds }) => holds)
 
 export { heldBy, isPlaceholder, memberOf, membershipOf, namedBy, symbol, takenFrom }
-export type { Appearance, FileSetId, Membership, Type }
+export type { Appearance, Membership, Type }

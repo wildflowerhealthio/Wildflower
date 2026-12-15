@@ -29,7 +29,11 @@ import {
 } from '@wildflowerhealthio/importer-core/formats'
 import { groupFileSetRecords, suggestPlan } from '@wildflowerhealthio/importer-core/planning'
 import { type Review, reviewOf } from '@wildflowerhealthio/importer-core/review'
-import type { FileSetNote, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import {
+  type FileSetNote,
+  type PickedFile,
+  FileSetId,
+} from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, DateTime, Option, Schema } from 'effect'
 
@@ -68,8 +72,8 @@ const fileSetFilesById = new Map<string, FileSetFiles<FormatKind>>()
 const fileSetIdOf = <K extends FormatKind>(
   format: K,
   pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
-): FileSet.Id<K> => {
-  const fileSetId = FileSet.idOf(format, pickedFiles)
+): FileSetId.Type<K> => {
+  const fileSetId = FileSetId.make(format, pickedFiles)
   fileSetFilesById.set(fileSetId, { format, pickedFiles })
   return fileSetId
 }

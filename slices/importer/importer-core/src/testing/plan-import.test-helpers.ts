@@ -14,9 +14,9 @@ import {
   type PickedFile,
   Section,
   SectionedList,
+  FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect, Either, type Exit, Layer, Option, Schema } from 'effect'
-import * as FileSet from '../domain/batch/file-set.ts'
 import { copiesOf } from '../domain/plan/planned-batch.ts'
 import * as FileSetRecord from '../domain/records/file-set-record.ts'
 import { fileSetsOf } from '../planning/read-files/file-sets-of.ts'
@@ -89,7 +89,7 @@ const derivedId = (resourceType: string, value: string): string =>
 /** The copy of `resource` the test's one file brings under `localKey`. */
 const copyOf = (resource: DetachedResource.Type, localKey: string): FileSetRecord.Type =>
   FileSetRecord.fromParts({
-    fileSetId: FileSet.idOf('har', [PICKED_FILE]),
+    fileSetId: FileSetId.make('har', [PICKED_FILE]),
     importerAssignedKey: `${PICKED_FILE.id}/${localKey}`,
     designation: localKey,
     isPlaceholder: false,

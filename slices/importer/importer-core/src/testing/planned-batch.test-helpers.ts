@@ -1,5 +1,5 @@
 import type { BatchEntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
-import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { type PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { type Array as Arr, DateTime } from 'effect'
 
@@ -24,7 +24,10 @@ const REPORT_PICKED_FILES: Arr.NonEmptyReadonlyArray<PickedFile.Type> = [
 ]
 
 /** The id of the tests' one file set. */
-const REPORT_ID: FileSet.Id<'lifelabs-pdf'> = FileSet.idOf('lifelabs-pdf', REPORT_PICKED_FILES)
+const REPORT_ID: FileSetId.Type<'lifelabs-pdf'> = FileSetId.make(
+  'lifelabs-pdf',
+  REPORT_PICKED_FILES
+)
 
 /** The LifeLabs time zone, for a setting that differs from the default. */
 const VANCOUVER = DateTime.zoneUnsafeMakeNamed('America/Vancouver')

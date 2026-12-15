@@ -9,29 +9,12 @@ import {
   type FileSetNote,
   FormatDecode,
   type PickedFile,
+  FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, type ParseResult } from 'effect'
 
 import type { FormatKind, FormatSettings } from '../../formats/index.ts'
 import type * as FileSetRecord from '../records/file-set-record.ts'
-
-/**
- * A file set's id, over its format and every picked file, in order: the
- * same before and after a settings change. It starts with its format's
- * tag, so a file set of the format `K` has an `Id<K>`, and what is keyed by
- * it can be typed by that format (`RequestedSettings`).
- */
-type Id<K extends FormatKind> = FormatDecode.Id<K>
-
-/**
- * The id of the file set of `pickedFiles`, decoded by `format`
- * (`FormatDecode.makeId`): every record of the set names its file set by
- * it.
- */
-const idOf = <K extends FormatKind>(
-  format: K,
-  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
-): Id<K> => FormatDecode.makeId(format, pickedFiles)
 
 /**
  * What every importer-assigned key of the file set of `pickedFiles` starts
@@ -55,7 +38,7 @@ const keyPrefixOf = (pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>): s
  */
 type OfOneFormat<K extends FormatKind> = Data.TaggedEnum<{
   Read: {
-    readonly id: Id<K>
+    readonly id: FileSetId.Type<K>
     readonly format: K
     readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
     readonly settings: FormatSettings[K]
@@ -63,7 +46,7 @@ type OfOneFormat<K extends FormatKind> = Data.TaggedEnum<{
     readonly notes: readonly FileSetNote.Type[]
   }
   Unreadable: {
-    readonly id: Id<K>
+    readonly id: FileSetId.Type<K>
     readonly format: K
     readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
     readonly settings: FormatSettings[K]
@@ -110,7 +93,7 @@ const read = <K extends FormatKind>({
 }): Of<K> => {
   const fileSet: OfOneFormat<K> = Data.tagged<Data.TaggedEnum.Value<OfOneFormat<K>, 'Read'>>(
     'Read'
-  )({ id: idOf(format, pickedFiles), format, pickedFiles, settings, records, notes })
+  )({ id: FileSetId.make(format, pickedFiles), format, pickedFiles, settings, records, notes })
   return fileSet
 }
 
@@ -128,7 +111,7 @@ const unreadable = <K extends FormatKind>({
 }): Of<K> => {
   const fileSet: OfOneFormat<K> = Data.tagged<Data.TaggedEnum.Value<OfOneFormat<K>, 'Unreadable'>>(
     'Unreadable'
-  )({ id: idOf(format, pickedFiles), format, pickedFiles, settings, error })
+  )({ id: FileSetId.make(format, pickedFiles), format, pickedFiles, settings, error })
   return fileSet
 }
 
@@ -139,5 +122,5 @@ const isRead = (fileSet: Type): fileSet is Read => fileSet._tag === 'Read'
 const recordsOf = (fileSet: Type): readonly FileSetRecord.Type[] =>
   isRead(fileSet) ? fileSet.records : []
 
-export { idOf, isRead, keyPrefixOf, read, recordsOf, unreadable }
-export type { Id, Of, Read, Type }
+export { isRead, keyPrefixOf, read, recordsOf, unreadable }
+export type { Of, Read, Type }

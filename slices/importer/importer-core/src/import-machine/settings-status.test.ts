@@ -1,3 +1,4 @@
+import type { FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -38,7 +39,7 @@ const FILE_SETS: readonly FileSet.Type[] = [FIRST_REPORT_READ, SECOND_REPORT_REA
 
 /** The requested settings: the reports of `fileSetIds` set to `formatSettings`. */
 const settingsSetOn = (
-  fileSetIds: readonly [FileSet.Id<'lifelabs-pdf'>, ...FileSet.Id<'lifelabs-pdf'>[]],
+  fileSetIds: readonly [FileSetId.Type<'lifelabs-pdf'>, ...FileSetId.Type<'lifelabs-pdf'>[]],
   formatSettings = LIFELABS_IN_VANCOUVER
 ): RequestedSettings.Type =>
   RequestedSettings.withSettingsChanged(RequestedSettings.empty, {

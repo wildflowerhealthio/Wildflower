@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import type { FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, Option } from 'effect'
 
 import { type FileSet, RequestedSettings } from '../domain/index.ts'
@@ -79,7 +80,7 @@ type SettingsStatus = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   ReadingAgain: Record<never, never>
   NotApplied: {
-    readonly fileSetIds: Arr.NonEmptyReadonlyArray<FileSet.Id<FormatKind>>
+    readonly fileSetIds: Arr.NonEmptyReadonlyArray<FileSetId.Type<FormatKind>>
     readonly readAgainFailure: Option.Option<ReadAgainFailure>
   }
 }>

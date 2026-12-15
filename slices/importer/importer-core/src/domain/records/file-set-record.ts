@@ -11,6 +11,7 @@ import {
   type FileImporter,
   FormatDecode,
   ProvisionalId,
+  type FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Data, Option } from 'effect'
 
@@ -23,11 +24,8 @@ import * as RecordKeyed from './record-keyed.ts'
 
 /** What a file-set record is made of: every field of {@link FileSetRecord}. */
 interface Parts {
-  /**
-   * The id of the file set the copy came from: a `FileSet.Id`, spelled
-   * `FormatDecode.Id` because `records/` comes before `batch/`.
-   */
-  readonly fileSetId: FormatDecode.Id<FormatKind>
+  /** The id of the file set the copy came from. */
+  readonly fileSetId: FileSetId.Type<FormatKind>
   /** The copy's importer-assigned key, unique within the batch. */
   readonly importerAssignedKey: string
   /** The copy's designation (`RecordDesignation.Type`): the handle the plan shows it under when its resource gives no name. */
@@ -129,7 +127,7 @@ const designationUnder = (
  *   format's hooks linked it and Place stamped it
  */
 const fromRecordWithProvisionalId = (
-  fileSetId: FormatDecode.Id<FormatKind>,
+  fileSetId: FileSetId.Type<FormatKind>,
   keyPrefix: string,
   { record, provisionalId, isPlaceholder }: DecodedFileSet.RecordWithProvisionalId,
   finishedResource: FhirResourceWithId
@@ -153,7 +151,7 @@ const fromRecordWithProvisionalId = (
  * its provisional id.
  */
 const fromSourceFile = (
-  fileSetId: FormatDecode.Id<FormatKind>,
+  fileSetId: FileSetId.Type<FormatKind>,
   { pickedFile, sourceFile }: FileImporter.PickedSourceFile
 ): Type =>
   new FileSetRecord({

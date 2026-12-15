@@ -1432,7 +1432,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   off the server mints the source file it came from. The attachment's
   `hash` and `size` still describe the bytes, and the source file states no instant
   at all. (Result ids are also
-  deterministic — `FormatDecode.makeId` over the format tag and each picked
+  deterministic — `FileSetId.make` over the format tag and each picked
   file's id — so there is no client-side `crypto.randomUUID()` anywhere in
   the flow.)
 - **Upload takes bytes, not text.** The source file mint stores the file

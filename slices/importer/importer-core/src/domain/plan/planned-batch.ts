@@ -11,6 +11,7 @@ import type {
   FileSetNote,
   FormatDecode,
   PickedFile,
+  FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, type DateTime, Option } from 'effect'
 
@@ -110,7 +111,7 @@ const notesOf = (
  */
 const fileSetWithId = (
   batch: Pick<BatchAsRead, 'fileSets'>,
-  fileSetId: FileSet.Id<FormatKind>
+  fileSetId: FileSetId.Type<FormatKind>
 ): FileSet.Type =>
   Arr.findFirst(batch.fileSets, ({ id }) => id === fileSetId).pipe(
     Option.getOrThrowWith(() => new Error(`The batch holds no file set ${fileSetId}`))

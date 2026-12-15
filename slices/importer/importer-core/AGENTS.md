@@ -239,9 +239,8 @@ the page.
 #### `records/` — a copy of a record, and the record its copies make
 
 - **`FileSetRecord`** (`file-set-record.ts`) — one copy of a record from one
-  file set, as Place finished it: its file set's id (`fileSetId`, a
-  `FileSet.Id`, spelled `FormatDecode.Id` here since `records/` comes before
-  `batch/`), importer-assigned key, designation,
+  file set, as Place finished it: its file set's id (`fileSetId`, an
+  `importer-fundamentals` `FileSetId.Type`), importer-assigned key, designation,
   `isPlaceholder`, the resource detached, `sourceUrl` and its provisional id
   (`importer-fundamentals`' `ProvisionalId.Type`), the id Place gave it:
   **`Derived`**, the same on every import, from the key of a record keyed by
@@ -400,11 +399,10 @@ the page.
 - **`FileSet`** (`file-set.ts`) — one file set as Place gives it: its
   `id`, its `format`, its `pickedFiles` in pick order, and the settings it
   was read under, of its own format's settings type. Its id is
-  **`Id<K>`**, the text `FormatDecode.makeId` gives over its format and
+  a `FileSetId.Type<K>` (`importer-fundamentals`), the text `FileSetId.make` gives over its format and
   picked files, typed as the template literal `` `${K}/${string}` ``, so
   it is the same before and after a settings change and what is keyed by
-  it can be typed by its format. **`idOf(format, pickedFiles)`** is the
-  one place an id is built and **`keyPrefixOf(pickedFiles)`** the prefix
+  it can be typed by its format. **`keyPrefixOf(pickedFiles)`** is the prefix
   every importer-assigned key of the set starts with (`FormatDecode.keyPrefix`
   of its first picked file); Place reads both before the file set exists.
   `Read`
@@ -416,13 +414,13 @@ the page.
   `Of<FormatKind>`. A function that needs a file set's format and settings
   to agree takes `Of<K>` for a generic `K`; comparing a `Type`'s `format`
   narrows it to one format's. **`read`** and **`unreadable`** make one from
-  its format and picked files, its id built by `idOf`, **`isRead`** tells
+  its format and picked files, its id built by `FileSetId.make`, **`isRead`** tells
   them apart, and
   **`recordsOf`** is a file set's records, none when it could not be read.
   `fileSetsOf` makes them (see `planning/read-files/`).
 - **`RequestedSettings`** (`requested-settings.ts`) — each file set's
   settings as the reviewer last set them, by file set id: per format, a
-  `HashMap` from that format's `FileSet.Id` to its settings. A file set it does
+  `HashMap` from that format's `FileSetId.Type` to its settings. A file set it does
   not hold has the settings it was read under. **`empty`**,
   **`requestedSettingsOf`** (what the reviewer last set, else as read),
   **`settingsAreEqual`** (two settings values are the same settings:
@@ -937,7 +935,7 @@ and Place finishes each file set.
   (`mintSourceFiles`), its records placed (`DecodedFileSet.recordsWithProvisionalIdsOf`:
   provisional ids given, placeholders added, dispenses filed) with their
   references as decoded, then linked and stamped (`linkAndStamp`), under the
-  set's id (`FileSet.idOf`) and key prefix (`FileSet.keyPrefixOf`), so a
+  set's id (`FileSetId.make`) and key prefix (`FileSet.keyPrefixOf`), so a
   format's hooks see the ids they read and `meta.source` is the set's
   representative. No reference between a set's records is resolved: where
   it lands is the reviewer's choice of the record it names. A `Read` file
@@ -2012,7 +2010,7 @@ Planning's and Review's steps and names no machine.
   them. The import plan treats a source file as any other record. Do not
   reintroduce a shell-side mint, a side map of source files, or a "primary
   file".
-- **Ids are deterministic via `FormatDecode.makeId`.** An id is derived from
+- **Ids are deterministic via `FileSetId.make`.** An id is derived from
   the format tag and the picked files' own ids — which `claimPicks` mints
   from each file's position in the batch and its name, so two picks of the same
   name stay distinct — and a re-read reads the same picks back off the
