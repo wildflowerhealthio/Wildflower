@@ -176,7 +176,7 @@ const historyUrl = new RegExp(
  * same file set (`importer-fundamentals`' `DecodedFileSet.recordsWithProvisionalIdsOf`). A
  * prescription's latest fill also appears in the status feed under the same
  * `dispenseId`, which names the person; the source's `mergeResources`
- * combines the two copies wherever one extraction holds both
+ * combines the two dispenses wherever one extraction holds both
  * (`merge-resources.ts`). A dispense entry that does not decode as a
  * {@link SourceHistoryDispense} (a `quantityDispensed` sent as a string, say,
  * or an entry that is not an object), and one with no `dispenseId` (absent or
