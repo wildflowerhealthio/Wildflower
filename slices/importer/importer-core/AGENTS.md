@@ -85,7 +85,8 @@ another folder of the package uses; each folder's section says which.
 - No production file imports a test, a test helper, `testing/` or the
   package's own name.
 
-Tests and test helpers may reach any file of any folder.
+Tests, test helpers and benchmarks (`*.bench.ts`) may reach any file of any
+folder.
 
 An **entity** is the real thing: a person, a prescription, a result. A
 **record** is one system's account of an entity: a file set's, the import's,
@@ -1884,6 +1885,10 @@ index, production never imports it, and it is not packed.
 - `planned-batch.test-helpers.ts` — a batch as read and a planned batch.
 - `read-picked-files.test-helpers.ts` — a fake registry for the tests of
   reading and planning a batch.
+- `plan-at-scale.test-helpers.ts` — imports as large as asked: a
+  prescribing import of one Patient, 20 Practitioners and n prescriptions,
+  imported first or again over what the first import wrote, and k records
+  merging into one server record or each into its own.
 
 Each machine's tests sit beside its file. `planning-machine.test.ts` pins its
 starts, its apply event by event, and its handlers over a fake registry
@@ -1972,6 +1977,17 @@ in-memory server.
 `folder-order.test.ts`, at the root of `src/`, pins the folder rules under
 Shape: over the package's own files, and over a broken import for each
 rule.
+
+`import-plan.bench.ts`, at the root of `src/`, times the import plan's
+model at the sizes of a large import (`testing/plan-at-scale.test-helpers.ts`):
+a plan built, its review started, a choice on a prescription and on the
+Patient everything references, a plan resolved once, and the possible
+merges and a choice where k records merge into one server record or each
+into its own. Each timing prints its median, minimum and maximum over
+seven runs after two warm-up runs. `vp run bench` in this package runs it
+(`vp test bench`, Vitest's benchmark mode); `vp test` never does, as it
+takes only `*.test.ts`. A full run takes about fifty minutes, most of it
+the k = 200 merges into one server record.
 
 ## Layering
 
