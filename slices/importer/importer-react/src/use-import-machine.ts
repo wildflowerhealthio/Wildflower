@@ -11,11 +11,7 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { type RunAuthed, useRunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import {
-  type FileSet,
-  type RecordChoice,
-  type RecordKey,
-} from '@wildflowerhealthio/importer-core/domain'
+import { type RecordChoice, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import {
   type DecodeRequirements,
   type FormatKind,
@@ -28,7 +24,7 @@ import {
   type PlanningMachine,
 } from '@wildflowerhealthio/importer-core/planning'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
-import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import type { PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { positionedTextExtractorPdfjs } from '@wildflowerhealthio/positioned-text-web'
 import { useSubscribable } from '@wildflowerhealthio/react-kitchen-sink'
@@ -110,7 +106,7 @@ interface ImportActions {
    */
   readonly changeSettings: <K extends FormatKind>(
     format: K,
-    fileSetIds: Arr.NonEmptyReadonlyArray<FileSet.Id<K>>,
+    fileSetIds: Arr.NonEmptyReadonlyArray<FileSetId.Type<K>>,
     formatSettings: FormatSettings[K]
   ) => void
   /**
