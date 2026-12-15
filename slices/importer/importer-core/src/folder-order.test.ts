@@ -14,8 +14,8 @@ import { describe, expect, it } from 'vite-plus/test'
  * sub-folders before it, and none of the folder's own files. `import-with-suggestions/`
  * names no machine, and imports no machine's folder whole. No production
  * file imports a test, a test helper,
- * `testing/` or the package's own name. Tests, test helpers and
- * benchmarks may reach any file of any folder.
+ * `testing/` or the package's own name. Tests and test helpers may reach
+ * any file of any folder.
  */
 
 /**
@@ -78,7 +78,7 @@ const PACKAGE_NAME = '@wildflowerhealthio/importer-core'
 
 const srcDirectory = dirname(fileURLToPath(import.meta.url))
 
-/** Whether `file`, a path under `src/`, is a test, a test helper or a benchmark, which the rules leave free. */
+/** Whether `file`, a path under `src/`, is a test (a `*.test.ts`, or a `*.bench.ts` that Vitest's benchmark mode runs) or a test helper, which the rules leave free. */
 const isTestFile = (file: string): boolean => /\.(?:test(?:-helpers)?|bench)\.ts$/u.test(file)
 
 /** The top-level folder `file`, a path under `src/`, sits in; undefined for a file at the root. */
@@ -239,7 +239,7 @@ const machinesNamedBy = (
 /**
  * What breaks the folder rules in `file`, a path under `src/` holding
  * `source`: one line per broken rule, naming the file, what it imports and
- * the rule. None for a test, a test helper or a benchmark.
+ * the rule. None for a test or a test helper.
  */
 const violationsOf = (file: string, source: string): readonly string[] => {
   if (isTestFile(file)) return []
