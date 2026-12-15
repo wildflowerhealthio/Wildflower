@@ -211,7 +211,7 @@ const routingServer = (config: {
 
     // A `POST /` at the FHIR base with a Bundle body is `fhir-r4`'s
     // bundle-submit — a batch of PUT entries (persistBatchBundle) or GET
-    // entries (classifyAgainstServer). Unwrap it: record each entry as its
+    // entries (readInBatch, searchInBatch). Unwrap it: record each entry as its
     // own request (method + url from `entry.request`), and mirror the
     // batch-response bundle. That keeps `writes()` / `isResourceWrite`
     // seeing one recorded request per resource operation.
