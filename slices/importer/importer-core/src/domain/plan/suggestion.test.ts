@@ -11,13 +11,13 @@ describe('Suggestion.make', () => {
     // Arrange / Act
     const suggestions = [
       Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
-      Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches()),
+      Suggestion.make(Option.none(), Suggestion.SeveralIdentityMatches()),
     ]
 
     // Assert
     expect(suggestions).toEqual([
       { choice: Option.some(RecordChoice.SaveAsNewRecord()), reason: Suggestion.NoMatch() },
-      { choice: Option.none(), reason: Suggestion.SeveralIdentifierMatches() },
+      { choice: Option.none(), reason: Suggestion.SeveralIdentityMatches() },
     ])
   })
 })
@@ -26,8 +26,8 @@ describe('Suggestion.isAskedOfReviewer', () => {
   it('should list a record under Needs a decision when a fuzzy match is referenced or several server records are it', () => {
     // Arrange
     const reasons: readonly Suggestion.Reason[] = [
-      Suggestion.SeveralIdentifierMatches(),
-      Suggestion.OneIdentifierMatch(),
+      Suggestion.SeveralIdentityMatches(),
+      Suggestion.OneIdentityMatch(),
       Suggestion.NoMatch(),
       Suggestion.NameMatchReferenced(),
       Suggestion.NameMatchNotReferenced(),
@@ -41,8 +41,8 @@ describe('Suggestion.isAskedOfReviewer', () => {
 
     // Assert
     expect(needsDecision).toEqual([
-      ['SeveralIdentifierMatches', true],
-      ['OneIdentifierMatch', false],
+      ['SeveralIdentityMatches', true],
+      ['OneIdentityMatch', false],
       ['NoMatch', false],
       ['NameMatchReferenced', true],
       ['NameMatchNotReferenced', false],

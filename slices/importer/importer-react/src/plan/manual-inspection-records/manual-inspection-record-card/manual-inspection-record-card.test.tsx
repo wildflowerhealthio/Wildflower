@@ -249,7 +249,7 @@ describe('ManualInspectionRecordCard', () => {
         searchResult: ResourceMatch.ExactMatches({ resources: [carrying('s-3'), carrying('s-4')] }),
         serverRecordUnderDerivedId: Option.none(),
       }),
-      Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches())
+      Suggestion.make(Option.none(), Suggestion.SeveralIdentityMatches())
     )
 
     // Act

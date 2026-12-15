@@ -91,7 +91,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - **Plan order** is the order of the file-set records: format by format in registry order, file set by file set, each set's source files before its records. Records are in the order of their first file-set records. **Merge order** is the decoded records, then the implied records, each group in plan order (`IncomingRecord.mergeOrder`).
 - A search's **result** is what it found for a record: **exact matches**, server records carrying one of its identifiers (one is certain, each of several probable); **fuzzy matches**, server records its name and birth date resemble, graded certain, probable or possible; or nothing. Never both kinds: a record is searched by name only when nothing was found by identifier (`ResourceMatch.SearchResult`).
 - A **record with candidates** is an incoming record beside what the server holds of it (`RecordWithCandidates`): its search result, the server record under its derived provisional id, and its `idIfSavedAsNew`.
-- A **server copy** is a server record that is the incoming record: an exact match, or sitting under its derived provisional id (`candidateServerResources`). A fuzzy match only resembles it; a suggestion counts those graded certain or probable (`probableFuzzyMatchesOf`).
+- An **identity match** is a server record taken to be about the same entity as an incoming record: an exact match, or the server record under its derived provisional id (`RecordWithCandidates.identityMatchesOf`). A fuzzy match is never one: it only resembles the record, and a suggestion counts those graded certain or probable (`probableFuzzyMatchesOf`).
 - An **existing record** is a server record an incoming record could merge into, and how the plan knows of it (`ExistingRecord`): a search found it, it sits under the record's derived provisional id, or the reviewer chose it.
 
 ### The plan
@@ -225,15 +225,15 @@ Two independent finders, one for the records and one for the references that poi
 - **Gives**: the import plan, each entry with its suggestion. The plan holds the differences memo its suggestions were measured with.
 - **Folder**: `planning/plan-batch/`, `suggestPlan` and `suggestRecord`. `planImport` runs Group, Find on server and Suggest together.
 - **Rule**: `suggestRecord` is the rule list, one reason each.
-  1. Several server copies: undecided (`SeveralIdentifierMatches`).
-  2. One server copy: merge into it, taking the fields that fill a gap (`OneIdentifierMatch`).
+  1. Several identity matches: undecided (`SeveralIdentityMatches`).
+  2. One identity match: merge into it, taking the fields that fill a gap (`OneIdentityMatch`).
   3. No probable fuzzy match: save as new (`NoMatch`).
   4. Fuzzy matches, and another record names this one: merge into the one fuzzy match, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
   5. Fuzzy matches, and no other record names this one: save as new (`NameMatchNotReferenced`).
 
 Suggest takes the records in merge order (`decideEntriesInMergeOrder`). Each record is compared with its existing record with what has accumulated into it applied. So two suggestions never take one field twice. Whether fields differ changes which fields a merge takes, never the reason.
 
-A record suggested for `SeveralIdentifierMatches` or `NameMatchReferenced` is listed under Needs a decision, whatever the reviewer chooses for it since.
+A record suggested for `SeveralIdentityMatches` or `NameMatchReferenced` is listed under Needs a decision, whatever the reviewer chooses for it since.
 
 ## Review
 

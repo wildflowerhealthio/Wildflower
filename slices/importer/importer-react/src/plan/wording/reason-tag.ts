@@ -39,7 +39,7 @@ import * as RecordText from './record-text.ts'
  */
 type DecidedReason = Exclude<
   Suggestion.Reason,
-  { readonly _tag: 'SeveralIdentifierMatches' | 'NameMatchReferenced' }
+  { readonly _tag: 'SeveralIdentityMatches' | 'NameMatchReferenced' }
 >
 
 /**
@@ -84,7 +84,7 @@ const reasonTagOf = (
 ): string =>
   Match.value(reason).pipe(
     Match.tagsExhaustive({
-      OneIdentifierMatch: () =>
+      OneIdentityMatch: () =>
         suggestedDifferences.length === 0 && label === 'Update'
           ? IDENTIFIER_MATCH_ADDS_TAG
           : identifierMatchTag(suggestedDifferences.length),
@@ -94,9 +94,9 @@ const reasonTagOf = (
   )
 
 /**
- * Why `entry` needs a decision, counted for its card's meta line: the
- * existing records that carry its identifier
- * (`RecordWithCandidates.candidateServerResources`) when several do, else its
+ * Why `entry` needs a decision, counted for its card's meta line: its
+ * identity matches
+ * (`RecordWithCandidates.identityMatchesOf`) when there are several, else its
  * fuzzy matches and the identity fields none of `possibleMerges` differs on.
  */
 const decisionMatchesOf = (
@@ -104,9 +104,9 @@ const decisionMatchesOf = (
   possibleMerges: readonly PossibleMerge[]
 ): DecisionMatches =>
   Match.value(entry.suggestion.reason).pipe(
-    Match.tag('SeveralIdentifierMatches', () =>
+    Match.tag('SeveralIdentityMatches', () =>
       DecisionMatches.IdentifierMatches({
-        count: RecordWithCandidates.candidateServerResources(entry).length,
+        count: RecordWithCandidates.identityMatchesOf(entry).length,
       })
     ),
     Match.orElse(() =>
