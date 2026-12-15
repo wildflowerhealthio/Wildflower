@@ -23,8 +23,8 @@ import * as ImportPlan from '../domain/plan/import-plan.ts'
 import * as PlanEntry from '../domain/plan/plan-entry.ts'
 import * as RecordChoice from '../domain/plan/record-choice.ts'
 import * as Suggestion from '../domain/plan/suggestion.ts'
-import * as PlacedResource from '../domain/records/placed-resource.ts'
-import { groupPlacedResources, type RecordsWithCandidates } from '../planning/index.ts'
+import * as FileSetRecord from '../domain/records/file-set-record.ts'
+import { groupFileSetRecords, type RecordsWithCandidates } from '../planning/index.ts'
 
 /**
  * Builders for the import plan's tests, models and operations alike:
@@ -61,9 +61,9 @@ const copyOf = (
   resource: DetachedResource.Type,
   importerAssignedKey: string,
   fileName = 'a.har',
-  overrides: Partial<PlacedResource.Parts> = {}
-): PlacedResource.Type =>
-  PlacedResource.fromParts({
+  overrides: Partial<FileSetRecord.Parts> = {}
+): FileSetRecord.Type =>
+  FileSetRecord.fromParts({
     fileSetId: fileSetIdOf(fileName),
     importerAssignedKey: `${fileName}/${importerAssignedKey}`,
     designation: importerAssignedKey,
@@ -179,25 +179,25 @@ const serverHolding =
   }
 
 /** Tyra's Patient from `a.har`, as the sample import's first file holds her. */
-const tyraA: PlacedResource.Type = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
+const tyraA: FileSetRecord.Type = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
 /** Tyra's record of `a.har` alone. */
 const tyraRecord: IncomingRecord.Type = Option.getOrThrow(
-  Arr.head(groupPlacedResources([tyraA]).records)
+  Arr.head(groupFileSetRecords([tyraA]).records)
 )
 /** Tyra's Patient from `b.pdf`, which states her gender. */
-const tyraB: PlacedResource.Type = copyOf(
+const tyraB: FileSetRecord.Type = copyOf(
   detached(tyraWire('tyra', { gender: 'female' })),
   'tyra',
   'b.pdf'
 )
 /** Tyra's prescription from `a.har`, its requester Dr. Brown by his printed name. */
-const prescription: PlacedResource.Type = copyOf(
+const prescription: FileSetRecord.Type = copyOf(
   detached(prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' })),
   'rx-1',
   'a.har'
 )
 /** The placeholder Dr. Brown the prescription names. */
-const drBrown: PlacedResource.Type = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', {
+const drBrown: FileSetRecord.Type = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', {
   isPlaceholder: true,
 })
 
@@ -211,7 +211,7 @@ const storedBrown = stored({
 })
 
 /** The sample import's copies, in plan order: Tyra from two files, a prescription, and the placeholder Dr. Brown it names. */
-const SAMPLE_COPIES: readonly PlacedResource.Type[] = [tyraA, prescription, drBrown, tyraB]
+const SAMPLE_COPIES: readonly FileSetRecord.Type[] = [tyraA, prescription, drBrown, tyraB]
 
 /** Find candidates on what the server holds of the sample import: Tyra by identifier, Dr. Brown by name. */
 const sampleServer = (): CandidatesBy =>
@@ -222,17 +222,17 @@ const sampleServer = (): CandidatesBy =>
 
 /** The entry of `copies`, one record's copies, suggested `suggestion`. */
 const entryOf = (
-  copies: readonly PlacedResource.Type[],
+  copies: readonly FileSetRecord.Type[],
   suggestion: Suggestion.Type
 ): PlanEntry.Type => {
-  const [recordWithCandidates] = sampleServer()(groupPlacedResources(copies).records)
+  const [recordWithCandidates] = sampleServer()(groupFileSetRecords(copies).records)
   if (recordWithCandidates === undefined) throw new Error('An entry needs a copy')
   return PlanEntry.make(recordWithCandidates, suggestion)
 }
 
 /**
  * The sample import's plan as `suggestPlan` suggests it, built from models
- * alone but for the references between its records (`groupPlacedResources`):
+ * alone but for the references between its records (`groupFileSetRecords`):
  * Tyra merges into her server record taking her gender, the prescription is
  * new, and Dr. Brown, referenced and matched by name, is in Needs a decision
  * with his one candidate.
@@ -268,7 +268,7 @@ const samplePlan = (): ImportPlan.Type => {
       )
     ),
   ]
-  const recordReferences = groupPlacedResources(SAMPLE_COPIES).recordReferences
+  const recordReferences = groupFileSetRecords(SAMPLE_COPIES).recordReferences
   return ImportPlan.make({
     entries,
     differencesMemo: DifferencesMemo.make(entries),

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as Contribution from '../../merging/contribution.ts'
 import * as MergeSequence from '../../merging/merge-sequence.ts'
-import { groupPlacedResources, RecordsWithCandidates } from '../../planning/index.ts'
+import { groupFileSetRecords, RecordsWithCandidates } from '../../planning/index.ts'
 import {
   exactMatches,
   copyOf,
@@ -273,7 +273,7 @@ describe('differencesOf', () => {
     })
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
     const equivalentLiteralReferences = EquivalentLiteralReferences.make(
-      groupPlacedResources([tyra]).records.map((record) =>
+      groupFileSetRecords([tyra]).records.map((record) =>
         RecordWithCandidates.make(countingMinter(), {
           record,
           searchResult: exactMatches(storedTyra),
@@ -308,7 +308,7 @@ describe('differencesOf', () => {
     })
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
     const namingTyraAsHerServerCopy = EquivalentLiteralReferences.make(
-      groupPlacedResources([tyra]).records.map((record) =>
+      groupFileSetRecords([tyra]).records.map((record) =>
         RecordWithCandidates.make(countingMinter(), {
           record,
           searchResult: exactMatches(storedTyra),
@@ -349,7 +349,7 @@ describe('differencesOf', () => {
       })
     const equivalentLiteralReferences = EquivalentLiteralReferences.make(
       RecordsWithCandidates.nothingFound(
-        groupPlacedResources([binaryCopy('a.har'), binaryCopy('b.har')]).records
+        groupFileSetRecords([binaryCopy('a.har'), binaryCopy('b.har')]).records
       )
     )
     const observationWire = {

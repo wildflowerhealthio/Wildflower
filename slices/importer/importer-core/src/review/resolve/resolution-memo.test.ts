@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   ImportPlan,
-  type PlacedResource,
+  type FileSetRecord,
   type PlanEntry,
   RecordChoice,
   RecordReviewed,
@@ -101,7 +101,7 @@ const sourceFile = copyOf(
 )
 
 /** `plan` with `copy`'s record not added. */
-const notAdding = (plan: ImportPlan.Type, copy: PlacedResource.Type): ImportPlan.Type =>
+const notAdding = (plan: ImportPlan.Type, copy: FileSetRecord.Type): ImportPlan.Type =>
   ImportPlan.choose(plan, [keyOf(copy)], RecordChoice.DontAdd())
 
 describe('resolvePlanThrough, what a record is held by', () => {

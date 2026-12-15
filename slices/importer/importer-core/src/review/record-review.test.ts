@@ -5,7 +5,7 @@ import {
   Difference,
   ImportPlan,
   IncomingResource,
-  type PlacedResource,
+  type FileSetRecord,
   RecordChoice,
   RecordDesignation,
   RecordKeyed,
@@ -59,11 +59,11 @@ const reviewAsRead = (): Review =>
   )
 
 /** What `review` says of the record of `copy`. */
-const recordReviewOfCopy = (review: Review, copy: PlacedResource.Type): RecordReview =>
+const recordReviewOfCopy = (review: Review, copy: FileSetRecord.Type): RecordReview =>
   recordReviewOf(review, resolvedOf(review.resolution, copy))
 
 /** `review` with the record of `copy` given `choice`, resolved through its memo. */
-const withChoice = (review: Review, copy: PlacedResource.Type, choice: RecordChoice.Type): Review =>
+const withChoice = (review: Review, copy: FileSetRecord.Type, choice: RecordChoice.Type): Review =>
   reviewWithPlan(review, ImportPlan.choose(review.plan, [RecordKeyed.keyOf(copy)], choice))
 
 describe('recordReviewOf', () => {

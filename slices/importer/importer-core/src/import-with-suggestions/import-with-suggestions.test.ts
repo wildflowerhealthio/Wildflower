@@ -11,7 +11,7 @@ import {
   DecodedFileSet,
   DecodeFunction,
   FileImporter,
-  type FileSetRecord,
+  type DecodedRecord,
   type PickedFile,
   Section,
   SectionedList,
@@ -31,7 +31,7 @@ import {
 } from '../domain/index.ts'
 import { formatRegistry } from '../formats/index.ts'
 import {
-  groupPlacedResources,
+  groupFileSetRecords,
   CandidateAnswers,
   FindCandidates,
   FindExternalReferenceTargets,
@@ -199,7 +199,7 @@ const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
  */
 const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] => {
   const entries = imported.resolution.map(({ entry }) => entry)
-  const { recordReferences } = groupPlacedResources(copiesOf(imported))
+  const { recordReferences } = groupFileSetRecords(copiesOf(imported))
   const plan = ImportPlan.make({
     entries,
     differencesMemo: DifferencesMemo.make(entries),
@@ -377,7 +377,7 @@ describe('importWithSuggestions', () => {
 })
 
 /** A record of the set under `localKey`, of the wire `fields`, served at `sourceUrl` when given. */
-const recordOf = (localKey: string, fields: object, sourceUrl?: string): FileSetRecord.Type => ({
+const recordOf = (localKey: string, fields: object, sourceUrl?: string): DecodedRecord.Type => ({
   localKey,
   resource: detached(fields),
   sourceUrl: Option.map(Option.fromNullable(sourceUrl), (url) => new URL(url)),
@@ -389,7 +389,7 @@ const recordOf = (localKey: string, fields: object, sourceUrl?: string): FileSet
  * server: its source file and every record saved as new.
  */
 const writtenOf = (
-  records: readonly FileSetRecord.Type[]
+  records: readonly DecodedRecord.Type[]
 ): Promise<readonly FhirResourceWithId[]> =>
   Effect.runPromise(
     Effect.gen(function* () {

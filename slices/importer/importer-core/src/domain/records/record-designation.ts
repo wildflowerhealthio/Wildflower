@@ -17,11 +17,11 @@ const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/Reco
  * the record, the same on every read of the same files. It is `<Type>/<id>`
  * for a record with a derived id, `<Type> (<importer-assigned key>)` for one
  * with a minted id, and the file name for a source file
- * (`PlacedResource.fromPlacedRecord`, `fromSourceFile`).
+ * (`FileSetRecord.fromRecordWithProvisionalId`, `fromSourceFile`).
  *
  * @remarks
- * A placed resource answers with its own `designation`. An incoming record answers
- * with that of the placed resource that prevails among its copies. A value
+ * A file-set record answers with its own `designation`. An incoming record answers
+ * with that of the file-set record that prevails among its copies. A value
  * that holds one of those (a plan entry, a resolved record) answers by
  * asking it.
  *

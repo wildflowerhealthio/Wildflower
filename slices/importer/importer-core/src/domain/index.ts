@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-export * as PlacedResource from './records/placed-resource.ts'
+export * as FileSetRecord from './records/file-set-record.ts'
 export * as RecordKey from './records/record-key.ts'
 export * as RecordKeyed from './records/record-keyed.ts'
 export * as IncomingResource from './records/incoming-resource.ts'

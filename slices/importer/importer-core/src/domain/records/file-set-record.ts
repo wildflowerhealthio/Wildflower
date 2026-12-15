@@ -1,5 +1,5 @@
 /**
- * A placed resource: one copy of a record, as one file set of an import brought
+ * A file-set record: one copy of a record, as one file set of an import brought
  * it through Place, before anything is chosen.
  *
  * @packageDocumentation
@@ -21,7 +21,7 @@ import * as RecordDesignation from './record-designation.ts'
 import * as RecordKey from './record-key.ts'
 import * as RecordKeyed from './record-keyed.ts'
 
-/** What a placed resource is made of: every field of {@link PlacedResource}. */
+/** What a file-set record is made of: every field of {@link FileSetRecord}. */
 interface Parts {
   /**
    * The id of the file set the copy came from: a `FileSet.Id`, spelled
@@ -32,10 +32,10 @@ interface Parts {
   readonly importerAssignedKey: string
   /** The copy's designation (`RecordDesignation.Type`): the handle the plan shows it under when its resource gives no name. */
   readonly designation: string
-  /** Whether the copy is a placeholder, built from a reference to the record (`DecodedFileSet.PlacedRecord`'s `isPlaceholder`): its file set names the record and does not hold it (`FileSetMember.Appearance`). */
+  /** Whether the copy is a placeholder, built from a reference to the record (`DecodedFileSet.RecordWithProvisionalId`'s `isPlaceholder`): its file set names the record and does not hold it (`FileSetMember.Appearance`). */
   readonly isPlaceholder: boolean
   readonly resource: DetachedResource.Type
-  /** The URL a source served the record at (`FileSetRecord.Type`'s `sourceUrl`). */
+  /** The URL a source served the record at (`DecodedRecord.Type`'s `sourceUrl`). */
   readonly sourceUrl: Option.Option<URL>
   /** The id Place gave the copy (`ProvisionalId`). */
   readonly provisionalId: ProvisionalId.Type
@@ -51,10 +51,10 @@ interface Parts {
  * A class, so that it holds an incoming resource (`IncomingResource.Type`),
  * is record keyed (`RecordKeyed.Type`), holds a designation
  * (`RecordDesignation.Type`) and the file set it is in
- * (`FileSetMember.Type`), and only {@link fromPlacedRecord} and
+ * (`FileSetMember.Type`), and only {@link fromRecordWithProvisionalId} and
  * {@link fromSourceFile} make one.
  */
-class PlacedResource
+class FileSetRecord
   extends Data.Class<Parts>
   implements IncomingResource.Type, RecordKeyed.Type, RecordDesignation.Type, FileSetMember.Type
 {
@@ -89,15 +89,15 @@ class PlacedResource
   }
 }
 
-/** A placed resource ({@link PlacedResource}). */
-type Type = PlacedResource
+/** A file-set record ({@link FileSetRecord}). */
+type Type = FileSetRecord
 
 /**
- * The placed resource with exactly these parts, taken as given. Place's two
- * makers ({@link fromPlacedRecord}, {@link fromSourceFile}) decide them; a
+ * The file-set record with exactly these parts, taken as given. Place's two
+ * makers ({@link fromRecordWithProvisionalId}, {@link fromSourceFile}) decide them; a
  * test that needs a copy of its own making builds it here.
  */
-const fromParts = (parts: Parts): Type => new PlacedResource(parts)
+const fromParts = (parts: Parts): Type => new FileSetRecord(parts)
 
 /**
  * A record's designation (`RecordDesignation.Type`), the one handle every
@@ -124,18 +124,18 @@ const designationUnder = (
  *
  * @param fileSetId - The id of the file set the record came from
  * @param keyPrefix - What every importer-assigned key of the file set starts with (`FileSet.keyPrefixOf`)
- * @param placed - The record as `DecodedFileSet.placedRecordsOf` placed it, beside its provisional id
+ * @param placed - The record as `DecodedFileSet.recordsWithProvisionalIdsOf` placed it, beside its provisional id
  * @param finishedResource - The record's resource under its provisional id, as the
  *   format's hooks linked it and Place stamped it
  */
-const fromPlacedRecord = (
+const fromRecordWithProvisionalId = (
   fileSetId: FormatDecode.Id<FormatKind>,
   keyPrefix: string,
-  { record, provisionalId, isPlaceholder }: DecodedFileSet.PlacedRecord,
+  { record, provisionalId, isPlaceholder }: DecodedFileSet.RecordWithProvisionalId,
   finishedResource: FhirResourceWithId
 ): Type => {
   const importerAssignedKey = FormatDecode.importerAssignedKey(keyPrefix, record.localKey)
-  return new PlacedResource({
+  return new FileSetRecord({
     fileSetId,
     importerAssignedKey,
     designation: designationUnder(record.resource.resourceType, provisionalId, importerAssignedKey),
@@ -156,7 +156,7 @@ const fromSourceFile = (
   fileSetId: FormatDecode.Id<FormatKind>,
   { pickedFile, sourceFile }: FileImporter.PickedSourceFile
 ): Type =>
-  new PlacedResource({
+  new FileSetRecord({
     fileSetId,
     importerAssignedKey: FormatDecode.sourceFileKey(pickedFile),
     designation: pickedFile.fileName,
@@ -170,5 +170,5 @@ const fromSourceFile = (
 const provisionalLiteralOf = ({ resource, provisionalId }: Type): string =>
   ProvisionalId.literalReference(resource.resourceType, provisionalId)
 
-export { fromParts, fromPlacedRecord, fromSourceFile, provisionalLiteralOf }
+export { fromParts, fromRecordWithProvisionalId, fromSourceFile, provisionalLiteralOf }
 export type { Parts, Type }

@@ -60,7 +60,7 @@ You write **one file set at a time**. `decodeFileSet(pickedFiles, settings)` tak
 the picked files that are decoded together — each a `PickedFile.Type`
 (`{ id, fileName, bytes }`, the `id` being the slot the batch read gave it) —
 and yields one `DecodedFileSet.Type`: its `pickedFiles` (§1, below), titled
-sections (`SectionedList`) of records, each a `FileSetRecord`
+sections (`SectionedList`) of records, each a `DecodedRecord`
 `{ localKey, resource, sourceUrl }` with its resource **detached**, and
 notes, each a `FileSetNote` (see **Notes, not silence** below). `sourceUrl` is `Option.none()` unless a source served the
 record at a URL that is the only thing naming it (a FHIR server's `Binary`).
@@ -74,7 +74,7 @@ const decodeMyFormat = (
 // each section:
 //   Section.make(
 //     title,
-//     resources.map((resource): FileSetRecord.Type => ({
+//     resources.map((resource): DecodedRecord.Type => ({
 //       localKey,
 //       resource,
 //       sourceUrl: Option.none(),
@@ -102,7 +102,7 @@ system: everything Place needs is on the records. A record's
 within the set, and Place builds the record's importer-assigned key from it;
 for a format with settings it must be stable across a settings re-decode. Place
 titles every record by the reference it will be written under
-(`PlacedResource.fromPlacedRecord`), and makes every `wf-` id; the decode
+(`FileSetRecord.fromRecordWithProvisionalId`), and makes every `wf-` id; the decode
 makes neither.
 
 A format whose files stand alone reads `pickedFiles[0]` and says nothing more:
@@ -123,19 +123,19 @@ over every format's `decode`) then, per set:
 
 - mints a source file for **every** picked file, its `masterIdentifier` what
   the picked file identified itself as (§1);
-- places the set's records (`DecodedFileSet.placedRecordsOf`): a keyed
+- places the set's records (`DecodedFileSet.recordsWithProvisionalIdsOf`): a keyed
   record is placed under the `wf-` id its key derives and a keyless one under
   a random id, so every record has its id before the hooks below run. No
   reference is resolved here: the import plan lands every reference where
   the record it names is written or linked;
-- lets the format link each source file to the set's placed records
+- lets the format link each source file to the set's records
   (`linkSourceFile`, §4) and each record to the source files it was read from
   (`linkToSourceFiles`, §4), and leads the set's copies with its source
   files;
 - stamps every extracted resource's `meta.source` with the set's representative
   source file — the one with the lexicographically smallest id, which is a content
   hash, so the stamp is the same however the files were picked;
-- gives each record its copy (`PlacedResource.fromPlacedRecord`), its
+- gives each record its copy (`FileSetRecord.fromRecordWithProvisionalId`), its
   importer-assigned key the set's first picked file's prefix
   (`FormatDecode.keyPrefix`) before its local key
   (`FormatDecode.importerAssignedKey`), so two sets cannot collide on a key
@@ -178,7 +178,7 @@ each picked file identifying as nothing.
 Four obligations:
 
 - **Stable local keys.** A record's `localKey` becomes its importer-assigned key when
-  it is placed (`PlacedResource`'s `importerAssignedKey`), so it must be unique within one
+  it is placed (`FileSetRecord`'s `importerAssignedKey`), so it must be unique within one
   decode of a set (HAR uses `<response id>:<index>`). For a format with
   settings it must also be stable across settings changes where the
   underlying resource is unchanged (DICOM names it by the resource's role),
@@ -223,7 +223,7 @@ Four obligations:
   the `display`, as the Shoppers and Rexall prescribers, LifeLabs' providers
   and DICOM's referring physician are. The format emits no Practitioner for
   such a name: Place adds one placeholder per name across the set
-  (`DecodedFileSet.placedRecordsOf`), named by the display. A `display`-only
+  (`DecodedFileSet.recordsWithProvisionalIdsOf`), named by the display. A `display`-only
   reference, or an identifier-only one that states no type, names no record.
   See the
   [Source Identity Explanation](../../http-extraction/fhir-r4-adoption/docs/Source%20Identity%20Explanation.md#the-import-plan).

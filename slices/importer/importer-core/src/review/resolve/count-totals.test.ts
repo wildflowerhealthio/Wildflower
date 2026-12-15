@@ -3,7 +3,7 @@ import { HashSet } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, type PlacedResource, RecordChoice, RecordKeyed } from '../../domain/index.ts'
+import { ImportPlan, type FileSetRecord, RecordChoice, RecordKeyed } from '../../domain/index.ts'
 import {
   afterSteps,
   copyOf,
@@ -65,7 +65,7 @@ describe('countTotals', () => {
 
   it('should count a record once in each file set that brings it, however many copies it brings, the sets in the order they first bring one', () => {
     // Arrange — Tyra from b.pdf, then twice from a.har, a decoded copy and a placeholder
-    const tyraFrom = (fileName: string, isPlaceholder: boolean): PlacedResource.Type =>
+    const tyraFrom = (fileName: string, isPlaceholder: boolean): FileSetRecord.Type =>
       copyOf(detached(tyraWire('tyra')), isPlaceholder ? 'rx-1#placeholder' : 'tyra', fileName, {
         isPlaceholder,
       })

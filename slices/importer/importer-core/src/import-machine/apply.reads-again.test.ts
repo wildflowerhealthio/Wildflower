@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   ImportPlan,
-  type PlacedResource,
+  type FileSetRecord,
   RecordChoice,
   type RecordKey,
   RecordKeyed,
@@ -72,7 +72,7 @@ type Move =
   | {
       readonly kind: 'readAgain'
       readonly zone: string
-      readonly copies: readonly PlacedResource.Type[]
+      readonly copies: readonly FileSetRecord.Type[]
     }
 
 /** A few server records a reviewer can pick or merge into. */
@@ -158,7 +158,7 @@ const moveArbitrary: fc.Arbitrary<Move> = fc.oneof(
 )
 
 /** The plan of `copies`, as the sample server matches them. */
-const planOfCopies = (copies: readonly PlacedResource.Type[]): ImportPlan.Type =>
+const planOfCopies = (copies: readonly FileSetRecord.Type[]): ImportPlan.Type =>
   planOf(copies, sampleServer())
 
 /**

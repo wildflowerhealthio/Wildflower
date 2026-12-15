@@ -18,7 +18,7 @@ import {
   Schema,
 } from 'effect'
 
-import { PlacedResource } from '../../domain/index.ts'
+import { FileSetRecord } from '../../domain/index.ts'
 import type { FormatKind } from '../../formats/index.ts'
 
 /**
@@ -78,7 +78,7 @@ const mintSourceFiles = (
 const resourceUnderProvisionalId = ({
   record,
   provisionalId,
-}: DecodedFileSet.PlacedRecord): FhirResourceWithId => ({
+}: DecodedFileSet.RecordWithProvisionalId): FhirResourceWithId => ({
   ...record.resource,
   id: provisionalId.id,
 })
@@ -94,14 +94,14 @@ const resourceUnderProvisionalId = ({
  * @param fileSetId - The id of the set
  * @param keyPrefix - What every importer-assigned key of the set starts with
  * @param sourceFiles - The set's source files, as {@link mintSourceFiles} minted them
- * @param placedRecords - The set's records as `DecodedFileSet.placedRecordsOf`
+ * @param recordsWithProvisionalIds - The set's records as `DecodedFileSet.recordsWithProvisionalIdsOf`
  *   placed them, their references as decoded
  * @returns The set's copies: its source files, then its records in section order
  *
  * @remarks
  * The hooks read each resource under its provisional id, which is how one
  * resource names another; each copy holds its resource detached again
- * (`PlacedResource.fromPlacedRecord`).
+ * (`FileSetRecord.fromRecordWithProvisionalId`).
  *
  * `meta.source` names the set's representative: the picked file whose source
  * file id is lexicographically smallest. A source file's id is a content hash
@@ -114,10 +114,13 @@ const linkAndStamp = (
   fileSetId: FormatDecode.Id<FormatKind>,
   keyPrefix: string,
   sourceFiles: Arr.NonEmptyReadonlyArray<FileImporter.PickedSourceFile>,
-  placedRecords: SectionedList.Type<DecodedFileSet.PlacedRecord>
-): Effect.Effect<readonly PlacedResource.Type[], FileImporter.SourceFileNotFound> =>
+  recordsWithProvisionalIds: SectionedList.Type<DecodedFileSet.RecordWithProvisionalId>
+): Effect.Effect<readonly FileSetRecord.Type[], FileImporter.SourceFileNotFound> =>
   Effect.gen(function* () {
-    const fileSetResources = SectionedList.map(placedRecords, resourceUnderProvisionalId)
+    const fileSetResources = SectionedList.map(
+      recordsWithProvisionalIds,
+      resourceUnderProvisionalId
+    )
     const linkSourceFile = importer.linkSourceFile ?? Function.identity
     const linked = Arr.map(sourceFiles, ({ pickedFile, sourceFile }) => ({
       pickedFile,
@@ -131,19 +134,26 @@ const linkAndStamp = (
       )
     )
     const linkToSourceFiles = importer.linkToSourceFiles ?? Effect.succeed
-    const recordCopies = yield* Effect.forEach(SectionedList.rows(placedRecords), (recordAndId) =>
-      pipe(
-        recordAndId,
-        resourceUnderProvisionalId,
-        (resource) => linkToSourceFiles(resource, linked),
-        Effect.map((linkedResource) => MetaSource.stamp(linkedResource, representative)),
-        Effect.map((stampedResource) =>
-          PlacedResource.fromPlacedRecord(fileSetId, keyPrefix, recordAndId, stampedResource)
+    const recordCopies = yield* Effect.forEach(
+      SectionedList.rows(recordsWithProvisionalIds),
+      (recordAndId) =>
+        pipe(
+          recordAndId,
+          resourceUnderProvisionalId,
+          (resource) => linkToSourceFiles(resource, linked),
+          Effect.map((linkedResource) => MetaSource.stamp(linkedResource, representative)),
+          Effect.map((stampedResource) =>
+            FileSetRecord.fromRecordWithProvisionalId(
+              fileSetId,
+              keyPrefix,
+              recordAndId,
+              stampedResource
+            )
+          )
         )
-      )
     )
     return [
-      ...linked.map((sourceFile) => PlacedResource.fromSourceFile(fileSetId, sourceFile)),
+      ...linked.map((sourceFile) => FileSetRecord.fromSourceFile(fileSetId, sourceFile)),
       ...recordCopies,
     ]
   })

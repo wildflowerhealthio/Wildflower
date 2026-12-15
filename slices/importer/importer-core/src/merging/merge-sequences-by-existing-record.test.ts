@@ -7,7 +7,7 @@ import {
   type PlanEntry,
   RecordChoice,
   Suggestion,
-  type PlacedResource,
+  type FileSetRecord,
   RecordReviewed,
 } from '../domain/index.ts'
 import {
@@ -29,7 +29,7 @@ import * as MergeSequencesByExistingRecord from './merge-sequences-by-existing-r
 
 /** The entry of `copy`'s record, `copy` alone, with `choice` suggested for it. */
 const entrySuggesting = (
-  copy: PlacedResource.Type,
+  copy: FileSetRecord.Type,
   choice: Option.Option<RecordChoice.Type>
 ): PlanEntry.Type => entryOf([copy], Suggestion.make(choice, Suggestion.NoMatch()))
 
@@ -55,8 +55,8 @@ const contributionsOf = (entries: readonly PlanEntry.Type[]): MergeSequencesByEx
 const tyraStating = (
   value: string,
   gender: string,
-  overrides: Partial<PlacedResource.Type> = {}
-): PlacedResource.Type => copyOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)
+  overrides: Partial<FileSetRecord.Type> = {}
+): FileSetRecord.Type => copyOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)
 
 const takingGender = Option.some(
   RecordChoice.MergeIntoExistingRecord({

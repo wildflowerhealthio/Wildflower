@@ -24,7 +24,7 @@ type FileSetId = FormatDecode.Id<FormatKind>
 
 /**
  * One appearance of a record in a file set, which is one copy of it
- * (`PlacedResource.Type`). A record is a member of a file set in one of two
+ * (`FileSetRecord.Type`). A record is a member of a file set in one of two
  * ways:
  *
  * - The file set **holds** the record: one of its files contains the record itself,
@@ -45,7 +45,7 @@ interface Appearance {
  *
  * @remarks
  * `takenFrom` is the file set of the appearance that prevails, which Group
- * decides (`IncomingRecord.fromPlacedResources`): it is always the file set
+ * decides (`IncomingRecord.fromFileSetRecords`): it is always the file set
  * of one of `appearances`, and of one that holds the record when any does.
  */
 interface Membership {
@@ -58,7 +58,7 @@ interface Membership {
  * record's membership ({@link Membership}).
  *
  * @remarks
- * A placed resource, one copy of a record, answers with its one appearance,
+ * A file-set record, one copy of a record, answers with its one appearance,
  * taken from its own file set. An incoming record answers with the
  * appearance of each of its copies and the file set Group took its resource
  * from. A value that holds one of those (a plan entry, a resolved record, a

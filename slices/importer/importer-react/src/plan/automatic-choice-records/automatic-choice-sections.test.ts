@@ -6,7 +6,7 @@ import {
   ImportPlan,
   type IncomingRecord,
   IncomingResource,
-  PlacedResource,
+  FileSetRecord,
   PlanEntry,
   RecordChoice,
   FileSetMember,
@@ -30,7 +30,7 @@ import {
   fileSetIdOf,
   planOfEntries,
   readUnderDefaultSettings,
-  recordOfPlacedResources,
+  recordOfFileSetRecords,
   reviewedPlanOf,
   storedOf,
 } from '../plan.test-helpers.ts'
@@ -102,12 +102,12 @@ const recordOf = (
   provisionalId: string,
   { fileName, alsoIn, isPlaceholder }: Pick<RecordShape, 'fileName' | 'alsoIn' | 'isPlaceholder'>
 ): IncomingRecord.Type => {
-  const resource: PlacedResource.Type['resource'] = {
+  const resource: FileSetRecord.Type['resource'] = {
     ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: provisionalId, ...fields }),
     id: null,
   }
-  const copyFrom = (file: string, isPlaceholderCopy: boolean): PlacedResource.Type =>
-    PlacedResource.fromParts({
+  const copyFrom = (file: string, isPlaceholderCopy: boolean): FileSetRecord.Type =>
+    FileSetRecord.fromParts({
       fileSetId: fileSetIdOf('har', [{ id: `0:${file}`, fileName: file, bytes: new Uint8Array() }]),
       importerAssignedKey: provisionalId,
       designation: `${resource.resourceType}/${provisionalId}`,
@@ -116,7 +116,7 @@ const recordOf = (
       sourceUrl: Option.none(),
       provisionalId: { _tag: 'Minted', id: provisionalId },
     })
-  return recordOfPlacedResources([
+  return recordOfFileSetRecords([
     ...Option.toArray(Option.map(alsoIn, (file) => copyFrom(file, false))),
     copyFrom(fileName, isPlaceholder),
   ])
@@ -437,7 +437,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
     file: PickedFile.Type,
     reason: 'NameMatchReferenced' | 'NoMatch'
   ): PlanEntry.Type => {
-    const copy = PlacedResource.fromParts({
+    const copy = FileSetRecord.fromParts({
       fileSetId: fileSetIdOf(format, [file]),
       importerAssignedKey: `${file.id}/observation`,
       designation: `Observation of ${file.fileName}`,
@@ -453,7 +453,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
       provisionalId: { _tag: 'Minted', id: `stage-${file.id}` },
     })
     return PlanEntry.make(
-      RecordWithCandidates.nothingFound(recordOfPlacedResources([copy])),
+      RecordWithCandidates.nothingFound(recordOfFileSetRecords([copy])),
       reason === 'NoMatch'
         ? Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
         : Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())

@@ -27,7 +27,7 @@ import {
   tyraWithCandidatesArbitrary,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
-import { groupPlacedResources } from './group-placed-resources.ts'
+import { groupFileSetRecords } from './group-file-set-records.ts'
 import { type SuggestionFacts, suggestRecord } from './suggest-record.ts'
 
 /** The facts of the record of `resource` with `searchResult`, nothing under its derived id unless given, nothing taken earlier. */
@@ -41,7 +41,7 @@ const factsFor = (
     readonly serverRecordUnderDerivedId?: Option.Option<FhirResourceWithId>
   } = {}
 ): SuggestionFacts => {
-  const [record] = groupPlacedResources([copyOf(resource, 'record')]).records
+  const [record] = groupFileSetRecords([copyOf(resource, 'record')]).records
   if (record === undefined) throw new Error('A resource makes a record')
   return {
     recordWithCandidates: RecordWithCandidates.make(countingMinter(), {

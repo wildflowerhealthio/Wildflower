@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   type ImportPlan,
-  type PlacedResource,
+  type FileSetRecord,
   RecordChoice,
   RecordKeyed,
 } from '../../domain/index.ts'
@@ -29,8 +29,8 @@ const SOURCE_URL = 'https://source.example/fhir/Binary/b-1'
 const stagedCopyOf = (
   name: string,
   wire: object,
-  overrides: Partial<PlacedResource.Type> = {}
-): PlacedResource.Type =>
+  overrides: Partial<FileSetRecord.Type> = {}
+): FileSetRecord.Type =>
   copyOf(detached(wire), name, 'a.har', {
     designation: 'Lab report',
     provisionalId: { _tag: 'Minted', id: `stage-${name}` },
@@ -58,7 +58,7 @@ const sourceFile = stagedCopyOf('file', sourceFileWire)
 /** The table `plan` lands, each record written under the id `ids` gives it by its copy. */
 const tableOf = (
   plan: ImportPlan.Type,
-  ids: readonly (readonly [PlacedResource.Type, string])[] = []
+  ids: readonly (readonly [FileSetRecord.Type, string])[] = []
 ): ReferenceTable.Type =>
   landReferences(
     NOW,
@@ -68,7 +68,7 @@ const tableOf = (
   )
 
 /** `copies`, none of them added. */
-const notAdding = (copies: readonly PlacedResource.Type[]): ImportPlan.Type =>
+const notAdding = (copies: readonly FileSetRecord.Type[]): ImportPlan.Type =>
   planWith(
     copies,
     copies.map((copy) => [copy, RecordChoice.DontAdd()] as const)

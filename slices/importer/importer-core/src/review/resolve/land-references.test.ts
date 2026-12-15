@@ -7,7 +7,7 @@ import {
   ExternalReferenceExactMatches,
   type ImportPlan,
   RecordChoice,
-  PlacedResource,
+  FileSetRecord,
   type RecordKey,
   RecordKeyed,
 } from '../../domain/index.ts'
@@ -40,7 +40,7 @@ import * as ReferenceTable from './reference-table.ts'
 /** The instant a stub's name for a person is judged at. */
 const NOW = DateTime.unsafeMake('2026-01-01T00:00:00Z')
 
-type Ids = readonly (readonly [PlacedResource.Type, string])[]
+type Ids = readonly (readonly [FileSetRecord.Type, string])[]
 
 /** The ids `ids` gives each copy's record, by key. */
 const idsOf = (ids: Ids): HashMap.HashMap<RecordKey.Type, string> =>
@@ -155,7 +155,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
       resourceType: 'Observation',
       status: 'final',
       code: { text: 'A1c' },
-      derivedFrom: [{ reference: PlacedResource.provisionalLiteralOf(report) }],
+      derivedFrom: [{ reference: FileSetRecord.provisionalLiteralOf(report) }],
     })
     const plan = planWith([report], [[report, RecordChoice.DontAdd()]])
 
@@ -376,7 +376,7 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
 
   it('should land a reference by the provisional literal of any copy of a record a source served at one URL', () => {
     // Arrange
-    const binaryCopy = (fileName: string): PlacedResource.Type =>
+    const binaryCopy = (fileName: string): FileSetRecord.Type =>
       copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'b-1', fileName, {
         sourceUrl: Option.some(new URL('https://source.example/fhir/Binary/b-1')),
       })

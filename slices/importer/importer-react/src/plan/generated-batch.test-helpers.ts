@@ -1,6 +1,6 @@
 /**
  * A planned batch for the page's render and property tests: one file of
- * people and prescriptions, built as planning builds it (`groupPlacedResources`,
+ * people and prescriptions, built as planning builds it (`groupFileSetRecords`,
  * `suggestPlan`), with what the server holds of it.
  *
  * @packageDocumentation
@@ -14,10 +14,10 @@ import {
 import {
   ExternalReferenceExactMatches,
   RecordWithCandidates,
-  PlacedResource,
+  FileSetRecord,
   type PlannedBatch,
 } from '@wildflowerhealthio/importer-core/domain'
-import { groupPlacedResources, suggestPlan } from '@wildflowerhealthio/importer-core/planning'
+import { groupFileSetRecords, suggestPlan } from '@wildflowerhealthio/importer-core/planning'
 import { Array as Arr, Option, Schema } from 'effect'
 
 import { fileSetIdOf, READ_AT, readUnderDefaultSettings } from './plan.test-helpers.ts'
@@ -34,8 +34,8 @@ const copyOf = (
   id: string,
   designation: string,
   isPlaceholder = false
-): PlacedResource.Type =>
-  PlacedResource.fromParts({
+): FileSetRecord.Type =>
+  FileSetRecord.fromParts({
     fileSetId: fileSetIdOf('har', [PICKED_FILE]),
     importerAssignedKey: `0:a.har/${String(fields['resourceType'])}/${id}`,
     designation,
@@ -103,7 +103,7 @@ const generatedBatchOf = (
     birthDate: '1980-01-01',
   })
   const allCopies: {
-    readonly copy: PlacedResource.Type
+    readonly copy: FileSetRecord.Type
     readonly searchResult: ResourceMatch.SearchResult
   }[] = [
     {
@@ -242,7 +242,7 @@ const generatedBatchOf = (
     })),
   ]
   const copies = allCopies.filter(({ copy }) => !leftOut.includes(copy.designation))
-  const { records, recordReferences } = groupPlacedResources(copies.map(({ copy }) => copy))
+  const { records, recordReferences } = groupFileSetRecords(copies.map(({ copy }) => copy))
   const searchResultByTitle = new Map(
     copies.map(({ copy, searchResult }) => [copy.designation, searchResult])
   )

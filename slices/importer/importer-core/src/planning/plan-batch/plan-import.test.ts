@@ -1,6 +1,6 @@
 import {
   DecodedFileSet,
-  type FileSetRecord,
+  type DecodedRecord,
   type FormatDecode,
   PickedFile,
   Section,
@@ -67,7 +67,7 @@ const BINARY_URL = new URL('https://fhir.example/r4/Binary/report-1')
 /** One file set of the test format: `fileName`'s records under their local keys. */
 interface TestFileSet {
   readonly fileName: string
-  readonly records: readonly FileSetRecord.Type[]
+  readonly records: readonly DecodedRecord.Type[]
 }
 
 /** A decode of the test format holding `fileSets`, each from one picked file of its own bytes. */
@@ -95,7 +95,7 @@ const decodedOfFileSets = (fileSets: readonly TestFileSet[]): FormatDecode.Decod
 }
 
 /** A record of a test file set under `localKey`, served at no URL. */
-const recordOf = (localKey: string, fields: object): FileSetRecord.Type => ({
+const recordOf = (localKey: string, fields: object): DecodedRecord.Type => ({
   localKey,
   resource: detached(fields),
   sourceUrl: Option.none(),

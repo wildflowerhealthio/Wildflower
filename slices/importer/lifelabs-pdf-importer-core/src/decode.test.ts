@@ -4,7 +4,7 @@ import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
   FileSetNote,
-  type FileSetRecord,
+  type DecodedRecord,
   ProvisionalId,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
@@ -79,17 +79,21 @@ const KEY_SYSTEMS: readonly string[] = [
 type DocumentDecode = Omit<DecodedFileSet.Type, 'pickedFiles'>
 
 /** Every record of a decode, detached. */
-const recordsOf = (decoded: DocumentDecode): readonly FileSetRecord.Type[] =>
+const recordsOf = (decoded: DocumentDecode): readonly DecodedRecord.Type[] =>
   SectionedList.rows(decoded.sectionedList)
 
 /**
  * A document's decode placed as Place places a picked PDF's
- * (`DecodedFileSet.placedRecordsOf`): each record detached, beside its
+ * (`DecodedFileSet.recordsWithProvisionalIdsOf`): each record detached, beside its
  * provisional id, its references as decoded.
  */
-const placedRecordsOf = (decoded: DocumentDecode): readonly DecodedFileSet.PlacedRecord[] =>
+const recordsWithProvisionalIdsOf = (
+  decoded: DocumentDecode
+): readonly DecodedFileSet.RecordWithProvisionalId[] =>
   SectionedList.rows(
-    Effect.runSync(DecodedFileSet.placedRecordsOf(decoded.sectionedList, randomResourceId))
+    Effect.runSync(
+      DecodedFileSet.recordsWithProvisionalIdsOf(decoded.sectionedList, randomResourceId)
+    )
   )
 
 /** One or two reports, each printing its own Lab No. */
@@ -169,8 +173,9 @@ describe('decodeLifeLabsPdfDocument', () => {
           )
         )
 
-        const placedReferences = placedRecordsOf(decoded).map(({ record, provisionalId }) =>
-          ProvisionalId.literalReference(record.resource.resourceType, provisionalId)
+        const placedReferences = recordsWithProvisionalIdsOf(decoded).map(
+          ({ record, provisionalId }) =>
+            ProvisionalId.literalReference(record.resource.resourceType, provisionalId)
         )
         for (const reference of keyedReferences) {
           expect(reference).toMatch(/^[A-Za-z]+\/wf-[0-9a-f]{32}$/)
@@ -207,7 +212,7 @@ describe('decodeLifeLabsPdfDocument', () => {
         ]
 
         const decoded = Effect.runSync(decodeLifeLabsPdfDocument(document, SETTINGS))
-        const placed = placedRecordsOf(decoded).map(({ record }) => record)
+        const placed = recordsWithProvisionalIdsOf(decoded).map(({ record }) => record)
 
         const practitioners = placed.flatMap(({ resource }) =>
           resource.resourceType === 'Practitioner' ? [resource] : []

@@ -15,7 +15,7 @@ import {
 import {
   type DecodedFileSet,
   FileSetNote,
-  type FileSetRecord,
+  type DecodedRecord,
   type PickedFile,
   Section,
   SectionedList,
@@ -49,7 +49,7 @@ const STUDY_LOCAL_KEYS = {
 } as const satisfies Record<StudyResource['resourceType'], string>
 
 /** A study record as a row of its section, under its type's fixed local key. */
-const studyRecordOf = (resource: StudyResource): FileSetRecord.Type => ({
+const studyRecordOf = (resource: StudyResource): DecodedRecord.Type => ({
   localKey: STUDY_LOCAL_KEYS[resource.resourceType],
   resource,
   sourceUrl: Option.none(),

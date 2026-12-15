@@ -4,7 +4,7 @@ import { Option } from 'effect'
 import {
   FileSet,
   ImportPlan,
-  type PlacedResource,
+  type FileSetRecord,
   type PlannedBatch,
   RecordChoice,
   type RecordKey,
@@ -48,7 +48,7 @@ const PICKS: readonly PickedFile.NamedBytes[] = [
 ]
 
 /** Tyra's Patient from `b.pdf`, which states her gender, as the sample plan's second copy of her. */
-const tyraB: PlacedResource.Type = copyOf(
+const tyraB: FileSetRecord.Type = copyOf(
   detached(tyraWire('tyra', { gender: 'female' })),
   'tyra',
   'b.pdf'
@@ -299,7 +299,7 @@ const reviewAt = (state: State): Review =>
   Option.getOrThrowWith(reviewIn(state), () => new Error('No review'))
 
 /** The reviewer's choice for `copy`'s record in `state`'s planned batch. */
-const chosenFor = (state: State, copy: PlacedResource.Type): Option.Option<RecordChoice.Type> =>
+const chosenFor = (state: State, copy: FileSetRecord.Type): Option.Option<RecordChoice.Type> =>
   Option.flatMap(ImportPlan.get(plannedBatchOf(state).plan, keyOf(copy)), ({ chosen }) => chosen)
 
 /** What a state says of where it is, apart from the planned batch. */

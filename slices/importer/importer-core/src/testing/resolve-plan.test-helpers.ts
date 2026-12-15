@@ -2,10 +2,10 @@ import { DateTime } from 'effect'
 
 import * as ImportPlan from '../domain/plan/import-plan.ts'
 import type * as RecordChoice from '../domain/plan/record-choice.ts'
-import type * as PlacedResource from '../domain/records/placed-resource.ts'
+import type * as FileSetRecord from '../domain/records/file-set-record.ts'
 import * as RecordKeyed from '../domain/records/record-keyed.ts'
 import * as RecordsWithCandidates from '../planning/plan-batch/find-on-server/records-with-candidates.ts'
-import { groupPlacedResources } from '../planning/plan-batch/group-placed-resources.ts'
+import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
 import { suggestPlan } from '../planning/plan-batch/suggest-plan.ts'
 import type * as PlanResolution from '../review/resolve/plan-resolution.ts'
 import { resolvePlan } from '../review/resolve/resolve-plan.ts'
@@ -31,11 +31,11 @@ const NOW = DateTime.unsafeMake('2026-11-28T12:00:00Z')
  * (`suggestPlan`).
  */
 const planOf = (
-  copies: readonly PlacedResource.Type[],
+  copies: readonly FileSetRecord.Type[],
   candidatesBy: CandidatesBy = RecordsWithCandidates.nothingFound,
   externalReferenceTargetsBy: ExternalReferenceTargetsBy = noExternalReferenceTargets
 ): ImportPlan.Type => {
-  const { records, recordReferences } = groupPlacedResources(copies)
+  const { records, recordReferences } = groupFileSetRecords(copies)
   return suggestPlan(
     candidatesBy(records),
     externalReferenceTargetsBy(recordReferences.external),
@@ -46,13 +46,13 @@ const planOf = (
 /** `plan` with the record of `copy` given `choice`. */
 const withChoiceFor = (
   plan: ImportPlan.Type,
-  [copy, choice]: readonly [PlacedResource.Type, RecordChoice.Type]
+  [copy, choice]: readonly [FileSetRecord.Type, RecordChoice.Type]
 ): ImportPlan.Type => ImportPlan.choose(plan, [RecordKeyed.keyOf(copy)], choice)
 
 /** {@link planOf} `copies`, the record of each copy of `choices` given its choice ({@link withChoiceFor}). */
 const planWith = (
-  copies: readonly PlacedResource.Type[],
-  choices: readonly (readonly [PlacedResource.Type, RecordChoice.Type])[] = [],
+  copies: readonly FileSetRecord.Type[],
+  choices: readonly (readonly [FileSetRecord.Type, RecordChoice.Type])[] = [],
   candidatesBy: CandidatesBy = RecordsWithCandidates.nothingFound,
   externalReferenceTargetsBy: ExternalReferenceTargetsBy = noExternalReferenceTargets
 ): ImportPlan.Type =>
@@ -64,7 +64,7 @@ const resolutionOf = (plan: ImportPlan.Type): PlanResolution.Type => resolvePlan
 /** The resolved record of `copy`'s record in `resolution`. */
 const resolvedOf = (
   resolution: PlanResolution.Type,
-  copy: PlacedResource.Type
+  copy: FileSetRecord.Type
 ): PlanResolution.ResolvedRecord => {
   const key = RecordKeyed.keyOf(copy)
   const resolved = resolution.find(({ entry }) => RecordKeyed.sameKey(entry, key))

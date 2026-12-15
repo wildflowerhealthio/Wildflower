@@ -1,7 +1,7 @@
 import type { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { DiagnosticReport, Observation, Patient } from '@wildflowerhealthio/fhir-r4/resources'
-import type { FileSetRecord } from '@wildflowerhealthio/importer-fundamentals'
+import type { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, DateTime, Effect, Option, Order, type ParseResult } from 'effect'
 
 import type * as Report from '../models/report.ts'
@@ -34,7 +34,7 @@ interface SynthesisOptions {
  */
 interface ReportResources {
   readonly report: Report.Type
-  readonly records: readonly FileSetRecord.Type[]
+  readonly records: readonly DecodedRecord.Type[]
 }
 
 const decodePatient = DetachedResource.decodeUnknown(Patient.Schema)
@@ -48,7 +48,7 @@ const keyText = ({ system, value }: DetachedResource.Key): string => `${system}|
 const recordOf = (
   key: DetachedResource.Key,
   resource: DetachedResource.Type
-): FileSetRecord.Type => ({
+): DecodedRecord.Type => ({
   localKey: `${resource.resourceType}/${key.value}`,
   resource,
   sourceUrl: Option.none(),
@@ -110,7 +110,7 @@ const toFhirResources = (
     const seenPatients = new Set<string>()
     const groups: ReportResources[] = []
     for (const [report, patientKey] of reportsWithPatientKeys) {
-      const records: FileSetRecord.Type[] = []
+      const records: DecodedRecord.Type[] = []
       if (!seenPatients.has(keyText(patientKey))) {
         seenPatients.add(keyText(patientKey))
         const latest = latestReportNaming[keyText(patientKey)] ?? report

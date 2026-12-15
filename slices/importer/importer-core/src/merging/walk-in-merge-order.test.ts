@@ -6,7 +6,7 @@ import {
   RecordChoice,
   RecordReviewed,
   Suggestion,
-  type PlacedResource,
+  type FileSetRecord,
 } from '../domain/index.ts'
 import {
   copyOf,
@@ -30,7 +30,7 @@ const tyraWith = (
   value: string,
   gender: string,
   choice: Option.Option<RecordChoice.Type>,
-  overrides: Partial<PlacedResource.Type> = {}
+  overrides: Partial<FileSetRecord.Type> = {}
 ): PlanEntry.Type =>
   entryOf(
     [copyOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)],

@@ -1,5 +1,5 @@
 /**
- * Group: an import's placed resources made into its incoming records, and
+ * Group: an import's file-set records made into its incoming records, and
  * the references between those records found.
  *
  * @packageDocumentation
@@ -8,7 +8,7 @@ import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 
 import {
   IncomingRecord,
-  type PlacedResource,
+  type FileSetRecord,
   RecordKeyed,
   type RecordReferences,
 } from '../../domain/index.ts'
@@ -21,22 +21,22 @@ interface Grouped {
 }
 
 /**
- * The records `placedResources` are, and what those records say of each
+ * The records `fileSetRecords` are, and what those records say of each
  * other by their logical references ({@link locateReferences}).
  *
- * @param placedResources - Every placed resource of the import, in plan order
- * @returns Each record where its first placed resource is
+ * @param fileSetRecords - Every file-set record of the import, in plan order
+ * @returns Each record where its first file-set record is
  *
  * @remarks
- * Placed resources under one record key are one record
+ * File-set records under one record key are one record
  * (`RecordKeyed.keyOf`). This is the only place a record is made,
- * and the only one that sees which placed resources a record was made of.
+ * and the only one that sees which file-set records a record was made of.
  */
-const groupPlacedResources = (placedResources: readonly PlacedResource.Type[]): Grouped => {
-  const groupedRecords = groupInOrder(placedResources, RecordKeyed.keyOf).map(
+const groupFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): Grouped => {
+  const groupedRecords = groupInOrder(fileSetRecords, RecordKeyed.keyOf).map(
     ({ key, items }): GroupedRecord => ({
-      record: IncomingRecord.fromPlacedResources(key, items),
-      placedResources: items,
+      record: IncomingRecord.fromFileSetRecords(key, items),
+      fileSetRecords: items,
     })
   )
   return {
@@ -45,4 +45,4 @@ const groupPlacedResources = (placedResources: readonly PlacedResource.Type[]): 
   }
 }
 
-export { groupPlacedResources }
+export { groupFileSetRecords }
