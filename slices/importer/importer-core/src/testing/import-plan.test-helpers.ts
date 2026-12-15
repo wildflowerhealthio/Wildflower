@@ -6,11 +6,10 @@ import {
   type LogicalReference,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { type PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Either, HashSet, Option, Schema } from 'effect'
 import fc from 'fast-check'
 
-import * as FileSet from '../domain/batch/file-set.ts'
 import * as DifferencesMemo from '../domain/differences/differences-memo.ts'
 import {
   ExternalReferenceExactMatches,
@@ -53,8 +52,8 @@ const pickedFile = (fileName: string): PickedFile.Type => ({
 })
 
 /** The id of the HAR file set of the one file `fileName`, which {@link copyOf}'s copies name. */
-const fileSetIdOf = (fileName: string): FileSet.Id<'har'> =>
-  FileSet.idOf('har', [pickedFile(fileName)])
+const fileSetIdOf = (fileName: string): FileSetId.Type<'har'> =>
+  FileSetId.make('har', [pickedFile(fileName)])
 
 /** The copy of `resource` the file `fileName` brings under `importerAssignedKey`. */
 const copyOf = (
