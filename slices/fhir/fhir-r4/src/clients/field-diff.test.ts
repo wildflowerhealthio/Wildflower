@@ -2,14 +2,12 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ABSENT, diffJson, formatPath, formatSlot, present, setAtPath } from './field-diff.ts'
+import { ABSENT, diffJson, formatPath, formatSlot, present } from './field-diff.ts'
 
 /**
- * The pure leaf-level diff engine behind a `changed` server comparison:
- * `diffJson` enumerates the differing leaves (server → incoming), `formatPath`
- * renders a leaf path, `formatSlot` renders one side, and `setAtPath`
- * immutably resets one leaf — the machinery the "keep server value" control
- * is built on.
+ * The pure leaf-level diff engine: `diffJson` enumerates the differing
+ * leaves (server → incoming), `formatPath` renders a leaf path, and
+ * `formatSlot` renders one side.
  */
 describe('diffJson', () => {
   it('should find no differences between a value and itself', () => {
@@ -93,59 +91,3 @@ describe('formatSlot', () => {
     expect(formatSlot(ABSENT)).toBe('(absent)')
   })
 })
-
-describe('setAtPath', () => {
-  it('should set an object key without mutating the input', () => {
-    fc.assert(
-      fc.property(scalarRecord(), fc.string(), fc.jsonValue(), (object, key, value) => {
-        // Arrange
-        const before = JSON.stringify(object)
-
-        // Act
-        const result = setAtPath(object, [key], present(value))
-
-        // Assert: the input is untouched, the result carries the new value.
-        expect(JSON.stringify(object)).toBe(before)
-        expect(result).toEqual({ ...object, [key]: value })
-      }),
-      { numRuns: numRunsFor({ base: 100 }) }
-    )
-  })
-
-  it('should remove an object key for an absent slot', () => {
-    fc.assert(
-      fc.property(scalarRecord(), fc.string(), fc.jsonValue(), (object, key, value) => {
-        // Arrange: the expected result is the record without that key.
-        const expected = { ...object }
-        delete expected[key]
-
-        // Act
-        const result = setAtPath({ ...object, [key]: value }, [key], ABSENT)
-
-        // Assert
-        expect(result).toEqual(expected)
-      }),
-      { numRuns: numRunsFor({ base: 100 }) }
-    )
-  })
-
-  it('should reset each differing leaf so it no longer diffs against the server', () => {
-    fc.assert(
-      fc.property(scalarRecord(), scalarRecord(), (server, incoming) => {
-        // Act + Assert: resetting one leaf (independently) closes that one gap.
-        for (const field of diffJson(server, incoming)) {
-          const patched = setAtPath(incoming, field.path, field.server)
-          const remaining = diffJson(server, patched).map((diff) => formatPath(diff.path))
-          expect(remaining).not.toContain(formatPath(field.path))
-        }
-      }),
-      { numRuns: numRunsFor({ base: 100 }) }
-    )
-  })
-})
-
-// Helpers
-
-/** A flat record of scalar values — no nested containers to reshuffle on a splice. */
-const scalarRecord = (): fc.Arbitrary<Record<string, unknown>> =>
-  fc.dictionary(fc.string(), fc.oneof(fc.string(), fc.integer(), fc.boolean(), fc.constant(null)))
