@@ -45,14 +45,14 @@ const differencesFor = (
     MergeSequencesByExistingRecord.applyTo(facts.mergeSequencesSoFar, existing)
   )
 
-/** Merge into `existing`, the server record that is the record, taking only the fields that fill a gap. */
-const suggestIdentifierMatch = (
+/** Merge into `existing`, the record's one identity match, taking only the fields that fill a gap. */
+const suggestIdentityMatch = (
   facts: SuggestionFacts,
   existing: FhirResourceWithId
 ): Suggestion.Type =>
   Suggestion.make(
     Option.some(RecordChoice.mergeFillingGaps(existing, differencesFor(facts, existing))),
-    Suggestion.OneIdentifierMatch()
+    Suggestion.OneIdentityMatch()
   )
 
 /** Needs a decision: the one fuzzy match pre-selected, taking only gap-filling fields; several leave it undecided. */
@@ -72,13 +72,13 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
   Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), reason)
 
 /**
- * The suggestion for one record, from its server copies
- * (`RecordWithCandidates.candidateServerResources`):
+ * The suggestion for one record, from its identity matches
+ * (`RecordWithCandidates.identityMatchesOf`):
  *
- * 1. Several server copies: Needs a decision, undecided, whether or not
+ * 1. Several identity matches: Needs a decision, undecided, whether or not
  *    anything references it. That is several server records found by
  *    identifier, or one found by identifier and another under the id Place derived for it.
- * 2. One server copy: merge into it, taking the fields that fill a gap (none
+ * 2. One identity match: merge into it, taking the fields that fill a gap (none
  *    when no difference fills one).
  * 3. No fuzzy match that may not need more review: save as new (no match).
  *    Only `possible` matches count as none.
@@ -88,12 +88,12 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  *    referenced).
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
-  const serverCopies = RecordWithCandidates.candidateServerResources(facts.recordWithCandidates)
-  if (serverCopies.length > 1) {
-    return Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches())
+  const identityMatches = RecordWithCandidates.identityMatchesOf(facts.recordWithCandidates)
+  if (identityMatches.length > 1) {
+    return Suggestion.make(Option.none(), Suggestion.SeveralIdentityMatches())
   }
-  const serverCopy = onlyElement(serverCopies)
-  if (Option.isSome(serverCopy)) return suggestIdentifierMatch(facts, serverCopy.value)
+  const identityMatch = onlyElement(identityMatches)
+  if (Option.isSome(identityMatch)) return suggestIdentityMatch(facts, identityMatch.value)
   const probableFuzzyMatches = RecordWithCandidates.probableFuzzyMatchesOf(
     facts.recordWithCandidates
   )

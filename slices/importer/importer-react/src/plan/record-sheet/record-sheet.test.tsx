@@ -263,7 +263,7 @@ const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): R
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.OneIdentifierMatch()
+      Suggestion.OneIdentityMatch()
     )
   )
   return reviewedPlanOf(
@@ -354,7 +354,7 @@ describe('RecordSheet', () => {
           Option.some(
             RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
           ),
-          Suggestion.OneIdentifierMatch()
+          Suggestion.OneIdentityMatch()
         )
       ),
       'Tyra'
@@ -615,7 +615,7 @@ describe('RecordSheet', () => {
         storedWeight,
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedWeight)),
-          Suggestion.OneIdentifierMatch()
+          Suggestion.OneIdentityMatch()
         )
       ),
       'Weight'
@@ -682,7 +682,7 @@ const reviewOfTyraFillingGaps = (): Review =>
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.OneIdentifierMatch()
+      Suggestion.OneIdentityMatch()
     )
   )
 
@@ -1008,7 +1008,7 @@ describe('RecordSheet edit', () => {
             Difference.FillsGap({ field: 'gender' }),
           ])
         ),
-        Suggestion.OneIdentifierMatch()
+        Suggestion.OneIdentityMatch()
       )
     )
 
@@ -1183,7 +1183,7 @@ describe('RecordSheet edit', () => {
         storedAsRead,
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedAsRead)),
-          Suggestion.OneIdentifierMatch()
+          Suggestion.OneIdentityMatch()
         )
       ),
       'Tyra'

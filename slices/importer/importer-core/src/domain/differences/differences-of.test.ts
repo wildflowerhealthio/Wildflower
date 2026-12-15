@@ -266,7 +266,7 @@ describe('differencesOf', () => {
     })
   })
 
-  it('should find a literal reference to a record’s provisional id the same as a server literal to its server copy', () => {
+  it('should find a literal reference to a record’s provisional id the same as a server literal to its identity match', () => {
     // Arrange
     const tyra = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
       provisionalId: { _tag: 'Derived', id: 'p-derived' },
@@ -302,12 +302,12 @@ describe('differencesOf', () => {
   })
 
   it('should give the same two resources other differences under other equivalent literal references', () => {
-    // Arrange — an Observation naming Tyra by her provisional literal, and its server copy by her server literal
+    // Arrange — an Observation naming Tyra by her provisional literal, and its identity match by her server literal
     const tyra = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
       provisionalId: { _tag: 'Derived', id: 'p-derived' },
     })
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
-    const namingTyraAsHerServerCopy = EquivalentLiteralReferences.make(
+    const namingTyraAsHerIdentityMatch = EquivalentLiteralReferences.make(
       groupFileSetRecords([tyra]).records.map((record) =>
         RecordWithCandidates.make(countingMinter(), {
           record,
@@ -330,8 +330,9 @@ describe('differencesOf', () => {
     })
 
     // Act
-    const differences = [namingTyraAsHerServerCopy, NO_RECORDS].map((equivalentLiteralReferences) =>
-      summaryOf(differencesOf(incoming, existing, equivalentLiteralReferences))
+    const differences = [namingTyraAsHerIdentityMatch, NO_RECORDS].map(
+      (equivalentLiteralReferences) =>
+        summaryOf(differencesOf(incoming, existing, equivalentLiteralReferences))
     )
 
     // Assert

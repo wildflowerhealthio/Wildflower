@@ -12,30 +12,29 @@ import type * as RecordChoice from './record-choice.ts'
  * `suggestRecord`, in the order the rules are tried.
  *
  * @remarks
- * - `SeveralIdentifierMatches`: several server records are the record:
+ * - `SeveralIdentityMatches`: several server records are identity matches of the record:
  *   several carry its identifiers, or one does and another sits under the id
  *   Place derived for it.
- * - `OneIdentifierMatch`: one server record is the record, and the record
+ * - `OneIdentityMatch`: one server record is an identity match of the record, and the record
  *   merges into it.
- * - `NoMatch`: nothing stored is the record, or only `possible` matches by
- *   name are.
+ * - `NoMatch`: the record has no identity match, and no fuzzy match but
+ *   `possible` ones.
  * - `NameMatchReferenced`: server records match it by name, and other
  *   incoming records reference it.
  * - `NameMatchNotReferenced`: server records match it by name, and no other
  *   incoming record references it.
  *
- * A server record is the record when it is one of its server copies
- * (`RecordWithCandidates.candidateServerResources`): found by identifier or, for both
- * identifier reasons, sitting under the id Place derived for the
- * record, which counts as an identifier match as well until #1467. Whether
+ * An identity match (`RecordWithCandidates.identityMatchesOf`) is a server
+ * record found by identifier, or sitting under the id Place derived for the
+ * record. A fuzzy match is never one. Whether
  * the import's fields differ from the server record's is no part of the
  * reason: it is read from `differencesOf`.
  */
 type Reason = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  SeveralIdentifierMatches: Record<never, never>
+  SeveralIdentityMatches: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  OneIdentifierMatch: Record<never, never>
+  OneIdentityMatch: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoMatch: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -45,8 +44,8 @@ type Reason = Data.TaggedEnum<{
 }>
 
 const {
-  SeveralIdentifierMatches,
-  OneIdentifierMatch,
+  SeveralIdentityMatches,
+  OneIdentityMatch,
   NoMatch,
   NameMatchReferenced,
   NameMatchNotReferenced,
@@ -69,7 +68,7 @@ const make = (choice: Option.Option<RecordChoice.Type>, reason: Reason): Type =>
  * lists it under Needs a decision.
  */
 const isAskedOfReviewer = (reason: Reason): boolean =>
-  reason._tag === 'NameMatchReferenced' || reason._tag === 'SeveralIdentifierMatches'
+  reason._tag === 'NameMatchReferenced' || reason._tag === 'SeveralIdentityMatches'
 
 export {
   isAskedOfReviewer,
@@ -77,7 +76,7 @@ export {
   NameMatchNotReferenced,
   NameMatchReferenced,
   NoMatch,
-  OneIdentifierMatch,
-  SeveralIdentifierMatches,
+  OneIdentityMatch,
+  SeveralIdentityMatches,
 }
 export type { Reason, Type }

@@ -87,7 +87,7 @@ describe('suggestRecord', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'OneIdentifierMatch',
+      reason: 'OneIdentityMatch',
       needsDecision: false,
       choice: Option.some({ use: 'Patient/p-1', fieldsTaken: [] }),
     })
@@ -102,7 +102,7 @@ describe('suggestRecord', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'OneIdentifierMatch',
+      reason: 'OneIdentityMatch',
       needsDecision: false,
       choice: Option.some({ use: 'Patient/p-1', fieldsTaken: ['gender'] }),
     })
@@ -118,7 +118,7 @@ describe('suggestRecord', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'OneIdentifierMatch',
+      reason: 'OneIdentityMatch',
       needsDecision: false,
       choice: Option.some({ use: 'Patient/p-1', fieldsTaken: ['gender'] }),
     })
@@ -239,7 +239,7 @@ describe('suggestRecord', () => {
 
       // Assert
       expect(summaryOf(suggestion)).toEqual({
-        reason: 'SeveralIdentifierMatches',
+        reason: 'SeveralIdentityMatches',
         needsDecision: true,
         choice: Option.none(),
       })
@@ -259,7 +259,7 @@ describe('suggestRecord', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'SeveralIdentifierMatches',
+      reason: 'SeveralIdentityMatches',
       needsDecision: true,
       choice: Option.none(),
     })
@@ -275,7 +275,7 @@ describe('suggestRecord', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'OneIdentifierMatch',
+      reason: 'OneIdentityMatch',
       needsDecision: false,
       choice: Option.some({ use: 'Patient/p-1', fieldsTaken: ['gender'] }),
     })
@@ -300,7 +300,7 @@ describe('suggestRecord', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'OneIdentifierMatch',
+      reason: 'OneIdentityMatch',
       needsDecision: false,
       choice: Option.some({ use: 'Patient/p-1', fieldsTaken: [] }),
     })
@@ -310,7 +310,7 @@ describe('suggestRecord', () => {
 describe('suggestRecord, one reason per rule', () => {
   const probableFuzzyMatch = fuzzyMatches([storedTyra, 'probable'])
 
-  it('should give rule 1, several server copies, the reason SeveralIdentifierMatches', () => {
+  it('should give rule 1, several identity matches, the reason SeveralIdentityMatches', () => {
     // Arrange
     const facts = factsFor(tyra, exactMatches(storedTyra), {
       serverRecordUnderDerivedId: Option.some(stored({ ...tyraWire('tyra'), id: 'p-derived' })),
@@ -320,14 +320,14 @@ describe('suggestRecord, one reason per rule', () => {
     const { reason } = suggestRecord(facts)
 
     // Assert
-    expect(reason).toEqual(Suggestion.SeveralIdentifierMatches())
+    expect(reason).toEqual(Suggestion.SeveralIdentityMatches())
   })
 
   it.each([
     ['nothing differs', detached(tyraWire('tyra'))],
     ['fields differ', detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' }))],
   ])(
-    'should give rule 2, one server copy, the reason OneIdentifierMatch when %s',
+    'should give rule 2, one identity match, the reason OneIdentityMatch when %s',
     (_, resource) => {
       // Arrange
       const facts = factsFor(resource, exactMatches(storedTyra))
@@ -336,7 +336,7 @@ describe('suggestRecord, one reason per rule', () => {
       const { reason } = suggestRecord(facts)
 
       // Assert
-      expect(reason).toEqual(Suggestion.OneIdentifierMatch())
+      expect(reason).toEqual(Suggestion.OneIdentityMatch())
     }
   )
 

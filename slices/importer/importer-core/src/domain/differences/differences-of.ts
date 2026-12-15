@@ -60,7 +60,7 @@ const unifiedSpellingOf = (equivalents: HashSet.HashSet<string>): Option.Option<
  * `heldReference` with its spelling unified, so two references naming one
  * record are equal:
  * - one naming its target by a type and a qualified identifier, without its
- *   literal and its `display`, so a stored copy's and an import record's
+ *   literal and its `display`, so a server record's and an incoming record's
  *   agree;
  * - one that is only a `display`, as it is;
  * - one naming its target by a literal alone, under the one spelling of the

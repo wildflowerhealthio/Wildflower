@@ -7,8 +7,8 @@ import * as ReasonTag from './reason-tag.ts'
 
 /** Every reason a suggestion can give. */
 const REASONS: readonly Suggestion.Reason[] = [
-  Suggestion.SeveralIdentifierMatches(),
-  Suggestion.OneIdentifierMatch(),
+  Suggestion.SeveralIdentityMatches(),
+  Suggestion.OneIdentityMatch(),
   Suggestion.NoMatch(),
   Suggestion.NameMatchReferenced(),
   Suggestion.NameMatchNotReferenced(),
@@ -23,8 +23,8 @@ describe('ReasonTag.isDecided', () => {
         Suggestion.isAskedOfReviewer(reason),
       ])
     ).toEqual([
-      ['SeveralIdentifierMatches', false, true],
-      ['OneIdentifierMatch', true, false],
+      ['SeveralIdentityMatches', false, true],
+      ['OneIdentityMatch', true, false],
       ['NoMatch', true, false],
       ['NameMatchReferenced', false, true],
       ['NameMatchNotReferenced', true, false],
@@ -37,10 +37,10 @@ describe('ReasonTag.reasonTagOf', () => {
     const gap = Difference.FillsGap({ field: 'gender' })
     const overwrite = Difference.Overwrites({ field: 'telecom' })
     expect([
-      ReasonTag.reasonTagOf(Suggestion.OneIdentifierMatch(), [], 'LinkToExisting'),
-      ReasonTag.reasonTagOf(Suggestion.OneIdentifierMatch(), [], 'Update'),
-      ReasonTag.reasonTagOf(Suggestion.OneIdentifierMatch(), [gap], 'Update'),
-      ReasonTag.reasonTagOf(Suggestion.OneIdentifierMatch(), [gap, overwrite], 'LinkToExisting'),
+      ReasonTag.reasonTagOf(Suggestion.OneIdentityMatch(), [], 'LinkToExisting'),
+      ReasonTag.reasonTagOf(Suggestion.OneIdentityMatch(), [], 'Update'),
+      ReasonTag.reasonTagOf(Suggestion.OneIdentityMatch(), [gap], 'Update'),
+      ReasonTag.reasonTagOf(Suggestion.OneIdentityMatch(), [gap, overwrite], 'LinkToExisting'),
       ReasonTag.reasonTagOf(Suggestion.NoMatch(), [gap], 'Create'),
       ReasonTag.reasonTagOf(Suggestion.NameMatchNotReferenced(), [], 'Create'),
     ]).toEqual([

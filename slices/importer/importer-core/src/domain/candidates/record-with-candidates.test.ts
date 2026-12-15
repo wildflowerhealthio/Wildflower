@@ -18,7 +18,7 @@ import * as RecordWithCandidates from './record-with-candidates.ts'
 
 /**
  * Covers a record with candidates and external reference exact matches: nothing found
- * for either, a record's id if saved as new, a record's server copies, the
+ * for either, a record's id if saved as new, a record's identity matches, the
  * resources found exactly by identifier, and the fuzzy matches a suggestion counts.
  */
 
@@ -111,7 +111,7 @@ const tyraFound = (searchResult: ResourceMatch.SearchResult): RecordWithCandidat
     serverRecordUnderDerivedId: Option.none(),
   })
 
-describe('RecordWithCandidates.candidateServerResources', () => {
+describe('RecordWithCandidates.identityMatchesOf', () => {
   it('should give the server records found exactly and the one under the derived id, each once, and no fuzzy match', () => {
     // Arrange
     const otherTyra = { ...storedTyra, id: 'p-2' }
@@ -130,13 +130,11 @@ describe('RecordWithCandidates.candidateServerResources', () => {
     // Act / Assert
     expect({
       sameRecordTwice:
-        RecordWithCandidates.candidateServerResources(sameRecordTwice).map(literalReferenceOf),
+        RecordWithCandidates.identityMatchesOf(sameRecordTwice).map(literalReferenceOf),
       anotherUnderDerivedId:
-        RecordWithCandidates.candidateServerResources(anotherUnderDerivedId).map(
-          literalReferenceOf
-        ),
+        RecordWithCandidates.identityMatchesOf(anotherUnderDerivedId).map(literalReferenceOf),
       fuzzyMatchOnly:
-        RecordWithCandidates.candidateServerResources(fuzzyMatchOnly).map(literalReferenceOf),
+        RecordWithCandidates.identityMatchesOf(fuzzyMatchOnly).map(literalReferenceOf),
     }).toEqual({
       sameRecordTwice: ['Patient/p-1'],
       anotherUnderDerivedId: ['Patient/p-1', 'Patient/p-2'],

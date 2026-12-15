@@ -180,7 +180,7 @@ describe('planImport', () => {
     }).toEqual({
       labels: ['LinkToExisting', 'Update'],
       records: Array.from({ length: 2 }, () => ({
-        reason: 'OneIdentifierMatch',
+        reason: 'OneIdentityMatch',
         differences: Option.some([]),
       })),
     })
@@ -325,7 +325,7 @@ describe('planImport', () => {
     }).toEqual({
       written: 4,
       records: Array.from({ length: 4 }, () => ({
-        reason: 'OneIdentifierMatch',
+        reason: 'OneIdentityMatch',
         differences: Option.some([]),
       })),
     })

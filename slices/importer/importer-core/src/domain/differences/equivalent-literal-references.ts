@@ -22,8 +22,8 @@ import * as IncomingRecord from '../records/incoming-record.ts'
  * (`IncomingRecord.Type`'s `provisionalLiterals`, how a format's hooks name
  * it in each file set that brought it; a record keyed by its source URL has
  * one per file set)
- * and by the literal of each of its server copies
- * (`RecordWithCandidates.candidateServerResources`). Records under one
+ * and by the literal of each of its identity matches
+ * (`RecordWithCandidates.identityMatchesOf`). Records under one
  * provisional literal (`IncomingRecord.provisionalLiteralOf`) share a set. A
  * literal two sets would claim is in neither, so no two sets overlap.
  */
@@ -32,12 +32,12 @@ type Type = HashMap.HashMap<string, HashSet.HashSet<string>>
 /** One literal reference that names a record, beside the provisional literal of that record. */
 type Claim = readonly [literal: string, provisionalLiteral: string]
 
-/** Every claim `recordWithCandidates` makes: each of its provisional literals and each of its server copies' literals names its record. */
+/** Every claim `recordWithCandidates` makes: each of its provisional literals and each of its identity matches' literals names its record. */
 const claimsOf = (recordWithCandidates: RecordWithCandidates.Type): readonly Claim[] => {
   const provisionalLiteral = IncomingRecord.provisionalLiteralOf(recordWithCandidates.record)
   return [
     ...recordWithCandidates.record.provisionalLiterals,
-    ...RecordWithCandidates.candidateServerResources(recordWithCandidates).map(literalReferenceOf),
+    ...RecordWithCandidates.identityMatchesOf(recordWithCandidates).map(literalReferenceOf),
   ].map((literal) => [literal, provisionalLiteral])
 }
 
@@ -68,7 +68,7 @@ const setsOf = (claims: readonly Claim[]): readonly HashSet.HashSet<string>[] =>
     )
   )
 
-/** The equivalent literal references of `recordsWithCandidates`, each record named by its file-set records and its server copies. */
+/** The equivalent literal references of `recordsWithCandidates`, each record named by its file-set records and its identity matches. */
 const make = (recordsWithCandidates: readonly RecordWithCandidates.Type[]): Type =>
   HashMap.fromIterable(
     setsOf(uncontested(recordsWithCandidates.flatMap(claimsOf))).flatMap((equivalents) =>

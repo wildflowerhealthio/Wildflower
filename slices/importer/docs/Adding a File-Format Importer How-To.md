@@ -323,7 +323,7 @@ const linkToPatientAndStudy = (
 ```
 
 **Do not change the `id`.** It is a hash of the file's bytes and name, which is
-what makes importing the same file again update the one server copy instead of
+what makes importing the same file again update the one server record instead of
 adding a second; the plan and every record's `meta.source` use whatever
 id you return. The default is the source file as built — no `subject`, no `related` —
 which keeps an engineering artifact out of `Patient/$everything`; DICOM opts in

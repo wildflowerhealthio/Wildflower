@@ -116,11 +116,12 @@ const resourcesFoundExactlyByIdentifier = (
   ResourceMatch.resourcesFoundExactlyByIdentifierOf(recordWithCandidates.searchResult)
 
 /**
- * The server records that are the record, its server copies: the resources
+ * The record's identity matches, the server records taken to be about the same
+ * entity as it: the resources
  * found exactly by identifier and the one under its derived id, each once by
  * literal reference.
  */
-const candidateServerResources = (recordWithCandidates: Type): readonly FhirResourceWithId[] =>
+const identityMatchesOf = (recordWithCandidates: Type): readonly FhirResourceWithId[] =>
   dedupeInOrderBy(
     [
       ...resourcesFoundExactlyByIdentifier(recordWithCandidates),
@@ -143,7 +144,7 @@ export {
   resourcesFoundExactlyByIdentifier,
   make,
   probableFuzzyMatchesOf,
-  candidateServerResources,
+  identityMatchesOf,
   nothingFound,
 }
 export type { Parts, Type }

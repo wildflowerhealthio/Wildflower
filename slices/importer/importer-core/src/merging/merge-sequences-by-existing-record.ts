@@ -57,7 +57,7 @@ const withContribution = (
  *
  * @remarks
  * The merge sequence is found by `existing`'s stored literal. When its
- * contributions name the record through another copy of its resource, the
+ * contributions name the record through another instance of its resource, the
  * result is built from the first contribution's `existing`, not from this
  * one.
  */
