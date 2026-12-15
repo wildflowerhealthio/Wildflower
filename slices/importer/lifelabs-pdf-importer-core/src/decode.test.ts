@@ -122,7 +122,7 @@ describe('decodeLifeLabsPdfDocument', () => {
     )
   })
 
-  it('property: each local key is {resourceType}/{key value}', () => {
+  it('property: each file-set-scoped key is {resourceType}/{key value}', () => {
     fc.assert(
       fc.property(reportsArbitrary, (reports) => {
         const document = layoutDocument(reports)
@@ -130,7 +130,7 @@ describe('decodeLifeLabsPdfDocument', () => {
         const decoded = Effect.runSync(decodeLifeLabsPdfDocument(document, SETTINGS))
 
         const records = recordsOf(decoded)
-        expect(records.map(({ localKey }) => Option.some(localKey))).toEqual(
+        expect(records.map(({ fileSetScopedKey }) => Option.some(fileSetScopedKey))).toEqual(
           records.map(({ resource }) =>
             Option.map(
               DetachedResource.keyOf(resource),

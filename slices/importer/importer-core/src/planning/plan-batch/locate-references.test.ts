@@ -36,18 +36,14 @@ const drBrown = fileSetRecordOf(detached(drBrownWire), 'rx-1#placeholder', 'a.ha
 const HCN = 'https://health-card.example/hcn'
 const hcn = { system: HCN, value: '3648223849' }
 
-/** Tyra's Patient as `fileName` holds her under `importerAssignedKey`, carrying `identifier`. */
+/** Tyra's Patient as `fileName` holds her under `batchScopedKey`, carrying `identifier`. */
 const tyraCarrying = (
   identifier: readonly object[],
-  importerAssignedKey: string,
+  batchScopedKey: string,
   fileName: string,
   fields: object = {}
 ): FileSetRecord.Type =>
-  fileSetRecordOf(
-    detached(tyraWire('tyra', { identifier, ...fields })),
-    importerAssignedKey,
-    fileName
-  )
+  fileSetRecordOf(detached(tyraWire('tyra', { identifier, ...fields })), batchScopedKey, fileName)
 
 /** The lab file's Observation, its `subject` Tyra by her health card number alone. */
 const labObservation = fileSetRecordOf(
@@ -65,7 +61,7 @@ const labObservation = fileSetRecordOf(
 /** The EHR file's Tyra: keyed in the source's system, carrying her health card number too. */
 const ehrTyra = tyraCarrying([{ system: SOURCE, value: 'tyra' }, hcn], 'tyra', 'ehr.har')
 
-/** What `fileSetRecords` reference: the importer-assigned keys of the referenced records' first file-set records, and how many references are external. */
+/** What `fileSetRecords` reference: the batch-scoped keys of the referenced records' first file-set records, and how many references are external. */
 const referencesOf = (
   fileSetRecords: readonly FileSetRecord.Type[]
 ): { readonly referenced: readonly string[]; readonly external: number } => {
@@ -73,7 +69,7 @@ const referencesOf = (
   return {
     referenced: records
       .filter(({ key }) => RecordReferences.isReferenced(references, key))
-      .map(({ importerAssignedKeys: [first] }) => first),
+      .map(({ batchScopedKeys: [first] }) => first),
     external: references.external.length,
   }
 }

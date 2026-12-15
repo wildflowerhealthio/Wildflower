@@ -46,7 +46,7 @@ const decode = DecodeFunction.make({
             Section.make(
               pickedFiles[0].fileName,
               pickedFiles.map((file) => ({
-                localKey: file.fileName,
+                fileSetScopedKey: file.fileName,
                 resource: fakeResource(`${file.bytes[0]}`),
                 sourceUrl: Option.none(),
               }))
@@ -57,7 +57,7 @@ const decode = DecodeFunction.make({
 })
 
 describe('DecodeFunction.make', () => {
-  it('returns each set apart, its picked files in the order they were picked and its records under their local keys', async () => {
+  it('returns each set apart, its picked files in the order they were picked and its records under their file-set-scoped keys', async () => {
     const files = [
       pickedFile(0, 'a-1.bin', [1]),
       pickedFile(1, 'b-1.bin', [2]),
@@ -75,7 +75,7 @@ describe('DecodeFunction.make', () => {
             Section.make(
               'a-1.bin',
               [a1, a2].map((file) => ({
-                localKey: file.fileName,
+                fileSetScopedKey: file.fileName,
                 resource: fakeResource(`${file.bytes[0]}`),
                 sourceUrl: Option.none(),
               }))
@@ -87,7 +87,11 @@ describe('DecodeFunction.make', () => {
           pickedFiles: [b1].map(DecodedFileSet.unidentified),
           sectionedList: SectionedList.make([
             Section.make('b-1.bin', [
-              { localKey: 'b-1.bin', resource: fakeResource('2'), sourceUrl: Option.none() },
+              {
+                fileSetScopedKey: 'b-1.bin',
+                resource: fakeResource('2'),
+                sourceUrl: Option.none(),
+              },
             ]),
           ]),
           notes: [FileSetNote.routine('1 files')],

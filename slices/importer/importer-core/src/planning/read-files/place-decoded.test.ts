@@ -77,7 +77,7 @@ const decodeBytes = (
           Section.make(
             file.fileName,
             [...file.bytes].map((byte, index) => ({
-              localKey: `${file.fileName}:${index}`,
+              fileSetScopedKey: `${file.fileName}:${index}`,
               resource: fakeResource(`${byte}`),
               sourceUrl: Option.none(),
             }))
@@ -256,7 +256,7 @@ describe('the source files Place mints', () => {
     const result = await Effect.runPromise(decode([file], null))
     const labeled = result.fileSetRecords[0]
 
-    expect(labeled?.importerAssignedKey).toBe(`${FormatDecode.keyPrefix(file)}source-file/scan.bin`)
+    expect(labeled?.batchScopedKey).toBe(`${FormatDecode.keyPrefix(file)}source-file/scan.bin`)
     expect(labeled?.designation).toBe('scan.bin')
   })
 
@@ -366,7 +366,7 @@ describe("decode and import (across a format's files)", () => {
         async (file) => {
           const result = await Effect.runPromise(decode([file], null))
           const [sourceFile, ...extracted] = result.fileSetRecords
-          expect(sourceFile?.importerAssignedKey).toBe(
+          expect(sourceFile?.batchScopedKey).toBe(
             `${FormatDecode.keyPrefix(file)}source-file/${file.fileName}`
           )
           expect(sourceFile?.resource.resourceType).toBe('DocumentReference')
@@ -437,7 +437,7 @@ describe("decode and import (across a format's files)", () => {
     expect(unidentified.masterIdentifier).toBeNull()
   })
 
-  it("property: every importer-assigned key across a format's files is distinct", async () => {
+  it("property: every batch-scoped key across a format's files is distinct", async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.array(
@@ -446,7 +446,7 @@ describe("decode and import (across a format's files)", () => {
         ),
         async (picked) => {
           const result = await Effect.runPromise(decode(asBatch(picked), null))
-          const keys = result.fileSetRecords.map(({ importerAssignedKey }) => importerAssignedKey)
+          const keys = result.fileSetRecords.map(({ batchScopedKey }) => batchScopedKey)
           expect(new Set(keys).size).toBe(keys.length)
         }
       ),
@@ -466,7 +466,7 @@ describe("decode and import (across a format's files)", () => {
         null
       )
     )
-    const keys = result.fileSetRecords.map(({ importerAssignedKey }) => importerAssignedKey)
+    const keys = result.fileSetRecords.map(({ batchScopedKey }) => batchScopedKey)
     expect(keys.length).toBe(4)
     expect(new Set(keys).size).toBe(4)
   })
@@ -526,7 +526,7 @@ const decodeGroup = (
           Section.make(
             groupOf(pickedFiles[0].fileName) ?? pickedFiles[0].fileName,
             pickedFiles.map((file) => ({
-              localKey: `file/${file.id}`,
+              fileSetScopedKey: `file/${file.id}`,
               resource: fakeResource(`${file.bytes[0] ?? 0}`),
               sourceUrl: Option.none(),
             }))
@@ -556,7 +556,7 @@ const stampsOf = (result: Pick<Placed, 'fileSetRecords'>): ReadonlySet<string> =
 const keyNamespacesOf = (result: Pick<Placed, 'fileSetRecords'>): ReadonlySet<string> =>
   new Set(
     nonSourceFileRecordsOf(result).map(
-      ({ importerAssignedKey }) => importerAssignedKey.split('/')[0] ?? importerAssignedKey
+      ({ batchScopedKey }) => batchScopedKey.split('/')[0] ?? batchScopedKey
     )
   )
 
@@ -592,14 +592,13 @@ describe('a grouped decode', () => {
     if (first === undefined || second === undefined) throw expect.fail('two files expected')
     const result = await Effect.runPromise(groupedDecode(files, null))
     const prefix = FormatDecode.keyPrefix(first)
-    expect(
-      nonSourceFileRecordsOf(result).map(({ importerAssignedKey }) => importerAssignedKey)
-    ).toEqual([`${prefix}file/${first.id}`, `${prefix}file/${second.id}`])
+    expect(nonSourceFileRecordsOf(result).map(({ batchScopedKey }) => batchScopedKey)).toEqual([
+      `${prefix}file/${first.id}`,
+      `${prefix}file/${second.id}`,
+    ])
     expect(stampsOf(result).size).toBe(1)
     // Both source files are listed, each keyed by its own pick.
-    expect(
-      sourceFileRecordsOf(result).map(({ importerAssignedKey }) => importerAssignedKey)
-    ).toEqual([
+    expect(sourceFileRecordsOf(result).map(({ batchScopedKey }) => batchScopedKey)).toEqual([
       `${prefix}source-file/s-1.bin`,
       `${FormatDecode.keyPrefix(second)}source-file/s-2.bin`,
     ])
@@ -754,7 +753,9 @@ describe('the ids Place places records under', () => {
             decodedOf([
               {
                 title: 'records',
-                rows: [{ localKey: 'observation', resource: detached, sourceUrl: Option.none() }],
+                rows: [
+                  { fileSetScopedKey: 'observation', resource: detached, sourceUrl: Option.none() },
+                ],
               },
             ])
           )

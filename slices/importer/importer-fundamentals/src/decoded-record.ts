@@ -1,6 +1,6 @@
 /**
  * A decoded record: one record a format read from a file set, not yet given an id, beside its
- * local key.
+ * file-set-scoped key.
  *
  * @packageDocumentation
  */
@@ -11,12 +11,12 @@ import type { Option } from 'effect'
  * One record of a file set: the record as its source gave it, detached
  * (`fhir-r4-adoption`'s `DetachedResource`: no id, keyed by its first
  * identifier, naming every other record of the set by a logical reference),
- * beside its local key and the URL its source served it at, if any.
+ * beside its file-set-scoped key and the URL its source served it at, if any.
  *
  * @remarks
- * `localKey` is the decoder's stable name for the record within its set: it
- * only has to be unique within the set, and it is stable across a settings
- * re-decode. Its one job is to become the record's importer-assigned key, which Place
+ * `fileSetScopedKey` is the key the format's decode gives the record within its
+ * file set: it only has to be unique within the set, and it is stable across a
+ * settings re-decode. Its one job is to become the record's batch-scoped key, which Place
  * builds from it (`importer-core`'s `FileSetRecord.fromRecordWithProvisionalId`). It is not the record's `id`:
  * `id: null` is what marks a record detached.
  *
@@ -29,7 +29,7 @@ import type { Option } from 'effect'
  * for every other record.
  */
 interface Type {
-  readonly localKey: string
+  readonly fileSetScopedKey: string
   readonly resource: DetachedResource.Type
   readonly sourceUrl: Option.Option<URL>
 }

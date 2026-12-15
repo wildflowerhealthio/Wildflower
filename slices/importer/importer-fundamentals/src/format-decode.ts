@@ -1,6 +1,6 @@
 /**
  * One format's decode result, and the identity derivations every id and
- * importer-assigned key in it is built from.
+ * batch-scoped key in it is built from.
  *
  * @remarks
  * All of them are built on a picked file's `id` — minted once, over the whole
@@ -14,7 +14,7 @@
  * `decodeFileSet` keys resources within *one* set — DICOM's fixed `patient`,
  * HAR's per-archive `har-entry-<index>` — because that is all it can see, while
  * the import plan reads the file-set records of every file set of the batch together,
- * and a file-set record's importer-assigned key is the importer-assigned key a keyless record's
+ * and a file-set record's batch-scoped key is the batch-scoped key a keyless record's
  * `RecordKey` and the reviewer's choices fall back to. Prefixing by the set's
  * first picked file is what keeps those keys distinct across sets, so one
  * file's keyless record is never taken for another's.
@@ -34,15 +34,16 @@ const titleOf = (files: readonly PickedFile.Type[]): string =>
 /** The id of one picked file under `format`: an {@link UnreadableFile}'s, or an unrecognized picked file's under `unrecognized`. */
 const makeFileId = (format: string, file: PickedFile.Type): string => `${format}/${file.id}`
 
-/** The namespace every importer-assigned key decoded out of one file set carries — see the module remarks. */
+/** The namespace every batch-scoped key decoded out of one file set carries — see the module remarks. */
 const keyPrefix = (file: PickedFile.Type): string => `${file.id}/`
 
-/** The importer-assigned key of the record under `localKey` in a file set whose keys carry `prefix` ({@link keyPrefix}): the prefix before the local key. */
-const importerAssignedKey = (prefix: string, localKey: string): string => `${prefix}${localKey}`
+/** The batch-scoped key of the record under `fileSetScopedKey` in a file set whose keys carry `prefix` ({@link keyPrefix}): the prefix before the file-set-scoped key. */
+const batchScopedKey = (prefix: string, fileSetScopedKey: string): string =>
+  `${prefix}${fileSetScopedKey}`
 
-/** The importer-assigned key of a picked file's source file's file-set record, stable across a settings re-decode. */
+/** The batch-scoped key of a picked file's source file's file-set record, stable across a settings re-decode. */
 const sourceFileKey = (file: PickedFile.Type): string =>
-  importerAssignedKey(keyPrefix(file), `source-file/${file.fileName}`)
+  batchScopedKey(keyPrefix(file), `source-file/${file.fileName}`)
 
 /**
  * One format's decode, file set by file set, as its `decode` returns it:
@@ -83,5 +84,5 @@ const makeUnreadableFile = (
   error: ParseResult.ParseError
 ): UnreadableFile => ({ format, pickedFile, error })
 
-export { importerAssignedKey, keyPrefix, makeFileId, makeUnreadableFile, sourceFileKey, titleOf }
+export { batchScopedKey, keyPrefix, makeFileId, makeUnreadableFile, sourceFileKey, titleOf }
 export type { Decoded, UnreadableFile, UnreadableFileSet }

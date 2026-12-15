@@ -34,7 +34,7 @@ const recordKeyText = (key: RecordKey.Type): string =>
     Match.tagsExhaustive({
       ByIdentifier: ({ logicalReferenceKey }) => `identifier:${logicalReferenceKey}`,
       BySourceUrl: ({ sourceUrl }) => `source-url:${sourceUrl}`,
-      ByImporterAssignedKey: ({ importerAssignedKey }) => `importer:${importerAssignedKey}`,
+      ByBatchScopedKey: ({ batchScopedKey }) => `importer:${batchScopedKey}`,
     })
   )
 

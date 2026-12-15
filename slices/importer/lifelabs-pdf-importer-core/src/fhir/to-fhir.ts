@@ -25,7 +25,7 @@ interface SynthesisOptions {
  * built from.
  *
  * @remarks
- * Each resource is a record whose local key is its type and its key's value,
+ * Each resource is a record whose file-set-scoped key is its type and its key's value,
  * `<Type>/<value>`, which a settings re-decode keeps. A `Patient` several
  * reports share appears once, in the group of the first report that names it
  * (deduplicated by key across the whole document). A provider is no record:
@@ -44,12 +44,12 @@ const decodeObservation = DetachedResource.decodeUnknown(Observation.Schema)
 /** A key as one string, for telling keys apart: its system and value. */
 const keyText = ({ system, value }: DetachedResource.Key): string => `${system}|${value}`
 
-/** `resource`, minted keyed by `key`, as its record: local key `<Type>/<key value>`. */
+/** `resource`, minted keyed by `key`, as its record: file-set-scoped key `<Type>/<key value>`. */
 const recordOf = (
   key: DetachedResource.Key,
   resource: DetachedResource.Type
 ): DecodedRecord.Type => ({
-  localKey: `${resource.resourceType}/${key.value}`,
+  fileSetScopedKey: `${resource.resourceType}/${key.value}`,
   resource,
   sourceUrl: Option.none(),
 })
@@ -94,7 +94,7 @@ const latestReportByPatientKey = (
  * Every report is its own `DiagnosticReport`, keyed by the `Lab No` it
  * prints, and each of its rows an `Observation` keyed under that `Lab No`.
  * The reports handed in print distinct `Lab No`s — the parse reads one report
- * per `Lab No` — so every record has its own key, and so its own local key.
+ * per `Lab No` — so every record has its own key, and so its own file-set-scoped key.
  */
 const toFhirResources = (
   reports: readonly Report.Type[],

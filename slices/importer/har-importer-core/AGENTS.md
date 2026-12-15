@@ -53,7 +53,7 @@ shell's shared `persistTransactionBundle`.
   `mergeSharedResources`, folded into one `DecodedFileSet.Type` (each picked
   file `DecodedFileSet.unidentified`) — one section per response URL, a plain
   insertion-ordered map (first-seen order, only responses that parsed to at
-  least one resource), each record's local key its preview key,
+  least one resource), each record's file-set-scoped key its preview key,
   `<response id>:<index>`, and its source URL `None`, except a `Binary` a read
   served, whose source URL is the read's URL less its query,
   `<root>/Binary/<id>` (`fhir-r4-adoption`'s
@@ -69,7 +69,7 @@ shell's shared `persistTransactionBundle`.
   `AttentionNeeded`. Place
   places the records and puts them under the source-file section described
   above. Never fails: a malformed source file comes back as that file's
-  `unreadableFileSets` entry, leaving the batch's other files reviewable. Local
+  `unreadableFileSets` entry, leaving the batch's other files reviewable. File-set-scoped
   keys are `responseId:index`, unique **within one decode of one source file**;
   Place prefixes each set's keys with its slot in the batch, so two source files
   in one pick cannot collide on `responseId:index`.
@@ -84,7 +84,7 @@ shell's shared `persistTransactionBundle`.
   source's `mergeResources` runs. Over the whole preview, for each source that
   gives one, the detached records sharing a key,
   `(identifier[0].system, resourceType, identifier[0].value)`, become one: the
-  merged record under the first copy's local key and in its place, the later
+  merged record under the first copy's file-set-scoped key and in its place, the later
   copies dropped. A keyless record never merges. A response's pick is matched
   to its source by kind name. A source without a merge keeps every copy, and
   the import plan writes the later one (`IncomingRecord`'s last decoded file-set record

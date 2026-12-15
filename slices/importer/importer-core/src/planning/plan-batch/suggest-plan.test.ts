@@ -22,7 +22,7 @@ import {
   fileSetRecordOf,
   detached,
   drBrownWire,
-  keyByImporterAssignedKey,
+  keyByBatchScopedKey,
   type CandidatesBy,
   type ExternalReferenceTargetsBy,
   noExternalReferenceTargets,
@@ -83,15 +83,15 @@ describe('suggestPlan', () => {
 
     // Assert
     expect(
-      plan.entries.map(({ record: { key, importerAssignedKeys } }) => ({
+      plan.entries.map(({ record: { key, batchScopedKeys } }) => ({
         key: Match.value(key).pipe(
           Match.tagsExhaustive({
             ByIdentifier: () => 'by identifier',
             BySourceUrl: ({ sourceUrl }) => sourceUrl,
-            ByImporterAssignedKey: ({ importerAssignedKey }) => importerAssignedKey,
+            ByBatchScopedKey: ({ batchScopedKey }) => batchScopedKey,
           })
         ),
-        fileSetRecords: importerAssignedKeys,
+        fileSetRecords: batchScopedKeys,
       }))
     ).toEqual([
       { key: 'by identifier', fileSetRecords: ['a.har/tyra', 'b.pdf/tyra'] },
@@ -100,12 +100,12 @@ describe('suggestPlan', () => {
     ])
   })
 
-  it('should key each record with no key identifier or source URL by an importer-assigned key', () => {
+  it('should key each record with no key identifier or source URL by a batch-scoped key', () => {
     // Arrange
-    const binary = (importerAssignedKey: string): FileSetRecord.Type =>
+    const binary = (batchScopedKey: string): FileSetRecord.Type =>
       fileSetRecordOf(
         detached({ resourceType: 'Binary', contentType: 'text/plain' }),
-        importerAssignedKey
+        batchScopedKey
       )
 
     // Act
@@ -113,8 +113,8 @@ describe('suggestPlan', () => {
 
     // Assert
     expect(plan.entries.map(RecordKeyed.keyOf)).toEqual([
-      keyByImporterAssignedKey('a.har/first'),
-      keyByImporterAssignedKey('a.har/second'),
+      keyByBatchScopedKey('a.har/first'),
+      keyByBatchScopedKey('a.har/second'),
     ])
   })
 
@@ -298,7 +298,7 @@ describe('suggestPlan', () => {
     // Assert
     expect(
       plan.entries.map(({ record, suggestion }) => ({
-        importerAssignedKey: record.importerAssignedKeys[0],
+        batchScopedKey: record.batchScopedKeys[0],
         reason: suggestion.reason._tag,
         fieldsTaken: Option.map(suggestion.choice, (choice) =>
           RecordChoice.is('MergeIntoExistingRecord')(choice)
@@ -308,12 +308,12 @@ describe('suggestPlan', () => {
       }))
     ).toEqual([
       {
-        importerAssignedKey: 'a.har/rx-1#placeholder',
+        batchScopedKey: 'a.har/rx-1#placeholder',
         reason: 'OneIdentifierMatch',
         fieldsTaken: Option.some([]),
       },
       {
-        importerAssignedKey: 'b.pdf/brown',
+        batchScopedKey: 'b.pdf/brown',
         reason: 'OneIdentifierMatch',
         fieldsTaken: Option.some(['name']),
       },

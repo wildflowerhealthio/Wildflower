@@ -118,13 +118,13 @@ const underProvisionalId = ({
   id: provisionalId.id,
 })
 
-/** The resource of the record of `decoded` under `localKey`, placed and detached. */
-const resourceUnderLocalKey = (
+/** The resource of the record of `decoded` under `fileSetScopedKey`, placed and detached. */
+const resourceUnderFileSetScopedKey = (
   decoded: DecodedFileSet.Type,
-  localKey: string
+  fileSetScopedKey: string
 ): FhirResource | undefined =>
   SectionedList.rows(recordsWithProvisionalIdsOf(decoded)).find(
-    (record) => record.localKey === localKey
+    (record) => record.fileSetScopedKey === fileSetScopedKey
   )?.resource
 
 /**
@@ -154,14 +154,14 @@ const logicalKeyOfResource = (resource: FhirResource | undefined): string => {
   return LogicalReference.key(LogicalReference.make(resource.resourceType, keyIdentifier))
 }
 
-/** The local keys of a decode's records, in order. */
-const localKeysOf = (decoded: DecodedFileSet.Type): readonly string[] =>
-  SectionedList.rows(decoded.sectionedList).map(({ localKey }) => localKey)
+/** The file-set-scoped keys of a decode's records, in order. */
+const fileSetScopedKeysOf = (decoded: DecodedFileSet.Type): readonly string[] =>
+  SectionedList.rows(decoded.sectionedList).map(({ fileSetScopedKey }) => fileSetScopedKey)
 
 describe('decodeStudy', () => {
   it('resolves ImagingStudy.started against the settings time zone', async () => {
     const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
-    const study = resourceUnderLocalKey(result, 'imaging-study')
+    const study = resourceUnderFileSetScopedKey(result, 'imaging-study')
     expect(study?.resourceType).toBe('ImagingStudy')
     if (study?.resourceType !== 'ImagingStudy') return
     // StudyTime 14:30:22 in Toronto on Mar 15 is EDT (UTC-4).
@@ -173,7 +173,7 @@ describe('decodeStudy', () => {
       const result = await Effect.runPromise(
         decodeStudy(sample(), makeDicomSettings({ timeZone: DateTime.zoneUnsafeMakeNamed(name) }))
       )
-      const study = resourceUnderLocalKey(result, 'imaging-study')
+      const study = resourceUnderFileSetScopedKey(result, 'imaging-study')
       return study?.resourceType === 'ImagingStudy' ? study.started : undefined
     }
     expect(await startedIn('America/Toronto')).not.toBe(await startedIn('America/Vancouver'))
@@ -182,7 +182,7 @@ describe('decodeStudy', () => {
   it('yields one section with Patient, ServiceRequest, ImagingStudy', async () => {
     const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
     expect(result.sectionedList.sections).toHaveLength(1)
-    expect(localKeysOf(result)).toEqual(['patient', 'service-request', 'imaging-study'])
+    expect(fileSetScopedKeysOf(result)).toEqual(['patient', 'service-request', 'imaging-study'])
   })
 
   it("identifies each picked file as its SOP Instance UID, in FHIR's OID convention", async () => {
@@ -198,7 +198,7 @@ describe('decodeStudy', () => {
 
   it('names no file on an ImagingStudy instance', async () => {
     const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
-    const study = resourceUnderLocalKey(result, 'imaging-study')
+    const study = resourceUnderFileSetScopedKey(result, 'imaging-study')
     if (study?.resourceType !== 'ImagingStudy') throw new Error('expected ImagingStudy')
     expect(study.series[0].instance[0].extension).toEqual([])
   })
@@ -287,7 +287,7 @@ describe('decodeStudy', () => {
     expect(result.notes).toEqual([
       FileSetNote.routine('No AccessionNumber — no ServiceRequest will be created.'),
     ])
-    expect(localKeysOf(result)).not.toContain('service-request')
+    expect(fileSetScopedKeysOf(result)).not.toContain('service-request')
   })
 
   it('notes that a study no file of which states a StudyDescription is named by its modality and date', async () => {
@@ -361,7 +361,9 @@ describe('decodeStudy', () => {
   it('resource keys are stable across the empty settings', async () => {
     const keysOf = async (): Promise<readonly string[]> => {
       const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
-      return SectionedList.rows(recordsWithProvisionalIdsOf(result)).map(({ localKey }) => localKey)
+      return SectionedList.rows(recordsWithProvisionalIdsOf(result)).map(
+        ({ fileSetScopedKey }) => fileSetScopedKey
+      )
     }
     expect(await keysOf()).toEqual(await keysOf())
   })
@@ -421,7 +423,7 @@ describe('decodeStudy', () => {
     it('is still one section with the same three keys', async () => {
       const result = await Effect.runPromise(decodeStudy(twoFiles, defaultDicomSettings))
       expect(result.sectionedList.sections).toHaveLength(1)
-      expect(localKeysOf(result)).toEqual(['patient', 'service-request', 'imaging-study'])
+      expect(fileSetScopedKeysOf(result)).toEqual(['patient', 'service-request', 'imaging-study'])
     })
 
     it('notes what each file contributed, in study order', async () => {
@@ -452,7 +454,7 @@ describe('decodeStudy', () => {
           'Files disagree on AccessionNumber (ACC002, ACC001) — the ServiceRequest uses ACC002.'
         )
       )
-      const request = resourceUnderLocalKey(result, 'service-request')
+      const request = resourceUnderFileSetScopedKey(result, 'service-request')
       if (request?.resourceType !== 'ServiceRequest') throw new Error('expected a ServiceRequest')
       // One request, built from the first accession in *study* order — a.dcm
       // is series 1 — with the other nowhere on it: the two are not merged.
@@ -587,7 +589,9 @@ const studySections = (
 ): readonly Section.Type<DecodedFileSet.RecordWithProvisionalId>[] =>
   result.fileSets
     .flatMap((fileSet) => recordsWithProvisionalIdsOf(fileSet).sections)
-    .filter((section) => section.rows.some(({ localKey }) => localKey === 'imaging-study'))
+    .filter((section) =>
+      section.rows.some(({ fileSetScopedKey }) => fileSetScopedKey === 'imaging-study')
+    )
 
 /** Each file set's source file as `linkToPatientAndStudy` links it, minted under `doc`. */
 const linkedSourceFilesOf = (

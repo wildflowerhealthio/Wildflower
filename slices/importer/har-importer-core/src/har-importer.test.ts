@@ -472,9 +472,9 @@ describe('harImporter.decode over a capture of a DocumentReference and its Binar
     ])
 
     expect(
-      SectionedList.rows(fileSet.sectionedList).map(({ localKey, resource, sourceUrl }) => [
+      SectionedList.rows(fileSet.sectionedList).map(({ fileSetScopedKey, resource, sourceUrl }) => [
         resource.resourceType,
-        localKey,
+        fileSetScopedKey,
         Option.getOrNull(sourceUrl)?.href ?? null,
       ])
     ).toEqual([

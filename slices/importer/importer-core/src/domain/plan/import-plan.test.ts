@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   afterSteps,
   drBrown,
-  keyByImporterAssignedKey,
+  keyByBatchScopedKey,
   prescription,
   reviewerStepArbitrary,
   samplePlan,
@@ -43,11 +43,11 @@ describe('ImportPlan.get', () => {
 
     // Act
     const found = ImportPlan.get(plan, RecordKeyed.keyOf(tyraA))
-    const missing = ImportPlan.get(plan, keyByImporterAssignedKey('nowhere'))
+    const missing = ImportPlan.get(plan, keyByBatchScopedKey('nowhere'))
 
     // Assert
     expect({
-      found: Option.map(found, ({ record }) => record.importerAssignedKeys),
+      found: Option.map(found, ({ record }) => record.batchScopedKeys),
       missing: Option.isNone(missing),
     }).toEqual({ found: Option.some(['a.har/tyra', 'b.pdf/tyra']), missing: true })
   })
@@ -60,7 +60,7 @@ describe('ImportPlan.has', () => {
 
     // Act
     const held = ImportPlan.has(plan, RecordKeyed.keyOf(tyraA))
-    const notHeld = ImportPlan.has(plan, keyByImporterAssignedKey('nowhere'))
+    const notHeld = ImportPlan.has(plan, keyByBatchScopedKey('nowhere'))
 
     // Assert
     expect({ held, notHeld }).toEqual({ held: true, notHeld: false })

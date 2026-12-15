@@ -87,7 +87,7 @@ const withRepeatedRecordsAsDuplicates = (
 
 /**
  * The previews' records as one section per response URL, in the order each
- * URL first appears in the archive, each record's local key its preview key
+ * URL first appears in the archive, each record's file-set-scoped key its preview key
  * (`<response id>:<index>`) and its source URL from {@link sourceUrlOf}.
  */
 const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<DecodedRecord.Type> =>
@@ -97,7 +97,11 @@ const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<Dec
         outcome._tag === 'resources'
           ? outcome.resources.map(({ key, resource }) => ({
               url: ref.url,
-              record: { localKey: key, resource, sourceUrl: sourceUrlOf(ref.url, resource) },
+              record: {
+                fileSetScopedKey: key,
+                resource,
+                sourceUrl: sourceUrlOf(ref.url, resource),
+              },
             }))
           : []
       ),
