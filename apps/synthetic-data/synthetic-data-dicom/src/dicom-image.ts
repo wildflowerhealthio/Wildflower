@@ -2,7 +2,7 @@ import { DataElement, Part10 } from '@wildflowerhealthio/dicom'
 import { dicomImporter, makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, withSubject } from '@wildflowerhealthio/fhir-r4/resources'
-import { fileSetRecordsOf } from '@wildflowerhealthio/importer-core/domain'
+import { ContentHashes, fileSetRecordsOf } from '@wildflowerhealthio/importer-core/domain'
 import {
   importFileSetRecordsWithSuggestions,
   type UndecidedRecords,
@@ -420,11 +420,10 @@ const importWithSubject = (
 ): Effect.Effect<readonly FhirResource[], UnreadableReidentifiedFile | UndecidedRecords> =>
   Effect.gen(function* () {
     const settings = makeDicomSettings({ timeZone: EQUIPMENT_TIME_ZONE })
-    const decoded = yield* dicomImporter.decode(
-      [{ id: `0:${fileName}`, fileName, bytes: reidentifiedFile }],
-      settings
-    )
-    const fileSets = yield* fileSetsOf(dicomImporter, settings, decoded)
+    const pickedFiles = [{ id: `0:${fileName}`, fileName, bytes: reidentifiedFile }]
+    const decoded = yield* dicomImporter.decode(pickedFiles, settings)
+    const contentHashes = yield* ContentHashes.of(pickedFiles)
+    const fileSets = yield* fileSetsOf(dicomImporter, settings, contentHashes, decoded)
     const [unreadable] = [
       ...decoded.unreadableFiles,
       ...fileSets.filter((fileSet) => fileSet._tag === 'Unreadable'),

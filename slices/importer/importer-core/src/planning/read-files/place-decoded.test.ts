@@ -24,7 +24,7 @@ import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effec
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { fileSetRecordsOf, FileSet, type FileSetRecord } from '../../domain/index.ts'
+import { ContentHashes, fileSetRecordsOf, FileSet, type FileSetRecord } from '../../domain/index.ts'
 import { fileSetsOf } from './file-sets-of.ts'
 import type { PlacingFormat } from './place-decoded.ts'
 
@@ -150,9 +150,12 @@ const decodeAndImport =
     decode: DecodeFunction.Type<null, typeof testFormat>
   ): DecodeAndImport =>
   (files, settings) =>
-    Effect.flatMap(decode(files, settings), (decoded) =>
-      Effect.map(fileSetsOf(importer, settings, decoded), (fileSets) => placedOf(decoded, fileSets))
-    )
+    Effect.gen(function* () {
+      const decoded = yield* decode(files, settings)
+      const contentHashes = yield* ContentHashes.of(files)
+      const fileSets = yield* fileSetsOf(importer, settings, contentHashes, decoded)
+      return placedOf(decoded, fileSets)
+    })
 
 const decodeEachByte = DecodeFunction.make({
   format: testFormat,
@@ -744,23 +747,17 @@ describe('the ids Place places records under', () => {
   it('places a keyless record under a fresh random id', async () => {
     const detached = DetachedResource.fromServerRecord(SOURCE_BASE_URL)(sourceObservation)
     expect(DetachedResource.keyOf(detached)).toEqual(Option.none())
+    const decoded = decodedOf([
+      {
+        title: 'records',
+        rows: [{ fileSetScopedKey: 'observation', resource: detached, sourceUrl: Option.none() }],
+      },
+    ])
+    const contentHashes = await Effect.runPromise(ContentHashes.of(decoded.files))
     const imported = await Promise.all(
       [1, 2].map(() =>
-        Effect.runPromise(
-          fileSetsOf(
-            { sourceFileFormat },
-            null,
-            decodedOf([
-              {
-                title: 'records',
-                rows: [
-                  { fileSetScopedKey: 'observation', resource: detached, sourceUrl: Option.none() },
-                ],
-              },
-            ])
-          )
-        ).then((fileSets) =>
-          nonSourceFileRecordsOf({ fileSetRecords: fileSetRecordsOf({ fileSets }) })
+        Effect.runPromise(fileSetsOf({ sourceFileFormat }, null, contentHashes, decoded)).then(
+          (fileSets) => nonSourceFileRecordsOf({ fileSetRecords: fileSetRecordsOf({ fileSets }) })
         )
       )
     )

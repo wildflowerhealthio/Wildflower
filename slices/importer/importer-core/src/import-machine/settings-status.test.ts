@@ -1,5 +1,5 @@
 import type { FileSetId } from '@wildflowerhealthio/importer-fundamentals'
-import { DateTime, Option } from 'effect'
+import { DateTime, HashMap, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { FileSet, RequestedSettings } from '../domain/index.ts'
@@ -24,6 +24,7 @@ const reportReadUnderDefaults = (position: number, fileName: string): FileSet.Of
     pickedFiles: [
       { id: `${position}:${fileName}`, fileName, bytes: new TextEncoder().encode(fileName) },
     ],
+    contentHashes: HashMap.empty(),
     settings: LIFELABS_DEFAULT,
     records: [],
     notes: [],

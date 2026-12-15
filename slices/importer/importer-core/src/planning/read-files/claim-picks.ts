@@ -1,12 +1,12 @@
 import {
+  type ContentHash,
   type FileImporter,
   FormatDetector,
   type PickedFile,
-  sha256Base64,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Effect, Option } from 'effect'
+import { Array as Arr, Effect, HashMap, Option } from 'effect'
 
-import type { DuplicateFile } from '../../domain/index.ts'
+import { ContentHashes, type DuplicateFile } from '../../domain/index.ts'
 import { type FormatKind, formatKinds, type FormatSettings } from '../../formats/index.ts'
 
 /**
@@ -51,6 +51,8 @@ type ClaimedByFormat = { readonly [K in FormatKind]?: readonly PickedFile.Type[]
 interface ClaimedPicks {
   /** The picks each registered format claimed, in pick order, keyed by format. */
   readonly claimed: ClaimedByFormat
+  /** The content hash of every pick, by its id: what each claimed pick's source file is minted under. */
+  readonly contentHashes: ContentHashes.Type
   /** The picks no registered format claimed, in pick order. */
   readonly unrecognized: readonly PickedFile.Type[]
   /** The picks that are the same file as an earlier pick, in pick order: no format is handed them. */
@@ -72,15 +74,6 @@ const identifyPick = (
   pick: PickedFile.NamedBytes
 ): FormatKind | undefined => FormatDetector.claiming(Object.values(registry), pick)?.format
 
-/** `pick` with the base64 SHA-256 of its bytes, the digest its source file's `Attachment.hash` carries. */
-const withContentHash = (
-  pick: PickedFile.Type
-): Effect.Effect<{ readonly pick: PickedFile.Type; readonly contentHash: string }> =>
-  Effect.map(Effect.orDie(sha256Base64(new Uint8Array(pick.bytes))), (contentHash) => ({
-    pick,
-    contentHash,
-  }))
-
 /**
  * Split a picked batch by the format that claims each file, giving every pick
  * the id it is known by from here on, and set aside each pick that is the
@@ -89,7 +82,7 @@ const withContentHash = (
  * @param registry - The registered formats' `detect`s
  * @param picks - The batch, in pick order
  * @returns The picks each format claimed (pick order kept within each), the
- *   unclaimed picks, and the duplicates
+ *   content hash of every pick, the unclaimed picks, and the duplicates
  *
  * @remarks
  * **The one place a pick's id is minted.** It is the pick's position in the
@@ -98,47 +91,47 @@ const withContentHash = (
  * which hands the same files back — yields the same ids, so every batch-scoped key
  * and unreadable row derived from one survives.
  *
- * Two picks are the same file when their bytes are, whatever their names
- * or where they were picked from. The first is read; each later one is a
- * {@link DuplicateFile} of it, handed to no format: two copies of one file
- * would be two file sets whose records share their provisional ids. A
- * runtime that cannot digest is a defect: it could mint no source file
- * either.
+ * **The one place a pick is hashed.** Two picks are the same file when
+ * their bytes are, whatever their names or where they were picked from, so
+ * every pick is hashed (`ContentHashes.of`). The first is read; each later
+ * one is a {@link DuplicateFile} of it, handed to no format: two copies of
+ * one file would be two file sets whose records share their provisional
+ * ids. The hashes are handed on, and each claimed pick's source file is
+ * minted under its own.
  */
 const claimPicks = (
   registry: ReadRegistry,
   picks: readonly PickedFile.NamedBytes[]
-): Effect.Effect<ClaimedPicks> =>
-  Effect.map(
-    Effect.forEach(
-      picks.map((pick, index): PickedFile.Type => ({ ...pick, id: `${index}:${pick.fileName}` })),
-      withContentHash,
-      { concurrency: 'unbounded' }
-    ),
-    (hashedPicks) => {
-      const claimed: { [K in FormatKind]?: PickedFile.Type[] } = {}
-      const unrecognized: PickedFile.Type[] = []
-      const duplicates: DuplicateFile[] = []
-      const firstPickByContentHash = new Map<string, PickedFile.Type>()
-      hashedPicks.forEach(({ pick, contentHash }) => {
-        const firstPick = firstPickByContentHash.get(contentHash)
-        if (firstPick !== undefined) {
-          duplicates.push({ pickedFile: pick, sameFileAs: firstPick })
-          return
-        }
-        firstPickByContentHash.set(contentHash, pick)
-        const kind = identifyPick(registry, pick)
-        if (kind === undefined) {
-          unrecognized.push(pick)
-          return
-        }
-        const claimedByKind = claimed[kind]
-        if (claimedByKind === undefined) claimed[kind] = [pick]
-        else claimedByKind.push(pick)
-      })
-      return { claimed, unrecognized, duplicates }
-    }
-  )
+): Effect.Effect<ClaimedPicks> => {
+  const pickedFiles = picks.map((pick, index): PickedFile.Type => ({
+    ...pick,
+    id: `${index}:${pick.fileName}`,
+  }))
+  return Effect.map(ContentHashes.of(pickedFiles), (contentHashes) => {
+    const claimed: { [K in FormatKind]?: PickedFile.Type[] } = {}
+    const unrecognized: PickedFile.Type[] = []
+    const duplicates: DuplicateFile[] = []
+    const firstPickByContentHash = new Map<ContentHash, PickedFile.Type>()
+    pickedFiles.forEach((pick) => {
+      const contentHash = HashMap.unsafeGet(contentHashes, pick.id)
+      const firstPick = firstPickByContentHash.get(contentHash)
+      if (firstPick !== undefined) {
+        duplicates.push({ pickedFile: pick, sameFileAs: firstPick })
+        return
+      }
+      firstPickByContentHash.set(contentHash, pick)
+      const kind = identifyPick(registry, pick)
+      if (kind === undefined) {
+        unrecognized.push(pick)
+        return
+      }
+      const claimedByKind = claimed[kind]
+      if (claimedByKind === undefined) claimed[kind] = [pick]
+      else claimedByKind.push(pick)
+    })
+    return { claimed, contentHashes, unrecognized, duplicates }
+  })
+}
 
 /** Each format that claimed a pick, with its picks, in registry order. */
 const claimedEntries = (

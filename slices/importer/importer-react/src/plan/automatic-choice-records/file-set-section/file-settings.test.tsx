@@ -2,7 +2,7 @@ import { cleanup, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { FileSet, RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
-import { DateTime, ParseResult, Schema } from 'effect'
+import { DateTime, HashMap, ParseResult, Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
@@ -25,6 +25,7 @@ const SECOND_STUDY = readUnderDefaultSettings(studyFiles('I2.dcm'), [])
 /** A third study, which could not be read under the default settings. */
 const UNREADABLE_STUDY = FileSet.unreadable({
   ...studyFiles('I3.dcm'),
+  contentHashes: HashMap.empty(),
   settings: FIRST_STUDY.settings,
   error: new ParseResult.ParseError({
     issue: new ParseResult.Type(Schema.Unknown.ast, 'I3.dcm', 'rejected'),

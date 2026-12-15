@@ -5,7 +5,12 @@ import type {
   Patient,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
-import { fileSetRecordsOf, FileSet, notesOf } from '@wildflowerhealthio/importer-core/domain'
+import {
+  ContentHashes,
+  fileSetRecordsOf,
+  FileSet,
+  notesOf,
+} from '@wildflowerhealthio/importer-core/domain'
 import { formatRegistry, isSourceFileOf } from '@wildflowerhealthio/importer-core/formats'
 import { importFileSetRecordsWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import {
@@ -87,7 +92,8 @@ const importHar = async (har: string): Promise<Imported> => {
     bytes: new TextEncoder().encode(har),
   }
   const decoded = await Effect.runPromise(harImporter.decode([picked], null))
-  const fileSets = await Effect.runPromise(fileSetsOf(harImporter, null, decoded))
+  const contentHashes = await Effect.runPromise(ContentHashes.of([picked]))
+  const fileSets = await Effect.runPromise(fileSetsOf(harImporter, null, contentHashes, decoded))
   const { resources: written } = await Effect.runPromise(
     importFileSetRecordsWithSuggestions(
       fileSetRecordsOf({ fileSets }),

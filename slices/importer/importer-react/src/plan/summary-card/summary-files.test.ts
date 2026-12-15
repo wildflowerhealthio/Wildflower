@@ -7,7 +7,7 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { formatRegistry } from '@wildflowerhealthio/importer-core/formats'
 import { FormatDecode, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Option, ParseResult, Schema } from 'effect'
+import { HashMap, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -64,6 +64,7 @@ const unreadableHar = (file: PickedFile.Type): FormatDecode.UnreadableFile =>
 const unreadableStudy = FileSet.unreadable({
   format: 'dicom',
   pickedFiles: [pickedFile('scan-1.dcm'), pickedFile('scan-2.dcm')],
+  contentHashes: HashMap.empty(),
   settings: formatRegistry.dicom.defaultSettings,
   error: rejected('scan-1.dcm'),
 })

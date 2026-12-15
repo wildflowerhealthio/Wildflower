@@ -2,7 +2,7 @@
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, hasId } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
-import { fileSetRecordsOf } from '@wildflowerhealthio/importer-core/domain'
+import { ContentHashes, fileSetRecordsOf } from '@wildflowerhealthio/importer-core/domain'
 import { importFileSetRecordsWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import {
   fileSetsOf,
@@ -46,16 +46,17 @@ import * as Reader from './snapshot-reader.ts'
  */
 const importHar = (bytes: Uint8Array, fileName: string): Promise<readonly FhirResource[]> =>
   Effect.runPromise(
-    harImporter.decode([{ id: `0:${fileName}`, fileName, bytes }], null).pipe(
-      Effect.flatMap((decoded) => fileSetsOf(harImporter, null, decoded)),
-      Effect.flatMap((fileSets) =>
-        importFileSetRecordsWithSuggestions(
-          fileSetRecordsOf({ fileSets }),
-          FindCandidates.nothingFound,
-          FindExternalReferenceTargets.nothingFound
-        )
+    Effect.gen(function* () {
+      const pickedFiles = [{ id: `0:${fileName}`, fileName, bytes }]
+      const decoded = yield* harImporter.decode(pickedFiles, null)
+      const contentHashes = yield* ContentHashes.of(pickedFiles)
+      const fileSets = yield* fileSetsOf(harImporter, null, contentHashes, decoded)
+      return yield* importFileSetRecordsWithSuggestions(
+        fileSetRecordsOf({ fileSets }),
+        FindCandidates.nothingFound,
+        FindExternalReferenceTargets.nothingFound
       )
-    )
+    })
   ).then(({ resources }) => resources)
 
 /** A generated person's Rexall records, and a chest image re-identified as them. */
@@ -145,8 +146,7 @@ const importShoppersFamily = async (
 }
 
 /** FHIR's `Attachment.hash` as the importers write it: base64 SHA-256. */
-const hashOf = (bytes: Uint8Array): Promise<string> =>
-  Effect.runPromise(sha256Base64(new Uint8Array(bytes)))
+const hashOf = (bytes: Uint8Array): Promise<string> => Effect.runPromise(sha256Base64(bytes))
 
 /**
  * A snapshot's files as the `Snapshot.Reader.FileFetcher` a reader fetches them

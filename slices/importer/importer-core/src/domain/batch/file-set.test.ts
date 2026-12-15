@@ -1,5 +1,5 @@
 import { type PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
-import { type Array as Arr, ParseResult, Schema } from 'effect'
+import { type Array as Arr, HashMap, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { formatRegistry } from '../../formats/index.ts'
@@ -37,10 +37,19 @@ describe('FileSet.read and FileSet.unreadable', () => {
     const settings = formatRegistry.dicom.defaultSettings
 
     // Act
-    const read = FileSet.read({ format: 'dicom', pickedFiles, settings, records: [], notes: [] })
+    const contentHashes = HashMap.empty()
+    const read = FileSet.read({
+      format: 'dicom',
+      pickedFiles,
+      contentHashes,
+      settings,
+      records: [],
+      notes: [],
+    })
     const unreadable = FileSet.unreadable({
       format: 'dicom',
       pickedFiles,
+      contentHashes,
       settings,
       error: new ParseResult.ParseError({
         issue: new ParseResult.Type(Schema.Unknown.ast, 'scan-1.dcm', 'rejected'),

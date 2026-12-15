@@ -17,6 +17,7 @@ import {
   FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect, Either, type Exit, Layer, Option, Schema } from 'effect'
+import * as ContentHashes from '../domain/batch/content-hashes.ts'
 import { fileSetRecordsOf } from '../domain/plan/planned-batch.ts'
 import * as FileSetRecord from '../domain/records/file-set-record.ts'
 import { fileSetsOf } from '../planning/read-files/file-sets-of.ts'
@@ -293,7 +294,10 @@ const placedFileSetRecordsOf = (
   importer: PlacingFormat,
   decoded: FormatDecode.Decoded<'har'>
 ): Effect.Effect<readonly FileSetRecord.Type[]> =>
-  Effect.map(fileSetsOf(importer, null, decoded), (fileSets) => fileSetRecordsOf({ fileSets }))
+  ContentHashes.of(decoded.files).pipe(
+    Effect.flatMap((contentHashes) => fileSetsOf(importer, null, contentHashes, decoded)),
+    Effect.map((fileSets) => fileSetRecordsOf({ fileSets }))
+  )
 
 export {
   ANSWERS_AT_ONCE,

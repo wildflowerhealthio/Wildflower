@@ -35,7 +35,7 @@ import {
   FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, DateTime, Option, Schema } from 'effect'
+import { Array as Arr, DateTime, HashMap, Option, Schema } from 'effect'
 
 import type * as AutomaticChoiceRecordRows from './automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
 import * as AutomaticChoiceSections from './automatic-choice-records/automatic-choice-sections.ts'
@@ -230,6 +230,7 @@ const readUnderDefaultSettings = <K extends FormatKind>(
   FileSet.read({
     format,
     pickedFiles,
+    contentHashes: HashMap.empty(),
     settings: DEFAULT_SETTINGS[format].defaultSettings,
     records,
     notes,

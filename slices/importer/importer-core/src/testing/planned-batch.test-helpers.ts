@@ -1,7 +1,7 @@
 import type { BatchEntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
 import { type PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { type Array as Arr, DateTime } from 'effect'
+import { type Array as Arr, DateTime, HashMap } from 'effect'
 
 import * as FileSet from '../domain/batch/file-set.ts'
 import * as RequestedSettings from '../domain/batch/requested-settings.ts'
@@ -59,6 +59,7 @@ const reportReadUnder = (settings: FormatSettings['lifelabs-pdf']): FileSet.Type
   FileSet.read({
     format: 'lifelabs-pdf',
     pickedFiles: REPORT_PICKED_FILES,
+    contentHashes: HashMap.empty(),
     settings,
     records: [],
     notes: [],

@@ -11,14 +11,14 @@ import {
   Array as Arr,
   Effect,
   Function,
+  HashMap,
   Option,
   Order,
   type ParseResult,
   pipe,
-  Schema,
 } from 'effect'
 
-import { FileSetRecord } from '../../domain/index.ts'
+import { type ContentHashes, FileSetRecord } from '../../domain/index.ts'
 import type { FormatKind } from '../../formats/index.ts'
 
 /**
@@ -28,8 +28,8 @@ import type { FormatKind } from '../../formats/index.ts'
  *
  * @remarks
  * Per set, {@link mintSourceFiles} mints a source file for every picked file
- * (`PickedFile.FromDocumentReference`'s encode, its `masterIdentifier` what the
- * picked file identified itself as), and {@link linkAndStamp} runs the
+ * (`PickedFile.mintSourceFile`, under the content hash the read took of it,
+ * its `masterIdentifier` what the picked file identified itself as), and {@link linkAndStamp} runs the
  * format's `linkSourceFile` over every source file and its
  * `linkToSourceFiles` over every record, then stamps every record's
  * `meta.source` with the set's representative source file, and gives the
@@ -44,17 +44,15 @@ type PlacingFormat = Pick<
   'sourceFileFormat' | 'linkSourceFile' | 'linkToSourceFiles'
 >
 
-/** A picked file's source file, as `PickedFile.FromDocumentReference` stores it. */
-const sourceFileOf = Schema.encode(PickedFile.FromDocumentReference)
-
 /**
- * The source file each picked file of `fileSet` is stored as, minted
- * (`PickedFile.FromDocumentReference`'s encode), carrying what the picked
- * file identified itself as (`DecodedFileSet.PickedFileIdentity`) as its
- * `masterIdentifier`, which is what a format's `linkToSourceFiles` matches a
- * record's own identifiers against.
+ * The source file each picked file of `fileSet` is stored as, minted under
+ * its hash in `contentHashes` (`PickedFile.mintSourceFile`), carrying what the
+ * picked file identified itself as (`DecodedFileSet.PickedFileIdentity`) as
+ * its `masterIdentifier`, which is what a format's `linkToSourceFiles`
+ * matches a record's own identifiers against.
  */
 const mintSourceFiles = (
+  contentHashes: ContentHashes.Type,
   fileSet: DecodedFileSet.Type
 ): Effect.Effect<
   Arr.NonEmptyReadonlyArray<FileImporter.PickedSourceFile>,
@@ -63,10 +61,13 @@ const mintSourceFiles = (
 > =>
   Effect.all(
     Arr.map(fileSet.pickedFiles, ({ pickedFile, identifiedAs }) =>
-      Effect.map(sourceFileOf(pickedFile), (sourceFile) => ({
-        pickedFile,
-        sourceFile: { ...sourceFile, masterIdentifier: Option.getOrNull(identifiedAs) },
-      }))
+      Effect.map(
+        PickedFile.mintSourceFile(pickedFile, HashMap.unsafeGet(contentHashes, pickedFile.id)),
+        (sourceFile) => ({
+          pickedFile,
+          sourceFile: { ...sourceFile, masterIdentifier: Option.getOrNull(identifiedAs) },
+        })
+      )
     ),
     { concurrency: 'unbounded' }
   )

@@ -139,6 +139,7 @@ const readUnderSettingsIn = <K extends FormatKind>(
   FileSet.read({
     format: fileSet.format,
     pickedFiles: fileSet.pickedFiles,
+    contentHashes: fileSet.contentHashes,
     settings: RequestedSettings.requestedSettingsOf(settings, fileSet),
     records: [],
     notes: [],

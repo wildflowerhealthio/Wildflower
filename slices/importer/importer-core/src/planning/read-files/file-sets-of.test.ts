@@ -14,7 +14,7 @@ import {
 import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { fileSetRecordsOf, FileSet, type FileSetRecord } from '../../domain/index.ts'
+import { ContentHashes, fileSetRecordsOf, FileSet, type FileSetRecord } from '../../domain/index.ts'
 import { formatRegistry } from '../../formats/index.ts'
 import {
   decodedOf,
@@ -38,9 +38,12 @@ describe('fileSetsOf', () => {
   it('should carry its decode’s format, and every file-set record should name its file set by its id', async () => {
     // Arrange
     const decoded = decodedOf([['tyra', detached(tyraWire)]])
+    const contentHashes = await Effect.runPromise(ContentHashes.of(decoded.files))
 
     // Act
-    const fileSets = await Effect.runPromise(fileSetsOf({ sourceFileFormat }, null, decoded))
+    const fileSets = await Effect.runPromise(
+      fileSetsOf({ sourceFileFormat }, null, contentHashes, decoded)
+    )
 
     // Assert
     expect({
@@ -182,8 +185,12 @@ describe('fileSetsOf', () => {
           : Effect.succeed(resource),
     }
 
+    const contentHashes = await Effect.runPromise(ContentHashes.of(decoded.files))
+
     // Act
-    const fileSets = await Effect.runPromise(fileSetsOf(failingOnPrescriptions, null, decoded))
+    const fileSets = await Effect.runPromise(
+      fileSetsOf(failingOnPrescriptions, null, contentHashes, decoded)
+    )
 
     // Assert
     expect(
@@ -242,9 +249,12 @@ describe('fileSetsOf over the DICOM importer', () => {
     const decoded = await Effect.runPromise(
       dicom.decode([studyFile(1), studyFile(2)], dicom.defaultSettings)
     )
+    const contentHashes = await Effect.runPromise(ContentHashes.of(decoded.files))
 
     // Act
-    const fileSets = await Effect.runPromise(fileSetsOf(dicom, dicom.defaultSettings, decoded))
+    const fileSets = await Effect.runPromise(
+      fileSetsOf(dicom, dicom.defaultSettings, contentHashes, decoded)
+    )
     const fileSetRecords = fileSetRecordsOf({ fileSets })
 
     // Assert

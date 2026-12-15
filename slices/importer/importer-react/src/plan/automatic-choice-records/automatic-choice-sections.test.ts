@@ -18,7 +18,7 @@ import {
 import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core/formats'
 import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Equal, Option, ParseResult, Schema } from 'effect'
+import { Array as Arr, Equal, HashMap, Option, ParseResult, Schema } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -510,6 +510,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
         FileSet.unreadable({
           format: 'har',
           pickedFiles: [unreadableHar],
+          contentHashes: HashMap.empty(),
           settings: null,
           error: rejected,
         }),
@@ -517,6 +518,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
         FileSet.unreadable({
           format: 'lifelabs-pdf',
           pickedFiles: [unreadableReport],
+          contentHashes: HashMap.empty(),
           settings: formatRegistry['lifelabs-pdf'].defaultSettings,
           error: rejected,
         }),
@@ -571,6 +573,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
     const study = FileSet.unreadable({
       format: 'dicom',
       pickedFiles: [pickedFile(0, 'scan-1.dcm'), pickedFile(1, 'scan-2.dcm')],
+      contentHashes: HashMap.empty(),
       settings: formatRegistry.dicom.defaultSettings,
       error: new ParseResult.ParseError({
         issue: new ParseResult.Type(Schema.Unknown.ast, 'scan-1.dcm', 'rejected'),

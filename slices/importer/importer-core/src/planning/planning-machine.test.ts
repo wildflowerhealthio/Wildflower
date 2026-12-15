@@ -1,6 +1,6 @@
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { LoggingLayerTest } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime, Effect, Option, TestClock, TestContext } from 'effect'
+import { DateTime, Effect, HashMap, Option, TestClock, TestContext } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -50,6 +50,7 @@ const SAMPLE_BATCH: Omit<BatchAsRead, 'readAt'> = {
     FileSet.read({
       format: 'har',
       pickedFiles: [{ id: '0:a.har', fileName: 'a.har', bytes: new TextEncoder().encode('a.har') }],
+      contentHashes: HashMap.empty(),
       settings: null,
       records: SAMPLE_FILE_SET_RECORDS,
       notes: [],
