@@ -1239,8 +1239,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     file already staged or brought earlier in the same drop, dialog or
     tick, and holds the files it skipped in `skippedDuplicateFiles`
     until the batch's next change: each a `SkippedFile`, a `LocalFile`
-    (`Local`) or a row (`Server`), which the picker names. Two copies of one file would be read as
-    two file sets whose records share their provisional ids; a row with no
+    (`Local`) or a row (`Server`), which the picker names. Two copies of
+    one file would be read as two file sets whose records share their
+    provisional ids; a row with no
     hash is staged, and the read sets aside a pick that is the same file as
     an earlier one (`importer-core`'s `claimPicks`). The ticked source files are a
     `SourceFileSelection`. `localFilesToRead` is the recognised files in the
@@ -1487,6 +1488,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   then sends all three with one Continue (each local `harFile` carries its
   own HAR text, so two names are two files); the rest stage over two picks
   and skip a file already added and its renamed copy, saying so,
+  leave a row unticked that is the same file as one staged, naming it as
+  the list does (an untitled row as untitled) until a Remove,
   Remove one file of two, list an unrecognised file without
   sending or counting it, disable Continue while it would send nothing, show
   it busy while the batch is read and keep the batch when the read fails,
