@@ -12,6 +12,7 @@ import {
   type FileImporter,
   type FormatDecode,
   PickedFile,
+  FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Order, type ParseResult } from 'effect'
 
@@ -51,7 +52,7 @@ const placeFileSet = <K extends FormatKind>(
     )
     const records = yield* linkAndStamp(
       importer,
-      FileSet.idOf(format, pickedFiles),
+      FileSetId.make(format, pickedFiles),
       FileSet.keyPrefixOf(pickedFiles),
       sourceFiles,
       recordsWithProvisionalIds

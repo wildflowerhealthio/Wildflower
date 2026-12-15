@@ -4,10 +4,11 @@
  *
  * @packageDocumentation
  */
+import type { FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option, Record } from 'effect'
 
-import { type FileSet, FileSetMember, RecordReviewed } from '../../domain/index.ts'
+import { FileSetMember, RecordReviewed } from '../../domain/index.ts'
 import type { FormatKind } from '../../formats/index.ts'
 import type * as PlanResolution from './plan-resolution.ts'
 import * as PlanTotals from './plan-totals.ts'
@@ -30,7 +31,7 @@ const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals
 
 /** A resolved record beside one file set it is in. */
 interface RecordInFileSet {
-  readonly fileSetId: FileSet.Id<FormatKind>
+  readonly fileSetId: FileSetId.Type<FormatKind>
   readonly resolved: PlanResolution.ResolvedRecord
 }
 
