@@ -46,7 +46,7 @@ const fieldsOf = (resource: FhirResource): Record.ReadonlyRecord<string, unknown
 /**
  * The existing record `mergeSequence`'s contributions go to: the first
  * one's `existing`. The others name the same record, maybe through another
- * copy of its resource.
+ * instance of its resource.
  */
 const existingOf = (mergeSequence: Type): FhirResourceWithId =>
   Arr.headNonEmpty(mergeSequence).existing
