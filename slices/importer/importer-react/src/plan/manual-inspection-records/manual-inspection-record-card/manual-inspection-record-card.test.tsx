@@ -9,7 +9,7 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
-import { recordReviewWithReferrers } from '@wildflowerhealthio/importer-core/testing'
+import { recordReviewFromParts } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, DateTime, Option } from 'effect'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -94,11 +94,18 @@ const renderEntry = (
   const plan = planOfEntries([entry])
   const review = reviewedPlanOf(plan)
   const makeChoice = vi.fn<ImportActions['makeChoice']>()
+  const { label, possibleMerges, suggestedDifferences } = recordReviewOf(
+    review,
+    Option.getOrThrow(Arr.head(review.resolution))
+  )
   const props: ManualInspectionRecordCardProps = {
-    recordReview: recordReviewWithReferrers(
-      recordReviewOf(review, Option.getOrThrow(Arr.head(review.resolution))),
-      referrers
-    ),
+    recordReview: recordReviewFromParts({
+      entry,
+      label,
+      referrers,
+      possibleMerges,
+      suggestedDifferences,
+    }),
     now: NOW,
     fileTitle: RecordText.fileTitleOf(batchOf(plan), entry),
     domId: 'import-plan-record-0',

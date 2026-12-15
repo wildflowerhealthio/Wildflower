@@ -1,7 +1,7 @@
 /**
  * Merge differences: the page's reading of what merging each record of an
  * import plan into each existing record it could merge into would change,
- * off the plan's possible merges (importer-core's `possibleMergesOf`).
+ * off the review's possible merges (`Review.possibleMerges`).
  *
  * @packageDocumentation
  */
