@@ -609,8 +609,8 @@ the page.
   (`RecordReviewed.effectiveChoiceOf`): the existing
   record's for a merge, the entry's `idIfSavedAsNew` for save as new, none
   for don't add and for no choice. It reads the entry alone, so resolving
-  has every id before any record lands, and a resolved record's `id` is
-  the same one. It also has
+  has every id before any record lands, and a resolved record written or
+  linked is written under or links to the same one. It also has
   **`reviewedResourceIfChosen(entry, choice)`** (the
   resource as reviewed once `choice` is made: the edit when `choice` keeps
   it, else the record's resource; what a choice on offer reads its values
@@ -1529,26 +1529,36 @@ own. `landReferences` is a step of resolving.
   written resource, and **`toValues(writes)`** every write.
 - **`PlanResolution`** (`plan-resolution.ts`) — **`Type`**, the resolved records, one
   **`ResolvedRecord`** per plan entry, in plan order: its `entry`, its
-  `label`, the `id` its record is written under or links to (`None` when
-  not added or undecided), its `resolvedReferences` (every reference of the
-  entry's resource as reviewed, once resolved, each a
+  **`outcome`**, what becomes of it, and its `resolvedReferences` (every
+  reference of the entry's resource as reviewed, once resolved, each a
   **`ResolvedReference`**: its path and reference beside the key of the
   record of the import it names as the record holds it,
-  `namedRecordKey`, from `RecordKeyIndex.namedRecordKeysIn`) and what is `written` for it
-  (records merging into one server record share its one write). Totals and the
-  write map over that list; nothing joins it by key. Its **`Label`**, the
-  type of the `as const` tuple **`labels`**, is `Create`, `Update`,
-  `LinkToExisting`, `DontAdd`, `Open` or **`Unneeded`**: an implied record that
-  nothing written names, whose choice would otherwise have
-  written something (saved it as new, or added a field, an edit, an
-  identifier or a link to the server record it merges into), so nothing is
-  written for it. **`makeResolvedRecord(landed, written)`** labels a
-  record by one exhaustive match on its entry's effective choice: save as
-  new is `Create`; merge into existing is `Update` when something is
-  written for that server record (a taken field, an edit, an identifier or
-  a link it gains) and `LinkToExisting` when nothing is; don't add is
-  `DontAdd`; no choice is `Open`. **`makeUnneededRecord(landed)`** labels it
-  `Unneeded` and writes nothing, each from a **`LandedRecord`**
+  `namedRecordKey`, from `RecordKeyIndex.namedRecordKeysIn`). An
+  **`Outcome`** holds only what its case has: **`Create`** `{ written }`,
+  saved as new, its resolved resource under its id; **`Update`**
+  `{ written }`, merged into a server record that something is written for
+  (a taken field, an edit, an identifier or a link it gains), that
+  record's one write, shared by every record merging into it;
+  **`LinkToExisting`** `{ existingId }`, merged into a server record that
+  nothing is written for; **`DontAdd`**; **`Open`**, no choice; and
+  **`Unneeded`**: an implied record that nothing written names, whose
+  choice would otherwise have written something (saved it as new, or added
+  a field, an edit, an identifier or a link to the server record it merges
+  into), so nothing is written for it. Three readers answer from it:
+  **`labelOf(resolved)`**, its tag, how the plan counts it
+  (**`Label`**, the type of the `as const` tuple **`labels`**, which lists
+  every tag); **`idIfWrittenOrLinked(resolved)`**, the id it is written
+  under or links to, `None` for `DontAdd`, `Open` and `Unneeded`; and
+  **`writtenOf(resolved)`**, what is written for it, `None` but for
+  `Create` and `Update`. Totals and the write map over that list; nothing
+  joins it by key. **`makeResolvedRecord(landed, written)`** makes one by
+  one exhaustive match on what its entry's choice makes of its resolved
+  resource: saved as new is `Create`, writing its new record; merged into
+  existing is `Update` when `written`, what is written for that server
+  record, holds a write, and `LinkToExisting` when it holds none; not
+  added is `DontAdd`, or `Open` with no choice.
+  **`makeUnneededRecord(landed)`** makes it `Unneeded`. Each is made from
+  a **`LandedRecord`**
   `{ entry, references, landedChoice }` (a class that answers `RecordKeyed`,
   `IncomingResource`, `FileSetMember` and `RecordReviewed` by asking its
   entry), a record of the plan once its
@@ -1562,8 +1572,8 @@ own. `landReferences` is a step of resolving.
   reference of the resolved resource beside the record `namedRecordKeys`
   holds under its path.
   **`contributionIfMerged(landed)`** and **`isSavedAsNew(landed)`** read
-  its landed choice. A resolved record's `id` is its entry's
-  (`PlanEntry.idIfAdded`).
+  its landed choice. A resolved record's id, when it is written or
+  linked, is its entry's (`PlanEntry.idIfAdded`).
 - **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources }`, one transaction, each
   resource once in plan order (the first written under its literal
   reference), or **`Blocked`** `{ undecided }`, the keys
