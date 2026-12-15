@@ -13,7 +13,7 @@ import { Array as Arr, type DateTime, HashMap, Option } from 'effect'
 
 import {
   type ImportPlan,
-  RecordKeyed,
+  type IncomingRecord,
   type PlanEntry,
   type RecordKey,
   RecordReviewed,
@@ -25,15 +25,30 @@ import * as RecordKeyIndex from './record-key-index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /**
+ * What a key holds in place of the target of a reachable record that has
+ * none: one object, so a key keeps one part per reachable record and stays
+ * the same while the record has no target.
+ */
+const NO_TARGET = Object.freeze({ _tag: 'NoTarget' } as const)
+
+/**
+ * What a key holds for each record a resource can reach: its target, the
+ * one the memo holds ({@link heldTargetOf}), or {@link NO_TARGET}.
+ */
+type ReachableTarget = ReferenceTable.Target | typeof NO_TARGET
+
+/**
  * The memo of one plan's resolution at one instant.
  *
  * - `reachableRecordKeysFound`: by a resource, the keys of the records it can
  *   reach ({@link reachableRecordKeysOf}).
- * - `landedRecordsFound`: by an entry, then the entries of the records its
+ * - `targetsHeld`: by a record, each target a plan's reference table has
+ *   given it, no two saying the same thing ({@link heldTargetOf}).
+ * - `landedRecordsFound`: by an entry, then the target of each record its
  *   resource as reviewed can reach, the record landed.
  * - `existingWritesFound`: by the contributions to one existing record in
- *   merge order, then the entries of the records the existing record can
- *   reach, what is written for it. A contribution is never an entry, so
+ *   merge order, then the target of each record the existing record can
+ *   reach, what is written for it. A contribution is never a target, so
  *   where the one list ends and the other starts is never in doubt.
  * - `resolvedRecordsFound`: each record resolved, by its landed record and
  *   what is written for it, when something is.
@@ -48,6 +63,12 @@ import * as ReferenceTable from './reference-table.ts'
  * always give the same value. The instant and the plan's records are not
  * in any key: the memo is made with them ({@link of}), and a plan it is
  * read with is that plan with other choices.
+ *
+ * `targetsHeld` is the one table whose values grow: a record's list gains
+ * each target it is given that says something new. So a record's target is
+ * one object while it says the same thing, whatever the record's entry, and
+ * a key that ends in targets stays the same while where each reachable
+ * record lands does.
  */
 interface Type {
   readonly resolvesAt: DateTime.DateTime
@@ -60,12 +81,13 @@ interface Type {
     readonly [FhirResource],
     RecordKeyIndex.NamedRecordKeys
   >
+  readonly targetsHeld: WeakTupleMap.Type<readonly [IncomingRecord.Type], ReferenceTable.Target[]>
   readonly landedRecordsFound: WeakTupleMap.Type<
-    readonly [PlanEntry.Type, ...PlanEntry.Type[]],
+    readonly [PlanEntry.Type, ...ReachableTarget[]],
     PlanResolution.LandedRecord
   >
   readonly existingWritesFound: WeakTupleMap.Type<
-    readonly [Contribution.Type, ...(Contribution.Type | PlanEntry.Type)[]],
+    readonly [Contribution.Type, ...(Contribution.Type | ReachableTarget)[]],
     Option.Option<ExistingWrites.Write>
   >
   readonly resolvedRecordsFound: WeakTupleMap.Type<
@@ -91,6 +113,7 @@ const of = (resolvesAt: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
   recordKeyIndex: RecordKeyIndex.fromPlan(plan),
   reachableRecordKeysFound: WeakTupleMap.make(),
   namedRecordKeysFound: WeakTupleMap.make(),
+  targetsHeld: WeakTupleMap.make(),
   landedRecordsFound: WeakTupleMap.make(),
   existingWritesFound: WeakTupleMap.make(),
   resolvedRecordsFound: WeakTupleMap.make(),
@@ -118,47 +141,70 @@ const namedRecordKeysOf = (memo: Type, resource: FhirResource): RecordKeyIndex.N
   )
 
 /**
+ * The target `memo` holds for `entry`'s record that says what `target` says
+ * (`ReferenceTable.equivalence`): the one given back for an equal target before, else `target`,
+ * held there from now on.
+ *
+ * @remarks
+ * A reference table holds what it lands each record on through this
+ * (`landReferences`), so a record whose choice changes without changing
+ * where it lands keeps its target object, and the keys that end in it
+ * ({@link landedRecordOf}, {@link writeOfMergeSequence}) stay the same.
+ */
+const heldTargetOf = (
+  memo: Type,
+  entry: PlanEntry.Type,
+  target: ReferenceTable.Target
+): ReferenceTable.Target => {
+  const held = WeakTupleMap.getOrInsertComputed(memo.targetsHeld, [entry.record], () => [])
+  return Option.getOrElse(
+    Arr.findFirst(held, (heldTarget) => ReferenceTable.equivalence(heldTarget, target)),
+    () => {
+      held.push(target)
+      return target
+    }
+  )
+}
+
+/**
  * The memo for one plan: a memo pointed at one plan as it now stands, with
- * that plan's reference table (`landReferences`) and its entries by their
- * records' keys. It is what the memo's tables are read through
- * ({@link landedRecordOf}, {@link writeOfMergeSequence},
- * {@link resolvedRecordOf}, {@link unneededRecordOf}).
+ * that plan's reference table (`landReferences`). It is what the memo's
+ * tables are read through ({@link landedRecordOf},
+ * {@link writeOfMergeSequence}, {@link resolvedRecordOf},
+ * {@link unneededRecordOf}).
  *
  * @remarks
  * The memo itself is made once per read ({@link of}) and outlives every
  * choice. A memo for one plan is made once per resolving
  * ({@link forPlan}), for the plan with its choices and edits as they now
- * stand: the table and the entries change with them.
+ * stand: the table changes with them.
  */
 interface ForPlan {
   readonly memo: Type
   readonly table: ReferenceTable.Type
-  readonly entriesByKey: HashMap.HashMap<RecordKey.Type, PlanEntry.Type>
 }
 
 /**
- * `memo` for `plan` ({@link ForPlan}).
+ * `memo` for one plan ({@link ForPlan}).
  *
- * @param memo - The memo of the plan `plan` is with other choices or edits
- *   ({@link of})
- * @param plan - The plan as it now stands
- * @param table - Where a reference to each record of `plan` lands
- *   (`landReferences`), which Resolve decides
+ * @param memo - The memo `table` was landed through
+ * @param table - Where a reference to each record of the plan lands
+ *   (`landReferences`), which Resolve decides, each target the one `memo`
+ *   holds ({@link heldTargetOf})
  */
-const forPlan = (memo: Type, plan: ImportPlan.Type, table: ReferenceTable.Type): ForPlan => ({
-  memo,
-  table,
-  entriesByKey: HashMap.fromIterable(
-    plan.entries.map((entry) => [RecordKeyed.keyOf(entry), entry] as const)
-  ),
-})
+const forPlan = (memo: Type, table: ReferenceTable.Type): ForPlan => ({ memo, table })
 
-/** The plan's entries of the records `resource` can reach ({@link reachableRecordKeysOf}). */
-const reachableEntriesOf = (
-  { memo, entriesByKey }: ForPlan,
+/**
+ * The target of each record `resource` can reach ({@link reachableRecordKeysOf})
+ * in the plan's reference table, {@link NO_TARGET} for one with none.
+ */
+const reachableTargetsOf = (
+  { memo, table }: ForPlan,
   resource: FhirResource
-): readonly PlanEntry.Type[] =>
-  Arr.filterMap(reachableRecordKeysOf(memo, resource), (key) => HashMap.get(entriesByKey, key))
+): readonly ReachableTarget[] =>
+  reachableRecordKeysOf(memo, resource).map((key): ReachableTarget =>
+    Option.getOrElse(HashMap.get(table.targets, key), () => NO_TARGET)
+  )
 
 /**
  * `entry`'s record landed (`PlanResolution.makeLandedRecord`): its
@@ -174,7 +220,7 @@ const landedRecordOf = (
   const reviewed = RecordReviewed.reviewedResourceOf(entry)
   return WeakTupleMap.getOrInsertComputed(
     memoForPlan.memo.landedRecordsFound,
-    [entry, ...reachableEntriesOf(memoForPlan, reviewed)],
+    [entry, ...reachableTargetsOf(memoForPlan, reviewed)],
     () =>
       PlanResolution.makeLandedRecord(
         entry,
@@ -196,7 +242,7 @@ const writeOfMergeSequence = (
 ): Option.Option<ExistingWrites.Write> =>
   WeakTupleMap.getOrInsertComputed(
     memoForPlan.memo.existingWritesFound,
-    [...mergeSequence, ...reachableEntriesOf(memoForPlan, MergeSequence.existingOf(mergeSequence))],
+    [...mergeSequence, ...reachableTargetsOf(memoForPlan, MergeSequence.existingOf(mergeSequence))],
     () => ExistingWrites.writeOfOneExisting(memoForPlan.table, mergeSequence)
   )
 
@@ -240,6 +286,7 @@ const unneededRecordOf = (
 
 export {
   forPlan,
+  heldTargetOf,
   landedRecordOf,
   of,
   reachableRecordKeysOf,

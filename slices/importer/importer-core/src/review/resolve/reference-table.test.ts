@@ -17,8 +17,8 @@ import {
 } from '../../testing/import-plan.test-helpers.ts'
 import { planWith } from '../../testing/resolve-plan.test-helpers.ts'
 import { landReferences } from './land-references.ts'
-import * as RecordKeyIndex from './record-key-index.ts'
 import * as ReferenceTable from './reference-table.ts'
+import * as ResolutionMemo from './resolution-memo.ts'
 
 /**
  * Covers applying a reference table to one resource: each way of naming a
@@ -66,8 +66,7 @@ const tableOf = (
   ids: readonly (readonly [FileSetRecord.Type, string])[] = []
 ): ReferenceTable.Type =>
   landReferences(
-    NOW,
-    RecordKeyIndex.fromPlan(plan),
+    ResolutionMemo.of(NOW, plan),
     plan,
     HashMap.fromIterable(
       ids.map(([fileSetRecord, id]) => [RecordKeyed.keyOf(fileSetRecord), id] as const)

@@ -19,8 +19,8 @@ import {
   RecordKeyed,
   IncomingResource,
 } from '../../domain/index.ts'
-import type * as RecordKeyIndex from './record-key-index.ts'
 import * as ReferenceTable from './reference-table.ts'
+import * as ResolutionMemo from './resolution-memo.ts'
 
 /**
  * The name a Patient or a Practitioner goes by at `now`
@@ -119,11 +119,12 @@ const externalLinksOf = (
 
 /**
  * Where a reference to each record of `plan` lands, as a reference table
- * read through `recordKeyIndex`.
+ * read through `memo`'s record key index, each target the one `memo` holds
+ * (`ResolutionMemo.heldTargetOf`).
  *
- * @param now - The instant the name a stub shows a person by is judged at
- * @param recordKeyIndex - The record key index of the plan `plan` is with
- *   other choices (`ResolutionMemo.Type`'s)
+ * @param memo - The resolution memo of the plan `plan` is with other
+ *   choices: its instant is the one the name a stub shows a person by is
+ *   judged at
  * @param plan - The plan, its choices made
  * @param ids - The id of each record whose choice adds it, the one it is
  *   written under or links to
@@ -142,15 +143,18 @@ const externalLinksOf = (
  * on the one server record found for it by identifier.
  */
 const landReferences = (
-  now: DateTime.DateTime,
-  recordKeyIndex: RecordKeyIndex.Type,
+  memo: ResolutionMemo.Type,
   plan: ImportPlan.Type,
   ids: HashMap.HashMap<RecordKey.Type, string>
 ): ReferenceTable.Type => ({
-  recordKeyIndex,
+  recordKeyIndex: memo.recordKeyIndex,
   targets: HashMap.fromIterable(
     Arr.filterMap(plan.entries, (entry) =>
-      Option.map(targetOf(now, ids, entry), (target) => [RecordKeyed.keyOf(entry), target] as const)
+      Option.map(
+        targetOf(memo.resolvesAt, ids, entry),
+        (target) =>
+          [RecordKeyed.keyOf(entry), ResolutionMemo.heldTargetOf(memo, entry, target)] as const
+      )
     )
   ),
   externalLinks: externalLinksOf(plan.externalReferenceExactMatches),

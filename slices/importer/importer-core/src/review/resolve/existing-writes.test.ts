@@ -21,8 +21,8 @@ import {
 import { planWith } from '../../testing/resolve-plan.test-helpers.ts'
 import * as ExistingWrites from './existing-writes.ts'
 import { landReferences } from './land-references.ts'
-import * as RecordKeyIndex from './record-key-index.ts'
 import type * as ReferenceTable from './reference-table.ts'
+import * as ResolutionMemo from './resolution-memo.ts'
 
 /**
  * Covers what is written for one existing record an import contributes to,
@@ -41,12 +41,7 @@ const tableOf = (
   plan: ImportPlan.Type,
   ids: HashMap.HashMap<RecordKey.Type, string> = HashMap.empty()
 ): ReferenceTable.Type =>
-  landReferences(
-    DateTime.unsafeMake('2026-01-01T00:00:00Z'),
-    RecordKeyIndex.fromPlan(plan),
-    plan,
-    ids
-  )
+  landReferences(ResolutionMemo.of(DateTime.unsafeMake('2026-01-01T00:00:00Z'), plan), plan, ids)
 
 /** A reference table of a plan with no records, so no reference gains a link. */
 const NO_LINKS = tableOf(planWith([]))

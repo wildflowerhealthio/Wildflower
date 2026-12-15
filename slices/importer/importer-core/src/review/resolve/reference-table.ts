@@ -17,7 +17,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, HashMap, Match, Option, pipe } from 'effect'
+import { Array as Arr, Data, Equal, type Equivalence, HashMap, Match, Option, pipe } from 'effect'
 
 import type { RecordKey } from '../../domain/index.ts'
 import * as RecordKeyIndex from './record-key-index.ts'
@@ -45,6 +45,20 @@ type Target = Data.TaggedEnum<{
 }>
 
 const { Literal, Stub } = Data.taggedEnum<Target>()
+
+/**
+ * Two targets are one when they say the same thing: the same literal, or
+ * stubs equal part for part (`Equal`).
+ *
+ * @remarks
+ * Two literals compare by their text alone, without hashing either: a plan
+ * of thousands of records compares one per record on every choice
+ * (`ResolutionMemo.heldTargetOf`).
+ */
+const equivalence: Equivalence.Equivalence<Target> = (left, right) =>
+  left._tag === 'Literal' && right._tag === 'Literal'
+    ? left.literalReference === right.literalReference
+    : Equal.equals(left, right)
 
 /**
  * Where a reference to each record of a plan lands for its choices, read
@@ -255,5 +269,5 @@ const resolve = <TResource extends FhirResource>(table: Type, resource: TResourc
     )
   )
 
-export { Literal, literalReferenceFor, resolve, Stub }
+export { equivalence, Literal, literalReferenceFor, resolve, Stub }
 export type { Target, Type }

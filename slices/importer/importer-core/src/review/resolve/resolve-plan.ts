@@ -193,17 +193,18 @@ const writtenResourceOf = (
  * existing record, a resolved record and an unneeded record are each read
  * through the memo for this plan (`ResolutionMemo.ForPlan`), and each is
  * the object the memo holds under what it is found from
- * (`ResolutionMemo.Type`). So a record whose entry, the entries of the
+ * (`ResolutionMemo.Type`). So a record whose entry, the targets of the
  * records its resource can reach, and what is written for it are the
  * objects they were at an earlier resolving through `memo` is resolved as
  * the same object, when it is left out as unneeded at both or at neither.
+ * A target is the same object while it says the same thing
+ * (`ResolutionMemo.heldTargetOf`).
  */
 const resolvePlanThrough = (
   memo: ResolutionMemo.Type,
   plan: ImportPlan.Type
 ): PlanResolution.Type => {
-  const table = landReferences(memo.resolvesAt, memo.recordKeyIndex, plan, idsOf(plan))
-  const memoForPlan = ResolutionMemo.forPlan(memo, plan, table)
+  const memoForPlan = ResolutionMemo.forPlan(memo, landReferences(memo, plan, idsOf(plan)))
   const landedRecords = plan.entries.map((entry) =>
     ResolutionMemo.landedRecordOf(memoForPlan, entry)
   )

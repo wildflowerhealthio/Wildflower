@@ -29,8 +29,8 @@ import {
 } from '../../testing/import-plan.test-helpers.ts'
 import { planWith } from '../../testing/resolve-plan.test-helpers.ts'
 import { landReferences } from './land-references.ts'
-import * as RecordKeyIndex from './record-key-index.ts'
 import * as ReferenceTable from './reference-table.ts'
+import * as ResolutionMemo from './resolution-memo.ts'
 
 /**
  * Covers where a reference lands for each choice of the record it names, by
@@ -54,10 +54,7 @@ const resolvedBy = <TResource extends DetachedResource.Type>(
   ids: Ids,
   resource: TResource
 ): TResource =>
-  ReferenceTable.resolve(
-    landReferences(NOW, RecordKeyIndex.fromPlan(plan), plan, idsOf(ids)),
-    resource
-  )
+  ReferenceTable.resolve(landReferences(ResolutionMemo.of(NOW, plan), plan, idsOf(ids)), resource)
 
 /** The reference `resource` holds at `path` once resolved by the table `plan` lands. */
 const landedAt = (
