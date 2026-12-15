@@ -10,8 +10,8 @@ import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/
 import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'effect'
 
+import type * as DecodedRecord from './decoded-record.ts'
 import type * as FileSetNote from './file-set-note.ts'
-import type * as FileSetRecord from './file-set-record.ts'
 import type * as PickedFile from './picked-file.ts'
 import * as Placeholder from './placeholder.ts'
 import * as ProvisionalId from './provisional-id.ts'
@@ -48,7 +48,7 @@ interface PickedFileIdentity {
  */
 interface Type {
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFileIdentity>
-  readonly sectionedList: SectionedList.Type<FileSetRecord.Type>
+  readonly sectionedList: SectionedList.Type<DecodedRecord.Type>
   readonly notes: readonly FileSetNote.Type[]
 }
 
@@ -59,7 +59,7 @@ const unidentified = (pickedFile: PickedFile.Type): PickedFileIdentity => ({
 })
 
 /**
- * The entries a placed record gives its set's literal reference map: one for each
+ * The entries a record with its provisional id gives its set's literal reference map: one for each
  * qualified identifier of a keyed record, its key and every other, each
  * resolving to the record's provisional literal (`<Type>/<provisional id>`);
  * none for a keyless record, which no identifier names.
@@ -94,22 +94,22 @@ const literalReferenceEntriesOf = (
  * One record of a set beside its provisional id, decided before anything is chosen for it,
  * and whether it is a placeholder the set's references call for (no decoder read it).
  */
-interface PlacedRecord {
-  readonly record: FileSetRecord.Type
+interface RecordWithProvisionalId {
+  readonly record: DecodedRecord.Type
   readonly provisionalId: ProvisionalId.Type
   readonly isPlaceholder: boolean
 }
 
 /**
- * The source URL entry a placed record gives its set's literal reference map: one
- * for a keyless record a source served at a URL (`FileSetRecord.sourceUrl`),
+ * The source URL entry a record with its provisional id gives its set's literal reference map: one
+ * for a keyless record a source served at a URL (`DecodedRecord.sourceUrl`),
  * resolving to its provisional literal; none for a keyed record, which its
  * identifiers name, or one with no source URL.
  */
 const sourceUrlEntryOf = ({
   record,
   provisionalId,
-}: PlacedRecord): Option.Option<LiteralReferenceMap.SourceUrlEntry> =>
+}: RecordWithProvisionalId): Option.Option<LiteralReferenceMap.SourceUrlEntry> =>
   ProvisionalId.match(provisionalId, {
     Derived: () => Option.none(),
     Minted: (minted) =>
@@ -120,18 +120,20 @@ const sourceUrlEntryOf = ({
   })
 
 /**
- * The literal reference map of a set's placed records: each record's entries by
+ * The literal reference map of a set's records with their provisional ids: each record's entries by
  * identifier ({@link literalReferenceEntriesOf}) and by source URL
  * ({@link sourceUrlEntryOf}). It says which records a reference names no
  * record of the set for ({@link placeholderTargetsOf}), and which Patient a
  * dispense's prescriptions name ({@link fileDispenses}).
  */
-const literalReferenceMapOf = (placedRecords: readonly PlacedRecord[]): LiteralReferenceMap.Type =>
+const literalReferenceMapOf = (
+  recordsWithProvisionalIds: readonly RecordWithProvisionalId[]
+): LiteralReferenceMap.Type =>
   LiteralReferenceMap.of(
-    placedRecords.flatMap(({ record, provisionalId }) =>
+    recordsWithProvisionalIds.flatMap(({ record, provisionalId }) =>
       literalReferenceEntriesOf(provisionalId, record.resource)
     ),
-    Arr.filterMap(placedRecords, sourceUrlEntryOf)
+    Arr.filterMap(recordsWithProvisionalIds, sourceUrlEntryOf)
   )
 
 /** The title of the section a set's placeholders are reviewed in, the last of its sections. */
@@ -147,10 +149,10 @@ const PLACEHOLDER_SECTION_TITLE = 'Placeholders'
  * every entry is stored under, before it rewrites any reference between them.
  */
 const assignProvisionalIds = (
-  sectionedList: SectionedList.Type<FileSetRecord.Type>,
+  sectionedList: SectionedList.Type<DecodedRecord.Type>,
   mintId: () => string
-): SectionedList.Type<PlacedRecord> =>
-  SectionedList.map(sectionedList, (record): PlacedRecord => ({
+): SectionedList.Type<RecordWithProvisionalId> =>
+  SectionedList.map(sectionedList, (record): RecordWithProvisionalId => ({
     record,
     provisionalId: ProvisionalId.make(record.resource, mintId),
     isPlaceholder: false,
@@ -168,17 +170,17 @@ interface PlaceholderTarget {
 }
 
 /**
- * Every reference of `placedRecords`, at any depth, in record order, that
+ * Every reference of `recordsWithProvisionalIds`, at any depth, in record order, that
  * names a record the set does not hold: a logical reference
  * (`LogicalReference.tryFromReference`) with a `display` that no record of the
  * set holds by any identifier (`LiteralReferenceMap.holds` of `heldLiteralReferenceMap`).
  */
 const placeholderTargetsOf = (
-  placedRecords: readonly PlacedRecord[],
+  recordsWithProvisionalIds: readonly RecordWithProvisionalId[],
   heldLiteralReferenceMap: LiteralReferenceMap.Type
 ): readonly PlaceholderTarget[] =>
   pipe(
-    placedRecords,
+    recordsWithProvisionalIds,
     Arr.flatMap(({ record }) =>
       Arr.filterMap(ResourceReferences.collect(record.resource), ({ reference }) =>
         Option.all({
@@ -196,7 +198,7 @@ const placeholderTargetsOf = (
 
 /**
  * Placeholders: the section of the placeholders the references of
- * `decodedPlaced` call for, `None` when they call for none. Each record is one a logical reference
+ * `decodedWithIds` call for, `None` when they call for none. Each record is one a logical reference
  * names and no record of the set holds ({@link placeholderTargetsOf}), built for
  * its type by `Placeholder.tryFromLogicalReference`, keyed by the
  * reference's identifier and named by its display, under a local key read off
@@ -221,17 +223,17 @@ const placeholderTargetsOf = (
  *   rejects it with
  */
 const placeholderSectionOf = (
-  decodedPlaced: readonly PlacedRecord[]
-): Either.Either<Option.Option<Section.Type<PlacedRecord>>, ParseResult.ParseError> =>
+  decodedWithIds: readonly RecordWithProvisionalId[]
+): Either.Either<Option.Option<Section.Type<RecordWithProvisionalId>>, ParseResult.ParseError> =>
   pipe(
-    placeholderTargetsOf(decodedPlaced, literalReferenceMapOf(decodedPlaced)),
+    placeholderTargetsOf(decodedWithIds, literalReferenceMapOf(decodedWithIds)),
     Arr.dedupeWith((left, right) =>
       LogicalReference.equivalence(left.logicalReference, right.logicalReference)
     ),
     Arr.filterMap(({ logicalReference, display, referencingLocalKey }) =>
       Option.map(
         Placeholder.tryFromLogicalReference(logicalReference, display),
-        Either.map((resource): PlacedRecord => ({
+        Either.map((resource): RecordWithProvisionalId => ({
           record: {
             localKey: Placeholder.localKeyOf(referencingLocalKey, logicalReference),
             resource,
@@ -291,12 +293,12 @@ interface PrescriptionSubject {
  */
 type PrescriptionSubjects = ReadonlyMap<string, readonly PrescriptionSubject[]>
 
-/** The {@link PrescriptionSubjects} of a set's placed records. */
+/** The {@link PrescriptionSubjects} of a set's records with their provisional ids. */
 const prescriptionSubjectsOf = (
-  placedRecords: readonly PlacedRecord[]
+  recordsWithProvisionalIds: readonly RecordWithProvisionalId[]
 ): Effect.Effect<PrescriptionSubjects, never, LiteralReferenceMap.InForce> =>
   Effect.reduce(
-    placedRecords,
+    recordsWithProvisionalIds,
     new Map<string, readonly PrescriptionSubject[]>(),
     (prescriptionSubjects, { record: { resource }, provisionalId }) => {
       if (resource.resourceType !== 'MedicationRequest' || provisionalId._tag !== 'Derived') {
@@ -372,18 +374,21 @@ const takeSubjectFromPrescription =
       : Effect.succeed(record)
 
 /**
- * File each `MedicationDispense` of `allPlaced` with no `subject` on the person
+ * File each `MedicationDispense` of `allWithIds` with no `subject` on the person
  * its prescriptions agree it is for ({@link takeSubjectFromPrescription}),
  * by the literal reference map in force.
  */
 const fileDispenses = (
-  allPlaced: SectionedList.Type<PlacedRecord>
-): Effect.Effect<SectionedList.Type<PlacedRecord>, never, LiteralReferenceMap.InForce> =>
-  Effect.flatMap(prescriptionSubjectsOf(SectionedList.rows(allPlaced)), (prescriptionSubjects) =>
-    SectionedList.forEach(allPlaced, (placed) =>
+  allWithIds: SectionedList.Type<RecordWithProvisionalId>
+): Effect.Effect<SectionedList.Type<RecordWithProvisionalId>, never, LiteralReferenceMap.InForce> =>
+  Effect.flatMap(prescriptionSubjectsOf(SectionedList.rows(allWithIds)), (prescriptionSubjects) =>
+    SectionedList.forEach(allWithIds, (recordWithId) =>
       Effect.map(
-        takeSubjectFromPrescription(prescriptionSubjects)(placed.record.resource),
-        (resource): PlacedRecord => ({ ...placed, record: { ...placed.record, resource } })
+        takeSubjectFromPrescription(prescriptionSubjects)(recordWithId.record.resource),
+        (resource): RecordWithProvisionalId => ({
+          ...recordWithId,
+          record: { ...recordWithId.record, resource },
+        })
       )
     )
   )
@@ -396,7 +401,7 @@ const fileDispenses = (
  *
  * @param sectionedList - The set's records, as its format decoded them
  * @param mintId - Mints the id of a keyless record; random outside tests
- * @returns The placed records, or the `ParseError` a placeholder's
+ * @returns The records with their provisional ids, or the `ParseError` a placeholder's
  *   schema rejects it with
  *
  * @remarks
@@ -408,24 +413,24 @@ const fileDispenses = (
  * resolved: where one lands is the import plan's to decide. The import plan's
  * file sets (`importer-core`'s `fileSetsOf`) read a set's records through it.
  */
-const placedRecordsOf = (
-  sectionedList: SectionedList.Type<FileSetRecord.Type>,
+const recordsWithProvisionalIdsOf = (
+  sectionedList: SectionedList.Type<DecodedRecord.Type>,
   mintId: () => string
-): Effect.Effect<SectionedList.Type<PlacedRecord>, ParseResult.ParseError> =>
+): Effect.Effect<SectionedList.Type<RecordWithProvisionalId>, ParseResult.ParseError> =>
   Effect.gen(function* () {
-    const decodedPlaced = assignProvisionalIds(sectionedList, mintId)
-    const placeholdersPlaced = yield* placeholderSectionOf(SectionedList.rows(decodedPlaced))
-    const allPlaced = Option.match(placeholdersPlaced, {
-      onNone: () => decodedPlaced,
-      onSome: (section) => SectionedList.append(decodedPlaced, section),
+    const decodedWithIds = assignProvisionalIds(sectionedList, mintId)
+    const placeholdersWithIds = yield* placeholderSectionOf(SectionedList.rows(decodedWithIds))
+    const allWithIds = Option.match(placeholdersWithIds, {
+      onNone: () => decodedWithIds,
+      onSome: (section) => SectionedList.append(decodedWithIds, section),
     })
-    return yield* fileDispenses(allPlaced).pipe(
+    return yield* fileDispenses(allWithIds).pipe(
       Effect.provideService(
         LiteralReferenceMap.InForce,
-        literalReferenceMapOf(SectionedList.rows(allPlaced))
+        literalReferenceMapOf(SectionedList.rows(allWithIds))
       )
     )
   })
 
-export { placedRecordsOf, unidentified }
-export type { PickedFileIdentity, PlacedRecord, Type }
+export { recordsWithProvisionalIdsOf, unidentified }
+export type { PickedFileIdentity, RecordWithProvisionalId, Type }

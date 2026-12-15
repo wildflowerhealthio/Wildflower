@@ -11,7 +11,7 @@ import {
   ExternalReferenceExactMatches,
   ImportPlan,
   IncomingResource,
-  type PlacedResource,
+  type FileSetRecord,
   RecordChoice,
   RecordReviewed,
   RecordKeyed,
@@ -40,7 +40,7 @@ import {
 } from '../../testing/import-plan.test-helpers.ts'
 import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
 import * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
-import { groupPlacedResources } from './group-placed-resources.ts'
+import { groupFileSetRecords } from './group-file-set-records.ts'
 import { suggestPlan } from './suggest-plan.ts'
 
 /**
@@ -56,11 +56,11 @@ import { suggestPlan } from './suggest-plan.ts'
  * `externalReferenceTargetsBy` (nothing found by default) and suggested.
  */
 const planOf = (
-  copies: readonly PlacedResource.Type[],
+  copies: readonly FileSetRecord.Type[],
   candidatesBy: CandidatesBy,
   externalReferenceTargetsBy: ExternalReferenceTargetsBy = noExternalReferenceTargets
 ): ImportPlan.Type => {
-  const { records, recordReferences } = groupPlacedResources(copies)
+  const { records, recordReferences } = groupFileSetRecords(copies)
   return suggestPlan(
     candidatesBy(records),
     externalReferenceTargetsBy(recordReferences.external),
@@ -102,7 +102,7 @@ describe('suggestPlan', () => {
 
   it('should key each record with no key identifier or source URL by an importer-assigned key', () => {
     // Arrange
-    const binary = (importerAssignedKey: string): PlacedResource.Type =>
+    const binary = (importerAssignedKey: string): FileSetRecord.Type =>
       copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), importerAssignedKey)
 
     // Act
@@ -125,7 +125,7 @@ describe('suggestPlan', () => {
 
   it('should hold each record with its candidates, and a differences memo of the equivalent literal references of those records', () => {
     // Arrange
-    const { records, recordReferences } = groupPlacedResources(SAMPLE_COPIES)
+    const { records, recordReferences } = groupFileSetRecords(SAMPLE_COPIES)
     const recordsWithCandidates = sampleServer()(records)
 
     // Act
@@ -154,7 +154,7 @@ describe('suggestPlan', () => {
 
   it('should hold the differences memo it suggested with, so the first possible merges of the plan read the differences Suggest found', () => {
     // Arrange
-    const { records, recordReferences } = groupPlacedResources(SAMPLE_COPIES)
+    const { records, recordReferences } = groupFileSetRecords(SAMPLE_COPIES)
     const recordsWithCandidates = sampleServer()(records)
     const plan = suggestPlan(
       recordsWithCandidates,

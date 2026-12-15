@@ -13,7 +13,7 @@ import {
 import { Array as Arr, Data, type ParseResult } from 'effect'
 
 import type { FormatKind, FormatSettings } from '../../formats/index.ts'
-import type * as PlacedResource from '../records/placed-resource.ts'
+import type * as FileSetRecord from '../records/file-set-record.ts'
 
 /**
  * A file set's id, over its format and every picked file, in order: the
@@ -59,7 +59,7 @@ type OfOneFormat<K extends FormatKind> = Data.TaggedEnum<{
     readonly format: K
     readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
     readonly settings: FormatSettings[K]
-    readonly records: readonly PlacedResource.Type[]
+    readonly records: readonly FileSetRecord.Type[]
     readonly notes: readonly FileSetNote.Type[]
   }
   Unreadable: {
@@ -105,7 +105,7 @@ const read = <K extends FormatKind>({
   readonly format: K
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
   readonly settings: FormatSettings[K]
-  readonly records: readonly PlacedResource.Type[]
+  readonly records: readonly FileSetRecord.Type[]
   readonly notes: readonly FileSetNote.Type[]
 }): Of<K> => {
   const fileSet: OfOneFormat<K> = Data.tagged<Data.TaggedEnum.Value<OfOneFormat<K>, 'Read'>>(
@@ -136,7 +136,7 @@ const unreadable = <K extends FormatKind>({
 const isRead = (fileSet: Type): fileSet is Read => fileSet._tag === 'Read'
 
 /** The records `fileSet` brings, in plan order: none when it could not be read. */
-const recordsOf = (fileSet: Type): readonly PlacedResource.Type[] =>
+const recordsOf = (fileSet: Type): readonly FileSetRecord.Type[] =>
   isRead(fileSet) ? fileSet.records : []
 
 export { idOf, isRead, keyPrefixOf, read, recordsOf, unreadable }

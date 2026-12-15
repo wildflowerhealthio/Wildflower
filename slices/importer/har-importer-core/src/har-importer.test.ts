@@ -142,19 +142,21 @@ const decodeOne = async (file: PickedFile.Type): Promise<DecodedFileSet.Type> =>
 
 /** One file set's records as Place places them, in sections, beside its notes. */
 interface PlacedFileSet {
-  readonly sectionedList: SectionedList.Type<DecodedFileSet.PlacedRecord>
+  readonly sectionedList: SectionedList.Type<DecodedFileSet.RecordWithProvisionalId>
   readonly notes: readonly FileSetNote.Type[]
 }
 
 /**
  * Decode one pick into its one file set's sections and notes, every record
  * placed beside its provisional id as Place places it
- * (`DecodedFileSet.placedRecordsOf`), detached, its references as decoded.
+ * (`DecodedFileSet.recordsWithProvisionalIdsOf`), detached, its references as decoded.
  */
 const readOne = async (file: PickedFile.Type): Promise<PlacedFileSet> => {
   const { sectionedList, notes } = await decodeOne(file)
   return {
-    sectionedList: Effect.runSync(DecodedFileSet.placedRecordsOf(sectionedList, randomResourceId)),
+    sectionedList: Effect.runSync(
+      DecodedFileSet.recordsWithProvisionalIdsOf(sectionedList, randomResourceId)
+    ),
     notes,
   }
 }

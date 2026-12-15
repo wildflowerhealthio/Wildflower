@@ -1,7 +1,7 @@
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { groupPlacedResources } from '../../planning/index.ts'
+import { groupFileSetRecords } from '../../planning/index.ts'
 import {
   copyOf,
   detached,
@@ -12,21 +12,21 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as FileSetMember from './file-set-member.ts'
+import type * as FileSetRecord from './file-set-record.ts'
 import * as IncomingRecord from './incoming-record.ts'
 import * as IncomingResource from './incoming-resource.ts'
-import type * as PlacedResource from './placed-resource.ts'
 import * as RecordDesignation from './record-designation.ts'
 
 /**
- * Covers an incoming record: the records placed resources make in plan
- * order, which placed resource a record is taken from, and what it holds of
+ * Covers an incoming record: the records file-set records make in plan
+ * order, which file-set record a record is taken from, and what it holds of
  * them all.
  */
 
-/** The single record `placedResources` make. */
-const recordOf = (placedResources: readonly PlacedResource.Type[]): IncomingRecord.Type => {
-  const [record] = groupPlacedResources(placedResources).records
-  if (record === undefined) throw new Error('The placed resources make no record')
+/** The single record `fileSetRecords` make. */
+const recordOf = (fileSetRecords: readonly FileSetRecord.Type[]): IncomingRecord.Type => {
+  const [record] = groupFileSetRecords(fileSetRecords).records
+  if (record === undefined) throw new Error('The file-set records make no record')
   return record
 }
 
@@ -35,21 +35,21 @@ const tyraCopy = (
   fileName: string,
   fields: object,
   id: string,
-  overrides: Partial<PlacedResource.Parts> = {}
-): PlacedResource.Type =>
+  overrides: Partial<FileSetRecord.Parts> = {}
+): FileSetRecord.Type =>
   copyOf(detached(tyraWire('tyra', fields)), 'tyra', fileName, {
     provisionalId: { _tag: 'Derived', id },
     ...overrides,
   })
 
-describe('groupPlacedResources, the records', () => {
-  it('should give each record where its first placed resource is, holding the key of each in plan order', () => {
+describe('groupFileSetRecords, the records', () => {
+  it('should give each record where its first file-set record is, holding the key of each in plan order', () => {
     // Arrange
     const tyraA = tyraCopy('a.har', {}, 'p')
     const tyraB = tyraCopy('b.pdf', {}, 'p')
 
     // Act
-    const records = groupPlacedResources([tyraA, prescription, tyraB, drBrown]).records
+    const records = groupFileSetRecords([tyraA, prescription, tyraB, drBrown]).records
 
     // Assert
     expect(records.map(({ importerAssignedKeys }) => importerAssignedKeys)).toEqual([
@@ -60,8 +60,8 @@ describe('groupPlacedResources, the records', () => {
   })
 })
 
-describe('groupPlacedResources, what a record holds', () => {
-  it('should take the record from the last decoded placed resource, and hold every file set, literal and key of them all', () => {
+describe('groupFileSetRecords, what a record holds', () => {
+  it('should take the record from the last decoded file-set record, and hold every file set, literal and key of them all', () => {
     // Arrange
     const fromA = tyraCopy(
       'a.har',
@@ -109,7 +109,7 @@ describe('groupPlacedResources, what a record holds', () => {
   })
 })
 
-describe('groupPlacedResources by source URL', () => {
+describe('groupFileSetRecords by source URL', () => {
   /** The copy of a Binary of `contentType` the file `fileName` brings, served at one URL. */
   const binaryCopy = (fileName: string, contentType: string): ReturnType<typeof copyOf> =>
     copyOf(detached({ resourceType: 'Binary', contentType }), 'binary', fileName, {
@@ -122,7 +122,7 @@ describe('groupPlacedResources by source URL', () => {
     const fromSecondCapture = binaryCopy('b.har', 'application/pdf')
 
     // Act
-    const records = groupPlacedResources([fromFirstCapture, fromSecondCapture]).records
+    const records = groupFileSetRecords([fromFirstCapture, fromSecondCapture]).records
 
     // Assert
     expect(
@@ -146,7 +146,7 @@ describe('groupPlacedResources by source URL', () => {
 })
 
 describe('IncomingRecord.mergeOrder', () => {
-  it('should put decoded records before placeholders, each in plan order, a record with a decoded placed resource counting as decoded', () => {
+  it('should put decoded records before placeholders, each in plan order, a record with a decoded file-set record counting as decoded', () => {
     // Arrange
     const tyraAs = (
       value: string,
@@ -154,7 +154,7 @@ describe('IncomingRecord.mergeOrder', () => {
       fileName = 'a.har'
     ): ReturnType<typeof copyOf> =>
       copyOf(detached(tyraWire(value)), value, fileName, { isPlaceholder })
-    const records = groupPlacedResources([
+    const records = groupFileSetRecords([
       tyraAs('placeholder-1', true),
       tyraAs('decoded-1', false),
       tyraAs('both', true),
@@ -178,7 +178,7 @@ describe('IncomingRecord.mergeOrder', () => {
 })
 
 describe('IncomingResource.resourceOf', () => {
-  it('should be the resource of the last decoded placed resource, a placeholder after it not counting', () => {
+  it('should be the resource of the last decoded file-set record, a placeholder after it not counting', () => {
     // Arrange
     const record = recordOf([
       tyraCopy('a.har', { gender: 'male' }, 'p'),
@@ -193,7 +193,7 @@ describe('IncomingResource.resourceOf', () => {
     expect(resource.resourceType === 'Patient' ? resource.gender : null).toBe('female')
   })
 
-  it('should be the last placed resource’s when every one is a placeholder', () => {
+  it('should be the last file-set record’s when every one is a placeholder', () => {
     // Arrange
     const record = recordOf([
       tyraCopy('a.har', { gender: 'male' }, 'p', { isPlaceholder: true }),
@@ -207,7 +207,7 @@ describe('IncomingResource.resourceOf', () => {
     expect(resource.resourceType === 'Patient' ? resource.gender : null).toBe('female')
   })
 
-  it('should carry every qualified identifier of every decoded placed resource, those of the one that prevails first', () => {
+  it('should carry every qualified identifier of every decoded file-set record, those of the one that prevails first', () => {
     // Arrange
     const record = recordOf([
       tyraCopy(
@@ -269,8 +269,8 @@ describe('IncomingRecord.provisionalLiteralOf and literalReferenceIfDerived', ()
   })
 })
 
-describe('IncomingRecord, what the placed resource that prevails says of it', () => {
-  it('should read its provisional id, designation, source URL and whether it is a placeholder off the placed resource it is taken from, and name it under any id', () => {
+describe('IncomingRecord, what the file-set record that prevails says of it', () => {
+  it('should read its provisional id, designation, source URL and whether it is a placeholder off the file-set record it is taken from, and name it under any id', () => {
     // Arrange
     const sourceUrl = new URL('https://source.example/fhir/Patient/tyra')
     const placeholder = copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', 'a.har', {
@@ -307,7 +307,7 @@ describe('IncomingRecord, what the placed resource that prevails says of it', ()
 })
 
 describe('IncomingRecord, the file sets it is in', () => {
-  it('should take a record from the file set of the last decoded placed resource, else of the last when every one is a placeholder', () => {
+  it('should take a record from the file set of the last decoded file-set record, else of the last when every one is a placeholder', () => {
     // Arrange
     const placeholderIn = (fileName: string): ReturnType<typeof copyOf> =>
       copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isPlaceholder: true })

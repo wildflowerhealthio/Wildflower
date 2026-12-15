@@ -26,7 +26,7 @@ import {
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type BatchAsRead, FileSet, type PlacedResource } from '../../domain/index.ts'
+import { type BatchAsRead, FileSet, type FileSetRecord } from '../../domain/index.ts'
 import { type FormatKind, formatKinds, formatRegistry } from '../../formats/index.ts'
 import { type ClaimedPicks, claimPicks, type ReadRegistry } from './claim-picks.ts'
 import { readFileSetAgain, readPickedFiles } from './read-picked-files.ts'
@@ -89,7 +89,7 @@ const importerAssignedKeys = (fileSets: readonly FileSet.Type[]): readonly strin
   fileSets.flatMap(FileSet.recordsOf).map(({ importerAssignedKey }) => importerAssignedKey)
 
 /** The records `fileSets` read out of their files, their source files left out. */
-const recordCopiesOf = (fileSets: readonly FileSet.Type[]): readonly PlacedResource.Type[] =>
+const recordCopiesOf = (fileSets: readonly FileSet.Type[]): readonly FileSetRecord.Type[] =>
   fileSets
     .flatMap(FileSet.recordsOf)
     .filter(({ resource }) => resource.resourceType !== 'DocumentReference')

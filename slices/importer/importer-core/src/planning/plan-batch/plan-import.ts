@@ -7,7 +7,7 @@
 import { randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
 import { Effect } from 'effect'
 
-import type { ImportPlan, PlacedResource } from '../../domain/index.ts'
+import type { ImportPlan, FileSetRecord } from '../../domain/index.ts'
 import {
   assignCandidateAnswers,
   assignExternalReferenceTargetAnswers,
@@ -16,7 +16,7 @@ import { buildCandidateQueries } from './find-on-server/build-candidate-queries.
 import { buildExternalReferenceTargetQueries } from './find-on-server/build-external-reference-target-queries.ts'
 import type * as FindCandidates from './find-on-server/find-candidates.ts'
 import type * as FindExternalReferenceTargets from './find-on-server/find-external-reference-targets.ts'
-import { groupPlacedResources } from './group-placed-resources.ts'
+import { groupFileSetRecords } from './group-file-set-records.ts'
 import { suggestPlan } from './suggest-plan.ts'
 
 /**
@@ -43,11 +43,11 @@ import { suggestPlan } from './suggest-plan.ts'
  *   either gives more or fewer answers than it was asked queries
  */
 const planImport = <E, R>(
-  copies: readonly PlacedResource.Type[],
+  copies: readonly FileSetRecord.Type[],
   findCandidates: FindCandidates.Type<E, R>,
   findExternalReferenceTargets: FindExternalReferenceTargets.Type<E, R>
 ): Effect.Effect<ImportPlan.Type, E, R> => {
-  const { records, recordReferences } = groupPlacedResources(copies)
+  const { records, recordReferences } = groupFileSetRecords(copies)
   const candidateQueries = buildCandidateQueries(records)
   const externalReferenceTargetQueries = buildExternalReferenceTargetQueries(
     recordReferences.external
