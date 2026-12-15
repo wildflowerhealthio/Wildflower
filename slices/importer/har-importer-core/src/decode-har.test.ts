@@ -310,7 +310,7 @@ describe('decodeHar + runExtraction', () => {
     })
 
     it("should key each prescription's latest fill alike in its status XHR and in the history", () => {
-      // What `mergeSharedResources` relies on to make the two copies one.
+      // What `mergeSharedResources` relies on to make the two records one.
       const dispenseKeysFrom = (urls: readonly string[]): readonly DetachedResource.Key[] =>
         Arr.filterMap(
           extraction.batches
