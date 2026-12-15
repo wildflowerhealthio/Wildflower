@@ -85,7 +85,7 @@ const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
   return outcome._tag === 'Continues' ? outcome.destination.review : review
 }
 
-/** `review` after a read again lands as the generated batch with the copies titled one of `leftOut` dropped. */
+/** `review` after a read again lands as the generated batch with the file-set records titled one of `leftOut` dropped. */
 const afterReadAgain = (review: Review, leftOut: readonly string[]): Review =>
   ReviewMachine.applyReadAgainFinished({
     state: { review, choicesNotKept: [], editsNotKept: [] },

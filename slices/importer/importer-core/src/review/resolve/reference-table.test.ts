@@ -9,7 +9,12 @@ import {
   RecordChoice,
   RecordKeyed,
 } from '../../domain/index.ts'
-import { copyOf, detached, SOURCE, tyraWire } from '../../testing/import-plan.test-helpers.ts'
+import {
+  fileSetRecordOf,
+  detached,
+  SOURCE,
+  tyraWire,
+} from '../../testing/import-plan.test-helpers.ts'
 import { planWith } from '../../testing/resolve-plan.test-helpers.ts'
 import { landReferences } from './land-references.ts'
 import * as RecordKeyIndex from './record-key-index.ts'
@@ -25,20 +30,20 @@ const NOW = DateTime.unsafeMake('2026-01-01T00:00:00Z')
 
 const SOURCE_URL = 'https://source.example/fhir/Binary/b-1'
 
-/** A copy of `wire` under the provisional id `stage-<name>`, titled `Lab report`, with `overrides` over it. */
-const stagedCopyOf = (
+/** A file-set record of `wire` under the provisional id `stage-<name>`, titled `Lab report`, with `overrides` over it. */
+const stagedFileSetRecordOf = (
   name: string,
   wire: object,
   overrides: Partial<FileSetRecord.Type> = {}
 ): FileSetRecord.Type =>
-  copyOf(detached(wire), name, 'a.har', {
+  fileSetRecordOf(detached(wire), name, 'a.har', {
     designation: 'Lab report',
     provisionalId: { _tag: 'Minted', id: `stage-${name}` },
     ...overrides,
   })
 
-const tyra = stagedCopyOf('tyra', tyraWire('tyra'))
-const binary = stagedCopyOf(
+const tyra = stagedFileSetRecordOf('tyra', tyraWire('tyra'))
+const binary = stagedFileSetRecordOf(
   'binary',
   { resourceType: 'Binary', contentType: 'text/plain' },
   { sourceUrl: Option.some(new URL(SOURCE_URL)) }
@@ -53,9 +58,9 @@ const sourceFileWire = {
   author: [{ reference: 'Binary/stage-binary' }],
   content: [{ attachment: { contentType: 'text/plain', url: SOURCE_URL } }],
 }
-const sourceFile = stagedCopyOf('file', sourceFileWire)
+const sourceFile = stagedFileSetRecordOf('file', sourceFileWire)
 
-/** The table `plan` lands, each record written under the id `ids` gives it by its copy. */
+/** The table `plan` lands, each record written under the id `ids` gives it by its file-set record. */
 const tableOf = (
   plan: ImportPlan.Type,
   ids: readonly (readonly [FileSetRecord.Type, string])[] = []
@@ -64,24 +69,28 @@ const tableOf = (
     NOW,
     RecordKeyIndex.fromPlan(plan),
     plan,
-    HashMap.fromIterable(ids.map(([copy, id]) => [RecordKeyed.keyOf(copy), id] as const))
+    HashMap.fromIterable(
+      ids.map(([fileSetRecord, id]) => [RecordKeyed.keyOf(fileSetRecord), id] as const)
+    )
   )
 
-/** `copies`, none of them added. */
-const notAdding = (copies: readonly FileSetRecord.Type[]): ImportPlan.Type =>
+/** `fileSetRecords`, none of them added. */
+const notAdding = (fileSetRecords: readonly FileSetRecord.Type[]): ImportPlan.Type =>
   planWith(
-    copies,
-    copies.map((copy) => [copy, RecordChoice.DontAdd()] as const)
+    fileSetRecords,
+    fileSetRecords.map((fileSetRecord) => [fileSetRecord, RecordChoice.DontAdd()] as const)
   )
 
 describe('ReferenceTable.resolve', () => {
   it('should land each way of naming a record with a literal target on its literal', () => {
     // Arrange
-    const copies = [tyra, binary, sourceFile]
+    const fileSetRecords = [tyra, binary, sourceFile]
     const table = tableOf(
       planWith(
-        copies,
-        copies.map((copy) => [copy, RecordChoice.SaveAsNewRecord()] as const)
+        fileSetRecords,
+        fileSetRecords.map(
+          (fileSetRecord) => [fileSetRecord, RecordChoice.SaveAsNewRecord()] as const
+        )
       ),
       [
         [tyra, 'p-1'],
@@ -105,13 +114,15 @@ describe('ReferenceTable.resolve', () => {
   it('should leave a source URL that two records were read from, landing on two literals, as it is, as a literal or an attachment URL', () => {
     // Arrange
     const servedAt = { sourceUrl: Option.some(new URL(SOURCE_URL)) }
-    const tyraServed = stagedCopyOf('tyra-a', tyraWire('tyra-a'), servedAt)
-    const tyraServedAgain = stagedCopyOf('tyra-b', tyraWire('tyra-b'), servedAt)
-    const copies = [tyraServed, tyraServedAgain]
+    const tyraServed = stagedFileSetRecordOf('tyra-a', tyraWire('tyra-a'), servedAt)
+    const tyraServedAgain = stagedFileSetRecordOf('tyra-b', tyraWire('tyra-b'), servedAt)
+    const fileSetRecords = [tyraServed, tyraServedAgain]
     const table = tableOf(
       planWith(
-        copies,
-        copies.map((copy) => [copy, RecordChoice.SaveAsNewRecord()] as const)
+        fileSetRecords,
+        fileSetRecords.map(
+          (fileSetRecord) => [fileSetRecord, RecordChoice.SaveAsNewRecord()] as const
+        )
       ),
       [
         [tyraServed, 'p-1'],
@@ -180,7 +191,9 @@ describe('ReferenceTable.resolve', () => {
 
   it('should write no display on a stub that has none, by a logical reference or a provisional literal', () => {
     // Arrange
-    const table = tableOf(notAdding([stagedCopyOf('tyra', tyraWire('tyra', { name: [] }))]))
+    const table = tableOf(
+      notAdding([stagedFileSetRecordOf('tyra', tyraWire('tyra', { name: [] }))])
+    )
     const naming = (subject: object): DetachedResource.Type =>
       detached({ resourceType: 'Observation', status: 'final', code: { text: 'A1c' }, subject })
 

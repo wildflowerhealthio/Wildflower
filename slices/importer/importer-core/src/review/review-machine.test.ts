@@ -11,7 +11,7 @@ import {
 } from '../domain/index.ts'
 import {
   exactMatches,
-  copyOf,
+  fileSetRecordOf,
   detached,
   prescription,
   samplePlan,
@@ -39,8 +39,8 @@ const { Event } = ReviewMachine
 
 const keyOf = RecordKeyed.keyOf
 
-/** Tyra's Patient from `b.pdf`, which states her gender, as the sample plan's second copy of her. */
-const tyraB = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'b.pdf')
+/** Tyra's Patient from `b.pdf`, which states her gender, as the sample plan's second file-set record of her. */
+const tyraB = fileSetRecordOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'b.pdf')
 
 /** The Review machine on the sample plan, with the prescription's choice not kept by the last read again. */
 const withNotKept = (): ReviewMachine.State => ({

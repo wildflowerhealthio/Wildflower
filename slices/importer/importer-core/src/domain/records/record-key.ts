@@ -1,6 +1,6 @@
 /**
- * A record key: what makes two file-set records the same record, and so what
- * the import plan addresses one record by, whichever file brought it and
+ * A record key: what file-set records are grouped by, and so what the import
+ * plan addresses one incoming record by, whichever file brought it and
  * however often.
  *
  * @packageDocumentation
@@ -12,8 +12,9 @@ import { Data, Option } from 'effect'
 import * as RecordKeyed from './record-keyed.ts'
 
 /**
- * File-set records with equal keys are one record; its plan entry, its
- * final id and the references that name it are all looked up by its key.
+ * File-set records with equal keys are taken to be about one entity, and
+ * become one incoming record. That record's plan entry, its final id and the
+ * references that name it are all looked up by its key.
  *
  * The two kinds the source supplies, then the importer's own. A record with
  * a key identifier is keyed by identifier (`ByIdentifier`): its logical

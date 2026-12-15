@@ -17,7 +17,7 @@ import {
 import {
   exactMatches,
   fuzzyMatches,
-  copyOf,
+  fileSetRecordOf,
   countingMinter,
   detached,
   drBrown,
@@ -58,16 +58,16 @@ const sharedTyraWire = {
 const sharedTyra = stored(sharedTyraWire)
 
 /** Tyra from `a.har`, stating her gender as female. */
-const first = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'a.har')
+const first = fileSetRecordOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'a.har')
 /** {@link first} read again stating no gender. */
-const firstWithoutGender = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
+const firstWithoutGender = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
 
 /**
  * The implied Tyra a reference in `a.har` names, keyed in the third
  * source and stating her gender as {@link first} does; first in plan
  * order, last in merge order.
  */
-const impliedTyra = copyOf(
+const impliedTyra = fileSetRecordOf(
   detached(tyraWire('tyra-at-third', { gender: 'female' }, THIRD_SOURCE)),
   'tyra#placeholder',
   'a.har',
@@ -75,20 +75,20 @@ const impliedTyra = copyOf(
 )
 
 /** Tyra from `b.pdf`, keyed in the other source and stating her gender as male. */
-const second = copyOf(
+const second = fileSetRecordOf(
   detached(tyraWire('tyra-at-other', { gender: 'male' }, OTHER_SOURCE)),
   'tyra',
   'b.pdf'
 )
 /** {@link second} read again stating her gender as female. */
-const secondAsFemale = copyOf(
+const secondAsFemale = fileSetRecordOf(
   detached(tyraWire('tyra-at-other', { gender: 'female' }, OTHER_SOURCE)),
   'tyra',
   'b.pdf'
 )
 
 /** {@link prescription} read again, stopped. */
-const stoppedPrescription = copyOf(
+const stoppedPrescription = fileSetRecordOf(
   detached({
     ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
     status: 'stopped',
@@ -97,8 +97,11 @@ const stoppedPrescription = copyOf(
   'a.har'
 )
 
-/** Each copy of the batch beside the copy a read under other settings may give for it instead. */
-const COPIES_AND_READ_AGAIN: readonly (readonly [FileSetRecord.Type, FileSetRecord.Type])[] = [
+/** Each file-set record of the batch beside the file-set record a read under other settings may give for it instead. */
+const FILE_SET_RECORDS_AND_READ_AGAIN: readonly (readonly [
+  FileSetRecord.Type,
+  FileSetRecord.Type,
+])[] = [
   [impliedTyra, impliedTyra],
   [first, firstWithoutGender],
   [prescription, stoppedPrescription],
@@ -109,14 +112,14 @@ const COPIES_AND_READ_AGAIN: readonly (readonly [FileSetRecord.Type, FileSetReco
 /** What the server holds of the batch: each Tyra by identifier as the shared Tyra, Dr. Brown by name. */
 const SERVER = serverHolding([
   ...[impliedTyra, first, second].map(
-    (copy) => [RecordKeyed.keyOf(copy), exactMatches(sharedTyra)] as const
+    (fileSetRecord) => [RecordKeyed.keyOf(fileSetRecord), exactMatches(sharedTyra)] as const
   ),
   [RecordKeyed.keyOf(drBrown), fuzzyMatches([storedBrown, 'probable'])],
 ])
 
-/** The plan of `copies` as `planImport` suggests it against {@link SERVER}. */
-const planOfCopies = (copies: readonly FileSetRecord.Type[]): ImportPlan.Type =>
-  planOf(copies, SERVER)
+/** The plan of `fileSetRecords` as `planImport` suggests it against {@link SERVER}. */
+const planOfFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): ImportPlan.Type =>
+  planOf(fileSetRecords, SERVER)
 
 /** A choice as text a test can compare whole: its tag, a merge's existing record and its fields in order. */
 const choiceText = (choice: RecordChoice.Type): string =>
@@ -124,16 +127,18 @@ const choiceText = (choice: RecordChoice.Type): string =>
     ? `Merge into ${choice.existing.id} taking [${[...choice.fieldsTaken].toSorted().join(', ')}]`
     : choice._tag
 
-/** Each record of `plan` by its first copy's importer-assigned key beside the reviewer's choice as text, `null` for none. */
+/** Each record of `plan` by its first file-set record's importer-assigned key beside the reviewer's choice as text, `null` for none. */
 const reviewerChoicesOf = (plan: ImportPlan.Type): readonly (readonly [string, string | null])[] =>
   plan.entries.map(({ record, chosen }) => [
     Arr.headNonEmpty(record.importerAssignedKeys),
     Option.getOrNull(Option.map(chosen, choiceText)),
   ])
 
-/** The entry of `copy`'s record in `plan`. */
-const entryOfCopy = (plan: ImportPlan.Type, copy: FileSetRecord.Type): PlanEntry.Type =>
-  Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(copy)))
+/** The entry of `fileSetRecord`'s record in `plan`. */
+const entryOfFileSetRecord = (
+  plan: ImportPlan.Type,
+  fileSetRecord: FileSetRecord.Type
+): PlanEntry.Type => Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(fileSetRecord)))
 
 /** The fields `entry`, an entry of `plan`, differs from `existing` on there. */
 const differingFieldsOf = (
@@ -166,23 +171,25 @@ const anyChoiceArbitrary: fc.Arbitrary<RecordChoice.Type> = fc.oneof(
     )
 )
 
-/** The copies of a batch read again: each copy left out, kept, or read as its other copy. */
-const readAgainCopiesArbitrary: fc.Arbitrary<readonly FileSetRecord.Type[]> = fc
+/** The file-set records of a batch read again: each file-set record left out, kept, or read as its other file-set record. */
+const readAgainFileSetRecordsArbitrary: fc.Arbitrary<readonly FileSetRecord.Type[]> = fc
   .tuple(
-    ...COPIES_AND_READ_AGAIN.map(([asRead, asReadAgain]) =>
+    ...FILE_SET_RECORDS_AND_READ_AGAIN.map(([asRead, asReadAgain]) =>
       fc.constantFrom<readonly FileSetRecord.Type[]>([], [asRead], [asReadAgain])
     )
   )
-  .map((copies) => copies.flat())
+  .map((fileSetRecords) => fileSetRecords.flat())
 
 /** The batch's plan with the reviewer's choices, `null` for none, laid on its entries in plan order. */
 const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
   .array(fc.option(anyChoiceArbitrary, { nil: null }), {
-    minLength: COPIES_AND_READ_AGAIN.length,
-    maxLength: COPIES_AND_READ_AGAIN.length,
+    minLength: FILE_SET_RECORDS_AND_READ_AGAIN.length,
+    maxLength: FILE_SET_RECORDS_AND_READ_AGAIN.length,
   })
   .map((choices) => {
-    const suggested = planOfCopies(COPIES_AND_READ_AGAIN.map(([asRead]) => asRead))
+    const suggested = planOfFileSetRecords(
+      FILE_SET_RECORDS_AND_READ_AGAIN.map(([asRead]) => asRead)
+    )
     return suggested.entries.reduce(
       (reviewed, { record }, index) =>
         Option.match(Option.fromNullable(choices[index]), {
@@ -235,10 +242,15 @@ const consistentPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
       ),
       existing: fc.constantFrom(sharedTyra, storedBrown),
     }),
-    { minLength: COPIES_AND_READ_AGAIN.length, maxLength: COPIES_AND_READ_AGAIN.length }
+    {
+      minLength: FILE_SET_RECORDS_AND_READ_AGAIN.length,
+      maxLength: FILE_SET_RECORDS_AND_READ_AGAIN.length,
+    }
   )
   .map((picks) => {
-    const suggested = planOfCopies(COPIES_AND_READ_AGAIN.map(([asRead]) => asRead))
+    const suggested = planOfFileSetRecords(
+      FILE_SET_RECORDS_AND_READ_AGAIN.map(([asRead]) => asRead)
+    )
     return IncomingRecord.inMergeOrder(suggested.entries).reduce((reviewed, entry, index) => {
       const { pick, existing } = picks[index] ?? { pick: 'None', existing: sharedTyra }
       return Option.match(choiceOfPick(reviewed, entry, existing, pick), {
@@ -258,7 +270,7 @@ describe('keepChoices', () => {
     // Arrange
     const from = ImportPlan.choose(
       ImportPlan.choose(
-        planOfCopies([first, prescription]),
+        planOfFileSetRecords([first, prescription]),
         [RecordKeyed.keyOf(prescription)],
         RecordChoice.DontAdd()
       ),
@@ -272,7 +284,7 @@ describe('keepChoices', () => {
     // Act
     const { plan: withChoicesKept } = keepChoices({
       from,
-      onto: planOfCopies([first, stoppedPrescription]),
+      onto: planOfFileSetRecords([first, stoppedPrescription]),
     })
 
     // Assert
@@ -285,7 +297,7 @@ describe('keepChoices', () => {
   it('should drop a merge’s field that no longer differs, so the update becomes a link', () => {
     // Arrange
     const from = ImportPlan.choose(
-      planOfCopies([first]),
+      planOfFileSetRecords([first]),
       [RecordKeyed.keyOf(first)],
       RecordChoice.MergeIntoExistingRecord({
         existing: sharedTyra,
@@ -296,7 +308,7 @@ describe('keepChoices', () => {
     // Act
     const { plan: withChoicesKept } = keepChoices({
       from,
-      onto: planOfCopies([firstWithoutGender]),
+      onto: planOfFileSetRecords([firstWithoutGender]),
     })
 
     // Assert
@@ -312,7 +324,7 @@ describe('keepChoices', () => {
   it('should name the key of a choice whose record is no longer in the plan read again, and keep a new entry’s suggestion', () => {
     // Arrange
     const from = ImportPlan.choose(
-      planOfCopies([first, prescription]),
+      planOfFileSetRecords([first, prescription]),
       [RecordKeyed.keyOf(prescription)],
       RecordChoice.DontAdd()
     )
@@ -320,7 +332,7 @@ describe('keepChoices', () => {
     // Act
     const { plan: withChoicesKept, keysNoLongerInPlan } = keepChoices({
       from,
-      onto: planOfCopies([first, second]),
+      onto: planOfFileSetRecords([first, second]),
     })
 
     // Assert
@@ -344,7 +356,7 @@ describe('keepChoices', () => {
     )
     const from = ImportPlan.setEdit(
       ImportPlan.setEdit(
-        planOfCopies([first, prescription]),
+        planOfFileSetRecords([first, prescription]),
         RecordKeyed.keyOf(prescription),
         prescriptionEdited
       ),
@@ -355,7 +367,7 @@ describe('keepChoices', () => {
     // Act
     const { plan: withChoicesKept, keysOfEditsNotKept } = keepChoices({
       from,
-      onto: planOfCopies([first, second]),
+      onto: planOfFileSetRecords([first, second]),
     })
 
     // Assert
@@ -370,13 +382,13 @@ describe('keepChoices', () => {
 
   it('should name a choice whose record’s key changed when read again, as a setting that changes its identifier does', () => {
     // Arrange — Tyra read again under another identifier: another record
-    const tyraUnderOtherKey = copyOf(
+    const tyraUnderOtherKey = fileSetRecordOf(
       detached(tyraWire('tyra-under-another-card', { gender: 'female' })),
       'tyra',
       'a.har'
     )
     const from = ImportPlan.choose(
-      planOfCopies([first, prescription]),
+      planOfFileSetRecords([first, prescription]),
       [RecordKeyed.keyOf(first), RecordKeyed.keyOf(prescription)],
       RecordChoice.DontAdd()
     )
@@ -384,7 +396,7 @@ describe('keepChoices', () => {
     // Act
     const { plan: withChoicesKept, keysNoLongerInPlan } = keepChoices({
       from,
-      onto: planOfCopies([tyraUnderOtherKey, prescription]),
+      onto: planOfFileSetRecords([tyraUnderOtherKey, prescription]),
     })
 
     // Assert
@@ -399,13 +411,17 @@ describe('keepChoices', () => {
 
   it('should keep the references between the records of the plan read again, not those of the plan the choices came from', () => {
     // Arrange — read again, Tyra carries another identifier, so the prescription's reference to her points outside the import
-    const tyraUnderOtherKey = copyOf(detached(tyraWire('tyra-under-another-card')), 'tyra', 'a.har')
+    const tyraUnderOtherKey = fileSetRecordOf(
+      detached(tyraWire('tyra-under-another-card')),
+      'tyra',
+      'a.har'
+    )
     const from = ImportPlan.choose(
-      planOfCopies([first, prescription]),
+      planOfFileSetRecords([first, prescription]),
       [RecordKeyed.keyOf(prescription)],
       RecordChoice.DontAdd()
     )
-    const onto = planOfCopies([tyraUnderOtherKey, prescription])
+    const onto = planOfFileSetRecords([tyraUnderOtherKey, prescription])
 
     // Act
     const { plan: withChoicesKept } = keepChoices({ from, onto })
@@ -423,7 +439,7 @@ describe('keepChoices', () => {
     // Arrange — the shared Tyra stored again with the gender the import gives
     const sharedTyraNow = stored({ ...sharedTyraWire, gender: 'female' })
     const from = ImportPlan.choose(
-      planOfCopies([first]),
+      planOfFileSetRecords([first]),
       [RecordKeyed.keyOf(first)],
       RecordChoice.MergeIntoExistingRecord({
         existing: sharedTyra,
@@ -439,7 +455,7 @@ describe('keepChoices', () => {
     const { plan: withChoicesKept } = keepChoices({ from, onto })
 
     // Assert — the stored resource as read again, its gender no longer a difference
-    const chosen = entryOfCopy(withChoicesKept, first).chosen.pipe(
+    const chosen = entryOfFileSetRecord(withChoicesKept, first).chosen.pipe(
       Option.filter(RecordChoice.is('MergeIntoExistingRecord'))
     )
     expect({
@@ -452,7 +468,7 @@ describe('keepChoices', () => {
     // Arrange — a stored Tyra the reviewer picked by hand, no search lists
     const pickedByHand = stored({ ...tyraWire('tyra'), id: 'p-9' })
     const from = ImportPlan.choose(
-      planOfCopies([first]),
+      planOfFileSetRecords([first]),
       [RecordKeyed.keyOf(first)],
       RecordChoice.MergeIntoExistingRecord({
         existing: pickedByHand,
@@ -461,10 +477,10 @@ describe('keepChoices', () => {
     )
 
     // Act
-    const { plan: withChoicesKept } = keepChoices({ from, onto: planOfCopies([first]) })
+    const { plan: withChoicesKept } = keepChoices({ from, onto: planOfFileSetRecords([first]) })
 
     // Assert — still hers, a ChosenByReviewer existing record, the gender still a gap it fills
-    const entry = entryOfCopy(withChoicesKept, first)
+    const entry = entryOfFileSetRecord(withChoicesKept, first)
     expect({
       choice: Option.map(entry.chosen, choiceText),
       knownBy: PlanEntry.existingRecordsOf(entry).map(
@@ -484,7 +500,7 @@ describe('keepChoices', () => {
     // it in merge order, takes the gender the first, not added, leaves a gap
     // for; measured before the first's Don't add is kept, the first's
     // suggestion would have filled it with the same value
-    const copies = [impliedTyra, first]
+    const fileSetRecords = [impliedTyra, first]
     const from = [
       [first, RecordChoice.DontAdd()] as const,
       [
@@ -495,12 +511,16 @@ describe('keepChoices', () => {
         }),
       ] as const,
     ].reduce(
-      (plan, [copy, choice]) => ImportPlan.choose(plan, [RecordKeyed.keyOf(copy)], choice),
-      planOfCopies(copies)
+      (plan, [fileSetRecord, choice]) =>
+        ImportPlan.choose(plan, [RecordKeyed.keyOf(fileSetRecord)], choice),
+      planOfFileSetRecords(fileSetRecords)
     )
 
     // Act
-    const { plan: withChoicesKept } = keepChoices({ from, onto: planOfCopies(copies) })
+    const { plan: withChoicesKept } = keepChoices({
+      from,
+      onto: planOfFileSetRecords(fileSetRecords),
+    })
 
     // Assert
     expect(reviewerChoicesOf(withChoicesKept)).toEqual([
@@ -515,7 +535,7 @@ describe('keepChoices, the plan read again', () => {
     // Arrange
     const firstKey = RecordKeyed.keyOf(first)
     const from = ImportPlan.choose(
-      planOfCopies([first]),
+      planOfFileSetRecords([first]),
       [firstKey],
       RecordChoice.SaveAsNewRecord()
     )
@@ -557,65 +577,76 @@ describe('keepChoices properties', () => {
 
   it('should leave every kept merge taking only fields that differ in the plan returned', () => {
     fc.assert(
-      fc.property(reviewedPlanArbitrary, readAgainCopiesArbitrary, (from, copies) => {
-        // Act
-        const { plan: withChoicesKept } = keepChoices({ from, onto: planOfCopies(copies) })
+      fc.property(
+        reviewedPlanArbitrary,
+        readAgainFileSetRecordsArbitrary,
+        (from, fileSetRecords) => {
+          // Act
+          const { plan: withChoicesKept } = keepChoices({
+            from,
+            onto: planOfFileSetRecords(fileSetRecords),
+          })
 
-        // Assert
-        const fieldsNotDiffering = Arr.filterMap(withChoicesKept.entries, (entry) =>
-          entry.chosen.pipe(
-            Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
-            Option.map(({ existing, fieldsTaken }) => [
-              ...HashSet.difference(
-                fieldsTaken,
-                differingFieldsOf(withChoicesKept, entry, existing)
-              ),
-            ])
-          )
-        ).flat()
-        expect(fieldsNotDiffering).toEqual([])
-      }),
+          // Assert
+          const fieldsNotDiffering = Arr.filterMap(withChoicesKept.entries, (entry) =>
+            entry.chosen.pipe(
+              Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
+              Option.map(({ existing, fieldsTaken }) => [
+                ...HashSet.difference(
+                  fieldsTaken,
+                  differingFieldsOf(withChoicesKept, entry, existing)
+                ),
+              ])
+            )
+          ).flat()
+          expect(fieldsNotDiffering).toEqual([])
+        }
+      ),
       { numRuns: numRunsFor({ base: 60 }) }
     )
   })
 
   it('should keep the entries of the plan read again and their suggestions, keep a choice only where the plan the choices were made on has one, and name the keys no longer in the plan', () => {
     fc.assert(
-      fc.property(reviewedPlanArbitrary, readAgainCopiesArbitrary, (from, copies) => {
-        // Arrange
-        const onto = planOfCopies(copies)
+      fc.property(
+        reviewedPlanArbitrary,
+        readAgainFileSetRecordsArbitrary,
+        (from, fileSetRecords) => {
+          // Arrange
+          const onto = planOfFileSetRecords(fileSetRecords)
 
-        // Act
-        const { plan: withChoicesKept, keysNoLongerInPlan } = keepChoices({ from, onto })
+          // Act
+          const { plan: withChoicesKept, keysNoLongerInPlan } = keepChoices({ from, onto })
 
-        // Assert
-        expect(keysNoLongerInPlan).toEqual(
-          from.entries
-            .filter(
-              ({ record, chosen }) =>
-                Option.isSome(chosen) &&
-                Option.isNone(ImportPlan.get(onto, RecordKeyed.keyOf(record)))
-            )
-            .map(RecordKeyed.keyOf)
-        )
-        const chosenInFrom = (entry: PlanEntry.Type): boolean =>
-          Option.exists(ImportPlan.get(from, RecordKeyed.keyOf(entry)), ({ chosen }) =>
-            Option.isSome(chosen)
+          // Assert
+          expect(keysNoLongerInPlan).toEqual(
+            from.entries
+              .filter(
+                ({ record, chosen }) =>
+                  Option.isSome(chosen) &&
+                  Option.isNone(ImportPlan.get(onto, RecordKeyed.keyOf(record)))
+              )
+              .map(RecordKeyed.keyOf)
           )
-        expect({
-          entries: withChoicesKept.entries.map(({ record, suggestion }) => ({
-            key: RecordKeyed.keyOf(record),
-            suggestion,
-          })),
-          chosen: withChoicesKept.entries.map((entry) => Option.isSome(entry.chosen)),
-        }).toEqual({
-          entries: onto.entries.map(({ record, suggestion }) => ({
-            key: RecordKeyed.keyOf(record),
-            suggestion,
-          })),
-          chosen: onto.entries.map(chosenInFrom),
-        })
-      }),
+          const chosenInFrom = (entry: PlanEntry.Type): boolean =>
+            Option.exists(ImportPlan.get(from, RecordKeyed.keyOf(entry)), ({ chosen }) =>
+              Option.isSome(chosen)
+            )
+          expect({
+            entries: withChoicesKept.entries.map(({ record, suggestion }) => ({
+              key: RecordKeyed.keyOf(record),
+              suggestion,
+            })),
+            chosen: withChoicesKept.entries.map((entry) => Option.isSome(entry.chosen)),
+          }).toEqual({
+            entries: onto.entries.map(({ record, suggestion }) => ({
+              key: RecordKeyed.keyOf(record),
+              suggestion,
+            })),
+            chosen: onto.entries.map(chosenInFrom),
+          })
+        }
+      ),
       { numRuns: numRunsFor({ base: 60 }) }
     )
   })
@@ -626,7 +657,7 @@ describe('keepChoices properties', () => {
         // Act
         const { plan: withChoicesKept } = keepChoices({
           from: plan,
-          onto: planOfCopies(COPIES_AND_READ_AGAIN.map(([asRead]) => asRead)),
+          onto: planOfFileSetRecords(FILE_SET_RECORDS_AND_READ_AGAIN.map(([asRead]) => asRead)),
         })
 
         // Assert
@@ -640,26 +671,33 @@ describe('keepChoices properties', () => {
 
   it('should keep whether an entry is changed when its suggestion did not change and its choice is not a merge', () => {
     fc.assert(
-      fc.property(reviewedPlanArbitrary, readAgainCopiesArbitrary, (from, copies) => {
-        // Act
-        const { plan: withChoicesKept } = keepChoices({ from, onto: planOfCopies(copies) })
+      fc.property(
+        reviewedPlanArbitrary,
+        readAgainFileSetRecordsArbitrary,
+        (from, fileSetRecords) => {
+          // Act
+          const { plan: withChoicesKept } = keepChoices({
+            from,
+            onto: planOfFileSetRecords(fileSetRecords),
+          })
 
-        // Assert
-        const changedBeforeAndAfter = Arr.filterMap(withChoicesKept.entries, (entry) =>
-          ImportPlan.get(from, RecordKeyed.keyOf(entry)).pipe(
-            Option.filter(
-              (before) =>
-                sameSuggestion(before, entry) &&
-                !Option.exists(before.chosen, RecordChoice.is('MergeIntoExistingRecord'))
-            ),
-            Option.map((before) => [
-              RecordReviewed.isChanged(before),
-              RecordReviewed.isChanged(entry),
-            ])
+          // Assert
+          const changedBeforeAndAfter = Arr.filterMap(withChoicesKept.entries, (entry) =>
+            ImportPlan.get(from, RecordKeyed.keyOf(entry)).pipe(
+              Option.filter(
+                (before) =>
+                  sameSuggestion(before, entry) &&
+                  !Option.exists(before.chosen, RecordChoice.is('MergeIntoExistingRecord'))
+              ),
+              Option.map((before) => [
+                RecordReviewed.isChanged(before),
+                RecordReviewed.isChanged(entry),
+              ])
+            )
           )
-        )
-        expect(changedBeforeAndAfter.filter(([before, after]) => before !== after)).toEqual([])
-      }),
+          expect(changedBeforeAndAfter.filter(([before, after]) => before !== after)).toEqual([])
+        }
+      ),
       { numRuns: numRunsFor({ base: 60 }) }
     )
   })

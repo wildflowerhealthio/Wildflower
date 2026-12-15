@@ -17,14 +17,14 @@ import {
   FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect, Either, type Exit, Layer, Option, Schema } from 'effect'
-import { copiesOf } from '../domain/plan/planned-batch.ts'
+import { fileSetRecordsOf } from '../domain/plan/planned-batch.ts'
 import * as FileSetRecord from '../domain/records/file-set-record.ts'
 import { fileSetsOf } from '../planning/read-files/file-sets-of.ts'
 import type { PlacingFormat } from '../planning/read-files/place-decoded.ts'
 
 /**
  * Builders for the tests of building the import plan: the test format, its one
- * picked file, the records it decodes, copies of them, and an in-memory
+ * picked file, the records it decodes, file-set records of them, and an in-memory
  * FHIR server that answers `POST <Type>/_search` by `identifier` (every
  * stored resource of the type for a name-stage search) and a `POST /` batch
  * of reads by literal reference, recording each request.
@@ -86,8 +86,8 @@ const prescriptionWire = {
 const derivedId = (resourceType: string, value: string): string =>
   localResourceId(SOURCE, resourceType, value)
 
-/** The copy of `resource` the test's one file brings under `localKey`. */
-const copyOf = (resource: DetachedResource.Type, localKey: string): FileSetRecord.Type =>
+/** The file-set record of `resource` the test's one file brings under `localKey`. */
+const fileSetRecordOf = (resource: DetachedResource.Type, localKey: string): FileSetRecord.Type =>
   FileSetRecord.fromParts({
     fileSetId: FileSetId.make('har', [PICKED_FILE]),
     importerAssignedKey: `${PICKED_FILE.id}/${localKey}`,
@@ -281,16 +281,16 @@ const decodedOf = (
     records.map(([localKey, resource]) => ({ localKey, resource, sourceUrl: Option.none() }))
   )
 
-/** Every copy of `decoded`'s file sets, a decode of the test format, as Place finishes them (`fileSetsOf`), in plan order. */
-const placedCopiesOf = (
+/** Every file-set record of `decoded`'s file sets, a decode of the test format, as Place finishes them (`fileSetsOf`), in plan order. */
+const placedFileSetRecordsOf = (
   importer: PlacingFormat,
   decoded: FormatDecode.Decoded<'har'>
 ): Effect.Effect<readonly FileSetRecord.Type[]> =>
-  Effect.map(fileSetsOf(importer, null, decoded), (fileSets) => copiesOf({ fileSets }))
+  Effect.map(fileSetsOf(importer, null, decoded), (fileSets) => fileSetRecordsOf({ fileSets }))
 
 export {
   ANSWERS_AT_ONCE,
-  copyOf,
+  fileSetRecordOf,
   decodedOf,
   decodedOfRecords,
   derivedId,
@@ -299,7 +299,7 @@ export {
   NAMES,
   observationWire,
   PICKED_FILE,
-  placedCopiesOf,
+  placedFileSetRecordsOf,
   prescriptionWire,
   runAgainst,
   SOURCE,

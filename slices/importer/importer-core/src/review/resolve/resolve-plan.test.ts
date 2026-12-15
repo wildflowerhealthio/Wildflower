@@ -20,7 +20,7 @@ import {
 import { RecordsWithCandidates } from '../../planning/index.ts'
 import {
   exactMatches,
-  copyOf,
+  fileSetRecordOf,
   countingMinter,
   detached,
   drBrown,
@@ -52,17 +52,17 @@ import * as ImportWrite from './import-write.ts'
  * when an implied record is written.
  */
 
-/** Find candidates on a server holding `underDerivedId` under `copy`'s derived id and finding `searchResult` for it, nothing for any other record. */
+/** Find candidates on a server holding `underDerivedId` under `fileSetRecord`'s derived id and finding `searchResult` for it, nothing for any other record. */
 const serverUnder =
   (
-    copy: FileSetRecord.Type,
+    fileSetRecord: FileSetRecord.Type,
     underDerivedId: FhirResourceWithId,
     searchResult: ResourceMatch.SearchResult = ResourceMatch.NothingFound()
   ): CandidatesBy =>
   (records) => {
     const mintId = countingMinter()
     return RecordsWithCandidates.nothingFound(records).map((recordWithCandidates) =>
-      RecordKeyed.sameKey(recordWithCandidates.record, RecordKeyed.keyOf(copy))
+      RecordKeyed.sameKey(recordWithCandidates.record, RecordKeyed.keyOf(fileSetRecord))
         ? RecordWithCandidates.make(mintId, {
             record: recordWithCandidates.record,
             searchResult,
@@ -72,9 +72,12 @@ const serverUnder =
     )
   }
 
-/** The written form of `copy`'s record in `plan` as wire JSON, or `None`. */
-const writtenWireOf = (plan: ImportPlan.Type, copy: FileSetRecord.Type): Option.Option<unknown> =>
-  Option.map(resolvedOf(resolutionOf(plan), copy).written, (resource) =>
+/** The written form of `fileSetRecord`'s record in `plan` as wire JSON, or `None`. */
+const writtenWireOf = (
+  plan: ImportPlan.Type,
+  fileSetRecord: FileSetRecord.Type
+): Option.Option<unknown> =>
+  Option.map(resolvedOf(resolutionOf(plan), fileSetRecord).written, (resource) =>
     Schema.encodeSync(FhirResourceSchema)(resource)
   )
 
@@ -186,7 +189,10 @@ describe('resolvePlan, the id each record is written under', () => {
 
   it('should write a record saved as new under a minted id and another that merges into the server record under its id, never two under one', () => {
     // Arrange
-    const other = copyOf(detached(tyraWire('tyra-b', { gender: 'female' }, OTHER_SOURCE)), 'tyra-b')
+    const other = fileSetRecordOf(
+      detached(tyraWire('tyra-b', { gender: 'female' }, OTHER_SOURCE)),
+      'tyra-b'
+    )
     const underDerivedId = stored({ ...tyraWire('tyra'), id: tyra.provisionalId.id })
     const plan = planWith(
       [tyra, other],
@@ -272,7 +278,7 @@ describe('resolvePlan, each record’s label', () => {
 describe('resolvePlan, the record each reference names', () => {
   it('should give each resolved reference the key of the record of the import it names as the record holds it, and none to one that names none', () => {
     // Arrange — the prescription names Tyra and the implied Dr. Brown by identifier, and a performer outside the import
-    const prescriptionWithPerformer = copyOf(
+    const prescriptionWithPerformer = fileSetRecordOf(
       detached({
         ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
         performer: { reference: 'Practitioner/elsewhere' },
@@ -329,9 +335,9 @@ describe('resolvePlan, the record each reference names', () => {
 })
 
 describe('resolvePlan, what each choice writes', () => {
-  it('should write a record with every qualified identifier its decoded copies carry, the record copy’s first', () => {
+  it('should write a record with every qualified identifier its decoded file-set records carry, the prevailing one’s first', () => {
     // Arrange
-    const fromA = copyOf(
+    const fromA = fileSetRecordOf(
       detached(
         tyraWire('tyra', {
           identifier: [
@@ -343,7 +349,7 @@ describe('resolvePlan, what each choice writes', () => {
       'tyra',
       'a.har'
     )
-    const fromB = copyOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf')
+    const fromB = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf')
     const plan = planWith([fromA, fromB])
 
     // Act
@@ -362,7 +368,7 @@ describe('resolvePlan, what each choice writes', () => {
 
   it('should point `meta.source` at its source file saved as new under a minted id', () => {
     // Arrange
-    const sourceFile = copyOf(
+    const sourceFile = fileSetRecordOf(
       detached({
         resourceType: 'DocumentReference',
         status: 'current',
@@ -372,7 +378,7 @@ describe('resolvePlan, what each choice writes', () => {
       'a.har',
       { provisionalId: { _tag: 'Derived', id: 'source-file-id' } }
     )
-    const stamped = copyOf(
+    const stamped = fileSetRecordOf(
       detached({ ...tyraWire('tyra'), meta: { source: 'DocumentReference/source-file-id' } }),
       'tyra'
     )
@@ -399,7 +405,7 @@ describe('resolvePlan, what each choice writes', () => {
 
   it('should write the server record with the taken fields and the import’s new identifiers', () => {
     // Arrange
-    const imported = copyOf(
+    const imported = fileSetRecordOf(
       detached(
         tyraWire('tyra', {
           gender: 'female',
@@ -433,7 +439,7 @@ describe('resolvePlan, what each choice writes', () => {
 
   it('should write the server record with only an added identifier when nothing is taken', () => {
     // Arrange
-    const imported = copyOf(detached(tyraWire('tyra-at-other', {}, OTHER_SOURCE)), 'tyra')
+    const imported = fileSetRecordOf(detached(tyraWire('tyra-at-other', {}, OTHER_SOURCE)), 'tyra')
     const plan = planWith([imported], [[imported, useStoredTyra()]])
 
     // Act
@@ -553,8 +559,8 @@ describe('resolvePlan, what each choice writes', () => {
 
   it('should write two records that use one server record as one write, later fields winning, every identifier added', () => {
     // Arrange
-    const first = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra')
-    const second = copyOf(
+    const first = fileSetRecordOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra')
+    const second = fileSetRecordOf(
       detached(tyraWire('tyra-b', { gender: 'male' }, OTHER_SOURCE)),
       'tyra-b',
       'b.pdf'
@@ -586,7 +592,7 @@ describe('resolvePlan, what each choice writes', () => {
 
   it('should make a decoded record’s merge into a server record before an implied record’s, whatever their plan order, as the suggestions did', () => {
     // Arrange
-    const decodedBrown = copyOf(
+    const decodedBrown = fileSetRecordOf(
       detached({
         resourceType: 'Practitioner',
         identifier: [{ system: OTHER_SOURCE, value: 'brown' }],
@@ -629,7 +635,7 @@ describe('resolvePlan, what each choice writes', () => {
   })
   it('should name a record with no key identifier that is not added by its type and title, never by the literal nothing is written under', () => {
     // Arrange
-    const report = copyOf(
+    const report = fileSetRecordOf(
       detached({
         resourceType: 'DocumentReference',
         status: 'current',
@@ -637,7 +643,7 @@ describe('resolvePlan, what each choice writes', () => {
       }),
       'report'
     )
-    const observation = copyOf(
+    const observation = fileSetRecordOf(
       detached({
         resourceType: 'Observation',
         status: 'final',
@@ -789,7 +795,7 @@ describe('resolvePlan, an implied record', () => {
 
   it('should leave a server record it merges into unchanged when nothing written names it', () => {
     // Arrange
-    const brownWithLicence = copyOf(
+    const brownWithLicence = fileSetRecordOf(
       detached({
         resourceType: 'Practitioner',
         identifier: [
@@ -836,7 +842,7 @@ const choiceArbitrary = (existing: FhirResourceWithId): fc.Arbitrary<RecordChoic
     RecordChoice.MergeIntoExistingRecord({ existing, fieldsTaken: HashSet.empty() })
   )
 
-const result = copyOf(
+const result = fileSetRecordOf(
   detached({
     resourceType: 'Observation',
     identifier: [{ system: SOURCE, value: 'a1c' }],

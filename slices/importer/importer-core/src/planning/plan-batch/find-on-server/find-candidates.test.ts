@@ -7,7 +7,7 @@ import { IncomingRecord, IncomingResource, RecordDesignation } from '../../../do
 import { countingMinter } from '../../../testing/import-plan.test-helpers.ts'
 import {
   ANSWERS_AT_ONCE,
-  copyOf,
+  fileSetRecordOf,
   derivedId,
   detached,
   exitAgainst,
@@ -69,12 +69,12 @@ const findOnServer = (
 /** Tyra, an Observation and a prescription naming Dr. Brown, whom no record of the import carries. */
 const sampleRecords = (): readonly IncomingRecord.Type[] =>
   groupFileSetRecords([
-    copyOf(detached(tyraWire), 'tyra'),
-    copyOf(detached(observationWire), 'a1c-1'),
-    copyOf(detached(prescriptionWire), 'rx-1'),
+    fileSetRecordOf(detached(tyraWire), 'tyra'),
+    fileSetRecordOf(detached(observationWire), 'a1c-1'),
+    fileSetRecordOf(detached(prescriptionWire), 'rx-1'),
   ]).records
 
-const KEYLESS_BINARY = copyOf(
+const KEYLESS_BINARY = fileSetRecordOf(
   detached({ resourceType: 'Binary', contentType: 'text/plain' }),
   'binary'
 )
@@ -83,7 +83,7 @@ describe('buildCandidateQueries', () => {
   it('should give one search per record, and a read for each record whose id is derived', () => {
     // Arrange
     const records = groupFileSetRecords([
-      copyOf(detached(tyraWire), 'tyra'),
+      fileSetRecordOf(detached(tyraWire), 'tyra'),
       KEYLESS_BINARY,
     ]).records
 
@@ -120,9 +120,9 @@ describe('assignCandidateAnswers', () => {
   it('should assign each record the answer at its query’s position', () => {
     // Arrange
     const records = groupFileSetRecords([
-      copyOf(detached(tyraWire), 'tyra'),
+      fileSetRecordOf(detached(tyraWire), 'tyra'),
       KEYLESS_BINARY,
-      copyOf(detached(observationWire), 'a1c-1'),
+      fileSetRecordOf(detached(observationWire), 'a1c-1'),
     ]).records
     const candidateQueries = buildCandidateQueries(records)
     const storedTyra = stored({ ...tyraWire, id: 'p-1' })
@@ -165,10 +165,10 @@ describe('assignCandidateAnswers', () => {
   it('should draw one id if saved as new, in plan order, for each record a server record sits under the provisional id of, and give every other record its provisional id', () => {
     // Arrange
     const records = groupFileSetRecords([
-      copyOf(detached(tyraWire), 'tyra'),
+      fileSetRecordOf(detached(tyraWire), 'tyra'),
       KEYLESS_BINARY,
-      copyOf(detached(observationWire), 'a1c-1'),
-      copyOf(detached(prescriptionWire), 'rx-1'),
+      fileSetRecordOf(detached(observationWire), 'a1c-1'),
+      fileSetRecordOf(detached(prescriptionWire), 'rx-1'),
     ]).records
     const candidateQueries = buildCandidateQueries(records)
     const underDerivedId = (wire: object, id: string): CandidateAnswers.RecordAnswer =>
@@ -242,9 +242,9 @@ describe('FindCandidates.findCandidatesOnServer', () => {
   it('should answer each record query with its search result and, when its id is derived, its own read', async () => {
     // Arrange
     const records = groupFileSetRecords([
-      copyOf(detached(tyraWire), 'tyra'),
+      fileSetRecordOf(detached(tyraWire), 'tyra'),
       KEYLESS_BINARY,
-      copyOf(detached(observationWire), 'a1c-1'),
+      fileSetRecordOf(detached(observationWire), 'a1c-1'),
     ]).records
     const storedResources = [
       stored({ ...tyraWire, id: 'p-1' }),
@@ -270,7 +270,7 @@ describe('FindCandidates.findCandidatesOnServer', () => {
 
   it('should read the derived id of a record found by identifier too', async () => {
     // Arrange
-    const records = groupFileSetRecords([copyOf(detached(tyraWire), 'tyra')]).records
+    const records = groupFileSetRecords([fileSetRecordOf(detached(tyraWire), 'tyra')]).records
 
     // Act
     const { requests } = await runAgainst(findOnServer(records), [
