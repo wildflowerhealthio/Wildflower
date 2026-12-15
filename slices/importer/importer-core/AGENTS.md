@@ -605,7 +605,7 @@ the page.
   which gives its effective choice and its resource as reviewed; how the
   plan counts the entry is
   `PlanResolution.Label`. **`idIfAdded(entry)`** is the id the record is
-  written under or links to, by the effective choice
+  added under, by the effective choice
   (`RecordReviewed.effectiveChoiceOf`): the existing
   record's for a merge, the entry's `idIfSavedAsNew` for save as new, none
   for don't add and for no choice. It reads the entry alone, so resolving
