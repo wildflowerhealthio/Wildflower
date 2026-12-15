@@ -143,7 +143,7 @@ carrying the one `ImagingStudy` its files make up.
   again; that double parse is the deliberate price of a decode constructor with
   no parsed-value passthrough. It yields one `DecodedFileSet.Type`: one section
   of FHIR records, each written detached and keyed by the identifier its files
-  carry (`fhir-r4-adoption`'s `DetachedResource`), each record's local key fixed by its
+  carry (`fhir-r4-adoption`'s `DetachedResource`), each record's file-set-scoped key fixed by its
   type (`patient`, `service-request`, `imaging-study`), for Place to place
   before it runs
   `linkToPatientAndStudy` and `addGridfsFileIds`, and its `pickedFiles`, each picked file paired with its SOP Instance UID
@@ -151,7 +151,7 @@ carrying the one `ImagingStudy` its files make up.
   'urn:oid:<SOPInstanceUID>' }`, FHIR's OID convention), which Place writes as
   its source file's `masterIdentifier`. Titled `<Modalities> <StudyDescription> ·
   <StudyDate>`, every modality its files state in study order (`PT CT`) and
-  the rest off the study's representative header, with stable local keys
+  the rest off the study's representative header, with stable file-set-scoped keys
   `patient`, `service-request`, `imaging-study`, fixed _within one study_ and
   namespaced by Place outside it. Notes, each by its job (`FileSetNote`):
   `AttentionNeeded` for missing patient identity, an `AccessionNumber` the

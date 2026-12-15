@@ -69,7 +69,7 @@ const resolvedOf = (
   const key = RecordKeyed.keyOf(fileSetRecord)
   const resolved = resolution.find(({ entry }) => RecordKeyed.sameKey(entry, key))
   if (resolved === undefined)
-    throw new Error(`No record of ${fileSetRecord.importerAssignedKey} is resolved`)
+    throw new Error(`No record of ${fileSetRecord.batchScopedKey} is resolved`)
   return resolved
 }
 

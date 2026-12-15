@@ -123,7 +123,7 @@ const incomingRecordOf = (
   }
   const fileSetRecord = FileSetRecord.fromParts({
     fileSetId: fileSetIdOf('har', [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }]),
-    importerAssignedKey: `0:${fileName}/${designation}`,
+    batchScopedKey: `0:${fileName}/${designation}`,
     designation,
     isImplied: false,
     resource,

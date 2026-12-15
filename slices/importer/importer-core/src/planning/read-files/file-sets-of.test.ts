@@ -66,8 +66,8 @@ describe('fileSetsOf', () => {
 
     // Assert
     expect(
-      fileSetRecords.map(({ importerAssignedKey, resource, isImplied, provisionalId }) => ({
-        importerAssignedKey,
+      fileSetRecords.map(({ batchScopedKey, resource, isImplied, provisionalId }) => ({
+        batchScopedKey,
         resourceType: resource.resourceType,
         id: resource.id,
         isImplied,
@@ -75,28 +75,28 @@ describe('fileSetsOf', () => {
       }))
     ).toEqual([
       {
-        importerAssignedKey: '0:a.test/source-file/a.test',
+        batchScopedKey: '0:a.test/source-file/a.test',
         resourceType: 'DocumentReference',
         id: null,
         isImplied: false,
         provisionalId: 'Derived',
       },
       {
-        importerAssignedKey: '0:a.test/tyra',
+        batchScopedKey: '0:a.test/tyra',
         resourceType: 'Patient',
         id: null,
         isImplied: false,
         provisionalId: 'Derived',
       },
       {
-        importerAssignedKey: '0:a.test/rx-1',
+        batchScopedKey: '0:a.test/rx-1',
         resourceType: 'MedicationRequest',
         id: null,
         isImplied: false,
         provisionalId: 'Derived',
       },
       {
-        importerAssignedKey: `0:a.test/rx-1#placeholder:Practitioner|${NAMES}|Dr. Brown`,
+        batchScopedKey: `0:a.test/rx-1#placeholder:Practitioner|${NAMES}|Dr. Brown`,
         resourceType: 'Practitioner',
         id: null,
         isImplied: true,
@@ -146,13 +146,15 @@ describe('fileSetsOf', () => {
     }
     const setOf = (
       pickedFile: PickedFile.Type,
-      localKey: string,
+      fileSetScopedKey: string,
       wire: object,
       note: string
     ): DecodedFileSet.Type => ({
       pickedFiles: [DecodedFileSet.unidentified(pickedFile)],
       sectionedList: SectionedList.make([
-        Section.make('records', [{ localKey, resource: detached(wire), sourceUrl: Option.none() }]),
+        Section.make('records', [
+          { fileSetScopedKey, resource: detached(wire), sourceUrl: Option.none() },
+        ]),
       ]),
       notes: [FileSetNote.routine(note)],
     })
@@ -190,7 +192,7 @@ describe('fileSetsOf', () => {
           ? {
               format: fileSet.format,
               pickedFiles: fileSet.pickedFiles,
-              records: fileSet.records.map(({ importerAssignedKey }) => importerAssignedKey),
+              records: fileSet.records.map(({ batchScopedKey }) => batchScopedKey),
               notes: fileSet.notes,
             }
           : { format: fileSet.format, pickedFiles: fileSet.pickedFiles, error: fileSet.error._tag }

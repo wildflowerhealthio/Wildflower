@@ -58,7 +58,7 @@ that hands back a hand-written positioned-text document.
   emits `Patient`, `DiagnosticReport`, and `Observation` resources
   detached, each keyed by a real identifier the report prints (see
   `source-system.ts`), grouped as one `ReportResources` per report, each
-  resource a record whose local key is `<Type>/<key value>` — a `Patient`
+  resource a record whose file-set-scoped key is `<Type>/<key value>` — a `Patient`
   several reports share (one key) is minted once, in the group of the first
   report naming it, so flattening the groups in order writes every reference
   target before its referrer. A shared Patient is written from the
@@ -134,7 +134,7 @@ that hands back a hand-written positioned-text document.
   detached and keyed by what the report prints, one section per
   report titled by **`reportSectionTitle`** (the report's `Lab No`, and its
   date of service when it prints one), each record's
-  local key `<Type>/<key value>`)
+  file-set-scoped key `<Type>/<key value>`)
   and the
   `ReportResources` / `SynthesisOptions` types, none of which requires an
   extractor. For callers that build reports themselves
@@ -230,7 +230,7 @@ must stay out of the production bundle. Never imports `har-importer-core`,
   footer says. A page that prints no `Lab No` is skipped in the parse, and
   noted. A masked export, every lab number masked to the same digits, reads
   as one report. So every record of a LifeLabs file set has its own key and
-  local key.
+  file-set-scoped key.
 - **A key is a real identifier, never a digest.** What the report prints,
   in a system named for it, or a Wildflower-minted system over printed text
   for what it prints no number for.

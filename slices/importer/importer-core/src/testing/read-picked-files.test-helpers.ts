@@ -73,12 +73,12 @@ const registryDecodingAfter = (beforeDecoding: Effect.Effect<void>): ReadRegistr
           sectionedList: SectionedList.make([
             Section.make('records', [
               {
-                localKey: 'patient',
+                fileSetScopedKey: 'patient',
                 resource: patientKeyedBy(DateTime.zoneToString(timeZone)),
                 sourceUrl: Option.none(),
               },
               {
-                localKey: 'practitioner',
+                fileSetScopedKey: 'practitioner',
                 resource: practitionerKeyedBy('dr-1'),
                 sourceUrl: Option.none(),
               },

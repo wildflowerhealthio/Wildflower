@@ -2,7 +2,7 @@
 
 The **format-agnostic upstream** of the importer slice: the
 contract every file-format binding implements, a file set's records under
-local keys and their placing beside their provisional ids, and the
+file-set-scoped keys and their placing beside their provisional ids, and the
 structural failure record the sinks report against. It is the
 layer a concrete binding (`har-importer-core`, `lifelabs-pdf-importer-core`)
 sits on top of.
@@ -85,20 +85,20 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   pick its `groupBy` put in no file set, and an **`UnreadableFileSet`**
   `{ pickedFiles, error }` for each file set its decode rejected),
   **`makeUnreadableFile`** (its constructor), **`titleOf`** (the title a format's picks are
-  reported under), and the identity derivations every id and importer-assigned key is
+  reported under), and the identity derivations every id and batch-scoped key is
   built from.
   They all read a picked file's **`id`** — minted once, over the whole batch in
   pick order, by `importer-core`'s `claimPicks`, so two picks of the same name
   (two `report.pdf`s out of two folders) stay distinct and a settings re-decode
   yields the same ids. **`makeFileId`** names
-  one pick of a format, and **`keyPrefix`** is the namespace every importer-assigned key of
-  one file set carries: Place builds each file-set record's importer-assigned key as the
-  prefix of the set's first picked file before the record's local key
-  (**`importerAssignedKey(prefix, localKey)`**, the one rule for it, which
+  one pick of a format, and **`keyPrefix`** is the namespace every batch-scoped key of
+  one file set carries: Place builds each file-set record's batch-scoped key as the
+  prefix of the set's first picked file before the record's file-set-scoped key
+  (**`batchScopedKey(prefix, fileSetScopedKey)`**, the one rule for it, which
   `sourceFileKey` uses too), which
-  is what keeps a fixed local key like DICOM's `patient`, or HAR's per-archive
+  is what keeps a fixed file-set-scoped key like DICOM's `patient`, or HAR's per-archive
   `har-entry-<index>`, from colliding across the file sets one format claimed.
-  **`sourceFileKey`** is the importer-assigned key of a picked file's source file
+  **`sourceFileKey`** is the batch-scoped key of a picked file's source file
   (`FileSetRecord.fromSourceFile`), its own prefix before `source-file/<name>`.
 - `src/sectioned-list.ts` — the **`SectionedList`** namespace: the
   container a binding's decode carries a file set's records in, through Place's
@@ -112,14 +112,14 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
 - `src/section.ts` — the **`Section`** namespace: **`Type<E>`**, one titled
   group of rows `{ title, rows }`, and **`make(title, rows)`**.
 - `src/decoded-record.ts` — the **`DecodedRecord`** namespace: **`Type`**,
-  one record of a file set `{ localKey, resource, sourceUrl }`, as its format's
+  one record of a file set `{ fileSetScopedKey, resource, sourceUrl }`, as its format's
   decode read it, not yet given an id. `resource` is the record **detached**
   (`fhir-r4-adoption`'s `DetachedResource`: no id, keyed by its first
   identifier, naming every other record of the set by a logical reference).
-  `localKey` is the decoder's stable name for the record within its set: it
+  `fileSetScopedKey` is the decoder's stable name for the record within its set: it
   only has to be unique within the set and stable across a settings
-  re-decode, and its one job is to become the record's importer-assigned key, which Place
-  builds from it (`FormatDecode.importerAssignedKey`, in `importer-core`'s
+  re-decode, and its one job is to become the record's batch-scoped key, which Place
+  builds from it (`FormatDecode.batchScopedKey`, in `importer-core`'s
   `FileSetRecord.fromRecordWithProvisionalId`). `sourceUrl` is the URL a
   source served the record at, for a record nothing else names: a FHIR server's `Binary`, at the server's URL for it,
   which a reference or an `Attachment.url` naming it is detached to; `None` for
@@ -153,13 +153,13 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   decoded.
   **`recordsWithProvisionalIdsOf(sectionedList, mintId)`** places a file set's records
   before anything is chosen for them, each a **`RecordWithProvisionalId`**
-  `{ localKey, resource, sourceUrl, provisionalId, isImplied }` (a decoded
+  `{ fileSetScopedKey, resource, sourceUrl, provisionalId, isImplied }` (a decoded
   record's three fields, or those of an implied record; `isImplied`: Place built
   the record from a reference to a record no file of its set holds), in
   sections, an Effect failing with the
   `ParseError` an implied record's schema rejects it with. It is what this
   package gives `importer-core`'s Place (`fileSetsOf`), which builds each
-  record's file-set record from it, the importer-assigned key and the title its own
+  record's file-set record from it, the batch-scoped key and the title its own
   (`FileSetRecord.fromRecordWithProvisionalId`). Placing gives every record its
   provisional id (`assignProvisionalIds`: `ProvisionalId.make`, none
   implied), a keyed record the id its key derives and a keyless one an
@@ -172,7 +172,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   no record of the set holds by any identifier, `LiteralReferenceMap.holds`,
   calls for one implied record per distinct logical reference, built by
   `ImpliedRecord.tryFromLogicalReference` from the first reference to name
-  it, under the local key `ImpliedRecord.localKeyOf` gives, its provisional id
+  it, under the file-set-scoped key `ImpliedRecord.fileSetScopedKeyOf` gives, its provisional id
   `ProvisionalId.derived` from the reference's own identifier, and marked implied),
   in a section of their own titled `Implied records`, the last of the set's
   sections, added only when the set calls for an implied record. So a provider a
@@ -217,10 +217,10 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   carry (a `MedicationRequest`'s `subject` among them, so a Shoppers
   history-only fill's `authorizingPrescription` stays logical). A type the
   table does not list (one `fhir-r4` does not model) calls for none too.
-  **`localKeyOf(referencingLocalKey, logicalReference)`** is
-  `<referencingLocalKey>#placeholder:<Type>|<system>|<value>`, only a key: stable
+  **`fileSetScopedKeyOf(referencingFileSetScopedKey, logicalReference)`** is
+  `<referencingFileSetScopedKey>#placeholder:<Type>|<system>|<value>`, only a key: stable
   across a settings re-decode, and unique within the set since the
-  referencing record's local key is. Nothing reads it back; a record with its provisional id
+  referencing record's file-set-scoped key is. Nothing reads it back; a record with its provisional id
   says it is implied by its `isImplied`.
 - `src/provisional-id.ts` — the **`ProvisionalId`** namespace: where one
   resource of a file set is written, decided by Place before anything is
@@ -250,7 +250,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   (the picked files of one set in, a `DecodedFileSet.Type` out, as Place
   receives it: its `pickedFiles`, each paired with what it identifies as,
   `DecodedFileSet.unidentified` for a format whose files do not name themselves;
-  its records in sections under their local keys; and its notes), and —
+  its records in sections under their file-set-scoped keys; and its notes), and —
   optionally — a `groupBy`. **`groupBy`** is called per file and returns the key
   it shares with its set-mates, or a `Left` that reports it as its own
   `unreadableFiles` row (in the order the files were picked); left out, every file is its own set, keyed by its own id. A
@@ -260,8 +260,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `decodeFileSet` and keeps a set that fails apart, as one
   `unreadableFileSets` entry: its picked files and the `ParseError`, so the
   import knows which picks were read together. It returns each set apart, with its picked
-  files and its records under their local keys, because `importer-core`'s Place
-  step builds each set's source files and importer-assigned keys and sets its records'
+  files and its records under their file-set-scoped keys, because `importer-core`'s Place
+  step builds each set's source files and batch-scoped keys and sets its records'
   `meta.source`.
 
 - `src/picked-file.ts` — the **`PickedFile`** namespace: the picked file
@@ -370,14 +370,14 @@ but `fhir-r4-adoption`.
   vocabulary and codec; `importer-core`'s Place step runs them. The shell has
   no source file knowledge at all — it reviews the minted source file like any
   other record. Do not put the mint in the shell or in a decode.
-- **Importer-assigned keys are namespaced per file set, in Place and nowhere
-  else.** A `decodeFileSet` gives local keys unique within _one_ set, because
+- **Batch-scoped keys are namespaced per file set, in Place and nowhere
+  else.** A `decodeFileSet` gives file-set-scoped keys unique within _one_ set, because
   that is all it can see, while the import plan reads the file-set records of every
-  file set of the batch together, and a file-set record's importer-assigned key is what
-  a keyless record's `RecordKey` and the reviewer's choices fall back to. Place builds each importer-assigned key as the prefix
-  of the set's first picked file (`FormatDecode.keyPrefix`) before the local
-  key (`FormatDecode.importerAssignedKey`, in `importer-core`'s `FileSetRecord.fromRecordWithProvisionalId`), which is what makes a
-  fixed local key safe. Do not push that obligation down into a
+  file set of the batch together, and a file-set record's batch-scoped key is what
+  a keyless record's `RecordKey` and the reviewer's choices fall back to. Place builds each batch-scoped key as the prefix
+  of the set's first picked file (`FormatDecode.keyPrefix`) before the file-set-scoped
+  key (`FormatDecode.batchScopedKey`, in `importer-core`'s `FileSetRecord.fromRecordWithProvisionalId`), which is what makes a
+  fixed file-set-scoped key safe. Do not push that obligation down into a
   `decodeFileSet` — one that tries to be unique across its format's file sets
   cannot be, since it is given one set.
 

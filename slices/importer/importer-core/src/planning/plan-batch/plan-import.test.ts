@@ -64,7 +64,7 @@ const reasonsAndDifferencesOf = (plan: ImportPlan.Type): readonly unknown[] =>
 
 const BINARY_URL = new URL('https://fhir.example/r4/Binary/report-1')
 
-/** One file set of the test format: `fileName`'s records under their local keys. */
+/** One file set of the test format: `fileName`'s records under their file-set-scoped keys. */
 interface TestFileSet {
   readonly fileName: string
   readonly records: readonly DecodedRecord.Type[]
@@ -94,9 +94,9 @@ const decodedOfFileSets = (fileSets: readonly TestFileSet[]): FormatDecode.Decod
   }
 }
 
-/** A record of a test file set under `localKey`, served at no URL. */
-const recordOf = (localKey: string, fields: object): DecodedRecord.Type => ({
-  localKey,
+/** A record of a test file set under `fileSetScopedKey`, served at no URL. */
+const recordOf = (fileSetScopedKey: string, fields: object): DecodedRecord.Type => ({
+  fileSetScopedKey,
   resource: detached(fields),
   sourceUrl: Option.none(),
 })
@@ -240,7 +240,7 @@ describe('planImport', () => {
     expect(
       result.entries.map(({ record }) => ({
         resourceType: IncomingResource.resourceTypeOf(record),
-        fileSetRecords: record.importerAssignedKeys,
+        fileSetRecords: record.batchScopedKeys,
       }))
     ).toEqual([
       {

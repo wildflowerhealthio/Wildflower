@@ -84,9 +84,9 @@ const fileSetsOfFormat = (
   kind: FormatKind
 ): readonly FileSet.Type[] => batch.fileSets.filter(({ format }) => format === kind)
 
-/** Every importer-assigned key `fileSets`' records carry, in plan order. */
-const importerAssignedKeys = (fileSets: readonly FileSet.Type[]): readonly string[] =>
-  fileSets.flatMap(FileSet.recordsOf).map(({ importerAssignedKey }) => importerAssignedKey)
+/** Every batch-scoped key `fileSets`' records carry, in plan order. */
+const batchScopedKeys = (fileSets: readonly FileSet.Type[]): readonly string[] =>
+  fileSets.flatMap(FileSet.recordsOf).map(({ batchScopedKey }) => batchScopedKey)
 
 /** The records `fileSets` read out of their files, their source files left out. */
 const nonSourceFileRecordsOf = (fileSets: readonly FileSet.Type[]): readonly FileSetRecord.Type[] =>
@@ -120,7 +120,7 @@ const fakeDecode = <K extends FormatKind>(kind: K): DecodeFunction.Type<unknown,
             sectionedList: SectionedList.make([
               Section.make('records', [
                 {
-                  localKey: `r:${file.fileName}`,
+                  fileSetScopedKey: `r:${file.fileName}`,
                   resource: fakeResource(`${kind}-${file.fileName}`),
                   sourceUrl: Option.none(),
                 },
@@ -302,18 +302,18 @@ const readAgainUnderItsOwn = <K extends FormatKind>(
 ): Effect.Effect<FileSet.Of<K>> => readFileSetAgain(fakeRegistry, fileSet, fileSet.settings)
 
 describe('readFileSetAgain', () => {
-  it('property: a file set read again keeps its picked files’ ids and its records’ importer-assigned keys', async () => {
+  it('property: a file set read again keeps its picked files’ ids and its records’ batch-scoped keys', async () => {
     await fc.assert(
       fc.asyncProperty(batchArbitrary(8), async (picks) => {
         const before = await Effect.runPromise(readPickedFiles(fakeRegistry, picks))
         const after = await Effect.runPromise(Effect.forEach(before.fileSets, readAgainUnderItsOwn))
         expect({
           files: after.map(({ pickedFiles }) => pickedFiles),
-          keys: importerAssignedKeys(after),
+          keys: batchScopedKeys(after),
           read: after.map(FileSet.isRead),
         }).toEqual({
           files: before.fileSets.map(({ pickedFiles }) => pickedFiles),
-          keys: importerAssignedKeys(before.fileSets),
+          keys: batchScopedKeys(before.fileSets),
           read: before.fileSets.map(FileSet.isRead),
         })
       }),

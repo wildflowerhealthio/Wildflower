@@ -240,7 +240,7 @@ the page.
 
 - **`FileSetRecord`** (`file-set-record.ts`) — one file set's record of an entity,
   as Place finished it: its file set's id (`fileSetId`, an
-  `importer-fundamentals` `FileSetId.Type`), importer-assigned key, designation,
+  `importer-fundamentals` `FileSetId.Type`), batch-scoped key, designation,
   `isImplied`, the resource detached, `sourceUrl` and its provisional id
   (`importer-fundamentals`' `ProvisionalId.Type`), the id Place gave it:
   **`Derived`**, the same on every import, from the key of a record keyed by
@@ -248,20 +248,20 @@ the page.
   record with no key identifier.
   **`fromRecordWithProvisionalId(fileSetId, keyPrefix, placed, finishedResource)`**
   builds a record's from its `DecodedFileSet.RecordWithProvisionalId` and its resource
-  as the format's hooks linked it and Place stamped it: its importer-assigned
-  key is `keyPrefix` before the record's local key
-  (`FormatDecode.importerAssignedKey`), and its designation, the one every
+  as the format's hooks linked it and Place stamped it: its batch-scoped
+  key is `keyPrefix` before the record's file-set-scoped key
+  (`FormatDecode.batchScopedKey`), and its designation, the one every
   record is reviewed under, is read off its provisional id
   (`designationUnder`: `<Type>/<id>` for a `Derived` one, or
-  `<Type> (<importerAssignedKey>)` for a `Minted` one, whose id changes on
+  `<Type> (<batchScopedKey>)` for a `Minted` one, whose id changes on
   every re-decode), so no decoder designates its records.
   **`fromSourceFile(fileSetId, pickedSourceFile)`** builds a source file's.
-  Each composes its importer-assigned key, which is unique within the batch;
+  Each composes its batch-scoped key, which is unique within the batch;
   **`provisionalLiteralOf`**, `<Type>/<id>` under its
   provisional id. It is a class that holds an incoming resource
   (`IncomingResource`, its own resource), is record keyed
   (`RecordKeyed`, the key `RecordKey.make` gives its resource, `sourceUrl`
-  and importer-assigned key) and holds a designation (`RecordDesignation`,
+  and batch-scoped key) and holds a designation (`RecordDesignation`,
   its `designation`). **`fromParts(parts)`** builds one from
   exactly the **`Parts`** given, for a test that needs a file-set record of its own
   making.
@@ -272,15 +272,15 @@ the page.
   key identifier (its `identifier[0]` under its type), and keyed by source
   URL, **`BySourceUrl`** `{ sourceUrl }`, for a record with no key
   identifier that a source served at a URL, so the file-set records several file sets bring of one
-  `Binary` share a key. Any other record is keyed by an importer-assigned
-  key, **`ByImporterAssignedKey`** `{ importerAssignedKey }`: its file-set record's
-  `importerAssignedKey`, which the importer assigns to this file-set record in this batch (the
+  `Binary` share a key. Any other record is keyed by a batch-scoped
+  key, **`ByBatchScopedKey`** `{ batchScopedKey }`: its file-set record's
+  `batchScopedKey`, which the importer assigns to this file-set record in this batch (the
   batch reader numbers the picks, the format's decoder names the record
   within its file), unique within the batch, meaningless outside it, and
   shared by no other file-set record. Each kind is a `Data` tagged class, so it keys a
   `HashMap`, and is record keyed (`RecordKeyed`), answering with itself.
   The constructors are not exported: **`make({ resource, sourceUrl,
-  importerAssignedKey })`** is the one way to build one;
+  batchScopedKey })`** is the one way to build one;
   **`logicalReferenceIfKeyedByIdentifier(resource)`**,
   the logical reference a record keyed by identifier is keyed by, `None`
   for one with no key identifier.
@@ -312,7 +312,7 @@ the page.
 - **`RecordDesignation`** (`record-designation.ts`) — the trait of a value
   that holds the designation of one record: the stable handle the record
   is called by when its content gives no name, `<Type>/<id>` under a
-  derived id, `<Type> (<importer-assigned key>)` under a minted one, and
+  derived id, `<Type> (<batch-scoped key>)` under a minted one, and
   the file name for a source file. A method under **`symbol`** answers
   with it. A `FileSetRecord` answers with its own `designation`, an
   `IncomingRecord` with that of the file-set record that prevails, and a
@@ -346,7 +346,7 @@ the page.
   keyed (`RecordKeyed`), holds an incoming resource (`IncomingResource`)
   and is a member of file sets (`FileSetMember`):
   `{ key, resource, provisionalId, designation, sourceUrl,
-  membership, provisionalLiterals, importerAssignedKeys }`.
+  membership, provisionalLiterals, batchScopedKeys }`.
   Nothing after Group reads a file-set record of the record.
   **`fromFileSetRecords(key, fileSetRecords)`** settles a record from
   the file-set records that are it, and owns which one the record is taken
@@ -361,7 +361,7 @@ the page.
   set and whether it holds the record; `provisionalLiterals`,
   `<Type>/<id>` under each one's provisional id, how each file set's
   resources and a format's hooks name the record (a record keyed by its
-  source URL has an id minted in each set); and `importerAssignedKeys`.
+  source URL has an id minted in each set); and `batchScopedKeys`.
   **`mergeOrder`** (an `Order`) is the order the records merging into one
   existing record merge in: decoded records before implied records,
   each group in plan order (a stable sort), since an implied record is written
@@ -403,7 +403,7 @@ the page.
   picked files, typed as the template literal `` `${K}/${string}` ``, so
   it is the same before and after a settings change and what is keyed by
   it can be typed by its format. **`keyPrefixOf(pickedFiles)`** is the prefix
-  every importer-assigned key of the set starts with (`FormatDecode.keyPrefix`
+  every batch-scoped key of the set starts with (`FormatDecode.keyPrefix`
   of its first picked file); Place reads both before the file set exists.
   `Read`
   holds its records (the file-set records it brings, its source files first, in plan
@@ -878,7 +878,7 @@ and Place finishes each file set.
   the files it is given, and its `groupBy` takes no settings, so given one
   file set's picked files it gives that file set back; anything else is a
   defect. The picked files keep the ids `claimPicks` gave them, so every
-  importer-assigned key, and every record key built on one, comes out as
+  batch-scoped key, and every record key built on one, comes out as
   before. Decoding a PDF's text or a study's headers is the cost, so
   nothing else is decoded.
 - `claim-picks.ts` — the read half's claiming, over a
@@ -2014,7 +2014,7 @@ Planning's and Review's steps and names no machine.
   the format tag and the picked files' own ids — which `claimPicks` mints
   from each file's position in the batch and its name, so two picks of the same
   name stay distinct — and a re-read reads the same picks back off the
-  format's entry (`files`), so the same ids come out and every importer-assigned key,
+  format's entry (`files`), so the same ids come out and every batch-scoped key,
   and every record key built on one, comes out as before.
 - **`decode` never fails.** A malformed file is an `unreadableFiles` entry,
   folded by `DecodeFunction.make`; there is no `catchAll` in the read half, and a

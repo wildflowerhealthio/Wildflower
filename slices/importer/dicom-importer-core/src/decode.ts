@@ -39,18 +39,18 @@ import { DicomIdentifierSystem } from './source-system.ts'
 type StudyResource = Effect.Effect.Success<ReturnType<typeof toFhirResources>>[number]
 
 /**
- * Each study record's local key, fixed and unique within one study: a study
+ * Each study record's file-set-scoped key, fixed and unique within one study: a study
  * synthesizes at most one record of each type.
  */
-const STUDY_LOCAL_KEYS = {
+const STUDY_FILE_SET_SCOPED_KEYS = {
   Patient: 'patient',
   ServiceRequest: 'service-request',
   ImagingStudy: 'imaging-study',
 } as const satisfies Record<StudyResource['resourceType'], string>
 
-/** A study record as a row of its section, under its type's fixed local key. */
+/** A study record as a row of its section, under its type's fixed file-set-scoped key. */
 const studyRecordOf = (resource: StudyResource): DecodedRecord.Type => ({
-  localKey: STUDY_LOCAL_KEYS[resource.resourceType],
+  fileSetScopedKey: STUDY_FILE_SET_SCOPED_KEYS[resource.resourceType],
   resource,
   sourceUrl: Option.none(),
 })
@@ -316,7 +316,7 @@ const linkToPatientAndStudy = (
  * `Left` here is a `ParseError` for the whole set, which the decode constructor
  * folds into one `unreadableFiles` row per picked file.
  *
- * The local keys are fixed — `patient`, `service-request`,
+ * The file-set-scoped keys are fixed — `patient`, `service-request`,
  * `imaging-study` — and are unique only *within* one study; Place prefixes them
  * by the set's first picked file.
  */

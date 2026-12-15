@@ -25,7 +25,7 @@ registry entries; it touches neither `importer-fundamentals` nor
 `http-extraction`. There is **no per-format review UI**: the shell shows every
 format's records on its one import plan page, one choice per record across
 files, with each file's notes. A format's whole review surface is what its
-`decodeFileSet` returns — sections of records, each under a local key, plus a
+`decodeFileSet` returns — sections of records, each under a file-set-scoped key, plus a
 note (`FileSetNote`) per thing the reviewer should hear of, each saying the job
 it does for them.
 
@@ -61,7 +61,7 @@ the picked files that are decoded together — each a `PickedFile.Type`
 (`{ id, fileName, bytes }`, the `id` being the slot the batch read gave it) —
 and yields one `DecodedFileSet.Type`: its `pickedFiles` (§1, below), titled
 sections (`SectionedList`) of records, each a `DecodedRecord`
-`{ localKey, resource, sourceUrl }` with its resource **detached**, and
+`{ fileSetScopedKey, resource, sourceUrl }` with its resource **detached**, and
 notes, each a `FileSetNote` (see **Notes, not silence** below). `sourceUrl` is `Option.none()` unless a source served the
 record at a URL that is the only thing naming it (a FHIR server's `Binary`).
 
@@ -75,7 +75,7 @@ const decodeMyFormat = (
 //   Section.make(
 //     title,
 //     resources.map((resource): DecodedRecord.Type => ({
-//       localKey,
+//       fileSetScopedKey,
 //       resource,
 //       sourceUrl: Option.none(),
 //     }))
@@ -98,8 +98,8 @@ issuer). A record nothing references may stay keyless.
 Decode each wire with `DetachedResource.decodeUnknown(<Type>.Schema)`, which
 fails a wire that carries an `id`. A section carries no source base URL or
 system: everything Place needs is on the records. A record's
-`localKey` is your stable name for it within the set: it only has to be unique
-within the set, and Place builds the record's importer-assigned key from it;
+`fileSetScopedKey` is your stable name for it within the set: it only has to be unique
+within the set, and Place builds the record's batch-scoped key from it;
 for a format with settings it must be stable across a settings re-decode. Place
 titles every record by the reference it will be written under
 (`FileSetRecord.fromRecordWithProvisionalId`), and makes every `wf-` id; the decode
@@ -136,9 +136,9 @@ over every format's `decode`) then, per set:
   source file — the one with the lexicographically smallest id, which is a content
   hash, so the stamp is the same however the files were picked;
 - gives each record its file-set record (`FileSetRecord.fromRecordWithProvisionalId`), its
-  importer-assigned key the set's first picked file's prefix
-  (`FormatDecode.keyPrefix`) before its local key
-  (`FormatDecode.importerAssignedKey`), so two sets cannot collide on a key
+  batch-scoped key the set's first picked file's prefix
+  (`FormatDecode.keyPrefix`) before its file-set-scoped key
+  (`FormatDecode.batchScopedKey`), so two sets cannot collide on a key
   (see the obligations below);
 - reads a set as unreadable when its source files cannot be built or
   `linkToSourceFiles` fails (`FileImporter.SourceFileNotFound`), leaving the
@@ -177,17 +177,17 @@ each picked file identifying as nothing.
 
 Four obligations:
 
-- **Stable local keys.** A record's `localKey` becomes its importer-assigned key when
-  it is placed (`FileSetRecord`'s `importerAssignedKey`), so it must be unique within one
+- **Stable file-set-scoped keys.** A record's `fileSetScopedKey` becomes its batch-scoped key when
+  it is placed (`FileSetRecord`'s `batchScopedKey`), so it must be unique within one
   decode of a set (HAR uses `<response id>:<index>`). For a format with
   settings it must also be stable across settings changes where the
   underlying resource is unchanged (DICOM names it by the resource's role),
   because the reviewer's choice in a keyless record's entry is kept under
   it and must survive a settings re-decode. Name records **within one
   set** and do not try to make them unique across the format's other sets
-  yourself — Place prefixes each set's local keys with its first picked file
+  yourself — Place prefixes each set's file-set-scoped keys with its first picked file
   (`FormatDecode.keyPrefix`), which is what makes a
-  fixed local key like `patient` safe when the reviewer picked eight images
+  fixed file-set-scoped key like `patient` safe when the reviewer picked eight images
   at once.
 - **Sections are the order.** Pick a sectioning that means something: HAR
   sections by URL, LifeLabs by report. A set's records come into the plan in
@@ -493,7 +493,7 @@ Changes must include tests (see [AGENTS.md](../../../AGENTS.md) and the
 `/javascript-testing-expert` command). Cover each layer where it lives:
 
 - **Decode** — a fixture file decodes to the expected sections and notes; for
-  a format with settings, local keys are stable across a settings change. Pin the
+  a format with settings, file-set-scoped keys are stable across a settings change. Pin the
   source file contract too: a pick yields a "Source file" first section and
   `meta.source` on every extracted resource, the minted id is the same for the
   same bytes and name, and malformed bytes yield an `unreadableFiles` entry
@@ -513,7 +513,7 @@ Changes must include tests (see [AGENTS.md](../../../AGENTS.md) and the
   compares the result byte for byte with its golden under
   `src/import-golden/__golden__/`: every resource the transaction writes, as
   JSON, the plan's resolved records, one per entry, with their
-  importer-assigned keys, suggestion reasons and labels, the decode notes,
+  batch-scoped keys, suggestion reasons and labels, the decode notes,
   and the id each written source file mints when it is picked again. Add a case
   for a new format. A golden that changes is a change to what an import
   writes, so a refactor's diff carries none; when a change is meant to alter

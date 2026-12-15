@@ -86,17 +86,20 @@ const prescriptionWire = {
 const derivedId = (resourceType: string, value: string): string =>
   localResourceId(SOURCE, resourceType, value)
 
-/** The file-set record of `resource` the test's one file brings under `localKey`. */
-const fileSetRecordOf = (resource: DetachedResource.Type, localKey: string): FileSetRecord.Type =>
+/** The file-set record of `resource` the test's one file brings under `fileSetScopedKey`. */
+const fileSetRecordOf = (
+  resource: DetachedResource.Type,
+  fileSetScopedKey: string
+): FileSetRecord.Type =>
   FileSetRecord.fromParts({
     fileSetId: FileSetId.make('har', [PICKED_FILE]),
-    importerAssignedKey: `${PICKED_FILE.id}/${localKey}`,
-    designation: localKey,
+    batchScopedKey: `${PICKED_FILE.id}/${fileSetScopedKey}`,
+    designation: fileSetScopedKey,
     isImplied: false,
     resource,
     sourceUrl: Option.none(),
     provisionalId: Option.match(DetachedResource.keyIdentifierOf(resource), {
-      onNone: () => ({ _tag: 'Minted', id: `minted/${localKey}` }) as const,
+      onNone: () => ({ _tag: 'Minted', id: `minted/${fileSetScopedKey}` }) as const,
       onSome: ({ value }) =>
         ({ _tag: 'Derived', id: derivedId(resource.resourceType, value) }) as const,
     }),
@@ -273,12 +276,16 @@ const decodedOfRecords = (records: readonly DecodedRecord.Type[]): FormatDecode.
   unreadableFileSets: [],
 })
 
-/** A one-set decode of the test format holding `records` under their local keys, from {@link PICKED_FILE}. */
+/** A one-set decode of the test format holding `records` under their file-set-scoped keys, from {@link PICKED_FILE}. */
 const decodedOf = (
   records: readonly (readonly [string, DetachedResource.Type])[]
 ): FormatDecode.Decoded<'har'> =>
   decodedOfRecords(
-    records.map(([localKey, resource]) => ({ localKey, resource, sourceUrl: Option.none() }))
+    records.map(([fileSetScopedKey, resource]) => ({
+      fileSetScopedKey,
+      resource,
+      sourceUrl: Option.none(),
+    }))
   )
 
 /** Every file-set record of `decoded`'s file sets, a decode of the test format, as Place finishes them (`fileSetsOf`), in plan order. */

@@ -10,7 +10,7 @@ import * as ProvisionalId from './provisional-id.ts'
 /**
  * Covers the implied record a logical reference and its display call for
  * for each type, that each is keyed by the reference's identifier, and the
- * local key its row is reviewed under.
+ * file-set-scoped key its row is reviewed under.
  */
 
 const SYSTEM = 'https://pharmacy.example/practitioner-name'
@@ -152,12 +152,12 @@ describe('ImpliedRecord.tryFromLogicalReference, over every type a reference cal
   )
 })
 
-describe('ImpliedRecord.localKeyOf', () => {
-  it('keys the record by the referencing local key and the logical reference, one per target', () => {
+describe('ImpliedRecord.fileSetScopedKeyOf', () => {
+  it('keys the record by the referencing file-set-scoped key and the logical reference, one per target', () => {
     expect([
-      ImpliedRecord.localKeyOf('rx:0', LogicalReference.make('Practitioner', SMITH)),
-      ImpliedRecord.localKeyOf('rx:0', LogicalReference.make('Patient', SMITH)),
-      ImpliedRecord.localKeyOf('rx:1', LogicalReference.make('Practitioner', SMITH)),
+      ImpliedRecord.fileSetScopedKeyOf('rx:0', LogicalReference.make('Practitioner', SMITH)),
+      ImpliedRecord.fileSetScopedKeyOf('rx:0', LogicalReference.make('Patient', SMITH)),
+      ImpliedRecord.fileSetScopedKeyOf('rx:1', LogicalReference.make('Practitioner', SMITH)),
     ]).toEqual([
       `rx:0#placeholder:Practitioner|${SYSTEM}|Dr. A Smith`,
       `rx:0#placeholder:Patient|${SYSTEM}|Dr. A Smith`,

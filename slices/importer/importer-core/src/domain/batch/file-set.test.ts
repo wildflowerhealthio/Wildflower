@@ -18,7 +18,7 @@ const FIRST_STUDY_FILE = pickedFile(0, 'scan-1.dcm')
 const SECOND_STUDY_FILE = pickedFile(1, 'scan-2.dcm')
 
 describe('FileSet.keyPrefixOf', () => {
-  it('should prefix every importer-assigned key of the set by its first picked file', () => {
+  it('should prefix every batch-scoped key of the set by its first picked file', () => {
     // Arrange / Act
     const prefix = FileSet.keyPrefixOf([FIRST_STUDY_FILE, SECOND_STUDY_FILE])
 

@@ -54,8 +54,8 @@ const decodedOf = (
         sectionedList: SectionedList.make([
           Section.make(
             'records',
-            records.map(([localKey, fields]) => ({
-              localKey,
+            records.map(([fileSetScopedKey, fields]) => ({
+              fileSetScopedKey,
               resource: detached(fields),
               sourceUrl: Option.none(),
             }))

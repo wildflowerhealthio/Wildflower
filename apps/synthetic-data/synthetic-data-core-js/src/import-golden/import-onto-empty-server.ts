@@ -43,7 +43,7 @@ import { DateTime, Effect, Option, Order, Predicate, Schema } from 'effect'
 
 /**
  * One resolved record of the plan as a row of the golden: the
- * importer-assigned keys of its file-set records, its title, why it is suggested what
+ * batch-scoped keys of its file-set records, its title, why it is suggested what
  * it is, its label, whether it is implied, and the resource written
  * for it (`null` when nothing is).
  */
@@ -140,7 +140,7 @@ const rePickedIdsOf = (
 /** Every resolved record of `imported`'s resolution as a {@link ResolvedRecordRow}, in plan order. */
 const resolvedRecordRowsOf = (imported: SuggestedImport): readonly ResolvedRecordRow[] =>
   imported.resolution.map(({ entry, label, written }) => ({
-    keys: entry.record.importerAssignedKeys,
+    keys: entry.record.batchScopedKeys,
     title: RecordDesignation.designationOf(entry),
     reason: entry.suggestion.reason._tag,
     label,

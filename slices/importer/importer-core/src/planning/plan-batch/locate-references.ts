@@ -94,7 +94,7 @@ interface Located {
  * A logical reference names a record by any of its identifiers, as a FHIR
  * conditional reference does. The identifiers of a record with no key
  * identifier name it nowhere, whether it is keyed by source URL or by an
- * importer-assigned key.
+ * batch-scoped key.
  */
 const carriedBy = ({ record, fileSetRecords }: GroupedRecord): readonly Carried[] =>
   RecordKeyed.isKeyedByIdentifier(record)

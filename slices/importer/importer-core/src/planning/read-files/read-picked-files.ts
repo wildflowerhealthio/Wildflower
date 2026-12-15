@@ -114,7 +114,7 @@ const onlyFileSetOf = <K extends FormatKind>(
  * A format's `decode` groups the files it is given, so given one file set's
  * picked files it gives that file set back; its `groupBy` takes no
  * settings, so it groups them as it did. The picked files keep the ids
- * `claimPicks` gave them, so each file-set record's importer-assigned key and record
+ * `claimPicks` gave them, so each file-set record's batch-scoped key and record
  * key are built on them as before. Decoding is the cost (a PDF's text, a
  * DICOM study's headers), so nothing else is decoded.
  */

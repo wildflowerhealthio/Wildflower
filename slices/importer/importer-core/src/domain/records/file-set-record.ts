@@ -26,8 +26,8 @@ import * as RecordKeyed from './record-keyed.ts'
 interface Parts {
   /** The id of the file set the file-set record came from. */
   readonly fileSetId: FileSetId.Type<FormatKind>
-  /** The file-set record's importer-assigned key, unique within the batch. */
-  readonly importerAssignedKey: string
+  /** The file-set record's batch-scoped key, unique within the batch. */
+  readonly batchScopedKey: string
   /** The file-set record's designation (`RecordDesignation.Type`): the handle the plan shows it under when its resource gives no name. */
   readonly designation: string
   /** Whether the file-set record is implied, built from a reference to the record (`DecodedFileSet.RecordWithProvisionalId`'s `isImplied`): its file set names the record and does not hold it (`FileSetMember.Appearance`). */
@@ -69,7 +69,7 @@ class FileSetRecord
     return RecordKey.make({
       resource: this.resource,
       sourceUrl: this.sourceUrl,
-      importerAssignedKey: this.importerAssignedKey,
+      batchScopedKey: this.batchScopedKey,
     })
   }
 
@@ -101,27 +101,27 @@ const fromParts = (parts: Parts): Type => new FileSetRecord(parts)
  * A record's designation (`RecordDesignation.Type`), the one handle every
  * record of a set is reviewed under, read off its provisional id: for a keyed record, the literal reference Place
  * writes it under, `<Type>/<id>`, its derived id; for a keyless record, whose
- * minted id changes on every re-decode, its type and its importer-assigned key, `<Type>
- * (<importerAssignedKey>)`.
+ * minted id changes on every re-decode, its type and its batch-scoped key, `<Type>
+ * (<batchScopedKey>)`.
  */
 const designationUnder = (
   resourceType: DetachedResource.Type['resourceType'],
   provisionalId: ProvisionalId.Type,
-  importerAssignedKey: string
+  batchScopedKey: string
 ): string =>
   ProvisionalId.match(provisionalId, {
     Derived: (derived) => ProvisionalId.literalReference(resourceType, derived),
-    Minted: () => `${resourceType} (${importerAssignedKey})`,
+    Minted: () => `${resourceType} (${batchScopedKey})`,
   })
 
 /**
  * The file-set record of `placed`, a record of the file set of `fileSetId`, as Place finished it:
- * keyed by its importer-assigned key, `keyPrefix` before its local key
- * (`FormatDecode.importerAssignedKey`), and
+ * keyed by its batch-scoped key, `keyPrefix` before its file-set-scoped key
+ * (`FormatDecode.batchScopedKey`), and
  * designated by {@link designationUnder}.
  *
  * @param fileSetId - The id of the file set the record came from
- * @param keyPrefix - What every importer-assigned key of the file set starts with (`FileSet.keyPrefixOf`)
+ * @param keyPrefix - What every batch-scoped key of the file set starts with (`FileSet.keyPrefixOf`)
  * @param placed - The record as `DecodedFileSet.recordsWithProvisionalIdsOf` placed it, beside its provisional id
  * @param finishedResource - The record's resource under its provisional id, as the
  *   format's hooks linked it and Place stamped it
@@ -130,7 +130,7 @@ const fromRecordWithProvisionalId = (
   fileSetId: FileSetId.Type<FormatKind>,
   keyPrefix: string,
   {
-    localKey,
+    fileSetScopedKey,
     resource,
     sourceUrl,
     provisionalId,
@@ -138,11 +138,11 @@ const fromRecordWithProvisionalId = (
   }: DecodedFileSet.RecordWithProvisionalId,
   finishedResource: FhirResourceWithId
 ): Type => {
-  const importerAssignedKey = FormatDecode.importerAssignedKey(keyPrefix, localKey)
+  const batchScopedKey = FormatDecode.batchScopedKey(keyPrefix, fileSetScopedKey)
   return new FileSetRecord({
     fileSetId,
-    importerAssignedKey,
-    designation: designationUnder(resource.resourceType, provisionalId, importerAssignedKey),
+    batchScopedKey,
+    designation: designationUnder(resource.resourceType, provisionalId, batchScopedKey),
     isImplied,
     resource: { ...finishedResource, id: null },
     sourceUrl,
@@ -162,7 +162,7 @@ const fromSourceFile = (
 ): Type =>
   new FileSetRecord({
     fileSetId,
-    importerAssignedKey: FormatDecode.sourceFileKey(pickedFile),
+    batchScopedKey: FormatDecode.sourceFileKey(pickedFile),
     designation: pickedFile.fileName,
     isImplied: false,
     resource: { ...sourceFile, id: null },

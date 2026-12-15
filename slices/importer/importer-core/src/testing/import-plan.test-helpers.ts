@@ -55,33 +55,33 @@ const pickedFile = (fileName: string): PickedFile.Type => ({
 const fileSetIdOf = (fileName: string): FileSetId.Type<'har'> =>
   FileSetId.make('har', [pickedFile(fileName)])
 
-/** The file-set record of `resource` the file `fileName` brings under `importerAssignedKey`. */
+/** The file-set record of `resource` the file `fileName` brings under `batchScopedKey`. */
 const fileSetRecordOf = (
   resource: DetachedResource.Type,
-  importerAssignedKey: string,
+  batchScopedKey: string,
   fileName = 'a.har',
   overrides: Partial<FileSetRecord.Parts> = {}
 ): FileSetRecord.Type =>
   FileSetRecord.fromParts({
     fileSetId: fileSetIdOf(fileName),
-    importerAssignedKey: `${fileName}/${importerAssignedKey}`,
-    designation: importerAssignedKey,
+    batchScopedKey: `${fileName}/${batchScopedKey}`,
+    designation: batchScopedKey,
     isImplied: false,
     resource,
     sourceUrl: Option.none(),
-    provisionalId: { _tag: 'Minted', id: `minted/${fileName}/${importerAssignedKey}` },
+    provisionalId: { _tag: 'Minted', id: `minted/${fileName}/${batchScopedKey}` },
     ...overrides,
   })
 
 /**
  * The key of a record with no key identifier or source URL that the importer
- * assigned `importerAssignedKey`, for a record a test needs no file-set record of.
+ * assigned `batchScopedKey`, for a record a test needs no file-set record of.
  */
-const keyByImporterAssignedKey = (importerAssignedKey: string): RecordKey.Type =>
+const keyByBatchScopedKey = (batchScopedKey: string): RecordKey.Type =>
   RecordKey.make({
     resource: detached({ resourceType: 'Binary', contentType: 'text/plain' }),
     sourceUrl: Option.none(),
-    importerAssignedKey,
+    batchScopedKey,
   })
 
 /** A search that found `resources` exactly, by identifier, in that order. */
@@ -388,7 +388,7 @@ export {
   entryOf,
   exactMatches,
   fuzzyMatches,
-  keyByImporterAssignedKey,
+  keyByBatchScopedKey,
   NAMES,
   noExternalReferenceTargets,
   OTHER_SOURCE,

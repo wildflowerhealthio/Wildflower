@@ -15,7 +15,7 @@ const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/Reco
 /**
  * A value that holds the designation of one record: the handle Place gave
  * the record, the same on every read of the same files. It is `<Type>/<id>`
- * for a record with a derived id, `<Type> (<importer-assigned key>)` for one
+ * for a record with a derived id, `<Type> (<batch-scoped key>)` for one
  * with a minted id, and the file name for a source file
  * (`FileSetRecord.fromRecordWithProvisionalId`, `fromSourceFile`).
  *

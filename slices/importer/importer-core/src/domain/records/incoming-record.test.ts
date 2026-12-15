@@ -52,7 +52,7 @@ describe('groupFileSetRecords, the records', () => {
     const records = groupFileSetRecords([tyraA, prescription, tyraB, drBrown]).records
 
     // Assert
-    expect(records.map(({ importerAssignedKeys }) => importerAssignedKeys)).toEqual([
+    expect(records.map(({ batchScopedKeys }) => batchScopedKeys)).toEqual([
       ['a.har/tyra', 'b.pdf/tyra'],
       ['a.har/rx-1'],
       ['a.har/rx-1#placeholder'],
@@ -88,7 +88,7 @@ describe('groupFileSetRecords, what a record holds', () => {
       heldBy: FileSetMember.heldBy(record),
       namedBy: FileSetMember.namedBy(record),
       provisionalLiterals: record.provisionalLiterals,
-      importerAssignedKeys: record.importerAssignedKeys,
+      batchScopedKeys: record.batchScopedKeys,
       resourceOfIsHeld: IncomingResource.resourceOf(record) === record.resource,
       identifiers:
         record.resource.resourceType === 'Patient'
@@ -102,7 +102,7 @@ describe('groupFileSetRecords, what a record holds', () => {
       heldBy: [fromA.fileSetId, fromB.fileSetId],
       namedBy: [],
       provisionalLiterals: ['Patient/p', 'Patient/p-b', 'Patient/p'],
-      importerAssignedKeys: ['a.har/tyra', 'b.pdf/tyra', 'b.pdf/tyra'],
+      batchScopedKeys: ['a.har/tyra', 'b.pdf/tyra', 'b.pdf/tyra'],
       resourceOfIsHeld: true,
       identifiers: ['tyra', 'tyra-at-other'],
     })
@@ -130,7 +130,7 @@ describe('groupFileSetRecords by source URL', () => {
     // Assert
     expect(
       records.map((record) => ({
-        importerAssignedKeys: record.importerAssignedKeys,
+        batchScopedKeys: record.batchScopedKeys,
         provisionalLiterals: record.provisionalLiterals,
         resource: IncomingResource.resourceOf(record),
         provisionalLiteral: IncomingRecord.provisionalLiteralOf(record),
@@ -138,7 +138,7 @@ describe('groupFileSetRecords by source URL', () => {
       }))
     ).toEqual([
       {
-        importerAssignedKeys: ['a.har/binary', 'b.har/binary'],
+        batchScopedKeys: ['a.har/binary', 'b.har/binary'],
         provisionalLiterals: ['Binary/minted/a.har/binary', 'Binary/minted/b.har/binary'],
         resource: fromSecondCapture.resource,
         provisionalLiteral: 'Binary/minted/b.har/binary',
@@ -170,7 +170,7 @@ describe('IncomingRecord.mergeOrder', () => {
     const inMergeOrder = Arr.sort(records, IncomingRecord.mergeOrder)
 
     // Assert
-    expect(inMergeOrder.map(({ importerAssignedKeys: [first] }) => first)).toEqual([
+    expect(inMergeOrder.map(({ batchScopedKeys: [first] }) => first)).toEqual([
       'a.har/decoded-1',
       'a.har/both',
       'a.har/decoded-2',

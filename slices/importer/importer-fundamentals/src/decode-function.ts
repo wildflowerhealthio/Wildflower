@@ -7,8 +7,8 @@
  * {@link make} groups a format's picks into file sets, decodes each set, and
  * keeps a set that fails apart, as an `unreadableFileSets` entry. It returns
  * each set's decode apart, with its picked files and its records under their
- * local keys, because `importer-core`'s Place step (`fileSetsOf`) mints each set's
- * source files, builds its importer-assigned keys and places its records under the ids
+ * file-set-scoped keys, because `importer-core`'s Place step (`fileSetsOf`) mints each set's
+ * source files, builds its batch-scoped keys and places its records under the ids
  * they are written under.
  *
  * What differs between formats is {@link Config.groupBy} — which files are
@@ -63,7 +63,7 @@ interface Config<TFormat extends string, TSettings, R = never> {
    * beside what its own content identifies it as
    * (`DecodedFileSet.PickedFileIdentity`; `DecodedFileSet.unidentified` for a
    * format whose files do not name themselves, DICOM pairing each file with
-   * its SOP Instance UID), its records in sections under their local keys,
+   * its SOP Instance UID), its records in sections under their file-set-scoped keys,
    * and its notes.
    */
   readonly decodeFileSet: (
