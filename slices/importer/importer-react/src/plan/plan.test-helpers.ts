@@ -291,7 +291,7 @@ const storedObservationOf = (index: number): PlanEntry.Type => {
     }),
     Suggestion.make(
       Option.some(RecordChoice.mergeTakingNoField(stored)),
-      Suggestion.OneIdentifierMatch()
+      Suggestion.OneIdentityMatch()
     )
   )
 }

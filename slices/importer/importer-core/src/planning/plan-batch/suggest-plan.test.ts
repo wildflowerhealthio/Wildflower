@@ -263,8 +263,8 @@ describe('suggestPlan', () => {
         ),
       }))
     ).toEqual([
-      { reason: 'OneIdentifierMatch', fieldsTaken: Option.some(['gender']) },
-      { reason: 'OneIdentifierMatch', fieldsTaken: Option.some([]) },
+      { reason: 'OneIdentityMatch', fieldsTaken: Option.some(['gender']) },
+      { reason: 'OneIdentityMatch', fieldsTaken: Option.some([]) },
     ])
   })
 
@@ -309,12 +309,12 @@ describe('suggestPlan', () => {
     ).toEqual([
       {
         batchScopedKey: 'a.har/rx-1#placeholder',
-        reason: 'OneIdentifierMatch',
+        reason: 'OneIdentityMatch',
         fieldsTaken: Option.some([]),
       },
       {
         batchScopedKey: 'b.pdf/brown',
-        reason: 'OneIdentifierMatch',
+        reason: 'OneIdentityMatch',
         fieldsTaken: Option.some(['name']),
       },
     ])

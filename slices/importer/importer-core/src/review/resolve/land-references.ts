@@ -99,7 +99,7 @@ const targetOf = (
 
 /**
  * The link of each external reference, by `LogicalReference.key`: the
- * literal of the one server copy of the record it names, the one resource
+ * literal of the one exact match of the record it names, the one resource
  * found exactly for it by identifier; absent when there are several or none.
  */
 const externalLinksOf = (
@@ -111,8 +111,8 @@ const externalLinksOf = (
       ([externalReference, resourcesFoundExactlyByIdentifier]) =>
         Option.map(
           onlyElement(resourcesFoundExactlyByIdentifier),
-          (serverCopy) =>
-            [LogicalReference.key(externalReference), literalReferenceOf(serverCopy)] as const
+          (exactMatch) =>
+            [LogicalReference.key(externalReference), literalReferenceOf(exactMatch)] as const
         )
     )
   )

@@ -375,7 +375,7 @@ the page.
   the walk in merge order (`merging/walk-in-merge-order.ts`) and Resolve's
   `existingWritesOf` put records in merge order. **`provisionalLiteralOf`** is `<Type>/<id>` under the record's
   own provisional id; **`literalReferenceIfDerived`** is that literal when
-  the provisional id is `Derived`, where a server copy from an earlier
+  the provisional id is `Derived`, where an identity match from an earlier
   import sits, so a record keyed by its source URL, its ids minted, has
   none. Readers of single fields: **`provisionalIdOf`** and
   **`sourceUrlOf`**. Its resource is read through
@@ -450,8 +450,8 @@ the page.
   the nothing-found case: nothing by search, nothing under the provisional id,
   so the provisional id and no id drawn.
   **`resourcesFoundExactlyByIdentifier`** is the record's exact matches.
-  **`candidateServerResources`** is the one answer to which server records
-  are the record: its exact matches and the one under its derived
+  **`identityMatchesOf`** is the one answer to which server records
+  are taken to be about the same entity as the record: its exact matches and the one under its derived
   id, each once by literal reference. **`probableFuzzyMatchesOf`** is the
   fuzzy matches `suggestRecord` counts: those graded
   `MatchGrade.mayNotNeedAdditionalReview`; a `possible` match is not
@@ -513,7 +513,7 @@ the page.
   (`equivalent-literal-references.ts`) holds, under each literal naming one
   record of the import, the set of every literal naming that record. A
   record is named by any of its file-set records' provisional literals and by a
-  server copy's literal (`RecordWithCandidates.candidateServerResources`).
+  identity match's literal (`RecordWithCandidates.identityMatchesOf`).
   Records under one provisional literal share a set, and a literal two sets
   would claim is in neither. **`make(recordsWithCandidates)`**;
   **`equivalentsOf(equivalentLiteralReferences, literal)`**, the literal
@@ -551,7 +551,7 @@ the page.
 - **`Suggestion`** (`suggestion.ts`) — **`Type`** `{ choice, reason }`, the choice `None`
   when the record is left undecided; **`Reason`**, a closed tagged enum
   with one reason per rule of `suggestRecord`, in rule order
-  (`SeveralIdentifierMatches`, `OneIdentifierMatch`, `NoMatch`,
+  (`SeveralIdentityMatches`, `OneIdentityMatch`, `NoMatch`,
   `NameMatchReferenced`, `NameMatchNotReferenced`), none with a payload,
   with its constructors. A server record under the id Place
   derived for the record counts for the identifier reasons too, until
@@ -559,7 +559,7 @@ the page.
   `differencesOf`. **`make(choice, reason)`**; **`isAskedOfReviewer(reason)`**,
   whether the reviewer is asked about a record suggested for the reason,
   which lists it under Needs a decision (`NameMatchReferenced` and
-  `SeveralIdentifierMatches`).
+  `SeveralIdentityMatches`).
 - **`RecordReviewed`** (`record-reviewed.ts`) — the trait of a value that
   holds one record as reviewed. Its **`Type`** extends
   `IncomingResource.Type`, and a method under **`symbol`** answers with the
@@ -776,7 +776,7 @@ Merge vocabulary:
   **`applyTo(mergeSequencesByExistingRecord, existing)`** is `existing`
   with the contributions to it applied
   (`MergeSequence.existingWithContributionsApplied`), itself when there
-  are none. The contributions may name it through another copy of its
+  are none. The contributions may name it through another instance of its
   resource. Then the result is built on the first contribution's
   `existing`.
 - `walk-in-merge-order.ts` — the walk in merge order
@@ -982,7 +982,7 @@ server resources it names. Suggest gives each record its plan entry.
   if saved as new, and every other entry its provisional id. They pin that
   a re-import is the same as existing.
   Replaying what a first import through the plan wrote (`resolvePlan`,
-  then `ImportWrite.of`), every entry's reason is `OneIdentifierMatch`,
+  then `ImportWrite.of`), every entry's reason is `OneIdentityMatch`,
   and `possibleMergeIntoPicked` finds no difference from the server record it merges
   into.
 - **`groupFileSetRecords(fileSetRecords)`** (`group-file-set-records.ts`)
@@ -1093,9 +1093,9 @@ Suggest:
 - **`suggestRecord(facts)`** (`suggest-record.ts`) reads as the rule list.
   Its **`SuggestionFacts`** are the record with candidates, whether it is
   referenced, what has accumulated into existing when its turn comes
-  (`accumulatedIntoExisting`) and the differences memo. Several server copies leave the record undecided
-  (`SeveralIdentifierMatches`). One server copy is merged into
-  (`OneIdentifierMatch`), taking the fields whose difference fills a gap
+  (`accumulatedIntoExisting`) and the differences memo. Several identity matches leave the record undecided
+  (`SeveralIdentityMatches`). One identity match is merged into
+  (`OneIdentityMatch`), taking the fields whose difference fills a gap
   (`RecordChoice.mergeFillingGaps`). With no probable fuzzy match
   (`RecordWithCandidates.probableFuzzyMatchesOf`, so a `possible` match never
   counts), the record is saved as new. A record another incoming record
@@ -1861,7 +1861,7 @@ indexes, and names no machine. Exports `importWithSuggestions`,
   **`UndecidedRecord`** by its key and title. A second run against a server holding the first run's writes
   has nothing to import, but for a `Binary`, which has no key identifier
   and is new on every import; its tests pin that the second run's every
-  record is `OneIdentifierMatch` with no difference (`possibleMergeIntoPicked`)
+  record is `OneIdentityMatch` with no difference (`possibleMergeIntoPicked`)
   from the server record it merges into. The import golden pin in
   `synthetic-data-core-js` runs `importWithSuggestions` with the two `nothingFound` finders,
   over a registry whose DICOM default time zone is fixed; the

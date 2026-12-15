@@ -75,7 +75,7 @@ describe('PlanResolution.makeLandedRecord', () => {
     const notAdded = PlanEntry.withChoice(tyra, RecordChoice.DontAdd())
     const undecided = entryOf(
       [tyraA],
-      Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches())
+      Suggestion.make(Option.none(), Suggestion.SeveralIdentityMatches())
     )
 
     // Act
