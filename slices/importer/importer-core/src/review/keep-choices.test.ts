@@ -34,6 +34,7 @@ import {
 import { planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
 import { keepChoices } from './keep-choices.ts'
 import { possibleMergeIntoPicked } from './possible-merges.ts'
+import * as PlanResolution from './resolve/plan-resolution.ts'
 
 /**
  * Covers the reviewer's choices on one plan of a batch kept on a plan of the
@@ -314,7 +315,7 @@ describe('keepChoices', () => {
     // Assert
     expect({
       choices: reviewerChoicesOf(withChoicesKept),
-      label: resolvedOf(resolutionOf(withChoicesKept), firstWithoutGender).label,
+      label: PlanResolution.labelOf(resolvedOf(resolutionOf(withChoicesKept), firstWithoutGender)),
     }).toEqual({
       choices: [['a.har/tyra', 'Merge into p-1 taking []']],
       label: 'LinkToExisting',

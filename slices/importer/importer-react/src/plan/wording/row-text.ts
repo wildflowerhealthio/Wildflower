@@ -17,7 +17,7 @@ import {
   IncomingResource,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
-import { type PlanResolution } from '@wildflowerhealthio/importer-core/review'
+import { PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Data, DateTime, HashMap, Match, Option, pipe } from 'effect'
 
 import { summaryIfDescribed } from './describe-resource.ts'
@@ -93,7 +93,7 @@ const referencedRecordsOf = (
         key: RecordKeyed.keyOf(resolved),
         resourceType: IncomingResource.resourceTypeOf(resolved),
         title: rowTitleOf(now, resolved),
-        label: resolved.label,
+        label: PlanResolution.labelOf(resolved),
       } satisfies ReferencedRecord,
     ])
   )

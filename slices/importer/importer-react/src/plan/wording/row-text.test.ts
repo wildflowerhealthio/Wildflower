@@ -1,5 +1,5 @@
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { FhirResourceSchema, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
+import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   PlanEntry,
   RecordChoice,
@@ -14,54 +14,47 @@ import { describe, expect, it } from 'vite-plus/test'
 import { incomingRecordOf, tyraWire, READ_AT, storedOf } from '../plan.test-helpers.ts'
 import * as RowText from './row-text.ts'
 
-/** `fields` as a record `a.har` brings, suggested to be saved as new. */
-const entryOf = (fields: object, title: string): PlanEntry.Type =>
+/** `fields` as a record `a.har` brings, suggested `suggested`, else to be saved as new. */
+const entryOf = (
+  fields: object,
+  title: string,
+  suggested: Option.Option<RecordChoice.Type> = Option.some(RecordChoice.SaveAsNewRecord())
+): PlanEntry.Type =>
   PlanEntry.make(
     RecordWithCandidates.nothingFound(incomingRecordOf(fields, title)),
-    Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+    Suggestion.make(suggested, Suggestion.NoMatch())
   )
 
 /**
- * The record of `entry` resolved as `label` under `id`, holding the
- * references of the wire `resolvedFields`, each naming the record of the
- * entry `namedEntries` holds under its path.
+ * The record of `entry` resolved by its choice, its resolved resource the
+ * wire `resolvedFields` over an Observation, each of its references naming
+ * the record of the entry `namedEntries` holds under its path.
  */
 const resolvedOf = (
   entry: PlanEntry.Type,
-  label: PlanResolution.Label,
-  id: Option.Option<string>,
   resolvedFields: object = {},
   namedEntries: Readonly<Record<string, PlanEntry.Type>> = {}
 ): PlanResolution.ResolvedRecord =>
-  PlanResolution.resolvedRecordFromParts({
-    entry,
-    label,
-    id,
-    resolvedReferences: ResourceReferences.collect(
+  PlanResolution.makeResolvedRecord(
+    PlanResolution.makeLandedRecord(
+      entry,
+      HashMap.fromIterable(
+        Object.entries(namedEntries).map(([path, named]) => [path, RecordKeyed.keyOf(named)])
+      ),
       Schema.decodeUnknownSync(FhirResourceSchema)({
         resourceType: 'Observation',
         status: 'final',
         code: { text: 'Resolved' },
         ...resolvedFields,
       })
-    ).map((resolvedReference) => ({
-      ...resolvedReference,
-      namedRecordKey: Option.map(
-        Option.fromNullable(namedEntries[resolvedReference.path]),
-        RecordKeyed.keyOf
-      ),
-    })),
-    written: Option.none(),
-  })
+    ),
+    Option.none()
+  )
 
 /** The CPSO identifier Dr. Brown carries. */
 const CPSO = { system: 'https://cpso.example/licence', value: '0083412' }
 
-const tyra = resolvedOf(
-  entryOf(tyraWire({ gender: 'female' }), 'Patient/p-1'),
-  'Create',
-  Option.some('p-1')
-)
+const tyra = resolvedOf(entryOf(tyraWire({ gender: 'female' }), 'Patient/p-1'))
 const brown = resolvedOf(
   entryOf(
     {
@@ -69,10 +62,9 @@ const brown = resolvedOf(
       name: [{ family: 'Brown', prefix: ['Dr.'] }],
       identifier: [CPSO],
     },
-    'Practitioner/pr-1'
-  ),
-  'DontAdd',
-  Option.none()
+    'Practitioner/pr-1',
+    Option.some(RecordChoice.DontAdd())
+  )
 )
 /** An order no choice is made for yet, so a reference to it is not landed. */
 const order = resolvedOf(
@@ -83,10 +75,9 @@ const order = resolvedOf(
       intent: 'order',
       subject: { display: 'Tyra Banks' },
     },
-    'ServiceRequest/order'
-  ),
-  'Open',
-  Option.none()
+    'ServiceRequest/order',
+    Option.none()
+  )
 )
 const resolution: PlanResolution.Type = [tyra, brown, order]
 const referencedRecords = RowText.referencedRecordsOf(READ_AT, resolution)
@@ -221,9 +212,7 @@ describe('RowText.referenceDisplayOf', () => {
 describe('RowText.detailOf', () => {
   it('says a Patient’s birthDate and gender, and that one states no birthDate', () => {
     const undated = resolvedOf(
-      entryOf({ resourceType: 'Patient', name: [{ family: 'Banks' }] }, 'Patient/p-2'),
-      'Create',
-      Option.some('p-2')
+      entryOf({ resourceType: 'Patient', name: [{ family: 'Banks' }] }, 'Patient/p-2')
     )
     expect([
       RowText.detailOf(READ_AT, referencedRecords, tyra),
@@ -236,9 +225,7 @@ describe('RowText.detailOf', () => {
 
   it('gives a Practitioner’s first identifier, and says one carries none', () => {
     const unidentified = resolvedOf(
-      entryOf({ resourceType: 'Practitioner', name: [{ family: 'Grey' }] }, 'Practitioner/pr-2'),
-      'Create',
-      Option.some('pr-2')
+      entryOf({ resourceType: 'Practitioner', name: [{ family: 'Grey' }] }, 'Practitioner/pr-2')
     )
     expect([
       RowText.detailOf(READ_AT, referencedRecords, brown),
@@ -256,8 +243,6 @@ describe('RowText.detailOf', () => {
         { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
         'Observation/o-1'
       ),
-      'Create',
-      Option.some('o-1'),
       {
         subject: { reference: 'Patient/p-1', display: 'T. Banks' },
         performer: [
@@ -273,9 +258,7 @@ describe('RowText.detailOf', () => {
       entryOf(
         { resourceType: 'Observation', status: 'final', code: { text: 'Height' } },
         'Observation/o-2'
-      ),
-      'Create',
-      Option.some('o-2')
+      )
     )
 
     // Act
@@ -305,8 +288,6 @@ describe('RowText.detailOf', () => {
           { resourceType: 'MedicationDispense', status: 'completed' },
           `MedicationDispense/${id}`
         ),
-        'Create',
-        Option.some(id),
         {
           resourceType: 'MedicationDispense',
           status: 'completed',
@@ -347,9 +328,7 @@ describe('RowText.detailOf', () => {
           code: { text: 'Chest CT' },
         },
         'ServiceRequest/wf-2dcc'
-      ),
-      'Create',
-      Option.some('wf-2dcc')
+      )
     )
     const study = resolvedOf(
       entryOf(
@@ -363,8 +342,6 @@ describe('RowText.detailOf', () => {
         },
         'ImagingStudy/wf-09cd'
       ),
-      'Create',
-      Option.some('wf-09cd'),
       {
         subject: { reference: 'Patient/p-1', display: 'Banks Tyra' },
         basedOn: [{ reference: 'ServiceRequest/wf-2dcc', display: 'CT of Chest' }],
@@ -391,8 +368,6 @@ describe('RowText.detailOf', () => {
         { resourceType: 'MedicationDispense', status: 'completed' },
         'MedicationDispense/md-1'
       ),
-      'Create',
-      Option.some('md-1'),
       {
         resourceType: 'MedicationDispense',
         status: 'completed',
@@ -419,8 +394,6 @@ describe('RowText.detailOf', () => {
         { resourceType: 'MedicationDispense', status: 'completed' },
         'MedicationDispense/md-2'
       ),
-      'Create',
-      Option.some('md-2'),
       {
         resourceType: 'MedicationDispense',
         status: 'completed',

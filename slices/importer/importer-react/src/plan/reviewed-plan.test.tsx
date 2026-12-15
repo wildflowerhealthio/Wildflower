@@ -5,7 +5,7 @@ import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { RecordChoice, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
-import type { Review } from '@wildflowerhealthio/importer-core/review'
+import { PlanResolution, type Review } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, DateTime, Match, Option } from 'effect'
 import { type JSX, StrictMode } from 'react'
 import type * as React from 'react'
@@ -218,7 +218,7 @@ describe('ReviewedPlan', () => {
       expect(Option.getOrNull(reviewIn(pages))).not.toBe(before)
     })
     const underReview = Option.getOrThrow(reviewIn(pages))
-    expect(underReview.resolution.map(({ label }) => label)).toEqual(keys.map(() => 'DontAdd'))
+    expect(underReview.resolution.map(PlanResolution.labelOf)).toEqual(keys.map(() => 'DontAdd'))
   })
 
   it('should never show the settings as read again at Writing, the settings changed while writing included, which it says were not applied', async () => {

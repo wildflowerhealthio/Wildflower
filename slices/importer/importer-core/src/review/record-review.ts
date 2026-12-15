@@ -23,7 +23,7 @@ import {
   possibleMergesOfRecord,
   suggestedDifferencesOf,
 } from './possible-merges.ts'
-import type * as PlanResolution from './resolve/plan-resolution.ts'
+import * as PlanResolution from './resolve/plan-resolution.ts'
 import type { Review } from './review.ts'
 
 /** What a record review is made of: every field of {@link RecordReview}. */
@@ -109,7 +109,7 @@ const recordReviewOf = (
   const key = RecordKeyed.keyOf(resolved)
   return recordReviewFromParts({
     entry: resolved.entry,
-    label: resolved.label,
+    label: PlanResolution.labelOf(resolved),
     referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
     possibleMerges: possibleMergesOfRecord(review.possibleMerges, key),
     suggestedDifferences: suggestedDifferencesOf(review.possibleMerges, resolved),

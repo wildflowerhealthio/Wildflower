@@ -332,6 +332,27 @@ describe('RecordSheet', () => {
     })
   })
 
+  it('says an implied record that nothing written names has no reference, though it is saved as new', () => {
+    const read = asRead()
+    const rxZeroNotAdded = afterEvent(
+      read,
+      ReviewMachine.Event.ChoiceMade({
+        keys: [keyOf(read, 'Rx 0')],
+        choice: RecordChoice.DontAdd(),
+      })
+    )
+
+    renderSheet(rxZeroNotAdded, 'Dr Unnamed')
+
+    expect({
+      savedAsNew: option('Save as a new record').checked,
+      details: detailsShown(),
+    }).toEqual({
+      savedAsNew: true,
+      details: 'DetailsNot written, so it has no reference',
+    })
+  })
+
   it('moves between the options by the arrow keys, choosing each', async () => {
     const { choicesMade } = renderSheet(asRead(), 'Tyra')
     option('Use this existing record').focus()

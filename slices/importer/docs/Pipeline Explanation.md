@@ -296,7 +296,7 @@ In an import with a reviewer, Resolve runs only in the Review machine. It runs:
 
 Resolve works in this order:
 
-1. Every record that is written or linked gets its id: the existing record's id for a merge, its `idIfSavedAsNew` for a record saved as new.
+1. Every record whose choice adds it gets its id: the existing record's id for a merge, its `idIfSavedAsNew` for a record saved as new. A record later left out keeps it.
 2. The plan's choices say where a reference to each record lands (`landReferences`, a `ReferenceTable`). The table holds what a choice changes: each record's target and each external reference's link. Which record a reference names, it reads off the record key index (below).
 3. Each record's resource as reviewed has its references resolved by that table. That is the record landed (`LandedRecord`).
 4. The decoded records' writes are made alone. An implied record is left out unless one of those writes names it.
@@ -305,7 +305,7 @@ Resolve works in this order:
 
 Where a reference lands:
 
-- A reference to a record that is written or linked lands on that record's id. The reference may name the record by an identifier, by its provisional literal (`<Type>/<provisional id>`), or by the URL a source served it at.
+- A reference to a record whose choice adds it lands on that record's id. The reference may name the record by an identifier, by its provisional literal (`<Type>/<provisional id>`), or by the URL a source served it at.
 - A reference to a record not added becomes a stub: the record's type, its key identifier when it has one, and a display.
 - A reference to a record with no choice stays as it is.
 - An external reference lands on the one server record found exactly for it by identifier. With several or none, it stays as it is.
@@ -316,7 +316,7 @@ What is written for a record:
 - Merged into existing: the existing record with its merge sequence applied, and each of its own unlinked references linked where the table lands it. Every record that merges into one existing record shares that one write. Nothing is written when no contribution takes a field, edits it or adds an identifier, and no reference gains its link.
 - Not added, or undecided: nothing.
 
-A resolved record's label says how the plan counts it (`PlanResolution.Label`): `Create`, `Update`, `LinkToExisting`, `DontAdd`, `Open` or `Unneeded`. It is read off the record's choice and what is written for it: save as new is `Create`; a merge is `Update` when something is written for its existing record, and `LinkToExisting` when nothing is; don't add is `DontAdd`; a record with no choice is `Open`. An implied record that is left out is `Unneeded` when its choice, made alone, would have written something.
+A resolved record holds what becomes of it (`PlanResolution.Outcome`), and its label, how the plan counts it (`PlanResolution.Label`), is that outcome's tag: `Create`, `Update`, `LinkToExisting`, `DontAdd`, `Open` or `Unneeded`. Each outcome holds only what it has: `Create` and `Update` what is written, `LinkToExisting` the id of the server record it links to, the rest nothing. So a record has an id exactly when it is written or linked, and something written exactly when it is `Create` or `Update`. The outcome is read off the record's choice and what is written for it: save as new is `Create`; a merge is `Update` when something is written for its existing record, and `LinkToExisting` when nothing is; don't add is `DontAdd`; a record with no choice is `Open`. An implied record that is left out is `Unneeded` when its choice, made alone, would have written something.
 
 The write is `Blocked` while any record is `Open`. Otherwise it is `Ready`, with each written resource once, in plan order.
 

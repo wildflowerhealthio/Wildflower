@@ -10,7 +10,7 @@ import { Array as Arr, Option, Record } from 'effect'
 
 import { FileSetMember, RecordReviewed } from '../../domain/index.ts'
 import type { FormatKind } from '../../formats/index.ts'
-import type * as PlanResolution from './plan-resolution.ts'
+import * as PlanResolution from './plan-resolution.ts'
 import * as PlanTotals from './plan-totals.ts'
 
 /**
@@ -19,7 +19,7 @@ import * as PlanTotals from './plan-totals.ts'
  * (`RecordReviewed.isAskedOfReviewer`).
  */
 const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals.Counts => {
-  const byLabel = Arr.groupBy(records, ({ label }) => label)
+  const byLabel = Arr.groupBy(records, PlanResolution.labelOf)
   return PlanTotals.makeCounts(
     (label) =>
       Record.get(byLabel, label).pipe(

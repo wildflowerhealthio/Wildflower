@@ -16,7 +16,7 @@ import {
   RecordReviewed,
   RecordKeyed,
 } from '../../domain/index.ts'
-import { possibleMergeIntoPicked, possibleMergesOf } from '../../review/index.ts'
+import { PlanResolution, possibleMergeIntoPicked, possibleMergesOf } from '../../review/index.ts'
 import {
   exactMatches,
   fileSetRecordOf,
@@ -70,10 +70,10 @@ const planOf = (
 
 /** A plan's entries by what a reviewer sees of their suggestion, labelled as the plan resolves. */
 const suggestionsOf = (plan: ImportPlan.Type): unknown =>
-  resolutionOf(plan).map(({ entry, label }) => ({
-    reason: entry.suggestion.reason._tag,
-    needsDecision: RecordReviewed.isAskedOfReviewer(entry),
-    label,
+  resolutionOf(plan).map((resolved) => ({
+    reason: resolved.entry.suggestion.reason._tag,
+    needsDecision: RecordReviewed.isAskedOfReviewer(resolved),
+    label: PlanResolution.labelOf(resolved),
   }))
 
 describe('suggestPlan', () => {

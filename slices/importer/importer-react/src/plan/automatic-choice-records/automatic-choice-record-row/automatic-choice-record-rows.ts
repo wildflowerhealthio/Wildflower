@@ -174,10 +174,10 @@ const rowFromResolved = (
   referencedRecords: RowText.ReferencedRecords,
   decided: DecidedRecord
 ): Row => {
-  const { referrers, suggestedDifferences, possibleMerges } = recordReviewOf(review, decided)
+  const { label, referrers, suggestedDifferences, possibleMerges } = recordReviewOf(review, decided)
   const decidedReview: DecidedRecordReview = {
     entry: decided.entry,
-    label: rowLabelOf(decided.label),
+    label: rowLabelOf(label),
     referrers,
     suggestedDifferences,
   }
