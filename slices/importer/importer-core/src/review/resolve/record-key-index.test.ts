@@ -1,7 +1,7 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { PlacedResource, type RecordKey, RecordKeyed } from '../../domain/index.ts'
+import { FileSetRecord, type RecordKey, RecordKeyed } from '../../domain/index.ts'
 import {
   copyOf,
   detached,
@@ -58,7 +58,7 @@ const sourceFile = copyOf(
 )
 
 const SOURCE_FILE_LITERAL = 'DocumentReference/source-file-id'
-const TYRA_LITERAL = PlacedResource.provisionalLiteralOf(tyra)
+const TYRA_LITERAL = FileSetRecord.provisionalLiteralOf(tyra)
 
 /** An identifier two records carry beside the ones they are keyed by. */
 const SHARED = { system: OTHER_SOURCE, value: 'shared' }

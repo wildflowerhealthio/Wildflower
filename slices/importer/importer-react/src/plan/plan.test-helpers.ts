@@ -13,7 +13,7 @@ import {
 import {
   type BatchAsRead,
   FileSet,
-  PlacedResource,
+  FileSetRecord,
   type IncomingRecord,
   ImportPlan,
   ExternalReferenceExactMatches,
@@ -27,7 +27,7 @@ import {
   formatRegistry,
   type FormatSettings,
 } from '@wildflowerhealthio/importer-core/formats'
-import { groupPlacedResources, suggestPlan } from '@wildflowerhealthio/importer-core/planning'
+import { groupFileSetRecords, suggestPlan } from '@wildflowerhealthio/importer-core/planning'
 import { type Review, reviewOf } from '@wildflowerhealthio/importer-core/review'
 import type { FileSetNote, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
@@ -39,14 +39,14 @@ import * as ResourceTypeRows from './automatic-choice-records/resource-type-grou
 import { referencedRecordsOf } from './wording/row-text.ts'
 
 /**
- * The placed resources each record these builders made was made of, which a
+ * The file-set records each record these builders made was made of, which a
  * record does not hold.
  *
  * @remarks
  * One of the two mutable values of the module, written only by
- * {@link recordOfPlacedResources}.
+ * {@link recordOfFileSetRecords}.
  */
-const placedResourcesByRecord = new WeakMap<IncomingRecord.Type, readonly PlacedResource.Type[]>()
+const fileSetRecordsByRecord = new WeakMap<IncomingRecord.Type, readonly FileSetRecord.Type[]>()
 
 /** A file set's format and picked files, which a copy, naming its file set by id, does not hold. */
 interface FileSetFiles<K extends FormatKind> {
@@ -85,27 +85,25 @@ const fileSetFilesOf = (fileSetId: string): FileSetFiles<FormatKind> =>
     () => new Error(`${fileSetId} was not given by fileSetIdOf`)
   )
 
-/** The one record `placedResources` make, remembered beside them for {@link placedResourcesOf}. */
-const recordOfPlacedResources = (
-  placedResources: readonly PlacedResource.Type[]
+/** The one record `fileSetRecords` make, remembered beside them for {@link fileSetRecordsOf}. */
+const recordOfFileSetRecords = (
+  fileSetRecords: readonly FileSetRecord.Type[]
 ): IncomingRecord.Type => {
-  const record = Option.getOrThrow(Arr.head(groupPlacedResources(placedResources).records))
-  placedResourcesByRecord.set(record, placedResources)
+  const record = Option.getOrThrow(Arr.head(groupFileSetRecords(fileSetRecords).records))
+  fileSetRecordsByRecord.set(record, fileSetRecords)
   return record
 }
 
 /**
- * The placed resources `records` were made of, record after record.
+ * The file-set records `records` were made of, record after record.
  *
- * @throws For a record {@link recordOfPlacedResources} did not make.
+ * @throws For a record {@link recordOfFileSetRecords} did not make.
  */
-const placedResourcesOf = (
-  records: readonly IncomingRecord.Type[]
-): readonly PlacedResource.Type[] =>
+const fileSetRecordsOf = (records: readonly IncomingRecord.Type[]): readonly FileSetRecord.Type[] =>
   records.flatMap((record) =>
     Option.getOrThrowWith(
-      Option.fromNullable(placedResourcesByRecord.get(record)),
-      () => new Error(`${record.designation} was not made by recordOfPlacedResources`)
+      Option.fromNullable(fileSetRecordsByRecord.get(record)),
+      () => new Error(`${record.designation} was not made by recordOfFileSetRecords`)
     )
   )
 
@@ -115,11 +113,11 @@ const incomingRecordOf = (
   designation: string,
   fileName = 'a.har'
 ): IncomingRecord.Type => {
-  const resource: PlacedResource.Type['resource'] = {
+  const resource: FileSetRecord.Type['resource'] = {
     ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: 'stage-id', ...fields }),
     id: null,
   }
-  const copy = PlacedResource.fromParts({
+  const copy = FileSetRecord.fromParts({
     fileSetId: fileSetIdOf('har', [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }]),
     importerAssignedKey: `0:${fileName}/${designation}`,
     designation,
@@ -128,7 +126,7 @@ const incomingRecordOf = (
     sourceUrl: Option.none(),
     provisionalId: { _tag: 'Minted', id: 'stage-id' },
   })
-  return recordOfPlacedResources([copy])
+  return recordOfFileSetRecords([copy])
 }
 
 /** A stored resource of the wire `fields`, decoded. */
@@ -193,7 +191,7 @@ const countingMinter = (): (() => string) => {
 
 /**
  * The plan of `entries`, in plan order, beside the references between their
- * records (`groupPlacedResources`), nothing found for any external reference.
+ * records (`groupFileSetRecords`), nothing found for any external reference.
  *
  * @remarks
  * Built as `planImport` builds a plan (`suggestPlan` over the records with
@@ -201,8 +199,8 @@ const countingMinter = (): (() => string) => {
  * the id if saved as new a test gave it.
  */
 const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type => {
-  const recordReferences = groupPlacedResources(
-    placedResourcesOf(entries.map(({ record }) => record))
+  const recordReferences = groupFileSetRecords(
+    fileSetRecordsOf(entries.map(({ record }) => record))
   ).recordReferences
   const suggested = suggestPlan(
     entries,
@@ -222,7 +220,7 @@ const DEFAULT_SETTINGS: {
 /** The file set of `format` and `pickedFiles` read under its format's default settings, bringing `records` and noting `notes`, nothing unless given. */
 const readUnderDefaultSettings = <K extends FormatKind>(
   { format, pickedFiles }: FileSetFiles<K>,
-  records: readonly PlacedResource.Type[],
+  records: readonly FileSetRecord.Type[],
   notes: readonly FileSetNote.Type[] = []
 ): FileSet.Of<K> =>
   FileSet.read({
@@ -241,7 +239,7 @@ const readUnderDefaultSettings = <K extends FormatKind>(
  */
 const batchOf = (plan: ImportPlan.Type): Omit<BatchAsRead, 'readAt'> => ({
   fileSets: groupInOrder(
-    placedResourcesOf(plan.entries.map(({ record }) => record)),
+    fileSetRecordsOf(plan.entries.map(({ record }) => record)),
     ({ fileSetId }) => fileSetId
   ).map(({ key: fileSetId, items }) => readUnderDefaultSettings(fileSetFilesOf(fileSetId), items)),
   unreadableFiles: [],
@@ -332,7 +330,7 @@ export {
   observationRowsOf,
   planOfEntries,
   probableMatch,
-  recordOfPlacedResources,
+  recordOfFileSetRecords,
   READ_AT,
   readUnderDefaultSettings,
   reviewedPlanOf,

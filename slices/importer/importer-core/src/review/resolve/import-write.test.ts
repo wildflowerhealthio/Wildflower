@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   IncomingResource,
-  type PlacedResource,
+  type FileSetRecord,
   type PlanEntry,
   RecordKeyed,
   Suggestion,
@@ -59,7 +59,7 @@ const tyraWithGender = stored({ ...tyraWire('tyra', { gender: 'female' }), id: '
 describe('ImportWrite.of', () => {
   it('should block the write on every record with no choice, in plan order', () => {
     // Arrange
-    const undecided = (copies: readonly PlacedResource.Type[]): PlanEntry.Type =>
+    const undecided = (copies: readonly FileSetRecord.Type[]): PlanEntry.Type =>
       entryOf(copies, { choice: Option.none(), reason: Suggestion.SeveralIdentifierMatches() })
     const [, prescriptionEntry] = samplePlan().entries
     const entries = [

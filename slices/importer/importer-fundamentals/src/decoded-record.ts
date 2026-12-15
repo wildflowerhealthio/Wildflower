@@ -1,6 +1,7 @@
 /**
- * A file set's record: one record read from a file set or a placeholder its references call for, not
- * yet given an id, beside its local key.
+ * A decoded record: one record a format read from a file set, not yet given an id, beside its
+ * local key. A placeholder Place builds for a record the set's references call for has the same
+ * shape.
  *
  * @packageDocumentation
  */
@@ -17,7 +18,7 @@ import type { Option } from 'effect'
  * `localKey` is the decoder's stable name for the record within its set: it
  * only has to be unique within the set, and it is stable across a settings
  * re-decode. Its one job is to become the record's importer-assigned key, which Place
- * builds from it (`importer-core`'s `PlacedResource.fromPlacedRecord`). It is not the record's `id`:
+ * builds from it (`importer-core`'s `FileSetRecord.fromRecordWithProvisionalId`). It is not the record's `id`:
  * `id: null` is what marks a record detached.
  *
  * `sourceUrl` is the URL a source served the record at, for a record that

@@ -26,7 +26,7 @@ import { linkAndStamp, mintSourceFiles, type PlacingFormat } from './place-decod
  *
  * @remarks
  * Place's own steps: its source files are minted
- * (`mintSourceFiles`), its records placed (`DecodedFileSet.placedRecordsOf`,
+ * (`mintSourceFiles`), its records placed (`DecodedFileSet.recordsWithProvisionalIdsOf`,
  * each beside its provisional id) and both linked and stamped
  * (`linkAndStamp`), but no reference between the set's records is
  * resolved. Where a reference lands is the reviewer's choice of the record
@@ -45,7 +45,7 @@ const placeFileSet = <K extends FormatKind>(
 > =>
   Effect.gen(function* () {
     const sourceFiles = yield* mintSourceFiles(fileSet)
-    const placedRecords = yield* DecodedFileSet.placedRecordsOf(
+    const recordsWithProvisionalIds = yield* DecodedFileSet.recordsWithProvisionalIdsOf(
       fileSet.sectionedList,
       randomResourceId
     )
@@ -54,7 +54,7 @@ const placeFileSet = <K extends FormatKind>(
       FileSet.idOf(format, pickedFiles),
       FileSet.keyPrefixOf(pickedFiles),
       sourceFiles,
-      placedRecords
+      recordsWithProvisionalIds
     )
     return FileSet.read({ format, pickedFiles, settings, records, notes: fileSet.notes })
   })

@@ -16,7 +16,7 @@ import { Array as Arr, type DateTime, Option } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
 import * as FileSet from '../batch/file-set.ts'
-import type * as PlacedResource from '../records/placed-resource.ts'
+import type * as FileSetRecord from '../records/file-set-record.ts'
 import type * as ImportPlan from './import-plan.ts'
 
 /**
@@ -58,7 +58,7 @@ interface PlannedBatch extends BatchAsRead {
 }
 
 /** Every copy the file sets of `batch` bring, their records file set by file set: the import plan's order. */
-const copiesOf = ({ fileSets }: Pick<BatchAsRead, 'fileSets'>): readonly PlacedResource.Type[] =>
+const copiesOf = ({ fileSets }: Pick<BatchAsRead, 'fileSets'>): readonly FileSetRecord.Type[] =>
   fileSets.flatMap(FileSet.recordsOf)
 
 /** The registry surface {@link notesOf} reads: each format's `notesAcrossFileSets`. */

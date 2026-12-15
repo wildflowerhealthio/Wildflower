@@ -13,7 +13,7 @@ import {
   type BatchAsRead,
   copiesOf,
   ImportPlan,
-  type PlacedResource,
+  type FileSetRecord,
   RecordDesignation,
   type RecordKey,
 } from '../domain/index.ts'
@@ -97,7 +97,7 @@ const undecidedRecordsOf = (
  *   has to decide, and with whatever either finder fails with
  */
 const importCopiesWithSuggestions = <E, R>(
-  copies: readonly PlacedResource.Type[],
+  copies: readonly FileSetRecord.Type[],
   findCandidates: FindCandidates.Type<E, R>,
   findExternalReferenceTargets: FindExternalReferenceTargets.Type<E, R>
 ): Effect.Effect<SuggestedWrite, E | UndecidedRecords, R> =>

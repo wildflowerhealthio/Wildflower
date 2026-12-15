@@ -1,5 +1,5 @@
 /**
- * A record key: what makes two placed resources the same record, and so what
+ * A record key: what makes two file-set records the same record, and so what
  * the import plan addresses one record by, whichever file brought it and
  * however often.
  *
@@ -12,7 +12,7 @@ import { Data, Option } from 'effect'
 import * as RecordKeyed from './record-keyed.ts'
 
 /**
- * Placed resources with equal keys are one record; its plan entry, its
+ * File-set records with equal keys are one record; its plan entry, its
  * final id and the references that name it are all looked up by its key.
  *
  * The two kinds the source supplies, then the importer's own. A record with
@@ -22,10 +22,10 @@ import * as RecordKeyed from './record-keyed.ts'
  * with no key identifier that a source served at a URL is keyed by source
  * URL (`BySourceUrl`), so it is one record in every file too. Any other is
  * keyed by an importer-assigned key (`ByImporterAssignedKey`), which the
- * importer gives this placed resource in this batch (the batch reader
+ * importer gives this file-set record in this batch (the batch reader
  * numbers the picks, and the format's decoder names the record within its
  * file), so it is unique within the batch, means nothing outside it, and no
- * other placed resource shares it.
+ * other file-set record shares it.
  *
  * @remarks
  * Structurally equal (`Data`), so it keys a `HashMap` or a `HashSet`. The
@@ -58,7 +58,7 @@ class BySourceUrl
   }
 }
 
-/** The key of any other record: the key the importer assigned its one placed resource. */
+/** The key of any other record: the key the importer assigned its one file-set record. */
 class ByImporterAssignedKey
   extends Data.TaggedClass('ByImporterAssignedKey')<{
     readonly importerAssignedKey: string
@@ -94,7 +94,7 @@ const make = ({
 }: {
   /** The detached resource a file brought. */
   readonly resource: DetachedResource.Type
-  /** The URL a source served it at (`FileSetRecord.Type`'s `sourceUrl`). */
+  /** The URL a source served it at (`DecodedRecord.Type`'s `sourceUrl`). */
   readonly sourceUrl: Option.Option<URL>
   /** The key the importer assigned it, unique within the batch. */
   readonly importerAssignedKey: string

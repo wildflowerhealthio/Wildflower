@@ -13,7 +13,7 @@ import { Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as DecodedFileSet from './decoded-file-set.ts'
-import type * as FileSetRecord from './file-set-record.ts'
+import type * as DecodedRecord from './decoded-record.ts'
 import type * as PickedFile from './picked-file.ts'
 import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
@@ -86,7 +86,7 @@ const observationOn = (subject: Record<string, unknown>): DetachedResource.Type 
 const sectionOf = (
   title: string,
   resources: readonly DetachedResource.Type[]
-): Section.Type<FileSetRecord.Type> =>
+): Section.Type<DecodedRecord.Type> =>
   Section.make(
     title,
     resources.map((resource, index) => ({
@@ -100,7 +100,7 @@ const sectionOf = (
 const PICKED_FILE: PickedFile.Type = { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }
 
 /** The file set of `sections`, read from {@link PICKED_FILE}, with no notes. */
-const fileSetOf = (sections: readonly Section.Type<FileSetRecord.Type>[]): DecodedFileSet.Type => ({
+const fileSetOf = (sections: readonly Section.Type<DecodedRecord.Type>[]): DecodedFileSet.Type => ({
   pickedFiles: [DecodedFileSet.unidentified(PICKED_FILE)],
   sectionedList: SectionedList.make(sections),
   notes: [],
@@ -116,29 +116,31 @@ const countingMinter = (): (() => string) => {
 }
 
 /**
- * The placed records of the set of `sections`, read from {@link PICKED_FILE}:
+ * The records of the set of `sections` with their provisional ids, read from {@link PICKED_FILE}:
  * each beside its provisional id, keyless ids counted.
  */
-const placedSectionsIn = (
-  sections: readonly Section.Type<FileSetRecord.Type>[]
-): SectionedList.Type<DecodedFileSet.PlacedRecord> =>
+const sectionsWithProvisionalIdsIn = (
+  sections: readonly Section.Type<DecodedRecord.Type>[]
+): SectionedList.Type<DecodedFileSet.RecordWithProvisionalId> =>
   Effect.runSync(
-    DecodedFileSet.placedRecordsOf(fileSetOf(sections).sectionedList, countingMinter())
+    DecodedFileSet.recordsWithProvisionalIdsOf(fileSetOf(sections).sectionedList, countingMinter())
   )
 
-/** The placed records of the set of `sections`, in order. */
-const placedIn = (
-  sections: readonly Section.Type<FileSetRecord.Type>[]
-): readonly DecodedFileSet.PlacedRecord[] => SectionedList.rows(placedSectionsIn(sections))
+/** The records of the set of `sections` with their provisional ids, in order. */
+const recordsWithProvisionalIdsIn = (
+  sections: readonly Section.Type<DecodedRecord.Type>[]
+): readonly DecodedFileSet.RecordWithProvisionalId[] =>
+  SectionedList.rows(sectionsWithProvisionalIdsIn(sections))
 
-/** The resources of the placed records of the set of `sections`, detached, in order. */
-const placedResourcesIn = (
-  sections: readonly Section.Type<FileSetRecord.Type>[]
-): readonly DetachedResource.Type[] => placedIn(sections).map(({ record }) => record.resource)
+/** The resources of the records of the set of `sections`, detached, in order. */
+const resourcesIn = (
+  sections: readonly Section.Type<DecodedRecord.Type>[]
+): readonly DetachedResource.Type[] =>
+  recordsWithProvisionalIdsIn(sections).map(({ record }) => record.resource)
 
-describe('DecodedFileSet.placedRecordsOf, provisional ids', () => {
+describe('DecodedFileSet.recordsWithProvisionalIdsOf, provisional ids', () => {
   it('gives a keyed record the id its key derives', () => {
-    const [placed] = placedIn([sectionOf('people', [patient('pat-7')])])
+    const [placed] = recordsWithProvisionalIdsIn([sectionOf('people', [patient('pat-7')])])
     expect(placed?.provisionalId).toEqual({
       _tag: 'Derived',
       id: localResourceId(`${BASE_URL}/Patient`, 'Patient', 'pat-7'),
@@ -148,7 +150,7 @@ describe('DecodedFileSet.placedRecordsOf, provisional ids', () => {
   it('gives each keyless record an id the injected minter mints, in review order', () => {
     const binary = detachTest(decodeBinary({ resourceType: 'Binary', contentType: 'text/plain' }))
     expect(
-      placedIn([sectionOf('a', [patient(null)]), sectionOf('b', [binary])]).map(
+      recordsWithProvisionalIdsIn([sectionOf('a', [patient(null)]), sectionOf('b', [binary])]).map(
         ({ provisionalId }) => provisionalId
       )
     ).toEqual([
@@ -158,7 +160,7 @@ describe('DecodedFileSet.placedRecordsOf, provisional ids', () => {
   })
 })
 
-describe("DecodedFileSet.placedRecordsOf, a dispense's subject and its prescription's", () => {
+describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and its prescription's", () => {
   const decodeRequest = Schema.decodeUnknownSync(MedicationRequest.Schema)
   const decodeDispense = Schema.decodeUnknownSync(MedicationDispense.Schema)
 
@@ -215,7 +217,7 @@ describe("DecodedFileSet.placedRecordsOf, a dispense's subject and its prescript
     readonly dispense: DetachedResource.Type | undefined
     readonly onPrescription: ReferenceType | null | undefined
   } => {
-    const placed = placedResourcesIn([sectionOf('records', records)])
+    const placed = resourcesIn([sectionOf('records', records)])
     const request = placed.find(({ resourceType }) => resourceType === 'MedicationRequest')
     return {
       dispense: placed.find(({ resourceType }) => resourceType === 'MedicationDispense'),
@@ -405,7 +407,7 @@ describe("DecodedFileSet.placedRecordsOf, a dispense's subject and its prescript
     // Act
     const placed = SectionedList.rows(
       Effect.runSync(
-        DecodedFileSet.placedRecordsOf(
+        DecodedFileSet.recordsWithProvisionalIdsOf(
           SectionedList.make([sectionOf('records', records)]),
           countingMinter()
         )
@@ -430,7 +432,7 @@ describe("DecodedFileSet.placedRecordsOf, a dispense's subject and its prescript
   })
 })
 
-describe('DecodedFileSet.placedRecordsOf, the placeholders its references call for', () => {
+describe('DecodedFileSet.recordsWithProvisionalIdsOf, the placeholders its references call for', () => {
   const decodeRequest = Schema.decodeUnknownSync(MedicationRequest.Schema)
   const decodeDispense = Schema.decodeUnknownSync(MedicationDispense.Schema)
 
@@ -457,14 +459,14 @@ describe('DecodedFileSet.placedRecordsOf, the placeholders its references call f
       })
     )
 
-  /** Every placed record of `sections`, its resource detached, with its section's title. */
+  /** Every record of `sections` with its provisional id, its resource detached, with its section's title. */
   const rowsIn = (
-    sections: readonly Section.Type<FileSetRecord.Type>[]
-  ): readonly (DecodedFileSet.PlacedRecord & {
+    sections: readonly Section.Type<DecodedRecord.Type>[]
+  ): readonly (DecodedFileSet.RecordWithProvisionalId & {
     readonly section: string
     readonly resource: DetachedResource.Type
   })[] =>
-    placedSectionsIn(sections).sections.flatMap(({ title, rows }) =>
+    sectionsWithProvisionalIdsIn(sections).sections.flatMap(({ title, rows }) =>
       rows.map((placed) => ({ ...placed, section: title, resource: placed.record.resource }))
     )
 
@@ -682,7 +684,7 @@ describe('DecodedFileSet.placedRecordsOf, the placeholders its references call f
   })
 
   it('adds no section when the references call for no placeholder', () => {
-    const placed = placedSectionsIn([sectionOf('people', [patient('pat-7')])])
+    const placed = sectionsWithProvisionalIdsIn([sectionOf('people', [patient('pat-7')])])
 
     expect(placed.sections.map(({ title }) => title)).toEqual(['people'])
   })
@@ -693,7 +695,7 @@ describe('DecodedFileSet.placedRecordsOf, the placeholders its references call f
 
     // Act
     const placed = Effect.runSync(
-      DecodedFileSet.placedRecordsOf(SectionedList.make(sections), countingMinter())
+      DecodedFileSet.recordsWithProvisionalIdsOf(SectionedList.make(sections), countingMinter())
     )
 
     // Assert
