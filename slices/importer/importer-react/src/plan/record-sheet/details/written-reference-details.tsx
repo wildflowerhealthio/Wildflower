@@ -8,7 +8,8 @@ import styles from './written-reference-details.module.css'
 interface WrittenReferenceDetailsProps {
   /**
    * The literal reference the record is written under or links to,
-   * `<Type>/<id>`; `None` when it is not added or has no choice.
+   * `<Type>/<id>`; `None` when it is not added, has no choice or is
+   * unneeded.
    */
   readonly literalReference: Option.Option<string>
 }

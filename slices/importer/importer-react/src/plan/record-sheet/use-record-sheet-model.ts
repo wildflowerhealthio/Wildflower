@@ -15,7 +15,7 @@ import {
   IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
-  type PlanResolution,
+  PlanResolution,
   resourceEditStartsFrom,
   type Review,
 } from '@wildflowerhealthio/importer-core/review'
@@ -86,7 +86,7 @@ const useRecordSheetModel = (
   const { setRecordEdit } = useImportActions()
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [isResourceEditorOpen, setResourceEditorOpen] = useState(false)
-  const { entry, id } = resolved
+  const { entry } = resolved
   const { readAt, plan, possibleMerges } = review
   const { openExistingRecordPicker, existingRecordPicker } = useExistingRecordPicking(
     titleRef,
@@ -120,8 +120,8 @@ const useRecordSheetModel = (
     referrers,
     titleRef,
     title,
-    literalReference: Option.map(id, (idIfAdded) =>
-      IncomingResource.literalReferenceUnder(entry, idIfAdded)
+    literalReference: Option.map(PlanResolution.idIfWrittenOrLinked(resolved), (recordId) =>
+      IncomingResource.literalReferenceUnder(entry, recordId)
     ),
     openExistingRecordPicker,
     existingRecordPicker,

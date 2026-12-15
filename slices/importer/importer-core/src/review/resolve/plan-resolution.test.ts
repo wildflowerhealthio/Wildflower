@@ -24,7 +24,7 @@ import * as PlanResolution from './plan-resolution.ts'
  * Covers a landed record: what its entry's choice makes of its resolved
  * resource. And a resolved record's label: its choice's, a record that
  * merges into a server record's by whether anything is written for it, or
- * `Unneeded`, which writes nothing.
+ * `Unneeded`, which writes nothing; and the id and write each label has.
  */
 
 describe('PlanResolution.makeLandedRecord', () => {
@@ -131,14 +131,18 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
         IncomingResource.resourceOf(entry)
       )
       return [
-        PlanResolution.makeResolvedRecord(facts, Option.none()).label,
+        PlanResolution.labelOf(PlanResolution.makeResolvedRecord(facts, Option.none())),
         PlanResolution.makeUnneededRecord(facts),
       ] as const
     })
 
     // Assert
     expect(
-      resolved.map(([label, unneeded]) => [label, unneeded.label, Option.isNone(unneeded.written)])
+      resolved.map(([label, unneeded]) => [
+        label,
+        PlanResolution.labelOf(unneeded),
+        Option.isNone(PlanResolution.writtenOf(unneeded)),
+      ])
     ).toEqual([
       ['LinkToExisting', 'Unneeded', true],
       ['Create', 'Unneeded', true],
@@ -157,12 +161,66 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
 
     // Act
     const labels = [tyra, drBrown].flatMap((entry) => [
-      PlanResolution.makeResolvedRecord(factsOf(entry), written).label,
-      PlanResolution.makeResolvedRecord(factsOf(entry), Option.none()).label,
+      PlanResolution.labelOf(PlanResolution.makeResolvedRecord(factsOf(entry), written)),
+      PlanResolution.labelOf(PlanResolution.makeResolvedRecord(factsOf(entry), Option.none())),
     ])
 
     // Assert
     expect(labels).toEqual(['Update', 'LinkToExisting', 'Update', 'LinkToExisting'])
+  })
+
+  it('should give an id exactly to a record written or linked, and a write exactly to one created or updated', () => {
+    // Arrange — Tyra and Dr. Brown merge, the prescription is saved as new, and one Tyra is not added and another undecided
+    const [tyra, prescription, drBrown] = sampleLandedRecords()
+    if (tyra === undefined || prescription === undefined || drBrown === undefined)
+      throw new Error('The sample plan has three records')
+    const tyraWritten = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const notAdded = PlanResolution.makeLandedRecord(
+      PlanEntry.withChoice(tyra.entry, RecordChoice.DontAdd()),
+      HashMap.empty(),
+      IncomingResource.resourceOf(tyra.entry)
+    )
+    const undecidedEntry = entryOf([tyraA], {
+      choice: Option.none(),
+      reason: Suggestion.SeveralIdentityMatches(),
+    })
+    const undecided = PlanResolution.makeLandedRecord(
+      undecidedEntry,
+      HashMap.empty(),
+      IncomingResource.resourceOf(undecidedEntry)
+    )
+    const resolved = [
+      PlanResolution.makeResolvedRecord(prescription, Option.none()),
+      PlanResolution.makeResolvedRecord(tyra, Option.some(tyraWritten)),
+      PlanResolution.makeResolvedRecord(drBrown, Option.none()),
+      PlanResolution.makeResolvedRecord(notAdded, Option.none()),
+      PlanResolution.makeResolvedRecord(undecided, Option.none()),
+      PlanResolution.makeUnneededRecord(prescription),
+    ]
+
+    // Act
+    const read = resolved.map((record) => ({
+      label: PlanResolution.labelOf(record),
+      id: PlanResolution.idIfWrittenOrLinked(record),
+      written: PlanResolution.writtenOf(record),
+    }))
+
+    // Assert
+    expect(read).toEqual([
+      {
+        label: 'Create',
+        id: Option.some(prescription.entry.idIfSavedAsNew),
+        written: Option.some({
+          ...IncomingResource.resourceOf(prescription.entry),
+          id: prescription.entry.idIfSavedAsNew,
+        }),
+      },
+      { label: 'Update', id: Option.some('p-1'), written: Option.some(tyraWritten) },
+      { label: 'LinkToExisting', id: Option.some('pr-1'), written: Option.none() },
+      { label: 'DontAdd', id: Option.none(), written: Option.none() },
+      { label: 'Open', id: Option.none(), written: Option.none() },
+      { label: 'Unneeded', id: Option.none(), written: Option.none() },
+    ])
   })
 
   it('should answer with its entry’s review, as reviewed and not as resolved, whatever its label', () => {

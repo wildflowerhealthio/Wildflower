@@ -27,5 +27,12 @@ export default defineConfig({
     ...cpuBoundTest,
     include: ['src/**/*.test.ts'],
     exclude: ['**/node_modules/**', '**/dist/**'],
+    benchmark: {
+      // In benchmark mode Vitest counts every call of a module's export
+      // getters, to warn when a benchmark makes many; the import plan makes
+      // millions, and the counting took a sixth of a choice's time.
+      // Suppressing the warning stops the counting.
+      suppressExportGetterWarnings: true,
+    },
   },
 })

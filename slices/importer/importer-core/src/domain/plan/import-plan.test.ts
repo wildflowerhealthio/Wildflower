@@ -3,6 +3,7 @@ import { Array as Arr, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { PlanResolution } from '../../review/index.ts'
 import {
   afterSteps,
   drBrown,
@@ -34,7 +35,7 @@ const entryUnder = (plan: ImportPlan.Type, key: RecordKey.Type): PlanEntry.Type 
 
 /** The label of each record of `plan` once resolved, in plan order. */
 const labelsOf = (plan: ImportPlan.Type): readonly string[] =>
-  resolutionOf(plan).map(({ label }) => label)
+  resolutionOf(plan).map(PlanResolution.labelOf)
 
 describe('ImportPlan.get', () => {
   it('should read an entry by its record’s key, and nothing for a key the plan does not hold', () => {

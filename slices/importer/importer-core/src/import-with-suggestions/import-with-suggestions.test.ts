@@ -37,7 +37,7 @@ import {
 } from '../planning/index.ts'
 import * as CandidateAnswers from '../planning/plan-batch/find-on-server/candidate-answers.ts'
 import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
-import { possibleMergeIntoPicked, ImportWrite } from '../review/index.ts'
+import { possibleMergeIntoPicked, ImportWrite, PlanResolution } from '../review/index.ts'
 import {
   decodedOfRecords,
   placedFileSetRecordsOf,
@@ -237,7 +237,7 @@ describe('importWithSuggestions', () => {
 
     // Assert
     expect({
-      labels: imported.resolution.map(({ label }) => label),
+      labels: imported.resolution.map(PlanResolution.labelOf),
       written: imported.resources.map(({ resourceType }) => resourceType),
     }).toEqual({
       labels: ['Create', 'Create', 'Create'],

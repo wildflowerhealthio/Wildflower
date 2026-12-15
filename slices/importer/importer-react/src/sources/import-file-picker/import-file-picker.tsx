@@ -30,6 +30,7 @@ import {
   NOTHING_TO_CONTINUE_LABEL,
   READ_FAILED_MESSAGE,
   READING_LABEL,
+  rowFileNameOf,
   skippedDuplicatesMessage,
   SUPPORTED_FORMATS_LINE,
 } from '../sources-text.ts'
@@ -89,6 +90,12 @@ interface ImportFilePickerProps {
    */
   readonly onContinue: (picks: readonly PickedFile.NamedBytes[]) => void
 }
+
+/** The name a skipped file is shown under: a file from this device by its own, a row as the server list shows it. */
+const skippedFileNameOf = StagedBatch.SkippedFile.$match({
+  Local: ({ localFile }) => StagedBatch.fileNameOf(localFile),
+  Server: ({ row }) => rowFileNameOf(row),
+})
 
 /**
  * A file input turned into a directory input from its first paint.
@@ -234,8 +241,10 @@ const ImportFilePicker = ({
         />
       </div>
       {readStatus === 'Failed' ? <Notice tone="danger">{READ_FAILED_MESSAGE}</Notice> : null}
-      {batch.skippedDuplicateFileNames.length > 0 ? (
-        <Notice tone="warning">{skippedDuplicatesMessage(batch.skippedDuplicateFileNames)}</Notice>
+      {batch.skippedDuplicateFiles.length > 0 ? (
+        <Notice tone="warning">
+          {skippedDuplicatesMessage(batch.skippedDuplicateFiles.map(skippedFileNameOf))}
+        </Notice>
       ) : null}
       {batch.localFiles.length > 0 ? (
         <div className={styles['import-file-picker__list']}>

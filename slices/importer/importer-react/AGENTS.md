@@ -140,8 +140,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   runs nothing, so StrictMode's second call of the initialiser handles no
   side effect. It reads the state with `useSubscribable(machine.state)`.
   - **Actions** (`ImportActions`). Each is named for the event it
-    delivers, and delivers it with `Effect.runFork`. The reviewer's
-    deliver the Review machine's events, wrapped in
+    delivers, and delivers it with `useEffectAction`'s runner (below).
+    The reviewer's deliver the Review machine's events, wrapped in
     `ImportMachine.Event.ReviewMachine`, and are taken only at Reviewing:
     `makeChoice(keys, choice)` `ChoiceMade`, `resetChoices(keys)`
     `ChoicesReset`, `pickExistingRecord(key, existing)`
@@ -201,8 +201,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`handleSideEffectThroughAuthedRunner`) requires `SideEffectServices`,
     a `Context.Tag` holding the authed runner and the query client. Each
     action provides the `runAuthed` and query client of the render that
-    built it (the actions are a `useMemo` keyed on the machine, `runAuthed`
-    and the query client), so a new runner or query client makes no new
+    built it (the actions are a `useMemo` keyed on the machine and the
+    runner, whose layer is keyed on `runAuthed` and the query client), so a new runner or query client makes no new
     machine, and the actions built with it provide it from then on. A
     chain of side effects runs on the services of the action that began
     it. The handler runs each side effect with
@@ -214,14 +214,20 @@ The importer has no HTTP wire union to derive, so there is no separate
     answered with `ImportMachine.failedAnswerTo`: a read ends at Failed, a
     read again ends with the import at Reviewing and the review as it was,
     and a write goes back to Reviewing as `Unanswered`. After a write,
-    answered, rejected or interrupted, the handler invalidates the
+    answered or rejected, the handler invalidates the
     source-file list and the server records, since it may have landed.
-  - **Unmount.** Nothing in flight is stopped when the screen unmounts. A
-    side effect in flight runs to its end, its answer is applied to the
-    machine nothing reads, and the side effects that answer gives run too:
-    a read is followed by its plan against the server. A write in flight
-    lands, and the source-file list and the server records are
-    invalidated.
+    Each action delivers its event through `react-kitchen-sink`'s
+    `useEffectAction` with `interruptOnUnmount`, over a layer of the
+    render's `SideEffectServices`, and the handler passes the run's abort
+    signal to `runAuthed` (`{ signal }`).
+  - **Unmount.** When the screen unmounts, every delivery in flight is
+    interrupted, and no answer is applied after it. A read or a plan in
+    flight is stopped, its run aborted through its signal, so a read is
+    followed by no plan against the server. A write's run is
+    uninterruptible: a write in flight lands, and the source-file list and
+    the server records are invalidated; the interruption takes effect
+    after it. StrictMode's unmount and mount again, before any action, has
+    nothing in flight to interrupt.
   - The hook returns `{ state, actions }`: the state itself
     (`ImportMachine.State`: its phase), and the actions, one object while the authed runner and
     the query client stay the same from render to render, so the context
@@ -236,7 +242,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     write, one read for one pick, a rejected run logged, a rejected read
     ending at Failed, a rejected read again leaving the review as it was,
     a rejected write back at Reviewing as `Unanswered`, the queries
-    invalidated after a write either way, and a delivery whose apply
+    invalidated after a write either way, a read the unmount interrupted
+    aborted with no search after it, a write in flight at the unmount
+    landed with the queries invalidated, and a delivery whose apply
     throws logged and thrown once to the nearest error boundary.
 - **`src/plan/`** — the import plan page. Its files sit in a folder per part
   of the page, each named for what it holds: `summary-card/`,
@@ -400,8 +408,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       Details
       (`details/written-reference-details.tsx`, `WrittenReferenceDetails`, a
       `<details>` holding the literal reference the record is written under
-      or links to, the resolved record's `id`, in mono on the sunken
-      surface, or that it is not written). It knows no section's rules: each
+      or links to, `PlanResolution.idIfWrittenOrLinked`, in mono on the
+      sunken surface, or that it is not written). It knows no section's rules: each
       section decides what it shows, and whether it shows, in its own
       folder.
     - `use-record-sheet-model.ts` — `useRecordSheetModel`, the sheet's logic, data
@@ -1238,9 +1246,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     it carries one. `withLocalFiles` stages a file at most once, and
     `withServerFiles` ticks a row only if it is a new file: each skips a
     file already staged or brought earlier in the same drop, dialog or
-    tick, and names the files it skipped in `skippedDuplicateFileNames`
-    until the batch's next change. Two copies of one file would be read as
-    two file sets whose records share their provisional ids; a row with no
+    tick, and holds the files it skipped in `skippedDuplicateFiles`
+    until the batch's next change: each a `SkippedFile`, a `LocalFile`
+    (`Local`) or a row (`Server`), which the picker names. Two copies of
+    one file would be read as two file sets whose records share their
+    provisional ids; a row with no
     hash is staged, and the read sets aside a pick that is the same file as
     an earlier one (`importer-core`'s `claimPicks`). The ticked source files are a
     `SourceFileSelection`. `localFilesToRead` is the recognised files in the
@@ -1487,6 +1497,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   then sends all three with one Continue (each local `harFile` carries its
   own HAR text, so two names are two files); the rest stage over two picks
   and skip a file already added and its renamed copy, saying so,
+  leave a row unticked that is the same file as one staged, naming it as
+  the list does (an untitled row as untitled) until a Remove,
   Remove one file of two, list an unrecognised file without
   sending or counting it, disable Continue while it would send nothing, show
   it busy while the batch is read and keep the batch when the read fails,

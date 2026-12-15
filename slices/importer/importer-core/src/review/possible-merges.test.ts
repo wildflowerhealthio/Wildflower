@@ -41,6 +41,7 @@ import {
   resourceEditStartsFrom,
   suggestedDifferencesOf,
 } from './possible-merges.ts'
+import * as PlanResolution from './resolve/plan-resolution.ts'
 
 /**
  * Covers an entry's possible merge into a record it could merge into, with
@@ -816,7 +817,7 @@ describe('resourceEditStartsFrom', () => {
     )
 
     // Act
-    const { written } = resolvedOf(resolutionOf(edited), tyraWithGender)
+    const written = PlanResolution.writtenOf(resolvedOf(resolutionOf(edited), tyraWithGender))
 
     // Assert
     expect({ start, written }).toEqual({
