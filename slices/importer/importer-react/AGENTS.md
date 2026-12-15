@@ -989,8 +989,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     for, when its possible merges change, and, every card, when the write
     starts or settles. A record merging into an existing record that
     records ahead of it in merge order contribute to has new possible
-    merges on every review (importer-core), so its row or card renders
-    again on every step: never stale, only new.
+    merges once one of those records' entries changes (importer-core), and
+    its row or card renders again then.
   - `automatic-choice-records/automatic-choice-record-row/automatic-choice-record-row.tsx` —
     `AutomaticChoiceRecordRow`, one row, its own markup: the
     row's title, detail and last line as one button that opens the record's
