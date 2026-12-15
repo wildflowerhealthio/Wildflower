@@ -1,6 +1,7 @@
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Equal, HashMap, HashSet, Option } from 'effect'
+import { Array as Arr, Equal, HashMap, HashSet, Option, pipe } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -8,13 +9,13 @@ import { differencesOf } from '../domain/differences/differences-of.ts'
 import * as EquivalentLiteralReferences from '../domain/differences/equivalent-literal-references.ts'
 import {
   Contribution,
-  ContributionsMemo,
   Difference,
   ExistingRecord,
   ImportPlan,
   IncomingRecord,
   IncomingResource,
   type FileSetRecord,
+  MergeSequence,
   PlanEntry,
   RecordChoice,
   RecordReviewed,
@@ -327,8 +328,9 @@ const withContributionOfReviewed = (
  * merge order: the entries before it in merge order taken from the plan sorted
  * whole (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their
  * contributions added one after another as reviewed
- * (`MergeSequencesByExistingRecord.withContribution`), and the equivalent literal references made of
- * the entries again. The entry brings its edit only to the merge it
+ * (`MergeSequencesByExistingRecord.withContribution`) and applied whole,
+ * through no memo (`MergeSequence.existingWithContributionsApplied`), and
+ * the equivalent literal references made of the entries again. The entry brings its edit only to the merge it
  * already makes.
  */
 const possibleMergeBuiltWhole = (
@@ -351,10 +353,13 @@ const possibleMergeBuiltWhole = (
   const incoming = mergesIntoExisting
     ? RecordReviewed.reviewedResourceOf(entry)
     : IncomingResource.resourceOf(entry)
-  const existingWithContributionsApplied = MergeSequencesByExistingRecord.applyTo(
-    ContributionsMemo.make(),
-    Arr.reduce(entriesBefore, MergeSequencesByExistingRecord.empty, withContributionOfReviewed),
-    existing
+  const existingWithContributionsApplied = pipe(
+    TextKeyedMap.get(
+      Arr.reduce(entriesBefore, MergeSequencesByExistingRecord.empty, withContributionOfReviewed),
+      existing
+    ),
+    Option.map(MergeSequence.existingWithContributionsApplied),
+    Option.getOrElse(() => existing)
   )
   return {
     existing,
