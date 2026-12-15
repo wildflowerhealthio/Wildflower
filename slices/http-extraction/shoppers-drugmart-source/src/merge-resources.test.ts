@@ -71,8 +71,8 @@ const statusPayload = (din?: string): unknown => ({
   dispenses: [{ dispenseId: DISPENSE_ID, status: 'IN_PROGRESS', quantityDispensed: 30 }],
 })
 
-/** The status feed's copy of the fill, detached. */
-const statusCopy = (din?: string): DetachedDispense =>
+/** The status feed's dispense for the fill, detached. */
+const statusFeedDispense = (din?: string): DetachedDispense =>
   onlyDispenseOf(extract(prescriptionStatusUrlOf(PRESCRIPTION_ID), statusPayload(din)))
 
 const HISTORY_PAYLOAD = {
@@ -89,8 +89,8 @@ const HISTORY_PAYLOAD = {
   ],
 }
 
-/** The history feed's copy of the same fill, detached. */
-const historyCopy = (): DetachedDispense =>
+/** The history feed's dispense for the same fill, detached. */
+const historyFeedDispense = (): DetachedDispense =>
   onlyDispenseOf(extract(prescriptionHistoryUrlOf(ACCOUNT_ID), HISTORY_PAYLOAD))
 
 /** `system` and `value` as the qualified identifier a detached record or reference carries. */
@@ -114,7 +114,7 @@ describe('shoppersDrugMartSource', () => {
     expect(Option.flatMap(Option.fromNullable(request), DetachedResource.keyOf)).toStrictEqual(
       Option.some({ system: ShoppersIdentifierSystem.PrescriptionId, value: PRESCRIPTION_ID })
     )
-    expect(DetachedResource.keyOf(statusCopy())).toStrictEqual(
+    expect(DetachedResource.keyOf(statusFeedDispense())).toStrictEqual(
       Option.some({ system: ShoppersIdentifierSystem.DispenseId, value: DISPENSE_ID })
     )
   })
@@ -136,23 +136,23 @@ describe('shoppersDrugMartSource', () => {
         identifierIn(ShoppersIdentifierSystem.PrescriptionNumber, '9534360'),
       ]
     )
-    expect(historyCopy().identifier).toStrictEqual([
+    expect(historyFeedDispense().identifier).toStrictEqual([
       identifierIn(ShoppersIdentifierSystem.DispenseId, DISPENSE_ID),
     ])
   })
 
-  it('should name the person by their key in the status copy, and no one in the history copy', () => {
-    expect(statusCopy().subject).toStrictEqual(
+  it("should name the person by their key in the status feed's dispense, and no one in the history feed's dispense", () => {
+    expect(statusFeedDispense().subject).toStrictEqual(
       decodeReference({
         type: 'Patient',
         identifier: { system: ShoppersIdentifierSystem.PatientId, value: PERSON_ID },
       })
     )
-    expect(historyCopy().subject).toBeNull()
+    expect(historyFeedDispense().subject).toBeNull()
   })
 
-  it("should name the history copy's prescription by its key, which replaces the number on the reference", () => {
-    expect(historyCopy().authorizingPrescription).toStrictEqual([
+  it("should name the prescription of the history feed's dispense by its key, which replaces the number on the reference", () => {
+    expect(historyFeedDispense().authorizingPrescription).toStrictEqual([
       decodeReference({
         type: 'MedicationRequest',
         identifier: { system: ShoppersIdentifierSystem.PrescriptionId, value: PRESCRIPTION_ID },
@@ -160,24 +160,24 @@ describe('shoppersDrugMartSource', () => {
     ])
   })
 
-  it('should give both copies of one fill the same key', () => {
-    expect(DetachedResource.keyOf(historyCopy())).toStrictEqual(
-      DetachedResource.keyOf(statusCopy())
+  it("should give both feeds' dispenses for one fill the same key", () => {
+    expect(DetachedResource.keyOf(historyFeedDispense())).toStrictEqual(
+      DetachedResource.keyOf(statusFeedDispense())
     )
   })
 })
 
 describe('mergeShoppersResources', () => {
-  it('should merge the two copies of a fill to the same dispense in either arrival order', () => {
-    expect(mergeShoppersResources(historyCopy(), statusCopy())).toStrictEqual(
-      mergeShoppersResources(statusCopy(), historyCopy())
+  it("should merge the two feeds' dispenses for a fill to the same dispense in either arrival order", () => {
+    expect(mergeShoppersResources(historyFeedDispense(), statusFeedDispense())).toStrictEqual(
+      mergeShoppersResources(statusFeedDispense(), historyFeedDispense())
     )
   })
 
-  it("should keep the status copy's subject, status, request link and store link", () => {
-    const status = statusCopy()
+  it("should keep the status feed's subject, status, request link and store link", () => {
+    const status = statusFeedDispense()
 
-    const merged = mergeShoppersResources(historyCopy(), status)
+    const merged = mergeShoppersResources(historyFeedDispense(), status)
 
     if (merged.resourceType !== 'MedicationDispense') throw new Error('expected a dispense')
     expect({
@@ -193,33 +193,33 @@ describe('mergeShoppersResources', () => {
     })
   })
 
-  it('should name the store as the history copy does, and take its DIN when the status copy has none', () => {
-    const history = historyCopy()
+  it("should name the store as the history feed's dispense does, and take its DIN when the status feed's dispense has none", () => {
+    const history = historyFeedDispense()
 
-    const merged = mergeShoppersResources(statusCopy(), history)
+    const merged = mergeShoppersResources(statusFeedDispense(), history)
 
     if (merged.resourceType !== 'MedicationDispense') throw new Error('expected a dispense')
     expect(merged.location?.display).toBe(STORE_NAME)
     expect(merged.medicationCodeableConcept).toStrictEqual(history.medicationCodeableConcept)
   })
 
-  it("should keep the status copy's medication when it carries a DIN", () => {
-    const status = statusCopy('51480840')
+  it("should keep the status feed's medication when it carries a DIN", () => {
+    const status = statusFeedDispense('51480840')
 
-    const merged = mergeShoppersResources(historyCopy(), status)
+    const merged = mergeShoppersResources(historyFeedDispense(), status)
 
     if (merged.resourceType !== 'MedicationDispense') throw new Error('expected a dispense')
     expect(merged.medicationCodeableConcept).toStrictEqual(status.medicationCodeableConcept)
   })
 
-  it('should keep the later of two copies from one feed', () => {
-    const earlier = statusCopy()
-    const later = statusCopy('51480840')
+  it('should keep the later of two dispenses from one feed', () => {
+    const earlier = statusFeedDispense()
+    const later = statusFeedDispense('51480840')
 
     expect(mergeShoppersResources(earlier, later)).toBe(later)
   })
 
-  it('should keep the later copy of anything but a dispense', () => {
+  it('should keep the later resource of anything but a dispense', () => {
     const [earlier] = customers()
     const [later] = customers()
     if (earlier === undefined || later === undefined) throw new Error('expected a Patient')

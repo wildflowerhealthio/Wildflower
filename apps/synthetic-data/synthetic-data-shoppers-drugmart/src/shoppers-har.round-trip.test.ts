@@ -314,7 +314,7 @@ describe(
         )
         expect(imported.requests).toHaveLength(prescriptions.length)
         // The history feed lists every fill and the status feed each latest again; the
-        // import merges the two copies of a latest fill into one.
+        // import merges the two feeds' dispenses for a latest fill into one.
         expect(imported.dispenses).toHaveLength(fillCount)
         expect(new Set(imported.dispenses.map((dispense) => dispense.id)).size).toBe(fillCount)
         // The feeds name each prescriber by printed name alone, so Place
