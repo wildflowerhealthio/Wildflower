@@ -149,13 +149,13 @@ and `rexall-be-well-source` alike:
 ## Traps
 
 - **A prescription's latest fill is in both feeds under one `dispenseId`,**
-  so under one key, and each copy knows something the other does not.
-  `mergeShoppersResources` makes them one: the status copy's `subject`,
+  so under one key, and each feed's dispense knows something the other's does not.
+  `mergeShoppersResources` makes them one: the status feed's `subject`,
   `status`, `authorizingPrescription` and `location.reference`, with the
-  history copy's store name as `location.display`, and its DIN coding when the
-  status copy has none. It tells the copies apart by the history copy having
+  history feed's store name as `location.display`, and its DIN coding when the
+  status feed's dispense has none. It tells them apart by the history feed's dispense having
   no `subject`, so the result is the same in either arrival order. Only a consumer that
-  holds both copies applies it (the HAR import).
+  holds both applies it (the HAR import).
 - **A history fill's link to its prescription is by the prescription's key.**
   `authorizingPrescription` is the logical reference to the
   `MedicationRequest` keyed by `prescriptionId`. The slot holds one
