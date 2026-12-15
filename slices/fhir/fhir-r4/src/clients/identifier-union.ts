@@ -1,6 +1,6 @@
 /**
  * Identifier union: one resource's identifiers joined with the qualified
- * identifiers other resources of the same record carry, each once by the
+ * identifiers other resources about the same entity carry, each once by the
  * token a search finds it by.
  *
  * @packageDocumentation

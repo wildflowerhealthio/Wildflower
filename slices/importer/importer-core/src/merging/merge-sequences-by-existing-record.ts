@@ -20,7 +20,7 @@ import * as MergeSequence from './merge-sequence.ts'
  * @remarks
  * A `TextKeyedMap` keyed by the existing record, told from another by its
  * stored literal (`literalReferenceOf`, the `Type/id` it is stored under).
- * So two copies of one stored resource are one existing record.
+ * So two instances of one stored resource are one existing record.
  */
 type Type = TextKeyedMap.Type<FhirResourceWithId, MergeSequence.Type>
 

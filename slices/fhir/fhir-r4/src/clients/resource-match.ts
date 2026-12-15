@@ -253,8 +253,8 @@ const indexByIdentifier = (stored: readonly FhirResourceWithId[]): IdentifierInd
 
 /**
  * The grade each of `exactMatches` takes as a match: `certain` when it is the
- * only one, `probable` when there are several, since a record has one stored
- * copy and the store cannot say which it is.
+ * only one, `probable` when there are several, since an entity has one
+ * record on the server and the store cannot say which of them it is.
  */
 const exactMatchGradeOf = (
   exactMatches: Array.NonEmptyReadonlyArray<FhirResourceWithId>
@@ -399,7 +399,7 @@ const makeSearchResult = (
  * The stored resources found exactly for each of `queries`: those carrying
  * any of its identifiers, each once, in the order the identifier search
  * found them. A query with no qualified identifier, or of a type with no
- * identifier search (`Binary`), finds none.
+ * identifier search (`Binary`, `Provenance`), finds none.
  *
  * @returns One list per query, in the order of `queries`
  *

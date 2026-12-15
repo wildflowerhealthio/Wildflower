@@ -26,7 +26,7 @@ const makePatient = (id: string): PatientType => genWithId(Patient.Schema, id)
 const encodePatient = Schema.encodeSync(Patient.Schema)
 
 describe('normalizedEncode', () => {
-  it('should drop the id, so a server copy carries none', () => {
+  it('should drop the id, so a stored resource carries none', () => {
     const encoded = Option.getOrThrow(normalizedEncode(makePatient('dropped-1')))
 
     expect(encoded).not.toHaveProperty('id')

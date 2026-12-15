@@ -18,7 +18,7 @@ import { FhirResourceSchema, type FhirResource } from '../resources/index.ts'
  * @remarks
  * `versionId` and `lastUpdated` are server-owned (§ 3.4.4.1); `source` is
  * client-stamped but by a *later* step (`withMetaSource` in the importer
- * shell) than the resources handed here, so it appears on the server copy but
+ * shell) than the resources handed here, so it appears on the stored resource but
  * not on the wire form of the incoming resource. Dropping all three from both
  * sides is what lets the compare reflect a real content diff. `profile`,
  * `security`, `tag` are client-owned and *do* count as content — a re-import
@@ -34,7 +34,7 @@ const isServerManaged = (key: string): boolean =>
 
 /**
  * A wire-form resource with the {@link SERVER_MANAGED_META_FIELDS} dropped from
- * its `meta`: what a content compare or a field diff reads, so a server copy
+ * its `meta`: what a content compare or a field diff reads, so a stored resource
  * and a would-be write differ only where their content does. Anything that is
  * not an object, or has no `meta` object, is returned as it is.
  */
@@ -61,7 +61,7 @@ const encodeResource = Schema.encodeUnknownEither(FhirResourceSchema)
 /**
  * Encode a resource through its schema and drop its `id` and the
  * server-managed meta fields — the wire object the content compare and the
- * field diff both work over, so a resource and a stored copy under another
+ * field diff both work over, so a resource and a stored resource under another
  * id compare by content alone. `Option.none` when the resource does not
  * encode.
  */
