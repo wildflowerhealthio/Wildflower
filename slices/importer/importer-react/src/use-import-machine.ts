@@ -210,7 +210,7 @@ const invalidateAfterWrite = (queryClient: QueryClient): Effect.Effect<void> =>
  * a write goes back to Reviewing as `Unanswered`.
  *
  * A read or a plan can be interrupted, which stops its run. A write
- * cannot: once sent it runs to its end and invalidates the queries, and an
+ * cannot: once started it runs to its end and invalidates the queries, and an
  * interruption takes effect after it.
  */
 const handleSideEffectThroughAuthedRunner = (
@@ -345,9 +345,8 @@ const actionsOf = (
  * after it. A read or a plan in flight is stopped, so a read is followed
  * by no plan against the server. A write in flight cannot be interrupted:
  * it lands, and the source-file list and the server records are
- * invalidated. StrictMode's
- * unmount and mount again, before any action, has nothing in flight to
- * interrupt.
+ * invalidated. StrictMode's unmount and mount again, before any action,
+ * has nothing in flight to interrupt.
  *
  * The hook builds no review: the phase holds it from Reviewing to Done,
  * and `ReviewedPlan` shows it.
