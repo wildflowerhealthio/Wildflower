@@ -94,7 +94,7 @@ interface Type<TSettings, TFormat extends string, R = never> {
    *
    * **It must return the `id` it was given.** That id is a hash of the file's
    * bytes and name, which is what makes importing the same file again update
-   * the one server copy instead of adding a second; its file-set record and
+   * the one server record instead of adding a second; its file-set record and
    * every record's `meta.source` use whatever id comes back.
    *
    * Left out, the source file is stored as built, with no `subject` and no

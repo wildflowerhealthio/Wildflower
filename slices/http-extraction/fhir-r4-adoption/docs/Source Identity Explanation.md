@@ -517,7 +517,7 @@ asked it, so every record comes out a **record with candidates**. The
 references that name a record outside the import are found apart, by
 identifier alone
 (`FindExternalReferenceTargets.findExternalReferenceTargetsOnServer`). A server record found by identifier, an
-**exact match**, or one sitting under the id the record's key derives, is a **server copy** of it.
+**exact match**, or one sitting under the id the record's key derives, is an **identity match** of it.
 
 No identifier is minted from a person's name and birth date. A record with
 no identifier the server already holds is matched by name instead
@@ -545,8 +545,8 @@ the incoming record's identifiers to it and lands every reference to the
 incoming record on it; a merge that takes no field links to the existing
 record. Each record's suggestion comes from what the server holds of it:
 
-- several server copies: it needs a decision, with nothing chosen;
-- one server copy: merge into it, taking the fields that fill a gap;
+- several identity matches: it needs a decision, with nothing chosen;
+- one identity match: merge into it, taking the fields that fill a gap;
 - no fuzzy match: save as new;
 - fuzzy matches, and another incoming record references it: it needs a
   decision, the one fuzzy match chosen, nothing when there are several;
