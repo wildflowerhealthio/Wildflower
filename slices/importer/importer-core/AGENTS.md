@@ -1463,10 +1463,10 @@ own. `landReferences` is a step of resolving.
   - `existingWritesFound`: by the contributions of one merge sequence,
     then the target of each record the existing record can reach, what is
     written for it (`ExistingWrites.Write`). A contribution is never a
-    target, so where one list ends is never in doubt.
-
-  In those two keys a reachable record with no target is one shared
-  marker (`NO_TARGET`), so a key has one part per reachable record.
+    target, so where one list ends is never in doubt. In this key and
+    `landedRecordsFound`'s, a reachable record with no target is one
+    shared marker (`NO_TARGET`), so a key has one part per reachable
+    record.
   - `resolvedRecordsFound`: by a landed record and what is written for it,
     when something is, the `ResolvedRecord`.
   - `unneededRecordsFound`: by a landed record, the record resolved as
@@ -1498,13 +1498,13 @@ own. `landReferences` is a step of resolving.
   record, and where each record that record can reach lands. And it must
   be left out as unneeded in both or in neither: that is read from the
   whole plan's writes, and an unneeded record is another object than the
-  same record when something names it. So a choice that changes what a
-  record's merge takes, or makes a choice again, resolves again that record
-  and the write of the server record it merges into, and no record that
-  references it. A record's stub is made from the record and the memo's
-  instant alone (`landReferences`), so it says one thing for one memo.
-  A choice equal to the one an entry holds gives back the entry itself
-  (`PlanEntry.withChoice`).
+  same record when something names it. So a choice that changes only what
+  a record's merge takes resolves again that record, the write of the
+  server record it merges into and the other records merging there, and
+  no other record that references it. A record's stub is made from the
+  record and the memo's instant alone (`landReferences`), so it says one
+  thing for one memo. A choice equal to the one an entry holds gives back
+  the entry itself (`PlanEntry.withChoice`), so it resolves nothing again.
 
 - **`ReferenceTable`** (`reference-table.ts`) — where a reference to each
   record lands. A **`Target`** is **`Literal`** `{ literalReference }` or
@@ -1979,7 +1979,11 @@ Each test of a record it can reach has a twin: a change of that record's
 entry that leaves where it lands (a merge into the same server record
 taking other fields, or an edit) leaves the record the same object. The
 property's oracle states the guarantee: what a record is resolved from is
-its entry and where each record it can reach lands.
+its entry and where each record it can reach lands. It holds the
+guarantee over every two steps, not only neighbours, so a record that
+lands somewhere and back (Don't add, Save as new, Don't add) keeps its
+referrers' objects; its generated server records include one read twice
+(`p-1` as two objects), so a merge can move between them.
 
 `review/resolve/record-key-index.test.ts` pins which records a resource
 can reach, one test per thing `RecordKeyIndex.reachableFrom`'s rule names:
