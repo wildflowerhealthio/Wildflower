@@ -72,14 +72,14 @@ const mintSourceFiles = (
   )
 
 /**
- * The resource of `placed` under its provisional id, every reference as
+ * A record's resource under its provisional id, every reference as
  * decoded: what the format's hooks read and link.
  */
 const resourceUnderProvisionalId = ({
-  record,
+  resource,
   provisionalId,
 }: DecodedFileSet.RecordWithProvisionalId): FhirResourceWithId => ({
-  ...record.resource,
+  ...resource,
   id: provisionalId.id,
 })
 
