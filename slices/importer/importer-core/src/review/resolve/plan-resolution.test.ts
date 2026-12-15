@@ -131,14 +131,18 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
         IncomingResource.resourceOf(entry)
       )
       return [
-        PlanResolution.makeResolvedRecord(facts, Option.none()).label,
+        PlanResolution.labelOf(PlanResolution.makeResolvedRecord(facts, Option.none())),
         PlanResolution.makeUnneededRecord(facts),
       ] as const
     })
 
     // Assert
     expect(
-      resolved.map(([label, unneeded]) => [label, unneeded.label, Option.isNone(unneeded.written)])
+      resolved.map(([label, unneeded]) => [
+        label,
+        PlanResolution.labelOf(unneeded),
+        Option.isNone(PlanResolution.writtenOf(unneeded)),
+      ])
     ).toEqual([
       ['LinkToExisting', 'Unneeded', true],
       ['Create', 'Unneeded', true],
@@ -157,8 +161,8 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
 
     // Act
     const labels = [tyra, drBrown].flatMap((entry) => [
-      PlanResolution.makeResolvedRecord(factsOf(entry), written).label,
-      PlanResolution.makeResolvedRecord(factsOf(entry), Option.none()).label,
+      PlanResolution.labelOf(PlanResolution.makeResolvedRecord(factsOf(entry), written)),
+      PlanResolution.labelOf(PlanResolution.makeResolvedRecord(factsOf(entry), Option.none())),
     ])
 
     // Assert
