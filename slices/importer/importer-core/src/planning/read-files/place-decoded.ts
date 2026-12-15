@@ -33,7 +33,7 @@ import type { FormatKind } from '../../formats/index.ts'
  * format's `linkSourceFile` over every source file and its
  * `linkToSourceFiles` over every record, then stamps every record's
  * `meta.source` with the set's representative source file, and gives the
- * set's copies.
+ * set's file-set records.
  *
  * @packageDocumentation
  */
@@ -84,7 +84,7 @@ const resourceUnderProvisionalId = ({
 })
 
 /**
- * Link and stamp one set, and give its copies: the format's
+ * Link and stamp one set, and give its file-set records: the format's
  * `linkSourceFile` over each of its source files with the set's resources,
  * then its `linkToSourceFiles` over every record with each picked file and
  * its linked source file, then every record's `meta.source` stamped with the
@@ -96,11 +96,11 @@ const resourceUnderProvisionalId = ({
  * @param sourceFiles - The set's source files, as {@link mintSourceFiles} minted them
  * @param recordsWithProvisionalIds - The set's records as `DecodedFileSet.recordsWithProvisionalIdsOf`
  *   placed them, their references as decoded
- * @returns The set's copies: its source files, then its records in section order
+ * @returns The set's file-set records: its source files, then its records in section order
  *
  * @remarks
  * The hooks read each resource under its provisional id, which is how one
- * resource names another; each copy holds its resource detached again
+ * resource names another; each file-set record holds its resource detached again
  * (`FileSetRecord.fromRecordWithProvisionalId`).
  *
  * `meta.source` names the set's representative: the picked file whose source
@@ -134,7 +134,7 @@ const linkAndStamp = (
       )
     )
     const linkToSourceFiles = importer.linkToSourceFiles ?? Effect.succeed
-    const recordCopies = yield* Effect.forEach(
+    const finishedRecords = yield* Effect.forEach(
       SectionedList.rows(recordsWithProvisionalIds),
       (recordAndId) =>
         pipe(
@@ -154,7 +154,7 @@ const linkAndStamp = (
     )
     return [
       ...linked.map((sourceFile) => FileSetRecord.fromSourceFile(fileSetId, sourceFile)),
-      ...recordCopies,
+      ...finishedRecords,
     ]
   })
 

@@ -7,7 +7,7 @@ import * as MergeSequence from '../../merging/merge-sequence.ts'
 import { groupFileSetRecords, RecordsWithCandidates } from '../../planning/index.ts'
 import {
   exactMatches,
-  copyOf,
+  fileSetRecordOf,
   countingMinter,
   detached,
   NAMES,
@@ -268,7 +268,7 @@ describe('differencesOf', () => {
 
   it('should find a literal reference to a record’s provisional id the same as a server literal to its server copy', () => {
     // Arrange
-    const tyra = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
+    const tyra = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
       provisionalId: { _tag: 'Derived', id: 'p-derived' },
     })
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
@@ -303,7 +303,7 @@ describe('differencesOf', () => {
 
   it('should give the same two resources other differences under other equivalent literal references', () => {
     // Arrange — an Observation naming Tyra by her provisional literal, and its server copy by her server literal
-    const tyra = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
+    const tyra = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
       provisionalId: { _tag: 'Derived', id: 'p-derived' },
     })
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
@@ -341,15 +341,20 @@ describe('differencesOf', () => {
     ])
   })
 
-  it('should find a literal reference to any copy’s provisional id of a record a source served at one URL the same as one to its record copy’s', () => {
+  it('should find a literal reference to the provisional id of any file-set record of a record a source served at one URL the same as one to the prevailing file-set record’s', () => {
     // Arrange
-    const binaryCopy = (fileName: string): ReturnType<typeof copyOf> =>
-      copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'binary', fileName, {
-        sourceUrl: Option.some(new URL('https://fhir.example/r4/Binary/report-1')),
-      })
+    const binaryFileSetRecord = (fileName: string): ReturnType<typeof fileSetRecordOf> =>
+      fileSetRecordOf(
+        detached({ resourceType: 'Binary', contentType: 'text/plain' }),
+        'binary',
+        fileName,
+        {
+          sourceUrl: Option.some(new URL('https://fhir.example/r4/Binary/report-1')),
+        }
+      )
     const equivalentLiteralReferences = EquivalentLiteralReferences.make(
       RecordsWithCandidates.nothingFound(
-        groupFileSetRecords([binaryCopy('a.har'), binaryCopy('b.har')]).records
+        groupFileSetRecords([binaryFileSetRecord('a.har'), binaryFileSetRecord('b.har')]).records
       )
     )
     const observationWire = {

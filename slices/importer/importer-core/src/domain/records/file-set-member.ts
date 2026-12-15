@@ -17,7 +17,7 @@ import type { FormatKind } from '../../formats/index.ts'
 const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/FileSetMember')
 
 /**
- * One appearance of a record in a file set, which is one copy of it
+ * One appearance of a record in a file set, which is one file-set record of it
  * (`FileSetRecord.Type`). A record is a member of a file set in one of two
  * ways:
  *
@@ -52,9 +52,9 @@ interface Membership {
  * record's membership ({@link Membership}).
  *
  * @remarks
- * A file-set record, one copy of a record, answers with its one appearance,
+ * A file-set record answers with its one appearance,
  * taken from its own file set. An incoming record answers with the
- * appearance of each of its copies and the file set Group took its resource
+ * appearance of each of its file-set records and the file set Group took its resource
  * from. A value that holds one of those (a plan entry, a resolved record, a
  * record review, a row) answers by asking it.
  *
@@ -108,7 +108,7 @@ const takenFrom = (holder: Type): FileSetId.Type<FormatKind> => membershipOf(hol
 
 /**
  * Whether `holder`'s record is implied: no file set holds it, so each
- * of its copies was built from a reference that names it.
+ * of its file-set records was built from a reference that names it.
  */
 const isImplied = (holder: Type): boolean =>
   !membershipOf(holder).appearances.some(({ holds }) => holds)

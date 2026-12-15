@@ -31,7 +31,7 @@ import { linkAndStamp, mintSourceFiles, type PlacingFormat } from './place-decod
  * each beside its provisional id) and both linked and stamped
  * (`linkAndStamp`), but no reference between the set's records is
  * resolved. Where a reference lands is the reviewer's choice of the record
- * it names, so each copy names the set's other records as decoded.
+ * it names, so each file-set record names the set's other records as decoded.
  */
 const placeFileSet = <K extends FormatKind>(
   importer: PlacingFormat,

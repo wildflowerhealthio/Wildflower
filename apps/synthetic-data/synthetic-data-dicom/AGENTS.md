@@ -34,7 +34,7 @@ The root entry exports `DicomImage`:
   `dicomImporter.decode` (the equipment clock read in `EQUIPMENT_TIME_ZONE`)
   and imports it as an import of the file does, every suggestion taken onto a
   server that holds nothing (`importer-core`'s `fileSetsOf`, then
-  `importCopiesWithSuggestions` over its copies with `FindCandidates.nothingFound`), drops its `Patient` and files the `ImagingStudy`, `ServiceRequest` and
+  `importFileSetRecordsWithSuggestions` over its file-set records with `FindCandidates.nothingFound`), drops its `Patient` and files the `ImagingStudy`, `ServiceRequest` and
   source-file `DocumentReference` on `subject` (`fhir-r4/resources`'
   `withSubject`).
 
@@ -47,7 +47,7 @@ elements spliced in (`dicom/test-helpers`' `withElementsSpliced`).
 Depends on `synthetic-data-fundamentals` (`Person` and `StoryDay` from
 `/story`, `Seeding` from `/seeding`), `dicom` (`Part10`, `DataElement`),
 `dicom-importer-core` (`dicomImporter`), `importer-core` (`fileSetsOf`,
-`copiesOf`, `importCopiesWithSuggestions`, `FindCandidates`, the `UndecidedRecords`
+`fileSetRecordsOf`, `importFileSetRecordsWithSuggestions`, `FindCandidates`, the `UndecidedRecords`
 type),
 `importer-fundamentals`
 (`FileImporter`'s `SourceFileNotFound` type) and

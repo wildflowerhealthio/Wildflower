@@ -13,8 +13,8 @@
  * {@link keyPrefix} is the one that carries weight beyond uniqueness. A
  * `decodeFileSet` keys resources within *one* set — DICOM's fixed `patient`,
  * HAR's per-archive `har-entry-<index>` — because that is all it can see, while
- * the import plan reads the copies of every file set of the batch together,
- * and a copy's importer-assigned key is the importer-assigned key a keyless record's
+ * the import plan reads the file-set records of every file set of the batch together,
+ * and a file-set record's importer-assigned key is the importer-assigned key a keyless record's
  * `RecordKey` and the reviewer's choices fall back to. Prefixing by the set's
  * first picked file is what keeps those keys distinct across sets, so one
  * file's keyless record is never taken for another's.
@@ -40,7 +40,7 @@ const keyPrefix = (file: PickedFile.Type): string => `${file.id}/`
 /** The importer-assigned key of the record under `localKey` in a file set whose keys carry `prefix` ({@link keyPrefix}): the prefix before the local key. */
 const importerAssignedKey = (prefix: string, localKey: string): string => `${prefix}${localKey}`
 
-/** The importer-assigned key of a picked file's source file's copy, stable across a settings re-decode. */
+/** The importer-assigned key of a picked file's source file's file-set record, stable across a settings re-decode. */
 const sourceFileKey = (file: PickedFile.Type): string =>
   importerAssignedKey(keyPrefix(file), `source-file/${file.fileName}`)
 

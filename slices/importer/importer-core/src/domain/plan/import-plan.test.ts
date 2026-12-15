@@ -182,7 +182,7 @@ describe('ImportPlan, its differences memo', () => {
     const tyraKey = RecordKeyed.keyOf(tyraA)
 
     // Act
-    const copies = [
+    const fileSetRecords = [
       ImportPlan.choose(plan, [tyraKey], RecordChoice.DontAdd()),
       ImportPlan.reset(plan, [tyraKey]),
       ImportPlan.setEdit(plan, tyraKey, Option.none()),
@@ -190,11 +190,8 @@ describe('ImportPlan, its differences memo', () => {
     ]
 
     // Assert
-    expect(copies.map(({ differencesMemo }) => differencesMemo === plan.differencesMemo)).toEqual([
-      true,
-      true,
-      true,
-      true,
-    ])
+    expect(
+      fileSetRecords.map(({ differencesMemo }) => differencesMemo === plan.differencesMemo)
+    ).toEqual([true, true, true, true])
   })
 })

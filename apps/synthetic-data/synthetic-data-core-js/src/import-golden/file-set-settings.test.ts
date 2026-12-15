@@ -1,10 +1,10 @@
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardIdentifier } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { copiesOf, FileSet } from '@wildflowerhealthio/importer-core/domain'
+import { fileSetRecordsOf, FileSet } from '@wildflowerhealthio/importer-core/domain'
 import { formatRegistry, type FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import {
-  importCopiesWithSuggestions,
+  importFileSetRecordsWithSuggestions,
   importWithSuggestions,
 } from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import {
@@ -139,8 +139,8 @@ describe('file sets of one format read under different settings', () => {
     )
     const fileSets = [studyA, studyBInTokyo, reportA, reportBOther]
     const { resources } = await run(
-      importCopiesWithSuggestions(
-        copiesOf({ fileSets }),
+      importFileSetRecordsWithSuggestions(
+        fileSetRecordsOf({ fileSets }),
         FindCandidates.nothingFound,
         FindExternalReferenceTargets.nothingFound
       )

@@ -87,7 +87,7 @@ const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
   return outcome._tag === 'Continues' ? outcome.destination.review : review
 }
 
-/** The key of the record of `review` whose copies are titled `title`. */
+/** The key of the record of `review` whose file-set records are titled `title`. */
 const keyOf = (review: Review, title: string): RecordKey.Type =>
   RecordKeyed.keyOf(
     Option.getOrThrow(

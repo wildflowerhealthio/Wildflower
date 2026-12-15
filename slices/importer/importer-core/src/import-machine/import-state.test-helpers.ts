@@ -15,7 +15,7 @@ import type { FormatKind, FormatSettings } from '../formats/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 import { type Review, ReviewMachine } from '../review/index.ts'
 import {
-  copyOf,
+  fileSetRecordOf,
   detached,
   prescription,
   samplePlan,
@@ -47,8 +47,8 @@ const PICKS: readonly PickedFile.NamedBytes[] = [
   { fileName: 'a.har', bytes: new TextEncoder().encode('a.har') },
 ]
 
-/** Tyra's Patient from `b.pdf`, which states her gender, as the sample plan's second copy of her. */
-const tyraB: FileSetRecord.Type = copyOf(
+/** Tyra's Patient from `b.pdf`, which states her gender, as the sample plan's second file-set record of her. */
+const tyraB: FileSetRecord.Type = fileSetRecordOf(
   detached(tyraWire('tyra', { gender: 'female' })),
   'tyra',
   'b.pdf'
@@ -224,7 +224,7 @@ const settingsStatusIn = (state: State): Option.Option<SettingsStatus> => {
   )
 }
 
-/** The key of `copy`'s record. */
+/** The key of `fileSetRecord`'s record. */
 const keyOf = RecordKeyed.keyOf
 
 /** A choice not to add the prescription. */
@@ -298,9 +298,15 @@ const plannedBatchOf = (state: State): PlannedBatch =>
 const reviewAt = (state: State): Review =>
   Option.getOrThrowWith(reviewIn(state), () => new Error('No review'))
 
-/** The reviewer's choice for `copy`'s record in `state`'s planned batch. */
-const chosenFor = (state: State, copy: FileSetRecord.Type): Option.Option<RecordChoice.Type> =>
-  Option.flatMap(ImportPlan.get(plannedBatchOf(state).plan, keyOf(copy)), ({ chosen }) => chosen)
+/** The reviewer's choice for `fileSetRecord`'s record in `state`'s planned batch. */
+const chosenFor = (
+  state: State,
+  fileSetRecord: FileSetRecord.Type
+): Option.Option<RecordChoice.Type> =>
+  Option.flatMap(
+    ImportPlan.get(plannedBatchOf(state).plan, keyOf(fileSetRecord)),
+    ({ chosen }) => chosen
+  )
 
 /** What a state says of where it is, apart from the planned batch. */
 interface Summary {

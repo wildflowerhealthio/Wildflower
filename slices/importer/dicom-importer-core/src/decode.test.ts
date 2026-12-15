@@ -694,7 +694,7 @@ describe('the DICOM decode', () => {
       file('2', { PatientID: 'P002', SOPInstanceUID: 'I2' }),
     ])
     // Two reviewable file sets under two patients; the Study Instance UID is
-    // the study's key, so both copies are one ImagingStudy (accepted), and
+    // the study's key, so both file-set records are one ImagingStudy (accepted), and
     // each set says so.
     expect(studySections(result)).toHaveLength(2)
     expect(new Set(of(result, 'Patient').map((one) => one.id)).size).toBe(2)

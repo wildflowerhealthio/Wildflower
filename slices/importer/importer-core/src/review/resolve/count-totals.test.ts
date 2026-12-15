@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { ImportPlan, type FileSetRecord, RecordChoice, RecordKeyed } from '../../domain/index.ts'
 import {
   afterSteps,
-  copyOf,
+  fileSetRecordOf,
   fileSetIdOf,
   detached,
   drBrown,
@@ -63,12 +63,17 @@ describe('countTotals', () => {
     })
   })
 
-  it('should count a record once in each file set that brings it, however many copies it brings, the sets in the order they first bring one', () => {
-    // Arrange — Tyra from b.pdf, then twice from a.har, a decoded copy and an implied copy
+  it('should count a record once in each file set that brings it, however many file-set records of it the set brings, the sets in the order they first bring one', () => {
+    // Arrange — Tyra from b.pdf, then twice from a.har, a decoded file-set record and an implied file-set record
     const tyraFrom = (fileName: string, isImplied: boolean): FileSetRecord.Type =>
-      copyOf(detached(tyraWire('tyra')), isImplied ? 'rx-1#placeholder' : 'tyra', fileName, {
-        isImplied,
-      })
+      fileSetRecordOf(
+        detached(tyraWire('tyra')),
+        isImplied ? 'rx-1#placeholder' : 'tyra',
+        fileName,
+        {
+          isImplied,
+        }
+      )
     const plan = planWith([
       tyraFrom('b.pdf', false),
       tyraFrom('a.har', true),

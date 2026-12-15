@@ -255,7 +255,7 @@ describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and i
       ],
     },
     {
-      name: 'one of two copies of its prescription names no Patient of the set',
+      name: 'one of two records of its prescription names no Patient of the set',
       records: [
         patient('pat-7'),
         prescriptionFor('rx-7', 'pat-7'),
@@ -301,7 +301,7 @@ describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and i
       ],
     },
     {
-      name: 'the copies of its prescription name different Patients',
+      name: 'the records of its prescription name different Patients',
       records: [
         patient('pat-7'),
         patient('pat-8'),

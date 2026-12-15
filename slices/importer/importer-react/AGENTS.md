@@ -59,7 +59,7 @@ only place `http-archive` and `web-trace-core` appear at all.
 The seam between this package and a format is its **`FileImporter`** (reached
 through `importer-core`'s registry) and the import's machines: their side
 effects, run by `ImportMachine.handleSideEffect`, read the picks (no writes) into each
-claimed format's copies of records, match them against the server and plan
+claimed format's file-set records, match them against the server and plan
 them, and send the review's `ImportWrite.Ready` resources as one
 `persistTransactionBundle`. If a
 component needs more than those expose, widen them rather than reaching around
@@ -1325,7 +1325,7 @@ The importer has no HTTP wire union to derive, so there is no separate
 - **The source file is a record of the plan Place minted.**
   Every pick's source file `DocumentReference` is minted by `importer-core`'s
   Place step, which `readPickedFiles` runs over every format's `decode`, under
-  that format's constants, and is its file set's first copy, keyed `<pick
+  that format's constants, and is its file set's first file-set record, keyed `<pick
   id>/source-file/<fileName>`. The shell neither mints it nor keys it, and
   dispatches on no format tag to get it: the plan suggests a choice for it like
   any other record. Its id is deterministic in the file, so the `meta.source`
@@ -1625,7 +1625,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   and tested there, `suggestedDifferencesOf` among them;
   `plan/automatic-choice-records/automatic-choice-sections.test.ts`
   pins as properties over arbitrary plans (records two file sets bring,
-  implied copies, records not needed, identifier matches whose suggestion
+  implied file-set records, records not needed, identifier matches whose suggestion
   fills gaps) that every record that needs no decision is in exactly one
   group and none that needs one is, that the people's section holds
   exactly the Patients and Practitioners and each file set's section its
