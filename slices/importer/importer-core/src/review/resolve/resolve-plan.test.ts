@@ -777,6 +777,20 @@ describe('resolvePlan, an implied record', () => {
     ])
   })
 
+  it('should give it no id while nothing written names it, though its choice saves it as new', () => {
+    // Arrange
+    const kept = planWith([prescription, drBrown])
+    const notNamed = planWith([prescription, drBrown], [[prescription, RecordChoice.DontAdd()]])
+
+    // Act
+    const ids = [kept, notNamed].map((plan) =>
+      PlanResolution.idIfWrittenOrLinked(resolvedOf(resolutionOf(plan), drBrown))
+    )
+
+    // Assert
+    expect(ids).toEqual([Option.some(drBrown.provisionalId.id), Option.none()])
+  })
+
   it('should label it by its choice, not unneeded, when it merges into a server record it has nothing to add to and nothing written names it', () => {
     // Arrange
     const storedBrownCarryingHisName = stored({
