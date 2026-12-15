@@ -341,7 +341,7 @@ describe('useImportMachine', () => {
   })
 
   it('should run no search after a read the unmount interrupted', async () => {
-    // Arrange — a runner that holds each run it is given, and starts none until released, with the signal it was given
+    // Arrange — a runner that starts no run until released, then runs it with the signal it was given
     let release = (): void => {}
     const held = new Promise<void>((resolve) => {
       release = resolve
