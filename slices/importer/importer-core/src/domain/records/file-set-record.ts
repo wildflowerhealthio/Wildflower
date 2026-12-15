@@ -129,17 +129,23 @@ const designationUnder = (
 const fromRecordWithProvisionalId = (
   fileSetId: FileSetId.Type<FormatKind>,
   keyPrefix: string,
-  { record, provisionalId, isImplied }: DecodedFileSet.RecordWithProvisionalId,
+  {
+    localKey,
+    resource,
+    sourceUrl,
+    provisionalId,
+    isImplied,
+  }: DecodedFileSet.RecordWithProvisionalId,
   finishedResource: FhirResourceWithId
 ): Type => {
-  const importerAssignedKey = FormatDecode.importerAssignedKey(keyPrefix, record.localKey)
+  const importerAssignedKey = FormatDecode.importerAssignedKey(keyPrefix, localKey)
   return new FileSetRecord({
     fileSetId,
     importerAssignedKey,
-    designation: designationUnder(record.resource.resourceType, provisionalId, importerAssignedKey),
+    designation: designationUnder(resource.resourceType, provisionalId, importerAssignedKey),
     isImplied,
     resource: { ...finishedResource, id: null },
-    sourceUrl: record.sourceUrl,
+    sourceUrl,
     provisionalId,
   })
 }

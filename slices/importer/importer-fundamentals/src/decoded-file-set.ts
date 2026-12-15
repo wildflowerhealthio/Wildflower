@@ -91,11 +91,16 @@ const literalReferenceEntriesOf = (
   })
 
 /**
- * One record of a set beside its provisional id, decided before anything is chosen for it,
- * and whether it is implied: the set's references call for it, and no decoder read it.
+ * One record of a set with its provisional id, decided before anything is
+ * chosen for it: a decoded record's local key, resource and source URL
+ * (`DecodedRecord.Type` says what each is), or those of an implied record,
+ * which no decoder read and Place built because the set's references call
+ * for it (`isImplied`).
  */
 interface RecordWithProvisionalId {
-  readonly record: DecodedRecord.Type
+  readonly localKey: string
+  readonly resource: DetachedResource.Type
+  readonly sourceUrl: Option.Option<URL>
   readonly provisionalId: ProvisionalId.Type
   readonly isImplied: boolean
 }
@@ -107,15 +112,16 @@ interface RecordWithProvisionalId {
  * identifiers name, or one with no source URL.
  */
 const sourceUrlEntryOf = ({
-  record,
+  resource,
+  sourceUrl,
   provisionalId,
 }: RecordWithProvisionalId): Option.Option<LiteralReferenceMap.SourceUrlEntry> =>
   ProvisionalId.match(provisionalId, {
     Derived: () => Option.none(),
     Minted: (minted) =>
-      Option.map(record.sourceUrl, (sourceUrl) => ({
-        sourceUrl,
-        literalReference: ProvisionalId.literalReference(record.resource.resourceType, minted),
+      Option.map(sourceUrl, (url) => ({
+        sourceUrl: url,
+        literalReference: ProvisionalId.literalReference(resource.resourceType, minted),
       })),
   })
 
@@ -130,8 +136,8 @@ const literalReferenceMapOf = (
   recordsWithProvisionalIds: readonly RecordWithProvisionalId[]
 ): LiteralReferenceMap.Type =>
   LiteralReferenceMap.of(
-    recordsWithProvisionalIds.flatMap(({ record, provisionalId }) =>
-      literalReferenceEntriesOf(provisionalId, record.resource)
+    recordsWithProvisionalIds.flatMap(({ resource, provisionalId }) =>
+      literalReferenceEntriesOf(provisionalId, resource)
     ),
     Arr.filterMap(recordsWithProvisionalIds, sourceUrlEntryOf)
   )
@@ -152,11 +158,16 @@ const assignProvisionalIds = (
   sectionedList: SectionedList.Type<DecodedRecord.Type>,
   mintId: () => string
 ): SectionedList.Type<RecordWithProvisionalId> =>
-  SectionedList.map(sectionedList, (record): RecordWithProvisionalId => ({
-    record,
-    provisionalId: ProvisionalId.make(record.resource, mintId),
-    isImplied: false,
-  }))
+  SectionedList.map(
+    sectionedList,
+    ({ localKey, resource, sourceUrl }): RecordWithProvisionalId => ({
+      localKey,
+      resource,
+      sourceUrl,
+      provisionalId: ProvisionalId.make(resource, mintId),
+      isImplied: false,
+    })
+  )
 
 /**
  * A logical reference of a set to a record no record of the set is, beside
@@ -181,12 +192,12 @@ const implyingReferencesOf = (
 ): readonly ImplyingReference[] =>
   pipe(
     recordsWithProvisionalIds,
-    Arr.flatMap(({ record }) =>
-      Arr.filterMap(ResourceReferences.collect(record.resource), ({ reference }) =>
+    Arr.flatMap(({ localKey, resource }) =>
+      Arr.filterMap(ResourceReferences.collect(resource), ({ reference }) =>
         Option.all({
           logicalReference: LogicalReference.tryFromReference(reference),
           display: Option.fromNullable(reference.display),
-          referencingLocalKey: Option.some(record.localKey),
+          referencingLocalKey: Option.some(localKey),
         })
       )
     ),
@@ -234,11 +245,9 @@ const impliedSectionOf = (
       Option.map(
         ImpliedRecord.tryFromLogicalReference(logicalReference, display),
         Either.map((resource): RecordWithProvisionalId => ({
-          record: {
-            localKey: ImpliedRecord.localKeyOf(referencingLocalKey, logicalReference),
-            resource,
-            sourceUrl: Option.none(),
-          },
+          localKey: ImpliedRecord.localKeyOf(referencingLocalKey, logicalReference),
+          resource,
+          sourceUrl: Option.none(),
           provisionalId: ProvisionalId.derived(
             resource.resourceType,
             logicalReference.identifier[0]
@@ -299,7 +308,7 @@ const prescriptionSubjectsOf = (
   Effect.reduce(
     recordsWithProvisionalIds,
     new Map<string, readonly PrescriptionSubject[]>(),
-    (prescriptionSubjects, { record: { resource }, provisionalId }) => {
+    (prescriptionSubjects, { resource, provisionalId }) => {
       if (resource.resourceType !== 'MedicationRequest' || provisionalId._tag !== 'Derived') {
         return Effect.succeed(prescriptionSubjects)
       }
@@ -383,11 +392,8 @@ const fileDispenses = (
   Effect.flatMap(prescriptionSubjectsOf(SectionedList.rows(allWithIds)), (prescriptionSubjects) =>
     SectionedList.forEach(allWithIds, (recordWithId) =>
       Effect.map(
-        takeSubjectFromPrescription(prescriptionSubjects)(recordWithId.record.resource),
-        (resource): RecordWithProvisionalId => ({
-          ...recordWithId,
-          record: { ...recordWithId.record, resource },
-        })
+        takeSubjectFromPrescription(prescriptionSubjects)(recordWithId.resource),
+        (resource): RecordWithProvisionalId => ({ ...recordWithId, resource })
       )
     )
   )

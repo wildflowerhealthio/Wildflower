@@ -54,10 +54,10 @@ const recordsWithProvisionalIdsOf = (
 
 /** The resource of `placed` under its provisional id, as the format's hooks are given it. */
 const underProvisionalId = ({
-  record,
+  resource,
   provisionalId,
 }: DecodedFileSet.RecordWithProvisionalId): FhirResourceWithId => ({
-  ...record.resource,
+  ...resource,
   id: provisionalId.id,
 })
 
@@ -81,7 +81,7 @@ describe('FileSetRecord.fromRecordWithProvisionalId', () => {
       importerAssignedKey: '0:a.har/record-0',
       designation: `Patient/${placed.provisionalId.id}`,
       isImplied: false,
-      resource: placed.record.resource,
+      resource: placed.resource,
       sourceUrl: Option.none(),
       provisionalId: { _tag: 'Derived', id: placed.provisionalId.id },
     })

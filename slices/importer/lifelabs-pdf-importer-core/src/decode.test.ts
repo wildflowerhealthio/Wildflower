@@ -174,8 +174,8 @@ describe('decodeLifeLabsPdfDocument', () => {
         )
 
         const placedReferences = recordsWithProvisionalIdsOf(decoded).map(
-          ({ record, provisionalId }) =>
-            ProvisionalId.literalReference(record.resource.resourceType, provisionalId)
+          ({ resource, provisionalId }) =>
+            ProvisionalId.literalReference(resource.resourceType, provisionalId)
         )
         for (const reference of keyedReferences) {
           expect(reference).toMatch(/^[A-Za-z]+\/wf-[0-9a-f]{32}$/)
@@ -212,7 +212,7 @@ describe('decodeLifeLabsPdfDocument', () => {
         ]
 
         const decoded = Effect.runSync(decodeLifeLabsPdfDocument(document, SETTINGS))
-        const placed = recordsWithProvisionalIdsOf(decoded).map(({ record }) => record)
+        const placed = recordsWithProvisionalIdsOf(decoded)
 
         const practitioners = placed.flatMap(({ resource }) =>
           resource.resourceType === 'Practitioner' ? [resource] : []
