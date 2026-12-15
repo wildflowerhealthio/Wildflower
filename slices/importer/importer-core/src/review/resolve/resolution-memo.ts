@@ -142,8 +142,8 @@ const namedRecordKeysOf = (memo: Type, resource: FhirResource): RecordKeyIndex.N
 
 /**
  * The target `memo` holds for `entry`'s record that says what `target` says
- * (`ReferenceTable.equivalence`): the one given back for an equal target before, else `target`,
- * held there from now on.
+ * (`ReferenceTable.equivalence`): the one given back for an equal target
+ * before, else `target`, held there from now on.
  *
  * @remarks
  * A reference table holds what it lands each record on through this
