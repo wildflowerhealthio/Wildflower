@@ -16,7 +16,6 @@ import {
   FileSetRecord,
   type IncomingRecord,
   ImportPlan,
-  ExternalReferenceExactMatches,
   PlanEntry,
   RecordChoice,
   RecordWithCandidates,
@@ -27,8 +26,8 @@ import {
   formatRegistry,
   type FormatSettings,
 } from '@wildflowerhealthio/importer-core/formats'
-import { groupFileSetRecords, suggestPlan } from '@wildflowerhealthio/importer-core/planning'
-import { type Review, reviewOf } from '@wildflowerhealthio/importer-core/review'
+import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import { incomingRecordOfFileSetRecords, planOf } from '@wildflowerhealthio/importer-core/testing'
 import {
   type FileSetNote,
   type PickedFile,
@@ -93,7 +92,7 @@ const fileSetFilesOf = (fileSetId: string): FileSetFiles<FormatKind> =>
 const recordOfFileSetRecords = (
   fileSetRecords: readonly FileSetRecord.Type[]
 ): IncomingRecord.Type => {
-  const record = Option.getOrThrow(Arr.head(groupFileSetRecords(fileSetRecords).records))
+  const record = incomingRecordOfFileSetRecords(fileSetRecords)
   fileSetRecordsByRecord.set(record, fileSetRecords)
   return record
 }
@@ -195,26 +194,20 @@ const countingMinter = (): (() => string) => {
 
 /**
  * The plan of `entries`, in plan order, beside the references between their
- * records (`groupFileSetRecords`), nothing found for any external reference.
+ * records, nothing found for any external reference.
  *
  * @remarks
- * Built as `planImport` builds a plan (`suggestPlan` over the records with
- * their candidates), then holding `entries` themselves, each with the suggestion and
- * the id if saved as new a test gave it.
+ * Built as `planImport` builds a plan, from the file-set records the
+ * entries' records were made of, with the entries as their records with
+ * candidates (`importer-core/testing`'s `planOf`), then holding `entries`
+ * themselves, each with the suggestion and the id if saved as new a test
+ * gave it.
  */
-const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type => {
-  const recordReferences = groupFileSetRecords(
-    fileSetRecordsOf(entries.map(({ record }) => record))
-  ).recordReferences
-  const suggested = suggestPlan(
-    entries,
-    ExternalReferenceExactMatches.fromEntries(
-      recordReferences.external.map((externalReference) => [externalReference, []])
-    ),
-    recordReferences
+const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type =>
+  ImportPlan.withEntries(
+    planOf(fileSetRecordsOf(entries.map(({ record }) => record)), () => entries),
+    entries
   )
-  return ImportPlan.withEntries(suggested, entries)
-}
 
 /** Each format's default settings, by tag, as the registry states them. */
 const DEFAULT_SETTINGS: {
@@ -251,9 +244,9 @@ const batchOf = (plan: ImportPlan.Type): Omit<BatchAsRead, 'readAt'> => ({
   duplicateFiles: [],
 })
 
-/** `plan` reviewed as the import's machine reviews it (`reviewOf`), read from {@link batchOf} at {@link READ_AT}. */
+/** `plan` reviewed as the Review machine starts reviewing it (`ReviewMachine.startReviewing`), read from {@link batchOf} at {@link READ_AT}. */
 const reviewedPlanOf = (plan: ImportPlan.Type): Review =>
-  reviewOf({ ...batchOf(plan), readAt: READ_AT, plan })
+  ReviewMachine.startReviewing({ ...batchOf(plan), readAt: READ_AT, plan }).review
 
 /** The sections of `review`'s automatic-choice records, each record titled as the plan page titles it (`referencedRecordsOf`). */
 const automaticChoiceSectionsOf = (
