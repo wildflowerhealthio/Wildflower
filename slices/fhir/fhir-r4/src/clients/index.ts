@@ -1,15 +1,10 @@
 export {
-  classifyAgainstServer,
-  compareWithStoredCopy,
-  type DiffStatus,
   encodedFieldsOf,
   normalizedEncode,
   normalizedFieldsOf,
-  resetFieldToServer,
   SERVER_MANAGED_META_FIELDS,
-  type ServerComparison,
   withoutServerManagedMeta,
-} from './classify-against-server.ts'
+} from './normalized-encode.ts'
 export {
   diffJson,
   formatPath,

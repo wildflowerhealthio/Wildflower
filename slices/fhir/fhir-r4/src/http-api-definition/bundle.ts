@@ -50,7 +50,7 @@ const badRequestAsText = HttpApiSchema.withEncoding(
  * Bundle over it explodes the inferred client type well past TS's serialize
  * limit ("inferred type … exceeds the maximum length" on
  * `FhirR4ResourcesHttpApiClient`). Every caller in this slice's clients
- * (`persistBatchBundle`, `classifyAgainstServer`) inspects the response by
+ * (`persistBatchBundle`, `readInBatch`, `searchInBatch`) inspects the response by
  * `entry.response.status` and decodes any returned `entry.resource` through
  * {@link FhirResourceSchema} separately when it needs the typed shape, so the
  * loose entry-body type never reaches the caller as truth. The same looseness
