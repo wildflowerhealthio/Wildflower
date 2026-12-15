@@ -23,10 +23,10 @@ import type { RecordKey } from '../../domain/index.ts'
 import * as RecordKeyIndex from './record-key-index.ts'
 
 /**
- * Where a reference to one record lands: a literal reference to where the
- * record is written or linked, or a name-only stub (its `type`, `identifier`
- * and `display`, no literal) shown as `display`, when there is one, if the
- * reference has no `display` of its own.
+ * Where a reference to one record lands: a literal reference to the record
+ * under the id its choice adds it under, or a name-only stub (its `type`,
+ * `identifier` and `display`, no literal) shown as `display`, when there is
+ * one, if the reference has no `display` of its own.
  *
  * @remarks
  * A stub names the record by `resourceType` and, when it has one, its

@@ -1632,7 +1632,7 @@ own. `landReferences` is a step of resolving.
   always gives the same resolution. **`resolvePlan(now, plan)`** resolves
   through a memo of its own, for a caller that resolves a plan once.
   In order:
-  1. Each record that is written or linked gets its id
+  1. Each record whose choice adds it gets its id
      (`PlanEntry.idIfAdded`), read off its entry, since the reference
      table needs every id before any record lands.
   2. `landReferences` says where a reference to each record lands.

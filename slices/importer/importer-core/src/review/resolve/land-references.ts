@@ -65,7 +65,7 @@ const stubDisplayOf = (
 
 /**
  * Where a reference to `entry`'s record lands, by the entry's effective
- * choice: a literal to the record under its id when it is written or linked
+ * choice: a literal to the record under its id when its choice adds it
  * (save as new, merge into existing), a stub when it is not added, nothing
  * when it has no choice.
  */
@@ -125,8 +125,8 @@ const externalLinksOf = (
  * @param recordKeyIndex - The record key index of the plan `plan` is with
  *   other choices (`ResolutionMemo.Type`'s)
  * @param plan - The plan, its choices made
- * @param ids - The id each record that is written or linked is written under
- *   or links to
+ * @param ids - The id of each record whose choice adds it, the one it is
+ *   written under or links to
  *
  * @remarks
  * Each record's target ({@link targetOf}) is where a reference names it by:
