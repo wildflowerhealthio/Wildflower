@@ -1039,8 +1039,9 @@ Find candidates, for the records:
     `readInBatch` of every derived literal reference
     (`CandidateQueries.derivedLiteralReferencesOf`), sent at once
     (`Effect.all`, unbounded), since neither needs the other's answer. The
-    server records the reads found are held by literal reference, and each
-    record looks up its own. There is one search result per search by
+    server records the reads found are held by the literal reference read,
+    each answer joined to its read by position, and each record looks up
+    its own. There is one search result per search by
     `fhir-r4`'s contract: `ResourceMatch.search` answers every query. The
     grading, certain, probable or possible, is `ResourceMatch.search`'s own:
     exact matches by identifier, else fuzzy matches by name for a Patient or

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { literalReferenceOf } from '../resources/index.ts'
 import {
+  BatchReadAnsweredAnotherResource,
   BatchReadRejected,
   FhirR4ResourcesHttpApiClient,
   NO_RESPONSE_STATUS,
@@ -75,6 +76,26 @@ describe('readInBatch', () => {
         new BatchReadRejected({
           literalReference: 'Patient/p-2',
           status: '500 Internal Server Error',
+        })
+      )
+    )
+  })
+
+  it('should fail with the read the server answered with a resource under another literal reference, rather than give it as stored there', async () => {
+    // Arrange
+    const references = ['Patient/p-1', 'Patient/p-2']
+
+    // Act
+    const { exit } = await runWith(references, () =>
+      batchResponse([found('Patient', 'p-1'), found('Patient', 'p-3')])
+    )
+
+    // Assert
+    expect(exit).toEqual(
+      Exit.fail(
+        new BatchReadAnsweredAnotherResource({
+          literalReference: 'Patient/p-2',
+          answeredLiteralReference: 'Patient/p-3',
         })
       )
     )

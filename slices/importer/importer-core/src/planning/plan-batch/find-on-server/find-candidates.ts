@@ -5,14 +5,14 @@
  * @packageDocumentation
  */
 import {
-  type BatchReadRejected,
+  type BatchReadFailure,
   type BatchSubmitFailure,
   type FhirR4ResourcesHttpApiClient,
   readInBatch,
   ResourceMatch,
 } from '@wildflowerhealthio/fhir-r4/clients'
-import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Effect, HashMap, Option, type ParseResult } from 'effect'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { Array as Arr, Effect, HashMap, Option } from 'effect'
 
 import * as CandidateAnswers from './candidate-answers.ts'
 import * as CandidateQueries from './candidate-queries.ts'
@@ -35,11 +35,7 @@ const nothingFound: Type<never, never> = (candidateQueries) =>
   Effect.succeed(CandidateAnswers.nothingFound(candidateQueries))
 
 /** What finding candidates on the server can fail with: any failed search or read. A failed search is not "no match". */
-type Failure =
-  | ResourceMatch.Failure
-  | BatchSubmitFailure
-  | BatchReadRejected
-  | ParseResult.ParseError
+type Failure = ResourceMatch.Failure | BatchSubmitFailure | BatchReadFailure
 
 /** The search results of `candidateQueries`, from one `ResourceMatch.search` over them, every grade. */
 const search = (
@@ -55,22 +51,31 @@ const search = (
   )
 
 /**
- * The server records under `literalReferences`, each by its own literal
- * reference, from one batch of reads (`readInBatch`). A literal reference
- * the server holds nothing under has no entry.
+ * The server records under `literalReferences`, each by the literal
+ * reference read, from one batch of reads (`readInBatch`), whose answers
+ * are at their reads' positions. A literal reference the server holds
+ * nothing under has no entry.
  */
 const readServerRecordsByLiteralReference = (
   literalReferences: readonly string[]
 ): Effect.Effect<
   HashMap.HashMap<string, FhirResourceWithId>,
-  BatchSubmitFailure | BatchReadRejected | ParseResult.ParseError,
+  BatchSubmitFailure | BatchReadFailure,
   FhirR4ResourcesHttpApiClient
 > =>
   readInBatch(literalReferences).pipe(
-    Effect.map(Arr.getSomes),
-    Effect.map(
-      Arr.map((serverRecord) => [literalReferenceOf(serverRecord), serverRecord] as const)
+    Effect.map((serverRecordsIfStored) =>
+      Arr.zipWith(
+        literalReferences,
+        serverRecordsIfStored,
+        (literalReference, serverRecordIfStored) =>
+          Option.map(
+            serverRecordIfStored,
+            (serverRecord) => [literalReference, serverRecord] as const
+          )
+      )
     ),
+    Effect.map(Arr.getSomes),
     Effect.map(HashMap.fromIterable)
   )
 

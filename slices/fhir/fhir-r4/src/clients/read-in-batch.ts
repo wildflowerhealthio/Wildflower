@@ -1,7 +1,11 @@
 import { Array, Data, Effect, Option, type ParseResult, Schema } from 'effect'
 
 import type * as Bundle from '../data-types/resources/bundle.ts'
-import { type FhirResourceWithId, StoredResourceSchema } from '../resources/index.ts'
+import {
+  type FhirResourceWithId,
+  literalReferenceOf,
+  StoredResourceSchema,
+} from '../resources/index.ts'
 import { batchOfGets } from './batch-of-gets.ts'
 import { FhirR4ResourcesHttpApiClient } from './fhir-r4-resources-http-api-client.ts'
 import { NO_RESPONSE_STATUS, statusOk } from './persist-batch-bundle.ts'
@@ -26,27 +30,62 @@ class BatchReadRejected extends Data.TaggedError('BatchReadRejected')<{
   readonly status: string
 }> {}
 
+/**
+ * A read of a batch the server answered with a resource stored under
+ * another literal reference than the one read: not the resource stored
+ * under it, nor "nothing stored", since nothing says what is.
+ */
+class BatchReadAnsweredAnotherResource extends Data.TaggedError(
+  'BatchReadAnsweredAnotherResource'
+)<{
+  /** The literal reference read, `<Type>/<id>`. */
+  readonly literalReference: string
+  /** The literal reference of the resource the server answered with. */
+  readonly answeredLiteralReference: string
+}> {}
+
 /** The statuses that say nothing is stored under a literal reference: `404 Not Found` and `410 Gone`. */
 const NOTHING_STORED_CODES: ReadonlySet<number> = new Set([404, 410])
 
 /** One entry of a batch-response: a read's answer. */
 type ResponseEntry = Bundle.BundleValue<unknown>['entry'][number]
 
+/** What a read of a batch can fail with, the batch submitted. */
+type BatchReadFailure =
+  | BatchReadRejected
+  | BatchReadAnsweredAnotherResource
+  | ParseResult.ParseError
+
+/** `storedResource` if it is stored under `literalReference`, else {@link BatchReadAnsweredAnotherResource}. */
+const storedResourceUnder = (
+  literalReference: string,
+  storedResource: FhirResourceWithId
+): Effect.Effect<FhirResourceWithId, BatchReadAnsweredAnotherResource> => {
+  const answeredLiteralReference = literalReferenceOf(storedResource)
+  return answeredLiteralReference === literalReference
+    ? Effect.succeed(storedResource)
+    : Effect.fail(
+        new BatchReadAnsweredAnotherResource({ literalReference, answeredLiteralReference })
+      )
+}
+
 /**
  * The stored resource a read's answer holds: `None` for a `404` or a `410`,
  * the entry's resource decoded as a stored resource for a `2xx`, and
- * {@link BatchReadRejected} for any other status or no answer.
+ * {@link BatchReadRejected} for any other status or no answer. A resource
+ * stored under another literal reference than `literalReference` is
+ * {@link BatchReadAnsweredAnotherResource}.
  */
 const storedResourceOfEntry = (
   literalReference: string,
   entry: ResponseEntry | undefined
-): Effect.Effect<Option.Option<FhirResourceWithId>, BatchReadRejected | ParseResult.ParseError> => {
+): Effect.Effect<Option.Option<FhirResourceWithId>, BatchReadFailure> => {
   const status = entry?.response?.status ?? NO_RESPONSE_STATUS
   if (NOTHING_STORED_CODES.has(Number.parseInt(status, 10))) return Effect.succeed(Option.none())
   if (!statusOk(status)) return Effect.fail(new BatchReadRejected({ literalReference, status }))
-  return Effect.map(
-    Schema.decodeUnknown(StoredResourceSchema)(entry?.resource),
-    Option.some<FhirResourceWithId>
+  return Schema.decodeUnknown(StoredResourceSchema)(entry?.resource).pipe(
+    Effect.flatMap((storedResource) => storedResourceUnder(literalReference, storedResource)),
+    Effect.map(Option.some<FhirResourceWithId>)
   )
 }
 
@@ -57,7 +96,8 @@ const storedResourceOfEntry = (
  *
  * @remarks
  * A read the server answers `404` or `410` has nothing stored. Any other
- * failed read, an answer that does not decode as a stored resource, or a
+ * failed read, an answer that does not decode as a stored resource, an
+ * answer stored under another literal reference than the one read, or a
  * failure to submit the batch fails the whole call. Nothing is submitted for
  * no reads.
  *
@@ -69,7 +109,7 @@ const readInBatch = (
   literalReferences: readonly string[]
 ): Effect.Effect<
   readonly Option.Option<FhirResourceWithId>[],
-  BatchSubmitFailure | BatchReadRejected | ParseResult.ParseError,
+  BatchSubmitFailure | BatchReadFailure,
   FhirR4ResourcesHttpApiClient
 > =>
   Array.match(literalReferences, {
@@ -86,4 +126,5 @@ const readInBatch = (
       }),
   })
 
-export { BatchReadRejected, readInBatch }
+export { BatchReadAnsweredAnotherResource, BatchReadRejected, readInBatch }
+export type { BatchReadFailure }
