@@ -33,7 +33,7 @@ import {
   generatedPlanOf,
   planStepArbitrary,
 } from './generated-import.test-helpers.ts'
-import type * as PlanResolution from './plan-resolution.ts'
+import * as PlanResolution from './plan-resolution.ts'
 import * as ResolutionMemo from './resolution-memo.ts'
 import { resolvePlanThrough } from './resolve-plan.ts'
 
@@ -48,15 +48,10 @@ import { resolvePlanThrough } from './resolve-plan.ts'
 
 const keyOf = RecordKeyed.keyOf
 
-/** What a resolution says, as JSON: each record's label, id, resolved references and write. */
+/** What a resolution says, as JSON: each record's outcome and resolved references. */
 const jsonOf = (resolution: PlanResolution.Type): string =>
   JSON.stringify(
-    resolution.map(({ label, id, resolvedReferences, written }) => ({
-      label,
-      id,
-      resolvedReferences,
-      written,
-    }))
+    resolution.map(({ outcome, resolvedReferences }) => ({ outcome, resolvedReferences }))
   )
 
 /** `after` resolved through a memo that resolved `before` first; `after` is `before` with other choices or edits. */
@@ -378,15 +373,16 @@ const resolvedFromOf = (
   resolution: PlanResolution.Type,
   index: number
 ): readonly unknown[] => {
-  const { entry, label, written } = resolution[index]
-  const isUnneeded = label === 'Unneeded'
+  const resolved = resolution[index]
+  const { entry } = resolved
+  const isUnneeded = PlanResolution.labelOf(resolved) === 'Unneeded'
   const fromEntry = (merging: PlanEntry.Type): readonly unknown[] => [
     merging,
     ...reachableEntriesIn(memo, plan, RecordReviewed.reviewedResourceOf(merging)),
     LIST_END,
   ]
   return Option.match(
-    Option.filter(mergedIntoOf(entry), () => Option.isSome(written)),
+    Option.filter(mergedIntoOf(entry), () => Option.isSome(PlanResolution.writtenOf(resolved))),
     {
       onNone: () => [isUnneeded, ...fromEntry(entry)],
       onSome: (storedLiteral) => [
@@ -396,7 +392,7 @@ const resolvedFromOf = (
           .filter(
             (other) =>
               Option.contains(mergedIntoOf(other.entry), storedLiteral) &&
-              Option.isSome(other.written)
+              Option.isSome(PlanResolution.writtenOf(other))
           )
           .flatMap(({ entry: merging }) => fromEntry(merging)),
         ...Option.match(RecordReviewed.effectiveChoiceOf(entry), {
@@ -482,7 +478,9 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
 
     // Assert
     expect({
-      labels: [first.label, afterAnotherRecordsChoice.label, afterItsOwnChoiceMadeAgain.label],
+      labels: [first, afterAnotherRecordsChoice, afterItsOwnChoiceMadeAgain].map(
+        PlanResolution.labelOf
+      ),
       isSameAfterAnotherRecordsChoice: afterAnotherRecordsChoice === first,
       isSameAfterItsOwnChoiceMadeAgain: afterItsOwnChoiceMadeAgain === first,
     }).toEqual({

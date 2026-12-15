@@ -19,7 +19,7 @@ import {
   IncomingResource,
 } from '../../domain/index.ts'
 import { importFileSetRecordsWithSuggestions } from '../../import-with-suggestions/index.ts'
-import { possibleMergeIntoPicked } from '../../review/index.ts'
+import { PlanResolution, possibleMergeIntoPicked } from '../../review/index.ts'
 import {
   decodedOf,
   derivedId,
@@ -175,7 +175,7 @@ describe('planImport', () => {
 
     // Assert
     expect({
-      labels: resolutionOf(result).map(({ label }) => label),
+      labels: resolutionOf(result).map(PlanResolution.labelOf),
       records: reasonsAndDifferencesOf(result),
     }).toEqual({
       labels: ['LinkToExisting', 'Update'],

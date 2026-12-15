@@ -22,7 +22,7 @@ import { landReferences } from './land-references.ts'
 import * as PlanResolution from './plan-resolution.ts'
 import * as ResolutionMemo from './resolution-memo.ts'
 
-/** The id of each record of `plan` that is written or linked (`PlanEntry.idIfAdded`), by its key. */
+/** The id of each record of `plan` whose choice adds it (`PlanEntry.idIfAdded`), by its key. */
 const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =>
   HashMap.fromIterable(
     Arr.filterMap(plan.entries, (entry) =>
@@ -71,7 +71,7 @@ const literalReferencesWritten = (
 
 /**
  * Whether `record` is left out: an implied record
- * (`FileSetMember.isImplied`), written or linked under an id, that no
+ * (`FileSetMember.isImplied`) whose choice adds it under an id, that no
  * decoded record's write names by literal reference among `namedByDecodedWrites`. Nothing
  * is written for it and its merge is not made. A decoded record is never
  * left out.
@@ -155,7 +155,8 @@ const writtenResourceOf = (
  *
  * @remarks
  * In order:
- * 1. Every record that is written or linked gets its id ({@link idsOf}).
+ * 1. Every record whose choice adds it gets its id ({@link idsOf}), even
+ *    one later left out ({@link isLeftOut}).
  * 2. The plan's choices say where a reference to each record lands
  *    (`landReferences`).
  * 3. Each record as reviewed, its edit or its resource, has its references
