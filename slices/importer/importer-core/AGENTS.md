@@ -1145,7 +1145,9 @@ exported for `import-with-suggestions/`. `chooseExisting`, `keepChoices`,
 `possibleMergeInto`, `PossibleMerges`, `suggestedDifferencesOf`,
 `countTotals`, `ResolutionMemo`, `resolvePlanThrough`, `ReferenceTable`,
 `ExistingWrites` and `landReferences` stay inside the folder.
-`recordReviewFromParts` is handed out by `importer-core/testing`.
+`importer-core/testing` hands out `recordReviewWithReferrers`, a record
+review counted as referenced by a given number of records, built with
+`recordReviewFromParts`.
 
 #### `ReviewMachine` (`review-machine.ts`)
 
@@ -1363,7 +1365,7 @@ Beside it:
   `RecordDesignation`, `RecordReviewed`), so a reader asks the record
   review for its record's key, type, choice and edit.
   **`recordReviewFromParts(parts)`** builds one from parts taken as given,
-  for a test. It is a `Data` value, so after a choice the
+  for a test (`testing/`'s `recordReviewWithReferrers`). It is a `Data` value, so after a choice the
   record review of a record the choice changes nothing for is equal to the
   one before, and a memoised row or card handed it renders nothing again.
   It costs two map lookups and a search of the record's possible merges,
@@ -1880,8 +1882,8 @@ production never imports it. Its index is the `importer-core/testing`
 sub-path, the builders a test of another package (importer-react's) needs:
 the one incoming record of some file-set records
 (`incomingRecordOfFileSetRecords`), a plan of file-set records as
-`planImport` suggests it (`planOf`), and a record review from parts
-taken as given (`review/`'s `recordReviewFromParts`).
+`planImport` suggests it (`planOf`), and a record review counted as
+referenced by a given number of records (`recordReviewWithReferrers`).
 The package's own tests import the helper files directly.
 
 - `import-plan.test-helpers.ts` — the sample file-set records, server records and
@@ -1892,6 +1894,8 @@ The package's own tests import the helper files directly.
 - `plan-import.test-helpers.ts` — an in-memory server, which can refuse a
   kind of request or hold an answer, and decoded file sets.
 - `planned-batch.test-helpers.ts` — a batch as read and a planned batch.
+- `record-review.test-helpers.ts` — a record review counted as referenced
+  by a given number of records.
 - `read-picked-files.test-helpers.ts` — a fake registry for the tests of
   reading and planning a batch.
 
