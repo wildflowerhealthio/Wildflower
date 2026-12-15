@@ -170,7 +170,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
   })
 
   it('should give an id exactly to a record written or linked, and a write exactly to one created or updated', () => {
-    // Arrange — Tyra and Dr. Brown merge, the prescription is saved as new
+    // Arrange — Tyra and Dr. Brown merge, the prescription is saved as new, and one Tyra is not added and another undecided
     const [tyra, prescription, drBrown] = sampleLandedRecords()
     if (tyra === undefined || prescription === undefined || drBrown === undefined)
       throw new Error('The sample plan has three records')
@@ -180,11 +180,21 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
       HashMap.empty(),
       IncomingResource.resourceOf(tyra.entry)
     )
+    const undecidedEntry = entryOf([tyraA], {
+      choice: Option.none(),
+      reason: Suggestion.SeveralIdentityMatches(),
+    })
+    const undecided = PlanResolution.makeLandedRecord(
+      undecidedEntry,
+      HashMap.empty(),
+      IncomingResource.resourceOf(undecidedEntry)
+    )
     const resolved = [
       PlanResolution.makeResolvedRecord(prescription, Option.none()),
       PlanResolution.makeResolvedRecord(tyra, Option.some(tyraWritten)),
       PlanResolution.makeResolvedRecord(drBrown, Option.none()),
       PlanResolution.makeResolvedRecord(notAdded, Option.none()),
+      PlanResolution.makeResolvedRecord(undecided, Option.none()),
       PlanResolution.makeUnneededRecord(prescription),
     ]
 
@@ -208,6 +218,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
       { label: 'Update', id: Option.some('p-1'), written: Option.some(tyraWritten) },
       { label: 'LinkToExisting', id: Option.some('pr-1'), written: Option.none() },
       { label: 'DontAdd', id: Option.none(), written: Option.none() },
+      { label: 'Open', id: Option.none(), written: Option.none() },
       { label: 'Unneeded', id: Option.none(), written: Option.none() },
     ])
   })
