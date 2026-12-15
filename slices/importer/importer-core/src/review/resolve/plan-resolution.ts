@@ -320,7 +320,7 @@ const makeResolvedRecord = (
     resolvedReferences: landed.references,
   })
 
-/** The record of `landed` resolved as unneeded: its choice would write something, but nothing written names it, so nothing is written for it, under no id. */
+/** The record of `landed` resolved as unneeded: its choice would write something, but nothing written names it, so it is neither written nor linked. */
 const makeUnneededRecord = (landed: LandedRecord): ResolvedRecord =>
   new ResolvedRecord({
     entry: landed.entry,

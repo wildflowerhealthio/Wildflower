@@ -168,15 +168,16 @@ const reviewedResourceIfChosen = (entry: Type, choice: RecordChoice.Type): FhirR
   RecordReviewed.reviewedResourceOf(withChoice(entry, choice))
 
 /**
- * The id `entry`'s record is written under or links to, by its effective
- * choice (`RecordReviewed.effectiveChoiceOf`): the existing record's for
- * merge into existing, its `idIfSavedAsNew` for save as new. `None` for
- * don't add, and for no choice.
+ * The id `entry`'s effective choice (`RecordReviewed.effectiveChoiceOf`)
+ * adds its record under: the existing record's for merge into existing,
+ * its `idIfSavedAsNew` for save as new. `None` for don't add, and for no
+ * choice.
  *
  * @remarks
  * Read off the entry alone, so every record's id is known before any
  * record lands, and a landed record's choice writes or links under the
- * same id.
+ * same id. A record left out as unneeded keeps this id, though it is
+ * neither written nor linked.
  */
 const idIfAdded = (entry: Type): Option.Option<string> =>
   Option.flatMap(
