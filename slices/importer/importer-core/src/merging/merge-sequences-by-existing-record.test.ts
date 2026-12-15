@@ -169,18 +169,21 @@ describe('MergeSequencesByExistingRecord.applyTo', () => {
     const mergeSequencesByExistingRecord = contributionsOf([
       entrySuggesting(tyraStating('tyra', 'female'), linking),
     ])
-    const otherCopy = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const otherInstance = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
     // Act
     const applied = MergeSequencesByExistingRecord.applyTo(
       mergeSequencesByExistingRecord,
-      otherCopy
+      otherInstance
     )
 
     // Assert
-    expect({ isFirstCopy: applied === storedTyra, isOtherCopy: applied === otherCopy }).toEqual({
-      isFirstCopy: true,
-      isOtherCopy: false,
+    expect({
+      isFirstInstance: applied === storedTyra,
+      isOtherInstance: applied === otherInstance,
+    }).toEqual({
+      isFirstInstance: true,
+      isOtherInstance: false,
     })
   })
 })

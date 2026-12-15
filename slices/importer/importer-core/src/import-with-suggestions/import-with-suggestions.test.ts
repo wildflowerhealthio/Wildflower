@@ -373,7 +373,7 @@ describe('importWithSuggestions', () => {
       nothingToWrite: true,
       written: [],
       records: first.resolution.map(() => ({
-        reason: 'OneIdentifierMatch',
+        reason: 'OneIdentityMatch',
         differences: Option.some([]),
       })),
     })

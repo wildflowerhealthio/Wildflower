@@ -82,8 +82,8 @@ const arbitraryShape: fc.Arbitrary<RecordShape> = fc.record({
     .map(Option.fromNullable),
   isImplied: fc.boolean(),
   reason: fc.constantFrom(
-    'SeveralIdentifierMatches',
-    'OneIdentifierMatch',
+    'SeveralIdentityMatches',
+    'OneIdentityMatch',
     'NoMatch',
     'NameMatchReferenced',
     'NameMatchNotReferenced'
@@ -147,11 +147,11 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
   })
   const linkExisting = RecordChoice.mergeTakingNoField(existing)
   const { searchResult, suggestion } = {
-    SeveralIdentifierMatches: {
+    SeveralIdentityMatches: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing, other] }),
-      suggestion: Suggestion.make(Option.none(), Suggestion.SeveralIdentifierMatches()),
+      suggestion: Suggestion.make(Option.none(), Suggestion.SeveralIdentityMatches()),
     },
-    OneIdentifierMatch: {
+    OneIdentityMatch: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),
       suggestion: Suggestion.make(
         Option.some(
@@ -160,7 +160,7 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
             shape.differs ? [Difference.FillsGap({ field: 'language' })] : []
           )
         ),
-        Suggestion.OneIdentifierMatch()
+        Suggestion.OneIdentityMatch()
       ),
     },
     NoMatch: {
@@ -270,7 +270,7 @@ describe('automaticChoiceSectionsOf', () => {
         const shapeOf = (row: AutomaticChoiceRecordRows.Row): RecordShape | undefined =>
           shapes[Number(keyTextOf(row).split('stage-')[1])]
         const isFoldedShape = (shape: RecordShape | undefined): boolean =>
-          shape?.reason === 'OneIdentifierMatch' &&
+          shape?.reason === 'OneIdentityMatch' &&
           !shape.differs &&
           (shape.chosen === 'None' || shape.chosen === 'MergeIntoExisting')
         expect(
@@ -306,12 +306,12 @@ describe('automaticChoiceSectionsOf', () => {
       chosen,
     })
     const plan = planOf([
-      shape('OneIdentifierMatch', 'None', true),
+      shape('OneIdentityMatch', 'None', true),
       shape('NoMatch', 'None'),
       shape('NameMatchNotReferenced', 'None'),
       shape('NoMatch', 'DontAdd'),
       shape('NoMatch', 'None'),
-      shape('OneIdentifierMatch', 'MergeIntoExisting', true),
+      shape('OneIdentityMatch', 'MergeIntoExisting', true),
     ])
 
     // Act
@@ -345,7 +345,7 @@ describe('automaticChoiceSectionsOf, a record the reviewer edited', () => {
     fileName: 'a.har',
     alsoIn: Option.none(),
     isImplied: false,
-    reason: 'OneIdentifierMatch',
+    reason: 'OneIdentityMatch',
     differs: false,
     chosen: 'None',
   }
