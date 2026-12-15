@@ -1,9 +1,9 @@
 //! The FHIR batch/transaction endpoint lives at the server *base* — a client
 //! submits one `POST /` Bundle of PUT entries (this is what `fhir-r4`'s
-//! `persistBatchBundle` and `persistTransactionBundle` clients do). Wildflower
-//! serves FHIR at the root, so that base is the bare `/`, a path the
-//! per-resource PUT/GET tests never touch: it must reach HFS through
-//! `setup_fhir_r4`'s overrides rather than match none of them.
+//! `persistBatchBundle`, `persistTransactionBundle` and `classifyAgainstServer`
+//! clients do). Wildflower serves FHIR at the root, so that base is the bare
+//! `/`, a path the per-resource PUT/GET tests never touch: it must reach HFS
+//! through `setup_fhir_r4`'s overrides rather than match none of them.
 //!
 //! A `transaction` Bundle is atomic on HFS's SQLite backend: every entry lands
 //! or none does. The importer's confirm writes a batch, its linked records
