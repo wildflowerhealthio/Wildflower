@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vite-plus/test'
 import { differencesOf } from '../domain/differences/differences-of.ts'
 import * as EquivalentLiteralReferences from '../domain/differences/equivalent-literal-references.ts'
 import {
+  Contribution,
+  ContributionsMemo,
   Difference,
   ExistingRecord,
   ImportPlan,
@@ -17,7 +19,6 @@ import {
   RecordChoice,
   RecordReviewed,
   RecordKeyed,
-  Contribution,
 } from '../domain/index.ts'
 import { MergeSequencesByExistingRecord } from '../merging/index.ts'
 import {
@@ -351,6 +352,7 @@ const possibleMergeBuiltWhole = (
     ? RecordReviewed.reviewedResourceOf(entry)
     : IncomingResource.resourceOf(entry)
   const existingWithContributionsApplied = MergeSequencesByExistingRecord.applyTo(
+    ContributionsMemo.make(),
     Arr.reduce(entriesBefore, MergeSequencesByExistingRecord.empty, withContributionOfReviewed),
     existing
   )
@@ -441,7 +443,7 @@ describe('possibleMergesOf', () => {
     ])
   })
 
-  it('should give an entry with nothing accumulated into existing equal possible merges after a choice, and the later of two records into one existing record new ones after every choice', () => {
+  it('should give equal possible merges after a choice to the later of two records into one existing record, as to one with nothing accumulated into existing, and new ones once the earlier record’s choice changes', () => {
     // Arrange — `first` and `second` both merge into shared Tyra, `first` ahead
     const plan = fourRecords()
     const firstKey = RecordKeyed.keyOf(first)
@@ -456,8 +458,8 @@ describe('possibleMergesOf', () => {
       ImportPlan.choose(plan, [firstKey], RecordChoice.DontAdd())
     )
 
-    // Assert — `second` has `first`'s contribution applied to shared Tyra again on
-    // every review, as a new resource: its possible merges are never stale, only new
+    // Assert — `second` has `first`'s contribution applied to shared Tyra: the same
+    // resource while `first`'s entry is the same, a new one once its choice changes
     /** Whether `key`'s possible merges in `possibleMerges` equal those before. */
     const equalBefore = (possibleMerges: typeof before, key: typeof firstKey): boolean =>
       Equal.equals(possibleMergesOfRecord(before, key), possibleMergesOfRecord(possibleMerges, key))
@@ -467,7 +469,7 @@ describe('possibleMergesOf', () => {
         equalBefore(afterUnrelated, secondKey),
       ],
       afterFirstNotAdded: equalBefore(afterFirstNotAdded, secondKey),
-    }).toEqual({ afterUnrelated: [true, false], afterFirstNotAdded: false })
+    }).toEqual({ afterUnrelated: [true, true], afterFirstNotAdded: false })
   })
 
   it('should measure the later of two records into one existing record after the earlier one’s merge', () => {
