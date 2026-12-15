@@ -139,7 +139,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   runs nothing, so StrictMode's second call of the initialiser handles no
   side effect. It reads the state with `useSubscribable(machine.state)`.
   - **Actions** (`ImportActions`). Each is named for the event it
-    delivers, and delivers it with `Effect.runFork`. The reviewer's
+    delivers, and delivers it with `useEffectAction`'s runner (below). The reviewer's
     deliver the Review machine's events, wrapped in
     `ImportMachine.Event.ReviewMachine`, and are taken only at Reviewing:
     `makeChoice(keys, choice)` `ChoiceMade`, `resetChoices(keys)`
@@ -213,14 +213,20 @@ The importer has no HTTP wire union to derive, so there is no separate
     answered with `ImportMachine.failedAnswerTo`: a read ends at Failed, a
     read again ends with the import at Reviewing and the review as it was,
     and a write goes back to Reviewing as `Unanswered`. After a write,
-    answered, rejected or interrupted, the handler invalidates the
+    answered or rejected, the handler invalidates the
     source-file list and the server records, since it may have landed.
-  - **Unmount.** Nothing in flight is stopped when the screen unmounts. A
-    side effect in flight runs to its end, its answer is applied to the
-    machine nothing reads, and the side effects that answer gives run too:
-    a read is followed by its plan against the server. A write in flight
-    lands, and the source-file list and the server records are
-    invalidated.
+    Each action delivers its event through `react-kitchen-sink`'s
+    `useEffectAction` with `interruptOnUnmount`, over a layer of the
+    render's `SideEffectServices`, and the handler passes the run's abort
+    signal to `runAuthed` (`{ signal }`).
+  - **Unmount.** When the screen unmounts, every delivery in flight is
+    interrupted, and no answer is applied after it. A read or a plan in
+    flight is stopped, its run aborted through its signal, so a read is
+    followed by no plan against the server. A write's run is
+    uninterruptible: a write in flight lands, and the source-file list and
+    the server records are invalidated; the interruption takes effect
+    after it. StrictMode's unmount and mount again, before any action, has
+    nothing in flight to interrupt.
   - The hook returns `{ state, actions }`: the state itself
     (`ImportMachine.State`: its phase), and the actions, one object while the authed runner and
     the query client stay the same from render to render, so the context
@@ -235,7 +241,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     write, one read for one pick, a rejected run logged, a rejected read
     ending at Failed, a rejected read again leaving the review as it was,
     a rejected write back at Reviewing as `Unanswered`, the queries
-    invalidated after a write either way, and a delivery whose apply
+    invalidated after a write either way, a read the unmount interrupted
+    aborted with no search after it, a write in flight at the unmount
+    landed with the queries invalidated, and a delivery whose apply
     throws logged and thrown once to the nearest error boundary.
 - **`src/plan/`** — the import plan page. Its files sit in a folder per part
   of the page, each named for what it holds: `summary-card/`,
