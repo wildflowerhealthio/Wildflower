@@ -78,8 +78,8 @@ const PACKAGE_NAME = '@wildflowerhealthio/importer-core'
 
 const srcDirectory = dirname(fileURLToPath(import.meta.url))
 
-/** Whether `file`, a path under `src/`, is a test or a test helper, which the rules leave free. */
-const isTestFile = (file: string): boolean => /\.test(?:-helpers)?\.ts$/u.test(file)
+/** Whether `file`, a path under `src/`, is a test (a `*.test.ts`, or a `*.bench.ts` that Vitest's benchmark mode runs) or a test helper, which the rules leave free. */
+const isTestFile = (file: string): boolean => /\.(?:test(?:-helpers)?|bench)\.ts$/u.test(file)
 
 /** The top-level folder `file`, a path under `src/`, sits in; undefined for a file at the root. */
 const folderOf = (file: string): string | undefined => {
