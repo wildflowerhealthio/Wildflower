@@ -137,10 +137,7 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
     const { exit } = await exitAgainst(
       WritingMachine.handleWriteResourcesSideEffect(WRITE),
       [storedTyra],
-      {
-        refuses: Option.some('read'),
-        beforeAnswering: () => Effect.void,
-      }
+      { ...ANSWERS_AT_ONCE, refuses: Option.some('read') }
     )
 
     // Assert
@@ -164,10 +161,7 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
     const { exit } = await exitAgainst(
       WritingMachine.handleWriteResourcesSideEffect(WRITE),
       [storedTyra],
-      {
-        refuses: Option.none(),
-        beforeAnswering: () => Effect.dieMessage('the line dropped'),
-      }
+      { ...ANSWERS_AT_ONCE, beforeAnswering: () => Effect.dieMessage('the line dropped') }
     )
 
     // Assert
@@ -186,7 +180,7 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
     const { exit } = await exitAgainst(
       WritingMachine.handleWriteResourcesSideEffect(WRITE).pipe(Effect.provide(layer)),
       [storedTyra],
-      { refuses: Option.none(), beforeAnswering: () => Effect.interrupt }
+      { ...ANSWERS_AT_ONCE, beforeAnswering: () => Effect.interrupt }
     )
 
     // Assert
