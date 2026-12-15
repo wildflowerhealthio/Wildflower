@@ -49,7 +49,7 @@ import * as ImportWrite from './import-write.ts'
 /**
  * Covers resolving a plan: the id each record is written under, what each
  * choice writes, records that use one server record writing it once, and
- * when a placeholder is written.
+ * when an implied record is written.
  */
 
 /** Find candidates on a server holding `underDerivedId` under `copy`'s derived id and finding `searchResult` for it, nothing for any other record. */
@@ -271,7 +271,7 @@ describe('resolvePlan, each record’s label', () => {
 
 describe('resolvePlan, the record each reference names', () => {
   it('should give each resolved reference the key of the record of the import it names as the record holds it, and none to one that names none', () => {
-    // Arrange — the prescription names Tyra and the placeholder Dr. Brown by identifier, and a performer outside the import
+    // Arrange — the prescription names Tyra and the implied Dr. Brown by identifier, and a performer outside the import
     const prescriptionWithPerformer = copyOf(
       detached({
         ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
@@ -584,7 +584,7 @@ describe('resolvePlan, what each choice writes', () => {
     })
   })
 
-  it('should make a decoded record’s merge into a server record before a placeholder’s, whatever their plan order, as the suggestions did', () => {
+  it('should make a decoded record’s merge into a server record before an implied record’s, whatever their plan order, as the suggestions did', () => {
     // Arrange
     const decodedBrown = copyOf(
       detached({
@@ -735,7 +735,7 @@ describe('resolvePlan, a server record’s unlinked references', () => {
   })
 })
 
-describe('resolvePlan, a placeholder', () => {
+describe('resolvePlan, an implied record', () => {
   it('should write it only while a written record names it, else label it unneeded', () => {
     // Arrange
     const kept = planWith([prescription, drBrown])
@@ -800,7 +800,7 @@ describe('resolvePlan, a placeholder', () => {
       }),
       'rx-1#placeholder',
       'a.har',
-      { isPlaceholder: true }
+      { isImplied: true }
     )
     const plan = planWith(
       [prescription, brownWithLicence],

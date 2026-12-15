@@ -31,7 +31,7 @@ vocabulary) stays FHIR-free and below it.
   `decodeUnknown(schema)` to decode that wire as a detached record, failing
   one that carries an `id` (`decodeUnknownEither(schema)` the same as an
   `Either`, for a record built synchronously, such as Place's
-  placeholders). `keyIdentifier(system, value)` is the decoded
+  implied records). `keyIdentifier(system, value)` is the decoded
   `Identifier` a record is keyed by, every other element empty. How a kind
   whose response is a FHIR server's records detaches one: `fromServerRecord(baseUrl)` drops its `id`, prepends
   `{ system: <baseUrl>/<Type>, value: id }` as `identifier[0]` when it had one
@@ -71,7 +71,7 @@ vocabulary) stays FHIR-free and below it.
   one it holds with two different literal references; a map with no source
   URL entries parses nothing. **`holds(literalReferenceMap, logicalReference)`** is whether
   the map has any entry for it, one or several that disagree: a record the
-  set holds, which Place adds no placeholder for.
+  set holds, which Place adds no implied record for.
   **`literalReferenceIfResolved(literalReferenceMap, reference)`** is what a reference
   resolves to: for a literal reference, what `literalReferenceForSourceUrl`
   resolves its literal to; otherwise `None` unless it is a logical reference
@@ -80,7 +80,7 @@ vocabulary) stays FHIR-free and below it.
   Its literal references are keyed by
   `LogicalReference.Key`. **`InForce`** is the `Context.Tag` of the map of
   the file set being placed: Place builds the map once and provides it, and
-  its placeholder and dispense steps read it from the environment.
+  its implied-record and dispense steps read it from the environment.
 - `src/adopt-resource.ts` — `randomResourceId` is a fresh UUID, the id Place mints for a keyless
   record.
   `adoptedReferenceOf(system, Type, id)` is the literal reference the
@@ -99,7 +99,7 @@ records, the rest writing them detached) and the file importers
 `importer-fundamentals`' `ProvisionalId` keys a file set's records with it and
 `DecodedFileSet.recordsWithProvisionalIdsOf` builds the set's `LiteralReferenceMap` and
 puts it in force (`LiteralReferenceMap.InForce`) to tell which references call
-for a placeholder and to file its dispenses, and
+for an implied record and to file its dispenses, and
 the synthetic-data generators spell references with it. It must never import
 from `slices/importer` or `http-extraction-fundamentals`, so
 `LiteralReferenceMap` takes Place's decisions as a plain input (plain
@@ -122,7 +122,7 @@ everything is read off the records.
   source URL for it to resolve.
 - **A logical reference only resolves against its file set.** One naming a record
   the file set does not hold stays logical here, by design: nothing is stored
-  under the id it would derive. Place adds a placeholder Patient or
+  under the id it would derive. Place adds an implied Patient or
   Practitioner such a reference names with a `display` before it builds the
   literal reference map, so the set then holds it; any other stays logical.
 - **The reference and attachment walks keep a resource's shape by

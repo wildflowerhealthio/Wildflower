@@ -63,15 +63,15 @@ const first = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', '
 const firstWithoutGender = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
 
 /**
- * The placeholder Tyra a reference in `a.har` names, keyed in the third
+ * The implied Tyra a reference in `a.har` names, keyed in the third
  * source and stating her gender as {@link first} does; first in plan
  * order, last in merge order.
  */
-const placeholderTyra = copyOf(
+const impliedTyra = copyOf(
   detached(tyraWire('tyra-at-third', { gender: 'female' }, THIRD_SOURCE)),
   'tyra#placeholder',
   'a.har',
-  { isPlaceholder: true }
+  { isImplied: true }
 )
 
 /** Tyra from `b.pdf`, keyed in the other source and stating her gender as male. */
@@ -99,7 +99,7 @@ const stoppedPrescription = copyOf(
 
 /** Each copy of the batch beside the copy a read under other settings may give for it instead. */
 const COPIES_AND_READ_AGAIN: readonly (readonly [FileSetRecord.Type, FileSetRecord.Type])[] = [
-  [placeholderTyra, placeholderTyra],
+  [impliedTyra, impliedTyra],
   [first, firstWithoutGender],
   [prescription, stoppedPrescription],
   [second, secondAsFemale],
@@ -108,7 +108,7 @@ const COPIES_AND_READ_AGAIN: readonly (readonly [FileSetRecord.Type, FileSetReco
 
 /** What the server holds of the batch: each Tyra by identifier as the shared Tyra, Dr. Brown by name. */
 const SERVER = serverHolding([
-  ...[placeholderTyra, first, second].map(
+  ...[impliedTyra, first, second].map(
     (copy) => [RecordKeyed.keyOf(copy), exactMatches(sharedTyra)] as const
   ),
   [RecordKeyed.keyOf(drBrown), fuzzyMatches([storedBrown, 'probable'])],
@@ -480,15 +480,15 @@ describe('keepChoices', () => {
   })
 
   it('should measure a merge after the choices before it in merge order are kept', () => {
-    // Arrange — the placeholder Tyra, ahead of the first in plan order and after
+    // Arrange — the implied Tyra, ahead of the first in plan order and after
     // it in merge order, takes the gender the first, not added, leaves a gap
     // for; measured before the first's Don't add is kept, the first's
     // suggestion would have filled it with the same value
-    const copies = [placeholderTyra, first]
+    const copies = [impliedTyra, first]
     const from = [
       [first, RecordChoice.DontAdd()] as const,
       [
-        placeholderTyra,
+        impliedTyra,
         RecordChoice.MergeIntoExistingRecord({
           existing: sharedTyra,
           fieldsTaken: HashSet.make('gender'),

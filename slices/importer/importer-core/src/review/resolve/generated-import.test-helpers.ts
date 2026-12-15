@@ -40,7 +40,7 @@ import { planOf } from '../../testing/resolve-plan.test-helpers.ts'
 /**
  * A generated import for the properties of resolving a plan again and
  * again through one resolution memo: copies that exercise every rule of a
- * resolution (placeholders, records merging into one server record, a
+ * resolution (implied records, records merging into one server record, a
  * record not added that others name, a reference by a provisional literal,
  * a `Binary` named by its source URL, a source file and a resource stamped
  * with it, a reference to a Patient in no file the server holds, an id
@@ -64,7 +64,7 @@ const namedTyraWire = (fields: object = {}): object =>
 
 const generatedTyra = copyOf(detached(namedTyraWire()), 'tyra', 'a.har')
 const generatedBrown = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', {
-  isPlaceholder: true,
+  isImplied: true,
 })
 const generatedSourceFile = copyOf(
   detached({
@@ -99,22 +99,22 @@ const practitionerKeyedLikeTyra = copyOf(
   'pr-tyra'
 )
 
-/** A placeholder Patient keyed by `ghost`, which a decoded Patient carries as its second identifier. */
+/** An implied Patient keyed by `ghost`, which a decoded Patient carries as its second identifier. */
 const ghost = copyOf(detached(tyraWire('ghost')), 'ghost#placeholder', 'c.har', {
-  isPlaceholder: true,
+  isImplied: true,
 })
 
 /**
  * Every copy a generated import can bring, in plan order: Tyra from two
  * files, another Patient, two prescriptions naming Tyra (one by her
- * provisional literal) and the placeholder Dr. Brown they name, a `Binary`
+ * provisional literal) and the implied Dr. Brown they name, a `Binary`
  * a source served and a DocumentReference naming it by that URL, a source
  * file, and an Observation stamped with it naming a Patient in no file.
  * Then a Practitioner keyed by Tyra's identifier, a DocumentReference
- * naming Tyra by her provisional literal typed as a Practitioner, a
- * placeholder Patient, a decoded Patient carrying the placeholder's
- * identifier as its second, and an Observation naming the placeholder by
- * its provisional literal. Tyra and the placeholder Patient can merge into
+ * naming Tyra by her provisional literal typed as a Practitioner, an
+ * implied Patient, a decoded Patient carrying the implied record's
+ * identifier as its second, and an Observation naming the implied record by
+ * its provisional literal. Tyra and the implied Patient can merge into
  * one server record, and so can Dr. Brown and the Practitioner.
  */
 const GENERATED_COPIES: readonly FileSetRecord.Type[] = [

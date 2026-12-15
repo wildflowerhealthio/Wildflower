@@ -205,7 +205,7 @@ describe('toFhirResources', () => {
         }
 
         // No provider is a record: every resultsInterpreter reference names
-        // one by the printed name, for Place to add as a placeholder.
+        // one by the printed name, for Place to add as an implied record.
         expect(ofType(resources, 'Practitioner')).toEqual([])
         for (const report of diagnosticReports) {
           for (const interpreter of report.resultsInterpreter) {

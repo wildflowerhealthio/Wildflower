@@ -12,21 +12,18 @@ import * as RecordDesignation from './record-designation.ts'
 
 describe('RecordDesignation.designationOf', () => {
   it('should give a copy its own designation, and a plan entry that of the copy that prevails', () => {
-    // Arrange — a placeholder, then the decoded copy, which prevails
-    const placeholder = copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', 'a.har', {
-      isPlaceholder: true,
+    // Arrange — an implied copy, then the decoded copy, which prevails
+    const implied = copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', 'a.har', {
+      isImplied: true,
       designation: 'Patient (a.har/rx-1#placeholder)',
     })
     const decoded = copyOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf', {
       designation: 'Patient/p',
     })
-    const entry = entryOf(
-      [decoded, placeholder],
-      Suggestion.make(Option.none(), Suggestion.NoMatch())
-    )
+    const entry = entryOf([decoded, implied], Suggestion.make(Option.none(), Suggestion.NoMatch()))
 
     // Act
-    const designations = [placeholder, decoded, entry.record, entry].map(
+    const designations = [implied, decoded, entry.record, entry].map(
       RecordDesignation.designationOf
     )
 

@@ -69,8 +69,8 @@ const suggestedEntryOf = (
  * into one server record. Each of them has its differences measured
  * against that record with what has accumulated into it applied
  * (`MergeSequencesByExistingRecord.applyTo`). So two suggestions never take
- * one field twice, and a decoded record never leaves a field to a
- * placeholder the write may drop. References compare by what they name
+ * one field twice, and a decoded record never leaves a field to an
+ * implied record the write may drop. References compare by what they name
  * (`EquivalentLiteralReferences`), not by their literal. The plan holds the memo
  * its suggestions filled, so its first possible merges read the differences
  * Suggest found.

@@ -29,7 +29,7 @@ const prescription = copyOf(
   detached(prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' })),
   'rx-1'
 )
-const drBrown = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', { isPlaceholder: true })
+const drBrown = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', { isImplied: true })
 
 const HCN = 'https://health-card.example/hcn'
 const hcn = { system: HCN, value: '3648223849' }
@@ -127,17 +127,17 @@ describe('groupFileSetRecords, the references between records', () => {
     expect(references).toEqual({ referenced: ['ehr.har/tyra'], external: 0 })
   })
 
-  it('should name the decoded record carrying a reference’s identifier over the placeholder the reference names', () => {
+  it('should name the decoded record carrying a reference’s identifier over the implied record the reference names', () => {
     // Arrange
-    const placeholderTyra = copyOf(
+    const impliedTyra = copyOf(
       detached({ resourceType: 'Patient', identifier: [hcn], name: [{ text: 'Tyra Ashford' }] }),
       'a1c-1#placeholder',
       'lab.pdf',
-      { isPlaceholder: true }
+      { isImplied: true }
     )
 
     // Act
-    const references = referencesOf([ehrTyra, labObservation, placeholderTyra])
+    const references = referencesOf([ehrTyra, labObservation, impliedTyra])
 
     // Assert
     expect(references).toEqual({ referenced: ['ehr.har/tyra'], external: 0 })
@@ -175,7 +175,7 @@ describe('groupFileSetRecords, the references between records', () => {
     expect(references).toEqual({ referenced: [], external: 0 })
   })
 
-  it('should not count a record as referenced by itself when the rule names it over a placeholder', () => {
+  it('should not count a record as referenced by itself when the rule names it over an implied record', () => {
     // Arrange
     const selfNamingEhrTyra = tyraCarrying(
       [{ system: SOURCE, value: 'tyra' }, hcn],
@@ -185,13 +185,13 @@ describe('groupFileSetRecords, the references between records', () => {
         link: [{ type: 'seealso', other: { type: 'Patient', identifier: hcn } }],
       }
     )
-    const placeholderTyra = copyOf(
+    const impliedTyra = copyOf(
       detached({ resourceType: 'Patient', identifier: [hcn], name: [{ text: 'Tyra Ashford' }] }),
       'a1c-1#placeholder',
       'lab.pdf',
-      { isPlaceholder: true }
+      { isImplied: true }
     )
-    const fileSetRecords = [selfNamingEhrTyra, labObservation, placeholderTyra]
+    const fileSetRecords = [selfNamingEhrTyra, labObservation, impliedTyra]
 
     // Act
     const references = groupFileSetRecords(fileSetRecords).recordReferences
@@ -445,8 +445,8 @@ const holdsUnambiguousReferenceTo = (
 
 /**
  * Copies an import may hold: Tyra naming herself, results, a prescription
- * and the placeholder Dr. Brown it names, and a lab Tyra keyed by the health
- * card number the EHR's Tyra carries too. No placeholder carries an
+ * and the implied Dr. Brown it names, and a lab Tyra keyed by the health
+ * card number the EHR's Tyra carries too. No implied record carries an
  * identifier a decoded record carries.
  */
 const REFERRING_COPIES: readonly FileSetRecord.Type[] = [

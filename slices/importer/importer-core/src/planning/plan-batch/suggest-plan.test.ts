@@ -45,7 +45,7 @@ import { suggestPlan } from './suggest-plan.ts'
 
 /**
  * Covers suggesting a plan: every record suggested by its rule, decoded
- * records before placeholders and each in plan order, a server record two
+ * records before implied records and each in plan order, a server record two
  * records merge into measured as the earlier one's merge leaves it, the plan's
  * entries in plan order.
  */
@@ -265,15 +265,15 @@ describe('suggestPlan', () => {
     ])
   })
 
-  it('should suggest a server record’s gap to a decoded record before a placeholder ahead of it in plan order, the entries in plan order', () => {
+  it('should suggest a server record’s gap to a decoded record before an implied record ahead of it in plan order, the entries in plan order', () => {
     // Arrange
     const namelessStored = stored({
       resourceType: 'Practitioner',
       id: 'pr-1',
       identifier: [...drBrownWire.identifier, { system: OTHER_SOURCE, value: 'brown' }],
     })
-    const placeholder = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', {
-      isPlaceholder: true,
+    const implied = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', {
+      isImplied: true,
     })
     const decoded = copyOf(
       detached({
@@ -285,12 +285,12 @@ describe('suggestPlan', () => {
       'b.pdf'
     )
     const match = serverHolding([
-      [RecordKeyed.keyOf(placeholder), exactMatches(namelessStored)],
+      [RecordKeyed.keyOf(implied), exactMatches(namelessStored)],
       [RecordKeyed.keyOf(decoded), exactMatches(namelessStored)],
     ])
 
     // Act
-    const plan = planOf([placeholder, decoded], match)
+    const plan = planOf([implied, decoded], match)
 
     // Assert
     expect(
