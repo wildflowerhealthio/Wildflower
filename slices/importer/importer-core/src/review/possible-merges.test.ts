@@ -391,6 +391,62 @@ describe('possibleMergesOf', () => {
     )
   })
 
+  it('should give every plan of a review, one change after another, the possible merges built whole, though each plan shares the memos of the plan before', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.record({ index: fc.nat({ max: 3 }), review: reviewArbitrary }), {
+          minLength: 1,
+          maxLength: 6,
+        }),
+        (changes) => {
+          // Arrange
+          const plans = Arr.scan(changes, fourRecords(), (plan, { index, review }) => {
+            const key = RecordKeyed.keyOf(Option.getOrThrow(Arr.get(plan.entries, index)))
+            const chosen =
+              review.choice === null
+                ? ImportPlan.reset(plan, [key])
+                : ImportPlan.choose(plan, [key], review.choice)
+            return ImportPlan.setEdit(
+              chosen,
+              key,
+              review.isEdited
+                ? Option.some(detached({ ...tyraWire('edited'), gender: 'other' }))
+                : Option.none()
+            )
+          })
+
+          // Act
+          const possibleMergesOfEach = plans.map((plan) => possibleMergesOf(plan))
+
+          // Assert
+          expect(
+            Arr.zipWith(plans, possibleMergesOfEach, (plan, possibleMerges) =>
+              plan.entries.map(({ record }) =>
+                HashMap.get(possibleMerges, RecordKeyed.keyOf(record))
+              )
+            )
+          ).toEqual(
+            plans.map((plan) =>
+              plan.entries.map((entry) =>
+                Option.map(
+                  Option.liftPredicate(
+                    PlanEntry.existingRecordsOf(entry),
+                    Arr.isNonEmptyReadonlyArray
+                  ),
+                  (existingRecords) =>
+                    existingRecords.map((existingRecord) =>
+                      possibleMergeBuiltWhole(plan, entry, existingRecord)
+                    )
+                )
+              )
+            )
+          )
+        }
+      ),
+      { numRuns: numRunsFor({ base: 60 }) }
+    )
+  })
+
   it('should give an entry the same possible merge, the same objects, after a choice that leaves what has accumulated into existing at its turn as it was', () => {
     // Arrange — `first` merges into another stored Tyra, so what has accumulated at `second`’s turn goes to another record
     const otherStored = stored({ ...tyraWire('other'), id: 'p-9' })
