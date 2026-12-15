@@ -5,12 +5,12 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   type BatchAsRead,
-  copiesOf,
+  fileSetRecordsOf,
   FileSet,
   type PlannedBatch,
   RequestedSettings,
 } from '../domain/index.ts'
-import { SAMPLE_COPIES, storedTyra, tyraA } from '../testing/import-plan.test-helpers.ts'
+import { SAMPLE_FILE_SET_RECORDS, storedTyra, tyraA } from '../testing/import-plan.test-helpers.ts'
 import { runAgainst } from '../testing/plan-import.test-helpers.ts'
 import {
   BATCH,
@@ -44,14 +44,14 @@ import type { ReadRegistry } from './read-files/claim-picks.ts'
 
 const { Event, SideEffect, State } = PlanningMachine
 
-/** The sample copies as one HAR file set's records, a batch but for when it was read. */
+/** The sample file-set records as one HAR file set's records, a batch but for when it was read. */
 const SAMPLE_BATCH: Omit<BatchAsRead, 'readAt'> = {
   fileSets: [
     FileSet.read({
       format: 'har',
       pickedFiles: [{ id: '0:a.har', fileName: 'a.har', bytes: new TextEncoder().encode('a.har') }],
       settings: null,
-      records: SAMPLE_COPIES,
+      records: SAMPLE_FILE_SET_RECORDS,
       notes: [],
     }),
   ],
@@ -365,14 +365,15 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
           : null,
       readAt: answer._tag === 'FilesWereReadAgain' ? answer.batch.readAt : null,
       patients: answer._tag === 'FilesWereReadAgain' ? patientsReadIn(answer.batch) : [],
-      copies: answer._tag === 'FilesWereReadAgain' ? copiesOf(answer.batch).length : 0,
+      fileSetRecords:
+        answer._tag === 'FilesWereReadAgain' ? fileSetRecordsOf(answer.batch).length : 0,
     }).toEqual({
       tag: 'FilesWereReadAgain',
       answers: true,
       readUnder: [LIFELABS_IN_VANCOUVER],
       readAt: READ_AT,
       patients: ['America/Vancouver'],
-      copies: copiesOf(batch).length,
+      fileSetRecords: fileSetRecordsOf(batch).length,
     })
   })
 
@@ -480,7 +481,7 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
     // Arrange
     const { result: expected } = await runAgainst(
       planImport(
-        SAMPLE_COPIES,
+        SAMPLE_FILE_SET_RECORDS,
         FindCandidates.findCandidatesOnServer,
         FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
       ),

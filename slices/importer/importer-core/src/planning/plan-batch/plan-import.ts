@@ -1,5 +1,5 @@
 /**
- * Building the import plan: an import's copies given candidates as the
+ * Building the import plan: an import's file-set records given candidates as the
  * caller names, and suggested from what the server holds.
  *
  * @packageDocumentation
@@ -20,7 +20,7 @@ import { groupFileSetRecords } from './group-file-set-records.ts'
 import { suggestPlan } from './suggest-plan.ts'
 
 /**
- * The import plan of `copies`. Their records are asked about
+ * The import plan of `fileSetRecords`. Their records are asked about
  * (`buildCandidateQueries`) and `findCandidates` answers; their external
  * references are asked about (`buildExternalReferenceTargetQueries`) and
  * `findExternalReferenceTargets` answers. The two are independent and run at
@@ -31,7 +31,7 @@ import { suggestPlan } from './suggest-plan.ts'
  * under its provisional id. The records are then suggested from what was found
  * ({@link suggestPlan}).
  *
- * @param copies - Every copy of every record of the import, in plan order
+ * @param fileSetRecords - Every file-set record of the import, in plan order
  * @param findCandidates - `FindCandidates.findCandidatesOnServer` to find the
  *   records' candidates on the FHIR server, or `FindCandidates.nothingFound`
  *   for an import with no server
@@ -43,11 +43,11 @@ import { suggestPlan } from './suggest-plan.ts'
  *   either gives more or fewer answers than it was asked queries
  */
 const planImport = <E, R>(
-  copies: readonly FileSetRecord.Type[],
+  fileSetRecords: readonly FileSetRecord.Type[],
   findCandidates: FindCandidates.Type<E, R>,
   findExternalReferenceTargets: FindExternalReferenceTargets.Type<E, R>
 ): Effect.Effect<ImportPlan.Type, E, R> => {
-  const { records, recordReferences } = groupFileSetRecords(copies)
+  const { records, recordReferences } = groupFileSetRecords(fileSetRecords)
   const candidateQueries = buildCandidateQueries(records)
   const externalReferenceTargetQueries = buildExternalReferenceTargetQueries(
     recordReferences.external

@@ -18,7 +18,7 @@ import {
   RecordReferences,
   IncomingResource,
 } from '../../domain/index.ts'
-import { importCopiesWithSuggestions } from '../../import-with-suggestions/index.ts'
+import { importFileSetRecordsWithSuggestions } from '../../import-with-suggestions/index.ts'
 import { possibleMergeIntoPicked } from '../../review/index.ts'
 import {
   decodedOf,
@@ -26,7 +26,7 @@ import {
   detached,
   observationWire,
   PICKED_FILE,
-  placedCopiesOf,
+  placedFileSetRecordsOf,
   prescriptionWire,
   runAgainst,
   SOURCE,
@@ -42,7 +42,7 @@ import * as FindExternalReferenceTargets from './find-on-server/find-external-re
 import { planImport } from './plan-import.ts'
 
 /**
- * Covers building an import's plan: its copies grouped into records, matched
+ * Covers building an import's plan: its file-set records grouped into records, matched
  * once against the server the caller names, and suggested.
  */
 
@@ -153,8 +153,8 @@ const ehrAndLabFile = (): FormatDecode.Decoded<'har'> =>
 describe('planImport', () => {
   it('should find a re-imported source file and record the same as existing under their derived ids', async () => {
     // Arrange — the server's Tyra lacks her identifier, so her merge adds it
-    const copies = await Effect.runPromise(
-      placedCopiesOf({ sourceFileFormat }, decodedOf([['tyra', detached(tyraWire)]]))
+    const fileSetRecords = await Effect.runPromise(
+      placedFileSetRecordsOf({ sourceFileFormat }, decodedOf([['tyra', detached(tyraWire)]]))
     )
     const storedSourceFile = await Effect.runPromise(
       Schema.encode(PickedFile.FromDocumentReference)(PICKED_FILE).pipe(
@@ -166,7 +166,7 @@ describe('planImport', () => {
     // Act
     const { result } = await runAgainst(
       planImport(
-        copies,
+        fileSetRecords,
         FindCandidates.findCandidatesOnServer,
         FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
       ),
@@ -188,8 +188,8 @@ describe('planImport', () => {
 
   it('should give an entry a server record sits under the provisional id of another id if saved as new, and every other entry its provisional id', async () => {
     // Arrange
-    const copies = await Effect.runPromise(
-      placedCopiesOf(
+    const fileSetRecords = await Effect.runPromise(
+      placedFileSetRecordsOf(
         { sourceFileFormat },
         decodedOf([
           ['tyra', detached(tyraWire)],
@@ -202,7 +202,7 @@ describe('planImport', () => {
     // Act
     const { result } = await runAgainst(
       planImport(
-        copies,
+        fileSetRecords,
         FindCandidates.findCandidatesOnServer,
         FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
       ),
@@ -222,14 +222,14 @@ describe('planImport', () => {
 
   it('should plan one Binary record, not two, when two file sets bring the same DocumentReference and the same Binary at one URL', async () => {
     // Arrange
-    const copies = await Effect.runPromise(
-      placedCopiesOf({ sourceFileFormat }, twoCapturesOfOneBinary())
+    const fileSetRecords = await Effect.runPromise(
+      placedFileSetRecordsOf({ sourceFileFormat }, twoCapturesOfOneBinary())
     )
 
     // Act
     const { result } = await runAgainst(
       planImport(
-        copies,
+        fileSetRecords,
         FindCandidates.findCandidatesOnServer,
         FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
       ),
@@ -240,27 +240,35 @@ describe('planImport', () => {
     expect(
       result.entries.map(({ record }) => ({
         resourceType: IncomingResource.resourceTypeOf(record),
-        copies: record.importerAssignedKeys,
+        fileSetRecords: record.importerAssignedKeys,
       }))
     ).toEqual([
-      { resourceType: 'DocumentReference', copies: ['1:first.test/source-file/first.test'] },
       {
         resourceType: 'DocumentReference',
-        copies: ['1:first.test/report', '2:second.test/report'],
+        fileSetRecords: ['1:first.test/source-file/first.test'],
       },
-      { resourceType: 'Binary', copies: ['1:first.test/binary', '2:second.test/binary'] },
-      { resourceType: 'DocumentReference', copies: ['2:second.test/source-file/second.test'] },
+      {
+        resourceType: 'DocumentReference',
+        fileSetRecords: ['1:first.test/report', '2:second.test/report'],
+      },
+      { resourceType: 'Binary', fileSetRecords: ['1:first.test/binary', '2:second.test/binary'] },
+      {
+        resourceType: 'DocumentReference',
+        fileSetRecords: ['2:second.test/source-file/second.test'],
+      },
     ])
   })
 
   it('should reference the EHR file’s Patient carrying a health card number, not the implied Patient the lab file’s reference to it names', async () => {
     // Arrange
-    const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, ehrAndLabFile()))
+    const fileSetRecords = await Effect.runPromise(
+      placedFileSetRecordsOf({ sourceFileFormat }, ehrAndLabFile())
+    )
 
     // Act
     const { result } = await runAgainst(
       planImport(
-        copies,
+        fileSetRecords,
         FindCandidates.findCandidatesOnServer,
         FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
       ),
@@ -289,10 +297,12 @@ describe('planImport', () => {
       ['tyra', detached(tyraWire)],
       ['rx-1', detached(prescriptionWire)],
     ])
-    const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, decoded))
+    const fileSetRecords = await Effect.runPromise(
+      placedFileSetRecordsOf({ sourceFileFormat }, decoded)
+    )
     const { resources: written } = await Effect.runPromise(
-      importCopiesWithSuggestions(
-        copies,
+      importFileSetRecordsWithSuggestions(
+        fileSetRecords,
         FindCandidates.nothingFound,
         FindExternalReferenceTargets.nothingFound
       )
@@ -301,7 +311,7 @@ describe('planImport', () => {
     // Act
     const { result } = await runAgainst(
       planImport(
-        copies,
+        fileSetRecords,
         FindCandidates.findCandidatesOnServer,
         FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
       ),
@@ -323,8 +333,8 @@ describe('planImport', () => {
 
   it('should suggest saving every record as new with no server, sending nothing', async () => {
     // Arrange
-    const copies = await Effect.runPromise(
-      placedCopiesOf(
+    const fileSetRecords = await Effect.runPromise(
+      placedFileSetRecordsOf(
         { sourceFileFormat },
         decodedOf([
           ['tyra', detached(tyraWire)],
@@ -335,7 +345,11 @@ describe('planImport', () => {
 
     // Act
     const { result, requests } = await runAgainst(
-      planImport(copies, FindCandidates.nothingFound, FindExternalReferenceTargets.nothingFound),
+      planImport(
+        fileSetRecords,
+        FindCandidates.nothingFound,
+        FindExternalReferenceTargets.nothingFound
+      ),
       []
     )
 
@@ -375,8 +389,8 @@ describe('planImport', () => {
     'should die when $miscounted',
     async ({ findCandidates, findExternalReferenceTargets, defect }) => {
       // Arrange
-      const copies = await Effect.runPromise(
-        placedCopiesOf(
+      const fileSetRecords = await Effect.runPromise(
+        placedFileSetRecordsOf(
           { sourceFileFormat },
           decodedOf([
             ['tyra', detached(tyraWire)],
@@ -387,7 +401,7 @@ describe('planImport', () => {
 
       // Act
       const exit = await Effect.runPromiseExit(
-        planImport(copies, findCandidates, findExternalReferenceTargets)
+        planImport(fileSetRecords, findCandidates, findExternalReferenceTargets)
       )
 
       // Assert

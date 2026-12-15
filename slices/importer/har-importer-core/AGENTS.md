@@ -33,7 +33,7 @@ shell's shared `persistTransactionBundle`.
 - **The source file is minted by Place.** `importer-core`'s Place step mints
   every pick's source file `DocumentReference` under this importer's
   `sourceFileFormat` — a deterministic id from the file's SHA-256 and name, no
-  instant of any kind, **no PUT** — leads the set's copies with it, and stamps
+  instant of any kind, **no PUT** — leads the set's file-set records with it, and stamps
   every extracted resource's `meta.source` with `DocumentReference/<id>`. A file
   re-picked off the server mints exactly the source file it came from, which the
   import plan finds stored under its own id. The shell plans the minted resource
@@ -87,7 +87,7 @@ shell's shared `persistTransactionBundle`.
   merged record under the first copy's local key and in its place, the later
   copies dropped. A keyless record never merges. A response's pick is matched
   to its source by kind name. A source without a merge keeps every copy, and
-  the import plan writes the later one (`IncomingRecord`'s last decoded copy
+  the import plan writes the later one (`IncomingRecord`'s last decoded file-set record
   is the record).
 - `src/decode-har.ts` — **`decodeHar`** (the byte-level parse step) and
   `toInput`. `HttpArchive.LogFromHarJson` (`http-archive`) decodes the

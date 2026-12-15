@@ -20,7 +20,7 @@ import { Data, DateTime, Effect } from 'effect'
 
 import {
   type BatchAsRead,
-  copiesOf,
+  fileSetRecordsOf,
   type FileSet,
   type ImportPlan,
   type PlannedBatch,
@@ -40,7 +40,7 @@ import { readFileSetAgain, readPickedFiles } from './read-files/read-picked-file
  *   `defaultSettings`.
  * - `ReadFilesAgain`: read again the file sets of `batch` whose settings in
  *   `settings` are not the ones they were read under.
- * - `PlanBatch`: match `batch`'s copies against the server and plan them.
+ * - `PlanBatch`: match `batch`'s file-set records against the server and plan them.
  */
 type SideEffect = Data.TaggedEnum<{
   ReadFiles: { readonly picks: readonly PickedFile.NamedBytes[] }
@@ -293,7 +293,7 @@ const handleReadFilesAgainSideEffect = <R>(
 }
 
 /**
- * The answer to `planBatch`: its batch's copies given their candidates
+ * The answer to `planBatch`: its batch's file-set records given their candidates
  * by `findCandidates`, their external references' targets by
  * `findExternalReferenceTargets`, and planned (`planImport`).
  *
@@ -311,7 +311,7 @@ const handlePlanBatchSideEffect = <E, R>(
   findExternalReferenceTargets: FindExternalReferenceTargets.Type<E, R>,
   planBatch: PlanBatch
 ): Effect.Effect<Event, never, R> =>
-  planImport(copiesOf(planBatch.batch), findCandidates, findExternalReferenceTargets).pipe(
+  planImport(fileSetRecordsOf(planBatch.batch), findCandidates, findExternalReferenceTargets).pipe(
     Effect.map((plan) => Event.BatchWasPlanned({ answers: planBatch, plan })),
     answeredOrLoggedAs(
       "The files' records could not be matched against the server",

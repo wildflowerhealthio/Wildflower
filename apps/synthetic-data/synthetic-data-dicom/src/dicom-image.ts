@@ -2,9 +2,9 @@ import { DataElement, Part10 } from '@wildflowerhealthio/dicom'
 import { dicomImporter, makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, withSubject } from '@wildflowerhealthio/fhir-r4/resources'
-import { copiesOf } from '@wildflowerhealthio/importer-core/domain'
+import { fileSetRecordsOf } from '@wildflowerhealthio/importer-core/domain'
 import {
-  importCopiesWithSuggestions,
+  importFileSetRecordsWithSuggestions,
   type UndecidedRecords,
 } from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import {
@@ -391,7 +391,7 @@ const reidentify = (
  * Read a re-identified file as an import of it does, through the DICOM
  * importer and the import plan with every suggestion taken onto a server that
  * holds nothing (`importer-core`'s `fileSetsOf`, then
- * `importCopiesWithSuggestions` with `FindCandidates.nothingFound` and
+ * `importFileSetRecordsWithSuggestions` with `FindCandidates.nothingFound` and
  * `FindExternalReferenceTargets.nothingFound`), and file what it makes on a
  * Patient another source's import made for the person.
  *
@@ -432,8 +432,8 @@ const importWithSubject = (
     if (unreadable !== undefined) {
       return yield* new UnreadableReidentifiedFile({ error: unreadable.error })
     }
-    const { resources } = yield* importCopiesWithSuggestions(
-      copiesOf({ fileSets }),
+    const { resources } = yield* importFileSetRecordsWithSuggestions(
+      fileSetRecordsOf({ fileSets }),
       FindCandidates.nothingFound,
       FindExternalReferenceTargets.nothingFound
     )

@@ -39,12 +39,11 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Resource**: the FHIR data a record holds.
 - **Decoded record**: one record as a format's decode gives it, not yet given
   an id (`DecodedRecord`).
-- **Copy**: one record as one file set brought it; the copies of one record,
-  across every file of the batch, have one entry in the import plan. "Copy"
-  is the role word: the value is a file-set record.
-- **File-set record**: one copy as Place leaves it, its resource detached
-  beside its file set, its importer-assigned key and its provisional id
-  (`FileSetRecord`).
+- **File-set record**: one file set's record of an entity, as Place leaves
+  it: its resource detached beside its file set, its importer-assigned key
+  and its provisional id (`FileSetRecord`). File-set records with equal keys
+  are taken to be about one entity, and become one incoming record
+  (`RecordKey`).
 - **Incoming record**: what the import says of one record, settled by Group
   from the file-set records under one key (`IncomingRecord`).
 - **Implied record**: a record no file contains, which a reference in a file's
@@ -53,7 +52,7 @@ Part of the offline FHIR HAR importer epic (#489).
   and names its implied ones.
 - **Provisional id**: the id Place gives a resource before it is written,
   derived from its key or its content, or minted (`ProvisionalId`).
-- **Importer-assigned key**: the key the importer gives each copy in a batch,
+- **Importer-assigned key**: the key the importer gives each file-set record in a batch,
   its file set's prefix before the decoder's local key
   (`importerAssignedKey`, `RecordKey.ByImporterAssignedKey`).
 - **Plan entry**: the import plan's entry for one incoming record
@@ -81,8 +80,8 @@ Part of the offline FHIR HAR importer epic (#489).
 
 A batch holds picks, each file once: a pick whose bytes are an earlier
 pick's is a duplicate, read by no format. Each format claims its picks
-(`claimPicks`) into file sets; each file set is read, under its own settings, as copies of records
-(`fileSetsOf`), and the batch's copies are planned together as one import
+(`claimPicks`) into file sets; each file set is read, under its own settings, as file-set records
+(`fileSetsOf`), and the batch's file-set records are planned together as one import
 plan.
 
 ## Package roles
@@ -146,7 +145,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   claiming `detect`, runs each format's `decode` under its
   `defaultSettings`, and reads each file set with `fileSetsOf`, through the
   parts of Place (minting each set's source files, placing its records,
-  linking and stamping `meta.source`, and giving each record its copy, its
+  linking and stamping `meta.source`, and finishing each record as a file-set record, its
   importer-assigned key the set's key prefix before its local key
   (`FormatDecode.importerAssignedKey`), so one set's keys cannot collide with
   another's) with no reference between a set's records resolved.
@@ -246,9 +245,9 @@ sits above `http-extraction` and below every binding.
   again from its own picked files (`readFileSetAgain`), plans the batch
   again and keeps the reviewer's choices on the new plan (`keepChoices`) —
   still the read half.
-- **Identity is decided by the import plan, never by a format.** The copies
-  of one record that several files bring are one record, with one entry in
-  the plan. Its candidates are found once on the server (`FindCandidates.findCandidatesOnServer`),
+- **Identity is decided by the import plan, never by a format.** The file-set records
+  several files bring of one entity become one incoming record, with one entry in
+  the plan (`RecordKey` says when). Its candidates are found once on the server (`FindCandidates.findCandidatesOnServer`),
   and its entry holds one choice (save as new, merge into an existing
   record, or don't add) that every reference to it lands on when the plan
   is resolved. No format links
@@ -277,7 +276,7 @@ sits above `http-extraction` and below every binding.
   it claimed under that format's default settings, and places what it decoded:
   `importer-core`'s Place step mints each picked file's source file
   `DocumentReference` under the format's constants, lets the format link it to
-  the records and the records to it, makes it a copy of its file set, and stamps
+  the records and the records to it, makes it a file-set record of its file set, and stamps
   every extracted resource's `meta.source` with it; nothing else mints or stamps
   anything. Which files decode _together_ is its own business too: HAR and
   LifeLabs decode a file at a time, DICOM a whole study — the shell hands every

@@ -27,7 +27,7 @@ import { groupFileSetRecords, type RecordsWithCandidates } from '../planning/ind
 
 /**
  * Builders for the import plan's tests, models and operations alike:
- * detached and server resources, the copies a file set brings, candidates,
+ * detached and server resources, the file-set records a file set brings, candidates,
  * a server's matches, and the sample import with its plan as suggested, built
  * from models alone.
  */
@@ -51,12 +51,12 @@ const pickedFile = (fileName: string): PickedFile.Type => ({
   bytes: new Uint8Array(),
 })
 
-/** The id of the HAR file set of the one file `fileName`, which {@link copyOf}'s copies name. */
+/** The id of the HAR file set of the one file `fileName`, which {@link fileSetRecordOf}'s file-set records name. */
 const fileSetIdOf = (fileName: string): FileSetId.Type<'har'> =>
   FileSetId.make('har', [pickedFile(fileName)])
 
-/** The copy of `resource` the file `fileName` brings under `importerAssignedKey`. */
-const copyOf = (
+/** The file-set record of `resource` the file `fileName` brings under `importerAssignedKey`. */
+const fileSetRecordOf = (
   resource: DetachedResource.Type,
   importerAssignedKey: string,
   fileName = 'a.har',
@@ -75,7 +75,7 @@ const copyOf = (
 
 /**
  * The key of a record with no key identifier or source URL that the importer
- * assigned `importerAssignedKey`, for a record a test needs no copy of.
+ * assigned `importerAssignedKey`, for a record a test needs no file-set record of.
  */
 const keyByImporterAssignedKey = (importerAssignedKey: string): RecordKey.Type =>
   RecordKey.make({
@@ -178,27 +178,32 @@ const serverHolding =
   }
 
 /** Tyra's Patient from `a.har`, as the sample import's first file holds her. */
-const tyraA: FileSetRecord.Type = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
+const tyraA: FileSetRecord.Type = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
 /** Tyra's record of `a.har` alone. */
 const tyraRecord: IncomingRecord.Type = Option.getOrThrow(
   Arr.head(groupFileSetRecords([tyraA]).records)
 )
 /** Tyra's Patient from `b.pdf`, which states her gender. */
-const tyraB: FileSetRecord.Type = copyOf(
+const tyraB: FileSetRecord.Type = fileSetRecordOf(
   detached(tyraWire('tyra', { gender: 'female' })),
   'tyra',
   'b.pdf'
 )
 /** Tyra's prescription from `a.har`, its requester Dr. Brown by his printed name. */
-const prescription: FileSetRecord.Type = copyOf(
+const prescription: FileSetRecord.Type = fileSetRecordOf(
   detached(prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' })),
   'rx-1',
   'a.har'
 )
 /** The implied Dr. Brown the prescription names. */
-const drBrown: FileSetRecord.Type = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', {
-  isImplied: true,
-})
+const drBrown: FileSetRecord.Type = fileSetRecordOf(
+  detached(drBrownWire),
+  'rx-1#placeholder',
+  'a.har',
+  {
+    isImplied: true,
+  }
+)
 
 /** Tyra as the server holds her. */
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
@@ -209,8 +214,8 @@ const storedBrown = stored({
   name: [{ family: 'Brown', given: ['Jonathan'] }],
 })
 
-/** The sample import's copies, in plan order: Tyra from two files, a prescription, and the implied Dr. Brown it names. */
-const SAMPLE_COPIES: readonly FileSetRecord.Type[] = [tyraA, prescription, drBrown, tyraB]
+/** The sample import's file-set records, in plan order: Tyra from two files, a prescription, and the implied Dr. Brown it names. */
+const SAMPLE_FILE_SET_RECORDS: readonly FileSetRecord.Type[] = [tyraA, prescription, drBrown, tyraB]
 
 /** Find candidates on what the server holds of the sample import: Tyra by identifier, Dr. Brown by name. */
 const sampleServer = (): CandidatesBy =>
@@ -219,13 +224,13 @@ const sampleServer = (): CandidatesBy =>
     [RecordKeyed.keyOf(drBrown), fuzzyMatches([storedBrown, 'probable'])],
   ])
 
-/** The entry of `copies`, one record's copies, suggested `suggestion`. */
+/** The entry of the one record `fileSetRecords` make, suggested `suggestion`. */
 const entryOf = (
-  copies: readonly FileSetRecord.Type[],
+  fileSetRecords: readonly FileSetRecord.Type[],
   suggestion: Suggestion.Type
 ): PlanEntry.Type => {
-  const [recordWithCandidates] = sampleServer()(groupFileSetRecords(copies).records)
-  if (recordWithCandidates === undefined) throw new Error('An entry needs a copy')
+  const [recordWithCandidates] = sampleServer()(groupFileSetRecords(fileSetRecords).records)
+  if (recordWithCandidates === undefined) throw new Error('An entry needs a file-set record')
   return PlanEntry.make(recordWithCandidates, suggestion)
 }
 
@@ -267,7 +272,7 @@ const samplePlan = (): ImportPlan.Type => {
       )
     ),
   ]
-  const recordReferences = groupFileSetRecords(SAMPLE_COPIES).recordReferences
+  const recordReferences = groupFileSetRecords(SAMPLE_FILE_SET_RECORDS).recordReferences
   return ImportPlan.make({
     entries,
     differencesMemo: DifferencesMemo.make(entries),
@@ -374,7 +379,7 @@ const afterSteps = (plan: ImportPlan.Type, steps: readonly ReviewerStep[]): Impo
 
 export {
   afterSteps,
-  copyOf,
+  fileSetRecordOf,
   fileSetIdOf,
   countingMinter,
   detached,
@@ -390,7 +395,7 @@ export {
   prescription,
   prescriptionWire,
   reviewerStepArbitrary,
-  SAMPLE_COPIES,
+  SAMPLE_FILE_SET_RECORDS,
   samplePlan,
   sampleServer,
   serverHolding,

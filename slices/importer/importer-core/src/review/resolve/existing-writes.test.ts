@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { type ImportPlan, RecordChoice, type RecordKey, RecordKeyed } from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
 import {
-  copyOf,
+  fileSetRecordOf,
   detached,
   OTHER_SOURCE,
   SOURCE,
@@ -111,7 +111,7 @@ describe('ExistingWrites.writeOfOneExisting, an unlinked reference of the existi
     ],
   })
   /** Dr. Brown, keyed by the identifier the server record names him by. */
-  const drBrown = copyOf(
+  const drBrown = fileSetRecordOf(
     detached({
       resourceType: 'Practitioner',
       identifier: [{ system: SOURCE, value: 'dr-brown' }],

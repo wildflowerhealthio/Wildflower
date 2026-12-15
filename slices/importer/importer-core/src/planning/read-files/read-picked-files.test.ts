@@ -14,7 +14,7 @@ import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-import
 import { Array as Arr, DateTime, Effect, Either, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { copiesOf, FileSet } from '../../domain/index.ts'
+import { fileSetRecordsOf, FileSet } from '../../domain/index.ts'
 import { formatRegistry, type FormatKind, type FormatSettings } from '../../formats/index.ts'
 import type { ReadRegistry } from './claim-picks.ts'
 import { readFileSetAgain, readPickedFiles } from './read-picked-files.ts'
@@ -22,7 +22,7 @@ import { readFileSetAgain, readPickedFiles } from './read-picked-files.ts'
 /**
  * Covers a batch read into file sets over a fake registry: each file set,
  * format by format in registry order, read or unreadable, the picks in no
- * file set, the picks no format claimed, every copy in plan order, and one
+ * file set, the picks no format claimed, every file-set record in plan order, and one
  * file set read again under other settings.
  */
 
@@ -224,7 +224,7 @@ describe('readPickedFiles', () => {
     ])
   })
 
-  it('should give every file set’s records, in plan order, as the plan’s copies', async () => {
+  it('should give every file set’s records, in plan order, as the plan’s file-set records', async () => {
     // Arrange
     const picks = ['r.pdf', 'a.har', 'b.har'].map(pick)
 
@@ -232,7 +232,7 @@ describe('readPickedFiles', () => {
     const read = await Effect.runPromise(readPickedFiles(registry, picks))
 
     // Assert
-    expect(copiesOf(read).map(({ importerAssignedKey }) => importerAssignedKey)).toEqual([
+    expect(fileSetRecordsOf(read).map(({ importerAssignedKey }) => importerAssignedKey)).toEqual([
       '1:a.har/source-file/a.har',
       '1:a.har/patient',
       '2:b.har/source-file/b.har',
@@ -249,9 +249,9 @@ describe('readPickedFiles', () => {
     // Assert
     expect({
       fileSets: read.fileSets,
-      copies: copiesOf(read),
+      fileSetRecords: fileSetRecordsOf(read),
       unrecognized: read.unrecognizedFiles.map(({ fileName }) => fileName),
-    }).toEqual({ fileSets: [], copies: [], unrecognized: ['notes.txt'] })
+    }).toEqual({ fileSets: [], fileSetRecords: [], unrecognized: ['notes.txt'] })
   })
 })
 

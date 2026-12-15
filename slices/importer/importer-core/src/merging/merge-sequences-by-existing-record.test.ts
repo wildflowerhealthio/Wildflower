@@ -11,7 +11,7 @@ import {
   RecordReviewed,
 } from '../domain/index.ts'
 import {
-  copyOf,
+  fileSetRecordOf,
   detached,
   entryOf,
   stored,
@@ -27,11 +27,11 @@ import * as MergeSequencesByExistingRecord from './merge-sequences-by-existing-r
  * existing record with them applied, and reading them by existing record.
  */
 
-/** The entry of `copy`'s record, `copy` alone, with `choice` suggested for it. */
+/** The entry of the record `fileSetRecord` alone makes, with `choice` suggested for it. */
 const entrySuggesting = (
-  copy: FileSetRecord.Type,
+  fileSetRecord: FileSetRecord.Type,
   choice: Option.Option<RecordChoice.Type>
-): PlanEntry.Type => entryOf([copy], Suggestion.make(choice, Suggestion.NoMatch()))
+): PlanEntry.Type => entryOf([fileSetRecord], Suggestion.make(choice, Suggestion.NoMatch()))
 
 /** `mergeSequencesByExistingRecord` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
 const withContributionOfReviewed = (
@@ -51,12 +51,13 @@ const withContributionOfReviewed = (
 const contributionsOf = (entries: readonly PlanEntry.Type[]): MergeSequencesByExistingRecord.Type =>
   Arr.reduce(entries, MergeSequencesByExistingRecord.empty, withContributionOfReviewed)
 
-/** A copy of Tyra keyed by `value`, stating `gender`. */
+/** A file-set record of Tyra keyed by `value`, stating `gender`. */
 const tyraStating = (
   value: string,
   gender: string,
   overrides: Partial<FileSetRecord.Type> = {}
-): FileSetRecord.Type => copyOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)
+): FileSetRecord.Type =>
+  fileSetRecordOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)
 
 const takingGender = Option.some(
   RecordChoice.MergeIntoExistingRecord({

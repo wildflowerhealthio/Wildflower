@@ -25,7 +25,7 @@ import * as RecordReviewed from './record-reviewed.ts'
  * server records found for its target.
  *
  * @remarks
- * Plan order is the order the records' first copies came in. The record
+ * Plan order is the order the records' first file-set records came in. The record
  * references depend on the records alone. The differences memo depends on
  * what Find candidates gave. Neither depends on a choice.
  *

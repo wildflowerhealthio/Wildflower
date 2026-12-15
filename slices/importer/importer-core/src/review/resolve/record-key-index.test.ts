@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { FileSetRecord, type RecordKey, RecordKeyed } from '../../domain/index.ts'
 import {
-  copyOf,
+  fileSetRecordOf,
   detached,
   drBrown,
   NAMES,
@@ -26,7 +26,7 @@ import * as RecordKeyIndex from './record-key-index.ts'
 const keyOf = RecordKeyed.keyOf
 
 /** A Practitioner keyed by the identifier Tyra's Patient is keyed by. */
-const practitionerKeyedLikeTyra = copyOf(
+const practitionerKeyedLikeTyra = fileSetRecordOf(
   detached({
     resourceType: 'Practitioner',
     identifier: [{ system: SOURCE, value: 'tyra' }],
@@ -36,7 +36,7 @@ const practitionerKeyedLikeTyra = copyOf(
 )
 
 /** A Binary a source served at {@link BINARY_URL}. */
-const binary = copyOf(
+const binary = fileSetRecordOf(
   detached({ resourceType: 'Binary', contentType: 'text/plain' }),
   'b-1',
   'a.har',
@@ -46,7 +46,7 @@ const binary = copyOf(
 )
 
 /** A source file Place filed under a derived id, with no identifier. */
-const sourceFile = copyOf(
+const sourceFile = fileSetRecordOf(
   detached({
     resourceType: 'DocumentReference',
     status: 'current',
@@ -185,11 +185,11 @@ describe('RecordKeyIndex.reachableFrom', () => {
 
 /** Two Patients keyed apart that both carry one more identifier, which the plan names neither by. */
 const twinsSharing = [
-  copyOf(
+  fileSetRecordOf(
     detached(tyraWire('ann', { identifier: [{ system: SOURCE, value: 'ann' }, SHARED] })),
     'ann'
   ),
-  copyOf(
+  fileSetRecordOf(
     detached(tyraWire('bea', { identifier: [{ system: SOURCE, value: 'bea' }, SHARED] })),
     'bea'
   ),
@@ -286,7 +286,7 @@ describe('RecordKeyIndex.namedRecordKeysIn', () => {
 
   it('should name the first record written under a provisional literal two records share, one file picked twice', () => {
     // Arrange
-    const pickedAgain = copyOf(sourceFile.resource, 'source-file', 'b.har', {
+    const pickedAgain = fileSetRecordOf(sourceFile.resource, 'source-file', 'b.har', {
       provisionalId: sourceFile.provisionalId,
     })
     const sharingIndex = RecordKeyIndex.fromPlan(planOf([sourceFile, pickedAgain]))

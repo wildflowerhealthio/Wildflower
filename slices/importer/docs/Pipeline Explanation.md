@@ -79,15 +79,15 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 
 - An **entity** is the real thing: a person, a prescription, a result. A **record** is one system's account of an entity: a file set's, the import's, the server's. A **resource** is the FHIR data a record holds. The plan is about the import's records.
 - A **decoded record** is one record as a format's decode gives it (`DecodedRecord`): its resource, detached, its local key and its source URL. Place gives it a provisional id (`RecordWithProvisionalId`), then finishes it as a file-set record.
-- A **copy** is one record as one file set brought it. Its value is a **file-set record** (`FileSetRecord`): its resource, its file set, its importer-assigned key, its provisional id, its title, and whether it is implied.
+- A **file-set record** is one file set's record of an entity, as Place finishes it (`FileSetRecord`): its resource, its file set, its importer-assigned key, its provisional id, its title, and whether it is implied.
 - A **provisional id** is the id Place gives a resource before it is written (`importer-fundamentals`' `ProvisionalId`). A `Derived` one comes from the record's key identifier, or from a source file's bytes and name, and is the same on every import. A `Minted` one is random, and new on every read.
 - A record's **key identifier** is its first identifier, when that one has both a system and a value.
-- An **importer-assigned key** is the key the importer gives each copy in a batch (`importerAssignedKey`): its file set's prefix before the decoder's own key for the record. It is unique within the batch and means nothing outside it.
+- An **importer-assigned key** is the key the importer gives each file-set record in a batch (`importerAssignedKey`): its file set's prefix before the decoder's own key for the record. It is unique within the batch and means nothing outside it.
 - An **implied record** is one no file contains: a reference in a file's resources names it, and Place adds it to the file set from what the reference says of it. A file set **holds** its decoded records and **names** its implied ones.
-- A **record key** is what makes two copies one record (`RecordKey`). Copies with the same type and key identifier are one record. Copies with no key identifier, served at the same source URL, are one record. Any other copy is a record of its own, keyed by its importer-assigned key.
+- A **record key** is what file-set records are grouped by (`RecordKey`). File-set records with equal keys are taken to be about one entity, and become one incoming record. Two with the same type and key identifier have equal keys, and so do two with no key identifier, served at the same source URL. Any other file-set record is a record of its own, keyed by its importer-assigned key.
 - An **incoming record** is what the import says of one record, however many file sets brought it (`IncomingRecord`).
 - The **record references** say which records of the import name which (`RecordReferences`): each record's referrers, each identifier that names one record of the import, and the external references. An **external reference** is a reference by an identifier no record of the import carries. Find external reference targets asks the server about it.
-- **Plan order** is the order of the file-set records: format by format in registry order, file set by file set, each set's source files before its records. Records are in the order of their first copies. **Merge order** is the decoded records, then the implied records, each group in plan order (`IncomingRecord.mergeOrder`).
+- **Plan order** is the order of the file-set records: format by format in registry order, file set by file set, each set's source files before its records. Records are in the order of their first file-set records. **Merge order** is the decoded records, then the implied records, each group in plan order (`IncomingRecord.mergeOrder`).
 - A search's **result** is what it found for a record: **exact matches**, server records carrying one of its identifiers (one is certain, each of several probable); **fuzzy matches**, server records its name and birth date resemble, graded certain, probable or possible; or nothing. Never both kinds: a record is searched by name only when nothing was found by identifier (`ResourceMatch.SearchResult`).
 - A **record with candidates** is an incoming record beside what the server holds of it (`RecordWithCandidates`): its search result, the server record under its derived provisional id, and its `idIfSavedAsNew`.
 - A **server copy** is a server record that is the incoming record: an exact match, or sitting under its derived provisional id (`candidateServerResources`). A fuzzy match only resembles it; a suggestion counts those graded certain or probable (`probableFuzzyMatchesOf`).
@@ -189,14 +189,14 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 - **Takes**: one format's decode, and the settings it ran under.
 - **Gives**: the format's file sets, in the order of their first picks, each read or unreadable and holding those settings (`FileSet`). The formats' file sets, with the unreadable and unrecognized files, are the batch as read.
 - **Folder**: `planning/read-files/`, `fileSetsOf`. The placing of one file set's records is `importer-fundamentals`' (`DecodedFileSet.recordsWithProvisionalIdsOf`): each a `RecordWithProvisionalId`, in sections. The rest is `importer-core`'s.
-- **Rule**: Place finishes each file set without looking outside it. It makes the set's source files, gives every resource a provisional id, adds the implied records, runs the format's links over the resources under their provisional ids, and stamps every record's `meta.source`. It gives each record its copy (`FileSetRecord.fromRecordWithProvisionalId`): its importer-assigned key, the set's key prefix before the record's local key, and its title, read off its provisional id. It resolves no reference between the set's records: where a reference lands is the reviewer's choice of the record it names. A set Place cannot finish is unreadable, and so is a set the decode rejected; the other sets keep their records.
+- **Rule**: Place finishes each file set without looking outside it. It makes the set's source files, gives every resource a provisional id, adds the implied records, runs the format's links over the resources under their provisional ids, and stamps every record's `meta.source`. It finishes each record as a file-set record (`FileSetRecord.fromRecordWithProvisionalId`): its importer-assigned key, the set's key prefix before the record's local key, and its title, read off its provisional id. It resolves no reference between the set's records: where a reference lands is the reviewer's choice of the record it names. A set Place cannot finish is unreadable, and so is a set the decode rejected; the other sets keep their records.
 
 ### Group
 
-- **Takes**: the batch's file-set records, in plan order (`copiesOf`).
+- **Takes**: the batch's file-set records, in plan order (`fileSetRecordsOf`).
 - **Gives**: the incoming records, and the record references between them.
 - **Folder**: `planning/plan-batch/`, `groupFileSetRecords`, with `locateReferences`.
-- **Rule**: file-set records under one record key are one record. Group is the only place a record is made, and nothing after it sees which copies a record was made of. What a record says is what its last decoded copy says, with the identifiers of its other decoded copies added. When every copy is implied, it is the last one.
+- **Rule**: file-set records with equal keys become one incoming record (see **record key**). Group is the only place a record is made, and nothing after it sees which file-set records a record was made of. What a record says is what its last decoded file-set record says, with the identifiers of its other decoded file-set records added. When every file-set record is implied, it is the last one.
 
 ### Find on server
 
@@ -450,7 +450,7 @@ The [importer-react AGENTS.md](../importer-react/AGENTS.md#module-layout) lists 
 
 ## With no reviewer
 
-`importWithSuggestions` runs every step but Write, with no machine and no waits. It reads a batch, plans it, takes every suggestion, and resolves the plan at the clock's instant. It gives back the batch copies, the plan's resolution and the resources of one transaction, and sends nothing. `importCopiesWithSuggestions` does the same for copies placed already. Both fail, naming the records, when a record has no choice (`UndecidedRecords`).
+`importWithSuggestions` runs every step but Write, with no machine and no waits. It reads a batch, plans it, takes every suggestion, and resolves the plan at the clock's instant. It gives back the batch as read, the plan's resolution and the resources of one transaction, and sends nothing. `importFileSetRecordsWithSuggestions` does the same for file-set records placed already. Both fail, naming the records, when a record has no choice (`UndecidedRecords`).
 
 ## Where the code lives
 

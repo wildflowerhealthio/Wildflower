@@ -18,7 +18,7 @@ import * as RecordKeyed from './record-keyed.ts'
 
 /**
  * One record of an import, as Group settles it from the file-set records
- * that are that record ({@link fromFileSetRecords}).
+ * under its key ({@link fromFileSetRecords}).
  *
  * @remarks
  * What the record is comes from the one of them that prevails
@@ -37,7 +37,7 @@ import * as RecordKeyed from './record-keyed.ts'
  */
 class IncomingRecord
   extends Data.Class<{
-    /** What makes two file-set records this one record. */
+    /** The key its file-set records share (`RecordKey.Type`). */
     readonly key: RecordKey.Type
     /**
      * What the import says of the record: the resource of the file-set record
@@ -93,7 +93,7 @@ class IncomingRecord
 type Type = IncomingRecord
 
 /**
- * The file-set record that prevails among those that are one record: the
+ * The file-set record that prevails among those of one incoming record: the
  * last decoded one, in plan order, else, when every one is implied,
  * the last one. A decoded one is one whose file set holds the record
  * (`FileSetMember.Appearance`; `isImplied` false).
@@ -131,7 +131,7 @@ const withIdentifiersAdded = ({
 }: {
   /** The resource that gains the identifiers, keeping its own first. */
   readonly to: DetachedResource.Type
-  /** The file-set records that are the same record; an implied record among them gives none. */
+  /** The file-set records of the same incoming record; an implied one among them gives none. */
   readonly from: Arr.NonEmptyReadonlyArray<FileSetRecord.Type>
 }): DetachedResource.Type =>
   DetachedResource.hasIdentifier(to)

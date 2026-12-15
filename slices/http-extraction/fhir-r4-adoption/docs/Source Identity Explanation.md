@@ -312,8 +312,8 @@ feed names only the account, so its fills have no `subject`. A
 `MedicationDispense` with no `subject` takes the `subject` of its
 `authorizingPrescription`, as the prescription spells it, when its
 prescriptions agree: every prescription it names that resolves to a
-`MedicationRequest` of the set has a copy whose `subject` names a Patient of
-the set (a copy that names none is skipped), and every copy that names one
+`MedicationRequest` of the set has a record whose `subject` names a Patient of
+the set (a record that names none is skipped), and every record that names one
 names the same Patient. Otherwise it is left with no `subject`. A dispense
 that has a `subject` keeps it, whatever it names and whether or not it
 resolves: it is the source's own statement of who received the fill.
@@ -366,7 +366,7 @@ implied record
 It is keyed by the identifier of the reference that calls for it, so its provisional id
 is `Derived` (`ProvisionalId.derived`) and every reference to it resolves to
 it as a literal, as if the source had sent it. The import plan holds it as a
-record of its own; a decoded copy of the same record, from any file of the
+record of its own; a decoded file-set record under the same key, from any file of the
 batch, is the record over it (`IncomingRecord`).
 
 ### The reference walk
@@ -478,15 +478,15 @@ and before anything is written, which record each one is. It lives in
 against the server by its `planImport`; this section is the
 model.
 
-### Records and their copies
+### File-set records and the records they make
 
-Every file set of a batch is read as **copies** of records: its source files,
+Every file set of a batch is read as **file-set records**: its source files,
 then its records, placed but with no reference between them resolved
-(`importer-core`'s `fileSetsOf`). Each copy is keyed (`RecordKey`): by its
-key identifier, its `identifier[0]` under its type, so every file's copy of
-one record is one record of the plan; else, for a keyless record a source
-served at a URL, by that URL; else by a key the importer gives that copy
-alone. The copy that is the record is its last decoded copy, an implied copy
+(`importer-core`'s `fileSetsOf`). Each file-set record is keyed (`RecordKey`): by its
+key identifier, its `identifier[0]` under its type, so the file-set records every file
+brings of one entity are one record of the plan; else, for a keyless record a source
+served at a URL, by that URL; else by a key the importer gives that file-set record
+alone. What the record says is what its last decoded file-set record says, an implied one's
 only when no file decoded it.
 
 How a source names a person or a provider is the reference's own business. A

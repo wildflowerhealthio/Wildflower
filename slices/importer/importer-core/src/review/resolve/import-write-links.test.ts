@@ -15,7 +15,7 @@ import { FindCandidates, FindExternalReferenceTargets, planImport } from '../../
 import {
   detached,
   observationWire,
-  placedCopiesOf,
+  placedFileSetRecordsOf,
   prescriptionWire,
   runAgainst,
   SOURCE,
@@ -78,11 +78,13 @@ const importOnto = async (
   readonly resolution: PlanResolution.Type
   readonly written: readonly FhirResourceWithId[]
 }> => {
-  const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, decoded))
+  const fileSetRecords = await Effect.runPromise(
+    placedFileSetRecordsOf({ sourceFileFormat }, decoded)
+  )
   const { result: resolution } = await runAgainst(
     Effect.flatMap(
       planImport(
-        copies,
+        fileSetRecords,
         FindCandidates.findCandidatesOnServer,
         FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
       ),

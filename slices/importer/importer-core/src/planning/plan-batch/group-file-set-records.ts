@@ -28,8 +28,8 @@ interface Grouped {
  * @returns Each record where its first file-set record is
  *
  * @remarks
- * File-set records under one record key are one record
- * (`RecordKeyed.keyOf`). This is the only place a record is made,
+ * File-set records with equal keys become one incoming record
+ * (`RecordKey.Type` says why). This is the only place a record is made,
  * and the only one that sees which file-set records a record was made of.
  */
 const groupFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): Grouped => {

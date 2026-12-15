@@ -1,7 +1,7 @@
 /**
  * A reference table: where a reference to each record of an import lands,
  * read through the plan's record key index by everything the import's
- * copies name a record by (a logical reference, a provisional literal, a
+ * file-set records name a record by (a logical reference, a provisional literal, a
  * source URL), and the pass that resolves a resource by it.
  *
  * @packageDocumentation

@@ -22,7 +22,7 @@ import { Contribution, MergeSequencesByExistingRecord } from '../merging/index.t
 import {
   exactMatches,
   fuzzyMatches,
-  copyOf,
+  fileSetRecordOf,
   detached,
   serverHolding,
   OTHER_SOURCE,
@@ -50,13 +50,13 @@ import {
  * the lookups over the possible merges.
  */
 
-/** The possible merge of `copy`'s record in `plan` into `picked`, a record the reviewer picks. */
-const possibleMergeOfCopy = (
+/** The possible merge of `fileSetRecord`'s record in `plan` into `picked`, a record the reviewer picks. */
+const possibleMergeOfFileSetRecord = (
   plan: ImportPlan.Type,
-  copy: FileSetRecord.Type,
+  fileSetRecord: FileSetRecord.Type,
   picked: FhirResourceWithId
 ): PossibleMerge =>
-  Option.getOrThrow(possibleMergeIntoPicked(plan, RecordKeyed.keyOf(copy), picked))
+  Option.getOrThrow(possibleMergeIntoPicked(plan, RecordKeyed.keyOf(fileSetRecord), picked))
 
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
@@ -71,10 +71,10 @@ const sharedStored = stored({
 })
 
 /** Tyra from `a.har`, stating her gender as female. */
-const first = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'a.har')
+const first = fileSetRecordOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'a.har')
 
 /** Tyra from `b.pdf`, keyed in the other source and stating her gender as male. */
-const second = copyOf(
+const second = fileSetRecordOf(
   detached(tyraWire('tyra-at-other', { gender: 'male' }, OTHER_SOURCE)),
   'tyra',
   'b.pdf'
@@ -93,7 +93,7 @@ const twoRecordsIntoOne = (): ImportPlan.Type =>
 describe('possibleMergeIntoPicked', () => {
   it('should give a field that fills a gap and one that overwrites for the entry’s own suggested target, beside the two records compared', () => {
     // Arrange
-    const tyra = copyOf(
+    const tyra = fileSetRecordOf(
       detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' })),
       'tyra'
     )
@@ -103,7 +103,7 @@ describe('possibleMergeIntoPicked', () => {
     )
 
     // Act
-    const possibleMerge = possibleMergeOfCopy(plan, tyra, storedTyra)
+    const possibleMerge = possibleMergeOfFileSetRecord(plan, tyra, storedTyra)
 
     // Assert
     expect(possibleMerge).toEqual({
@@ -119,12 +119,12 @@ describe('possibleMergeIntoPicked', () => {
 
   it('should compare against an existing record that is not the entry’s current choice', () => {
     // Arrange
-    const tyra = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra')
+    const tyra = fileSetRecordOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra')
     const plan = planOf([tyra])
     const otherTyra = stored({ ...tyraWire('other'), id: 'p-9' })
 
     // Act
-    const { differences } = possibleMergeOfCopy(plan, tyra, otherTyra)
+    const { differences } = possibleMergeOfFileSetRecord(plan, tyra, otherTyra)
 
     // Assert
     expect({
@@ -147,7 +147,7 @@ describe('possibleMergeIntoPicked', () => {
 
     // Act
     const [afterMerge, afterDontAdd] = [plan, withFirstNotAdded].map(
-      (reviewed) => possibleMergeOfCopy(reviewed, second, sharedStored).differences
+      (reviewed) => possibleMergeOfFileSetRecord(reviewed, second, sharedStored).differences
     )
 
     // Assert
@@ -159,7 +159,7 @@ describe('possibleMergeIntoPicked', () => {
 
   it('should compare an edited entry by its edit', () => {
     // Arrange
-    const tyra = copyOf(detached(tyraWire('tyra')), 'tyra')
+    const tyra = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra')
     const edit = detached(tyraWire('tyra', { birthDate: '1990-01-03' }))
     const plan = ImportPlan.setEdit(
       planOf([tyra], serverHolding([[RecordKeyed.keyOf(tyra), exactMatches(storedTyra)]])),
@@ -168,7 +168,7 @@ describe('possibleMergeIntoPicked', () => {
     )
 
     // Act
-    const { differences } = possibleMergeOfCopy(plan, tyra, storedTyra)
+    const { differences } = possibleMergeOfFileSetRecord(plan, tyra, storedTyra)
 
     // Assert
     expect(differences).toEqual([Difference.Overwrites({ field: 'birthDate' })])
@@ -176,7 +176,7 @@ describe('possibleMergeIntoPicked', () => {
 
   it('should compare an edited entry by its own resource against an existing record it does not merge into, since merging there removes the edit', () => {
     // Arrange — Tyra, suggested a merge into her stored record, edited to another birth date
-    const tyra = copyOf(detached(tyraWire('tyra')), 'tyra')
+    const tyra = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra')
     const key = RecordKeyed.keyOf(tyra)
     const unedited = planOf([tyra], serverHolding([[key, exactMatches(storedTyra)]]))
     const edited = ImportPlan.setEdit(
@@ -188,7 +188,7 @@ describe('possibleMergeIntoPicked', () => {
 
     // Act
     const [editedDifferences, uneditedDifferences] = [edited, unedited].map(
-      (plan) => possibleMergeOfCopy(plan, tyra, otherTyra).differences
+      (plan) => possibleMergeOfFileSetRecord(plan, tyra, otherTyra).differences
     )
 
     // Assert
@@ -218,7 +218,7 @@ describe('possibleMergeIntoPicked', () => {
     )
 
     // Act
-    const { existingWithContributionsApplied, differences } = possibleMergeOfCopy(
+    const { existingWithContributionsApplied, differences } = possibleMergeOfFileSetRecord(
       plan,
       first,
       sharedStored
@@ -233,7 +233,7 @@ describe('possibleMergeIntoPicked', () => {
 })
 
 /** Tyra as the implied record a reference names, keyed in the source of `first` and stating her birth date otherwise; last in merge order. */
-const impliedTyra = copyOf(
+const impliedTyra = fileSetRecordOf(
   detached(tyraWire('tyra-implied', { birthDate: '1990-01-05' })),
   'tyra#placeholder',
   'a.har',
@@ -241,7 +241,7 @@ const impliedTyra = copyOf(
 )
 
 /** A prescription nothing on the server is found for. */
-const unmatchedPrescription = copyOf(
+const unmatchedPrescription = fileSetRecordOf(
   detached(prescriptionWire('rx-1', { system: SOURCE, value: 'dr-1' })),
   'rx-1'
 )
@@ -477,8 +477,8 @@ describe('possibleMergesOf', () => {
 
     // Assert
     expect(
-      [first, second].map((copy) =>
-        HashMap.get(possibleMerges, RecordKeyed.keyOf(copy)).pipe(
+      [first, second].map((fileSetRecord) =>
+        HashMap.get(possibleMerges, RecordKeyed.keyOf(fileSetRecord)).pipe(
           Option.map((merges) => merges.map(({ differences }) => differences))
         )
       )
@@ -490,7 +490,7 @@ describe('possibleMergesOf', () => {
 })
 
 /** Tyra from `a.har`, stating her gender and a phone number. */
-const tyraWithPhone = copyOf(
+const tyraWithPhone = fileSetRecordOf(
   detached(
     tyraWire('tyra', { gender: 'female', telecom: [{ system: 'phone', value: '555-0199' }] })
   ),
@@ -582,7 +582,7 @@ describe('possibleMergeInto', () => {
 
   it('should compare the second of two records into one existing record with the first one’s contribution applied', () => {
     // Arrange
-    const tyraFromB = copyOf(
+    const tyraFromB = fileSetRecordOf(
       detached(tyraWire('tb-42', { gender: 'female' }, OTHER_SOURCE)),
       'tyra',
       'b.har'
@@ -590,8 +590,8 @@ describe('possibleMergeInto', () => {
     const plan = planOf(
       [tyraWithPhone, tyraFromB],
       serverHolding(
-        [tyraWithPhone, tyraFromB].map((copy) => [
-          RecordKeyed.keyOf(copy),
+        [tyraWithPhone, tyraFromB].map((fileSetRecord) => [
+          RecordKeyed.keyOf(fileSetRecord),
           fuzzyMatches([storedBare, 'probable']),
         ])
       )
@@ -653,32 +653,40 @@ describe('possibleMergeIntoPicked, a server record the reviewer chose', () => {
 describe('suggestedDifferencesOf', () => {
   it('should give the differences of the merge an entry’s suggestion makes, and one shared empty list for entries suggested no merge', () => {
     // Arrange — Tyra is found by identifier and suggested a merge; two prescriptions match nothing
-    const tyra = copyOf(
+    const tyra = fileSetRecordOf(
       detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' })),
       'tyra'
     )
     const prescriptions = [
-      copyOf(detached(prescriptionWire('rx-1', { system: SOURCE, value: 'dr-1' })), 'rx-1'),
-      copyOf(detached(prescriptionWire('rx-2', { system: SOURCE, value: 'dr-1' })), 'rx-2'),
+      fileSetRecordOf(
+        detached(prescriptionWire('rx-1', { system: SOURCE, value: 'dr-1' })),
+        'rx-1'
+      ),
+      fileSetRecordOf(
+        detached(prescriptionWire('rx-2', { system: SOURCE, value: 'dr-1' })),
+        'rx-2'
+      ),
     ]
     const plan = planOf(
       [tyra, ...prescriptions],
       serverHolding([[RecordKeyed.keyOf(tyra), exactMatches(storedTyra)]])
     )
     const possibleMerges = possibleMergesOf(plan)
-    const differencesOfCopy = (copy: FileSetRecord.Type): readonly Difference.Type[] =>
+    const differencesOfFileSetRecord = (
+      fileSetRecord: FileSetRecord.Type
+    ): readonly Difference.Type[] =>
       suggestedDifferencesOf(
         possibleMerges,
         Option.getOrThrow(
           Arr.findFirst(plan.entries, ({ record }) =>
-            RecordKeyed.sameKey(record, RecordKeyed.keyOf(copy))
+            RecordKeyed.sameKey(record, RecordKeyed.keyOf(fileSetRecord))
           )
         )
       )
 
     // Act
     const [tyraDifferences, ...prescriptionDifferences] = [tyra, ...prescriptions].map(
-      differencesOfCopy
+      differencesOfFileSetRecord
     )
 
     // Assert
@@ -704,7 +712,7 @@ const storedTyraWithPhone = stored({
 })
 
 /** Tyra from `a.har`, stating her gender, found by identifier as `storedTyraWithPhone`. */
-const tyraWithGender = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra')
+const tyraWithGender = fileSetRecordOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra')
 
 /** The plan of `tyraWithGender` alone, found by identifier as `storedTyraWithPhone`. */
 const planOfTyraWithGender = (): ImportPlan.Type =>
@@ -713,9 +721,9 @@ const planOfTyraWithGender = (): ImportPlan.Type =>
     serverHolding([[RecordKeyed.keyOf(tyraWithGender), exactMatches(storedTyraWithPhone)]])
   )
 
-/** The entry of `copy`'s record in `plan`. */
-const entryOf = (plan: ImportPlan.Type, copy: FileSetRecord.Type): PlanEntry.Type =>
-  Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(copy)))
+/** The entry of `fileSetRecord`'s record in `plan`. */
+const entryOf = (plan: ImportPlan.Type, fileSetRecord: FileSetRecord.Type): PlanEntry.Type =>
+  Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(fileSetRecord)))
 
 describe('resourceEditStartsFrom', () => {
   it('should start an edit of a merge from what the merge writes: the existing record with the fields taken, under its id', () => {

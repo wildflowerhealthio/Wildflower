@@ -13,7 +13,7 @@ import {
 } from '../domain/index.ts'
 import {
   exactMatches,
-  copyOf,
+  fileSetRecordOf,
   detached,
   prescriptionWire,
   serverHolding,
@@ -36,15 +36,15 @@ import { type Review, reviewOf, reviewWithPlan } from './review.ts'
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
 /** Tyra from `a.har`, stating her gender and another birth date, found by identifier as `storedTyra`. */
-const tyra = copyOf(
+const tyra = fileSetRecordOf(
   detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' })),
   'tyra'
 )
 
 /** Two prescriptions for Tyra that match nothing. */
 const prescriptions = [
-  copyOf(detached(prescriptionWire('rx-1', { system: SOURCE, value: 'dr-1' })), 'rx-1'),
-  copyOf(detached(prescriptionWire('rx-2', { system: SOURCE, value: 'dr-1' })), 'rx-2'),
+  fileSetRecordOf(detached(prescriptionWire('rx-1', { system: SOURCE, value: 'dr-1' })), 'rx-1'),
+  fileSetRecordOf(detached(prescriptionWire('rx-2', { system: SOURCE, value: 'dr-1' })), 'rx-2'),
 ] as const
 
 /** The review of Tyra and her two prescriptions as read. */
@@ -58,13 +58,19 @@ const reviewAsRead = (): Review =>
     )
   )
 
-/** What `review` says of the record of `copy`. */
-const recordReviewOfCopy = (review: Review, copy: FileSetRecord.Type): RecordReview =>
-  recordReviewOf(review, resolvedOf(review.resolution, copy))
+/** What `review` says of the record of `fileSetRecord`. */
+const recordReviewOfFileSetRecord = (
+  review: Review,
+  fileSetRecord: FileSetRecord.Type
+): RecordReview => recordReviewOf(review, resolvedOf(review.resolution, fileSetRecord))
 
-/** `review` with the record of `copy` given `choice`, resolved through its memo. */
-const withChoice = (review: Review, copy: FileSetRecord.Type, choice: RecordChoice.Type): Review =>
-  reviewWithPlan(review, ImportPlan.choose(review.plan, [RecordKeyed.keyOf(copy)], choice))
+/** `review` with the record of `fileSetRecord` given `choice`, resolved through its memo. */
+const withChoice = (
+  review: Review,
+  fileSetRecord: FileSetRecord.Type,
+  choice: RecordChoice.Type
+): Review =>
+  reviewWithPlan(review, ImportPlan.choose(review.plan, [RecordKeyed.keyOf(fileSetRecord)], choice))
 
 describe('recordReviewOf', () => {
   it('should give a record’s entry, label, referrers, possible merges and the differences of its suggested merge', () => {
@@ -73,8 +79,8 @@ describe('recordReviewOf', () => {
     const resolvedTyra = resolvedOf(review.resolution, tyra)
 
     // Act
-    const tyraReview = recordReviewOfCopy(review, tyra)
-    const prescriptionReview = recordReviewOfCopy(review, prescriptions[0])
+    const tyraReview = recordReviewOfFileSetRecord(review, tyra)
+    const prescriptionReview = recordReviewOfFileSetRecord(review, prescriptions[0])
 
     // Assert
     expect([
@@ -111,7 +117,7 @@ describe('recordReviewOf', () => {
     const review = withChoice(reviewAsRead(), tyra, RecordChoice.DontAdd())
 
     // Act
-    const tyraReview = recordReviewOfCopy(review, tyra)
+    const tyraReview = recordReviewOfFileSetRecord(review, tyra)
 
     // Assert
     const { entry } = tyraReview
@@ -134,13 +140,13 @@ describe('recordReviewOf', () => {
   it('should give a new but equal value for a record a choice changes nothing for, and an unequal one for the record chosen for', () => {
     // Arrange
     const review = reviewAsRead()
-    const tyraBefore = recordReviewOfCopy(review, tyra)
-    const prescriptionBefore = recordReviewOfCopy(review, prescriptions[1])
+    const tyraBefore = recordReviewOfFileSetRecord(review, tyra)
+    const prescriptionBefore = recordReviewOfFileSetRecord(review, prescriptions[1])
 
     // Act
     const chosen = withChoice(review, prescriptions[1], RecordChoice.DontAdd())
-    const tyraAfter = recordReviewOfCopy(chosen, tyra)
-    const prescriptionAfter = recordReviewOfCopy(chosen, prescriptions[1])
+    const tyraAfter = recordReviewOfFileSetRecord(chosen, tyra)
+    const prescriptionAfter = recordReviewOfFileSetRecord(chosen, prescriptions[1])
 
     // Assert
     expect([

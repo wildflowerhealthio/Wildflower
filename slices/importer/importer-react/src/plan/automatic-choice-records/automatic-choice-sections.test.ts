@@ -60,7 +60,7 @@ const wireOf = (resourceType: ResourceTypeOfRecord, title: string): object =>
 
 /**
  * What one arbitrary record is: its type, its file, another file that brings
- * a copy of it first, whether its last copy is implied, its suggestion's
+ * a file-set record of it first, whether its last file-set record is implied, its suggestion's
  * reason, and the reviewer's choice.
  */
 interface RecordShape {
@@ -94,8 +94,8 @@ const arbitraryShape: fc.Arbitrary<RecordShape> = fc.record({
 
 /**
  * The record of the wire `fields` under the provisional id `provisionalId`: a decoded
- * copy from `alsoIn` first, when given, then a copy from `fileName`,
- * an implied copy when `isImplied`.
+ * file-set record from `alsoIn` first, when given, then a file-set record from `fileName`,
+ * an implied file-set record when `isImplied`.
  */
 const recordOf = (
   fields: object,
@@ -106,19 +106,19 @@ const recordOf = (
     ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: provisionalId, ...fields }),
     id: null,
   }
-  const copyFrom = (file: string, isImpliedCopy: boolean): FileSetRecord.Type =>
+  const fileSetRecordFrom = (file: string, isImpliedInFile: boolean): FileSetRecord.Type =>
     FileSetRecord.fromParts({
       fileSetId: fileSetIdOf('har', [{ id: `0:${file}`, fileName: file, bytes: new Uint8Array() }]),
       importerAssignedKey: provisionalId,
       designation: `${resource.resourceType}/${provisionalId}`,
-      isImplied: isImpliedCopy,
+      isImplied: isImpliedInFile,
       resource,
       sourceUrl: Option.none(),
       provisionalId: { _tag: 'Minted', id: provisionalId },
     })
   return recordOfFileSetRecords([
-    ...Option.toArray(Option.map(alsoIn, (file) => copyFrom(file, false))),
-    copyFrom(fileName, isImplied),
+    ...Option.toArray(Option.map(alsoIn, (file) => fileSetRecordFrom(file, false))),
+    fileSetRecordFrom(fileName, isImplied),
   ])
 }
 
@@ -437,7 +437,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
     file: PickedFile.Type,
     reason: 'NameMatchReferenced' | 'NoMatch'
   ): PlanEntry.Type => {
-    const copy = FileSetRecord.fromParts({
+    const fileSetRecord = FileSetRecord.fromParts({
       fileSetId: fileSetIdOf(format, [file]),
       importerAssignedKey: `${file.id}/observation`,
       designation: `Observation of ${file.fileName}`,
@@ -453,7 +453,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
       provisionalId: { _tag: 'Minted', id: `stage-${file.id}` },
     })
     return PlanEntry.make(
-      RecordWithCandidates.nothingFound(recordOfFileSetRecords([copy])),
+      RecordWithCandidates.nothingFound(recordOfFileSetRecords([fileSetRecord])),
       reason === 'NoMatch'
         ? Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
         : Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())

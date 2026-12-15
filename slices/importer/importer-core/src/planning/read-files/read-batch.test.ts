@@ -89,7 +89,7 @@ const importerAssignedKeys = (fileSets: readonly FileSet.Type[]): readonly strin
   fileSets.flatMap(FileSet.recordsOf).map(({ importerAssignedKey }) => importerAssignedKey)
 
 /** The records `fileSets` read out of their files, their source files left out. */
-const recordCopiesOf = (fileSets: readonly FileSet.Type[]): readonly FileSetRecord.Type[] =>
+const nonSourceFileRecordsOf = (fileSets: readonly FileSet.Type[]): readonly FileSetRecord.Type[] =>
   fileSets
     .flatMap(FileSet.recordsOf)
     .filter(({ resource }) => resource.resourceType !== 'DocumentReference')
@@ -264,7 +264,7 @@ describe('readPickedFiles', () => {
           expect(fileSets.flatMap(({ pickedFiles }) => pickedFiles)).toEqual(expectedFiles)
           const expectedReadable = expectedFiles.filter((f) => f.bytes[0] !== 0)
           const expectedUnreadable = expectedFiles.filter((f) => f.bytes[0] === 0)
-          expect(recordCopiesOf(fileSets).length).toBe(expectedReadable.length)
+          expect(nonSourceFileRecordsOf(fileSets).length).toBe(expectedReadable.length)
           expect(fileSets.filter(Predicate.not(FileSet.isRead)).length).toBe(
             expectedUnreadable.length
           )
@@ -333,7 +333,7 @@ const extractorReadingBlankPage = Layer.succeed(PositionedTextExtractor, {
 })
 
 describe('readPickedFiles over the real registry', () => {
-  it('should read a DICOM file into copies led by its source file, run a PDF through the extractor, and leave a text file unrecognized', async () => {
+  it('should read a DICOM file into file-set records led by its source file, run a PDF through the extractor, and leave a text file unrecognized', async () => {
     const dicomBytes = writeDicom({
       StudyInstanceUID: '1.2.3.4.5',
       SeriesInstanceUID: '1.2.3.4.5.1',
@@ -358,7 +358,7 @@ describe('readPickedFiles over the real registry', () => {
     ).toEqual([['Unreadable', ['blank.pdf']]])
     expect(dicom.map(({ _tag, pickedFiles }) => [_tag, pickedFiles.length])).toEqual([['Read', 1]])
     expect(dicom.flatMap(FileSet.recordsOf)[0]?.resource.resourceType).toBe('DocumentReference')
-    expect(recordCopiesOf(dicom).length).toBeGreaterThan(0)
+    expect(nonSourceFileRecordsOf(dicom).length).toBeGreaterThan(0)
     expect(batch.unrecognizedFiles.map(({ fileName }) => fileName)).toEqual(['notes.txt'])
   })
 })
@@ -391,7 +391,7 @@ describe('a DICOM study read over the real registry', () => {
         unreadable: [],
         read: [true],
       })
-      return recordCopiesOf(dicom).map(({ resource, provisionalId }) => ({
+      return nonSourceFileRecordsOf(dicom).map(({ resource, provisionalId }) => ({
         ...resource,
         id: provisionalId.id,
       }))

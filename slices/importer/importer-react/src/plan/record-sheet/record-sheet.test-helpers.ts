@@ -38,13 +38,13 @@ const SYSTEM = 'https://a.example/id'
 /** The generated batch as read: eight prescriptions for Tyra, and three Patients each referenced by a weight. */
 const asRead = (): Review => ReviewMachine.startReviewing(generatedBatchOf(8)).review
 
-/** The record of `review` whose copies are titled `title`, resolved. */
+/** The record of `review` whose file-set records are titled `title`, resolved. */
 const resolvedOf = (review: Review, title: string): PlanResolution.ResolvedRecord =>
   Option.getOrThrow(
     Arr.findFirst(review.resolution, ({ entry }) => entry.record.designation === title)
   )
 
-/** The key of the record of `review` whose copies are titled `title`. */
+/** The key of the record of `review` whose file-set records are titled `title`. */
 const keyOf = (review: Review, title: string): RecordKey.Type =>
   RecordKeyed.keyOf(resolvedOf(review, title))
 

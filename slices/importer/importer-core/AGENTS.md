@@ -17,7 +17,7 @@ need to read their bytes (LifeLabs' `PositionedTextExtractor`), but for
 the server and so also require the FHIR client, `FhirR4ResourcesHttpApiClient`,
 and for `planImport`, the Planning machine's handlers
 (`PlanningMachine.handleSideEffect`, and `ImportMachine.handleSideEffect` over
-it), `importWithSuggestions` and `importCopiesWithSuggestions`, which also
+it), `importWithSuggestions` and `importFileSetRecordsWithSuggestions`, which also
 require what the two finders they are handed require (nothing for the
 `nothingFound`s), and for the Writing machine's
 handler (`WritingMachine.handleWriteResourcesSideEffect`, and
@@ -26,7 +26,7 @@ A read over a registry other than `formatRegistry` (`readPickedFiles`, the
 Planning machine's read handlers) requires what that registry's decodes
 require. A headless host can run a
 whole import with this package alone and a layer that provides those
-(`importWithSuggestions`, or `importCopiesWithSuggestions` over copies it
+(`importWithSuggestions`, or `importFileSetRecordsWithSuggestions` over file-set records it
 read itself): it gets back the resources of one transaction
 and persists them itself. The page runs the import's machine
 (`ImportMachine`) in a kitchen-sink `Machine`. It hands each side effect
@@ -222,7 +222,7 @@ folder of the package. Exports `formatRegistry`, `formatKinds`,
 ### `src/domain/` — the values two or more machines know
 
 What the machines hand each other, and what a page reads whichever machine
-it deals with: the copies of records a batch is read as, the records they
+it deals with: the file-set records a batch is read as, the records they
 make, what the server holds of them, the differences between an incoming
 record and an existing one, and the import plan. No file here runs a
 pipeline step: the step that makes a value is in the folder of the machine
@@ -232,14 +232,14 @@ Exports every model below as its namespace, and the batch's types flat.
 `EquivalentLiteralReferences` and the plain `differencesOf` stay inside
 `differences/`: other folders read differences through `DifferencesMemo`.
 `fieldsRemovedBy` is exported for the page.
-`copiesOf`, `BatchAsRead` and `DifferencesMemo` are exported for the other
+`fileSetRecordsOf`, `BatchAsRead` and `DifferencesMemo` are exported for the other
 folders of the package. No app names them. `fileSetWithId` is exported for
 the page.
 
-#### `records/` — a copy of a record, and the record its copies make
+#### `records/` — a file-set record, and the record file-set records make
 
-- **`FileSetRecord`** (`file-set-record.ts`) — one copy of a record from one
-  file set, as Place finished it: its file set's id (`fileSetId`, an
+- **`FileSetRecord`** (`file-set-record.ts`) — one file set's record of an entity,
+  as Place finished it: its file set's id (`fileSetId`, an
   `importer-fundamentals` `FileSetId.Type`), importer-assigned key, designation,
   `isImplied`, the resource detached, `sourceUrl` and its provisional id
   (`importer-fundamentals`' `ProvisionalId.Type`), the id Place gave it:
@@ -263,21 +263,21 @@ the page.
   (`RecordKeyed`, the key `RecordKey.make` gives its resource, `sourceUrl`
   and importer-assigned key) and holds a designation (`RecordDesignation`,
   its `designation`). **`fromParts(parts)`** builds one from
-  exactly the **`Parts`** given, for a test that needs a copy of its own
+  exactly the **`Parts`** given, for a test that needs a file-set record of its own
   making.
-- **`RecordKey`** (`record-key.ts`) — what the plan addresses a record by, so one key covers
-  every file's copy and survives a settings re-decode. Two kinds are
+- **`RecordKey`** (`record-key.ts`) — what file-set records are grouped by and the plan addresses a record by: file-set records with equal keys are taken to be about one entity, and become one incoming record. So one key covers
+  every file's file-set record and survives a settings re-decode. Two kinds are
   values the source supplies: keyed by identifier, **`ByIdentifier`**
   `{ logicalReferenceKey }`, the `LogicalReference.Key` of a record with a
   key identifier (its `identifier[0]` under its type), and keyed by source
   URL, **`BySourceUrl`** `{ sourceUrl }`, for a record with no key
-  identifier that a source served at a URL, so each file set's copy of one
-  `Binary` is one record. Any other record is keyed by an importer-assigned
-  key, **`ByImporterAssignedKey`** `{ importerAssignedKey }`: its copy's
-  `importerAssignedKey`, which the importer assigns to this copy in this batch (the
+  identifier that a source served at a URL, so the file-set records several file sets bring of one
+  `Binary` share a key. Any other record is keyed by an importer-assigned
+  key, **`ByImporterAssignedKey`** `{ importerAssignedKey }`: its file-set record's
+  `importerAssignedKey`, which the importer assigns to this file-set record in this batch (the
   batch reader numbers the picks, the format's decoder names the record
   within its file), unique within the batch, meaningless outside it, and
-  shared by no other copy. Each kind is a `Data` tagged class, so it keys a
+  shared by no other file-set record. Each kind is a `Data` tagged class, so it keys a
   `HashMap`, and is record keyed (`RecordKeyed`), answering with itself.
   The constructors are not exported: **`make({ resource, sourceUrl,
   importerAssignedKey })`** is the one way to build one;
@@ -289,7 +289,7 @@ the page.
   the record's key. A `RecordKey` answers with itself, an `IncomingRecord`
   with its `key`, and a `PlanEntry` and a `PlanResolution.ResolvedRecord`
   by asking what they hold, so the key has one home. A `FileSetRecord`
-  answers with the key of the record it is a copy of. Each of these is a
+  answers with the key it is grouped by. Each of these is a
   class whose constructor is not exported; an object spread or a
   hand-written literal of one does not type-check. **`keyOf(keyed)`** is
   the key, for a map or set of keys or a caller that takes one;
@@ -329,9 +329,9 @@ the page.
   Place built an implied record).
   A method under **`symbol`** answers with the record's **`Membership`**
   `{ appearances, takenFrom }`: one **`Appearance`** `{ fileSetId, holds }`
-  per copy of the record, in plan order, and the id of the file set its
+  per file-set record of the record, in plan order, and the id of the file set its
   resource was taken from. A `FileSetRecord` answers with its one
-  appearance, an `IncomingRecord` with every copy's and the file set Group
+  appearance, an `IncomingRecord` with every file-set record's and the file set Group
   took its resource from, and a `RecordWithCandidates`, a `PlanEntry`, a
   `PlanResolution.LandedRecord` and `ResolvedRecord`, a `RecordReview` and
   a row by asking what they hold. **`heldBy(holder)`** and **`namedBy(holder)`** are the
@@ -406,7 +406,7 @@ the page.
   every importer-assigned key of the set starts with (`FormatDecode.keyPrefix`
   of its first picked file); Place reads both before the file set exists.
   `Read`
-  holds its records (the copies it brings, its source files first, in plan
+  holds its records (the file-set records it brings, its source files first, in plan
   order) and the notes its decode left; `Unreadable` holds why: its
   format's decode rejected it, or Place could not finish it. An unreadable
   file set keeps its settings because a setting may be why. **`Of<K>`** is
@@ -512,7 +512,7 @@ the page.
   Beside it, **`EquivalentLiteralReferences`**
   (`equivalent-literal-references.ts`) holds, under each literal naming one
   record of the import, the set of every literal naming that record. A
-  record is named by any of its copies' provisional literals and by a
+  record is named by any of its file-set records' provisional literals and by a
   server copy's literal (`RecordWithCandidates.candidateServerResources`).
   Records under one provisional literal share a set, and a literal two sets
   would claim is in neither. **`make(recordsWithCandidates)`**;
@@ -666,7 +666,7 @@ the page.
   **`DuplicateFile`** naming the pick it is the same file as
   (`duplicateFiles`); and when it was first read
   (`readAt`). The Planning machine's side effects take it and its reads
-  answer with it. **`copiesOf(batch)`** is every copy its file sets bring,
+  answer with it. **`fileSetRecordsOf(batch)`** is every file-set record its file sets bring,
   file set by file set: the plan's order. **`notesOf(registry, batch,
   fileSet)`** is every note of a file set: those its decode left, then
   those its format's `notesAcrossFileSets` makes of it beside the batch's
@@ -724,8 +724,8 @@ Merge vocabulary:
   into it applied, and the differences of the record's resource from it. A
   search's **result** is something else: the server records Find candidates
   found.
-- Copies of one record under one key are not a merge: which copy is the
-  record is `IncomingRecord`'s decision.
+- File-set records under one key are not a merge: which of them the
+  record is taken from is `IncomingRecord`'s decision.
 
 - **`Contribution`** (`contribution.ts`) — **`Type`**, what one incoming
   record brings to `existing`, by what decides the content written:
@@ -825,7 +825,7 @@ batch keeps the instant it was first read. Its side effects are
 `ReadFiles { picks }`: read `picks`, each file set under its format's
 `defaultSettings`; `ReadFilesAgain { batch, settings }`: read again the
 file sets of `batch` whose settings in `settings` are not the ones they
-were read under; and `PlanBatch { batch }`: match `batch`'s copies against
+were read under; and `PlanBatch { batch }`: match `batch`'s file-set records against
 the server and plan them. Each `batch` is a
 `BatchAsRead`. `ReadFiles` and `ReadFilesAgain` run Batch, Decode and
 Place. `PlanBatch` runs Group, Find on server and Suggest, so in `PlanningBatch`
@@ -923,10 +923,10 @@ and Place finishes each file set.
   (`MetaSource.stamp`) with the set's **representative**, the picked file
   whose source file id is lexicographically smallest (a source file id is a
   content hash, so the stamp is independent of the order the files were
-  picked in). It gives the set's copies, its source files
+  picked in). It gives the set's file-set records, its source files
   (`FileSetRecord.fromSourceFile`) then its records
   (`FileSetRecord.fromRecordWithProvisionalId`, each detached again), keeping each
-  set's records as they are; the copies of one record across sets and files
+  set's records as they are; file-set records with equal keys, across sets and files,
   are grouped into one record by the plan (`planImport`).
 - `file-sets-of.ts` — **`fileSetsOf(importer, settings, decoded)`** reads
   one format's decode, run under `settings`, as `FileSet`s, in the order of
@@ -939,7 +939,7 @@ and Place finishes each file set.
   format's hooks see the ids they read and `meta.source` is the set's
   representative. No reference between a set's records is resolved: where
   it lands is the reviewer's choice of the record it names. A `Read` file
-  set's records are the copies `linkAndStamp` gives, its source files then
+  set's records are the file-set records `linkAndStamp` gives, its source files then
   its records, beside the notes its decode left. A set Place cannot finish (a source file that cannot be minted, an
   implied record its schema rejects, `FileImporter.SourceFileNotFound` from a
   hook) is `Unreadable`, and so is each set the decode rejected
@@ -957,9 +957,9 @@ record beside what the server holds of it, and Find external reference
 targets gives each reference that points outside the import beside the
 server resources it names. Suggest gives each record its plan entry.
 
-- `plan-import.ts` — **`planImport(copies, findCandidates,
+- `plan-import.ts` — **`planImport(fileSetRecords, findCandidates,
   findExternalReferenceTargets)`** groups the
-  copies into records and finds the references between them once
+  file-set records into records and finds the references between them once
   (`groupFileSetRecords`, by `RecordKey`). So two file sets bringing one
   record by its key identifier, or one `Binary` at one source URL, plan it
   once. It builds the records' queries (`buildCandidateQueries`) and has
@@ -986,8 +986,8 @@ server resources it names. Suggest gives each record its plan entry.
   and `possibleMergeIntoPicked` finds no difference from the server record it merges
   into.
 - **`groupFileSetRecords(fileSetRecords)`** (`group-file-set-records.ts`)
-  — the step: `{ records, recordReferences }`. File-set records under one
-  `RecordKey` are one record, the records in the order of their first
+  — the step: `{ records, recordReferences }`. File-set records with equal keys
+  become one incoming record (`RecordKey`), the records in the order of their first
   file-set records (`kitchen-sink`'s `groupInOrder`). It is the only place
   a record is made, and the only one that sees which file-set records a
   record was made of.
@@ -1596,7 +1596,7 @@ own. `landReferences` is a step of resolving.
   `IncomingResource.keyIdentifierOf`. Each record's
   target is reached by a logical reference that names it
   (the plan's record references' `named`; an ambiguous one
-  lands nowhere), by the provisional literal of each of its copies, and by the
+  lands nowhere), by the provisional literal of each of its file-set records, and by the
   URL a source served it at, so a `Binary` not added goes back to its
   source URL. An external reference lands on the one
   server record found exactly for it by identifier, read off the plan's
@@ -1646,7 +1646,7 @@ own. `landReferences` is a step of resolving.
 - **`countTotals(resolution)`** (`count-totals.ts`) — the counts
   overall and per file set, grouping the resolved records by label; a
   record counts in the line of each set that holds or names it
-  (`FileSetMember.memberOf`), once however many copies of it the set
+  (`FileSetMember.memberOf`), once however many file-set records of it the set
   has, the sets in the order a record is first in them.
 - `import-write-links.test.ts` runs two imports through `fileSetsOf`,
   `planImport`, `resolvePlan` and `ImportWrite.of`, the second against the
@@ -1836,12 +1836,12 @@ next write.
 The pipeline without the waits. It runs Planning's steps (`readPickedFiles`,
 `planImport`) and Review's Resolve (`resolvePlan`) through their folders'
 indexes, and names no machine. Exports `importWithSuggestions`,
-`importCopiesWithSuggestions`, `SuggestedImport`, `SuggestedWrite`,
+`importFileSetRecordsWithSuggestions`, `SuggestedImport`, `SuggestedWrite`,
 `UndecidedRecord` and `UndecidedRecords`.
 
 - `import-with-suggestions.ts` — an import with no reviewer.
-  **`importCopiesWithSuggestions(copies, findCandidates,
-  findExternalReferenceTargets)`** imports copies already read: it plans them
+  **`importFileSetRecordsWithSuggestions(fileSetRecords, findCandidates,
+  findExternalReferenceTargets)`** imports file-set records already read: it plans them
   with `planImport`, given candidates by `findCandidates` and external
   reference targets by `findExternalReferenceTargets`, takes every suggestion, resolves the plan
   (`resolvePlan`) at the clock's instant, read once, and writes it
@@ -1850,11 +1850,11 @@ indexes, and names no machine. Exports `importWithSuggestions`,
   plan order. **`importWithSuggestions(registry, picks, findCandidates,
   findExternalReferenceTargets)`** reads
   the batch first (`readPickedFiles`), each file set under its format's
-  `defaultSettings` in `registry`, and imports its copies (`copiesOf`)
+  `defaultSettings` in `registry`, and imports its file-set records (`fileSetRecordsOf`)
   through it. Neither sends anything: a **`SuggestedImport`** is the batch
   it read (its file sets, the picks in none and the picks no format
   claimed) beside the `SuggestedWrite`, so its file sets' records are the
-  copies the plan was built from, the same resources the resolution's
+  file-set records the plan was built from, the same resources the resolution's
   records hold; the
   caller persists the resources. A plan with records only a reviewer can
   decide fails either with **`UndecidedRecords`**, naming each
@@ -1866,15 +1866,15 @@ indexes, and names no machine. Exports `importWithSuggestions`,
   `synthetic-data-core-js` runs `importWithSuggestions` with the two `nothingFound` finders,
   over a registry whose DICOM default time zone is fixed; the
   synthetic-data generators and their round-trip tests read one format's
-  decode with `fileSetsOf` and run `importCopiesWithSuggestions` over its
-  copies (`copiesOf`) with the two `nothingFound` finders.
+  decode with `fileSetsOf` and run `importFileSetRecordsWithSuggestions` over its
+  file-set records (`fileSetRecordsOf`) with the two `nothingFound` finders.
 
 ### `src/testing/` and the tests
 
 `testing/` holds the test helpers several folders' tests share. It has no
 index, production never imports it, and it is not packed.
 
-- `import-plan.test-helpers.ts` — the sample copies, server records and
+- `import-plan.test-helpers.ts` — the sample file-set records, server records and
   plan, built from models alone but for a plan's record references
   (`groupFileSetRecords`).
 - `resolve-plan.test-helpers.ts` — a plan with choices made, and its
@@ -1993,7 +1993,7 @@ a person by; of the whole package, only Find on server (its
 `persistTransactionBundle`) send a request. Depended on by
 `importer-react` and by `apps/synthetic-data`, which imports what it generates
 through `importWithSuggestions` (the import golden) and
-`importCopiesWithSuggestions` (the DICOM generator and the round-trip tests). Imports no `*-importer-react` and no `web-trace-core`.
+`importFileSetRecordsWithSuggestions` (the DICOM generator and the round-trip tests). Imports no `*-importer-react` and no `web-trace-core`.
 
 Inside the package, imports go one way, in the folder order under Shape.
 `formats/`, `domain/` and `merging/` import no machine. A machine imports

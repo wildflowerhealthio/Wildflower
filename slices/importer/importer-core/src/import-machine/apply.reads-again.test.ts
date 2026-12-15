@@ -15,10 +15,10 @@ import type { PlanningMachine } from '../planning/index.ts'
 import { possibleMergeIntoPicked, ReviewMachine, type Review, reviewOf } from '../review/index.ts'
 import { keepChoices } from '../review/keep-choices.ts'
 import {
-  copyOf,
+  fileSetRecordOf,
   detached,
   OTHER_SOURCE,
-  SAMPLE_COPIES,
+  SAMPLE_FILE_SET_RECORDS,
   sampleServer,
   storedBrown,
   storedTyra,
@@ -66,13 +66,13 @@ type ReviewerEvent = (keyAt: (index: number) => RecordKey.Type) => {
   readonly modelPlan: (plan: ImportPlan.Type) => Option.Option<ImportPlan.Type>
 }
 
-/** A move of the import: one of the reviewer's events, or a LifeLabs time zone set to `zone` and the batch read again as `copies`. */
+/** A move of the import: one of the reviewer's events, or a LifeLabs time zone set to `zone` and the batch read again as `fileSetRecords`. */
 type Move =
   | { readonly kind: 'reviewer'; readonly event: ReviewerEvent }
   | {
       readonly kind: 'readAgain'
       readonly zone: string
-      readonly copies: readonly FileSetRecord.Type[]
+      readonly fileSetRecords: readonly FileSetRecord.Type[]
     }
 
 /** A few server records a reviewer can pick or merge into. */
@@ -129,18 +129,20 @@ const reviewerEventOn = (plan: ImportPlan.Type, event: ReviewerEvent): ReturnTyp
   )
 
 /** Tyra's Patient from `b.pdf`, which states her gender. */
-const tyraB = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'b.pdf')
+const tyraB = fileSetRecordOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'b.pdf')
 /** Tyra from `b.pdf` read under another setting: keyed in another source, so another record. */
-const tyraBRekeyed = copyOf(
+const tyraBRekeyed = fileSetRecordOf(
   detached(tyraWire('tyra-at-other', { gender: 'male' }, OTHER_SOURCE)),
   'tyra',
   'b.pdf'
 )
 
-/** Some of the sample import's copies, a Tyra keyed in another source among them: one read of a small batch. */
-const copiesArbitrary = fc.subarray([...SAMPLE_COPIES, tyraB, tyraBRekeyed], { minLength: 1 })
+/** Some of the sample import's file-set records, a Tyra keyed in another source among them: one read of a small batch. */
+const fileSetRecordsArbitrary = fc.subarray([...SAMPLE_FILE_SET_RECORDS, tyraB, tyraBRekeyed], {
+  minLength: 1,
+})
 
-/** A move: a reviewer's event, or a read again under a time zone, landing as some copies. */
+/** A move: a reviewer's event, or a read again under a time zone, landing as some file-set records. */
 const moveArbitrary: fc.Arbitrary<Move> = fc.oneof(
   {
     weight: 3,
@@ -151,15 +153,15 @@ const moveArbitrary: fc.Arbitrary<Move> = fc.oneof(
     arbitrary: fc
       .record({
         zone: fc.constantFrom('America/Vancouver', 'America/Halifax', 'Asia/Tokyo'),
-        copies: copiesArbitrary,
+        fileSetRecords: fileSetRecordsArbitrary,
       })
-      .map(({ zone, copies }): Move => ({ kind: 'readAgain', zone, copies })),
+      .map(({ zone, fileSetRecords }): Move => ({ kind: 'readAgain', zone, fileSetRecords })),
   }
 )
 
-/** The plan of `copies`, as the sample server matches them. */
-const planOfCopies = (copies: readonly FileSetRecord.Type[]): ImportPlan.Type =>
-  planOf(copies, sampleServer())
+/** The plan of `fileSetRecords`, as the sample server matches them. */
+const planOfFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): ImportPlan.Type =>
+  planOf(fileSetRecords, sampleServer())
 
 /**
  * The import as the test follows it: the state its apply leaves, and the
@@ -192,7 +194,7 @@ const followMove = (followed: Followed, move: Move): Followed => {
   })
   // Set to the zone the batch was read under, nothing is read again.
   if (move.zone === zoneReadUnder) return { ...followed, state: zoneChanged }
-  const landedPlan = planOfCopies(move.copies)
+  const landedPlan = planOfFileSetRecords(move.fileSetRecords)
   const state = readAgainPlannedAs(zoneChanged, landedPlan)
   const { plan, keysNoLongerInPlan } = keepChoices({ from: followed.plan, onto: landedPlan })
   return {
@@ -264,11 +266,11 @@ describe('ImportMachine reads again', () => {
   it('should answer every query after choices and reads again as on the last plan read with the choices in force kept, and not keep the choices keeping drops', () => {
     fc.assert(
       fc.property(
-        copiesArbitrary,
+        fileSetRecordsArbitrary,
         fc.array(moveArbitrary, { maxLength: 8 }),
-        (firstCopies, moves) => {
+        (firstFileSetRecords, moves) => {
           // Arrange
-          const firstPlan = planOfCopies(firstCopies)
+          const firstPlan = planOfFileSetRecords(firstFileSetRecords)
           const start: Followed = {
             state: reviewing(firstPlan),
             plan: firstPlan,

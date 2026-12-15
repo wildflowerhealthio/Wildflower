@@ -1,6 +1,6 @@
 /**
  * A plan entry: the import plan's entry for one incoming record. It holds
- * every copy of the record, what the server holds of it, what is suggested
+ * the record, what the server holds of it, what is suggested
  * for it, and what the reviewer chose.
  *
  * @packageDocumentation
@@ -26,7 +26,7 @@ import type * as Suggestion from './suggestion.ts'
  * suggestion, and what the reviewer made of it.
  *
  * @remarks
- * `record` is the incoming record whole, every copy of it, given candidates, suggested
+ * `record` is the incoming record whole, as Group settled it from its file-set records, given candidates, suggested
  * and written by its resource (`IncomingResource.resourceOf`).
  * `idIfSavedAsNew` is the id the record is written under if it is saved as
  * new. Find candidates decides it (`RecordWithCandidates.make`). `chosen` is the reviewer's

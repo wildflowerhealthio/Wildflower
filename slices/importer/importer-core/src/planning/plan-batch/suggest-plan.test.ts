@@ -19,7 +19,7 @@ import {
 import { possibleMergeIntoPicked, possibleMergesOf } from '../../review/index.ts'
 import {
   exactMatches,
-  copyOf,
+  fileSetRecordOf,
   detached,
   drBrownWire,
   keyByImporterAssignedKey,
@@ -28,7 +28,7 @@ import {
   noExternalReferenceTargets,
   OTHER_SOURCE,
   prescription,
-  SAMPLE_COPIES,
+  SAMPLE_FILE_SET_RECORDS,
   sampleServer,
   samplePlan,
   serverHolding,
@@ -51,16 +51,16 @@ import { suggestPlan } from './suggest-plan.ts'
  */
 
 /**
- * The plan of `copies`, grouped into records as `planImport` groups them,
+ * The plan of `fileSetRecords`, grouped into records as `planImport` groups them,
  * given candidates by `candidatesBy` and external reference targets by
  * `externalReferenceTargetsBy` (nothing found by default) and suggested.
  */
 const planOf = (
-  copies: readonly FileSetRecord.Type[],
+  fileSetRecords: readonly FileSetRecord.Type[],
   candidatesBy: CandidatesBy,
   externalReferenceTargetsBy: ExternalReferenceTargetsBy = noExternalReferenceTargets
 ): ImportPlan.Type => {
-  const { records, recordReferences } = groupFileSetRecords(copies)
+  const { records, recordReferences } = groupFileSetRecords(fileSetRecords)
   return suggestPlan(
     candidatesBy(records),
     externalReferenceTargetsBy(recordReferences.external),
@@ -77,9 +77,9 @@ const suggestionsOf = (plan: ImportPlan.Type): unknown =>
   }))
 
 describe('suggestPlan', () => {
-  it('should keep each record’s copies, in plan order, the record where its first copy is', () => {
+  it('should keep each record’s file-set records, in plan order, the record where its first file-set record is', () => {
     // Arrange / Act
-    const plan = planOf(SAMPLE_COPIES, sampleServer())
+    const plan = planOf(SAMPLE_FILE_SET_RECORDS, sampleServer())
 
     // Assert
     expect(
@@ -91,19 +91,22 @@ describe('suggestPlan', () => {
             ByImporterAssignedKey: ({ importerAssignedKey }) => importerAssignedKey,
           })
         ),
-        copies: importerAssignedKeys,
+        fileSetRecords: importerAssignedKeys,
       }))
     ).toEqual([
-      { key: 'by identifier', copies: ['a.har/tyra', 'b.pdf/tyra'] },
-      { key: 'by identifier', copies: ['a.har/rx-1'] },
-      { key: 'by identifier', copies: ['a.har/rx-1#placeholder'] },
+      { key: 'by identifier', fileSetRecords: ['a.har/tyra', 'b.pdf/tyra'] },
+      { key: 'by identifier', fileSetRecords: ['a.har/rx-1'] },
+      { key: 'by identifier', fileSetRecords: ['a.har/rx-1#placeholder'] },
     ])
   })
 
   it('should key each record with no key identifier or source URL by an importer-assigned key', () => {
     // Arrange
     const binary = (importerAssignedKey: string): FileSetRecord.Type =>
-      copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), importerAssignedKey)
+      fileSetRecordOf(
+        detached({ resourceType: 'Binary', contentType: 'text/plain' }),
+        importerAssignedKey
+      )
 
     // Act
     const plan = planOf([binary('first'), binary('second')], RecordsWithCandidates.nothingFound)
@@ -117,7 +120,7 @@ describe('suggestPlan', () => {
 
   it('should suggest each record by its rule, Dr. Brown in Needs a decision with his one candidate', () => {
     // Arrange / Act
-    const plan = planOf(SAMPLE_COPIES, sampleServer())
+    const plan = planOf(SAMPLE_FILE_SET_RECORDS, sampleServer())
 
     // Assert
     expect(suggestionsOf(plan)).toEqual(suggestionsOf(samplePlan()))
@@ -125,7 +128,7 @@ describe('suggestPlan', () => {
 
   it('should hold each record with its candidates, and a differences memo of the equivalent literal references of those records', () => {
     // Arrange
-    const { records, recordReferences } = groupFileSetRecords(SAMPLE_COPIES)
+    const { records, recordReferences } = groupFileSetRecords(SAMPLE_FILE_SET_RECORDS)
     const recordsWithCandidates = sampleServer()(records)
 
     // Act
@@ -154,7 +157,7 @@ describe('suggestPlan', () => {
 
   it('should hold the differences memo it suggested with, so the first possible merges of the plan read the differences Suggest found', () => {
     // Arrange
-    const { records, recordReferences } = groupFileSetRecords(SAMPLE_COPIES)
+    const { records, recordReferences } = groupFileSetRecords(SAMPLE_FILE_SET_RECORDS)
     const recordsWithCandidates = sampleServer()(records)
     const plan = suggestPlan(
       recordsWithCandidates,
@@ -192,7 +195,7 @@ describe('suggestPlan', () => {
 
   it('should suggest a merge that takes exactly the fields whose difference fills a gap in the existing record', () => {
     // Arrange — Tyra states a gender her server record lacks and another birth date
-    const tyra = copyOf(
+    const tyra = fileSetRecordOf(
       detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' })),
       'tyra'
     )
@@ -235,8 +238,8 @@ describe('suggestPlan', () => {
         { system: OTHER_SOURCE, value: 'tyra-at-other' },
       ],
     })
-    const first = copyOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'a.har')
-    const second = copyOf(
+    const first = fileSetRecordOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'a.har')
+    const second = fileSetRecordOf(
       detached(tyraWire('tyra-at-other', { gender: 'male' }, OTHER_SOURCE)),
       'tyra',
       'b.pdf'
@@ -272,10 +275,10 @@ describe('suggestPlan', () => {
       id: 'pr-1',
       identifier: [...drBrownWire.identifier, { system: OTHER_SOURCE, value: 'brown' }],
     })
-    const implied = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', {
+    const implied = fileSetRecordOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', {
       isImplied: true,
     })
-    const decoded = copyOf(
+    const decoded = fileSetRecordOf(
       detached({
         resourceType: 'Practitioner',
         identifier: [{ system: OTHER_SOURCE, value: 'brown' }],

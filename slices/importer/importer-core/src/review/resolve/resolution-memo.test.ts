@@ -13,7 +13,7 @@ import {
   RecordKeyed,
 } from '../../domain/index.ts'
 import {
-  copyOf,
+  fileSetRecordOf,
   detached,
   drBrown,
   NAMES,
@@ -79,7 +79,7 @@ const bothWaysOf = (
 }
 
 /** A Binary a source served at {@link BINARY_URL}. */
-const binary = copyOf(
+const binary = fileSetRecordOf(
   detached({ resourceType: 'Binary', contentType: 'text/plain' }),
   'b-1',
   'a.har',
@@ -89,7 +89,7 @@ const binary = copyOf(
 )
 
 /** A source file Place filed under a derived id. */
-const sourceFile = copyOf(
+const sourceFile = fileSetRecordOf(
   detached({
     resourceType: 'DocumentReference',
     status: 'current',
@@ -100,9 +100,9 @@ const sourceFile = copyOf(
   { provisionalId: { _tag: 'Derived', id: 'source-file-id' } }
 )
 
-/** `plan` with `copy`'s record not added. */
-const notAdding = (plan: ImportPlan.Type, copy: FileSetRecord.Type): ImportPlan.Type =>
-  ImportPlan.choose(plan, [keyOf(copy)], RecordChoice.DontAdd())
+/** `plan` with `fileSetRecord`'s record not added. */
+const notAdding = (plan: ImportPlan.Type, fileSetRecord: FileSetRecord.Type): ImportPlan.Type =>
+  ImportPlan.choose(plan, [keyOf(fileSetRecord)], RecordChoice.DontAdd())
 
 describe('resolvePlanThrough, what a record is held by', () => {
   it('should resolve a record again when its own choice changes', () => {
@@ -147,7 +147,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
 
   it('should resolve a record again when a record it names by provisional literal changes its choice', () => {
     // Arrange
-    const filedUnderTyra = copyOf(
+    const filedUnderTyra = fileSetRecordOf(
       detached({
         resourceType: 'DocumentReference',
         identifier: [{ system: SOURCE, value: 'doc-1' }],
@@ -168,7 +168,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
 
   it('should resolve a record again when a record of another type, named by the key identifier of the record its reference names by provisional literal, changes its choice', () => {
     // Arrange
-    const practitionerKeyedLikeTyra = copyOf(
+    const practitionerKeyedLikeTyra = fileSetRecordOf(
       detached({
         resourceType: 'Practitioner',
         identifier: [{ system: SOURCE, value: 'tyra' }],
@@ -176,7 +176,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
       }),
       'pr-tyra'
     )
-    const mistyped = copyOf(
+    const mistyped = fileSetRecordOf(
       detached({
         resourceType: 'DocumentReference',
         identifier: [{ system: SOURCE, value: 'doc-1' }],
@@ -206,7 +206,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
 
   it('should resolve a record again when a Binary its attachment names by source URL changes its choice', () => {
     // Arrange
-    const document = copyOf(
+    const document = fileSetRecordOf(
       detached({
         resourceType: 'DocumentReference',
         identifier: [{ system: SOURCE, value: 'doc-1' }],
@@ -226,7 +226,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
 
   it('should resolve a record again when a Binary a literal reference of it names by source URL changes its choice', () => {
     // Arrange
-    const naming = copyOf(
+    const naming = fileSetRecordOf(
       detached({
         ...prescriptionWire('rx-2', { system: NAMES, value: 'Dr. Brown' }),
         supportingInformation: [{ reference: BINARY_URL }],
@@ -244,7 +244,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
 
   it('should resolve a record again when the source file its `meta.source` names changes its choice', () => {
     // Arrange
-    const stamped = copyOf(
+    const stamped = fileSetRecordOf(
       detached({ ...tyraWire('tyra'), meta: { source: 'DocumentReference/source-file-id' } }),
       'tyra'
     )
@@ -274,7 +274,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
 
   it('should write a server record again, and resolve again each record that merges into it, when a later record takes a field from it', () => {
     // Arrange
-    const otherTyra = copyOf(
+    const otherTyra = fileSetRecordOf(
       detached(tyraWire('tyra-2', { gender: 'female' }, OTHER_SOURCE)),
       'tyra-2',
       'b.pdf'
@@ -310,7 +310,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
       id: 'm-1',
       subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' }, display: 'Tyra' },
     })
-    const forAnotherPatient = copyOf(
+    const forAnotherPatient = fileSetRecordOf(
       detached({
         ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
         subject: { type: 'Patient', identifier: { system: OTHER_SOURCE, value: 'someone-else' } },

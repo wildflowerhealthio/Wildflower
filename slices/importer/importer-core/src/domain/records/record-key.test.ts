@@ -8,7 +8,7 @@ import * as RecordKey from './record-key.ts'
 
 /**
  * Covers what a record key is made of: a record's key identifier, else the
- * URL a source served it at, else the key the importer assigned its copy.
+ * URL a source served it at, else the key the importer assigned its file-set record.
  */
 
 const binary = detached({ resourceType: 'Binary', contentType: 'text/plain' })
@@ -75,7 +75,7 @@ describe('RecordKey.make', () => {
 })
 
 describe('RecordKey equality', () => {
-  it('should hold two copies one record when their key identifiers agree, whatever their importer-assigned keys and other fields', () => {
+  it('should take two file-set records to be about one entity when their key identifiers agree, whatever their importer-assigned keys and other fields', () => {
     // Arrange
     const fromHar = RecordKey.make({
       resource: detached(tyraWire('tyra')),
@@ -141,7 +141,7 @@ describe('RecordKey equality', () => {
 })
 
 describe('RecordKey equality by source URL', () => {
-  it('should hold two copies one record when a source served both at one URL, whatever their importer-assigned keys', () => {
+  it('should take two file-set records to be about one entity when a source served both at one URL, whatever their importer-assigned keys', () => {
     // Arrange
     const fromFirstCapture = RecordKey.make({
       resource: binary,
@@ -158,7 +158,7 @@ describe('RecordKey equality by source URL', () => {
     expect(Equal.equals(fromFirstCapture, fromSecondCapture)).toBe(true)
   })
 
-  it('should hold two copies apart when a source served them at different URLs', () => {
+  it('should hold two file-set records apart when a source served them at different URLs', () => {
     // Arrange
     const first = RecordKey.make({
       resource: binary,

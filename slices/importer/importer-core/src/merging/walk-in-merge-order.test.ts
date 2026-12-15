@@ -9,7 +9,7 @@ import {
   type FileSetRecord,
 } from '../domain/index.ts'
 import {
-  copyOf,
+  fileSetRecordOf,
   detached,
   entryOf,
   storedTyra,
@@ -33,7 +33,7 @@ const tyraWith = (
   overrides: Partial<FileSetRecord.Type> = {}
 ): PlanEntry.Type =>
   entryOf(
-    [copyOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)],
+    [fileSetRecordOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)],
     Suggestion.make(choice, Suggestion.OneIdentifierMatch())
   )
 
