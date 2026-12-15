@@ -26,7 +26,9 @@ import { type ImportActions, useImportMachine } from './use-import-machine.ts'
  * A runner that rejects is logged, ends a read at Failed, leaves a read
  * again at Reviewing with the review as it was, and takes a write back to
  * Reviewing as `Unanswered`. A write, answered or not, invalidates the
- * source-file list and the server records.
+ * source-file list and the server records. When the hook unmounts, a read
+ * in flight is aborted and no search follows it, and a write in flight
+ * lands and invalidates the queries.
  * A delivery that dies is logged, and the hook's render throws what it
  * died of to the nearest error boundary. The hook is rendered under
  * StrictMode, as the screen is in development.
@@ -115,6 +117,9 @@ class CatchingBoundary extends Component<
 
 /** The error every effect given to {@link rejectingRunner} is rejected with. */
 const RUNNER_DOWN = new Error('The runner is down')
+
+/** How long a test waits, once every run has settled, for a side effect that should not start. */
+const QUIET_PERIOD_MS = 50
 
 /** A runner that rejects every effect it is given. */
 const rejectingRunner: RunSmart = () => Promise.reject(RUNNER_DOWN)
@@ -333,6 +338,76 @@ describe('useImportMachine', () => {
 
     // Assert — the read, then the match
     expect(runs).toBe(2)
+  })
+
+  it('should run no search after a read the unmount interrupted', async () => {
+    // Arrange — a runner that starts no run until released, then runs it with the signal it was given
+    let release = (): void => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const server = routingServer({})
+    const runs: Promise<unknown>[] = []
+    currentRunAuthed = (effect, options) => {
+      const run = held.then(() => server(effect, options))
+      runs.push(run)
+      return run
+    }
+    const { result, unmount } = renderHook(useImportMachine, { wrapper: strictWithQueryClient })
+    act(() => {
+      result.current.actions.pickFiles(harPicks())
+    })
+    await waitFor(() => {
+      expect(runs.length).toBe(1)
+    })
+
+    // Act
+    unmount()
+    release()
+    const settledRuns = await Promise.allSettled(runs)
+    await new Promise((resolve) => setTimeout(resolve, QUIET_PERIOD_MS))
+
+    // Assert — the read, stopped by its aborted signal, and no search after it
+    expect({ runs: runs.length, readEnded: settledRuns.map(({ status }) => status) }).toEqual({
+      runs: 1,
+      readEnded: ['rejected'],
+    })
+  })
+
+  it('should land a write in flight at the unmount and invalidate the queries', async () => {
+    // Arrange — under review, then a runner that starts no run until released
+    const { result, rerender, unmount } = await renderReviewing()
+    let release = (): void => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const server = currentRunAuthed
+    let runs = 0
+    currentRunAuthed = (effect, options) => {
+      runs += 1
+      return held.then(() => server(effect, options))
+    }
+    rerender()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    act(() => {
+      result.current.actions.askToWrite()
+    })
+    await waitFor(() => {
+      expect(runs).toBe(1)
+    })
+
+    // Act
+    unmount()
+    release()
+
+    // Assert
+    await waitFor(() => {
+      expect(invalidatedKeys(invalidate)).toEqual([
+        SOURCE_FILES_QUERY_KEY,
+        SERVER_RESOURCES_QUERY_KEY,
+      ])
+    })
+    expect(bundleTypes().filter((type) => type === 'transaction')).toEqual(['transaction'])
   })
 
   it('should log the rejection when the runner rejects a side effect', async () => {

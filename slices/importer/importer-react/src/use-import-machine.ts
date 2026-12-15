@@ -27,8 +27,12 @@ import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import type { PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { positionedTextExtractorPdfjs } from '@wildflowerhealthio/positioned-text-web'
-import { useSubscribable } from '@wildflowerhealthio/react-kitchen-sink'
-import { Array as Arr, Cause, Context, type Data, Effect, Option } from 'effect'
+import {
+  type EffectAction,
+  useEffectAction,
+  useSubscribable,
+} from '@wildflowerhealthio/react-kitchen-sink'
+import { Array as Arr, Cause, Context, type Data, Effect, Layer, Option } from 'effect'
 import { useMemo, useState } from 'react'
 
 import { SERVER_RESOURCES_QUERY_KEY, SOURCE_FILES_QUERY_KEY } from './queries/keys.ts'
@@ -155,18 +159,20 @@ const PLANNING_ENVIRONMENT: PlanningMachine.Environment<
 /**
  * The event that answers `sideEffect`, from `ImportMachine.handleSideEffect`
  * with the pdfjs text extractor, run through `runAuthed`. It fails with
- * the rejection itself when the runner's promise rejects.
+ * the rejection itself when the runner's promise rejects. Interrupting it
+ * aborts the run's signal, which interrupts the run.
  */
 const runThroughAuthedRunner = (
   runAuthed: RunAuthed,
   sideEffect: ImportMachine.SideEffect
 ): Effect.Effect<ImportMachine.Event, unknown> =>
   Effect.tryPromise({
-    try: () =>
+    try: (signal) =>
       runAuthed(
         ImportMachine.handleSideEffect(PLANNING_ENVIRONMENT, sideEffect).pipe(
           Effect.provide(positionedTextExtractorPdfjs)
-        )
+        ),
+        { signal }
       ),
     catch: (rejection) => rejection,
   })
@@ -202,19 +208,26 @@ const invalidateAfterWrite = (queryClient: QueryClient): Effect.Effect<void> =>
  * the side effect is answered as failed (`ImportMachine.failedAnswerTo`):
  * a read ends at Failed, a read again ends with the review as it was, and
  * a write goes back to Reviewing as `Unanswered`.
+ *
+ * A read or a plan can be interrupted, which stops its run. A write
+ * cannot: once started it runs to its end and invalidates the queries, and an
+ * interruption takes effect after it.
  */
 const handleSideEffectThroughAuthedRunner = (
   sideEffect: ImportMachine.SideEffect
 ): Effect.Effect<ImportMachine.Event, never, SideEffectServices> =>
-  Effect.flatMap(SideEffectServices, ({ runAuthed, queryClient }) =>
-    runThroughAuthedRunner(runAuthed, sideEffect).pipe(
-      Effect.catchAll((rejection) => failedAnswerOnRejection(sideEffect, rejection)),
-      // A write may have landed however its run ended: answered, rejected or interrupted.
-      Effect.ensuring(
-        sideEffect._tag === 'WritingMachine' ? invalidateAfterWrite(queryClient) : Effect.void
-      )
+  Effect.flatMap(SideEffectServices, ({ runAuthed, queryClient }) => {
+    const answer = runThroughAuthedRunner(runAuthed, sideEffect).pipe(
+      Effect.catchAll((rejection) => failedAnswerOnRejection(sideEffect, rejection))
     )
-  )
+    return sideEffect._tag === 'WritingMachine'
+      ? answer.pipe(
+          // A write may have landed however its run ended.
+          Effect.ensuring(invalidateAfterWrite(queryClient)),
+          Effect.uninterruptible
+        )
+      : answer
+  })
 
 /**
  * The choice actions, each building its Review machine event from its
@@ -235,22 +248,23 @@ const choiceActionsOf = (
 const CHANGED: Promise<ChoiceChangeOutcome> = Promise.resolve('Changed')
 
 /**
- * The screen's actions over `machine`. Each delivers its event with
- * `services` provided, so the side effects the event gives, and those
- * their answers give, run with them. A delivery that dies is logged, and
- * `onDeliveryDied` is called with its cause. A delivery that was only
- * interrupted is logged and no more.
+ * The screen's actions over `machine`. Each delivers its event through
+ * `runDelivery`, which provides the side effects' services, so the side
+ * effects the event gives, and those their answers give, run with them. A
+ * delivery that dies is logged, and `onDeliveryDied` is called with its
+ * cause. A delivery that ends interrupted from inside is logged and no
+ * more; one interrupted by `runDelivery`, when the screen unmounts, ends
+ * with nothing logged.
  */
 const actionsOf = (
   machine: Machine.Type<ImportMachine.State, ImportMachine.Event, SideEffectServices>,
   onDeliveryDied: (cause: Cause.Cause<never>) => void,
-  services: Context.Tag.Service<SideEffectServices>
+  runDelivery: EffectAction<SideEffectServices>
 ): ImportActions => {
   const deliver = (event: ImportMachine.Event): void => {
-    Effect.runFork(
+    void runDelivery(
       machine.deliver(event).pipe(
-        Effect.provideService(SideEffectServices, services),
-        Effect.tapErrorCause((cause) =>
+        Effect.catchAllCause((cause) =>
           Effect.logError('The import could not take the event', cause).pipe(
             Effect.andThen(
               Effect.sync(() => {
@@ -326,11 +340,13 @@ const actionsOf = (
  * client makes no new machine: the render that brings it builds new
  * actions, which provide it to the events they deliver.
  *
- * Nothing in flight is stopped when the screen unmounts. A side effect in
- * flight runs to its end, its answer is applied to the machine nothing
- * reads, and the side effects that answer gives run too: a read is followed
- * by its plan against the server. A write in flight lands, and the
- * source-file list and the server records are invalidated.
+ * When the screen unmounts, every delivery in flight is interrupted
+ * (`useEffectAction`'s `interruptOnUnmount`), and no answer is applied
+ * after it. A read or a plan in flight is stopped, so a read is followed
+ * by no plan against the server. A write in flight cannot be interrupted:
+ * it lands, and the source-file list and the server records are
+ * invalidated. StrictMode's unmount and mount again, before any action,
+ * has nothing in flight to interrupt.
  *
  * The hook builds no review: the phase holds it from Reviewing to Done,
  * and `ReviewedPlan` shows it.
@@ -368,13 +384,14 @@ const useImportMachine = (): {
     Option.none()
   )
   const state = useSubscribable(machine.state)
+  const sideEffectServices = useMemo(
+    () => Layer.succeed(SideEffectServices, { runAuthed, queryClient }),
+    [runAuthed, queryClient]
+  )
+  const runDelivery = useEffectAction(sideEffectServices, { interruptOnUnmount: true })
   const actions = useMemo(
-    () =>
-      actionsOf(machine, (cause) => setCauseOfDiedDelivery(Option.some(cause)), {
-        runAuthed,
-        queryClient,
-      }),
-    [machine, runAuthed, queryClient]
+    () => actionsOf(machine, (cause) => setCauseOfDiedDelivery(Option.some(cause)), runDelivery),
+    [machine, runDelivery]
   )
   if (Option.isSome(causeOfDiedDelivery)) throw Cause.squash(causeOfDiedDelivery.value)
 
