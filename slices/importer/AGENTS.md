@@ -40,7 +40,7 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Decoded record**: one record as a format's decode gives it, not yet given
   an id (`DecodedRecord`).
 - **File-set record**: one file set's record of an entity, as Place leaves
-  it: its resource detached beside its file set, its importer-assigned key
+  it: its resource detached beside its file set, its batch-scoped key
   and its provisional id (`FileSetRecord`). File-set records with equal keys
   are taken to be about one entity, and become one incoming record
   (`RecordKey`).
@@ -52,9 +52,12 @@ Part of the offline FHIR HAR importer epic (#489).
   and names its implied ones.
 - **Provisional id**: the id Place gives a resource before it is written,
   derived from its key or its content, or minted (`ProvisionalId`).
-- **Importer-assigned key**: the key the importer gives each file-set record in a batch,
-  its file set's prefix before the decoder's local key
-  (`importerAssignedKey`, `RecordKey.ByImporterAssignedKey`).
+- **File-set-scoped key**: the key a record has within its file set, which
+  its format's decode gives a decoded record and Place builds for an implied
+  one (`fileSetScopedKey`).
+- **Batch-scoped key**: a file-set record's key within the batch, its file
+  set's prefix before its file-set-scoped key (`batchScopedKey`,
+  `RecordKey.ByBatchScopedKey`).
 - **Plan entry**: the import plan's entry for one incoming record
   (`PlanEntry`). It holds the record as Find candidates found it, the suggested
   choice, and the reviewer's choice and edit.
@@ -98,7 +101,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   gives how one file set decodes (`decodeFileSet`) and — only if its files
   are read together — the key they share (`groupBy`). Back comes one
   `FormatDecode.Decoded` per format: each file set apart (`DecodedFileSet`:
-  its picked files, its records in sections (`SectionedList`) under local keys
+  its picked files, its records in sections (`SectionedList`) under file-set-scoped keys
   unique within the set, and its notes), plus an `unreadableFiles` entry
   per picked file its `groupBy` rejected: its format, the file and why. `DecodedFileSet.recordsWithProvisionalIdsOf` is the part of Place
   that gives each record its provisional id and adds the implied records the
@@ -146,8 +149,8 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   `defaultSettings`, and reads each file set with `fileSetsOf`, through the
   parts of Place (minting each set's source files, placing its records,
   linking and stamping `meta.source`, and finishing each record as a file-set record, its
-  importer-assigned key the set's key prefix before its local key
-  (`FormatDecode.importerAssignedKey`), so one set's keys cannot collide with
+  batch-scoped key the set's key prefix before its file-set-scoped key
+  (`FormatDecode.batchScopedKey`), so one set's keys cannot collide with
   another's) with no reference between a set's records resolved.
   `readFileSetAgain` reads one file set again under
   other settings. The steps they run stay inside `planning/`. `FindCandidates.findCandidatesOnServer`

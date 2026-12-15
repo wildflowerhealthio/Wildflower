@@ -22,11 +22,11 @@ import * as RecordKeyed from './record-keyed.ts'
  * record in every file that brings it and survives a settings re-decode. One
  * with no key identifier that a source served at a URL is keyed by source
  * URL (`BySourceUrl`), so it is one record in every file too. Any other is
- * keyed by an importer-assigned key (`ByImporterAssignedKey`), which the
+ * keyed by its batch-scoped key (`ByBatchScopedKey`), which the
  * importer gives this file-set record in this batch (the batch reader
- * numbers the picks, and the format's decoder names the record within its
- * file), so it is unique within the batch, means nothing outside it, and no
- * other file-set record shares it.
+ * numbers the picks, and the format's decode gives the record its
+ * file-set-scoped key), so it is unique within the batch, means nothing
+ * outside it, and no other file-set record shares it.
  *
  * @remarks
  * Structurally equal (`Data`), so it keys a `HashMap` or a `HashSet`. The
@@ -35,7 +35,7 @@ import * as RecordKeyed from './record-keyed.ts'
  * Each kind is record keyed (`RecordKeyed.Type`) and answers with itself, so
  * a key goes wherever a value of one record does.
  */
-type Type = ByIdentifier | BySourceUrl | ByImporterAssignedKey
+type Type = ByIdentifier | BySourceUrl | ByBatchScopedKey
 
 /** The key of a record with a key identifier: its logical reference key. */
 class ByIdentifier
@@ -59,10 +59,10 @@ class BySourceUrl
   }
 }
 
-/** The key of any other record: the key the importer assigned its one file-set record. */
-class ByImporterAssignedKey
-  extends Data.TaggedClass('ByImporterAssignedKey')<{
-    readonly importerAssignedKey: string
+/** The key of any other record: the batch-scoped key of its one file-set record. */
+class ByBatchScopedKey
+  extends Data.TaggedClass('ByBatchScopedKey')<{
+    readonly batchScopedKey: string
   }>
   implements RecordKeyed.Type
 {
@@ -86,19 +86,19 @@ const logicalReferenceIfKeyedByIdentifier = (
 /**
  * The key of the record `resource` is of: by identifier, the logical
  * reference it is keyed by ({@link logicalReferenceIfKeyedByIdentifier}),
- * else by source URL, else by `importerAssignedKey`.
+ * else by source URL, else by `batchScopedKey`.
  */
 const make = ({
   resource,
   sourceUrl,
-  importerAssignedKey,
+  batchScopedKey,
 }: {
   /** The detached resource a file brought. */
   readonly resource: DetachedResource.Type
   /** The URL a source served it at (`DecodedRecord.Type`'s `sourceUrl`). */
   readonly sourceUrl: Option.Option<URL>
-  /** The key the importer assigned it, unique within the batch. */
-  readonly importerAssignedKey: string
+  /** Its batch-scoped key, unique within the batch. */
+  readonly batchScopedKey: string
 }): Type =>
   Option.match(logicalReferenceIfKeyedByIdentifier(resource), {
     onSome: (logicalReference) =>
@@ -106,7 +106,7 @@ const make = ({
     onNone: () =>
       Option.match(sourceUrl, {
         onSome: ({ href }) => new BySourceUrl({ sourceUrl: href }),
-        onNone: () => new ByImporterAssignedKey({ importerAssignedKey }),
+        onNone: () => new ByBatchScopedKey({ batchScopedKey }),
       }),
   })
 

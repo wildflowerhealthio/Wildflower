@@ -60,7 +60,7 @@ const decodeOneEach = <K extends FormatKind>(kind: K): DecodeFunction.Type<unkno
             sectionedList: SectionedList.make([
               Section.make('records', [
                 {
-                  localKey: 'patient',
+                  fileSetScopedKey: 'patient',
                   resource: patientKeyedBy(file.fileName),
                   sourceUrl: Option.none(),
                 },
@@ -121,7 +121,7 @@ const fileSetOf = (fileSet: FileSet.Type): object => ({
   files: fileSet.pickedFiles.map(({ id }) => id).join(','),
   ...(FileSet.isRead(fileSet)
     ? {
-        records: fileSet.records.map(({ importerAssignedKey }) => importerAssignedKey),
+        records: fileSet.records.map(({ batchScopedKey }) => batchScopedKey),
         notes: fileSet.notes.map(({ text }) => text),
       }
     : { error: fileSet.error._tag }),
@@ -149,7 +149,7 @@ const decodeInZone = DecodeFunction.make({
           sectionedList: SectionedList.make([
             Section.make('records', [
               {
-                localKey: 'patient',
+                fileSetScopedKey: 'patient',
                 resource: patientKeyedBy(file.fileName),
                 sourceUrl: Option.none(),
               },
@@ -232,7 +232,7 @@ describe('readPickedFiles', () => {
     const read = await Effect.runPromise(readPickedFiles(registry, picks))
 
     // Assert
-    expect(fileSetRecordsOf(read).map(({ importerAssignedKey }) => importerAssignedKey)).toEqual([
+    expect(fileSetRecordsOf(read).map(({ batchScopedKey }) => batchScopedKey)).toEqual([
       '1:a.har/source-file/a.har',
       '1:a.har/patient',
       '2:b.har/source-file/b.har',
