@@ -10,9 +10,9 @@ import type {
   Patient,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
-import { copiesOf, FileSet, notesOf } from '@wildflowerhealthio/importer-core/domain'
+import { fileSetRecordsOf, FileSet, notesOf } from '@wildflowerhealthio/importer-core/domain'
 import { formatRegistry, isSourceFileOf } from '@wildflowerhealthio/importer-core/formats'
-import { importCopiesWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
+import { importFileSetRecordsWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import {
   fileSetsOf,
   FindCandidates,
@@ -49,7 +49,7 @@ import { rexallAccountArbitrary } from './test-helpers.ts'
  * (`har-importer-core`'s `harImporter.decode`, which recognizes the traffic
  * through `rexall-be-well-source`, decodes the carebook STU3 dialect to R4,
  * promotes its extensions and detaches the resources) and the import plan
- * (`importer-core`'s `fileSetsOf` and `importCopiesWithSuggestions`, every suggestion taken
+ * (`importer-core`'s `fileSetsOf` and `importFileSetRecordsWithSuggestions`, every suggestion taken
  * onto a server that holds nothing), then read the way the medication views
  * read them (`medication-core`).
  *
@@ -90,8 +90,8 @@ const importHar = async (har: string): Promise<Imported> => {
   const decoded = await Effect.runPromise(harImporter.decode([picked], null))
   const fileSets = await Effect.runPromise(fileSetsOf(harImporter, null, decoded))
   const { resources: written } = await Effect.runPromise(
-    importCopiesWithSuggestions(
-      copiesOf({ fileSets }),
+    importFileSetRecordsWithSuggestions(
+      fileSetRecordsOf({ fileSets }),
       FindCandidates.nothingFound,
       FindExternalReferenceTargets.nothingFound
     )

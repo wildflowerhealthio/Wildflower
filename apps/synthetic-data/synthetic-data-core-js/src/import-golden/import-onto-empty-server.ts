@@ -43,7 +43,7 @@ import { DateTime, Effect, Option, Order, Predicate, Schema } from 'effect'
 
 /**
  * One resolved record of the plan as a row of the golden: the
- * importer-assigned keys of its copies, its title, why it is suggested what
+ * importer-assigned keys of its file-set records, its title, why it is suggested what
  * it is, its label, whether it is implied, and the resource written
  * for it (`null` when nothing is).
  */

@@ -1,5 +1,5 @@
 /**
- * An import run with no reviewer: a picked batch, or copies already read,
+ * An import run with no reviewer: a picked batch, or file-set records already read,
  * planned with every suggestion taken, resolved and written as one
  * transaction's resources, which the caller persists.
  *
@@ -11,7 +11,7 @@ import { Array as Arr, Data, DateTime, Effect, Option } from 'effect'
 
 import {
   type BatchAsRead,
-  copiesOf,
+  fileSetRecordsOf,
   ImportPlan,
   type FileSetRecord,
   RecordDesignation,
@@ -46,7 +46,7 @@ class UndecidedRecords extends Data.TaggedError('UndecidedRecords')<{
 }
 
 /**
- * Copies imported with every suggestion taken: the plan resolved, and the
+ * File-set records imported with every suggestion taken: the plan resolved, and the
  * resources of the one transaction that writes it.
  */
 interface SuggestedWrite {
@@ -60,7 +60,7 @@ interface SuggestedWrite {
  * plan order, the picks a format claimed that are in no file set and the
  * picks no format claimed, beside the plan resolved and the resources of
  * the one transaction that writes it ({@link SuggestedWrite}). The file
- * sets' copies are the copies the plan was built from, the same resources
+ * sets' file-set records are the file-set records the plan was built from, the same resources
  * the resolution's records hold.
  */
 interface SuggestedImport extends Omit<BatchAsRead, 'readAt'>, SuggestedWrite {}
@@ -78,13 +78,13 @@ const undecidedRecordsOf = (
   )
 
 /**
- * Import copies already read with every suggestion taken: the copies are
+ * Import file-set records already read with every suggestion taken: the file-set records are
  * given their candidates by `findCandidates`, their external references'
  * targets by `findExternalReferenceTargets`, and planned (`planImport`), resolved
  * (`resolvePlan`) at the clock's instant, read once, and written
  * (`ImportWrite.of`).
  *
- * @param copies - Every copy of the import, in plan order (`copiesOf`)
+ * @param fileSetRecords - Every file-set record of the import, in plan order (`fileSetRecordsOf`)
  * @param findCandidates - `FindCandidates.findCandidatesOnServer` to find
  *   the records' candidates on the FHIR server, or `FindCandidates.nothingFound`
  *   for an import with no server, every record then saved as new
@@ -96,13 +96,13 @@ const undecidedRecordsOf = (
  *   sends; fails with {@link UndecidedRecords} naming every record a reviewer
  *   has to decide, and with whatever either finder fails with
  */
-const importCopiesWithSuggestions = <E, R>(
-  copies: readonly FileSetRecord.Type[],
+const importFileSetRecordsWithSuggestions = <E, R>(
+  fileSetRecords: readonly FileSetRecord.Type[],
   findCandidates: FindCandidates.Type<E, R>,
   findExternalReferenceTargets: FindExternalReferenceTargets.Type<E, R>
 ): Effect.Effect<SuggestedWrite, E | UndecidedRecords, R> =>
   Effect.gen(function* () {
-    const plan = yield* planImport(copies, findCandidates, findExternalReferenceTargets)
+    const plan = yield* planImport(fileSetRecords, findCandidates, findExternalReferenceTargets)
     const now = yield* DateTime.now
     const resolution = resolvePlan(now, plan)
     const resources = yield* ImportWrite.match(ImportWrite.of(resolution), {
@@ -115,8 +115,8 @@ const importCopiesWithSuggestions = <E, R>(
 
 /**
  * Read `picks` and import them with every suggestion taken: the batch is
- * read as copies of records (`readPickedFiles`) and its copies imported
- * ({@link importCopiesWithSuggestions}).
+ * read as file-set records (`readPickedFiles`) and those imported
+ * ({@link importFileSetRecordsWithSuggestions}).
  *
  * @param registry - The registered formats, each file set read under its
  *   format's `defaultSettings`
@@ -144,13 +144,13 @@ const importWithSuggestions = <E, R, RMatch>(
 ): Effect.Effect<SuggestedImport, E | UndecidedRecords, R | RMatch> =>
   Effect.gen(function* () {
     const read = yield* readPickedFiles(registry, picks)
-    const suggestedWrite = yield* importCopiesWithSuggestions(
-      copiesOf(read),
+    const suggestedWrite = yield* importFileSetRecordsWithSuggestions(
+      fileSetRecordsOf(read),
       findCandidates,
       findExternalReferenceTargets
     )
     return { ...read, ...suggestedWrite }
   })
 
-export { importCopiesWithSuggestions, importWithSuggestions, UndecidedRecords }
+export { importFileSetRecordsWithSuggestions, importWithSuggestions, UndecidedRecords }
 export type { SuggestedImport, SuggestedWrite, UndecidedRecord }

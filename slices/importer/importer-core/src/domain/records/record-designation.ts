@@ -21,7 +21,7 @@ const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/Reco
  *
  * @remarks
  * A file-set record answers with its own `designation`. An incoming record answers
- * with that of the file-set record that prevails among its copies. A value
+ * with that of the file-set record that prevails among its file-set records. A value
  * that holds one of those (a plan entry, a resolved record) answers by
  * asking it.
  *

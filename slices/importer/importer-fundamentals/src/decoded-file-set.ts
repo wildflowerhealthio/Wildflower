@@ -290,13 +290,13 @@ interface PrescriptionSubject {
 
 /**
  * For each keyed `MedicationRequest` of a set, by the literal reference it is
- * written under, the `subject` of each of its copies that names a Patient of
- * the set ({@link patientReferenceIfInSet}): empty for a request none of whose
- * copies does.
+ * written under, the `subject` of each record of it that names a Patient of
+ * the set ({@link patientReferenceIfInSet}): empty for a request no record
+ * of which does.
  *
  * @remarks
  * Only a keyed request is one a reference resolves to; a keyless one's
- * minted reference never is. A request has several copies when the set holds
+ * minted reference never is. A request has several records when the set holds
  * it more than once under one key.
  */
 type PrescriptionSubjects = ReadonlyMap<string, readonly PrescriptionSubject[]>
@@ -326,8 +326,8 @@ const prescriptionSubjectsOf = (
 /**
  * The `subject` the prescriptions a dispense names agree it is for: `None`
  * unless every `authorizingPrescription` that resolves to a
- * `MedicationRequest` of the set has a copy naming a Patient of the set, at
- * least one does, and every copy that names one names the same Patient.
+ * `MedicationRequest` of the set has a record naming a Patient of the set, at
+ * least one does, and every record that names one names the same Patient.
  *
  * @returns The first such `subject`, as its prescription spells it
  */

@@ -1,11 +1,11 @@
 /**
  * With no reviewer: a batch imported through its plan with every
- * suggestion taken, or copies already read imported the same way.
+ * suggestion taken, or file-set records already read imported the same way.
  *
  * @packageDocumentation
  */
 export {
-  importCopiesWithSuggestions,
+  importFileSetRecordsWithSuggestions,
   importWithSuggestions,
   type SuggestedImport,
   type SuggestedWrite,

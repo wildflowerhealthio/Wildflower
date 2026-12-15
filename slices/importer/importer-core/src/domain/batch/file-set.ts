@@ -19,7 +19,7 @@ import type * as FileSetRecord from '../records/file-set-record.ts'
 /**
  * What every importer-assigned key of the file set of `pickedFiles` starts
  * with: its first picked file's prefix (`FormatDecode.keyPrefix`), as Place
- * keys the set's copies.
+ * keys the set's file-set records.
  */
 const keyPrefixOf = (pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>): string =>
   FormatDecode.keyPrefix(Arr.headNonEmpty(pickedFiles))

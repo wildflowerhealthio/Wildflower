@@ -16,7 +16,7 @@ import {
 } from './import-plan.test-helpers.ts'
 
 /**
- * Builders for the tests of resolving a plan: a plan of copies as
+ * Builders for the tests of resolving a plan: a plan of file-set records as
  * `planImport` suggests it, the reviewer's choices over it, and the plan
  * resolved at one instant.
  */
@@ -25,17 +25,17 @@ import {
 const NOW = DateTime.unsafeMake('2026-11-28T12:00:00Z')
 
 /**
- * The plan of `copies`, grouped into records as `planImport` groups them,
+ * The plan of `fileSetRecords`, grouped into records as `planImport` groups them,
  * given candidates by `candidatesBy` and external reference targets by
  * `externalReferenceTargetsBy` (nothing found by default) and suggested
  * (`suggestPlan`).
  */
 const planOf = (
-  copies: readonly FileSetRecord.Type[],
+  fileSetRecords: readonly FileSetRecord.Type[],
   candidatesBy: CandidatesBy = RecordsWithCandidates.nothingFound,
   externalReferenceTargetsBy: ExternalReferenceTargetsBy = noExternalReferenceTargets
 ): ImportPlan.Type => {
-  const { records, recordReferences } = groupFileSetRecords(copies)
+  const { records, recordReferences } = groupFileSetRecords(fileSetRecords)
   return suggestPlan(
     candidatesBy(records),
     externalReferenceTargetsBy(recordReferences.external),
@@ -43,33 +43,33 @@ const planOf = (
   )
 }
 
-/** `plan` with the record of `copy` given `choice`. */
+/** `plan` with the record of `fileSetRecord` given `choice`. */
 const withChoiceFor = (
   plan: ImportPlan.Type,
-  [copy, choice]: readonly [FileSetRecord.Type, RecordChoice.Type]
-): ImportPlan.Type => ImportPlan.choose(plan, [RecordKeyed.keyOf(copy)], choice)
+  [fileSetRecord, choice]: readonly [FileSetRecord.Type, RecordChoice.Type]
+): ImportPlan.Type => ImportPlan.choose(plan, [RecordKeyed.keyOf(fileSetRecord)], choice)
 
-/** {@link planOf} `copies`, the record of each copy of `choices` given its choice ({@link withChoiceFor}). */
+/** {@link planOf} `fileSetRecords`, the record of each file-set record of `choices` given its choice ({@link withChoiceFor}). */
 const planWith = (
-  copies: readonly FileSetRecord.Type[],
+  fileSetRecords: readonly FileSetRecord.Type[],
   choices: readonly (readonly [FileSetRecord.Type, RecordChoice.Type])[] = [],
   candidatesBy: CandidatesBy = RecordsWithCandidates.nothingFound,
   externalReferenceTargetsBy: ExternalReferenceTargetsBy = noExternalReferenceTargets
 ): ImportPlan.Type =>
-  choices.reduce(withChoiceFor, planOf(copies, candidatesBy, externalReferenceTargetsBy))
+  choices.reduce(withChoiceFor, planOf(fileSetRecords, candidatesBy, externalReferenceTargetsBy))
 
 /** `plan` resolved at {@link NOW}. */
 const resolutionOf = (plan: ImportPlan.Type): PlanResolution.Type => resolvePlan(NOW, plan)
 
-/** The resolved record of `copy`'s record in `resolution`. */
+/** The resolved record of `fileSetRecord`'s record in `resolution`. */
 const resolvedOf = (
   resolution: PlanResolution.Type,
-  copy: FileSetRecord.Type
+  fileSetRecord: FileSetRecord.Type
 ): PlanResolution.ResolvedRecord => {
-  const key = RecordKeyed.keyOf(copy)
+  const key = RecordKeyed.keyOf(fileSetRecord)
   const resolved = resolution.find(({ entry }) => RecordKeyed.sameKey(entry, key))
   if (resolved === undefined)
-    throw new Error(`No record of ${copy.importerAssignedKey} is resolved`)
+    throw new Error(`No record of ${fileSetRecord.importerAssignedKey} is resolved`)
   return resolved
 }
 

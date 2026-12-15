@@ -15,7 +15,7 @@ import { RecordsWithCandidates } from '../../planning/index.ts'
 import {
   fuzzyMatches,
   serverHolding,
-  copyOf,
+  fileSetRecordOf,
   detached,
   drBrown,
   OTHER_SOURCE,
@@ -34,7 +34,7 @@ import * as ReferenceTable from './reference-table.ts'
 
 /**
  * Covers where a reference lands for each choice of the record it names, by
- * everything a copy names a record by, and what a stub shows.
+ * everything a file-set record names a record by, and what a stub shows.
  */
 
 /** The instant a stub's name for a person is judged at. */
@@ -42,9 +42,11 @@ const NOW = DateTime.unsafeMake('2026-01-01T00:00:00Z')
 
 type Ids = readonly (readonly [FileSetRecord.Type, string])[]
 
-/** The ids `ids` gives each copy's record, by key. */
+/** The ids `ids` gives each file-set record's record, by key. */
 const idsOf = (ids: Ids): HashMap.HashMap<RecordKey.Type, string> =>
-  HashMap.fromIterable(ids.map(([copy, id]) => [RecordKeyed.keyOf(copy), id] as const))
+  HashMap.fromIterable(
+    ids.map(([fileSetRecord, id]) => [RecordKeyed.keyOf(fileSetRecord), id] as const)
+  )
 
 /** `resource` resolved by the reference table `plan` lands, its records under `ids`. */
 const resolvedBy = <TResource extends DetachedResource.Type>(
@@ -113,7 +115,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
 
   it('should write no display on the stub of a record that is not a person, never the literal it is not written under', () => {
     // Arrange
-    const fill = copyOf(
+    const fill = fileSetRecordOf(
       detached({
         resourceType: 'MedicationDispense',
         identifier: [{ system: SOURCE, value: 'fill-1' }],
@@ -141,7 +143,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
 
   it('should show the title of a record with no key identifier on its stub, which has no identifier to name it by', () => {
     // Arrange
-    const report = copyOf(
+    const report = fileSetRecordOf(
       detached({
         resourceType: 'DocumentReference',
         status: 'current',
@@ -203,8 +205,8 @@ describe('landReferences, a logical reference to a record of the import', () => 
   })
 
   /** A Patient keyed by `value` in {@link OTHER_SOURCE}, carrying Tyra's identifier in {@link SOURCE} too. */
-  const carryingTyra = (value: string): ReturnType<typeof copyOf> =>
-    copyOf(
+  const carryingTyra = (value: string): ReturnType<typeof fileSetRecordOf> =>
+    fileSetRecordOf(
       detached(
         tyraWire(
           value,
@@ -295,7 +297,7 @@ describe('landReferences, a logical reference naming no record of the import', (
 })
 
 describe('landReferences, a record’s provisional literal, source URL and meta.source', () => {
-  const sourceFile = copyOf(
+  const sourceFile = fileSetRecordOf(
     detached({
       resourceType: 'DocumentReference',
       status: 'current',
@@ -344,7 +346,7 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
   it('should point an attachment at the Binary saved as new, and leave it on the source’s URL when the Binary is not added', () => {
     // Arrange
     const sourceUrl = 'https://source.example/fhir/Binary/b-1'
-    const binary = copyOf(
+    const binary = fileSetRecordOf(
       detached({ resourceType: 'Binary', contentType: 'text/plain' }),
       'b-1',
       'a.har',
@@ -374,14 +376,19 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
     ])
   })
 
-  it('should land a reference by the provisional literal of any copy of a record a source served at one URL', () => {
+  it('should land a reference by the provisional literal of any file-set record of a record a source served at one URL', () => {
     // Arrange
-    const binaryCopy = (fileName: string): FileSetRecord.Type =>
-      copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'b-1', fileName, {
-        sourceUrl: Option.some(new URL('https://source.example/fhir/Binary/b-1')),
-      })
-    const [first, second] = [binaryCopy('a.har'), binaryCopy('b.har')]
-    const byFirstCopy = detached({
+    const binaryFileSetRecord = (fileName: string): FileSetRecord.Type =>
+      fileSetRecordOf(
+        detached({ resourceType: 'Binary', contentType: 'text/plain' }),
+        'b-1',
+        fileName,
+        {
+          sourceUrl: Option.some(new URL('https://source.example/fhir/Binary/b-1')),
+        }
+      )
+    const [first, second] = [binaryFileSetRecord('a.har'), binaryFileSetRecord('b.har')]
+    const byFirstFileSetRecord = detached({
       resourceType: 'DocumentReference',
       status: 'current',
       relatesTo: [{ code: 'appends', target: { reference: `Binary/${first.provisionalId.id}` } }],
@@ -392,7 +399,7 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
     const target = landedAt(
       planWith([first, second]),
       [[second, 'new-binary']],
-      byFirstCopy,
+      byFirstFileSetRecord,
       'relatesTo[0].target'
     )
 
@@ -402,7 +409,7 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
 
   it('should land a provisional literal two records share, one file picked twice, and `meta.source` by it, on the last of them with a choice', () => {
     // Arrange
-    const pickedAgain = copyOf(sourceFile.resource, 'source-file', 'b.har', {
+    const pickedAgain = fileSetRecordOf(sourceFile.resource, 'source-file', 'b.har', {
       provisionalId: sourceFile.provisionalId,
     })
     const derived = detached({
