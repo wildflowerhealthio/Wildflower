@@ -112,8 +112,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
 - `src/section.ts` — the **`Section`** namespace: **`Type<E>`**, one titled
   group of rows `{ title, rows }`, and **`make(title, rows)`**.
 - `src/decoded-record.ts` — the **`DecodedRecord`** namespace: **`Type`**,
-  one record of a file set `{ localKey, resource, sourceUrl }`, read from the
-  set or an implied record its references call for, not yet given an id. `resource` is the record **detached**
+  one record of a file set `{ localKey, resource, sourceUrl }`, as its format's
+  decode read it, not yet given an id. `resource` is the record **detached**
   (`fhir-r4-adoption`'s `DetachedResource`: no id, keyed by its first
   identifier, naming every other record of the set by a logical reference).
   `localKey` is the decoder's stable name for the record within its set: it
@@ -153,7 +153,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   decoded.
   **`recordsWithProvisionalIdsOf(sectionedList, mintId)`** places a file set's records
   before anything is chosen for them, each a **`RecordWithProvisionalId`**
-  `{ record, provisionalId, isImplied }` (`isImplied`: Place built
+  `{ localKey, resource, sourceUrl, provisionalId, isImplied }` (a decoded
+  record's three fields, or those of an implied record; `isImplied`: Place built
   the record from a reference to a record no file of its set holds), in
   sections, an Effect failing with the
   `ParseError` an implied record's schema rejects it with. It is what this

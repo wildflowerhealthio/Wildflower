@@ -1,7 +1,6 @@
 /**
  * A decoded record: one record a format read from a file set, not yet given an id, beside its
- * local key. An implied record, which Place builds when the set's references call for one, has the same
- * shape.
+ * local key.
  *
  * @packageDocumentation
  */

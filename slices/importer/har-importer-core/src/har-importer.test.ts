@@ -171,7 +171,7 @@ describe('harImporter.decode', () => {
     ])
     expect(
       decoded.sectionedList.sections.map((section) =>
-        section.rows.map(({ record }) => record.resource.resourceType)
+        section.rows.map(({ resource }) => resource.resourceType)
       )
     ).toEqual([['Patient'], ['Observation', 'Observation']])
   })
@@ -227,7 +227,7 @@ describe('harImporter.decode', () => {
     expect(
       decoded.sectionedList.sections.map((section) => [
         section.title,
-        section.rows.map(({ record: { resource } }) =>
+        section.rows.map(({ resource }) =>
           resource.resourceType === 'Observation' || resource.resourceType === 'Patient'
             ? resource.identifier[0]?.value
             : null
@@ -386,7 +386,7 @@ const shoppersResourcesOf = async (
       fileName: 'shoppers.har',
       bytes: harBytesOf(exchanges),
     })
-  ).sectionedList.sections.flatMap((section) => section.rows.map(({ record }) => record.resource))
+  ).sectionedList.sections.flatMap((section) => section.rows.map(({ resource }) => resource))
 
 const BINARY_URL = `${ROOT}/Binary/bin-1`
 
@@ -486,7 +486,7 @@ describe('harImporter.decode over a capture of a DocumentReference and its Binar
   it("should name a Binary in the attachment and the reference by the server's URL for it, read or not", async () => {
     const document = SectionedList.rows(
       (await readOne(pickedDocumentWithBinary())).sectionedList
-    ).find(({ record }) => record.resource.resourceType === 'DocumentReference')?.record.resource
+    ).find(({ resource }) => resource.resourceType === 'DocumentReference')?.resource
     if (document?.resourceType !== 'DocumentReference') {
       throw new Error('expected a DocumentReference')
     }
@@ -659,7 +659,7 @@ const REXALL_PRACTITIONER_NAME_SYSTEM =
 /** The Patients and Practitioners of `result`, once each, as `[type, system, value]` of their `identifier[0]`. */
 const personKeysOf = (result: PlacedFileSet): readonly (readonly string[])[] =>
   Arr.dedupeWith(
-    SectionedList.rows(result.sectionedList).flatMap(({ record: { resource } }) => {
+    SectionedList.rows(result.sectionedList).flatMap(({ resource }) => {
       if (resource.resourceType !== 'Patient' && resource.resourceType !== 'Practitioner') return []
       const [key] = resource.identifier
       return key?.system == null || key.value == null
@@ -672,8 +672,8 @@ const personKeysOf = (result: PlacedFileSet): readonly (readonly string[])[] =>
 /** The `requester` of `result`'s MedicationRequest. */
 const requesterIn = (result: PlacedFileSet): ReferenceType | null | undefined => {
   const request = SectionedList.rows(result.sectionedList).find(
-    ({ record }) => record.resource.resourceType === 'MedicationRequest'
-  )?.record.resource
+    ({ resource }) => resource.resourceType === 'MedicationRequest'
+  )?.resource
   return request?.resourceType === 'MedicationRequest' ? request.requester : undefined
 }
 
@@ -690,8 +690,8 @@ describe('harImporter.decode over a Rexall capture', () => {
       ['Practitioner', REXALL_PRACTITIONER_NAME_SYSTEM, 'DR PATEL'],
     ])
     const prescriber = SectionedList.rows(result.sectionedList).find(
-      ({ record }) => record.resource.resourceType === 'Practitioner'
-    )?.record.resource
+      ({ resource }) => resource.resourceType === 'Practitioner'
+    )?.resource
     const requester = requesterIn(result)
     expect({ named: logicalKeyOfHeld(requester), display: requester?.display }).toEqual({
       named: logicalKeyOfResource(prescriber),
@@ -715,8 +715,8 @@ describe('harImporter.decode over a Rexall capture naming a prescriber carebook 
     })
 
     const prescriber = SectionedList.rows(result.sectionedList).find(
-      ({ record }) => record.resource.resourceType === 'Practitioner'
-    )?.record.resource
+      ({ resource }) => resource.resourceType === 'Practitioner'
+    )?.resource
     expect(
       prescriber?.resourceType === 'Practitioner' ? prescriber.name.map(({ text }) => text) : []
     ).toEqual(['Dr. Jonathan Brown'])
