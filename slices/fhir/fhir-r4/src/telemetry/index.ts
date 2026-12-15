@@ -126,12 +126,6 @@ const Persist = {
    * whole bundle (not per resource) because the wire is one HTTP request.
    */
   Bundle: { Span: { Name: 'fhir.persist.bundle' } },
-  /**
-   * One `POST /` submission of a batch of GET entries — the existence /
-   * server-copy pre-fetch a caller uses to reconcile a would-be write against
-   * what the server already holds. Tagged with {@link Attributes.ResourceCount}.
-   */
-  Classify: { Span: { Name: 'fhir.persist.classify' } },
 } as const
 
 /** `$everything`: the primary resource plus its related resources. */
