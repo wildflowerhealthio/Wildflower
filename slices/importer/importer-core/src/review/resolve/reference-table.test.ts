@@ -1,4 +1,4 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { DateTime, HashMap, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -212,5 +212,41 @@ describe('ReferenceTable.resolve', () => {
       [{ reference: null, display: null }],
       [{ reference: null, display: null }],
     ])
+  })
+})
+
+describe('ReferenceTable.equivalence', () => {
+  it('should hold two targets one when they say the same thing: a literal by its text, a stub by every part', () => {
+    // Arrange
+    const keyIdentifier = DetachedResource.keyIdentifierOf(tyra.resource)
+    const tyraStub = (display: string): ReferenceTable.Target =>
+      ReferenceTable.Stub({ resourceType: 'Patient', keyIdentifier, display: Option.some(display) })
+    const pairs: readonly (readonly [ReferenceTable.Target, ReferenceTable.Target])[] = [
+      [
+        ReferenceTable.Literal({ literalReference: 'Patient/p-1' }),
+        ReferenceTable.Literal({ literalReference: 'Patient/p-1' }),
+      ],
+      [
+        ReferenceTable.Literal({ literalReference: 'Patient/p-1' }),
+        ReferenceTable.Literal({ literalReference: 'Practitioner/p-1' }),
+      ],
+      [tyraStub('Tyra Ashford'), tyraStub('Tyra Ashford')],
+      [tyraStub('Tyra Ashford'), tyraStub('T. Ashford')],
+      [
+        tyraStub('Tyra Ashford'),
+        ReferenceTable.Stub({
+          resourceType: 'Practitioner',
+          keyIdentifier,
+          display: Option.some('Tyra Ashford'),
+        }),
+      ],
+      [ReferenceTable.Literal({ literalReference: 'Patient/p-1' }), tyraStub('Tyra Ashford')],
+    ]
+
+    // Act
+    const areOne = pairs.map(([left, right]) => ReferenceTable.equivalence(left, right))
+
+    // Assert
+    expect(areOne).toEqual([true, false, true, false, false, false])
   })
 })

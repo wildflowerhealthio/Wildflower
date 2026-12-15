@@ -621,7 +621,7 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
   // three; with 12, none. 40 runs take 1.3 s alone and 2 to 3 s beside the
   // package's other tests, which run in the CPU-bound group
   // (`cpuBoundTest`).
-  it('should resolve each plan as a new memo resolves it, and keep as the same object every record resolved from the same objects', () => {
+  it('should resolve each plan as a new memo resolves it, and keep as the same object every record resolved from the same objects as at any earlier step', () => {
     fc.assert(
       fc.property(
         generatedImportArbitrary,
@@ -640,17 +640,21 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
             resolutions: throughNew,
             json: throughNew.map(jsonOf),
           })
-          const changedIdentity = Arr.zip(
-            Arr.zip(plans.slice(0, -1), plans.slice(1)),
-            Arr.zip(resolutions.slice(0, -1), resolutions.slice(1))
-          ).flatMap(([[before, after], [resolvedBefore, resolvedAfterStep]]) =>
-            resolvedAfterStep.filter(
-              (resolved, index) =>
-                isSameObjects(
-                  resolvedFromOf(memo, before, resolvedBefore, index),
-                  resolvedFromOf(memo, after, resolvedAfterStep, index)
-                ) && resolved !== resolvedBefore[index]
-            )
+          const resolvedFrom = Arr.zip(plans, resolutions).map(([plan, resolution]) =>
+            resolution.map((_, index) => resolvedFromOf(memo, plan, resolution, index))
+          )
+          const changedIdentity = resolutions.flatMap((later, laterStep) =>
+            resolutions
+              .slice(0, laterStep)
+              .flatMap((earlier, earlierStep) =>
+                later.filter(
+                  (resolved, index) =>
+                    isSameObjects(
+                      resolvedFrom[earlierStep][index],
+                      resolvedFrom[laterStep][index]
+                    ) && resolved !== earlier[index]
+                )
+              )
           )
           expect(changedIdentity.map(({ entry }) => entry.record.designation)).toEqual([])
         }
