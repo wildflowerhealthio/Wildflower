@@ -14,8 +14,8 @@ import { describe, expect, it } from 'vite-plus/test'
  * sub-folders before it, and none of the folder's own files. `import-with-suggestions/`
  * names no machine, and imports no machine's folder whole. No production
  * file imports a test, a test helper,
- * `testing/` or the package's own name. Tests and test helpers may reach
- * any file of any folder.
+ * `testing/` or the package's own name. Tests, test helpers and `testing/`
+ * may reach any file of any folder.
  */
 
 /**
@@ -34,7 +34,7 @@ const FOLDER_ORDER: Readonly<Record<string, number>> = {
   'import-with-suggestions': 4,
 }
 
-/** The folder of `src/` that holds the test helpers several folders' tests share: no index, never imported by production. */
+/** The folder of `src/` that holds the test helpers several folders' tests share and the test entry, its index: never imported by production. */
 const TESTING = 'testing'
 
 /**
@@ -239,11 +239,11 @@ const machinesNamedBy = (
 /**
  * What breaks the folder rules in `file`, a path under `src/` holding
  * `source`: one line per broken rule, naming the file, what it imports and
- * the rule. None for a test or a test helper.
+ * the rule. None for a test, a test helper or a file of `testing/`.
  */
 const violationsOf = (file: string, source: string): readonly string[] => {
-  if (isTestFile(file)) return []
   const folder = folderOf(file)
+  if (isTestFile(file) || folder === TESTING) return []
   if (folder === undefined) return [`${file}: not in a folder`]
   if (!(folder in FOLDER_ORDER)) return [`${file}: ${folder}/ is not in the folder order`]
   if (posix.basename(file) === 'index.ts' && file !== indexOf(folder)) {
@@ -554,6 +554,11 @@ describe('violationsOf', () => {
       name: "a test reaching a later folder's file",
       file: 'domain/records/record-key.test.ts',
       source: "import { planOf } from '../../testing/resolve-plan.test-helpers.ts'\n",
+    },
+    {
+      name: 'the test entry, collecting a test helper',
+      file: 'testing/index.ts',
+      source: "export { planOf } from './resolve-plan.test-helpers.ts'\n",
     },
     {
       name: 'another package',

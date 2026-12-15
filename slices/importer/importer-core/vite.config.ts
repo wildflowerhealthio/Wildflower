@@ -20,6 +20,7 @@ export default defineConfig({
       'writing/index': 'src/writing/index.ts',
       'import-machine/index': 'src/import-machine/index.ts',
       'import-with-suggestions/index': 'src/import-with-suggestions/index.ts',
+      'testing/index': 'src/testing/index.ts',
     },
   },
   test: {
