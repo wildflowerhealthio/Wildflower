@@ -139,8 +139,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   runs nothing, so StrictMode's second call of the initialiser handles no
   side effect. It reads the state with `useSubscribable(machine.state)`.
   - **Actions** (`ImportActions`). Each is named for the event it
-    delivers, and delivers it with `useEffectAction`'s runner (below). The reviewer's
-    deliver the Review machine's events, wrapped in
+    delivers, and delivers it with `useEffectAction`'s runner (below).
+    The reviewer's deliver the Review machine's events, wrapped in
     `ImportMachine.Event.ReviewMachine`, and are taken only at Reviewing:
     `makeChoice(keys, choice)` `ChoiceMade`, `resetChoices(keys)`
     `ChoicesReset`, `pickExistingRecord(key, existing)`
@@ -200,8 +200,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`handleSideEffectThroughAuthedRunner`) requires `SideEffectServices`,
     a `Context.Tag` holding the authed runner and the query client. Each
     action provides the `runAuthed` and query client of the render that
-    built it (the actions are a `useMemo` keyed on the machine, `runAuthed`
-    and the query client), so a new runner or query client makes no new
+    built it (the actions are a `useMemo` keyed on the machine and the
+    runner, whose layer is keyed on `runAuthed` and the query client), so a new runner or query client makes no new
     machine, and the actions built with it provide it from then on. A
     chain of side effects runs on the services of the action that began
     it. The handler runs each side effect with
