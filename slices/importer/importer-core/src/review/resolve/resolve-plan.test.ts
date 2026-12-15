@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   ImportPlan,
-  PlacedResource,
+  FileSetRecord,
   RecordChoice,
   RecordKeyed,
   RecordWithCandidates,
@@ -55,7 +55,7 @@ import * as ImportWrite from './import-write.ts'
 /** Find candidates on a server holding `underDerivedId` under `copy`'s derived id and finding `searchResult` for it, nothing for any other record. */
 const serverUnder =
   (
-    copy: PlacedResource.Type,
+    copy: FileSetRecord.Type,
     underDerivedId: FhirResourceWithId,
     searchResult: ResourceMatch.SearchResult = ResourceMatch.NothingFound()
   ): CandidatesBy =>
@@ -73,7 +73,7 @@ const serverUnder =
   }
 
 /** The written form of `copy`'s record in `plan` as wire JSON, or `None`. */
-const writtenWireOf = (plan: ImportPlan.Type, copy: PlacedResource.Type): Option.Option<unknown> =>
+const writtenWireOf = (plan: ImportPlan.Type, copy: FileSetRecord.Type): Option.Option<unknown> =>
   Option.map(resolvedOf(resolutionOf(plan), copy).written, (resource) =>
     Schema.encodeSync(FhirResourceSchema)(resource)
   )
@@ -642,7 +642,7 @@ describe('resolvePlan, what each choice writes', () => {
         resourceType: 'Observation',
         status: 'final',
         code: { text: 'A1c' },
-        derivedFrom: [{ reference: PlacedResource.provisionalLiteralOf(report) }],
+        derivedFrom: [{ reference: FileSetRecord.provisionalLiteralOf(report) }],
       }),
       'observation'
     )

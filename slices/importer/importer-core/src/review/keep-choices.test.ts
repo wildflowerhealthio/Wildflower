@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   ImportPlan,
   IncomingRecord,
-  type PlacedResource,
+  type FileSetRecord,
   PlanEntry,
   RecordChoice,
   RecordReviewed,
@@ -98,7 +98,7 @@ const stoppedPrescription = copyOf(
 )
 
 /** Each copy of the batch beside the copy a read under other settings may give for it instead. */
-const COPIES_AND_READ_AGAIN: readonly (readonly [PlacedResource.Type, PlacedResource.Type])[] = [
+const COPIES_AND_READ_AGAIN: readonly (readonly [FileSetRecord.Type, FileSetRecord.Type])[] = [
   [placeholderTyra, placeholderTyra],
   [first, firstWithoutGender],
   [prescription, stoppedPrescription],
@@ -115,7 +115,7 @@ const SERVER = serverHolding([
 ])
 
 /** The plan of `copies` as `planImport` suggests it against {@link SERVER}. */
-const planOfCopies = (copies: readonly PlacedResource.Type[]): ImportPlan.Type =>
+const planOfCopies = (copies: readonly FileSetRecord.Type[]): ImportPlan.Type =>
   planOf(copies, SERVER)
 
 /** A choice as text a test can compare whole: its tag, a merge's existing record and its fields in order. */
@@ -132,7 +132,7 @@ const reviewerChoicesOf = (plan: ImportPlan.Type): readonly (readonly [string, s
   ])
 
 /** The entry of `copy`'s record in `plan`. */
-const entryOfCopy = (plan: ImportPlan.Type, copy: PlacedResource.Type): PlanEntry.Type =>
+const entryOfCopy = (plan: ImportPlan.Type, copy: FileSetRecord.Type): PlanEntry.Type =>
   Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(copy)))
 
 /** The fields `entry`, an entry of `plan`, differs from `existing` on there. */
@@ -167,10 +167,10 @@ const anyChoiceArbitrary: fc.Arbitrary<RecordChoice.Type> = fc.oneof(
 )
 
 /** The copies of a batch read again: each copy left out, kept, or read as its other copy. */
-const readAgainCopiesArbitrary: fc.Arbitrary<readonly PlacedResource.Type[]> = fc
+const readAgainCopiesArbitrary: fc.Arbitrary<readonly FileSetRecord.Type[]> = fc
   .tuple(
     ...COPIES_AND_READ_AGAIN.map(([asRead, asReadAgain]) =>
-      fc.constantFrom<readonly PlacedResource.Type[]>([], [asRead], [asReadAgain])
+      fc.constantFrom<readonly FileSetRecord.Type[]>([], [asRead], [asReadAgain])
     )
   )
   .map((copies) => copies.flat())

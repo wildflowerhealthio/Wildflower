@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { detached, tyraWire } from '../../testing/import-plan.test-helpers.ts'
 import * as FileSet from '../batch/file-set.ts'
-import * as PlacedResource from './placed-resource.ts'
+import * as FileSetRecord from './file-set-record.ts'
 
 /**
  * Covers the two copy constructors: the importer-assigned key, designation, provisional id and
@@ -25,13 +25,13 @@ const FILE_SET_ID = FileSet.idOf('har', [PICKED_FILE])
 
 const KEY_PREFIX = FileSet.keyPrefixOf([PICKED_FILE])
 
-/** The placed records of the records `resources`, each keyless one's id minted `minted-<n>`. */
-const placedRecordsOf = (
+/** The records `resources` with their provisional ids, each keyless one's id minted `minted-<n>`. */
+const recordsWithProvisionalIdsOf = (
   resources: readonly ReturnType<typeof detached>[]
-): readonly DecodedFileSet.PlacedRecord[] => {
+): readonly DecodedFileSet.RecordWithProvisionalId[] => {
   let minted = 0
   const placed = Effect.runSync(
-    DecodedFileSet.placedRecordsOf(
+    DecodedFileSet.recordsWithProvisionalIdsOf(
       SectionedList.make([
         Section.make(
           'records',
@@ -55,19 +55,19 @@ const placedRecordsOf = (
 const underProvisionalId = ({
   record,
   provisionalId,
-}: DecodedFileSet.PlacedRecord): FhirResourceWithId => ({
+}: DecodedFileSet.RecordWithProvisionalId): FhirResourceWithId => ({
   ...record.resource,
   id: provisionalId.id,
 })
 
-describe('PlacedResource.fromPlacedRecord', () => {
+describe('FileSetRecord.fromRecordWithProvisionalId', () => {
   it('should give a keyed record its derived id, its importer-assigned key, its literal as its designation, and its resource detached', () => {
     // Arrange
-    const [placed] = placedRecordsOf([detached(tyraWire('tyra'))])
+    const [placed] = recordsWithProvisionalIdsOf([detached(tyraWire('tyra'))])
     if (placed === undefined) throw new Error('One record places one record')
 
     // Act
-    const copy = PlacedResource.fromPlacedRecord(
+    const copy = FileSetRecord.fromRecordWithProvisionalId(
       FILE_SET_ID,
       KEY_PREFIX,
       placed,
@@ -88,13 +88,13 @@ describe('PlacedResource.fromPlacedRecord', () => {
 
   it('should give a record with no key identifier a minted id, designated by its type and importer-assigned key', () => {
     // Arrange
-    const [placed] = placedRecordsOf([
+    const [placed] = recordsWithProvisionalIdsOf([
       detached({ resourceType: 'Binary', contentType: 'text/plain' }),
     ])
     if (placed === undefined) throw new Error('One record places one record')
 
     // Act
-    const copy = PlacedResource.fromPlacedRecord(
+    const copy = FileSetRecord.fromRecordWithProvisionalId(
       FILE_SET_ID,
       KEY_PREFIX,
       placed,
@@ -114,10 +114,10 @@ describe('PlacedResource.fromPlacedRecord', () => {
   })
 })
 
-describe('PlacedResource.fromPlacedRecord, the resource', () => {
+describe('FileSetRecord.fromRecordWithProvisionalId, the resource', () => {
   it('should hold the resource as the hooks and the stamp left it, detached again', () => {
     // Arrange
-    const [placed] = placedRecordsOf([detached(tyraWire('tyra'))])
+    const [placed] = recordsWithProvisionalIdsOf([detached(tyraWire('tyra'))])
     if (placed === undefined) throw new Error('One record places one record')
     const stamped = MetaSource.stamp(
       underProvisionalId(placed),
@@ -125,14 +125,14 @@ describe('PlacedResource.fromPlacedRecord, the resource', () => {
     )
 
     // Act
-    const copy = PlacedResource.fromPlacedRecord(FILE_SET_ID, KEY_PREFIX, placed, stamped)
+    const copy = FileSetRecord.fromRecordWithProvisionalId(FILE_SET_ID, KEY_PREFIX, placed, stamped)
 
     // Assert
     expect(copy.resource).toEqual({ ...stamped, id: null })
   })
 })
 
-describe('PlacedResource.fromSourceFile', () => {
+describe('FileSetRecord.fromSourceFile', () => {
   it('should key the source file by its picked file, designate it by the file name, and give it its content-derived id', () => {
     // Arrange
     const sourceFile = Schema.decodeUnknownSync(withMandatoryId(DocumentReference.Schema))({
@@ -143,7 +143,7 @@ describe('PlacedResource.fromSourceFile', () => {
     })
 
     // Act
-    const copy = PlacedResource.fromSourceFile(FILE_SET_ID, { pickedFile: PICKED_FILE, sourceFile })
+    const copy = FileSetRecord.fromSourceFile(FILE_SET_ID, { pickedFile: PICKED_FILE, sourceFile })
 
     // Assert
     expect(copy).toEqual({
