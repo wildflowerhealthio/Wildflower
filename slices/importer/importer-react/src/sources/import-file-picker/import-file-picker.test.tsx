@@ -40,6 +40,7 @@ import {
   removeFileLabel,
   SERVER_READ_ERROR,
   skippedDuplicatesMessage,
+  UNTITLED_LABEL,
 } from '../sources-text.ts'
 import * as StagedBatch from '../staged-batch.ts'
 import { ImportFilePicker, type ReadStatus } from './import-file-picker.tsx'
@@ -347,6 +348,34 @@ describe('ImportFilePicker', () => {
     expect(sent[0]?.map(({ fileName }) => fileName)).toEqual(['chosen.har'])
   })
 
+  it('should name a skipped server row with no title as the list does, and say nothing skipped after a Remove', async () => {
+    // Arrange — the server's source file has no title, and the hash of the file chosen
+    const chosenHar = harTextOf('chosen.har')
+    const chosenHash = await Effect.runPromise(sha256Base64(new TextEncoder().encode(chosenHar)))
+    serveArchives({
+      pages: [{ sourceFiles: [{ id: 'archive-1', hash: chosenHash }] }],
+      harTextById: { 'archive-1': chosenHar },
+    })
+    renderPicker()
+    const row = await screen.findByRole('checkbox', { name: `Select ${UNTITLED_LABEL}` })
+    await userEvent.upload(screen.getByLabelText('Import file'), [
+      harFile('chosen.har'),
+      harFile('other.har'),
+    ])
+    await screen.findByRole('button', { name: continueLabel(2) })
+
+    // Act
+    await userEvent.click(row)
+    const skipped = await screen.findByRole('status')
+    const skippedText = skipped.textContent
+    await userEvent.click(screen.getByRole('button', { name: removeFileLabel('other.har') }))
+
+    // Assert
+    expect(skippedText).toContain(skippedDuplicatesMessage([UNTITLED_LABEL]))
+    expect(stagedNames()).toEqual(['chosen.har'])
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
   it('should send every server row ticked in the one batch', async () => {
     // Arrange
     serveArchives({
@@ -564,7 +593,7 @@ const dataTransferOf = (...files: readonly File[]): { readonly files: readonly F
 /** One source file `DocumentReference` wire, decodable and rowable. */
 const sourceFileWire = (fields: {
   readonly id: string
-  readonly fileName: string
+  readonly fileName?: string
   readonly date?: string
   readonly harText?: string
   readonly hash?: string
@@ -585,7 +614,7 @@ const sourceFileWire = (fields: {
         attachment: {
           contentType: 'application/json',
           data: base64(fields.harText ?? '{"log":{"version":"1.2","entries":[]}}'),
-          title: fields.fileName,
+          ...(fields.fileName === undefined ? {} : { title: fields.fileName }),
           ...(fields.hash === undefined ? {} : { hash: fields.hash }),
         },
       },
@@ -625,7 +654,8 @@ const idFromUrl = (url: string): string => {
 interface ArchivePageSpec {
   readonly sourceFiles: ReadonlyArray<{
     readonly id: string
-    readonly fileName: string
+    /** The attachment's `title`, when the source file carries one. */
+    readonly fileName?: string
     readonly date?: string
     /** The attachment's `hash`, when the source file carries one. */
     readonly hash?: string

@@ -13,12 +13,12 @@ import {
   LOADING_MORE,
   PREVIEW_LABEL,
   previewRowLabel,
+  rowFileNameOf,
   selectRowLabel,
   SERVER_READ_ERROR,
   SERVER_SOURCE_FILES_HEADING,
   sourceOfLine,
   UNDATED_LABEL,
-  UNTITLED_LABEL,
 } from '../sources-text.ts'
 import { SourceFilePreviewDialog } from './source-file-preview/source-file-preview-dialog.tsx'
 import * as SourceFileSelection from './source-file-selection.ts'
@@ -93,7 +93,7 @@ const SourceFileRowItem = ({
   readonly onToggle: (row: SourceFileRow) => void
   readonly onPreview: (row: SourceFileRow) => void
 }): JSX.Element => {
-  const fileName = Option.getOrElse(row.title, () => UNTITLED_LABEL)
+  const fileName = rowFileNameOf(row)
   const isSelected = SourceFileSelection.isSelected(selection, row.id)
   const takesOne = SourceFileSelection.takesOne(maxPicks)
   return (

@@ -8,6 +8,7 @@ import { sentenceJoin } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
 
 import { NOT_RECOGNISED_LINE as PLAN_NOT_RECOGNISED_LINE } from '../plan/wording/plan-text.ts'
+import type { SourceFileRow } from '../queries/source-files.ts'
 
 /** The name of the import file picker's section, for a screen reader. */
 const FILE_SOURCE_LABEL = 'File source'
@@ -70,6 +71,10 @@ const UNDATED_LABEL = 'Upload date unknown'
 
 /** How a source file with no title reads. */
 const UNTITLED_LABEL = 'Untitled source file'
+
+/** The name an uploaded source file's row is shown under: its title, else {@link UNTITLED_LABEL}. */
+const rowFileNameOf = ({ title }: SourceFileRow): string =>
+  Option.getOrElse(title, () => UNTITLED_LABEL)
 
 /** What shows when a chosen or previewed source file cannot be read back. */
 const SERVER_READ_ERROR = 'That source file could not be read from the server.'
@@ -165,6 +170,7 @@ export {
   READING_LABEL,
   REMOVE_LABEL,
   removeFileLabel,
+  rowFileNameOf,
   selectRowLabel,
   SERVER_READ_ERROR,
   SERVER_SOURCE_FILES_HEADING,

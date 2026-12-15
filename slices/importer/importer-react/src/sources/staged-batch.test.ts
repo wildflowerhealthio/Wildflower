@@ -31,6 +31,14 @@ const rowOf = (id: string, content?: string): SourceFileRow => ({
   relatedReference: Option.none(),
 })
 
+/** `localFile`, as a drop or dialog that skipped it holds it. */
+const skippedLocal = (localFile: StagedBatch.LocalFile): StagedBatch.SkippedFile =>
+  StagedBatch.SkippedFile.Local({ localFile })
+
+/** `row`, as a tick that left it unticked holds it. */
+const skippedRow = (row: SourceFileRow): StagedBatch.SkippedFile =>
+  StagedBatch.SkippedFile.Server({ row })
+
 /** The names of the files from this device `batch` holds, in order, each with its id. */
 const localFilesOf = (batch: StagedBatch.Type): readonly (readonly [number, string])[] =>
   batch.localFiles.map(({ id, localFile }) => [id, StagedBatch.fileNameOf(localFile)])
@@ -46,7 +54,7 @@ const stagePick = (
   )
 
 describe('StagedBatch', () => {
-  it('should stage files over two picks in order, and name none skipped', () => {
+  it('should stage files over two picks in order, and hold none skipped', () => {
     // Arrange
     const once = StagedBatch.withLocalFiles(StagedBatch.empty, [
       recognisedHar('a.har'),
@@ -62,10 +70,10 @@ describe('StagedBatch', () => {
       [1, 'notes.txt'],
       [2, 'b.har'],
     ])
-    expect(twice.skippedDuplicateFileNames).toEqual([])
+    expect(twice.skippedDuplicateFiles).toEqual([])
   })
 
-  it('should skip and name a file staged again, under its own name or another', () => {
+  it('should skip and hold a file staged again, under its own name or another', () => {
     // Arrange
     const once = StagedBatch.withLocalFiles(StagedBatch.empty, [
       recognisedHar('a.har'),
@@ -86,7 +94,11 @@ describe('StagedBatch', () => {
       [1, 'notes.txt'],
       [2, 'b.har'],
     ])
-    expect(twice.skippedDuplicateFileNames).toEqual(['a.har', 'a copy.har', 'notes.txt'])
+    expect(twice.skippedDuplicateFiles).toEqual([
+      skippedLocal(recognisedHar('a.har')),
+      skippedLocal(recognisedHar('a copy.har', 'a.har')),
+      skippedLocal(unrecognised('notes.txt')),
+    ])
   })
 
   it('should stage the first of two copies of a file in one pick, and skip the second', () => {
@@ -98,10 +110,10 @@ describe('StagedBatch', () => {
 
     // Assert
     expect(localFilesOf(batch)).toEqual([[0, 'a.har']])
-    expect(batch.skippedDuplicateFileNames).toEqual(['b.har'])
+    expect(batch.skippedDuplicateFiles).toEqual([skippedLocal(recognisedHar('b.har', 'a.har'))])
   })
 
-  it('should stage a file again once its copy is removed, and name nothing skipped after a Remove or a tick that skips nothing', () => {
+  it('should stage a file again once its copy is removed, and hold nothing skipped after a Remove or a tick that skips nothing', () => {
     // Arrange
     const skipped = StagedBatch.withLocalFiles(
       StagedBatch.withLocalFiles(StagedBatch.empty, [recognisedHar('a.har')]),
@@ -114,14 +126,14 @@ describe('StagedBatch', () => {
     const ticked = StagedBatch.withServerFiles(skipped, [rowOf('s-1')])
 
     // Assert
-    expect(skipped.skippedDuplicateFileNames).toEqual(['a.har'])
-    expect(removed.skippedDuplicateFileNames).toEqual([])
+    expect(skipped.skippedDuplicateFiles).toEqual([skippedLocal(recognisedHar('a.har'))])
+    expect(removed.skippedDuplicateFiles).toEqual([])
     expect(localFilesOf(restaged)).toEqual([[1, 'a.har']])
-    expect(restaged.skippedDuplicateFileNames).toEqual([])
-    expect(ticked.skippedDuplicateFileNames).toEqual([])
+    expect(restaged.skippedDuplicateFiles).toEqual([])
+    expect(ticked.skippedDuplicateFiles).toEqual([])
   })
 
-  it('should leave a row unticked, and name it, when it is the same file as one staged from this device or a row ticked before it', () => {
+  it('should leave a row unticked, and hold it, when it is the same file as one staged from this device or a row ticked before it', () => {
     // Arrange
     const local = StagedBatch.withLocalFiles(StagedBatch.empty, [recognisedHar('a.har')])
     const tickedB = StagedBatch.withServerFiles(local, [rowOf('s-b', 'b.har')])
@@ -139,9 +151,9 @@ describe('StagedBatch', () => {
 
     // Assert
     expect([tickedCopyOfA, tickedCopyOfB, tickedUnhashed]).toEqual([
-      { ...tickedB, skippedDuplicateFileNames: ['s-a.har'] },
-      { ...tickedB, skippedDuplicateFileNames: ['s-b2.har'] },
-      { ...tickedB, serverFiles: [rowOf('s-b'), rowOf('s-c')], skippedDuplicateFileNames: [] },
+      { ...tickedB, skippedDuplicateFiles: [skippedRow(rowOf('s-a', 'a.har'))] },
+      { ...tickedB, skippedDuplicateFiles: [skippedRow(rowOf('s-b2', 'b.har'))] },
+      { ...tickedB, serverFiles: [rowOf('s-b'), rowOf('s-c')], skippedDuplicateFiles: [] },
     ])
   })
 
@@ -157,7 +169,7 @@ describe('StagedBatch', () => {
 
     // Assert
     expect(localFilesOf(staged)).toEqual([[0, 'b.har']])
-    expect(staged.skippedDuplicateFileNames).toEqual(['a.har'])
+    expect(staged.skippedDuplicateFiles).toEqual([skippedLocal(recognisedHar('a.har'))])
   })
 
   it('should stage each content once over any picks, and skip every other file brought', () => {
@@ -184,9 +196,9 @@ describe('StagedBatch', () => {
         expect(localFilesOf(batch).map(([, fileName]) => fileName)).toEqual(
           firstOfEachContent.map(({ fileName }) => fileName)
         )
-        // and the picks name every other file they brought as skipped
+        // and the picks hold every other file they brought as skipped
         const skippedCount = batches.flatMap(
-          ({ skippedDuplicateFileNames }) => skippedDuplicateFileNames
+          ({ skippedDuplicateFiles }) => skippedDuplicateFiles
         ).length
         expect(skippedCount).toBe(brought.length - firstOfEachContent.length)
       }),
