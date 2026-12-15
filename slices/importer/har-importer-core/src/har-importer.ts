@@ -7,7 +7,7 @@ import {
   DecodeFunction,
   type FileImporter,
   FileSetNote,
-  type FileSetRecord,
+  type DecodedRecord,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 
@@ -90,7 +90,7 @@ const withRepeatedRecordsAsDuplicates = (
  * URL first appears in the archive, each record's local key its preview key
  * (`<response id>:<index>`) and its source URL from {@link sourceUrlOf}.
  */
-const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<FileSetRecord.Type> =>
+const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<DecodedRecord.Type> =>
   SectionedList.map(
     SectionedList.groupBy(
       previews.flatMap(({ ref, outcome }) =>

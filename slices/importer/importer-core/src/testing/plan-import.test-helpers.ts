@@ -9,7 +9,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
-  type FileSetRecord,
+  type DecodedRecord,
   type FormatDecode,
   type PickedFile,
   Section,
@@ -18,7 +18,7 @@ import {
 import { Effect, Either, type Exit, Layer, Option, Schema } from 'effect'
 import * as FileSet from '../domain/batch/file-set.ts'
 import { copiesOf } from '../domain/plan/planned-batch.ts'
-import * as PlacedResource from '../domain/records/placed-resource.ts'
+import * as FileSetRecord from '../domain/records/file-set-record.ts'
 import { fileSetsOf } from '../planning/read-files/file-sets-of.ts'
 import type { PlacingFormat } from '../planning/read-files/place-decoded.ts'
 
@@ -87,8 +87,8 @@ const derivedId = (resourceType: string, value: string): string =>
   localResourceId(SOURCE, resourceType, value)
 
 /** The copy of `resource` the test's one file brings under `localKey`. */
-const copyOf = (resource: DetachedResource.Type, localKey: string): PlacedResource.Type =>
-  PlacedResource.fromParts({
+const copyOf = (resource: DetachedResource.Type, localKey: string): FileSetRecord.Type =>
+  FileSetRecord.fromParts({
     fileSetId: FileSet.idOf('har', [PICKED_FILE]),
     importerAssignedKey: `${PICKED_FILE.id}/${localKey}`,
     designation: localKey,
@@ -259,7 +259,7 @@ const runAgainst = async <A, E>(
 }
 
 /** A one-set decode of the test format holding `records`, one section, from {@link PICKED_FILE}. */
-const decodedOfRecords = (records: readonly FileSetRecord.Type[]): FormatDecode.Decoded<'har'> => ({
+const decodedOfRecords = (records: readonly DecodedRecord.Type[]): FormatDecode.Decoded<'har'> => ({
   format: 'har',
   files: [PICKED_FILE],
   fileSets: [
@@ -285,7 +285,7 @@ const decodedOf = (
 const placedCopiesOf = (
   importer: PlacingFormat,
   decoded: FormatDecode.Decoded<'har'>
-): Effect.Effect<readonly PlacedResource.Type[]> =>
+): Effect.Effect<readonly FileSetRecord.Type[]> =>
   Effect.map(fileSetsOf(importer, null, decoded), (fileSets) => copiesOf({ fileSets }))
 
 export {

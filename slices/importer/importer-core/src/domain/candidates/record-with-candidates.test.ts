@@ -3,7 +3,7 @@ import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option, Record } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { groupPlacedResources, RecordsWithCandidates } from '../../planning/index.ts'
+import { groupFileSetRecords, RecordsWithCandidates } from '../../planning/index.ts'
 import {
   exactMatches,
   fuzzyMatches,
@@ -34,13 +34,13 @@ const spyingMinter = (): { readonly mintId: () => string; readonly calls: () => 
   }
 }
 
-const [tyraRecord] = groupPlacedResources([tyraA]).records
+const [tyraRecord] = groupFileSetRecords([tyraA]).records
 if (tyraRecord === undefined) throw new Error('Tyra makes a record')
 
 describe('RecordsWithCandidates.nothingFound', () => {
   it('should give every record nothing found, one each in its order', () => {
     // Arrange
-    const records = groupPlacedResources([tyraA]).records
+    const records = groupFileSetRecords([tyraA]).records
 
     // Act
     const withCandidates = RecordsWithCandidates.nothingFound(records)

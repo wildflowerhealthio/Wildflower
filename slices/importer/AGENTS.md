@@ -37,14 +37,16 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Record**: one system's account of an entity: a file set's, the import's,
   the server's.
 - **Resource**: the FHIR data a record holds.
+- **Decoded record**: one record as a format's decode gives it, not yet given
+  an id (`DecodedRecord`).
 - **Copy**: one record as one file set brought it; the copies of one record,
   across every file of the batch, have one entry in the import plan. "Copy"
-  is the role word: the value is a placed resource.
-- **Placed resource**: one copy as Place leaves it, its resource detached
+  is the role word: the value is a file-set record.
+- **File-set record**: one copy as Place leaves it, its resource detached
   beside its file set, its importer-assigned key and its provisional id
-  (`PlacedResource`).
+  (`FileSetRecord`).
 - **Incoming record**: what the import says of one record, settled by Group
-  from the placed resources under one key (`IncomingRecord`).
+  from the file-set records under one key (`IncomingRecord`).
 - **Placeholder**: a record that only a reference names, which Place adds to
   the file set from what the reference says of it (`Placeholder`,
   `isPlaceholder`).
@@ -88,7 +90,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
 
 - **[`importer-fundamentals`](./importer-fundamentals/AGENTS.md)**
   (format-agnostic; resource-agnostic but for one FHIR import rule in
-  `DecodedFileSet.placedRecordsOf`, where a `MedicationDispense` with no
+  `DecodedFileSet.recordsWithProvisionalIdsOf`, where a `MedicationDispense` with no
   `subject` takes its prescription's) — the `FileImporter` contract (an interface a binding
   writes as a literal, with its `sourceFileFormat` coding constants and
   optional `linkSourceFile` and `linkToSourceFiles` hooks) and
@@ -98,10 +100,10 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   `FormatDecode.Decoded` per format: each file set apart (`DecodedFileSet`:
   its picked files, its records in sections (`SectionedList`) under local keys
   unique within the set, and its notes), plus an `unreadableFiles` entry
-  per picked file its `groupBy` rejected: its format, the file and why. `DecodedFileSet.placedRecordsOf` is the part of Place
+  per picked file its `groupBy` rejected: its format, the file and why. `DecodedFileSet.recordsWithProvisionalIdsOf` is the part of Place
   that gives each record its provisional id and adds the placeholders the
   set's references call for: what this package gives `importer-core`, each
-  record a `PlacedRecord`, in sections. No reference is resolved there: the
+  record a `RecordWithProvisionalId`, in sections. No reference is resolved there: the
   import plan's Resolve lands each. Also the `PickedFile` vocabulary and the codec that stores a
   pick as a source file and reads it back, the `FormatDetector` seam the picker
   sniffs with.

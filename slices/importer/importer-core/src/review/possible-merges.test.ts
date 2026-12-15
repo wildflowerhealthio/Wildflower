@@ -12,7 +12,7 @@ import {
   ImportPlan,
   IncomingRecord,
   IncomingResource,
-  type PlacedResource,
+  type FileSetRecord,
   PlanEntry,
   RecordChoice,
   RecordReviewed,
@@ -53,7 +53,7 @@ import {
 /** The possible merge of `copy`'s record in `plan` into `picked`, a record the reviewer picks. */
 const possibleMergeOfCopy = (
   plan: ImportPlan.Type,
-  copy: PlacedResource.Type,
+  copy: FileSetRecord.Type,
   picked: FhirResourceWithId
 ): PossibleMerge =>
   Option.getOrThrow(possibleMergeIntoPicked(plan, RecordKeyed.keyOf(copy), picked))
@@ -666,7 +666,7 @@ describe('suggestedDifferencesOf', () => {
       serverHolding([[RecordKeyed.keyOf(tyra), exactMatches(storedTyra)]])
     )
     const possibleMerges = possibleMergesOf(plan)
-    const differencesOfCopy = (copy: PlacedResource.Type): readonly Difference.Type[] =>
+    const differencesOfCopy = (copy: FileSetRecord.Type): readonly Difference.Type[] =>
       suggestedDifferencesOf(
         possibleMerges,
         Option.getOrThrow(
@@ -714,7 +714,7 @@ const planOfTyraWithGender = (): ImportPlan.Type =>
   )
 
 /** The entry of `copy`'s record in `plan`. */
-const entryOf = (plan: ImportPlan.Type, copy: PlacedResource.Type): PlanEntry.Type =>
+const entryOf = (plan: ImportPlan.Type, copy: FileSetRecord.Type): PlanEntry.Type =>
   Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(copy)))
 
 describe('resourceEditStartsFrom', () => {

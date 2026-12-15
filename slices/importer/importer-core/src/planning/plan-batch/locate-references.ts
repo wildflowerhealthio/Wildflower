@@ -12,7 +12,7 @@ import { Array as Arr, Data, HashMap, identity, Option } from 'effect'
 import {
   type IncomingRecord,
   FileSetMember,
-  type PlacedResource,
+  type FileSetRecord,
   type RecordKey,
   RecordReferences,
   RecordKeyed,
@@ -40,12 +40,12 @@ type Outcome = Data.TaggedEnum<{
 const { InImport, AmbiguousInImport, External, $is: isOutcome } = Data.taggedEnum<Outcome>()
 
 /**
- * One record beside the placed resources that are it, in plan order: what
+ * One record beside the file-set records that are it, in plan order: what
  * Group holds of a record while it finds the references between records.
  */
 interface GroupedRecord {
   readonly record: IncomingRecord.Type
-  readonly placedResources: Arr.NonEmptyReadonlyArray<PlacedResource.Type>
+  readonly fileSetRecords: Arr.NonEmptyReadonlyArray<FileSetRecord.Type>
 }
 
 /** One qualified identifier a record keyed by identifier carries, as the logical reference that names it. */
@@ -87,7 +87,7 @@ interface Located {
 }
 
 /**
- * Every qualified identifier the placed resources of `record` carry, under
+ * Every qualified identifier the file-set records of `record` carry, under
  * its type, when the record is keyed by identifier.
  *
  * @remarks
@@ -96,9 +96,9 @@ interface Located {
  * identifier name it nowhere, whether it is keyed by source URL or by an
  * importer-assigned key.
  */
-const carriedBy = ({ record, placedResources }: GroupedRecord): readonly Carried[] =>
+const carriedBy = ({ record, fileSetRecords }: GroupedRecord): readonly Carried[] =>
   RecordKeyed.isKeyedByIdentifier(record)
-    ? placedResources.flatMap(({ resource }) =>
+    ? fileSetRecords.flatMap(({ resource }) =>
         MatchQuery.qualifiedIdentifiersOf(resource).map((identifier): Carried => ({
           logicalReference: LogicalReference.make(resource.resourceType, identifier),
           record,
@@ -108,7 +108,7 @@ const carriedBy = ({ record, placedResources }: GroupedRecord): readonly Carried
 
 /**
  * The key of the record an identifier names, among the records carrying it
- * (`carrying`, one entry per placed resource's identifier); `None` when it
+ * (`carrying`, one entry per file-set record's identifier); `None` when it
  * names none.
  *
  * @remarks
@@ -132,9 +132,9 @@ const namedRecordKeyOf = (
   return Option.map(onlyElement(contenders), ({ key }) => key)
 }
 
-/** Every unlinked reference the placed resources of `record` hold, at any depth, beside the record's key. */
-const heldBy = ({ record, placedResources }: GroupedRecord): readonly Held[] =>
-  placedResources.flatMap(({ resource }) =>
+/** Every unlinked reference the file-set records of `record` hold, at any depth, beside the record's key. */
+const heldBy = ({ record, fileSetRecords }: GroupedRecord): readonly Held[] =>
+  fileSetRecords.flatMap(({ resource }) =>
     Arr.filterMap(ResourceReferences.collect(resource), ({ reference: heldReference }) =>
       Option.map(LogicalReference.tryFromReference(heldReference), (unlinkedReference): Held => ({
         holder: RecordKeyed.keyOf(record),
@@ -149,7 +149,7 @@ const heldBy = ({ record, placedResources }: GroupedRecord): readonly Held[] =>
  * server to be asked about.
  *
  * @param records - The import's records, in plan order, each beside the
- *   placed resources that are it ({@link GroupedRecord})
+ *   file-set records that are it ({@link GroupedRecord})
  *
  * @remarks
  * One pass, in three steps, each grouping in the order its items first come

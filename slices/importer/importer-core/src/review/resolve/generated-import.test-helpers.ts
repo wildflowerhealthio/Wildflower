@@ -13,7 +13,7 @@ import {
   ImportPlan,
   type IncomingRecord,
   IncomingResource,
-  type PlacedResource,
+  type FileSetRecord,
   RecordChoice,
   RecordKeyed,
   RecordWithCandidates,
@@ -117,7 +117,7 @@ const ghost = copyOf(detached(tyraWire('ghost')), 'ghost#placeholder', 'c.har', 
  * its provisional literal. Tyra and the placeholder Patient can merge into
  * one server record, and so can Dr. Brown and the Practitioner.
  */
-const GENERATED_COPIES: readonly PlacedResource.Type[] = [
+const GENERATED_COPIES: readonly FileSetRecord.Type[] = [
   generatedTyra,
   copyOf(detached(namedTyraWire({ gender: 'female' })), 'tyra', 'b.pdf'),
   generatedOtherPatient,
@@ -194,7 +194,7 @@ const GENERATED_COPIES: readonly PlacedResource.Type[] = [
 ]
 
 /** The copies every generated import brings. */
-const ALWAYS_BROUGHT: readonly PlacedResource.Type[] = [
+const ALWAYS_BROUGHT: readonly FileSetRecord.Type[] = [
   generatedTyra,
   generatedPrescription,
   generatedBrown,
@@ -278,12 +278,12 @@ interface GeneratedServer {
 
 /** A generated import: the copies it brings, in plan order, and what the server holds of them. */
 interface GeneratedImport {
-  readonly copies: readonly PlacedResource.Type[]
+  readonly copies: readonly FileSetRecord.Type[]
   readonly server: GeneratedServer
 }
 
 /** Whether `record` is the record `copy` brings. */
-const isRecordOf = (record: IncomingRecord.Type, copy: PlacedResource.Type): boolean =>
+const isRecordOf = (record: IncomingRecord.Type, copy: FileSetRecord.Type): boolean =>
   RecordKeyed.sameKey(record, RecordKeyed.keyOf(copy))
 
 /** What `server`'s search finds for `record`: the Patients it holds of it exactly, Dr. Brown by name, the prescription exactly, or nothing. */

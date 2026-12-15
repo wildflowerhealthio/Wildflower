@@ -135,8 +135,8 @@ values it hands on are in `domain/` when another machine knows them:
 | -------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | Batch          | `planning/read-files/claim-picks.ts`                                    | none of its own                                                                                  |
 | Decode         | `planning/read-files/read-picked-files.ts`                              | none of its own                                                                                  |
-| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`               | `PlacedResource` (`domain/records/`), `FileSet` (`domain/batch/`)                                |
-| Group          | `planning/plan-batch/group-placed-resources.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                            |
+| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`               | `FileSetRecord` (`domain/records/`), `FileSet` (`domain/batch/`)                                 |
+| Group          | `planning/plan-batch/group-file-set-records.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                            |
 | Find on server | `planning/plan-batch/find-on-server/`                                   | `RecordWithCandidates`, `ExternalReferenceExactMatches`, `ExistingRecord` (`domain/candidates/`) |
 | Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`              | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                         |
 | Resolve        | `review/resolve/`                                                       | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                                |
@@ -238,7 +238,7 @@ the page.
 
 #### `records/` — a copy of a record, and the record its copies make
 
-- **`PlacedResource`** (`placed-resource.ts`) — one copy of a record from one
+- **`FileSetRecord`** (`file-set-record.ts`) — one copy of a record from one
   file set, as Place finished it: its file set's id (`fileSetId`, a
   `FileSet.Id`, spelled `FormatDecode.Id` here since `records/` comes before
   `batch/`), importer-assigned key, designation,
@@ -247,8 +247,8 @@ the page.
   **`Derived`**, the same on every import, from the key of a record keyed by
   identifier or from a source file's content, or **`Minted`** for a decoded
   record with no key identifier.
-  **`fromPlacedRecord(fileSetId, keyPrefix, placed, finishedResource)`**
-  builds a record's from its `DecodedFileSet.PlacedRecord` and its resource
+  **`fromRecordWithProvisionalId(fileSetId, keyPrefix, placed, finishedResource)`**
+  builds a record's from its `DecodedFileSet.RecordWithProvisionalId` and its resource
   as the format's hooks linked it and Place stamped it: its importer-assigned
   key is `keyPrefix` before the record's local key
   (`FormatDecode.importerAssignedKey`), and its designation, the one every
@@ -289,7 +289,7 @@ the page.
   one record of the import: a method under **`symbol`** that answers with
   the record's key. A `RecordKey` answers with itself, an `IncomingRecord`
   with its `key`, and a `PlanEntry` and a `PlanResolution.ResolvedRecord`
-  by asking what they hold, so the key has one home. A `PlacedResource`
+  by asking what they hold, so the key has one home. A `FileSetRecord`
   answers with the key of the record it is a copy of. Each of these is a
   class whose constructor is not exported; an object spread or a
   hand-written literal of one does not type-check. **`keyOf(keyed)`** is
@@ -302,7 +302,7 @@ the page.
   that holds one incoming resource: the resource the import brought,
   detached, as Place finished it and before the reviewer or the resolver
   changes anything. A method under **`symbol`** answers with it. A
-  `PlacedResource` answers with its own resource, an `IncomingRecord` with
+  `FileSetRecord` answers with its own resource, an `IncomingRecord` with
   the one Group settled for the record, and a `PlanEntry` and a
   `PlanResolution.ResolvedRecord` by asking what they hold. It is never
   the resource as reviewed (`RecordReviewed.reviewedResourceOf`), resolved or
@@ -315,8 +315,8 @@ the page.
   is called by when its content gives no name, `<Type>/<id>` under a
   derived id, `<Type> (<importer-assigned key>)` under a minted one, and
   the file name for a source file. A method under **`symbol`** answers
-  with it. A `PlacedResource` answers with its own `designation`, an
-  `IncomingRecord` with that of the placed resource that prevails, and a
+  with it. A `FileSetRecord` answers with its own `designation`, an
+  `IncomingRecord` with that of the file-set record that prevails, and a
   `PlanEntry` and a `PlanResolution.ResolvedRecord` by asking what they
   hold. **`designationOf(holder)`** is the designation. It is never the
   name a person knows the record by, which `importer-react` reads off a
@@ -331,7 +331,7 @@ the page.
   A method under **`symbol`** answers with the record's **`Membership`**
   `{ appearances, takenFrom }`: one **`Appearance`** `{ fileSetId, holds }`
   per copy of the record, in plan order, and the id of the file set its
-  resource was taken from. A `PlacedResource` answers with its one
+  resource was taken from. A `FileSetRecord` answers with its one
   appearance, an `IncomingRecord` with every copy's and the file set Group
   took its resource from, and a `RecordWithCandidates`, a `PlanEntry`, a
   `PlanResolution.LandedRecord` and `ResolvedRecord`, a `RecordReview` and
@@ -348,16 +348,16 @@ the page.
   and is a member of file sets (`FileSetMember`):
   `{ key, resource, provisionalId, designation, sourceUrl,
   membership, provisionalLiterals, importerAssignedKeys }`.
-  Nothing after Group reads a placed resource of the record.
-  **`fromPlacedResources(key, placedResources)`** settles a record from
-  the placed resources that are it, and owns which one the record is taken
+  Nothing after Group reads a file-set record of the record.
+  **`fromFileSetRecords(key, fileSetRecords)`** settles a record from
+  the file-set records that are it, and owns which one the record is taken
   from, the one that prevails (`lastDecodedElseLast`): the last decoded
   one in plan order (one whose file set holds the record), else the last when every one is
   a placeholder. It gives
   `provisionalId`, `designation`, `sourceUrl`, `membership.takenFrom`
   (the id of the file set the plan lists the record under) and `resource`,
   which carries as well every qualified identifier of every decoded
-  placed resource (`fhir-r4`'s `IdentifierUnion.union`). Three
+  file-set record (`fhir-r4`'s `IdentifierUnion.union`). Three
   fields hold what they all say: `membership.appearances`, each one's file
   set and whether it holds the record; `provisionalLiterals`,
   `<Type>/<id>` under each one's provisional id, how each file set's
@@ -570,7 +570,7 @@ the page.
   incoming resource. A `PlanEntry` holds the three as its own fields and
   answers with itself, and a
   `PlanResolution.ResolvedRecord` by asking its entry
-  (**`reviewOf(holder)`**, for a holder to answer with). A `PlacedResource`
+  (**`reviewOf(holder)`**, for a holder to answer with). A `FileSetRecord`
   and an `IncomingRecord` do not answer: nothing has reviewed them. Review
   does the same to the choice and to the resource, each with what came,
   what the reviewer put over it, and the result:
@@ -812,7 +812,7 @@ Exports `FindCandidates`, `CandidateAnswers`, `FindExternalReferenceTargets`,
 `import-machine/`; the page names only its `Environment`, what the Planning
 machine's handlers run with. `readPickedFiles`, `readFileSetAgain`,
 `ReadRegistry` and `planImport` are exported for
-`import-with-suggestions/` and headless callers. `groupPlacedResources`,
+`import-with-suggestions/` and headless callers. `groupFileSetRecords`,
 `suggestPlan` and `RecordsWithCandidates` are exported for importer-react's test
 builder. `claimPicks` and the other parts of Find on server stay inside the folder.
 
@@ -917,7 +917,7 @@ and Place finishes each file set.
   `linkToSourceFiles`). **`mintSourceFiles`** mints a source file for
   **every** picked file (`Schema.encode(PickedFile.FromDocumentReference)`,
   its `masterIdentifier` what the picked file identified itself as).
-  **`linkAndStamp`** gives each placed record its resource under its
+  **`linkAndStamp`** reads each record's resource under its
   provisional id, the ids the hooks read, and runs `linkSourceFile` over
   each source file with the set's resources in their sections, then
   `linkToSourceFiles` over every record with each picked file and its
@@ -926,15 +926,15 @@ and Place finishes each file set.
   whose source file id is lexicographically smallest (a source file id is a
   content hash, so the stamp is independent of the order the files were
   picked in). It gives the set's copies, its source files
-  (`PlacedResource.fromSourceFile`) then its records
-  (`PlacedResource.fromPlacedRecord`, each detached again), keeping each
+  (`FileSetRecord.fromSourceFile`) then its records
+  (`FileSetRecord.fromRecordWithProvisionalId`, each detached again), keeping each
   set's records as they are; the copies of one record across sets and files
   are grouped into one record by the plan (`planImport`).
 - `file-sets-of.ts` — **`fileSetsOf(importer, settings, decoded)`** reads
   one format's decode, run under `settings`, as `FileSet`s, in the order of
   their first picked files. Each set it decoded goes through Place's steps,
   concurrently and each on its own: its source files minted
-  (`mintSourceFiles`), its records placed (`DecodedFileSet.placedRecordsOf`:
+  (`mintSourceFiles`), its records placed (`DecodedFileSet.recordsWithProvisionalIdsOf`:
   provisional ids given, placeholders added, dispenses filed) with their
   references as decoded, then linked and stamped (`linkAndStamp`), under the
   set's id (`FileSet.idOf`) and key prefix (`FileSet.keyPrefixOf`), so a
@@ -953,7 +953,7 @@ and Place finishes each file set.
 #### `plan-batch/` — Group, Find on server and Suggest
 
 The plan of a batch as read, which `PlanBatch` runs. Group takes the
-batch's placed resources and gives its records and the references between
+batch's file-set records and gives its records and the references between
 them. Find on server is two independent finders: Find candidates gives each
 record beside what the server holds of it, and Find external reference
 targets gives each reference that points outside the import beside the
@@ -962,7 +962,7 @@ server resources it names. Suggest gives each record its plan entry.
 - `plan-import.ts` — **`planImport(copies, findCandidates,
   findExternalReferenceTargets)`** groups the
   copies into records and finds the references between them once
-  (`groupPlacedResources`, by `RecordKey`). So two file sets bringing one
+  (`groupFileSetRecords`, by `RecordKey`). So two file sets bringing one
   record by its key identifier, or one `Binary` at one source URL, plan it
   once. It builds the records' queries (`buildCandidateQueries`) and has
   `findCandidates` (`FindCandidates.findCandidatesOnServer` or
@@ -987,16 +987,16 @@ server resources it names. Suggest gives each record its plan entry.
   then `ImportWrite.of`), every entry's reason is `OneIdentifierMatch`,
   and `possibleMergeIntoPicked` finds no difference from the server record it merges
   into.
-- **`groupPlacedResources(placedResources)`** (`group-placed-resources.ts`)
-  — the step: `{ records, recordReferences }`. Placed resources under one
+- **`groupFileSetRecords(fileSetRecords)`** (`group-file-set-records.ts`)
+  — the step: `{ records, recordReferences }`. File-set records under one
   `RecordKey` are one record, the records in the order of their first
-  placed resources (`kitchen-sink`'s `groupInOrder`). It is the only place
-  a record is made, and the only one that sees which placed resources a
+  file-set records (`kitchen-sink`'s `groupInOrder`). It is the only place
+  a record is made, and the only one that sees which file-set records a
   record was made of.
 - **`locateReferences(groupedRecords)`** (`locate-references.ts`) —
   the `RecordReferences` of an import, in one pass, from each record
-  beside the placed resources that are it (`GroupedRecord`); only
-  `groupPlacedResources` calls it. It decides once per
+  beside the file-set records that are it (`GroupedRecord`); only
+  `groupFileSetRecords` calls it. It decides once per
   identifier which record carrying it the identifier names (a decoded
   record beats a placeholder; then the one left is named, and several
   left name none, even when one of them is keyed by that identifier),
@@ -1878,7 +1878,7 @@ index, production never imports it, and it is not packed.
 
 - `import-plan.test-helpers.ts` — the sample copies, server records and
   plan, built from models alone but for a plan's record references
-  (`groupPlacedResources`).
+  (`groupFileSetRecords`).
 - `resolve-plan.test-helpers.ts` — a plan with choices made, and its
   resolution at one instant (`NOW`).
 - `plan-import.test-helpers.ts` — an in-memory server, which can refuse a
