@@ -253,8 +253,8 @@ const indexByIdentifier = (stored: readonly FhirResourceWithId[]): IdentifierInd
 
 /**
  * The grade each of `exactMatches` takes as a match: `certain` when it is the
- * only one, `probable` when there are several, since a record has one stored
- * copy and the store cannot say which it is.
+ * only one, `probable` when there are several, since an entity has one
+ * record on the server and the store cannot say which of them it is.
  */
 const exactMatchGradeOf = (
   exactMatches: Array.NonEmptyReadonlyArray<FhirResourceWithId>
