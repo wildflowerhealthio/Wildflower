@@ -16,7 +16,7 @@ import * as FileSet from '../batch/file-set.ts'
 import * as FileSetRecord from './file-set-record.ts'
 
 /**
- * Covers the two constructors: the importer-assigned key, designation, provisional id and
+ * Covers the two constructors: the batch-scoped key, designation, provisional id and
  * detached resource each gives a file-set record.
  */
 
@@ -37,7 +37,7 @@ const recordsWithProvisionalIdsOf = (
         Section.make(
           'records',
           resources.map((resource, index) => ({
-            localKey: `record-${index}`,
+            fileSetScopedKey: `record-${index}`,
             resource,
             sourceUrl: Option.none(),
           }))
@@ -62,7 +62,7 @@ const underProvisionalId = ({
 })
 
 describe('FileSetRecord.fromRecordWithProvisionalId', () => {
-  it('should give a keyed record its derived id, its importer-assigned key, its literal as its designation, and its resource detached', () => {
+  it('should give a keyed record its derived id, its batch-scoped key, its literal as its designation, and its resource detached', () => {
     // Arrange
     const [placed] = recordsWithProvisionalIdsOf([detached(tyraWire('tyra'))])
     if (placed === undefined) throw new Error('One record places one record')
@@ -78,7 +78,7 @@ describe('FileSetRecord.fromRecordWithProvisionalId', () => {
     // Assert
     expect(fileSetRecord).toEqual({
       fileSetId: FILE_SET_ID,
-      importerAssignedKey: '0:a.har/record-0',
+      batchScopedKey: '0:a.har/record-0',
       designation: `Patient/${placed.provisionalId.id}`,
       isImplied: false,
       resource: placed.resource,
@@ -87,7 +87,7 @@ describe('FileSetRecord.fromRecordWithProvisionalId', () => {
     })
   })
 
-  it('should give a record with no key identifier a minted id, designated by its type and importer-assigned key', () => {
+  it('should give a record with no key identifier a minted id, designated by its type and batch-scoped key', () => {
     // Arrange
     const [placed] = recordsWithProvisionalIdsOf([
       detached({ resourceType: 'Binary', contentType: 'text/plain' }),
@@ -104,11 +104,11 @@ describe('FileSetRecord.fromRecordWithProvisionalId', () => {
 
     // Assert
     expect({
-      importerAssignedKey: fileSetRecord.importerAssignedKey,
+      batchScopedKey: fileSetRecord.batchScopedKey,
       designation: fileSetRecord.designation,
       provisionalId: fileSetRecord.provisionalId,
     }).toEqual({
-      importerAssignedKey: '0:a.har/record-0',
+      batchScopedKey: '0:a.har/record-0',
       designation: 'Binary (0:a.har/record-0)',
       provisionalId: { _tag: 'Minted', id: 'minted-1' },
     })
@@ -157,7 +157,7 @@ describe('FileSetRecord.fromSourceFile', () => {
     // Assert
     expect(fileSetRecord).toEqual({
       fileSetId: FILE_SET_ID,
-      importerAssignedKey: '0:a.har/source-file/a.har',
+      batchScopedKey: '0:a.har/source-file/a.har',
       designation: 'a.har',
       isImplied: false,
       resource: { ...sourceFile, id: null },

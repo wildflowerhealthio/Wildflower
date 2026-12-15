@@ -22,7 +22,7 @@ const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/Reco
  * whatever each of them is and at whichever step it was made.
  *
  * @remarks
- * The record key answers with itself. A file-set record answers with the key its resource, source URL and importer-assigned
+ * The record key answers with itself. A file-set record answers with the key its resource, source URL and batch-scoped
  * key make (`RecordKey.make`). The incoming record answers with the key Group
  * gave it, the key its file-set records share, and a value that holds a record-keyed
  * value (a plan entry, a resolved record) answers by asking it. So from Group

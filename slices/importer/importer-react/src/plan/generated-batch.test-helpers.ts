@@ -37,7 +37,7 @@ const fileSetRecordOf = (
 ): FileSetRecord.Type =>
   FileSetRecord.fromParts({
     fileSetId: fileSetIdOf('har', [PICKED_FILE]),
-    importerAssignedKey: `0:a.har/${String(fields['resourceType'])}/${id}`,
+    batchScopedKey: `0:a.har/${String(fields['resourceType'])}/${id}`,
     designation,
     isImplied,
     resource: { ...Schema.decodeUnknownSync(FhirResourceSchema)({ id, ...fields }), id: null },

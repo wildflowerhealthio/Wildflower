@@ -92,7 +92,7 @@ const resourceUnderProvisionalId = ({
  *
  * @param importer - The format's importer, whose hooks run
  * @param fileSetId - The id of the set
- * @param keyPrefix - What every importer-assigned key of the set starts with
+ * @param keyPrefix - What every batch-scoped key of the set starts with
  * @param sourceFiles - The set's source files, as {@link mintSourceFiles} minted them
  * @param recordsWithProvisionalIds - The set's records as `DecodedFileSet.recordsWithProvisionalIdsOf`
  *   placed them, their references as decoded

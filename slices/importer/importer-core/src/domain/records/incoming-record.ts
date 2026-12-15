@@ -63,8 +63,8 @@ class IncomingRecord
      * that file set, a format's hooks and `meta.source` name the record.
      */
     readonly provisionalLiterals: Arr.NonEmptyReadonlyArray<string>
-    /** The key the importer assigned each file-set record of the record, in plan order. */
-    readonly importerAssignedKeys: Arr.NonEmptyReadonlyArray<string>
+    /** The batch-scoped key of each file-set record of the record, in plan order. */
+    readonly batchScopedKeys: Arr.NonEmptyReadonlyArray<string>
   }>
   implements RecordKeyed.Type, IncomingResource.Type, RecordDesignation.Type, FileSetMember.Type
 {
@@ -147,7 +147,7 @@ const withIdentifiersAdded = ({
 /**
  * The record under `key` that `fileSetRecords` are, in plan order: what the
  * one that prevails says of it ({@link lastDecodedElseLast}), with every
- * identifier, appearance, provisional literal and importer-assigned key of
+ * identifier, appearance, provisional literal and batch-scoped key of
  * them all.
  */
 const fromFileSetRecords = (
@@ -169,7 +169,7 @@ const fromFileSetRecords = (
       takenFrom: FileSetMember.takenFrom(prevailing),
     },
     provisionalLiterals: Arr.map(fileSetRecords, FileSetRecord.provisionalLiteralOf),
-    importerAssignedKeys: Arr.map(fileSetRecords, ({ importerAssignedKey }) => importerAssignedKey),
+    batchScopedKeys: Arr.map(fileSetRecords, ({ batchScopedKey }) => batchScopedKey),
   })
 }
 

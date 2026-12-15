@@ -8,7 +8,7 @@ import * as RecordKey from './record-key.ts'
 
 /**
  * Covers what a record key is made of: a record's key identifier, else the
- * URL a source served it at, else the key the importer assigned its file-set record.
+ * URL a source served it at, else its file-set record's batch-scoped key.
  */
 
 const binary = detached({ resourceType: 'Binary', contentType: 'text/plain' })
@@ -23,7 +23,7 @@ describe('RecordKey.make', () => {
     const key = RecordKey.make({
       resource: tyra,
       sourceUrl: Option.none(),
-      importerAssignedKey: 'a.har/tyra',
+      batchScopedKey: 'a.har/tyra',
     })
 
     // Assert
@@ -35,16 +35,16 @@ describe('RecordKey.make', () => {
     })
   })
 
-  it('should key a record with no key identifier or source URL by its importer-assigned key', () => {
+  it('should key a record with no key identifier or source URL by its batch-scoped key', () => {
     // Arrange / Act
     const key = RecordKey.make({
       resource: binary,
       sourceUrl: Option.none(),
-      importerAssignedKey: 'a.har/binary',
+      batchScopedKey: 'a.har/binary',
     })
 
     // Assert
-    expect(key).toEqual({ _tag: 'ByImporterAssignedKey', importerAssignedKey: 'a.har/binary' })
+    expect(key).toEqual({ _tag: 'ByBatchScopedKey', batchScopedKey: 'a.har/binary' })
   })
 
   it('should key a record with no key identifier that a source served at a URL by that URL', () => {
@@ -52,7 +52,7 @@ describe('RecordKey.make', () => {
     const key = RecordKey.make({
       resource: binary,
       sourceUrl: Option.some(binaryUrl),
-      importerAssignedKey: 'a.har/binary',
+      batchScopedKey: 'a.har/binary',
     })
 
     // Assert
@@ -65,8 +65,7 @@ describe('RecordKey.make', () => {
 
     // Act
     const [withSourceUrl, withoutSourceUrl] = [Option.some(binaryUrl), Option.none()].map(
-      (sourceUrl) =>
-        RecordKey.make({ resource: tyra, sourceUrl, importerAssignedKey: 'a.har/tyra' })
+      (sourceUrl) => RecordKey.make({ resource: tyra, sourceUrl, batchScopedKey: 'a.har/tyra' })
     )
 
     // Assert
@@ -75,17 +74,17 @@ describe('RecordKey.make', () => {
 })
 
 describe('RecordKey equality', () => {
-  it('should take two file-set records to be about one entity when their key identifiers agree, whatever their importer-assigned keys and other fields', () => {
+  it('should take two file-set records to be about one entity when their key identifiers agree, whatever their batch-scoped keys and other fields', () => {
     // Arrange
     const fromHar = RecordKey.make({
       resource: detached(tyraWire('tyra')),
       sourceUrl: Option.none(),
-      importerAssignedKey: 'a.har/tyra',
+      batchScopedKey: 'a.har/tyra',
     })
     const fromPdf = RecordKey.make({
       resource: detached(tyraWire('tyra', { gender: 'female' })),
       sourceUrl: Option.none(),
-      importerAssignedKey: 'b.pdf/tyra',
+      batchScopedKey: 'b.pdf/tyra',
     })
 
     // Act / Assert
@@ -97,17 +96,17 @@ describe('RecordKey equality', () => {
     const tyra = RecordKey.make({
       resource: detached(tyraWire('tyra')),
       sourceUrl: Option.none(),
-      importerAssignedKey: 'a.har/tyra',
+      batchScopedKey: 'a.har/tyra',
     })
     const otherValue = RecordKey.make({
       resource: detached(tyraWire('other')),
       sourceUrl: Option.none(),
-      importerAssignedKey: 'a.har/tyra',
+      batchScopedKey: 'a.har/tyra',
     })
     const otherSystem = RecordKey.make({
       resource: detached(tyraWire('tyra', {}, OTHER_SOURCE)),
       sourceUrl: Option.none(),
-      importerAssignedKey: 'a.har/tyra',
+      batchScopedKey: 'a.har/tyra',
     })
 
     // Act / Assert
@@ -117,22 +116,22 @@ describe('RecordKey equality', () => {
     ])
   })
 
-  it('should hold two records keyed by an importer-assigned key one only under one such key', () => {
+  it('should hold two records keyed by a batch-scoped key one only under one such key', () => {
     // Arrange
     const first = RecordKey.make({
       resource: binary,
       sourceUrl: Option.none(),
-      importerAssignedKey: 'a.har/first',
+      batchScopedKey: 'a.har/first',
     })
     const sameKey = RecordKey.make({
       resource: binary,
       sourceUrl: Option.none(),
-      importerAssignedKey: 'a.har/first',
+      batchScopedKey: 'a.har/first',
     })
     const second = RecordKey.make({
       resource: binary,
       sourceUrl: Option.none(),
-      importerAssignedKey: 'a.har/second',
+      batchScopedKey: 'a.har/second',
     })
 
     // Act / Assert
@@ -141,17 +140,17 @@ describe('RecordKey equality', () => {
 })
 
 describe('RecordKey equality by source URL', () => {
-  it('should take two file-set records to be about one entity when a source served both at one URL, whatever their importer-assigned keys', () => {
+  it('should take two file-set records to be about one entity when a source served both at one URL, whatever their batch-scoped keys', () => {
     // Arrange
     const fromFirstCapture = RecordKey.make({
       resource: binary,
       sourceUrl: Option.some(binaryUrl),
-      importerAssignedKey: 'a.har/binary',
+      batchScopedKey: 'a.har/binary',
     })
     const fromSecondCapture = RecordKey.make({
       resource: detached({ resourceType: 'Binary', contentType: 'application/pdf' }),
       sourceUrl: Option.some(new URL(binaryUrl.href)),
-      importerAssignedKey: 'b.har/binary',
+      batchScopedKey: 'b.har/binary',
     })
 
     // Act / Assert
@@ -163,12 +162,12 @@ describe('RecordKey equality by source URL', () => {
     const first = RecordKey.make({
       resource: binary,
       sourceUrl: Option.some(binaryUrl),
-      importerAssignedKey: 'a.har/binary',
+      batchScopedKey: 'a.har/binary',
     })
     const other = RecordKey.make({
       resource: binary,
       sourceUrl: Option.some(new URL('https://fhir.example/r4/Binary/report-2')),
-      importerAssignedKey: 'a.har/binary',
+      batchScopedKey: 'a.har/binary',
     })
 
     // Act / Assert

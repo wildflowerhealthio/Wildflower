@@ -114,7 +114,7 @@ const printedHealthCardArbitrary: fc.Arbitrary<PrintedHealthCard> = fc
   )
 
 describe('lifeLabsPdfImporter decode', () => {
-  it('property: a picked file is one file set of detached records, each under its own local key', async () => {
+  it('property: a picked file is one file set of detached records, each under its own file-set-scoped key', async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.array(reportArbitrary, { minLength: 1, maxLength: 2 }),
@@ -139,9 +139,9 @@ describe('lifeLabsPdfImporter decode', () => {
             SectionedList.rows(fileSet.sectionedList)
           )
           expect(records.map(({ resource }) => resource.id)).toEqual(records.map(() => null))
-          const localKeys = records.map(({ localKey }) => localKey)
-          expect(localKeys.length).toBeGreaterThan(0)
-          expect(new Set(localKeys).size).toBe(localKeys.length)
+          const fileSetScopedKeys = records.map(({ fileSetScopedKey }) => fileSetScopedKey)
+          expect(fileSetScopedKeys.length).toBeGreaterThan(0)
+          expect(new Set(fileSetScopedKeys).size).toBe(fileSetScopedKeys.length)
         }
       ),
       { numRuns: numRunsFor({ base: 10 }) }
