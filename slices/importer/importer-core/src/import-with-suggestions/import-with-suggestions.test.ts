@@ -94,8 +94,12 @@ const decodeHar = DecodeFunction.make({
       pickedFiles: [DecodedFileSet.unidentified(file)],
       sectionedList: SectionedList.make([
         Section.make('records', [
-          { localKey: 'tyra', resource: tyra, sourceUrl: Option.none() },
-          { localKey: 'result', resource: resultFor(file.fileName), sourceUrl: Option.none() },
+          { fileSetScopedKey: 'tyra', resource: tyra, sourceUrl: Option.none() },
+          {
+            fileSetScopedKey: 'result',
+            resource: resultFor(file.fileName),
+            sourceUrl: Option.none(),
+          },
         ]),
       ]),
       notes: [],
@@ -272,7 +276,7 @@ describe('importWithSuggestions', () => {
       unreadable: imported.fileSets
         .filter(Predicate.not(FileSet.isRead))
         .flatMap(({ pickedFiles }) => pickedFiles.map(({ fileName }) => fileName)),
-      keys: imported.resolution.flatMap(({ entry }) => entry.record.importerAssignedKeys),
+      keys: imported.resolution.flatMap(({ entry }) => entry.record.batchScopedKeys),
     }).toEqual({
       unreadable: ['lost.har'],
       keys: ['0:a.har/source-file/a.har', '0:a.har/tyra', '0:a.har/result'],
@@ -376,9 +380,13 @@ describe('importWithSuggestions', () => {
   })
 })
 
-/** A record of the set under `localKey`, of the wire `fields`, served at `sourceUrl` when given. */
-const recordOf = (localKey: string, fields: object, sourceUrl?: string): DecodedRecord.Type => ({
-  localKey,
+/** A record of the set under `fileSetScopedKey`, of the wire `fields`, served at `sourceUrl` when given. */
+const recordOf = (
+  fileSetScopedKey: string,
+  fields: object,
+  sourceUrl?: string
+): DecodedRecord.Type => ({
+  fileSetScopedKey,
   resource: detached(fields),
   sourceUrl: Option.map(Option.fromNullable(sourceUrl), (url) => new URL(url)),
 })

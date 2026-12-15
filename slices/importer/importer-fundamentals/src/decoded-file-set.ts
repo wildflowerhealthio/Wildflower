@@ -37,7 +37,7 @@ interface PickedFileIdentity {
 /**
  * One file set's decode, exactly as a format's `decodeFileSet` returns it: its
  * picked files, in the order they were picked, each with what it identifies
- * itself as, its records in sections, each under its local key, and its notes.
+ * itself as, its records in sections, each under its file-set-scoped key, and its notes.
  *
  * @remarks
  * A decoder builds one section per report, study or response URL: LifeLabs
@@ -92,13 +92,13 @@ const literalReferenceEntriesOf = (
 
 /**
  * One record of a set with its provisional id, decided before anything is
- * chosen for it: a decoded record's local key, resource and source URL
+ * chosen for it: a decoded record's file-set-scoped key, resource and source URL
  * (`DecodedRecord.Type` says what each is), or those of an implied record,
  * which no decoder read and Place built because the set's references call
  * for it (`isImplied`).
  */
 interface RecordWithProvisionalId {
-  readonly localKey: string
+  readonly fileSetScopedKey: string
   readonly resource: DetachedResource.Type
   readonly sourceUrl: Option.Option<URL>
   readonly provisionalId: ProvisionalId.Type
@@ -160,8 +160,8 @@ const assignProvisionalIds = (
 ): SectionedList.Type<RecordWithProvisionalId> =>
   SectionedList.map(
     sectionedList,
-    ({ localKey, resource, sourceUrl }): RecordWithProvisionalId => ({
-      localKey,
+    ({ fileSetScopedKey, resource, sourceUrl }): RecordWithProvisionalId => ({
+      fileSetScopedKey,
       resource,
       sourceUrl,
       provisionalId: ProvisionalId.make(resource, mintId),
@@ -171,13 +171,13 @@ const assignProvisionalIds = (
 
 /**
  * A logical reference of a set to a record no record of the set is, beside
- * what the reference says of it, its `display`, and the local key of the
+ * what the reference says of it, its `display`, and the file-set-scoped key of the
  * record holding it.
  */
 interface ImplyingReference {
   readonly logicalReference: LogicalReference.Type
   readonly display: string
-  readonly referencingLocalKey: string
+  readonly referencingFileSetScopedKey: string
 }
 
 /**
@@ -192,12 +192,12 @@ const implyingReferencesOf = (
 ): readonly ImplyingReference[] =>
   pipe(
     recordsWithProvisionalIds,
-    Arr.flatMap(({ localKey, resource }) =>
+    Arr.flatMap(({ fileSetScopedKey, resource }) =>
       Arr.filterMap(ResourceReferences.collect(resource), ({ reference }) =>
         Option.all({
           logicalReference: LogicalReference.tryFromReference(reference),
           display: Option.fromNullable(reference.display),
-          referencingLocalKey: Option.some(localKey),
+          referencingFileSetScopedKey: Option.some(fileSetScopedKey),
         })
       )
     ),
@@ -212,8 +212,8 @@ const implyingReferencesOf = (
  * `decodedWithIds` call for, `None` when they call for none. Each record is one a logical reference
  * names and no record of the set holds ({@link implyingReferencesOf}), built for
  * its type by `ImpliedRecord.tryFromLogicalReference`, keyed by the
- * reference's identifier and named by its display, under a local key read off
- * the record holding it (`ImpliedRecord.localKeyOf`), and marked implied. Its provisional id is
+ * reference's identifier and named by its display, under a file-set-scoped key read off
+ * the record holding it (`ImpliedRecord.fileSetScopedKeyOf`), and marked implied. Its provisional id is
  * the reference's own (`ProvisionalId.derived`): an implied record is keyed by
  * the identifier of the reference that calls for it. One record covers every
  * reference to one target: the first to name it, in record order, is the one
@@ -241,11 +241,14 @@ const impliedSectionOf = (
     Arr.dedupeWith((left, right) =>
       LogicalReference.equivalence(left.logicalReference, right.logicalReference)
     ),
-    Arr.filterMap(({ logicalReference, display, referencingLocalKey }) =>
+    Arr.filterMap(({ logicalReference, display, referencingFileSetScopedKey }) =>
       Option.map(
         ImpliedRecord.tryFromLogicalReference(logicalReference, display),
         Either.map((resource): RecordWithProvisionalId => ({
-          localKey: ImpliedRecord.localKeyOf(referencingLocalKey, logicalReference),
+          fileSetScopedKey: ImpliedRecord.fileSetScopedKeyOf(
+            referencingFileSetScopedKey,
+            logicalReference
+          ),
           resource,
           sourceUrl: Option.none(),
           provisionalId: ProvisionalId.derived(

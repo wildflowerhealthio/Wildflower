@@ -17,7 +17,7 @@ import type { FormatKind, FormatSettings } from '../../formats/index.ts'
 import type * as FileSetRecord from '../records/file-set-record.ts'
 
 /**
- * What every importer-assigned key of the file set of `pickedFiles` starts
+ * What every batch-scoped key of the file set of `pickedFiles` starts
  * with: its first picked file's prefix (`FormatDecode.keyPrefix`), as Place
  * keys the set's file-set records.
  */

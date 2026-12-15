@@ -156,24 +156,24 @@ const tryFromLogicalReference = (
   )
 
 /**
- * The local key of the implied record `logicalReference` calls for, first named by the
- * record under `referencingLocalKey`:
- * `<referencingLocalKey>#placeholder:<Type>|<system>|<value>`.
+ * The file-set-scoped key of the implied record `logicalReference` calls for, first named by the
+ * record under `referencingFileSetScopedKey`:
+ * `<referencingFileSetScopedKey>#placeholder:<Type>|<system>|<value>`.
  *
  * @remarks
  * Only a key, stable and unique within the set, which the review tracks the
- * record by once Place makes it an importer-assigned key: stable across a
+ * record by once Place makes it a batch-scoped key: stable across a
  * settings re-decode, since it is read off the referencing record and the
- * reference, and unique within the set, since the referencing record's local
+ * reference, and unique within the set, since the referencing record's file-set-scoped
  * key is. Nothing reads it back: a record with its provisional id says it is implied by
  * its `isImplied` (`DecodedFileSet.RecordWithProvisionalId`).
  *
  * The text `#placeholder:` stays as it is: it is key text, and the import
  * goldens hold keys made with it.
  */
-const localKeyOf = (
-  referencingLocalKey: string,
+const fileSetScopedKeyOf = (
+  referencingFileSetScopedKey: string,
   { resourceType, identifier: [{ system, value }] }: LogicalReference.Type
-): string => `${referencingLocalKey}#placeholder:${resourceType}|${system.href}|${value}`
+): string => `${referencingFileSetScopedKey}#placeholder:${resourceType}|${system.href}|${value}`
 
-export { localKeyOf, tryFromLogicalReference }
+export { fileSetScopedKeyOf, tryFromLogicalReference }

@@ -95,7 +95,7 @@ const withContentHash = (
  * **The one place a pick's id is minted.** It is the pick's position in the
  * whole batch and its file name, so two picks of the same name (two
  * `report.pdf`s out of two folders) stay distinct, and a settings re-decode —
- * which hands the same files back — yields the same ids, so every importer-assigned key
+ * which hands the same files back — yields the same ids, so every batch-scoped key
  * and unreadable row derived from one survives.
  *
  * Two picks are the same file when their bytes are, whatever their names

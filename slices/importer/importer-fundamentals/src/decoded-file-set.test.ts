@@ -82,7 +82,7 @@ const observationOn = (subject: Record<string, unknown>): DetachedResource.Type 
     })
   )
 
-/** A section of `resources`, each under a local key that is its position. */
+/** A section of `resources`, each under a file-set-scoped key that is its position. */
 const sectionOf = (
   title: string,
   resources: readonly DetachedResource.Type[]
@@ -90,7 +90,7 @@ const sectionOf = (
   Section.make(
     title,
     resources.map((resource, index) => ({
-      localKey: `${title}:${index}`,
+      fileSetScopedKey: `${title}:${index}`,
       resource,
       sourceUrl: Option.none(),
     }))
@@ -498,7 +498,7 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its re
       identifier: [[NAME_SYSTEM, 'Dr. A Smith']],
       name: [{ text: 'Dr. A Smith', family: 'Smith', given: ['A'] }],
     })
-    expect([impliedRow?.localKey, impliedRow?.provisionalId]).toEqual([
+    expect([impliedRow?.fileSetScopedKey, impliedRow?.provisionalId]).toEqual([
       `prescriptions:1#placeholder:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
       { _tag: 'Derived', id: practitionerId },
     ])
@@ -653,7 +653,10 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its re
     ])
 
     const impliedRow = rows.find(({ isImplied }) => isImplied)
-    expect([impliedRow?.localKey, practitionersIn(rows).map(({ name }) => name[0]?.text)]).toEqual([
+    expect([
+      impliedRow?.fileSetScopedKey,
+      practitionersIn(rows).map(({ name }) => name[0]?.text),
+    ]).toEqual([
       `prescriptions:1#placeholder:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
       ['DR A SMITH'],
     ])
