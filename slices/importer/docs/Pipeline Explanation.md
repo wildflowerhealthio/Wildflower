@@ -79,15 +79,15 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 
 - An **entity** is the real thing: a person, a prescription, a result. A **record** is one system's account of an entity: a file set's, the import's, the server's. A **resource** is the FHIR data a record holds. The plan is about the import's records.
 - A **decoded record** is one record as a format's decode gives it (`DecodedRecord`): its resource, detached, its local key and its source URL. Place gives it a provisional id (`RecordWithProvisionalId`), then finishes it as a file-set record.
-- A **copy** is one record as one file set brought it. Its value is a **file-set record** (`FileSetRecord`): its resource, its file set, its importer-assigned key, its provisional id, its title, and whether it is a placeholder.
+- A **copy** is one record as one file set brought it. Its value is a **file-set record** (`FileSetRecord`): its resource, its file set, its importer-assigned key, its provisional id, its title, and whether it is implied.
 - A **provisional id** is the id Place gives a resource before it is written (`importer-fundamentals`' `ProvisionalId`). A `Derived` one comes from the record's key identifier, or from a source file's bytes and name, and is the same on every import. A `Minted` one is random, and new on every read.
 - A record's **key identifier** is its first identifier, when that one has both a system and a value.
 - An **importer-assigned key** is the key the importer gives each copy in a batch (`importerAssignedKey`): its file set's prefix before the decoder's own key for the record. It is unique within the batch and means nothing outside it.
-- A **placeholder** is a record only a reference names. Place adds it to the file set from what the reference says of it.
+- An **implied record** is one no file contains: a reference in a file's resources names it, and Place adds it to the file set from what the reference says of it. A file set **holds** its decoded records and **names** its implied ones.
 - A **record key** is what makes two copies one record (`RecordKey`). Copies with the same type and key identifier are one record. Copies with no key identifier, served at the same source URL, are one record. Any other copy is a record of its own, keyed by its importer-assigned key.
 - An **incoming record** is what the import says of one record, however many file sets brought it (`IncomingRecord`).
 - The **record references** say which records of the import name which (`RecordReferences`): each record's referrers, each identifier that names one record of the import, and the external references. An **external reference** is a reference by an identifier no record of the import carries. Find external reference targets asks the server about it.
-- **Plan order** is the order of the file-set records: format by format in registry order, file set by file set, each set's source files before its records. Records are in the order of their first copies. **Merge order** is the decoded records, then the placeholders, each group in plan order (`IncomingRecord.mergeOrder`).
+- **Plan order** is the order of the file-set records: format by format in registry order, file set by file set, each set's source files before its records. Records are in the order of their first copies. **Merge order** is the decoded records, then the implied records, each group in plan order (`IncomingRecord.mergeOrder`).
 - A search's **result** is what it found for a record: **exact matches**, server records carrying one of its identifiers (one is certain, each of several probable); **fuzzy matches**, server records its name and birth date resemble, graded certain, probable or possible; or nothing. Never both kinds: a record is searched by name only when nothing was found by identifier (`ResourceMatch.SearchResult`).
 - A **record with candidates** is an incoming record beside what the server holds of it (`RecordWithCandidates`): its search result, the server record under its derived provisional id, and its `idIfSavedAsNew`.
 - A **server copy** is a server record that is the incoming record: an exact match, or sitting under its derived provisional id (`candidateServerResources`). A fuzzy match only resembles it; a suggestion counts those graded certain or probable (`probableFuzzyMatchesOf`).
@@ -189,14 +189,14 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 - **Takes**: one format's decode, and the settings it ran under.
 - **Gives**: the format's file sets, in the order of their first picks, each read or unreadable and holding those settings (`FileSet`). The formats' file sets, with the unreadable and unrecognized files, are the batch as read.
 - **Folder**: `planning/read-files/`, `fileSetsOf`. The placing of one file set's records is `importer-fundamentals`' (`DecodedFileSet.recordsWithProvisionalIdsOf`): each a `RecordWithProvisionalId`, in sections. The rest is `importer-core`'s.
-- **Rule**: Place finishes each file set without looking outside it. It makes the set's source files, gives every resource a provisional id, adds the placeholders, runs the format's links over the resources under their provisional ids, and stamps every record's `meta.source`. It gives each record its copy (`FileSetRecord.fromRecordWithProvisionalId`): its importer-assigned key, the set's key prefix before the record's local key, and its title, read off its provisional id. It resolves no reference between the set's records: where a reference lands is the reviewer's choice of the record it names. A set Place cannot finish is unreadable, and so is a set the decode rejected; the other sets keep their records.
+- **Rule**: Place finishes each file set without looking outside it. It makes the set's source files, gives every resource a provisional id, adds the implied records, runs the format's links over the resources under their provisional ids, and stamps every record's `meta.source`. It gives each record its copy (`FileSetRecord.fromRecordWithProvisionalId`): its importer-assigned key, the set's key prefix before the record's local key, and its title, read off its provisional id. It resolves no reference between the set's records: where a reference lands is the reviewer's choice of the record it names. A set Place cannot finish is unreadable, and so is a set the decode rejected; the other sets keep their records.
 
 ### Group
 
 - **Takes**: the batch's file-set records, in plan order (`copiesOf`).
 - **Gives**: the incoming records, and the record references between them.
 - **Folder**: `planning/plan-batch/`, `groupFileSetRecords`, with `locateReferences`.
-- **Rule**: file-set records under one record key are one record. Group is the only place a record is made, and nothing after it sees which copies a record was made of. What a record says is what its last decoded copy says, with the identifiers of its other decoded copies added. When every copy is a placeholder, it is the last one.
+- **Rule**: file-set records under one record key are one record. Group is the only place a record is made, and nothing after it sees which copies a record was made of. What a record says is what its last decoded copy says, with the identifiers of its other decoded copies added. When every copy is implied, it is the last one.
 
 ### Find on server
 
@@ -298,7 +298,7 @@ Resolve works in this order:
 1. Every record that is written or linked gets its id: the existing record's id for a merge, its `idIfSavedAsNew` for a record saved as new.
 2. The plan's choices say where a reference to each record lands (`landReferences`, a `ReferenceTable`). The table holds what a choice changes: each record's target and each external reference's link. Which record a reference names, it reads off the record key index (below).
 3. Each record's resource as reviewed has its references resolved by that table. That is the record landed (`LandedRecord`).
-4. The decoded records' writes are made alone. A placeholder is left out unless one of those writes names it.
+4. The decoded records' writes are made alone. An implied record is left out unless one of those writes names it.
 5. The writes are made again, of every record not left out.
 6. Each record is resolved, in plan order.
 
@@ -315,7 +315,7 @@ What is written for a record:
 - Merged into existing: the existing record with its merge sequence applied, and each of its own unlinked references linked where the table lands it. Every record that merges into one existing record shares that one write. Nothing is written when no contribution takes a field, edits it or adds an identifier, and no reference gains its link.
 - Not added, or undecided: nothing.
 
-A resolved record's label says how the plan counts it (`PlanResolution.Label`): `Create`, `Update`, `LinkToExisting`, `DontAdd`, `Open` or `Unneeded`. It is read off the record's choice and what is written for it: save as new is `Create`; a merge is `Update` when something is written for its existing record, and `LinkToExisting` when nothing is; don't add is `DontAdd`; a record with no choice is `Open`. A placeholder that is left out is `Unneeded` when its choice, made alone, would have written something.
+A resolved record's label says how the plan counts it (`PlanResolution.Label`): `Create`, `Update`, `LinkToExisting`, `DontAdd`, `Open` or `Unneeded`. It is read off the record's choice and what is written for it: save as new is `Create`; a merge is `Update` when something is written for its existing record, and `LinkToExisting` when nothing is; don't add is `DontAdd`; a record with no choice is `Open`. An implied record that is left out is `Unneeded` when its choice, made alone, would have written something.
 
 The write is `Blocked` while any record is `Open`. Otherwise it is `Ready`, with each written resource once, in plan order.
 

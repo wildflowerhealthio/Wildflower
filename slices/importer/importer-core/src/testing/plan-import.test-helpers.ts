@@ -92,7 +92,7 @@ const copyOf = (resource: DetachedResource.Type, localKey: string): FileSetRecor
     fileSetId: FileSetId.make('har', [PICKED_FILE]),
     importerAssignedKey: `${PICKED_FILE.id}/${localKey}`,
     designation: localKey,
-    isPlaceholder: false,
+    isImplied: false,
     resource,
     sourceUrl: Option.none(),
     provisionalId: Option.match(DetachedResource.keyIdentifierOf(resource), {

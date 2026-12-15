@@ -72,7 +72,7 @@ carrying the one `ImagingStudy` its files make up.
   (`<DICOM_SYSTEM>/practitioner-name`) of the physician's given names, then
   family name (`Smith^Jane` is `Jane Smith`, as a prescription prints it;
   middle name, prefix and suffix left out), so Place adds one
-  placeholder Practitioner per name, a record of the import plan matched by name against
+  implied Practitioner per name, a record of the import plan matched by name against
   the device's providers, and no requester for a PN with neither; the Patient's `name` keeps the PN `text`,
   family first), and
   `ImagingStudy` (status available, identifier `urn:dicom:uid` /

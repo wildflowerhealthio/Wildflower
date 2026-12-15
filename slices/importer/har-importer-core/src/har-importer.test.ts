@@ -677,7 +677,7 @@ const requesterIn = (result: PlacedFileSet): ReferenceType | null | undefined =>
 }
 
 describe('harImporter.decode over a Rexall capture', () => {
-  it('should add a placeholder for the prescriber carebook names by printed name, beside the Patient', async () => {
+  it('should add an implied record for the prescriber carebook names by printed name, beside the Patient', async () => {
     const result = await readOne({
       id: '0:rexall.har',
       fileName: 'rexall.har',
@@ -700,9 +700,9 @@ describe('harImporter.decode over a Rexall capture', () => {
 })
 
 describe('harImporter.decode over a Rexall capture naming a prescriber carebook does not serve', () => {
-  // The import holds no Practitioner keyed by that id, so it adds a placeholder for one,
+  // The import holds no Practitioner keyed by that id, so it adds an implied record for one,
   // keyed by the carebook id and named by the display.
-  it('should add a placeholder prescriber, keyed by its carebook id, and point the request at it', async () => {
+  it('should add an implied prescriber, keyed by its carebook id, and point the request at it', async () => {
     const result = await readOne({
       id: '0:rexall.har',
       fileName: 'rexall.har',
