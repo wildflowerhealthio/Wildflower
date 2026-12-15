@@ -110,10 +110,10 @@ const recordsWithProvisionalIdsOf = (
 
 /** The resource of a record under its provisional id, as a format's hooks are given it. */
 const underProvisionalId = ({
-  record,
+  resource,
   provisionalId,
 }: DecodedFileSet.RecordWithProvisionalId): FhirResourceWithId => ({
-  ...record.resource,
+  ...resource,
   id: provisionalId.id,
 })
 
@@ -123,8 +123,8 @@ const resourceUnderLocalKey = (
   localKey: string
 ): FhirResource | undefined =>
   SectionedList.rows(recordsWithProvisionalIdsOf(decoded)).find(
-    ({ record }) => record.localKey === localKey
-  )?.record.resource
+    (record) => record.localKey === localKey
+  )?.resource
 
 /**
  * The key of the logical reference `heldReference` is, as the decode wrote it
@@ -360,9 +360,7 @@ describe('decodeStudy', () => {
   it('resource keys are stable across the empty settings', async () => {
     const keysOf = async (): Promise<readonly string[]> => {
       const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
-      return SectionedList.rows(recordsWithProvisionalIdsOf(result)).map(
-        ({ record }) => record.localKey
-      )
+      return SectionedList.rows(recordsWithProvisionalIdsOf(result)).map(({ localKey }) => localKey)
     }
     expect(await keysOf()).toEqual(await keysOf())
   })
@@ -376,7 +374,7 @@ describe('decodeStudy', () => {
     )
 
     const resources = SectionedList.rows(recordsWithProvisionalIdsOf(result)).map(
-      ({ record }) => record.resource
+      ({ resource }) => resource
     )
     const physician = resources.find((resource) => resource.resourceType === 'Practitioner')
     const request = resources.find((resource) => resource.resourceType === 'ServiceRequest')
@@ -588,7 +586,7 @@ const studySections = (
 ): readonly Section.Type<DecodedFileSet.RecordWithProvisionalId>[] =>
   result.fileSets
     .flatMap((fileSet) => recordsWithProvisionalIdsOf(fileSet).sections)
-    .filter((section) => section.rows.some(({ record }) => record.localKey === 'imaging-study'))
+    .filter((section) => section.rows.some(({ localKey }) => localKey === 'imaging-study'))
 
 /** Each file set's source file as `linkToPatientAndStudy` links it, minted under `doc`. */
 const linkedSourceFilesOf = (
