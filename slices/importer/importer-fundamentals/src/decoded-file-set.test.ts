@@ -136,7 +136,7 @@ const recordsWithProvisionalIdsIn = (
 const resourcesIn = (
   sections: readonly Section.Type<DecodedRecord.Type>[]
 ): readonly DetachedResource.Type[] =>
-  recordsWithProvisionalIdsIn(sections).map(({ record }) => record.resource)
+  recordsWithProvisionalIdsIn(sections).map(({ resource }) => resource)
 
 describe('DecodedFileSet.recordsWithProvisionalIdsOf, provisional ids', () => {
   it('gives a keyed record the id its key derives', () => {
@@ -416,7 +416,7 @@ describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and i
 
     // Assert
     expect(
-      placed.map(({ record: { resource } }) => ({
+      placed.map(({ resource }) => ({
         id: resource.id,
         subject:
           resource.resourceType === 'MedicationDispense' ? resource.subject : 'not a dispense',
@@ -459,15 +459,12 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its re
       })
     )
 
-  /** Every record of `sections` with its provisional id, its resource detached, with its section's title. */
+  /** Every record of `sections` with its provisional id, beside its section's title. */
   const rowsIn = (
     sections: readonly Section.Type<DecodedRecord.Type>[]
-  ): readonly (DecodedFileSet.RecordWithProvisionalId & {
-    readonly section: string
-    readonly resource: DetachedResource.Type
-  })[] =>
+  ): readonly (DecodedFileSet.RecordWithProvisionalId & { readonly section: string })[] =>
     sectionsWithProvisionalIdsIn(sections).sections.flatMap(({ title, rows }) =>
-      rows.map((placed) => ({ ...placed, section: title, resource: placed.record.resource }))
+      rows.map((placed) => ({ ...placed, section: title }))
     )
 
   const requesterOf = (
@@ -501,7 +498,7 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its re
       identifier: [[NAME_SYSTEM, 'Dr. A Smith']],
       name: [{ text: 'Dr. A Smith', family: 'Smith', given: ['A'] }],
     })
-    expect([impliedRow?.record.localKey, impliedRow?.provisionalId]).toEqual([
+    expect([impliedRow?.localKey, impliedRow?.provisionalId]).toEqual([
       `prescriptions:1#placeholder:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
       { _tag: 'Derived', id: practitionerId },
     ])
@@ -656,10 +653,7 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its re
     ])
 
     const impliedRow = rows.find(({ isImplied }) => isImplied)
-    expect([
-      impliedRow?.record.localKey,
-      practitionersIn(rows).map(({ name }) => name[0]?.text),
-    ]).toEqual([
+    expect([impliedRow?.localKey, practitionersIn(rows).map(({ name }) => name[0]?.text)]).toEqual([
       `prescriptions:1#placeholder:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
       ['DR A SMITH'],
     ])
@@ -697,7 +691,7 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its re
     // Assert
     expect(
       placed.sections.flatMap(({ title, rows }) =>
-        rows.map(({ record, isImplied }) => [title, isImplied, record.resource.id])
+        rows.map(({ resource, isImplied }) => [title, isImplied, resource.id])
       )
     ).toEqual([
       ['prescriptions', false, null],
