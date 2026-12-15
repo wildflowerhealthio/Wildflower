@@ -21,7 +21,7 @@
  * name, or a file from this device and an uploaded source file of the same
  * bytes. One is staged at most once. A drop, a dialog or a tick that brings
  * a file already staged, or two of one file, stages the first and skips the
- * rest, and the batch names the files it skipped until its next change.
+ * rest, and the batch holds the files it skipped until its next change.
  * Two copies of one file would be read as two file sets whose records share
  * their provisional ids, and a choice made on one copy's record could land
  * on the other's.
@@ -40,7 +40,6 @@ import { Array as Arr, Data, Option, Predicate } from 'effect'
 
 import type { SourceFileRow } from '../queries/source-files.ts'
 import * as SourceFileSelection from './server-source-file-list/source-file-selection.ts'
-import { UNTITLED_LABEL } from './sources-text.ts'
 
 /**
  * A file from this device, identified: claimed by a format, with its bytes,
@@ -79,6 +78,14 @@ interface StagedLocalFile {
   readonly localFile: LocalFile
 }
 
+/** A file a drop, dialog or tick skipped: one from this device, or an uploaded source file's row. */
+type SkippedFile = Data.TaggedEnum<{
+  Local: { readonly localFile: LocalFile }
+  Server: { readonly row: SourceFileRow }
+}>
+
+const SkippedFile = Data.taggedEnum<SkippedFile>()
+
 /** The staged batch. */
 interface Type {
   /** The files from this device, in the order they were staged. */
@@ -88,11 +95,11 @@ interface Type {
   /** The uploaded source files ticked. */
   readonly serverFiles: SourceFileSelection.Type
   /**
-   * The names of the files the latest drop, dialog or tick skipped, in the
-   * order it gave them: each the same file as one already staged, or as one
-   * before it in that drop, dialog or tick. Empty after a Remove.
+   * The files the latest drop, dialog or tick skipped, in the order it gave
+   * them: each the same file as one already staged, or as one before it in
+   * that drop, dialog or tick. Empty after a Remove.
    */
-  readonly skippedDuplicateFileNames: readonly string[]
+  readonly skippedDuplicateFiles: readonly SkippedFile[]
 }
 
 /** Nothing staged. */
@@ -100,7 +107,7 @@ const empty: Type = {
   localFiles: [],
   localFilesEverStaged: 0,
   serverFiles: SourceFileSelection.empty,
-  skippedDuplicateFileNames: [],
+  skippedDuplicateFiles: [],
 }
 
 /** The hashes of the files `batch` stages: each from this device's, and each ticked row's that carries one. */
@@ -131,14 +138,10 @@ const partitionByNewContent = <A>(
   return Arr.partition(candidates, isSameFileAsOneBefore)
 }
 
-/** The name a ticked row is shown under: its title, else the words for a source file with none. */
-const rowFileNameOf = ({ title }: SourceFileRow): string =>
-  Option.getOrElse(title, () => UNTITLED_LABEL)
-
 /**
  * `batch` with `files` staged after the files from this device it already
  * holds, but for each that is the same file as one it stages or one before
- * it in `files`: those it skips, and names.
+ * it in `files`: those it skips, and holds.
  */
 const withLocalFiles = (batch: Type, files: readonly LocalFile[]): Type => {
   const [newFiles, duplicateFiles] = partitionByNewContent(
@@ -156,7 +159,7 @@ const withLocalFiles = (batch: Type, files: readonly LocalFile[]): Type => {
       })),
     ],
     localFilesEverStaged: batch.localFilesEverStaged + newFiles.length,
-    skippedDuplicateFileNames: duplicateFiles.map(fileNameOf),
+    skippedDuplicateFiles: duplicateFiles.map((localFile) => SkippedFile.Local({ localFile })),
   }
 }
 
@@ -164,13 +167,13 @@ const withLocalFiles = (batch: Type, files: readonly LocalFile[]): Type => {
 const withoutLocalFile = (batch: Type, id: number): Type => ({
   ...batch,
   localFiles: batch.localFiles.filter((stagedFile) => stagedFile.id !== id),
-  skippedDuplicateFileNames: [],
+  skippedDuplicateFiles: [],
 })
 
 /**
  * `batch` with `serverFiles` as the uploaded source files ticked, but for
  * each row newly ticked that is the same file as one `batch` stages or a
- * row newly ticked before it: those it leaves unticked, and names.
+ * row newly ticked before it: those it leaves unticked, and holds.
  */
 const withServerFiles = (batch: Type, serverFiles: SourceFileSelection.Type): Type => {
   const wasTicked = (row: SourceFileRow): boolean =>
@@ -184,7 +187,7 @@ const withServerFiles = (batch: Type, serverFiles: SourceFileSelection.Type): Ty
   return {
     ...batch,
     serverFiles: serverFiles.filter((row) => !duplicateRows.includes(row)),
-    skippedDuplicateFileNames: duplicateRows.map(rowFileNameOf),
+    skippedDuplicateFiles: duplicateRows.map((row) => SkippedFile.Server({ row })),
   }
 }
 
@@ -207,6 +210,7 @@ export {
   fileNameOf,
   LocalFile,
   localFilesToRead,
+  SkippedFile,
   withLocalFiles,
   withoutLocalFile,
   withServerFiles,
