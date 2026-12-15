@@ -335,7 +335,7 @@ describe('FindCandidates.findCandidatesOnServer', () => {
       [stored({ ...tyraWire, id: 'p-1' })],
       {
         ...ANSWERS_AT_ONCE,
-        answerReadFrom: () => 'Patient/p-1',
+        answeredLiteralReferenceOf: () => 'Patient/p-1',
       }
     )
 

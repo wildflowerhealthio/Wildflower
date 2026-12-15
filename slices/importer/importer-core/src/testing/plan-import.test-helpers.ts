@@ -148,17 +148,17 @@ const searchAnswer = (
   }
 }
 
-/** The answer to a batch of reads: for each, the stored resource under the literal reference `answerReadFrom` gives, else a 404. */
+/** The answer to a batch of reads: for each, the stored resource under the literal reference `answeredLiteralReferenceOf` gives, else a 404. */
 const batchAnswer = (
   storedWires: readonly Wire[],
-  answerReadFrom: (url: string) => string,
+  answeredLiteralReferenceOf: (readLiteralReference: string) => string,
   urls: readonly string[]
 ): object => ({
   resourceType: 'Bundle',
   type: 'batch-response',
   entry: urls.map((url) => {
     const found = storedWires.find(
-      ({ resourceType, id }) => `${resourceType}/${id}` === answerReadFrom(url)
+      ({ resourceType, id }) => `${resourceType}/${id}` === answeredLiteralReferenceOf(url)
     )
     return found === undefined
       ? { response: { status: '404 Not Found' } }
@@ -175,15 +175,15 @@ interface ServerBehaviour {
   readonly refuses: Option.Option<RequestKind>
   /** What the server waits for before it answers a request of `kind`. */
   readonly beforeAnswering: (kind: RequestKind) => Effect.Effect<void>
-  /** The literal reference whose stored resource the server answers a read of `url` with: `url` itself for a server that reads truly. */
-  readonly answerReadFrom: (url: string) => string
+  /** The literal reference whose stored resource the server answers a read of `readLiteralReference` with: the one read, for a server that reads truly. */
+  readonly answeredLiteralReferenceOf: (readLiteralReference: string) => string
 }
 
 /** A server that answers every request at once. */
 const ANSWERS_AT_ONCE: ServerBehaviour = {
   refuses: Option.none(),
   beforeAnswering: () => Effect.void,
-  answerReadFrom: (url) => url,
+  answeredLiteralReferenceOf: (readLiteralReference) => readLiteralReference,
 }
 
 /** The server's answer to one request: `answer` as a FHIR JSON body, or a `500` for a kind it refuses. */
@@ -227,7 +227,10 @@ const inMemoryServer = (
             ? (() => {
                 const urls = batchUrlsOf(raw)
                 requests.push(`read ${urls.join(', ')}`)
-                return ['read', batchAnswer(storedWires, behaviour.answerReadFrom, urls)] as const
+                return [
+                  'read',
+                  batchAnswer(storedWires, behaviour.answeredLiteralReferenceOf, urls),
+                ] as const
               })()
             : (() => {
                 const form = new URLSearchParams(raw)
