@@ -41,7 +41,7 @@ import { resolvePlanThrough } from './resolve-plan.ts'
  * Covers resolving plans of one read through one resolution memo: each
  * resolution is the one a new memo gives, whatever the memo resolved
  * before, and a record nothing it is resolved from changed for is the same
- * object it was, a placeholder left out as unneeded included. Each part of
+ * object it was, an implied record left out as unneeded included. Each part of
  * what a record is held by has a test that fails when that part is left
  * out.
  */
@@ -460,7 +460,7 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
     )
   })
 
-  it('should resolve a placeholder left out as unneeded as the same object while its landed record is the same, and as a new one when its entry changes', () => {
+  it('should resolve an implied record left out as unneeded as the same object while its landed record is the same, and as a new one when its entry changes', () => {
     // Arrange — nothing names Dr. Brown once the prescription is not added, and he is saved as new
     const plan = planWith(
       [tyra, prescription, drBrown],

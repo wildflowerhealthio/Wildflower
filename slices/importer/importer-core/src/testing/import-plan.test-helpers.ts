@@ -66,7 +66,7 @@ const copyOf = (
     fileSetId: fileSetIdOf(fileName),
     importerAssignedKey: `${fileName}/${importerAssignedKey}`,
     designation: importerAssignedKey,
-    isPlaceholder: false,
+    isImplied: false,
     resource,
     sourceUrl: Option.none(),
     provisionalId: { _tag: 'Minted', id: `minted/${fileName}/${importerAssignedKey}` },
@@ -195,21 +195,21 @@ const prescription: FileSetRecord.Type = copyOf(
   'rx-1',
   'a.har'
 )
-/** The placeholder Dr. Brown the prescription names. */
+/** The implied Dr. Brown the prescription names. */
 const drBrown: FileSetRecord.Type = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', {
-  isPlaceholder: true,
+  isImplied: true,
 })
 
 /** Tyra as the server holds her. */
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
-/** A stored Dr. Brown, who matches the placeholder by name. */
+/** A stored Dr. Brown, who matches the implied record by name. */
 const storedBrown = stored({
   resourceType: 'Practitioner',
   id: 'pr-1',
   name: [{ family: 'Brown', given: ['Jonathan'] }],
 })
 
-/** The sample import's copies, in plan order: Tyra from two files, a prescription, and the placeholder Dr. Brown it names. */
+/** The sample import's copies, in plan order: Tyra from two files, a prescription, and the implied Dr. Brown it names. */
 const SAMPLE_COPIES: readonly FileSetRecord.Type[] = [tyraA, prescription, drBrown, tyraB]
 
 /** Find candidates on what the server holds of the sample import: Tyra by identifier, Dr. Brown by name. */

@@ -112,9 +112,9 @@ const carriedBy = ({ record, fileSetRecords }: GroupedRecord): readonly Carried[
  * names none.
  *
  * @remarks
- * A decoded record beats a placeholder: when any record carrying it is
- * decoded, the placeholders are out
- * (`FileSetMember.isPlaceholder`). Then the one left is named, and several
+ * A decoded record beats an implied record: when any record carrying it is
+ * decoded, the implied records are out
+ * (`FileSetMember.isImplied`). Then the one left is named, and several
  * left name none, even when one of them is keyed by that identifier: a
  * reference to it stays logical until two incoming records can be merged
  * (#1470).
@@ -126,9 +126,9 @@ const namedRecordKeyOf = (
     carrying.map(({ record }) => record),
     ({ key }) => key
   )
-  const decodedRecords = records.filter((record) => !FileSetMember.isPlaceholder(record))
-  const placeholders = records.filter(FileSetMember.isPlaceholder)
-  const contenders = decodedRecords.length > 0 ? decodedRecords : placeholders
+  const decodedRecords = records.filter((record) => !FileSetMember.isImplied(record))
+  const impliedRecords = records.filter(FileSetMember.isImplied)
+  const contenders = decodedRecords.length > 0 ? decodedRecords : impliedRecords
   return Option.map(onlyElement(contenders), ({ key }) => key)
 }
 

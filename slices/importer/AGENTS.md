@@ -47,9 +47,10 @@ Part of the offline FHIR HAR importer epic (#489).
   (`FileSetRecord`).
 - **Incoming record**: what the import says of one record, settled by Group
   from the file-set records under one key (`IncomingRecord`).
-- **Placeholder**: a record that only a reference names, which Place adds to
-  the file set from what the reference says of it (`Placeholder`,
-  `isPlaceholder`).
+- **Implied record**: a record no file contains, which a reference in a file's
+  resources names and Place adds to the file set from what the reference says
+  of it (`ImpliedRecord`, `isImplied`). A file set holds its decoded records
+  and names its implied ones.
 - **Provisional id**: the id Place gives a resource before it is written,
   derived from its key or its content, or minted (`ProvisionalId`).
 - **Importer-assigned key**: the key the importer gives each copy in a batch,
@@ -101,7 +102,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   its picked files, its records in sections (`SectionedList`) under local keys
   unique within the set, and its notes), plus an `unreadableFiles` entry
   per picked file its `groupBy` rejected: its format, the file and why. `DecodedFileSet.recordsWithProvisionalIdsOf` is the part of Place
-  that gives each record its provisional id and adds the placeholders the
+  that gives each record its provisional id and adds the implied records the
   set's references call for: what this package gives `importer-core`, each
   record a `RecordWithProvisionalId`, in sections. No reference is resolved there: the
   import plan's Resolve lands each. Also the `PickedFile` vocabulary and the codec that stores a
@@ -256,7 +257,7 @@ sits above `http-extraction` and below every binding.
   reference that states its `type` and carries an `identifier` with a
   `system` and a `value` (`Practitioner.tryReferenceFromName` in the
   source's own name system for a provider known only by a printed name; with
-  a `display`, Place adds a placeholder for the record such a
+  a `display`, Place adds an implied record for the record such a
   reference names when the set holds none). See the
   [Source Identity Explanation](../http-extraction/fhir-r4-adoption/docs/Source%20Identity%20Explanation.md#the-import-plan)
   for the model.

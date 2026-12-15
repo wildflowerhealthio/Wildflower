@@ -125,7 +125,7 @@ const incomingRecordOf = (
     fileSetId: fileSetIdOf('har', [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }]),
     importerAssignedKey: `0:${fileName}/${designation}`,
     designation,
-    isPlaceholder: false,
+    isImplied: false,
     resource,
     sourceUrl: Option.none(),
     provisionalId: { _tag: 'Minted', id: 'stage-id' },

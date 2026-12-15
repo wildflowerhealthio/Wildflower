@@ -60,14 +60,14 @@ const wireOf = (resourceType: ResourceTypeOfRecord, title: string): object =>
 
 /**
  * What one arbitrary record is: its type, its file, another file that brings
- * a copy of it first, whether its last copy is a placeholder, its suggestion's
+ * a copy of it first, whether its last copy is implied, its suggestion's
  * reason, and the reviewer's choice.
  */
 interface RecordShape {
   readonly resourceType: ResourceTypeOfRecord
   readonly fileName: string
   readonly alsoIn: Option.Option<string>
-  readonly isPlaceholder: boolean
+  readonly isImplied: boolean
   readonly reason: Suggestion.Reason['_tag']
   /** Whether the import gives the record a field its existing record lacks. */
   readonly differs: boolean
@@ -80,7 +80,7 @@ const arbitraryShape: fc.Arbitrary<RecordShape> = fc.record({
   alsoIn: fc
     .option(fc.constantFrom('a.har', 'b.har', 'c.har'), { nil: undefined })
     .map(Option.fromNullable),
-  isPlaceholder: fc.boolean(),
+  isImplied: fc.boolean(),
   reason: fc.constantFrom(
     'SeveralIdentifierMatches',
     'OneIdentifierMatch',
@@ -95,30 +95,30 @@ const arbitraryShape: fc.Arbitrary<RecordShape> = fc.record({
 /**
  * The record of the wire `fields` under the provisional id `provisionalId`: a decoded
  * copy from `alsoIn` first, when given, then a copy from `fileName`,
- * a placeholder when `isPlaceholder`.
+ * an implied copy when `isImplied`.
  */
 const recordOf = (
   fields: object,
   provisionalId: string,
-  { fileName, alsoIn, isPlaceholder }: Pick<RecordShape, 'fileName' | 'alsoIn' | 'isPlaceholder'>
+  { fileName, alsoIn, isImplied }: Pick<RecordShape, 'fileName' | 'alsoIn' | 'isImplied'>
 ): IncomingRecord.Type => {
   const resource: FileSetRecord.Type['resource'] = {
     ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: provisionalId, ...fields }),
     id: null,
   }
-  const copyFrom = (file: string, isPlaceholderCopy: boolean): FileSetRecord.Type =>
+  const copyFrom = (file: string, isImpliedCopy: boolean): FileSetRecord.Type =>
     FileSetRecord.fromParts({
       fileSetId: fileSetIdOf('har', [{ id: `0:${file}`, fileName: file, bytes: new Uint8Array() }]),
       importerAssignedKey: provisionalId,
       designation: `${resource.resourceType}/${provisionalId}`,
-      isPlaceholder: isPlaceholderCopy,
+      isImplied: isImpliedCopy,
       resource,
       sourceUrl: Option.none(),
       provisionalId: { _tag: 'Minted', id: provisionalId },
     })
   return recordOfFileSetRecords([
     ...Option.toArray(Option.map(alsoIn, (file) => copyFrom(file, false))),
-    copyFrom(fileName, isPlaceholder),
+    copyFrom(fileName, isImplied),
   ])
 }
 
@@ -300,7 +300,7 @@ describe('automaticChoiceSectionsOf', () => {
       resourceType: 'Observation',
       fileName: 'a.har',
       alsoIn: Option.none(),
-      isPlaceholder: false,
+      isImplied: false,
       reason,
       differs,
       chosen,
@@ -344,7 +344,7 @@ describe('automaticChoiceSectionsOf, a record the reviewer edited', () => {
     resourceType: 'Observation',
     fileName: 'a.har',
     alsoIn: Option.none(),
-    isPlaceholder: false,
+    isImplied: false,
     reason: 'OneIdentifierMatch',
     differs: false,
     chosen: 'None',
@@ -441,7 +441,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
       fileSetId: fileSetIdOf(format, [file]),
       importerAssignedKey: `${file.id}/observation`,
       designation: `Observation of ${file.fileName}`,
-      isPlaceholder: false,
+      isImplied: false,
       resource: {
         ...Schema.decodeUnknownSync(FhirResourceSchema)({
           ...wireOf('Observation', file.fileName),
@@ -613,7 +613,7 @@ describe('ResourceTypeRows.listedPageOf', () => {
                   resourceType: 'Observation',
                   fileName: 'a.har',
                   alsoIn: Option.none(),
-                  isPlaceholder: false,
+                  isImplied: false,
                   reason: 'NoMatch',
                   differs: false,
                   chosen: 'None',

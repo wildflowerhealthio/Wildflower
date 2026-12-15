@@ -30,7 +30,7 @@ interface SynthesisOptions {
  * reports share appears once, in the group of the first report that names it
  * (deduplicated by key across the whole document). A provider is no record:
  * each report names its providers by printed name, and Place adds
- * their placeholder Practitioners.
+ * their implied Practitioners.
  */
 interface ReportResources {
   readonly report: Report.Type

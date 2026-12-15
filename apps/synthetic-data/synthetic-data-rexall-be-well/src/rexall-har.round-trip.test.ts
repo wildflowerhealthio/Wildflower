@@ -208,7 +208,7 @@ describe(
         ])
         const count = storyCase.expected.length
         // carebook names each prescriber by `Practitioner/<id>` and never
-        // serves one, so Place adds one placeholder Practitioner per prescriber.
+        // serves one, so Place adds one implied Practitioner per prescriber.
         const prescriberCount = new Set(
           storyCase.story.prescriptions.map(({ prescriber }) => prescriber.key)
         ).size

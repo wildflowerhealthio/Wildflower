@@ -145,7 +145,7 @@ const literalReferenceForSourceUrl = (
  *
  * @remarks
  * Matches as {@link literalReferenceFor} does. The question Place
- * asks before adding a placeholder for a record a reference names: a record the set holds,
+ * asks before adding an implied record for a record a reference names: a record the set holds,
  * once or twice, is no record the set never saw.
  */
 const holds = (literalReferenceMap: Type, logicalReference: LogicalReference.Type): boolean =>

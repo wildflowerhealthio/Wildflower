@@ -232,12 +232,12 @@ describe('possibleMergeIntoPicked', () => {
   })
 })
 
-/** Tyra as the placeholder a reference names, keyed in the source of `first` and stating her birth date otherwise; last in merge order. */
-const placeholderTyra = copyOf(
-  detached(tyraWire('tyra-placeholder', { birthDate: '1990-01-05' })),
+/** Tyra as the implied record a reference names, keyed in the source of `first` and stating her birth date otherwise; last in merge order. */
+const impliedTyra = copyOf(
+  detached(tyraWire('tyra-implied', { birthDate: '1990-01-05' })),
   'tyra#placeholder',
   'a.har',
-  { isPlaceholder: true }
+  { isImplied: true }
 )
 
 /** A prescription nothing on the server is found for. */
@@ -246,13 +246,13 @@ const unmatchedPrescription = copyOf(
   'rx-1'
 )
 
-/** The plan of Tyra's placeholder, `first`, a prescription and `second`: `first` and `second` found exactly as `sharedStored`, the placeholder by name as `sharedStored`, probable, and another stored Tyra, possible. */
+/** The plan of Tyra's implied record, `first`, a prescription and `second`: `first` and `second` found exactly as `sharedStored`, the implied record by name as `sharedStored`, probable, and another stored Tyra, possible. */
 const fourRecords = (): ImportPlan.Type =>
   planOf(
-    [placeholderTyra, first, unmatchedPrescription, second],
+    [impliedTyra, first, unmatchedPrescription, second],
     serverHolding([
       [
-        RecordKeyed.keyOf(placeholderTyra),
+        RecordKeyed.keyOf(impliedTyra),
         fuzzyMatches(
           [sharedStored, 'probable'],
           [stored({ ...tyraWire('tyra'), id: 'p-2' }), 'possible']

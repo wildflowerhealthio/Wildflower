@@ -22,7 +22,7 @@ import { linkAndStamp, mintSourceFiles, type PlacingFormat } from './place-decod
 
 /**
  * One file set read: its records, its source files first, then those it
- * decoded in section order, their placeholders last, and the notes its
+ * decoded in section order, their implied records last, and the notes its
  * decode left.
  *
  * @remarks
@@ -63,7 +63,7 @@ const placeFileSet = <K extends FormatKind>(
 /**
  * The file set of `fileSet`, a set of the format `format` decoded under
  * `settings`, as Place finishes it: `Read`, or `Unreadable` with why Place
- * could not finish it (a source file that cannot be minted, a placeholder
+ * could not finish it (a source file that cannot be minted, an implied record
  * its schema rejects, a record naming a file no picked file of the set
  * identifies as).
  */

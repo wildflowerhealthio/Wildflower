@@ -222,7 +222,7 @@ Four obligations:
   system, the name identifier beside
   the `display`, as the Shoppers and Rexall prescribers, LifeLabs' providers
   and DICOM's referring physician are. The format emits no Practitioner for
-  such a name: Place adds one placeholder per name across the set
+  such a name: Place adds one implied record per name across the set
   (`DecodedFileSet.recordsWithProvisionalIdsOf`), named by the display. A `display`-only
   reference, or an identifier-only one that states no type, names no record.
   See the

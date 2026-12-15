@@ -532,7 +532,7 @@ describe('importCopiesWithSuggestions over one file set Place finished, the refe
     })
   })
 
-  it('should land a reference on the placeholder it calls for, written with the name it shows', async () => {
+  it('should land a reference on the implied record it calls for, written with the name it shows', async () => {
     // Arrange
     const records = [
       recordOf(
@@ -549,10 +549,10 @@ describe('importCopiesWithSuggestions over one file set Place finished, the refe
     const written = await writtenOf(records)
 
     // Assert
-    const placeholder = written.find(({ resourceType }) => resourceType === 'Patient')
+    const implied = written.find(({ resourceType }) => resourceType === 'Patient')
     expect({
       subject: subjectOfResult(written, 'a1c')?.reference,
-      name: placeholder?.resourceType === 'Patient' ? placeholder.name[0]?.text : placeholder,
+      name: implied?.resourceType === 'Patient' ? implied.name[0]?.text : implied,
     }).toEqual({ subject: literalOfWritten(written, 'Patient'), name: 'Tyra Banks' })
   })
 

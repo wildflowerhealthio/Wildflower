@@ -12,8 +12,8 @@ import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'ef
 
 import type * as DecodedRecord from './decoded-record.ts'
 import type * as FileSetNote from './file-set-note.ts'
+import * as ImpliedRecord from './implied-record.ts'
 import type * as PickedFile from './picked-file.ts'
-import * as Placeholder from './placeholder.ts'
 import * as ProvisionalId from './provisional-id.ts'
 import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
@@ -92,12 +92,12 @@ const literalReferenceEntriesOf = (
 
 /**
  * One record of a set beside its provisional id, decided before anything is chosen for it,
- * and whether it is a placeholder the set's references call for (no decoder read it).
+ * and whether it is implied: the set's references call for it, and no decoder read it.
  */
 interface RecordWithProvisionalId {
   readonly record: DecodedRecord.Type
   readonly provisionalId: ProvisionalId.Type
-  readonly isPlaceholder: boolean
+  readonly isImplied: boolean
 }
 
 /**
@@ -123,7 +123,7 @@ const sourceUrlEntryOf = ({
  * The literal reference map of a set's records with their provisional ids: each record's entries by
  * identifier ({@link literalReferenceEntriesOf}) and by source URL
  * ({@link sourceUrlEntryOf}). It says which records a reference names no
- * record of the set for ({@link placeholderTargetsOf}), and which Patient a
+ * record of the set for ({@link implyingReferencesOf}), and which Patient a
  * dispense's prescriptions name ({@link fileDispenses}).
  */
 const literalReferenceMapOf = (
@@ -136,13 +136,13 @@ const literalReferenceMapOf = (
     Arr.filterMap(recordsWithProvisionalIds, sourceUrlEntryOf)
   )
 
-/** The title of the section a set's placeholders are reviewed in, the last of its sections. */
-const PLACEHOLDER_SECTION_TITLE = 'Placeholders'
+/** The title of the section a set's implied records are reviewed in, the last of its sections. */
+const IMPLIED_SECTION_TITLE = 'Implied records'
 
 /**
  * Provisional ids: each decoded record beside its provisional id (`ProvisionalId.make`), a keyed
  * record's id derived from its key and a keyless one's minted, in record
- * order, none a placeholder.
+ * order, none implied.
  *
  * @remarks
  * As a FHIR server processing a transaction bundle first decides the id
@@ -155,7 +155,7 @@ const assignProvisionalIds = (
   SectionedList.map(sectionedList, (record): RecordWithProvisionalId => ({
     record,
     provisionalId: ProvisionalId.make(record.resource, mintId),
-    isPlaceholder: false,
+    isImplied: false,
   }))
 
 /**
@@ -163,7 +163,7 @@ const assignProvisionalIds = (
  * what the reference says of it, its `display`, and the local key of the
  * record holding it.
  */
-interface PlaceholderTarget {
+interface ImplyingReference {
   readonly logicalReference: LogicalReference.Type
   readonly display: string
   readonly referencingLocalKey: string
@@ -175,10 +175,10 @@ interface PlaceholderTarget {
  * (`LogicalReference.tryFromReference`) with a `display` that no record of the
  * set holds by any identifier (`LiteralReferenceMap.holds` of `heldLiteralReferenceMap`).
  */
-const placeholderTargetsOf = (
+const implyingReferencesOf = (
   recordsWithProvisionalIds: readonly RecordWithProvisionalId[],
   heldLiteralReferenceMap: LiteralReferenceMap.Type
-): readonly PlaceholderTarget[] =>
+): readonly ImplyingReference[] =>
   pipe(
     recordsWithProvisionalIds,
     Arr.flatMap(({ record }) =>
@@ -197,13 +197,13 @@ const placeholderTargetsOf = (
   )
 
 /**
- * Placeholders: the section of the placeholders the references of
+ * Implied records: the section of the implied records the references of
  * `decodedWithIds` call for, `None` when they call for none. Each record is one a logical reference
- * names and no record of the set holds ({@link placeholderTargetsOf}), built for
- * its type by `Placeholder.tryFromLogicalReference`, keyed by the
+ * names and no record of the set holds ({@link implyingReferencesOf}), built for
+ * its type by `ImpliedRecord.tryFromLogicalReference`, keyed by the
  * reference's identifier and named by its display, under a local key read off
- * the record holding it (`Placeholder.localKeyOf`), and a placeholder. Its provisional id is
- * the reference's own (`ProvisionalId.derived`): a placeholder is keyed by
+ * the record holding it (`ImpliedRecord.localKeyOf`), and marked implied. Its provisional id is
+ * the reference's own (`ProvisionalId.derived`): an implied record is keyed by
  * the identifier of the reference that calls for it. One record covers every
  * reference to one target: the first to name it, in record order, is the one
  * it is built from.
@@ -216,26 +216,26 @@ const placeholderTargetsOf = (
  * review shows it as a row of its own. A reference with no `display`, a
  * literal one, an untyped identifier, a type `fhir-r4` does not model, and a
  * type whose record needs more than a reference says
- * (`Placeholder.tryFromLogicalReference`) call for none, so it is left as
+ * (`ImpliedRecord.tryFromLogicalReference`) call for none, so it is left as
  * the source wrote it.
  *
- * @returns The section, or the `ParseError` a placeholder's schema
+ * @returns The section, or the `ParseError` an implied record's schema
  *   rejects it with
  */
-const placeholderSectionOf = (
+const impliedSectionOf = (
   decodedWithIds: readonly RecordWithProvisionalId[]
 ): Either.Either<Option.Option<Section.Type<RecordWithProvisionalId>>, ParseResult.ParseError> =>
   pipe(
-    placeholderTargetsOf(decodedWithIds, literalReferenceMapOf(decodedWithIds)),
+    implyingReferencesOf(decodedWithIds, literalReferenceMapOf(decodedWithIds)),
     Arr.dedupeWith((left, right) =>
       LogicalReference.equivalence(left.logicalReference, right.logicalReference)
     ),
     Arr.filterMap(({ logicalReference, display, referencingLocalKey }) =>
       Option.map(
-        Placeholder.tryFromLogicalReference(logicalReference, display),
+        ImpliedRecord.tryFromLogicalReference(logicalReference, display),
         Either.map((resource): RecordWithProvisionalId => ({
           record: {
-            localKey: Placeholder.localKeyOf(referencingLocalKey, logicalReference),
+            localKey: ImpliedRecord.localKeyOf(referencingLocalKey, logicalReference),
             resource,
             sourceUrl: Option.none(),
           },
@@ -243,15 +243,14 @@ const placeholderSectionOf = (
             resource.resourceType,
             logicalReference.identifier[0]
           ),
-          isPlaceholder: true,
+          isImplied: true,
         }))
       )
     ),
     Either.all,
-    Either.map((placeholder) =>
-      Option.map(
-        Option.liftPredicate(placeholder, Arr.isNonEmptyReadonlyArray),
-        (nonEmptyPlaceholders) => Section.make(PLACEHOLDER_SECTION_TITLE, nonEmptyPlaceholders)
+    Either.map((implied) =>
+      Option.map(Option.liftPredicate(implied, Arr.isNonEmptyReadonlyArray), (nonEmptyImplied) =>
+        Section.make(IMPLIED_SECTION_TITLE, nonEmptyImplied)
       )
     )
   )
@@ -401,13 +400,13 @@ const fileDispenses = (
  *
  * @param sectionedList - The set's records, as its format decoded them
  * @param mintId - Mints the id of a keyless record; random outside tests
- * @returns The records with their provisional ids, or the `ParseError` a placeholder's
+ * @returns The records with their provisional ids, or the `ParseError` an implied record's
  *   schema rejects it with
  *
  * @remarks
  * Three steps: give every record its provisional id ({@link assignProvisionalIds}); add the
  * records the set's references name and no record of the set is, in a
- * section of their own, last ({@link placeholderSectionOf}); and, with the
+ * section of their own, last ({@link impliedSectionOf}); and, with the
  * literal reference map over every record in force ({@link literalReferenceMapOf}), file
  * each dispense with no `subject` ({@link fileDispenses}). No reference is
  * resolved: where one lands is the import plan's to decide. The import plan's
@@ -419,8 +418,8 @@ const recordsWithProvisionalIdsOf = (
 ): Effect.Effect<SectionedList.Type<RecordWithProvisionalId>, ParseResult.ParseError> =>
   Effect.gen(function* () {
     const decodedWithIds = assignProvisionalIds(sectionedList, mintId)
-    const placeholdersWithIds = yield* placeholderSectionOf(SectionedList.rows(decodedWithIds))
-    const allWithIds = Option.match(placeholdersWithIds, {
+    const impliedWithIds = yield* impliedSectionOf(SectionedList.rows(decodedWithIds))
+    const allWithIds = Option.match(impliedWithIds, {
       onNone: () => decodedWithIds,
       onSome: (section) => SectionedList.append(decodedWithIds, section),
     })

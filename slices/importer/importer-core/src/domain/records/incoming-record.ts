@@ -94,12 +94,12 @@ type Type = IncomingRecord
 
 /**
  * The file-set record that prevails among those that are one record: the
- * last decoded one, in plan order, else, when every one is a placeholder,
+ * last decoded one, in plan order, else, when every one is implied,
  * the last one. A decoded one is one whose file set holds the record
- * (`FileSetMember.Appearance`; `isPlaceholder` false).
+ * (`FileSetMember.Appearance`; `isImplied` false).
  *
  * @remarks
- * A decoded resource says more than a placeholder does. Among decoded ones
+ * A decoded resource says more than an implied one does. Among decoded ones
  * the last wins, as a transaction bundle keeps the last entry under one id.
  * Their content is never compared, and what the others say is dropped but
  * for their identifiers ({@link withIdentifiersAdded}).
@@ -108,7 +108,7 @@ const lastDecodedElseLast = (
   fileSetRecords: Arr.NonEmptyReadonlyArray<FileSetRecord.Type>
 ): FileSetRecord.Type =>
   Option.getOrElse(
-    Arr.findLast(fileSetRecords, ({ isPlaceholder }) => !isPlaceholder),
+    Arr.findLast(fileSetRecords, ({ isImplied }) => !isImplied),
     () => Arr.lastNonEmpty(fileSetRecords)
   )
 
@@ -131,7 +131,7 @@ const withIdentifiersAdded = ({
 }: {
   /** The resource that gains the identifiers, keeping its own first. */
   readonly to: DetachedResource.Type
-  /** The file-set records that are the same record; a placeholder among them gives none. */
+  /** The file-set records that are the same record; an implied record among them gives none. */
   readonly from: Arr.NonEmptyReadonlyArray<FileSetRecord.Type>
 }): DetachedResource.Type =>
   DetachedResource.hasIdentifier(to)
@@ -139,7 +139,7 @@ const withIdentifiersAdded = ({
         ...to,
         identifier: IdentifierUnion.union(
           to.identifier,
-          from.filter(({ isPlaceholder }) => !isPlaceholder).map(({ resource }) => resource)
+          from.filter(({ isImplied }) => !isImplied).map(({ resource }) => resource)
         ),
       }
     : to
@@ -178,11 +178,11 @@ const provisionalIdOf = (record: Type): ProvisionalId.Type => record.provisional
 
 /**
  * The order records merge into one existing record in: decoded records
- * (`FileSetMember.isPlaceholder` false) before placeholders, so a sort keeping equal
+ * (`FileSetMember.isImplied` false) before implied records, so a sort keeping equal
  * records in place (`Array.sort` is stable) leaves each group in plan order.
  *
  * @remarks
- * A decoded record says more than a placeholder does, and a placeholder is
+ * A decoded record says more than an implied record does, and an implied record is
  * written only when something written names it, so no merge a decoded
  * record makes may wait on one. Plan order itself does
  * not change: only the order in which the records merging into one
@@ -190,12 +190,12 @@ const provisionalIdOf = (record: Type): ProvisionalId.Type => record.provisional
  */
 const mergeOrder: Order.Order<FileSetMember.Type> = Order.mapInput(
   Order.boolean,
-  FileSetMember.isPlaceholder
+  FileSetMember.isImplied
 )
 
 /**
  * `values` in merge order ({@link mergeOrder}), each a record or a value
- * that holds one: decoded records first, placeholders after, each group in
+ * that holds one: decoded records first, implied records after, each group in
  * the order `values` came in, which for values in plan order is plan order.
  */
 const inMergeOrder = <A extends FileSetMember.Type>(values: readonly A[]): readonly A[] =>

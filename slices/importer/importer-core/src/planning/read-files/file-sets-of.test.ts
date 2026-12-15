@@ -52,7 +52,7 @@ describe('fileSetsOf', () => {
     })
   })
 
-  it('should read a file set as its source file, then its records, then its placeholders, all detached', async () => {
+  it('should read a file set as its source file, then its records, then its implied records, all detached', async () => {
     // Arrange
     const decoded = decodedOf([
       ['tyra', detached(tyraWire)],
@@ -64,11 +64,11 @@ describe('fileSetsOf', () => {
 
     // Assert
     expect(
-      copies.map(({ importerAssignedKey, resource, isPlaceholder, provisionalId }) => ({
+      copies.map(({ importerAssignedKey, resource, isImplied, provisionalId }) => ({
         importerAssignedKey,
         resourceType: resource.resourceType,
         id: resource.id,
-        isPlaceholder,
+        isImplied,
         provisionalId: provisionalId._tag,
       }))
     ).toEqual([
@@ -76,28 +76,28 @@ describe('fileSetsOf', () => {
         importerAssignedKey: '0:a.test/source-file/a.test',
         resourceType: 'DocumentReference',
         id: null,
-        isPlaceholder: false,
+        isImplied: false,
         provisionalId: 'Derived',
       },
       {
         importerAssignedKey: '0:a.test/tyra',
         resourceType: 'Patient',
         id: null,
-        isPlaceholder: false,
+        isImplied: false,
         provisionalId: 'Derived',
       },
       {
         importerAssignedKey: '0:a.test/rx-1',
         resourceType: 'MedicationRequest',
         id: null,
-        isPlaceholder: false,
+        isImplied: false,
         provisionalId: 'Derived',
       },
       {
         importerAssignedKey: `0:a.test/rx-1#placeholder:Practitioner|${NAMES}|Dr. Brown`,
         resourceType: 'Practitioner',
         id: null,
-        isPlaceholder: true,
+        isImplied: true,
         provisionalId: 'Derived',
       },
     ])

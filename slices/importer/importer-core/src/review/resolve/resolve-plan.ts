@@ -1,6 +1,6 @@
 /**
  * Resolve a plan: which id each record of an import plan is written under,
- * what each choice writes, and when a placeholder is written.
+ * what each choice writes, and when an implied record is written.
  *
  * @packageDocumentation
  */
@@ -70,8 +70,8 @@ const literalReferencesWritten = (
   )
 
 /**
- * Whether `record` is left out: a placeholder
- * (`FileSetMember.isPlaceholder`), written or linked under an id, that no
+ * Whether `record` is left out: an implied record
+ * (`FileSetMember.isImplied`), written or linked under an id, that no
  * decoded record's write names by literal reference among `namedByDecodedWrites`. Nothing
  * is written for it and its merge is not made. A decoded record is never
  * left out.
@@ -80,7 +80,7 @@ const isLeftOut = (
   namedByDecodedWrites: HashSet.HashSet<string>,
   landed: PlanResolution.LandedRecord
 ): boolean =>
-  FileSetMember.isPlaceholder(landed) &&
+  FileSetMember.isImplied(landed) &&
   Option.exists(
     PlanEntry.idIfAdded(landed.entry),
     (recordId) =>
@@ -161,14 +161,14 @@ const writtenResourceOf = (
  * 3. Each record as reviewed, its edit or its resource, has its references
  *    resolved by that table (`ResolutionMemo.landedRecordOf`).
  * 4. The decoded records' writes are made alone: what is written for each
- *    server record they merge into ({@link existingWritesOf}). A
- *    placeholder is left out unless one of those writes names it
- *    ({@link isLeftOut}). No merge a decoded record makes waits on a
- *    placeholder (`IncomingRecord.mergeOrder`), so these writes can be
- *    read before any placeholder is counted in.
+ *    server record they merge into ({@link existingWritesOf}). An
+ *    implied record is left out unless one of those writes names it
+ *    ({@link isLeftOut}). No merge a decoded record makes waits on an
+ *    implied record (`IncomingRecord.mergeOrder`), so these writes can be
+ *    read before any implied record is counted in.
  * 5. The writes are made again, of every record not left out
  *    ({@link existingWritesOf}). The write of a server record no
- *    placeholder among them merges into is the one step 4 made, read from
+ *    implied record among them merges into is the one step 4 made, read from
  *    the memo.
  * 6. Each record is resolved, in plan order ({@link writtenResourceOf},
  *    {@link leftOutRecordOf}).
@@ -206,7 +206,7 @@ const resolvePlanThrough = (
   const landedRecords = plan.entries.map((entry) =>
     ResolutionMemo.landedRecordOf(memoForPlan, entry)
   )
-  const decoded = landedRecords.filter((landed) => !FileSetMember.isPlaceholder(landed))
+  const decoded = landedRecords.filter((landed) => !FileSetMember.isImplied(landed))
   const decodedWrites = existingWritesOf(memoForPlan, decoded)
   const namedByDecodedWrites = literalReferencesWritten(decoded, decodedWrites)
 

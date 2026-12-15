@@ -24,7 +24,7 @@ const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/File
  * - The file set **holds** the record: one of its files contains the record itself,
  *   which the format decoded.
  * - The file set **names** the record: one of its resources references the record and
- *   none of its files contains it, so Place built a placeholder from the
+ *   none of its files contains it, so Place built an implied record from the
  *   reference.
  */
 interface Appearance {
@@ -59,7 +59,7 @@ interface Membership {
  * record review, a row) answers by asking it.
  *
  * Three things are asked of the answer, and they agree by construction: a
- * record is a placeholder ({@link isPlaceholder}) exactly when no file set
+ * record is implied ({@link isImplied}) exactly when no file set
  * holds it ({@link heldBy} empty), and then it is taken from one that names
  * it ({@link namedBy}); any other record is taken from one that holds it.
  *
@@ -107,11 +107,11 @@ const memberOf = (holder: Type): Arr.NonEmptyReadonlyArray<FileSetId.Type<Format
 const takenFrom = (holder: Type): FileSetId.Type<FormatKind> => membershipOf(holder).takenFrom
 
 /**
- * Whether `holder`'s record is a placeholder: no file set holds it, so each
+ * Whether `holder`'s record is implied: no file set holds it, so each
  * of its copies was built from a reference that names it.
  */
-const isPlaceholder = (holder: Type): boolean =>
+const isImplied = (holder: Type): boolean =>
   !membershipOf(holder).appearances.some(({ holds }) => holds)
 
-export { heldBy, isPlaceholder, memberOf, membershipOf, namedBy, symbol, takenFrom }
+export { heldBy, isImplied, memberOf, membershipOf, namedBy, symbol, takenFrom }
 export type { Appearance, Membership, Type }

@@ -110,13 +110,13 @@ and `rexall-be-well-source` alike:
   (`importer-fundamentals`' `DecodedFileSet.recordsWithProvisionalIdsOf`). An
   `authorizingPrescription` naming a prescription the import does not hold
   stays logical: a `MedicationRequest` needs a `subject` a reference cannot
-  supply, so Place adds no placeholder for it.
+  supply, so Place adds no implied record for it.
 - **Prescriber** — a status-feed `MedicationRequest.requester` is
   `fhir-r4`'s `Practitioner.tryReferenceWireFromName` of `prescriberName` in
   `ShoppersIdentifierSystem.PractitionerName`, since the portal knows the
   prescriber only by that name: a logical reference stating `type`
   Practitioner, the name identifier and its value, the name as keyed, in `display`. No
-  Practitioner is synthesized; Place adds one placeholder per name
+  Practitioner is synthesized; Place adds one implied record per name
   (`DecodedFileSet.recordsWithProvisionalIdsOf`), named by that display. The system is
   Shoppers' own, so the same name from another source is another record of
   the import plan. A blank or absent name writes no `requester`.

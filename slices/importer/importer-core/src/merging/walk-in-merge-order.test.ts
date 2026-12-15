@@ -56,9 +56,9 @@ const statedGenderOf = (entry: PlanEntry.Type): unknown => {
   return resource.resourceType === 'Patient' ? (resource.gender ?? null) : null
 }
 
-/** A placeholder Tyra ahead of two decoded Tyras in plan order, each stating another gender. */
+/** An implied Tyra ahead of two decoded Tyras in plan order, each stating another gender. */
 const threeTyras = (choice: Option.Option<RecordChoice.Type>): readonly PlanEntry.Type[] => [
-  tyraWith('tyra-placeholder', 'other', choice, { isPlaceholder: true }),
+  tyraWith('tyra-implied', 'other', choice, { isImplied: true }),
   tyraWith('tyra', 'male', choice),
   tyraWith('tyra-again', 'female', choice),
 ]
@@ -78,7 +78,7 @@ describe('decideEntriesInMergeOrder', () => {
     // Act
     const decided = decideEntriesInMergeOrder(threeTyras(Option.none()), takingGenderWhileUnset)
 
-    // Assert — the decoded Tyra first in merge order takes it, the placeholder last
+    // Assert — the decoded Tyra first in merge order takes it, the implied one last
     expect(
       decided.map((entry) => ({
         states: statedGenderOf(entry),

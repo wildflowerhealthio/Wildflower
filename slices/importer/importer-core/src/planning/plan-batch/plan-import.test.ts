@@ -130,7 +130,7 @@ const HCN = { system: 'https://health-card.example/hcn', value: '3648223849' }
 /**
  * A decode of an EHR file holding Tyra, keyed in its source's system and
  * carrying her health card number, and a lab file holding only an
- * Observation naming her by that number, which calls for a placeholder Patient keyed by
+ * Observation naming her by that number, which calls for an implied Patient keyed by
  * it.
  */
 const ehrAndLabFile = (): FormatDecode.Decoded<'har'> =>
@@ -253,7 +253,7 @@ describe('planImport', () => {
     ])
   })
 
-  it('should reference the EHR file’s Patient carrying a health card number, not the placeholder Patient the lab file’s reference to it names', async () => {
+  it('should reference the EHR file’s Patient carrying a health card number, not the implied Patient the lab file’s reference to it names', async () => {
     // Arrange
     const copies = await Effect.runPromise(placedCopiesOf({ sourceFileFormat }, ehrAndLabFile()))
 
@@ -274,12 +274,12 @@ describe('planImport', () => {
       records
         .filter(({ resource }) => resource.resourceType === 'Patient')
         .map((record) => ({
-          isPlaceholder: FileSetMember.isPlaceholder(record),
+          isImplied: FileSetMember.isImplied(record),
           isReferenced: RecordReferences.isReferenced(references, RecordKeyed.keyOf(record)),
         }))
     ).toEqual([
-      { isPlaceholder: false, isReferenced: true },
-      { isPlaceholder: true, isReferenced: false },
+      { isImplied: false, isReferenced: true },
+      { isImplied: true, isReferenced: false },
     ])
   })
 

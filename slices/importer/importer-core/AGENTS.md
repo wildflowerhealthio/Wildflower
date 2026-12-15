@@ -241,7 +241,7 @@ the page.
 - **`FileSetRecord`** (`file-set-record.ts`) — one copy of a record from one
   file set, as Place finished it: its file set's id (`fileSetId`, an
   `importer-fundamentals` `FileSetId.Type`), importer-assigned key, designation,
-  `isPlaceholder`, the resource detached, `sourceUrl` and its provisional id
+  `isImplied`, the resource detached, `sourceUrl` and its provisional id
   (`importer-fundamentals`' `ProvisionalId.Type`), the id Place gave it:
   **`Derived`**, the same on every import, from the key of a record keyed by
   identifier or from a source file's content, or **`Minted`** for a decoded
@@ -326,7 +326,7 @@ the page.
   file set in one of two ways: the file set **holds** the record (one of
   its files contains the record itself) or it **names** it (one of its
   resources references the record and none of its files contains it, so
-  Place built a placeholder).
+  Place built an implied record).
   A method under **`symbol`** answers with the record's **`Membership`**
   `{ appearances, takenFrom }`: one **`Appearance`** `{ fileSetId, holds }`
   per copy of the record, in plan order, and the id of the file set its
@@ -338,7 +338,7 @@ the page.
   ids of the file sets that hold it, and of those that name it and do not
   hold it, each once; **`memberOf(holder)`** is both (the per-set
   totals); **`takenFrom(holder)`** is the file set the plan lists the
-  record under; **`isPlaceholder(holder)`** is whether no file set holds
+  record under; **`isImplied(holder)`** is whether no file set holds
   it. **`membershipOf(holder)`** is the answer whole, for a value that holds
   `holder` to answer with.
 - **`IncomingRecord`** (`incoming-record.ts`) — what the import says of
@@ -352,7 +352,7 @@ the page.
   the file-set records that are it, and owns which one the record is taken
   from, the one that prevails (`lastDecodedElseLast`): the last decoded
   one in plan order (one whose file set holds the record), else the last when every one is
-  a placeholder. It gives
+  implied. It gives
   `provisionalId`, `designation`, `sourceUrl`, `membership.takenFrom`
   (the id of the file set the plan lists the record under) and `resource`,
   which carries as well every qualified identifier of every decoded
@@ -363,8 +363,8 @@ the page.
   resources and a format's hooks name the record (a record keyed by its
   source URL has an id minted in each set); and `importerAssignedKeys`.
   **`mergeOrder`** (an `Order`) is the order the records merging into one
-  existing record merge in: decoded records before placeholders,
-  each group in plan order (a stable sort), since a placeholder is written
+  existing record merge in: decoded records before implied records,
+  each group in plan order (a stable sort), since an implied record is written
   only when something written names it and no other record's merge may
   wait on it. Plan order itself does not change. This is the one place the
   order is explained: everything else that says merge order means it.
@@ -380,7 +380,7 @@ the page.
   none. Readers of single fields: **`provisionalIdOf`** and
   **`sourceUrlOf`**. Its resource is read through
   `IncomingResource`, its `designation` through `RecordDesignation` and
-  its file sets, and whether it is a placeholder, through `FileSetMember`.
+  its file sets, and whether it is implied, through `FileSetMember`.
 - **`RecordReferences`** (`record-references.ts`) — **`Type`** `{ referrers, named, external }`:
   `referrers`, each record another record references by a logical
   reference beside the records holding one that names it, in plan order,
@@ -933,15 +933,15 @@ and Place finishes each file set.
   their first picked files. Each set it decoded goes through Place's steps,
   concurrently and each on its own: its source files minted
   (`mintSourceFiles`), its records placed (`DecodedFileSet.recordsWithProvisionalIdsOf`:
-  provisional ids given, placeholders added, dispenses filed) with their
+  provisional ids given, implied records added, dispenses filed) with their
   references as decoded, then linked and stamped (`linkAndStamp`), under the
   set's id (`FileSetId.make`) and key prefix (`FileSet.keyPrefixOf`), so a
   format's hooks see the ids they read and `meta.source` is the set's
   representative. No reference between a set's records is resolved: where
   it lands is the reviewer's choice of the record it names. A `Read` file
   set's records are the copies `linkAndStamp` gives, its source files then
-  its records, beside the notes its decode left. A set Place cannot finish (a source file that cannot be minted, a
-  placeholder its schema rejects, `FileImporter.SourceFileNotFound` from a
+  its records, beside the notes its decode left. A set Place cannot finish (a source file that cannot be minted, an
+  implied record its schema rejects, `FileImporter.SourceFileNotFound` from a
   hook) is `Unreadable`, and so is each set the decode rejected
   (`unreadableFileSets`). It never fails. The picks the format's `groupBy`
   put in no file set are in none of the file sets it gives: they are the
@@ -996,7 +996,7 @@ server resources it names. Suggest gives each record its plan entry.
   beside the file-set records that are it (`GroupedRecord`); only
   `groupFileSetRecords` calls it. It decides once per
   identifier which record carrying it the identifier names (a decoded
-  record beats a placeholder; then the one left is named, and several
+  record beats an implied record; then the one left is named, and several
   left name none, even when one of them is keyed by that identifier),
   which gives `named`; groups the logical references the
   records hold so each distinct one appears once (its first-seen value,
@@ -1123,7 +1123,7 @@ Suggest:
   edit of a merge made from there is written with the field only the
   existing record holds.
   So a gap two records could fill is suggested to the decoded one, never
-  to a placeholder the write may drop.
+  to an implied record the write may drop.
 
 ### `src/review/` — the Review machine
 
@@ -1538,7 +1538,7 @@ own. `landReferences` is a step of resolving.
   (records merging into one server record share its one write). Totals and the
   write map over that list; nothing joins it by key. Its **`Label`**, the
   type of the `as const` tuple **`labels`**, is `Create`, `Update`,
-  `LinkToExisting`, `DontAdd`, `Open` or **`Unneeded`**: a placeholder that
+  `LinkToExisting`, `DontAdd`, `Open` or **`Unneeded`**: an implied record that
   nothing written names, whose choice would otherwise have
   written something (saved it as new, or added a field, an edit, an
   identifier or a link to the server record it merges into), so nothing is
@@ -1615,17 +1615,17 @@ own. `landReferences` is a step of resolving.
   3. Each entry's resource as reviewed (`RecordReviewed.reviewedResourceOf`),
      its edit or its record's resource, is resolved by that table (a
      `PlanResolution.LandedRecord`, the one the memo holds).
-  4. The decoded records' writes are made alone. A placeholder is left out
+  4. The decoded records' writes are made alone. An implied record is left out
      unless one of them names it by literal reference. No merge a decoded
-     record makes waits on a placeholder (`IncomingRecord.mergeOrder`), so
-     these writes can be read before any placeholder is counted in.
+     record makes waits on an implied record (`IncomingRecord.mergeOrder`), so
+     these writes can be read before any implied record is counted in.
   5. The writes are made again, of every record not left out. One function
      makes both (`existingWritesOf`), and it puts the records it is handed
      in merge order itself (`IncomingRecord.inMergeOrder`). The write of a
-     server record no placeholder among them merges into is the one step 4
+     server record no implied record among them merges into is the one step 4
      made, read from the memo.
-  6. Each record is resolved, in plan order (the one the memo holds, a
-     placeholder left out as unneeded included).
+  6. Each record is resolved, in plan order (the one the memo holds, an
+     implied record left out as unneeded included).
 
   What each choice writes:
   - Save as new: the resolved resource under its id.
@@ -1639,7 +1639,7 @@ own. `landReferences` is a step of resolving.
 
   A record that is left out has nothing written, and its merge is not
   made. It is `Unneeded` when its choice, made alone, would have written
-  something. Otherwise it is labelled by its choice: a placeholder that
+  something. Otherwise it is labelled by its choice: an implied record that
   merges into a server record and has nothing to add stays
   `LinkToExisting`.
 
@@ -1942,8 +1942,8 @@ A property over reviewer steps
 (`review/resolve/generated-import.test-helpers.ts`) pins each plan
 resolved through one memo as a new memo resolves it, deeply and as JSON.
 It pins every record resolved from the same objects as before, as the
-memo's guarantee states them, as the same object it was, a placeholder
-left out as unneeded included. A direct test pins that such a placeholder
+memo's guarantee states them, as the same object it was, an implied record
+left out as unneeded included. A direct test pins that such an implied record
 is the same object after another record's choice and a new one after its
 own. The property takes up to 12 steps, the longest sequence fast-check
 makes at its default size. The package's tests run in the CPU-bound group
