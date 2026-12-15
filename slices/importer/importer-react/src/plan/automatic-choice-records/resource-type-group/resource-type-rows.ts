@@ -45,7 +45,7 @@ const PAGE_SIZE = 20
  * counted an update, not linked, so it is not one.
  */
 const isSameAsExisting = (row: Row): boolean =>
-  AutomaticChoiceRecordRows.reasonOf(row)._tag === 'OneIdentifierMatch' &&
+  AutomaticChoiceRecordRows.reasonOf(row)._tag === 'OneIdentityMatch' &&
   row.suggestedDifferences.length === 0 &&
   row.label === 'LinkToExisting' &&
   !RecordReviewed.isChanged(row)
