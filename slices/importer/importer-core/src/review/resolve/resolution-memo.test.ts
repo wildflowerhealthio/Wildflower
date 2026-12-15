@@ -472,21 +472,21 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
 
     // Act
     const afterAnotherRecordsChoice = unneededIn(notAdding(plan, tyra))
-    const afterItsOwnChoiceMadeAgain = unneededIn(
-      ImportPlan.choose(plan, [keyOf(drBrown)], RecordChoice.SaveAsNewRecord())
+    const afterItsOwnChoiceChangedAndBack = unneededIn(
+      ImportPlan.choose(notAdding(plan, drBrown), [keyOf(drBrown)], RecordChoice.SaveAsNewRecord())
     )
 
     // Assert
     expect({
-      labels: [first, afterAnotherRecordsChoice, afterItsOwnChoiceMadeAgain].map(
+      labels: [first, afterAnotherRecordsChoice, afterItsOwnChoiceChangedAndBack].map(
         PlanResolution.labelOf
       ),
       isSameAfterAnotherRecordsChoice: afterAnotherRecordsChoice === first,
-      isSameAfterItsOwnChoiceMadeAgain: afterItsOwnChoiceMadeAgain === first,
+      isSameAfterItsOwnChoiceChangedAndBack: afterItsOwnChoiceChangedAndBack === first,
     }).toEqual({
       labels: ['Unneeded', 'Unneeded', 'Unneeded'],
       isSameAfterAnotherRecordsChoice: true,
-      isSameAfterItsOwnChoiceMadeAgain: false,
+      isSameAfterItsOwnChoiceChangedAndBack: false,
     })
   })
 
