@@ -16,7 +16,7 @@ const detachSample = DetachedResource.fromServerRecord('https://example.org/fhir
 
 /**
  * A Patient its source calls `id`, or gave no id when `null`, detached, whose
- * one given name says which copy it is.
+ * one given name says which record it is.
  */
 const patientNamed = (id: string | null, given: string): DetachedResource.Type =>
   detachSample(
@@ -40,7 +40,7 @@ const isPatient = (
   resource: DetachedResource.Type
 ): resource is DetachedResource.Detached<Patient.Type> => resource.resourceType === 'Patient'
 
-/** Joins the two copies' names, earlier first, so the result shows what merged. */
+/** Joins the two records' names, earlier first, so the result shows what merged. */
 const joinNames: SourceDescriptor.ResourceMerge<DetachedResource.Type> = (earlier, later) =>
   isPatient(earlier) && isPatient(later)
     ? { ...later, name: [...earlier.name, ...later.name] }

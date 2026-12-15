@@ -84,9 +84,9 @@ shell's shared `persistTransactionBundle`.
   source's `mergeResources` runs. Over the whole preview, for each source that
   gives one, the detached records sharing a key,
   `(identifier[0].system, resourceType, identifier[0].value)`, become one: the
-  merged record under the first copy's file-set-scoped key and in its place, the later
-  copies dropped. A keyless record never merges. A response's pick is matched
-  to its source by kind name. A source without a merge keeps every copy, and
+  merged record under the first record's file-set-scoped key and in its place, the later
+  records dropped. A keyless record never merges. A response's pick is matched
+  to its source by kind name. A source without a merge keeps every record, and
   the import plan writes the later one (`IncomingRecord`'s last decoded file-set record
   is the record).
 - `src/decode-har.ts` — **`decodeHar`** (the byte-level parse step) and

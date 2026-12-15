@@ -47,8 +47,8 @@ interface MergedIdentity {
  *   source by kind name
  * @param previews - Every response's preview, in archive order
  * @returns The same previews, where each identity with a merge is held once:
- *   the merged record under the first copy's batch-scoped key and in its place, the
- *   later copies dropped. A source without a merge keeps every copy, and so
+ *   the merged record under the first record's file-set-scoped key and in its place, the
+ *   later records dropped. A source without a merge keeps every record, and so
  *   does every keyless record.
  */
 const mergeSharedResources = (
@@ -86,8 +86,8 @@ const mergeSharedResources = (
     }
   }
 
-  /** One record's place after the merge: the merged copy, or nothing for a later copy. */
-  const heldCopyOf =
+  /** One record's place after the merge: the merged record, or nothing for a later record of the same identity. */
+  const heldRecordOf =
     (sourceName: string) =>
     (
       previewed: PreviewedResource<DetachedResource.Type>
@@ -111,7 +111,7 @@ const mergeSharedResources = (
       ...preview,
       outcome: {
         ...preview.outcome,
-        resources: preview.outcome.resources.flatMap(heldCopyOf(source.value.name)),
+        resources: preview.outcome.resources.flatMap(heldRecordOf(source.value.name)),
       },
     }
   })
