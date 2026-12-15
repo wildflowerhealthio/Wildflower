@@ -34,13 +34,14 @@ walkthrough itself is the host's.
 [slices/AGENTS.md](../../../slices/AGENTS.md): it depends on its sources, never the reverse.
 It depends on `importer-core` (the importer registry, `FindCandidates.findCandidatesOnServer`,
 the import and its machines, `ImportMachine`, `ReviewMachine`,
-`PlanningMachine.Environment`, `Review` (and `reviewOf`, for its tests),
+`PlanningMachine.Environment`, `Review`,
 `SettingsStatus` and `settingsStatusOf`, the match's `FindCandidates.Failure`, the
 write's
 `WriteFailure`, and the import
 plan the components read: `ImportPlan`, `PlanTotals`, `ImportWrite`,
 `IncomingRecord`, `RecordChoice`, `RecordReview` and `recordReviewOf`,
-`possibleMergesOfRecord`, `possibleMergeInto`, `possibleMergeIntoPicked`), `importer-fundamentals` (the `PickedFile` vocabulary and
+`possibleMergesOfRecord`, `possibleMergeIntoPicked`; its tests build records,
+plans and record reviews with `importer-core/testing`), `importer-fundamentals` (the `PickedFile` vocabulary and
 `FormatDecode`),
 each format's React package for its settings picker only
 (`lifelabs-pdf-importer-react`, `dicom-importer-react`; HAR has no settings and
@@ -1805,7 +1806,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `existingRecordPicker`: none while closed or for a record of a type no server query
   is made for, else the picker's props for the record, whose pick is that
   record's. They build
-  records and plans with `plan/plan.test-helpers.ts`, whose
+  records and plans with `plan/plan.test-helpers.ts`, built on
+  `importer-core/testing`'s `planOf` and reviewed by
+  `ReviewMachine.startReviewing`, whose
   `automaticChoiceSectionsOf` reads a review's automatic-choice sections with every
   record titled as the page titles it. A test that renders a
   component of the page without the screen or the page renders it under
