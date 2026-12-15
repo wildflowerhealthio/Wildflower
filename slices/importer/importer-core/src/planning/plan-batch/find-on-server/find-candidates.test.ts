@@ -1,4 +1,8 @@
-import { MatchQuery, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  BatchReadAnsweredAnotherResource,
+  MatchQuery,
+  ResourceMatch,
+} from '@wildflowerhealthio/fhir-r4/clients'
 import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { Cause, Deferred, Effect, Exit, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -320,6 +324,36 @@ describe('FindCandidates.findCandidatesOnServer', () => {
       ).toEqual(Option.some(failure))
     }
   )
+
+  it('should fail when the server answers the read of a derived id with a resource under another id, rather than find nothing under it', async () => {
+    // Arrange — a server that answers every read with the Tyra stored as p-1
+    const records = groupFileSetRecords([fileSetRecordOf(detached(tyraWire), 'tyra')]).records
+
+    // Act
+    const { exit } = await exitAgainst(
+      findOnServer(records),
+      [stored({ ...tyraWire, id: 'p-1' })],
+      {
+        ...ANSWERS_AT_ONCE,
+        answeredLiteralReferenceOf: () => 'Patient/p-1',
+      }
+    )
+
+    // Assert
+    expect(
+      Exit.match(exit, {
+        onSuccess: () => Option.none(),
+        onFailure: Cause.failureOption,
+      })
+    ).toEqual(
+      Option.some(
+        new BatchReadAnsweredAnotherResource({
+          literalReference: `Patient/${derivedId('Patient', 'tyra')}`,
+          answeredLiteralReference: 'Patient/p-1',
+        })
+      )
+    )
+  })
 
   it('should send the searches and the reads without either waiting for the other’s answer', async () => {
     // Arrange: a server that answers a search only once a read has been
