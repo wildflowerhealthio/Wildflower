@@ -59,8 +59,11 @@ const tyraWithGender = stored({ ...tyraWire('tyra', { gender: 'female' }), id: '
 describe('ImportWrite.of', () => {
   it('should block the write on every record with no choice, in plan order', () => {
     // Arrange
-    const undecided = (copies: readonly FileSetRecord.Type[]): PlanEntry.Type =>
-      entryOf(copies, { choice: Option.none(), reason: Suggestion.SeveralIdentifierMatches() })
+    const undecided = (fileSetRecords: readonly FileSetRecord.Type[]): PlanEntry.Type =>
+      entryOf(fileSetRecords, {
+        choice: Option.none(),
+        reason: Suggestion.SeveralIdentifierMatches(),
+      })
     const [, prescriptionEntry] = samplePlan().entries
     const entries = [
       undecided([tyraA]),

@@ -20,7 +20,7 @@ import { Cause, Effect, Either, Exit, Option, Predicate, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  copiesOf,
+  fileSetRecordsOf,
   DifferencesMemo,
   ExternalReferenceExactMatches,
   FileSet,
@@ -40,11 +40,11 @@ import {
 import { possibleMergeIntoPicked, ImportWrite } from '../review/index.ts'
 import {
   decodedOfRecords,
-  placedCopiesOf,
+  placedFileSetRecordsOf,
   runAgainst,
 } from '../testing/plan-import.test-helpers.ts'
 import {
-  importCopiesWithSuggestions,
+  importFileSetRecordsWithSuggestions,
   importWithSuggestions,
   type SuggestedImport,
   UndecidedRecords,
@@ -52,8 +52,8 @@ import {
 
 /**
  * Covers the import with every suggestion taken over a fake registry: each
- * pick a HAR of one person and one result, read as copies, planned against a
- * server the test names, resolved and written. Then the copies of one file
+ * pick a HAR of one person and one result, read as file-set records, planned against a
+ * server the test names, resolved and written. Then the file-set records of one file
  * set as Place finishes it (`fileSetsOf`), imported with no server: where
  * each reference between its records lands.
  */
@@ -199,7 +199,7 @@ const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
  */
 const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] => {
   const entries = imported.resolution.map(({ entry }) => entry)
-  const { recordReferences } = groupFileSetRecords(copiesOf(imported))
+  const { recordReferences } = groupFileSetRecords(fileSetRecordsOf(imported))
   const plan = ImportPlan.make({
     entries,
     differencesMemo: DifferencesMemo.make(entries),
@@ -393,9 +393,12 @@ const writtenOf = (
 ): Promise<readonly FhirResourceWithId[]> =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const copies = yield* placedCopiesOf({ sourceFileFormat }, decodedOfRecords(records))
-      const { resources } = yield* importCopiesWithSuggestions(
-        copies,
+      const fileSetRecords = yield* placedFileSetRecordsOf(
+        { sourceFileFormat },
+        decodedOfRecords(records)
+      )
+      const { resources } = yield* importFileSetRecordsWithSuggestions(
+        fileSetRecords,
         FindCandidates.nothingFound,
         FindExternalReferenceTargets.nothingFound
       )
@@ -466,7 +469,7 @@ const binaryLinksOf = (written: readonly FhirResourceWithId[]): readonly (string
 
 const binaryWire = { resourceType: 'Binary', contentType: 'application/pdf' }
 
-describe('importCopiesWithSuggestions over one file set Place finished, the references between its records', () => {
+describe('importFileSetRecordsWithSuggestions over one file set Place finished, the references between its records', () => {
   it('should land a reference by an identifier of a record other than its key on that record', async () => {
     // Arrange
     const records = [

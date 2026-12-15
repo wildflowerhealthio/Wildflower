@@ -68,7 +68,7 @@ const setsOf = (claims: readonly Claim[]): readonly HashSet.HashSet<string>[] =>
     )
   )
 
-/** The equivalent literal references of `recordsWithCandidates`, each record named by its copies and its server copies. */
+/** The equivalent literal references of `recordsWithCandidates`, each record named by its file-set records and its server copies. */
 const make = (recordsWithCandidates: readonly RecordWithCandidates.Type[]): Type =>
   HashMap.fromIterable(
     setsOf(uncontested(recordsWithCandidates.flatMap(claimsOf))).flatMap((equivalents) =>

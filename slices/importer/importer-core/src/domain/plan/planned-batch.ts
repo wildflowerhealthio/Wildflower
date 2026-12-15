@@ -1,6 +1,6 @@
 /**
  * A planned batch: the batch as read, and its plan. Beside them, what is
- * read off a batch as read: every copy it brings, and every note of a file
+ * read off a batch as read: every file-set record it brings, and every note of a file
  * set.
  *
  * @packageDocumentation
@@ -58,8 +58,10 @@ interface PlannedBatch extends BatchAsRead {
   readonly plan: ImportPlan.Type
 }
 
-/** Every copy the file sets of `batch` bring, their records file set by file set: the import plan's order. */
-const copiesOf = ({ fileSets }: Pick<BatchAsRead, 'fileSets'>): readonly FileSetRecord.Type[] =>
+/** Every file-set record the file sets of `batch` bring, their records file set by file set: the import plan's order. */
+const fileSetRecordsOf = ({
+  fileSets,
+}: Pick<BatchAsRead, 'fileSets'>): readonly FileSetRecord.Type[] =>
   fileSets.flatMap(FileSet.recordsOf)
 
 /** The registry surface {@link notesOf} reads: each format's `notesAcrossFileSets`. */
@@ -117,5 +119,5 @@ const fileSetWithId = (
     Option.getOrThrowWith(() => new Error(`The batch holds no file set ${fileSetId}`))
   )
 
-export { copiesOf, fileSetWithId, notesOf }
+export { fileSetRecordsOf, fileSetWithId, notesOf }
 export type { BatchAsRead, DuplicateFile, NotesRegistry, PlannedBatch }

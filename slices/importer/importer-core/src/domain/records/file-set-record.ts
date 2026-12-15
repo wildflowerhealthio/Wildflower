@@ -1,6 +1,6 @@
 /**
- * A file-set record: one copy of a record, as one file set of an import brought
- * it through Place, before anything is chosen.
+ * A file-set record: one file set's record of an entity, as Place finished
+ * it, before anything is chosen.
  *
  * @packageDocumentation
  */
@@ -24,23 +24,23 @@ import * as RecordKeyed from './record-keyed.ts'
 
 /** What a file-set record is made of: every field of {@link FileSetRecord}. */
 interface Parts {
-  /** The id of the file set the copy came from. */
+  /** The id of the file set the file-set record came from. */
   readonly fileSetId: FileSetId.Type<FormatKind>
-  /** The copy's importer-assigned key, unique within the batch. */
+  /** The file-set record's importer-assigned key, unique within the batch. */
   readonly importerAssignedKey: string
-  /** The copy's designation (`RecordDesignation.Type`): the handle the plan shows it under when its resource gives no name. */
+  /** The file-set record's designation (`RecordDesignation.Type`): the handle the plan shows it under when its resource gives no name. */
   readonly designation: string
-  /** Whether the copy is implied, built from a reference to the record (`DecodedFileSet.RecordWithProvisionalId`'s `isImplied`): its file set names the record and does not hold it (`FileSetMember.Appearance`). */
+  /** Whether the file-set record is implied, built from a reference to the record (`DecodedFileSet.RecordWithProvisionalId`'s `isImplied`): its file set names the record and does not hold it (`FileSetMember.Appearance`). */
   readonly isImplied: boolean
   readonly resource: DetachedResource.Type
   /** The URL a source served the record at (`DecodedRecord.Type`'s `sourceUrl`). */
   readonly sourceUrl: Option.Option<URL>
-  /** The id Place gave the copy (`ProvisionalId`). */
+  /** The id Place gave the file-set record (`ProvisionalId`). */
   readonly provisionalId: ProvisionalId.Type
 }
 
 /**
- * One copy of a record, from one file set: the record as Place
+ * One file set's record of an entity: the record as Place
  * finished it (placed, linked to its source files and stamped, its
  * references as decoded), detached, beside where it came from, how the plan
  * shows it, and the id Place gave it.
@@ -56,14 +56,14 @@ class FileSetRecord
   extends Data.Class<Parts>
   implements IncomingResource.Type, RecordKeyed.Type, RecordDesignation.Type, FileSetMember.Type
 {
-  /** The copy's own resource. */
+  /** The file-set record's own resource. */
   [IncomingResource.symbol](): DetachedResource.Type {
     return this.resource
   }
 
   /**
-   * The key of the record the copy is a copy of (`RecordKey.make`): copies
-   * with equal keys are one record.
+   * The file-set record's key (`RecordKey.make`): what it is grouped by
+   * (`RecordKey.Type`).
    */
   [RecordKeyed.symbol](): RecordKey.Type {
     return RecordKey.make({
@@ -73,12 +73,12 @@ class FileSetRecord
     })
   }
 
-  /** The copy's own designation: `designation`. */
+  /** The file-set record's own designation: `designation`. */
   [RecordDesignation.symbol](): string {
     return this.designation
   }
 
-  /** The copy's one appearance: its file set, which holds the record unless the copy is implied. */
+  /** The file-set record's one appearance: its file set, which holds the record unless the file-set record is implied. */
   [FileSetMember.symbol](): FileSetMember.Membership {
     return {
       appearances: [{ fileSetId: this.fileSetId, holds: !this.isImplied }],
@@ -93,7 +93,7 @@ type Type = FileSetRecord
 /**
  * The file-set record with exactly these parts, taken as given. Place's two
  * makers ({@link fromRecordWithProvisionalId}, {@link fromSourceFile}) decide them; a
- * test that needs a copy of its own making builds it here.
+ * test that needs a file-set record of its own making builds it here.
  */
 const fromParts = (parts: Parts): Type => new FileSetRecord(parts)
 
@@ -115,7 +115,7 @@ const designationUnder = (
   })
 
 /**
- * The copy of a record of the file set of `fileSetId`, as Place finished it:
+ * The file-set record of `placed`, a record of the file set of `fileSetId`, as Place finished it:
  * keyed by its importer-assigned key, `keyPrefix` before its local key
  * (`FormatDecode.importerAssignedKey`), and
  * designated by {@link designationUnder}.
@@ -151,7 +151,7 @@ const fromRecordWithProvisionalId = (
 }
 
 /**
- * The copy of the source file one picked file of the file set of `fileSetId` is
+ * The file-set record of the source file one picked file of the file set of `fileSetId` is
  * stored as, as Place finished it (minted, carrying what the file
  * identified itself as, linked to the set's records), its content-derived id
  * its provisional id.
@@ -170,7 +170,7 @@ const fromSourceFile = (
     provisionalId: ProvisionalId.Derived({ id: sourceFile.id }),
   })
 
-/** The literal reference Place gives `copy`, `<Type>/<id>` under its provisional id. */
+/** The literal reference Place gives `fileSetRecord`, `<Type>/<id>` under its provisional id. */
 const provisionalLiteralOf = ({ resource, provisionalId }: Type): string =>
   ProvisionalId.literalReference(resource.resourceType, provisionalId)
 

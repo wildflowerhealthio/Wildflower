@@ -10,7 +10,7 @@ import {
 import { Array as Arr, DateTime, Effect, Either, Option } from 'effect'
 
 import type * as ImportPlan from '../domain/plan/import-plan.ts'
-import { type BatchAsRead, copiesOf } from '../domain/plan/planned-batch.ts'
+import { type BatchAsRead, fileSetRecordsOf } from '../domain/plan/planned-batch.ts'
 import * as IncomingResource from '../domain/records/incoming-resource.ts'
 import { formatRegistry } from '../formats/registry.ts'
 import type { ReadRegistry } from '../planning/read-files/claim-picks.ts'
@@ -106,7 +106,7 @@ const REPORT_PICKS: readonly PickedFile.NamedBytes[] = [
 
 /** The identifier values of the Patients `batch`'s file sets hold. */
 const patientsReadIn = (batch: Pick<BatchAsRead, 'fileSets'>): readonly string[] =>
-  copiesOf(batch).flatMap(({ resource }) =>
+  fileSetRecordsOf(batch).flatMap(({ resource }) =>
     resource.resourceType === 'Patient'
       ? (resource.identifier ?? []).map(({ value }) => value ?? '')
       : []

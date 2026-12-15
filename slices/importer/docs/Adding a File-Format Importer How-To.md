@@ -130,12 +130,12 @@ over every format's `decode`) then, per set:
   the record it names is written or linked;
 - lets the format link each source file to the set's records
   (`linkSourceFile`, §4) and each record to the source files it was read from
-  (`linkToSourceFiles`, §4), and leads the set's copies with its source
+  (`linkToSourceFiles`, §4), and leads the set's file-set records with its source
   files;
 - stamps every extracted resource's `meta.source` with the set's representative
   source file — the one with the lexicographically smallest id, which is a content
   hash, so the stamp is the same however the files were picked;
-- gives each record its copy (`FileSetRecord.fromRecordWithProvisionalId`), its
+- gives each record its file-set record (`FileSetRecord.fromRecordWithProvisionalId`), its
   importer-assigned key the set's first picked file's prefix
   (`FormatDecode.keyPrefix`) before its local key
   (`FormatDecode.importerAssignedKey`), so two sets cannot collide on a key

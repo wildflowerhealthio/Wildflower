@@ -92,7 +92,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   (two `report.pdf`s out of two folders) stay distinct and a settings re-decode
   yields the same ids. **`makeFileId`** names
   one pick of a format, and **`keyPrefix`** is the namespace every importer-assigned key of
-  one file set carries: Place builds each copy's importer-assigned key as the
+  one file set carries: Place builds each file-set record's importer-assigned key as the
   prefix of the set's first picked file before the record's local key
   (**`importerAssignedKey(prefix, localKey)`**, the one rule for it, which
   `sourceFileKey` uses too), which
@@ -159,7 +159,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   sections, an Effect failing with the
   `ParseError` an implied record's schema rejects it with. It is what this
   package gives `importer-core`'s Place (`fileSetsOf`), which builds each
-  record's copy from it, the importer-assigned key and the title its own
+  record's file-set record from it, the importer-assigned key and the title its own
   (`FileSetRecord.fromRecordWithProvisionalId`). Placing gives every record its
   provisional id (`assignProvisionalIds`: `ProvisionalId.make`, none
   implied), a keyed record the id its key derives and a keyless one an
@@ -191,8 +191,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   takes its authorizing prescriptions' `subject`, as they spell it, when
   they agree: every
   `authorizingPrescription` resolving (`LiteralReferenceMap.literalReferenceIfResolved`)
-  to a keyed `MedicationRequest` of the set has a copy whose `subject` names a
-  Patient of the set (copies naming none are skipped), and every copy that
+  to a keyed `MedicationRequest` of the set has a record whose `subject` names a
+  Patient of the set (records naming none are skipped), and every record that
   names one names the same Patient; otherwise it is left with no `subject`.
   A dispense that has a `subject` keeps it, whatever it names: it is the
   source's own statement of who received the fill. It is how a source that
@@ -372,8 +372,8 @@ but `fhir-r4-adoption`.
   other record. Do not put the mint in the shell or in a decode.
 - **Importer-assigned keys are namespaced per file set, in Place and nowhere
   else.** A `decodeFileSet` gives local keys unique within _one_ set, because
-  that is all it can see, while the import plan reads the copies of every
-  file set of the batch together, and a copy's importer-assigned key is what
+  that is all it can see, while the import plan reads the file-set records of every
+  file set of the batch together, and a file-set record's importer-assigned key is what
   a keyless record's `RecordKey` and the reviewer's choices fall back to. Place builds each importer-assigned key as the prefix
   of the set's first picked file (`FormatDecode.keyPrefix`) before the local
   key (`FormatDecode.importerAssignedKey`, in `importer-core`'s `FileSetRecord.fromRecordWithProvisionalId`), which is what makes a

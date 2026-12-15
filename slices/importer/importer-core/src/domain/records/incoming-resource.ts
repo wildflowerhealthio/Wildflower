@@ -22,9 +22,9 @@ const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/Inco
  * ({@link resourceOf}).
  *
  * @remarks
- * A file-set record answers with its own resource, one file set's copy. An
+ * A file-set record answers with its own resource. An
  * incoming record answers with the resource Group settled for the record: the
- * one that prevails among its copies, with their identifiers added. A value
+ * one that prevails among its file-set records, with their identifiers added. A value
  * that holds one of those (a plan entry, a resolved record) answers by asking
  * it.
  *

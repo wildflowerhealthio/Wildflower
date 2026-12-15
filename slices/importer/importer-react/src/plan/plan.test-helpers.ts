@@ -52,7 +52,7 @@ import { referencedRecordsOf } from './wording/row-text.ts'
  */
 const fileSetRecordsByRecord = new WeakMap<IncomingRecord.Type, readonly FileSetRecord.Type[]>()
 
-/** A file set's format and picked files, which a copy, naming its file set by id, does not hold. */
+/** A file set's format and picked files, which a file-set record, naming its file set by id, does not hold. */
 interface FileSetFiles<K extends FormatKind> {
   readonly format: K
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
@@ -111,7 +111,7 @@ const fileSetRecordsOf = (records: readonly IncomingRecord.Type[]): readonly Fil
     )
   )
 
-/** The one record the file `fileName` brings, a copy of the resource of the wire `fields`, designated `designation`. */
+/** The one record the file `fileName` brings, a file-set record of the resource of the wire `fields`, designated `designation`. */
 const incomingRecordOf = (
   fields: object,
   designation: string,
@@ -121,7 +121,7 @@ const incomingRecordOf = (
     ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: 'stage-id', ...fields }),
     id: null,
   }
-  const copy = FileSetRecord.fromParts({
+  const fileSetRecord = FileSetRecord.fromParts({
     fileSetId: fileSetIdOf('har', [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }]),
     importerAssignedKey: `0:${fileName}/${designation}`,
     designation,
@@ -130,7 +130,7 @@ const incomingRecordOf = (
     sourceUrl: Option.none(),
     provisionalId: { _tag: 'Minted', id: 'stage-id' },
   })
-  return recordOfFileSetRecords([copy])
+  return recordOfFileSetRecords([fileSetRecord])
 }
 
 /** A stored resource of the wire `fields`, decoded. */
@@ -236,9 +236,9 @@ const readUnderDefaultSettings = <K extends FormatKind>(
   })
 
 /**
- * The batch `plan`'s copies were read from, but for when: a file set per
- * id its copies name, in the order they first come, each read under
- * its format's default settings, holding those copies and noting nothing,
+ * The batch `plan`'s file-set records were read from, but for when: a file set per
+ * id its file-set records name, in the order they first come, each read under
+ * its format's default settings, holding those file-set records and noting nothing,
  * and no file unread.
  */
 const batchOf = (plan: ImportPlan.Type): Omit<BatchAsRead, 'readAt'> => ({

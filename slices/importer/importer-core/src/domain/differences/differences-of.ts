@@ -69,7 +69,7 @@ const unifiedSpellingOf = (equivalents: HashSet.HashSet<string>): Option.Option<
  *
  * @remarks
  * FHIR's `display` is a text alternative to the reference, not what it points
- * at, so a stub written with a display the import's copy lacks is the same
+ * at, so a stub written with a display the import's reference lacks is the same
  * reference.
  */
 const withSpellingUnified = (

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { groupFileSetRecords } from '../../planning/index.ts'
 import {
-  copyOf,
+  fileSetRecordOf,
   detached,
   drBrown,
   OTHER_SOURCE,
@@ -31,13 +31,13 @@ const recordOf = (fileSetRecords: readonly FileSetRecord.Type[]): IncomingRecord
 }
 
 /** Tyra's Patient as one file holds her, its provisional id derived as `id`. */
-const tyraCopy = (
+const tyraFileSetRecord = (
   fileName: string,
   fields: object,
   id: string,
   overrides: Partial<FileSetRecord.Parts> = {}
 ): FileSetRecord.Type =>
-  copyOf(detached(tyraWire('tyra', fields)), 'tyra', fileName, {
+  fileSetRecordOf(detached(tyraWire('tyra', fields)), 'tyra', fileName, {
     provisionalId: { _tag: 'Derived', id },
     ...overrides,
   })
@@ -45,8 +45,8 @@ const tyraCopy = (
 describe('groupFileSetRecords, the records', () => {
   it('should give each record where its first file-set record is, holding the key of each in plan order', () => {
     // Arrange
-    const tyraA = tyraCopy('a.har', {}, 'p')
-    const tyraB = tyraCopy('b.pdf', {}, 'p')
+    const tyraA = tyraFileSetRecord('a.har', {}, 'p')
+    const tyraB = tyraFileSetRecord('b.pdf', {}, 'p')
 
     // Act
     const records = groupFileSetRecords([tyraA, prescription, tyraB, drBrown]).records
@@ -63,7 +63,7 @@ describe('groupFileSetRecords, the records', () => {
 describe('groupFileSetRecords, what a record holds', () => {
   it('should take the record from the last decoded file-set record, and hold every file set, literal and key of them all', () => {
     // Arrange
-    const fromA = tyraCopy(
+    const fromA = tyraFileSetRecord(
       'a.har',
       {
         identifier: [
@@ -73,8 +73,8 @@ describe('groupFileSetRecords, what a record holds', () => {
       },
       'p'
     )
-    const fromB = tyraCopy('b.pdf', {}, 'p-b', { designation: 'Tyra from b.pdf' })
-    const implied = tyraCopy('b.pdf', {}, 'p', { isImplied: true })
+    const fromB = tyraFileSetRecord('b.pdf', {}, 'p-b', { designation: 'Tyra from b.pdf' })
+    const implied = tyraFileSetRecord('b.pdf', {}, 'p', { isImplied: true })
 
     // Act
     const record = recordOf([fromA, fromB, implied])
@@ -110,16 +110,19 @@ describe('groupFileSetRecords, what a record holds', () => {
 })
 
 describe('groupFileSetRecords by source URL', () => {
-  /** The copy of a Binary of `contentType` the file `fileName` brings, served at one URL. */
-  const binaryCopy = (fileName: string, contentType: string): ReturnType<typeof copyOf> =>
-    copyOf(detached({ resourceType: 'Binary', contentType }), 'binary', fileName, {
+  /** The file-set record of a Binary of `contentType` the file `fileName` brings, served at one URL. */
+  const binaryFileSetRecord = (
+    fileName: string,
+    contentType: string
+  ): ReturnType<typeof fileSetRecordOf> =>
+    fileSetRecordOf(detached({ resourceType: 'Binary', contentType }), 'binary', fileName, {
       sourceUrl: Option.some(new URL('https://fhir.example/r4/Binary/report-1')),
     })
 
   it('should make one Binary two file sets bring one record, taken from the last, named by both sets’ literals', () => {
     // Arrange
-    const fromFirstCapture = binaryCopy('a.har', 'text/plain')
-    const fromSecondCapture = binaryCopy('b.har', 'application/pdf')
+    const fromFirstCapture = binaryFileSetRecord('a.har', 'text/plain')
+    const fromSecondCapture = binaryFileSetRecord('b.har', 'application/pdf')
 
     // Act
     const records = groupFileSetRecords([fromFirstCapture, fromSecondCapture]).records
@@ -152,8 +155,8 @@ describe('IncomingRecord.mergeOrder', () => {
       value: string,
       isImplied: boolean,
       fileName = 'a.har'
-    ): ReturnType<typeof copyOf> =>
-      copyOf(detached(tyraWire(value)), value, fileName, { isImplied })
+    ): ReturnType<typeof fileSetRecordOf> =>
+      fileSetRecordOf(detached(tyraWire(value)), value, fileName, { isImplied })
     const records = groupFileSetRecords([
       tyraAs('implied-1', true),
       tyraAs('decoded-1', false),
@@ -181,9 +184,9 @@ describe('IncomingResource.resourceOf', () => {
   it('should be the resource of the last decoded file-set record, an implied record after it not counting', () => {
     // Arrange
     const record = recordOf([
-      tyraCopy('a.har', { gender: 'male' }, 'p'),
-      tyraCopy('b.pdf', { gender: 'female' }, 'p'),
-      tyraCopy('c.pdf', { gender: 'other' }, 'p', { isImplied: true }),
+      tyraFileSetRecord('a.har', { gender: 'male' }, 'p'),
+      tyraFileSetRecord('b.pdf', { gender: 'female' }, 'p'),
+      tyraFileSetRecord('c.pdf', { gender: 'other' }, 'p', { isImplied: true }),
     ])
 
     // Act
@@ -196,8 +199,8 @@ describe('IncomingResource.resourceOf', () => {
   it('should be the last file-set record’s when every one is implied', () => {
     // Arrange
     const record = recordOf([
-      tyraCopy('a.har', { gender: 'male' }, 'p', { isImplied: true }),
-      tyraCopy('b.pdf', { gender: 'female' }, 'p', { isImplied: true }),
+      tyraFileSetRecord('a.har', { gender: 'male' }, 'p', { isImplied: true }),
+      tyraFileSetRecord('b.pdf', { gender: 'female' }, 'p', { isImplied: true }),
     ])
 
     // Act
@@ -210,7 +213,7 @@ describe('IncomingResource.resourceOf', () => {
   it('should carry every qualified identifier of every decoded file-set record, those of the one that prevails first', () => {
     // Arrange
     const record = recordOf([
-      tyraCopy(
+      tyraFileSetRecord(
         'a.har',
         {
           identifier: [
@@ -220,8 +223,8 @@ describe('IncomingResource.resourceOf', () => {
         },
         'p'
       ),
-      tyraCopy('b.pdf', {}, 'p'),
-      tyraCopy(
+      tyraFileSetRecord('b.pdf', {}, 'p'),
+      tyraFileSetRecord(
         'c.pdf',
         {
           identifier: [
@@ -247,9 +250,9 @@ describe('IncomingResource.resourceOf', () => {
 describe('IncomingRecord.provisionalLiteralOf and literalReferenceIfDerived', () => {
   it('should name the record by its provisional id, and give it as derived only when it is', () => {
     // Arrange
-    const derived = recordOf([tyraCopy('a.har', {}, 'p-derived')])
+    const derived = recordOf([tyraFileSetRecord('a.har', {}, 'p-derived')])
     const minted = recordOf([
-      copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'binary'),
+      fileSetRecordOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'binary'),
     ])
 
     // Act / Assert
@@ -273,12 +276,12 @@ describe('IncomingRecord, what the file-set record that prevails says of it', ()
   it('should read its provisional id, designation, source URL and whether it is implied off the file-set record it is taken from, and name it under any id', () => {
     // Arrange
     const sourceUrl = new URL('https://source.example/fhir/Patient/tyra')
-    const implied = copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', 'a.har', {
+    const implied = fileSetRecordOf(detached(tyraWire('tyra')), 'rx-1#placeholder', 'a.har', {
       isImplied: true,
       designation: 'Tyra (implied)',
       provisionalId: { _tag: 'Derived', id: 'p' },
     })
-    const decoded = copyOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf', {
+    const decoded = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf', {
       designation: 'Tyra Ashford',
       sourceUrl: Option.some(sourceUrl),
       provisionalId: { _tag: 'Derived', id: 'p' },
@@ -306,10 +309,10 @@ describe('IncomingRecord, what the file-set record that prevails says of it', ()
 describe('IncomingRecord, the file sets it is in', () => {
   it('should take a record from the file set of the last decoded file-set record, else of the last when every one is implied', () => {
     // Arrange
-    const impliedIn = (fileName: string): ReturnType<typeof copyOf> =>
-      copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isImplied: true })
-    const fromA = copyOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
-    const fromB = copyOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf')
+    const impliedIn = (fileName: string): ReturnType<typeof fileSetRecordOf> =>
+      fileSetRecordOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isImplied: true })
+    const fromA = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
+    const fromB = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf')
 
     // Act
     const fileSetIds = {
@@ -326,9 +329,9 @@ describe('IncomingRecord, the file sets it is in', () => {
 
   it('should say which file sets hold a record and which only name it, each once, in plan order', () => {
     // Arrange
-    const impliedIn = (fileName: string): ReturnType<typeof copyOf> =>
-      copyOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isImplied: true })
-    const fromB = copyOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf')
+    const impliedIn = (fileName: string): ReturnType<typeof fileSetRecordOf> =>
+      fileSetRecordOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isImplied: true })
+    const fromB = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf')
     const held = recordOf([impliedIn('a.har'), fromB, fromB, impliedIn('c.har')])
     const onlyNamed = recordOf([impliedIn('a.har'), impliedIn('c.har')])
 

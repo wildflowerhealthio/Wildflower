@@ -21,7 +21,7 @@ import {
 import {
   exactMatches,
   fuzzyMatches,
-  copyOf,
+  fileSetRecordOf,
   countingMinter,
   detached,
   drBrownWire,
@@ -39,7 +39,7 @@ import { planOf } from '../../testing/resolve-plan.test-helpers.ts'
 
 /**
  * A generated import for the properties of resolving a plan again and
- * again through one resolution memo: copies that exercise every rule of a
+ * again through one resolution memo: file-set records that exercise every rule of a
  * resolution (implied records, records merging into one server record, a
  * record not added that others name, a reference by a provisional literal,
  * a `Binary` named by its source URL, a source file and a resource stamped
@@ -62,11 +62,11 @@ const namedTyraWire = (fields: object = {}): object =>
     ...fields,
   })
 
-const generatedTyra = copyOf(detached(namedTyraWire()), 'tyra', 'a.har')
-const generatedBrown = copyOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', {
+const generatedTyra = fileSetRecordOf(detached(namedTyraWire()), 'tyra', 'a.har')
+const generatedBrown = fileSetRecordOf(detached(drBrownWire), 'rx-1#placeholder', 'a.har', {
   isImplied: true,
 })
-const generatedSourceFile = copyOf(
+const generatedSourceFile = fileSetRecordOf(
   detached({
     resourceType: 'DocumentReference',
     status: 'current',
@@ -79,18 +79,18 @@ const generatedSourceFile = copyOf(
 /** The Patient in no file the stamped Observation names, keyed by `OTHER_SOURCE`. */
 const elsewhereWire = tyraWire('elsewhere', {}, OTHER_SOURCE)
 
-const generatedOtherPatient = copyOf(
+const generatedOtherPatient = fileSetRecordOf(
   detached(tyraWire('tyra-2', { gender: 'female' }, OTHER_SOURCE)),
   'tyra-2',
   'b.pdf'
 )
-const generatedPrescription = copyOf(
+const generatedPrescription = fileSetRecordOf(
   detached(prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' })),
   'rx-1'
 )
 
 /** A Practitioner keyed by Tyra's identifier: a reference landing on Tyra's stub, typed Practitioner, links to it. */
-const practitionerKeyedLikeTyra = copyOf(
+const practitionerKeyedLikeTyra = fileSetRecordOf(
   detached({
     resourceType: 'Practitioner',
     identifier: [{ system: SOURCE, value: 'tyra' }],
@@ -100,12 +100,12 @@ const practitionerKeyedLikeTyra = copyOf(
 )
 
 /** An implied Patient keyed by `ghost`, which a decoded Patient carries as its second identifier. */
-const ghost = copyOf(detached(tyraWire('ghost')), 'ghost#placeholder', 'c.har', {
+const ghost = fileSetRecordOf(detached(tyraWire('ghost')), 'ghost#placeholder', 'c.har', {
   isImplied: true,
 })
 
 /**
- * Every copy a generated import can bring, in plan order: Tyra from two
+ * Every file-set record a generated import can bring, in plan order: Tyra from two
  * files, another Patient, two prescriptions naming Tyra (one by her
  * provisional literal) and the implied Dr. Brown they name, a `Binary`
  * a source served and a DocumentReference naming it by that URL, a source
@@ -117,12 +117,12 @@ const ghost = copyOf(detached(tyraWire('ghost')), 'ghost#placeholder', 'c.har', 
  * its provisional literal. Tyra and the implied Patient can merge into
  * one server record, and so can Dr. Brown and the Practitioner.
  */
-const GENERATED_COPIES: readonly FileSetRecord.Type[] = [
+const GENERATED_FILE_SET_RECORDS: readonly FileSetRecord.Type[] = [
   generatedTyra,
-  copyOf(detached(namedTyraWire({ gender: 'female' })), 'tyra', 'b.pdf'),
+  fileSetRecordOf(detached(namedTyraWire({ gender: 'female' })), 'tyra', 'b.pdf'),
   generatedOtherPatient,
   generatedPrescription,
-  copyOf(
+  fileSetRecordOf(
     detached({
       ...prescriptionWire('rx-2', { system: NAMES, value: 'Dr. Brown' }),
       subject: { reference: `Patient/${generatedTyra.provisionalId.id}` },
@@ -130,11 +130,11 @@ const GENERATED_COPIES: readonly FileSetRecord.Type[] = [
     'rx-2'
   ),
   generatedBrown,
-  copyOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'b-1', 'a.har', {
+  fileSetRecordOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'b-1', 'a.har', {
     sourceUrl: Option.some(new URL(BINARY_URL)),
     provisionalId: { _tag: 'Derived', id: 'b-1' },
   }),
-  copyOf(
+  fileSetRecordOf(
     detached({
       resourceType: 'DocumentReference',
       identifier: [{ system: SOURCE, value: 'doc-1' }],
@@ -145,7 +145,7 @@ const GENERATED_COPIES: readonly FileSetRecord.Type[] = [
     'doc-1'
   ),
   generatedSourceFile,
-  copyOf(
+  fileSetRecordOf(
     detached({
       resourceType: 'Observation',
       identifier: [{ system: SOURCE, value: 'obs-1' }],
@@ -158,7 +158,7 @@ const GENERATED_COPIES: readonly FileSetRecord.Type[] = [
     'obs-1'
   ),
   practitionerKeyedLikeTyra,
-  copyOf(
+  fileSetRecordOf(
     detached({
       resourceType: 'DocumentReference',
       identifier: [{ system: SOURCE, value: 'doc-9' }],
@@ -169,7 +169,7 @@ const GENERATED_COPIES: readonly FileSetRecord.Type[] = [
     'doc-9'
   ),
   ghost,
-  copyOf(
+  fileSetRecordOf(
     detached({
       ...tyraWire('yolanda'),
       identifier: [
@@ -180,7 +180,7 @@ const GENERATED_COPIES: readonly FileSetRecord.Type[] = [
     'yolanda',
     'd.har'
   ),
-  copyOf(
+  fileSetRecordOf(
     detached({
       resourceType: 'Observation',
       identifier: [{ system: SOURCE, value: 'obs-ghost' }],
@@ -193,7 +193,7 @@ const GENERATED_COPIES: readonly FileSetRecord.Type[] = [
   ),
 ]
 
-/** The copies every generated import brings. */
+/** The file-set records every generated import brings. */
 const ALWAYS_BROUGHT: readonly FileSetRecord.Type[] = [
   generatedTyra,
   generatedPrescription,
@@ -276,15 +276,15 @@ interface GeneratedServer {
   readonly elsewhereFound: boolean
 }
 
-/** A generated import: the copies it brings, in plan order, and what the server holds of them. */
+/** A generated import: the file-set records it brings, in plan order, and what the server holds of them. */
 interface GeneratedImport {
-  readonly copies: readonly FileSetRecord.Type[]
+  readonly fileSetRecords: readonly FileSetRecord.Type[]
   readonly server: GeneratedServer
 }
 
-/** Whether `record` is the record `copy` brings. */
-const isRecordOf = (record: IncomingRecord.Type, copy: FileSetRecord.Type): boolean =>
-  RecordKeyed.sameKey(record, RecordKeyed.keyOf(copy))
+/** Whether `record` is the record `fileSetRecord` brings. */
+const isRecordOf = (record: IncomingRecord.Type, fileSetRecord: FileSetRecord.Type): boolean =>
+  RecordKeyed.sameKey(record, RecordKeyed.keyOf(fileSetRecord))
 
 /** What `server`'s search finds for `record`: the Patients it holds of it exactly, Dr. Brown by name, the prescription exactly, or nothing. */
 const searchResultFor = (
@@ -344,12 +344,14 @@ const externalReferenceTargetsByGenerated =
       ])
     )
 
-/** A generated import: Tyra, a prescription and Dr. Brown always, any of the other copies, and any server. */
+/** A generated import: Tyra, a prescription and Dr. Brown always, any of the other file-set records, and any server. */
 const generatedImportArbitrary: fc.Arbitrary<GeneratedImport> = fc.record({
-  copies: fc
-    .subarray([...GENERATED_COPIES])
+  fileSetRecords: fc
+    .subarray([...GENERATED_FILE_SET_RECORDS])
     .map((brought) =>
-      GENERATED_COPIES.filter((copy) => ALWAYS_BROUGHT.includes(copy) || brought.includes(copy))
+      GENERATED_FILE_SET_RECORDS.filter(
+        (fileSetRecord) => ALWAYS_BROUGHT.includes(fileSetRecord) || brought.includes(fileSetRecord)
+      )
     ),
   server: fc.record({
     tyraExactMatches: fc.subarray([...(SERVER_RECORDS['Patient'] ?? [])]),
@@ -362,8 +364,8 @@ const generatedImportArbitrary: fc.Arbitrary<GeneratedImport> = fc.record({
 })
 
 /** The plan of `generated`, as suggested. */
-const generatedPlanOf = ({ copies, server }: GeneratedImport): ImportPlan.Type =>
-  planOf(copies, candidatesByGenerated(server), externalReferenceTargetsByGenerated(server))
+const generatedPlanOf = ({ fileSetRecords, server }: GeneratedImport): ImportPlan.Type =>
+  planOf(fileSetRecords, candidatesByGenerated(server), externalReferenceTargetsByGenerated(server))
 
 /**
  * One reviewer's step over a generated plan: a choice for the record at
@@ -378,7 +380,7 @@ interface PlanStep {
 }
 
 const planStepArbitrary: fc.Arbitrary<PlanStep> = fc.record({
-  index: fc.nat({ max: GENERATED_COPIES.length - 1 }),
+  index: fc.nat({ max: GENERATED_FILE_SET_RECORDS.length - 1 }),
   change: fc.constantFrom('choose', 'choose', 'choose', 'reset', 'edit', 'editAsItIs', 'clearEdit'),
   option: fc.nat({ max: 8 }),
 })

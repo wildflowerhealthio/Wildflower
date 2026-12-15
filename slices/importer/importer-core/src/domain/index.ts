@@ -1,6 +1,6 @@
 /**
  * The values two or more machines of an import know: the file sets a batch
- * is read as and the settings of each, the copies of records they bring,
+ * is read as and the settings of each, the file-set records they bring,
  * the records they make, what the server holds of them, the differences
  * between an incoming record and an existing one, and the import plan.
  *
@@ -29,7 +29,7 @@ export * as PlanEntry from './plan/plan-entry.ts'
 export * as ImportPlan from './plan/import-plan.ts'
 export {
   type BatchAsRead,
-  copiesOf,
+  fileSetRecordsOf,
   type DuplicateFile,
   fileSetWithId,
   notesOf,
