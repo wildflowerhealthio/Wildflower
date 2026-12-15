@@ -57,7 +57,7 @@ interface ResolvedReference extends ResourceReferences.ReferenceAt {
  *
  * @remarks
  * `id` is the id it is written under or links to, `None` when it is not
- * added or has no choice. Records that merge into one server record share
+ * added, has no choice or is unneeded. Records that merge into one server record share
  * one write, the server record with every one of their contributions
  * applied, so each of them has that write as its `written`.
  *
@@ -276,12 +276,12 @@ const makeResolvedRecord = (
     written,
   })
 
-/** The record of `entry` resolved as unneeded: its choice would write something, but nothing written names it, so nothing is written for it. */
+/** The record of `entry` resolved as unneeded: its choice would write something, but nothing written names it, so nothing is written for it, under no id. */
 const makeUnneededRecord = (landed: LandedRecord): ResolvedRecord =>
   resolvedRecordFromParts({
     entry: landed.entry,
     label: 'Unneeded',
-    id: PlanEntry.idIfAdded(landed.entry),
+    id: Option.none(),
     resolvedReferences: landed.references,
     written: Option.none(),
   })
