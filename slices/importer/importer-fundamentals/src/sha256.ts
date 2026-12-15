@@ -42,7 +42,7 @@ const overArrayBuffer = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => {
  * @remarks
  * The standard digest, no project-specific behaviour, the same as
  * `web-trace-core`'s `sha256Base64`, kept here so `importer-fundamentals`
- * (the home of the shared {@link sourceFileCodec | source-file codec}) needs
+ * (the home of the shared source-file codec, `PickedFile.FromDocumentReference`) needs
  * no dependency on `web-trace-core`. Web Crypto rather than `node:crypto`:
  * the importer runs in a WebView, and Web Crypto's digest is
  * `Promise`-returning, which is why it is an `Effect`.

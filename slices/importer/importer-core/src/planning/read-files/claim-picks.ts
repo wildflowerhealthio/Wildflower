@@ -91,7 +91,7 @@ const identifyPick = (
  * which hands the same files back — yields the same ids, so every batch-scoped key
  * and unreadable row derived from one survives.
  *
- * **The one place a pick is hashed.** Two picks are the same file when
+ * **The one place a read hashes a pick.** Two picks are the same file when
  * their bytes are, whatever their names or where they were picked from, so
  * every pick is hashed (`ContentHashes.of`). The first is read; each later
  * one is a {@link DuplicateFile} of it, handed to no format: two copies of
