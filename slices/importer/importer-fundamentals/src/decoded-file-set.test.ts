@@ -21,7 +21,7 @@ import * as SectionedList from './sectioned-list.ts'
 
 /**
  * Covers Place's half of a decoded set: placing every section's detached
- * records (provisional ids, placeholders, a dispense's subject), every
+ * records (provisional ids, implied records, a dispense's subject), every
  * reference as decoded.
  */
 
@@ -433,7 +433,7 @@ describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and i
   })
 })
 
-describe('DecodedFileSet.recordsWithProvisionalIdsOf, the placeholders its references call for', () => {
+describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its references call for', () => {
   const decodeRequest = Schema.decodeUnknownSync(MedicationRequest.Schema)
   const decodeDispense = Schema.decodeUnknownSync(MedicationDispense.Schema)
 
@@ -481,7 +481,7 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the placeholders its refer
   ): readonly Extract<DetachedResource.Type, { readonly resourceType: 'Practitioner' }>[] =>
     rows.flatMap(({ resource }) => (resource.resourceType === 'Practitioner' ? [resource] : []))
 
-  it('adds one placeholder Practitioner for three prescriptions naming one provider, named by the display, each naming it by its key', () => {
+  it('adds one implied Practitioner for three prescriptions naming one provider, named by the display, each naming it by its key', () => {
     const rows = rowsIn([
       sectionOf('prescriptions', [
         patient('pat-7'),
@@ -492,17 +492,17 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the placeholders its refer
     ])
 
     const practitionerId = localResourceId(NAME_SYSTEM, 'Practitioner', 'Dr. A Smith')
-    const [placeholder] = practitionersIn(rows)
-    const placeholderRow = rows.find(({ resource }) => resource.resourceType === 'Practitioner')
+    const [implied] = practitionersIn(rows)
+    const impliedRow = rows.find(({ resource }) => resource.resourceType === 'Practitioner')
     expect(practitionersIn(rows)).toHaveLength(1)
     expect({
-      identifier: placeholder?.identifier.map(({ system, value }) => [system?.href, value]),
-      name: placeholder?.name.map(({ text, family, given }) => ({ text, family, given })),
+      identifier: implied?.identifier.map(({ system, value }) => [system?.href, value]),
+      name: implied?.name.map(({ text, family, given }) => ({ text, family, given })),
     }).toEqual({
       identifier: [[NAME_SYSTEM, 'Dr. A Smith']],
       name: [{ text: 'Dr. A Smith', family: 'Smith', given: ['A'] }],
     })
-    expect([placeholderRow?.record.localKey, placeholderRow?.provisionalId]).toEqual([
+    expect([impliedRow?.record.localKey, impliedRow?.provisionalId]).toEqual([
       `prescriptions:1#placeholder:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
       { _tag: 'Derived', id: practitionerId },
     ])
@@ -520,17 +520,17 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the placeholders its refer
     )
   })
 
-  it('adds a placeholder Practitioner a server names by id and never serves, keyed in the server’s system', () => {
+  it('adds an implied Practitioner a server names by id and never serves, keyed in the server’s system', () => {
     const rows = rowsIn([
       sectionOf('prescriptions', [
         prescriptionBy('rx-1', { reference: 'Practitioner/dr-9', display: 'Dr. Jonathan Brown' }),
       ]),
     ])
 
-    const [placeholder] = practitionersIn(rows)
+    const [implied] = practitionersIn(rows)
     expect([
-      placeholder?.identifier.map(({ system, value }) => [system?.href, value]),
-      placeholder?.name.map(({ text }) => text),
+      implied?.identifier.map(({ system, value }) => [system?.href, value]),
+      implied?.name.map(({ text }) => text),
     ]).toEqual([[[`${BASE_URL}/Practitioner`, 'dr-9']], ['Dr. Jonathan Brown']])
     expect(namingOf(requesterOf(rows[0]?.resource))).toEqual({
       reference: null,
@@ -540,19 +540,19 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the placeholders its refer
     })
   })
 
-  it('adds a placeholder Patient a reference names with a display, keyed by its identifier', () => {
+  it('adds an implied Patient a reference names with a display, keyed by its identifier', () => {
     const rows = rowsIn([sectionOf('results', [observationOn(tyraByHealthCard)])])
 
-    const [, placeholderRow] = rows
-    const placeholder = placeholderRow?.resource
+    const [, impliedRow] = rows
+    const implied = impliedRow?.resource
     expect(
-      placeholder?.resourceType === 'Patient'
+      implied?.resourceType === 'Patient'
         ? {
-            name: placeholder.name.map(({ text }) => text),
-            id: placeholderRow?.provisionalId.id,
-            identifier: placeholder.identifier.map(({ system, value }) => [system?.href, value]),
+            name: implied.name.map(({ text }) => text),
+            id: impliedRow?.provisionalId.id,
+            identifier: implied.identifier.map(({ system, value }) => [system?.href, value]),
           }
-        : placeholder
+        : implied
     ).toEqual({
       name: ['Tyra Banks'],
       id: localResourceId(HEALTH_CARD_SYSTEM, 'Patient', '1234'),
@@ -560,7 +560,7 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the placeholders its refer
     })
   })
 
-  it('adds no placeholder for a reference with no display, a literal one, or an untyped identifier', () => {
+  it('adds no implied record for a reference with no display, a literal one, or an untyped identifier', () => {
     const rows = rowsIn([
       sectionOf('prescriptions', [
         prescriptionBy('rx-1', byName('Dr. A Smith', null)),
@@ -583,7 +583,7 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the placeholders its refer
     expect(requesterOf(rows[0]?.resource)).toMatchObject({ reference: null })
   })
 
-  it('adds no placeholder for a type whose record needs more than a reference says, or one fhir-r4 does not model', () => {
+  it('adds no implied record for a type whose record needs more than a reference says, or one fhir-r4 does not model', () => {
     const fill = detachTest(
       decodeDispense({
         resourceType: 'MedicationDispense',
@@ -614,7 +614,7 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the placeholders its refer
     ).toEqual(['MedicationDispense'])
   })
 
-  it('adds no placeholder for a record the set holds by an identifier other than its key', () => {
+  it('adds no implied record for a record the set holds by an identifier other than its key', () => {
     const rows = rowsIn([
       sectionOf('people', [patientWith('pat-7', [{ system: HEALTH_CARD_SYSTEM, value: '1234' }])]),
       sectionOf('results', [observationOn(tyraByHealthCard)]),
@@ -623,7 +623,7 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the placeholders its refer
     expect(rows.map(({ resource }) => resource.resourceType)).toEqual(['Patient', 'Observation'])
   })
 
-  it('places the placeholders in a section of their own, last, in the order first named', () => {
+  it('places the implied records in a section of their own, last, in the order first named', () => {
     const rows = rowsIn([
       sectionOf('people', [patient('pat-7')]),
       sectionOf('first', [prescriptionBy('rx-1', byName('Dr. A Smith'))]),
@@ -638,8 +638,8 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the placeholders its refer
       ['first', 'MedicationRequest'],
       ['second', 'MedicationRequest'],
       ['second', 'MedicationRequest'],
-      ['Placeholders', 'Practitioner'],
-      ['Placeholders', 'Practitioner'],
+      ['Implied records', 'Practitioner'],
+      ['Implied records', 'Practitioner'],
     ])
     expect(practitionersIn(rows).map(({ name }) => name[0]?.text)).toEqual([
       'Dr. A Smith',
@@ -647,7 +647,7 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the placeholders its refer
     ])
   })
 
-  it('builds a placeholder from the first reference to name it with a display', () => {
+  it('builds an implied record from the first reference to name it with a display', () => {
     const rows = rowsIn([
       sectionOf('prescriptions', [
         prescriptionBy('rx-1', byName('Dr. A Smith', null)),
@@ -656,9 +656,9 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the placeholders its refer
       ]),
     ])
 
-    const placeholderRow = rows.find(({ isPlaceholder }) => isPlaceholder)
+    const impliedRow = rows.find(({ isImplied }) => isImplied)
     expect([
-      placeholderRow?.record.localKey,
+      impliedRow?.record.localKey,
       practitionersIn(rows).map(({ name }) => name[0]?.text),
     ]).toEqual([
       `prescriptions:1#placeholder:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
@@ -666,31 +666,27 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the placeholders its refer
     ])
   })
 
-  it('marks each placeholder a placeholder and no decoded record', () => {
+  it('marks each implied record implied and no decoded record', () => {
     const rows = rowsIn([
       sectionOf('prescriptions', [patient('pat-7'), prescriptionBy('rx-1', byName('Dr. A Smith'))]),
     ])
 
     expect(
-      rows.map(({ section, isPlaceholder, resource }) => [
-        section,
-        isPlaceholder,
-        resource.resourceType,
-      ])
+      rows.map(({ section, isImplied, resource }) => [section, isImplied, resource.resourceType])
     ).toEqual([
       ['prescriptions', false, 'Patient'],
       ['prescriptions', false, 'MedicationRequest'],
-      ['Placeholders', true, 'Practitioner'],
+      ['Implied records', true, 'Practitioner'],
     ])
   })
 
-  it('adds no section when the references call for no placeholder', () => {
+  it('adds no section when the references call for no implied record', () => {
     const placed = sectionsWithProvisionalIdsIn([sectionOf('people', [patient('pat-7')])])
 
     expect(placed.sections.map(({ title }) => title)).toEqual(['people'])
   })
 
-  it('places the placeholders detached and marked as placeholders, in their own section last', () => {
+  it('places the implied records detached and marked implied, in their own section last', () => {
     // Arrange
     const sections = [sectionOf('prescriptions', [prescriptionBy('rx-1', byName('Dr. A Smith'))])]
 
@@ -702,15 +698,15 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the placeholders its refer
     // Assert
     expect(
       placed.sections.flatMap(({ title, rows }) =>
-        rows.map(({ record, isPlaceholder }) => [title, isPlaceholder, record.resource.id])
+        rows.map(({ record, isImplied }) => [title, isImplied, record.resource.id])
       )
     ).toEqual([
       ['prescriptions', false, null],
-      ['Placeholders', true, null],
+      ['Implied records', true, null],
     ])
   })
 
-  it('property: adds one placeholder per distinct provider named, and every reference names one by its key', () => {
+  it('property: adds one implied record per distinct provider named, and every reference names one by its key', () => {
     fc.assert(
       fc.property(
         fc.array(fc.constantFrom('Dr. A Smith', 'Dr. B Jones', 'Dr. C Lee'), {

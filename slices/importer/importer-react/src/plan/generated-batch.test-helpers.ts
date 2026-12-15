@@ -33,13 +33,13 @@ const copyOf = (
   fields: Readonly<Record<string, unknown>>,
   id: string,
   designation: string,
-  isPlaceholder = false
+  isImplied = false
 ): FileSetRecord.Type =>
   FileSetRecord.fromParts({
     fileSetId: fileSetIdOf('har', [PICKED_FILE]),
     importerAssignedKey: `0:a.har/${String(fields['resourceType'])}/${id}`,
     designation,
-    isPlaceholder,
+    isImplied,
     resource: { ...Schema.decodeUnknownSync(FhirResourceSchema)({ id, ...fields }), id: null },
     sourceUrl: Option.none(),
     provisionalId: { _tag: 'Minted', id },
@@ -71,7 +71,7 @@ const personWire = (
  *   Bell new; Dr Cole and Dr Dunn both found by identifier as one stored
  *   practitioner, each stating what it lacks (they share a server record),
  *   Dr Cole first in merge order.
- * - Dr Unnamed, a placeholder named only by the first prescription.
+ * - Dr Unnamed, an implied record named only by the first prescription.
  * - Three Patients matched by name only, each referenced by a weight
  *   observation, so each needs a decision; the first two are both matched to
  *   one stored Patient.
