@@ -2,10 +2,10 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type DecodedFileSet,
   type FileImporter,
-  type FormatDecode,
   MetaSource,
   PickedFile,
   SectionedList,
+  type FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import {
   Array as Arr,
@@ -111,7 +111,7 @@ const resourceUnderProvisionalId = ({
  */
 const linkAndStamp = (
   importer: PlacingFormat,
-  fileSetId: FormatDecode.Id<FormatKind>,
+  fileSetId: FileSetId.Type<FormatKind>,
   keyPrefix: string,
   sourceFiles: Arr.NonEmptyReadonlyArray<FileImporter.PickedSourceFile>,
   recordsWithProvisionalIds: SectionedList.Type<DecodedFileSet.RecordWithProvisionalId>

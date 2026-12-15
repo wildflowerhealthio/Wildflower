@@ -1,6 +1,5 @@
 import { act, cleanup, screen, within } from '@testing-library/react'
 import {
-  FileSet,
   RecordWithCandidates,
   PlanEntry,
   RecordChoice,
@@ -9,7 +8,7 @@ import {
 import { ReadAgainFailure, SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
-import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { type PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { type Array as Arr, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -289,7 +288,7 @@ describe('WriteSection', () => {
     const section = renderSection(ready, {
       writeFailure: Option.some(failure),
       settingsStatus: SettingsStatus.NotApplied({
-        fileSetIds: [FileSet.idOf('har', CAPTURE_PICKED_FILES)],
+        fileSetIds: [FileSetId.make('har', CAPTURE_PICKED_FILES)],
         readAgainFailure,
       }),
       choicesNotKept: 2,

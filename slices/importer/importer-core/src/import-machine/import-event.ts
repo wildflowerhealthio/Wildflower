@@ -8,10 +8,9 @@
  *
  * @packageDocumentation
  */
-import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import type { PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { type Array as Arr, Data } from 'effect'
 
-import type { FileSet } from '../domain/index.ts'
 import type { FormatKind, FormatSettings } from '../formats/index.ts'
 import type { PlanningMachine } from '../planning/index.ts'
 import type { ReviewMachine } from '../review/index.ts'
@@ -32,7 +31,7 @@ type Event = Data.TaggedEnum<{
   FilesPicked: { readonly picks: readonly PickedFile.NamedBytes[] }
   SettingsChanged: {
     readonly format: FormatKind
-    readonly fileSetIds: Arr.NonEmptyReadonlyArray<FileSet.Id<FormatKind>>
+    readonly fileSetIds: Arr.NonEmptyReadonlyArray<FileSetId.Type<FormatKind>>
     readonly formatSettings: FormatSettings[FormatKind]
   }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -54,7 +53,7 @@ const taggedEnum = Data.taggedEnum<Event>()
 const SettingsChanged = <K extends FormatKind>(change: {
   readonly format: K
   /** One file set's id from its picker; every file set id of the format to set them all. */
-  readonly fileSetIds: Arr.NonEmptyReadonlyArray<FileSet.Id<K>>
+  readonly fileSetIds: Arr.NonEmptyReadonlyArray<FileSetId.Type<K>>
   readonly formatSettings: FormatSettings[K]
 }): Event => taggedEnum.SettingsChanged(change)
 

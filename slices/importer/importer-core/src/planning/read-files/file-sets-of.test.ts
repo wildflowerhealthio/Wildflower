@@ -9,6 +9,7 @@ import {
   type PickedFile,
   Section,
   SectionedList,
+  FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -47,7 +48,7 @@ describe('fileSetsOf', () => {
       fileSetIds: copiesOf({ fileSets }).map(({ fileSetId }) => fileSetId),
     }).toEqual({
       formats: ['har'],
-      fileSetIds: Arr.replicate(FileSet.idOf('har', [PICKED_FILE]), 2),
+      fileSetIds: Arr.replicate(FileSetId.make('har', [PICKED_FILE]), 2),
     })
   })
 
