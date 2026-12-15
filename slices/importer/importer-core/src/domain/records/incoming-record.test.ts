@@ -1,7 +1,7 @@
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { groupFileSetRecords } from '../../planning/index.ts'
+import { groupFileSetRecords } from '../../planning/plan-batch/group-file-set-records.ts'
 import {
   fileSetRecordOf,
   detached,

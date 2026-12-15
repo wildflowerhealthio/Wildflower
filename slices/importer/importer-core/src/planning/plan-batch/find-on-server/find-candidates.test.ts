@@ -19,15 +19,13 @@ import {
   stored,
   tyraWire,
 } from '../../../testing/plan-import.test-helpers.ts'
-import {
-  type RecordsWithCandidates,
-  CandidateAnswers,
-  FindCandidates,
-  groupFileSetRecords,
-} from '../../index.ts'
+import { FindCandidates } from '../../index.ts'
+import { groupFileSetRecords } from '../group-file-set-records.ts'
 import { assignCandidateAnswers } from './assign-answers.ts'
 import { buildCandidateQueries } from './build-candidate-queries.ts'
+import * as CandidateAnswers from './candidate-answers.ts'
 import * as CandidateQueries from './candidate-queries.ts'
+import type * as RecordsWithCandidates from './records-with-candidates.ts'
 
 /**
  * Covers Find candidates: the queries built, the answers assigned, and what

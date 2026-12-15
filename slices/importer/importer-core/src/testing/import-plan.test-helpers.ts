@@ -14,6 +14,7 @@ import fc from 'fast-check'
 import * as DifferencesMemo from '../domain/differences/differences-memo.ts'
 import {
   ExternalReferenceExactMatches,
+  FileSetRecord,
   type IncomingRecord,
   RecordKey,
   RecordKeyed,
@@ -23,8 +24,8 @@ import * as ImportPlan from '../domain/plan/import-plan.ts'
 import * as PlanEntry from '../domain/plan/plan-entry.ts'
 import * as RecordChoice from '../domain/plan/record-choice.ts'
 import * as Suggestion from '../domain/plan/suggestion.ts'
-import * as FileSetRecord from '../domain/records/file-set-record.ts'
-import { groupFileSetRecords, type RecordsWithCandidates } from '../planning/index.ts'
+import type * as RecordsWithCandidates from '../planning/plan-batch/find-on-server/records-with-candidates.ts'
+import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
 
 /**
  * Builders for the import plan's tests, models and operations alike:

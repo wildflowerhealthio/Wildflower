@@ -3,7 +3,8 @@ import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option, Record } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { groupFileSetRecords, RecordsWithCandidates } from '../../planning/index.ts'
+import * as RecordsWithCandidates from '../../planning/plan-batch/find-on-server/records-with-candidates.ts'
+import { groupFileSetRecords } from '../../planning/plan-batch/group-file-set-records.ts'
 import {
   exactMatches,
   fuzzyMatches,
