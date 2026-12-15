@@ -330,30 +330,33 @@ The memo holds what resolving found, each answer by the objects it was found fro
 
 A resource **can reach** a record when resolving the resource reads where a reference to that record lands (`RecordKeyIndex.reachableFrom`). A resource reaches a record through its references, by a literal or by an identifier. It also reaches one through an attachment's URL or its `meta.source`. A resource can reach more records than it names: a provisional literal reaches its own record, and every record named by that record's key identifier.
 
-The memo holds six tables:
+The memo holds seven tables:
 
-| Table                      | Holds                                                | By                                                                                |
-| -------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `reachableRecordKeysFound` | the keys of the records a resource can reach         | the resource                                                                      |
-| `namedRecordKeysFound`     | the key of the record each of its references names   | the resource                                                                      |
-| `landedRecordsFound`       | a record with its references landed (`LandedRecord`) | its entry, then the entries of the records its resource as reviewed can reach     |
-| `existingWritesFound`      | what is written for one existing record              | its merge sequence, then the entries of the records the existing record can reach |
-| `resolvedRecordsFound`     | a record resolved (`ResolvedRecord`)                 | its landed record, then what is written for it                                    |
-| `unneededRecordsFound`     | a record resolved as `Unneeded`                      | its landed record                                                                 |
+| Table                      | Holds                                                             | By                                                                               |
+| -------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `reachableRecordKeysFound` | the keys of the records a resource can reach                      | the resource                                                                     |
+| `namedRecordKeysFound`     | the key of the record each of its references names                | the resource                                                                     |
+| `targetsHeld`              | each target a reference table has given a record, by what it says | the incoming record                                                              |
+| `landedRecordsFound`       | a record with its references landed (`LandedRecord`)              | its entry, then the target of each record its resource as reviewed can reach     |
+| `existingWritesFound`      | what is written for one existing record                           | its merge sequence, then the target of each record the existing record can reach |
+| `resolvedRecordsFound`     | a record resolved (`ResolvedRecord`)                              | its landed record, then what is written for it                                   |
+| `unneededRecordsFound`     | a record resolved as `Unneeded`                                   | its landed record                                                                |
 
-Resolve reads the tables through the memo for one plan (`ResolutionMemo.ForPlan`): the memo, that plan's reference table (each record's target and each external reference's link, over the memo's record key index), and its entries by record key. One is made on each resolving.
+A record's **target** is where a reference to it lands: nowhere when it has no choice, its stub when it is not added, or a literal under its id. Landing the references holds each target through the memo (`heldTargetOf`), so a record's target is one object while it says the same thing, whatever its entry. A record's stub is made from the record and the memo's instant alone, so it says one thing for one memo.
 
-A caller may rely on this. Take two plans resolved through one memo. A record's `ResolvedRecord` is the same object in both when these are the same objects in both:
+Resolve reads the tables through the memo for one plan (`ResolutionMemo.ForPlan`): the memo and that plan's reference table (each record's target and each external reference's link, over the memo's record key index). One is made on each resolving.
 
-- its entry;
-- the entries of the records its resource as reviewed can reach;
-- when it merges into an existing record that something is written for, the contributions to that existing record, and the entries of the records that existing record can reach.
+A caller may rely on this. Take two plans resolved through one memo. A record's `ResolvedRecord` is the same object in both when these are the same in both:
+
+- its entry, the same object;
+- where each record its resource as reviewed can reach lands;
+- when it merges into an existing record that something is written for, the contributions to that existing record, the same objects, and where each record that existing record can reach lands.
 
 And it is left out as `Unneeded` in both, or in neither.
 
 A record's contribution is part of its landed record. So it stays the same object while the record's landed record does.
 
-One case is worth knowing. A choice for a record every other record can reach resolves every record again. A choice for the Patient every record references is one.
+One case is worth knowing. A choice that moves where a record every other record can reach lands resolves every record again: the Patient every record references saved as new in place of merged, or not added. A choice that leaves where she lands, a merge into the same existing record taking other fields, resolves again only her, that existing record's write, and the records merging into it. A choice equal to the one her entry holds gives back the entry itself (`PlanEntry.withChoice`), so it resolves nothing again.
 
 The possible merges follow the same idea, through the plan's differences memo:
 

@@ -628,7 +628,9 @@ the page.
   merges. A move among no choice, Save as new and Don't add keeps it, and
   so does one into the same existing record whatever fields it takes,
   since an edited record's own fields taken are not laid over its edit
-  (`MergeSequence`).
+  (`MergeSequence`). `withChoice` of a choice equal (`Equal`) to the one
+  the entry holds gives back the entry itself, so the resolution memo
+  keeps what it found for it.
   **`existingRecordsOf(entry)`** is every `ExistingRecord` the entry's
   record could merge into, each stored resource once (`sameStoredResource`, the
   first one listed). First come what its search found: its exact matches in
@@ -1442,20 +1444,29 @@ own. `landReferences` is a step of resolving.
   plan resolved through the memo is `plan` with other choices or edits, so
   its records and instant are the memo's.
 
-  **`Type`** holds six kitchen-sink `WeakTupleMap`s, each named for what
+  **`Type`** holds seven kitchen-sink `WeakTupleMap`s, each named for what
   it holds:
   - `reachableRecordKeysFound`: by a resource, the keys of the records it
     can reach (**`reachableRecordKeysOf(memo, resource)`**).
   - `namedRecordKeysFound`: by a resource, the key of the record each of
     its references names, by its path (`namedRecordKeysOf`, read by
     `landedRecordOf`).
-  - `landedRecordsFound`: by an entry, then the entries of the records its
+  - `targetsHeld`: by an incoming record, each target a plan's reference
+    table has given it, no two equal. **`heldTargetOf(memo, entry,
+    target)`** gives back the one equal to `target`
+    (`ReferenceTable.equivalence`), else holds
+    `target` there, so a record's target is one object while it says the
+    same thing, whatever its entry. It is the one table whose values grow.
+  - `landedRecordsFound`: by an entry, then the target of each record its
     resource as reviewed can reach, the record landed
     (`PlanResolution.LandedRecord`).
   - `existingWritesFound`: by the contributions of one merge sequence,
-    then the entries of the records the existing record can reach, what is
-    written for it (`ExistingWrites.Write`). A contribution is never an
-    entry, so where one list ends is never in doubt.
+    then the target of each record the existing record can reach, what is
+    written for it (`ExistingWrites.Write`). A contribution is never a
+    target, so where one list ends is never in doubt.
+
+  In those two keys a reachable record with no target is one shared
+  marker (`NO_TARGET`), so a key has one part per reachable record.
   - `resolvedRecordsFound`: by a landed record and what is written for it,
     when something is, the `ResolvedRecord`.
   - `unneededRecordsFound`: by a landed record, the record resolved as
@@ -1466,11 +1477,12 @@ own. `landReferences` is a step of resolving.
 
   Resolve reads the last four through the memo for one plan,
   **`ForPlan`**: the memo beside one plan's reference table, which reads
-  the memo's record key index, and its entries by their records' keys. The memo is made once per read; a
+  the memo's record key index. The memo is made once per read; a
   `ForPlan` is made once per resolving, by
-  **`forPlan(memo, plan, table)`**, for the plan with its choices and
+  **`forPlan(memo, table)`**, for the plan with its choices and
   edits as they now stand. Resolve decides the ids and lands the
-  references, and hands the table in. **`landedRecordOf(memoForPlan,
+  references (`landReferences`, which holds each target through
+  `heldTargetOf`), and hands the table in. **`landedRecordOf(memoForPlan,
   entry)`**, **`writeOfMergeSequence(memoForPlan, mergeSequence)`**,
   **`resolvedRecordOf(memoForPlan, landed, written)`** and
   **`unneededRecordOf(memoForPlan, landed)`** each give what the memo
@@ -1478,14 +1490,21 @@ own. `landReferences` is a step of resolving.
   `resolve-plan.ts` holds Resolve's rules, and never a table or its key.
 
   What a caller may rely on: take two plans resolved through one memo. A
-  record's `ResolvedRecord` is the same object in both when these are the
-  same objects in both: its entry, and the entries of the records its
-  resource as reviewed can reach. When it merges into a server record that
-  something is written for, these must be the same too: the contributions
-  to that record, and the entries of the records that record can reach.
-  And it must be left out as unneeded in both or in neither: that is read
-  from the whole plan's writes, and an unneeded record is another object
-  than the same record when something names it.
+  record's `ResolvedRecord` is the same object in both when its entry is
+  the same object in both, and each record its resource as reviewed can
+  reach lands the same way in both: on no target, on its stub, or on the
+  same literal. When it merges into a server record that something is
+  written for, these must be the same too: the contributions to that
+  record, and where each record that record can reach lands. And it must
+  be left out as unneeded in both or in neither: that is read from the
+  whole plan's writes, and an unneeded record is another object than the
+  same record when something names it. So a choice that changes what a
+  record's merge takes, or makes a choice again, resolves again that record
+  and the write of the server record it merges into, and no record that
+  references it. A record's stub is made from the record and the memo's
+  instant alone (`landReferences`), so it says one thing for one memo.
+  A choice equal to the one an entry holds gives back the entry itself
+  (`PlanEntry.withChoice`).
 
 - **`ReferenceTable`** (`reference-table.ts`) — where a reference to each
   record lands. A **`Target`** is **`Literal`** `{ literalReference }` or
@@ -1499,7 +1518,9 @@ own. `landReferences` is a step of resolving.
   has none, so a reference to it stays as it is); and the literal of the
   one server record found for each external reference, by
   `LogicalReference.key`. `landReferences` builds one. Landing a reference
-  is a read of the index, then of `targets`.
+  is a read of the index, then of `targets`. **`equivalence`** says when
+  two targets say the same thing: the same literal, compared by its text
+  alone, or stubs equal part for part (`Equal`).
   **`literalReferenceFor(table, logicalReference)`** is the literal a
   logical reference lands on: the literal target of the record it names,
   else its external link; `None` for a stub or no target.
@@ -1603,10 +1624,11 @@ own. `landReferences` is a step of resolving.
   a count under every label, in `PlanResolution.labels` order. **`FileSetCounts`** `{ fileSetId, counts }`,
   the counts of the file set of that id, built by **`makeFileSetCounts`**; **`Type`** `{ overall, fileSets }`,
   built by **`make`**.
-- **`landReferences(now, recordKeyIndex, plan, ids)`** (`land-references.ts`) —
+- **`landReferences(memo, plan, ids)`** (`land-references.ts`) —
   where a reference lands for each choice, as a `ReferenceTable` over
-  the plan's record key index (the resolution memo's); a plain function of
-  the instant it is given. It builds what a choice changes: each record's
+  the resolution memo's record key index, each target the one the memo
+  holds (`ResolutionMemo.heldTargetOf`); a function of the memo's instant
+  and the plan alone. It builds what a choice changes: each record's
   target, and each external reference's link. A record saved as new or merged
   into a server record lands on a literal to it under its id (`ids`); one
   not added on a stub, shown by the reference's own display, else, for a
@@ -1952,6 +1974,12 @@ fails when that part is left out:
   to by the stub's key identifier;
 - a later record taking a field from the server record it merges into;
 - a record the server record's unlinked reference names.
+
+Each test of a record it can reach has a twin: a change of that record's
+entry that leaves where it lands (a merge into the same server record
+taking other fields, or an edit) leaves the record the same object. The
+property's oracle states the guarantee: what a record is resolved from is
+its entry and where each record it can reach lands.
 
 `review/resolve/record-key-index.test.ts` pins which records a resource
 can reach, one test per thing `RecordKeyIndex.reachableFrom`'s rule names:
