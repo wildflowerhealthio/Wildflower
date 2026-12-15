@@ -161,8 +161,8 @@ describe('MergeSequencesByExistingRecord.applyTo', () => {
     expect(applied).toBe(storedTyra)
   })
 
-  it('should build on the first contribution’s copy of the existing record, not the one it is handed', () => {
-    // Arrange — a link into one copy of Tyra's server record, read through another
+  it('should build on the first contribution’s instance of the existing record, not the one it is handed', () => {
+    // Arrange — a link into one instance of Tyra's server record, read through another
     const linking = Option.some(
       RecordChoice.MergeIntoExistingRecord({ existing: storedTyra, fieldsTaken: HashSet.empty() })
     )

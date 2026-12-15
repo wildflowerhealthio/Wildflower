@@ -34,7 +34,7 @@ interface Type<TResourceType extends ResourceType.Type = ResourceType.Type> {
   readonly resourceType: TResourceType
   /** The resource's identifiers that name something: a stored resource carrying any of them is a certain match. */
   readonly identifier: readonly IdentifierAndReference.QualifiedIdentifierType[]
-  /** The resource matched; `None` for a logical reference, which names a record without giving a copy of it. */
+  /** The resource matched; `None` for a logical reference, which names a record without giving its resource. */
   readonly resource: Option.Option<ResourceOf<TResourceType>>
 }
 
