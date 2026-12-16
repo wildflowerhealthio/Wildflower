@@ -267,13 +267,21 @@ const fourRecords = (): ImportPlan.Type =>
     ])
   )
 
-/** A choice a reviewer can make of any record: a merge into the shared Tyra or another, with any fields taken. */
+/**
+ * A choice a reviewer can make of any record: a merge into the shared Tyra,
+ * as either object the server gave for her, or into another, with any
+ * fields taken.
+ */
 const anyChoiceArbitrary: fc.Arbitrary<RecordChoice.Type> = fc.oneof(
   fc.constant(RecordChoice.SaveAsNewRecord()),
   fc.constant(RecordChoice.DontAdd()),
   fc
     .record({
-      existing: fc.constantFrom(sharedStored, stored({ ...tyraWire('other'), id: 'p-9' })),
+      existing: fc.constantFrom(
+        sharedStored,
+        storedTyra,
+        stored({ ...tyraWire('other'), id: 'p-9' })
+      ),
       fieldsTaken: fc.subarray(['gender', 'birthDate', 'name']),
     })
     .map(({ existing, fieldsTaken }) =>
