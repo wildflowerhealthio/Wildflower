@@ -69,7 +69,14 @@ const rowTitleOf = (
 const existingRecordTitleOf = (now: DateTime.Zoned, existing: FhirResourceWithId): string =>
   nameIfAny(now, existing).pipe(Option.getOrElse(() => literalReferenceOf(existing)))
 
-/** A record of the plan a reference can name: its key, its FHIR resource type, its row title, and how the plan counts it. */
+/**
+ * A record of the plan a reference can name: its key, its FHIR resource
+ * type, its row title, and how the plan counts it. It is all of a record
+ * that another record's row or sheet reads.
+ *
+ * @remarks
+ * A `Data` value: two are `Equal.equals` when each part is.
+ */
 interface ReferencedRecord {
   readonly key: RecordKey.Type
   readonly resourceType: string
@@ -84,12 +91,13 @@ type ReferencedRecords = HashMap.HashMap<RecordKey.Type, ReferencedRecord>
 const referencedRecordOf = (
   now: DateTime.Zoned,
   resolved: PlanResolution.ResolvedRecord
-): ReferencedRecord => ({
-  key: RecordKeyed.keyOf(resolved),
-  resourceType: IncomingResource.resourceTypeOf(resolved),
-  title: rowTitleOf(now, resolved),
-  label: PlanResolution.labelOf(resolved),
-})
+): ReferencedRecord =>
+  Data.struct({
+    key: RecordKeyed.keyOf(resolved),
+    resourceType: IncomingResource.resourceTypeOf(resolved),
+    title: rowTitleOf(now, resolved),
+    label: PlanResolution.labelOf(resolved),
+  })
 
 /**
  * The title of the record under `key` ({@link rowTitleOf}), as

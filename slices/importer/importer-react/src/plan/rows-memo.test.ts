@@ -2,6 +2,7 @@ import {
   IncomingResource,
   RecordChoice,
   RecordKeyed,
+  RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   possibleMergesOfRecord,
@@ -22,7 +23,9 @@ import * as RowsMemo from './rows-memo.ts'
  * records the choice resolved again or whose possible merges it made again
  * (a merge into an existing record other records contribute to is made
  * again on every review): every other row is the object the memo held, and every
- * row equals the one a new memo makes. That the rows a memo holds are never
+ * row equals the one a new memo makes. And that an edit of a record that
+ * leaves its title and how the plan counts it as they were leaves the rows
+ * that show its title held. That the rows a memo holds are never
  * stale over any sequence of steps is covered by
  * `automatic-choice-records.warm-and-cold.test.tsx`.
  */
@@ -40,18 +43,25 @@ const rowsOf = (rowsMemo: RowsMemo.Type, review: Review): readonly Row[] =>
     )
   ).flatMap(ResourceTypeRows.everyRowOf)
 
-/** `review` with the record `row` shows not added. */
-const withDontAddFor = (review: Review, row: Row): Review => {
+/** `review` after `event`. */
+const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
   const outcome = ReviewMachine.apply({
     state: { review, choicesNotKept: [], editsNotKept: [] },
-    event: ReviewMachine.Event.ChoiceMade({
-      keys: [RecordKeyed.keyOf(row)],
-      choice: RecordChoice.DontAdd(),
-    }),
+    event,
   })
-  if (outcome._tag !== 'Continues') throw new Error('A choice continues the review')
+  if (outcome._tag !== 'Continues') throw new Error('A choice or an edit continues the review')
   return outcome.destination.review
 }
+
+/** `review` with the record `row` shows not added. */
+const withDontAddFor = (review: Review, row: Row): Review =>
+  afterEvent(
+    review,
+    ReviewMachine.Event.ChoiceMade({
+      keys: [RecordKeyed.keyOf(row)],
+      choice: RecordChoice.DontAdd(),
+    })
+  )
 
 describe('RowsMemo.rowOf', () => {
   it('gives back, after a choice, the row it held for every record whose resolved record and possible merges the choice left alone', () => {
@@ -97,5 +107,38 @@ describe('RowsMemo.rowOf', () => {
       equalToMadeAnew: true,
       choiceResolvedAgain: true,
     })
+  })
+
+  it('holds the rows that show a record’s title after an edit of the record that leaves its title and count as they were', () => {
+    // Arrange — the rows as read, held by the memo; Tyra's gender is edited
+    const rowsMemo = RowsMemo.of(reviewAsRead.readAt)
+    const rowsAsRead = rowsOf(rowsMemo, reviewAsRead)
+    const tyraRow = Option.getOrThrow(
+      Arr.findFirst(rowsAsRead, (row) => IncomingResource.resourceTypeOf(row) === 'Patient')
+    )
+    const tyra = RecordReviewed.reviewedResourceOf(tyraRow)
+    if (tyra.resourceType !== 'Patient') throw new Error('Tyra is a Patient')
+    const reviewAfter = afterEvent(
+      reviewAsRead,
+      ReviewMachine.Event.RecordEditSet({
+        key: RecordKeyed.keyOf(tyraRow),
+        edit: Option.some({ ...tyra, gender: 'other' }),
+      })
+    )
+
+    // Act
+    const rowsAfter = rowsOf(rowsMemo, reviewAfter)
+
+    // Assert
+    const heldAsRead = new Set(rowsAsRead)
+    const keysNamingTyra = rowsAsRead
+      .filter((row) => row.detail._tag === 'Text' && row.detail.text.includes(tyraRow.title))
+      .map(RecordKeyed.keyOf)
+    const remade = rowsAfter.filter((row) => !heldAsRead.has(row)).map(RecordKeyed.keyOf)
+    expect({
+      rowsNamingTyra: keysNamingTyra.length,
+      remadeTyra: remade.includes(RecordKeyed.keyOf(tyraRow)),
+      remadeNamingTyra: keysNamingTyra.filter((key) => remade.includes(key)),
+    }).toEqual({ rowsNamingTyra: 6, remadeTyra: true, remadeNamingTyra: [] })
   })
 })

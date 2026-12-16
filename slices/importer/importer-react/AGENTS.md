@@ -268,24 +268,28 @@ The importer has no HTTP wire union to derive, so there is no separate
   only: no hook returns JSX. A model rule a part reads (grouping, ordering,
   paging) sits in a pure `.ts` module beside it, named for what it holds,
   exported for its test.
-  - `rows-memo.ts` — the `RowsMemo` namespace: what the page made of each
-    record of one batch, held by the objects it was made from in kitchen-sink
-    `WeakTupleMap`s, so a choice makes again only what it changed. `of(readAt)`
-    makes one. `referencedRecordsOf(memo, resolution)` is every record of the
-    resolution by its key, each held by its `ResolvedRecord`
-    (`wording/row-text.ts`' `referencedRecordOf`, titled at the memo's
-    `readAt`). `rowOf(memo, review, referencedRecords, decided)` is a decided
-    record's row (`rowFromResolved`), held by its `ResolvedRecord`, the parts
-    of each of its possible merges (the existing record, that record with
-    what has accumulated into it applied, and the differences: a choice gives
-    every record a new, equal list, so a held row holds possible merges equal
-    to this review's) and the referenced records its references name (its
-    detail shows their titles, and an edit that renames one leaves the
-    referencing record's `ResolvedRecord` as it was). What a
-    row reads besides them is the batch's (its file sets, who references
-    each record, when it was first read). A read again resolves every record
-    through a new resolution memo, as new objects, so nothing held before it
-    is given back.
+  - `rows-memo.ts` — the `RowsMemo` namespace: the rows of Decided
+    automatically the page has already made for one batch, in kitchen-sink
+    `WeakTupleMap`s, so after a choice only the rows that show something new
+    are made again. `of(readAt)` makes one. `rowOf(memo, review,
+    referencedRecords, decided)` is a decided record's row
+    (`rowFromResolved`), held by what the row shows that a choice can
+    change: its `ResolvedRecord`, then its possible merges, then the
+    referenced record of each record its references name. A review makes a
+    new referenced record and a new possible merge for every record on
+    every choice, and the key compares by identity, so the memo gives each
+    back as one canonical object while it says the same thing:
+    `referencedRecordsOf(memo, resolution)` is every record of the
+    resolution by its key, each the one object kept for every referenced
+    record of that record with the same title and count
+    (`wording/row-text.ts`' `referencedRecordOf`, a `Data` value, titled at
+    the memo's `readAt`); a possible merge is the one kept for its existing
+    record, that record with what has accumulated into it applied, and its
+    differences. So an edit or a choice that leaves a record's title and
+    count as they were makes again its own row and no row that references
+    it. A row's file sets, how many records reference it and `readAt` are
+    in no key: a choice changes none of them, and a read again resolves
+    every record as a new object, so nothing held before it is given back.
   - `use-rows-memo.ts` — `useRowsMemo`, the rows memo of the batch under
     review, made once per `readAt`, so a read again keeps it. The page holds
     it and hands it to `useReferencedRecords` and the automatic-choice
