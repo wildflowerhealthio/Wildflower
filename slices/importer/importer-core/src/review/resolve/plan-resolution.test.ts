@@ -8,8 +8,8 @@ import {
   RecordDesignation,
   RecordReviewed,
   Suggestion,
+  Contribution,
 } from '../../domain/index.ts'
-import { Contribution } from '../../merging/index.ts'
 import {
   entryOf,
   samplePlan,
