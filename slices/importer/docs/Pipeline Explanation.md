@@ -300,7 +300,7 @@ Resolve works in this order:
 2. The targets say where a reference to each record lands (`landReferences`, a `ReferenceTable`). The table holds what a choice changes: each record's target and each external reference's link. Which record a reference names, it reads off the record key index (below).
 3. Each record's resource as reviewed has its references resolved by that table. That is the record landed (`LandedRecord`).
 4. The decoded records' writes are made alone. An implied record is left out unless one of those writes names it.
-5. The writes are made again, of every record not left out.
+5. The writes are made again, of every record not left out, when an implied record among them merges into an existing record. Implied records contribute after every decoded record, so otherwise the writes are those of step 4.
 6. Each record is resolved, in plan order.
 
 Where a reference lands, by the target of the record it names:
@@ -333,19 +333,20 @@ The memo holds what resolving found, each answer by the objects it was found fro
 
 A resource **can reach** a record when resolving the resource reads where a reference to that record lands (`RecordKeyIndex.reachableFrom`). A resource reaches a record through its references, by a literal or by an identifier. It also reaches one through an attachment's URL or its `meta.source`. A resource can reach more records than it names: a provisional literal reaches its own record, and every record named by that record's key identifier.
 
-The memo holds seven tables:
+The memo holds eight tables:
 
 | Table                      | Holds                                                | By                                                                               |
 | -------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `reachableRecordKeysFound` | the keys of the records a resource can reach         | the resource                                                                     |
 | `namedRecordKeysFound`     | the key of the record each of its references names   | the resource                                                                     |
 | `canonicalTargetsByRecord` | a record's canonical targets                         | the incoming record                                                              |
+| `canonicalTargetsByEntry`  | a record's canonical target                          | its entry                                                                        |
 | `landedRecordsFound`       | a record with its references landed (`LandedRecord`) | its entry, then the target of each record its resource as reviewed can reach     |
 | `existingWritesFound`      | what is written for one existing record              | its merge sequence, then the target of each record the existing record can reach |
-| `resolvedRecordsFound`     | a record resolved (`ResolvedRecord`)                 | its landed record, then what is written for it                                   |
+| `resolvedRecordsFound`     | a record resolved (`ResolvedRecord`)                 | its landed record, then the write of the existing record it merges into          |
 | `unneededRecordsFound`     | a record resolved as `Unneeded`                      | its landed record                                                                |
 
-A record's **canonical target** is the one object the memo keeps for every target of that record that says the same thing. Landing the references reads each record's canonical target (`ResolutionMemo.canonicalTargetOf`). So a record's target is one object while it says the same thing, whatever its entry. A record's stub is made from the record and the memo's instant alone, so it says one thing for one memo.
+A record's **canonical target** is the one object the memo keeps for every target of that record that says the same thing. Landing the references reads each record's canonical target (`ResolutionMemo.canonicalTargetOf`), held by the entry, so an entry a choice leaves as it was is not asked its target again. So a record's target is one object while it says the same thing, whatever its entry. A record's stub is made from the record and the memo's instant alone, so it says one thing for one memo.
 
 Resolve reads the tables through the memo for one plan (`ResolutionMemo.ForPlan`): the memo and that plan's reference table (each record's target and each external reference's link, over the memo's record key index). One is made on each resolving.
 

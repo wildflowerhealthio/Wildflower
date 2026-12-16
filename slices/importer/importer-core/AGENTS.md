@@ -372,8 +372,9 @@ the page.
   order is explained: everything else that says merge order means it.
   It orders any member of file sets (`FileSetMember.Type`), so a value
   that holds a record sorts as its record does.
-  **`inMergeOrder(values)`** sorts such values by it, each group
-  keeping the order the values came in, so plan order within it. It is how
+  **`inMergeOrder(values)`** puts such values in that order in one pass,
+  each record asked once whether it is implied, each group keeping the
+  order the values came in, so plan order within it. It is how
   the walk in merge order (`merging/walk-in-merge-order.ts`) and Resolve's
   `existingWritesOf` put records in merge order. **`provisionalLiteralOf`** is `<Type>/<id>` under the record's
   own provisional id; **`literalReferenceIfDerived`** is that literal when
@@ -1444,7 +1445,7 @@ own. `landReferences` is a step of resolving.
   plan resolved through the memo is `plan` with other choices or edits, so
   its records and instant are the memo's.
 
-  **`Type`** holds seven kitchen-sink `WeakTupleMap`s, each named for what
+  **`Type`** holds eight kitchen-sink `WeakTupleMap`s, each named for what
   it holds:
   - `reachableRecordKeysFound`: by a resource, the keys of the records it
     can reach (**`reachableRecordKeysOf(memo, resource)`**).
@@ -1460,6 +1461,12 @@ own. `landReferences` is a step of resolving.
     when there is none, the current target becomes canonical. So a
     record's target is one object while it says the same thing, whatever
     its entry. It is the one table whose values grow.
+  - `canonicalTargetsByEntry`: by an entry, its record's canonical target,
+    so `canonicalTargetOf` asks an entry for its target and compares it
+    once, and an entry a later plan holds again costs one lookup. A target
+    is a function of the memo's instant and the entry alone, and a
+    record's canonical targets only grow, so the one held for an entry
+    stays its canonical target.
   - `landedRecordsFound`: by an entry, then the target of each record its
     resource as reviewed can reach, the record landed
     (`PlanResolution.LandedRecord`).
@@ -1469,8 +1476,8 @@ own. `landReferences` is a step of resolving.
     target, so where one list ends is never in doubt. Every record has a
     target, so this key and `landedRecordsFound`'s have one part per
     reachable record.
-  - `resolvedRecordsFound`: by a landed record and what is written for it,
-    when something is, the `ResolvedRecord`.
+  - `resolvedRecordsFound`: by a landed record and what is written for the
+    server record it merges into, when something is, the `ResolvedRecord`.
   - `unneededRecordsFound`: by a landed record, the record resolved as
     unneeded. It is a table of its own: a record left out as unneeded and
     one that links to its existing record with nothing written are both
@@ -1673,11 +1680,13 @@ own. `landReferences` is a step of resolving.
      unless one of them names it by literal reference. No merge a decoded
      record makes waits on an implied record (`IncomingRecord.mergeOrder`), so
      these writes can be read before any implied record is counted in.
-  4. The writes are made again, of every record not left out. One function
-     makes both (`existingWritesOf`), and it puts the records it is handed
-     in merge order itself (`IncomingRecord.inMergeOrder`). The write of a
-     server record no implied record among them merges into is the one step 3
-     made, read from the memo.
+  4. The writes are made again, of every record not left out, when an
+     implied record among them merges into a server record; else they are
+     step 3's, since implied records contribute after every decoded record.
+     One function makes both (`existingWritesOf`), and it puts the records
+     it is handed in merge order itself (`IncomingRecord.inMergeOrder`).
+     The write of a server record no implied record among them merges into
+     is the one step 3 made, read from the memo.
   5. Each record is resolved, in plan order (the one the memo holds, an
      implied record left out as unneeded included).
 
