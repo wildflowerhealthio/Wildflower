@@ -408,7 +408,10 @@ const pathsDeclaring = (
     // declares the references its enclosing copy already reported.
     if (shape !== '' && enclosing.includes(shape)) return
     const within = shape === '' ? enclosing : [...enclosing, shape]
-    if (SchemaAST.isSuspend(node)) return walk(node.f(), path, depth + 1, within)
+    if (SchemaAST.isSuspend(node)) {
+      walk(node.f(), path, depth + 1, within)
+      return
+    }
     if (SchemaAST.isTypeLiteral(node)) {
       for (const property of node.propertySignatures) {
         const name = String(property.name)
@@ -425,8 +428,14 @@ const pathsDeclaring = (
       for (const rest of node.rest) walk(rest.type, path, depth + 1, within)
       return
     }
-    if (SchemaAST.isTransformation(node)) return walk(node.to, path, depth + 1, within)
-    if (SchemaAST.isRefinement(node)) return walk(node.from, path, depth + 1, within)
+    if (SchemaAST.isTransformation(node)) {
+      walk(node.to, path, depth + 1, within)
+      return
+    }
+    if (SchemaAST.isRefinement(node)) {
+      walk(node.from, path, depth + 1, within)
+      return
+    }
     // `OrNullAsOptional` is a `Declaration` wrapping the real schema, so the
     // inner type hides in its type parameters rather than under a `from`/`to`.
     if (SchemaAST.isDeclaration(node)) {

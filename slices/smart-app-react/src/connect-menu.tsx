@@ -262,10 +262,11 @@ const ConnectMenu = (props: ConnectMenuProps): JSX.Element => {
     if (autoConnected.current) return
     autoConnected.current = true
     if (props.target === 'wildflower' && props.autoConnect === true && chosenServer !== undefined) {
+      // oxlint-disable-next-line react/set-state-in-effect -- starting the connection is the effect's external work; its first step shows it launching
       connectTo(chosenServer.url, 'chosen-server')
     }
     // Mount only, by design: see `autoConnect`.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [])
 
   const arrivalProblem = arrivalProblemShown ? props.arrivalProblem : undefined
