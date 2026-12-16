@@ -6,6 +6,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
+  AllergyIntolerance,
   Binary,
   CarePlan,
   type CarePlanActivityDetail,
@@ -345,6 +346,16 @@ const TOUCHED_FIELDS = {
     'evidence',
     'note',
   ],
+  AllergyIntolerance: [
+    'id',
+    'identifier',
+    'patient',
+    'encounter',
+    'recorder',
+    'asserter',
+    'note',
+    'reaction',
+  ],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 // ---------------------------------------------------------------------------
@@ -655,6 +666,14 @@ const REWRITTEN_REFERENCE_PATHS = {
     'stage.assessment',
     'subject',
   ],
+  AllergyIntolerance: [
+    'asserter',
+    'encounter',
+    'note.authorReference',
+    'patient',
+    'reaction.note.authorReference',
+    'recorder',
+  ],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 /**
@@ -681,6 +700,7 @@ const ATTACHMENT_URL_PATHS = {
   Immunization: [],
   Location: [],
   Condition: [],
+  AllergyIntolerance: [],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 const SCHEMA_FOR = {
@@ -703,6 +723,7 @@ const SCHEMA_FOR = {
   Immunization: Immunization.Schema,
   Location: Location.Schema,
   Condition: Condition.Schema,
+  AllergyIntolerance: AllergyIntolerance.Schema,
 } as const satisfies Record<FhirResource['resourceType'], Schema.Schema.Any>
 
 describe('reference coverage is derived from the schemas, not asserted by hand', () => {
@@ -787,6 +808,7 @@ const resources: readonly FhirResource[] = [
   { ...sample(Immunization.Schema, 26), id: 'src-1' },
   { ...sample(Location.Schema, 27), id: 'src-1' },
   { ...sample(Condition.Schema, 28), id: 'src-1' },
+  { ...sample(AllergyIntolerance.Schema, 29), id: 'src-1' },
   { ...sample(MedicationStatement.Schema, 30), id: 'src-1' },
 ]
 
