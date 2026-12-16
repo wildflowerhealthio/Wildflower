@@ -79,11 +79,12 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   pickedFiles)`**, the one place an id is built: over the format and every
   picked file's id, in order, so it is the same before and after a settings
   change.
-- `src/format-decode.ts` — the **`FormatDecode`** namespace: **`Decoded<K>`**
-  (what a format's `decode` returns: its files, its **`DecodedFileSet`**s
-  apart, an **`UnreadableFile`** `{ format, pickedFile, error }` for each
-  pick its `groupBy` put in no file set, and an **`UnreadableFileSet`**
-  `{ pickedFiles, error }` for each file set its decode rejected),
+- `src/format-decode.ts` — the **`FormatDecode`** namespace: **`Decoded<K, P>`**
+  (what a format's `decode` returns of the picked files `P` it was given:
+  its files, its **`DecodedFileSet`**s apart, an **`UnreadableFile`**
+  `{ format, pickedFile, error }` for each pick its `groupBy` put in no
+  file set, and an **`UnreadableFileSet`** `{ pickedFiles, error }` for each
+  file set its decode rejected),
   **`makeUnreadableFile`** (its constructor), **`titleOf`** (the title a format's picks are
   reported under), and the identity derivations every id and batch-scoped key is
   built from.
@@ -145,7 +146,9 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `identifiedAs`, the FHIR `Identifier` its own content names it by (DICOM's
   SOP Instance UID as `urn:oid:`), or `None` for a format whose files do not
   name themselves; Place writes it onto the file's source file as
-  `masterIdentifier`. **`unidentified(pickedFile)`** is a picked file
+  `masterIdentifier`. Both are generic in the picked file they hold, so a
+  `PickedFile.Hashed` the decode was given comes back as one.
+  **`unidentified(pickedFile)`** is a picked file
   identifying as nothing, which HAR and LifeLabs give for each of theirs. A
   decoder builds one section per report, study or response URL and writes or
   detaches its own records, so a section carries no source base URL or
@@ -245,7 +248,10 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   format that reads its bytes itself, a platform service such as
   `positioned-text`'s `PositionedTextExtractor` for one that cannot).
   `FileImporter.Type` carries the same `R`, and `make` takes it from the
-  `Config`'s `decodeFileSet`.
+  `Config`'s `decodeFileSet`. It is generic in the picked files it is
+  given, and so is `decodeFileSet`: a file set holds the picks its decode
+  was given, as given, so `importer-core`'s read hands it
+  `PickedFile.Hashed`s and gets them back with their hashes.
   **`make(config)`** takes one **`Config`**: the `format`, a `decodeFileSet`
   (the picked files of one set in, a `DecodedFileSet.Type` out, as Place
   receives it: its `pickedFiles`, each paired with what it identifies as,
@@ -276,13 +282,17 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   as the **`Format`** `Context.Tag`: **`FromDocumentReference`**, whose read leg
   accepts only a source file of this format carrying attachment data (so a rejected
   source file reports through the schema's own issue) and projects it — stored id,
-  attachment title, decoded bytes — and whose write leg hashes the bytes and
-  mints with that hash. **`mintSourceFile(picked, contentHash)`** is the
-  mint: an id from `fhir-r4/identity`'s `localResourceId` over the hash plus
-  the file name namespaced by the coding system, and the resource built
-  around them. `importer-core`'s Place calls it with the hash its read took
-  when it claimed the pick; the write leg serves a caller holding a picked
-  file and no hash of it. The encode ignores the value's own `id`, so decoding a source file and
+  attachment title, decoded bytes — and whose write leg hashes the picked
+  file and mints its source file. **`Hashed`** is a picked file with its
+  `contentHash` (a `ContentHash`), and **`hashed(pickedFile)`** makes one,
+  a runtime that cannot digest being a defect; `importer-core`'s
+  `claimPicks` hashes every pick of a batch with it, and the pick carries
+  its hash through its decode and every settings re-read.
+  **`mintSourceFile(picked)`** is the mint, from a `Hashed` alone: an id
+  from `fhir-r4/identity`'s `localResourceId` over its hash plus the file
+  name namespaced by the coding system, and the resource built around
+  them. `importer-core`'s Place calls it; the write leg serves a caller
+  holding a picked file that was never hashed. The encode ignores the value's own `id`, so decoding a source file and
   encoding it again is the identity on the id — which is what makes a file
   re-picked off the server mint the source file it came from rather than a second
   copy. The source file states **no instant**: what it is, not when it arrived; the
