@@ -2,7 +2,7 @@ import { DataElement, Part10 } from '@wildflowerhealthio/dicom'
 import { dicomImporter, makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, withSubject } from '@wildflowerhealthio/fhir-r4/resources'
-import { ContentHashes, fileSetRecordsOf } from '@wildflowerhealthio/importer-core/domain'
+import { fileSetRecordsOf } from '@wildflowerhealthio/importer-core/domain'
 import {
   importFileSetRecordsWithSuggestions,
   type UndecidedRecords,
@@ -12,7 +12,7 @@ import {
   FindCandidates,
   FindExternalReferenceTargets,
 } from '@wildflowerhealthio/importer-core/planning'
-import type { FileImporter } from '@wildflowerhealthio/importer-fundamentals'
+import { type FileImporter, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import * as Seeding from '@wildflowerhealthio/synthetic-data-fundamentals/seeding'
 import { Person, StoryDay } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
 import { Data, DateTime, Effect, Either, type ParseResult } from 'effect'
@@ -420,10 +420,13 @@ const importWithSubject = (
 ): Effect.Effect<readonly FhirResource[], UnreadableReidentifiedFile | UndecidedRecords> =>
   Effect.gen(function* () {
     const settings = makeDicomSettings({ timeZone: EQUIPMENT_TIME_ZONE })
-    const pickedFiles = [{ id: `0:${fileName}`, fileName, bytes: reidentifiedFile }]
-    const decoded = yield* dicomImporter.decode(pickedFiles, settings)
-    const contentHashes = yield* ContentHashes.of(pickedFiles)
-    const fileSets = yield* fileSetsOf(dicomImporter, settings, contentHashes, decoded)
+    const pickedFile = yield* PickedFile.hashed({
+      id: `0:${fileName}`,
+      fileName,
+      bytes: reidentifiedFile,
+    })
+    const decoded = yield* dicomImporter.decode([pickedFile], settings)
+    const fileSets = yield* fileSetsOf(dicomImporter, settings, decoded)
     const [unreadable] = [
       ...decoded.unreadableFiles,
       ...fileSets.filter((fileSet) => fileSet._tag === 'Unreadable'),

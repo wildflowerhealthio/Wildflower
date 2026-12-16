@@ -15,7 +15,6 @@ import { Array as Arr, Data, type ParseResult } from 'effect'
 
 import type { FormatKind, FormatSettings } from '../../formats/index.ts'
 import type * as FileSetRecord from '../records/file-set-record.ts'
-import type * as ContentHashes from './content-hashes.ts'
 
 /**
  * What every batch-scoped key of the file set of `pickedFiles` starts
@@ -27,10 +26,10 @@ const keyPrefixOf = (pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>): s
 
 /**
  * A file set of the one format `K`: its id, its format, its picked files in
- * pick order, the content hash of each, and the settings it was read under,
- * of that format's own settings type. Reading it again mints its source
- * files under the hashes it holds, so its picks are hashed only where the
- * batch was read.
+ * pick order, each with its content hash, and the settings it was read
+ * under, of that format's own settings type. Reading it again mints its
+ * source files under the hashes its picked files carry, so its picks are
+ * hashed only where the batch was read.
  *
  * - `Read`: its records, its source files first, in plan order, and the
  *   notes its decode left.
@@ -43,8 +42,7 @@ type OfOneFormat<K extends FormatKind> = Data.TaggedEnum<{
   Read: {
     readonly id: FileSetId.Type<K>
     readonly format: K
-    readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
-    readonly contentHashes: ContentHashes.Type
+    readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Hashed>
     readonly settings: FormatSettings[K]
     readonly records: readonly FileSetRecord.Type[]
     readonly notes: readonly FileSetNote.Type[]
@@ -52,8 +50,7 @@ type OfOneFormat<K extends FormatKind> = Data.TaggedEnum<{
   Unreadable: {
     readonly id: FileSetId.Type<K>
     readonly format: K
-    readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
-    readonly contentHashes: ContentHashes.Type
+    readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Hashed>
     readonly settings: FormatSettings[K]
     readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
   }
@@ -80,66 +77,43 @@ type Type = Of<FormatKind>
 type Read = Extract<Type, { readonly _tag: 'Read' }>
 
 /**
- * The file set of `pickedFiles`, whose content hashes are `contentHashes`,
- * decoded by `format` and read under `settings`: its records, in plan
- * order, and the notes its decode left.
+ * The file set of `pickedFiles`, decoded by `format` and read under
+ * `settings`: its records, in plan order, and the notes its decode left.
  */
 const read = <K extends FormatKind>({
   format,
   pickedFiles,
-  contentHashes,
   settings,
   records,
   notes,
 }: {
   readonly format: K
-  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
-  readonly contentHashes: ContentHashes.Type
+  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Hashed>
   readonly settings: FormatSettings[K]
   readonly records: readonly FileSetRecord.Type[]
   readonly notes: readonly FileSetNote.Type[]
 }): Of<K> => {
   const fileSet: OfOneFormat<K> = Data.tagged<Data.TaggedEnum.Value<OfOneFormat<K>, 'Read'>>(
     'Read'
-  )({
-    id: FileSetId.make(format, pickedFiles),
-    format,
-    pickedFiles,
-    contentHashes,
-    settings,
-    records,
-    notes,
-  })
+  )({ id: FileSetId.make(format, pickedFiles), format, pickedFiles, settings, records, notes })
   return fileSet
 }
 
-/**
- * The file set of `pickedFiles`, whose content hashes are `contentHashes`,
- * decoded by `format`, that could not be read under `settings`, and why.
- */
+/** The file set of `pickedFiles`, decoded by `format`, that could not be read under `settings`, and why. */
 const unreadable = <K extends FormatKind>({
   format,
   pickedFiles,
-  contentHashes,
   settings,
   error,
 }: {
   readonly format: K
-  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
-  readonly contentHashes: ContentHashes.Type
+  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Hashed>
   readonly settings: FormatSettings[K]
   readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
 }): Of<K> => {
   const fileSet: OfOneFormat<K> = Data.tagged<Data.TaggedEnum.Value<OfOneFormat<K>, 'Unreadable'>>(
     'Unreadable'
-  )({
-    id: FileSetId.make(format, pickedFiles),
-    format,
-    pickedFiles,
-    contentHashes,
-    settings,
-    error,
-  })
+  )({ id: FileSetId.make(format, pickedFiles), format, pickedFiles, settings, error })
   return fileSet
 }
 

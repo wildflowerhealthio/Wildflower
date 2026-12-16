@@ -7,18 +7,9 @@ import {
   SectionedList,
   type FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
-import {
-  Array as Arr,
-  Effect,
-  Function,
-  HashMap,
-  Option,
-  Order,
-  type ParseResult,
-  pipe,
-} from 'effect'
+import { Array as Arr, Effect, Function, Option, Order, type ParseResult, pipe } from 'effect'
 
-import { type ContentHashes, FileSetRecord } from '../../domain/index.ts'
+import { FileSetRecord } from '../../domain/index.ts'
 import type { FormatKind } from '../../formats/index.ts'
 
 /**
@@ -28,12 +19,12 @@ import type { FormatKind } from '../../formats/index.ts'
  *
  * @remarks
  * Per set, {@link mintSourceFiles} mints a source file for every picked file
- * (`PickedFile.mintSourceFile`, under the content hash the read took of it,
- * its `masterIdentifier` what the picked file identified itself as), and {@link linkAndStamp} runs the
- * format's `linkSourceFile` over every source file and its
- * `linkToSourceFiles` over every record, then stamps every record's
- * `meta.source` with the set's representative source file, and gives the
- * set's file-set records.
+ * (`PickedFile.mintSourceFile`, under the content hash the picked file
+ * carries, its `masterIdentifier` what the picked file identified itself
+ * as), and {@link linkAndStamp} runs the format's `linkSourceFile` over
+ * every source file and its `linkToSourceFiles` over every record, then
+ * stamps every record's `meta.source` with the set's representative source
+ * file, and gives the set's file-set records.
  *
  * @packageDocumentation
  */
@@ -46,14 +37,13 @@ type PlacingFormat = Pick<
 
 /**
  * The source file each picked file of `fileSet` is stored as, minted under
- * its hash in `contentHashes` (`PickedFile.mintSourceFile`), carrying what the
- * picked file identified itself as (`DecodedFileSet.PickedFileIdentity`) as
- * its `masterIdentifier`, which is what a format's `linkToSourceFiles`
- * matches a record's own identifiers against.
+ * its content hash (`PickedFile.mintSourceFile`), carrying what the picked
+ * file identified itself as (`DecodedFileSet.PickedFileIdentity`) as its
+ * `masterIdentifier`, which is what a format's `linkToSourceFiles` matches a
+ * record's own identifiers against.
  */
 const mintSourceFiles = (
-  contentHashes: ContentHashes.Type,
-  fileSet: DecodedFileSet.Type
+  fileSet: DecodedFileSet.Type<PickedFile.Hashed>
 ): Effect.Effect<
   Arr.NonEmptyReadonlyArray<FileImporter.PickedSourceFile>,
   ParseResult.ParseError,
@@ -61,13 +51,10 @@ const mintSourceFiles = (
 > =>
   Effect.all(
     Arr.map(fileSet.pickedFiles, ({ pickedFile, identifiedAs }) =>
-      Effect.map(
-        PickedFile.mintSourceFile(pickedFile, HashMap.unsafeGet(contentHashes, pickedFile.id)),
-        (sourceFile) => ({
-          pickedFile,
-          sourceFile: { ...sourceFile, masterIdentifier: Option.getOrNull(identifiedAs) },
-        })
-      )
+      Effect.map(PickedFile.mintSourceFile(pickedFile), (sourceFile) => ({
+        pickedFile,
+        sourceFile: { ...sourceFile, masterIdentifier: Option.getOrNull(identifiedAs) },
+      }))
     ),
     { concurrency: 'unbounded' }
   )

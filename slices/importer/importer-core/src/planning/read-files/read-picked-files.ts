@@ -8,15 +8,15 @@
 import type { FormatDecode, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect } from 'effect'
 
-import type { BatchAsRead, ContentHashes, FileSet } from '../../domain/index.ts'
+import type { BatchAsRead, FileSet } from '../../domain/index.ts'
 import type { FormatKind, FormatSettings } from '../../formats/index.ts'
 import { claimedEntries, claimPicks, type ReadRegistry } from './claim-picks.ts'
 import { fileSetsOf } from './file-sets-of.ts'
 
 /**
  * The file sets of `files`, the picks the format `format` claimed, read
- * under its `defaultSettings`, their source files minted under
- * `contentHashes`, and the picks its `groupBy` put in no file set.
+ * under its `defaultSettings`, and the picks its `groupBy` put in no file
+ * set.
  *
  * @remarks
  * Generic in `K`, so `registry[format]` is that format's importer: a caller
@@ -26,9 +26,8 @@ import { fileSetsOf } from './file-sets-of.ts'
  */
 const readFormat = <K extends FormatKind, R>(
   registry: ReadRegistry<R>,
-  contentHashes: ContentHashes.Type,
   format: K,
-  files: readonly PickedFile.Type[]
+  files: readonly PickedFile.Hashed[]
 ): Effect.Effect<
   {
     readonly fileSets: readonly FileSet.Of<K>[]
@@ -39,13 +38,10 @@ const readFormat = <K extends FormatKind, R>(
 > => {
   const { defaultSettings } = registry[format]
   return Effect.flatMap(registry[format].decode(files, defaultSettings), (decoded) =>
-    Effect.map(
-      fileSetsOf(registry[format], defaultSettings, contentHashes, decoded),
-      (fileSets) => ({
-        fileSets,
-        unreadableFiles: decoded.unreadableFiles,
-      })
-    )
+    Effect.map(fileSetsOf(registry[format], defaultSettings, decoded), (fileSets) => ({
+      fileSets,
+      unreadableFiles: decoded.unreadableFiles,
+    }))
   )
 }
 
@@ -72,22 +68,20 @@ const readPickedFiles = <R>(
   registry: ReadRegistry<R>,
   picks: readonly PickedFile.NamedBytes[]
 ): Effect.Effect<Omit<BatchAsRead, 'readAt'>, never, R> =>
-  Effect.flatMap(
-    claimPicks(registry, picks),
-    ({ claimed, contentHashes, unrecognized, duplicates }) =>
-      Effect.map(
-        Effect.forEach(
-          claimedEntries(claimed),
-          ([format, files]) => readFormat(registry, contentHashes, format, files),
-          { concurrency: 'unbounded' }
-        ),
-        (formats): Omit<BatchAsRead, 'readAt'> => ({
-          fileSets: formats.flatMap(({ fileSets }) => fileSets),
-          unreadableFiles: formats.flatMap(({ unreadableFiles }) => unreadableFiles),
-          unrecognizedFiles: unrecognized,
-          duplicateFiles: duplicates,
-        })
-      )
+  Effect.flatMap(claimPicks(registry, picks), ({ claimed, unrecognized, duplicates }) =>
+    Effect.map(
+      Effect.forEach(
+        claimedEntries(claimed),
+        ([format, files]) => readFormat(registry, format, files),
+        { concurrency: 'unbounded' }
+      ),
+      (formats): Omit<BatchAsRead, 'readAt'> => ({
+        fileSets: formats.flatMap(({ fileSets }) => fileSets),
+        unreadableFiles: formats.flatMap(({ unreadableFiles }) => unreadableFiles),
+        unrecognizedFiles: unrecognized,
+        duplicateFiles: duplicates,
+      })
+    )
   )
 
 /**
@@ -108,8 +102,7 @@ const onlyFileSetOf = <K extends FormatKind>(
 
 /**
  * `fileSet` read again under `settings`: its format's `decode` on its own
- * picked files, then Place, minting their source files under the content
- * hashes it holds.
+ * picked files, then Place.
  *
  * @param registry - The registered formats' `decode`s
  * @param fileSet - The file set to read again, whose format and picked files are read
@@ -122,16 +115,17 @@ const onlyFileSetOf = <K extends FormatKind>(
  * picked files it gives that file set back; its `groupBy` takes no
  * settings, so it groups them as it did. The picked files keep the ids
  * `claimPicks` gave them, so each file-set record's batch-scoped key and record
- * key are built on them as before. Decoding is the cost (a PDF's text, a
- * DICOM study's headers), so nothing else is decoded, and nothing is hashed.
+ * key are built on them as before, and the content hashes it took, so their
+ * source files are minted under them and nothing is hashed. Decoding is the
+ * cost (a PDF's text, a DICOM study's headers), so nothing else is decoded.
  */
 const readFileSetAgain = <K extends FormatKind, R>(
   registry: ReadRegistry<R>,
-  { format, pickedFiles, contentHashes }: FileSet.Of<K>,
+  { format, pickedFiles }: FileSet.Of<K>,
   settings: FormatSettings[K]
 ): Effect.Effect<FileSet.Of<K>, never, R> =>
   Effect.flatMap(registry[format].decode(pickedFiles, settings), (decoded) =>
-    Effect.flatMap(fileSetsOf(registry[format], settings, contentHashes, decoded), (fileSets) =>
+    Effect.flatMap(fileSetsOf(registry[format], settings, decoded), (fileSets) =>
       onlyFileSetOf(decoded, fileSets)
     )
   )

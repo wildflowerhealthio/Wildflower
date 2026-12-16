@@ -16,7 +16,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Order, type ParseResult } from 'effect'
 
-import { ContentHashes, FileSet } from '../../domain/index.ts'
+import { FileSet } from '../../domain/index.ts'
 import type { FormatKind, FormatSettings } from '../../formats/index.ts'
 import { linkAndStamp, mintSourceFiles, type PlacingFormat } from './place-decoded.ts'
 
@@ -37,16 +37,15 @@ const placeFileSet = <K extends FormatKind>(
   importer: PlacingFormat,
   settings: FormatSettings[K],
   format: K,
-  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>,
-  contentHashes: ContentHashes.Type,
-  fileSet: DecodedFileSet.Type
+  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Hashed>,
+  fileSet: DecodedFileSet.Type<PickedFile.Hashed>
 ): Effect.Effect<
   FileSet.Of<K>,
   ParseResult.ParseError | FileImporter.SourceFileNotFound,
   PickedFile.Format
 > =>
   Effect.gen(function* () {
-    const sourceFiles = yield* mintSourceFiles(contentHashes, fileSet)
+    const sourceFiles = yield* mintSourceFiles(fileSet)
     const recordsWithProvisionalIds = yield* DecodedFileSet.recordsWithProvisionalIdsOf(
       fileSet.sectionedList,
       randomResourceId
@@ -58,43 +57,26 @@ const placeFileSet = <K extends FormatKind>(
       sourceFiles,
       recordsWithProvisionalIds
     )
-    return FileSet.read({
-      format,
-      pickedFiles,
-      contentHashes,
-      settings,
-      records,
-      notes: fileSet.notes,
-    })
+    return FileSet.read({ format, pickedFiles, settings, records, notes: fileSet.notes })
   })
 
 /**
  * The file set of `fileSet`, a set of the format `format` decoded under
- * `settings`, as Place finishes it, holding its picked files' hashes out of
- * `contentHashes`: `Read`, or `Unreadable` with why Place could not finish
- * it (a source file that cannot be minted, an implied record its schema
- * rejects, a record naming a file no picked file of the set identifies as).
+ * `settings`, as Place finishes it: `Read`, or `Unreadable` with why Place
+ * could not finish it (a source file that cannot be minted, an implied record
+ * its schema rejects, a record naming a file no picked file of the set
+ * identifies as).
  */
 const finishedFileSetOf = <K extends FormatKind>(
   importer: PlacingFormat,
   settings: FormatSettings[K],
   format: K,
-  contentHashes: ContentHashes.Type,
-  fileSet: DecodedFileSet.Type
+  fileSet: DecodedFileSet.Type<PickedFile.Hashed>
 ): Effect.Effect<FileSet.Of<K>> => {
   const pickedFiles = Arr.map(fileSet.pickedFiles, ({ pickedFile }) => pickedFile)
-  const fileSetContentHashes = ContentHashes.forPickedFiles(contentHashes, pickedFiles)
-  return placeFileSet(importer, settings, format, pickedFiles, fileSetContentHashes, fileSet).pipe(
+  return placeFileSet(importer, settings, format, pickedFiles, fileSet).pipe(
     Effect.catchAll((error) =>
-      Effect.succeed(
-        FileSet.unreadable({
-          format,
-          pickedFiles,
-          contentHashes: fileSetContentHashes,
-          settings,
-          error,
-        })
-      )
+      Effect.succeed(FileSet.unreadable({ format, pickedFiles, settings, error }))
     ),
     Effect.provideService(PickedFile.Format, importer.sourceFileFormat)
   )
@@ -117,9 +99,9 @@ const firstPickedFileOrder = <K extends FormatKind>(
  * @param importer - The format's importer, whose source-file format and
  *   hooks Place runs
  * @param settings - The format's settings, as its decode ran under them
- * @param contentHashes - A content hash for each file the decode was
- *   given, its source file minted under it
- * @param decoded - The format's decode, as its `decode` returned it
+ * @param decoded - The format's decode, as its `decode` returned it, of
+ *   picked files that carry their content hashes, each source file minted
+ *   under its own
  * @returns The format's file sets, never failing. The picks its `groupBy`
  *   put in no file set are in none of them: they are `decoded`'s
  *   `unreadableFiles`.
@@ -131,13 +113,12 @@ const firstPickedFileOrder = <K extends FormatKind>(
 const fileSetsOf = <K extends FormatKind>(
   importer: PlacingFormat,
   settings: FormatSettings[K],
-  contentHashes: ContentHashes.Type,
-  decoded: FormatDecode.Decoded<K>
+  decoded: FormatDecode.Decoded<K, PickedFile.Hashed>
 ): Effect.Effect<readonly FileSet.Of<K>[]> =>
   Effect.map(
     Effect.forEach(
       decoded.fileSets,
-      (fileSet) => finishedFileSetOf(importer, settings, decoded.format, contentHashes, fileSet),
+      (fileSet) => finishedFileSetOf(importer, settings, decoded.format, fileSet),
       { concurrency: 'unbounded' }
     ),
     (finished) =>
@@ -145,13 +126,7 @@ const fileSetsOf = <K extends FormatKind>(
         [
           ...finished,
           ...decoded.unreadableFileSets.map(({ pickedFiles, error }) =>
-            FileSet.unreadable({
-              format: decoded.format,
-              pickedFiles,
-              contentHashes: ContentHashes.forPickedFiles(contentHashes, pickedFiles),
-              settings,
-              error,
-            })
+            FileSet.unreadable({ format: decoded.format, pickedFiles, settings, error })
           ),
         ],
         firstPickedFileOrder<K>(decoded.files)
