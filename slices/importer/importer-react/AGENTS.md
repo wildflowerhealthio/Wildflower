@@ -919,7 +919,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `resource-type-group/resource-type-row-list/resource-type-row-list.tsx`
     — `ResourceTypeRowList`, the listed rows a page at a time, "Show N
     more", then "N same as existing · Show/Hide" over the folded rows, a
-    page at a time too, with a "Show N more" of their own after them. The
+    page at a time too, with a "Show N more" of their own after them; each
+    "Show N more" is the file's `ShowMoreItem`. The
     fold line is `automatic-choice-records/fold-line.tsx`'s `FoldLine`, which
     a file set's routine notes fold under too: a full-width button on the
     sunken surface, its line and Show or Hide, whose state and content are
@@ -1655,7 +1656,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   with none of them, or with an action-required note alone, not, an
   action-required note left out of its section's notes, and a page of
   listed rows (6, then 20 more) and of folded rows (750 at a time), each
-  to the last; `plan/wording/reason-tag.test.ts` and
+  to the last, and none more after exactly one page; `plan/wording/reason-tag.test.ts` and
   `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a
   reference to a record with no choice yet titled by that record), and the
   suggestion reason a sheet says for a record that needs a decision and
@@ -1687,6 +1688,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   and the menu its section passes, if any;
   `resource-type-row-list/resource-type-row-list.test.tsx` its first page,
   "Show N more" and the fold line, the folded rows only while it is open,
+  with no "Show N more" of their own when they fit one page, else
   a page at a time with their own "Show N more", back to their first page
   when folded again, and the pages shown kept across a choice that moves a
   folded row to the listed rows;
