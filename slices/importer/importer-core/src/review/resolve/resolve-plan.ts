@@ -152,9 +152,12 @@ const writtenForExistingOf = (
  *    implied record (`IncomingRecord.mergeOrder`), so these writes can be
  *    read before any implied record is counted in.
  * 4. The writes are made again, of every record not left out
- *    ({@link existingWritesOf}). The write of a server record no
- *    implied record among them merges into is the one step 3 made, read from
- *    the memo.
+ *    ({@link existingWritesOf}), when an implied record among them merges
+ *    into a server record. Else they are step 3's: implied records
+ *    contribute after every decoded record, so with no implied contribution
+ *    every merge sequence is the decoded records' alone. The write of a
+ *    server record no implied record merges into is the one step 3 made,
+ *    read from the memo.
  * 5. Each record is resolved, in plan order ({@link writtenForExistingOf},
  *    {@link leftOutRecordOf}).
  *
@@ -204,7 +207,13 @@ const resolvePlanThrough = (
   const notLeftOut = Arr.filterMap(landedRecordsWithLeftOut, ({ record, leftOut }) =>
     leftOut ? Option.none() : Option.some(record)
   )
-  const existingWrites = existingWritesOf(memoForPlan, notLeftOut)
+  const anImpliedRecordMerges = notLeftOut.some(
+    (record) =>
+      FileSetMember.isImplied(record) && Option.isSome(PlanResolution.contributionIfMerged(record))
+  )
+  const existingWrites = anImpliedRecordMerges
+    ? existingWritesOf(memoForPlan, notLeftOut)
+    : decodedWrites
   return landedRecordsWithLeftOut.map(({ record, leftOut }) =>
     leftOut
       ? leftOutRecordOf(memoForPlan, record)
