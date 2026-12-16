@@ -15,6 +15,8 @@ import {
 import { Array as Arr, Data, HashMap, Option } from 'effect'
 
 import {
+  Contribution,
+  type ContributionsMemo,
   type Difference,
   DifferencesMemo,
   ExistingRecord,
@@ -25,7 +27,6 @@ import {
   type RecordKey,
   RecordKeyed,
   IncomingResource,
-  Contribution,
   MergeSequence,
 } from '../domain/index.ts'
 import { MergeSequencesByExistingRecord, accumulatedIntoExistingOfEach } from '../merging/index.ts'
@@ -49,11 +50,11 @@ import { MergeSequencesByExistingRecord, accumulatedIntoExistingOfEach } from '.
  * resources and the differences the same object. A list of them
  * ({@link PossibleMerges}) is equal to another of equal possible merges in
  * the same order. So after a choice, the possible merges of a record the
- * choice changes nothing for are equal to those before it. A record that
- * merges into an existing record other records ahead of it contribute to
- * has their merge sequence applied again on each review, as a new resource, so
- * its possible merges are never equal to the ones before: never stale, only
- * new.
+ * choice changes nothing for are equal to those before it. That holds for a
+ * record that merges into an existing record other records ahead of it
+ * contribute to as well: their merge sequence is applied through the plan's
+ * contributions memo (`ContributionsMemo`), which gives back the same
+ * record while their entries are the same objects.
  */
 interface PossibleMerge {
   /** The existing record as the server holds it: what a choice names. */
@@ -69,7 +70,7 @@ interface PossibleMerge {
  * The possible merge of `entry` into `existingRecord`.
  * `accumulatedIntoExisting` is what has accumulated into existing when
  * `entry`'s record's turn comes. The merge sequence it holds for the
- * existing record is applied to it first
+ * existing record is applied to it first, through `contributionsMemo`
  * (`MergeSequencesByExistingRecord.applyTo`). The differences are read from
  * `differencesMemo` (`DifferencesMemo.differencesOf`), of the resource
  * `entry` would bring to the merge (`PlanEntry.reviewedResourceIfChosen`): its
@@ -78,11 +79,13 @@ interface PossibleMerge {
  */
 const possibleMergeOf = (
   differencesMemo: DifferencesMemo.Type,
+  contributionsMemo: ContributionsMemo.Type,
   accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
   entry: PlanEntry.Type,
   { resource: existing, knownBy }: ExistingRecord.Type
 ): PossibleMerge => {
   const existingWithContributionsApplied = MergeSequencesByExistingRecord.applyTo(
+    contributionsMemo,
     accumulatedIntoExisting,
     existing
   )
@@ -116,10 +119,16 @@ type PossibleMerges = HashMap.HashMap<RecordKey.Type, readonly PossibleMerge[]>
 const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges =>
   HashMap.fromIterable(
     Arr.filterMap(
-      accumulatedIntoExistingOfEach(plan.entries),
+      accumulatedIntoExistingOfEach(plan.contributionsMemo, plan.entries),
       ({ entry, accumulatedIntoExisting }) => {
         const possibleMerges = PlanEntry.existingRecordsOf(entry).map((existingRecord) =>
-          possibleMergeOf(plan.differencesMemo, accumulatedIntoExisting, entry, existingRecord)
+          possibleMergeOf(
+            plan.differencesMemo,
+            plan.contributionsMemo,
+            accumulatedIntoExisting,
+            entry,
+            existingRecord
+          )
         )
         return Arr.isNonEmptyReadonlyArray(possibleMerges)
           ? Option.some([RecordKeyed.keyOf(entry), Data.array(possibleMerges)] as const)
@@ -216,14 +225,21 @@ const possibleMergeIntoPicked = (
   picked: FhirResourceWithId
 ): Option.Option<PossibleMerge> =>
   Option.map(
-    Arr.findFirst(accumulatedIntoExistingOfEach(plan.entries), ({ entry }) =>
-      RecordKeyed.sameKey(entry, key)
+    Arr.findFirst(
+      accumulatedIntoExistingOfEach(plan.contributionsMemo, plan.entries),
+      ({ entry }) => RecordKeyed.sameKey(entry, key)
     ),
     ({ entry, accumulatedIntoExisting }) =>
-      possibleMergeOf(plan.differencesMemo, accumulatedIntoExisting, entry, {
-        resource: picked,
-        knownBy: ExistingRecord.ChosenByReviewer(),
-      })
+      possibleMergeOf(
+        plan.differencesMemo,
+        plan.contributionsMemo,
+        accumulatedIntoExisting,
+        entry,
+        {
+          resource: picked,
+          knownBy: ExistingRecord.ChosenByReviewer(),
+        }
+      )
   )
 
 /**

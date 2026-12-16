@@ -20,8 +20,8 @@ import { AutomaticChoiceRecordsAsOnPage } from './automatic-choice-records.test-
  * their select's name, cards by their radio group's name.
  *
  * Dr Dunn merges into the server record Dr Cole merges into ahead of it, so
- * its possible merges are new on every review and its row renders again on
- * every step: never stale, only new.
+ * its row renders again on a step that changes Dr Cole's choice, and on no
+ * other step.
  */
 
 /** How many times each row and each card has rendered, by its name. */
@@ -115,7 +115,7 @@ describe('the plan page after one step', () => {
     const names = renderedAgain(before, withChoice(before, 'Rx 3', RecordChoice.DontAdd()))
 
     // Assert
-    expect(names).toEqual(['On import: Dee Dunn', 'On import: Drug 3 · active'])
+    expect(names).toEqual(['On import: Drug 3 · active'])
   })
 
   it('renders a row whose detail names a record no longer added', () => {
@@ -128,7 +128,6 @@ describe('the plan page after one step', () => {
     // Assert
     expect(names).toEqual([
       'On import: Bo Bell',
-      'On import: Dee Dunn',
       'On import: Drug 1 · active',
       'On import: Drug 5 · active',
     ])
@@ -142,9 +141,10 @@ describe('the plan page after one step', () => {
     const names = renderedAgain(before, withChoice(before, 'Dr Cole', RecordChoice.DontAdd()))
 
     // Assert
-    // Dr Dunn merges into the server record Dr Cole merges into, so its row
-    // renders again. Dr Dunn's prescription names Dr Dunn, whatever server
-    // record both merge into, so its row does not.
+    // Dr Dunn merges into the server record Dr Cole merges into, so its
+    // possible merges change and its row renders again. Dr Dunn's
+    // prescription names Dr Dunn, whatever server record both merge into,
+    // so its row does not.
     expect(names).toEqual([
       'On import: Cole Cole',
       'On import: Dee Dunn',
@@ -160,11 +160,7 @@ describe('the plan page after one step', () => {
     const names = renderedAgain(before, withChoice(before, 'Rx 0', RecordChoice.DontAdd()))
 
     // Assert
-    expect(names).toEqual([
-      'On import: Dee Dunn',
-      'On import: Dr Unnamed',
-      'On import: Drug 0 · active',
-    ])
+    expect(names).toEqual(['On import: Dr Unnamed', 'On import: Drug 0 · active'])
   })
 
   it('renders no row that only names a record whose resolution changed but whose name did not', () => {
@@ -175,7 +171,7 @@ describe('the plan page after one step', () => {
     const names = renderedAgain(before, withChoice(before, 'Tyra', RecordChoice.SaveAsNewRecord()))
 
     // Assert
-    expect(names).toEqual(['On import: Dee Dunn', 'On import: Tyra Banks'])
+    expect(names).toEqual(['On import: Tyra Banks'])
   })
 
   it('renders the card chosen for, and a card whose possible merges the choice changes', () => {
@@ -202,7 +198,6 @@ describe('the plan page after one step', () => {
 
     // Assert
     expect(names).toEqual([
-      'On import: Dee Dunn',
       'Select a Patient record for U0 Other from a.har',
       'Select a Patient record for U1 Other from a.har',
     ])

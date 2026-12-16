@@ -11,8 +11,9 @@ import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Either, HashSet, Option, Schema } from 'effect'
 import fc from 'fast-check'
 
-import * as DifferencesMemo from '../domain/differences/differences-memo.ts'
 import {
+  ContributionsMemo,
+  DifferencesMemo,
   ExternalReferenceExactMatches,
   FileSetRecord,
   type IncomingRecord,
@@ -282,6 +283,7 @@ const samplePlan = (): ImportPlan.Type => {
   return ImportPlan.make({
     entries,
     differencesMemo: DifferencesMemo.make(entries),
+    contributionsMemo: ContributionsMemo.make(),
     recordReferences,
     externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
