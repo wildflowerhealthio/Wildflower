@@ -10,7 +10,7 @@ import type * as FileSetRecord from '../domain/records/file-set-record.ts'
 import * as IncomingRecord from '../domain/records/incoming-record.ts'
 import type * as RecordKey from '../domain/records/record-key.ts'
 import * as RecordKeyed from '../domain/records/record-keyed.ts'
-import type * as PlanResolution from '../review/resolve/plan-resolution.ts'
+import * as PlanResolution from '../review/resolve/plan-resolution.ts'
 import {
   type CandidatesBy,
   countingMinter,
@@ -138,7 +138,10 @@ const writtenByKeyOf = (
 ): HashMap.HashMap<RecordKey.Type, FhirResourceWithId> =>
   HashMap.fromIterable(
     Arr.filterMap(resolution, (resolved) =>
-      Option.map(resolved.written, (written) => [RecordKeyed.keyOf(resolved), written] as const)
+      Option.map(
+        PlanResolution.writtenOf(resolved),
+        (written) => [RecordKeyed.keyOf(resolved), written] as const
+      )
     )
   )
 
