@@ -7,7 +7,8 @@
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, type HashSet, Option } from 'effect'
 
-import { type RecordChoice, RecordReviewed } from '../domain/index.ts'
+import type * as RecordChoice from './record-choice.ts'
+import * as RecordReviewed from './record-reviewed.ts'
 
 /**
  * What one incoming record brings to `existing`, the existing record it
