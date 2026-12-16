@@ -29,6 +29,7 @@ export * as RecordReviewed from './plan/record-reviewed.ts'
 export * as PlanEntry from './plan/plan-entry.ts'
 export * as Contribution from './plan/contribution.ts'
 export * as MergeSequence from './plan/merge-sequence.ts'
+export * as ContributionsMemo from './plan/contributions-memo.ts'
 export * as ImportPlan from './plan/import-plan.ts'
 export {
   type BatchAsRead,

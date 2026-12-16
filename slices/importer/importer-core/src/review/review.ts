@@ -28,10 +28,11 @@ import { resolvePlanThrough } from './resolve/resolve-plan.ts'
  * The resolution memo is made with the review of a planned batch as read
  * ({@link reviewOf}), and every review made from that one with another
  * plan ({@link reviewWithPlan}) shares it, as every copy of a plan shares
- * its differences memo. So after a choice, a record nothing the choice
+ * its memos. So after a choice, a record nothing the choice
  * changes is resolved as the same object as before
- * (`PlanResolution.ResolvedRecord`). Beside its plan's differences memo,
- * it is the one mutable value a review holds (`ResolutionMemo.Type`).
+ * (`PlanResolution.ResolvedRecord`). Beside its plan's differences memo
+ * and contributions memo, it is the one mutable value a review holds
+ * (`ResolutionMemo.Type`).
  */
 interface Review extends PlannedBatch {
   readonly resolution: PlanResolution.Type

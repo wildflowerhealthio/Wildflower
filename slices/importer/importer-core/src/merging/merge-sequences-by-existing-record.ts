@@ -9,7 +9,7 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { Option, pipe } from 'effect'
 
-import { type Contribution, MergeSequence } from '../domain/index.ts'
+import { type Contribution, ContributionsMemo, type MergeSequence } from '../domain/index.ts'
 
 /**
  * Each existing record's merge sequence (`MergeSequence.Type`), by the
@@ -51,8 +51,9 @@ const withContribution = (
 
 /**
  * `existing` with the merge sequence `mergeSequencesByExistingRecord` holds
- * for it applied (`MergeSequence.existingWithContributionsApplied`);
- * `existing` itself when it holds none.
+ * for it applied, the record `contributionsMemo` holds for that sequence
+ * (`ContributionsMemo.existingWithContributionsApplied`); `existing` itself
+ * when it holds none. So the same contributions give back the same object.
  *
  * @remarks
  * The merge sequence is found by `existing`'s stored literal. When its
@@ -61,12 +62,15 @@ const withContribution = (
  * one.
  */
 const applyTo = (
+  contributionsMemo: ContributionsMemo.Type,
   mergeSequencesByExistingRecord: Type,
   existing: FhirResourceWithId
 ): FhirResourceWithId =>
   pipe(
     TextKeyedMap.get(mergeSequencesByExistingRecord, existing),
-    Option.map(MergeSequence.existingWithContributionsApplied),
+    Option.map((mergeSequence) =>
+      ContributionsMemo.existingWithContributionsApplied(contributionsMemo, mergeSequence)
+    ),
     Option.getOrElse(() => existing)
   )
 
