@@ -2,7 +2,7 @@
  * Resource type rows: the rows of one FHIR resource type in a section of
  * the automatic-choice records, the listed ones in the order a reviewer
  * reads them, the ones the same as existing records folded away, and how
- * many listed rows each page of them shows.
+ * many of each a page shows.
  *
  * @packageDocumentation
  */
@@ -32,11 +32,20 @@ interface Type {
   readonly counts: PlanTotals.Counts
 }
 
-/** How many listed rows show before the first "Show more". */
-const FIRST_PAGE_SIZE = 6
+/** How a kind of row pages: how many show at first, and how many more each "Show more" adds. */
+interface Paging {
+  readonly firstPageSize: number
+  readonly pageSize: number
+}
 
-/** How many more listed rows each "Show more" shows. */
-const PAGE_SIZE = 20
+/** How the listed rows page: 6, then 20 more per "Show more". */
+const LISTED_PAGING: Paging = { firstPageSize: 6, pageSize: 20 }
+
+/**
+ * How the folded rows page once unfolded: 750 at a time, so unfolding a
+ * group of thousands mounts one page of them, not every one.
+ */
+const FOLDED_PAGING: Paging = { firstPageSize: 750, pageSize: 750 }
 
 /**
  * Whether a row is the same as an existing record: suggested for one
@@ -97,26 +106,26 @@ const keysOf = (rows: Type): readonly RecordKey.Type[] => everyRowOf(rows).map(R
 const entriesOf = (rows: Type): readonly PlanEntry.Type[] =>
   everyRowOf(rows).map(({ entry }) => entry)
 
-/** The listed rows a page shows, and how many more the next "Show more" adds; 0 when none is left. */
-interface ListedPage {
+/** The rows a page shows, and how many more the next "Show more" adds; 0 when none is left. */
+interface Page {
   readonly shownRows: readonly Row[]
   readonly moreCount: number
 }
 
-/** The first `shownCount` of the listed rows of `rows`, and how many more the next page adds ({@link PAGE_SIZE} at most). */
-const listedPageOf = (rows: Type, shownCount: number): ListedPage => ({
-  shownRows: rows.listed.slice(0, shownCount),
-  moreCount: Math.min(PAGE_SIZE, Math.max(0, rows.listed.length - shownCount)),
+/** The first `shownCount` of `rows`, and how many more the next page adds (`paging`'s page size at most). */
+const pageOf = (paging: Paging, rows: readonly Row[], shownCount: number): Page => ({
+  shownRows: rows.slice(0, shownCount),
+  moreCount: Math.min(paging.pageSize, Math.max(0, rows.length - shownCount)),
 })
 
 export {
   entriesOf,
   everyRowOf,
-  FIRST_PAGE_SIZE,
+  FOLDED_PAGING,
   fromRows,
   keysOf,
-  listedPageOf,
-  PAGE_SIZE,
+  LISTED_PAGING,
+  pageOf,
   recordCountOf,
 }
-export type { ListedPage, Type }
+export type { Type }

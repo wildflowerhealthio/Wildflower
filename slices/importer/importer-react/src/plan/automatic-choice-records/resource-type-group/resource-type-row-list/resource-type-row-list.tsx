@@ -16,31 +16,69 @@ interface ResourceTypeRowListProps {
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
 
+/** What {@link ShowMoreItem} shows and does. */
+interface ShowMoreItemProps {
+  /** How many more rows it shows: "Show 20 more". */
+  readonly moreCount: number
+  /** Shows the next `moreCount` rows. */
+  readonly onShowMore: () => void
+}
+
+/** An item of the list holding "Show N more", under the rows it shows more of. */
+const ShowMoreItem = ({ moreCount, onShowMore }: ShowMoreItemProps): JSX.Element => (
+  <li className={styles['resource-type-row-list__item']}>
+    <button type="button" className={styles['resource-type-row-list__more']} onClick={onShowMore}>
+      {showMoreLabel(moreCount)}
+    </button>
+  </li>
+)
+
 /**
- * The rows of one resource type, in one card: the first
- * `ResourceTypeRows.FIRST_PAGE_SIZE` listed rows and more on "Show more",
- * then a fold line (`FoldLine`) that shows and hides the rows the same as
- * existing ones, folded under it.
+ * The rows of one resource type, in one card: the first page of listed rows
+ * and more on "Show more", then a fold line (`FoldLine`) that shows and hides
+ * the rows the same as existing ones, folded under it a page at a time with a
+ * "Show more" of their own (`ResourceTypeRows.LISTED_PAGING`, `FOLDED_PAGING`).
  *
  * @remarks
- * How many listed rows are shown and whether the fold is open are this
+ * How many rows of each kind are shown and whether the fold is open are this
  * list's own state, so they survive a choice: its group is keyed by its type
- * within its section. Its rows, "Show more" and the fold line are one keyed
- * list, so a row keeps its element, and its select its focus, when a choice
- * moves it between the folded and the listed rows.
+ * within its section. Folding again puts the folded rows back to their first
+ * page, so unfolding never mounts more than one page. Its rows, each "Show
+ * more" and the fold line are one keyed list, so a row keeps its element,
+ * and its select its focus, when a choice moves it between the folded and
+ * the listed rows, and a "Show more" keeps its focus as its rows come in
+ * above it.
  */
 const ResourceTypeRowList = ({
   rows,
   openExistingRecordPicker,
 }: ResourceTypeRowListProps): JSX.Element => {
-  const [shownCount, setShownCount] = useState(ResourceTypeRows.FIRST_PAGE_SIZE)
+  const [listedShownCount, setListedShownCount] = useState(
+    ResourceTypeRows.LISTED_PAGING.firstPageSize
+  )
+  const [foldedShownCount, setFoldedShownCount] = useState(
+    ResourceTypeRows.FOLDED_PAGING.firstPageSize
+  )
   const [isUnfolded, setUnfolded] = useState(false)
-  const { shownRows, moreCount } = ResourceTypeRows.listedPageOf(rows, shownCount)
-  const handleShowMore = (): void => {
-    setShownCount((previous) => previous + ResourceTypeRows.PAGE_SIZE)
+  const listedPage = ResourceTypeRows.pageOf(
+    ResourceTypeRows.LISTED_PAGING,
+    rows.listed,
+    listedShownCount
+  )
+  const foldedPage = ResourceTypeRows.pageOf(
+    ResourceTypeRows.FOLDED_PAGING,
+    rows.folded,
+    foldedShownCount
+  )
+  const handleShowMoreListed = (): void => {
+    setListedShownCount((previous) => previous + ResourceTypeRows.LISTED_PAGING.pageSize)
+  }
+  const handleShowMoreFolded = (): void => {
+    setFoldedShownCount((previous) => previous + ResourceTypeRows.FOLDED_PAGING.pageSize)
   }
   const handleToggleFold = (): void => {
     setUnfolded((previous) => !previous)
+    setFoldedShownCount(ResourceTypeRows.FOLDED_PAGING.firstPageSize)
   }
   const rowItemOf = (row: AutomaticChoiceRecordRows.Row): JSX.Element => (
     <li
@@ -48,17 +86,6 @@ const ResourceTypeRowList = ({
       className={styles['resource-type-row-list__item']}
     >
       <AutomaticChoiceRecordRow row={row} openExistingRecordPicker={openExistingRecordPicker} />
-    </li>
-  )
-  const showMoreItem = (
-    <li key="show-more" className={styles['resource-type-row-list__item']}>
-      <button
-        type="button"
-        className={styles['resource-type-row-list__more']}
-        onClick={handleShowMore}
-      >
-        {showMoreLabel(moreCount)}
-      </button>
     </li>
   )
   const foldItem = (
@@ -75,10 +102,31 @@ const ResourceTypeRowList = ({
   return (
     <ul className={styles['resource-type-row-list']}>
       {[
-        ...shownRows.map(rowItemOf),
-        ...(moreCount > 0 ? [showMoreItem] : []),
+        ...listedPage.shownRows.map(rowItemOf),
+        ...(listedPage.moreCount > 0
+          ? [
+              <ShowMoreItem
+                key="show-more-listed"
+                moreCount={listedPage.moreCount}
+                onShowMore={handleShowMoreListed}
+              />,
+            ]
+          : []),
         ...(rows.folded.length > 0 ? [foldItem] : []),
-        ...(isUnfolded ? rows.folded.map(rowItemOf) : []),
+        ...(isUnfolded
+          ? [
+              ...foldedPage.shownRows.map(rowItemOf),
+              ...(foldedPage.moreCount > 0
+                ? [
+                    <ShowMoreItem
+                      key="show-more-folded"
+                      moreCount={foldedPage.moreCount}
+                      onShowMore={handleShowMoreFolded}
+                    />,
+                  ]
+                : []),
+            ]
+          : []),
       ]}
     </ul>
   )

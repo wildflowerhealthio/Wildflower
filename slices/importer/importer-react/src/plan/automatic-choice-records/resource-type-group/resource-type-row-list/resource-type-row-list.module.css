@@ -1,6 +1,7 @@
 /*
  * One resource type's rows in one card: the listed rows, "Show more", then
- * the fold line (`fold-line.module.css`) over the rows it folds.
+ * the fold line (`fold-line.module.css`) over the rows it folds and their
+ * own "Show more".
  */
 .resource-type-row-list {
   margin: 0;
