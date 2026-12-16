@@ -8,9 +8,9 @@ import * as FileSet from './file-set.ts'
 /** Covers a file set's id, its key prefix, and the id each constructor gives it. */
 
 /** A picked file of `fileName` at batch position `position`, hashed. */
-const pickedFile = (position: number, fileName: string): Promise<PickedFile.Hashed> =>
+const pickedFile = (position: number, fileName: string): Promise<PickedFile.WithContentHash> =>
   Effect.runPromise(
-    PickedFile.hashed({ id: `${position}:${fileName}`, fileName, bytes: new Uint8Array() })
+    PickedFile.withContentHash({ id: `${position}:${fileName}`, fileName, bytes: new Uint8Array() })
   )
 
 const FIRST_STUDY_FILE = await pickedFile(0, 'scan-1.dcm')
@@ -29,7 +29,7 @@ describe('FileSet.keyPrefixOf', () => {
 describe('FileSet.read and FileSet.unreadable', () => {
   it('should give a file set read and the same file set unreadable one id, its format’s and picked files’', () => {
     // Arrange
-    const pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Hashed> = [
+    const pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash> = [
       FIRST_STUDY_FILE,
       SECOND_STUDY_FILE,
     ]

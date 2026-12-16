@@ -65,7 +65,7 @@ sections (`SectionedList`) of records, each a `DecodedRecord`
 notes, each a `FileSetNote` (see **Notes, not silence** below). `sourceUrl` is `Option.none()` unless a source served the
 record at a URL that is the only thing naming it (a FHIR server's `Binary`).
 It is generic in the picked files `P` it is given and hands back those same
-picks, as given: the read gives each its content hash (`PickedFile.Hashed`)
+picks, as given: the read gives each its content hash (`PickedFile.WithContentHash`)
 before the decode, and Place mints each one's source file under it.
 
 ```ts

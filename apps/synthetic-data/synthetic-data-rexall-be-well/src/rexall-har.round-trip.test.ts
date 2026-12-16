@@ -83,7 +83,7 @@ interface Imported {
  */
 const importHar = async (har: string): Promise<Imported> => {
   const picked = await Effect.runPromise(
-    PickedFile.hashed({
+    PickedFile.withContentHash({
       id: '0:rexall.har',
       fileName: 'rexall.har',
       bytes: new TextEncoder().encode(har),

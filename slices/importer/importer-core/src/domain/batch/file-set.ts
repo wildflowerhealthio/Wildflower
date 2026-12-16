@@ -42,7 +42,7 @@ type OfOneFormat<K extends FormatKind> = Data.TaggedEnum<{
   Read: {
     readonly id: FileSetId.Type<K>
     readonly format: K
-    readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Hashed>
+    readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
     readonly settings: FormatSettings[K]
     readonly records: readonly FileSetRecord.Type[]
     readonly notes: readonly FileSetNote.Type[]
@@ -50,7 +50,7 @@ type OfOneFormat<K extends FormatKind> = Data.TaggedEnum<{
   Unreadable: {
     readonly id: FileSetId.Type<K>
     readonly format: K
-    readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Hashed>
+    readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
     readonly settings: FormatSettings[K]
     readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
   }
@@ -88,7 +88,7 @@ const read = <K extends FormatKind>({
   notes,
 }: {
   readonly format: K
-  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Hashed>
+  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
   readonly settings: FormatSettings[K]
   readonly records: readonly FileSetRecord.Type[]
   readonly notes: readonly FileSetNote.Type[]
@@ -107,7 +107,7 @@ const unreadable = <K extends FormatKind>({
   error,
 }: {
   readonly format: K
-  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Hashed>
+  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
   readonly settings: FormatSettings[K]
   readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
 }): Of<K> => {

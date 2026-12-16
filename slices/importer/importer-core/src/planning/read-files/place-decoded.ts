@@ -43,7 +43,7 @@ type PlacingFormat = Pick<
  * record's own identifiers against.
  */
 const mintSourceFiles = (
-  fileSet: DecodedFileSet.Type<PickedFile.Hashed>
+  fileSet: DecodedFileSet.Type<PickedFile.WithContentHash>
 ): Effect.Effect<
   Arr.NonEmptyReadonlyArray<FileImporter.PickedSourceFile>,
   ParseResult.ParseError,

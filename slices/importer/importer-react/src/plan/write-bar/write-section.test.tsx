@@ -63,7 +63,7 @@ const newObservation = PlanEntry.make(
 const ready = reviewedPlanOf(planOfEntries([newObservation]))
 
 /** The picked files of a capture whose settings were not applied: the one the plans' records come from. */
-const CAPTURE_PICKED_FILES: Arr.NonEmptyReadonlyArray<PickedFile.Hashed> = [
+const CAPTURE_PICKED_FILES: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash> = [
   emptyPickedFile(0, 'a.har'),
 ]
 

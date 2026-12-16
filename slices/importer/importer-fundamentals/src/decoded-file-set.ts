@@ -47,7 +47,7 @@ interface PickedFileIdentity<P extends PickedFile.Type = PickedFile.Type> {
  * record is on the record. A set's source files are minted by Place, never decoded.
  *
  * @typeParam P - The picked files the decode was given, held as they were
- *   given, so a `PickedFile.Hashed` keeps its hash through the decode.
+ *   given, so a `PickedFile.WithContentHash` keeps its hash through the decode.
  */
 interface Type<P extends PickedFile.Type = PickedFile.Type> {
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFileIdentity<P>>

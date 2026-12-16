@@ -53,7 +53,7 @@ const SAMPLE_BATCH: Omit<BatchAsRead, 'readAt'> = {
       format: 'har',
       pickedFiles: [
         await Effect.runPromise(
-          PickedFile.hashed({
+          PickedFile.withContentHash({
             id: '0:a.har',
             fileName: 'a.har',
             bytes: new TextEncoder().encode('a.har'),

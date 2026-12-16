@@ -428,7 +428,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
   /** An Observation of `file`, read by `format`, the plan's suggestion for it a decision or a new record. */
   const observationOf = (
     format: FormatKind,
-    file: PickedFile.Hashed,
+    file: PickedFile.WithContentHash,
     reason: 'NameMatchReferenced' | 'NoMatch'
   ): PlanEntry.Type => {
     const fileSetRecord = FileSetRecord.fromParts({

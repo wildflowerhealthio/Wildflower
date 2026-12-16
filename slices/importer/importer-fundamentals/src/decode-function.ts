@@ -40,7 +40,7 @@ import type * as PickedFile from './picked-file.ts'
  *
  * @remarks
  * Generic in the picked files it is given, `P`, so its file sets hold
- * those picked files as they were given: a `PickedFile.Hashed` comes back
+ * those picked files as they were given: a `PickedFile.WithContentHash` comes back
  * with its hash.
  */
 type Type<in TSettings, TFormat extends string, out R = never> = <P extends PickedFile.Type>(

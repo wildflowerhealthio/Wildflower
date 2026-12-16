@@ -27,7 +27,7 @@ import { fileSetsOf } from './file-sets-of.ts'
 const readFormat = <K extends FormatKind, R>(
   registry: ReadRegistry<R>,
   format: K,
-  files: readonly PickedFile.Hashed[]
+  files: readonly PickedFile.WithContentHash[]
 ): Effect.Effect<
   {
     readonly fileSets: readonly FileSet.Of<K>[]

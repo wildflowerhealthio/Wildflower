@@ -57,7 +57,7 @@ const fileSetRecordsByRecord = new WeakMap<IncomingRecord.Type, readonly FileSet
 const NO_BYTES_CONTENT_HASH = await Effect.runPromise(sha256Base64(new Uint8Array()))
 
 /** The picked file `fileName`, picked `position`th, of no bytes, with their content hash. */
-const emptyPickedFile = (position: number, fileName: string): PickedFile.Hashed => ({
+const emptyPickedFile = (position: number, fileName: string): PickedFile.WithContentHash => ({
   id: `${position}:${fileName}`,
   fileName,
   bytes: new Uint8Array(),
@@ -67,7 +67,7 @@ const emptyPickedFile = (position: number, fileName: string): PickedFile.Hashed 
 /** A file set's format and picked files, which a file-set record, naming its file set by id, does not hold. */
 interface FileSetFiles<K extends FormatKind> {
   readonly format: K
-  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Hashed>
+  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
 }
 
 /**
@@ -83,7 +83,7 @@ const fileSetFilesById = new Map<string, FileSetFiles<FormatKind>>()
 /** The id of the file set of `pickedFiles`, read by `format`, remembered beside them for {@link batchOf}. */
 const fileSetIdOf = <K extends FormatKind>(
   format: K,
-  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Hashed>
+  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
 ): FileSetId.Type<K> => {
   const fileSetId = FileSetId.make(format, pickedFiles)
   fileSetFilesById.set(fileSetId, { format, pickedFiles })

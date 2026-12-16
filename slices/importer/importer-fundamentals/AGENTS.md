@@ -147,7 +147,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   SOP Instance UID as `urn:oid:`), or `None` for a format whose files do not
   name themselves; Place writes it onto the file's source file as
   `masterIdentifier`. Both are generic in the picked file they hold, so a
-  `PickedFile.Hashed` the decode was given comes back as one.
+  `PickedFile.WithContentHash` the decode was given comes back as one.
   **`unidentified(pickedFile)`** is a picked file
   identifying as nothing, which HAR and LifeLabs give for each of theirs. A
   decoder builds one section per report, study or response URL and writes or
@@ -251,7 +251,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `Config`'s `decodeFileSet`. It is generic in the picked files it is
   given, and so is `decodeFileSet`: a file set holds the picks its decode
   was given, as given, so `importer-core`'s read hands it
-  `PickedFile.Hashed`s and gets them back with their hashes.
+  `PickedFile.WithContentHash`s and gets them back with their hashes.
   **`make(config)`** takes one **`Config`**: the `format`, a `decodeFileSet`
   (the picked files of one set in, a `DecodedFileSet.Type` out, as Place
   receives it: its `pickedFiles`, each paired with what it identifies as,
@@ -283,12 +283,12 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   accepts only a source file of this format carrying attachment data (so a rejected
   source file reports through the schema's own issue) and projects it — stored id,
   attachment title, decoded bytes — and whose write leg hashes the picked
-  file and mints its source file. **`Hashed`** is a picked file with its
-  `contentHash` (a `ContentHash`), and **`hashed(pickedFile)`** makes one,
+  file and mints its source file. **`WithContentHash`** is a picked file with its
+  `contentHash` (a `ContentHash`), and **`withContentHash(pickedFile)`** makes one,
   a runtime that cannot digest being a defect; `importer-core`'s
   `claimPicks` hashes every pick of a batch with it, and the pick carries
   its hash through its decode and every settings re-read.
-  **`mintSourceFile(picked)`** is the mint, from a `Hashed` alone: an id
+  **`mintSourceFile(picked)`** is the mint, from a `WithContentHash` alone: an id
   from `fhir-r4/identity`'s `localResourceId` over its hash plus the file
   name namespaced by the coding system, and the resource built around
   them. `importer-core`'s Place calls it; the write leg serves a caller

@@ -82,7 +82,7 @@ const isDispense = (
  */
 const importHar = async (har: string): Promise<Imported> => {
   const picked = await Effect.runPromise(
-    PickedFile.hashed({
+    PickedFile.withContentHash({
       id: '0:shoppers.har',
       fileName: 'shoppers.har',
       bytes: new TextEncoder().encode(har),

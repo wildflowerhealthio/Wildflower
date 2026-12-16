@@ -66,7 +66,7 @@ interface Type extends NamedBytes {
  * pick carries its hash through its format's decode and every settings
  * re-read after, so nothing past the claim hashes it again.
  */
-interface Hashed extends Type {
+interface WithContentHash extends Type {
   readonly contentHash: ContentHash
 }
 
@@ -77,7 +77,7 @@ interface Hashed extends Type {
  * A runtime that cannot digest is a defect: it could mint no source file
  * either.
  */
-const hashed = (pickedFile: Type): Effect.Effect<Hashed> =>
+const withContentHash = (pickedFile: Type): Effect.Effect<WithContentHash> =>
   Effect.map(Effect.orDie(sha256Base64(pickedFile.bytes)), (contentHash) => ({
     ...pickedFile,
     contentHash,
@@ -221,7 +221,11 @@ const SourceFileOfFormat = DocumentReferenceAsItself.pipe(
  * reached the device, and the stored resource's own `meta.lastUpdated` is what
  * the server list dates a row by.
  */
-const wireOf = (id: string, picked: Hashed, format: FormatValue): FhirR4.DocumentReference => {
+const wireOf = (
+  id: string,
+  picked: WithContentHash,
+  format: FormatValue
+): FhirR4.DocumentReference => {
   const { coding, contentType, securityLabel, descriptionPrefix } = format
   return {
     resourceType: 'DocumentReference',
@@ -260,7 +264,7 @@ const wireOf = (id: string, picked: Hashed, format: FormatValue): FhirR4.Documen
  * yields that one.
  */
 const mintSourceFile = (
-  picked: Hashed
+  picked: WithContentHash
 ): Effect.Effect<SourceFile, ParseResult.ParseError, Format> =>
   Effect.flatMap(Format, (format) => {
     const id = localResourceId(
@@ -278,7 +282,7 @@ const mintSourceFile = (
  * The read leg accepts only a source file of this format carrying attachment data
  * — {@link SourceFileOfFormat} — and then projects it, so the file read back
  * carries the stored resource's own id. The write leg hashes the picked file
- * ({@link hashed}) and mints its source file ({@link mintSourceFile}),
+ * ({@link withContentHash}) and mints its source file ({@link mintSourceFile}),
  * ignoring the value's own id, for a caller holding a picked file that was
  * never hashed. Decoding a source file and encoding it again is therefore
  * the identity on the id.
@@ -297,7 +301,7 @@ const FromDocumentReference: Schema.Schema<Type, SourceFile, Format> = Schema.tr
       })
     },
     encode: (picked) =>
-      hashed(picked).pipe(
+      withContentHash(picked).pipe(
         Effect.flatMap(mintSourceFile),
         Effect.mapError(({ issue }) => issue)
       ),
@@ -307,5 +311,12 @@ const FromDocumentReference: Schema.Schema<Type, SourceFile, Format> = Schema.tr
   description: `One picked file, encoded as the FHIR R4 DocumentReference it is stored as.`,
 })
 
-export { Format, FromDocumentReference, categoryToken, hashed, isSourceFile, mintSourceFile }
-export type { Coding, FormatValue, Hashed, NamedBytes, SourceFile, Type }
+export {
+  Format,
+  FromDocumentReference,
+  categoryToken,
+  isSourceFile,
+  mintSourceFile,
+  withContentHash,
+}
+export type { Coding, FormatValue, NamedBytes, SourceFile, Type, WithContentHash }

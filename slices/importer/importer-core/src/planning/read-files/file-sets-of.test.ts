@@ -135,17 +135,25 @@ describe('fileSetsOf', () => {
   it('should read a set Place cannot finish as unreadable, keeping the other sets’ file-set records and notes', async () => {
     // Arrange
     const goodFile = await Effect.runPromise(
-      PickedFile.hashed({ id: '0:good.test', fileName: 'good.test', bytes: new Uint8Array([1]) })
+      PickedFile.withContentHash({
+        id: '0:good.test',
+        fileName: 'good.test',
+        bytes: new Uint8Array([1]),
+      })
     )
     const badFile = await Effect.runPromise(
-      PickedFile.hashed({ id: '1:bad.test', fileName: 'bad.test', bytes: new Uint8Array([2]) })
+      PickedFile.withContentHash({
+        id: '1:bad.test',
+        fileName: 'bad.test',
+        bytes: new Uint8Array([2]),
+      })
     )
     const setOf = (
-      pickedFile: PickedFile.Hashed,
+      pickedFile: PickedFile.WithContentHash,
       fileSetScopedKey: string,
       wire: object,
       note: string
-    ): DecodedFileSet.Type<PickedFile.Hashed> => ({
+    ): DecodedFileSet.Type<PickedFile.WithContentHash> => ({
       pickedFiles: [DecodedFileSet.unidentified(pickedFile)],
       sectionedList: SectionedList.make([
         Section.make('records', [
@@ -154,7 +162,7 @@ describe('fileSetsOf', () => {
       ]),
       notes: [FileSetNote.routine(note)],
     })
-    const decoded: FormatDecode.Decoded<'har', PickedFile.Hashed> = {
+    const decoded: FormatDecode.Decoded<'har', PickedFile.WithContentHash> = {
       format: 'har',
       files: [goodFile, badFile],
       fileSets: [
@@ -206,8 +214,8 @@ describe('fileSetsOf', () => {
 })
 
 /** One file of a two-file DICOM study, named by its instance, at batch position `instance - 1`, hashed. */
-const studyFile = (instance: number): Effect.Effect<PickedFile.Hashed> =>
-  PickedFile.hashed({
+const studyFile = (instance: number): Effect.Effect<PickedFile.WithContentHash> =>
+  PickedFile.withContentHash({
     id: `${instance - 1}:scan-${instance}.dcm`,
     fileName: `scan-${instance}.dcm`,
     bytes: writeDicom({

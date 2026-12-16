@@ -420,7 +420,7 @@ const importWithSubject = (
 ): Effect.Effect<readonly FhirResource[], UnreadableReidentifiedFile | UndecidedRecords> =>
   Effect.gen(function* () {
     const settings = makeDicomSettings({ timeZone: EQUIPMENT_TIME_ZONE })
-    const pickedFile = yield* PickedFile.hashed({
+    const pickedFile = yield* PickedFile.withContentHash({
       id: `0:${fileName}`,
       fileName,
       bytes: reidentifiedFile,

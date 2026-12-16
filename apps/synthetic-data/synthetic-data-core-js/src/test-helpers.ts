@@ -46,7 +46,7 @@ import * as Reader from './snapshot-reader.ts'
  */
 const importHar = (bytes: Uint8Array, fileName: string): Promise<readonly FhirResource[]> =>
   Effect.runPromise(
-    PickedFile.hashed({ id: `0:${fileName}`, fileName, bytes }).pipe(
+    PickedFile.withContentHash({ id: `0:${fileName}`, fileName, bytes }).pipe(
       Effect.flatMap((pickedFile) => harImporter.decode([pickedFile], null)),
       Effect.flatMap((decoded) => fileSetsOf(harImporter, null, decoded)),
       Effect.flatMap((fileSets) =>

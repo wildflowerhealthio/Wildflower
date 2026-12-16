@@ -19,9 +19,9 @@ import { formatRegistry, type FormatSettings } from '../formats/registry.ts'
 const READ_AT = DateTime.unsafeMake('2026-11-28T12:00:00Z')
 
 /** The picked files of the tests' one file set: a LifeLabs report. */
-const REPORT_PICKED_FILES: Arr.NonEmptyReadonlyArray<PickedFile.Hashed> = [
+const REPORT_PICKED_FILES: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash> = [
   await Effect.runPromise(
-    PickedFile.hashed({
+    PickedFile.withContentHash({
       id: '0:report.pdf',
       fileName: 'report.pdf',
       bytes: new TextEncoder().encode('report'),

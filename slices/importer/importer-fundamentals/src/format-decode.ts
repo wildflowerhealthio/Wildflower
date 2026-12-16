@@ -51,7 +51,7 @@ const sourceFileKey = (file: PickedFile.Type): string =>
  *
  * @typeParam P - The picked files the decode was given, which its file sets
  *   hold as they were given: `importer-core`'s read hands it
- *   `PickedFile.Hashed`s, so each file set's picked files keep their hashes.
+ *   `PickedFile.WithContentHash`s, so each file set's picked files keep their hashes.
  */
 interface Decoded<TFormat extends string, P extends PickedFile.Type = PickedFile.Type> {
   readonly format: TFormat

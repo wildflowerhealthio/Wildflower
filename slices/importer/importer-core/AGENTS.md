@@ -398,7 +398,7 @@ the page.
 
 - **`FileSet`** (`file-set.ts`) — one file set as Place gives it: its
   `id`, its `format`, its `pickedFiles` in pick order, each a
-  `PickedFile.Hashed` (`importer-fundamentals`) carrying its content hash,
+  `PickedFile.WithContentHash` (`importer-fundamentals`) carrying its content hash,
   and the settings it was read under, of its own format's settings type.
   Reading it again mints its source files under the hashes its picks
   carry, so the read hashes a pick only where it claims its batch. Its id is
@@ -896,10 +896,10 @@ and Place finishes each file set.
   decodes read their bytes themselves. **`claimPicks`** splits the picker's
   `PickedFile.NamedBytes` by the format that claims each, a
   **`ClaimedPicks`**: the picks each format `claimed`, keyed by format,
-  each a `PickedFile.Hashed`, the `unrecognized` ones, and the
+  each a `PickedFile.WithContentHash`, the `unrecognized` ones, and the
   `duplicates`; and **`claimedEntries`** walks the claimed formats in
   registry order. **`claimPicks` is the one place a read hashes a pick**
-  (`PickedFile.hashed`, the digest a source file's `Attachment.hash`
+  (`PickedFile.withContentHash`, the digest a source file's `Attachment.hash`
   carries), so it is an `Effect`: a pick whose bytes are an earlier
   pick's, whatever its name or where it was picked from, is handed to no
   format and is a `DuplicateFile` of the first, since two copies of one

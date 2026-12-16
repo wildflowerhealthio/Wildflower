@@ -45,7 +45,7 @@ type ReadRegistry<out R = unknown> = {
 }
 
 /** The picks each format claimed, in pick order, keyed by format: a format that claimed none has no key. */
-type ClaimedByFormat = { readonly [K in FormatKind]?: readonly PickedFile.Hashed[] }
+type ClaimedByFormat = { readonly [K in FormatKind]?: readonly PickedFile.WithContentHash[] }
 
 /** A picked batch split by the format that claimed each file, its duplicates set aside. */
 interface ClaimedPicks {
@@ -89,7 +89,7 @@ const identifyPick = (
  * which hands the same files back — yields the same ids, so every batch-scoped key
  * and unreadable row derived from one survives.
  *
- * **The one place a read hashes a pick** (`PickedFile.hashed`). Two picks
+ * **The one place a read hashes a pick** (`PickedFile.withContentHash`). Two picks
  * are the same file when their bytes are, whatever their names or where
  * they were picked from. The first is read; each later one is a
  * {@link DuplicateFile} of it, handed to no format: two copies of one file
@@ -103,11 +103,11 @@ const claimPicks = (
   Effect.map(
     Effect.forEach(
       picks,
-      (pick, index) => PickedFile.hashed({ ...pick, id: `${index}:${pick.fileName}` }),
+      (pick, index) => PickedFile.withContentHash({ ...pick, id: `${index}:${pick.fileName}` }),
       { concurrency: 'unbounded' }
     ),
     (hashedPicks) => {
-      const claimed: { [K in FormatKind]?: PickedFile.Hashed[] } = {}
+      const claimed: { [K in FormatKind]?: PickedFile.WithContentHash[] } = {}
       const unrecognized: PickedFile.Type[] = []
       const duplicates: DuplicateFile[] = []
       const firstPickByContentHash = new Map<ContentHash, PickedFile.Type>()
@@ -134,7 +134,7 @@ const claimPicks = (
 /** Each format that claimed a pick, with its picks, in registry order. */
 const claimedEntries = (
   claimed: ClaimedByFormat
-): readonly (readonly [FormatKind, readonly PickedFile.Hashed[]])[] =>
+): readonly (readonly [FormatKind, readonly PickedFile.WithContentHash[]])[] =>
   Arr.filterMap(formatKinds, (kind) =>
     Option.map(Option.fromNullable(claimed[kind]), (files) => [kind, files] as const)
   )

@@ -37,8 +37,8 @@ const placeFileSet = <K extends FormatKind>(
   importer: PlacingFormat,
   settings: FormatSettings[K],
   format: K,
-  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Hashed>,
-  fileSet: DecodedFileSet.Type<PickedFile.Hashed>
+  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>,
+  fileSet: DecodedFileSet.Type<PickedFile.WithContentHash>
 ): Effect.Effect<
   FileSet.Of<K>,
   ParseResult.ParseError | FileImporter.SourceFileNotFound,
@@ -71,7 +71,7 @@ const finishedFileSetOf = <K extends FormatKind>(
   importer: PlacingFormat,
   settings: FormatSettings[K],
   format: K,
-  fileSet: DecodedFileSet.Type<PickedFile.Hashed>
+  fileSet: DecodedFileSet.Type<PickedFile.WithContentHash>
 ): Effect.Effect<FileSet.Of<K>> => {
   const pickedFiles = Arr.map(fileSet.pickedFiles, ({ pickedFile }) => pickedFile)
   return placeFileSet(importer, settings, format, pickedFiles, fileSet).pipe(
@@ -113,7 +113,7 @@ const firstPickedFileOrder = <K extends FormatKind>(
 const fileSetsOf = <K extends FormatKind>(
   importer: PlacingFormat,
   settings: FormatSettings[K],
-  decoded: FormatDecode.Decoded<K, PickedFile.Hashed>
+  decoded: FormatDecode.Decoded<K, PickedFile.WithContentHash>
 ): Effect.Effect<readonly FileSet.Of<K>[]> =>
   Effect.map(
     Effect.forEach(

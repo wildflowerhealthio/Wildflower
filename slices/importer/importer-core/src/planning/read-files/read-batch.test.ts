@@ -68,10 +68,12 @@ const claim = (picks: readonly PickedFile.NamedBytes[]): Promise<ClaimedPicks> =
   Effect.runPromise(claimPicks(fakeRegistry, picks))
 
 /** The picks with the ids `claimPicks` stamps them with — its own derivation, restated — each hashed. */
-const withIds = (picks: readonly PickedFile.NamedBytes[]): Promise<readonly PickedFile.Hashed[]> =>
+const withIds = (
+  picks: readonly PickedFile.NamedBytes[]
+): Promise<readonly PickedFile.WithContentHash[]> =>
   Effect.runPromise(
     Effect.forEach(picks, (pick, index) =>
-      PickedFile.hashed({ ...pick, id: `${index}:${pick.fileName}` })
+      PickedFile.withContentHash({ ...pick, id: `${index}:${pick.fileName}` })
     )
   )
 

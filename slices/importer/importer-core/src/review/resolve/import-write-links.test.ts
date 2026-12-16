@@ -37,10 +37,10 @@ import { resolvePlan } from './resolve-plan.ts'
 /** A decode of the test format holding one file set per entry, each from its own picked file, hashed. */
 const decodedOf = async (
   fileSets: readonly (readonly [string, readonly (readonly [string, object])[]])[]
-): Promise<FormatDecode.Decoded<'har', PickedFile.Hashed>> => {
+): Promise<FormatDecode.Decoded<'har', PickedFile.WithContentHash>> => {
   const pickedFiles = await Effect.runPromise(
     Effect.forEach(fileSets, ([fileName], index) =>
-      PickedFile.hashed({
+      PickedFile.withContentHash({
         id: `${index}:${fileName}`,
         fileName,
         bytes: new TextEncoder().encode(fileName),
@@ -53,7 +53,7 @@ const decodedOf = async (
     fileSets: Arr.zipWith(
       pickedFiles,
       fileSets,
-      (pickedFile, [, records]): DecodedFileSet.Type<PickedFile.Hashed> => ({
+      (pickedFile, [, records]): DecodedFileSet.Type<PickedFile.WithContentHash> => ({
         pickedFiles: [DecodedFileSet.unidentified(pickedFile)],
         sectionedList: SectionedList.make([
           Section.make(
@@ -75,7 +75,7 @@ const decodedOf = async (
 
 /** One import: its plan against `stored`, the reviewer's `choose` over it, resolved, and what it writes. */
 const importOnto = async (
-  decoded: FormatDecode.Decoded<'har', PickedFile.Hashed>,
+  decoded: FormatDecode.Decoded<'har', PickedFile.WithContentHash>,
   stored: readonly FhirResourceWithId[],
   choose: (plan: ImportPlan.Type) => ImportPlan.Type = (plan) => plan
 ): Promise<{

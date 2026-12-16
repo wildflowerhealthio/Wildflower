@@ -150,7 +150,7 @@ const decodeAndImport =
     decode: DecodeFunction.Type<null, typeof testFormat>
   ): DecodeAndImport =>
   (files, settings) =>
-    Effect.forEach(files, PickedFile.hashed).pipe(
+    Effect.forEach(files, PickedFile.withContentHash).pipe(
       Effect.flatMap((hashedFiles) => decode(hashedFiles, settings)),
       Effect.flatMap((decoded) =>
         Effect.map(fileSetsOf(importer, settings, decoded), (fileSets) =>
@@ -403,7 +403,7 @@ describe("decode and import (across a format's files)", () => {
       oneFile('a.bin', new Uint8Array([1])),
       oneFile('b.bin', new Uint8Array([2])),
     ])
-    const hashedFiles = await Effect.runPromise(Effect.forEach(files, PickedFile.hashed))
+    const hashedFiles = await Effect.runPromise(Effect.forEach(files, PickedFile.withContentHash))
     const result = await Effect.runPromise(linking(files, null))
     const listed = sourceFileRecordsOf(result).map(sourceFileOf)
     // Sets are linked concurrently, so the hook sees them in no fixed order.
@@ -725,12 +725,14 @@ const sourceObservation: FhirResource = Schema.decodeUnknownSync(Observation.Sch
   subject: { reference: 'Patient/p1' },
 })
 
-const scan = await Effect.runPromise(PickedFile.hashed(oneFile('scan.bin', new Uint8Array([1]))))
+const scan = await Effect.runPromise(
+  PickedFile.withContentHash(oneFile('scan.bin', new Uint8Array([1])))
+)
 
 /** One file set of `scan`, holding `sections`, as a format's decode returns it. */
 const decodedOf = (
   sections: readonly Section.Type<DecodedRecord.Type>[]
-): FormatDecode.Decoded<typeof testFormat, PickedFile.Hashed> => ({
+): FormatDecode.Decoded<typeof testFormat, PickedFile.WithContentHash> => ({
   format: testFormat,
   files: [scan],
   fileSets: [
