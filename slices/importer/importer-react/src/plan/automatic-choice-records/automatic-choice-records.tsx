@@ -2,7 +2,7 @@ import type { RequestedSettings } from '@wildflowerhealthio/importer-core/domain
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { type JSX, type RefObject, useId } from 'react'
 
-import type * as RowsMemo from '../rows-memo.ts'
+import type * as PlanPageMemo from '../plan-page-memo.ts'
 import {
   DECIDED_AUTOMATICALLY_HEADING,
   DECIDED_AUTOMATICALLY_KICKER,
@@ -19,8 +19,8 @@ import styles from './automatic-choice-records.module.css'
 /** What {@link AutomaticChoiceRecords} shows and does. */
 interface AutomaticChoiceRecordsProps {
   readonly review: Review
-  /** What the page made of each record of the read (`useRowsMemo`). */
-  readonly rowsMemo: RowsMemo.Type
+  /** What the page made of each record of the read (`usePlanPageMemo`). */
+  readonly planPageMemo: PlanPageMemo.Type
   /** Every record of the review's resolution, titled once (`useReferencedRecords`). */
   readonly referencedRecords: ReferencedRecords
   /** Each file set's settings as the reviewer last set them. */
@@ -39,13 +39,17 @@ interface AutomaticChoiceRecordsProps {
  */
 const AutomaticChoiceRecords = ({
   review,
-  rowsMemo,
+  planPageMemo,
   referencedRecords,
   requestedSettings,
   headingRef,
 }: AutomaticChoiceRecordsProps): JSX.Element | null => {
   const writeInFlight = useWriteInFlight()
-  const { sections, recordCount } = useAutomaticChoiceRecords(rowsMemo, review, referencedRecords)
+  const { sections, recordCount } = useAutomaticChoiceRecords(
+    planPageMemo,
+    review,
+    referencedRecords
+  )
   const headingDomId = useId()
   if (AutomaticChoiceSections.isEmpty(sections)) return null
   return (

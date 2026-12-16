@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
+import * as PlanPageMemo from '../plan-page-memo.ts'
 import {
   countingMinter,
   exactMatches,
@@ -32,7 +33,6 @@ import {
   storedOf,
   tyraWire,
 } from '../plan.test-helpers.ts'
-import * as RowsMemo from '../rows-memo.ts'
 import { RecordSheet } from './record-sheet.tsx'
 
 /**
@@ -143,10 +143,10 @@ const renderSheet = (initial: Review, title: string, isReadingAgain = false): Re
         },
       })
     )
-    const rowsMemo = useMemo(() => RowsMemo.emptyWithReadAt(review.readAt), [review.readAt])
+    const planPageMemo = useMemo(() => PlanPageMemo.emptyWithReadAt(review.readAt), [review.readAt])
     const referencedRecords = useMemo(
-      () => RowsMemo.referencedRecordsOf(rowsMemo, review.resolution),
-      [rowsMemo, review.resolution]
+      () => PlanPageMemo.referencedRecordsOf(planPageMemo, review.resolution),
+      [planPageMemo, review.resolution]
     )
     return (
       <PlanContexts actions={actions}>

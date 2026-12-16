@@ -1,6 +1,8 @@
 /**
- * A rows memo: the rows of Decided automatically that the plan page has
- * already made for one batch. After a choice, the page asks it for every
+ * A plan page memo: what the plan page has already made of each record of
+ * one batch, kept across the reviewer's choices. It holds each record's
+ * referenced record, which the rows and the record sheet read, and each
+ * row of Decided automatically. After a choice, the page asks it for every
  * row again, and gets back the same row object for each record whose row
  * shows nothing new, so only the other rows render again.
  *
@@ -95,7 +97,7 @@ const canonicalPossibleMergeKeyOf = ({
 ]
 
 /**
- * The memo of one batch's rows, titled at `readAt`.
+ * The memo of what the plan page made of one batch, titled at `readAt`.
  *
  * - `rowsFound`: a record's row ({@link rowOf}), by its dependencies key
  *   ({@link RowDependenciesKey}).

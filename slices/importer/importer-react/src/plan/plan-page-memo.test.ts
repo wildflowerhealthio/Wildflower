@@ -15,7 +15,7 @@ import type { Row } from './automatic-choice-records/automatic-choice-record-row
 import * as AutomaticChoiceSections from './automatic-choice-records/automatic-choice-sections.ts'
 import * as ResourceTypeRows from './automatic-choice-records/resource-type-group/resource-type-rows.ts'
 import { generatedBatchOf } from './generated-batch.test-helpers.ts'
-import * as RowsMemo from './rows-memo.ts'
+import * as PlanPageMemo from './plan-page-memo.ts'
 
 /**
  * Covers that the page makes again, after a choice, only the rows of the
@@ -32,13 +32,13 @@ import * as RowsMemo from './rows-memo.ts'
 /** The review of the generated batch of six prescriptions, as read. */
 const reviewAsRead: Review = ReviewMachine.startReviewing(generatedBatchOf(6)).review
 
-/** Every row of `review`'s sections, made through `rowsMemo`, in the order the sections list them. */
-const rowsOf = (rowsMemo: RowsMemo.Type, review: Review): readonly Row[] =>
+/** Every row of `review`'s sections, made through `planPageMemo`, in the order the sections list them. */
+const rowsOf = (planPageMemo: PlanPageMemo.Type, review: Review): readonly Row[] =>
   AutomaticChoiceSections.rowsByResourceTypeOf(
     AutomaticChoiceSections.sectionsFromReview(
-      rowsMemo,
+      planPageMemo,
       review,
-      RowsMemo.referencedRecordsOf(rowsMemo, review.resolution)
+      PlanPageMemo.referencedRecordsOf(planPageMemo, review.resolution)
     )
   ).flatMap(ResourceTypeRows.everyRowOf)
 
@@ -62,11 +62,11 @@ const withDontAddFor = (review: Review, row: Row): Review =>
     })
   )
 
-describe('RowsMemo.rowOf', () => {
+describe('PlanPageMemo.rowOf', () => {
   it('gives back, after a choice, the row it held for every record whose resolved record and possible merges the choice left alone', () => {
     // Arrange — the rows as read, held by the memo
-    const rowsMemo = RowsMemo.emptyWithReadAt(reviewAsRead.readAt)
-    const rowsAsRead = rowsOf(rowsMemo, reviewAsRead)
+    const planPageMemo = PlanPageMemo.emptyWithReadAt(reviewAsRead.readAt)
+    const rowsAsRead = rowsOf(planPageMemo, reviewAsRead)
     const prescriptionRow = Option.getOrThrow(
       Arr.findFirst(
         rowsAsRead,
@@ -76,7 +76,7 @@ describe('RowsMemo.rowOf', () => {
     const reviewAfter = withDontAddFor(reviewAsRead, prescriptionRow)
 
     // Act
-    const rowsAfter = rowsOf(rowsMemo, reviewAfter)
+    const rowsAfter = rowsOf(planPageMemo, reviewAfter)
 
     // Assert
     const heldAsRead = new Set(rowsAsRead)
@@ -92,7 +92,7 @@ describe('RowsMemo.rowOf', () => {
           existingWithContributionsApplied !== appliedAsRead[index]
       )
     })
-    const rowsMadeAnew = rowsOf(RowsMemo.emptyWithReadAt(reviewAfter.readAt), reviewAfter)
+    const rowsMadeAnew = rowsOf(PlanPageMemo.emptyWithReadAt(reviewAfter.readAt), reviewAfter)
     expect({
       remade: new Set(rowsAfter.filter((row) => !heldAsRead.has(row)).map(RecordKeyed.keyOf)),
       equalToMadeAnew:
@@ -110,8 +110,8 @@ describe('RowsMemo.rowOf', () => {
 
   it('holds the rows that show a record’s title after a choice on the record that leaves its title and whether it is added as they were', () => {
     // Arrange — the rows as read, held by the memo; Tyra's merge, suggested taking her gender, takes no field
-    const rowsMemo = RowsMemo.emptyWithReadAt(reviewAsRead.readAt)
-    const rowsAsRead = rowsOf(rowsMemo, reviewAsRead)
+    const planPageMemo = PlanPageMemo.emptyWithReadAt(reviewAsRead.readAt)
+    const rowsAsRead = rowsOf(planPageMemo, reviewAsRead)
     const tyraRow = Option.getOrThrow(
       Arr.findFirst(rowsAsRead, (row) => IncomingResource.resourceTypeOf(row) === 'Patient')
     )
@@ -125,7 +125,7 @@ describe('RowsMemo.rowOf', () => {
     )
 
     // Act
-    const rowsAfter = rowsOf(rowsMemo, reviewAfter)
+    const rowsAfter = rowsOf(planPageMemo, reviewAfter)
 
     // Assert
     const heldAsRead = new Set(rowsAsRead)

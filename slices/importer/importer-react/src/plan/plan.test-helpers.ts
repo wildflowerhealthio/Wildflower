@@ -40,7 +40,7 @@ import { Array as Arr, DateTime, Effect, Option, Schema } from 'effect'
 import type * as AutomaticChoiceRecordRows from './automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
 import * as AutomaticChoiceSections from './automatic-choice-records/automatic-choice-sections.ts'
 import * as ResourceTypeRows from './automatic-choice-records/resource-type-group/resource-type-rows.ts'
-import * as RowsMemo from './rows-memo.ts'
+import * as PlanPageMemo from './plan-page-memo.ts'
 
 /**
  * The file-set records each record these builders made was made of, which a
@@ -260,15 +260,15 @@ const batchOf = (plan: ImportPlan.Type): Omit<BatchAsRead, 'readAt'> => ({
 const reviewedPlanOf = (plan: ImportPlan.Type): Review =>
   ReviewMachine.startReviewing({ ...batchOf(plan), readAt: READ_AT, plan }).review
 
-/** The sections of `review`'s automatic-choice records, made as the plan page makes them, through a new rows memo (`RowsMemo.emptyWithReadAt`). */
+/** The sections of `review`'s automatic-choice records, made as the plan page makes them, through a new plan page memo (`PlanPageMemo.emptyWithReadAt`). */
 const automaticChoiceSectionsOf = (
   review: AutomaticChoiceSections.ReviewedPlan
 ): AutomaticChoiceSections.Sections => {
-  const rowsMemo = RowsMemo.emptyWithReadAt(review.readAt)
+  const planPageMemo = PlanPageMemo.emptyWithReadAt(review.readAt)
   return AutomaticChoiceSections.sectionsFromReview(
-    rowsMemo,
+    planPageMemo,
     review,
-    RowsMemo.referencedRecordsOf(rowsMemo, review.resolution)
+    PlanPageMemo.referencedRecordsOf(planPageMemo, review.resolution)
   )
 }
 

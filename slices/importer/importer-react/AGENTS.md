@@ -259,7 +259,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   them). Logic or a component more than one folder reads sits in the nearest
   folder over them, so `merge-differences.ts`, `manual-inspection-record-card-ids.ts`,
   `file-set-lines.ts`, `file-set-title.ts`,
-  `rows-memo.ts`, `use-rows-memo.ts`, `use-referenced-records.ts`,
+  `plan-page-memo.ts`, `use-plan-page-memo.ts`, `use-referenced-records.ts`,
   `differences-tray.tsx`, `field-value.tsx`
   and `row-detail-text.tsx` sit in `plan/`. A big part splits into small
   components, each owning its piece, and a small component keeps its UI
@@ -268,8 +268,9 @@ The importer has no HTTP wire union to derive, so there is no separate
   only: no hook returns JSX. A model rule a part reads (grouping, ordering,
   paging) sits in a pure `.ts` module beside it, named for what it holds,
   exported for its test.
-  - `rows-memo.ts` — the `RowsMemo` namespace: the rows of Decided
-    automatically the page has already made for one batch, in kitchen-sink
+  - `plan-page-memo.ts` — the `PlanPageMemo` namespace: what the page has
+    already made of each record of one batch (each record's referenced
+    record, and each row of Decided automatically), in kitchen-sink
     `WeakTupleMap`s, so after a choice only the rows that show something new
     are made again. `emptyWithReadAt(readAt)` makes one, nothing held yet. `rowOf(memo, review,
     referencedRecords, decided)` is a decided record's row
@@ -295,13 +296,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     `readAt` are in no key: a choice changes none of them, and a read again
     resolves every record as a new object, so nothing held before it is
     given back.
-  - `use-rows-memo.ts` — `useRowsMemo`, the rows memo of the batch under
+  - `use-plan-page-memo.ts` — `usePlanPageMemo`, the plan page memo of the batch under
     review, made once per `readAt`, so a read again keeps it. The page holds
     it and hands it to `useReferencedRecords` and the automatic-choice
     records.
   - `use-referenced-records.ts` — `useReferencedRecords`, every record of
-    the review's resolution titled once, through the rows memo
-    (`RowsMemo.referencedRecordsOf`). The page works it out once per review and hands
+    the review's resolution titled once, through the plan page memo
+    (`PlanPageMemo.referencedRecordsOf`). The page works it out once per review and hands
     it, as a prop, to the automatic-choice records, whose rows read their titles
     and details off it, and to the record sheet, whose References and
     referrers do.
@@ -918,8 +919,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     part is (the entry and the differences the same objects, the text the
     same, the possible merges equal), so a choice that resolves a record
     again but changes nothing its row shows gives an equal row. The sections
-    are found again for each review, each row through the rows memo
-    (`RowsMemo.rowOf`), so a row is made again only when what it is made
+    are found again for each review, each row through the plan page memo
+    (`PlanPageMemo.rowOf`), so a row is made again only when what it is made
     from changed, and the rest is grouping, in time proportional to the plan.
     `resource-type-group/resource-type-rows.ts`, the `ResourceTypeRows`
     namespace, is one type's rows (`fromRows`): its `listed` rows run
@@ -1194,7 +1195,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`referenceDisplayOf`), so a reference to an identifier several
     records carry, which the plan names none of them by, still shows there.
     `referencedRecordOf` is a record as a reference names it: its key, its
-    type, its title and how the plan counts it; the rows memo holds every
+    type, its title and how the plan counts it; the plan page memo holds every
     record of the resolution so by its key (`ReferencedRecords`), which a
     record's sheet also reads.
   - `wording/describe-resource.ts` — a resource's one-line summary per type, read
