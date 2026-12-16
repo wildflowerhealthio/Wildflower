@@ -197,10 +197,16 @@ const resolvePlanThrough = (
   const decodedWrites = existingWritesOf(memoForPlan, decoded)
   const namedByDecodedWrites = literalReferencesWritten(decoded, decodedWrites)
 
-  const notLeftOut = landedRecords.filter((record) => !isLeftOut(namedByDecodedWrites, record))
+  const landedRecordsWithLeftOut = landedRecords.map((record) => ({
+    record,
+    leftOut: isLeftOut(namedByDecodedWrites, record),
+  }))
+  const notLeftOut = Arr.filterMap(landedRecordsWithLeftOut, ({ record, leftOut }) =>
+    leftOut ? Option.none() : Option.some(record)
+  )
   const existingWrites = existingWritesOf(memoForPlan, notLeftOut)
-  return landedRecords.map((record) =>
-    isLeftOut(namedByDecodedWrites, record)
+  return landedRecordsWithLeftOut.map(({ record, leftOut }) =>
+    leftOut
       ? leftOutRecordOf(memoForPlan, record)
       : ResolutionMemo.resolvedRecordOf(
           memoForPlan,
