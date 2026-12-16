@@ -112,23 +112,17 @@ const leftOutRecordOf = (
     : ResolutionMemo.resolvedRecordOf(memoForPlan, record, Option.none())
 
 /**
- * What is written for `record`, by what its choice makes of its resolved
- * resource (`PlanResolution.LandedChoice`): saved as new, that resource
- * under its id; merged into existing, what `existingWrites` holds for the
- * server record it merges into, the one write every record merging into it
- * shares; not added, nothing.
+ * What is written for the server record `record` merges into: what
+ * `existingWrites` holds for it, the one write every record merging into it
+ * shares. `None` when its choice is no merge, or nothing is written for
+ * that server record.
  */
-const writtenResourceOf = (
+const writtenForExistingOf = (
   existingWrites: ExistingWrites.Type,
   record: PlanResolution.LandedRecord
 ): Option.Option<FhirResourceWithId> =>
-  Match.value(record.landedChoice).pipe(
-    Match.tagsExhaustive({
-      SavedAsNew: ({ newRecord }) => Option.some(newRecord),
-      MergedIntoExisting: ({ contribution }) =>
-        ExistingWrites.writtenResourceFor(existingWrites, contribution.existing),
-      NotAdded: () => Option.none(),
-    })
+  Option.flatMap(PlanResolution.contributionIfMerged(record), ({ existing }) =>
+    ExistingWrites.writtenResourceFor(existingWrites, existing)
   )
 
 /**
@@ -161,7 +155,7 @@ const writtenResourceOf = (
  *    ({@link existingWritesOf}). The write of a server record no
  *    implied record among them merges into is the one step 3 made, read from
  *    the memo.
- * 5. Each record is resolved, in plan order ({@link writtenResourceOf},
+ * 5. Each record is resolved, in plan order ({@link writtenForExistingOf},
  *    {@link leftOutRecordOf}).
  *
  * What is written for a record:
@@ -211,7 +205,7 @@ const resolvePlanThrough = (
       : ResolutionMemo.resolvedRecordOf(
           memoForPlan,
           record,
-          writtenResourceOf(existingWrites, record)
+          writtenForExistingOf(existingWrites, record)
         )
   )
 }

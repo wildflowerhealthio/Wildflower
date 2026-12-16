@@ -42,7 +42,8 @@ import * as ReferenceTarget from './reference-target.ts'
  *   reach, what is written for it. A contribution is never a target, so
  *   where the one list ends and the other starts is never in doubt.
  * - `resolvedRecordsFound`: each record resolved, by its landed record and
- *   what is written for it, when something is.
+ *   what is written for the server record it merges into, when something
+ *   is.
  * - `unneededRecordsFound`: each record resolved as unneeded, by its landed
  *   record. It is a table of its own: a record left out as unneeded and one
  *   that links to its existing record with nothing written are both held
@@ -263,9 +264,10 @@ const writeOfMergeSequence = (
   )
 
 /**
- * The record of `landed` resolved, `written` written for it
- * (`PlanResolution.makeResolvedRecord`). It is the one the memo holds for
- * them (`resolvedRecordsFound`), the same object while neither changes.
+ * The record of `landed` resolved, `written` written for the server record
+ * it merges into (`PlanResolution.makeResolvedRecord`). It is the one the
+ * memo holds for them (`resolvedRecordsFound`), the same object while
+ * neither changes.
  *
  * @remarks
  * It reads the memo alone, and takes the memo for one plan as the other
