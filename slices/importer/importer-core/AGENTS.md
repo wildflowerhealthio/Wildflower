@@ -732,9 +732,10 @@ Resolve, keeping choices and the possible merges (`review/`) use it through
 its index, which exports `MergeSequencesByExistingRecord`,
 `decideEntriesInMergeOrder` and `accumulatedIntoExistingOfEach`. What one
 record contributes (`Contribution`) and the contributions to one existing
-record applied (`MergeSequence`) are in `domain/plan/`. `decideEntriesInMergeOrder` walks the plan for
-`suggestPlan` and `keepChoices`, and `accumulatedIntoExistingOfEach` for the
-plan's possible merges. It imports `domain/` alone.
+record applied (`MergeSequence`) are in `domain/plan/`.
+`decideEntriesInMergeOrder` walks the plan for `suggestPlan` and
+`keepChoices`, and `accumulatedIntoExistingOfEach` for the plan's possible
+merges. It imports `domain/` alone.
 
 Merge vocabulary:
 
