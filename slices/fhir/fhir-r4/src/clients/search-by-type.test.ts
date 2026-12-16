@@ -219,6 +219,7 @@ const EVERY_SEARCHABLE_TYPE = {
   Location: true,
   MedicationDispense: true,
   MedicationRequest: true,
+  MedicationStatement: true,
   Observation: true,
   Organization: true,
   Patient: true,

@@ -15,6 +15,7 @@ const SUBJECT_RESOURCE_TYPES = [
   'ImagingStudy',
   'MedicationDispense',
   'MedicationRequest',
+  'MedicationStatement',
   'Observation',
   'Procedure',
   'ServiceRequest',

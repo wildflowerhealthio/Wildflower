@@ -21,6 +21,7 @@ interface Shape {
 }
 
 namespace Shapes {
+  // oxlint-disable-next-line import/group-exports -- a fixture: typescript-items.ts must find an export inside a namespace
   export const square = (side: number): Shape => ({
     area: side * side,
   })
@@ -34,4 +35,5 @@ const Point = { x: 0, y: 0 }
 type Point = typeof Point
 
 export type { Shape }
+// oxlint-disable-next-line import/group-exports -- a fixture: typescript-items.ts must find a type export beside the value exports
 export { Counter, LIMIT, Point, Shapes, twice }
