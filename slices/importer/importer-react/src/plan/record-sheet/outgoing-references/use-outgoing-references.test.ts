@@ -9,6 +9,7 @@ import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as PlanPageMemo from '../../plan-page-memo.ts'
 import {
   countingMinter,
   incomingRecordOf,
@@ -17,7 +18,6 @@ import {
   reviewedPlanOf,
   tyraWire,
 } from '../../plan.test-helpers.ts'
-import { referencedRecordsOf } from '../../wording/row-text.ts'
 import {
   asRead,
   resolvedOf,
@@ -38,7 +38,7 @@ const referencesShownOf = (review: Review, title: string): readonly unknown[] | 
   Option.getOrNull(
     Option.map(
       outgoingReferencesOf(
-        referencedRecordsOf(READ_AT, review.resolution),
+        PlanPageMemo.referencedRecordsOf(PlanPageMemo.emptyWithReadAt(READ_AT), review.resolution),
         resolvedOf(review, title)
       ),
       (references) =>

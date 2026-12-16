@@ -12,7 +12,7 @@ interface PeopleSectionProps {
   /** Its rows by resource type, each shown as a group; empty when no Patient or Practitioner needs no decision. */
   readonly rowsByResourceType: readonly ResourceTypeRows.Type[]
   /** The instant a person's name in use is judged at. */
-  readonly now: DateTime.DateTime
+  readonly now: DateTime.Zoned
   /** The batch as read, whose file sets the existing-record picker names a record's file by. */
   readonly batch: Pick<BatchAsRead, 'fileSets'>
   /** The plan under review, which the existing-record picker shows a merge's differences in. */
