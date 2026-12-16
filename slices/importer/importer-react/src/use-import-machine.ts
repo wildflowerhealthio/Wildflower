@@ -32,7 +32,7 @@ import {
   useEffectAction,
   useSubscribable,
 } from '@wildflowerhealthio/react-kitchen-sink'
-import { Array as Arr, Cause, Context, type Data, Effect, Layer, Option } from 'effect'
+import { Array as Arr, Cause, Context, type Data, DateTime, Effect, Layer, Option } from 'effect'
 import { useMemo, useState } from 'react'
 
 import { SERVER_RESOURCES_QUERY_KEY, SOURCE_FILES_QUERY_KEY } from './queries/keys.ts'
@@ -158,7 +158,7 @@ const PLANNING_ENVIRONMENT: PlanningMachine.Environment<
 
 /**
  * The event that answers `sideEffect`, from `ImportMachine.handleSideEffect`
- * with the pdfjs text extractor, run through `runAuthed`. It fails with
+ * with the pdfjs text extractor, in the reader's own time zone, run through `runAuthed`. It fails with
  * the rejection itself when the runner's promise rejects. Interrupting it
  * aborts the run's signal, which interrupts the run.
  */
@@ -170,7 +170,8 @@ const runThroughAuthedRunner = (
     try: (signal) =>
       runAuthed(
         ImportMachine.handleSideEffect(PLANNING_ENVIRONMENT, sideEffect).pipe(
-          Effect.provide(positionedTextExtractorPdfjs)
+          Effect.provide(positionedTextExtractorPdfjs),
+          Effect.provide(DateTime.layerCurrentZoneLocal)
         ),
         { signal }
       ),

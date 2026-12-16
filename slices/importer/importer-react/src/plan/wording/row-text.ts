@@ -18,7 +18,7 @@ import {
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import { PlanResolution } from '@wildflowerhealthio/importer-core/review'
-import { Array as Arr, Data, DateTime, HashMap, Match, Option, pipe } from 'effect'
+import { Array as Arr, Data, type DateTime, HashMap, Match, Option, pipe } from 'effect'
 
 import { summaryIfDescribed } from './describe-resource.ts'
 import * as FieldValueText from './field-value-text.ts'
@@ -38,16 +38,15 @@ const RowDetail = Data.taggedEnum<RowDetail>()
 /**
  * The name `resource` goes by in a row: the name a Patient or Practitioner
  * goes by at `now`, else its one-line summary (`summaryIfDescribed`), dated
- * in the reader's own time zone, which is the zone a DICOM import reads its
- * files' dates in unless its settings say another; `None` when it has
- * neither.
+ * in `now`'s time zone, the reader's when `now` is a review's `readAt`;
+ * `None` when it has neither.
  */
-const nameIfAny = (now: DateTime.DateTime, resource: FhirResource): Option.Option<string> => {
+const nameIfAny = (now: DateTime.Zoned, resource: FhirResource): Option.Option<string> => {
   const personName =
     resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
       ? Option.fromNullable(HumanName.displayName(resource.name, now))
       : Option.none()
-  return Option.orElse(personName, () => summaryIfDescribed(DateTime.zoneMakeLocal(), resource))
+  return Option.orElse(personName, () => summaryIfDescribed(now.zone, resource))
 }
 
 /**
@@ -56,7 +55,7 @@ const nameIfAny = (now: DateTime.DateTime, resource: FhirResource): Option.Optio
  * (`RecordDesignation.designationOf`).
  */
 const rowTitleOf = (
-  now: DateTime.DateTime,
+  now: DateTime.Zoned,
   record: RecordReviewed.Type & RecordDesignation.Type
 ): string =>
   nameIfAny(now, RecordReviewed.reviewedResourceOf(record)).pipe(
@@ -67,7 +66,7 @@ const rowTitleOf = (
  * The name a row's option names an existing record by ({@link nameIfAny}),
  * else its literal reference, `<Type>/<id>`.
  */
-const existingRecordTitleOf = (now: DateTime.DateTime, existing: FhirResourceWithId): string =>
+const existingRecordTitleOf = (now: DateTime.Zoned, existing: FhirResourceWithId): string =>
   nameIfAny(now, existing).pipe(Option.getOrElse(() => literalReferenceOf(existing)))
 
 /** A record of the plan a reference can name: its key, its FHIR resource type, its row title, and how the plan counts it. */
@@ -83,7 +82,7 @@ type ReferencedRecords = HashMap.HashMap<RecordKey.Type, ReferencedRecord>
 
 /** The records of `resolution`, each titled once at `now` ({@link ReferencedRecords}). */
 const referencedRecordsOf = (
-  now: DateTime.DateTime,
+  now: DateTime.Zoned,
   resolution: PlanResolution.Type
 ): ReferencedRecords =>
   HashMap.fromIterable(

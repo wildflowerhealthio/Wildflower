@@ -672,7 +672,9 @@ the page.
   picks that are the same file as an earlier pick, none read, each a
   **`DuplicateFile`** naming the pick it is the same file as
   (`duplicateFiles`); and when it was first read
-  (`readAt`). The Planning machine's side effects take it and its reads
+  (`readAt`), in the reader's time zone then: the read takes it from
+  `DateTime.nowInCurrentZone`, so its side effects require
+  `DateTime.CurrentTimeZone`. The Planning machine's side effects take it and its reads
   answer with it. **`fileSetRecordsOf(batch)`** is every file-set record its file sets bring,
   file set by file set: the plan's order. **`notesOf(registry, batch,
   fileSet)`** is every note of a file set: those its decode left, then
@@ -692,7 +694,8 @@ the page.
   `BatchAsRead` and its plan. The Planning machine hands it on. Each
   choice of the reviewer gives a new one, under review as a `Review`
   (`review/`), which the import holds from Reviewing to Done. `readAt` is when the files were first read, so the page names a
-  person the same way after a read again.
+  person the same way after a read again and dates an instant in the
+  same zone.
 
 ### `src/merging/` — what a record contributes to an existing one
 

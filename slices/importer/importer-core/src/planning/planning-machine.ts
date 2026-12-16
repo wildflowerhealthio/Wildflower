@@ -221,7 +221,8 @@ const answeredOrLoggedAs =
 
 /**
  * The answer to `readFiles`: its picks read (`readPickedFiles`), as a
- * batch read at the clock's instant when the read starts.
+ * batch read at the clock's instant when the read starts, in the current
+ * time zone (`DateTime.nowInCurrentZone`).
  *
  * @remarks
  * It never fails. A failure, a defect or an interruption raised inside
@@ -233,9 +234,9 @@ const answeredOrLoggedAs =
 const handleReadFilesSideEffect = <R>(
   registry: ReadRegistry<R>,
   readFiles: ReadFiles
-): Effect.Effect<Event, never, R> => {
+): Effect.Effect<Event, never, R | DateTime.CurrentTimeZone> => {
   return Effect.all({
-    readAt: DateTime.now,
+    readAt: DateTime.nowInCurrentZone,
     read: readPickedFiles(registry, readFiles.picks),
   }).pipe(
     Effect.map(({ readAt, read }) =>
@@ -344,7 +345,7 @@ interface Environment<E, R> {
 const handleSideEffect = <E, R>(
   environment: Environment<E, R>,
   sideEffect: SideEffect
-): Effect.Effect<Event, never, R> =>
+): Effect.Effect<Event, never, R | DateTime.CurrentTimeZone> =>
   SideEffect.$match(sideEffect, {
     ReadFiles: (readFiles) => handleReadFilesSideEffect(environment.registry, readFiles),
     ReadFilesAgain: (readFilesAgain) =>

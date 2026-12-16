@@ -15,7 +15,7 @@ interface ResourceTypeGroupProps {
   /** What sets every record of the group at once, beside its heading: a file set's section gives one, the people's none. */
   readonly menu?: JSX.Element
   /** The instant a person's name in use is judged at. */
-  readonly now: DateTime.DateTime
+  readonly now: DateTime.Zoned
   /** The batch as read, whose file sets the existing-record picker names a record's file by. */
   readonly batch: Pick<BatchAsRead, 'fileSets'>
   /** The plan under review, which the existing-record picker shows a merge's differences in. */

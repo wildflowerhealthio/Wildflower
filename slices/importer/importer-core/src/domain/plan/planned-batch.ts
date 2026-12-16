@@ -42,11 +42,12 @@ interface BatchAsRead {
   /** The picks that are the same file as an earlier pick, in pick order: none was read. */
   readonly duplicateFiles: readonly DuplicateFile[]
   /**
-   * When the files were first read. A person's name in use is judged at
+   * When the files were first read, in the reader's time zone as it was
+   * then (`DateTime.CurrentTimeZone`). A person's name in use is judged at
    * this instant, so the page names a person the same way after a read
-   * again.
+   * again, and the page dates an instant by its day in this zone.
    */
-  readonly readAt: DateTime.Utc
+  readonly readAt: DateTime.Zoned
 }
 
 /**

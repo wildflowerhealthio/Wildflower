@@ -15,8 +15,11 @@ import { formatRegistry, type FormatSettings } from '../formats/registry.ts'
  * settings that differ from the default, and a server's outcome.
  */
 
-/** The instant the tests' files are read at. */
-const READ_AT = DateTime.unsafeMake('2026-11-28T12:00:00Z')
+/** The time zone the tests' reader is in. */
+const READER_TIME_ZONE = DateTime.zoneUnsafeMakeNamed('America/Toronto')
+
+/** The instant the tests' files are read at, in the reader's time zone. */
+const READ_AT = DateTime.unsafeMakeZoned('2026-11-28T12:00:00Z', { timeZone: READER_TIME_ZONE })
 
 /** The picked files of the tests' one file set: a LifeLabs report. */
 const REPORT_PICKED_FILES: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash> = [
@@ -107,6 +110,7 @@ export {
   outcomeOf,
   plannedBatchOf,
   READ_AT,
+  READER_TIME_ZONE,
   REPORT_ID,
   REPORT_PICKED_FILES,
   reportReadUnder,

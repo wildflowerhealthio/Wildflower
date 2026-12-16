@@ -192,8 +192,8 @@ const tyraWire = (fields: object = {}): object => ({
   ...fields,
 })
 
-/** When the tests' plans are read: the instant a person's name in use is judged at. */
-const READ_AT = DateTime.unsafeMake('2026-11-27T12:00:00Z')
+/** When the tests' plans are read: the instant a person's name in use is judged at, in the reader's time zone, which the page dates an instant in. */
+const READ_AT = DateTime.unsafeMakeZoned('2026-11-27T12:00:00Z', { timeZone: 'America/Toronto' })
 
 /** A minter that counts: `minted-1`, `minted-2`, …. */
 const countingMinter = (): (() => string) => {

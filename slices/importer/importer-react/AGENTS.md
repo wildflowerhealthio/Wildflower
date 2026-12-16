@@ -1176,7 +1176,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     description, then the day it started (`CT Chest · 2024-03-02`,
     `PT CT Whole body · 2024-03-02`): a date as written, an instant as the
     day it falls on in the reader's own time zone (`nameIfAny` reads
-    `DateTime.zoneMakeLocal()`), which is the zone a DICOM import reads its
+    the zone of the review's `readAt`, which `useImportMachine` reads in
+    `DateTime.layerCurrentZoneLocal`), which is the zone a DICOM import reads its
     files' dates in unless its settings say another, so the row and the
     study's name at Choose files say the same day. A
     ServiceRequest reads as its `code`, else as its first identifier typed
