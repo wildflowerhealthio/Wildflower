@@ -140,11 +140,11 @@ catalog:
   # (relay-core-js), and the structured-field codec it is built on, which
   # relay-core-js uses to serialize the signature input itself.
   http-message-signatures: ^1.1.2
-  jsdom: ^31.2.0
+  jsdom: ^31.3.0
   # `vp run lint:deps`: fails on an import its package's manifest doesn't
   # declare, which the package graph check (scripts/package-graph.ts) trusts.
   elkjs: 0.12.2
-  knip: ^6.55.0
+  knip: ^6.56.0
   # The book (apps/wildflower-site/book-web) renders its diagrams with mermaid,
   # vendored into the build so the pages load nothing from another origin.
   mermaid: 12.4.1
