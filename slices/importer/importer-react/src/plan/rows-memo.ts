@@ -26,24 +26,87 @@ import {
 } from './wording/row-text.ts'
 
 /**
+ * What a row is looked up by: everything the row shows that a choice can
+ * change, as a list of objects compared one by one by identity. A row is
+ * found by it and never made from it (`rowFromResolved` reads the review).
+ *
+ * - First, the record as resolved.
+ * - Then each of its possible merges, in order.
+ * - Then what the row shows of each record its references name, in the
+ *   order of the references.
+ *
+ * @remarks
+ * The two lists are not marked apart, and need not be: a possible merge is
+ * never a reference display, and the resolved record says how many
+ * references there are.
+ */
+type RowDependenciesKey = readonly [
+  AutomaticChoiceRecordRows.DecidedRecord,
+  ...(PossibleMerge | ReferenceDisplay)[],
+]
+
+/**
+ * The dependencies key of the row of `decided` ({@link RowDependenciesKey}).
+ *
+ * @param decided - The record as resolved
+ * @param canonicalPossibleMerges - Its possible merges, each the memo's
+ *   canonical one ({@link canonicalPossibleMergeOf})
+ * @param canonicalReferenceDisplays - What the row shows of each record its
+ *   references name, each the memo's canonical one
+ *   ({@link canonicalReferenceDisplayOf})
+ */
+const makeRowDependenciesKey = (
+  decided: AutomaticChoiceRecordRows.DecidedRecord,
+  canonicalPossibleMerges: readonly PossibleMerge[],
+  canonicalReferenceDisplays: readonly ReferenceDisplay[]
+): RowDependenciesKey => [decided, ...canonicalPossibleMerges, ...canonicalReferenceDisplays]
+
+/**
+ * What a canonical possible merge is looked up by: the objects a possible
+ * merge is made from, compared one by one by identity. They are its
+ * existing record, that record with what has accumulated into it applied,
+ * and its differences.
+ *
+ * @remarks
+ * How the plan knows of the existing record (`knownBy`) is no part of it:
+ * it is read off the record's entry, and the record as resolved, first in
+ * a row's dependencies key, holds that already.
+ */
+type PossibleMergeDependenciesKey = readonly [
+  PossibleMerge['existing'],
+  PossibleMerge['existingWithContributionsApplied'],
+  PossibleMerge['differences'],
+]
+
+/** The dependencies key of `possibleMerge` ({@link PossibleMergeDependenciesKey}). */
+const possibleMergeDependenciesKeyOf = ({
+  existing,
+  existingWithContributionsApplied,
+  differences,
+}: PossibleMerge): PossibleMergeDependenciesKey => [
+  existing,
+  existingWithContributionsApplied,
+  differences,
+]
+
+/**
  * The memo of one batch's rows, titled at `readAt`.
  *
- * - `rowsFound`: a record's row ({@link rowOf}), by what the row shows that
- *   a choice can change: the record as resolved, then its possible merges,
- *   then what it shows of each record its references name.
+ * - `rowsFound`: a record's row ({@link rowOf}), by its dependencies key
+ *   ({@link RowDependenciesKey}).
  * - `referencedRecordsFound`: by a resolved record, its referenced record
  *   ({@link referencedRecordsOf}).
  * - `canonicalReferenceDisplays`: the one object kept for every reference
  *   display that shows the same ({@link canonicalReferenceDisplayOf}).
  * - `canonicalPossibleMerges`: the one object kept for every possible merge
- *   made of the same parts ({@link canonicalPossibleMergeOf}).
+ *   with the same dependencies key ({@link PossibleMergeDependenciesKey}).
  *
  * @remarks
- * `rowsFound` compares the parts of its key by identity. A review makes a
+ * A row's dependencies key is compared part by part, by identity. A review makes a
  * new possible merge for every record on every choice, and a record
  * resolved again has a new referenced record. The two canonical tables
  * give each back as one object while it says the same thing, so a row's
- * key stays the same while what the row shows does.
+ * dependencies key stays the same while what the row shows does.
  *
  * A reference display is all of another record that a row reads: its
  * title, and whether it is not added. So an edit or a choice on a record
@@ -57,10 +120,7 @@ import {
  */
 interface Type {
   readonly readAt: DateTime.Zoned
-  readonly rowsFound: WeakTupleMap.Type<
-    readonly [AutomaticChoiceRecordRows.DecidedRecord, ...(PossibleMerge | ReferenceDisplay)[]],
-    AutomaticChoiceRecordRows.Row
-  >
+  readonly rowsFound: WeakTupleMap.Type<RowDependenciesKey, AutomaticChoiceRecordRows.Row>
   readonly referencedRecordsFound: WeakTupleMap.Type<
     readonly [PlanResolution.ResolvedRecord],
     ReferencedRecord
@@ -69,14 +129,7 @@ interface Type {
     ReferenceDisplay,
     ReferenceDisplay
   >
-  readonly canonicalPossibleMerges: WeakTupleMap.Type<
-    readonly [
-      PossibleMerge['existing'],
-      PossibleMerge['existingWithContributionsApplied'],
-      PossibleMerge['differences'],
-    ],
-    PossibleMerge
-  >
+  readonly canonicalPossibleMerges: WeakTupleMap.Type<PossibleMergeDependenciesKey, PossibleMerge>
 }
 
 /**
@@ -116,7 +169,7 @@ const referencedRecordsOf = (memo: Type, resolution: PlanResolution.Type): Refer
  *
  * @remarks
  * Two records with the same title, both added or both not, share one: a
- * row's key says what the row shows, and its resolved record already says
+ * row's dependencies key says what the row shows, and its resolved record already says
  * which records it names.
  */
 const canonicalReferenceDisplayOf = (
@@ -136,30 +189,21 @@ const canonicalReferenceDisplayOf = (
 
 /**
  * The canonical possible merge of `possibleMerge`: the first possible merge
- * the memo was asked about that is made of the same existing record, the
- * same record with what has accumulated into it applied, and the same
- * differences, each the same object. `possibleMerge` itself when it is the
- * first.
- *
- * @remarks
- * How the plan knows of the existing record (`knownBy`) is no part of it:
- * it is read off the record's entry, which a row's key holds already.
+ * the memo was asked about with the same dependencies key
+ * ({@link possibleMergeDependenciesKeyOf}). `possibleMerge` itself when it
+ * is the first.
  */
 const canonicalPossibleMergeOf = (memo: Type, possibleMerge: PossibleMerge): PossibleMerge =>
   WeakTupleMap.getOrInsertComputed(
     memo.canonicalPossibleMerges,
-    [
-      possibleMerge.existing,
-      possibleMerge.existingWithContributionsApplied,
-      possibleMerge.differences,
-    ],
+    possibleMergeDependenciesKeyOf(possibleMerge),
     () => possibleMerge
   )
 
 /**
  * The row of `decided`, a record of `review` decided automatically
  * (`AutomaticChoiceRecordRows.rowFromResolved`): the one the memo holds for
- * what the row shows, made and held there when it holds none.
+ * its dependencies key ({@link makeRowDependenciesKey}), made and held there when it holds none.
  *
  * @param referencedRecords - Every record of `review`'s resolution as
  *   `memo` gives it ({@link referencedRecordsOf})
@@ -184,7 +228,7 @@ const rowOf = (
   )
   return WeakTupleMap.getOrInsertComputed(
     memo.rowsFound,
-    [decided, ...canonicalPossibleMerges, ...canonicalReferenceDisplays],
+    makeRowDependenciesKey(decided, canonicalPossibleMerges, canonicalReferenceDisplays),
     () => AutomaticChoiceRecordRows.rowFromResolved(review, referencedRecords, decided)
   )
 }

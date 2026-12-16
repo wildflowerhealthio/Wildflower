@@ -273,8 +273,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     `WeakTupleMap`s, so after a choice only the rows that show something new
     are made again. `of(readAt)` makes one. `rowOf(memo, review,
     referencedRecords, decided)` is a decided record's row
-    (`rowFromResolved`), held by what the row shows that a choice can
-    change: its `ResolvedRecord`, then its possible merges, then what it
+    (`rowFromResolved`), looked up by its dependencies key
+    (`RowDependenciesKey`, made by `makeRowDependenciesKey`), what the row
+    shows that a choice can change: its `ResolvedRecord`, then its possible merges, then what it
     shows of each record its references name (its reference display: the
     title, and whether the record is not added). The key compares by
     identity, and a review makes a new possible merge for every record on
@@ -282,9 +283,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     again, so the memo gives each back as one canonical object while it
     says the same thing: a reference display is the one kept for every
     display that shows the same (`wording/row-text.ts`' `displayOfRecord`,
-    a `Data` value); a possible merge is the one kept for its existing
-    record, that record with what has accumulated into it applied, and its
-    differences. So an edit or a choice on a record that leaves its title
+    a `Data` value); a possible merge is the one kept for its dependencies
+    key (`PossibleMergeDependenciesKey`: its existing record, that record
+    with what has accumulated into it applied, and its differences). So an edit or a choice on a record that leaves its title
     and whether it is added as they were, a merge taking other fields or
     none, makes again its own row and no row that references it.
     `referencedRecordsOf(memo, resolution)` is every record of the
