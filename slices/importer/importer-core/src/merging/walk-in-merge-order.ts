@@ -15,8 +15,8 @@ import {
   IncomingRecord,
   type PlanEntry,
   RecordReviewed,
+  Contribution,
 } from '../domain/index.ts'
-import * as Contribution from './contribution.ts'
 import * as MergeSequencesByExistingRecord from './merge-sequences-by-existing-record.ts'
 
 /** An entry of a plan beside what has accumulated into existing when its record's turn comes. */

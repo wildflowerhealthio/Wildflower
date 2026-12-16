@@ -2,8 +2,6 @@ import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as Contribution from '../../merging/contribution.ts'
-import * as MergeSequence from '../../merging/merge-sequence.ts'
 import * as RecordsWithCandidates from '../../planning/plan-batch/find-on-server/records-with-candidates.ts'
 import { groupFileSetRecords } from '../../planning/plan-batch/group-file-set-records.ts'
 import {
@@ -19,6 +17,8 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
+import * as Contribution from '../plan/contribution.ts'
+import * as MergeSequence from '../plan/merge-sequence.ts'
 import * as Difference from './difference.ts'
 import { differencesOf, fieldsRemovedBy } from './differences-of.ts'
 import * as EquivalentLiteralReferences from './equivalent-literal-references.ts'
