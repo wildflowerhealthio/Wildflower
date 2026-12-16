@@ -54,8 +54,11 @@ type PossibleMergeParts = readonly [
  * A possible merge is held by its parts, not itself: a choice gives every
  * record a new list of possible merges, equal to the one before when the
  * choice left them alone (`Equal.equals`), so a row held from an earlier
- * review holds possible merges equal to this review's. What a row reads
- * besides them is the batch's: its file sets and who references each record,
+ * review holds possible merges equal to this review's. A row is held by
+ * the records its references name too: its detail shows each one's title,
+ * and an edit that renames a record leaves where a reference to it lands,
+ * so a record that references it resolves as the object it was. What a row
+ * reads besides them is the batch's: its file sets and who references each record,
  * which a read again may change, and when it was first read, which a read
  * again keeps. A read again resolves every record through a new resolution
  * memo, so as new objects, and nothing held before it is given back. So
