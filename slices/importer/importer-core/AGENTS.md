@@ -372,9 +372,8 @@ the page.
   order is explained: everything else that says merge order means it.
   It orders any member of file sets (`FileSetMember.Type`), so a value
   that holds a record sorts as its record does.
-  **`inMergeOrder(values)`** puts such values in that order in one pass,
-  each record asked once whether it is implied, each group keeping the
-  order the values came in, so plan order within it. It is how
+  **`inMergeOrder(values)`** puts such values in that order, each group
+  keeping the order the values came in, so plan order within it. It is how
   the walk in merge order (`merging/walk-in-merge-order.ts`) and Resolve's
   `existingWritesOf` put records in merge order. **`provisionalLiteralOf`** is `<Type>/<id>` under the record's
   own provisional id; **`literalReferenceIfDerived`** is that literal when
