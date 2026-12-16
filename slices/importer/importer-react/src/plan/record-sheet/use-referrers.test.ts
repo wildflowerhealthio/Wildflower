@@ -12,6 +12,7 @@ import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as PlanPageMemo from '../plan-page-memo.ts'
 import {
   countingMinter,
   incomingRecordOf,
@@ -19,7 +20,6 @@ import {
   READ_AT,
   reviewedPlanOf,
 } from '../plan.test-helpers.ts'
-import { referencedRecordsOf } from '../wording/row-text.ts'
 import {
   asRead,
   keyOf,
@@ -162,7 +162,10 @@ describe('referrersOf', () => {
 describe('useReferrers', () => {
   it('gives the referrers referrersOf reads, and the same list again while nothing it reads changes', () => {
     const review = asRead()
-    const referencedRecords = referencedRecordsOf(READ_AT, review.resolution)
+    const referencedRecords = PlanPageMemo.referencedRecordsOf(
+      PlanPageMemo.emptyWithReadAt(READ_AT),
+      review.resolution
+    )
     const resolved = resolvedOf(review, 'U0')
     const { result, rerender } = renderHook(() => useReferrers(review, referencedRecords, resolved))
     const first = result.current

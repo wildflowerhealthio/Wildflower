@@ -40,7 +40,7 @@ interface ManualInspectionRecordCardProps {
   /** What the review says of the record that needs a decision (`recordReviewOf`). */
   readonly recordReview: RecordReview
   /** The instant a person's name in use is judged at. */
-  readonly now: DateTime.DateTime
+  readonly now: DateTime.Zoned
   /** The title of the file the record is listed under (`RecordText.fileTitleOf`). */
   readonly fileTitle: string
   /** The card's DOM id, which the write bar scrolls to. */

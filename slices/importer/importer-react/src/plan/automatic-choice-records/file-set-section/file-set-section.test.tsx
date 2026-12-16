@@ -2,13 +2,13 @@ import { cleanup, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
-import { DateTime } from 'effect'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import {
   emptyPickedFile,
   planOfEntries,
+  READ_AT,
   readUnderDefaultSettings,
 } from '../../plan.test-helpers.ts'
 import { routineNotesLine } from '../../wording/plan-text.ts'
@@ -38,7 +38,7 @@ describe('FileSetSection', () => {
       <FileSetSection
         fileSet={NOTED_CAPTURE}
         requestedSettings={RequestedSettings.empty}
-        now={DateTime.unsafeMake('2026-12-09T12:00:00Z')}
+        now={READ_AT}
         batch={{ fileSets: [NOTED_CAPTURE.placed] }}
         plan={planOfEntries([])}
       />

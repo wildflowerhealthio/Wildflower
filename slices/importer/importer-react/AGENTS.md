@@ -208,7 +208,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     it. The handler runs each side effect with
     `ImportMachine.handleSideEffect` over this package's `formatRegistry`
     and `FindCandidates.findCandidatesOnServer` (`PLANNING_ENVIRONMENT`), under the pdfjs
-    layer, through `runAuthed`. The machine gives each side effect once,
+    layer and the reader's own time zone (`DateTime.layerCurrentZoneLocal`),
+    through `runAuthed`. The machine gives each side effect once,
     so each is run once. When the runner's promise rejects, the rejection
     is logged as the cause (`Effect.logError`) and the side effect is
     answered with `ImportMachine.failedAnswerTo`: a read ends at Failed, a
@@ -258,7 +259,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   them). Logic or a component more than one folder reads sits in the nearest
   folder over them, so `merge-differences.ts`, `manual-inspection-record-card-ids.ts`,
   `file-set-lines.ts`, `file-set-title.ts`,
-  `use-referenced-records.ts`, `differences-tray.tsx`, `field-value.tsx`
+  `plan-page-memo.ts`, `use-plan-page-memo.ts`, `use-referenced-records.ts`,
+  `differences-tray.tsx`, `field-value.tsx`
   and `row-detail-text.tsx` sit in `plan/`. A big part splits into small
   components, each owning its piece, and a small component keeps its UI
   logic (its state, handlers and labels) inline. A hook sits beside a
@@ -266,9 +268,41 @@ The importer has no HTTP wire union to derive, so there is no separate
   only: no hook returns JSX. A model rule a part reads (grouping, ordering,
   paging) sits in a pure `.ts` module beside it, named for what it holds,
   exported for its test.
+  - `plan-page-memo.ts` — the `PlanPageMemo` namespace: what the page has
+    already made of each record of one batch (each record's referenced
+    record, and each row of Decided automatically), in kitchen-sink
+    `WeakTupleMap`s, so after a choice only the rows that show something new
+    are made again. `emptyWithReadAt(readAt)` makes one, nothing held yet. `rowOf(memo, review,
+    referencedRecords, decided)` is a decided record's row
+    (`rowFromResolved`), looked up by its dependencies key
+    (`RowDependenciesKey`, made by `makeRowDependenciesKey`), what the row
+    shows that a choice can change: its `ResolvedRecord`, then its possible merges, then what it
+    shows of each record its references name (its reference display: the
+    title, and whether the record is not added). The key compares by
+    identity, and a review makes a new possible merge for every record on
+    every choice and a new referenced record for every record resolved
+    again, so the memo gives each back as one canonical object while it
+    says the same thing: a reference display is the one kept for every
+    display that shows the same (`wording/row-text.ts`' `displayOfRecord`,
+    a `Data` value); a possible merge is the one kept for its own content
+    (`CanonicalPossibleMergeKey`: its existing record, that record
+    with what has accumulated into it applied, and its differences). So an edit or a choice on a record that leaves its title
+    and whether it is added as they were, a merge taking other fields or
+    none, makes again its own row and no row that references it.
+    `referencedRecordsOf(memo, resolution)` is every record of the
+    resolution by its key, each held by its `ResolvedRecord`
+    (`referencedRecordOf`, titled at the memo's `readAt`), which the sheet
+    reads too. A row's file sets, how many records reference it and
+    `readAt` are in no key: a choice changes none of them, and a read again
+    resolves every record as a new object, so nothing held before it is
+    given back.
+  - `use-plan-page-memo.ts` — `usePlanPageMemo`, the plan page memo of the batch under
+    review, made once per `readAt`, so a read again keeps it. The page holds
+    it and hands it to `useReferencedRecords` and the automatic-choice
+    records.
   - `use-referenced-records.ts` — `useReferencedRecords`, every record of
-    the review's resolution titled once (`wording/row-text.ts`'
-    `referencedRecordsOf`). The page works it out once per review and hands
+    the review's resolution titled once, through the plan page memo
+    (`PlanPageMemo.referencedRecordsOf`). The page works it out once per review and hands
     it, as a prop, to the automatic-choice records, whose rows read their titles
     and details off it, and to the record sheet, whose References and
     referrers do.
@@ -885,7 +919,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     part is (the entry and the differences the same objects, the text the
     same, the possible merges equal), so a choice that resolves a record
     again but changes nothing its row shows gives an equal row. The sections
-    are found again for each review, in time proportional to the plan.
+    are found again for each review, each row through the plan page memo
+    (`PlanPageMemo.rowOf`), so a row is made again only when what it is made
+    from changed, and the rest is grouping, in time proportional to the plan.
     `resource-type-group/resource-type-rows.ts`, the `ResourceTypeRows`
     namespace, is one type's rows (`fromRows`): its `listed` rows run
     changed or edited first, then by label (Update, Create, Don't add and
@@ -1158,9 +1194,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     reference by its literal, else its identifier's value
     (`referenceDisplayOf`), so a reference to an identifier several
     records carry, which the plan names none of them by, still shows there.
-    `referencedRecordsOf` holds
-    every record of the resolution by its key, each with its type, its
-    title and how the plan counts it, which a record's sheet also reads.
+    `referencedRecordOf` is a record as a reference names it: its key, its
+    type, its title and how the plan counts it; the plan page memo holds every
+    record of the resolution so by its key (`ReferencedRecords`), which a
+    record's sheet also reads.
   - `wording/describe-resource.ts` — a resource's one-line summary per type, read
     off the decoded resource's summary fields (`summaryIfDescribed`, `None`
     for a type with no summary or one whose summary fields say nothing).
@@ -1176,7 +1213,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     description, then the day it started (`CT Chest · 2024-03-02`,
     `PT CT Whole body · 2024-03-02`): a date as written, an instant as the
     day it falls on in the reader's own time zone (`nameIfAny` reads
-    `DateTime.zoneMakeLocal()`), which is the zone a DICOM import reads its
+    the zone of the review's `readAt`, which `useImportMachine` reads in
+    `DateTime.layerCurrentZoneLocal`), which is the zone a DICOM import reads its
     files' dates in unless its settings say another, so the row and the
     study's name at Choose files say the same day. A
     ServiceRequest reads as its `code`, else as its first identifier typed
