@@ -12,6 +12,7 @@ import * as Endpoint from './endpoint.ts'
 import * as Goal from './goal.ts'
 import * as ImagingStudy from './imaging-study.ts'
 import * as Immunization from './immunization.ts'
+import * as List from './list.ts'
 import * as Location from './location.ts'
 import * as MedicationAdministration from './medication-administration.ts'
 import * as MedicationDispense from './medication-dispense.ts'
@@ -40,6 +41,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   | typeof Goal.httpApiGroup
   | typeof ImagingStudy.httpApiGroup
   | typeof Immunization.httpApiGroup
+  | typeof List.httpApiGroup
   | typeof Location.httpApiGroup
   | typeof MedicationAdministration.httpApiGroup
   | typeof MedicationDispense.httpApiGroup
@@ -67,6 +69,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   .add(Goal.httpApiGroup)
   .add(ImagingStudy.httpApiGroup)
   .add(Immunization.httpApiGroup)
+  .add(List.httpApiGroup)
   .add(Location.httpApiGroup)
   .add(MedicationAdministration.httpApiGroup)
   .add(MedicationDispense.httpApiGroup)
@@ -95,6 +98,7 @@ export {
   Goal,
   ImagingStudy,
   Immunization,
+  List,
   Location,
   MedicationAdministration,
   MedicationDispense,

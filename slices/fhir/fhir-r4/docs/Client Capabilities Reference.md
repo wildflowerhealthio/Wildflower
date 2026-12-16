@@ -592,6 +592,22 @@ Required `status` (the `consent-state-codes` value set) and `scope` (CodeableCon
 
 The extensible bindings (`scope`, `category`, `policyRule`, `provision.actor.role`, `provision.securityLabel`, `provision.purpose`, `provision.class`) are not checked; any code decodes. None of the R4 invariants is enforced: `ppc-1` (a `policy` or a `policyRule`), and `ppc-2` to `ppc-5` (a `patient` when the scope is privacy, research, advanced care directive or treatment). A consent breaking them decodes. (R4's own FHIRPath for `ppc-2` to `ppc-5` names the scope system as `'something'`, so even a validator running them as written never fires.)
 
+## List search parameters (subset declared)
+
+Per FHIR R4 § List.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `status`, `code`, `subject`, `patient`, `item`, `source`, `title`, `date`, `empty-reason`, `encounter`, `notes`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `code`, `subject`, `patient`, `item`, `title`, `date`.
+
+`status` is narrowed to the `List.status` value set (`current | retired | entered-in-error`). `date` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above), matched by the server against `List.date`. `identifier`, `code`, `subject`, `patient`, `item` (the lists with an entry referencing the given resource) and `title` are plain strings passed through as written, so a comma-joined value reaches the server as several values, any of which matches; a literal value goes through `TokenSearchParam.escape` or `StringSearchParam.escape` first.
+
+Notably absent: `source`, `encounter`, `empty-reason`, `notes`.
+
+## List choice / required / backbone modeling
+
+`List` has no choice elements. Required `status` (the `list-status` value set) and `mode` (the `list-mode` value set: `working | snapshot | changes`) are modeled as plain required fields; every other element is optional, `subject` included, so a list about no one decodes. `date` is decoded to a `DateTime.Utc` (see the [Consumer Gotchas Reference](./Consumer%20Gotchas%20Reference.md)). `title` is a plain string; `code`, `orderedBy` and `emptyReason` are CodeableConcepts with their bindings (example, preferred, preferred) not checked; `note` is typed as `Annotation[]`.
+
+`List.entry` is a backbone element (`list-entry.ts`) with required `item` (a Reference to a resource of any type) and optional `flag` (CodeableConcept), `deleted` (boolean) and `date` (decoded to a `DateTime.Utc`). Entries keep the order they were written in through decode and encode.
+
+The spec's invariants are not enforced, so a list violating any of them decodes: `lst-1` ("A list can only have an emptyReason if it is empty"), `lst-2` ("The deleted flag can only be used if the mode of the list is "changes"") and `lst-3` ("An entry date can only be used if the mode of the list is "working"").
+
 ## Post-merge audit (TODO)
 
 A handful of finer-grained spec audits — the `topLevel: true` collision on domain-resource groups, Reference target-type enforcement, etc. — are tracked under the **Post Merge Audit** epic on GitHub.
