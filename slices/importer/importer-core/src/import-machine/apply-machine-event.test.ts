@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vite-plus/test'
 import { ImportPlan, RecordChoice } from '../domain/index.ts'
 import { PlanningMachine } from '../planning/index.ts'
 import { chooseExisting } from '../review/choose-existing.ts'
-import { ReviewMachine, reviewOf } from '../review/index.ts'
+import { ReviewMachine } from '../review/index.ts'
+import { reviewOf } from '../review/review.ts'
 import {
   exactMatches,
   prescription,

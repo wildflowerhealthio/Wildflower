@@ -172,7 +172,8 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   more machines know, `src/formats/` the registry, `src/import-machine/`
   the import, and `src/import-with-suggestions/` the import with no
   reviewer. The package has no root entry: each of those seven folders is a
-  sub-path (`importer-core/domain` and so on). An import moves through
+  sub-path (`importer-core/domain` and so on), and `src/testing/`, the
+  builders other packages' tests share, is an eighth (`importer-core/testing`). An import moves through
   **phases**, where it is, and runs **machines**, each waiting on something
   outside the import: the Planning machine on the files and the server's searches,
   the Review machine on a person, the Writing machine on the server's

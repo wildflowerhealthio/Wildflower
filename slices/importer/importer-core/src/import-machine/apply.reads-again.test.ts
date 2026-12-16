@@ -12,8 +12,9 @@ import {
   RecordKeyed,
 } from '../domain/index.ts'
 import type { PlanningMachine } from '../planning/index.ts'
-import { possibleMergeIntoPicked, ReviewMachine, type Review, reviewOf } from '../review/index.ts'
+import { possibleMergeIntoPicked, ReviewMachine, type Review } from '../review/index.ts'
 import { keepChoices } from '../review/keep-choices.ts'
+import { reviewOf } from '../review/review.ts'
 import {
   fileSetRecordOf,
   detached,

@@ -8,7 +8,6 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
-  possibleMergesOf,
   type PossibleMerge,
   possibleMergesOfRecord,
 } from '@wildflowerhealthio/importer-core/review'
@@ -73,7 +72,7 @@ const rowOf = (entry: PlanEntry.Type): AutomaticChoiceRecordRows.Row =>
 
 /** The possible merges of `entry`, alone in its plan. */
 const possibleMergesAloneInPlan = (entry: PlanEntry.Type): readonly PossibleMerge[] =>
-  possibleMergesOfRecord(possibleMergesOf(planOfEntries([entry])), tyra.key)
+  possibleMergesOfRecord(reviewedPlanOf(planOfEntries([entry])).possibleMerges, tyra.key)
 
 describe('RowChoices.selectedIndexOf', () => {
   it('finds the choice of every effective choice, and none for a merge into no possible merge', () => {
