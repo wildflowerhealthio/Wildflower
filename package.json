@@ -19,6 +19,8 @@
   "devDependencies": {
     "@effect/language-service": "catalog:",
     "@sentry/cli": "catalog:",
+    "@tanstack/router-generator": "catalog:",
+    "@tanstack/router-plugin": "catalog:",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "ajv": "catalog:",
     "effect": "catalog:",
