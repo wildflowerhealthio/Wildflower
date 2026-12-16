@@ -6,8 +6,6 @@
  * `dev-app-ports.json`.
  */
 
-import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { defineConfig } from 'vite-plus'
@@ -101,29 +99,17 @@ const devAppServer = (id: DevAppId): DevAppServerOptions => ({
   host: DEV_APP_HOST,
 })
 
-/** The `getExePath` module `typescript@7` ships beside its `tsc` launcher. */
-interface TypeScript7GetExePath {
-  /** Absolute path of the native `tsc` binary for this platform. */
-  readonly default: () => string
-}
-
 /**
- * Absolute path of TypeScript 7's native compiler, from the catalog's
- * `typescript-7` alias.
+ * `file://` URL of TypeScript 7, from the catalog's `typescript-7` alias.
  *
  * @remarks
- * The package's export map hides `lib/getExePath.js`, so it is loaded by path.
- * Bare `typescript` stays on 5.x for the tools that need its JS API, so the
- * `.d.ts` generator's own lookup (bare `typescript` if it is 7.0, else
- * `@typescript/native-preview`) would not find this copy.
+ * The `.d.ts` generator loads TypeScript 7's declaration-emit API
+ * (`typescript/async`) from this package, and that API finds the package's
+ * native compiler itself. Bare `typescript` stays on 5.x for the tools that
+ * need its JS API, so the generator's own default (bare `typescript`) would
+ * find the wrong copy.
  */
-const typescript7Exe = (): string => {
-  const require = createRequire(import.meta.url)
-  const packageDir = dirname(require.resolve('typescript-7/package.json'))
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- typed by the package's lib/getExePath.d.ts
-  const getExePath = require(join(packageDir, 'lib', 'getExePath.js')) as TypeScript7GetExePath
-  return getExePath.default()
-}
+const typescript7ModuleUrl = import.meta.resolve('typescript-7')
 
 /**
  * The `pack.dts` block every package uses: `.d.ts` emit through TypeScript 7's
@@ -134,7 +120,7 @@ const typescript7Exe = (): string => {
  * export default defineConfig({ ...base, pack: { dts: tsgoDts, entry: 'src/index.ts' } })
  * ```
  */
-const tsgoDts = { generator: 'tsgo', tsgo: { path: typescript7Exe() } } as const
+const tsgoDts = { generator: 'tsgo', tsgo: { moduleUrl: typescript7ModuleUrl } } as const
 
 /**
  * The `test` settings for a package whose tests are CPU-bound — property
