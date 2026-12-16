@@ -22,6 +22,7 @@ import {
 import { Array as Arr, Option } from 'effect'
 
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
+import * as PlanPageMemo from '../plan-page-memo.ts'
 import {
   countingMinter,
   incomingRecordOf,
@@ -29,7 +30,6 @@ import {
   READ_AT,
   reviewedPlanOf,
 } from '../plan.test-helpers.ts'
-import { referencedRecordsOf } from '../wording/row-text.ts'
 import { type Referrer, referrersOf } from './use-referrers.ts'
 
 /** The identifier system the test records are keyed by. */
@@ -50,7 +50,11 @@ const keyOf = (review: Review, title: string): RecordKey.Type =>
 
 /** The referrers of `review`'s record titled `title`, as its sheet reads them (`referrersOf`). */
 const referrersIn = (review: Review, title: string): readonly Referrer[] =>
-  referrersOf(review, referencedRecordsOf(READ_AT, review.resolution), keyOf(review, title))
+  referrersOf(
+    review,
+    PlanPageMemo.referencedRecordsOf(PlanPageMemo.emptyWithReadAt(READ_AT), review.resolution),
+    keyOf(review, title)
+  )
 
 /** The record of `review` titled `titled` as a referrer, referencing in `fields`, each reference keeping no display. */
 const referrerOf = (

@@ -22,7 +22,7 @@ interface FileSetSectionProps {
   /** Each file set's settings as the reviewer last set them. */
   readonly requestedSettings: RequestedSettings.Type
   /** The instant a person's name in use is judged at. */
-  readonly now: DateTime.DateTime
+  readonly now: DateTime.Zoned
   /** The batch as read: the existing-record picker names a record's file by its file sets, and its Settings can set them, read or not, to its own. */
   readonly batch: Pick<BatchAsRead, 'fileSets'>
   /** The plan under review, which the existing-record picker shows a merge's differences in. */

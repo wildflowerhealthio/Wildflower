@@ -10,7 +10,7 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
 import { recordReviewWithReferrers } from '@wildflowerhealthio/importer-core/testing'
-import { Array as Arr, DateTime, Option } from 'effect'
+import { Array as Arr, Option } from 'effect'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -25,6 +25,7 @@ import {
   reviewedPlanOf,
   tyraWire,
   probableMatch,
+  READ_AT,
   storedOf,
 } from '../../plan.test-helpers.ts'
 import { rendersOf } from '../../render-counts.test-helpers.ts'
@@ -38,8 +39,6 @@ vi.mock('react', async (importOriginal) => {
   const { withCountedMemo } = await import('../../render-counts.test-helpers.ts')
   return withCountedMemo(await importOriginal<typeof React>())
 })
-
-const NOW = DateTime.unsafeMake('2026-11-27T12:00:00Z')
 
 /** Tyra's Patient as `a.har` brings it, giving her a gender and a phone number. */
 const tyra = incomingRecordOf(
@@ -99,7 +98,7 @@ const renderEntry = (
       recordReviewOf(review, Option.getOrThrow(Arr.head(review.resolution))),
       referrers
     ),
-    now: NOW,
+    now: READ_AT,
     fileTitle: RecordText.fileTitleOf(batchOf(plan), entry),
     domId: 'import-plan-record-0',
     openExistingRecordPicker: vi.fn(),

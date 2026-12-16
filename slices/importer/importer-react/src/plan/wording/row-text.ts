@@ -18,7 +18,7 @@ import {
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import { PlanResolution } from '@wildflowerhealthio/importer-core/review'
-import { Array as Arr, Data, DateTime, HashMap, Match, Option, pipe } from 'effect'
+import { Array as Arr, Data, type DateTime, HashMap, Match, Option, pipe } from 'effect'
 
 import { summaryIfDescribed } from './describe-resource.ts'
 import * as FieldValueText from './field-value-text.ts'
@@ -38,16 +38,15 @@ const RowDetail = Data.taggedEnum<RowDetail>()
 /**
  * The name `resource` goes by in a row: the name a Patient or Practitioner
  * goes by at `now`, else its one-line summary (`summaryIfDescribed`), dated
- * in the reader's own time zone, which is the zone a DICOM import reads its
- * files' dates in unless its settings say another; `None` when it has
- * neither.
+ * in `now`'s time zone, the reader's when `now` is a review's `readAt`;
+ * `None` when it has neither.
  */
-const nameIfAny = (now: DateTime.DateTime, resource: FhirResource): Option.Option<string> => {
+const nameIfAny = (now: DateTime.Zoned, resource: FhirResource): Option.Option<string> => {
   const personName =
     resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
       ? Option.fromNullable(HumanName.displayName(resource.name, now))
       : Option.none()
-  return Option.orElse(personName, () => summaryIfDescribed(DateTime.zoneMakeLocal(), resource))
+  return Option.orElse(personName, () => summaryIfDescribed(now.zone, resource))
 }
 
 /**
@@ -56,7 +55,7 @@ const nameIfAny = (now: DateTime.DateTime, resource: FhirResource): Option.Optio
  * (`RecordDesignation.designationOf`).
  */
 const rowTitleOf = (
-  now: DateTime.DateTime,
+  now: DateTime.Zoned,
   record: RecordReviewed.Type & RecordDesignation.Type
 ): string =>
   nameIfAny(now, RecordReviewed.reviewedResourceOf(record)).pipe(
@@ -67,10 +66,14 @@ const rowTitleOf = (
  * The name a row's option names an existing record by ({@link nameIfAny}),
  * else its literal reference, `<Type>/<id>`.
  */
-const existingRecordTitleOf = (now: DateTime.DateTime, existing: FhirResourceWithId): string =>
+const existingRecordTitleOf = (now: DateTime.Zoned, existing: FhirResourceWithId): string =>
   nameIfAny(now, existing).pipe(Option.getOrElse(() => literalReferenceOf(existing)))
 
-/** A record of the plan a reference can name: its key, its FHIR resource type, its row title, and how the plan counts it. */
+/**
+ * A record of the plan a reference can name: its key, its FHIR resource
+ * type, its row title, and how the plan counts it. It is all of a record
+ * that another record's row or sheet reads.
+ */
 interface ReferencedRecord {
   readonly key: RecordKey.Type
   readonly resourceType: string
@@ -78,25 +81,19 @@ interface ReferencedRecord {
   readonly label: PlanResolution.Label
 }
 
-/** Every record of a resolved plan by its key, titled once ({@link rowTitleOf}). */
+/** Every record of a resolved plan by its key, each titled once ({@link referencedRecordOf}). */
 type ReferencedRecords = HashMap.HashMap<RecordKey.Type, ReferencedRecord>
 
-/** The records of `resolution`, each titled once at `now` ({@link ReferencedRecords}). */
-const referencedRecordsOf = (
-  now: DateTime.DateTime,
-  resolution: PlanResolution.Type
-): ReferencedRecords =>
-  HashMap.fromIterable(
-    resolution.map((resolved) => [
-      RecordKeyed.keyOf(resolved),
-      {
-        key: RecordKeyed.keyOf(resolved),
-        resourceType: IncomingResource.resourceTypeOf(resolved),
-        title: rowTitleOf(now, resolved),
-        label: PlanResolution.labelOf(resolved),
-      } satisfies ReferencedRecord,
-    ])
-  )
+/** `resolved` as a reference names it, titled at `now` ({@link rowTitleOf}). */
+const referencedRecordOf = (
+  now: DateTime.Zoned,
+  resolved: PlanResolution.ResolvedRecord
+): ReferencedRecord => ({
+  key: RecordKeyed.keyOf(resolved),
+  resourceType: IncomingResource.resourceTypeOf(resolved),
+  title: rowTitleOf(now, resolved),
+  label: PlanResolution.labelOf(resolved),
+})
 
 /**
  * The title of the record under `key` ({@link rowTitleOf}), as
@@ -133,11 +130,17 @@ interface ReferenceDisplay {
   readonly isDisplayOnly: boolean
 }
 
-/** What `referenced` shows a reference to it as: its title, display only when it is not added. */
-const displayOfRecord = (referenced: ReferencedRecord): ReferenceDisplay => ({
-  display: referenced.title,
-  isDisplayOnly: referenced.label === 'DontAdd',
-})
+/**
+ * What `referenced` shows a reference to it as: its title, display only
+ * when it is not added. It is all of a referenced record that a row's
+ * detail reads, as a `Data` value: two are `Equal.equals` when they show
+ * the same.
+ */
+const displayOfRecord = (referenced: ReferencedRecord): ReferenceDisplay =>
+  Data.struct({
+    display: referenced.title,
+    isDisplayOnly: referenced.label === 'DontAdd',
+  })
 
 /** The record of the import `resolvedReference` names (`PlanResolution.ResolvedReference`), whatever its choice. */
 const namedRecordOf = (
@@ -279,14 +282,15 @@ const existingRecordSubtitleIfAny = (
 
 export {
   detailOf,
+  displayOfRecord,
   existingRecordSubtitleIfAny,
   existingRecordTitleOf,
   namedRecordOf,
   referenceDisplayOf,
   RowDetail,
-  referencedRecordsOf,
+  referencedRecordOf,
   rowTitleOf,
   titleOf,
   topLevelFieldOf,
 }
-export type { ReferencedRecord, ReferencedRecords }
+export type { ReferenceDisplay, ReferencedRecord, ReferencedRecords }

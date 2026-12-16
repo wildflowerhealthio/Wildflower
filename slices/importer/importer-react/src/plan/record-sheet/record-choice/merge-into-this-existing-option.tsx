@@ -39,7 +39,7 @@ const MergeIntoThisExistingOption = ({
   /** The radio group's name, which its radios share. */
   readonly name: string
   /** The instant a person's name in use is judged at. */
-  readonly now: DateTime.DateTime
+  readonly now: DateTime.Zoned
   /** The existing record it uses, with what merging into it would change. */
   readonly possibleMerge: PossibleMerge
   /** The record's choice as it stands (`RecordReviewed.effectiveChoiceOf`). */

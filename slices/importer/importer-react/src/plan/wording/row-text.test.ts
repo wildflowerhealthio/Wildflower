@@ -11,6 +11,7 @@ import { PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { HashMap, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as PlanPageMemo from '../plan-page-memo.ts'
 import { incomingRecordOf, tyraWire, READ_AT, storedOf } from '../plan.test-helpers.ts'
 import * as RowText from './row-text.ts'
 
@@ -80,7 +81,10 @@ const order = resolvedOf(
   )
 )
 const resolution: PlanResolution.Type = [tyra, brown, order]
-const referencedRecords = RowText.referencedRecordsOf(READ_AT, resolution)
+const referencedRecords = PlanPageMemo.referencedRecordsOf(
+  PlanPageMemo.emptyWithReadAt(READ_AT),
+  resolution
+)
 
 describe('RowText.rowTitleOf', () => {
   it('names a person by name, any other record by its summary, else by its title in the plan', () => {
@@ -348,7 +352,10 @@ describe('RowText.detailOf', () => {
       },
       { subject: tyra.entry, 'basedOn[0]': chestCtOrder.entry }
     )
-    const studyReferencedRecords = RowText.referencedRecordsOf(READ_AT, [tyra, chestCtOrder, study])
+    const studyReferencedRecords = PlanPageMemo.referencedRecordsOf(
+      PlanPageMemo.emptyWithReadAt(READ_AT),
+      [tyra, chestCtOrder, study]
+    )
 
     // Act
     const title = RowText.rowTitleOf(READ_AT, study.entry)

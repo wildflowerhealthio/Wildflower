@@ -13,6 +13,7 @@ import {
 } from '../domain/index.ts'
 import { FindCandidates, FindExternalReferenceTargets } from '../planning/index.ts'
 import { ReviewMachine } from '../review/index.ts'
+import { IN_READER_TIME_ZONE } from '../testing/planned-batch.test-helpers.ts'
 import {
   patientsPlannedIn,
   registry,
@@ -20,8 +21,7 @@ import {
 } from '../testing/read-picked-files.test-helpers.ts'
 import { apply } from './apply.ts'
 import { handleSideEffect } from './handle-side-effect.ts'
-import { Event } from './import-event.ts'
-import type { SideEffect } from './import-side-effect.ts'
+import { Event, type SideEffect } from './import-machine.ts'
 import { lifeLabsZoneChanged } from './import-state.test-helpers.ts'
 import { initial, type State } from './import-state.ts'
 
@@ -91,7 +91,7 @@ const emptyServer = (): {
   return { layer: FhirR4ResourcesHttpApiClient.layer.pipe(Layer.provide(httpClient)), requests }
 }
 
-/** The handlers of the machine: the registry's formats, and candidates found on the server. */
+/** The handlers of the machine: the registry's formats, and candidates found on the server, reading in the tests' reader's time zone. */
 const handle = (
   sideEffect: SideEffect
 ): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
@@ -103,7 +103,7 @@ const handle = (
         FindExternalReferenceTargets.findExternalReferenceTargetsOnServer,
     },
     sideEffect
-  )
+  ).pipe(Effect.provide(IN_READER_TIME_ZONE))
 
 /** The plan under review at `state`'s phase, while it reviews. */
 const reviewedPlanOf = (state: State): Option.Option<ImportPlan.Type> =>

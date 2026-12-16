@@ -27,7 +27,7 @@ import styles from './merge-into-this-existing-option-card.module.css'
  * from `incoming`'s (`FieldValueText.differenceValuesOf`).
  */
 const existingRowsFromPossibleMerge = (
-  now: DateTime.DateTime,
+  now: DateTime.Zoned,
   fields: readonly string[],
   incoming: FhirResource,
   possibleMerge: PossibleMerge
@@ -57,7 +57,7 @@ const MergeIntoThisExistingOptionCard = ({
   onChoose,
 }: {
   readonly name: string
-  readonly now: DateTime.DateTime
+  readonly now: DateTime.Zoned
   /** The incoming record's resource as reviewed once this choice is made (`PlanEntry.reviewedResourceIfChosen`). */
   readonly incoming: FhirResource
   readonly possibleMerge: PossibleMerge

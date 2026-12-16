@@ -12,6 +12,7 @@ import { useImportActions } from './import-actions-context.ts'
 import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
 import { RecordSheetHost } from './record-sheet/record-sheet-host.tsx'
 import { SummaryCard } from './summary-card/summary-card.tsx'
+import { usePlanPageMemo } from './use-plan-page-memo.ts'
 import { useReferencedRecords } from './use-referenced-records.ts'
 import { CANCEL_IMPORT_LABEL } from './wording/plan-text.ts'
 import { WriteSection } from './write-bar/write-section.tsx'
@@ -58,7 +59,8 @@ const ImportPlanPage = ({
   const writeInFlight = useWriteInFlight()
   const { startOver } = useImportActions()
   const automaticChoiceRecordsHeadingRef = useRef<HTMLHeadingElement>(null)
-  const referencedRecords = useReferencedRecords(review)
+  const planPageMemo = usePlanPageMemo(review)
+  const referencedRecords = useReferencedRecords(planPageMemo, review)
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   return (
     <section aria-label="Import plan" className={styles['import-plan-page']}>
@@ -79,6 +81,7 @@ const ImportPlanPage = ({
       >
         <AutomaticChoiceRecords
           review={review}
+          planPageMemo={planPageMemo}
           referencedRecords={referencedRecords}
           requestedSettings={requestedSettings}
           headingRef={automaticChoiceRecordsHeadingRef}

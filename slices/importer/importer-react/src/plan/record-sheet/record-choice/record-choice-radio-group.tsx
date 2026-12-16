@@ -28,7 +28,7 @@ import styles from './record-choice-radio-group.module.css'
 /** What {@link RecordChoiceRadioGroup} shows and does. */
 interface RecordChoiceRadioGroupProps {
   /** The instant a person's name in use is judged at. */
-  readonly now: DateTime.DateTime
+  readonly now: DateTime.Zoned
   /** What the review says of the record chosen for (`recordReviewOf`). */
   readonly recordReview: RecordReview
   /** The record's title in a sentence, which its referrers show it by. */

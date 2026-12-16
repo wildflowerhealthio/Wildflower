@@ -1,24 +1,18 @@
 import { act, cleanup } from '@testing-library/react'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import {
-  RecordChoice,
-  RecordReviewed,
-  RecordKeyed,
-  RequestedSettings,
-} from '@wildflowerhealthio/importer-core/domain'
+import { RecordChoice, RecordReviewed, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import type * as ReactTundraish from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Option } from 'effect'
-import { createRef, type JSX } from 'react'
+import type { JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
-import { referencedRecordsOf } from '../wording/row-text.ts'
 import { WriteInFlightContext } from '../write-in-flight-context.ts'
 import type * as RowChoiceSelectModule from './automatic-choice-record-row/row-choice-select/row-choice-select.tsx'
-import { AutomaticChoiceRecords } from './automatic-choice-records.tsx'
+import { AutomaticChoiceRecordsAsOnPage } from './automatic-choice-records.test-helpers.tsx'
 
 /**
  * Covers which rows and cards the plan page renders again after one step:
@@ -73,12 +67,7 @@ const pageOf = (review: Review, writeInFlight = false): JSX.Element => (
   <WriteInFlightContext value={writeInFlight}>
     <div>
       <ManualInspectionRecords review={review} />
-      <AutomaticChoiceRecords
-        review={review}
-        referencedRecords={referencedRecordsOf(review.readAt, review.resolution)}
-        requestedSettings={RequestedSettings.empty}
-        headingRef={createRef()}
-      />
+      <AutomaticChoiceRecordsAsOnPage review={review} />
     </div>
   </WriteInFlightContext>
 )

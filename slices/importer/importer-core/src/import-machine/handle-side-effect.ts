@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import type { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
-import { Effect } from 'effect'
+import { type DateTime, Effect } from 'effect'
 
 import { PlanningMachine } from '../planning/index.ts'
 import { WritingMachine } from '../writing/index.ts'
@@ -26,7 +26,7 @@ import { SideEffect } from './import-side-effect.ts'
 const handleSideEffect = <E, R>(
   environment: PlanningMachine.Environment<E, R>,
   sideEffect: SideEffect
-): Effect.Effect<Event, never, R | FhirR4ResourcesHttpApiClient> =>
+): Effect.Effect<Event, never, R | FhirR4ResourcesHttpApiClient | DateTime.CurrentTimeZone> =>
   SideEffect.$match(sideEffect, {
     PlanningMachine: ({ sideEffect: planningSideEffect }) =>
       Effect.map(PlanningMachine.handleSideEffect(environment, planningSideEffect), (event) =>

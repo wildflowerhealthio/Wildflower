@@ -16,8 +16,8 @@ import { ManualInspectionRecordCard } from './manual-inspection-records/manual-i
 import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
 import { useOpenRecordAction } from './open-record-action-context.ts'
 import { importActionsOf, PlanContexts } from './plan-contexts.test-helpers.tsx'
+import * as PlanPageMemo from './plan-page-memo.ts'
 import { rendersOf } from './render-counts.test-helpers.ts'
-import { referencedRecordsOf } from './wording/row-text.ts'
 import { useWriteInFlight } from './write-in-flight-context.ts'
 
 /**
@@ -38,8 +38,11 @@ afterEach(cleanup)
 /** The review of the generated batch of six prescriptions, as read. */
 const review: Review = ReviewMachine.startReviewing(generatedBatchOf(6)).review
 
+/** What the plan page makes of each record of {@link review}'s read. */
+const planPageMemo = PlanPageMemo.emptyWithReadAt(review.readAt)
+
 /** Every record of {@link review}'s resolution, titled once, as the plan page titles them. */
-const referencedRecords = referencedRecordsOf(review.readAt, review.resolution)
+const referencedRecords = PlanPageMemo.referencedRecordsOf(planPageMemo, review.resolution)
 
 /** The two lists of the plan page under `actions`, as the screen renders them, each time a new element with the same props. */
 const listsUnder = (actions: ImportActions): JSX.Element => (
@@ -47,6 +50,7 @@ const listsUnder = (actions: ImportActions): JSX.Element => (
     <ManualInspectionRecords review={review} />
     <AutomaticChoiceRecords
       review={review}
+      planPageMemo={planPageMemo}
       referencedRecords={referencedRecords}
       requestedSettings={RequestedSettings.empty}
       headingRef={createRef()}

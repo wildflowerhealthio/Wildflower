@@ -78,7 +78,7 @@ interface ExistingPickerProps {
    */
   readonly paging?: ListPaging
   /** The instant a person's name in use is judged at. */
-  readonly now: DateTime.DateTime
+  readonly now: DateTime.Zoned
   /** The plan under review, in which a merge's differences are measured. */
   readonly plan: ImportPlan.Type
   /** The entry an existing record is picked for, one of `plan`'s. */
@@ -130,7 +130,7 @@ const identifierValuesOf = (resource: FhirResourceWithId): readonly string[] =>
   MatchQuery.qualifiedIdentifiersOf(resource).map(({ value }) => value)
 
 /** The text a listed record is searched in: its title, its subtitle if any and its identifiers' values. */
-const searchedTextOf = (now: DateTime.DateTime, resource: FhirResourceWithId): string =>
+const searchedTextOf = (now: DateTime.Zoned, resource: FhirResourceWithId): string =>
   [
     existingRecordTitleOf(now, resource),
     ...Option.toArray(existingRecordSubtitleIfAny(now, resource)),
@@ -145,7 +145,7 @@ const RecordOption = ({
   checked,
   onSelect,
 }: {
-  readonly now: DateTime.DateTime
+  readonly now: DateTime.Zoned
   readonly name: string
   readonly listed: ListedRecord
   readonly checked: boolean
@@ -215,7 +215,7 @@ const RecordGroup = ({
 }: {
   readonly heading: string
   readonly records: readonly ListedRecord[]
-  readonly now: DateTime.DateTime
+  readonly now: DateTime.Zoned
   readonly name: string
   readonly selected: Option.Option<FhirResourceWithId>
   readonly onSelect: (resource: FhirResourceWithId) => void
@@ -310,7 +310,7 @@ const SelectedDifferences = ({
   incoming,
   possibleMerge,
 }: {
-  readonly now: DateTime.DateTime
+  readonly now: DateTime.Zoned
   /** The incoming record's resource as reviewed once this choice is made (`PlanEntry.reviewedResourceIfChosen`). */
   readonly incoming: FhirResource
   readonly possibleMerge: PossibleMerge
