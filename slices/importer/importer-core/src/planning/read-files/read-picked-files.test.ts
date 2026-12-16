@@ -12,7 +12,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { Array as Arr, DateTime, Effect, Either, Option, ParseResult, Schema } from 'effect'
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { fileSetRecordsOf, FileSet } from '../../domain/index.ts'
 import { formatRegistry, type FormatKind, type FormatSettings } from '../../formats/index.ts'
@@ -290,5 +290,28 @@ describe('readFileSetAgain', () => {
       },
       { format: 'lifelabs-pdf', files: '0:r.pdf', error: 'ParseError' },
     ])
+  })
+})
+
+describe('hashing a pick', () => {
+  it('should hash a pick once when its batch is read, and not again when its file set is read again', async () => {
+    // Arrange
+    const digest = vi.spyOn(globalThis.crypto.subtle, 'digest')
+
+    // Act
+    const read = await Effect.runPromise(readPickedFiles(zonedRegistry, [pick('r.pdf')]))
+    const digestsAtRead = digest.mock.calls.length
+    const [report] = read.fileSets
+    await Effect.runPromise(
+      readFileSetAgain(zonedRegistry, report, settingsInZone('America/Vancouver'))
+    )
+    const digestsAtReadAgain = digest.mock.calls.length - digestsAtRead
+    digest.mockRestore()
+
+    // Assert
+    expect({ digestsAtRead, digestsAtReadAgain }).toEqual({
+      digestsAtRead: 1,
+      digestsAtReadAgain: 0,
+    })
   })
 })

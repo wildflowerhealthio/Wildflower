@@ -32,9 +32,10 @@ import {
   type FileSetNote,
   type PickedFile,
   FileSetId,
+  sha256Base64,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, DateTime, Option, Schema } from 'effect'
+import { Array as Arr, DateTime, Effect, Option, Schema } from 'effect'
 
 import type * as AutomaticChoiceRecordRows from './automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
 import * as AutomaticChoiceSections from './automatic-choice-records/automatic-choice-sections.ts'
@@ -51,10 +52,21 @@ import { referencedRecordsOf } from './wording/row-text.ts'
  */
 const fileSetRecordsByRecord = new WeakMap<IncomingRecord.Type, readonly FileSetRecord.Type[]>()
 
+/** The content hash of no bytes, which every {@link emptyPickedFile} carries. */
+const NO_BYTES_CONTENT_HASH = await Effect.runPromise(sha256Base64(new Uint8Array()))
+
+/** The picked file `fileName`, picked `position`th, of no bytes, with their content hash. */
+const emptyPickedFile = (position: number, fileName: string): PickedFile.WithContentHash => ({
+  id: `${position}:${fileName}`,
+  fileName,
+  bytes: new Uint8Array(),
+  contentHash: NO_BYTES_CONTENT_HASH,
+})
+
 /** A file set's format and picked files, which a file-set record, naming its file set by id, does not hold. */
 interface FileSetFiles<K extends FormatKind> {
   readonly format: K
-  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
+  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
 }
 
 /**
@@ -70,7 +82,7 @@ const fileSetFilesById = new Map<string, FileSetFiles<FormatKind>>()
 /** The id of the file set of `pickedFiles`, read by `format`, remembered beside them for {@link batchOf}. */
 const fileSetIdOf = <K extends FormatKind>(
   format: K,
-  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
+  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
 ): FileSetId.Type<K> => {
   const fileSetId = FileSetId.make(format, pickedFiles)
   fileSetFilesById.set(fileSetId, { format, pickedFiles })
@@ -121,7 +133,7 @@ const incomingRecordOf = (
     id: null,
   }
   const fileSetRecord = FileSetRecord.fromParts({
-    fileSetId: fileSetIdOf('har', [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }]),
+    fileSetId: fileSetIdOf('har', [emptyPickedFile(0, fileName)]),
     batchScopedKey: `0:${fileName}/${designation}`,
     designation,
     isImplied: false,
@@ -317,6 +329,7 @@ export {
   automaticChoiceSectionsOf,
   batchOf,
   countingMinter,
+  emptyPickedFile,
   exactMatches,
   fileSetIdOf,
   fuzzyMatches,

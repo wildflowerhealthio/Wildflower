@@ -12,7 +12,7 @@ import {
   FindCandidates,
   FindExternalReferenceTargets,
 } from '@wildflowerhealthio/importer-core/planning'
-import type { FileImporter } from '@wildflowerhealthio/importer-fundamentals'
+import { type FileImporter, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import * as Seeding from '@wildflowerhealthio/synthetic-data-fundamentals/seeding'
 import { Person, StoryDay } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
 import { Data, DateTime, Effect, Either, type ParseResult } from 'effect'
@@ -420,10 +420,12 @@ const importWithSubject = (
 ): Effect.Effect<readonly FhirResource[], UnreadableReidentifiedFile | UndecidedRecords> =>
   Effect.gen(function* () {
     const settings = makeDicomSettings({ timeZone: EQUIPMENT_TIME_ZONE })
-    const decoded = yield* dicomImporter.decode(
-      [{ id: `0:${fileName}`, fileName, bytes: reidentifiedFile }],
-      settings
-    )
+    const pickedFile = yield* PickedFile.precomputeContentHash({
+      id: `0:${fileName}`,
+      fileName,
+      bytes: reidentifiedFile,
+    })
+    const decoded = yield* dicomImporter.decode([pickedFile], settings)
     const fileSets = yield* fileSetsOf(dicomImporter, settings, decoded)
     const [unreadable] = [
       ...decoded.unreadableFiles,

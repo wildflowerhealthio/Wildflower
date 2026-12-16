@@ -16,4 +16,4 @@ export * as FileSetNote from './file-set-note.ts'
 // re-export here would give each one a second spelling. Only modules that are
 // not namespaces export flat.
 export type { SettingsPickerProps } from './settings-picker-props.ts'
-export { DigestUnavailable, sha256Base64 } from './sha256.ts'
+export { type ContentHash, DigestUnavailable, sha256Base64 } from './sha256.ts'
