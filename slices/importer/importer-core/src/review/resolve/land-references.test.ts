@@ -1,6 +1,6 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
-import { DateTime, HashMap, HashSet, Option } from 'effect'
+import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -8,11 +8,11 @@ import {
   type ImportPlan,
   RecordChoice,
   FileSetRecord,
-  type RecordKey,
   RecordKeyed,
 } from '../../domain/index.ts'
 import * as RecordsWithCandidates from '../../planning/plan-batch/find-on-server/records-with-candidates.ts'
 import {
+  exactMatches,
   fuzzyMatches,
   serverHolding,
   fileSetRecordOf,
@@ -29,8 +29,8 @@ import {
 } from '../../testing/import-plan.test-helpers.ts'
 import { planWith } from '../../testing/resolve-plan.test-helpers.ts'
 import { landReferences } from './land-references.ts'
-import * as RecordKeyIndex from './record-key-index.ts'
 import * as ReferenceTable from './reference-table.ts'
+import * as ResolutionMemo from './resolution-memo.ts'
 
 /**
  * Covers where a reference lands for each choice of the record it names, by
@@ -40,34 +40,22 @@ import * as ReferenceTable from './reference-table.ts'
 /** The instant a stub's name for a person is judged at. */
 const NOW = DateTime.unsafeMake('2026-01-01T00:00:00Z')
 
-type Ids = readonly (readonly [FileSetRecord.Type, string])[]
-
-/** The ids `ids` gives each file-set record's record, by key. */
-const idsOf = (ids: Ids): HashMap.HashMap<RecordKey.Type, string> =>
-  HashMap.fromIterable(
-    ids.map(([fileSetRecord, id]) => [RecordKeyed.keyOf(fileSetRecord), id] as const)
-  )
-
-/** `resource` resolved by the reference table `plan` lands, its records under `ids`. */
+/** `resource` resolved by the reference table `plan` lands. */
 const resolvedBy = <TResource extends DetachedResource.Type>(
   plan: ImportPlan.Type,
-  ids: Ids,
   resource: TResource
-): TResource =>
-  ReferenceTable.resolve(
-    landReferences(NOW, RecordKeyIndex.fromPlan(plan), plan, idsOf(ids)),
-    resource
-  )
+): TResource => ReferenceTable.resolve(landReferences(ResolutionMemo.of(NOW, plan), plan), resource)
 
 /** The reference `resource` holds at `path` once resolved by the table `plan` lands. */
-const landedAt = (
-  plan: ImportPlan.Type,
-  ids: Ids,
-  resource: DetachedResource.Type,
-  path: string
-): unknown =>
-  ResourceReferences.collect(resolvedBy(plan, ids, resource)).find((at) => at.path === path)
-    ?.reference
+const landedAt = (plan: ImportPlan.Type, resource: DetachedResource.Type, path: string): unknown =>
+  ResourceReferences.collect(resolvedBy(plan, resource)).find((at) => at.path === path)?.reference
+
+/** A merge of `fileSetRecord`'s record, taking nothing, into a server record of it stored under `id`. */
+const mergedUnder = (id: string, fileSetRecord: FileSetRecord.Type): RecordChoice.Type =>
+  RecordChoice.MergeIntoExistingRecord({
+    existing: { ...fileSetRecord.resource, id },
+    fieldsTaken: HashSet.empty(),
+  })
 
 const useStoredTyra = RecordChoice.MergeIntoExistingRecord({
   existing: storedTyra,
@@ -80,10 +68,13 @@ describe('landReferences, a logical reference to a record of the import', () => 
     const plan = planWith([prescription, tyra])
 
     // Act
-    const subject = landedAt(plan, [[tyra, 'new-tyra']], prescription.resource, 'subject')
+    const subject = landedAt(plan, prescription.resource, 'subject')
 
     // Assert
-    expect(subject).toMatchObject({ reference: 'Patient/new-tyra', type: 'Patient' })
+    expect(subject).toMatchObject({
+      reference: `Patient/${tyra.provisionalId.id}`,
+      type: 'Patient',
+    })
   })
 
   it('should land on a literal to the server record the record merges into', () => {
@@ -91,7 +82,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
     const plan = planWith([prescription, tyra], [[tyra, useStoredTyra]])
 
     // Act
-    const subject = landedAt(plan, [[tyra, 'p-1']], prescription.resource, 'subject')
+    const subject = landedAt(plan, prescription.resource, 'subject')
 
     // Assert
     expect(subject).toMatchObject({ reference: 'Patient/p-1' })
@@ -102,7 +93,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
     const plan = planWith([prescription, tyra], [[tyra, RecordChoice.DontAdd()]])
 
     // Act
-    const subject = landedAt(plan, [], prescription.resource, 'subject')
+    const subject = landedAt(plan, prescription.resource, 'subject')
 
     // Assert
     expect(subject).toMatchObject({
@@ -130,7 +121,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
     const plan = planWith([fill, prescription], [[prescription, RecordChoice.DontAdd()]])
 
     // Act
-    const authorizing = landedAt(plan, [], fill.resource, 'authorizingPrescription[0]')
+    const authorizing = landedAt(plan, fill.resource, 'authorizingPrescription[0]')
 
     // Assert
     expect(authorizing).toMatchObject({
@@ -162,7 +153,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
     const plan = planWith([report], [[report, RecordChoice.DontAdd()]])
 
     // Act
-    const derivedFrom = landedAt(plan, [], observation, 'derivedFrom[0]')
+    const derivedFrom = landedAt(plan, observation, 'derivedFrom[0]')
 
     // Assert
     expect(derivedFrom).toMatchObject({
@@ -178,7 +169,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
     const plan = planWith([prescription, drBrown], [[drBrown, RecordChoice.DontAdd()]])
 
     // Act
-    const requester = landedAt(plan, [], prescription.resource, 'requester')
+    const requester = landedAt(plan, prescription.resource, 'requester')
 
     // Assert
     expect(requester).toMatchObject({ reference: null, display: 'Dr. Brown' })
@@ -198,7 +189,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
     )
 
     // Act
-    const requester = landedAt(plan, [], prescription.resource, 'requester')
+    const requester = landedAt(plan, prescription.resource, 'requester')
 
     // Assert
     expect(requester).toMatchObject({ reference: null, display: 'Dr. Brown' })
@@ -231,15 +222,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
     )?.reference
 
     // Act
-    const subject = landedAt(
-      plan,
-      [
-        [tyra, 'new-tyra'],
-        [twin, 'new-twin'],
-      ],
-      prescription.resource,
-      'subject'
-    )
+    const subject = landedAt(plan, prescription.resource, 'subject')
 
     // Assert
     expect(subject).toEqual(subjectAsWritten)
@@ -252,15 +235,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
     const plan = planWith([prescription, twin, otherTwin])
 
     // Act
-    const subject = landedAt(
-      plan,
-      [
-        [twin, 'new-twin'],
-        [otherTwin, 'new-other-twin'],
-      ],
-      prescription.resource,
-      'subject'
-    )
+    const subject = landedAt(plan, prescription.resource, 'subject')
 
     // Assert
     expect(subject).toMatchObject({ reference: null })
@@ -289,7 +264,7 @@ describe('landReferences, a logical reference naming no record of the import', (
     )
 
     // Act
-    const subject = landedAt(plan, [], prescription.resource, 'subject')
+    const subject = landedAt(plan, prescription.resource, 'subject')
 
     // Assert
     expect(subject).toMatchObject({ reference })
@@ -321,7 +296,7 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
     const plan = planWith([sourceFile, tyra], [[tyra, useStoredTyra]])
 
     // Act
-    const subject = landedAt(plan, [[tyra, 'p-1']], filedUnderTyra, 'subject')
+    const subject = landedAt(plan, filedUnderTyra, 'subject')
 
     // Assert
     expect(subject).toMatchObject({ reference: 'Patient/p-1' })
@@ -332,7 +307,7 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
     const plan = planWith([sourceFile, tyra], [[tyra, RecordChoice.DontAdd()]])
 
     // Act
-    const subject = landedAt(plan, [], filedUnderTyra, 'subject')
+    const subject = landedAt(plan, filedUnderTyra, 'subject')
 
     // Assert
     expect(subject).toMatchObject({
@@ -362,16 +337,12 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
     })
 
     // Act
-    const saved = resolvedBy(planWith([binary]), [[binary, 'new-binary']], document)
-    const notAdded = resolvedBy(
-      planWith([binary], [[binary, RecordChoice.DontAdd()]]),
-      [],
-      document
-    )
+    const saved = resolvedBy(planWith([binary]), document)
+    const notAdded = resolvedBy(planWith([binary], [[binary, RecordChoice.DontAdd()]]), document)
 
     // Assert
     expect([saved, notAdded]).toMatchObject([
-      { content: [{ attachment: { url: 'Binary/new-binary' } }] },
+      { content: [{ attachment: { url: `Binary/${binary.provisionalId.id}` } }] },
       { content: [{ attachment: { url: sourceUrl } }] },
     ])
   })
@@ -396,15 +367,10 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
     })
 
     // Act
-    const target = landedAt(
-      planWith([first, second]),
-      [[second, 'new-binary']],
-      byFirstFileSetRecord,
-      'relatesTo[0].target'
-    )
+    const target = landedAt(planWith([first, second]), byFirstFileSetRecord, 'relatesTo[0].target')
 
     // Assert
-    expect(target).toMatchObject({ reference: 'Binary/new-binary' })
+    expect(target).toMatchObject({ reference: `Binary/${second.provisionalId.id}` })
   })
 
   it('should land a provisional literal two records share, one file picked twice, and `meta.source` by it, on the last of them with a choice', () => {
@@ -419,22 +385,22 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
       code: { text: 'A1c' },
       derivedFrom: [{ reference: 'DocumentReference/source-file-id' }],
     })
-    const twoLookAlikes = serverHolding([
+    const foundTwice = serverHolding([
       [
         RecordKeyed.keyOf(pickedAgain),
-        fuzzyMatches(
-          [stored({ ...sourceFile.resource, id: 'f-1' }), 'probable'],
-          [stored({ ...sourceFile.resource, id: 'f-2' }), 'probable']
+        exactMatches(
+          stored({ ...sourceFile.resource, id: 'f-1' }),
+          stored({ ...sourceFile.resource, id: 'f-2' })
         ),
       ],
     ])
-    const saveFirst = [sourceFile, RecordChoice.SaveAsNewRecord()] as const
+    const mergeFirst = [sourceFile, mergedUnder('minted-1', sourceFile)] as const
 
     // Act
     const resolved = [
-      planWith([sourceFile, pickedAgain], [saveFirst, [pickedAgain, RecordChoice.DontAdd()]]),
-      planWith([sourceFile, pickedAgain], [saveFirst], twoLookAlikes),
-    ].map((plan) => resolvedBy(plan, [[sourceFile, 'minted-1']], derived))
+      planWith([sourceFile, pickedAgain], [mergeFirst, [pickedAgain, RecordChoice.DontAdd()]]),
+      planWith([sourceFile, pickedAgain], [mergeFirst], foundTwice),
+    ].map((plan) => resolvedBy(plan, derived))
 
     // Assert
     expect(resolved).toMatchObject([
@@ -449,16 +415,16 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
     ])
   })
 
-  it('should point `meta.source` at its source file where the source file is written', () => {
+  it('should point `meta.source` at the server record its source file merges into', () => {
     // Arrange
     const stamped = detached({
       ...tyraWire('tyra'),
       meta: { source: 'DocumentReference/source-file-id' },
     })
-    const plan = planWith([sourceFile])
+    const plan = planWith([sourceFile], [[sourceFile, mergedUnder('minted-1', sourceFile)]])
 
     // Act
-    const resolved = resolvedBy(plan, [[sourceFile, 'minted-1']], stamped)
+    const resolved = resolvedBy(plan, stamped)
 
     // Assert
     expect(resolved.meta?.source).toBe('DocumentReference/minted-1')

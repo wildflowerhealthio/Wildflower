@@ -217,9 +217,17 @@ const storedSourceFile = stored({
 
 const storedElsewhere = stored({ ...elsewhereWire, id: 'p-elsewhere' })
 
-/** The server records a record of each type can merge into, the first two Patients both Tyra. */
+/**
+ * The server records a record of each type can merge into. The Patients
+ * are all Tyra; the third is `p-1` again, another object with newer
+ * content, as when one server record is read twice.
+ */
 const SERVER_RECORDS: Record.ReadonlyRecord<string, readonly FhirResourceWithId[]> = {
-  Patient: [stored({ ...namedTyraWire(), id: 'p-1' }), stored({ ...namedTyraWire(), id: 'p-2' })],
+  Patient: [
+    stored({ ...namedTyraWire(), id: 'p-1' }),
+    stored({ ...namedTyraWire(), id: 'p-2' }),
+    stored({ ...namedTyraWire({ gender: 'female' }), id: 'p-1' }),
+  ],
   Practitioner: [storedBrown],
   MedicationRequest: [storedPrescriptionWithStub],
   Binary: [stored({ resourceType: 'Binary', id: 'bin-1', contentType: 'text/plain' })],
@@ -382,7 +390,7 @@ interface PlanStep {
 const planStepArbitrary: fc.Arbitrary<PlanStep> = fc.record({
   index: fc.nat({ max: GENERATED_FILE_SET_RECORDS.length - 1 }),
   change: fc.constantFrom('choose', 'choose', 'choose', 'reset', 'edit', 'editAsItIs', 'clearEdit'),
-  option: fc.nat({ max: 8 }),
+  option: fc.nat({ max: 10 }),
 })
 
 /** Every choice a reviewer can make for a record of `resourceType`. */
