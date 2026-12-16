@@ -228,10 +228,10 @@ const resolvePlanThrough = (
     isLeftOut(namedByDecodedWrites, record)
   )
   const leftOut: ReadonlySet<PlanResolution.LandedRecord> = new Set(impliedLeftOut)
-  const anImpliedRecordNotLeftOutMerges = impliedNotLeftOut.some((record) =>
+  const hasImpliedContribution = impliedNotLeftOut.some((record) =>
     Option.isSome(PlanResolution.contributionIfMerged(record))
   )
-  const existingWrites = anImpliedRecordNotLeftOutMerges
+  const existingWrites = hasImpliedContribution
     ? existingWritesOf(memoForPlan, [...decoded, ...impliedNotLeftOut])
     : decodedWrites
   return landedRecords.map((record) =>
