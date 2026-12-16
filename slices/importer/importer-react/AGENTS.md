@@ -258,7 +258,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   them). Logic or a component more than one folder reads sits in the nearest
   folder over them, so `merge-differences.ts`, `manual-inspection-record-card-ids.ts`,
   `file-set-lines.ts`, `file-set-title.ts`,
-  `use-referenced-records.ts`, `differences-tray.tsx`, `field-value.tsx`
+  `rows-memo.ts`, `use-rows-memo.ts`, `use-referenced-records.ts`,
+  `differences-tray.tsx`, `field-value.tsx`
   and `row-detail-text.tsx` sit in `plan/`. A big part splits into small
   components, each owning its piece, and a small component keeps its UI
   logic (its state, handlers and labels) inline. A hook sits beside a
@@ -266,9 +267,29 @@ The importer has no HTTP wire union to derive, so there is no separate
   only: no hook returns JSX. A model rule a part reads (grouping, ordering,
   paging) sits in a pure `.ts` module beside it, named for what it holds,
   exported for its test.
+  - `rows-memo.ts` — the `RowsMemo` namespace: what the page made of each
+    record of one batch, held by the objects it was made from in kitchen-sink
+    `WeakTupleMap`s, so a choice makes again only what it changed. `of(readAt)`
+    makes one. `referencedRecordsOf(memo, resolution)` is every record of the
+    resolution by its key, each held by its `ResolvedRecord`
+    (`wording/row-text.ts`' `referencedRecordOf`, titled at the memo's
+    `readAt`). `rowOf(memo, review, referencedRecords, decided)` is a decided
+    record's row (`rowFromResolved`), held by its `ResolvedRecord`, the parts
+    of each of its possible merges (the existing record, that record with
+    what has accumulated into it applied, and the differences: a choice gives
+    every record a new, equal list, so a held row holds possible merges equal
+    to this review's) and the referenced records its references name. What a
+    row reads besides them is the batch's (its file sets, who references
+    each record, when it was first read). A read again resolves every record
+    through a new resolution memo, as new objects, so nothing held before it
+    is given back.
+  - `use-rows-memo.ts` — `useRowsMemo`, the rows memo of the batch under
+    review, made once per `readAt`, so a read again keeps it. The page holds
+    it and hands it to `useReferencedRecords` and the automatic-choice
+    records.
   - `use-referenced-records.ts` — `useReferencedRecords`, every record of
-    the review's resolution titled once (`wording/row-text.ts`'
-    `referencedRecordsOf`). The page works it out once per review and hands
+    the review's resolution titled once, through the rows memo
+    (`RowsMemo.referencedRecordsOf`). The page works it out once per review and hands
     it, as a prop, to the automatic-choice records, whose rows read their titles
     and details off it, and to the record sheet, whose References and
     referrers do.
@@ -885,7 +906,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     part is (the entry and the differences the same objects, the text the
     same, the possible merges equal), so a choice that resolves a record
     again but changes nothing its row shows gives an equal row. The sections
-    are found again for each review, in time proportional to the plan.
+    are found again for each review, each row through the rows memo
+    (`RowsMemo.rowOf`), so a row is made again only when what it is made
+    from changed, and the rest is grouping, in time proportional to the plan.
     `resource-type-group/resource-type-rows.ts`, the `ResourceTypeRows`
     namespace, is one type's rows (`fromRows`): its `listed` rows run
     changed or edited first, then by label (Update, Create, Don't add and
@@ -1158,9 +1181,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     reference by its literal, else its identifier's value
     (`referenceDisplayOf`), so a reference to an identifier several
     records carry, which the plan names none of them by, still shows there.
-    `referencedRecordsOf` holds
-    every record of the resolution by its key, each with its type, its
-    title and how the plan counts it, which a record's sheet also reads.
+    `referencedRecordOf` is a record as a reference names it: its key, its
+    type, its title and how the plan counts it; the rows memo holds every
+    record of the resolution so by its key (`ReferencedRecords`), which a
+    record's sheet also reads.
   - `wording/describe-resource.ts` — a resource's one-line summary per type, read
     off the decoded resource's summary fields (`summaryIfDescribed`, `None`
     for a type with no summary or one whose summary fields say nothing).
