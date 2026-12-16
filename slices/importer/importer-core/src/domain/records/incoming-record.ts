@@ -197,9 +197,16 @@ const mergeOrder: Order.Order<FileSetMember.Type> = Order.mapInput(
  * `values` in merge order ({@link mergeOrder}), each a record or a value
  * that holds one: decoded records first, implied records after, each group in
  * the order `values` came in, which for values in plan order is plan order.
+ *
+ * @remarks
+ * The order has two ranks, so one pass puts each value in its rank: each
+ * record is asked once whether it is implied, where a sort asks it on
+ * every comparison.
  */
-const inMergeOrder = <A extends FileSetMember.Type>(values: readonly A[]): readonly A[] =>
-  Arr.sort(values, mergeOrder)
+const inMergeOrder = <A extends FileSetMember.Type>(values: readonly A[]): readonly A[] => {
+  const [decoded, implied] = Arr.partition(values, FileSetMember.isImplied)
+  return [...decoded, ...implied]
+}
 
 /** The URL a source served the record at. */
 const sourceUrlOf = (record: Type): Option.Option<URL> => record.sourceUrl
