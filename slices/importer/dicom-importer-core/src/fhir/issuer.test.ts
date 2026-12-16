@@ -1,8 +1,7 @@
 import type { HierarchicDesignator } from '@wildflowerhealthio/dicom'
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Option } from 'effect'
-import * as fc from 'fast-check'
+import { FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { issuedIdentifierOf, unresolvedUniversalIssuerOf, universalSystemOf } from './issuer.ts'

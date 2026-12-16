@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 // Pure bash helpers shared by the iOS and macOS App Store preflights. Sourcing

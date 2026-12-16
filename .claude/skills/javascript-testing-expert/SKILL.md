@@ -13,7 +13,7 @@ model: opus
 3. avoid regressions
 4. challenge the code
 
-**🔧 Recommended tooling:** the test API from `vite-plus/test`, raw `fast-check`, the repo's `numRunsFor` helper from `kitchen-sink/test`, `@testing-library/*`, `@vitest/browser-playwright`, `msw`.  
+**🔧 Recommended tooling:** the test API from `vite-plus/test`, raw fast-check taken from `effect` (`import { FastCheck as fc } from 'effect'`, never from `'fast-check'` in a package that depends on `effect`: see `docs/Testing/Property Testing Reference.md`), the repo's `numRunsFor` helper from `kitchen-sink/test`, `@testing-library/*`, `@vitest/browser-playwright`, `msw`.  
 **⛔ Do NOT** use or install `@fast-check/vitest` or `@effect/vitest` in this repo. Their `it.prop` / `it.effect` register tests against the standalone `vitest` package's runner instance — a *different* module instance than `vite-plus/test`'s — so collection dies with `Error: Vitest failed to find the current suite. This is a bug in Vitest.` Zero files import either package; keep it that way. Use raw `fast-check` inside a normal `it(...)`/`test(...)` from `vite-plus/test` instead (see examples below).  
 **✅ Do** adapt yourself to missing tools.
 
@@ -115,8 +115,8 @@ const age = computeAge(user)
 **👍 Prefer** driving unused/variable fields from `fast-check` arbitraries via `fc.assert`/`fc.property`
 
 ```ts
-import * as fc from 'fast-check'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 describe('computeAge', () => {
@@ -320,7 +320,7 @@ If using `faker` to fake data, we recommend wiring any fake data generation with
 ```ts
 // Source: https://fast-check.dev/blog/2024/07/18/integrating-faker-with-fast-check/
 import { Faker, Randomizer, base } from '@faker-js/faker'
-import fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 
 class FakerBuilder<TValue> extends fc.Arbitrary<TValue> {
   constructor(private readonly generator: (faker: Faker) => TValue) {
@@ -368,8 +368,8 @@ fc.assert(
 Synchronous property — wrap `fc.property` in `fc.assert`:
 
 ```ts
-import * as fc from 'fast-check'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { FastCheck as fc } from 'effect'
 import { it } from 'vite-plus/test'
 
 it('...', () => {
@@ -385,8 +385,8 @@ it('...', () => {
 Asynchronous property — use `fc.asyncProperty` and **await** `fc.assert`:
 
 ```ts
-import * as fc from 'fast-check'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { FastCheck as fc } from 'effect'
 import { it } from 'vite-plus/test'
 
 it('...', async () => {
@@ -417,11 +417,11 @@ This project uses `.test.ts` colocated with source files (e.g., `foo.ts` → `fo
 
 ### Canonical property-test convention in this repo
 
-Property tests import the test API from `vite-plus/test`, import fast-check as a namespace, and run properties inside a normal `it(...)`/`test(...)`:
+Property tests import the test API from `vite-plus/test`, import fast-check from `effect` as `FastCheck as fc`, and run properties inside a normal `it(...)`/`test(...)`:
 
 ```ts
-import * as fc from 'fast-check'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 ```
 

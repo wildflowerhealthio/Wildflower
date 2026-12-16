@@ -7,8 +7,7 @@ import {
   isAuthed,
   Unauthed,
 } from '@wildflowerhealthio/react-kitchen-sink'
-import { Effect, Either, SubscriptionRef } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, Either, FastCheck as fc, SubscriptionRef } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { landingAuthReadyEffect } from './auth-ready.ts'

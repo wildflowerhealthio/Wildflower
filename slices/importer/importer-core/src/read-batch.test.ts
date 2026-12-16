@@ -11,8 +11,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
-import { Array as Arr, Effect, Layer, Option, ParseResult, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Array as Arr, Effect, FastCheck as fc, Layer, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {

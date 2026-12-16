@@ -48,7 +48,6 @@
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/shared-structures-core": "workspace:*",
     "effect": "catalog:",
-    "fast-check": "catalog:",
     "jsdom": "catalog:",
     "openapi-to-effect": "^0.9.3",
     "prettier": "^3.10.2",

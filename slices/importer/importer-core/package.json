@@ -40,7 +40,6 @@
     "@wildflowerhealthio/lifelabs-pdf-importer-core": "workspace:*",
     "@wildflowerhealthio/positioned-text": "workspace:*",
     "effect": "catalog:",
-    "fast-check": "catalog:",
     "typescript": "catalog:",
     "typescript-7": "catalog:",
     "vite": "catalog:",

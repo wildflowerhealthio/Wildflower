@@ -12,8 +12,7 @@ import {
   BOOKMARKS_COMMAND,
   SAVE_FOLDER_COMMAND,
 } from '@wildflowerhealthio/recorder-core-js'
-import { Effect } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import golden from '../../recorder-wire-golden.json' with { type: 'json' }

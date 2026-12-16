@@ -13,8 +13,7 @@ import {
   SUBJECT,
   trainingPlanDefinitionArb,
 } from '@wildflowerhealthio/strength-core-js/test-helpers'
-import { Array as Arr, DateTime } from 'effect'
-import * as fc from 'fast-check'
+import { Array as Arr, DateTime, FastCheck as fc } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { afterWorkout, plannedWorkoutOf, startedLifterRecord } from '../strength.test-helpers.ts'

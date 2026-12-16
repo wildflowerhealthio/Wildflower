@@ -1,4 +1,4 @@
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { FNV_1A_64_OFFSET_BASIS, FNV_64_PRIME, fnv1a64, utf8Bytes } from './index.ts'

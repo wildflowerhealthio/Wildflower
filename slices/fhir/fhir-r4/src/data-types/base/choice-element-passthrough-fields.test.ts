@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, Either, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, Either, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 // side-effect: the data-types barrel runs every complex datatype's

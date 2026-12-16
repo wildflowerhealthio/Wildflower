@@ -13,8 +13,7 @@ import {
   rexallPersonCaseArbitrary,
   shoppersFamilyCaseArbitrary,
 } from '@wildflowerhealthio/synthetic-data-core-js/test-helpers'
-import { DateTime, Effect, Either, Layer, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, Effect, Either, FastCheck as fc, Layer, Schema } from 'effect'
 import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 

@@ -69,7 +69,7 @@ const usePromiseOrDefault = <T>(
     // re-syncing on those would reset the value mid-flight when the
     // caller passes inline literals/closures. The promise reference is
     // the load-bearing input.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- see comment above
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- see comment above
   }, [promise])
 
   return value

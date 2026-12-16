@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc } from 'effect'
 import { expect, test } from 'vite-plus/test'
 import { codeChallengeS256 } from '../smart-client/pkce.ts'
 import { computeCodeChallenge } from './pkce.ts'

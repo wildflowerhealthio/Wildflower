@@ -1,5 +1,4 @@
-import { Arbitrary, Either, type ParseResult, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, Either, FastCheck as fc, type ParseResult, Schema } from 'effect'
 import { expect } from 'vite-plus/test'
 
 /**

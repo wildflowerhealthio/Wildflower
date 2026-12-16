@@ -1,5 +1,4 @@
-import { DateTime, Duration, Schema } from 'effect'
-import type * as FastCheck from 'fast-check'
+import { DateTime, Duration, type FastCheck, Schema } from 'effect'
 
 import { noTimings } from './trace-exchange.ts'
 import type { TraceBody, TraceExchange } from './trace-exchange.ts'

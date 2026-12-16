@@ -5,6 +5,7 @@ import type { ReferenceType } from '../data-types/complex/identifier-and-referen
 import {
   Binary,
   CarePlan,
+  Condition,
   DiagnosticReport,
   DocumentReference,
   type FhirResource,
@@ -51,6 +52,7 @@ const SAMPLES = {
   Organization: sample(Organization.Schema, 15),
   Immunization: sample(Immunization.Schema, 16),
   Location: sample(Location.Schema, 17),
+  Condition: sample(Condition.Schema, 18),
   MedicationStatement: sample(MedicationStatement.Schema, 20),
 } satisfies Record<FhirResource['resourceType'], FhirResource>
 

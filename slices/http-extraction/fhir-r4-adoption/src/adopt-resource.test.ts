@@ -9,6 +9,7 @@ import {
   Binary,
   CarePlan,
   type CarePlanActivityDetail,
+  Condition,
   DiagnosticReport,
   DocumentReference,
   LogicalReference,
@@ -333,6 +334,17 @@ const TOUCHED_FIELDS = {
     'protocolApplied',
   ],
   Location: ['id', 'identifier', 'managingOrganization', 'partOf', 'endpoint'],
+  Condition: [
+    'id',
+    'identifier',
+    'subject',
+    'encounter',
+    'recorder',
+    'asserter',
+    'stage',
+    'evidence',
+    'note',
+  ],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 // ---------------------------------------------------------------------------
@@ -422,7 +434,10 @@ const pathsDeclaring = (
     // declares the references its enclosing copy already reported.
     if (shape !== '' && enclosing.includes(shape)) return
     const within = shape === '' ? enclosing : [...enclosing, shape]
-    if (SchemaAST.isSuspend(node)) return walk(node.f(), path, depth + 1, within)
+    if (SchemaAST.isSuspend(node)) {
+      walk(node.f(), path, depth + 1, within)
+      return
+    }
     if (SchemaAST.isTypeLiteral(node)) {
       for (const property of node.propertySignatures) {
         const name = String(property.name)
@@ -439,8 +454,14 @@ const pathsDeclaring = (
       for (const rest of node.rest) walk(rest.type, path, depth + 1, within)
       return
     }
-    if (SchemaAST.isTransformation(node)) return walk(node.to, path, depth + 1, within)
-    if (SchemaAST.isRefinement(node)) return walk(node.from, path, depth + 1, within)
+    if (SchemaAST.isTransformation(node)) {
+      walk(node.to, path, depth + 1, within)
+      return
+    }
+    if (SchemaAST.isRefinement(node)) {
+      walk(node.from, path, depth + 1, within)
+      return
+    }
     // `OrNullAsOptional` is a `Declaration` wrapping the real schema, so the
     // inner type hides in its type parameters rather than under a `from`/`to`.
     if (SchemaAST.isDeclaration(node)) {
@@ -625,6 +646,15 @@ const REWRITTEN_REFERENCE_PATHS = {
     'reasonReference',
   ],
   Location: ['endpoint', 'managingOrganization', 'partOf'],
+  Condition: [
+    'asserter',
+    'encounter',
+    'evidence.detail',
+    'note.authorReference',
+    'recorder',
+    'stage.assessment',
+    'subject',
+  ],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 /**
@@ -650,6 +680,7 @@ const ATTACHMENT_URL_PATHS = {
   Organization: [],
   Immunization: [],
   Location: [],
+  Condition: [],
 } as const satisfies Record<FhirResource['resourceType'], readonly string[]>
 
 const SCHEMA_FOR = {
@@ -671,6 +702,7 @@ const SCHEMA_FOR = {
   Organization: Organization.Schema,
   Immunization: Immunization.Schema,
   Location: Location.Schema,
+  Condition: Condition.Schema,
 } as const satisfies Record<FhirResource['resourceType'], Schema.Schema.Any>
 
 describe('reference coverage is derived from the schemas, not asserted by hand', () => {
@@ -754,6 +786,7 @@ const resources: readonly FhirResource[] = [
   { ...sample(Organization.Schema, 25), id: 'src-1' },
   { ...sample(Immunization.Schema, 26), id: 'src-1' },
   { ...sample(Location.Schema, 27), id: 'src-1' },
+  { ...sample(Condition.Schema, 28), id: 'src-1' },
   { ...sample(MedicationStatement.Schema, 30), id: 'src-1' },
 ]
 

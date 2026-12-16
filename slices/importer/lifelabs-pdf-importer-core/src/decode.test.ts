@@ -10,8 +10,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { PositionedTextExtractor, UnreadablePdf } from '@wildflowerhealthio/positioned-text'
-import { Effect, Either, Layer, Option, ParseResult } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, Either, FastCheck as fc, Layer, Option, ParseResult } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { decodeLifeLabsPdf, decodeLifeLabsPdfDocument } from './decode.ts'

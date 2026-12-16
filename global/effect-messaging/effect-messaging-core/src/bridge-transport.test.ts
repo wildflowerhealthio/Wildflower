@@ -1,6 +1,5 @@
 import { LoggingLayerTest, numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Layer, Option, Queue, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc, Layer, Option, Queue, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 import * as BridgeTransport from './bridge-transport.ts'
 import * as Bridge from './bridge.ts'

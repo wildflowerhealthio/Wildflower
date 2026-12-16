@@ -17,7 +17,7 @@ import {
   withElementsSpliced,
   writeDicom,
 } from '@wildflowerhealthio/dicom/test-helpers'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 
 const SOURCE_FRAME_OF_REFERENCE_UID = '1.3.6.1.4.1.14519.5.2.1.99.2'
 

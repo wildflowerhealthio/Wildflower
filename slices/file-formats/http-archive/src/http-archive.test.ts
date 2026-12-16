@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime, Effect, Encoding, Either, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, Effect, Encoding, Either, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { HTTP_METHODS } from '@wildflowerhealthio/http-extraction-fundamentals'

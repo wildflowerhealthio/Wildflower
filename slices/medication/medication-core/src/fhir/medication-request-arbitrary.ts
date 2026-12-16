@@ -10,8 +10,7 @@ import {
   MedicationRequest,
   MedicationRequestDispenseRequest,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Arbitrary, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, FastCheck as fc, Schema } from 'effect'
 
 import type { MedicationRequestWithId } from './medication-request-with-id.ts'
 

@@ -11,8 +11,7 @@ import {
 } from '@wildflowerhealthio/browser-sniffer-core'
 import type { TauriEventApi } from '@wildflowerhealthio/effect-messaging-tauri-js'
 import { numRunsFor, utilityExpectations } from '@wildflowerhealthio/kitchen-sink/test'
-import { Schema } from 'effect'
-import * as fc from 'fast-check'
+import { FastCheck as fc, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import {

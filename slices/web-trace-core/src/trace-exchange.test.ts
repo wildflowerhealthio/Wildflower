@@ -5,8 +5,7 @@ import {
 } from '@wildflowerhealthio/browser-sniffer-core'
 import { joinIdComponents, localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime, Duration, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, Duration, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { WEB_TRACE_SESSION_IDENTIFIER_SYSTEM } from './codec/systems.ts'

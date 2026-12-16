@@ -17,8 +17,7 @@ import {
   StagedImport,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { ParseResult, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { FastCheck as fc, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { type Disposition, planWrite, skipReasonFor, type WriteDecision } from './plan-write.ts'

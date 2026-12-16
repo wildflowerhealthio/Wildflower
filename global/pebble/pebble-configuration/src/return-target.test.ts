@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Either } from 'effect'
-import * as fc from 'fast-check'
+import { Either, FastCheck as fc } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { decodeWebviewResponse } from './pkjs.ts'

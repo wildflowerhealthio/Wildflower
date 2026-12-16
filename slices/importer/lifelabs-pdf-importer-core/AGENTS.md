@@ -51,7 +51,7 @@ that hands back a hand-written positioned-text document.
   `TestTableRow`, not an observation) — the FHIR synthesis layer mints the
   clinical `Observation`. Each shape's `fast-check` `arbitrary` lives in a
   test-only `<name>-arbitrary.ts` sibling, never imported by production code, so
-  `fast-check` stays out of the bundle.
+  `effect`'s `FastCheck` stays out of the bundle.
 - `src/fhir/` — **the FHIR R4 synthesis** that converts parsed reports into
   standard resources. `to-fhir.ts` (`toFhirResources`) is the orchestrator:
   it validates each wire object through the `fhir-r4` schema decoders and
@@ -199,9 +199,9 @@ decode requires), `fhir-r4` (resource schemas), `fhir-r4-adoption` (`DetachedRes
 `fhir-ca-infoway` (`HealthCardIdentifier`, `HealthCardProvince`),
 `kitchen-sink`
 (`checkTimeZone`, `numRunsFor` in tests), and `effect`
-(peer; `Report.tryFromDocument` returns an `Effect`). `fast-check` is a
-test-only `devDependency`, reached only from the `*-arbitrary.ts` modules,
-and must stay out of the production bundle. Never imports `har-importer-core`,
+(peer; `Report.tryFromDocument` returns an `Effect`). `effect`'s `FastCheck`
+is reached only from the `*-arbitrary.ts` modules and `printed-text.ts`, and
+must stay out of the production bundle. Never imports `har-importer-core`,
 `pdf-anonymizer-core`, `http-extraction-fundamentals`, `positioned-text-web`,
 `pdfjs-dist`, or a `*-importer-react`.
 

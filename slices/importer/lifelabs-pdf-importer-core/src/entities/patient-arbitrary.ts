@@ -1,4 +1,4 @@
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 
 import { optionalText, text } from '../document/printed-text.ts'
 import type * as Patient from './patient.ts'

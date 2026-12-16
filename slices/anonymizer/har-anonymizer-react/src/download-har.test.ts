@@ -1,7 +1,6 @@
 import { emitHarFromLog, type HttpArchive } from '@wildflowerhealthio/http-archive'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { anonymizedFileName, HAR_MEDIA_TYPE, harBlob } from './download-har.ts'

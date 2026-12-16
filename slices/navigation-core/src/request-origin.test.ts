@@ -1,7 +1,6 @@
 import { Headers, HttpServerRequest } from '@effect/platform'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Layer } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc, Layer } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { Origin } from './origin.ts'

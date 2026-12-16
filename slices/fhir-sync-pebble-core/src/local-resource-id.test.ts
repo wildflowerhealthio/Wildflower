@@ -1,6 +1,6 @@
 import * as FhirIdentity from '@wildflowerhealthio/fhir-r4/identity'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { joinIdComponents, localResourceId } from './local-resource-id.ts'

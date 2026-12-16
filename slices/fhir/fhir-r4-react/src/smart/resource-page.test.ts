@@ -5,13 +5,13 @@ import {
   Duration,
   Effect,
   Exit,
+  FastCheck as fc,
   Fiber,
   Option,
   Schema,
   TestClock,
   TestContext,
 } from 'effect'
-import * as fc from 'fast-check'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vite-plus/test'
 
 import { HttpClientError } from '@effect/platform'

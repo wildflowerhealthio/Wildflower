@@ -1,7 +1,6 @@
 import { pickField } from '@wildflowerhealthio/kitchen-sink/schema'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, Option, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it, test } from 'vite-plus/test'
 
 import {

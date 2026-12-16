@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Option } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc, Option } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { fetchPatient, fetchPatientPage } from './patients.ts'

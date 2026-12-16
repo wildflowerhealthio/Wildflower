@@ -21,8 +21,7 @@ import {
   asOfArbitrary,
   type ExpectedPrescription,
 } from '@wildflowerhealthio/synthetic-data-fundamentals/test-helpers'
-import { DateTime, Effect } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, Effect, FastCheck as fc } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { shoppersPatientReferenceOf } from './shoppers-account.ts'

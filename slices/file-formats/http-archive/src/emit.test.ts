@@ -6,8 +6,7 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 // count, not reduce it.
 import { Ajv } from 'ajv'
 import draft06 from 'ajv/dist/refs/json-schema-draft-06.json' with { type: 'json' }
-import { DateTime, Duration, Effect, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, Duration, Effect, FastCheck as fc, Schema } from 'effect'
 import afterRequestSchema from 'har-schema/lib/afterRequest.json' with { type: 'json' }
 import beforeRequestSchema from 'har-schema/lib/beforeRequest.json' with { type: 'json' }
 import browserSchema from 'har-schema/lib/browser.json' with { type: 'json' }

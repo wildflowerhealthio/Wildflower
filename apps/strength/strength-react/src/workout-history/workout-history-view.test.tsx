@@ -6,8 +6,7 @@ import {
   WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core-js'
 import { progressionCaseArb } from '@wildflowerhealthio/strength-core-js/test-helpers'
-import { Array as Arr } from 'effect'
-import * as fc from 'fast-check'
+import { Array as Arr, FastCheck as fc } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { afterWorkout, type LifterRecord, startedLifterRecord } from '../strength.test-helpers.ts'
