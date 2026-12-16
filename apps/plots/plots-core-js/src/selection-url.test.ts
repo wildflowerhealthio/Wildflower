@@ -1,6 +1,6 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { SpanSeries, ValueAxis } from '@wildflowerhealthio/plots-fundamentals'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { medicationSource } from '@wildflowerhealthio/plots-medications'

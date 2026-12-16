@@ -1,7 +1,6 @@
 import { StructNoContext } from '@wildflowerhealthio/kitchen-sink/schema'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, Predicate, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, FastCheck as fc, Predicate, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import * as FhirString from './fhir-string.ts'

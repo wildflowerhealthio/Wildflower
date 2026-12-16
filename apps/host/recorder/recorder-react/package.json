@@ -40,7 +40,6 @@
     "@wildflowerhealthio/react-tundraish": "workspace:*",
     "@wildflowerhealthio/recorder-core-js": "workspace:*",
     "effect": "catalog:",
-    "fast-check": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

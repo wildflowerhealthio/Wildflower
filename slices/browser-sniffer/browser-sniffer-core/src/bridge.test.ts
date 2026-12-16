@@ -5,8 +5,7 @@ import {
 } from '@wildflowerhealthio/effect-messaging-core'
 import * as TestPlatformAdapterLayer from '@wildflowerhealthio/effect-messaging-core/test'
 import { LoggingLayerTest, numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, Deferred, Effect, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, Deferred, Effect, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 import { BrowserSnifferBridge } from './bridge.ts'
 import {

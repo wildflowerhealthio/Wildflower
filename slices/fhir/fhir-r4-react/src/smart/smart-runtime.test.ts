@@ -2,8 +2,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platf
 import type { Query } from '@tanstack/react-query'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Layer, Option } from 'effect'
-import fc from 'fast-check'
+import { Effect, FastCheck as fc, Layer, Option } from 'effect'
 import { describe, expect, test, vi } from 'vite-plus/test'
 
 import { SmartClient } from './smart-client.ts'

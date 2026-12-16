@@ -8,7 +8,7 @@ import {
 } from '@wildflowerhealthio/react-tundraish'
 import { Grant, GrantDraft, ScopeRequest } from '@wildflowerhealthio/scopes-core'
 import type { PatientOption } from '@wildflowerhealthio/scopes-react'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 import { type JSX, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 

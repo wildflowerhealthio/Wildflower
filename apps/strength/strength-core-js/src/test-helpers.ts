@@ -6,8 +6,15 @@ import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
  *
  * @packageDocumentation
  */
-import { Array as Arr, DateTime, Either, Option, ParseResult, Schema } from 'effect'
-import * as fc from 'fast-check'
+import {
+  Array as Arr,
+  DateTime,
+  Either,
+  FastCheck as fc,
+  Option,
+  ParseResult,
+  Schema,
+} from 'effect'
 
 import * as ExerciseRequest from './exercise-request/exercise-request.ts'
 import * as ExerciseSetObservation from './exercise-set-observation/exercise-set-observation.ts'

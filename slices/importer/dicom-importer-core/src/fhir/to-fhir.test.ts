@@ -8,8 +8,7 @@ import {
   type ServiceRequest,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Option, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type { DicomSettings } from '../settings.ts'

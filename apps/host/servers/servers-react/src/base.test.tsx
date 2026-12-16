@@ -3,8 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { WILDFLOWER_HOST_TELEMETRY_CONSENT_COPY } from '@wildflowerhealthio/branding-core'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { HostPlatform } from '@wildflowerhealthio/servers-core-js'
-import { DateTime } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, FastCheck as fc } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import golden from '../../servers-wire-golden.json' with { type: 'json' }

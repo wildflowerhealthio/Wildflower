@@ -1,8 +1,7 @@
 import * as Plot from '@observablehq/plot'
 import { type RenderResult, act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, FastCheck as fc } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 

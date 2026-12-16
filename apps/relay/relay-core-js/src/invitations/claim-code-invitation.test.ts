@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ClaimCodeTarget, invitationMailtoOf } from './index.ts'

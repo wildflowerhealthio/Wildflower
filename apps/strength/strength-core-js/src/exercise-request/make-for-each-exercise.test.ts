@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Either, Record as EffectRecord } from 'effect'
-import * as fc from 'fast-check'
+import { Array as Arr, Either, FastCheck as fc, Record as EffectRecord } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as ExerciseConcept from '../exercise/exercise-concept.ts'

@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, DateTime, Option, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, DateTime, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it, test } from 'vite-plus/test'
 
 import * as HumanName from './human-name.ts'

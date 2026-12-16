@@ -1,7 +1,6 @@
 import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { numRunsFor, utilityExpectations } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, type Either, Option, type ParseResult } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, type Either, FastCheck as fc, Option, type ParseResult } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {

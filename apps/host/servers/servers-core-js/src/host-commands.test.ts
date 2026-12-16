@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Cause, Effect, Exit, Option } from 'effect'
-import * as fc from 'fast-check'
+import { Cause, Effect, Exit, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { readAppVersion } from './app-version.ts'

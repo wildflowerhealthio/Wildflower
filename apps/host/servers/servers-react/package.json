@@ -47,7 +47,6 @@
     "@wildflowerhealthio/walkthrough-core": "workspace:*",
     "@wildflowerhealthio/walkthrough-react": "workspace:*",
     "effect": "catalog:",
-    "fast-check": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

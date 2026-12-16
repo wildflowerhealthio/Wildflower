@@ -51,7 +51,6 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
-    "fast-check": "catalog:",
     "jsdom": "catalog:",
     "typescript": "catalog:",
     "typescript-7": "catalog:",

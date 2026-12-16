@@ -1,7 +1,6 @@
 import { cleanup, render } from '@testing-library/react'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, FastCheck as fc } from 'effect'
 import { afterEach, describe, expect, test } from 'vite-plus/test'
 
 import { ColourSlots, type PointSeries, ValueAxis } from '@wildflowerhealthio/plots-fundamentals'

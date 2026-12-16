@@ -1,5 +1,4 @@
-import { DateTime } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, FastCheck as fc } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { formatRelativeTime } from './format-relative-time.ts'

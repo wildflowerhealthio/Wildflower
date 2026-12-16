@@ -1,4 +1,4 @@
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 
 import { text } from '../document/printed-text.ts'
 import type * as TestTableRow from './test-table-row.ts'

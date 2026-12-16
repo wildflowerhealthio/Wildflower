@@ -1,8 +1,7 @@
 import { createHmac } from 'node:crypto'
 
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Either, Option } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, Either, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ADMIN_KEY_MIN_BYTES, AdminKeyStore, importAdminKey } from './admin-key-store.ts'

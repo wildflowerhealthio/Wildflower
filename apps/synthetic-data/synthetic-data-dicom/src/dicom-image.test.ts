@@ -21,8 +21,7 @@ import {
   personArbitrary,
 } from '@wildflowerhealthio/synthetic-data-fundamentals/test-helpers'
 import { parseDicom } from 'dicom-parser'
-import { DateTime, Effect, Either } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, Effect, Either, FastCheck as fc } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import * as DicomImage from './dicom-image.ts'

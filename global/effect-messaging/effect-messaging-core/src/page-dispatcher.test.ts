@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import * as Bridge from './bridge.ts'

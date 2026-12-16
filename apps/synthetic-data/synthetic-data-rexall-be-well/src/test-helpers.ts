@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 
 import type { RexallAccount } from './rexall-account.ts'
 

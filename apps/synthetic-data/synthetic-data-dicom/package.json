@@ -42,7 +42,6 @@
     "@wildflowerhealthio/synthetic-data-fundamentals": "workspace:*",
     "dicom-parser": "catalog:",
     "effect": "catalog:",
-    "fast-check": "catalog:",
     "typescript": "catalog:",
     "typescript-7": "catalog:",
     "vite": "catalog:",

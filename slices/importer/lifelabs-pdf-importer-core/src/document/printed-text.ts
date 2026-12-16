@@ -1,4 +1,4 @@
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 
 /**
  * The fast-check text primitives the report entity arbitraries share: a

@@ -9,14 +9,14 @@ import {
   Duration,
   Effect,
   Exit,
+  FastCheck as fc,
   Layer,
   Option,
-  pipe,
   Runtime,
   TestClock,
   TestContext,
+  pipe,
 } from 'effect'
-import * as fc from 'fast-check'
 import { type JSX, type ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 

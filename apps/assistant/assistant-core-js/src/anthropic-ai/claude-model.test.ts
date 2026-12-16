@@ -1,7 +1,6 @@
 import { AuthenticationError } from '@anthropic-ai/sdk'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime, Effect, Either, Layer, Option } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, Effect, Either, FastCheck as fc, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type * as BrowserStorage from '../browser-storage.ts'

@@ -17,7 +17,7 @@ import {
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { AuthedUntil, AuthStateProvider } from '@wildflowerhealthio/react-kitchen-sink'
 import type * as TelemetryWeb from '@wildflowerhealthio/telemetry-web'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 import { StrictMode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 

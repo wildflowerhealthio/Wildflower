@@ -8,8 +8,7 @@ import {
 import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { SeriesSource } from '@wildflowerhealthio/plots-fundamentals'
-import { Arbitrary, DateTime, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, DateTime, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { observationSeriesIdOf } from './observation-series-key.ts'

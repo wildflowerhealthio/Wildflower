@@ -45,7 +45,6 @@
     "@wildflowerhealthio/smart-app-react": "workspace:*",
     "@wildflowerhealthio/synthetic-data-core-js": "workspace:*",
     "effect": "catalog:",
-    "fast-check": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

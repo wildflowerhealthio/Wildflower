@@ -24,7 +24,6 @@
     "effect": "catalog:",
     "eslint": "^10.6.0",
     "eslint-plugin-tsdoc": "^0.5.2",
-    "fast-check": "catalog:",
     "har-schema": "catalog:",
     "knip": "catalog:",
     "markdownlint": "^0.40.0",

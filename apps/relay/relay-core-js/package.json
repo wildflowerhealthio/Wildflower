@@ -52,7 +52,6 @@
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/shared-structures-core": "workspace:*",
     "effect": "catalog:",
-    "fast-check": "catalog:",
     "typescript": "catalog:",
     "typescript-7": "catalog:",
     "vite": "catalog:",

@@ -2,8 +2,7 @@ import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime, Either, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, Either, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import type * as SnapshotFile from './snapshot-file.ts'

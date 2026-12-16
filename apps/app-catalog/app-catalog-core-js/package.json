@@ -30,7 +30,6 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
-    "fast-check": "catalog:",
     "typescript": "catalog:",
     "typescript-7": "catalog:",
     "vite": "catalog:",

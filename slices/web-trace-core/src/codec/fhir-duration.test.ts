@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Duration, Effect, Either, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Duration, Effect, Either, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { DurationFromFhirDuration, UcumTimeCode } from './fhir-duration.ts'

@@ -1,4 +1,4 @@
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 
 import type * as Extraction from './extraction.ts'
 import { makeExtractionInput, POISON_BODY } from './test-helpers.ts'

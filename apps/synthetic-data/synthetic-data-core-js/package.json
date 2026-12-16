@@ -50,7 +50,6 @@
     "@wildflowerhealthio/synthetic-data-rexall-be-well": "workspace:*",
     "@wildflowerhealthio/synthetic-data-shoppers-drugmart": "workspace:*",
     "effect": "catalog:",
-    "fast-check": "catalog:",
     "typescript": "catalog:",
     "typescript-7": "catalog:",
     "vite": "catalog:",

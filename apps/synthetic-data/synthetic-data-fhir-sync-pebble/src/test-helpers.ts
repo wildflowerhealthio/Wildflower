@@ -9,7 +9,7 @@
  *
  * @packageDocumentation
  */
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 
 import type { StoryDay } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
 import * as PebbleWatch from './pebble-watch.ts'

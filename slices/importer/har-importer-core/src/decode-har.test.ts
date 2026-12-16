@@ -16,8 +16,14 @@ import {
   jsonBody,
   traceExchange,
 } from '@wildflowerhealthio/web-trace-core/test-helpers'
-import { Array as Arr, Effect, type ParseResult, Record as Rec, Schema } from 'effect'
-import * as fc from 'fast-check'
+import {
+  Array as Arr,
+  Effect,
+  FastCheck as fc,
+  type ParseResult,
+  Record as Rec,
+  Schema,
+} from 'effect'
 import { describe, expect, it, test } from 'vite-plus/test'
 
 import { decodeHar } from './decode-har.ts'

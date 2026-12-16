@@ -1,4 +1,4 @@
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { numRunsFor, scaleNumRuns } from './num-runs-for.ts'

@@ -116,11 +116,13 @@ When applicable, test for mathematical truths:
 
 `@fast-check/vitest`'s `it.prop(...)` is broken under Vite+ — it registers tests against the `vitest` package's runner instance, a different module instance than `vite-plus/test`'s, so collection dies with `Error: Vitest failed to find the current suite. This is a bug in Vitest.` (it isn't; it's the same dual-runner mismatch that breaks `@effect/vitest`). The `/javascript-testing-expert` skill's appendix recommends `@fast-check/vitest` — do not follow it on this repo.
 
-The convention that works: import raw `fast-check`, write properties inside a normal `test(...)`/`it(...)`, and pass `numRuns` from `numRunsFor`. This is also what lets the test plan scale runs down.
+The convention that works: take fast-check from `effect` as `FastCheck as fc`, write properties inside a normal `test(...)`/`it(...)`, and pass `numRuns` from `numRunsFor`. This is also what lets the test plan scale runs down.
+
+Import it from `effect`, not from `fast-check`. `effect` re-exports fast-check through fast-check's CommonJS type declarations while a direct import reads its ES module declarations, so the type checker sees two `Arbitrary` classes and Oxlint's `typescript/no-unsafe-class-instance-assignment` rejects every `Arbitrary.make(...)` passed to `fc.property` or `fc.record`. At run time there is one copy. Only packages that do not depend on `effect` import `fast-check` directly.
 
 ```typescript
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import * as fc from 'fast-check'
+import { FastCheck as fc, Schema } from 'effect'
 import { expect, test } from 'vite-plus/test'
 
 test('property: every encoded value decodes back to itself', () => {
