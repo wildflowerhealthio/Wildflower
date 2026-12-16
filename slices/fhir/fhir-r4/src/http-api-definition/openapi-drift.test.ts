@@ -47,8 +47,8 @@ describe('generateFhirR4OpenApiSpec', () => {
     const json = JSON.stringify(spec)
     expect(json).not.toContain('HttpApiDecodeError')
     expect(Object.keys(spec.components?.schemas ?? {})).toEqual([
-      'FhirDateSearchAnyOf',
       'FhirDateSearch',
+      'FhirDateSearchAnyOf',
     ])
   })
 

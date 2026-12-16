@@ -21,6 +21,7 @@ import * as Patient from './patient/patient.ts'
 import * as PlanDefinition from './plan-definition/plan-definition.ts'
 import * as Practitioner from './practitioner/practitioner.ts'
 import * as Procedure from './procedure/procedure.ts'
+import * as Provenance from './provenance/provenance.ts'
 import * as ServiceRequest from './service-request/service-request.ts'
 
 /**
@@ -37,27 +38,28 @@ import * as ServiceRequest from './service-request/service-request.ts'
  * is felt at every call site rather than drifting silently.
  */
 const FhirResourceSchema = Schema.Union(
+  AllergyIntolerance.Schema,
   Binary.Schema,
-  Patient.Schema,
-  Observation.Schema,
-  MedicationRequest.Schema,
-  MedicationDispense.Schema,
-  MedicationStatement.Schema,
-  DocumentReference.Schema,
-  DiagnosticReport.Schema,
-  Practitioner.Schema,
-  ServiceRequest.Schema,
-  ImagingStudy.Schema,
   CarePlan.Schema,
+  Condition.Schema,
+  DiagnosticReport.Schema,
+  DocumentReference.Schema,
   Goal.Schema,
-  PlanDefinition.Schema,
-  Procedure.Schema,
-  Organization.Schema,
+  ImagingStudy.Schema,
   Immunization.Schema,
   Location.Schema,
-  Condition.Schema,
-  AllergyIntolerance.Schema,
-  MedicationAdministration.Schema
+  MedicationAdministration.Schema,
+  MedicationDispense.Schema,
+  MedicationRequest.Schema,
+  MedicationStatement.Schema,
+  Observation.Schema,
+  Organization.Schema,
+  Patient.Schema,
+  PlanDefinition.Schema,
+  Practitioner.Schema,
+  Procedure.Schema,
+  Provenance.Schema,
+  ServiceRequest.Schema
 )
 
 /**

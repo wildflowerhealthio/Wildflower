@@ -78,50 +78,52 @@ const decodePractitioner = DetachedResource.decodeUnknownEither(Practitioner.Sch
 const IMPLIED_RECORD_MAKERS: {
   readonly [TType in FhirResource['resourceType']]: Option.Option<ImpliedRecordMaker>
 } = {
-  Patient: Option.some((identifier, display) =>
-    decodePatient(namedRecordWire('Patient', identifier, { text: display }))
-  ),
-  Practitioner: Option.some((identifier, display) =>
-    decodePractitioner(namedRecordWire('Practitioner', identifier, practitionerNameOf(display)))
-  ),
+  // `patient`.
+  AllergyIntolerance: Option.none(),
   // No `identifier` element to key it by.
   Binary: Option.none(),
-  // `status` and `code`.
-  Observation: Option.none(),
-  // `status`, `intent`, `medication[x]` and `subject`.
-  MedicationRequest: Option.none(),
-  // `status` and `medication[x]`.
-  MedicationDispense: Option.none(),
-  // `status`, `medication[x]` and `subject`.
-  MedicationStatement: Option.none(),
-  // `status` and `content`.
-  DocumentReference: Option.none(),
-  // `status` and `code`.
-  DiagnosticReport: Option.none(),
-  // `status`, `intent` and `subject`.
-  ServiceRequest: Option.none(),
-  // `status` and `subject`.
-  ImagingStudy: Option.none(),
   // `status`, `intent` and `subject`.
   CarePlan: Option.none(),
+  // `subject`.
+  Condition: Option.none(),
+  // `status` and `code`.
+  DiagnosticReport: Option.none(),
+  // `status` and `content`.
+  DocumentReference: Option.none(),
   // `lifecycleStatus`, `description` and `subject`.
   Goal: Option.none(),
-  // `status`.
-  PlanDefinition: Option.none(),
   // `status` and `subject`.
-  Procedure: Option.none(),
-  // No source references one by identifier.
-  Organization: Option.none(),
+  ImagingStudy: Option.none(),
   // `status`, `vaccineCode` and `patient`.
   Immunization: Option.none(),
   // The pharmacy sources name a store by a literal reference.
   Location: Option.none(),
-  // `subject`.
-  Condition: Option.none(),
-  // `patient`.
-  AllergyIntolerance: Option.none(),
   // `status`, `medication[x]`, `subject` and `effective[x]`.
   MedicationAdministration: Option.none(),
+  // `status` and `medication[x]`.
+  MedicationDispense: Option.none(),
+  // `status`, `intent`, `medication[x]` and `subject`.
+  MedicationRequest: Option.none(),
+  // `status`, `medication[x]` and `subject`.
+  MedicationStatement: Option.none(),
+  // `status` and `code`.
+  Observation: Option.none(),
+  // No source references one by identifier.
+  Organization: Option.none(),
+  Patient: Option.some((identifier, display) =>
+    decodePatient(namedRecordWire('Patient', identifier, { text: display }))
+  ),
+  // `status`.
+  PlanDefinition: Option.none(),
+  Practitioner: Option.some((identifier, display) =>
+    decodePractitioner(namedRecordWire('Practitioner', identifier, practitionerNameOf(display)))
+  ),
+  // `status` and `subject`.
+  Procedure: Option.none(),
+  // No `identifier` element to key it by.
+  Provenance: Option.none(),
+  // `status`, `intent` and `subject`.
+  ServiceRequest: Option.none(),
 }
 
 /** {@link IMPLIED_RECORD_MAKERS} read by any R4 type, a type it does not list answering nothing. */
