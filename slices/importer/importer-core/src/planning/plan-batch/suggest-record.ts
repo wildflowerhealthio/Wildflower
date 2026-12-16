@@ -9,6 +9,7 @@ import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
 
 import {
+  type ContributionsMemo,
   type Difference,
   DifferencesMemo,
   RecordWithCandidates,
@@ -28,6 +29,8 @@ interface SuggestionFacts {
   readonly mergeSequencesSoFar: MergeSequencesByExistingRecord.Type
   /** How the references of the import and the server records compare, and the differences found with references compared that way. */
   readonly differencesMemo: DifferencesMemo.Type
+  /** The memo what has accumulated into existing is applied through. */
+  readonly contributionsMemo: ContributionsMemo.Type
 }
 
 /**
@@ -42,7 +45,11 @@ const differencesFor = (
   DifferencesMemo.differencesOf(
     facts.differencesMemo,
     IncomingResource.resourceOf(facts.recordWithCandidates.record),
-    MergeSequencesByExistingRecord.applyTo(facts.mergeSequencesSoFar, existing)
+    MergeSequencesByExistingRecord.applyTo(
+      facts.contributionsMemo,
+      facts.mergeSequencesSoFar,
+      existing
+    )
   )
 
 /** Merge into `existing`, the record's one identity match, taking only the fields that fill a gap. */

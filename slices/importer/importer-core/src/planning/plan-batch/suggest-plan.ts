@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import {
+  ContributionsMemo,
   DifferencesMemo,
   type ExternalReferenceExactMatches,
   ImportPlan,
@@ -30,6 +31,7 @@ import { suggestRecord } from './suggest-record.ts'
 const suggestedEntryOf = (
   recordReferences: RecordReferences.Type,
   differencesMemo: DifferencesMemo.Type,
+  contributionsMemo: ContributionsMemo.Type,
   accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
   recordWithCandidates: RecordWithCandidates.Type
 ): PlanEntry.Type =>
@@ -43,6 +45,7 @@ const suggestedEntryOf = (
       ),
       mergeSequencesSoFar: accumulatedIntoExisting,
       differencesMemo,
+      contributionsMemo,
     })
   )
 
@@ -52,7 +55,8 @@ const suggestedEntryOf = (
  * are in plan order, beside `externalReferenceExactMatches` and
  * `recordReferences`. The plan holds the differences memo of those
  * records (`DifferencesMemo.make`), the one every suggestion was measured
- * with.
+ * with, and the contributions memo the suggestions applied what had
+ * accumulated into existing through (`ContributionsMemo.make`).
  *
  * @param recordsWithCandidates - What Find candidates gives: the import's records, in plan
  *   order, each beside what the server holds of it and the id it is written
@@ -72,8 +76,9 @@ const suggestedEntryOf = (
  * one field twice, and a decoded record never leaves a field to an
  * implied record the write may drop. References compare by what they name
  * (`EquivalentLiteralReferences`), not by their literal. The plan holds the memo
- * its suggestions filled, so its first possible merges read the differences
- * Suggest found.
+ * its suggestions filled, and the contributions memo too, so its first
+ * possible merges read the contributions, the records with them applied and
+ * the differences Suggest found.
  */
 const suggestPlan = (
   recordsWithCandidates: RecordsWithCandidates.Type,
@@ -81,6 +86,7 @@ const suggestPlan = (
   recordReferences: RecordReferences.Type
 ): ImportPlan.Type => {
   const differencesMemo = DifferencesMemo.make(recordsWithCandidates)
+  const contributionsMemo = ContributionsMemo.make()
   /** The entry made for the next record in merge order, suggested with what has accumulated into existing. */
   const suggestNext = (
     accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
@@ -89,13 +95,15 @@ const suggestPlan = (
     suggestedEntryOf(
       recordReferences,
       differencesMemo,
+      contributionsMemo,
       accumulatedIntoExisting,
       recordWithCandidates
     )
   return ImportPlan.make({
-    entries: decideEntriesInMergeOrder(recordsWithCandidates, suggestNext),
+    entries: decideEntriesInMergeOrder(contributionsMemo, recordsWithCandidates, suggestNext),
     recordReferences,
     differencesMemo,
+    contributionsMemo,
     externalReferenceExactMatches,
   })
 }

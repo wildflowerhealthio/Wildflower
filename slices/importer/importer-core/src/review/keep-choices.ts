@@ -8,6 +8,7 @@ import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio
 import { Array as Arr, HashMap, HashSet, Match, Option, pipe } from 'effect'
 
 import {
+  type ContributionsMemo,
   type DifferencesMemo,
   ExistingRecord,
   ImportPlan,
@@ -74,6 +75,7 @@ const reboundExistingOf = (
  */
 const keptChoiceOf = (
   differencesMemo: DifferencesMemo.Type,
+  contributionsMemo: ContributionsMemo.Type,
   mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
   entry: PlanEntry.Type,
   choice: RecordChoice.Type
@@ -83,6 +85,7 @@ const keptChoiceOf = (
       const rebound = reboundExistingOf(entry, existing)
       const { differences } = possibleMergeOf(
         differencesMemo,
+        contributionsMemo,
         mergeSequencesBeforeEntry,
         entry,
         rebound
@@ -166,13 +169,22 @@ const keepChoices = ({
     pipe(
       HashMap.get(reviewerChoices, RecordKeyed.keyOf(entry)),
       Option.map((choice) =>
-        keptChoiceOf(onto.differencesMemo, mergeSequencesBeforeEntry, entry, choice)
+        keptChoiceOf(
+          onto.differencesMemo,
+          onto.contributionsMemo,
+          mergeSequencesBeforeEntry,
+          entry,
+          choice
+        )
       ),
       Option.map((keptChoice) => PlanEntry.withChoice(entry, keptChoice)),
       Option.getOrElse(() => entry)
     )
   return {
-    plan: ImportPlan.withEntries(onto, decideEntriesInMergeOrder(onto.entries, keepNext)),
+    plan: ImportPlan.withEntries(
+      onto,
+      decideEntriesInMergeOrder(onto.contributionsMemo, onto.entries, keepNext)
+    ),
     keysNoLongerInPlan: keysNoLongerInPlanOf(from, onto),
     keysOfEditsNotKept: from.entries
       .filter(({ edit }) => Option.isSome(edit))

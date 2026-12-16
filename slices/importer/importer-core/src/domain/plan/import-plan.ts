@@ -13,6 +13,7 @@ import type * as DifferencesMemo from '../differences/differences-memo.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import type * as RecordReferences from '../records/record-references.ts'
+import type * as ContributionsMemo from './contributions-memo.ts'
 import * as PlanEntry from './plan-entry.ts'
 import type * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
@@ -21,8 +22,9 @@ import * as RecordReviewed from './record-reviewed.ts'
  * One entry per record of an import, in plan order, each holding what the
  * server holds of its record. Beside them: the references between the records
  * (`groupFileSetRecords`), the differences memo their references are
- * compared by (`DifferencesMemo`), and each external reference beside the
- * server records found for its target.
+ * compared by (`DifferencesMemo`), the contributions memo their merges are
+ * applied through (`ContributionsMemo`), and each external reference beside
+ * the server records found for its target.
  *
  * @remarks
  * Plan order is the order the records' first file-set records came in. The record
@@ -34,20 +36,23 @@ import * as RecordReviewed from './record-reviewed.ts'
  * (`DifferencesMemo.make`). Every difference in the plan is measured by it.
  * Outside tests, `suggestPlan` is where a plan is made, and it keeps that
  * rule. Every copy of a plan (`choose`, `reset`, `setEdit`, `withEntries`)
- * shares the memo, and a read again makes a new one. It is the one mutable
- * value a plan holds (`DifferencesMemo.Type`).
+ * shares both memos, and a read again makes new ones. They are the two
+ * mutable values a plan holds (`DifferencesMemo.Type`,
+ * `ContributionsMemo.Type`).
  */
 interface Type {
   readonly entries: readonly PlanEntry.Type[]
   readonly recordReferences: RecordReferences.Type
   readonly differencesMemo: DifferencesMemo.Type
+  readonly contributionsMemo: ContributionsMemo.Type
   readonly externalReferenceExactMatches: ExternalReferenceExactMatches.Type
 }
 
 /**
  * The plan of `entries`, in plan order, beside the references between their
  * records (`recordReferences`), the differences memo their differences are
- * measured by (`differencesMemo`) and the import's
+ * measured by (`differencesMemo`), the contributions memo their merges are
+ * applied through (`contributionsMemo`) and the import's
  * `externalReferenceExactMatches`, one entry per `recordReferences`' external
  * reference.
  *
@@ -61,18 +66,20 @@ const make = ({
   entries,
   recordReferences,
   differencesMemo,
+  contributionsMemo,
   externalReferenceExactMatches,
 }: Type): Type => ({
   entries,
   recordReferences,
   differencesMemo,
+  contributionsMemo,
   externalReferenceExactMatches,
 })
 
 /**
  * `plan` with `entries` in place of its own, each the entry of `plan` for
  * the same record, in plan order, maybe with another choice. Its references,
- * differences memo and external reference exact matches stay as they are.
+ * memos and external reference exact matches stay as they are.
  */
 const withEntries = (plan: Type, entries: readonly PlanEntry.Type[]): Type => ({
   ...plan,

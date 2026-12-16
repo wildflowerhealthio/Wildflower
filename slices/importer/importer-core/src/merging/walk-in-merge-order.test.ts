@@ -2,6 +2,7 @@ import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  ContributionsMemo,
   PlanEntry,
   RecordChoice,
   RecordReviewed,
@@ -46,7 +47,11 @@ const intoTyraTaking = (...fieldsTaken: readonly string[]): RecordChoice.Type =>
 
 /** The gender Tyra's server record has with `accumulatedIntoExisting` applied, `null` when none. */
 const genderWith = (accumulatedIntoExisting: MergeSequencesByExistingRecord.Type): unknown => {
-  const applied = MergeSequencesByExistingRecord.applyTo(accumulatedIntoExisting, storedTyra)
+  const applied = MergeSequencesByExistingRecord.applyTo(
+    ContributionsMemo.make(),
+    accumulatedIntoExisting,
+    storedTyra
+  )
   return applied.resourceType === 'Patient' ? (applied.gender ?? null) : null
 }
 
@@ -76,7 +81,11 @@ describe('decideEntriesInMergeOrder', () => {
       )
 
     // Act
-    const decided = decideEntriesInMergeOrder(threeTyras(Option.none()), takingGenderWhileUnset)
+    const decided = decideEntriesInMergeOrder(
+      ContributionsMemo.make(),
+      threeTyras(Option.none()),
+      takingGenderWhileUnset
+    )
 
     // Assert — the decoded Tyra first in merge order takes it, the implied one last
     expect(
@@ -100,7 +109,7 @@ describe('accumulatedIntoExistingOfEach', () => {
     const entries = threeTyras(Option.some(intoTyraTaking('gender')))
 
     // Act
-    const withAccumulated = accumulatedIntoExistingOfEach(entries)
+    const withAccumulated = accumulatedIntoExistingOfEach(ContributionsMemo.make(), entries)
 
     // Assert
     expect(

@@ -362,12 +362,12 @@ A record's contribution is part of its landed record. So it stays the same objec
 
 One case is worth knowing. A choice that moves where a record every other record can reach lands resolves every record again: the Patient every record references saved as new in place of merged, or not added. A choice that leaves where she lands, a merge into the same existing record taking other fields, resolves again only her, that existing record's write, and the records merging into it. A choice equal to the one her entry holds gives back the entry itself (`PlanEntry.withChoice`), so it resolves nothing again.
 
-The possible merges follow the same idea, through the plan's differences memo:
+The possible merges follow the same idea, through the plan's differences memo and contributions memo:
 
 - A possible merge is a value (`Data`). It is equal to another of the same existing record, known the same way, when the existing record with what has accumulated into it applied, and the differences, are the same objects.
 - A merge sequence that changes nothing gives the existing record back as the same object. So the possible merges of a record no choice touches are equal after the choice.
 - A record with no existing record gets the same empty list each time (`possibleMergesOfRecord`).
-- A record merging into an existing record that records before it in merge order change has that merge sequence applied again on each review, as a new resource. So its possible merges are never equal to the ones before.
+- A record merging into an existing record that records before it in merge order contribute to gets back the same record with their merge sequence applied while their entries are the same objects (`ContributionsMemo`). So its possible merges are equal to the ones before until one of those records' entries changes.
 
 ## Writing
 

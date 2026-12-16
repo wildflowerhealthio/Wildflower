@@ -3,7 +3,9 @@
  * record contributes, in merge order. And applying one: the existing record
  * with its contributions applied
  * ({@link existingWithContributionsApplied}), or rebuilt with them applied
- * when they change it ({@link rebuiltIfChanged}).
+ * when they change it ({@link rebuiltIfChanged}). The contributions are
+ * applied one at a time ({@link Applied}), so a caller that holds what the
+ * contributions ahead gave applies only the next one.
  *
  * @packageDocumentation
  */
@@ -15,7 +17,7 @@ import {
   type FhirResourceWithId,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, type Data, HashSet, Option, Record, Schema } from 'effect'
+import { Array as Arr, HashSet, Option, Record, Schema } from 'effect'
 
 import * as Contribution from './contribution.ts'
 
@@ -28,8 +30,30 @@ import * as Contribution from './contribution.ts'
  */
 type Type = Arr.NonEmptyReadonlyArray<Contribution.Type>
 
-/** A contribution that takes fields. */
-type TakenFieldsContribution = Data.TaggedEnum.Value<Contribution.Type, 'TakenFields'>
+/** A resource's every top-level field as its schema encodes it: {@link fieldsOf}, or a reader that gives back what it read before. */
+type FieldsReader = (resource: FhirResource) => Record.ReadonlyRecord<string, unknown>
+
+/**
+ * The existing record with the contributions so far applied, not yet
+ * rebuilt.
+ *
+ * - `existing`: the record they go to.
+ * - `base`: the resource its fields start from, the last `Rewrite`'s edit,
+ *   else `existing` itself.
+ * - `takenFields`: the fields each `TakenFields` contribution after `base`
+ *   takes, laid over each other in order, later ones winning.
+ * - `identifiers`: its own, then each qualified identifier a contribution's
+ *   resource carries that they lack (`IdentifierUnion.union`).
+ * - `isContentChanged`: whether a contribution is a `Rewrite` or takes a
+ *   field.
+ */
+interface Applied {
+  readonly existing: FhirResourceWithId
+  readonly base: FhirResource
+  readonly takenFields: Record.ReadonlyRecord<string, unknown>
+  readonly identifiers: readonly IdentifierAndReference.IdentifierType[]
+  readonly isContentChanged: boolean
+}
 
 /**
  * `resource`'s every top-level field as its schema encodes it.
@@ -51,131 +75,125 @@ const fieldsOf = (resource: FhirResource): Record.ReadonlyRecord<string, unknown
 const existingOf = (mergeSequence: Type): FhirResourceWithId =>
   Arr.headNonEmpty(mergeSequence).existing
 
-/**
- * The resource the existing record's fields start from, and the
- * contributions that take fields over it. When one of them is a `Rewrite`,
- * that is the last rewrite's edit and the contributions after it. Otherwise
- * it is the existing record itself and every contribution.
- */
-const baseOf = (
-  mergeSequence: Type
-): {
-  readonly base: FhirResource
-  readonly fieldContributions: readonly TakenFieldsContribution[]
-} =>
-  Option.match(Arr.findLastIndex(mergeSequence, Contribution.is('Rewrite')), {
-    onNone: () => ({
-      base: existingOf(mergeSequence),
-      fieldContributions: Arr.filter(mergeSequence, Contribution.is('TakenFields')),
-    }),
-    onSome: (lastRewrite) => ({
-      base: Contribution.resourceOf(Arr.unsafeGet(mergeSequence, lastRewrite)),
-      fieldContributions: Arr.filter(
-        mergeSequence.slice(lastRewrite + 1),
-        Contribution.is('TakenFields')
-      ),
-    }),
-  })
-
-/** The existing record's own identifiers; none for a type with no `identifier` element. */
+/** `existing`'s own identifiers; none for a type with no `identifier` element. */
 const ownIdentifiersOf = (
-  mergeSequence: Type
-): readonly IdentifierAndReference.IdentifierType[] => {
-  const existing = existingOf(mergeSequence)
-  return DetachedResource.hasIdentifier(existing) ? existing.identifier : []
+  existing: FhirResourceWithId
+): readonly IdentifierAndReference.IdentifierType[] =>
+  DetachedResource.hasIdentifier(existing) ? existing.identifier : []
+
+/** `existing` with no contribution applied yet. */
+const nothingAppliedTo = (existing: FhirResourceWithId): Applied => ({
+  existing,
+  base: existing,
+  takenFields: {},
+  identifiers: ownIdentifiersOf(existing),
+  isContentChanged: false,
+})
+
+/**
+ * `applied` with `contribution`, the next in merge order, applied too. A
+ * `Rewrite` puts its edit in place of the fields so far. `TakenFields` lays
+ * the fields it takes from its incoming resource, as `readFields` reads it,
+ * over those taken so far; one that takes none leaves them the same object.
+ * Either adds each qualified identifier its resource carries that the
+ * identifiers so far lack (`IdentifierUnion.union`).
+ */
+const withContributionApplied = (
+  readFields: FieldsReader,
+  applied: Applied,
+  contribution: Contribution.Type
+): Applied => {
+  const identifiers = IdentifierUnion.union(applied.identifiers, [
+    Contribution.resourceOf(contribution),
+  ])
+  return Contribution.match(contribution, {
+    Rewrite: ({ edit }) => ({
+      existing: applied.existing,
+      base: edit,
+      takenFields: {},
+      identifiers,
+      isContentChanged: true,
+    }),
+    TakenFields: ({ incomingResource, fieldsTaken }) =>
+      HashSet.size(fieldsTaken) === 0
+        ? { ...applied, identifiers }
+        : {
+            existing: applied.existing,
+            base: applied.base,
+            takenFields: {
+              ...applied.takenFields,
+              ...Record.filter(readFields(incomingResource), (_, field) =>
+                HashSet.has(fieldsTaken, field)
+              ),
+            },
+            identifiers,
+            isContentChanged: true,
+          },
+  })
 }
 
-/**
- * The existing record's identifiers once its contributions are applied. They
- * are its own, then each qualified identifier an incoming resource carries
- * that they lack (`IdentifierUnion.union`).
- */
-const identifiersOf = (mergeSequence: Type): readonly IdentifierAndReference.IdentifierType[] =>
-  IdentifierUnion.union(ownIdentifiersOf(mergeSequence), mergeSequence.map(Contribution.resourceOf))
+/** `mergeSequence`'s contributions applied to its existing record in order ({@link withContributionApplied}). */
+const appliedOf = (readFields: FieldsReader, mergeSequence: Type): Applied =>
+  Arr.reduce(mergeSequence, nothingAppliedTo(existingOf(mergeSequence)), (applied, contribution) =>
+    withContributionApplied(readFields, applied, contribution)
+  )
 
 const encodeIdentifier = Schema.encodeSync(IdentifierAndReference.IdentifierSchema)
 const decodeStored = Schema.decodeUnknownSync(StoredResourceSchema)
 
-/** The fields `contribution` takes from its incoming resource, as that resource's schema encodes them. */
-const takenFieldsOf = ({
-  incomingResource,
-  fieldsTaken,
-}: TakenFieldsContribution): Record.ReadonlyRecord<string, unknown> =>
-  Record.filter(fieldsOf(incomingResource), (_, field) => HashSet.has(fieldsTaken, field))
-
 /**
- * `fields` with the fields `contribution` takes laid over them
- * ({@link takenFieldsOf}); `fields` itself, the same object, when it takes
- * none.
- */
-const withTakenFields = (
-  fields: Record.ReadonlyRecord<string, unknown>,
-  contribution: TakenFieldsContribution
-): Record.ReadonlyRecord<string, unknown> =>
-  HashSet.size(contribution.fieldsTaken) === 0
-    ? fields
-    : { ...fields, ...takenFieldsOf(contribution) }
-
-/**
- * Whether the contributions change the existing record: one is a `Rewrite`,
- * one takes a field, or `identifiers`, its identifiers once they are applied,
- * hold one it lacks.
- */
-const isChangedBy = (
-  mergeSequence: Type,
-  identifiers: readonly IdentifierAndReference.IdentifierType[]
-): boolean =>
-  mergeSequence.some(
-    Contribution.match({
-      TakenFields: ({ fieldsTaken }) => HashSet.size(fieldsTaken) > 0,
-      Rewrite: () => true,
-    })
-  ) || identifiers.length > ownIdentifiersOf(mergeSequence).length
-
-/**
- * The existing record rebuilt with its contributions applied, under its own
- * id and carrying `identifiers`. Its fields start from the last edit's, else
- * its own ({@link baseOf}). The taken fields of each contribution after that
- * are laid over them in order, and later ones win ({@link withTakenFields}).
+ * The existing record rebuilt from `applied`, when the contributions change
+ * it: one is a `Rewrite`, one takes a field, or they add an identifier.
+ * Under its own id, its fields are its base's, as `readFields` reads them,
+ * with the taken fields laid over them, and it carries the identifiers with
+ * the contributions applied. `None` when the contributions do not change
+ * it.
  *
  * @throws When the result does not decode as a stored resource. It is built
  *   from decoded resources of one type, so that is a defect.
  */
-const rebuiltWith = (
-  mergeSequence: Type,
-  identifiers: readonly IdentifierAndReference.IdentifierType[]
-): FhirResourceWithId => {
-  const existing = existingOf(mergeSequence)
-  const { base, fieldContributions } = baseOf(mergeSequence)
-  return decodeStored({
-    ...Arr.reduce(fieldContributions, fieldsOf(base), withTakenFields),
-    ...(DetachedResource.hasIdentifier(existing)
-      ? { identifier: identifiers.map((identifier) => encodeIdentifier(identifier)) }
-      : {}),
-    id: existing.id,
-  })
-}
-
-/**
- * The existing record rebuilt with its contributions applied
- * ({@link rebuiltWith}), when they change it ({@link isChangedBy}). Its
- * identifiers gain every qualified identifier an incoming resource carries
- * that it lacks ({@link identifiersOf}). `None` when the contributions do not
- * change it.
- *
- * @remarks
- * The identifiers with the contributions applied are read once. They tell
- * whether the contributions change it, and the rebuilt record carries them.
- *
- * @throws When the result does not decode as a stored resource. It is built
- *   from decoded resources of one type, so that is a defect.
- */
-const rebuiltIfChanged = (mergeSequence: Type): Option.Option<FhirResourceWithId> => {
-  const identifiers = identifiersOf(mergeSequence)
-  return isChangedBy(mergeSequence, identifiers)
-    ? Option.some(rebuiltWith(mergeSequence, identifiers))
+const rebuiltIfChangedFrom = (
+  readFields: FieldsReader,
+  { existing, base, takenFields, identifiers, isContentChanged }: Applied
+): Option.Option<FhirResourceWithId> =>
+  isContentChanged || identifiers.length > ownIdentifiersOf(existing).length
+    ? Option.some(
+        decodeStored({
+          ...readFields(base),
+          ...takenFields,
+          ...(DetachedResource.hasIdentifier(existing)
+            ? { identifier: identifiers.map((identifier) => encodeIdentifier(identifier)) }
+            : {}),
+          id: existing.id,
+        })
+      )
     : Option.none()
-}
+
+/**
+ * The existing record rebuilt from `applied` ({@link rebuiltIfChangedFrom}),
+ * else the existing record itself, the same object, when the contributions
+ * do not change it.
+ */
+const existingWithContributionsAppliedFrom = (
+  readFields: FieldsReader,
+  applied: Applied
+): FhirResourceWithId =>
+  Option.getOrElse(rebuiltIfChangedFrom(readFields, applied), () => applied.existing)
+
+/**
+ * The existing record rebuilt with its contributions applied, when they
+ * change it ({@link appliedOf}, {@link rebuiltIfChangedFrom}). Its fields
+ * are the last `Rewrite`'s edit, else its own, with each later
+ * contribution's taken fields laid over them, later ones winning. Its
+ * identifiers gain every qualified identifier an incoming resource carries
+ * that it lacks (`IdentifierUnion.union`). `None` when the contributions do
+ * not change it.
+ *
+ * @throws When the result does not decode as a stored resource. It is built
+ *   from decoded resources of one type, so that is a defect.
+ */
+const rebuiltIfChanged = (mergeSequence: Type): Option.Option<FhirResourceWithId> =>
+  rebuiltIfChangedFrom(fieldsOf, appliedOf(fieldsOf, mergeSequence))
 
 /**
  * The existing record `mergeSequence`'s contributions go to, with them
@@ -183,7 +201,15 @@ const rebuiltIfChanged = (mergeSequence: Type): Option.Option<FhirResourceWithId
  * same object, when they do not change it.
  */
 const existingWithContributionsApplied = (mergeSequence: Type): FhirResourceWithId =>
-  Option.getOrElse(rebuiltIfChanged(mergeSequence), () => existingOf(mergeSequence))
+  existingWithContributionsAppliedFrom(fieldsOf, appliedOf(fieldsOf, mergeSequence))
 
-export { existingOf, existingWithContributionsApplied, rebuiltIfChanged }
-export type { Type }
+export {
+  existingOf,
+  existingWithContributionsApplied,
+  existingWithContributionsAppliedFrom,
+  fieldsOf,
+  nothingAppliedTo,
+  rebuiltIfChanged,
+  withContributionApplied,
+}
+export type { Applied, FieldsReader, Type }

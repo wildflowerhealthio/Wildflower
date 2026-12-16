@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   Contribution,
+  ContributionsMemo,
   MergeSequence,
   type PlanEntry,
   RecordChoice,
@@ -101,9 +102,14 @@ describe('MergeSequencesByExistingRecord.withContribution, a plan’s entries on
         literalReferenceOf(MergeSequence.existingOf(mergeSequence))
       ),
       gender: genderOf(
-        MergeSequencesByExistingRecord.applyTo(mergeSequencesByExistingRecord, storedTyra)
+        MergeSequencesByExistingRecord.applyTo(
+          ContributionsMemo.make(),
+          mergeSequencesByExistingRecord,
+          storedTyra
+        )
       ),
       untouched: MergeSequencesByExistingRecord.applyTo(
+        ContributionsMemo.make(),
         mergeSequencesByExistingRecord,
         stored({ ...tyraWire('tyra'), id: 'p-2' })
       ).id,
@@ -153,6 +159,7 @@ describe('MergeSequencesByExistingRecord.applyTo', () => {
   it('should be the existing record itself while nothing contributes to it', () => {
     // Act
     const applied = MergeSequencesByExistingRecord.applyTo(
+      ContributionsMemo.make(),
       MergeSequencesByExistingRecord.empty,
       storedTyra
     )
@@ -173,6 +180,7 @@ describe('MergeSequencesByExistingRecord.applyTo', () => {
 
     // Act
     const applied = MergeSequencesByExistingRecord.applyTo(
+      ContributionsMemo.make(),
       mergeSequencesByExistingRecord,
       otherInstance
     )
@@ -205,9 +213,13 @@ describe('MergeSequencesByExistingRecord.withContribution', () => {
 
     // Assert
     expect({
-      afterFirst: genderOf(MergeSequencesByExistingRecord.applyTo(afterFirst, storedTyra)),
+      afterFirst: genderOf(
+        MergeSequencesByExistingRecord.applyTo(ContributionsMemo.make(), afterFirst, storedTyra)
+      ),
       unchanged: afterNotMerging === afterFirst,
-      afterSecond: genderOf(MergeSequencesByExistingRecord.applyTo(afterSecond, storedTyra)),
+      afterSecond: genderOf(
+        MergeSequencesByExistingRecord.applyTo(ContributionsMemo.make(), afterSecond, storedTyra)
+      ),
       sameAsBuiltWhole: mergeSequencesOf(afterSecond),
     }).toEqual({
       afterFirst: 'male',
