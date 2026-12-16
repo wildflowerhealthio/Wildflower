@@ -6,18 +6,20 @@
  *
  * @packageDocumentation
  */
-import { type IncomingRecord, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import { RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PlanResolution,
   type PossibleMerge,
   possibleMergesOfRecord,
 } from '@wildflowerhealthio/importer-core/review'
 import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, type DateTime, Equal, HashMap, Option } from 'effect'
+import { Array as Arr, type DateTime, HashMap, MutableHashMap, Option } from 'effect'
 
 import * as AutomaticChoiceRecordRows from './automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
 import {
+  displayOfRecord,
   namedRecordOf,
+  type ReferenceDisplay,
   type ReferencedRecord,
   type ReferencedRecords,
   referencedRecordOf,
@@ -28,25 +30,25 @@ import {
  *
  * - `rowsFound`: a record's row ({@link rowOf}), by what the row shows that
  *   a choice can change: the record as resolved, then its possible merges,
- *   then the referenced record of each record its references name.
- * - `canonicalReferencedRecordsByRecord`: by a record, its canonical
- *   referenced records: the one object kept for every referenced record of
- *   it that says the same thing ({@link canonicalReferencedRecordOf}).
+ *   then what it shows of each record its references name.
+ * - `referencedRecordsFound`: by a resolved record, its referenced record
+ *   ({@link referencedRecordsOf}).
+ * - `canonicalReferenceDisplays`: the one object kept for every reference
+ *   display that shows the same ({@link canonicalReferenceDisplayOf}).
  * - `canonicalPossibleMerges`: the one object kept for every possible merge
  *   made of the same parts ({@link canonicalPossibleMergeOf}).
  *
  * @remarks
- * `rowsFound` compares the parts of its key by identity, and a review
- * makes a new referenced record and a new possible merge for every record
- * on every choice. The two canonical tables give each back as one object
- * while it says the same thing, so a row's key stays the same while what
- * the row shows does.
+ * `rowsFound` compares the parts of its key by identity. A review makes a
+ * new possible merge for every record on every choice, and a record
+ * resolved again has a new referenced record. The two canonical tables
+ * give each back as one object while it says the same thing, so a row's
+ * key stays the same while what the row shows does.
  *
- * A referenced record is all of a record that another record's row reads:
- * its title and how the plan counts it. So an edit or a choice that leaves
- * both as they were makes again the record's own row and no row that
- * references it. One that changes how the plan counts it, a merge that
- * now takes no field, makes those rows again too.
+ * A reference display is all of another record that a row reads: its
+ * title, and whether it is not added. So an edit or a choice on a record
+ * that leaves both as they were, a merge taking other fields or none,
+ * makes again the record's own row and no row that references it.
  *
  * A row also shows its record's file sets and how many records reference
  * it. Those and `readAt` are in no key: a choice changes none of them, and
@@ -56,12 +58,16 @@ import {
 interface Type {
   readonly readAt: DateTime.Zoned
   readonly rowsFound: WeakTupleMap.Type<
-    readonly [AutomaticChoiceRecordRows.DecidedRecord, ...(PossibleMerge | ReferencedRecord)[]],
+    readonly [AutomaticChoiceRecordRows.DecidedRecord, ...(PossibleMerge | ReferenceDisplay)[]],
     AutomaticChoiceRecordRows.Row
   >
-  readonly canonicalReferencedRecordsByRecord: WeakTupleMap.Type<
-    readonly [IncomingRecord.Type],
-    ReferencedRecord[]
+  readonly referencedRecordsFound: WeakTupleMap.Type<
+    readonly [PlanResolution.ResolvedRecord],
+    ReferencedRecord
+  >
+  readonly canonicalReferenceDisplays: MutableHashMap.MutableHashMap<
+    ReferenceDisplay,
+    ReferenceDisplay
   >
   readonly canonicalPossibleMerges: WeakTupleMap.Type<
     readonly [
@@ -83,52 +89,50 @@ interface Type {
 const of = (readAt: DateTime.Zoned): Type => ({
   readAt,
   rowsFound: WeakTupleMap.make(),
-  canonicalReferencedRecordsByRecord: WeakTupleMap.make(),
+  referencedRecordsFound: WeakTupleMap.make(),
+  canonicalReferenceDisplays: MutableHashMap.empty(),
   canonicalPossibleMerges: WeakTupleMap.make(),
 })
 
 /**
- * The canonical referenced record of `resolved`: its referenced record
- * titled at the memo's `readAt` (`referencedRecordOf`), as the one object
- * the memo keeps for every referenced record of the record that says the
- * same thing (`Equal.equals`).
- */
-const canonicalReferencedRecordOf = (
-  memo: Type,
-  resolved: PlanResolution.ResolvedRecord
-): ReferencedRecord => {
-  const recordsCurrentReferencedRecord = referencedRecordOf(memo.readAt, resolved)
-  const recordsCanonicalReferencedRecords = WeakTupleMap.getOrInsertComputed(
-    memo.canonicalReferencedRecordsByRecord,
-    [resolved.entry.record],
-    () => []
-  )
-
-  const equalCanonicalReferencedRecord = Arr.findFirst(
-    recordsCanonicalReferencedRecords,
-    (canonicalReferencedRecord) =>
-      Equal.equals(canonicalReferencedRecord, recordsCurrentReferencedRecord)
-  )
-  const hasCanonicalReferencedRecord = Option.isSome(equalCanonicalReferencedRecord)
-  if (hasCanonicalReferencedRecord) {
-    return equalCanonicalReferencedRecord.value
-  }
-
-  recordsCanonicalReferencedRecords.push(recordsCurrentReferencedRecord)
-  return recordsCurrentReferencedRecord
-}
-
-/**
- * Every record of `resolution` by its key, each as its canonical
- * referenced record ({@link canonicalReferencedRecordOf}).
+ * Every record of `resolution` by its key, each as its referenced record
+ * titled at the memo's `readAt` (`referencedRecordOf`): the one the memo
+ * holds for the resolved record, made and held there when it holds none.
  */
 const referencedRecordsOf = (memo: Type, resolution: PlanResolution.Type): ReferencedRecords =>
   HashMap.fromIterable(
     resolution.map((resolved) => [
       RecordKeyed.keyOf(resolved),
-      canonicalReferencedRecordOf(memo, resolved),
+      WeakTupleMap.getOrInsertComputed(memo.referencedRecordsFound, [resolved], () =>
+        referencedRecordOf(memo.readAt, resolved)
+      ),
     ])
   )
+
+/**
+ * The canonical reference display of `referenced`: what a reference to it
+ * shows (`displayOfRecord`), as the one object the memo keeps for every
+ * reference display that shows the same (`Equal.equals`).
+ *
+ * @remarks
+ * Two records with the same title, both added or both not, share one: a
+ * row's key says what the row shows, and its resolved record already says
+ * which records it names.
+ */
+const canonicalReferenceDisplayOf = (
+  memo: Type,
+  referenced: ReferencedRecord
+): ReferenceDisplay => {
+  const currentDisplay = displayOfRecord(referenced)
+  const equalCanonicalDisplay = MutableHashMap.get(memo.canonicalReferenceDisplays, currentDisplay)
+  const hasCanonicalDisplay = Option.isSome(equalCanonicalDisplay)
+  if (hasCanonicalDisplay) {
+    return equalCanonicalDisplay.value
+  }
+
+  MutableHashMap.set(memo.canonicalReferenceDisplays, currentDisplay, currentDisplay)
+  return currentDisplay
+}
 
 /**
  * The canonical possible merge of `possibleMerge`: the first possible merge
@@ -170,14 +174,17 @@ const rowOf = (
   const canonicalPossibleMerges = possibleMerges.map((possibleMerge) =>
     canonicalPossibleMergeOf(memo, possibleMerge)
   )
-  const referencedRecordsNamed = Arr.getSomes(
+  const recordsNamed = Arr.getSomes(
     decided.resolvedReferences.map((resolvedReference) =>
       namedRecordOf(referencedRecords, resolvedReference)
     )
   )
+  const canonicalReferenceDisplays = recordsNamed.map((referenced) =>
+    canonicalReferenceDisplayOf(memo, referenced)
+  )
   return WeakTupleMap.getOrInsertComputed(
     memo.rowsFound,
-    [decided, ...canonicalPossibleMerges, ...referencedRecordsNamed],
+    [decided, ...canonicalPossibleMerges, ...canonicalReferenceDisplays],
     () => AutomaticChoiceRecordRows.rowFromResolved(review, referencedRecords, decided)
   )
 }

@@ -73,9 +73,6 @@ const existingRecordTitleOf = (now: DateTime.Zoned, existing: FhirResourceWithId
  * A record of the plan a reference can name: its key, its FHIR resource
  * type, its row title, and how the plan counts it. It is all of a record
  * that another record's row or sheet reads.
- *
- * @remarks
- * A `Data` value: two are `Equal.equals` when each part is.
  */
 interface ReferencedRecord {
   readonly key: RecordKey.Type
@@ -91,13 +88,12 @@ type ReferencedRecords = HashMap.HashMap<RecordKey.Type, ReferencedRecord>
 const referencedRecordOf = (
   now: DateTime.Zoned,
   resolved: PlanResolution.ResolvedRecord
-): ReferencedRecord =>
-  Data.struct({
-    key: RecordKeyed.keyOf(resolved),
-    resourceType: IncomingResource.resourceTypeOf(resolved),
-    title: rowTitleOf(now, resolved),
-    label: PlanResolution.labelOf(resolved),
-  })
+): ReferencedRecord => ({
+  key: RecordKeyed.keyOf(resolved),
+  resourceType: IncomingResource.resourceTypeOf(resolved),
+  title: rowTitleOf(now, resolved),
+  label: PlanResolution.labelOf(resolved),
+})
 
 /**
  * The title of the record under `key` ({@link rowTitleOf}), as
@@ -134,11 +130,17 @@ interface ReferenceDisplay {
   readonly isDisplayOnly: boolean
 }
 
-/** What `referenced` shows a reference to it as: its title, display only when it is not added. */
-const displayOfRecord = (referenced: ReferencedRecord): ReferenceDisplay => ({
-  display: referenced.title,
-  isDisplayOnly: referenced.label === 'DontAdd',
-})
+/**
+ * What `referenced` shows a reference to it as: its title, display only
+ * when it is not added. It is all of a referenced record that a row's
+ * detail reads, as a `Data` value: two are `Equal.equals` when they show
+ * the same.
+ */
+const displayOfRecord = (referenced: ReferencedRecord): ReferenceDisplay =>
+  Data.struct({
+    display: referenced.title,
+    isDisplayOnly: referenced.label === 'DontAdd',
+  })
 
 /** The record of the import `resolvedReference` names (`PlanResolution.ResolvedReference`), whatever its choice. */
 const namedRecordOf = (
@@ -280,6 +282,7 @@ const existingRecordSubtitleIfAny = (
 
 export {
   detailOf,
+  displayOfRecord,
   existingRecordSubtitleIfAny,
   existingRecordTitleOf,
   namedRecordOf,
@@ -290,4 +293,4 @@ export {
   titleOf,
   topLevelFieldOf,
 }
-export type { ReferencedRecord, ReferencedRecords }
+export type { ReferenceDisplay, ReferencedRecord, ReferencedRecords }
