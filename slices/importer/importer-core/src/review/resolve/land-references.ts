@@ -46,8 +46,8 @@ const externalLinksOf = (
  * @param plan - The plan, its choices made
  *
  * @remarks
- * Each record's target is the one `memo` holds for its entry
- * (`ResolutionMemo.targetOf`). It is where a reference names the record by:
+ * Each record's target is its canonical one
+ * (`ResolutionMemo.canonicalTargetOf`). It is where a reference names the record by:
  * - a logical reference naming it, alone of the import's records (the
  *   plan's record references' `named`);
  * - the literal Place wrote it under (its provisional literal), as a
@@ -63,7 +63,7 @@ const landReferences = (memo: ResolutionMemo.Type, plan: ImportPlan.Type): Refer
   recordKeyIndex: memo.recordKeyIndex,
   targets: HashMap.fromIterable(
     plan.entries.map(
-      (entry) => [RecordKeyed.keyOf(entry), ResolutionMemo.targetOf(memo, entry)] as const
+      (entry) => [RecordKeyed.keyOf(entry), ResolutionMemo.canonicalTargetOf(memo, entry)] as const
     )
   ),
   externalLinks: externalLinksOf(plan.externalReferenceExactMatches),

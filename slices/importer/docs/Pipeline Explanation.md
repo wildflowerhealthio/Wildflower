@@ -339,13 +339,13 @@ The memo holds seven tables:
 | -------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `reachableRecordKeysFound` | the keys of the records a resource can reach         | the resource                                                                     |
 | `namedRecordKeysFound`     | the key of the record each of its references names   | the resource                                                                     |
-| `targetsHeld`              | each target a record has had, by what it says        | the incoming record                                                              |
+| `canonicalTargetsByRecord` | a record's canonical targets                         | the incoming record                                                              |
 | `landedRecordsFound`       | a record with its references landed (`LandedRecord`) | its entry, then the target of each record its resource as reviewed can reach     |
 | `existingWritesFound`      | what is written for one existing record              | its merge sequence, then the target of each record the existing record can reach |
 | `resolvedRecordsFound`     | a record resolved (`ResolvedRecord`)                 | its landed record, then what is written for it                                   |
 | `unneededRecordsFound`     | a record resolved as `Unneeded`                      | its landed record                                                                |
 
-Landing the references reads each record's target through the memo (`ResolutionMemo.targetOf`), which gives back the target it already holds for the record that says the same thing. So a record's target is one object while it says the same thing, whatever its entry. A record's stub is made from the record and the memo's instant alone, so it says one thing for one memo.
+A record's **canonical target** is the one object the memo keeps for every target of that record that says the same thing. Landing the references reads each record's canonical target (`ResolutionMemo.canonicalTargetOf`). So a record's target is one object while it says the same thing, whatever its entry. A record's stub is made from the record and the memo's instant alone, so it says one thing for one memo.
 
 Resolve reads the tables through the memo for one plan (`ResolutionMemo.ForPlan`): the memo and that plan's reference table (each record's target and each external reference's link, over the memo's record key index). One is made on each resolving.
 

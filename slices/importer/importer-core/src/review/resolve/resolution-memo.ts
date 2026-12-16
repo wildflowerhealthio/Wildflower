@@ -30,8 +30,9 @@ import * as ReferenceTarget from './reference-target.ts'
  *
  * - `reachableRecordKeysFound`: by a resource, the keys of the records it can
  *   reach ({@link reachableRecordKeysOf}).
- * - `targetsHeld`: by a record, each target it has had, no two saying the
- *   same thing ({@link targetOf}).
+ * - `canonicalTargetsByRecord`: by a record, its canonical targets: the
+ *   one object kept for every target of the record that says the same
+ *   thing ({@link canonicalTargetOf}).
  * - `landedRecordsFound`: by an entry, then the target of each record its
  *   resource as reviewed can reach, the record landed.
  * - `existingWritesFound`: by the contributions to one existing record in
@@ -52,11 +53,11 @@ import * as ReferenceTarget from './reference-target.ts'
  * in any key: the memo is made with them ({@link of}), and a plan it is
  * read with is that plan with other choices.
  *
- * `targetsHeld` is the one table whose values grow: a record's list gains
- * each target it has that says something new. So a record's target is one
- * object while it says the same thing, whatever the record's entry, and a
- * key that ends in targets stays the same while where each reachable
- * record lands does.
+ * `canonicalTargetsByRecord` is the one table whose values grow: a
+ * record's list gains each target it has that says something new. So a
+ * record's target is one object while it says the same thing, whatever the
+ * record's entry, and a key that ends in targets stays the same while
+ * where each reachable record lands does.
  */
 interface Type {
   readonly resolvesAt: DateTime.DateTime
@@ -69,7 +70,10 @@ interface Type {
     readonly [FhirResource],
     RecordKeyIndex.NamedRecordKeys
   >
-  readonly targetsHeld: WeakTupleMap.Type<readonly [IncomingRecord.Type], ReferenceTarget.Type[]>
+  readonly canonicalTargetsByRecord: WeakTupleMap.Type<
+    readonly [IncomingRecord.Type],
+    ReferenceTarget.Type[]
+  >
   readonly landedRecordsFound: WeakTupleMap.Type<
     readonly [PlanEntry.Type, ...ReferenceTarget.Type[]],
     PlanResolution.LandedRecord
@@ -101,7 +105,7 @@ const of = (resolvesAt: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
   recordKeyIndex: RecordKeyIndex.fromPlan(plan),
   reachableRecordKeysFound: WeakTupleMap.make(),
   namedRecordKeysFound: WeakTupleMap.make(),
-  targetsHeld: WeakTupleMap.make(),
+  canonicalTargetsByRecord: WeakTupleMap.make(),
   landedRecordsFound: WeakTupleMap.make(),
   existingWritesFound: WeakTupleMap.make(),
   resolvedRecordsFound: WeakTupleMap.make(),
@@ -129,26 +133,39 @@ const namedRecordKeysOf = (memo: Type, resource: FhirResource): RecordKeyIndex.N
   )
 
 /**
- * The target of `entry`'s record at the memo's instant
- * (`ReferenceTarget.of`). It is the one the memo holds for the record
- * (`targetsHeld`): the same object as each earlier target of the record
- * that says the same thing (`ReferenceTarget.equivalence`).
+ * The canonical target of `entry`'s record: its target at the memo's
+ * instant (`ReferenceTarget.of`), as the one object the memo keeps for
+ * every target of the record that says the same thing
+ * (`ReferenceTarget.equivalence`).
  *
  * @remarks
- * A reference table holds each record's target through this
- * (`landReferences`), so a record whose choice changes without changing
- * its target keeps its target object, and the keys that end in it
- * ({@link landedRecordOf}, {@link writeOfMergeSequence}) stay the same.
+ * `ReferenceTarget.of` builds a new object on every call, and the memo's
+ * keys compare their parts by identity. So the memo keeps each record's
+ * canonical targets (`canonicalTargetsByRecord`) and gives back the one
+ * equivalent to the record's current target, which becomes canonical
+ * itself when there is none. A record whose choice changes without
+ * changing its target then keeps its target object, and the keys that end
+ * in it ({@link landedRecordOf}, {@link writeOfMergeSequence}) stay the
+ * same.
  */
-const targetOf = (memo: Type, entry: PlanEntry.Type): ReferenceTarget.Type => {
-  const target = ReferenceTarget.of(memo.resolvesAt, entry)
-  const targetsHeld = WeakTupleMap.getOrInsertComputed(memo.targetsHeld, [entry.record], () => [])
-  return Arr.findFirst(targetsHeld, (held) => ReferenceTarget.equivalence(held, target)).pipe(
-    Option.getOrElse(() => {
-      targetsHeld.push(target)
-      return target
-    })
+const canonicalTargetOf = (memo: Type, entry: PlanEntry.Type): ReferenceTarget.Type => {
+  const recordsCurrentTarget = ReferenceTarget.of(memo.resolvesAt, entry)
+  const recordsCanonicalTargets = WeakTupleMap.getOrInsertComputed(
+    memo.canonicalTargetsByRecord,
+    [entry.record],
+    () => []
   )
+
+  const equivalentCanonicalTarget = Arr.findFirst(recordsCanonicalTargets, (canonicalTarget) =>
+    ReferenceTarget.equivalence(canonicalTarget, recordsCurrentTarget)
+  )
+  const hasCanonicalTarget = Option.isSome(equivalentCanonicalTarget)
+  if (hasCanonicalTarget) {
+    return equivalentCanonicalTarget.value
+  }
+
+  recordsCanonicalTargets.push(recordsCurrentTarget)
+  return recordsCurrentTarget
 }
 
 /**
@@ -174,8 +191,8 @@ interface ForPlan {
  *
  * @param memo - The memo `table` was landed through
  * @param table - Where a reference to each record of the plan lands
- *   (`landReferences`), which Resolve decides, each target the one `memo`
- *   holds ({@link targetOf})
+ *   (`landReferences`), which Resolve decides, each target its record's
+ *   canonical one ({@link canonicalTargetOf})
  */
 const forPlan = (memo: Type, table: ReferenceTable.Type): ForPlan => ({ memo, table })
 
@@ -269,12 +286,12 @@ const unneededRecordOf = (
   )
 
 export {
+  canonicalTargetOf,
   forPlan,
   landedRecordOf,
   of,
   reachableRecordKeysOf,
   resolvedRecordOf,
-  targetOf,
   unneededRecordOf,
   writeOfMergeSequence,
 }

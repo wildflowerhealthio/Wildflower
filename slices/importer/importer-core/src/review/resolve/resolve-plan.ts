@@ -188,7 +188,7 @@ const writtenResourceOf = (
  * objects they were at an earlier resolving through `memo` is resolved as
  * the same object, when it is left out as unneeded at both or at neither.
  * A target is the same object while it says the same thing
- * (`ResolutionMemo.targetOf`).
+ * (`ResolutionMemo.canonicalTargetOf`).
  */
 const resolvePlanThrough = (
   memo: ResolutionMemo.Type,

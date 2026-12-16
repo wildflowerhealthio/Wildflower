@@ -1451,12 +1451,15 @@ own. `landReferences` is a step of resolving.
   - `namedRecordKeysFound`: by a resource, the key of the record each of
     its references names, by its path (`namedRecordKeysOf`, read by
     `landedRecordOf`).
-  - `targetsHeld`: by an incoming record, each target it has had, no two
-    equal. **`targetOf(memo, entry)`** is the target of `entry`'s record
-    at the memo's instant (`ReferenceTarget.of`): the one held there that
-    equals it (`ReferenceTarget.equivalence`), else that target, held
-    from then on. So a record's target is one object while it says the
-    same thing, whatever its entry. It is the one table whose values grow.
+  - `canonicalTargetsByRecord`: by an incoming record, its canonical
+    targets. A record's **canonical target** is the one object the memo
+    keeps for every target of that record that says the same thing
+    (`ReferenceTarget.equivalence`). **`canonicalTargetOf(memo, entry)`**
+    builds the record's current target (`ReferenceTarget.of`, at the
+    memo's instant) and gives back the canonical target equivalent to it;
+    when there is none, the current target becomes canonical. So a
+    record's target is one object while it says the same thing, whatever
+    its entry. It is the one table whose values grow.
   - `landedRecordsFound`: by an entry, then the target of each record its
     resource as reviewed can reach, the record landed
     (`PlanResolution.LandedRecord`).
@@ -1480,7 +1483,7 @@ own. `landReferences` is a step of resolving.
   `ForPlan` is made once per resolving, by
   **`forPlan(memo, table)`**, for the plan with its choices and
   edits as they now stand. Resolve lands the references
-  (`landReferences`, which reads each target through `targetOf`), and
+  (`landReferences`, which reads each record's canonical target), and
   hands the table in. **`landedRecordOf(memoForPlan,
   entry)`**, **`writeOfMergeSequence(memoForPlan, mergeSequence)`**,
   **`resolvedRecordOf(memoForPlan, landed, written)`** and
@@ -1644,8 +1647,8 @@ own. `landReferences` is a step of resolving.
   where a reference lands for each choice, as a `ReferenceTable` over
   the resolution memo's record key index; a function of the memo's instant
   and the plan alone. It builds what a choice changes: each record's
-  target, the one the memo holds for its entry
-  (`ResolutionMemo.targetOf`), and each external reference's link. Each
+  canonical target (`ResolutionMemo.canonicalTargetOf`), and each
+  external reference's link. Each
   record's target is reached by a logical reference that names it
   (the plan's record references' `named`; an ambiguous one
   lands nowhere), by the provisional literal of each of its file-set records, and by the

@@ -126,7 +126,7 @@ const of = (now: DateTime.DateTime, entry: PlanEntry.Type): Type =>
  * @remarks
  * Two literals compare by their text alone, without hashing either: a plan
  * of thousands of records compares one per record on every choice
- * (`ResolutionMemo.targetOf`).
+ * (`ResolutionMemo.canonicalTargetOf`).
  */
 const equivalence: Equivalence.Equivalence<Type> = (left, right) =>
   left._tag === 'Literal' && right._tag === 'Literal'
