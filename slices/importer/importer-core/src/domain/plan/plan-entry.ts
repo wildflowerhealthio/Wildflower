@@ -8,7 +8,7 @@
 import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResource, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Data, Option } from 'effect'
+import { Array as Arr, Data, Equal, Option } from 'effect'
 
 import * as ExistingRecord from '../candidates/existing-record.ts'
 import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
@@ -129,14 +129,22 @@ const keepsEdit = (before: Type, after: Type): boolean =>
   )
 
 /**
- * `entry` with the reviewer's `choice`.
+ * `entry` with the reviewer's `choice`: `entry` itself when the choice it
+ * holds already equals `choice` (`Equal`: a merge equals only a merge into
+ * the same existing record object, taking the same fields).
  *
  * @remarks
  * An edit only means something over the resource it was made from, so a
  * choice it does not stand under ({@link keepsEdit} false) removes the
  * edit.
+ *
+ * Giving back `entry` itself keeps what resolving found for it, and for
+ * every record that can reach it, the objects they were.
  */
 const withChoice = (entry: Type, choice: RecordChoice.Type): Type => {
+  if (Option.exists(entry.chosen, (alreadyChosen) => Equal.equals(alreadyChosen, choice))) {
+    return entry
+  }
   const chosen = withReviewerChanges(entry, { chosen: Option.some(choice) })
   return keepsEdit(entry, chosen) ? chosen : withEdit(chosen, Option.none())
 }

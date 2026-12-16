@@ -1,14 +1,9 @@
 import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
-import { DateTime, HashMap, Option } from 'effect'
+import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import {
-  type ImportPlan,
-  type FileSetRecord,
-  RecordChoice,
-  RecordKeyed,
-} from '../../domain/index.ts'
+import { type ImportPlan, type FileSetRecord, RecordChoice } from '../../domain/index.ts'
 import {
   fileSetRecordOf,
   detached,
@@ -17,8 +12,8 @@ import {
 } from '../../testing/import-plan.test-helpers.ts'
 import { planWith } from '../../testing/resolve-plan.test-helpers.ts'
 import { landReferences } from './land-references.ts'
-import * as RecordKeyIndex from './record-key-index.ts'
 import * as ReferenceTable from './reference-table.ts'
+import * as ResolutionMemo from './resolution-memo.ts'
 
 /**
  * Covers applying a reference table to one resource: each way of naming a
@@ -60,19 +55,21 @@ const sourceFileWire = {
 }
 const sourceFile = stagedFileSetRecordOf('file', sourceFileWire)
 
-/** The table `plan` lands, each record written under the id `ids` gives it by its file-set record. */
-const tableOf = (
-  plan: ImportPlan.Type,
-  ids: readonly (readonly [FileSetRecord.Type, string])[] = []
-): ReferenceTable.Type =>
-  landReferences(
-    NOW,
-    RecordKeyIndex.fromPlan(plan),
-    plan,
-    HashMap.fromIterable(
-      ids.map(([fileSetRecord, id]) => [RecordKeyed.keyOf(fileSetRecord), id] as const)
-    )
-  )
+/** The table `plan` lands. */
+const tableOf = (plan: ImportPlan.Type): ReferenceTable.Type =>
+  landReferences(ResolutionMemo.of(NOW, plan), plan)
+
+/** `fileSetRecord`'s record merged, taking nothing, into a server record of it stored under `id`. */
+const mergedUnder = (
+  fileSetRecord: FileSetRecord.Type,
+  id: string
+): readonly [FileSetRecord.Type, RecordChoice.Type] => [
+  fileSetRecord,
+  RecordChoice.MergeIntoExistingRecord({
+    existing: { ...fileSetRecord.resource, id },
+    fieldsTaken: HashSet.empty(),
+  }),
+]
 
 /** `fileSetRecords`, none of them added. */
 const notAdding = (fileSetRecords: readonly FileSetRecord.Type[]): ImportPlan.Type =>
@@ -86,17 +83,11 @@ describe('ReferenceTable.resolve', () => {
     // Arrange
     const fileSetRecords = [tyra, binary, sourceFile]
     const table = tableOf(
-      planWith(
-        fileSetRecords,
-        fileSetRecords.map(
-          (fileSetRecord) => [fileSetRecord, RecordChoice.SaveAsNewRecord()] as const
-        )
-      ),
-      [
-        [tyra, 'p-1'],
-        [binary, 'b-new'],
-        [sourceFile, 'f-1'],
-      ]
+      planWith(fileSetRecords, [
+        mergedUnder(tyra, 'p-1'),
+        mergedUnder(binary, 'b-new'),
+        mergedUnder(sourceFile, 'f-1'),
+      ])
     )
 
     // Act
@@ -123,11 +114,7 @@ describe('ReferenceTable.resolve', () => {
         fileSetRecords.map(
           (fileSetRecord) => [fileSetRecord, RecordChoice.SaveAsNewRecord()] as const
         )
-      ),
-      [
-        [tyraServed, 'p-1'],
-        [tyraServedAgain, 'p-2'],
-      ]
+      )
     )
     const naming = detached({
       resourceType: 'DocumentReference',
