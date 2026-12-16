@@ -73,9 +73,9 @@ const personNameOf = (
 const designationIfKeyless = (
   record: IncomingResource.Type & RecordDesignation.Type
 ): Option.Option<string> =>
-  Option.liftPredicate(RecordDesignation.designationOf(record), () =>
-    Option.isNone(IncomingResource.keyIdentifierOf(record))
-  )
+  Option.isNone(IncomingResource.keyIdentifierOf(record))
+    ? Option.some(RecordDesignation.designationOf(record))
+    : Option.none()
 
 /**
  * What a stub to `record` shows when the reference has no `display` of its
