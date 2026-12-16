@@ -43,7 +43,7 @@ type FieldsReader = (resource: FhirResource) => Record.ReadonlyRecord<string, un
  * - `takenFields`: the fields each `TakenFields` contribution after `base`
  *   takes, laid over each other in order, later ones winning.
  * - `identifiers`: its own, then each qualified identifier a contribution's
- *   resource carries that they lack (`IdentifierUnion.missingFrom`).
+ *   resource carries that they lack (`IdentifierUnion.union`).
  * - `isContentChanged`: whether a contribution is a `Rewrite` or takes a
  *   field.
  */
@@ -96,17 +96,16 @@ const nothingAppliedTo = (existing: FhirResourceWithId): Applied => ({
  * the fields it takes from its incoming resource, as `readFields` reads it,
  * over those taken so far; one that takes none leaves them the same object.
  * Either adds each qualified identifier its resource carries that the
- * identifiers so far lack.
+ * identifiers so far lack (`IdentifierUnion.union`).
  */
 const withContributionApplied = (
   readFields: FieldsReader,
   applied: Applied,
   contribution: Contribution.Type
 ): Applied => {
-  const identifiers = [
-    ...applied.identifiers,
-    ...IdentifierUnion.missingFrom(applied.identifiers, Contribution.resourceOf(contribution)),
-  ]
+  const identifiers = IdentifierUnion.union(applied.identifiers, [
+    Contribution.resourceOf(contribution),
+  ])
   return Contribution.match(contribution, {
     Rewrite: ({ edit }) => ({
       existing: applied.existing,
