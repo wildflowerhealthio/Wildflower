@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   fileSetRecordsOf,
+  ContributionsMemo,
   DifferencesMemo,
   ExternalReferenceExactMatches,
   FileSet,
@@ -207,6 +208,7 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
   const plan = ImportPlan.make({
     entries,
     differencesMemo: DifferencesMemo.make(entries),
+    contributionsMemo: ContributionsMemo.make(),
     recordReferences,
     externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])

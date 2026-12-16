@@ -1,23 +1,25 @@
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Equal, HashMap, HashSet, Option } from 'effect'
+import { Array as Arr, Equal, HashMap, HashSet, Option, pipe } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { differencesOf } from '../domain/differences/differences-of.ts'
 import * as EquivalentLiteralReferences from '../domain/differences/equivalent-literal-references.ts'
 import {
+  Contribution,
   Difference,
   ExistingRecord,
   ImportPlan,
   IncomingRecord,
   IncomingResource,
   type FileSetRecord,
+  MergeSequence,
   PlanEntry,
   RecordChoice,
   RecordReviewed,
   RecordKeyed,
-  Contribution,
 } from '../domain/index.ts'
 import { MergeSequencesByExistingRecord } from '../merging/index.ts'
 import {
@@ -265,13 +267,21 @@ const fourRecords = (): ImportPlan.Type =>
     ])
   )
 
-/** A choice a reviewer can make of any record: a merge into the shared Tyra or another, with any fields taken. */
+/**
+ * A choice a reviewer can make of any record: a merge into the shared Tyra,
+ * as either object the server gave for her, or into another, with any
+ * fields taken.
+ */
 const anyChoiceArbitrary: fc.Arbitrary<RecordChoice.Type> = fc.oneof(
   fc.constant(RecordChoice.SaveAsNewRecord()),
   fc.constant(RecordChoice.DontAdd()),
   fc
     .record({
-      existing: fc.constantFrom(sharedStored, stored({ ...tyraWire('other'), id: 'p-9' })),
+      existing: fc.constantFrom(
+        sharedStored,
+        storedTyra,
+        stored({ ...tyraWire('other'), id: 'p-9' })
+      ),
       fieldsTaken: fc.subarray(['gender', 'birthDate', 'name']),
     })
     .map(({ existing, fieldsTaken }) =>
@@ -326,8 +336,9 @@ const withContributionOfReviewed = (
  * merge order: the entries before it in merge order taken from the plan sorted
  * whole (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their
  * contributions added one after another as reviewed
- * (`MergeSequencesByExistingRecord.withContribution`), and the equivalent literal references made of
- * the entries again. The entry brings its edit only to the merge it
+ * (`MergeSequencesByExistingRecord.withContribution`) and applied whole,
+ * through no memo (`MergeSequence.existingWithContributionsApplied`), and
+ * the equivalent literal references made of the entries again. The entry brings its edit only to the merge it
  * already makes.
  */
 const possibleMergeBuiltWhole = (
@@ -350,9 +361,13 @@ const possibleMergeBuiltWhole = (
   const incoming = mergesIntoExisting
     ? RecordReviewed.reviewedResourceOf(entry)
     : IncomingResource.resourceOf(entry)
-  const existingWithContributionsApplied = MergeSequencesByExistingRecord.applyTo(
-    Arr.reduce(entriesBefore, MergeSequencesByExistingRecord.empty, withContributionOfReviewed),
-    existing
+  const existingWithContributionsApplied = pipe(
+    TextKeyedMap.get(
+      Arr.reduce(entriesBefore, MergeSequencesByExistingRecord.empty, withContributionOfReviewed),
+      existing
+    ),
+    Option.map(MergeSequence.existingWithContributionsApplied),
+    Option.getOrElse(() => existing)
   )
   return {
     existing,
@@ -386,6 +401,62 @@ describe('possibleMergesOf', () => {
         )
       }),
       { numRuns: numRunsFor({ base: 60 }) }
+    )
+  })
+
+  it('should give every plan of a review, one change after another, the possible merges built whole, though each plan shares the memos of the plan before', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.record({ index: fc.nat({ max: 3 }), review: reviewArbitrary }), {
+          minLength: 1,
+          maxLength: 4,
+        }),
+        (changes) => {
+          // Arrange
+          const plans = Arr.scan(changes, fourRecords(), (plan, { index, review }) => {
+            const key = RecordKeyed.keyOf(Option.getOrThrow(Arr.get(plan.entries, index)))
+            const chosen =
+              review.choice === null
+                ? ImportPlan.reset(plan, [key])
+                : ImportPlan.choose(plan, [key], review.choice)
+            return ImportPlan.setEdit(
+              chosen,
+              key,
+              review.isEdited
+                ? Option.some(detached({ ...tyraWire('edited'), gender: 'other' }))
+                : Option.none()
+            )
+          })
+
+          // Act
+          const possibleMergesOfEach = plans.map((plan) => possibleMergesOf(plan))
+
+          // Assert
+          expect(
+            Arr.zipWith(plans, possibleMergesOfEach, (plan, possibleMerges) =>
+              plan.entries.map(({ record }) =>
+                HashMap.get(possibleMerges, RecordKeyed.keyOf(record))
+              )
+            )
+          ).toEqual(
+            plans.map((plan) =>
+              plan.entries.map((entry) =>
+                Option.map(
+                  Option.liftPredicate(
+                    PlanEntry.existingRecordsOf(entry),
+                    Arr.isNonEmptyReadonlyArray
+                  ),
+                  (existingRecords) =>
+                    existingRecords.map((existingRecord) =>
+                      possibleMergeBuiltWhole(plan, entry, existingRecord)
+                    )
+                )
+              )
+            )
+          )
+        }
+      ),
+      { numRuns: numRunsFor({ base: 20 }) }
     )
   })
 
@@ -441,7 +512,7 @@ describe('possibleMergesOf', () => {
     ])
   })
 
-  it('should give an entry with nothing accumulated into existing equal possible merges after a choice, and the later of two records into one existing record new ones after every choice', () => {
+  it('should give equal possible merges after a choice to the later of two records into one existing record, as to one with nothing accumulated into existing, and new ones once the earlier record’s choice changes', () => {
     // Arrange — `first` and `second` both merge into shared Tyra, `first` ahead
     const plan = fourRecords()
     const firstKey = RecordKeyed.keyOf(first)
@@ -456,8 +527,8 @@ describe('possibleMergesOf', () => {
       ImportPlan.choose(plan, [firstKey], RecordChoice.DontAdd())
     )
 
-    // Assert — `second` has `first`'s contribution applied to shared Tyra again on
-    // every review, as a new resource: its possible merges are never stale, only new
+    // Assert — `second` has `first`'s contribution applied to shared Tyra: the same
+    // resource while `first`'s entry is the same, a new one once its choice changes
     /** Whether `key`'s possible merges in `possibleMerges` equal those before. */
     const equalBefore = (possibleMerges: typeof before, key: typeof firstKey): boolean =>
       Equal.equals(possibleMergesOfRecord(before, key), possibleMergesOfRecord(possibleMerges, key))
@@ -467,7 +538,7 @@ describe('possibleMergesOf', () => {
         equalBefore(afterUnrelated, secondKey),
       ],
       afterFirstNotAdded: equalBefore(afterFirstNotAdded, secondKey),
-    }).toEqual({ afterUnrelated: [true, false], afterFirstNotAdded: false })
+    }).toEqual({ afterUnrelated: [true, true], afterFirstNotAdded: false })
   })
 
   it('should measure the later of two records into one existing record after the earlier one’s merge', () => {

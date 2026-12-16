@@ -10,11 +10,12 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  Contribution,
+  ContributionsMemo,
   DifferencesMemo,
   RecordWithCandidates,
   RecordChoice,
   Suggestion,
-  Contribution,
 } from '../../domain/index.ts'
 import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import {
@@ -53,6 +54,7 @@ const factsFor = (
     isReferenced: false,
     mergeSequencesSoFar: MergeSequencesByExistingRecord.empty,
     differencesMemo: DifferencesMemo.make([]),
+    contributionsMemo: ContributionsMemo.make(),
     ...overrides,
   }
 }
