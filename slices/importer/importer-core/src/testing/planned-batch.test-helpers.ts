@@ -1,7 +1,7 @@
 import type { BatchEntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
-import { type PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
+import { PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { type Array as Arr, DateTime } from 'effect'
+import { type Array as Arr, DateTime, Effect } from 'effect'
 
 import * as FileSet from '../domain/batch/file-set.ts'
 import * as RequestedSettings from '../domain/batch/requested-settings.ts'
@@ -19,8 +19,14 @@ import { formatRegistry, type FormatSettings } from '../formats/registry.ts'
 const READ_AT = DateTime.unsafeMake('2026-11-28T12:00:00Z')
 
 /** The picked files of the tests' one file set: a LifeLabs report. */
-const REPORT_PICKED_FILES: Arr.NonEmptyReadonlyArray<PickedFile.Type> = [
-  { id: '0:report.pdf', fileName: 'report.pdf', bytes: new TextEncoder().encode('report') },
+const REPORT_PICKED_FILES: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash> = [
+  await Effect.runPromise(
+    PickedFile.precomputeContentHash({
+      id: '0:report.pdf',
+      fileName: 'report.pdf',
+      bytes: new TextEncoder().encode('report'),
+    })
+  ),
 ]
 
 /** The id of the tests' one file set. */

@@ -1,5 +1,5 @@
-import type { FileSetId } from '@wildflowerhealthio/importer-fundamentals'
-import { DateTime, Option } from 'effect'
+import { type FileSetId, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { DateTime, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { FileSet, RequestedSettings } from '../domain/index.ts'
@@ -18,19 +18,28 @@ import { ReadAgainFailure, SettingsStatus, settingsStatusOf } from './settings-s
  */
 
 /** The LifeLabs report picked `position`th as `fileName`, read under the default settings, bringing no record. */
-const reportReadUnderDefaults = (position: number, fileName: string): FileSet.Of<'lifelabs-pdf'> =>
+const reportReadUnderDefaults = async (
+  position: number,
+  fileName: string
+): Promise<FileSet.Of<'lifelabs-pdf'>> =>
   FileSet.read({
     format: 'lifelabs-pdf',
     pickedFiles: [
-      { id: `${position}:${fileName}`, fileName, bytes: new TextEncoder().encode(fileName) },
+      await Effect.runPromise(
+        PickedFile.precomputeContentHash({
+          id: `${position}:${fileName}`,
+          fileName,
+          bytes: new TextEncoder().encode(fileName),
+        })
+      ),
     ],
     settings: LIFELABS_DEFAULT,
     records: [],
     notes: [],
   })
 
-const FIRST_REPORT_READ = reportReadUnderDefaults(0, 'a.pdf')
-const SECOND_REPORT_READ = reportReadUnderDefaults(1, 'b.pdf')
+const FIRST_REPORT_READ = await reportReadUnderDefaults(0, 'a.pdf')
+const SECOND_REPORT_READ = await reportReadUnderDefaults(1, 'b.pdf')
 const FIRST_REPORT = FIRST_REPORT_READ.id
 const SECOND_REPORT = SECOND_REPORT_READ.id
 

@@ -5,7 +5,7 @@ import {
   DecodedFileSet,
   DecodeFunction,
   FileSetNote,
-  type PickedFile,
+  PickedFile,
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
@@ -67,9 +67,15 @@ const batchArbitrary = (maxLength: number): fc.Arbitrary<PickedFile.NamedBytes[]
 const claim = (picks: readonly PickedFile.NamedBytes[]): Promise<ClaimedPicks> =>
   Effect.runPromise(claimPicks(fakeRegistry, picks))
 
-/** The picks with the ids `claimPicks` stamps them with — its own derivation, restated. */
-const withIds = (picks: readonly PickedFile.NamedBytes[]): readonly PickedFile.Type[] =>
-  picks.map((pick, index) => ({ ...pick, id: `${index}:${pick.fileName}` }))
+/** The picks with the ids `claimPicks` stamps them with — its own derivation, restated — each hashed. */
+const withIds = (
+  picks: readonly PickedFile.NamedBytes[]
+): Promise<readonly PickedFile.WithContentHash[]> =>
+  Effect.runPromise(
+    Effect.forEach(picks, (pick, index) =>
+      PickedFile.precomputeContentHash({ ...pick, id: `${index}:${pick.fileName}` })
+    )
+  )
 
 const kindOf = (fileName: string): FormatKind | undefined => {
   if (fileName.startsWith('har-')) return 'har'
@@ -165,9 +171,9 @@ describe('claimPicks', () => {
   it('property: every pick is claimed by exactly one format (or unrecognized), pick order kept within each', async () => {
     await fc.assert(
       fc.asyncProperty(batchArbitrary(12), async (picks) => {
-        const stamped = withIds(picks)
+        const stamped = await withIds(picks)
         const { claimed, unrecognized, duplicates } = await claim(picks)
-        const reclaimed = Object.values(claimed).flat().concat(unrecognized)
+        const reclaimed = [...Object.values(claimed).flat(), ...unrecognized]
         expect(reclaimed.length).toBe(picks.length)
         expect(duplicates).toEqual([])
         for (const [kind, files] of Object.entries(claimed)) {
@@ -201,7 +207,7 @@ describe('claimPicks', () => {
   it('property: a pick with the bytes of an earlier pick is handed to no format, and names the first pick of those bytes', async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(pickArbitrary, { maxLength: 10 }), async (picks) => {
-        const stamped = withIds(picks)
+        const stamped = await withIds(picks)
         const firstOfEachContent = Arr.dedupeWith(stamped, sameBytes)
         const { claimed, unrecognized, duplicates } = await claim(picks)
         const read = [...Object.values(claimed).flat(), ...unrecognized]
@@ -233,21 +239,19 @@ describe('claimPicks', () => {
     // Arrange
     const bytes = new TextEncoder().encode('{"log":{}}')
 
-    // Act
-    const { claimed, duplicates } = await claim([
+    const picks = [
       { fileName: 'har-report', bytes },
       { fileName: 'har-report (1)', bytes },
-    ])
+    ]
+    const [first, second] = await withIds(picks)
+
+    // Act
+    const { claimed, duplicates } = await claim(picks)
 
     // Assert
     expect({ claimed, duplicates }).toEqual({
-      claimed: { har: [{ id: '0:har-report', fileName: 'har-report', bytes }] },
-      duplicates: [
-        {
-          pickedFile: { id: '1:har-report (1)', fileName: 'har-report (1)', bytes },
-          sameFileAs: { id: '0:har-report', fileName: 'har-report', bytes },
-        },
-      ],
+      claimed: { har: [first] },
+      duplicates: [{ pickedFile: second, sameFileAs: first }],
     })
   })
 })
@@ -257,7 +261,7 @@ describe('readPickedFiles', () => {
     await fc.assert(
       fc.asyncProperty(batchArbitrary(8), async (picks) => {
         const batch = await Effect.runPromise(readPickedFiles(fakeRegistry, picks))
-        const stamped = withIds(picks)
+        const stamped = await withIds(picks)
         for (const kind of formatKinds) {
           const expectedFiles = stamped.filter((pick) => kindOf(pick.fileName) === kind)
           const fileSets = fileSetsOfFormat(batch, kind)

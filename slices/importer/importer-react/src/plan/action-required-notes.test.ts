@@ -1,16 +1,9 @@
 import type { FileSet } from '@wildflowerhealthio/importer-core/domain'
-import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { actionRequiredNotesOf } from './action-required-notes.ts'
-import { readUnderDefaultSettings } from './plan.test-helpers.ts'
-
-/** A picked file of `fileName` at batch position `position`. */
-const pickedFile = (position: number, fileName: string): PickedFile.Type => ({
-  id: `${position}:${fileName}`,
-  fileName,
-  bytes: new Uint8Array(),
-})
+import { emptyPickedFile, readUnderDefaultSettings } from './plan.test-helpers.ts'
 
 /** The DICOM file set of the one file `fileName`, picked `position`th, read with no record and noting `notes`. */
 const dicomNoting = (
@@ -19,7 +12,7 @@ const dicomNoting = (
   notes: readonly FileSetNote.Type[]
 ): FileSet.Of<'dicom'> =>
   readUnderDefaultSettings(
-    { format: 'dicom', pickedFiles: [pickedFile(position, fileName)] },
+    { format: 'dicom', pickedFiles: [emptyPickedFile(position, fileName)] },
     [],
     notes
   )
@@ -42,7 +35,7 @@ describe('actionRequiredNotesOf', () => {
 
   it('gives different notes a note each, in the order each is first met, and leaves out every other job', () => {
     const capture = readUnderDefaultSettings(
-      { format: 'har', pickedFiles: [pickedFile(3, 'a.har')] },
+      { format: 'har', pickedFiles: [emptyPickedFile(3, 'a.har')] },
       [],
       [FileSetNote.attentionNeeded('Could not parse.')]
     )

@@ -26,8 +26,10 @@ const keyPrefixOf = (pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>): s
 
 /**
  * A file set of the one format `K`: its id, its format, its picked files in
- * pick order, and the settings it was read under, of that format's own
- * settings type.
+ * pick order, each with its content hash, and the settings it was read
+ * under, of that format's own settings type. Reading it again mints its
+ * source files under the hashes its picked files carry, so its picks are
+ * hashed only where the batch was read.
  *
  * - `Read`: its records, its source files first, in plan order, and the
  *   notes its decode left.
@@ -40,7 +42,7 @@ type OfOneFormat<K extends FormatKind> = Data.TaggedEnum<{
   Read: {
     readonly id: FileSetId.Type<K>
     readonly format: K
-    readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
+    readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
     readonly settings: FormatSettings[K]
     readonly records: readonly FileSetRecord.Type[]
     readonly notes: readonly FileSetNote.Type[]
@@ -48,7 +50,7 @@ type OfOneFormat<K extends FormatKind> = Data.TaggedEnum<{
   Unreadable: {
     readonly id: FileSetId.Type<K>
     readonly format: K
-    readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
+    readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
     readonly settings: FormatSettings[K]
     readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
   }
@@ -86,7 +88,7 @@ const read = <K extends FormatKind>({
   notes,
 }: {
   readonly format: K
-  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
+  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
   readonly settings: FormatSettings[K]
   readonly records: readonly FileSetRecord.Type[]
   readonly notes: readonly FileSetNote.Type[]
@@ -105,7 +107,7 @@ const unreadable = <K extends FormatKind>({
   error,
 }: {
   readonly format: K
-  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
+  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
   readonly settings: FormatSettings[K]
   readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
 }): Of<K> => {

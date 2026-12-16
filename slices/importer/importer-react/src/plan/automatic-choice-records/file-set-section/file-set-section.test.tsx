@@ -6,7 +6,11 @@ import { DateTime } from 'effect'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
-import { planOfEntries, readUnderDefaultSettings } from '../../plan.test-helpers.ts'
+import {
+  emptyPickedFile,
+  planOfEntries,
+  readUnderDefaultSettings,
+} from '../../plan.test-helpers.ts'
 import { routineNotesLine } from '../../wording/plan-text.ts'
 import type * as AutomaticChoiceSections from '../automatic-choice-sections.ts'
 import { FileSetSection } from './file-set-section.tsx'
@@ -16,7 +20,7 @@ afterEach(cleanup)
 /** A capture with no rows, whose decode noted a response it could not read and two pages no importer reads. */
 const NOTED_CAPTURE: AutomaticChoiceSections.FileSet = {
   placed: readUnderDefaultSettings(
-    { format: 'har', pickedFiles: [{ id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }] },
+    { format: 'har', pickedFiles: [emptyPickedFile(0, 'a.har')] },
     []
   ),
   rowsByResourceType: [],

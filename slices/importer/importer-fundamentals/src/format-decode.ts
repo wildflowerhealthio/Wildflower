@@ -48,21 +48,25 @@ const sourceFileKey = (file: PickedFile.Type): string =>
 /**
  * One format's decode, file set by file set, as its `decode` returns it:
  * `importer-core`'s `fileSetsOf` reads it as the format's file sets.
+ *
+ * @typeParam P - The picked files the decode was given, which its file sets
+ *   hold as they were given: `importer-core`'s read hands it
+ *   `PickedFile.WithContentHash`s, so each file set's picked files keep their hashes.
  */
-interface Decoded<TFormat extends string> {
+interface Decoded<TFormat extends string, P extends PickedFile.Type = PickedFile.Type> {
   readonly format: TFormat
-  readonly files: readonly PickedFile.Type[]
+  readonly files: readonly P[]
   /** The file sets its decode read, in the order of their first picked files. */
-  readonly fileSets: readonly DecodedFileSet.Type[]
+  readonly fileSets: readonly DecodedFileSet.Type<P>[]
   /** The picked files its `groupBy` put in no file set, in pick order. */
   readonly unreadableFiles: readonly UnreadableFile[]
   /** The file sets its decode rejected, in the order of their first picked files. */
-  readonly unreadableFileSets: readonly UnreadableFileSet[]
+  readonly unreadableFileSets: readonly UnreadableFileSet<P>[]
 }
 
 /** One file set its format's decode rejected: its picked files, in pick order, and why. */
-interface UnreadableFileSet {
-  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
+interface UnreadableFileSet<P extends PickedFile.Type = PickedFile.Type> {
+  readonly pickedFiles: Arr.NonEmptyReadonlyArray<P>
   readonly error: ParseResult.ParseError
 }
 

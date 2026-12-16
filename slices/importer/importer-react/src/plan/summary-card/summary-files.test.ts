@@ -11,6 +11,7 @@ import { Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  emptyPickedFile,
   incomingRecordOf,
   needingDecision,
   planOfEntries,
@@ -43,13 +44,6 @@ const newObservation = PlanEntry.make(
   Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
 )
 
-/** A picked file named `fileName`. */
-const pickedFile = (fileName: string): PickedFile.Type => ({
-  id: `0:${fileName}`,
-  fileName,
-  bytes: new Uint8Array(),
-})
-
 /** Why the test's unreadable files could not be read. */
 const rejected = (fileName: string): ParseResult.ParseError =>
   new ParseResult.ParseError({
@@ -63,7 +57,7 @@ const unreadableHar = (file: PickedFile.Type): FormatDecode.UnreadableFile =>
 /** A DICOM study of two files that could not be read. */
 const unreadableStudy = FileSet.unreadable({
   format: 'dicom',
-  pickedFiles: [pickedFile('scan-1.dcm'), pickedFile('scan-2.dcm')],
+  pickedFiles: [emptyPickedFile(0, 'scan-1.dcm'), emptyPickedFile(0, 'scan-2.dcm')],
   settings: formatRegistry.dicom.defaultSettings,
   error: rejected('scan-1.dcm'),
 })
@@ -77,9 +71,11 @@ describe('SummaryFiles', () => {
     const batch = {
       ...review,
       fileSets: [...review.fileSets, unreadableStudy],
-      unreadableFiles: [unreadableHar(pickedFile('broken.har'))],
-      unrecognizedFiles: [pickedFile('notes.txt')],
-      duplicateFiles: [{ pickedFile: pickedFile('a (1).har'), sameFileAs: pickedFile('a.har') }],
+      unreadableFiles: [unreadableHar(emptyPickedFile(0, 'broken.har'))],
+      unrecognizedFiles: [emptyPickedFile(0, 'notes.txt')],
+      duplicateFiles: [
+        { pickedFile: emptyPickedFile(0, 'a (1).har'), sameFileAs: emptyPickedFile(0, 'a.har') },
+      ],
     }
 
     const fileLines = SummaryFiles.fileLinesFromBatch(review.totals, batch)

@@ -65,9 +65,9 @@ const emptyFileError = (fileName: string): ParseResult.ParseError =>
   })
 
 /** One file's bytes as one resource each — the per-file decode every set of one runs. */
-const decodeBytes = (
-  file: PickedFile.Type
-): Effect.Effect<DecodedFileSet.Type, ParseResult.ParseError> =>
+const decodeBytes = <P extends PickedFile.Type>(
+  file: P
+): Effect.Effect<DecodedFileSet.Type<P>, ParseResult.ParseError> =>
   file.bytes.length === 0
     ? Effect.fail(emptyFileError(file.fileName))
     : Effect.succeed({
@@ -140,7 +140,7 @@ const placedOf = (
   ],
 })
 
-/** A format's decode, then Place over it, as `readPickedFiles` runs them. */
+/** A format's decode, then Place over it, as `readPickedFiles` runs them: each file hashed first. */
 type DecodeAndImport = (files: readonly PickedFile.Type[], settings: null) => Effect.Effect<Placed>
 
 const decodeAndImport =
@@ -149,8 +149,13 @@ const decodeAndImport =
     decode: DecodeFunction.Type<null, typeof testFormat>
   ): DecodeAndImport =>
   (files, settings) =>
-    Effect.flatMap(decode(files, settings), (decoded) =>
-      Effect.map(fileSetsOf(importer, settings, decoded), (fileSets) => placedOf(decoded, fileSets))
+    Effect.forEach(files, PickedFile.precomputeContentHash).pipe(
+      Effect.flatMap((hashedFiles) => decode(hashedFiles, settings)),
+      Effect.flatMap((decoded) =>
+        Effect.map(fileSetsOf(importer, settings, decoded), (fileSets) =>
+          placedOf(decoded, fileSets)
+        )
+      )
     )
 
 const decodeEachByte = DecodeFunction.make({
@@ -397,14 +402,17 @@ describe("decode and import (across a format's files)", () => {
       oneFile('a.bin', new Uint8Array([1])),
       oneFile('b.bin', new Uint8Array([2])),
     ])
+    const hashedFiles = await Effect.runPromise(
+      Effect.forEach(files, PickedFile.precomputeContentHash)
+    )
     const result = await Effect.runPromise(linking(files, null))
     const listed = sourceFileRecordsOf(result).map(sourceFileOf)
     // Sets are linked concurrently, so the hook sees them in no fixed order.
     expect(seen).toHaveLength(2)
     expect(seen).toEqual(
       expect.arrayContaining([
-        [{ pickedFile: files[0], sourceFile: listed[0] }],
-        [{ pickedFile: files[1], sourceFile: listed[1] }],
+        [{ pickedFile: hashedFiles[0], sourceFile: listed[0] }],
+        [{ pickedFile: hashedFiles[1], sourceFile: listed[1] }],
       ])
     )
   })
@@ -514,9 +522,9 @@ const groupByName = (file: PickedFile.Type): Either.Either<string, ParseResult.P
 }
 
 /** One section per set, one resource per file; a set with an empty file rejects whole. */
-const decodeGroup = (
-  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>
-): Effect.Effect<DecodedFileSet.Type, ParseResult.ParseError> =>
+const decodeGroup = <P extends PickedFile.Type>(
+  pickedFiles: Arr.NonEmptyReadonlyArray<P>
+): Effect.Effect<DecodedFileSet.Type<P>, ParseResult.ParseError> =>
   pickedFiles.some((file) => file.bytes.length === 0)
     ? Effect.fail(emptyFileError(pickedFiles[0].fileName))
     : Effect.succeed({
@@ -718,12 +726,14 @@ const sourceObservation: FhirResource = Schema.decodeUnknownSync(Observation.Sch
   subject: { reference: 'Patient/p1' },
 })
 
-const scan = oneFile('scan.bin', new Uint8Array([1]))
+const scan = await Effect.runPromise(
+  PickedFile.precomputeContentHash(oneFile('scan.bin', new Uint8Array([1])))
+)
 
 /** One file set of `scan`, holding `sections`, as a format's decode returns it. */
 const decodedOf = (
   sections: readonly Section.Type<DecodedRecord.Type>[]
-): FormatDecode.Decoded<typeof testFormat> => ({
+): FormatDecode.Decoded<typeof testFormat, PickedFile.WithContentHash> => ({
   format: testFormat,
   files: [scan],
   fileSets: [

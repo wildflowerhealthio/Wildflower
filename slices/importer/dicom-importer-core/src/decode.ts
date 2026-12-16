@@ -320,10 +320,10 @@ const linkToPatientAndStudy = (
  * `imaging-study` — and are unique only *within* one study; Place prefixes them
  * by the set's first picked file.
  */
-const decodeStudy = (
-  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>,
+const decodeStudy = <P extends PickedFile.Type>(
+  pickedFiles: Arr.NonEmptyReadonlyArray<P>,
   settings: DicomSettings
-): Effect.Effect<DecodedFileSet.Type, ParseResult.ParseError> =>
+): Effect.Effect<DecodedFileSet.Type<P>, ParseResult.ParseError> =>
   Effect.gen(function* () {
     const pickedFilesWithHeaders = yield* Effect.forEach(pickedFiles, (pickedFile) =>
       Effect.map(headerOf(pickedFile), (header) => ({ pickedFile, header }))

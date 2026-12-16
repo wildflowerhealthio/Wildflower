@@ -29,8 +29,8 @@ import * as SectionedList from './sectioned-list.ts'
  * record names the source file it was read from without the decode knowing
  * that source file (`FileImporter`'s `linkToSourceFiles`).
  */
-interface PickedFileIdentity {
-  readonly pickedFile: PickedFile.Type
+interface PickedFileIdentity<P extends PickedFile.Type = PickedFile.Type> {
+  readonly pickedFile: P
   readonly identifiedAs: Option.Option<IdentifierAndReference.IdentifierType>
 }
 
@@ -45,15 +45,18 @@ interface PickedFileIdentity {
  * Each decoder writes or detaches its records itself, so a section carries no
  * source base URL or system: everything Place needs to place a
  * record is on the record. A set's source files are minted by Place, never decoded.
+ *
+ * @typeParam P - The picked files the decode was given, held as they were
+ *   given, so a `PickedFile.WithContentHash` keeps its hash through the decode.
  */
-interface Type {
-  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFileIdentity>
+interface Type<P extends PickedFile.Type = PickedFile.Type> {
+  readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFileIdentity<P>>
   readonly sectionedList: SectionedList.Type<DecodedRecord.Type>
   readonly notes: readonly FileSetNote.Type[]
 }
 
 /** `pickedFile`, identifying as nothing: a picked file of a format whose files do not name themselves. */
-const unidentified = (pickedFile: PickedFile.Type): PickedFileIdentity => ({
+const unidentified = <P extends PickedFile.Type>(pickedFile: P): PickedFileIdentity<P> => ({
   pickedFile,
   identifiedAs: Option.none(),
 })

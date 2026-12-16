@@ -399,8 +399,11 @@ the page.
 #### `batch/` — a batch read as file sets
 
 - **`FileSet`** (`file-set.ts`) — one file set as Place gives it: its
-  `id`, its `format`, its `pickedFiles` in pick order, and the settings it
-  was read under, of its own format's settings type. Its id is
+  `id`, its `format`, its `pickedFiles` in pick order, each a
+  `PickedFile.WithContentHash` (`importer-fundamentals`) carrying its content hash,
+  and the settings it was read under, of its own format's settings type.
+  Reading it again mints its source files under the hashes its picks
+  carry, so the read hashes a pick only where it claims its batch. Its id is
   a `FileSetId.Type<K>` (`importer-fundamentals`), the text `FileSetId.make` gives over its format and
   picked files, typed as the template literal `` `${K}/${string}` ``, so
   it is the same before and after a settings change and what is keyed by
@@ -882,8 +885,9 @@ and Place finishes each file set.
   file set's picked files it gives that file set back; anything else is a
   defect. The picked files keep the ids `claimPicks` gave them, so every
   batch-scoped key, and every record key built on one, comes out as
-  before. Decoding a PDF's text or a study's headers is the cost, so
-  nothing else is decoded.
+  before, and their content hashes, so their source files are minted
+  under them. Decoding a PDF's text or a study's headers is the cost, so
+  nothing else is decoded, and nothing is hashed.
 - `claim-picks.ts` — the read half's claiming, over a
   **`ReadRegistry<R>`** (`format`, `detect`, `defaultSettings` and
   `decode` of each format's `FileImporter`, its decodes requiring `R`, the
@@ -894,15 +898,17 @@ and Place finishes each file set.
   `DecodeRequirements` for `formatRegistry`, `never` for a fake whose
   decodes read their bytes themselves. **`claimPicks`** splits the picker's
   `PickedFile.NamedBytes` by the format that claims each, a
-  **`ClaimedPicks`**: the picks each format `claimed`, keyed by format, the
-  `unrecognized` ones, and the `duplicates`; and **`claimedEntries`** walks
-  the claimed formats in registry order. It is an `Effect`, since it hashes
-  every pick's bytes (`sha256Base64`, the digest a source file's
-  `Attachment.hash` carries): a pick whose bytes are an earlier pick's,
-  whatever its name or where it was picked from, is handed to no format
-  and is a `DuplicateFile` of the first, since two copies of one file would
-  be two file sets whose records share their provisional ids. A runtime
-  that cannot digest is a defect.
+  **`ClaimedPicks`**: the picks each format `claimed`, keyed by format,
+  each a `PickedFile.WithContentHash`, the `unrecognized` ones, and the
+  `duplicates`; and **`claimedEntries`** walks the claimed formats in
+  registry order. **`claimPicks` is the one place a read hashes a pick**
+  (`PickedFile.precomputeContentHash`, the digest a source file's `Attachment.hash`
+  carries), so it is an `Effect`: a pick whose bytes are an earlier
+  pick's, whatever its name or where it was picked from, is handed to no
+  format and is a `DuplicateFile` of the first, since two copies of one
+  file would be two file sets whose records share their provisional ids.
+  A claimed pick carries its hash through its format's decode to Place,
+  which mints its source file under it, and on into its file set.
   **`claimPicks` is the one place a pick's id is minted** — its position in
   the whole batch and its file name, so two `report.pdf`s out of two folders
   stay distinct and a settings re-decode, which hands the same files back,
@@ -916,8 +922,9 @@ and Place finishes each file set.
   each file set of a format's decode, reading the **`PlacingFormat`** off
   the format's importer (`sourceFileFormat`, `linkSourceFile`,
   `linkToSourceFiles`). **`mintSourceFiles`** mints a source file for
-  **every** picked file (`Schema.encode(PickedFile.FromDocumentReference)`,
-  its `masterIdentifier` what the picked file identified itself as).
+  **every** picked file (`PickedFile.mintSourceFile`, under the content
+  hash the picked file carries, which the claim took; its
+  `masterIdentifier` what the picked file identified itself as).
   **`linkAndStamp`** reads each record's resource under its
   provisional id, the ids the hooks read, and runs `linkSourceFile` over
   each source file with the set's resources in their sections, then
@@ -932,8 +939,8 @@ and Place finishes each file set.
   set's records as they are; file-set records with equal keys, across sets and files,
   are grouped into one record by the plan (`planImport`).
 - `file-sets-of.ts` — **`fileSetsOf(importer, settings, decoded)`** reads
-  one format's decode, run under `settings`, as `FileSet`s, in the order of
-  their first picked files. Each set it decoded goes through Place's steps,
+  one format's decode of hashed picks, run under `settings`, as
+  `FileSet`s, in the order of their first picked files. Each set it decoded goes through Place's steps,
   concurrently and each on its own: its source files minted
   (`mintSourceFiles`), its records placed (`DecodedFileSet.recordsWithProvisionalIdsOf`:
   provisional ids given, implied records added, dispenses filed) with their

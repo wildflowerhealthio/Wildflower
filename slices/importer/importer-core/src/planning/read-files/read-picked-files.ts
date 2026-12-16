@@ -27,7 +27,7 @@ import { fileSetsOf } from './file-sets-of.ts'
 const readFormat = <K extends FormatKind, R>(
   registry: ReadRegistry<R>,
   format: K,
-  files: readonly PickedFile.Type[]
+  files: readonly PickedFile.WithContentHash[]
 ): Effect.Effect<
   {
     readonly fileSets: readonly FileSet.Of<K>[]
@@ -115,8 +115,9 @@ const onlyFileSetOf = <K extends FormatKind>(
  * picked files it gives that file set back; its `groupBy` takes no
  * settings, so it groups them as it did. The picked files keep the ids
  * `claimPicks` gave them, so each file-set record's batch-scoped key and record
- * key are built on them as before. Decoding is the cost (a PDF's text, a
- * DICOM study's headers), so nothing else is decoded.
+ * key are built on them as before, and the content hashes it took, so their
+ * source files are minted under them and nothing is hashed. Decoding is the
+ * cost (a PDF's text, a DICOM study's headers), so nothing else is decoded.
  */
 const readFileSetAgain = <K extends FormatKind, R>(
   registry: ReadRegistry<R>,

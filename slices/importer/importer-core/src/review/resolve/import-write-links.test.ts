@@ -3,7 +3,7 @@ import { type FhirResourceWithId, ResourceReferences } from '@wildflowerhealthio
 import {
   DecodedFileSet,
   type FormatDecode,
-  type PickedFile,
+  PickedFile,
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
@@ -34,22 +34,26 @@ import { resolvePlan } from './resolve-plan.ts'
  * `ImportWrite.of` against the server the first import wrote.
  */
 
-/** A decode of the test format holding one file set per entry, each from its own picked file. */
-const decodedOf = (
+/** A decode of the test format holding one file set per entry, each from its own picked file, hashed. */
+const decodedOf = async (
   fileSets: readonly (readonly [string, readonly (readonly [string, object])[]])[]
-): FormatDecode.Decoded<'har'> => {
-  const pickedFiles = fileSets.map(([fileName], index): PickedFile.Type => ({
-    id: `${index}:${fileName}`,
-    fileName,
-    bytes: new TextEncoder().encode(fileName),
-  }))
+): Promise<FormatDecode.Decoded<'har', PickedFile.WithContentHash>> => {
+  const pickedFiles = await Effect.runPromise(
+    Effect.forEach(fileSets, ([fileName], index) =>
+      PickedFile.precomputeContentHash({
+        id: `${index}:${fileName}`,
+        fileName,
+        bytes: new TextEncoder().encode(fileName),
+      })
+    )
+  )
   return {
     format: 'har',
     files: pickedFiles,
     fileSets: Arr.zipWith(
       pickedFiles,
       fileSets,
-      (pickedFile, [, records]): DecodedFileSet.Type => ({
+      (pickedFile, [, records]): DecodedFileSet.Type<PickedFile.WithContentHash> => ({
         pickedFiles: [DecodedFileSet.unidentified(pickedFile)],
         sectionedList: SectionedList.make([
           Section.make(
@@ -71,7 +75,7 @@ const decodedOf = (
 
 /** One import: its plan against `stored`, the reviewer's `choose` over it, resolved, and what it writes. */
 const importOnto = async (
-  decoded: FormatDecode.Decoded<'har'>,
+  decoded: FormatDecode.Decoded<'har', PickedFile.WithContentHash>,
   stored: readonly FhirResourceWithId[],
   choose: (plan: ImportPlan.Type) => ImportPlan.Type = (plan) => plan
 ): Promise<{
@@ -145,7 +149,7 @@ const observation = {
 describe('a server record’s unlinked reference on a later import', () => {
   it('should link a stub "don’t add" left to the Patient a second import adds, the referrer an update', async () => {
     // Arrange
-    const decoded = decodedOf([
+    const decoded = await decodedOf([
       [
         'report.test',
         [
@@ -201,12 +205,12 @@ describe('a server record’s unlinked reference on a later import', () => {
       'fills.test',
       [['fill-1', dispense]],
     ]
-    const first = await importOnto(decodedOf([fills]), [])
+    const first = await importOnto(await decodedOf([fills]), [])
     const afterFirst = storedAfter([], first.written)
 
     // Act
     const second = await importOnto(
-      decodedOf([fills, ['prescriptions.test', [['rx-1', prescription]]]]),
+      await decodedOf([fills, ['prescriptions.test', [['rx-1', prescription]]]]),
       afterFirst
     )
     const afterSecond = storedAfter(afterFirst, second.written)

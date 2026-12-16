@@ -134,7 +134,7 @@ const checkedAttachmentBytes = (
         reason: `It is ${bytes.length} bytes; its DocumentReference says ${size ?? 'nothing'}.`,
       })
     }
-    const digest = yield* sha256Base64(new Uint8Array(bytes)).pipe(
+    const digest = yield* sha256Base64(bytes).pipe(
       Effect.mapError(
         (error) =>
           new UnreadableFile({
