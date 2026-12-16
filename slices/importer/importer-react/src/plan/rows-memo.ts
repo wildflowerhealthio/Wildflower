@@ -144,7 +144,7 @@ interface Type {
  * The caller keeps one rule: every review read through it is of that batch,
  * first read at `readAt`.
  */
-const of = (readAt: DateTime.Zoned): Type => ({
+const emptyWithReadAt = (readAt: DateTime.Zoned): Type => ({
   readAt,
   rowsFound: WeakTupleMap.make(),
   referencedRecordsFound: WeakTupleMap.make(),
@@ -238,5 +238,5 @@ const rowOf = (
   )
 }
 
-export { of, referencedRecordsOf, rowOf }
+export { emptyWithReadAt, referencedRecordsOf, rowOf }
 export type { Type }

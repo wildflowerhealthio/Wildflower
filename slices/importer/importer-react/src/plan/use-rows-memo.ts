@@ -9,8 +9,8 @@ import { useMemo } from 'react'
 
 import * as RowsMemo from './rows-memo.ts'
 
-/** The rows memo of the batch read at `review`'s `readAt` (`RowsMemo.of`), the same one for every review of it. */
+/** The rows memo of the batch read at `review`'s `readAt` (`RowsMemo.emptyWithReadAt`), the same one for every review of it. */
 const useRowsMemo = ({ readAt }: Review): RowsMemo.Type =>
-  useMemo(() => RowsMemo.of(readAt), [readAt])
+  useMemo(() => RowsMemo.emptyWithReadAt(readAt), [readAt])
 
 export { useRowsMemo }

@@ -38,7 +38,7 @@ const referencesShownOf = (review: Review, title: string): readonly unknown[] | 
   Option.getOrNull(
     Option.map(
       outgoingReferencesOf(
-        RowsMemo.referencedRecordsOf(RowsMemo.of(READ_AT), review.resolution),
+        RowsMemo.referencedRecordsOf(RowsMemo.emptyWithReadAt(READ_AT), review.resolution),
         resolvedOf(review, title)
       ),
       (references) =>

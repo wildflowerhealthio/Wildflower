@@ -65,7 +65,7 @@ const withDontAddFor = (review: Review, row: Row): Review =>
 describe('RowsMemo.rowOf', () => {
   it('gives back, after a choice, the row it held for every record whose resolved record and possible merges the choice left alone', () => {
     // Arrange — the rows as read, held by the memo
-    const rowsMemo = RowsMemo.of(reviewAsRead.readAt)
+    const rowsMemo = RowsMemo.emptyWithReadAt(reviewAsRead.readAt)
     const rowsAsRead = rowsOf(rowsMemo, reviewAsRead)
     const prescriptionRow = Option.getOrThrow(
       Arr.findFirst(
@@ -92,7 +92,7 @@ describe('RowsMemo.rowOf', () => {
           existingWithContributionsApplied !== appliedAsRead[index]
       )
     })
-    const rowsMadeAnew = rowsOf(RowsMemo.of(reviewAfter.readAt), reviewAfter)
+    const rowsMadeAnew = rowsOf(RowsMemo.emptyWithReadAt(reviewAfter.readAt), reviewAfter)
     expect({
       remade: new Set(rowsAfter.filter((row) => !heldAsRead.has(row)).map(RecordKeyed.keyOf)),
       equalToMadeAnew:
@@ -110,7 +110,7 @@ describe('RowsMemo.rowOf', () => {
 
   it('holds the rows that show a record’s title after a choice on the record that leaves its title and whether it is added as they were', () => {
     // Arrange — the rows as read, held by the memo; Tyra's merge, suggested taking her gender, takes no field
-    const rowsMemo = RowsMemo.of(reviewAsRead.readAt)
+    const rowsMemo = RowsMemo.emptyWithReadAt(reviewAsRead.readAt)
     const rowsAsRead = rowsOf(rowsMemo, reviewAsRead)
     const tyraRow = Option.getOrThrow(
       Arr.findFirst(rowsAsRead, (row) => IncomingResource.resourceTypeOf(row) === 'Patient')

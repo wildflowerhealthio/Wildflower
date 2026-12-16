@@ -271,7 +271,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `rows-memo.ts` — the `RowsMemo` namespace: the rows of Decided
     automatically the page has already made for one batch, in kitchen-sink
     `WeakTupleMap`s, so after a choice only the rows that show something new
-    are made again. `of(readAt)` makes one. `rowOf(memo, review,
+    are made again. `emptyWithReadAt(readAt)` makes one, nothing held yet. `rowOf(memo, review,
     referencedRecords, decided)` is a decided record's row
     (`rowFromResolved`), looked up by its dependencies key
     (`RowDependenciesKey`, made by `makeRowDependenciesKey`), what the row

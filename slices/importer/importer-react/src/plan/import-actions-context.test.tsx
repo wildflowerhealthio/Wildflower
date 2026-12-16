@@ -39,7 +39,7 @@ afterEach(cleanup)
 const review: Review = ReviewMachine.startReviewing(generatedBatchOf(6)).review
 
 /** What the plan page makes of each record of {@link review}'s read. */
-const rowsMemo = RowsMemo.of(review.readAt)
+const rowsMemo = RowsMemo.emptyWithReadAt(review.readAt)
 
 /** Every record of {@link review}'s resolution, titled once, as the plan page titles them. */
 const referencedRecords = RowsMemo.referencedRecordsOf(rowsMemo, review.resolution)

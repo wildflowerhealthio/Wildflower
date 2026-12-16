@@ -52,7 +52,7 @@ const keyOf = (review: Review, title: string): RecordKey.Type =>
 const referrersIn = (review: Review, title: string): readonly Referrer[] =>
   referrersOf(
     review,
-    RowsMemo.referencedRecordsOf(RowsMemo.of(READ_AT), review.resolution),
+    RowsMemo.referencedRecordsOf(RowsMemo.emptyWithReadAt(READ_AT), review.resolution),
     keyOf(review, title)
   )
 

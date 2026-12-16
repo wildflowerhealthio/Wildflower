@@ -143,7 +143,7 @@ const renderSheet = (initial: Review, title: string, isReadingAgain = false): Re
         },
       })
     )
-    const rowsMemo = useMemo(() => RowsMemo.of(review.readAt), [review.readAt])
+    const rowsMemo = useMemo(() => RowsMemo.emptyWithReadAt(review.readAt), [review.readAt])
     const referencedRecords = useMemo(
       () => RowsMemo.referencedRecordsOf(rowsMemo, review.resolution),
       [rowsMemo, review.resolution]

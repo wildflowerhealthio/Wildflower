@@ -260,11 +260,11 @@ const batchOf = (plan: ImportPlan.Type): Omit<BatchAsRead, 'readAt'> => ({
 const reviewedPlanOf = (plan: ImportPlan.Type): Review =>
   ReviewMachine.startReviewing({ ...batchOf(plan), readAt: READ_AT, plan }).review
 
-/** The sections of `review`'s automatic-choice records, made as the plan page makes them, through a new rows memo (`RowsMemo.of`). */
+/** The sections of `review`'s automatic-choice records, made as the plan page makes them, through a new rows memo (`RowsMemo.emptyWithReadAt`). */
 const automaticChoiceSectionsOf = (
   review: AutomaticChoiceSections.ReviewedPlan
 ): AutomaticChoiceSections.Sections => {
-  const rowsMemo = RowsMemo.of(review.readAt)
+  const rowsMemo = RowsMemo.emptyWithReadAt(review.readAt)
   return AutomaticChoiceSections.sectionsFromReview(
     rowsMemo,
     review,

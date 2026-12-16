@@ -81,7 +81,10 @@ const order = resolvedOf(
   )
 )
 const resolution: PlanResolution.Type = [tyra, brown, order]
-const referencedRecords = RowsMemo.referencedRecordsOf(RowsMemo.of(READ_AT), resolution)
+const referencedRecords = RowsMemo.referencedRecordsOf(
+  RowsMemo.emptyWithReadAt(READ_AT),
+  resolution
+)
 
 describe('RowText.rowTitleOf', () => {
   it('names a person by name, any other record by its summary, else by its title in the plan', () => {
@@ -349,7 +352,7 @@ describe('RowText.detailOf', () => {
       },
       { subject: tyra.entry, 'basedOn[0]': chestCtOrder.entry }
     )
-    const studyReferencedRecords = RowsMemo.referencedRecordsOf(RowsMemo.of(READ_AT), [
+    const studyReferencedRecords = RowsMemo.referencedRecordsOf(RowsMemo.emptyWithReadAt(READ_AT), [
       tyra,
       chestCtOrder,
       study,
