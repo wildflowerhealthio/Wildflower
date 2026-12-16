@@ -1,0 +1,101 @@
+import {
+  IncomingResource,
+  RecordChoice,
+  RecordKeyed,
+} from '@wildflowerhealthio/importer-core/domain'
+import {
+  possibleMergesOfRecord,
+  type Review,
+  ReviewMachine,
+} from '@wildflowerhealthio/importer-core/review'
+import { Array as Arr, Equal, Option } from 'effect'
+import { describe, expect, it } from 'vite-plus/test'
+
+import type { Row } from './automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
+import * as AutomaticChoiceSections from './automatic-choice-records/automatic-choice-sections.ts'
+import * as ResourceTypeRows from './automatic-choice-records/resource-type-group/resource-type-rows.ts'
+import { generatedBatchOf } from './generated-batch.test-helpers.ts'
+import * as RowsMemo from './rows-memo.ts'
+
+/**
+ * Covers that the page makes again, after a choice, only the rows of the
+ * records the choice resolved again or whose possible merges it made again
+ * (a merge into an existing record other records contribute to is made
+ * again on every review): every other row is the object the memo held, and every
+ * row equals the one a new memo makes. That the rows a memo holds are never
+ * stale over any sequence of steps is covered by
+ * `automatic-choice-records.warm-and-cold.test.tsx`.
+ */
+
+/** The review of the generated batch of six prescriptions, as read. */
+const reviewAsRead: Review = ReviewMachine.startReviewing(generatedBatchOf(6)).review
+
+/** Every row of `review`'s sections, made through `rowsMemo`, in the order the sections list them. */
+const rowsOf = (rowsMemo: RowsMemo.Type, review: Review): readonly Row[] =>
+  AutomaticChoiceSections.rowsByResourceTypeOf(
+    AutomaticChoiceSections.sectionsFromReview(
+      rowsMemo,
+      review,
+      RowsMemo.referencedRecordsOf(rowsMemo, review.resolution)
+    )
+  ).flatMap(ResourceTypeRows.everyRowOf)
+
+/** `review` with the record `row` shows not added. */
+const withDontAddFor = (review: Review, row: Row): Review => {
+  const outcome = ReviewMachine.apply({
+    state: { review, choicesNotKept: [], editsNotKept: [] },
+    event: ReviewMachine.Event.ChoiceMade({
+      keys: [RecordKeyed.keyOf(row)],
+      choice: RecordChoice.DontAdd(),
+    }),
+  })
+  if (outcome._tag !== 'Continues') throw new Error('A choice continues the review')
+  return outcome.destination.review
+}
+
+describe('RowsMemo.rowOf', () => {
+  it('gives back, after a choice, the row it held for every record whose resolved record and possible merges the choice left alone', () => {
+    // Arrange — the rows as read, held by the memo
+    const rowsMemo = RowsMemo.of(reviewAsRead.readAt)
+    const rowsAsRead = rowsOf(rowsMemo, reviewAsRead)
+    const prescriptionRow = Option.getOrThrow(
+      Arr.findFirst(
+        rowsAsRead,
+        (row) => IncomingResource.resourceTypeOf(row) === 'MedicationRequest'
+      )
+    )
+    const reviewAfter = withDontAddFor(reviewAsRead, prescriptionRow)
+
+    // Act
+    const rowsAfter = rowsOf(rowsMemo, reviewAfter)
+
+    // Assert
+    const heldAsRead = new Set(rowsAsRead)
+    const resolvedAsRead = new Set(reviewAsRead.resolution)
+    const resolvedAgain = reviewAfter.resolution.filter((resolved) => !resolvedAsRead.has(resolved))
+    const mergedIntoAgain = reviewAfter.resolution.filter((resolved) => {
+      const key = RecordKeyed.keyOf(resolved)
+      const appliedAsRead = possibleMergesOfRecord(reviewAsRead.possibleMerges, key).map(
+        ({ existingWithContributionsApplied }) => existingWithContributionsApplied
+      )
+      return possibleMergesOfRecord(reviewAfter.possibleMerges, key).some(
+        ({ existingWithContributionsApplied }, index) =>
+          existingWithContributionsApplied !== appliedAsRead[index]
+      )
+    })
+    const rowsMadeAnew = rowsOf(RowsMemo.of(reviewAfter.readAt), reviewAfter)
+    expect({
+      remade: new Set(rowsAfter.filter((row) => !heldAsRead.has(row)).map(RecordKeyed.keyOf)),
+      equalToMadeAnew:
+        rowsAfter.length === rowsMadeAnew.length &&
+        Arr.zip(rowsAfter, rowsMadeAnew).every(([held, madeAnew]) => Equal.equals(held, madeAnew)),
+      choiceResolvedAgain: resolvedAgain.some(
+        (resolved) => RecordKeyed.keyOf(resolved) === RecordKeyed.keyOf(prescriptionRow)
+      ),
+    }).toEqual({
+      remade: new Set([...resolvedAgain, ...mergedIntoAgain].map(RecordKeyed.keyOf)),
+      equalToMadeAnew: true,
+      choiceResolvedAgain: true,
+    })
+  })
+})
