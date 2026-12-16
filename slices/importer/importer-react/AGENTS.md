@@ -1891,6 +1891,32 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `rendersOf(ManualInspectionRecordCard)`, or every memoised component's together with
   `rendersOfEveryMemoised()`.
 
+### The plan page in Chromium: `perf-harness/`
+
+`perf-harness/` times a reviewer's choices on the import plan page in
+headless Chromium (#1566). `main.tsx` mounts the real `ImportPlanPage`
+(`harnessed.tsx`) over plans built by `importer-core`'s plan-at-scale test
+helpers, and `run.ts` drives it through `playwright-core`, making each timed
+choice on a newly built plan and a newly started review, mounted fresh. No
+task builds or runs it: `vp pack` and `vp test` leave it out, and `vp check`
+lints and type-checks it. From `perf-harness/`:
+
+```sh
+HARNESS_MODE=timing vp build -c vite.config.ts  # dist-timing/; HARNESS_MODE=count builds dist-count/
+node run.ts timing first:500 again:500          # writes results-timing.json
+node summarise.ts                               # prints results/*.json as table rows
+```
+
+`run.ts` takes a mode and scenarios. `timing` runs the minified build and
+keeps the median and minimum of `RUNS` runs after `WARMUP` (7 and 2), with
+the model's own timings when `MODEL=1`; `count` (renders per component),
+`discover` (what the page shows) and `profile` (a CPU profile of one choice)
+run the count build. A scenario is `first`, `again` or `mergingIntoOne` at a
+size, as `first:500`; with none it runs `first` and `again` at 500, 2000 and
+10000, then `mergingIntoOne:50`. `OUT` names the results file, `CHROMIUM` the
+browser (the Playwright cache's `chromium_headless_shell-1248` by default) and
+`WATCHDOG_MS` how long a run may take before it gives up (30 minutes).
+
 ## References
 
 - [Pipeline Explanation](../docs/Pipeline%20Explanation.md) — the import's
