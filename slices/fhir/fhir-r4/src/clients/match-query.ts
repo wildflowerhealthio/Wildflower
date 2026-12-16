@@ -50,7 +50,7 @@ interface Type<TResourceType extends ResourceType.Type = ResourceType.Type> {
 const qualifiedIdentifiersOf = (
   resource: FhirResource
 ): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
-  'identifier' in resource
+  'identifier' in resource && Array.isArray(resource.identifier)
     ? resource.identifier.filter(IdentifierAndReference.isQualifiedIdentifier)
     : []
 
