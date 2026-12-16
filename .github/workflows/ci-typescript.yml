@@ -40,7 +40,7 @@ jobs:
 
       # The one job that saves the pnpm store; `test` restores only.
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.22.0
+        uses: voidzero-dev/setup-vp@v1.22.1
         with:
           cache: true
 
@@ -93,7 +93,7 @@ jobs:
       # Restores the pnpm store without saving it: `check` saves this run's,
       # so the parallel jobs don't race for the same key.
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.22.0
+        uses: voidzero-dev/setup-vp@v1.22.1
         with:
           cache: true
           cache-save: false

@@ -259,7 +259,7 @@ jobs:
       # `check` saves this run's.
       - name: Setup Vite+
         if: steps.filter.outputs.typescript == 'true'
-        uses: voidzero-dev/setup-vp@v1.22.0
+        uses: voidzero-dev/setup-vp@v1.22.1
         with:
           cache: true
           cache-save: false
