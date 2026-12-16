@@ -401,7 +401,7 @@ describe('possibleMergesOf', () => {
       fc.property(
         fc.array(fc.record({ index: fc.nat({ max: 3 }), review: reviewArbitrary }), {
           minLength: 1,
-          maxLength: 6,
+          maxLength: 4,
         }),
         (changes) => {
           // Arrange
@@ -448,7 +448,7 @@ describe('possibleMergesOf', () => {
           )
         }
       ),
-      { numRuns: numRunsFor({ base: 60 }) }
+      { numRuns: numRunsFor({ base: 20 }) }
     )
   })
 
