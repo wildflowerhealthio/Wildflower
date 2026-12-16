@@ -29,6 +29,8 @@ import {
   countingMinter,
   emptyPickedFile,
   fileSetIdOf,
+  observationPlanOf,
+  observationRowsOf,
   planOfEntries,
   readUnderDefaultSettings,
   recordOfFileSetRecords,
@@ -594,38 +596,14 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
   })
 })
 
-describe('ResourceTypeRows.listedPageOf', () => {
-  /** The rows of `count` new Observations. */
-  const observationRowsOf = (count: number): ResourceTypeRows.Type =>
-    Option.getOrThrow(
-      Arr.head(
-        AutomaticChoiceSections.rowsByResourceTypeOf(
-          automaticChoiceSectionsOf(
-            reviewedPlanOf(
-              planOf(
-                Arr.makeBy(count, () => ({
-                  resourceType: 'Observation',
-                  fileName: 'a.har',
-                  alsoIn: Option.none(),
-                  isImplied: false,
-                  reason: 'NoMatch',
-                  differs: false,
-                  chosen: 'None',
-                }))
-              )
-            )
-          )
-        )
-      )
-    )
-
-  it('shows the first page, then twenty more on each Show more, then none', () => {
-    // Arrange
-    const observationRows = observationRowsOf(30)
+describe('ResourceTypeRows.pageOf', () => {
+  it('shows the first page of listed rows, then twenty more on each Show more, then none', () => {
+    // Arrange — thirty new Observations and two the same as stored ones
+    const observationRows = observationRowsOf(observationPlanOf(30, 2))
 
     // Act
     const pages = [6, 26, 46].map((shownCount) =>
-      ResourceTypeRows.listedPageOf(observationRows, shownCount)
+      ResourceTypeRows.pageOf(ResourceTypeRows.LISTED_PAGING, observationRows.listed, shownCount)
     )
 
     // Assert
@@ -635,5 +613,23 @@ describe('ResourceTypeRows.listedPageOf', () => {
       [30, 0],
     ])
     expect(pages[0]?.shownRows).toEqual(observationRows.listed.slice(0, 6))
+  })
+
+  it('shows the first 750 folded rows, then 750 more on each Show more, then none', () => {
+    // Arrange — 1,800 folded rows, each the one row of an Observation the same as a stored one
+    const foldedRow = Option.getOrThrow(Arr.head(observationRowsOf(observationPlanOf(1, 1)).folded))
+    const foldedRows = Arr.replicate(foldedRow, 1800)
+
+    // Act
+    const pages = [750, 1500, 2250].map((shownCount) =>
+      ResourceTypeRows.pageOf(ResourceTypeRows.FOLDED_PAGING, foldedRows, shownCount)
+    )
+
+    // Assert
+    expect(pages.map(({ shownRows, moreCount }) => [shownRows.length, moreCount])).toEqual([
+      [750, 750],
+      [1500, 300],
+      [1800, 0],
+    ])
   })
 })
