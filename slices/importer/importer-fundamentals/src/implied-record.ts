@@ -106,6 +106,23 @@ const IMPLIED_RECORD_MAKERS: {
   PlanDefinition: Option.none(),
   // `status` and `subject`.
   Procedure: Option.none(),
+<<<<<<< Updated upstream
+=======
+  // No source references one by identifier.
+  Organization: Option.none(),
+  // `status`, `vaccineCode` and `patient`.
+  Immunization: Option.none(),
+  // The pharmacy sources name a store by a literal reference.
+  Location: Option.none(),
+  // `subject`.
+  Condition: Option.none(),
+  // `patient`.
+  AllergyIntolerance: Option.none(),
+  // `status`, `medication[x]`, `subject` and `effective[x]`.
+  MedicationAdministration: Option.none(),
+  // No `identifier` element to key it by.
+  Provenance: Option.none(),
+>>>>>>> Stashed changes
 }
 
 /** {@link IMPLIED_RECORD_MAKERS} read by any R4 type, a type it does not list answering nothing. */

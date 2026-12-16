@@ -2,7 +2,6 @@ import {
   IncomingResource,
   RecordChoice,
   RecordKeyed,
-  RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   possibleMergesOfRecord,
@@ -23,8 +22,8 @@ import * as RowsMemo from './rows-memo.ts'
  * records the choice resolved again or whose possible merges it made again
  * (a merge into an existing record other records contribute to is made
  * again on every review): every other row is the object the memo held, and every
- * row equals the one a new memo makes. And that an edit of a record that
- * leaves its title and how the plan counts it as they were leaves the rows
+ * row equals the one a new memo makes. And that a choice on a record that
+ * leaves its title and whether it is added as they were leaves the rows
  * that show its title held. That the rows a memo holds are never
  * stale over any sequence of steps is covered by
  * `automatic-choice-records.warm-and-cold.test.tsx`.
@@ -109,20 +108,19 @@ describe('RowsMemo.rowOf', () => {
     })
   })
 
-  it('holds the rows that show a record’s title after an edit of the record that leaves its title and count as they were', () => {
-    // Arrange — the rows as read, held by the memo; Tyra's gender is edited
+  it('holds the rows that show a record’s title after a choice on the record that leaves its title and whether it is added as they were', () => {
+    // Arrange — the rows as read, held by the memo; Tyra's merge, suggested taking her gender, takes no field
     const rowsMemo = RowsMemo.of(reviewAsRead.readAt)
     const rowsAsRead = rowsOf(rowsMemo, reviewAsRead)
     const tyraRow = Option.getOrThrow(
       Arr.findFirst(rowsAsRead, (row) => IncomingResource.resourceTypeOf(row) === 'Patient')
     )
-    const tyra = RecordReviewed.reviewedResourceOf(tyraRow)
-    if (tyra.resourceType !== 'Patient') throw new Error('Tyra is a Patient')
+    const { existing } = Option.getOrThrow(Arr.head(tyraRow.possibleMerges)).possibleMerge
     const reviewAfter = afterEvent(
       reviewAsRead,
-      ReviewMachine.Event.RecordEditSet({
-        key: RecordKeyed.keyOf(tyraRow),
-        edit: Option.some({ ...tyra, gender: 'other' }),
+      ReviewMachine.Event.ChoiceMade({
+        keys: [RecordKeyed.keyOf(tyraRow)],
+        choice: RecordChoice.mergeTakingNoField(existing),
       })
     )
 
@@ -134,11 +132,18 @@ describe('RowsMemo.rowOf', () => {
     const keysNamingTyra = rowsAsRead
       .filter((row) => row.detail._tag === 'Text' && row.detail.text.includes(tyraRow.title))
       .map(RecordKeyed.keyOf)
+    const tyraRowAfter = Option.getOrThrow(
+      Arr.findFirst(rowsAfter, (row) => RecordKeyed.keyOf(row) === RecordKeyed.keyOf(tyraRow))
+    )
     const remade = rowsAfter.filter((row) => !heldAsRead.has(row)).map(RecordKeyed.keyOf)
     expect({
       rowsNamingTyra: keysNamingTyra.length,
-      remadeTyra: remade.includes(RecordKeyed.keyOf(tyraRow)),
+      tyraCounted: [tyraRow.label, tyraRowAfter.label],
       remadeNamingTyra: keysNamingTyra.filter((key) => remade.includes(key)),
-    }).toEqual({ rowsNamingTyra: 6, remadeTyra: true, remadeNamingTyra: [] })
+    }).toEqual({
+      rowsNamingTyra: 6,
+      tyraCounted: ['Update', 'LinkToExisting'],
+      remadeNamingTyra: [],
+    })
   })
 })
