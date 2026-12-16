@@ -1,3 +1,4 @@
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Option } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
@@ -150,7 +151,7 @@ describe('groupFileSetRecords by source URL', () => {
 })
 
 describe('IncomingRecord.mergeOrder and inMergeOrder', () => {
-  it('should put decoded records before implied records, each in plan order, a record with a decoded file-set record counting as decoded, sorted by the order or put in it in one pass', () => {
+  it('should put decoded records before implied records, each in plan order, a record with a decoded file-set record counting as decoded', () => {
     // Arrange
     const tyraAs = (
       value: string,
@@ -168,20 +169,16 @@ describe('IncomingRecord.mergeOrder and inMergeOrder', () => {
     ]).records
 
     // Act
-    const orderings = [
-      Arr.sort(records, IncomingRecord.mergeOrder),
-      IncomingRecord.inMergeOrder(records),
-    ].map((ordered) => ordered.map(({ batchScopedKeys: [first] }) => first))
+    const inMergeOrder = Arr.sort(records, IncomingRecord.mergeOrder)
 
     // Assert
-    const expected = [
+    expect(inMergeOrder.map(({ batchScopedKeys: [first] }) => first)).toEqual([
       'a.har/decoded-1',
       'a.har/both',
       'a.har/decoded-2',
       'a.har/implied-1',
       'a.har/implied-2',
-    ]
-    expect(orderings).toEqual([expected, expected])
+    ])
   })
 
   it('should put records in the order the merge-order sort gives, whatever order and mix of decoded and implied records come in', () => {
@@ -197,11 +194,12 @@ describe('IncomingRecord.mergeOrder and inMergeOrder', () => {
     fc.assert(
       fc.property(fc.shuffledSubarray([...records]), (cameIn) => {
         // Act
-        const inOnePass = IncomingRecord.inMergeOrder(cameIn)
+        const inMergeOrder = IncomingRecord.inMergeOrder(cameIn)
 
         // Assert
-        expect(inOnePass).toEqual(Arr.sort(cameIn, IncomingRecord.mergeOrder))
-      })
+        expect(inMergeOrder).toEqual(Arr.sort(cameIn, IncomingRecord.mergeOrder))
+      }),
+      { numRuns: numRunsFor({ base: 60 }) }
     )
   })
 })
