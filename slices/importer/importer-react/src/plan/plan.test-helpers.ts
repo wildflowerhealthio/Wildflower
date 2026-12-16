@@ -40,7 +40,7 @@ import { Array as Arr, DateTime, Effect, Option, Schema } from 'effect'
 import type * as AutomaticChoiceRecordRows from './automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
 import * as AutomaticChoiceSections from './automatic-choice-records/automatic-choice-sections.ts'
 import * as ResourceTypeRows from './automatic-choice-records/resource-type-group/resource-type-rows.ts'
-import { referencedRecordsOf } from './wording/row-text.ts'
+import * as RowsMemo from './rows-memo.ts'
 
 /**
  * The file-set records each record these builders made was made of, which a
@@ -260,14 +260,17 @@ const batchOf = (plan: ImportPlan.Type): Omit<BatchAsRead, 'readAt'> => ({
 const reviewedPlanOf = (plan: ImportPlan.Type): Review =>
   ReviewMachine.startReviewing({ ...batchOf(plan), readAt: READ_AT, plan }).review
 
-/** The sections of `review`'s automatic-choice records, each record titled as the plan page titles it (`referencedRecordsOf`). */
+/** The sections of `review`'s automatic-choice records, made as the plan page makes them, through a new rows memo (`RowsMemo.of`). */
 const automaticChoiceSectionsOf = (
   review: AutomaticChoiceSections.ReviewedPlan
-): AutomaticChoiceSections.Sections =>
-  AutomaticChoiceSections.sectionsFromReview(
+): AutomaticChoiceSections.Sections => {
+  const rowsMemo = RowsMemo.of(review.readAt)
+  return AutomaticChoiceSections.sectionsFromReview(
+    rowsMemo,
     review,
-    referencedRecordsOf(review.readAt, review.resolution)
+    RowsMemo.referencedRecordsOf(rowsMemo, review.resolution)
   )
+}
 
 /** The wire of the `index`th Observation. */
 const observationWire = (index: number): object => ({

@@ -29,7 +29,7 @@ import {
   READ_AT,
   reviewedPlanOf,
 } from '../plan.test-helpers.ts'
-import { referencedRecordsOf } from '../wording/row-text.ts'
+import * as RowsMemo from '../rows-memo.ts'
 import { type Referrer, referrersOf } from './use-referrers.ts'
 
 /** The identifier system the test records are keyed by. */
@@ -50,7 +50,11 @@ const keyOf = (review: Review, title: string): RecordKey.Type =>
 
 /** The referrers of `review`'s record titled `title`, as its sheet reads them (`referrersOf`). */
 const referrersIn = (review: Review, title: string): readonly Referrer[] =>
-  referrersOf(review, referencedRecordsOf(READ_AT, review.resolution), keyOf(review, title))
+  referrersOf(
+    review,
+    RowsMemo.referencedRecordsOf(RowsMemo.of(READ_AT), review.resolution),
+    keyOf(review, title)
+  )
 
 /** The record of `review` titled `titled` as a referrer, referencing in `fields`, each reference keeping no display. */
 const referrerOf = (

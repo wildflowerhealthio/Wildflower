@@ -77,25 +77,19 @@ interface ReferencedRecord {
   readonly label: PlanResolution.Label
 }
 
-/** Every record of a resolved plan by its key, titled once ({@link rowTitleOf}). */
+/** Every record of a resolved plan by its key, each titled once ({@link referencedRecordOf}). */
 type ReferencedRecords = HashMap.HashMap<RecordKey.Type, ReferencedRecord>
 
-/** The records of `resolution`, each titled once at `now` ({@link ReferencedRecords}). */
-const referencedRecordsOf = (
+/** `resolved` as a reference names it, titled at `now` ({@link rowTitleOf}). */
+const referencedRecordOf = (
   now: DateTime.Zoned,
-  resolution: PlanResolution.Type
-): ReferencedRecords =>
-  HashMap.fromIterable(
-    resolution.map((resolved) => [
-      RecordKeyed.keyOf(resolved),
-      {
-        key: RecordKeyed.keyOf(resolved),
-        resourceType: IncomingResource.resourceTypeOf(resolved),
-        title: rowTitleOf(now, resolved),
-        label: PlanResolution.labelOf(resolved),
-      } satisfies ReferencedRecord,
-    ])
-  )
+  resolved: PlanResolution.ResolvedRecord
+): ReferencedRecord => ({
+  key: RecordKeyed.keyOf(resolved),
+  resourceType: IncomingResource.resourceTypeOf(resolved),
+  title: rowTitleOf(now, resolved),
+  label: PlanResolution.labelOf(resolved),
+})
 
 /**
  * The title of the record under `key` ({@link rowTitleOf}), as
@@ -283,7 +277,7 @@ export {
   namedRecordOf,
   referenceDisplayOf,
   RowDetail,
-  referencedRecordsOf,
+  referencedRecordOf,
   rowTitleOf,
   titleOf,
   topLevelFieldOf,

@@ -12,6 +12,7 @@ import { HashMap, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { incomingRecordOf, tyraWire, READ_AT, storedOf } from '../plan.test-helpers.ts'
+import * as RowsMemo from '../rows-memo.ts'
 import * as RowText from './row-text.ts'
 
 /** `fields` as a record `a.har` brings, suggested `suggested`, else to be saved as new. */
@@ -80,7 +81,7 @@ const order = resolvedOf(
   )
 )
 const resolution: PlanResolution.Type = [tyra, brown, order]
-const referencedRecords = RowText.referencedRecordsOf(READ_AT, resolution)
+const referencedRecords = RowsMemo.referencedRecordsOf(RowsMemo.of(READ_AT), resolution)
 
 describe('RowText.rowTitleOf', () => {
   it('names a person by name, any other record by its summary, else by its title in the plan', () => {
@@ -348,7 +349,11 @@ describe('RowText.detailOf', () => {
       },
       { subject: tyra.entry, 'basedOn[0]': chestCtOrder.entry }
     )
-    const studyReferencedRecords = RowText.referencedRecordsOf(READ_AT, [tyra, chestCtOrder, study])
+    const studyReferencedRecords = RowsMemo.referencedRecordsOf(RowsMemo.of(READ_AT), [
+      tyra,
+      chestCtOrder,
+      study,
+    ])
 
     // Act
     const title = RowText.rowTitleOf(READ_AT, study.entry)

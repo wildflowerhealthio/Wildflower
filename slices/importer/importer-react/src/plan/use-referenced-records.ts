@@ -8,10 +8,11 @@
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { useMemo } from 'react'
 
-import { type ReferencedRecords, referencedRecordsOf } from './wording/row-text.ts'
+import * as RowsMemo from './rows-memo.ts'
+import type { ReferencedRecords } from './wording/row-text.ts'
 
-/** Every record of `review`'s resolution, titled once at the instant it was read (`referencedRecordsOf`). */
-const useReferencedRecords = ({ readAt, resolution }: Review): ReferencedRecords =>
-  useMemo(() => referencedRecordsOf(readAt, resolution), [readAt, resolution])
+/** Every record of `review`'s resolution, each as `rowsMemo` holds it (`RowsMemo.referencedRecordsOf`). */
+const useReferencedRecords = (rowsMemo: RowsMemo.Type, { resolution }: Review): ReferencedRecords =>
+  useMemo(() => RowsMemo.referencedRecordsOf(rowsMemo, resolution), [rowsMemo, resolution])
 
 export { useReferencedRecords }

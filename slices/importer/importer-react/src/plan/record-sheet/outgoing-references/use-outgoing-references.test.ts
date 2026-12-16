@@ -17,7 +17,7 @@ import {
   reviewedPlanOf,
   tyraWire,
 } from '../../plan.test-helpers.ts'
-import { referencedRecordsOf } from '../../wording/row-text.ts'
+import * as RowsMemo from '../../rows-memo.ts'
 import {
   asRead,
   resolvedOf,
@@ -38,7 +38,7 @@ const referencesShownOf = (review: Review, title: string): readonly unknown[] | 
   Option.getOrNull(
     Option.map(
       outgoingReferencesOf(
-        referencedRecordsOf(READ_AT, review.resolution),
+        RowsMemo.referencedRecordsOf(RowsMemo.of(READ_AT), review.resolution),
         resolvedOf(review, title)
       ),
       (references) =>

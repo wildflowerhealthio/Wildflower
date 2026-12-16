@@ -1,11 +1,7 @@
 import { act, cleanup, fireEvent } from '@testing-library/react'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import {
-  RecordChoice,
-  RecordKeyed,
-  RequestedSettings,
-} from '@wildflowerhealthio/importer-core/domain'
+import { RecordChoice, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import {
   possibleMergesOfRecord,
   type Review,
@@ -14,14 +10,13 @@ import {
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Option } from 'effect'
 import * as fc from 'fast-check'
-import { createRef, type JSX } from 'react'
+import type { JSX } from 'react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
-import { referencedRecordsOf } from '../wording/row-text.ts'
-import { AutomaticChoiceRecords } from './automatic-choice-records.tsx'
+import { AutomaticChoiceRecordsAsOnPage } from './automatic-choice-records.test-helpers.tsx'
 
 /**
  * Covers that no row or card the page leaves alone after a step shows
@@ -36,12 +31,7 @@ afterEach(cleanup)
 const pageOf = (review: Review): JSX.Element => (
   <div>
     <ManualInspectionRecords review={review} />
-    <AutomaticChoiceRecords
-      review={review}
-      referencedRecords={referencedRecordsOf(review.readAt, review.resolution)}
-      requestedSettings={RequestedSettings.empty}
-      headingRef={createRef()}
-    />
+    <AutomaticChoiceRecordsAsOnPage review={review} />
   </div>
 )
 

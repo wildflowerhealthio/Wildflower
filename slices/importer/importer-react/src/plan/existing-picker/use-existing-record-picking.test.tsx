@@ -21,6 +21,7 @@ import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
 import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
 import { useReferencedRecords } from '../use-referenced-records.ts'
+import { useRowsMemo } from '../use-rows-memo.ts'
 import { useExistingRecordPicking } from './use-existing-record-picking.ts'
 
 /**
@@ -115,13 +116,15 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
         },
       })
     )
-    const referencedRecords = useReferencedRecords(review)
+    const rowsMemo = useRowsMemo(review)
+    const referencedRecords = useReferencedRecords(rowsMemo, review)
     return (
       <PlanContexts actions={actions}>
         <div>
           <ManualInspectionRecords review={review} />
           <AutomaticChoiceRecords
             review={review}
+            rowsMemo={rowsMemo}
             referencedRecords={referencedRecords}
             requestedSettings={RequestedSettings.empty}
             headingRef={createRef()}
