@@ -1451,11 +1451,11 @@ own. `landReferences` is a step of resolving.
   - `namedRecordKeysFound`: by a resource, the key of the record each of
     its references names, by its path (`namedRecordKeysOf`, read by
     `landedRecordOf`).
-  - `targetsHeld`: by an incoming record, each target a plan's reference
-    table has given it, no two equal. **`heldTargetOf(memo, entry,
-    target)`** gives back the one equal to `target`
-    (`ReferenceTable.equivalence`), else holds
-    `target` there, so a record's target is one object while it says the
+  - `targetsHeld`: by an incoming record, each target it has had, no two
+    equal. **`targetOf(memo, entry)`** is the target of `entry`'s record
+    at the memo's instant (`ReferenceTarget.of`): the one held there that
+    equals it (`ReferenceTarget.equivalence`), else that target, held
+    from then on. So a record's target is one object while it says the
     same thing, whatever its entry. It is the one table whose values grow.
   - `landedRecordsFound`: by an entry, then the target of each record its
     resource as reviewed can reach, the record landed
@@ -1463,10 +1463,9 @@ own. `landReferences` is a step of resolving.
   - `existingWritesFound`: by the contributions of one merge sequence,
     then the target of each record the existing record can reach, what is
     written for it (`ExistingWrites.Write`). A contribution is never a
-    target, so where one list ends is never in doubt. In this key and
-    `landedRecordsFound`'s, a reachable record with no target is one
-    shared marker (`NO_TARGET`), so a key has one part per reachable
-    record.
+    target, so where one list ends is never in doubt. Every record has a
+    target, so this key and `landedRecordsFound`'s have one part per
+    reachable record.
   - `resolvedRecordsFound`: by a landed record and what is written for it,
     when something is, the `ResolvedRecord`.
   - `unneededRecordsFound`: by a landed record, the record resolved as
@@ -1480,9 +1479,9 @@ own. `landReferences` is a step of resolving.
   the memo's record key index. The memo is made once per read; a
   `ForPlan` is made once per resolving, by
   **`forPlan(memo, table)`**, for the plan with its choices and
-  edits as they now stand. Resolve decides the ids and lands the
-  references (`landReferences`, which holds each target through
-  `heldTargetOf`), and hands the table in. **`landedRecordOf(memoForPlan,
+  edits as they now stand. Resolve lands the references
+  (`landReferences`, which reads each target through `targetOf`), and
+  hands the table in. **`landedRecordOf(memoForPlan,
   entry)`**, **`writeOfMergeSequence(memoForPlan, mergeSequence)`**,
   **`resolvedRecordOf(memoForPlan, landed, written)`** and
   **`unneededRecordOf(memoForPlan, landed)`** each give what the memo
@@ -1492,8 +1491,8 @@ own. `landReferences` is a step of resolving.
   What a caller may rely on: take two plans resolved through one memo. A
   record's `ResolvedRecord` is the same object in both when its entry is
   the same object in both, and each record its resource as reviewed can
-  reach lands the same way in both: on no target, on its stub, or on the
-  same literal. When it merges into a server record that something is
+  reach has the same target in both: as it is, its stub, or the same
+  literal. When it merges into a server record that something is
   written for, these must be the same too: the contributions to that
   record, and where each record that record can reach lands. And it must
   be left out as unneeded in both or in neither: that is read from the
@@ -1502,31 +1501,48 @@ own. `landReferences` is a step of resolving.
   a record's merge takes resolves again that record, the write of the
   server record it merges into and the other records merging there, and
   no other record that references it. A record's stub is made from the
-  record and the memo's instant alone (`landReferences`), so it says one
-  thing for one memo. A choice equal to the one an entry holds gives back
+  record and the memo's instant alone (`ReferenceTarget.of`), so it says
+  one thing for one memo. A choice equal to the one an entry holds gives back
   the entry itself (`PlanEntry.withChoice`), so it resolves nothing again.
 
+- **`ReferenceTarget`** (`reference-target.ts`) — what a reference to
+  one record becomes for that record's choice. It is all of a record's
+  choice that resolving another record reads. A **`Type`** is one of:
+  **`AsIs`**, for a record with no choice, so the reference stays as it
+  is; a name-only **`Stub`** `{ resourceType, keyIdentifier, display }`,
+  for a record not added (its `type`, `identifier` and `display`, no
+  literal; `keyIdentifier` is `None` for a record with no key identifier,
+  and `display` is `None` when there is nothing to show); or
+  **`Literal`** `{ literalReference }`, for a record its choice adds, the
+  literal to it under its id (`PlanEntry.idIfAdded`).
+  **`of(now, entry)`** is the target of `entry`'s record, a function of
+  the two alone. A stub is shown by the reference's own display, else, for
+  a Patient or a Practitioner, the name the person goes by at `now`
+  (`HumanName.displayName`; which records have a name to show is this
+  module's, `stubDisplayOf`), else, for a record with no key identifier,
+  its designation, else with no display (never that of a record keyed by
+  identifier, which is the literal it would be written under). A stub
+  names the record by `IncomingResource.resourceTypeOf` and
+  `IncomingResource.keyIdentifierOf`. **`equivalence`** says when two
+  targets say the same thing: the same literal, compared by its text
+  alone, or the same case equal part for part (`Equal`).
+  **`changesReference(target)`** is false for `AsIs` alone;
+  **`literalReferenceIfLiteral(target)`** and **`displayIfStub(target)`**
+  read one case's part.
 - **`ReferenceTable`** (`reference-table.ts`) — where a reference to each
-  record lands. A **`Target`** is **`Literal`** `{ literalReference }` or
-  a name-only **`Stub`** `{ resourceType, keyIdentifier, display }` (its
-  `type`, `identifier` and `display`, no literal; `keyIdentifier` is
-  `None` for a record with no key identifier, and `display` is `None` when
-  there is nothing to show). **`Type`** `{ recordKeyIndex, targets,
+  record lands. **`Type`** `{ recordKeyIndex, targets,
   externalLinks }`: the plan's record key index, which says which record
-  a reference names and is the same for every plan of one read; the
-  target of each record with a choice, by its key (a record with no choice
-  has none, so a reference to it stays as it is); and the literal of the
-  one server record found for each external reference, by
+  a reference names and is the same for every plan of one read; each
+  record's target (`ReferenceTarget.Type`), by its key; and the literal of
+  the one server record found for each external reference, by
   `LogicalReference.key`. `landReferences` builds one. Landing a reference
-  is a read of the index, then of `targets`. **`equivalence`** says when
-  two targets say the same thing: the same literal, compared by its text
-  alone, or stubs equal part for part (`Equal`).
+  is a read of the index, then of `targets`.
   **`literalReferenceFor(table, logicalReference)`** is the literal a
   logical reference lands on: the literal target of the record it names,
-  else its external link; `None` for a stub or no target.
+  else its external link; `None` for a stub or a reference left as it is.
   **`resolve(table, resource)`**, a plain function, in four passes: a
   reference by a provisional literal lands on the target of the last
-  record written under it that has one, its literal, or a stub by the
+  record written under it whose target changes a reference, its literal, or a stub by the
   record's type and key identifier (by its type and display alone when it
   has none, so no literal to a record not written survives), the
   reference's own `type`, `identifier` and `display` kept; a logical
@@ -1624,23 +1640,13 @@ own. `landReferences` is a step of resolving.
   a count under every label, in `PlanResolution.labels` order. **`FileSetCounts`** `{ fileSetId, counts }`,
   the counts of the file set of that id, built by **`makeFileSetCounts`**; **`Type`** `{ overall, fileSets }`,
   built by **`make`**.
-- **`landReferences(memo, plan, ids)`** (`land-references.ts`) —
+- **`landReferences(memo, plan)`** (`land-references.ts`) —
   where a reference lands for each choice, as a `ReferenceTable` over
-  the resolution memo's record key index, each target the one the memo
-  holds (`ResolutionMemo.heldTargetOf`); a function of the memo's instant
+  the resolution memo's record key index; a function of the memo's instant
   and the plan alone. It builds what a choice changes: each record's
-  target, and each external reference's link. A record saved as new or merged
-  into a server record lands on a literal to it under its id (`ids`); one
-  not added on a stub, shown by the reference's own display, else, for a
-  Patient or a Practitioner, the name the person goes by at `now`
-  (`HumanName.displayName`; which records have a name to show is this
-  operation's rule, `stubDisplayOf`), else, for a record with no key
-  identifier, its designation, else with no display (never that of a
-  record keyed by identifier, which is the literal it would be written
-  under); one with no choice nowhere, so its references stay logical. A
-  stub names the record by `IncomingResource.resourceTypeOf` and
-  `IncomingResource.keyIdentifierOf`. Each record's
-  target is reached by a logical reference that names it
+  target, the one the memo holds for its entry
+  (`ResolutionMemo.targetOf`), and each external reference's link. Each
+  record's target is reached by a logical reference that names it
   (the plan's record references' `named`; an ambiguous one
   lands nowhere), by the provisional literal of each of its file-set records, and by the
   URL a source served it at, so a `Binary` not added goes back to its
@@ -1654,23 +1660,22 @@ own. `landReferences` is a step of resolving.
   always gives the same resolution. **`resolvePlan(now, plan)`** resolves
   through a memo of its own, for a caller that resolves a plan once.
   In order:
-  1. Each record whose choice adds it gets its id
-     (`PlanEntry.idIfAdded`), read off its entry, since the reference
-     table needs every id before any record lands.
-  2. `landReferences` says where a reference to each record lands.
-  3. Each entry's resource as reviewed (`RecordReviewed.reviewedResourceOf`),
+  1. `landReferences` says where a reference to each record lands, by
+     each record's target (`ReferenceTarget.of`). A record whose choice
+     adds it lands on a literal under its id, even one later left out.
+  2. Each entry's resource as reviewed (`RecordReviewed.reviewedResourceOf`),
      its edit or its record's resource, is resolved by that table (a
      `PlanResolution.LandedRecord`, the one the memo holds).
-  4. The decoded records' writes are made alone. An implied record is left out
+  3. The decoded records' writes are made alone. An implied record is left out
      unless one of them names it by literal reference. No merge a decoded
      record makes waits on an implied record (`IncomingRecord.mergeOrder`), so
      these writes can be read before any implied record is counted in.
-  5. The writes are made again, of every record not left out. One function
+  4. The writes are made again, of every record not left out. One function
      makes both (`existingWritesOf`), and it puts the records it is handed
      in merge order itself (`IncomingRecord.inMergeOrder`). The write of a
-     server record no implied record among them merges into is the one step 4
+     server record no implied record among them merges into is the one step 3
      made, read from the memo.
-  6. Each record is resolved, in plan order (the one the memo holds, an
+  5. Each record is resolved, in plan order (the one the memo holds, an
      implied record left out as unneeded included).
 
   What each choice writes:

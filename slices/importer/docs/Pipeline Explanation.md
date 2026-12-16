@@ -296,19 +296,22 @@ In an import with a reviewer, Resolve runs only in the Review machine. It runs:
 
 Resolve works in this order:
 
-1. Every record whose choice adds it gets its id: the existing record's id for a merge, its `idIfSavedAsNew` for a record saved as new. A record later left out keeps it.
-2. The plan's choices say where a reference to each record lands (`landReferences`, a `ReferenceTable`). The table holds what a choice changes: each record's target and each external reference's link. Which record a reference names, it reads off the record key index (below).
+1. Every record gets its target (`ReferenceTarget`): what a reference to it becomes for its choice. A record whose choice adds it has a literal under its id: the existing record's id for a merge, its `idIfSavedAsNew` for a record saved as new. A record later left out keeps it.
+2. The targets say where a reference to each record lands (`landReferences`, a `ReferenceTable`). The table holds what a choice changes: each record's target and each external reference's link. Which record a reference names, it reads off the record key index (below).
 3. Each record's resource as reviewed has its references resolved by that table. That is the record landed (`LandedRecord`).
 4. The decoded records' writes are made alone. An implied record is left out unless one of those writes names it.
 5. The writes are made again, of every record not left out.
 6. Each record is resolved, in plan order.
 
-Where a reference lands:
+Where a reference lands, by the target of the record it names:
 
-- A reference to a record whose choice adds it lands on that record's id. The reference may name the record by an identifier, by its provisional literal (`<Type>/<provisional id>`), or by the URL a source served it at.
-- A reference to a record not added becomes a stub: the record's type, its key identifier when it has one, and a display.
-- A reference to a record with no choice stays as it is.
-- An external reference lands on the one server record found exactly for it by identifier. With several or none, it stays as it is.
+- `Literal`: a reference to a record whose choice adds it lands on that record's id. The reference may name the record by an identifier, by its provisional literal (`<Type>/<provisional id>`), or by the URL a source served it at.
+- `Stub`: a reference to a record not added becomes a stub: the record's type, its key identifier when it has one, and a display.
+- `AsIs`: a reference to a record with no choice stays as it is.
+
+A target is all of a record's choice that resolving another record reads.
+
+An external reference names no record of the import, so it has no target. It lands on the one server record found exactly for it by identifier. With several or none, it stays as it is.
 
 What is written for a record:
 
@@ -332,17 +335,17 @@ A resource **can reach** a record when resolving the resource reads where a refe
 
 The memo holds seven tables:
 
-| Table                      | Holds                                                             | By                                                                               |
-| -------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `reachableRecordKeysFound` | the keys of the records a resource can reach                      | the resource                                                                     |
-| `namedRecordKeysFound`     | the key of the record each of its references names                | the resource                                                                     |
-| `targetsHeld`              | each target a reference table has given a record, by what it says | the incoming record                                                              |
-| `landedRecordsFound`       | a record with its references landed (`LandedRecord`)              | its entry, then the target of each record its resource as reviewed can reach     |
-| `existingWritesFound`      | what is written for one existing record                           | its merge sequence, then the target of each record the existing record can reach |
-| `resolvedRecordsFound`     | a record resolved (`ResolvedRecord`)                              | its landed record, then what is written for it                                   |
-| `unneededRecordsFound`     | a record resolved as `Unneeded`                                   | its landed record                                                                |
+| Table                      | Holds                                                | By                                                                               |
+| -------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `reachableRecordKeysFound` | the keys of the records a resource can reach         | the resource                                                                     |
+| `namedRecordKeysFound`     | the key of the record each of its references names   | the resource                                                                     |
+| `targetsHeld`              | each target a record has had, by what it says        | the incoming record                                                              |
+| `landedRecordsFound`       | a record with its references landed (`LandedRecord`) | its entry, then the target of each record its resource as reviewed can reach     |
+| `existingWritesFound`      | what is written for one existing record              | its merge sequence, then the target of each record the existing record can reach |
+| `resolvedRecordsFound`     | a record resolved (`ResolvedRecord`)                 | its landed record, then what is written for it                                   |
+| `unneededRecordsFound`     | a record resolved as `Unneeded`                      | its landed record                                                                |
 
-A record's **target** is where a reference to it lands: nowhere when it has no choice, its stub when it is not added, or a literal under its id. Landing the references holds each target through the memo (`heldTargetOf`), so a record's target is one object while it says the same thing, whatever its entry. A record's stub is made from the record and the memo's instant alone, so it says one thing for one memo.
+Landing the references reads each record's target through the memo (`ResolutionMemo.targetOf`), which gives back the target it already holds for the record that says the same thing. So a record's target is one object while it says the same thing, whatever its entry. A record's stub is made from the record and the memo's instant alone, so it says one thing for one memo.
 
 Resolve reads the tables through the memo for one plan (`ResolutionMemo.ForPlan`): the memo and that plan's reference table (each record's target and each external reference's link, over the memo's record key index). One is made on each resolving.
 
