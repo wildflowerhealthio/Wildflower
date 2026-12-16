@@ -51,14 +51,15 @@ machine runs. The values two or more machines know are in `domain/`.
 | `src/writing/`                 | the Writing machine and `WriteFailure`                                 | `importer-core/writing`                 |
 | `src/import-machine/`          | the import's machine (`ImportMachine`) and the settings status         | `importer-core/import-machine`          |
 | `src/import-with-suggestions/` | an import run with no reviewer                                         | `importer-core/import-with-suggestions` |
-| `src/testing/`                 | the test helpers several folders' tests share                          | not exported, not packed                |
+| `src/testing/`                 | the test helpers several folders' tests share                          | `importer-core/testing`, for tests      |
 
 **The package has no root entry.** A consumer imports from one of the seven
 sub-paths (`@wildflowerhealthio/importer-core/domain` and so on), so an
-import line says what the file is about. `domain` is the vocabulary for
+import line says what the file is about, and a test may import from an
+eighth, `importer-core/testing`. `domain` is the vocabulary for
 talking about an import, whichever machine a file deals with. A machine's
 sub-path is that machine and what only it takes in and gives out.
-`package.json` lists the seven under `exports` by hand, each with a `source`
+`package.json` lists the eight under `exports` by hand, each with a `source`
 condition. `vite.config.ts` packs them together, one entry each, so the code
 two sub-paths share is emitted once.
 
@@ -85,7 +86,7 @@ another folder of the package uses; each folder's section says which.
 - No production file imports a test, a test helper, `testing/` or the
   package's own name.
 
-Tests and test helpers may reach any file of any folder.
+Tests, test helpers and `testing/` may reach any file of any folder.
 
 An **entity** is the real thing: a person, a prescription, a result. A
 **record** is one system's account of an entity: a file set's, the import's,
@@ -233,7 +234,8 @@ Exports every model below as its namespace, and the batch's types flat.
 `differences/`: other folders read differences through `DifferencesMemo`.
 `fieldsRemovedBy` is exported for the page.
 `fileSetRecordsOf`, `BatchAsRead` and `DifferencesMemo` are exported for the other
-folders of the package. No app names them. `fileSetWithId` is exported for
+folders of the package; of them the page names `BatchAsRead`, and
+synthetic-data `fileSetRecordsOf`. `fileSetWithId` is exported for
 the page.
 
 #### `records/` — a file-set record, and the record file-set records make
@@ -804,15 +806,16 @@ A picked batch read as file sets and planned against what the server
 holds, and the machine that waits on the files and the server's searches to
 do it. It imports `formats/`, `domain/` and `merging/`.
 
-Exports `FindCandidates`, `CandidateAnswers`, `FindExternalReferenceTargets`,
-`ExternalReferenceTargetAnswers`,
-`fileSetsOf` and `PlacingFormat`. `PlanningMachine` is exported for
+Exports `FindCandidates`, `FindExternalReferenceTargets` and
+`fileSetsOf`. `PlanningMachine` is exported for
 `import-machine/`; the page names only its `Environment`, what the Planning
 machine's handlers run with. `readPickedFiles`, `readFileSetAgain`,
 `ReadRegistry` and `planImport` are exported for
 `import-with-suggestions/` and headless callers. `groupFileSetRecords`,
-`suggestPlan` and `RecordsWithCandidates` are exported for importer-react's test
-builder. `claimPicks` and the other parts of Find on server stay inside the folder.
+`suggestPlan`, `claimPicks`, `PlacingFormat` and the other parts of Find on
+server (`CandidateAnswers`, `ExternalReferenceTargetAnswers`,
+`RecordsWithCandidates`) stay inside the folder: a test of another package
+builds a plan with `importer-core/testing`.
 
 #### `PlanningMachine` (`planning-machine.ts`)
 
@@ -1132,17 +1135,20 @@ A planned batch under review: the machine that waits on the reviewer, the
 review a page reads off a planned batch (`reviewOf`), the possible merges,
 and Resolve. It imports `domain/` and `merging/`.
 
-Exports `ReviewMachine`, `reviewOf`, `Review`, `PlanResolution`,
-`PlanTotals`, `ImportWrite`, `PossibleMerge`, `PossibleMerges`,
-`possibleMergesOf`, `possibleMergesOfRecord`, `possibleMergeInto`,
-`possibleMergeIntoPicked`, `suggestedDifferencesOf`,
-`resourceEditStartsFrom`, `RecordReview` and `recordReviewOf`.
+Exports `ReviewMachine`, `Review`, `PlanResolution`,
+`PlanTotals`, `ImportWrite`, `PossibleMerge`, `possibleMergesOfRecord`,
+`possibleMergeIntoPicked`, `resourceEditStartsFrom`, `RecordReview` and
+`recordReviewOf`. A page reads its review off the Review machine's state.
 The page builds the reviewer's events with `ReviewMachine`, and asks it
 which edits one removes (`ReviewMachine.editsRemovedBy`). `resolvePlan` is
 exported for `import-with-suggestions/`. `chooseExisting`, `keepChoices`,
-`reviewWithPlan`, `writeToSendOf`,
+`reviewOf`, `reviewWithPlan`, `writeToSendOf`, `possibleMergesOf`,
+`possibleMergeInto`, `PossibleMerges`, `suggestedDifferencesOf`,
 `countTotals`, `ResolutionMemo`, `resolvePlanThrough`, `ReferenceTable`,
 `ExistingWrites` and `landReferences` stay inside the folder.
+`importer-core/testing` hands out `recordReviewWithReferrers`, a record
+review counted as referenced by a given number of records, built with
+`recordReviewFromParts`.
 
 #### `ReviewMachine` (`review-machine.ts`)
 
@@ -1360,7 +1366,7 @@ Beside it:
   `RecordDesignation`, `RecordReviewed`), so a reader asks the record
   review for its record's key, type, choice and edit.
   **`recordReviewFromParts(parts)`** builds one from parts taken as given,
-  for a test. It is a `Data` value, so after a choice the
+  for a test (`testing/`'s `recordReviewWithReferrers`). It is a `Data` value, so after a choice the
   record review of a record the choice changes nothing for is equal to the
   one before, and a memoised row or card handed it renders nothing again.
   It costs two map lookups and a search of the record's possible merges,
@@ -1882,8 +1888,14 @@ indexes, and names no machine. Exports `importWithSuggestions`,
 
 ### `src/testing/` and the tests
 
-`testing/` holds the test helpers several folders' tests share. It has no
-index, production never imports it, and it is not packed.
+`testing/` holds the test helpers several folders' tests share, and
+production never imports it. Its index is the `importer-core/testing`
+sub-path, the builders a test of another package (importer-react's) needs:
+the one incoming record of some file-set records
+(`incomingRecordOfFileSetRecords`), a plan of file-set records as
+`planImport` suggests it (`planOf`), and a record review counted as
+referenced by a given number of records (`recordReviewWithReferrers`).
+The package's own tests import the helper files directly.
 
 - `import-plan.test-helpers.ts` — the sample file-set records, server records and
   plan, built from models alone but for a plan's record references
@@ -1893,6 +1905,8 @@ index, production never imports it, and it is not packed.
 - `plan-import.test-helpers.ts` — an in-memory server, which can refuse a
   kind of request or hold an answer, and decoded file sets.
 - `planned-batch.test-helpers.ts` — a batch as read and a planned batch.
+- `record-review.test-helpers.ts` — a record review counted as referenced
+  by a given number of records.
 - `read-picked-files.test-helpers.ts` — a fake registry for the tests of
   reading and planning a batch.
 - `plan-at-scale.test-helpers.ts` — imports as large as asked: a

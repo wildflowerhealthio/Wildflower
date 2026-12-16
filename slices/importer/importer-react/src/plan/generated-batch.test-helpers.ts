@@ -1,7 +1,7 @@
 /**
  * A planned batch for the page's render and property tests: one file of
- * people and prescriptions, built as planning builds it (`groupFileSetRecords`,
- * `suggestPlan`), with what the server holds of it.
+ * people and prescriptions, built as planning builds it
+ * (`importer-core/testing`'s `planOf`), with what the server holds of it.
  *
  * @packageDocumentation
  */
@@ -12,12 +12,11 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  ExternalReferenceExactMatches,
   RecordWithCandidates,
   FileSetRecord,
   type PlannedBatch,
 } from '@wildflowerhealthio/importer-core/domain'
-import { groupFileSetRecords, suggestPlan } from '@wildflowerhealthio/importer-core/planning'
+import { planOf } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option, Schema } from 'effect'
 
 import { fileSetIdOf, READ_AT, readUnderDefaultSettings } from './plan.test-helpers.ts'
@@ -244,28 +243,22 @@ const generatedBatchOf = (
   const fileSetRecords = allFileSetRecords.filter(
     ({ fileSetRecord }) => !leftOut.includes(fileSetRecord.designation)
   )
-  const { records, recordReferences } = groupFileSetRecords(
-    fileSetRecords.map(({ fileSetRecord }) => fileSetRecord)
-  )
   const searchResultByTitle = new Map(
     fileSetRecords.map(({ fileSetRecord, searchResult }) => [
       fileSetRecord.designation,
       searchResult,
     ])
   )
-  const recordsWithCandidates = records.map((record, index) =>
-    RecordWithCandidates.make(() => `minted-${index}`, {
-      record,
-      searchResult: searchResultByTitle.get(record.designation) ?? ResourceMatch.NothingFound(),
-      serverRecordUnderDerivedId: Option.none(),
-    })
-  )
-  const plan = suggestPlan(
-    recordsWithCandidates,
-    ExternalReferenceExactMatches.fromEntries(
-      recordReferences.external.map((externalReference) => [externalReference, []])
-    ),
-    recordReferences
+  const plan = planOf(
+    fileSetRecords.map(({ fileSetRecord }) => fileSetRecord),
+    (records) =>
+      records.map((record, index) =>
+        RecordWithCandidates.make(() => `minted-${index}`, {
+          record,
+          searchResult: searchResultByTitle.get(record.designation) ?? ResourceMatch.NothingFound(),
+          serverRecordUnderDerivedId: Option.none(),
+        })
+      )
   )
   return {
     fileSets: [

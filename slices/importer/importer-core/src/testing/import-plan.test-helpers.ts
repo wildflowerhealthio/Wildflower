@@ -7,12 +7,14 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { type PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
+import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Either, HashSet, Option, Schema } from 'effect'
 import fc from 'fast-check'
 
 import * as DifferencesMemo from '../domain/differences/differences-memo.ts'
 import {
   ExternalReferenceExactMatches,
+  FileSetRecord,
   type IncomingRecord,
   RecordKey,
   RecordKeyed,
@@ -22,8 +24,8 @@ import * as ImportPlan from '../domain/plan/import-plan.ts'
 import * as PlanEntry from '../domain/plan/plan-entry.ts'
 import * as RecordChoice from '../domain/plan/record-choice.ts'
 import * as Suggestion from '../domain/plan/suggestion.ts'
-import * as FileSetRecord from '../domain/records/file-set-record.ts'
-import { groupFileSetRecords, type RecordsWithCandidates } from '../planning/index.ts'
+import type * as RecordsWithCandidates from '../planning/plan-batch/find-on-server/records-with-candidates.ts'
+import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
 
 /**
  * Builders for the import plan's tests, models and operations alike:
@@ -83,6 +85,12 @@ const keyByBatchScopedKey = (batchScopedKey: string): RecordKey.Type =>
     sourceUrl: Option.none(),
     batchScopedKey,
   })
+
+/** The one incoming record `fileSetRecords` make, grouped as Group groups them (`groupFileSetRecords`). */
+const incomingRecordOfFileSetRecords = (
+  fileSetRecords: readonly FileSetRecord.Type[]
+): IncomingRecord.Type =>
+  Option.getOrThrow(onlyElement(groupFileSetRecords(fileSetRecords).records))
 
 /** A search that found `resources` exactly, by identifier, in that order. */
 const exactMatches = (
@@ -180,9 +188,7 @@ const serverHolding =
 /** Tyra's Patient from `a.har`, as the sample import's first file holds her. */
 const tyraA: FileSetRecord.Type = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
 /** Tyra's record of `a.har` alone. */
-const tyraRecord: IncomingRecord.Type = Option.getOrThrow(
-  Arr.head(groupFileSetRecords([tyraA]).records)
-)
+const tyraRecord: IncomingRecord.Type = incomingRecordOfFileSetRecords([tyraA])
 /** Tyra's Patient from `b.pdf`, which states her gender. */
 const tyraB: FileSetRecord.Type = fileSetRecordOf(
   detached(tyraWire('tyra', { gender: 'female' })),
@@ -388,6 +394,7 @@ export {
   entryOf,
   exactMatches,
   fuzzyMatches,
+  incomingRecordOfFileSetRecords,
   keyByBatchScopedKey,
   NAMES,
   noExternalReferenceTargets,

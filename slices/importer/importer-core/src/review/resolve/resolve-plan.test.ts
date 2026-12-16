@@ -17,7 +17,7 @@ import {
   RecordKeyed,
   RecordWithCandidates,
 } from '../../domain/index.ts'
-import { RecordsWithCandidates } from '../../planning/index.ts'
+import * as RecordsWithCandidates from '../../planning/plan-batch/find-on-server/records-with-candidates.ts'
 import {
   exactMatches,
   fileSetRecordOf,
