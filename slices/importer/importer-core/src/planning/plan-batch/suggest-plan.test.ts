@@ -16,7 +16,8 @@ import {
   RecordReviewed,
   RecordKeyed,
 } from '../../domain/index.ts'
-import { PlanResolution, possibleMergeIntoPicked, possibleMergesOf } from '../../review/index.ts'
+import { PlanResolution, possibleMergeIntoPicked } from '../../review/index.ts'
+import { possibleMergesOf } from '../../review/possible-merges.ts'
 import {
   exactMatches,
   fileSetRecordOf,

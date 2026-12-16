@@ -5,7 +5,7 @@ import {
   RecordChoice,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
-import { possibleMergesOf, possibleMergesOfRecord } from '@wildflowerhealthio/importer-core/review'
+import { possibleMergesOfRecord } from '@wildflowerhealthio/importer-core/review'
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -16,6 +16,7 @@ import {
   needingDecision,
   tyraWire,
   probableMatch,
+  reviewedPlanOf,
   storedOf,
 } from './plan.test-helpers.ts'
 
@@ -47,7 +48,7 @@ const planOf = (...entries: readonly PlanEntry.Type[]): ImportPlan.Type => planO
 describe('MergeDifferences.differingFieldsOf', () => {
   it('is every field a possible merge differs on, once, in the order they first come', () => {
     const plan = planOf(needingDecision(tyra, [probableMatch(picked), probableMatch(withPhone)]))
-    const possibleMerges = possibleMergesOfRecord(possibleMergesOf(plan), tyra.key)
+    const possibleMerges = possibleMergesOfRecord(reviewedPlanOf(plan).possibleMerges, tyra.key)
 
     expect(MergeDifferences.differingFieldsOf(possibleMerges)).toEqual(['telecom', 'gender'])
   })
@@ -56,7 +57,7 @@ describe('MergeDifferences.differingFieldsOf', () => {
 describe('MergeDifferences.sameIdentityFieldsOf', () => {
   it('keeps the identity fields no possible merge differs on, and none without a possible merge', () => {
     const plan = planOf(needingDecision(tyra, [probableMatch(picked), probableMatch(withPhone)]))
-    const possibleMerges = possibleMergesOfRecord(possibleMergesOf(plan), tyra.key)
+    const possibleMerges = possibleMergesOfRecord(reviewedPlanOf(plan).possibleMerges, tyra.key)
     const stated = ['name', 'birthDate', 'gender']
 
     expect([
@@ -84,7 +85,7 @@ describe('MergeDifferences.fieldsTakenInto', () => {
 describe('MergeDifferences.possibleMergeChosenBy', () => {
   it('is the possible merge the choice merges into, and none for a merge into another record or any other choice', () => {
     const plan = planOf(needingDecision(tyra, [probableMatch(picked), probableMatch(withPhone)]))
-    const possibleMerges = possibleMergesOfRecord(possibleMergesOf(plan), tyra.key)
+    const possibleMerges = possibleMergesOfRecord(reviewedPlanOf(plan).possibleMerges, tyra.key)
     const existingChosenBy = (choice: Option.Option<RecordChoice.Type>): string | null =>
       Option.getOrNull(
         Option.map(
@@ -115,7 +116,7 @@ const alike = storedOf({
 describe('MergeDifferences.chosenMergeWithDifferencesOf', () => {
   it('is the possible merge the choice merges into, its fields taken and its differences, and none for one that differs on nothing, a merge into another record or any other choice', () => {
     const plan = planOf(needingDecision(tyra, [probableMatch(withPhone), probableMatch(alike)]))
-    const possibleMerges = possibleMergesOfRecord(possibleMergesOf(plan), tyra.key)
+    const possibleMerges = possibleMergesOfRecord(reviewedPlanOf(plan).possibleMerges, tyra.key)
     const chosenBy = (choice: Option.Option<RecordChoice.Type>): unknown =>
       Option.getOrNull(
         Option.map(
@@ -154,7 +155,7 @@ describe('MergeDifferences.chosenMergeWithDifferencesOf', () => {
 describe('MergeDifferences.mergeReversingTake', () => {
   it('takes a field that was not taken and leaves one that was, keeping every other field', () => {
     const plan = planOf(needingDecision(tyra, [probableMatch(withPhone)]))
-    const [possibleMerge] = possibleMergesOfRecord(possibleMergesOf(plan), tyra.key)
+    const [possibleMerge] = possibleMergesOfRecord(reviewedPlanOf(plan).possibleMerges, tyra.key)
     if (possibleMerge === undefined) throw new Error('Tyra has a possible merge')
 
     /** What `choice` merges into and the fields it takes, in order. */
@@ -234,7 +235,7 @@ describe('MergeDifferences.takenShareOf', () => {
 describe('MergeDifferences.differsOn', () => {
   it("is whether a field is one of the possible merge's differences", () => {
     const plan = planOf(needingDecision(tyra, [probableMatch(withPhone)]))
-    const [possibleMerge] = possibleMergesOfRecord(possibleMergesOf(plan), tyra.key)
+    const [possibleMerge] = possibleMergesOfRecord(reviewedPlanOf(plan).possibleMerges, tyra.key)
 
     expect(
       ['gender', 'telecom', 'birthDate'].map(
@@ -251,7 +252,10 @@ describe('MergeDifferences.identifiersAddedBy', () => {
       id: 's-4',
     })
     const entry = needingDecision(tyra, [probableMatch(bare), probableMatch(carrying)])
-    const possibleMerges = possibleMergesOfRecord(possibleMergesOf(planOf(entry)), tyra.key)
+    const possibleMerges = possibleMergesOfRecord(
+      reviewedPlanOf(planOf(entry)).possibleMerges,
+      tyra.key
+    )
     const incoming = RecordReviewed.reviewedResourceOf(entry)
 
     expect(

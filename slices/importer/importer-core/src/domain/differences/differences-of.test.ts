@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as Contribution from '../../merging/contribution.ts'
 import * as MergeSequence from '../../merging/merge-sequence.ts'
-import { groupFileSetRecords, RecordsWithCandidates } from '../../planning/index.ts'
+import * as RecordsWithCandidates from '../../planning/plan-batch/find-on-server/records-with-candidates.ts'
+import { groupFileSetRecords } from '../../planning/plan-batch/group-file-set-records.ts'
 import {
   exactMatches,
   fileSetRecordOf,
