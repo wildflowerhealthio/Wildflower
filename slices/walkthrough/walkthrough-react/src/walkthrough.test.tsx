@@ -39,6 +39,10 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  // jsdom runs every animation frame from one pending `setTimeout`, so a frame
+  // still waiting on the fake clock when real timers return never runs, and
+  // jsdom schedules no other frame for the rest of the file. Run it first.
+  if (vi.isFakeTimers()) vi.runAllTimers()
   vi.restoreAllMocks()
   vi.useRealTimers()
   document.body.innerHTML = ''
@@ -162,7 +166,6 @@ describe('Walkthrough', () => {
 
   it('should drop the steps whose anchor is missing or hidden', async () => {
     // Arrange
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const storage = mapWalkthroughStorage()
     render(
       <PageWithWalkthrough
@@ -174,10 +177,6 @@ describe('Walkthrough', () => {
     )
 
     // Act: two of the four anchors never render, so it starts once the page settles.
-    act(() => {
-      vi.advanceTimersByTime(ANCHOR_QUIET_MS)
-    })
-    vi.useRealTimers()
     const first = await findPopover('About servers')
     expect(within(first).getByText('1 of 2')).toBeDefined()
     fireEvent.click(within(first).getByRole('button', { name: 'Next' }))
@@ -256,9 +255,9 @@ describe('Walkthrough', () => {
         return this.closest('[style*="visibility: hidden"]') === null
       },
     })
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const storage = mapWalkthroughStorage()
     try {
+      // Act: the drawer's anchor stays invisible, so it starts once the page settles.
       render(
         <>
           <div style={{ visibility: 'hidden' }}>
@@ -273,12 +272,6 @@ describe('Walkthrough', () => {
           />
         </>
       )
-
-      // Act
-      act(() => {
-        vi.advanceTimersByTime(ANCHOR_WAIT_MS)
-      })
-      vi.useRealTimers()
 
       // Assert
       const popover = await findPopover('About servers')
