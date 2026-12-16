@@ -6,7 +6,7 @@ import {
   FileImporter,
   FileSetNote,
   type FormatDecode,
-  type PickedFile,
+  PickedFile,
   Section,
   SectionedList,
   FileSetId,
@@ -134,22 +134,26 @@ describe('fileSetsOf', () => {
 
   it('should read a set Place cannot finish as unreadable, keeping the other sets’ file-set records and notes', async () => {
     // Arrange
-    const goodFile: PickedFile.Type = {
-      id: '0:good.test',
-      fileName: 'good.test',
-      bytes: new Uint8Array([1]),
-    }
-    const badFile: PickedFile.Type = {
-      id: '1:bad.test',
-      fileName: 'bad.test',
-      bytes: new Uint8Array([2]),
-    }
+    const goodFile = await Effect.runPromise(
+      PickedFile.precomputeContentHash({
+        id: '0:good.test',
+        fileName: 'good.test',
+        bytes: new Uint8Array([1]),
+      })
+    )
+    const badFile = await Effect.runPromise(
+      PickedFile.precomputeContentHash({
+        id: '1:bad.test',
+        fileName: 'bad.test',
+        bytes: new Uint8Array([2]),
+      })
+    )
     const setOf = (
-      pickedFile: PickedFile.Type,
+      pickedFile: PickedFile.WithContentHash,
       fileSetScopedKey: string,
       wire: object,
       note: string
-    ): DecodedFileSet.Type => ({
+    ): DecodedFileSet.Type<PickedFile.WithContentHash> => ({
       pickedFiles: [DecodedFileSet.unidentified(pickedFile)],
       sectionedList: SectionedList.make([
         Section.make('records', [
@@ -158,7 +162,7 @@ describe('fileSetsOf', () => {
       ]),
       notes: [FileSetNote.routine(note)],
     })
-    const decoded: FormatDecode.Decoded<'har'> = {
+    const decoded: FormatDecode.Decoded<'har', PickedFile.WithContentHash> = {
       format: 'har',
       files: [goodFile, badFile],
       fileSets: [
@@ -209,21 +213,22 @@ describe('fileSetsOf', () => {
   })
 })
 
-/** One file of a two-file DICOM study, named by its instance, at batch position `instance - 1`. */
-const studyFile = (instance: number): PickedFile.Type => ({
-  id: `${instance - 1}:scan-${instance}.dcm`,
-  fileName: `scan-${instance}.dcm`,
-  bytes: writeDicom({
-    StudyInstanceUID: '1.2.3.4.5',
-    SeriesInstanceUID: '1.2.3.4.5.1',
-    SOPInstanceUID: `1.2.3.4.5.1.${instance}`,
-    InstanceNumber: instance,
-    SOPClassUID: '1.2.840.10008.5.1.4.1.1.2',
-    PatientName: { family: 'Doe', given: 'John', text: 'Doe John' },
-    PatientID: 'P001',
-    Modality: 'CT',
-  }),
-})
+/** One file of a two-file DICOM study, named by its instance, at batch position `instance - 1`, hashed. */
+const studyFile = (instance: number): Effect.Effect<PickedFile.WithContentHash> =>
+  PickedFile.precomputeContentHash({
+    id: `${instance - 1}:scan-${instance}.dcm`,
+    fileName: `scan-${instance}.dcm`,
+    bytes: writeDicom({
+      StudyInstanceUID: '1.2.3.4.5',
+      SeriesInstanceUID: '1.2.3.4.5.1',
+      SOPInstanceUID: `1.2.3.4.5.1.${instance}`,
+      InstanceNumber: instance,
+      SOPClassUID: '1.2.840.10008.5.1.4.1.1.2',
+      PatientName: { family: 'Doe', given: 'John', text: 'Doe John' },
+      PatientID: 'P001',
+      Modality: 'CT',
+    }),
+  })
 
 /** The file-set record of `resourceType` among `fileSetRecords`. */
 const fileSetRecordOfType = (
@@ -240,7 +245,9 @@ describe('fileSetsOf over the DICOM importer', () => {
     // Arrange
     const dicom = formatRegistry.dicom
     const decoded = await Effect.runPromise(
-      dicom.decode([studyFile(1), studyFile(2)], dicom.defaultSettings)
+      Effect.flatMap(Effect.all([studyFile(1), studyFile(2)]), (files) =>
+        dicom.decode(files, dicom.defaultSettings)
+      )
     )
 
     // Act
