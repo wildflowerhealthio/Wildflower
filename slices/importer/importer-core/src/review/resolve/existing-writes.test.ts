@@ -4,10 +4,10 @@ import {
   literalReferenceOf,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { DateTime, HashMap, HashSet, Option } from 'effect'
+import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type ImportPlan, RecordChoice, type RecordKey, RecordKeyed } from '../../domain/index.ts'
+import { type ImportPlan, RecordChoice } from '../../domain/index.ts'
 import { Contribution } from '../../merging/index.ts'
 import {
   fileSetRecordOf,
@@ -21,8 +21,8 @@ import {
 import { planWith } from '../../testing/resolve-plan.test-helpers.ts'
 import * as ExistingWrites from './existing-writes.ts'
 import { landReferences } from './land-references.ts'
-import * as RecordKeyIndex from './record-key-index.ts'
 import type * as ReferenceTable from './reference-table.ts'
+import * as ResolutionMemo from './resolution-memo.ts'
 
 /**
  * Covers what is written for one existing record an import contributes to,
@@ -36,17 +36,9 @@ const contributionTo = (
   fieldsTaken: HashSet.HashSet<string>
 ): Contribution.Type => Contribution.TakenFields({ existing, incomingResource, fieldsTaken })
 
-/** The table `plan` lands, each record written under the id `ids` holds under its key. */
-const tableOf = (
-  plan: ImportPlan.Type,
-  ids: HashMap.HashMap<RecordKey.Type, string> = HashMap.empty()
-): ReferenceTable.Type =>
-  landReferences(
-    DateTime.unsafeMake('2026-01-01T00:00:00Z'),
-    RecordKeyIndex.fromPlan(plan),
-    plan,
-    ids
-  )
+/** The table `plan` lands. */
+const tableOf = (plan: ImportPlan.Type): ReferenceTable.Type =>
+  landReferences(ResolutionMemo.of(DateTime.unsafeMake('2026-01-01T00:00:00Z'), plan), plan)
 
 /** A reference table of a plan with no records, so no reference gains a link. */
 const NO_LINKS = tableOf(planWith([]))
@@ -122,16 +114,18 @@ describe('ExistingWrites.writeOfOneExisting, an unlinked reference of the existi
   const takingNothing = [
     contributionTo(storedWithUnlinked, detached(tyraWire('tyra')), HashSet.empty()),
   ] as const
-  /** The table of a plan with Dr. Brown given `choice`, saved as new or merged under `pr-1`. */
+  /** The table of a plan with Dr. Brown given `choice`. */
   const tableChoosing = (choice: RecordChoice.Type): ReferenceTable.Type =>
-    tableOf(
-      planWith([drBrown], [[drBrown, choice]]),
-      HashMap.make([RecordKeyed.keyOf(drBrown), 'pr-1'])
-    )
+    tableOf(planWith([drBrown], [[drBrown, choice]]))
 
   it('should write the existing record with the reference linked, its type, identifier and display kept, when the table lands it on a literal', () => {
     // Arrange
-    const table = tableChoosing(RecordChoice.SaveAsNewRecord())
+    const table = tableChoosing(
+      RecordChoice.MergeIntoExistingRecord({
+        existing: { ...drBrown.resource, id: 'pr-1' },
+        fieldsTaken: HashSet.empty(),
+      })
+    )
 
     // Act
     const written = Option.map(
