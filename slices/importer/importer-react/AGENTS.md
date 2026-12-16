@@ -208,7 +208,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     it. The handler runs each side effect with
     `ImportMachine.handleSideEffect` over this package's `formatRegistry`
     and `FindCandidates.findCandidatesOnServer` (`PLANNING_ENVIRONMENT`), under the pdfjs
-    layer, through `runAuthed`. The machine gives each side effect once,
+    layer and the reader's own time zone (`DateTime.layerCurrentZoneLocal`),
+    through `runAuthed`. The machine gives each side effect once,
     so each is run once. When the runner's promise rejects, the rejection
     is logged as the cause (`Effect.logError`) and the side effect is
     answered with `ImportMachine.failedAnswerTo`: a read ends at Failed, a
@@ -278,7 +279,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     of each of its possible merges (the existing record, that record with
     what has accumulated into it applied, and the differences: a choice gives
     every record a new, equal list, so a held row holds possible merges equal
-    to this review's) and the referenced records its references name. What a
+    to this review's) and the referenced records its references name (its
+    detail shows their titles, and an edit that renames one leaves the
+    referencing record's `ResolvedRecord` as it was). What a
     row reads besides them is the batch's (its file sets, who references
     each record, when it was first read). A read again resolves every record
     through a new resolution memo, as new objects, so nothing held before it
