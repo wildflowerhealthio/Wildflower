@@ -516,7 +516,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
 /**
  * Where a reference to `entry`'s record lands, as text: the literal it
  * lands on when its choice adds it, `stub` when it is not added, and
- * `no target` when it has no choice. A record's stub is made from the
+ * `as it is` when it has no choice. A record's stub is made from the
  * record and the read's instant alone, so within one read it says one
  * thing.
  */
@@ -531,7 +531,7 @@ const targetTextOf = (entry: PlanEntry.Type): string =>
             Option.getOrThrow(PlanEntry.idIfAdded(entry))
           )
     ),
-    Option.getOrElse(() => 'no target')
+    Option.getOrElse(() => 'as it is')
   )
 
 /**

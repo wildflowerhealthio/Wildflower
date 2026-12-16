@@ -6,59 +6,21 @@
  *
  * @packageDocumentation
  */
-import type { IdentifierAndReference, ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
+import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
   LogicalReference,
   ReferenceRewrite,
   ResourceAttachments,
   ResourceReferences,
-  type ResourceType,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, Equal, type Equivalence, HashMap, Match, Option, pipe } from 'effect'
+import { Array as Arr, HashMap, Match, Option, pipe } from 'effect'
 
 import type { RecordKey } from '../../domain/index.ts'
 import * as RecordKeyIndex from './record-key-index.ts'
-
-/**
- * Where a reference to one record lands: a literal reference to the record
- * under the id its choice adds it under, or a name-only stub (its `type`,
- * `identifier` and `display`, no literal) shown as `display`, when there is
- * one, if the reference has no `display` of its own.
- *
- * @remarks
- * A stub names the record by `resourceType` and, when it has one, its
- * `keyIdentifier`, when a reference named it by its provisional literal. A record
- * with no key identifier is named by its type and display alone: nothing is
- * written under its provisional literal, so the literal is never kept.
- * A reference with no target in the table is left as it is.
- */
-type Target = Data.TaggedEnum<{
-  Literal: { readonly literalReference: string }
-  Stub: {
-    readonly resourceType: ResourceType.Type
-    readonly keyIdentifier: Option.Option<IdentifierAndReference.QualifiedIdentifierType>
-    readonly display: Option.Option<string>
-  }
-}>
-
-const { Literal, Stub } = Data.taggedEnum<Target>()
-
-/**
- * Two targets are one when they say the same thing: the same literal, or
- * stubs equal part for part (`Equal`).
- *
- * @remarks
- * Two literals compare by their text alone, without hashing either: a plan
- * of thousands of records compares one per record on every choice
- * (`ResolutionMemo.heldTargetOf`).
- */
-const equivalence: Equivalence.Equivalence<Target> = (left, right) =>
-  left._tag === 'Literal' && right._tag === 'Literal'
-    ? left.literalReference === right.literalReference
-    : Equal.equals(left, right)
+import * as ReferenceTarget from './reference-target.ts'
 
 /**
  * Where a reference to each record of a plan lands for its choices, read
@@ -66,29 +28,20 @@ const equivalence: Equivalence.Equivalence<Target> = (left, right) =>
  *
  * - `recordKeyIndex`: which record a reference names, the same for every
  *   plan of one read (`ResolutionMemo.Type`'s).
- * - `targets`: where a reference to each record with a choice lands, by
- *   its key. A record with no choice has none, so a reference to it stays
- *   as it is.
+ * - `targets`: each record's target (`ReferenceTarget.Type`), by its key.
  * - `externalLinks`: the literal of the one server record found for each
  *   external reference, by `LogicalReference.key`.
  */
 interface Type {
   readonly recordKeyIndex: RecordKeyIndex.Type
-  readonly targets: HashMap.HashMap<RecordKey.Type, Target>
+  readonly targets: HashMap.HashMap<RecordKey.Type, ReferenceTarget.Type>
   readonly externalLinks: HashMap.HashMap<LogicalReference.Key, string>
 }
 
-/** `target`'s literal reference; `None` for a stub. */
-const literalReferenceIfLiteral = (target: Target): Option.Option<string> =>
-  target._tag === 'Literal' ? Option.some(target.literalReference) : Option.none()
-
-/** What `target` shows when it is a stub with something to show; `None` for a literal. */
-const displayIfStub = (target: Target): Option.Option<string> =>
-  target._tag === 'Stub' ? target.display : Option.none()
-
 /**
  * The target of the last record, in plan order, that Place wrote under
- * `provisionalLiteral` and that has one; `None` when none has.
+ * `provisionalLiteral` and whose target changes a reference
+ * (`ReferenceTarget.changesReference`); `None` when none does.
  *
  * @remarks
  * Two records share a provisional literal only when one file is picked
@@ -98,15 +51,15 @@ const displayIfStub = (target: Target): Option.Option<string> =>
 const provisionalLiteralTargetOf = (
   table: Type,
   provisionalLiteral: string
-): Option.Option<Target> =>
+): Option.Option<ReferenceTarget.Type> =>
   Arr.findLast(
     RecordKeyIndex.recordKeysUnderProvisionalLiteral(table.recordKeyIndex, provisionalLiteral),
-    (key) => HashMap.get(table.targets, key)
+    (key) => Option.filter(HashMap.get(table.targets, key), ReferenceTarget.changesReference)
   )
 
 /** The literal a reference to the record of `key` lands on; `None` when it lands on a stub or nowhere. */
 const literalReferenceOfRecord = (table: Type, key: RecordKey.Type): Option.Option<string> =>
-  Option.flatMap(HashMap.get(table.targets, key), literalReferenceIfLiteral)
+  Option.flatMap(HashMap.get(table.targets, key), ReferenceTarget.literalReferenceIfLiteral)
 
 /**
  * The literal `url` lands on as a source URL: the one literal the records
@@ -126,11 +79,16 @@ const literalReferenceForSourceUrl = (table: Type, url: string): Option.Option<s
  * `heldReference`, which names a record by its provisional literal, landed on
  * `target`: the target's literal, or a stub by the record's type, its key
  * identifier when it has one, and its display, the reference's own `type`,
- * `identifier` and `display` kept where it has them.
+ * `identifier` and `display` kept where it has them; as it is for a target
+ * that changes nothing.
  */
-const provisionalLiteralLanded = (heldReference: ReferenceType, target: Target): ReferenceType =>
+const provisionalLiteralLanded = (
+  heldReference: ReferenceType,
+  target: ReferenceTarget.Type
+): ReferenceType =>
   Match.value(target).pipe(
     Match.tagsExhaustive({
+      AsIs: () => heldReference,
       Literal: ({ literalReference }) => ({ ...heldReference, reference: literalReference }),
       Stub: ({ resourceType, keyIdentifier, display }) => ({
         ...heldReference,
@@ -173,7 +131,7 @@ const withStubDisplays = <TResource extends FhirResource>(
         RecordKeyIndex.recordKeyNamedByLogicalReference(table.recordKeyIndex, unlinkedReference)
       ),
       Option.flatMap((key) => HashMap.get(table.targets, key)),
-      Option.flatMap(displayIfStub),
+      Option.flatMap(ReferenceTarget.displayIfStub),
       Option.map((display) => ({ ...heldReference, display })),
       Option.getOrElse(() => heldReference)
     )
@@ -191,7 +149,7 @@ const withSourceLanded = <TResource extends FhirResource>(
   pipe(
     MetaSource.sourceOf(resource),
     Option.flatMap((source) => provisionalLiteralTargetOf(table, source)),
-    Option.flatMap(literalReferenceIfLiteral),
+    Option.flatMap(ReferenceTarget.literalReferenceIfLiteral),
     Option.filter(MetaSource.isReference),
     Option.map((landed) => MetaSource.stamp(resource, landed)),
     Option.getOrElse(() => resource)
@@ -269,5 +227,5 @@ const resolve = <TResource extends FhirResource>(table: Type, resource: TResourc
     )
   )
 
-export { equivalence, Literal, literalReferenceFor, resolve, Stub }
-export type { Target, Type }
+export { literalReferenceFor, resolve }
+export type { Type }

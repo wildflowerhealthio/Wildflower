@@ -1,14 +1,9 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
-import { DateTime, HashMap, Option } from 'effect'
+import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import {
-  type ImportPlan,
-  type FileSetRecord,
-  RecordChoice,
-  RecordKeyed,
-} from '../../domain/index.ts'
+import { type ImportPlan, type FileSetRecord, RecordChoice } from '../../domain/index.ts'
 import {
   fileSetRecordOf,
   detached,
@@ -60,18 +55,21 @@ const sourceFileWire = {
 }
 const sourceFile = stagedFileSetRecordOf('file', sourceFileWire)
 
-/** The table `plan` lands, each record written under the id `ids` gives it by its file-set record. */
-const tableOf = (
-  plan: ImportPlan.Type,
-  ids: readonly (readonly [FileSetRecord.Type, string])[] = []
-): ReferenceTable.Type =>
-  landReferences(
-    ResolutionMemo.of(NOW, plan),
-    plan,
-    HashMap.fromIterable(
-      ids.map(([fileSetRecord, id]) => [RecordKeyed.keyOf(fileSetRecord), id] as const)
-    )
-  )
+/** The table `plan` lands. */
+const tableOf = (plan: ImportPlan.Type): ReferenceTable.Type =>
+  landReferences(ResolutionMemo.of(NOW, plan), plan)
+
+/** `fileSetRecord`'s record merged, taking nothing, into a server record of it stored under `id`. */
+const mergedUnder = (
+  fileSetRecord: FileSetRecord.Type,
+  id: string
+): readonly [FileSetRecord.Type, RecordChoice.Type] => [
+  fileSetRecord,
+  RecordChoice.MergeIntoExistingRecord({
+    existing: { ...fileSetRecord.resource, id },
+    fieldsTaken: HashSet.empty(),
+  }),
+]
 
 /** `fileSetRecords`, none of them added. */
 const notAdding = (fileSetRecords: readonly FileSetRecord.Type[]): ImportPlan.Type =>
@@ -85,17 +83,11 @@ describe('ReferenceTable.resolve', () => {
     // Arrange
     const fileSetRecords = [tyra, binary, sourceFile]
     const table = tableOf(
-      planWith(
-        fileSetRecords,
-        fileSetRecords.map(
-          (fileSetRecord) => [fileSetRecord, RecordChoice.SaveAsNewRecord()] as const
-        )
-      ),
-      [
-        [tyra, 'p-1'],
-        [binary, 'b-new'],
-        [sourceFile, 'f-1'],
-      ]
+      planWith(fileSetRecords, [
+        mergedUnder(tyra, 'p-1'),
+        mergedUnder(binary, 'b-new'),
+        mergedUnder(sourceFile, 'f-1'),
+      ])
     )
 
     // Act
@@ -122,11 +114,7 @@ describe('ReferenceTable.resolve', () => {
         fileSetRecords.map(
           (fileSetRecord) => [fileSetRecord, RecordChoice.SaveAsNewRecord()] as const
         )
-      ),
-      [
-        [tyraServed, 'p-1'],
-        [tyraServedAgain, 'p-2'],
-      ]
+      )
     )
     const naming = detached({
       resourceType: 'DocumentReference',
@@ -212,41 +200,5 @@ describe('ReferenceTable.resolve', () => {
       [{ reference: null, display: null }],
       [{ reference: null, display: null }],
     ])
-  })
-})
-
-describe('ReferenceTable.equivalence', () => {
-  it('should hold two targets one when they say the same thing: a literal by its text, a stub by every part', () => {
-    // Arrange
-    const keyIdentifier = DetachedResource.keyIdentifierOf(tyra.resource)
-    const tyraStub = (display: string): ReferenceTable.Target =>
-      ReferenceTable.Stub({ resourceType: 'Patient', keyIdentifier, display: Option.some(display) })
-    const pairs: readonly (readonly [ReferenceTable.Target, ReferenceTable.Target])[] = [
-      [
-        ReferenceTable.Literal({ literalReference: 'Patient/p-1' }),
-        ReferenceTable.Literal({ literalReference: 'Patient/p-1' }),
-      ],
-      [
-        ReferenceTable.Literal({ literalReference: 'Patient/p-1' }),
-        ReferenceTable.Literal({ literalReference: 'Practitioner/p-1' }),
-      ],
-      [tyraStub('Tyra Ashford'), tyraStub('Tyra Ashford')],
-      [tyraStub('Tyra Ashford'), tyraStub('T. Ashford')],
-      [
-        tyraStub('Tyra Ashford'),
-        ReferenceTable.Stub({
-          resourceType: 'Practitioner',
-          keyIdentifier,
-          display: Option.some('Tyra Ashford'),
-        }),
-      ],
-      [ReferenceTable.Literal({ literalReference: 'Patient/p-1' }), tyraStub('Tyra Ashford')],
-    ]
-
-    // Act
-    const areOne = pairs.map(([left, right]) => ReferenceTable.equivalence(left, right))
-
-    // Assert
-    expect(areOne).toEqual([true, false, true, false, false, false])
   })
 })
