@@ -536,9 +536,10 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   **`differencesOf(memo, incoming, existing)`** reads the differences the
   memo holds for the two resources. When it holds none, it finds them
   (`differencesOf`) and holds them. The memo is one of the two mutable
-  values a plan holds, with `ContributionsMemo`, and that is sound. A key's resources are never changed once made,
-  and the same key always gives the same differences. The index exports
-  it for `planning/` and `review/`.
+  values a plan holds, with `ContributionsMemo`, and that is sound. A
+  key's resources are never changed once made, and the same key always
+  gives the same differences. The index exports it for `planning/` and
+  `review/`.
 
 #### `plan/` — the import plan and the batch it plans
 
@@ -669,7 +670,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   the next: a `Rewrite` makes its edit the base and drops the fields taken
   so far; `TakenFields` lays the fields it takes over them, later ones
   winning; either adds the qualified identifiers its resource carries that
-  the identifiers so far lack (`IdentifierUnion.missingFrom`). A
+  the identifiers so far lack (`IdentifierUnion.union`). A
   **`FieldsReader`** reads a resource's encoded fields: **`fieldsOf`**, or
   one that gives back what it read before (`ContributionsMemo`).
   **`existingWithContributionsAppliedFrom(readFields, applied)`** rebuilds
@@ -705,10 +706,12 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `DifferencesMemo.differencesOf` finds the differences it holds. A
   sequence one contribution longer than one held costs one contribution,
   and no resource is encoded twice. Behind a changed entry, each later
-  record into the same existing record still gets a new applied record. Each
-  value is a function of its key alone, so a value found once stays right
-  for any plan. Resolve's contributions bring the resource with its
-  references resolved, and are not held here. The index exports it for
+  record into the same existing record gets the record with the new
+  sequence applied: a new object, unless that sequence changes nothing and
+  it is the existing record itself. Each value is a function of its key
+  alone, so a value found once stays right for any plan. Resolve's
+  contributions bring the resource with its references resolved, and are
+  not held here. The index exports it for
   `planning/`, `merging/` and `review/`.
 - **`ImportPlan`** (`import-plan.ts`) — **`Type`** `{ entries,
   recordReferences, differencesMemo, contributionsMemo,
@@ -1371,8 +1374,9 @@ Beside it:
   existing record with a merge sequence applied from it too, so while the
   entries ahead of it are the same objects it gets back the same applied
   record and the same differences. Once one of them changes, its possible
-  merges are new. Comparing costs one `Equal.equals`
-  per part of each possible merge a row or card holds.
+  merges are new, unless the merge sequence ahead of it still changes
+  nothing. Comparing costs one `Equal.equals` per part of each possible
+  merge a row or card holds.
   **`possibleMergeInto(possibleMerges, key, existing)`** finds the one into a server record the plan lists for
   the record. **`suggestedDifferencesOf(possibleMerges, record)`**, for any record-keyed value that holds its record as
   reviewed, gives the
