@@ -4,6 +4,8 @@ import { Array as Arr, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  Contribution,
+  MergeSequence,
   type PlanEntry,
   RecordChoice,
   Suggestion,
@@ -18,8 +20,6 @@ import {
   storedTyra,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
-import * as Contribution from './contribution.ts'
-import * as MergeSequence from './merge-sequence.ts'
 import * as MergeSequencesByExistingRecord from './merge-sequences-by-existing-record.ts'
 
 /**

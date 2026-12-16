@@ -465,7 +465,7 @@ The [importer-react AGENTS.md](../importer-react/AGENTS.md#module-layout) lists 
 
 1. `formats/`: which formats exist, and each format's settings type.
 2. `domain/`: the values two or more machines know.
-3. `merging/`: what an incoming record contributes to an existing one, in merge order.
+3. `merging/`: the walk in merge order: what accumulates into each existing record.
 4. `planning/`, `review/` and `writing/`: one machine each, and the steps it runs.
 5. `import-machine/` and `import-with-suggestions/`: the import, and the import with no reviewer.
 

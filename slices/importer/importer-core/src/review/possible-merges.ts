@@ -25,13 +25,10 @@ import {
   type RecordKey,
   RecordKeyed,
   IncomingResource,
-} from '../domain/index.ts'
-import {
   Contribution,
   MergeSequence,
-  MergeSequencesByExistingRecord,
-  accumulatedIntoExistingOfEach,
-} from '../merging/index.ts'
+} from '../domain/index.ts'
+import { MergeSequencesByExistingRecord, accumulatedIntoExistingOfEach } from '../merging/index.ts'
 
 /**
  * An existing record an entry of the plan could merge into, how the plan

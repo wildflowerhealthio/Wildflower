@@ -7,8 +7,7 @@ import {
 import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type ImportPlan, RecordChoice } from '../../domain/index.ts'
-import { Contribution } from '../../merging/index.ts'
+import { type ImportPlan, RecordChoice, Contribution } from '../../domain/index.ts'
 import {
   fileSetRecordOf,
   detached,

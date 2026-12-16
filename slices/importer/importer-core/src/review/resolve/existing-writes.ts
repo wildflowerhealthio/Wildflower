@@ -14,7 +14,8 @@ import {
 import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { Option, pipe } from 'effect'
 
-import { MergeSequence, type MergeSequencesByExistingRecord } from '../../merging/index.ts'
+import { MergeSequence } from '../../domain/index.ts'
+import { type MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
 /** What is written for one existing record, beside the references it holds. */

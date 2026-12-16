@@ -24,8 +24,8 @@ import {
   type RecordKey,
   RecordKeyed,
   RecordReviewed,
+  Contribution,
 } from '../../domain/index.ts'
-import { Contribution } from '../../merging/index.ts'
 import type * as RecordKeyIndex from './record-key-index.ts'
 
 /**

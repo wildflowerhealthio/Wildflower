@@ -17,8 +17,9 @@ import {
   type PlanEntry,
   type RecordKey,
   RecordReviewed,
+  type Contribution,
+  MergeSequence,
 } from '../../domain/index.ts'
-import { type Contribution, MergeSequence } from '../../merging/index.ts'
 import * as ExistingWrites from './existing-writes.ts'
 import * as PlanResolution from './plan-resolution.ts'
 import * as RecordKeyIndex from './record-key-index.ts'

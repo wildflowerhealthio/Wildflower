@@ -8,7 +8,7 @@ import {
   SOURCE,
   stored,
   tyraWire,
-} from '../testing/import-plan.test-helpers.ts'
+} from '../../testing/import-plan.test-helpers.ts'
 import * as Contribution from './contribution.ts'
 import * as MergeSequence from './merge-sequence.ts'
 

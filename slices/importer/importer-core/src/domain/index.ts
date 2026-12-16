@@ -2,7 +2,8 @@
  * The values two or more machines of an import know: the file sets a batch
  * is read as and the settings of each, the file-set records they bring,
  * the records they make, what the server holds of them, the differences
- * between an incoming record and an existing one, and the import plan.
+ * between an incoming record and an existing one, the import plan, and
+ * what a record merging into an existing one contributes to it.
  *
  * @packageDocumentation
  */
@@ -26,6 +27,8 @@ export * as RecordChoice from './plan/record-choice.ts'
 export * as Suggestion from './plan/suggestion.ts'
 export * as RecordReviewed from './plan/record-reviewed.ts'
 export * as PlanEntry from './plan/plan-entry.ts'
+export * as Contribution from './plan/contribution.ts'
+export * as MergeSequence from './plan/merge-sequence.ts'
 export * as ImportPlan from './plan/import-plan.ts'
 export {
   type BatchAsRead,
