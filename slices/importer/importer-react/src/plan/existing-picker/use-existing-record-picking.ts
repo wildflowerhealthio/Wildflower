@@ -60,7 +60,7 @@ interface ExistingRecordPicking {
  */
 const useExistingRecordPicking = (
   heading: RefObject<HTMLElement | null>,
-  now: DateTime.DateTime,
+  now: DateTime.Zoned,
   batch: Pick<BatchAsRead, 'fileSets'>,
   plan: ImportPlan.Type,
   entries: readonly PlanEntry.Type[]

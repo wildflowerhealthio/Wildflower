@@ -16,11 +16,12 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
-import { type JSX, useState } from 'react'
+import { type JSX, useMemo, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
+import * as PlanPageMemo from '../plan-page-memo.ts'
 import {
   countingMinter,
   exactMatches,
@@ -32,7 +33,6 @@ import {
   storedOf,
   tyraWire,
 } from '../plan.test-helpers.ts'
-import { useReferencedRecords } from '../use-referenced-records.ts'
 import { RecordSheet } from './record-sheet.tsx'
 
 /**
@@ -143,7 +143,11 @@ const renderSheet = (initial: Review, title: string, isReadingAgain = false): Re
         },
       })
     )
-    const referencedRecords = useReferencedRecords(review)
+    const planPageMemo = useMemo(() => PlanPageMemo.emptyWithReadAt(review.readAt), [review.readAt])
+    const referencedRecords = useMemo(
+      () => PlanPageMemo.referencedRecordsOf(planPageMemo, review.resolution),
+      [planPageMemo, review.resolution]
+    )
     return (
       <PlanContexts actions={actions}>
         <RecordSheet

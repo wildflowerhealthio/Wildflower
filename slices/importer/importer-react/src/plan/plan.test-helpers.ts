@@ -40,7 +40,7 @@ import { Array as Arr, DateTime, Effect, Option, Schema } from 'effect'
 import type * as AutomaticChoiceRecordRows from './automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
 import * as AutomaticChoiceSections from './automatic-choice-records/automatic-choice-sections.ts'
 import * as ResourceTypeRows from './automatic-choice-records/resource-type-group/resource-type-rows.ts'
-import { referencedRecordsOf } from './wording/row-text.ts'
+import * as PlanPageMemo from './plan-page-memo.ts'
 
 /**
  * The file-set records each record these builders made was made of, which a
@@ -192,8 +192,8 @@ const tyraWire = (fields: object = {}): object => ({
   ...fields,
 })
 
-/** When the tests' plans are read: the instant a person's name in use is judged at. */
-const READ_AT = DateTime.unsafeMake('2026-11-27T12:00:00Z')
+/** When the tests' plans are read: the instant a person's name in use is judged at, in the reader's time zone, which the page dates an instant in. */
+const READ_AT = DateTime.unsafeMakeZoned('2026-11-27T12:00:00Z', { timeZone: 'America/Toronto' })
 
 /** A minter that counts: `minted-1`, `minted-2`, …. */
 const countingMinter = (): (() => string) => {
@@ -260,14 +260,17 @@ const batchOf = (plan: ImportPlan.Type): Omit<BatchAsRead, 'readAt'> => ({
 const reviewedPlanOf = (plan: ImportPlan.Type): Review =>
   ReviewMachine.startReviewing({ ...batchOf(plan), readAt: READ_AT, plan }).review
 
-/** The sections of `review`'s automatic-choice records, each record titled as the plan page titles it (`referencedRecordsOf`). */
+/** The sections of `review`'s automatic-choice records, made as the plan page makes them, through a new plan page memo (`PlanPageMemo.emptyWithReadAt`). */
 const automaticChoiceSectionsOf = (
   review: AutomaticChoiceSections.ReviewedPlan
-): AutomaticChoiceSections.Sections =>
-  AutomaticChoiceSections.sectionsFromReview(
+): AutomaticChoiceSections.Sections => {
+  const planPageMemo = PlanPageMemo.emptyWithReadAt(review.readAt)
+  return AutomaticChoiceSections.sectionsFromReview(
+    planPageMemo,
     review,
-    referencedRecordsOf(review.readAt, review.resolution)
+    PlanPageMemo.referencedRecordsOf(planPageMemo, review.resolution)
   )
+}
 
 /** The wire of the `index`th Observation. */
 const observationWire = (index: number): object => ({

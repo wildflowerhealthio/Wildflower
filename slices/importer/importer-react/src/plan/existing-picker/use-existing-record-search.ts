@@ -142,7 +142,7 @@ const searchByIdentifierValue = (
  */
 const readPageOf = (
   paging: ListPaging,
-  now: DateTime.DateTime,
+  now: DateTime.Zoned,
   resourceType: ExistingRecordQuery.QueriableResourceType,
   query: ExistingRecordQuery.Type,
   pageToken: Option.Option<string>
@@ -236,7 +236,7 @@ interface ExistingRecordSearchField {
  */
 const useExistingRecordSearch = (
   paging: ListPaging,
-  now: DateTime.DateTime,
+  now: DateTime.Zoned,
   resourceType: ExistingRecordQuery.QueriableResourceType
 ): ExistingRecordSearchField => {
   const runAuthed = useRunAuthed()

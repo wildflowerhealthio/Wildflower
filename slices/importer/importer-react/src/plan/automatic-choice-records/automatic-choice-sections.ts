@@ -20,6 +20,7 @@ import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashMap, Number as Num, Option, Order, Predicate } from 'effect'
 
 import { formatRegistry } from '../../registry.ts'
+import * as PlanPageMemo from '../plan-page-memo.ts'
 import type { ReferencedRecords } from '../wording/row-text.ts'
 import * as AutomaticChoiceRecordRows from './automatic-choice-record-row/automatic-choice-record-rows.ts'
 import * as ResourceTypeRows from './resource-type-group/resource-type-rows.ts'
@@ -72,7 +73,8 @@ const groupByResourceType = (rows: readonly Row[]): readonly ResourceTypeRows.Ty
 
 /**
  * The sections of the automatic-choice records, from `review`, each record
- * titled as `referencedRecords` titles it: every record that
+ * titled as `referencedRecords` titles it and its row as `planPageMemo` holds it
+ * (`PlanPageMemo.rowOf`): every record that
  * needs no decision (`RecordReviewed.isAskedOfReviewer` false), each in exactly
  * one section's rows of its resource type.
  *
@@ -90,15 +92,14 @@ const groupByResourceType = (rows: readonly Row[]): readonly ResourceTypeRows.Ty
  * settings, so its notes and its settings have a home.
  */
 const sectionsFromReview = (
+  planPageMemo: PlanPageMemo.Type,
   review: ReviewedPlan,
   referencedRecords: ReferencedRecords
 ): Sections => {
   const [others, people] = Arr.partition(
     review.resolution
       .filter(AutomaticChoiceRecordRows.isDecidedRecord)
-      .map((decided) =>
-        AutomaticChoiceRecordRows.rowFromResolved(review, referencedRecords, decided)
-      ),
+      .map((decided) => PlanPageMemo.rowOf(planPageMemo, review, referencedRecords, decided)),
     AutomaticChoiceRecordRows.isPerson
   )
   const peopleByResourceType = Arr.sort(
