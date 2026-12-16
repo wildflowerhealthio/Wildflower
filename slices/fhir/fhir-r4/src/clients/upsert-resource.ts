@@ -101,6 +101,9 @@ const upsertResource = (
       case 'Immunization':
         yield* client.Immunization.Update({ path, payload: { ...resource, id } })
         break
+      case 'Location':
+        yield* client.Location.Update({ path, payload: { ...resource, id } })
+        break
       default: {
         const unreachable: never = resource
         yield* Effect.fail(

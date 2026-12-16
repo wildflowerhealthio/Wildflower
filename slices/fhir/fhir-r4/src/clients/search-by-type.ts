@@ -9,6 +9,7 @@ import { SearchParams as GoalSearchParams } from '../resources/goal/search-param
 import { SearchParams as ImagingStudySearchParams } from '../resources/imaging-study/search-params.ts'
 import { SearchParams as ImmunizationSearchParams } from '../resources/immunization/search-params.ts'
 import { type FhirResourceWithId, literalReferenceOf } from '../resources/index.ts'
+import { SearchParams as LocationSearchParams } from '../resources/location/search-params.ts'
 import { SearchParams as MedicationDispenseSearchParams } from '../resources/medication-dispense/search-params.ts'
 import { SearchParams as MedicationRequestSearchParams } from '../resources/medication-request/search-params.ts'
 import { SearchParams as ObservationSearchParams } from '../resources/observation/search-params.ts'
@@ -132,6 +133,10 @@ const searchesByType: {
   Immunization: {
     searchParams: ImmunizationSearchParams,
     search: (client, payload) => client.Immunization.Search({ payload }),
+  },
+  Location: {
+    searchParams: LocationSearchParams,
+    search: (client, payload) => client.Location.Search({ payload }),
   },
   MedicationDispense: {
     searchParams: MedicationDispenseSearchParams,

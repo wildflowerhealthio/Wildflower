@@ -104,6 +104,10 @@ describe('ImpliedRecord.tryFromLogicalReference', () => {
 
   it.each([
     { name: 'a type whose record needs more than a reference says', resourceType: 'Observation' },
+    {
+      name: 'a Location, which the pharmacy sources name by a literal reference',
+      resourceType: 'Location',
+    },
     { name: 'a type fhir-r4 does not model', resourceType: 'ResearchStudy' },
   ] as const)('implies nothing for $name', ({ resourceType }) => {
     expect(
