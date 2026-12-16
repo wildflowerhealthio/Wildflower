@@ -1,7 +1,6 @@
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, DateTime, Either, Option, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Array as Arr, DateTime, Either, FastCheck as fc, Option, Schema } from 'effect'
 import { assert, describe, expect, it } from 'vite-plus/test'
 
 import * as ExerciseSetObservation from '../exercise-set-observation/exercise-set-observation.ts'

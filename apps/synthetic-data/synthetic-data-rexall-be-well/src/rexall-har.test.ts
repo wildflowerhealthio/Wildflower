@@ -6,8 +6,7 @@ import {
   asOfArbitrary,
   storyCaseArbitrary,
 } from '@wildflowerhealthio/synthetic-data-fundamentals/test-helpers'
-import { DateTime, Effect, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, Effect, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import type { RexallAccount } from './rexall-account.ts'

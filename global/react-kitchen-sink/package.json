@@ -36,7 +36,6 @@
     "@types/react-dom": "catalog:",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "effect": "catalog:",
-    "fast-check": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

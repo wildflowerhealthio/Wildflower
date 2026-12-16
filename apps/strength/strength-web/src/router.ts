@@ -1,11 +1,11 @@
-import { createRouter, type Router } from '@tanstack/react-router'
+import { createRouter } from '@tanstack/react-router'
 import type { SmartAppPage } from '@wildflowerhealthio/smart-app-react'
 
 import type { RouterContext } from './router-context.ts'
 import { routeTree } from './routeTree.gen.ts'
 
 /** The app's router. */
-type StrengthRouter = Router<typeof routeTree, 'never', false>
+type StrengthRouter = ReturnType<typeof createRouter<typeof routeTree>>
 
 /**
  * The app's router over `page` (its history, under its basepath: one

@@ -5,8 +5,7 @@ import {
   writeDicom,
 } from '@wildflowerhealthio/dicom/test-helpers'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Either } from 'effect'
-import * as fc from 'fast-check'
+import { Either, FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { encodingRows, type EncodingRow } from './encoding-rows.ts'

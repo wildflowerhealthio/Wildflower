@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, DateTime } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, DateTime, FastCheck as fc } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 import {
   readSeenWalkthrough,

@@ -1,5 +1,4 @@
-import { DateTime } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, FastCheck as fc } from 'effect'
 
 import type * as LevelSeries from './level-series.ts'
 import type * as PointSeries from './point-series.ts'

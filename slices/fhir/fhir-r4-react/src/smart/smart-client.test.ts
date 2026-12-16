@@ -1,7 +1,6 @@
 import { ResourceWrite } from '@wildflowerhealthio/fhir-r4/clients'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Either, Exit, Option } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, Either, Exit, FastCheck as fc, Option } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import {

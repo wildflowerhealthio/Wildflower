@@ -21,8 +21,7 @@ import {
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Array as Arr, Effect, Either, FastCheck as fc, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { importDecoded, type ImportingFormat } from './import-decoded.ts'

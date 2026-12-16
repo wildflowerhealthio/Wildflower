@@ -28,7 +28,6 @@
     "@wildflowerhealthio/react-tundraish": "workspace:*",
     "@wildflowerhealthio/strength-core-js": "workspace:*",
     "effect": "catalog:",
-    "fast-check": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

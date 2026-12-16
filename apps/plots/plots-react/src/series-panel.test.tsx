@@ -1,8 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, FastCheck as fc } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {

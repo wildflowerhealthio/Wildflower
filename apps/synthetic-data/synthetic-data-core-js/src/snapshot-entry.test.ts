@@ -1,7 +1,6 @@
 import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Either, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Either, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import * as Entry from './snapshot-entry.ts'

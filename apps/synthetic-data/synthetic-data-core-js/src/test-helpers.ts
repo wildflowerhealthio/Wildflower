@@ -1,11 +1,9 @@
-// oxlint-disable import/max-dependencies -- every source's generator, through its importer and the import stage
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import { importDecoded, ReviewGroup } from '@wildflowerhealthio/importer-core'
 import { sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
-import { Effect, Either } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, Either, FastCheck as fc } from 'effect'
 
 import { DicomImage } from '@wildflowerhealthio/synthetic-data-dicom'
 import { deidentifiedFileArbitrary } from '@wildflowerhealthio/synthetic-data-dicom/test-helpers'

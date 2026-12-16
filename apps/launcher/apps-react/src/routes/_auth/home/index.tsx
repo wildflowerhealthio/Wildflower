@@ -14,7 +14,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { createFileRoute, useRouteContext } from '@tanstack/react-router'
-import { cn } from '@wildflowerhealthio/react-kitchen-sink'
+import { cn, usePreviousDistinctValue } from '@wildflowerhealthio/react-kitchen-sink'
 import {
   AsyncErrorView,
   ErrorBanner,
@@ -23,7 +23,7 @@ import {
 } from '@wildflowerhealthio/react-tundraish'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { Walkthrough } from '@wildflowerhealthio/walkthrough-react'
-import { useEffect, useState, type JSX } from 'react'
+import { useState, type JSX } from 'react'
 
 import { Either, Schema } from 'effect'
 import {
@@ -227,15 +227,15 @@ const AppsHomeBody = ({
   // home-screen PUT invalidates the list query — so an enable/disable made in
   // the editor is reflected here too.
   const [order, setOrder] = useState<readonly AppRegistration[]>(apps)
-  useEffect(() => {
-    setOrder(apps)
-    // `apps` is a fresh array each render; key the resync on the stable id +
-    // onHomescreen sequence so it runs only when the server list actually
-    // changes, not on every render. Content-only changes (name/subtitle)
-    // deliberately don't re-seed — they'd clobber an in-flight optimistic
-    // reorder/hide — and don't need to: `visible` reads content from `apps`.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [apps.map((app) => `${app.id}:${app.onHomescreen ? 1 : 0}`).join(' ')])
+  // `apps` is a fresh array each render; key the resync on the stable id +
+  // onHomescreen sequence so it runs only when the server list actually
+  // changes, not on every render. Content-only changes (name/subtitle)
+  // deliberately don't re-seed — they'd clobber an in-flight optimistic
+  // reorder/hide — and don't need to: `visible` reads content from `apps`.
+  // Re-seeded during render, so the changed list never paints with the old order.
+  const resyncKey = apps.map((app) => `${app.id}:${app.onHomescreen ? 1 : 0}`).join(' ')
+  const previousResyncKey = usePreviousDistinctValue(resyncKey)
+  if (resyncKey !== previousResyncKey) setOrder(apps)
 
   // The enabled subset to render, in `order`'s sequence but with each tile's
   // content taken from the live `apps` row so a background refetch's name/

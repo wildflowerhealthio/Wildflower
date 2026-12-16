@@ -3,8 +3,16 @@ import {
   TimelessDateFromString,
 } from '@wildflowerhealthio/kitchen-sink/schema'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, DateTime, Effect, Option, Schema, TestClock, TestContext } from 'effect'
-import * as fc from 'fast-check'
+import {
+  Arbitrary,
+  DateTime,
+  Effect,
+  FastCheck as fc,
+  Option,
+  Schema,
+  TestClock,
+  TestContext,
+} from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { atMostOnePopulatedSlot } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'

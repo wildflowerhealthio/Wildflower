@@ -4,8 +4,16 @@ import {
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Procedure } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, Array as Arr, DateTime, Either, Option, ParseResult, Schema } from 'effect'
-import * as fc from 'fast-check'
+import {
+  Arbitrary,
+  Array as Arr,
+  DateTime,
+  Either,
+  FastCheck as fc,
+  Option,
+  ParseResult,
+  Schema,
+} from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as ExerciseRequest from '../exercise-request/exercise-request.ts'

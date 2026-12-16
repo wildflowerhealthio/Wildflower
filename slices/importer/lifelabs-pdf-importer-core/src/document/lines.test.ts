@@ -1,6 +1,6 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { Page, Run } from '@wildflowerhealthio/positioned-text'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { LINE_TOLERANCE, lineText, fromPage } from './table.ts'

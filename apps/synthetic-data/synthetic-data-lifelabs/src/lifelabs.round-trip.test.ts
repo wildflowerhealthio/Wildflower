@@ -20,8 +20,7 @@ import {
 } from '@wildflowerhealthio/synthetic-data-shoppers-drugmart'
 import { shoppersCaseArbitrary } from '@wildflowerhealthio/synthetic-data-shoppers-drugmart/test-helpers'
 // oxlint-disable import/max-dependencies -- a round trip through both pharmacy generators, their importer and this generator
-import { type DateTime, Effect } from 'effect'
-import * as fc from 'fast-check'
+import { type DateTime, Effect, FastCheck as fc } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { LifeLabs } from './index.ts'

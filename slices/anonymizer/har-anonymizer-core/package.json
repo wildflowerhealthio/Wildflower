@@ -34,7 +34,6 @@
     "@wildflowerhealthio/web-trace-core": "workspace:*",
     "ajv": "catalog:",
     "effect": "catalog:",
-    "fast-check": "catalog:",
     "har-schema": "catalog:",
     "typescript": "catalog:",
     "typescript-7": "catalog:",

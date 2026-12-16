@@ -4,8 +4,7 @@ import {
   someOrFail,
   trainingPlanDefinitionArb,
 } from '@wildflowerhealthio/strength-core-js/test-helpers'
-import { Array as Arr, Either, Option } from 'effect'
-import * as fc from 'fast-check'
+import { Array as Arr, Either, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { DraftPath, type DraftProblems } from './draft-problems.ts'

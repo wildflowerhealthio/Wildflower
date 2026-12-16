@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { useDebouncedCallback } from './use-debounced-callback.ts'

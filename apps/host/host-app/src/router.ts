@@ -1,10 +1,10 @@
-import { createRouter, type Router, type RouterHistory } from '@tanstack/react-router'
+import { createRouter, type RouterHistory } from '@tanstack/react-router'
 
 import type { RouterContext } from './router-context.ts'
 import { routeTree } from './routeTree.gen.ts'
 
 /** The host's router: its own routes and the base's, from `routes.config.ts`. */
-type HostRouter = Router<typeof routeTree, 'never', false>
+type HostRouter = ReturnType<typeof createRouter<typeof routeTree>>
 
 /** The host's router over `history`, giving every route `context`. */
 const buildHostRouter = ({

@@ -28,8 +28,7 @@ import {
   type StoryCase,
   storyCaseArbitrary,
 } from '@wildflowerhealthio/synthetic-data-fundamentals/test-helpers'
-import { DateTime, Effect, Option, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { type RexallAccount, rexallPatientReferenceOf } from './rexall-account.ts'

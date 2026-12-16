@@ -1,8 +1,7 @@
 import type { MessageHandler } from '@wildflowerhealthio/effect-messaging-core'
 import { Bridge } from '@wildflowerhealthio/effect-messaging-core'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { BRIDGE_EVENT } from './event-names.ts'

@@ -27,7 +27,6 @@
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/pebble-configuration": "workspace:*",
     "effect": "catalog:",
-    "fast-check": "catalog:",
     "typescript": "catalog:",
     "typescript-7": "catalog:",
     "vite": "catalog:",

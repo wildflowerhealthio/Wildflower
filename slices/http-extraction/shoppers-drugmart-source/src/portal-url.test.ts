@@ -1,7 +1,6 @@
 import type { HttpMethod } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Option } from 'effect'
-import * as fc from 'fast-check'
+import { FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {

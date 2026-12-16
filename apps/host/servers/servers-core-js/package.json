@@ -31,7 +31,6 @@
     "@types/node": "catalog:",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "effect": "catalog:",
-    "fast-check": "catalog:",
     "typescript": "catalog:",
     "typescript-7": "catalog:",
     "vite": "catalog:",

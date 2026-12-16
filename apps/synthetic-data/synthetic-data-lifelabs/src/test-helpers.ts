@@ -8,7 +8,7 @@ import { personArbitrary } from '@wildflowerhealthio/synthetic-data-fundamentals
  *
  * @packageDocumentation
  */
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 
 import { type LabRequisition, type Laboratory, PrintedRange } from './story/index.ts'
 

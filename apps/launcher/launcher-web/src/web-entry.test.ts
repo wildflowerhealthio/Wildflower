@@ -6,8 +6,7 @@ import {
 } from '@wildflowerhealthio/authorization-core/smart-client'
 import { makeBearerAuthStateStore } from '@wildflowerhealthio/authorization-react'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Option } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { RETAINED_SIGN_IN_REQUEST_KEY } from './sign-in.ts'

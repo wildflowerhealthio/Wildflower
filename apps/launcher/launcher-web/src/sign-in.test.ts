@@ -17,8 +17,7 @@ import {
   isFreshlyAuthed,
   Unauthed,
 } from '@wildflowerhealthio/react-kitchen-sink'
-import { Effect, Equal, Option } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, Equal, FastCheck as fc, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { ServerKind } from './session/server-kind.ts'

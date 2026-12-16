@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Either, ParseResult, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Either, FastCheck as fc, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { AppCatalog } from './index.ts'

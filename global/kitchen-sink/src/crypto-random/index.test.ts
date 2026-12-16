@@ -1,5 +1,4 @@
-import { Effect, type Layer } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc, type Layer } from 'effect'
 import { expect, test } from 'vite-plus/test'
 
 import { numRunsFor } from '../test/num-runs-for.ts'

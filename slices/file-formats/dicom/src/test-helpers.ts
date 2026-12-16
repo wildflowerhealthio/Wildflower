@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import { parseDicom, type DataSet } from 'dicom-parser'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 
 import { concatBytes } from './bytes.ts'
 import type * as DicomHeader from './dicom-header.ts'

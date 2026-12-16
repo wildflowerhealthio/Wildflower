@@ -10,7 +10,7 @@ import {
  *
  * @packageDocumentation
  */
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 
 import type { ShoppersAccount } from './shoppers-account.ts'
 

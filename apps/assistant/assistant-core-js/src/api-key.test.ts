@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Inspectable, Layer, Option, Redacted } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc, Inspectable, Layer, Option, Redacted } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as ApiKey from './api-key.ts'

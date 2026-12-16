@@ -4,8 +4,7 @@ import type {
   BetaToolResultBlockParam,
 } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Layer, Option, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc, Layer, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type * as BrowserStorage from './browser-storage.ts'

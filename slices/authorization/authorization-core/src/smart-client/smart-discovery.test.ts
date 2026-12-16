@@ -3,8 +3,7 @@ import { readFileSync } from 'node:fs'
 import type { HttpClient } from '@effect/platform'
 
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Either, Layer, Option } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, Either, FastCheck as fc, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { PageSecurity } from './sign-in-services.ts'

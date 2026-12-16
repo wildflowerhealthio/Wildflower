@@ -10,8 +10,7 @@ import { AdministrativeGender } from '@wildflowerhealthio/fhir-r4/data-types'
  *
  * @packageDocumentation
  */
-import { DateTime } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, FastCheck as fc } from 'effect'
 
 import type * as DrugProduct from './story/drug-product.ts'
 import type * as Person from './story/person.ts'

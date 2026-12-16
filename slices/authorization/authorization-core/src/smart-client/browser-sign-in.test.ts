@@ -1,7 +1,6 @@
 import { HttpClient } from '@effect/platform'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Either, Option, Ref } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, Either, FastCheck as fc, Option, Ref } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { BrowserSignIn, type SignInWindow } from './browser-sign-in.ts'

@@ -1,5 +1,4 @@
-import { DateTime } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, FastCheck as fc } from 'effect'
 
 import {
   type Level,

@@ -3,8 +3,7 @@ import {
   isAuthorizationResponse,
 } from '@wildflowerhealthio/authorization-core/smart-client'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Option } from 'effect'
-import * as fc from 'fast-check'
+import { FastCheck as fc, Option } from 'effect'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { resetAuthControlsOnBackForwardRestore, searchSettledFrom } from './arrival.ts'

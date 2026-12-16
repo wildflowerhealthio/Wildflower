@@ -10,7 +10,7 @@ You want a slice's owner-facing screens to live under `/settings/<slice>/…` an
 
 ### 1. Add the settings routes
 
-Put the screens under `src/routes/settings/<name>/` in the slice's `*-react` package, as TanStack Router file routes (see `apps/launcher/databases/databases-react/src/routes/settings/databases/index.tsx`). The package's own `vite.config.ts` runs the route generator over `src/routes`, and the launcher mounts the `settings` bucket under its `/settings` route, so `settings/<name>/index.tsx` serves `/settings/<name>`.
+Put the screens under `src/routes/settings/<name>/` in the slice's `*-react` package, as TanStack Router file routes (see `apps/launcher/databases/databases-react/src/routes/settings/databases/index.tsx`). The package's own `vite.config.ts` generates the route tree from `src/routes` with `fileRoutes` from the root's [`vite.config.file-routes.ts`](../../vite.config.file-routes.ts), whose two plugins write it under `vp test` and `vp dev` and under `vp pack`. The launcher mounts the `settings` bucket under its `/settings` route, so `settings/<name>/index.tsx` serves `/settings/<name>`.
 
 ### 2. Export the items fragment
 

@@ -1,7 +1,6 @@
 import { AnnotateArrayWithArbitrary } from '@wildflowerhealthio/kitchen-sink/schema'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, DateTime, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, DateTime, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import {

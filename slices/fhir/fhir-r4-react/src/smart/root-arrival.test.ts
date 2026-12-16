@@ -1,7 +1,6 @@
 import { arrivingSmartLaunchFrom as sharedArrivingSmartLaunchFrom } from '@wildflowerhealthio/authorization-core/smart-client'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Option } from 'effect'
-import * as fc from 'fast-check'
+import { FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { encodeLaunchError, LAUNCH_ERROR_PARAM } from './launch-error.ts'

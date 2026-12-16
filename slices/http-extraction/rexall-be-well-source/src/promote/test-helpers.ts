@@ -4,8 +4,7 @@ import {
   Extension,
   IdentifierAndReference,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import { Schema } from 'effect'
-import * as fc from 'fast-check'
+import { FastCheck as fc, Schema } from 'effect'
 
 import { CarebookCodingSystem, CarebookExtension, REXALL_SYSTEM_SOURCE } from '../carebook.ts'
 

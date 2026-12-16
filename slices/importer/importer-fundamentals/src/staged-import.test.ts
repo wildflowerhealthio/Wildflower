@@ -1,5 +1,4 @@
-import { Option, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { FastCheck as fc, Option, Schema } from 'effect'
 
 import { withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResourceWithId, Patient } from '@wildflowerhealthio/fhir-r4/resources'

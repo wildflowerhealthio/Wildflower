@@ -7,8 +7,7 @@ import {
 import { type HttpResponse, Specificity } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
 import { numRunsFor, utilityExpectations } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, type Either, Option, type ParseResult, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, type Either, FastCheck as fc, Option, type ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { CarebookCodingSystem, CarebookExtension } from '../carebook.ts'
