@@ -96,7 +96,15 @@ const prescribingFileSetRecordsOf = (
 const prescribingImportOf = (prescriptions: number): readonly FileSetRecord.Type[] =>
   prescribingFileSetRecordsOf(prescriptions, {})
 
-/** A prescribing import of `prescriptions` read again ({@link prescribingFileSetRecordsOf}), Tyra now stating her gender. */
+/**
+ * A prescribing import of `prescriptions` read again
+ * ({@link prescribingFileSetRecordsOf}), Tyra now stating her gender.
+ * Planned against the server after the first import
+ * ({@link serverAfterFirstImportOf}), Tyra merges into her server record
+ * taking her gender, and every other record merges into its own taking
+ * nothing. A server record sits under each record's derived id, so a record
+ * saved as new is written under a minted id.
+ */
 const prescribingImportAgainOf = (prescriptions: number): readonly FileSetRecord.Type[] =>
   prescribingFileSetRecordsOf(prescriptions, { gender: 'female' })
 
@@ -157,17 +165,6 @@ const firstImportOf = (prescriptions: number): ImportPlan.Type =>
  */
 const serverAfterFirstImportOf = (prescriptions: number): CandidatesBy =>
   serverHoldingByKey(writtenByKeyOf(resolutionOf(firstImportOf(prescriptions))))
-
-/**
- * A prescribing import of `prescriptions` imported again: its plan, read
- * again ({@link prescribingImportAgainOf}), as suggested against the server
- * after the first import ({@link serverAfterFirstImportOf}). Tyra merges
- * into her server record taking her gender, and every other record merges
- * into its own taking nothing. A server record sits under each record's
- * derived id, so a record saved as new is written under a minted id.
- */
-const reImportOf = (prescriptions: number): ImportPlan.Type =>
-  planOf(prescribingImportAgainOf(prescriptions), serverAfterFirstImportOf(prescriptions))
 
 /** Tyra's Patient `index`, keyed by `tyra-<index>`, stating a phone number her server record lacks. */
 const mergingTyraOf = (index: number): FileSetRecord.Type =>
@@ -242,11 +239,9 @@ const mergingIntoEachOf = (mergers: number): ImportPlan.Type => {
 }
 
 export {
-  firstImportOf,
   mergingIntoEachOf,
   mergingIntoOneOf,
   prescribingImportAgainOf,
   prescribingImportOf,
-  reImportOf,
   serverAfterFirstImportOf,
 }

@@ -1,4 +1,5 @@
 import { HashSet, Option } from 'effect'
+import { constVoid } from 'effect/Function'
 import { describe, test, type TestContext } from 'vite-plus/test'
 
 import { ImportPlan, type PlanEntry, RecordChoice, RecordKeyed } from './domain/index.ts'
@@ -6,12 +7,10 @@ import { possibleMergesOf } from './review/possible-merges.ts'
 import { resolvePlan } from './review/resolve/resolve-plan.ts'
 import * as ReviewMachine from './review/review-machine.ts'
 import {
-  firstImportOf,
   mergingIntoEachOf,
   mergingIntoOneOf,
   prescribingImportAgainOf,
   prescribingImportOf,
-  reImportOf,
   serverAfterFirstImportOf,
 } from './testing/plan-at-scale.test-helpers.ts'
 import { plannedBatchOf } from './testing/planned-batch.test-helpers.ts'
@@ -26,6 +25,11 @@ import { NOW, planOf } from './testing/resolve-plan.test-helpers.ts'
  * Each timing prints its median, minimum and maximum in milliseconds over
  * {@link RUN.iterations} runs after {@link RUN.warmupIterations} warm-up
  * runs, and its spread, the maximum less the minimum over the median.
+ *
+ * A choice is timed as a reviewer's first such choice on a newly started
+ * review ({@link timedOnNewReview}): before each run, untimed, a new plan is
+ * built and its review started, so no run finds what an earlier run left
+ * in a memo. A choice made again is the second of two on that review.
  */
 
 /** The prescriptions of a prescribing import at each size timed. */
@@ -64,6 +68,32 @@ const timed = async (
   )
 }
 
+/**
+ * Times a choice under `name` on a newly started review. Before each run,
+ * untimed, a plan is built by `planBuilt` and its review started, and
+ * `choiceOn` makes ready on them the choice the run times.
+ */
+const timedOnNewReview = async (
+  bench: TestContext['bench'],
+  name: string,
+  planBuilt: () => ImportPlan.Type,
+  choiceOn: (review: {
+    readonly plan: ImportPlan.Type
+    readonly started: ReviewMachine.State
+  }) => () => unknown
+): Promise<void> => {
+  let choice: () => unknown = constVoid
+  await timed(
+    bench,
+    name,
+    () => choice(),
+    () => {
+      const plan = planBuilt()
+      choice = choiceOn({ plan, started: ReviewMachine.startReviewing(plannedBatchOf(plan)) })
+    }
+  )
+}
+
 /** The Review machine's state after `choice` is made for `entry` from `state`. */
 const afterChoice = (
   state: ReviewMachine.State,
@@ -85,6 +115,9 @@ const entryAt = (plan: ImportPlan.Type, index: number): PlanEntry.Type => {
   return entry
 }
 
+/** Tyra's Patient in `plan`, whom every prescription references. */
+const tyraOf = (plan: ImportPlan.Type): PlanEntry.Type => entryAt(plan, 0)
+
 /** A merge into the server record `entry` merges into, taking `fieldsTaken`. */
 const mergeTaking = (entry: PlanEntry.Type, fieldsTaken: readonly string[]): RecordChoice.Type =>
   RecordChoice.MergeIntoExistingRecord({
@@ -95,101 +128,109 @@ const mergeTaking = (entry: PlanEntry.Type, fieldsTaken: readonly string[]): Rec
   })
 
 describe.each(PRESCRIPTIONS)('a prescribing import of %i prescriptions', (prescriptions) => {
+  /** The prescription halfway along `plan`. */
+  const prescriptionOf = (plan: ImportPlan.Type): PlanEntry.Type =>
+    entryAt(plan, plan.entries.length - Math.ceil(prescriptions / 2))
+
   test('first import', TIMEOUT, async ({ bench }) => {
     const fileSetRecords = prescribingImportOf(prescriptions)
-    const plan = firstImportOf(prescriptions)
-    const started = ReviewMachine.startReviewing(plannedBatchOf(plan))
-    const tyra = entryAt(plan, 0)
-    const prescription = entryAt(plan, plan.entries.length - Math.ceil(prescriptions / 2))
-    const tyraSavedAgain = afterChoice(started, tyra, RecordChoice.SaveAsNewRecord())
+    const planBuilt = (): ImportPlan.Type => planOf(fileSetRecords)
+    const plan = planBuilt()
     const at = `first n=${prescriptions}`
 
-    await timed(bench, `T1 plan built ${at}`, () => plannedBatchOf(planOf(fileSetRecords)))
+    await timed(bench, `T1 plan built ${at}`, () => plannedBatchOf(planBuilt()))
     await timed(bench, `T2 review started ${at}`, () =>
       ReviewMachine.startReviewing(plannedBatchOf(plan))
     )
-    await timed(bench, `T3 prescription don't add ${at}`, () =>
-      afterChoice(started, prescription, RecordChoice.DontAdd())
-    )
-    await timed(bench, `T4b Patient save as new again ${at}`, () =>
-      afterChoice(tyraSavedAgain, tyra, RecordChoice.SaveAsNewRecord())
-    )
-    await timed(bench, `T4c Patient don't add ${at}`, () =>
-      afterChoice(started, tyra, RecordChoice.DontAdd())
-    )
+    await timedOnNewReview(bench, `T3 prescription don't add ${at}`, planBuilt, (review) => {
+      const prescription = prescriptionOf(review.plan)
+      return () => afterChoice(review.started, prescription, RecordChoice.DontAdd())
+    })
+    await timedOnNewReview(bench, `T4b Patient save as new again ${at}`, planBuilt, (review) => {
+      const tyra = tyraOf(review.plan)
+      const tyraSavedAsNew = afterChoice(review.started, tyra, RecordChoice.SaveAsNewRecord())
+      return () => afterChoice(tyraSavedAsNew, tyra, RecordChoice.SaveAsNewRecord())
+    })
+    await timedOnNewReview(bench, `T4c Patient don't add ${at}`, planBuilt, (review) => {
+      const tyra = tyraOf(review.plan)
+      return () => afterChoice(review.started, tyra, RecordChoice.DontAdd())
+    })
     await timed(bench, `T6 resolvePlan ${at}`, () => resolvePlan(NOW, plan))
   })
 
   test('re-import', TIMEOUT, async ({ bench }) => {
     const fileSetRecords = prescribingImportAgainOf(prescriptions)
     const candidatesBy = serverAfterFirstImportOf(prescriptions)
-    const plan = reImportOf(prescriptions)
-    const started = ReviewMachine.startReviewing(plannedBatchOf(plan))
-    const tyra = entryAt(plan, 0)
-    const prescription = entryAt(plan, plan.entries.length - Math.ceil(prescriptions / 2))
-    const takingGender = mergeTaking(tyra, ['gender'])
-    const tyraMergedAgain = afterChoice(started, tyra, takingGender)
+    const planBuilt = (): ImportPlan.Type => planOf(fileSetRecords, candidatesBy)
+    const plan = planBuilt()
     const at = `again n=${prescriptions}`
 
-    await timed(bench, `T1 plan built ${at}`, () =>
-      plannedBatchOf(planOf(fileSetRecords, candidatesBy))
-    )
+    await timed(bench, `T1 plan built ${at}`, () => plannedBatchOf(planBuilt()))
     await timed(bench, `T2 review started ${at}`, () =>
       ReviewMachine.startReviewing(plannedBatchOf(plan))
     )
-    await timed(bench, `T3 prescription don't add ${at}`, () =>
-      afterChoice(started, prescription, RecordChoice.DontAdd())
-    )
-    await timed(bench, `T4a Patient merge taking nothing ${at}`, () =>
-      afterChoice(started, tyra, mergeTaking(tyra, []))
-    )
-    await timed(bench, `T4b Patient same merge again ${at}`, () =>
-      afterChoice(tyraMergedAgain, tyra, takingGender)
-    )
-    await timed(bench, `T4c Patient save as new ${at}`, () =>
-      afterChoice(started, tyra, RecordChoice.SaveAsNewRecord())
-    )
-    await timed(bench, `T4c Patient don't add ${at}`, () =>
-      afterChoice(started, tyra, RecordChoice.DontAdd())
-    )
+    await timedOnNewReview(bench, `T3 prescription don't add ${at}`, planBuilt, (review) => {
+      const prescription = prescriptionOf(review.plan)
+      return () => afterChoice(review.started, prescription, RecordChoice.DontAdd())
+    })
+    await timedOnNewReview(bench, `T4a Patient merge taking nothing ${at}`, planBuilt, (review) => {
+      const tyra = tyraOf(review.plan)
+      return () => afterChoice(review.started, tyra, mergeTaking(tyra, []))
+    })
+    await timedOnNewReview(bench, `T4b Patient same merge again ${at}`, planBuilt, (review) => {
+      const tyra = tyraOf(review.plan)
+      const takingGender = mergeTaking(tyra, ['gender'])
+      const tyraMerged = afterChoice(review.started, tyra, takingGender)
+      return () => afterChoice(tyraMerged, tyra, takingGender)
+    })
+    await timedOnNewReview(bench, `T4c Patient save as new ${at}`, planBuilt, (review) => {
+      const tyra = tyraOf(review.plan)
+      return () => afterChoice(review.started, tyra, RecordChoice.SaveAsNewRecord())
+    })
+    await timedOnNewReview(bench, `T4c Patient don't add ${at}`, planBuilt, (review) => {
+      const tyra = tyraOf(review.plan)
+      return () => afterChoice(review.started, tyra, RecordChoice.DontAdd())
+    })
   })
 })
 
 /**
- * Times a choice on `plan`'s entry at `index`, the `contributor` in merge
- * order, which merges into a server record: a merge into it taking
- * nothing. First the possible merges of the plan with the choice made,
- * then the whole choice from `started`.
+ * Times a choice on the entry at `index` of a plan `planBuilt` builds, the
+ * `contributor` in merge order of `mergers` records, which merges into a
+ * server record: a merge into it taking nothing. First the possible merges
+ * of the plan with the choice made, then the whole choice. Each on a newly
+ * started review ({@link timedOnNewReview}).
  */
 const timeChoiceOnContributor = async ({
   bench,
   scenario,
-  plan,
-  started,
+  mergers,
+  planBuilt,
   contributor,
   index,
 }: {
   readonly bench: TestContext['bench']
   readonly scenario: string
-  readonly plan: ImportPlan.Type
-  readonly started: ReviewMachine.State
+  readonly mergers: number
+  readonly planBuilt: () => ImportPlan.Type
   readonly contributor: string
   readonly index: number
 }): Promise<void> => {
-  const entry = entryAt(plan, index)
-  const takingNothing = mergeTaking(entry, [])
-  const keys = [RecordKeyed.keyOf(entry)]
-  const at = `${scenario} k=${plan.entries.length} ${contributor}`
-  let chosen = plan
-  await timed(
-    bench,
-    `T7 possibleMergesOf ${at}`,
-    () => possibleMergesOf(chosen),
-    () => {
-      chosen = ImportPlan.choose(plan, keys, takingNothing)
-    }
-  )
-  await timed(bench, `T7 apply ChoiceMade ${at}`, () => afterChoice(started, entry, takingNothing))
+  const at = `${scenario} k=${mergers} ${contributor}`
+  await timedOnNewReview(bench, `T7 possibleMergesOf ${at}`, planBuilt, (review) => {
+    const entry = entryAt(review.plan, index)
+    const chosen = ImportPlan.choose(
+      review.plan,
+      [RecordKeyed.keyOf(entry)],
+      mergeTaking(entry, [])
+    )
+    return () => possibleMergesOf(chosen)
+  })
+  await timedOnNewReview(bench, `T7 apply ChoiceMade ${at}`, planBuilt, (review) => {
+    const entry = entryAt(review.plan, index)
+    const takingNothing = mergeTaking(entry, [])
+    return () => afterChoice(review.started, entry, takingNothing)
+  })
 }
 
 describe.each(MERGERS)('%i records merging', (mergers) => {
@@ -197,9 +238,7 @@ describe.each(MERGERS)('%i records merging', (mergers) => {
     { scenario: 'into one', planOfMergers: mergingIntoOneOf },
     { scenario: 'into each', planOfMergers: mergingIntoEachOf },
   ])('$scenario', TIMEOUT, async ({ scenario, planOfMergers }, { bench }) => {
-    const plan = planOfMergers(mergers)
-    const started = ReviewMachine.startReviewing(plannedBatchOf(plan))
-    const timing = { bench, scenario, plan, started }
+    const timing = { bench, scenario, mergers, planBuilt: () => planOfMergers(mergers) }
     await timeChoiceOnContributor({ ...timing, contributor: 'first', index: 0 })
     await timeChoiceOnContributor({ ...timing, contributor: 'last', index: mergers - 1 })
   })
