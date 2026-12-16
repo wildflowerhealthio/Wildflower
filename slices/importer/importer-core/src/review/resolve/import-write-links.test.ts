@@ -40,7 +40,7 @@ const decodedOf = async (
 ): Promise<FormatDecode.Decoded<'har', PickedFile.WithContentHash>> => {
   const pickedFiles = await Effect.runPromise(
     Effect.forEach(fileSets, ([fileName], index) =>
-      PickedFile.withContentHash({
+      PickedFile.precomputeContentHash({
         id: `${index}:${fileName}`,
         fileName,
         bytes: new TextEncoder().encode(fileName),

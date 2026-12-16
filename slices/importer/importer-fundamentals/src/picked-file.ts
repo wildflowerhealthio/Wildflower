@@ -71,13 +71,14 @@ interface WithContentHash extends Type {
 }
 
 /**
- * `pickedFile` with the content hash of its bytes.
+ * `pickedFile` with the content hash of its bytes, computed now so that
+ * nothing after the claim, the mint included, hashes it again.
  *
  * @remarks
  * A runtime that cannot digest is a defect: it could mint no source file
  * either.
  */
-const withContentHash = (pickedFile: Type): Effect.Effect<WithContentHash> =>
+const precomputeContentHash = (pickedFile: Type): Effect.Effect<WithContentHash> =>
   Effect.map(Effect.orDie(sha256Base64(pickedFile.bytes)), (contentHash) => ({
     ...pickedFile,
     contentHash,
@@ -282,7 +283,7 @@ const mintSourceFile = (
  * The read leg accepts only a source file of this format carrying attachment data
  * — {@link SourceFileOfFormat} — and then projects it, so the file read back
  * carries the stored resource's own id. The write leg hashes the picked file
- * ({@link withContentHash}) and mints its source file ({@link mintSourceFile}),
+ * ({@link precomputeContentHash}) and mints its source file ({@link mintSourceFile}),
  * ignoring the value's own id, for a caller holding a picked file that was
  * never hashed. Decoding a source file and encoding it again is therefore
  * the identity on the id.
@@ -301,7 +302,7 @@ const FromDocumentReference: Schema.Schema<Type, SourceFile, Format> = Schema.tr
       })
     },
     encode: (picked) =>
-      withContentHash(picked).pipe(
+      precomputeContentHash(picked).pipe(
         Effect.flatMap(mintSourceFile),
         Effect.mapError(({ issue }) => issue)
       ),
@@ -317,6 +318,6 @@ export {
   categoryToken,
   isSourceFile,
   mintSourceFile,
-  withContentHash,
+  precomputeContentHash,
 }
 export type { Coding, FormatValue, NamedBytes, SourceFile, Type, WithContentHash }

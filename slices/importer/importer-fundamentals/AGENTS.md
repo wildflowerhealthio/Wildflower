@@ -284,7 +284,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   source file reports through the schema's own issue) and projects it — stored id,
   attachment title, decoded bytes — and whose write leg hashes the picked
   file and mints its source file. **`WithContentHash`** is a picked file with its
-  `contentHash` (a `ContentHash`), and **`withContentHash(pickedFile)`** makes one,
+  `contentHash` (a `ContentHash`), and **`precomputeContentHash(pickedFile)`** makes one,
   a runtime that cannot digest being a defect; `importer-core`'s
   `claimPicks` hashes every pick of a batch with it, and the pick carries
   its hash through its decode and every settings re-read.

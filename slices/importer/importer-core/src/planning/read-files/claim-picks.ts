@@ -89,7 +89,7 @@ const identifyPick = (
  * which hands the same files back — yields the same ids, so every batch-scoped key
  * and unreadable row derived from one survives.
  *
- * **The one place a read hashes a pick** (`PickedFile.withContentHash`). Two picks
+ * **The one place a read hashes a pick** (`PickedFile.precomputeContentHash`). Two picks
  * are the same file when their bytes are, whatever their names or where
  * they were picked from. The first is read; each later one is a
  * {@link DuplicateFile} of it, handed to no format: two copies of one file
@@ -103,7 +103,8 @@ const claimPicks = (
   Effect.map(
     Effect.forEach(
       picks,
-      (pick, index) => PickedFile.withContentHash({ ...pick, id: `${index}:${pick.fileName}` }),
+      (pick, index) =>
+        PickedFile.precomputeContentHash({ ...pick, id: `${index}:${pick.fileName}` }),
       { concurrency: 'unbounded' }
     ),
     (hashedPicks) => {

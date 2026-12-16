@@ -73,7 +73,7 @@ const withIds = (
 ): Promise<readonly PickedFile.WithContentHash[]> =>
   Effect.runPromise(
     Effect.forEach(picks, (pick, index) =>
-      PickedFile.withContentHash({ ...pick, id: `${index}:${pick.fileName}` })
+      PickedFile.precomputeContentHash({ ...pick, id: `${index}:${pick.fileName}` })
     )
   )
 

@@ -135,14 +135,14 @@ describe('fileSetsOf', () => {
   it('should read a set Place cannot finish as unreadable, keeping the other sets’ file-set records and notes', async () => {
     // Arrange
     const goodFile = await Effect.runPromise(
-      PickedFile.withContentHash({
+      PickedFile.precomputeContentHash({
         id: '0:good.test',
         fileName: 'good.test',
         bytes: new Uint8Array([1]),
       })
     )
     const badFile = await Effect.runPromise(
-      PickedFile.withContentHash({
+      PickedFile.precomputeContentHash({
         id: '1:bad.test',
         fileName: 'bad.test',
         bytes: new Uint8Array([2]),
@@ -215,7 +215,7 @@ describe('fileSetsOf', () => {
 
 /** One file of a two-file DICOM study, named by its instance, at batch position `instance - 1`, hashed. */
 const studyFile = (instance: number): Effect.Effect<PickedFile.WithContentHash> =>
-  PickedFile.withContentHash({
+  PickedFile.precomputeContentHash({
     id: `${instance - 1}:scan-${instance}.dcm`,
     fileName: `scan-${instance}.dcm`,
     bytes: writeDicom({

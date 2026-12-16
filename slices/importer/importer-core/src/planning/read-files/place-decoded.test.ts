@@ -150,7 +150,7 @@ const decodeAndImport =
     decode: DecodeFunction.Type<null, typeof testFormat>
   ): DecodeAndImport =>
   (files, settings) =>
-    Effect.forEach(files, PickedFile.withContentHash).pipe(
+    Effect.forEach(files, PickedFile.precomputeContentHash).pipe(
       Effect.flatMap((hashedFiles) => decode(hashedFiles, settings)),
       Effect.flatMap((decoded) =>
         Effect.map(fileSetsOf(importer, settings, decoded), (fileSets) =>
@@ -403,7 +403,9 @@ describe("decode and import (across a format's files)", () => {
       oneFile('a.bin', new Uint8Array([1])),
       oneFile('b.bin', new Uint8Array([2])),
     ])
-    const hashedFiles = await Effect.runPromise(Effect.forEach(files, PickedFile.withContentHash))
+    const hashedFiles = await Effect.runPromise(
+      Effect.forEach(files, PickedFile.precomputeContentHash)
+    )
     const result = await Effect.runPromise(linking(files, null))
     const listed = sourceFileRecordsOf(result).map(sourceFileOf)
     // Sets are linked concurrently, so the hook sees them in no fixed order.
@@ -726,7 +728,7 @@ const sourceObservation: FhirResource = Schema.decodeUnknownSync(Observation.Sch
 })
 
 const scan = await Effect.runPromise(
-  PickedFile.withContentHash(oneFile('scan.bin', new Uint8Array([1])))
+  PickedFile.precomputeContentHash(oneFile('scan.bin', new Uint8Array([1])))
 )
 
 /** One file set of `scan`, holding `sections`, as a format's decode returns it. */

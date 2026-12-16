@@ -10,7 +10,11 @@ import * as FileSet from './file-set.ts'
 /** A picked file of `fileName` at batch position `position`, hashed. */
 const pickedFile = (position: number, fileName: string): Promise<PickedFile.WithContentHash> =>
   Effect.runPromise(
-    PickedFile.withContentHash({ id: `${position}:${fileName}`, fileName, bytes: new Uint8Array() })
+    PickedFile.precomputeContentHash({
+      id: `${position}:${fileName}`,
+      fileName,
+      bytes: new Uint8Array(),
+    })
   )
 
 const FIRST_STUDY_FILE = await pickedFile(0, 'scan-1.dcm')

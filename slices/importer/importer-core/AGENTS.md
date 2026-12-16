@@ -899,7 +899,7 @@ and Place finishes each file set.
   each a `PickedFile.WithContentHash`, the `unrecognized` ones, and the
   `duplicates`; and **`claimedEntries`** walks the claimed formats in
   registry order. **`claimPicks` is the one place a read hashes a pick**
-  (`PickedFile.withContentHash`, the digest a source file's `Attachment.hash`
+  (`PickedFile.precomputeContentHash`, the digest a source file's `Attachment.hash`
   carries), so it is an `Effect`: a pick whose bytes are an earlier
   pick's, whatever its name or where it was picked from, is handed to no
   format and is a `DuplicateFile` of the first, since two copies of one

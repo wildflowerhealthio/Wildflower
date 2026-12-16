@@ -26,7 +26,7 @@ const reportReadUnderDefaults = async (
     format: 'lifelabs-pdf',
     pickedFiles: [
       await Effect.runPromise(
-        PickedFile.withContentHash({
+        PickedFile.precomputeContentHash({
           id: `${position}:${fileName}`,
           fileName,
           bytes: new TextEncoder().encode(fileName),

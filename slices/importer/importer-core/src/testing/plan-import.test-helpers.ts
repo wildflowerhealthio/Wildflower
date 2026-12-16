@@ -41,7 +41,7 @@ const sourceFileFormat: PickedFile.FormatValue = {
 }
 
 const PICKED_FILE: PickedFile.WithContentHash = await Effect.runPromise(
-  PickedFile.withContentHash({
+  PickedFile.precomputeContentHash({
     id: '0:a.test',
     fileName: 'a.test',
     bytes: new Uint8Array([1, 2, 3]),
