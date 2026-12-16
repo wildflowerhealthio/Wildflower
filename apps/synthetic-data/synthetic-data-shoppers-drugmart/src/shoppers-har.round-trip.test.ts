@@ -13,7 +13,7 @@ import {
   FindCandidates,
   FindExternalReferenceTargets,
 } from '@wildflowerhealthio/importer-core/planning'
-import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { FileSetNote, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   dinOf,
@@ -81,11 +81,13 @@ const isDispense = (
  * writes, source file excluded.
  */
 const importHar = async (har: string): Promise<Imported> => {
-  const picked: PickedFile.Type = {
-    id: '0:shoppers.har',
-    fileName: 'shoppers.har',
-    bytes: new TextEncoder().encode(har),
-  }
+  const picked = await Effect.runPromise(
+    PickedFile.precomputeContentHash({
+      id: '0:shoppers.har',
+      fileName: 'shoppers.har',
+      bytes: new TextEncoder().encode(har),
+    })
+  )
   const decoded = await Effect.runPromise(harImporter.decode([picked], null))
   const fileSets = await Effect.runPromise(fileSetsOf(harImporter, null, decoded))
   const { resources: written } = await Effect.runPromise(

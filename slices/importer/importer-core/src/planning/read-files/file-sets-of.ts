@@ -37,8 +37,8 @@ const placeFileSet = <K extends FormatKind>(
   importer: PlacingFormat,
   settings: FormatSettings[K],
   format: K,
-  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>,
-  fileSet: DecodedFileSet.Type
+  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>,
+  fileSet: DecodedFileSet.Type<PickedFile.WithContentHash>
 ): Effect.Effect<
   FileSet.Of<K>,
   ParseResult.ParseError | FileImporter.SourceFileNotFound,
@@ -71,7 +71,7 @@ const finishedFileSetOf = <K extends FormatKind>(
   importer: PlacingFormat,
   settings: FormatSettings[K],
   format: K,
-  fileSet: DecodedFileSet.Type
+  fileSet: DecodedFileSet.Type<PickedFile.WithContentHash>
 ): Effect.Effect<FileSet.Of<K>> => {
   const pickedFiles = Arr.map(fileSet.pickedFiles, ({ pickedFile }) => pickedFile)
   return placeFileSet(importer, settings, format, pickedFiles, fileSet).pipe(
@@ -99,7 +99,9 @@ const firstPickedFileOrder = <K extends FormatKind>(
  * @param importer - The format's importer, whose source-file format and
  *   hooks Place runs
  * @param settings - The format's settings, as its decode ran under them
- * @param decoded - The format's decode, as its `decode` returned it
+ * @param decoded - The format's decode, as its `decode` returned it, of
+ *   picked files that carry their content hashes, each source file minted
+ *   under its own
  * @returns The format's file sets, never failing. The picks its `groupBy`
  *   put in no file set are in none of them: they are `decoded`'s
  *   `unreadableFiles`.
@@ -111,7 +113,7 @@ const firstPickedFileOrder = <K extends FormatKind>(
 const fileSetsOf = <K extends FormatKind>(
   importer: PlacingFormat,
   settings: FormatSettings[K],
-  decoded: FormatDecode.Decoded<K>
+  decoded: FormatDecode.Decoded<K, PickedFile.WithContentHash>
 ): Effect.Effect<readonly FileSet.Of<K>[]> =>
   Effect.map(
     Effect.forEach(

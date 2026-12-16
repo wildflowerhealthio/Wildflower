@@ -37,11 +37,16 @@ import type * as PickedFile from './picked-file.ts'
  *   for a format that reads its bytes itself, a service such as
  *   `positioned-text`'s `PositionedTextExtractor` for one that needs a
  *   platform library to read them
+ *
+ * @remarks
+ * Generic in the picked files it is given, `P`, so its file sets hold
+ * those picked files as they were given: a `PickedFile.WithContentHash` comes back
+ * with its hash.
  */
-type Type<in TSettings, TFormat extends string, out R = never> = (
-  files: readonly PickedFile.Type[],
+type Type<in TSettings, TFormat extends string, out R = never> = <P extends PickedFile.Type>(
+  files: readonly P[],
   settings: TSettings
-) => Effect.Effect<FormatDecode.Decoded<TFormat>, never, R>
+) => Effect.Effect<FormatDecode.Decoded<TFormat, P>, never, R>
 
 /** What {@link make} needs of a format, `R` being what its `decodeFileSet` requires. */
 interface Config<TFormat extends string, TSettings, R = never> {
@@ -66,17 +71,17 @@ interface Config<TFormat extends string, TSettings, R = never> {
    * its SOP Instance UID), its records in sections under their file-set-scoped keys,
    * and its notes.
    */
-  readonly decodeFileSet: (
-    pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>,
+  readonly decodeFileSet: <P extends PickedFile.Type>(
+    pickedFiles: Arr.NonEmptyReadonlyArray<P>,
     settings: TSettings
-  ) => Effect.Effect<DecodedFileSet.Type, ParseResult.ParseError, R>
+  ) => Effect.Effect<DecodedFileSet.Type<P>, ParseResult.ParseError, R>
 }
 
 /** What the sets a format's picks group into, and the picked files that reached none of them. */
-interface Grouped {
-  readonly fileSets: readonly Arr.NonEmptyReadonlyArray<PickedFile.Type>[]
+interface Grouped<P extends PickedFile.Type> {
+  readonly fileSets: readonly Arr.NonEmptyReadonlyArray<P>[]
   readonly unreadable: readonly {
-    readonly file: PickedFile.Type
+    readonly file: P
     readonly error: ParseResult.ParseError
   }[]
 }
@@ -91,17 +96,17 @@ interface Grouped {
  * within a set. A `Map` rather than `Array.groupBy`'s record, which hoists
  * integer-like keys ahead of the rest in numeric order.
  */
-const groupFiles = (
-  files: readonly PickedFile.Type[],
+const groupFiles = <P extends PickedFile.Type>(
+  files: readonly P[],
   groupBy: (file: PickedFile.Type) => Either.Either<string, ParseResult.ParseError>
-): Grouped => {
+): Grouped<P> => {
   const [unreadable, keyed] = Arr.partitionMap(files, (file) =>
     Either.mapBoth(groupBy(file), {
       onLeft: (error) => ({ file, error }),
       onRight: (key) => ({ file, key }),
     })
   )
-  const byKey = new Map<string, Arr.NonEmptyArray<PickedFile.Type>>()
+  const byKey = new Map<string, Arr.NonEmptyArray<P>>()
   for (const { file, key } of keyed) {
     const fileSet = byKey.get(key)
     if (fileSet === undefined) byKey.set(key, [file])
@@ -128,18 +133,21 @@ const make = <TFormat extends string, TSettings, R = never>(
   config: Config<TFormat, TSettings, R>
 ): Type<TSettings, TFormat, R> => {
   const groupBy = config.groupBy ?? ((file: PickedFile.Type) => Either.right(file.id))
-  return (files, settings): Effect.Effect<FormatDecode.Decoded<TFormat>, never, R> => {
+  return <P extends PickedFile.Type>(
+    files: readonly P[],
+    settings: TSettings
+  ): Effect.Effect<FormatDecode.Decoded<TFormat, P>, never, R> => {
     const grouped = groupFiles(files, groupBy)
     return Effect.partition(
       grouped.fileSets,
       (pickedFiles) =>
         Effect.mapError(
           config.decodeFileSet(pickedFiles, settings),
-          (error): FormatDecode.UnreadableFileSet => ({ pickedFiles, error })
+          (error): FormatDecode.UnreadableFileSet<P> => ({ pickedFiles, error })
         ),
       { concurrency: 'unbounded' }
     ).pipe(
-      Effect.map(([rejected, fileSets]): FormatDecode.Decoded<TFormat> => ({
+      Effect.map(([rejected, fileSets]): FormatDecode.Decoded<TFormat, P> => ({
         format: config.format,
         files,
         fileSets,

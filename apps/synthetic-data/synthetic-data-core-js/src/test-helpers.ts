@@ -9,7 +9,7 @@ import {
   FindCandidates,
   FindExternalReferenceTargets,
 } from '@wildflowerhealthio/importer-core/planning'
-import { sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
+import { PickedFile, sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { Array as Arr, Effect, Either, Option, pipe } from 'effect'
 import * as fc from 'fast-check'
@@ -46,7 +46,8 @@ import * as Reader from './snapshot-reader.ts'
  */
 const importHar = (bytes: Uint8Array, fileName: string): Promise<readonly FhirResource[]> =>
   Effect.runPromise(
-    harImporter.decode([{ id: `0:${fileName}`, fileName, bytes }], null).pipe(
+    PickedFile.precomputeContentHash({ id: `0:${fileName}`, fileName, bytes }).pipe(
+      Effect.flatMap((pickedFile) => harImporter.decode([pickedFile], null)),
       Effect.flatMap((decoded) => fileSetsOf(harImporter, null, decoded)),
       Effect.flatMap((fileSets) =>
         importFileSetRecordsWithSuggestions(
@@ -145,8 +146,7 @@ const importShoppersFamily = async (
 }
 
 /** FHIR's `Attachment.hash` as the importers write it: base64 SHA-256. */
-const hashOf = (bytes: Uint8Array): Promise<string> =>
-  Effect.runPromise(sha256Base64(new Uint8Array(bytes)))
+const hashOf = (bytes: Uint8Array): Promise<string> => Effect.runPromise(sha256Base64(bytes))
 
 /**
  * A snapshot's files as the `Snapshot.Reader.FileFetcher` a reader fetches them

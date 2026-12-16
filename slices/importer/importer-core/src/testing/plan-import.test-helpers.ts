@@ -11,7 +11,7 @@ import {
   DecodedFileSet,
   type DecodedRecord,
   type FormatDecode,
-  type PickedFile,
+  PickedFile,
   Section,
   SectionedList,
   FileSetId,
@@ -40,11 +40,13 @@ const sourceFileFormat: PickedFile.FormatValue = {
   descriptionPrefix: 'Example: ',
 }
 
-const PICKED_FILE: PickedFile.Type = {
-  id: '0:a.test',
-  fileName: 'a.test',
-  bytes: new Uint8Array([1, 2, 3]),
-}
+const PICKED_FILE: PickedFile.WithContentHash = await Effect.runPromise(
+  PickedFile.precomputeContentHash({
+    id: '0:a.test',
+    fileName: 'a.test',
+    bytes: new Uint8Array([1, 2, 3]),
+  })
+)
 
 /** A detached resource of the wire `fields`. */
 const detached = (fields: object): DetachedResource.Type =>
@@ -274,7 +276,9 @@ const runAgainst = async <A, E>(
 }
 
 /** A one-set decode of the test format holding `records`, one section, from {@link PICKED_FILE}. */
-const decodedOfRecords = (records: readonly DecodedRecord.Type[]): FormatDecode.Decoded<'har'> => ({
+const decodedOfRecords = (
+  records: readonly DecodedRecord.Type[]
+): FormatDecode.Decoded<'har', PickedFile.WithContentHash> => ({
   format: 'har',
   files: [PICKED_FILE],
   fileSets: [
@@ -291,7 +295,7 @@ const decodedOfRecords = (records: readonly DecodedRecord.Type[]): FormatDecode.
 /** A one-set decode of the test format holding `records` under their file-set-scoped keys, from {@link PICKED_FILE}. */
 const decodedOf = (
   records: readonly (readonly [string, DetachedResource.Type])[]
-): FormatDecode.Decoded<'har'> =>
+): FormatDecode.Decoded<'har', PickedFile.WithContentHash> =>
   decodedOfRecords(
     records.map(([fileSetScopedKey, resource]) => ({
       fileSetScopedKey,
@@ -303,7 +307,7 @@ const decodedOf = (
 /** Every file-set record of `decoded`'s file sets, a decode of the test format, as Place finishes them (`fileSetsOf`), in plan order. */
 const placedFileSetRecordsOf = (
   importer: PlacingFormat,
-  decoded: FormatDecode.Decoded<'har'>
+  decoded: FormatDecode.Decoded<'har', PickedFile.WithContentHash>
 ): Effect.Effect<readonly FileSetRecord.Type[]> =>
   Effect.map(fileSetsOf(importer, null, decoded), (fileSets) => fileSetRecordsOf({ fileSets }))
 
