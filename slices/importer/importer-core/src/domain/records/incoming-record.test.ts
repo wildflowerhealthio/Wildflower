@@ -148,8 +148,8 @@ describe('groupFileSetRecords by source URL', () => {
   })
 })
 
-describe('IncomingRecord.mergeOrder', () => {
-  it('should put decoded records before implied records, each in plan order, a record with a decoded file-set record counting as decoded', () => {
+describe('IncomingRecord.mergeOrder and inMergeOrder', () => {
+  it('should put decoded records before implied records, each in plan order, a record with a decoded file-set record counting as decoded, sorted by the order or put in it in one pass', () => {
     // Arrange
     const tyraAs = (
       value: string,
@@ -167,16 +167,20 @@ describe('IncomingRecord.mergeOrder', () => {
     ]).records
 
     // Act
-    const inMergeOrder = Arr.sort(records, IncomingRecord.mergeOrder)
+    const orderings = [
+      Arr.sort(records, IncomingRecord.mergeOrder),
+      IncomingRecord.inMergeOrder(records),
+    ].map((ordered) => ordered.map(({ batchScopedKeys: [first] }) => first))
 
     // Assert
-    expect(inMergeOrder.map(({ batchScopedKeys: [first] }) => first)).toEqual([
+    const expected = [
       'a.har/decoded-1',
       'a.har/both',
       'a.har/decoded-2',
       'a.har/implied-1',
       'a.har/implied-2',
-    ])
+    ]
+    expect(orderings).toEqual([expected, expected])
   })
 })
 

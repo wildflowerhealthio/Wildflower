@@ -262,6 +262,36 @@ const mergingIntoStubPlan = (): ImportPlan.Type =>
     ]
   )
 
+describe('ResolutionMemo.canonicalTargetOf', () => {
+  it('should give an entry asked again the target it gave it, another entry saying the same thing that same object, and one saying something else another', () => {
+    // Arrange
+    const plan = planWith([tyra, prescription])
+    const memo = ResolutionMemo.of(NOW, plan)
+    const tyraEntry = Option.getOrThrow(ImportPlan.get(plan, keyOf(tyra)))
+    const notAdded = PlanEntry.withChoice(tyraEntry, RecordChoice.DontAdd())
+    const savedAgain = PlanEntry.withChoice(notAdded, RecordChoice.SaveAsNewRecord())
+    const first = ResolutionMemo.canonicalTargetOf(memo, tyraEntry)
+
+    // Act
+    const [askedAgain, ofNotAdded, ofSavedAgain] = [tyraEntry, notAdded, savedAgain].map((entry) =>
+      ResolutionMemo.canonicalTargetOf(memo, entry)
+    )
+
+    // Assert
+    expect({
+      tags: [first._tag, ofNotAdded._tag, ofSavedAgain._tag],
+      isSameAskedAgain: askedAgain === first,
+      isSameNotAdded: ofNotAdded === first,
+      isSameSavedAgain: ofSavedAgain === first,
+    }).toEqual({
+      tags: ['Literal', 'Stub', 'Literal'],
+      isSameAskedAgain: true,
+      isSameNotAdded: false,
+      isSameSavedAgain: true,
+    })
+  })
+})
+
 describe('resolvePlanThrough, what a record is held by', () => {
   it('should resolve a record again when its own choice changes', () => {
     // Arrange
