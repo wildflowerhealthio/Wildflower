@@ -1,10 +1,10 @@
-import { createRouter, type Router, type RouterHistory } from '@tanstack/react-router'
+import { createRouter, type RouterHistory } from '@tanstack/react-router'
 
 import type { RouterContext } from './router-context.ts'
 import { routeTree } from './routeTree.gen.ts'
 
 /** The signed-in app's router. */
-type AuthorizationRouter = Router<typeof routeTree, 'never', false>
+type AuthorizationRouter = ReturnType<typeof createRouter<typeof routeTree>>
 
 /**
  * The signed-in app's router, at `basepath` (the served directory: one build
