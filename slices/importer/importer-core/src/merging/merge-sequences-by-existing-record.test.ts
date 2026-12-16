@@ -10,6 +10,8 @@ import {
   type FileSetRecord,
   RecordReviewed,
 } from '../domain/index.ts'
+import * as Contribution from '../domain/plan/contribution.ts'
+import * as MergeSequence from '../domain/plan/merge-sequence.ts'
 import {
   fileSetRecordOf,
   detached,
@@ -18,8 +20,6 @@ import {
   storedTyra,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
-import * as Contribution from './contribution.ts'
-import * as MergeSequence from './merge-sequence.ts'
 import * as MergeSequencesByExistingRecord from './merge-sequences-by-existing-record.ts'
 
 /**

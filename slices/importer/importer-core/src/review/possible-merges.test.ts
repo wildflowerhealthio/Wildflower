@@ -17,8 +17,9 @@ import {
   RecordChoice,
   RecordReviewed,
   RecordKeyed,
+  Contribution,
 } from '../domain/index.ts'
-import { Contribution, MergeSequencesByExistingRecord } from '../merging/index.ts'
+import { MergeSequencesByExistingRecord } from '../merging/index.ts'
 import {
   exactMatches,
   fuzzyMatches,
