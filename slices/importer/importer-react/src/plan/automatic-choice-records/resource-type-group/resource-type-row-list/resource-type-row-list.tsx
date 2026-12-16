@@ -16,18 +16,18 @@ interface ResourceTypeRowListProps {
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
 
-/** The item under `key` holding "Show N more", which shows the next `moreCount` rows on `handleShowMore`. */
-const showMoreItemOf = (
-  key: string,
-  handleShowMore: () => void,
-  moreCount: number
-): JSX.Element => (
-  <li key={key} className={styles['resource-type-row-list__item']}>
-    <button
-      type="button"
-      className={styles['resource-type-row-list__more']}
-      onClick={handleShowMore}
-    >
+/** What {@link ShowMoreItem} shows and does. */
+interface ShowMoreItemProps {
+  /** How many more rows it shows: "Show 20 more". */
+  readonly moreCount: number
+  /** Shows the next `moreCount` rows. */
+  readonly onShowMore: () => void
+}
+
+/** An item of the list holding "Show N more", under the rows it shows more of. */
+const ShowMoreItem = ({ moreCount, onShowMore }: ShowMoreItemProps): JSX.Element => (
+  <li className={styles['resource-type-row-list__item']}>
+    <button type="button" className={styles['resource-type-row-list__more']} onClick={onShowMore}>
       {showMoreLabel(moreCount)}
     </button>
   </li>
@@ -104,14 +104,26 @@ const ResourceTypeRowList = ({
       {[
         ...listedPage.shownRows.map(rowItemOf),
         ...(listedPage.moreCount > 0
-          ? [showMoreItemOf('show-more-listed', handleShowMoreListed, listedPage.moreCount)]
+          ? [
+              <ShowMoreItem
+                key="show-more-listed"
+                moreCount={listedPage.moreCount}
+                onShowMore={handleShowMoreListed}
+              />,
+            ]
           : []),
         ...(rows.folded.length > 0 ? [foldItem] : []),
         ...(isUnfolded
           ? [
               ...foldedPage.shownRows.map(rowItemOf),
               ...(foldedPage.moreCount > 0
-                ? [showMoreItemOf('show-more-folded', handleShowMoreFolded, foldedPage.moreCount)]
+                ? [
+                    <ShowMoreItem
+                      key="show-more-folded"
+                      moreCount={foldedPage.moreCount}
+                      onShowMore={handleShowMoreFolded}
+                    />,
+                  ]
                 : []),
             ]
           : []),
