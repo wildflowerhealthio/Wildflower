@@ -7,13 +7,12 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { renderInPlanContexts } from '../../../plan-contexts.test-helpers.tsx'
 import {
-  automaticChoiceSectionsOf,
   observationPlanOf,
   observationRowsOf,
+  observationRowsOfReview,
   reviewedPlanOf,
 } from '../../../plan.test-helpers.ts'
 import { sameAsExistingLine, showMoreLabel } from '../../../wording/plan-text.ts'
-import * as AutomaticChoiceSections from '../../automatic-choice-sections.ts'
 import type * as ResourceTypeRows from '../resource-type-rows.ts'
 import { ResourceTypeRowList } from './resource-type-row-list.tsx'
 
@@ -29,12 +28,6 @@ const showMoreNames = (): readonly string[] =>
   screen
     .queryAllByRole('button', { name: /^Show \d+ more$/u })
     .map((button) => button.textContent ?? '')
-
-/** The Observation rows of `review`, a review of Observations alone. */
-const observationRowsOfReview = (review: Review): ResourceTypeRows.Type =>
-  Option.getOrThrow(
-    Arr.head(AutomaticChoiceSections.rowsByResourceTypeOf(automaticChoiceSectionsOf(review)))
-  )
 
 /** `review` with Don't add chosen for the record `designation` names, as the Review machine makes it. */
 const withNotAdded = (review: Review, designation: string): Review => {
@@ -91,12 +84,16 @@ describe('ResourceTypeRowList', () => {
       firstPage,
       secondPage,
       everyListed,
-      unfolded: { rows: shownRowCount(), foldExpanded: foldButton().getAttribute('aria-expanded') },
+      unfolded: {
+        rows: shownRowCount(),
+        showMore: showMoreNames(),
+        foldExpanded: foldButton().getAttribute('aria-expanded'),
+      },
     }).toEqual({
       firstPage: { rows: 6, showMore: true, foldExpanded: 'false' },
       secondPage: 26,
       everyListed: { rows: 30, showMore: null },
-      unfolded: { rows: 32, foldExpanded: 'true' },
+      unfolded: { rows: 32, showMore: [], foldExpanded: 'true' },
     })
   })
 

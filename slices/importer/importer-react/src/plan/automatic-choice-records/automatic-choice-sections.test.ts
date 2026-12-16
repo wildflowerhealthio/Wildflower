@@ -616,20 +616,29 @@ describe('ResourceTypeRows.pageOf', () => {
   })
 
   it('shows the first 750 folded rows, then 750 more on each Show more, then none', () => {
-    // Arrange — 1,800 folded rows, each the one row of an Observation the same as a stored one
+    // Arrange — 1,800 folded rows and 750, each the one row of an Observation the same as a stored one
     const foldedRow = Option.getOrThrow(Arr.head(observationRowsOf(observationPlanOf(1, 1)).folded))
     const foldedRows = Arr.replicate(foldedRow, 1800)
+    const onePageOfFoldedRows = Arr.replicate(foldedRow, 750)
 
     // Act
     const pages = [750, 1500, 2250].map((shownCount) =>
       ResourceTypeRows.pageOf(ResourceTypeRows.FOLDED_PAGING, foldedRows, shownCount)
     )
+    const onePage = ResourceTypeRows.pageOf(
+      ResourceTypeRows.FOLDED_PAGING,
+      onePageOfFoldedRows,
+      750
+    )
 
     // Assert
-    expect(pages.map(({ shownRows, moreCount }) => [shownRows.length, moreCount])).toEqual([
+    expect(
+      [...pages, onePage].map(({ shownRows, moreCount }) => [shownRows.length, moreCount])
+    ).toEqual([
       [750, 750],
       [1500, 300],
       [1800, 0],
+      [750, 0],
     ])
   })
 })

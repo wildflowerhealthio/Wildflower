@@ -308,13 +308,15 @@ const observationPlanOf = (listedCount: number, foldedCount: number): ImportPlan
     ...Arr.makeBy(foldedCount, (index) => storedObservationOf(listedCount + index)),
   ])
 
-/** The Observation rows of `plan`, a plan of Observations alone. */
-const observationRowsOf = (plan: ImportPlan.Type): ResourceTypeRows.Type =>
+/** The Observation rows of `review`, a review of Observations alone. */
+const observationRowsOfReview = (review: Review): ResourceTypeRows.Type =>
   Option.getOrThrow(
-    Arr.head(
-      AutomaticChoiceSections.rowsByResourceTypeOf(automaticChoiceSectionsOf(reviewedPlanOf(plan)))
-    )
+    Arr.head(AutomaticChoiceSections.rowsByResourceTypeOf(automaticChoiceSectionsOf(review)))
   )
+
+/** The Observation rows of `plan`, a plan of Observations alone, as its review starts. */
+const observationRowsOf = (plan: ImportPlan.Type): ResourceTypeRows.Type =>
+  observationRowsOfReview(reviewedPlanOf(plan))
 
 /** Every automatic-choice row of `review`, section by section, listed then folded. */
 const automaticChoiceRowsOf = (
@@ -338,6 +340,7 @@ export {
   newObservationOf,
   observationPlanOf,
   observationRowsOf,
+  observationRowsOfReview,
   planOfEntries,
   probableMatch,
   recordOfFileSetRecords,
