@@ -9,8 +9,7 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { Option, pipe } from 'effect'
 
-import type * as Contribution from './contribution.ts'
-import * as MergeSequence from './merge-sequence.ts'
+import { type Contribution, MergeSequence } from '../domain/index.ts'
 
 /**
  * Each existing record's merge sequence (`MergeSequence.Type`), by the

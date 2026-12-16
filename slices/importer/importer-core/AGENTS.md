@@ -41,17 +41,17 @@ by three machines, Planning, Review and Writing, and by the import's own
 machine, their parent. A folder holds one machine and everything only that
 machine runs. The values two or more machines know are in `domain/`.
 
-| Folder                         | Holds                                                                  | Imported as                             |
-| ------------------------------ | ---------------------------------------------------------------------- | --------------------------------------- |
-| `src/formats/`                 | which formats exist, and each format's settings type                   | `importer-core/formats`                 |
-| `src/domain/`                  | the values two or more machines know                                   | `importer-core/domain`                  |
-| `src/merging/`                 | what an incoming record contributes to an existing one, in merge order | not exported                            |
-| `src/planning/`                | the Planning machine and the pipeline steps it runs                    | `importer-core/planning`                |
-| `src/review/`                  | the Review machine, `reviewOf`, the possible merges and Resolve        | `importer-core/review`                  |
-| `src/writing/`                 | the Writing machine and `WriteFailure`                                 | `importer-core/writing`                 |
-| `src/import-machine/`          | the import's machine (`ImportMachine`) and the settings status         | `importer-core/import-machine`          |
-| `src/import-with-suggestions/` | an import run with no reviewer                                         | `importer-core/import-with-suggestions` |
-| `src/testing/`                 | the test helpers several folders' tests share                          | `importer-core/testing`, for tests      |
+| Folder                         | Holds                                                               | Imported as                             |
+| ------------------------------ | ------------------------------------------------------------------- | --------------------------------------- |
+| `src/formats/`                 | which formats exist, and each format's settings type                | `importer-core/formats`                 |
+| `src/domain/`                  | the values two or more machines know                                | `importer-core/domain`                  |
+| `src/merging/`                 | the walk in merge order: what accumulates into each existing record | not exported                            |
+| `src/planning/`                | the Planning machine and the pipeline steps it runs                 | `importer-core/planning`                |
+| `src/review/`                  | the Review machine, `reviewOf`, the possible merges and Resolve     | `importer-core/review`                  |
+| `src/writing/`                 | the Writing machine and `WriteFailure`                              | `importer-core/writing`                 |
+| `src/import-machine/`          | the import's machine (`ImportMachine`) and the settings status      | `importer-core/import-machine`          |
+| `src/import-with-suggestions/` | an import run with no reviewer                                      | `importer-core/import-with-suggestions` |
+| `src/testing/`                 | the test helpers several folders' tests share                       | `importer-core/testing`, for tests      |
 
 **The package has no root entry.** A consumer imports from one of the seven
 sub-paths (`@wildflowerhealthio/importer-core/domain` and so on), so an
@@ -225,7 +225,8 @@ folder of the package. Exports `formatRegistry`, `formatKinds`,
 What the machines hand each other, and what a page reads whichever machine
 it deals with: the file-set records a batch is read as, the records they
 make, what the server holds of them, the differences between an incoming
-record and an existing one, and the import plan. No file here runs a
+record and an existing one, the import plan, and what a record merging
+into an existing one contributes to it. No file here runs a
 pipeline step: the step that makes a value is in the folder of the machine
 that runs it. It imports `formats/` alone.
 
@@ -233,10 +234,10 @@ Exports every model below as its namespace, and the batch's types flat.
 `EquivalentLiteralReferences` and the plain `differencesOf` stay inside
 `differences/`: other folders read differences through `DifferencesMemo`.
 `fieldsRemovedBy` is exported for the page.
-`fileSetRecordsOf`, `BatchAsRead` and `DifferencesMemo` are exported for the other
-folders of the package; of them the page names `BatchAsRead`, and
-synthetic-data `fileSetRecordsOf`. `fileSetWithId` is exported for
-the page.
+`fileSetRecordsOf`, `BatchAsRead`, `DifferencesMemo`, `Contribution` and
+`MergeSequence` are exported for the other folders of the package; of
+them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
+`fileSetWithId` is exported for the page.
 
 #### `records/` — a file-set record, and the record file-set records make
 
@@ -639,6 +640,36 @@ the page.
   Then comes the record under its derived id, when the search did not find it.
   Last comes the existing record the reviewer's own choice (`chosen`)
   merges into, when none of those is it: `ChosenByReviewer`.
+- **`Contribution`** (`contribution.ts`) — **`Type`**, what one incoming
+  record brings to `existing`, by what decides the content written:
+  **`TakenFields`** `{ existing, incomingResource, fieldsTaken }`, the
+  fields taken from `incomingResource`, its resource as reviewed or that
+  resource with its references resolved; or **`Rewrite`**
+  `{ existing, edit }`, the reviewer's edit, which replaces the existing
+  record's content whole (the fields the choice takes stay on the choice).
+  **`resourceOf`** is the resource either brings. **`fromMerge(entry,
+  merge, incomingResource)`** is what the entry's record contributes by
+  `merge`, for a caller that has read that the entry's effective choice is
+  that merge: a `Rewrite` when the entry is edited, else `TakenFields`
+  with the fields the merge takes.
+  **`fromEntryIfMerge(entry, incomingResource)`** reads the effective
+  choice itself, and gives `None` when it is not a
+  merge. **`MergeChoice`** is the choice that merges a record into an
+  existing record, which `resourceEditStartsFrom` reads too.
+- **`MergeSequence`** (`merge-sequence.ts`) — **`Type`**: the contributions
+  to one existing record, a non-empty list in merge order, one per
+  incoming record that merges into it. It is built on the first one's
+  `existing` (**`existingOf`**).
+  **`rebuiltIfChanged(mergeSequence)`** is the existing record rebuilt
+  with its contributions applied, under its own id, or `None` when they do
+  not change it. Its fields are the last `Rewrite`'s edit, else its own. Each later
+  contribution's taken fields are laid over them, and later ones win. Its
+  identifiers gain every incoming resource's. They change it when one is a
+  `Rewrite`, takes a field or adds an identifier. It reads the identifiers with
+  them applied once.
+  **`existingWithContributionsApplied(mergeSequence)`** is that rebuilt
+  record, or the existing record itself, the same object, when they do not
+  change it.
 - **`ImportPlan`** (`import-plan.ts`) — **`Type`** `{ entries,
   recordReferences, differencesMemo, externalReferenceExactMatches }`.
   `entries` are in plan order, one per incoming record. `recordReferences`
@@ -697,15 +728,17 @@ the page.
   person the same way after a read again and dates an instant in the
   same zone.
 
-### `src/merging/` — what a record contributes to an existing one
+### `src/merging/` — the walk in merge order
 
 Not a step, and not exported from the package. Suggest (`planning/`) and
 Resolve, keeping choices and the possible merges (`review/`) use it through
-its index, which exports `Contribution`, `MergeSequencesByExistingRecord`,
-`MergeSequence`, `decideEntriesInMergeOrder` and
-`accumulatedIntoExistingOfEach`. `decideEntriesInMergeOrder` walks the plan for
-`suggestPlan` and `keepChoices`, and `accumulatedIntoExistingOfEach` for the
-plan's possible merges. It imports `domain/` alone.
+its index, which exports `MergeSequencesByExistingRecord`,
+`decideEntriesInMergeOrder` and `accumulatedIntoExistingOfEach`. What one
+record contributes (`Contribution`) and the contributions to one existing
+record applied (`MergeSequence`) are in `domain/plan/`.
+`decideEntriesInMergeOrder` walks the plan for `suggestPlan` and
+`keepChoices`, and `accumulatedIntoExistingOfEach` for the plan's possible
+merges. It imports `domain/` alone.
 
 Merge vocabulary:
 
@@ -737,36 +770,6 @@ Merge vocabulary:
 - File-set records under one key are not a merge: which of them the
   record is taken from is `IncomingRecord`'s decision.
 
-- **`Contribution`** (`contribution.ts`) — **`Type`**, what one incoming
-  record brings to `existing`, by what decides the content written:
-  **`TakenFields`** `{ existing, incomingResource, fieldsTaken }`, the
-  fields taken from `incomingResource`, its resource as reviewed or that
-  resource with its references resolved; or **`Rewrite`**
-  `{ existing, edit }`, the reviewer's edit, which replaces the existing
-  record's content whole (the fields the choice takes stay on the choice).
-  **`resourceOf`** is the resource either brings. **`fromMerge(entry,
-  merge, incomingResource)`** is what the entry's record contributes by
-  `merge`, for a caller that has read that the entry's effective choice is
-  that merge: a `Rewrite` when the entry is edited, else `TakenFields`
-  with the fields the merge takes.
-  **`fromEntryIfMerge(entry, incomingResource)`** reads the effective
-  choice itself, and gives `None` when it is not a
-  merge. **`MergeChoice`** is the choice that merges a record into an
-  existing record, which `resourceEditStartsFrom` reads too.
-- **`MergeSequence`** (`merge-sequence.ts`) — **`Type`**: the contributions
-  to one existing record, a non-empty list in merge order, one per
-  incoming record that merges into it. It is built on the first one's
-  `existing` (**`existingOf`**).
-  **`rebuiltIfChanged(mergeSequence)`** is the existing record rebuilt
-  with its contributions applied, under its own id, or `None` when they do
-  not change it. Its fields are the last `Rewrite`'s edit, else its own. Each later
-  contribution's taken fields are laid over them, and later ones win. Its
-  identifiers gain every incoming resource's. They change it when one is a
-  `Rewrite`, takes a field or adds an identifier. It reads the identifiers with
-  them applied once.
-  **`existingWithContributionsApplied(mergeSequence)`** is that rebuilt
-  record, or the existing record itself, the same object, when they do not
-  change it.
 - **`MergeSequencesByExistingRecord`**
   (`merge-sequences-by-existing-record.ts`) — **`Type`**: each existing
   record's merge sequence, by the existing record it goes to. It is a
