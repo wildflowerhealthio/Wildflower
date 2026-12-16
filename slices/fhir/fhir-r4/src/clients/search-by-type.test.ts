@@ -214,6 +214,7 @@ const EVERY_SEARCHABLE_TYPE = {
   Condition: true,
   DiagnosticReport: true,
   DocumentReference: true,
+  Endpoint: true,
   Goal: true,
   ImagingStudy: true,
   Immunization: true,

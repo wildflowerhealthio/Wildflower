@@ -7,6 +7,7 @@ import * as CarePlan from './care-plan/care-plan.ts'
 import * as Condition from './condition/condition.ts'
 import * as DiagnosticReport from './diagnostic-report/diagnostic-report.ts'
 import * as DocumentReference from './document-reference/document-reference.ts'
+import * as Endpoint from './endpoint/endpoint.ts'
 import * as Goal from './goal/goal.ts'
 import * as ImagingStudy from './imaging-study/imaging-study.ts'
 import * as Immunization from './immunization/immunization.ts'
@@ -44,6 +45,7 @@ const FhirResourceSchema = Schema.Union(
   Condition.Schema,
   DiagnosticReport.Schema,
   DocumentReference.Schema,
+  Endpoint.Schema,
   Goal.Schema,
   ImagingStudy.Schema,
   Immunization.Schema,

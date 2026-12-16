@@ -7,6 +7,7 @@ import { SearchParams as CarePlanSearchParams } from '../resources/care-plan/sea
 import { SearchParams as ConditionSearchParams } from '../resources/condition/search-params.ts'
 import { SearchParams as DiagnosticReportSearchParams } from '../resources/diagnostic-report/search-params.ts'
 import { SearchParams as DocumentReferenceSearchParams } from '../resources/document-reference/search-params.ts'
+import { SearchParams as EndpointSearchParams } from '../resources/endpoint/search-params.ts'
 import { SearchParams as GoalSearchParams } from '../resources/goal/search-params.ts'
 import { SearchParams as ImagingStudySearchParams } from '../resources/imaging-study/search-params.ts'
 import { SearchParams as ImmunizationSearchParams } from '../resources/immunization/search-params.ts'
@@ -134,6 +135,10 @@ const searchesByType: {
   DocumentReference: {
     searchParams: DocumentReferenceSearchParams,
     search: (client, payload) => client.DocumentReference.Search({ payload }),
+  },
+  Endpoint: {
+    searchParams: EndpointSearchParams,
+    search: (client, payload) => client.Endpoint.Search({ payload }),
   },
   Goal: {
     searchParams: GoalSearchParams,

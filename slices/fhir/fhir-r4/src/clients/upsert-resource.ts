@@ -71,6 +71,9 @@ const upsertResource = (
       case 'DocumentReference':
         yield* client.DocumentReference.Update({ path, payload: { ...resource, id } })
         break
+      case 'Endpoint':
+        yield* client.Endpoint.Update({ path, payload: { ...resource, id } })
+        break
       case 'Goal':
         yield* client.Goal.Update({ path, payload: { ...resource, id } })
         break
