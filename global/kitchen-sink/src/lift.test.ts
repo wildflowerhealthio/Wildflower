@@ -1,4 +1,4 @@
-import { FastCheck as fc, Option, Schema, pipe } from 'effect'
+import { FastCheck as fc, Option, pipe, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { Lift } from './index.ts'
