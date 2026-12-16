@@ -43,28 +43,46 @@ const existingWritesOf = (
   )
 }
 
-/** The literal references held by what `records` write when saved as new, and by `existingWrites`. */
-const literalReferencesWritten = (
-  records: readonly PlanResolution.LandedRecord[],
-  existingWrites: ExistingWrites.Type
-): HashSet.HashSet<string> =>
-  HashSet.fromIterable(
-    [
-      ...records.filter(PlanResolution.isSavedAsNew),
-      ...ExistingWrites.toValues(existingWrites),
-    ].flatMap(({ references }) =>
-      Arr.filterMap(references, ({ reference: heldReference }) =>
-        Option.fromNullable(heldReference.reference)
-      )
-    )
+/**
+ * The literal reference `landed`'s record is written under when its choice
+ * adds it under an id; `None` when its choice does not add it.
+ */
+const literalReferenceIfAdded = (landed: PlanResolution.LandedRecord): Option.Option<string> =>
+  Option.map(PlanEntry.idIfAdded(landed.entry), (recordId) =>
+    IncomingResource.literalReferenceUnder(landed, recordId)
   )
 
 /**
+ * Of `literalReferences`, those held by what `records` write when saved as
+ * new, and by `existingWrites`. When `literalReferences` is empty, no write
+ * is read.
+ */
+const literalReferencesWrittenAmong = (
+  literalReferences: HashSet.HashSet<string>,
+  records: readonly PlanResolution.LandedRecord[],
+  existingWrites: ExistingWrites.Type
+): HashSet.HashSet<string> =>
+  HashSet.size(literalReferences) === 0
+    ? HashSet.empty()
+    : HashSet.fromIterable(
+        [
+          ...records.filter(PlanResolution.isSavedAsNew),
+          ...ExistingWrites.toValues(existingWrites),
+        ].flatMap(({ references }) =>
+          Arr.filterMap(references, ({ reference: heldReference }) =>
+            Option.filter(Option.fromNullable(heldReference.reference), (literalReference) =>
+              HashSet.has(literalReferences, literalReference)
+            )
+          )
+        )
+      )
+
+/**
  * Whether `record` is left out: an implied record
- * (`FileSetMember.isImplied`) whose choice adds it under an id, that no
- * decoded record's write names by literal reference among `namedByDecodedWrites`. Nothing
- * is written for it and its merge is not made. A decoded record is never
- * left out.
+ * (`FileSetMember.isImplied`) whose choice adds it under an id
+ * ({@link literalReferenceIfAdded}), that no decoded record's write names
+ * by literal reference among `namedByDecodedWrites`. Nothing is written
+ * for it and its merge is not made. A decoded record is never left out.
  */
 const isLeftOut = (
   namedByDecodedWrites: HashSet.HashSet<string>,
@@ -72,9 +90,8 @@ const isLeftOut = (
 ): boolean =>
   FileSetMember.isImplied(landed) &&
   Option.exists(
-    PlanEntry.idIfAdded(landed.entry),
-    (recordId) =>
-      !HashSet.has(namedByDecodedWrites, IncomingResource.literalReferenceUnder(landed, recordId))
+    literalReferenceIfAdded(landed),
+    (literalReference) => !HashSet.has(namedByDecodedWrites, literalReference)
   )
 
 /**
@@ -196,9 +213,16 @@ const resolvePlanThrough = (
   const landedRecords = plan.entries.map((entry) =>
     ResolutionMemo.landedRecordOf(memoForPlan, entry)
   )
-  const decoded = landedRecords.filter((landed) => !FileSetMember.isImplied(landed))
+  const [decoded, implied] = Arr.partition(landedRecords, FileSetMember.isImplied)
   const decodedWrites = existingWritesOf(memoForPlan, decoded)
-  const namedByDecodedWrites = literalReferencesWritten(decoded, decodedWrites)
+  const impliedLiteralReferences = HashSet.fromIterable(
+    Arr.filterMap(implied, literalReferenceIfAdded)
+  )
+  const namedByDecodedWrites = literalReferencesWrittenAmong(
+    impliedLiteralReferences,
+    decoded,
+    decodedWrites
+  )
 
   const landedRecordsWithLeftOut = landedRecords.map((record) => ({
     record,
@@ -207,11 +231,12 @@ const resolvePlanThrough = (
   const notLeftOut = Arr.filterMap(landedRecordsWithLeftOut, ({ record, leftOut }) =>
     leftOut ? Option.none() : Option.some(record)
   )
-  const anImpliedRecordMerges = notLeftOut.some(
+  const anImpliedRecordNotLeftOutMerges = implied.some(
     (record) =>
-      FileSetMember.isImplied(record) && Option.isSome(PlanResolution.contributionIfMerged(record))
+      Option.isSome(PlanResolution.contributionIfMerged(record)) &&
+      !isLeftOut(namedByDecodedWrites, record)
   )
-  const existingWrites = anImpliedRecordMerges
+  const existingWrites = anImpliedRecordNotLeftOutMerges
     ? existingWritesOf(memoForPlan, notLeftOut)
     : decodedWrites
   return landedRecordsWithLeftOut.map(({ record, leftOut }) =>
