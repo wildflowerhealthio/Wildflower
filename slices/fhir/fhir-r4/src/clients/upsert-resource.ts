@@ -53,53 +53,29 @@ const upsertResource = (
     const id = resource.id
     const path = { id }
     switch (resource.resourceType) {
-      case 'Patient':
-        yield* client.Patient.Update({ path, payload: { ...resource, id } })
-        break
-      case 'Observation':
-        yield* client.Observation.Update({ path, payload: { ...resource, id } })
+      case 'AllergyIntolerance':
+        yield* client.AllergyIntolerance.Update({ path, payload: { ...resource, id } })
         break
       case 'Binary':
         yield* client.Binary.Update({ path, payload: { ...resource, id } })
         break
-      case 'MedicationRequest':
-        yield* client.MedicationRequest.Update({ path, payload: { ...resource, id } })
+      case 'CarePlan':
+        yield* client.CarePlan.Update({ path, payload: { ...resource, id } })
         break
-      case 'MedicationDispense':
-        yield* client.MedicationDispense.Update({ path, payload: { ...resource, id } })
-        break
-      case 'MedicationStatement':
-        yield* client.MedicationStatement.Update({ path, payload: { ...resource, id } })
-        break
-      case 'DocumentReference':
-        yield* client.DocumentReference.Update({ path, payload: { ...resource, id } })
+      case 'Condition':
+        yield* client.Condition.Update({ path, payload: { ...resource, id } })
         break
       case 'DiagnosticReport':
         yield* client.DiagnosticReport.Update({ path, payload: { ...resource, id } })
         break
-      case 'Practitioner':
-        yield* client.Practitioner.Update({ path, payload: { ...resource, id } })
-        break
-      case 'ServiceRequest':
-        yield* client.ServiceRequest.Update({ path, payload: { ...resource, id } })
-        break
-      case 'ImagingStudy':
-        yield* client.ImagingStudy.Update({ path, payload: { ...resource, id } })
-        break
-      case 'CarePlan':
-        yield* client.CarePlan.Update({ path, payload: { ...resource, id } })
+      case 'DocumentReference':
+        yield* client.DocumentReference.Update({ path, payload: { ...resource, id } })
         break
       case 'Goal':
         yield* client.Goal.Update({ path, payload: { ...resource, id } })
         break
-      case 'PlanDefinition':
-        yield* client.PlanDefinition.Update({ path, payload: { ...resource, id } })
-        break
-      case 'Procedure':
-        yield* client.Procedure.Update({ path, payload: { ...resource, id } })
-        break
-      case 'Organization':
-        yield* client.Organization.Update({ path, payload: { ...resource, id } })
+      case 'ImagingStudy':
+        yield* client.ImagingStudy.Update({ path, payload: { ...resource, id } })
         break
       case 'Immunization':
         yield* client.Immunization.Update({ path, payload: { ...resource, id } })
@@ -107,17 +83,41 @@ const upsertResource = (
       case 'Location':
         yield* client.Location.Update({ path, payload: { ...resource, id } })
         break
-      case 'Condition':
-        yield* client.Condition.Update({ path, payload: { ...resource, id } })
-        break
-      case 'AllergyIntolerance':
-        yield* client.AllergyIntolerance.Update({ path, payload: { ...resource, id } })
-        break
       case 'MedicationAdministration':
         yield* client.MedicationAdministration.Update({ path, payload: { ...resource, id } })
         break
+      case 'MedicationDispense':
+        yield* client.MedicationDispense.Update({ path, payload: { ...resource, id } })
+        break
+      case 'MedicationRequest':
+        yield* client.MedicationRequest.Update({ path, payload: { ...resource, id } })
+        break
+      case 'MedicationStatement':
+        yield* client.MedicationStatement.Update({ path, payload: { ...resource, id } })
+        break
+      case 'Observation':
+        yield* client.Observation.Update({ path, payload: { ...resource, id } })
+        break
+      case 'Organization':
+        yield* client.Organization.Update({ path, payload: { ...resource, id } })
+        break
+      case 'Patient':
+        yield* client.Patient.Update({ path, payload: { ...resource, id } })
+        break
+      case 'PlanDefinition':
+        yield* client.PlanDefinition.Update({ path, payload: { ...resource, id } })
+        break
+      case 'Practitioner':
+        yield* client.Practitioner.Update({ path, payload: { ...resource, id } })
+        break
+      case 'Procedure':
+        yield* client.Procedure.Update({ path, payload: { ...resource, id } })
+        break
       case 'Provenance':
         yield* client.Provenance.Update({ path, payload: { ...resource, id } })
+        break
+      case 'ServiceRequest':
+        yield* client.ServiceRequest.Update({ path, payload: { ...resource, id } })
         break
       default: {
         const unreachable: never = resource

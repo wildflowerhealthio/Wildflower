@@ -22,43 +22,43 @@ The typed client emits **base-relative** paths (`/Patient`, `/DocumentReference/
 
 These FHIR R4 choice elements allow at most one populated slot:
 
-- `Patient.deceased[x]`
-- `Patient.multipleBirth[x]`
-- `Observation.value[x]`
-- `Observation.effective[x]`
-- `Observation.component.value[x]`
-- `Extension.value[x]`
-- `MedicationRequest.medication[x]`
-- `MedicationRequest.reported[x]`
-- `MedicationRequest.substitution.allowed[x]`
-- `MedicationDispense.medication[x]`
-- `MedicationDispense.statusReason[x]`
+- `AllergyIntolerance.onset[x]`
+- `CarePlan.activity.detail.product[x]`
+- `CarePlan.activity.detail.scheduled[x]`
+- `Condition.abatement[x]`
+- `Condition.onset[x]`
 - `DiagnosticReport.effective[x]`
 - `Dosage.asNeeded[x]`
-- `ServiceRequest.quantity[x]`
-- `ServiceRequest.occurrence[x]`
-- `ServiceRequest.asNeeded[x]`
-- `CarePlan.activity.detail.scheduled[x]`
-- `CarePlan.activity.detail.product[x]`
+- `Extension.value[x]`
 - `Goal.start[x]`
 - `Goal.target.detail[x]`
 - `Goal.target.due[x]`
-- `PlanDefinition.subject[x]`
-- `PlanDefinition.action.subject[x]`
-- `PlanDefinition.action.timing[x]`
-- `PlanDefinition.action.definition[x]`
-- `Procedure.performed[x]`
 - `Immunization.occurrence[x]`
 - `Immunization.protocolApplied.doseNumber[x]`
 - `Immunization.protocolApplied.seriesDoses[x]`
-- `Condition.onset[x]`
-- `Condition.abatement[x]`
-- `AllergyIntolerance.onset[x]`
-- `MedicationStatement.medication[x]`
-- `MedicationStatement.effective[x]`
-- `MedicationAdministration.medication[x]`
 - `MedicationAdministration.effective[x]`
+- `MedicationAdministration.medication[x]`
+- `MedicationDispense.medication[x]`
+- `MedicationDispense.statusReason[x]`
+- `MedicationRequest.medication[x]`
+- `MedicationRequest.reported[x]`
+- `MedicationRequest.substitution.allowed[x]`
+- `MedicationStatement.effective[x]`
+- `MedicationStatement.medication[x]`
+- `Observation.component.value[x]`
+- `Observation.effective[x]`
+- `Observation.value[x]`
+- `Patient.deceased[x]`
+- `Patient.multipleBirth[x]`
+- `PlanDefinition.action.definition[x]`
+- `PlanDefinition.action.subject[x]`
+- `PlanDefinition.action.timing[x]`
+- `PlanDefinition.subject[x]`
+- `Procedure.performed[x]`
 - `Provenance.occurred[x]`
+- `ServiceRequest.asNeeded[x]`
+- `ServiceRequest.occurrence[x]`
+- `ServiceRequest.quantity[x]`
 
 Each is modeled as one independent optional field per variant (`choiceElementSetPassthroughFields(prefix, variants)`), and the containing struct is piped through `filterForExclusiveChoiceElementSet(prefix, variants)` — a `Schema.filter` that counts the non-null `${prefix}*` slots and fails when there are two or more. The STU3-as-R4 `MedicationRequest.medication[x]` and `MedicationDispense.medication[x]` schemas in `fhir-stu3-as-r4` carry the same guard.
 

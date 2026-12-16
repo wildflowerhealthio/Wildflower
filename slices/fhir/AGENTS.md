@@ -4,28 +4,28 @@ FHIR R4 slice: pure wire schemas, the `HttpApi` description, and the HTTP client
 
 The wire schemas cover these resources:
 
-- Patient
-- Practitioner
-- Organization
-- Observation
-- DiagnosticReport
-- MedicationRequest
-- MedicationDispense
-- DocumentReference
+- AllergyIntolerance
 - Binary
-- ServiceRequest
-- ImagingStudy
 - CarePlan
+- Condition
+- DiagnosticReport
+- DocumentReference
 - Goal
-- PlanDefinition
-- Procedure
+- ImagingStudy
 - Immunization
 - Location
-- Condition
-- AllergyIntolerance
-- MedicationStatement
 - MedicationAdministration
+- MedicationDispense
+- MedicationRequest
+- MedicationStatement
+- Observation
+- Organization
+- Patient
+- PlanDefinition
+- Practitioner
+- Procedure
 - Provenance
+- ServiceRequest
 
 ## Guardrails
 

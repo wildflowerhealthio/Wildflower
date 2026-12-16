@@ -26,54 +26,54 @@ import * as ServiceRequest from './service-request.ts'
 
 const FhirResourcesApi: HttpApi.HttpApi<
   'FhirResourcesApi',
-  | typeof Patient.httpApiGroup
+  | typeof AllergyIntolerance.httpApiGroup
   | typeof Binary.httpApiGroup
-  | typeof Observation.httpApiGroup
-  | typeof MedicationRequest.httpApiGroup
-  | typeof MedicationDispense.httpApiGroup
-  | typeof MedicationStatement.httpApiGroup
-  | typeof DocumentReference.httpApiGroup
-  | typeof DiagnosticReport.httpApiGroup
-  | typeof Practitioner.httpApiGroup
-  | typeof ServiceRequest.httpApiGroup
-  | typeof ImagingStudy.httpApiGroup
+  | typeof Bundle.httpApiGroup
   | typeof CarePlan.httpApiGroup
+  | typeof Condition.httpApiGroup
+  | typeof DiagnosticReport.httpApiGroup
+  | typeof DocumentReference.httpApiGroup
   | typeof Goal.httpApiGroup
-  | typeof PlanDefinition.httpApiGroup
-  | typeof Procedure.httpApiGroup
-  | typeof Organization.httpApiGroup
+  | typeof ImagingStudy.httpApiGroup
   | typeof Immunization.httpApiGroup
   | typeof Location.httpApiGroup
-  | typeof Condition.httpApiGroup
-  | typeof AllergyIntolerance.httpApiGroup
   | typeof MedicationAdministration.httpApiGroup
+  | typeof MedicationDispense.httpApiGroup
+  | typeof MedicationRequest.httpApiGroup
+  | typeof MedicationStatement.httpApiGroup
+  | typeof Observation.httpApiGroup
+  | typeof Organization.httpApiGroup
+  | typeof Patient.httpApiGroup
+  | typeof PlanDefinition.httpApiGroup
+  | typeof Practitioner.httpApiGroup
+  | typeof Procedure.httpApiGroup
   | typeof Provenance.httpApiGroup
-  | typeof Bundle.httpApiGroup,
+  | typeof ServiceRequest.httpApiGroup,
   HttpApiError.HttpApiDecodeError
 > = HttpApi.make('FhirResourcesApi')
-  .add(Patient.httpApiGroup)
+  .add(AllergyIntolerance.httpApiGroup)
   .add(Binary.httpApiGroup)
-  .add(Observation.httpApiGroup)
-  .add(MedicationRequest.httpApiGroup)
-  .add(MedicationDispense.httpApiGroup)
-  .add(MedicationStatement.httpApiGroup)
-  .add(DocumentReference.httpApiGroup)
-  .add(DiagnosticReport.httpApiGroup)
-  .add(Practitioner.httpApiGroup)
-  .add(ServiceRequest.httpApiGroup)
-  .add(ImagingStudy.httpApiGroup)
+  .add(Bundle.httpApiGroup)
   .add(CarePlan.httpApiGroup)
+  .add(Condition.httpApiGroup)
+  .add(DiagnosticReport.httpApiGroup)
+  .add(DocumentReference.httpApiGroup)
   .add(Goal.httpApiGroup)
-  .add(PlanDefinition.httpApiGroup)
-  .add(Procedure.httpApiGroup)
-  .add(Organization.httpApiGroup)
+  .add(ImagingStudy.httpApiGroup)
   .add(Immunization.httpApiGroup)
   .add(Location.httpApiGroup)
-  .add(Condition.httpApiGroup)
-  .add(AllergyIntolerance.httpApiGroup)
   .add(MedicationAdministration.httpApiGroup)
+  .add(MedicationDispense.httpApiGroup)
+  .add(MedicationRequest.httpApiGroup)
+  .add(MedicationStatement.httpApiGroup)
+  .add(Observation.httpApiGroup)
+  .add(Organization.httpApiGroup)
+  .add(Patient.httpApiGroup)
+  .add(PlanDefinition.httpApiGroup)
+  .add(Practitioner.httpApiGroup)
+  .add(Procedure.httpApiGroup)
   .add(Provenance.httpApiGroup)
-  .add(Bundle.httpApiGroup)
+  .add(ServiceRequest.httpApiGroup)
 
 export {
   FhirResourcesApi,
