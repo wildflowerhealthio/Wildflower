@@ -18,7 +18,7 @@ import {
 import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core/formats'
 import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Equal, HashMap, Option, ParseResult, Schema } from 'effect'
+import { Array as Arr, Equal, Option, ParseResult, Schema } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -27,6 +27,7 @@ import { recordKeyText } from '../manual-inspection-record-card-ids.ts'
 import {
   automaticChoiceSectionsOf,
   countingMinter,
+  emptyPickedFile,
   fileSetIdOf,
   planOfEntries,
   readUnderDefaultSettings,
@@ -108,7 +109,7 @@ const recordOf = (
   }
   const fileSetRecordFrom = (file: string, isImpliedInFile: boolean): FileSetRecord.Type =>
     FileSetRecord.fromParts({
-      fileSetId: fileSetIdOf('har', [{ id: `0:${file}`, fileName: file, bytes: new Uint8Array() }]),
+      fileSetId: fileSetIdOf('har', [emptyPickedFile(0, file)]),
       batchScopedKey: provisionalId,
       designation: `${resource.resourceType}/${provisionalId}`,
       isImplied: isImpliedInFile,
@@ -424,17 +425,10 @@ describe('automaticChoiceSectionsOf, a record the reviewer edited', () => {
 })
 
 describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
-  /** A picked file of `fileName` at batch position `position`. */
-  const pickedFile = (position: number, fileName: string): PickedFile.Type => ({
-    id: `${position}:${fileName}`,
-    fileName,
-    bytes: new Uint8Array(),
-  })
-
   /** An Observation of `file`, read by `format`, the plan's suggestion for it a decision or a new record. */
   const observationOf = (
     format: FormatKind,
-    file: PickedFile.Type,
+    file: PickedFile.Hashed,
     reason: 'NameMatchReferenced' | 'NoMatch'
   ): PlanEntry.Type => {
     const fileSetRecord = FileSetRecord.fromParts({
@@ -460,13 +454,13 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
     )
   }
 
-  const withRow = pickedFile(0, 'with-row.har')
-  const withNotes = pickedFile(1, 'with-notes.har')
-  const withNothing = pickedFile(2, 'with-nothing.har')
-  const report = pickedFile(3, 'report.pdf')
-  const unreadableReport = pickedFile(4, 'unreadable.pdf')
-  const unreadableHar = pickedFile(5, 'unreadable.har')
-  const withActionOnly = pickedFile(6, 'with-action.har')
+  const withRow = emptyPickedFile(0, 'with-row.har')
+  const withNotes = emptyPickedFile(1, 'with-notes.har')
+  const withNothing = emptyPickedFile(2, 'with-nothing.har')
+  const report = emptyPickedFile(3, 'report.pdf')
+  const unreadableReport = emptyPickedFile(4, 'unreadable.pdf')
+  const unreadableHar = emptyPickedFile(5, 'unreadable.har')
+  const withActionOnly = emptyPickedFile(6, 'with-action.har')
   const routineNote = FileSetNote.routine('Matched no importer: https://example.test/a')
   const actionNote = FileSetNote.actionRequired('Import only one of them.')
 
@@ -510,7 +504,6 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
         FileSet.unreadable({
           format: 'har',
           pickedFiles: [unreadableHar],
-          contentHashes: HashMap.empty(),
           settings: null,
           error: rejected,
         }),
@@ -518,7 +511,6 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
         FileSet.unreadable({
           format: 'lifelabs-pdf',
           pickedFiles: [unreadableReport],
-          contentHashes: HashMap.empty(),
           settings: formatRegistry['lifelabs-pdf'].defaultSettings,
           error: rejected,
         }),
@@ -572,8 +564,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
     // Arrange
     const study = FileSet.unreadable({
       format: 'dicom',
-      pickedFiles: [pickedFile(0, 'scan-1.dcm'), pickedFile(1, 'scan-2.dcm')],
-      contentHashes: HashMap.empty(),
+      pickedFiles: [emptyPickedFile(0, 'scan-1.dcm'), emptyPickedFile(1, 'scan-2.dcm')],
       settings: formatRegistry.dicom.defaultSettings,
       error: new ParseResult.ParseError({
         issue: new ParseResult.Type(Schema.Unknown.ast, 'scan-1.dcm', 'rejected'),

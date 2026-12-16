@@ -96,7 +96,6 @@ describe('notesOf', () => {
     const secondUnreadable = FileSet.unreadable({
       format: second.format,
       pickedFiles: second.pickedFiles,
-      contentHashes: second.contentHashes,
       settings: second.settings,
       error: new ParseResult.ParseError({
         issue: new ParseResult.Type(Schema.Unknown.ast, 'p2.dcm', 'rejected'),
@@ -122,7 +121,6 @@ describe('fileSetWithId', () => {
     const secondUnreadable = FileSet.unreadable({
       format: second.format,
       pickedFiles: second.pickedFiles,
-      contentHashes: second.contentHashes,
       settings: second.settings,
       error: new ParseResult.ParseError({
         issue: new ParseResult.Type(Schema.Unknown.ast, 'p2.dcm', 'rejected'),

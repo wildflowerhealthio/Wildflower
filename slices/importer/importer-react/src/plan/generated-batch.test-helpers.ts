@@ -20,10 +20,15 @@ import {
 import { groupFileSetRecords, suggestPlan } from '@wildflowerhealthio/importer-core/planning'
 import { Array as Arr, Option, Schema } from 'effect'
 
-import { fileSetIdOf, READ_AT, readUnderDefaultSettings } from './plan.test-helpers.ts'
+import {
+  emptyPickedFile,
+  fileSetIdOf,
+  READ_AT,
+  readUnderDefaultSettings,
+} from './plan.test-helpers.ts'
 
 /** The one file the batch is read from. */
-const PICKED_FILE = { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }
+const PICKED_FILE = emptyPickedFile(0, 'a.har')
 
 /** The identifier system every generated record is keyed by. */
 const SYSTEM = 'https://a.example/id'

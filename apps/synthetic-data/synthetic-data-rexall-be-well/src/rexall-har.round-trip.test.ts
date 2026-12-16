@@ -10,12 +10,7 @@ import type {
   Patient,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
-import {
-  ContentHashes,
-  fileSetRecordsOf,
-  FileSet,
-  notesOf,
-} from '@wildflowerhealthio/importer-core/domain'
+import { fileSetRecordsOf, FileSet, notesOf } from '@wildflowerhealthio/importer-core/domain'
 import { formatRegistry, isSourceFileOf } from '@wildflowerhealthio/importer-core/formats'
 import { importFileSetRecordsWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import {
@@ -23,7 +18,7 @@ import {
   FindCandidates,
   FindExternalReferenceTargets,
 } from '@wildflowerhealthio/importer-core/planning'
-import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { FileSetNote, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   dinOf,
@@ -87,14 +82,15 @@ interface Imported {
  * writes, source file excluded.
  */
 const importHar = async (har: string): Promise<Imported> => {
-  const picked: PickedFile.Type = {
-    id: '0:rexall.har',
-    fileName: 'rexall.har',
-    bytes: new TextEncoder().encode(har),
-  }
+  const picked = await Effect.runPromise(
+    PickedFile.hashed({
+      id: '0:rexall.har',
+      fileName: 'rexall.har',
+      bytes: new TextEncoder().encode(har),
+    })
+  )
   const decoded = await Effect.runPromise(harImporter.decode([picked], null))
-  const contentHashes = await Effect.runPromise(ContentHashes.of([picked]))
-  const fileSets = await Effect.runPromise(fileSetsOf(harImporter, null, contentHashes, decoded))
+  const fileSets = await Effect.runPromise(fileSetsOf(harImporter, null, decoded))
   const { resources: written } = await Effect.runPromise(
     importFileSetRecordsWithSuggestions(
       fileSetRecordsOf({ fileSets }),

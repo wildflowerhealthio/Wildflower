@@ -70,20 +70,26 @@ interface TestFileSet {
   readonly records: readonly DecodedRecord.Type[]
 }
 
-/** A decode of the test format holding `fileSets`, each from one picked file of its own bytes. */
-const decodedOfFileSets = (fileSets: readonly TestFileSet[]): FormatDecode.Decoded<'har'> => {
-  const pickedFiles = fileSets.map(({ fileName }, index): PickedFile.Type => ({
-    id: `${index + 1}:${fileName}`,
-    fileName,
-    bytes: new Uint8Array([index + 1]),
-  }))
+/** A decode of the test format holding `fileSets`, each from one picked file of its own bytes, hashed. */
+const decodedOfFileSets = async (
+  fileSets: readonly TestFileSet[]
+): Promise<FormatDecode.Decoded<'har', PickedFile.Hashed>> => {
+  const pickedFiles = await Effect.runPromise(
+    Effect.forEach(fileSets, ({ fileName }, index) =>
+      PickedFile.hashed({
+        id: `${index + 1}:${fileName}`,
+        fileName,
+        bytes: new Uint8Array([index + 1]),
+      })
+    )
+  )
   return {
     format: 'har',
     files: pickedFiles,
     fileSets: Arr.zipWith(
       pickedFiles,
       fileSets,
-      (pickedFile, { records }): DecodedFileSet.Type => ({
+      (pickedFile, { records }): DecodedFileSet.Type<PickedFile.Hashed> => ({
         pickedFiles: [DecodedFileSet.unidentified(pickedFile)],
         sectionedList: SectionedList.make([Section.make('records', records)]),
         notes: [],
@@ -106,7 +112,7 @@ const recordOf = (fileSetScopedKey: string, fields: object): DecodedRecord.Type 
  * same DocumentReference, keyed by its identifier, naming the same Binary
  * by the URL the portal served it at.
  */
-const twoCapturesOfOneBinary = (): FormatDecode.Decoded<'har'> => {
+const twoCapturesOfOneBinary = (): Promise<FormatDecode.Decoded<'har', PickedFile.Hashed>> => {
   const capture = (fileName: string): TestFileSet => ({
     fileName,
     records: [
@@ -133,7 +139,7 @@ const HCN = { system: 'https://health-card.example/hcn', value: '3648223849' }
  * Observation naming her by that number, which calls for an implied Patient keyed by
  * it.
  */
-const ehrAndLabFile = (): FormatDecode.Decoded<'har'> =>
+const ehrAndLabFile = (): Promise<FormatDecode.Decoded<'har', PickedFile.Hashed>> =>
   decodedOfFileSets([
     {
       fileName: 'ehr.test',
@@ -223,7 +229,7 @@ describe('planImport', () => {
   it('should plan one Binary record, not two, when two file sets bring the same DocumentReference and the same Binary at one URL', async () => {
     // Arrange
     const fileSetRecords = await Effect.runPromise(
-      placedFileSetRecordsOf({ sourceFileFormat }, twoCapturesOfOneBinary())
+      placedFileSetRecordsOf({ sourceFileFormat }, await twoCapturesOfOneBinary())
     )
 
     // Act
@@ -262,7 +268,7 @@ describe('planImport', () => {
   it('should reference the EHR file’s Patient carrying a health card number, not the implied Patient the lab file’s reference to it names', async () => {
     // Arrange
     const fileSetRecords = await Effect.runPromise(
-      placedFileSetRecordsOf({ sourceFileFormat }, ehrAndLabFile())
+      placedFileSetRecordsOf({ sourceFileFormat }, await ehrAndLabFile())
     )
 
     // Act

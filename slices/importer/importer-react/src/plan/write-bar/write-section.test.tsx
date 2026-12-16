@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { fileSetTitleOf } from '../file-set-title.ts'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
+  emptyPickedFile,
   incomingRecordOf,
   needingDecision,
   planOfEntries,
@@ -62,8 +63,8 @@ const newObservation = PlanEntry.make(
 const ready = reviewedPlanOf(planOfEntries([newObservation]))
 
 /** The picked files of a capture whose settings were not applied: the one the plans' records come from. */
-const CAPTURE_PICKED_FILES: Arr.NonEmptyReadonlyArray<PickedFile.Type> = [
-  { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() },
+const CAPTURE_PICKED_FILES: Arr.NonEmptyReadonlyArray<PickedFile.Hashed> = [
+  emptyPickedFile(0, 'a.har'),
 ]
 
 const blocked = reviewedPlanOf(

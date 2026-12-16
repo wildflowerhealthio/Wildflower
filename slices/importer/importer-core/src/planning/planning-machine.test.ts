@@ -1,6 +1,8 @@
+// oxlint-disable import/max-dependencies -- runs the machine over a batch, a fake registry and a server, each from its own helpers
+import { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { LoggingLayerTest } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime, Effect, HashMap, Option, TestClock, TestContext } from 'effect'
+import { DateTime, Effect, Option, TestClock, TestContext } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -49,8 +51,15 @@ const SAMPLE_BATCH: Omit<BatchAsRead, 'readAt'> = {
   fileSets: [
     FileSet.read({
       format: 'har',
-      pickedFiles: [{ id: '0:a.har', fileName: 'a.har', bytes: new TextEncoder().encode('a.har') }],
-      contentHashes: HashMap.empty(),
+      pickedFiles: [
+        await Effect.runPromise(
+          PickedFile.hashed({
+            id: '0:a.har',
+            fileName: 'a.har',
+            bytes: new TextEncoder().encode('a.har'),
+          })
+        ),
+      ],
       settings: null,
       records: SAMPLE_FILE_SET_RECORDS,
       notes: [],

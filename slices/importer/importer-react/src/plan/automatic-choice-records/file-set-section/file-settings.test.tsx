@@ -2,11 +2,11 @@ import { cleanup, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { FileSet, RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
-import { DateTime, HashMap, ParseResult, Schema } from 'effect'
+import { DateTime, ParseResult, Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
-import { readUnderDefaultSettings } from '../../plan.test-helpers.ts'
+import { emptyPickedFile, readUnderDefaultSettings } from '../../plan.test-helpers.ts'
 import { applySettingsToAllLabel } from '../../wording/plan-text.ts'
 import { FileSettings } from './file-settings.tsx'
 
@@ -14,10 +14,7 @@ afterEach(cleanup)
 
 /** The format and picked files of the DICOM study of the one file `fileName`. */
 const studyFiles = (fileName: string) =>
-  ({
-    format: 'dicom',
-    pickedFiles: [{ id: `0:${fileName}`, fileName, bytes: new Uint8Array() }],
-  }) as const
+  ({ format: 'dicom', pickedFiles: [emptyPickedFile(0, fileName)] }) as const
 
 const FIRST_STUDY = readUnderDefaultSettings(studyFiles('I1.dcm'), [])
 const SECOND_STUDY = readUnderDefaultSettings(studyFiles('I2.dcm'), [])
@@ -25,7 +22,6 @@ const SECOND_STUDY = readUnderDefaultSettings(studyFiles('I2.dcm'), [])
 /** A third study, which could not be read under the default settings. */
 const UNREADABLE_STUDY = FileSet.unreadable({
   ...studyFiles('I3.dcm'),
-  contentHashes: HashMap.empty(),
   settings: FIRST_STUDY.settings,
   error: new ParseResult.ParseError({
     issue: new ParseResult.Type(Schema.Unknown.ast, 'I3.dcm', 'rejected'),
@@ -34,7 +30,7 @@ const UNREADABLE_STUDY = FileSet.unreadable({
 
 /** A capture beside the studies, of another format. */
 const CAPTURE = readUnderDefaultSettings(
-  { format: 'har', pickedFiles: [{ id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }] },
+  { format: 'har', pickedFiles: [emptyPickedFile(0, 'a.har')] },
   []
 )
 
