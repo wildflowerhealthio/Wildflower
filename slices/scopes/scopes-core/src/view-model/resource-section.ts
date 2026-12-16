@@ -49,11 +49,11 @@ const fhirContextsInOrder: readonly Scope.Contexts.Fhir[] = [
  * ordered by their position in `order`, with any resource not in `order` appended in
  * first-seen order — the row order a section renders in.
  */
-const orderResources = <K extends Scope.MultiScope.Kind>(
-  resources: readonly Scope.MultiScope.ResourceOf<K>[],
+const orderResources = <R extends Scope.ResourceType.Base>(
+  resources: readonly R[],
   order: readonly string[]
-): Scope.MultiScope.ResourceOf<K>[] => {
-  const seen = new Map<string, Scope.MultiScope.ResourceOf<K>>()
+): R[] => {
+  const seen = new Map<string, R>()
   for (const resource of resources) {
     const name = resource.serialize()
     if (name !== '*' && !seen.has(name)) seen.set(name, resource)
