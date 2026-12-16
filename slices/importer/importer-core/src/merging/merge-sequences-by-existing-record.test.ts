@@ -4,14 +4,14 @@ import { Array as Arr, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  Contribution,
+  MergeSequence,
   type PlanEntry,
   RecordChoice,
   Suggestion,
   type FileSetRecord,
   RecordReviewed,
 } from '../domain/index.ts'
-import * as Contribution from '../domain/plan/contribution.ts'
-import * as MergeSequence from '../domain/plan/merge-sequence.ts'
 import {
   fileSetRecordOf,
   detached,
