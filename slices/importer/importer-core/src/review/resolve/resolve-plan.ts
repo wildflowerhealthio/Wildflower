@@ -224,23 +224,18 @@ const resolvePlanThrough = (
     decodedWrites
   )
 
-  const landedRecordsWithLeftOut = landedRecords.map((record) => ({
-    record,
-    leftOut: isLeftOut(namedByDecodedWrites, record),
-  }))
-  const notLeftOut = Arr.filterMap(landedRecordsWithLeftOut, ({ record, leftOut }) =>
-    leftOut ? Option.none() : Option.some(record)
+  const [impliedNotLeftOut, impliedLeftOut] = Arr.partition(implied, (record) =>
+    isLeftOut(namedByDecodedWrites, record)
   )
-  const anImpliedRecordNotLeftOutMerges = implied.some(
-    (record) =>
-      Option.isSome(PlanResolution.contributionIfMerged(record)) &&
-      !isLeftOut(namedByDecodedWrites, record)
+  const leftOut: ReadonlySet<PlanResolution.LandedRecord> = new Set(impliedLeftOut)
+  const anImpliedRecordNotLeftOutMerges = impliedNotLeftOut.some((record) =>
+    Option.isSome(PlanResolution.contributionIfMerged(record))
   )
   const existingWrites = anImpliedRecordNotLeftOutMerges
-    ? existingWritesOf(memoForPlan, notLeftOut)
+    ? existingWritesOf(memoForPlan, [...decoded, ...impliedNotLeftOut])
     : decodedWrites
-  return landedRecordsWithLeftOut.map(({ record, leftOut }) =>
-    leftOut
+  return landedRecords.map((record) =>
+    leftOut.has(record)
       ? leftOutRecordOf(memoForPlan, record)
       : ResolutionMemo.resolvedRecordOf(
           memoForPlan,
