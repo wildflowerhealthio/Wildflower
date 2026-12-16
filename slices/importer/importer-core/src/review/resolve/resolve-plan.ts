@@ -5,15 +5,13 @@
  * @packageDocumentation
  */
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, type DateTime, HashMap, HashSet, Match, Option } from 'effect'
+import { Array as Arr, type DateTime, HashSet, Match, Option } from 'effect'
 
 import {
   type ImportPlan,
   IncomingRecord,
   FileSetMember,
-  RecordKeyed,
   PlanEntry,
-  type RecordKey,
   IncomingResource,
 } from '../../domain/index.ts'
 import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
@@ -21,14 +19,6 @@ import * as ExistingWrites from './existing-writes.ts'
 import { landReferences } from './land-references.ts'
 import * as PlanResolution from './plan-resolution.ts'
 import * as ResolutionMemo from './resolution-memo.ts'
-
-/** The id of each record of `plan` whose choice adds it (`PlanEntry.idIfAdded`), by its key. */
-const idsOf = (plan: ImportPlan.Type): HashMap.HashMap<RecordKey.Type, string> =>
-  HashMap.fromIterable(
-    Arr.filterMap(plan.entries, (entry) =>
-      Option.map(PlanEntry.idIfAdded(entry), (id) => [RecordKeyed.keyOf(entry), id] as const)
-    )
-  )
 
 /**
  * What is written for each existing record `records` merge into, with the
@@ -155,23 +145,23 @@ const writtenResourceOf = (
  *
  * @remarks
  * In order:
- * 1. Every record whose choice adds it gets its id ({@link idsOf}), even
- *    one later left out ({@link isLeftOut}).
- * 2. The plan's choices say where a reference to each record lands
- *    (`landReferences`).
- * 3. Each record as reviewed, its edit or its resource, has its references
+ * 1. The plan's choices say where a reference to each record lands
+ *    (`landReferences`), by each record's target (`ReferenceTarget.of`). A
+ *    record whose choice adds it lands on a literal under its id, even one
+ *    later left out ({@link isLeftOut}).
+ * 2. Each record as reviewed, its edit or its resource, has its references
  *    resolved by that table (`ResolutionMemo.landedRecordOf`).
- * 4. The decoded records' writes are made alone: what is written for each
+ * 3. The decoded records' writes are made alone: what is written for each
  *    server record they merge into ({@link existingWritesOf}). An
  *    implied record is left out unless one of those writes names it
  *    ({@link isLeftOut}). No merge a decoded record makes waits on an
  *    implied record (`IncomingRecord.mergeOrder`), so these writes can be
  *    read before any implied record is counted in.
- * 5. The writes are made again, of every record not left out
+ * 4. The writes are made again, of every record not left out
  *    ({@link existingWritesOf}). The write of a server record no
- *    implied record among them merges into is the one step 4 made, read from
+ *    implied record among them merges into is the one step 3 made, read from
  *    the memo.
- * 6. Each record is resolved, in plan order ({@link writtenResourceOf},
+ * 5. Each record is resolved, in plan order ({@link writtenResourceOf},
  *    {@link leftOutRecordOf}).
  *
  * What is written for a record:
@@ -193,17 +183,19 @@ const writtenResourceOf = (
  * existing record, a resolved record and an unneeded record are each read
  * through the memo for this plan (`ResolutionMemo.ForPlan`), and each is
  * the object the memo holds under what it is found from
- * (`ResolutionMemo.Type`). So a record whose entry, the entries of the
+ * (`ResolutionMemo.Type`). So a record whose entry, the targets of the
  * records its resource can reach, and what is written for it are the
  * objects they were at an earlier resolving through `memo` is resolved as
  * the same object, when it is left out as unneeded at both or at neither.
+ * A target is the same object while it says the same thing
+ * (`ResolutionMemo.canonicalTargetOf`).
  */
 const resolvePlanThrough = (
   memo: ResolutionMemo.Type,
   plan: ImportPlan.Type
 ): PlanResolution.Type => {
-  const table = landReferences(memo.resolvesAt, memo.recordKeyIndex, plan, idsOf(plan))
-  const memoForPlan = ResolutionMemo.forPlan(memo, plan, table)
+  const referenceTable = landReferences(memo, plan)
+  const memoForPlan = ResolutionMemo.forPlan(memo, referenceTable)
   const landedRecords = plan.entries.map((entry) =>
     ResolutionMemo.landedRecordOf(memoForPlan, entry)
   )
