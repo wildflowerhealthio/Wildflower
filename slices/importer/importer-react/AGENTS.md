@@ -283,8 +283,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     again, so the memo gives each back as one canonical object while it
     says the same thing: a reference display is the one kept for every
     display that shows the same (`wording/row-text.ts`' `displayOfRecord`,
-    a `Data` value); a possible merge is the one kept for its dependencies
-    key (`PossibleMergeDependenciesKey`: its existing record, that record
+    a `Data` value); a possible merge is the one kept for its own content
+    (`CanonicalPossibleMergeKey`: its existing record, that record
     with what has accumulated into it applied, and its differences). So an edit or a choice on a record that leaves its title
     and whether it is added as they were, a merge taking other fields or
     none, makes again its own row and no row that references it.

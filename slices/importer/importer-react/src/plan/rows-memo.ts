@@ -62,28 +62,33 @@ const makeRowDependenciesKey = (
 ): RowDependenciesKey => [decided, ...canonicalPossibleMerges, ...canonicalReferenceDisplays]
 
 /**
- * What a canonical possible merge is looked up by: the objects a possible
- * merge is made from, compared one by one by identity. They are its
+ * What a canonical possible merge is looked up by: a possible merge's own
+ * content, as objects compared one by one by identity. They are its
  * existing record, that record with what has accumulated into it applied,
- * and its differences.
+ * and its differences. Two possible merges with the same key say the same
+ * thing, and the memo keeps one object for both.
  *
  * @remarks
- * How the plan knows of the existing record (`knownBy`) is no part of it:
- * it is read off the record's entry, and the record as resolved, first in
- * a row's dependencies key, holds that already.
+ * A possible merge depends on nothing here: it is found by its key, and
+ * the one found is a possible merge the memo was handed. The table lets a
+ * canonical possible merge go when its content does.
+ *
+ * How the plan knows of the existing record (`knownBy`) is no part of the
+ * key: it is read off the record's entry, and the record as resolved,
+ * first in a row's dependencies key, holds that already.
  */
-type PossibleMergeDependenciesKey = readonly [
+type CanonicalPossibleMergeKey = readonly [
   PossibleMerge['existing'],
   PossibleMerge['existingWithContributionsApplied'],
   PossibleMerge['differences'],
 ]
 
-/** The dependencies key of `possibleMerge` ({@link PossibleMergeDependenciesKey}). */
-const possibleMergeDependenciesKeyOf = ({
+/** The key `possibleMerge`'s canonical possible merge is looked up by ({@link CanonicalPossibleMergeKey}). */
+const canonicalPossibleMergeKeyOf = ({
   existing,
   existingWithContributionsApplied,
   differences,
-}: PossibleMerge): PossibleMergeDependenciesKey => [
+}: PossibleMerge): CanonicalPossibleMergeKey => [
   existing,
   existingWithContributionsApplied,
   differences,
@@ -99,7 +104,7 @@ const possibleMergeDependenciesKeyOf = ({
  * - `canonicalReferenceDisplays`: the one object kept for every reference
  *   display that shows the same ({@link canonicalReferenceDisplayOf}).
  * - `canonicalPossibleMerges`: the one object kept for every possible merge
- *   with the same dependencies key ({@link PossibleMergeDependenciesKey}).
+ *   with the same key ({@link CanonicalPossibleMergeKey}).
  *
  * @remarks
  * A row's dependencies key is compared part by part, by identity. A review makes a
@@ -129,7 +134,7 @@ interface Type {
     ReferenceDisplay,
     ReferenceDisplay
   >
-  readonly canonicalPossibleMerges: WeakTupleMap.Type<PossibleMergeDependenciesKey, PossibleMerge>
+  readonly canonicalPossibleMerges: WeakTupleMap.Type<CanonicalPossibleMergeKey, PossibleMerge>
 }
 
 /**
@@ -189,14 +194,14 @@ const canonicalReferenceDisplayOf = (
 
 /**
  * The canonical possible merge of `possibleMerge`: the first possible merge
- * the memo was asked about with the same dependencies key
- * ({@link possibleMergeDependenciesKeyOf}). `possibleMerge` itself when it
+ * the memo was asked about with the same key
+ * ({@link canonicalPossibleMergeKeyOf}). `possibleMerge` itself when it
  * is the first.
  */
 const canonicalPossibleMergeOf = (memo: Type, possibleMerge: PossibleMerge): PossibleMerge =>
   WeakTupleMap.getOrInsertComputed(
     memo.canonicalPossibleMerges,
-    possibleMergeDependenciesKeyOf(possibleMerge),
+    canonicalPossibleMergeKeyOf(possibleMerge),
     () => possibleMerge
   )
 
