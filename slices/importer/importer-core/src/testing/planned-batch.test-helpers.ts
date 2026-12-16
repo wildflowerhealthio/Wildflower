@@ -18,6 +18,9 @@ import { formatRegistry, type FormatSettings } from '../formats/registry.ts'
 /** The time zone the tests' reader is in. */
 const READER_TIME_ZONE = DateTime.zoneUnsafeMakeNamed('America/Toronto')
 
+/** The tests' reader's time zone as the current one, which a read takes the instant it is read at in. */
+const IN_READER_TIME_ZONE = DateTime.layerCurrentZone(READER_TIME_ZONE)
+
 /** The instant the tests' files are read at, in the reader's time zone. */
 const READ_AT = DateTime.unsafeMakeZoned('2026-11-28T12:00:00Z', { timeZone: READER_TIME_ZONE })
 
@@ -103,6 +106,7 @@ const outcomeOf = (status: string, ok: boolean): BatchEntryOutcome => ({
 })
 
 export {
+  IN_READER_TIME_ZONE,
   BATCH,
   BATCH_READ_AGAIN,
   LIFELABS_IN_VANCOUVER,

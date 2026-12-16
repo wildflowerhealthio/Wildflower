@@ -19,6 +19,7 @@ import {
   BATCH_READ_AGAIN,
   LIFELABS_DEFAULT,
   LIFELABS_IN_VANCOUVER,
+  IN_READER_TIME_ZONE,
   plannedBatchOf,
   READ_AT,
   READER_TIME_ZONE,
@@ -94,9 +95,6 @@ const READ_AGAIN = SideEffect.ReadFilesAgain({
   batch: BATCH_AS_READ,
   settings: SETTINGS_BY_ID_WITH_VANCOUVER,
 })
-
-/** The tests' reader's time zone, as the clock's reading is zoned in. */
-const IN_READER_TIME_ZONE = DateTime.layerCurrentZone(READER_TIME_ZONE)
 
 /** The side effects an outcome gives, and the state it continues at; `None` for an outcome that does not continue. */
 const continuing = (

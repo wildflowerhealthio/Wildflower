@@ -1,7 +1,7 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, DateTime, Deferred, Effect, Fiber, Layer, Option } from 'effect'
+import { Array as Arr, Deferred, Effect, Fiber, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -13,6 +13,7 @@ import {
 } from '../domain/index.ts'
 import { FindCandidates, FindExternalReferenceTargets } from '../planning/index.ts'
 import { ReviewMachine } from '../review/index.ts'
+import { IN_READER_TIME_ZONE } from '../testing/planned-batch.test-helpers.ts'
 import {
   patientsPlannedIn,
   registry,
@@ -20,8 +21,7 @@ import {
 } from '../testing/read-picked-files.test-helpers.ts'
 import { apply } from './apply.ts'
 import { handleSideEffect } from './handle-side-effect.ts'
-import { Event } from './import-event.ts'
-import type { SideEffect } from './import-side-effect.ts'
+import { Event, type SideEffect } from './import-machine.ts'
 import { lifeLabsZoneChanged } from './import-state.test-helpers.ts'
 import { initial, type State } from './import-state.ts'
 
@@ -103,7 +103,7 @@ const handle = (
         FindExternalReferenceTargets.findExternalReferenceTargetsOnServer,
     },
     sideEffect
-  ).pipe(Effect.provide(DateTime.layerCurrentZone(DateTime.zoneUnsafeMakeNamed('America/Toronto'))))
+  ).pipe(Effect.provide(IN_READER_TIME_ZONE))
 
 /** The plan under review at `state`'s phase, while it reviews. */
 const reviewedPlanOf = (state: State): Option.Option<ImportPlan.Type> =>
