@@ -74,7 +74,7 @@ describe('expandDirectives', () => {
     )
     expect(errors).toEqual([])
     expect(markdown).toContain(
-      'See [`twice`](https://github.com/owner/repo/blob/abc123/sample-ts/sample.ts#L29-L31).'
+      'See [`twice`](https://github.com/owner/repo/blob/abc123/sample-ts/sample.ts#L30-L32).'
     )
     expect(markdown).toContain('```ts\nconst LIMIT = 3\n```')
     expect(markdown).not.toContain('code index')
