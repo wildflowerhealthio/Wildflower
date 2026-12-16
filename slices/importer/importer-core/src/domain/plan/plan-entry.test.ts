@@ -8,6 +8,7 @@ import {
   samplePlan,
   storedBrown,
   storedTyra,
+  tyraA,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as IncomingResource from '../records/incoming-resource.ts'
 import type * as RecordKey from '../records/record-key.ts'
@@ -62,6 +63,24 @@ describe('PlanEntry.withChoice, withChoiceCleared and withEdit', () => {
     // Assert
     expect([edited.edit, edited.chosen]).toEqual([Option.some(drBrown.resource), chosen.chosen])
     expect(unedited).toEqual(chosen)
+  })
+
+  it('should give back the entry itself for a choice equal to the one it holds, and a new entry for a merge into another object of the same server record', () => {
+    // Arrange
+    const chosen = PlanEntry.withChoice(
+      entryUnder(samplePlan(), RecordKeyed.keyOf(tyraA)),
+      RecordChoice.mergeTakingNoField(storedTyra)
+    )
+
+    // Act
+    const chosenAgain = [
+      PlanEntry.withChoice(chosen, RecordChoice.mergeTakingNoField(storedTyra)),
+      PlanEntry.withChoice(chosen, RecordChoice.mergeTakingNoField({ ...storedTyra })),
+      PlanEntry.withChoice(chosen, RecordChoice.DontAdd()),
+    ]
+
+    // Assert
+    expect(chosenAgain.map((entry) => entry === chosen)).toEqual([true, false, false])
   })
 })
 
