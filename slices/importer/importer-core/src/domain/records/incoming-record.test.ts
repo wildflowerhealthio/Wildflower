@@ -1,4 +1,5 @@
 import { Array as Arr, Option } from 'effect'
+import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { groupFileSetRecords } from '../../planning/plan-batch/group-file-set-records.ts'
@@ -181,6 +182,27 @@ describe('IncomingRecord.mergeOrder and inMergeOrder', () => {
       'a.har/implied-2',
     ]
     expect(orderings).toEqual([expected, expected])
+  })
+
+  it('should put records in the order the merge-order sort gives, whatever order and mix of decoded and implied records come in', () => {
+    // Arrange
+    const records = groupFileSetRecords(
+      ['decoded-1', 'implied-1', 'decoded-2', 'implied-2', 'decoded-3'].map((value) =>
+        fileSetRecordOf(detached(tyraWire(value)), value, 'a.har', {
+          isImplied: value.startsWith('implied'),
+        })
+      )
+    ).records
+
+    fc.assert(
+      fc.property(fc.shuffledSubarray([...records]), (cameIn) => {
+        // Act
+        const inOnePass = IncomingRecord.inMergeOrder(cameIn)
+
+        // Assert
+        expect(inOnePass).toEqual(Arr.sort(cameIn, IncomingRecord.mergeOrder))
+      })
+    )
   })
 })
 
