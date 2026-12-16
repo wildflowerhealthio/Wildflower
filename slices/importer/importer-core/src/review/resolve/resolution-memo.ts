@@ -34,6 +34,8 @@ import * as ReferenceTarget from './reference-target.ts'
  * - `canonicalTargetsByRecord`: by a record, its canonical targets: the
  *   one object kept for every target of the record that says the same
  *   thing ({@link canonicalTargetOf}).
+ * - `canonicalTargetsByEntry`: by an entry, its record's canonical target
+ *   ({@link canonicalTargetOf}).
  * - `landedRecordsFound`: by an entry, then the target of each record its
  *   resource as reviewed can reach, the record landed.
  * - `existingWritesFound`: by the contributions to one existing record in
@@ -41,7 +43,8 @@ import * as ReferenceTarget from './reference-target.ts'
  *   reach, what is written for it. A contribution is never a target, so
  *   where the one list ends and the other starts is never in doubt.
  * - `resolvedRecordsFound`: each record resolved, by its landed record and
- *   what is written for it, when something is.
+ *   what is written for the server record it merges into, when something
+ *   is.
  * - `unneededRecordsFound`: each record resolved as unneeded, by its landed
  *   record. It is a table of its own: a record left out as unneeded and one
  *   that links to its existing record with nothing written are both held
@@ -75,6 +78,10 @@ interface Type {
     readonly [IncomingRecord.Type],
     ReferenceTarget.Type[]
   >
+  readonly canonicalTargetsByEntry: WeakTupleMap.Type<
+    readonly [PlanEntry.Type],
+    ReferenceTarget.Type
+  >
   readonly landedRecordsFound: WeakTupleMap.Type<
     readonly [PlanEntry.Type, ...ReferenceTarget.Type[]],
     PlanResolution.LandedRecord
@@ -107,6 +114,7 @@ const of = (resolvesAt: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
   reachableRecordKeysFound: WeakTupleMap.make(),
   namedRecordKeysFound: WeakTupleMap.make(),
   canonicalTargetsByRecord: WeakTupleMap.make(),
+  canonicalTargetsByEntry: WeakTupleMap.make(),
   landedRecordsFound: WeakTupleMap.make(),
   existingWritesFound: WeakTupleMap.make(),
   resolvedRecordsFound: WeakTupleMap.make(),
@@ -137,7 +145,9 @@ const namedRecordKeysOf = (memo: Type, resource: FhirResource): RecordKeyIndex.N
  * The canonical target of `entry`'s record: its target at the memo's
  * instant (`ReferenceTarget.of`), as the one object the memo keeps for
  * every target of the record that says the same thing
- * (`ReferenceTarget.equivalence`).
+ * (`ReferenceTarget.equivalence`). It is the one the memo holds for the
+ * entry (`canonicalTargetsByEntry`), so an entry a plan holds again is
+ * neither asked its target nor compared.
  *
  * @remarks
  * `ReferenceTarget.of` builds a new object on every call, and the memo's
@@ -148,26 +158,32 @@ const namedRecordKeysOf = (memo: Type, resource: FhirResource): RecordKeyIndex.N
  * changing its target then keeps its target object, and the keys that end
  * in it ({@link landedRecordOf}, {@link writeOfMergeSequence}) stay the
  * same.
+ *
+ * Holding it by the entry gives back what the record's canonical targets
+ * would: a target is a function of the memo's instant and the entry
+ * alone, and a record's canonical targets only grow, so the one found for
+ * an entry stays its canonical target.
  */
-const canonicalTargetOf = (memo: Type, entry: PlanEntry.Type): ReferenceTarget.Type => {
-  const recordsCurrentTarget = ReferenceTarget.of(memo.resolvesAt, entry)
-  const recordsCanonicalTargets = WeakTupleMap.getOrInsertComputed(
-    memo.canonicalTargetsByRecord,
-    [entry.record],
-    () => []
-  )
+const canonicalTargetOf = (memo: Type, entry: PlanEntry.Type): ReferenceTarget.Type =>
+  WeakTupleMap.getOrInsertComputed(memo.canonicalTargetsByEntry, [entry], () => {
+    const recordsCurrentTarget = ReferenceTarget.of(memo.resolvesAt, entry)
+    const recordsCanonicalTargets = WeakTupleMap.getOrInsertComputed(
+      memo.canonicalTargetsByRecord,
+      [entry.record],
+      () => []
+    )
 
-  const equivalentCanonicalTarget = Arr.findFirst(recordsCanonicalTargets, (canonicalTarget) =>
-    ReferenceTarget.equivalence(canonicalTarget, recordsCurrentTarget)
-  )
-  const hasCanonicalTarget = Option.isSome(equivalentCanonicalTarget)
-  if (hasCanonicalTarget) {
-    return equivalentCanonicalTarget.value
-  }
+    const equivalentCanonicalTarget = Arr.findFirst(recordsCanonicalTargets, (canonicalTarget) =>
+      ReferenceTarget.equivalence(canonicalTarget, recordsCurrentTarget)
+    )
+    const hasCanonicalTarget = Option.isSome(equivalentCanonicalTarget)
+    if (hasCanonicalTarget) {
+      return equivalentCanonicalTarget.value
+    }
 
-  recordsCanonicalTargets.push(recordsCurrentTarget)
-  return recordsCurrentTarget
-}
+    recordsCanonicalTargets.push(recordsCurrentTarget)
+    return recordsCurrentTarget
+  })
 
 /**
  * The memo for one plan: a memo pointed at one plan as it now stands, with
@@ -249,9 +265,10 @@ const writeOfMergeSequence = (
   )
 
 /**
- * The record of `landed` resolved, `written` written for it
- * (`PlanResolution.makeResolvedRecord`). It is the one the memo holds for
- * them (`resolvedRecordsFound`), the same object while neither changes.
+ * The record of `landed` resolved, `written` written for the server record
+ * it merges into (`PlanResolution.makeResolvedRecord`). It is the one the
+ * memo holds for them (`resolvedRecordsFound`), the same object while
+ * neither changes.
  *
  * @remarks
  * It reads the memo alone, and takes the memo for one plan as the other

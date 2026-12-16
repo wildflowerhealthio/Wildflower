@@ -43,28 +43,46 @@ const existingWritesOf = (
   )
 }
 
-/** The literal references held by what `records` write when saved as new, and by `existingWrites`. */
-const literalReferencesWritten = (
-  records: readonly PlanResolution.LandedRecord[],
-  existingWrites: ExistingWrites.Type
-): HashSet.HashSet<string> =>
-  HashSet.fromIterable(
-    [
-      ...records.filter(PlanResolution.isSavedAsNew),
-      ...ExistingWrites.toValues(existingWrites),
-    ].flatMap(({ references }) =>
-      Arr.filterMap(references, ({ reference: heldReference }) =>
-        Option.fromNullable(heldReference.reference)
-      )
-    )
+/**
+ * The literal reference `landed`'s record is written under when its choice
+ * adds it under an id; `None` when its choice does not add it.
+ */
+const literalReferenceIfAdded = (landed: PlanResolution.LandedRecord): Option.Option<string> =>
+  Option.map(PlanEntry.idIfAdded(landed.entry), (recordId) =>
+    IncomingResource.literalReferenceUnder(landed, recordId)
   )
 
 /**
+ * Of `literalReferences`, those held by what `records` write when saved as
+ * new, and by `existingWrites`. When `literalReferences` is empty, no write
+ * is read.
+ */
+const literalReferencesWrittenAmong = (
+  literalReferences: HashSet.HashSet<string>,
+  records: readonly PlanResolution.LandedRecord[],
+  existingWrites: ExistingWrites.Type
+): HashSet.HashSet<string> =>
+  HashSet.size(literalReferences) === 0
+    ? HashSet.empty()
+    : HashSet.fromIterable(
+        [
+          ...records.filter(PlanResolution.isSavedAsNew),
+          ...ExistingWrites.toValues(existingWrites),
+        ].flatMap(({ references }) =>
+          Arr.filterMap(references, ({ reference: heldReference }) =>
+            Option.filter(Option.fromNullable(heldReference.reference), (literalReference) =>
+              HashSet.has(literalReferences, literalReference)
+            )
+          )
+        )
+      )
+
+/**
  * Whether `record` is left out: an implied record
- * (`FileSetMember.isImplied`) whose choice adds it under an id, that no
- * decoded record's write names by literal reference among `namedByDecodedWrites`. Nothing
- * is written for it and its merge is not made. A decoded record is never
- * left out.
+ * (`FileSetMember.isImplied`) whose choice adds it under an id
+ * ({@link literalReferenceIfAdded}), that no decoded record's write names
+ * by literal reference among `namedByDecodedWrites`. Nothing is written
+ * for it and its merge is not made. A decoded record is never left out.
  */
 const isLeftOut = (
   namedByDecodedWrites: HashSet.HashSet<string>,
@@ -72,9 +90,8 @@ const isLeftOut = (
 ): boolean =>
   FileSetMember.isImplied(landed) &&
   Option.exists(
-    PlanEntry.idIfAdded(landed.entry),
-    (recordId) =>
-      !HashSet.has(namedByDecodedWrites, IncomingResource.literalReferenceUnder(landed, recordId))
+    literalReferenceIfAdded(landed),
+    (literalReference) => !HashSet.has(namedByDecodedWrites, literalReference)
   )
 
 /**
@@ -112,23 +129,17 @@ const leftOutRecordOf = (
     : ResolutionMemo.resolvedRecordOf(memoForPlan, record, Option.none())
 
 /**
- * What is written for `record`, by what its choice makes of its resolved
- * resource (`PlanResolution.LandedChoice`): saved as new, that resource
- * under its id; merged into existing, what `existingWrites` holds for the
- * server record it merges into, the one write every record merging into it
- * shares; not added, nothing.
+ * What is written for the server record `record` merges into: what
+ * `existingWrites` holds for it, the one write every record merging into it
+ * shares. `None` when its choice is no merge, or nothing is written for
+ * that server record.
  */
-const writtenResourceOf = (
+const writtenForExistingOf = (
   existingWrites: ExistingWrites.Type,
   record: PlanResolution.LandedRecord
 ): Option.Option<FhirResourceWithId> =>
-  Match.value(record.landedChoice).pipe(
-    Match.tagsExhaustive({
-      SavedAsNew: ({ newRecord }) => Option.some(newRecord),
-      MergedIntoExisting: ({ contribution }) =>
-        ExistingWrites.writtenResourceFor(existingWrites, contribution.existing),
-      NotAdded: () => Option.none(),
-    })
+  Option.flatMap(PlanResolution.contributionIfMerged(record), ({ existing }) =>
+    ExistingWrites.writtenResourceFor(existingWrites, existing)
   )
 
 /**
@@ -158,10 +169,13 @@ const writtenResourceOf = (
  *    implied record (`IncomingRecord.mergeOrder`), so these writes can be
  *    read before any implied record is counted in.
  * 4. The writes are made again, of every record not left out
- *    ({@link existingWritesOf}). The write of a server record no
- *    implied record among them merges into is the one step 3 made, read from
- *    the memo.
- * 5. Each record is resolved, in plan order ({@link writtenResourceOf},
+ *    ({@link existingWritesOf}), when an implied record among them merges
+ *    into a server record. Else they are step 3's: implied records
+ *    contribute after every decoded record, so with no implied contribution
+ *    every merge sequence is the decoded records' alone. The write of a
+ *    server record no implied record merges into is the one step 3 made,
+ *    read from the memo.
+ * 5. Each record is resolved, in plan order ({@link writtenForExistingOf},
  *    {@link leftOutRecordOf}).
  *
  * What is written for a record:
@@ -199,19 +213,34 @@ const resolvePlanThrough = (
   const landedRecords = plan.entries.map((entry) =>
     ResolutionMemo.landedRecordOf(memoForPlan, entry)
   )
-  const decoded = landedRecords.filter((landed) => !FileSetMember.isImplied(landed))
+  const [decoded, implied] = Arr.partition(landedRecords, FileSetMember.isImplied)
   const decodedWrites = existingWritesOf(memoForPlan, decoded)
-  const namedByDecodedWrites = literalReferencesWritten(decoded, decodedWrites)
+  const impliedLiteralReferences = HashSet.fromIterable(
+    Arr.filterMap(implied, literalReferenceIfAdded)
+  )
+  const namedByDecodedWrites = literalReferencesWrittenAmong(
+    impliedLiteralReferences,
+    decoded,
+    decodedWrites
+  )
 
-  const notLeftOut = landedRecords.filter((record) => !isLeftOut(namedByDecodedWrites, record))
-  const existingWrites = existingWritesOf(memoForPlan, notLeftOut)
-  return landedRecords.map((record) =>
+  const [impliedNotLeftOut, impliedLeftOut] = Arr.partition(implied, (record) =>
     isLeftOut(namedByDecodedWrites, record)
+  )
+  const leftOut: ReadonlySet<PlanResolution.LandedRecord> = new Set(impliedLeftOut)
+  const hasImpliedContribution = impliedNotLeftOut.some((record) =>
+    Option.isSome(PlanResolution.contributionIfMerged(record))
+  )
+  const existingWrites = hasImpliedContribution
+    ? existingWritesOf(memoForPlan, [...decoded, ...impliedNotLeftOut])
+    : decodedWrites
+  return landedRecords.map((record) =>
+    leftOut.has(record)
       ? leftOutRecordOf(memoForPlan, record)
       : ResolutionMemo.resolvedRecordOf(
           memoForPlan,
           record,
-          writtenResourceOf(existingWrites, record)
+          writtenForExistingOf(existingWrites, record)
         )
   )
 }

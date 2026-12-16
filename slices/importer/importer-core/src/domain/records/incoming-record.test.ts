@@ -1,4 +1,6 @@
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Option } from 'effect'
+import fc from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { groupFileSetRecords } from '../../planning/plan-batch/group-file-set-records.ts'
@@ -148,7 +150,7 @@ describe('groupFileSetRecords by source URL', () => {
   })
 })
 
-describe('IncomingRecord.mergeOrder', () => {
+describe('IncomingRecord.mergeOrder and inMergeOrder', () => {
   it('should put decoded records before implied records, each in plan order, a record with a decoded file-set record counting as decoded', () => {
     // Arrange
     const tyraAs = (
@@ -177,6 +179,28 @@ describe('IncomingRecord.mergeOrder', () => {
       'a.har/implied-1',
       'a.har/implied-2',
     ])
+  })
+
+  it('should put records in the order the merge-order sort gives, whatever order and mix of decoded and implied records come in', () => {
+    // Arrange
+    const records = groupFileSetRecords(
+      ['decoded-1', 'implied-1', 'decoded-2', 'implied-2', 'decoded-3'].map((value) =>
+        fileSetRecordOf(detached(tyraWire(value)), value, 'a.har', {
+          isImplied: value.startsWith('implied'),
+        })
+      )
+    ).records
+
+    fc.assert(
+      fc.property(fc.shuffledSubarray([...records]), (cameIn) => {
+        // Act
+        const inMergeOrder = IncomingRecord.inMergeOrder(cameIn)
+
+        // Assert
+        expect(inMergeOrder).toEqual(Arr.sort(cameIn, IncomingRecord.mergeOrder))
+      }),
+      { numRuns: numRunsFor({ base: 60 }) }
+    )
   })
 })
 
