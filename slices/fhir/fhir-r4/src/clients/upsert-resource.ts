@@ -65,6 +65,9 @@ const upsertResource = (
       case 'Condition':
         yield* client.Condition.Update({ path, payload: { ...resource, id } })
         break
+      case 'Consent':
+        yield* client.Consent.Update({ path, payload: { ...resource, id } })
+        break
       case 'DiagnosticReport':
         yield* client.DiagnosticReport.Update({ path, payload: { ...resource, id } })
         break

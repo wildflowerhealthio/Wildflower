@@ -5,6 +5,7 @@ import type { IdentifierAndReference } from '../data-types/index.ts'
 import { SearchParams as AllergyIntoleranceSearchParams } from '../resources/allergy-intolerance/search-params.ts'
 import { SearchParams as CarePlanSearchParams } from '../resources/care-plan/search-params.ts'
 import { SearchParams as ConditionSearchParams } from '../resources/condition/search-params.ts'
+import { SearchParams as ConsentSearchParams } from '../resources/consent/search-params.ts'
 import { SearchParams as DiagnosticReportSearchParams } from '../resources/diagnostic-report/search-params.ts'
 import { SearchParams as DocumentReferenceSearchParams } from '../resources/document-reference/search-params.ts'
 import { SearchParams as EndpointSearchParams } from '../resources/endpoint/search-params.ts'
@@ -127,6 +128,10 @@ const searchesByType: {
   Condition: {
     searchParams: ConditionSearchParams,
     search: (client, payload) => client.Condition.Search({ payload }),
+  },
+  Consent: {
+    searchParams: ConsentSearchParams,
+    search: (client, payload) => client.Consent.Search({ payload }),
   },
   DiagnosticReport: {
     searchParams: DiagnosticReportSearchParams,

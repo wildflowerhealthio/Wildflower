@@ -8,6 +8,7 @@ The wire schemas cover these resources:
 - Binary
 - CarePlan
 - Condition
+- Consent
 - DiagnosticReport
 - DocumentReference
 - Endpoint

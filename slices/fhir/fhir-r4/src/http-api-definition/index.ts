@@ -5,6 +5,7 @@ import * as Binary from './binary.ts'
 import * as Bundle from './bundle.ts'
 import * as CarePlan from './care-plan.ts'
 import * as Condition from './condition.ts'
+import * as Consent from './consent.ts'
 import * as DiagnosticReport from './diagnostic-report.ts'
 import * as DocumentReference from './document-reference.ts'
 import * as Endpoint from './endpoint.ts'
@@ -32,6 +33,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   | typeof Bundle.httpApiGroup
   | typeof CarePlan.httpApiGroup
   | typeof Condition.httpApiGroup
+  | typeof Consent.httpApiGroup
   | typeof DiagnosticReport.httpApiGroup
   | typeof DocumentReference.httpApiGroup
   | typeof Endpoint.httpApiGroup
@@ -58,6 +60,7 @@ const FhirResourcesApi: HttpApi.HttpApi<
   .add(Bundle.httpApiGroup)
   .add(CarePlan.httpApiGroup)
   .add(Condition.httpApiGroup)
+  .add(Consent.httpApiGroup)
   .add(DiagnosticReport.httpApiGroup)
   .add(DocumentReference.httpApiGroup)
   .add(Endpoint.httpApiGroup)
@@ -85,6 +88,7 @@ export {
   Bundle,
   CarePlan,
   Condition,
+  Consent,
   DiagnosticReport,
   DocumentReference,
   Endpoint,

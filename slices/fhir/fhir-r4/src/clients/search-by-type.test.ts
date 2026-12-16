@@ -212,6 +212,7 @@ const EVERY_SEARCHABLE_TYPE = {
   AllergyIntolerance: true,
   CarePlan: true,
   Condition: true,
+  Consent: true,
   DiagnosticReport: true,
   DocumentReference: true,
   Endpoint: true,

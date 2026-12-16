@@ -86,6 +86,8 @@ const IMPLIED_RECORD_MAKERS: {
   CarePlan: Option.none(),
   // `subject`.
   Condition: Option.none(),
+  // `status`, `scope` and `category`.
+  Consent: Option.none(),
   // `status` and `code`.
   DiagnosticReport: Option.none(),
   // `status` and `content`.
