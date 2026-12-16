@@ -895,11 +895,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     linked, not changed; an edited record counts as an update, so it is
     listed); and it holds its counts by label. It gives the rows' keys (a
     file set's menu acts on every record, folded ones included) and a page
-    of the listed rows (`listedPageOf`: the first `FIRST_PAGE_SIZE`, 6,
-    then `PAGE_SIZE`, 20, more per "Show more"). Long
-    groups page with "Show 20 more" where the style guide prefers infinite
+    of rows (`pageOf`), by a `Paging` per kind of row: the listed rows
+    `LISTED_PAGING`, the first 6, then 20 more per "Show more"; the folded
+    rows `FOLDED_PAGING`, 750 at a time, so unfolding a group of
+    thousands mounts one page of them. Long
+    groups page with "Show N more" where the style guide prefers infinite
     scroll: the design and the maintainer chose it for these groups
-    (2026-11-27).
+    (2026-11-27), and the folded rows 500 to 1,000 at a time (2026-12-16).
   - `automatic-choice-records/resource-type-group/resource-type-group.tsx` — `ResourceTypeGroup`, one type's rows, no landmark of its own:
     "MedicationRequest · 9" (every row, folded ones included), its status
     line ("2 new · 7 linked"), the `menu` its section passes in, if any,
@@ -916,16 +918,20 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`existingRecordPicker`, the picker's props, never markup).
   - `resource-type-group/resource-type-row-list/resource-type-row-list.tsx`
     — `ResourceTypeRowList`, the listed rows a page at a time, "Show N
-    more", then "N same as existing · Show/Hide" over the folded rows. The
+    more", then "N same as existing · Show/Hide" over the folded rows, a
+    page at a time too, with a "Show N more" of their own after them. The
     fold line is `automatic-choice-records/fold-line.tsx`'s `FoldLine`, which
     a file set's routine notes fold under too: a full-width button on the
     sunken surface, its line and Show or Hide, whose state and content are
     its caller's. The
-    rows, "Show N more" and the fold line are one keyed list, so a row
+    rows, each "Show N more" and the fold line are one keyed list, so a row
     keeps its element, and its select its focus, when a choice moves it
-    between the folded and the listed rows. How many rows are shown and
-    whether the fold is open are its own state, kept across a choice since
-    the group is keyed by its type within its section.
+    between the folded and the listed rows, and a "Show N more" keeps its
+    focus as its rows come in above it. How many rows of each kind are
+    shown and whether the fold is open are its own state, kept across a
+    choice since the group is keyed by its type within its section; folding
+    again puts the folded rows back to their first page, so unfolding never
+    mounts more than one page.
     `ManualInspectionRecords` does the same for its cards. So a row and a card take
     neither the picker nor the plan it reads. A list hands the hook the
     entries of its own records, shown or not, and its heading.
@@ -1646,8 +1652,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   with a row, with notes alone, or of a format with settings (an unreadable
   file set of one included, a DICOM study of two files one section) getting
   a section, in the batch's order, one
-  with none of them, or with an action-required note alone, not, and an
-  action-required note left out of its section's notes; `plan/wording/reason-tag.test.ts` and
+  with none of them, or with an action-required note alone, not, an
+  action-required note left out of its section's notes, and a page of
+  listed rows (6, then 20 more) and of folded rows (750 at a time), each
+  to the last; `plan/wording/reason-tag.test.ts` and
   `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a
   reference to a record with no choice yet titled by that record), and the
   suggestion reason a sheet says for a record that needs a decision and
@@ -1678,7 +1686,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   renders a group's heading, counting its folded rows, its status line,
   and the menu its section passes, if any;
   `resource-type-row-list/resource-type-row-list.test.tsx` its first page,
-  "Show N more" and the fold line, the folded rows only while it is open;
+  "Show N more" and the fold line, the folded rows only while it is open,
+  a page at a time with their own "Show N more", back to their first page
+  when folded again, and the pages shown kept across a choice that moves a
+  folded row to the listed rows;
   `plan/action-required-notes.test.ts` pins two sets carrying an equal
   note as one note naming both, different notes each their own, in the
   order first met, and other jobs left out;
