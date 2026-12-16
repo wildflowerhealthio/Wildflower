@@ -223,14 +223,14 @@ const SourceFileOfFormat = DocumentReferenceAsItself.pipe(
  * the server list dates a row by.
  */
 const wireOf = (
-  id: string,
+  sourceFileId: string,
   picked: WithContentHash,
   format: FormatValue
 ): FhirR4.DocumentReference => {
   const { coding, contentType, securityLabel, descriptionPrefix } = format
   return {
     resourceType: 'DocumentReference',
-    id,
+    id: sourceFileId,
     status: 'current',
     type: { coding: [{ system: coding.system, code: coding.code }] },
     category: [{ coding: [{ system: coding.system, code: coding.code }] }],
@@ -268,12 +268,12 @@ const mintSourceFile = (
   picked: WithContentHash
 ): Effect.Effect<SourceFile, ParseResult.ParseError, Format> =>
   Effect.flatMap(Format, (format) => {
-    const id = localResourceId(
+    const sourceFileId = localResourceId(
       format.coding.system,
       'DocumentReference',
       joinIdComponents([picked.contentHash, picked.fileName])
     )
-    return decodeResource(wireOf(id, picked, format))
+    return decodeResource(wireOf(sourceFileId, picked, format))
   })
 
 /**
