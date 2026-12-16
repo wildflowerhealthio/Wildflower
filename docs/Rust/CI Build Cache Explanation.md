@@ -167,8 +167,8 @@ tauri-apt-<image os>-<image version>-<runner arch>-<package list hash>
 ```
 
 - **Image version** — `ImageVersion` from the runner, such as `20260927.320`.
-  The cached files are exactly the packages that image lacked, at the versions
-  its package index named at download time. A different image could have other
+  The cached files are exactly the packages the saving runner lacked, at the
+  versions its package index named at download time. A different image could have other
   packages preinstalled, so it gets its own entry. A new image is a cold install.
 - **Package list hash** — the list lives only in the action, so adding a package
   forks the key.
@@ -178,10 +178,19 @@ install -o Dir::Cache::Archives=…`), with a short HTTP timeout and retries so 
 stalled download is cut off rather than waited on. The action saves straight
 afterwards, so a failing compile doesn't lose the entry. A hit installs the
 cached files with `apt-get install --no-download` and no `apt-get update`, so it
-touches no mirror at all. It passes the same `Dir::Cache::Archives` as the cold
-install: for a local `.deb` whose version the image's package index also names,
-apt takes the index's copy and looks for it in the archives directory, so
-without the option it finds nothing there and `--no-download` fails.
+usually touches no mirror at all. It passes the same `Dir::Cache::Archives` as
+the cold install: for a local `.deb` whose version the image's package index
+also names, apt takes the index's copy and looks for it in the archives
+directory, so without the option it finds nothing there and `--no-download`
+fails.
+
+Runners of one image version do not all have the same packages installed. Some
+lack `libjson-glib-1.0-0` and `libjson-glib-1.0-common`, which the runner that
+saved the entry already had, so the entry does not hold them. On such a runner
+`--no-download` stops with "Unable to fetch some archives" before it installs
+anything. The action then runs `apt-get update` and the same install with the
+mirror allowed, under the cold install's timeout and retries, which downloads
+only the packages the entry lacks. The entry itself stays as it was saved.
 
 The same scoping applies as for the build cache. `rust-cache-warm.yml` runs the
 action on `main`, so pull requests restore main's entry while its image is
