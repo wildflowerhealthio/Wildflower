@@ -2059,10 +2059,9 @@ seven runs after two warm-up runs. A choice is timed as a reviewer's
 first such choice on a newly started review: before each run, untimed, a
 new plan is built and its review started, so no run finds what an earlier
 run left in a memo; a choice made again is the second of two on that
-review. Like a test, it may reach any file of
-any folder. `vp run bench` in this package runs it
-(`vp test bench`, Vitest's benchmark mode); `vp test` never does, as it
-takes only `*.test.ts`. A full run takes about fifty minutes, most of it
+review. Like a test, it may reach any file of any folder. `vp run bench`
+in this package runs it (`vp test bench`, Vitest's benchmark mode);
+`vp test` never does, as it takes only `*.test.ts`. A full run takes about fifty minutes, most of it
 the k = 200 merges into one server record; `vp run bench -t <pattern>` runs
 only the tests whose name matches.
 
