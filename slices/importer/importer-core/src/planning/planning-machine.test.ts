@@ -19,8 +19,10 @@ import {
   BATCH_READ_AGAIN,
   LIFELABS_DEFAULT,
   LIFELABS_IN_VANCOUVER,
+  IN_READER_TIME_ZONE,
   plannedBatchOf,
   READ_AT,
+  READER_TIME_ZONE,
   SETTINGS_BY_ID_WITH_VANCOUVER,
 } from '../testing/planned-batch.test-helpers.ts'
 import {
@@ -309,7 +311,8 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
     // Act
     const answer = await Effect.runPromise(
       PlanningMachine.handleReadFilesSideEffect(registry, sideEffect).pipe(
-        Effect.provide(TestContext.TestContext)
+        Effect.provide(TestContext.TestContext),
+        Effect.provide(IN_READER_TIME_ZONE)
       )
     )
 
@@ -327,7 +330,7 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
       tag: 'FilesWereRead',
       answers: true,
       readUnder: [LIFELABS_DEFAULT],
-      readAt: DateTime.unsafeMake(0),
+      readAt: DateTime.unsafeMakeZoned(0, { timeZone: READER_TIME_ZONE }),
       patients: ['America/Toronto'],
     })
   })
@@ -339,20 +342,23 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
     // Act
     const answer = await Effect.runPromise(
       PlanningMachine.handleReadFilesSideEffect(anHourLong, readOf()).pipe(
-        Effect.provide(TestContext.TestContext)
+        Effect.provide(TestContext.TestContext),
+        Effect.provide(IN_READER_TIME_ZONE)
       )
     )
 
     // Assert
     expect(answer._tag === 'FilesWereRead' ? answer.batch.readAt : answer._tag).toEqual(
-      DateTime.unsafeMake(0)
+      DateTime.unsafeMakeZoned(0, { timeZone: READER_TIME_ZONE })
     )
   })
 
   it('should read again the file sets whose settings changed, answering with the batch read again at the instant it was first read', async () => {
     // Arrange
     const read = await Effect.runPromise(
-      PlanningMachine.handleReadFilesSideEffect(registry, readOf())
+      PlanningMachine.handleReadFilesSideEffect(registry, readOf()).pipe(
+        Effect.provide(IN_READER_TIME_ZONE)
+      )
     )
     const batch = read._tag === 'FilesWereRead' ? { ...read.batch, readAt: READ_AT } : BATCH_AS_READ
     const sideEffect = SideEffect.ReadFilesAgain({
@@ -406,7 +412,9 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
       { fileName: 'b.pdf', bytes: new TextEncoder().encode('b') },
     ]
     const read = await Effect.runPromise(
-      PlanningMachine.handleReadFilesSideEffect(recording, SideEffect.ReadFiles({ picks }))
+      PlanningMachine.handleReadFilesSideEffect(recording, SideEffect.ReadFiles({ picks })).pipe(
+        Effect.provide(IN_READER_TIME_ZONE)
+      )
     )
     const batch = read._tag === 'FilesWereRead' ? read.batch : BATCH_AS_READ
     const [first, second] = batch.fileSets
@@ -447,7 +455,8 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
     const readAgain = SideEffect.ReadFilesAgain({
       batch: await Effect.runPromise(
         PlanningMachine.handleReadFilesSideEffect(registry, read).pipe(
-          Effect.map((answer) => (answer._tag === 'FilesWereRead' ? answer.batch : BATCH_AS_READ))
+          Effect.map((answer) => (answer._tag === 'FilesWereRead' ? answer.batch : BATCH_AS_READ)),
+          Effect.provide(IN_READER_TIME_ZONE)
         )
       ),
       settings: SETTINGS_BY_ID_WITH_VANCOUVER,
@@ -460,7 +469,7 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
         PlanningMachine.handleReadFilesSideEffect(dies, read),
         PlanningMachine.handleReadFilesAgainSideEffect(dies, readAgain),
         PlanningMachine.handleReadFilesSideEffect(interrupted, read),
-      ]).pipe(Effect.provide(layer))
+      ]).pipe(Effect.provide(layer), Effect.provide(IN_READER_TIME_ZONE))
     )
 
     // Assert
@@ -540,7 +549,7 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
           FindExternalReferenceTargets.nothingFound,
           PLAN_BATCH
         ),
-      ]).pipe(Effect.provide(layer))
+      ]).pipe(Effect.provide(layer), Effect.provide(IN_READER_TIME_ZONE))
     )
 
     // Assert
@@ -568,7 +577,9 @@ describe('PlanningMachine.handleSideEffect', () => {
       findExternalReferenceTargets: FindExternalReferenceTargets.nothingFound,
     }
     const read = await Effect.runPromise(
-      PlanningMachine.handleReadFilesSideEffect(registry, readOf())
+      PlanningMachine.handleReadFilesSideEffect(registry, readOf()).pipe(
+        Effect.provide(IN_READER_TIME_ZONE)
+      )
     )
     const plannedBatch: PlannedBatch = {
       ...(read._tag === 'FilesWereRead' ? read.batch : BATCH_AS_READ),
@@ -600,7 +611,7 @@ describe('PlanningMachine.handleSideEffect', () => {
             event: yield* PlanningMachine.handleSideEffect(environment, planBatch),
           })
         )
-      })
+      }).pipe(Effect.provide(IN_READER_TIME_ZONE))
     )
 
     // Assert

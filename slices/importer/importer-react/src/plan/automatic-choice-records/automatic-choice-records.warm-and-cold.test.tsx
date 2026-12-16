@@ -1,10 +1,15 @@
 import { act, cleanup, fireEvent } from '@testing-library/react'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
+  type FhirResource,
+  FhirResourceSchema,
+  type FhirResourceWithId,
+  StoredResourceSchema,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  IncomingResource,
   RecordChoice,
   RecordKeyed,
-  RequestedSettings,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   possibleMergesOfRecord,
@@ -12,16 +17,15 @@ import {
   ReviewMachine,
 } from '@wildflowerhealthio/importer-core/review'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Option } from 'effect'
+import { Array as Arr, Option, Schema } from 'effect'
 import * as fc from 'fast-check'
-import { createRef, type JSX } from 'react'
+import type { JSX } from 'react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
-import { referencedRecordsOf } from '../wording/row-text.ts'
-import { AutomaticChoiceRecords } from './automatic-choice-records.tsx'
+import { AutomaticChoiceRecordsAsOnPage } from './automatic-choice-records.test-helpers.tsx'
 
 /**
  * Covers that no row or card the page leaves alone after a step shows
@@ -36,12 +40,7 @@ afterEach(cleanup)
 const pageOf = (review: Review): JSX.Element => (
   <div>
     <ManualInspectionRecords review={review} />
-    <AutomaticChoiceRecords
-      review={review}
-      referencedRecords={referencedRecordsOf(review.readAt, review.resolution)}
-      requestedSettings={RequestedSettings.empty}
-      headingRef={createRef()}
-    />
+    <AutomaticChoiceRecordsAsOnPage review={review} />
   </div>
 )
 
@@ -52,20 +51,48 @@ const PRESCRIPTIONS = 6
  * One step: a choice for the `entry`th record (save as new, don't add, a
  * merge taking no field, or one filling its gaps), its choice reset, an
  * existing record the reviewer picked for it (the `existing`th any record
- * is matched to), or a read again under another name suffix.
+ * is matched to, or a copy of it: another object of the same server
+ * record), an edit of it (a person renamed `family`, any other record as it
+ * came) or its edit removed, or a read again under another name suffix.
  */
 type Step =
   | { readonly _tag: 'Choice'; readonly entry: number; readonly choice: number }
   | { readonly _tag: 'Reset'; readonly entry: number }
-  | { readonly _tag: 'ExistingPicked'; readonly entry: number; readonly existing: number }
+  | {
+      readonly _tag: 'ExistingPicked'
+      readonly entry: number
+      readonly existing: number
+      readonly isCopy: boolean
+    }
+  | { readonly _tag: 'Edited'; readonly entry: number; readonly family: Option.Option<string> }
   | { readonly _tag: 'ReadAgain'; readonly nameSuffix: string }
 
 const stepArbitrary: fc.Arbitrary<Step> = fc.oneof(
   fc.record({ _tag: fc.constant('Choice' as const), entry: fc.nat(), choice: fc.nat({ max: 3 }) }),
   fc.record({ _tag: fc.constant('Reset' as const), entry: fc.nat() }),
-  fc.record({ _tag: fc.constant('ExistingPicked' as const), entry: fc.nat(), existing: fc.nat() }),
+  fc.record({
+    _tag: fc.constant('ExistingPicked' as const),
+    entry: fc.nat(),
+    existing: fc.nat(),
+    isCopy: fc.boolean(),
+  }),
+  fc.record({
+    _tag: fc.constant('Edited' as const),
+    entry: fc.nat(),
+    family: fc.constantFrom(Option.none(), Option.some('Edited'), Option.some('Renamed')),
+  }),
   fc.record({ _tag: fc.constant('ReadAgain' as const), nameSuffix: fc.constantFrom('', ' Jr') })
 )
+
+/** `resource` edited, as the record sheet decodes an edit: renamed `family` when it is a person, else as it came. */
+const editedOf = (resource: FhirResource, family: string): FhirResource => {
+  const wire = Schema.encodeSync(FhirResourceSchema)(resource)
+  return Schema.decodeUnknownSync(FhirResourceSchema)(
+    resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
+      ? { ...wire, name: [{ family, given: ['Edith'] }] }
+      : wire
+  )
+}
 
 /** The server resources `searchResult` found, as exact or fuzzy matches, in its order. */
 const resourcesFoundBy = (
@@ -86,10 +113,22 @@ const afterStep = (review: Review, step: Step): Review => {
       return ReviewMachine.Event.ChoicesReset({ keys: [RecordKeyed.keyOf(entry)] })
     if (step._tag === 'ExistingPicked') {
       const resourcesFound = entries.flatMap(({ searchResult }) => resourcesFoundBy(searchResult))
-      const existing = resourcesFound[step.existing % resourcesFound.length]
-      if (existing === undefined) throw new Error('The plan has records with candidates')
-      return ReviewMachine.Event.ExistingRecordPicked({ key: RecordKeyed.keyOf(entry), existing })
+      const found = resourcesFound[step.existing % resourcesFound.length]
+      if (found === undefined) throw new Error('The plan has records with candidates')
+      return ReviewMachine.Event.ExistingRecordPicked({
+        key: RecordKeyed.keyOf(entry),
+        existing: step.isCopy
+          ? Schema.decodeSync(StoredResourceSchema)(Schema.encodeSync(StoredResourceSchema)(found))
+          : found,
+      })
     }
+    if (step._tag === 'Edited')
+      return ReviewMachine.Event.RecordEditSet({
+        key: RecordKeyed.keyOf(entry),
+        edit: Option.map(step.family, (family) =>
+          editedOf(IncomingResource.resourceOf(entry), family)
+        ),
+      })
     const choices: readonly RecordChoice.Type[] = [
       RecordChoice.SaveAsNewRecord(),
       RecordChoice.DontAdd(),
