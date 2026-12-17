@@ -943,11 +943,20 @@ describe('ImporterScreen', () => {
     ).toBeDefined()
   })
 
-  it('goes back to Choose files with the files read still there and nothing written when the import is cancelled', async () => {
-    // Arrange
-    currentRunAuthed = routingServer({})
+  it('goes back to Choose files with the files read still there, a server file still ticked, and nothing written when the import is cancelled', async () => {
+    // Arrange — a file picked from this device and a source file ticked off the server
+    const stored = await storedSourceFile(
+      formatRegistry.har.sourceFileFormat,
+      'server-session.har',
+      NAMED_PATIENT_HAR
+    )
+    currentRunAuthed = routingServer({ sourceFiles: [stored] })
     render(<ImporterScreen />, { wrapper: withQueryClient })
-    await readFiles(harFile('portal-session.har'))
+    await userEvent.upload(screen.getByLabelText('Import file'), [harFile('portal-session.har')])
+    await userEvent.click(
+      await screen.findByRole('checkbox', { name: 'Select server-session.har' })
+    )
+    await userEvent.click(screen.getByRole('button', { name: continueLabel(2) }))
 
     // Act
     await userEvent.click(await screen.findByRole('button', { name: CANCEL_IMPORT_LABEL }))
@@ -957,7 +966,10 @@ describe('ImporterScreen', () => {
     expect(
       screen.getByRole('button', { name: removeFileLabel('portal-session.har') })
     ).toBeDefined()
-    expect(screen.getByRole('button', { name: continueLabel(1) })).toHaveProperty('disabled', false)
+    expect(
+      screen.getByRole<HTMLInputElement>('checkbox', { name: 'Select server-session.har' }).checked
+    ).toBe(true)
+    expect(screen.getByRole('button', { name: continueLabel(2) })).toHaveProperty('disabled', false)
     expect(writes()).toHaveLength(0)
   })
 
