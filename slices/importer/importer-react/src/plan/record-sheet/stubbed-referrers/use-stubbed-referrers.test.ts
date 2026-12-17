@@ -1,5 +1,5 @@
 import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
-import type { Review } from '@wildflowerhealthio/importer-core/review'
+import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -17,8 +17,9 @@ import { stubbedReferrersOf } from './use-stubbed-referrers.ts'
 /**
  * Covers what **Referencing records** reads of a record not added: which
  * referrers it lists, how many more there are, and how many referrers it
- * warns are left with a subject that is no linked Patient record; and that
- * it is none while the record is added.
+ * warns are left with a subject that is no linked Patient record, each of
+ * them only the referrers written; and that it is none while the record is
+ * added.
  */
 
 /** What Referencing records reads of `review`'s record titled `title`, given `referrers`: the warning, the titles it lists, and how many more. */
@@ -37,6 +38,12 @@ const shownOf = (
       })
     )
   )
+
+/** `referrer`, the plan counting its record `label`. */
+const labelled = (referrer: Referrer, label: PlanResolution.Label): Referrer => ({
+  ...referrer,
+  record: { ...referrer.record, label },
+})
 
 describe('stubbedReferrersOf', () => {
   it('lists the first three referrers of a Patient not added, counts the rest, and warns of each subject left with no linked Patient record', () => {
@@ -60,6 +67,33 @@ describe('stubbedReferrersOf', () => {
         referrerOf(others, 'Weight 0', 'performer', 'subject'),
       ])
     ).toEqual({ withoutLinkedPatient: 2, listed: ['Rx 1', 'Rx 2', 'Weight 0'], more: null })
+  })
+
+  it('lists, counts and warns of only the referrers that are written, new or updated', () => {
+    const review = reviewOfReferenced('Patient', tyraWire(), 'Tyra', RecordChoice.DontAdd(), 0)
+    const others = asRead()
+
+    expect(
+      shownOf(review, 'Tyra', [
+        labelled(referrerOf(others, 'Rx 1', 'subject'), 'DontAdd'),
+        labelled(referrerOf(others, 'Rx 2', 'subject'), 'Update'),
+        labelled(referrerOf(others, 'Rx 3', 'subject'), 'LinkToExisting'),
+        referrerOf(others, 'Weight 0', 'subject'),
+        labelled(referrerOf(others, 'Weight 1', 'subject'), 'Unneeded'),
+      ])
+    ).toEqual({ withoutLinkedPatient: 2, listed: ['Rx 2', 'Weight 0'], more: null })
+  })
+
+  it('is none for a record not added whose referrers are none of them written', () => {
+    const review = reviewOfReferenced('Patient', tyraWire(), 'Tyra', RecordChoice.DontAdd(), 0)
+    const others = asRead()
+
+    expect(
+      shownOf(review, 'Tyra', [
+        labelled(referrerOf(others, 'Rx 1', 'subject'), 'DontAdd'),
+        labelled(referrerOf(others, 'Rx 2', 'subject'), 'LinkToExisting'),
+      ])
+    ).toBeNull()
   })
 
   it('counts no more and warns of nothing for a record that is no Patient, with as many referrers as it lists', () => {

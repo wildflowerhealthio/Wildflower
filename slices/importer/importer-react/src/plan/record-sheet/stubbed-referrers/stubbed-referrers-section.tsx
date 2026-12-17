@@ -25,12 +25,12 @@ interface StubbedReferrersSectionProps {
 
 /**
  * The **Referencing records** of a record's sheet, while the record is not
- * added: the first records that reference it, each with the display its
- * reference keeps in each field that references it, then how many more records there
- * are. Over them, for a Patient, a warning of how many records are left
- * with a subject that is no linked Patient record. Nothing unless the
- * record's choice is not to add it and something references it
- * (`stubbedReferrersOf`).
+ * added: the first records written, new or updated, that reference it,
+ * each with the display its reference keeps in each field that references
+ * it, then how many more records there are. Over them, for a Patient, a
+ * warning of how many records are left with a subject that is no linked
+ * Patient record. Nothing unless the record's choice is not to add it and
+ * a record written references it (`stubbedReferrersOf`).
  */
 const StubbedReferrersSection = ({
   resolved,
