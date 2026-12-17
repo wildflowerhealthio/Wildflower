@@ -1076,7 +1076,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     removes the edit (importer-core's `PlanEntry.withChoice`, `PlanEntry.keepsEdit`):
     one into, out of, or between merges into different existing records.
     One among no choice, Save as new and Don't add, which each start from
-    the record's own resource, keeps it. The provider provides the import's
+    the record's own resource, keeps it. One that changes what a record
+    contributes to an existing record also removes the edit of every record
+    after it into that record (importer-core's `ImportPlan.choose`). The provider provides the import's
     actions (`ImportActionsContext`), its `makeChoice`, `resetChoices`
     and `pickExistingRecord` each built, when called, by `choiceActionsOf`
     over its own `changeChoices` (built during render, they would hand the
@@ -1091,7 +1093,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     you typed will be lost.") or several, by how many lose their edits
     ("Remove your edits to N records?", "N of these records have edits made for
     their current choice, so changing it removes them. What you typed in
-    them will be lost."), each with **Change and remove edits**. The
+    them will be lost."), and, when it removes edits of later records into
+    the same existing record (`confirmScopeOf`), however many records it
+    names, "Remove your edits to N records?" and "Your edits were made for
+    the current choices of their records and of the records before them
+    that update the same existing record, so this change removes them. What
+    you typed will be lost.", each with **Change and remove edits**. The
     wording says edits, plural: one edit can change many fields. The change is made only on its yes, once
     the confirm has closed, and the action then resolves as the screen's
     does (`Changed`), so its caller can move focus; Cancel changes nothing

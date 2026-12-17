@@ -11,13 +11,17 @@ import {
 } from '../domain/index.ts'
 import {
   countingMinter,
+  detached,
+  earlierIntoSharedTyra,
   exactMatches,
   fileSetRecordOf,
-  detached,
+  laterIntoSharedTyra,
   prescription,
   samplePlan,
   sampleServer,
   serverHolding,
+  sharedTyra,
+  sharedTyraServer,
   storedTyra,
   storedTyraUnder,
   tyraA,
@@ -426,6 +430,37 @@ describe('ReviewMachine.editsRemovedBy', () => {
 
     // Assert
     expect(removed).toEqual([[tyra], []])
+  })
+
+  it('should give the key of a later record’s edit into the same existing record when an earlier record’s choice or picked record changes what it contributes', () => {
+    // Arrange — the earlier record not added, the later one edited, both found as shared Tyra
+    const earlier = keyOf(earlierIntoSharedTyra)
+    const later = keyOf(laterIntoSharedTyra)
+    const state = ReviewMachine.startReviewing(
+      plannedBatchOf(
+        ImportPlan.setEdit(
+          ImportPlan.choose(
+            planOf([earlierIntoSharedTyra, laterIntoSharedTyra], sharedTyraServer()),
+            [earlier],
+            RecordChoice.DontAdd()
+          ),
+          later,
+          Option.some(tyraEdited)
+        )
+      )
+    )
+    const events = [
+      Event.ChoiceMade({ keys: [earlier], choice: RecordChoice.mergeTakingNoField(sharedTyra) }),
+      Event.ChoicesReset({ keys: [earlier] }),
+      Event.ExistingRecordPicked({ key: earlier, existing: sharedTyra }),
+      Event.ChoiceMade({ keys: [earlier], choice: RecordChoice.SaveAsNewRecord() }),
+    ]
+
+    // Act
+    const removed = events.map((event) => ReviewMachine.editsRemovedBy({ state, event }))
+
+    // Assert
+    expect(removed).toEqual([[later], [later], [later], []])
   })
 
   it('should give none for an event the machine is unchanged by, or finishes on', () => {
