@@ -14,12 +14,12 @@ import { ImportPlan, RecordChoice, RecordKeyed, IncomingResource } from '../../d
 import { FindCandidates, FindExternalReferenceTargets, planImport } from '../../planning/index.ts'
 import {
   detached,
+  observationWire,
   samplePrescriptionWire,
   sampleTyraWire,
   SOURCE,
 } from '../../testing/import-plan.test-helpers.ts'
 import {
-  observationWire,
   placedFileSetRecordsOf,
   runAgainst,
   sourceFileFormat,

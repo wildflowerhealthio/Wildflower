@@ -21,7 +21,9 @@ import {
 import { importFileSetRecordsWithSuggestions } from '../../import-with-suggestions/index.ts'
 import { PlanResolution, possibleMergeIntoPicked } from '../../review/index.ts'
 import {
+  derivedId,
   detached,
+  observationWire,
   samplePrescriptionWire,
   sampleTyraWire,
   SOURCE,
@@ -30,8 +32,6 @@ import {
 } from '../../testing/import-plan.test-helpers.ts'
 import {
   decodedOf,
-  derivedId,
-  observationWire,
   PICKED_FILE,
   placedFileSetRecordsOf,
   runAgainst,

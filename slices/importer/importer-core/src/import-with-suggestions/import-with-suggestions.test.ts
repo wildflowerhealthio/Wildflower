@@ -1,8 +1,8 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+// oxlint-disable import/max-dependencies -- an import end to end: read, planned against a server, resolved and written, each stage with its own test helpers
+import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
-  FhirResourceSchema,
   type FhirResourceWithId,
   literalReferenceOf,
   StoredResourceSchema,
@@ -15,7 +15,7 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Cause, Effect, Either, Exit, Option, Predicate, Schema } from 'effect'
+import { Cause, Effect, Exit, Option, Predicate, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -37,6 +37,7 @@ import {
 import * as CandidateAnswers from '../planning/plan-batch/find-on-server/candidate-answers.ts'
 import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
 import { possibleMergeIntoPicked, ImportWrite, PlanResolution } from '../review/index.ts'
+import { detached, SOURCE } from '../testing/import-plan.test-helpers.ts'
 import {
   decodedOfRecords,
   placedFileSetRecordsOf,
@@ -61,11 +62,6 @@ import {
  * set as Place finishes it (`fileSetsOf`), imported with no server: where
  * each reference between its records lands.
  */
-
-const SOURCE = 'https://source.example/id'
-
-const detached = (fields: object): DetachedResource.Type =>
-  Either.getOrThrow(DetachedResource.decodeUnknownEither(FhirResourceSchema)(fields))
 
 const tyra = detached({
   resourceType: 'Patient',

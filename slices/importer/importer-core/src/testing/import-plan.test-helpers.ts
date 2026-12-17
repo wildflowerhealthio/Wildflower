@@ -1,5 +1,6 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   FhirResourceSchema,
   type FhirResourceWithId,
@@ -41,6 +42,10 @@ import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-recor
 const SOURCE = 'https://source.example/id'
 const OTHER_SOURCE = 'https://other.example/id'
 const NAMES = 'https://pharmacy.example/practitioner-name'
+
+/** The id the import derives for the record of `resourceType` keyed by `value` in {@link SOURCE}. */
+const derivedId = (resourceType: string, value: string): string =>
+  localResourceId(SOURCE, resourceType, value)
 
 /** A detached resource of the wire `fields`, decoded. */
 const detached = (fields: object): DetachedResource.Type =>
@@ -145,13 +150,21 @@ const prescriptionWire = (
 })
 
 /** Tyra's Patient wire as the sample import's files hold her: keyed by `tyra` under {@link SOURCE}. */
-const sampleTyraWire: object = tyraWire('tyra')
+const sampleTyraWire = tyraWire('tyra')
 
 /** Tyra's prescription wire as the sample import's file holds it: keyed by `rx-1`, its requester Dr. Brown by his printed name. */
-const samplePrescriptionWire: object = prescriptionWire('rx-1', {
+const samplePrescriptionWire = prescriptionWire('rx-1', {
   system: NAMES,
   value: 'Dr. Brown',
 })
+
+/** An A1c Observation keyed by `a1c-1` under {@link SOURCE}, with no subject. */
+const observationWire = {
+  resourceType: 'Observation',
+  identifier: [{ system: SOURCE, value: 'a1c-1' }],
+  status: 'final',
+  code: { text: 'A1c' },
+}
 
 /** A minter that counts: `minted-1`, `minted-2`, …. */
 const countingMinter = (): (() => string) => {
@@ -404,19 +417,21 @@ const afterSteps = (plan: ImportPlan.Type, steps: readonly ReviewerStep[]): Impo
 
 export {
   afterSteps,
-  fileSetRecordOf,
-  fileSetIdOf,
   countingMinter,
+  derivedId,
   detached,
   drBrown,
   drBrownWire,
   entryOf,
   exactMatches,
+  fileSetIdOf,
+  fileSetRecordOf,
   fuzzyMatches,
   incomingRecordOfFileSetRecords,
   keyByBatchScopedKey,
   NAMES,
   noExternalReferenceTargets,
+  observationWire,
   OTHER_SOURCE,
   prescription,
   prescriptionWire,
@@ -433,8 +448,8 @@ export {
   storedTyra,
   storedTyraUnder,
   tyraA,
-  tyraWithCandidatesArbitrary,
   tyraRecord,
   tyraWire,
+  tyraWithCandidatesArbitrary,
 }
 export type { CandidatesBy, ExternalReferenceTargetsBy }

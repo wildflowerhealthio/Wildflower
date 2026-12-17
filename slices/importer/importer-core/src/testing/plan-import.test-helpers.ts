@@ -1,7 +1,6 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
 import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
-import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
@@ -16,7 +15,6 @@ import { fileSetRecordsOf } from '../domain/plan/planned-batch.ts'
 import type * as FileSetRecord from '../domain/records/file-set-record.ts'
 import { fileSetsOf } from '../planning/read-files/file-sets-of.ts'
 import type { PlacingFormat } from '../planning/read-files/place-decoded.ts'
-import { SOURCE } from './import-plan.test-helpers.ts'
 
 /**
  * Builders for the tests of building the import plan: the test format, its one
@@ -41,17 +39,6 @@ const PICKED_FILE: PickedFile.WithContentHash = await Effect.runPromise(
     bytes: new Uint8Array([1, 2, 3]),
   })
 )
-
-const observationWire = {
-  resourceType: 'Observation',
-  identifier: [{ system: SOURCE, value: 'a1c-1' }],
-  status: 'final',
-  code: { text: 'A1c' },
-}
-
-/** The id the import derives for the record of `resourceType` keyed by `value` in {@link SOURCE}. */
-const derivedId = (resourceType: string, value: string): string =>
-  localResourceId(SOURCE, resourceType, value)
 
 /** A stored resource as the server holds it: its wire JSON. */
 interface Wire {
@@ -261,9 +248,7 @@ export {
   ANSWERS_AT_ONCE,
   decodedOf,
   decodedOfRecords,
-  derivedId,
   exitAgainst,
-  observationWire,
   PICKED_FILE,
   placedFileSetRecordsOf,
   runAgainst,

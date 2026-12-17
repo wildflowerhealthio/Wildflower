@@ -16,6 +16,7 @@ import { type BatchAsRead, fileSetRecordsOf } from '../domain/plan/planned-batch
 import * as IncomingResource from '../domain/records/incoming-resource.ts'
 import { formatRegistry, type FormatKind } from '../formats/registry.ts'
 import type { ReadRegistry } from '../planning/read-files/claim-picks.ts'
+import { SOURCE } from './import-plan.test-helpers.ts'
 
 /**
  * Fake registries for the tests of reading and planning a batch: one built
@@ -24,8 +25,6 @@ import type { ReadRegistry } from '../planning/read-files/claim-picks.ts'
  * LifeLabs report reads one Patient, keyed by the report's time zone, so a
  * setting changes the record read, and one Practitioner no setting changes.
  */
-
-const SOURCE = 'https://source.example/id'
 
 /** The source-file constants of the fake format `kind`. */
 const sourceFileFormatOf = (kind: FormatKind): PickedFile.FormatValue => ({
