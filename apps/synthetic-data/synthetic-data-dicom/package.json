@@ -35,7 +35,6 @@
     "@wildflowerhealthio/dicom": "workspace:*",
     "@wildflowerhealthio/dicom-importer-core": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
-    "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
     "@wildflowerhealthio/importer-core": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
