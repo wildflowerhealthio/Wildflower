@@ -30,9 +30,8 @@ const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/Reco
  * (a merge sequence, a file set) is not record keyed.
  *
  * Only a class implements this, as a method on its prototype. An object
- * spread drops the prototype, so the compiler refuses a spread or a
- * hand-written literal where a record-keyed value is expected, and every one
- * comes from its module's constructors.
+ * spread drops the prototype, and with it the method, so the compiler
+ * refuses a spread where a record-keyed value is expected.
  */
 interface Type {
   readonly [symbol]: () => RecordKey.Type
