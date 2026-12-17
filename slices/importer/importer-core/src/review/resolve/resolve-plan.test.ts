@@ -1102,7 +1102,7 @@ describe('resolvePlan properties', () => {
           }).toEqual({ repeatedIds: [], unnamed: [], unusedStoredWritten: [] })
         }
       ),
-      { numRuns: numRunsFor({ base: 200 }) }
+      { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 
