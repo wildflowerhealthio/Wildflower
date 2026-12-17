@@ -24,7 +24,7 @@
 .file-settings__line {
   min-width: 0;
   font-weight: var(--font-weight-1);
-  color: var(--color-neutral-5);
+  color: var(--color-neutral-3);
   overflow-wrap: anywhere;
 }
 
