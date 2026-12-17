@@ -59,7 +59,7 @@ button.outgoing-references-section__row:focus-visible {
 .outgoing-references-section__field {
   font-family: var(--font-mono);
   font-size: var(--font-size-2);
-  color: var(--color-neutral-5);
+  color: var(--color-neutral-3);
   overflow-wrap: anywhere;
 }
 

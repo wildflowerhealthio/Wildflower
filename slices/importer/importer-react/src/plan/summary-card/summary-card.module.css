@@ -106,7 +106,7 @@
 }
 
 .summary-card__file-line {
-  color: var(--color-neutral-5);
+  color: var(--color-neutral-3);
   overflow-wrap: anywhere;
 }
 
