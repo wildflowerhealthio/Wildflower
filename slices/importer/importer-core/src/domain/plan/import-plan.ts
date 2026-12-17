@@ -99,99 +99,144 @@ const get = (plan: Type, key: RecordKey.Type): Option.Option<PlanEntry.Type> =>
 const has = (plan: Type, key: RecordKey.Type): boolean =>
   Arr.some(plan.entries, (entry) => RecordKeyed.sameKey(entry, key))
 
-/** `plan` with `f` applied to the entry of each record under one of `keys`. */
-const modifyEntries = (
-  plan: Type,
-  keys: Iterable<RecordKey.Type>,
-  f: (entry: PlanEntry.Type) => PlanEntry.Type
-): Type => {
+/** `plan` with each entry of a record under one of `keys` replaced by what `modify` makes of it. */
+const modifyEntries = ({
+  plan,
+  keys,
+  modify,
+}: {
+  readonly plan: Type
+  readonly keys: Iterable<RecordKey.Type>
+  readonly modify: (entry: PlanEntry.Type) => PlanEntry.Type
+}): Type => {
   const modified = HashSet.fromIterable(keys)
   return {
     ...plan,
     entries: plan.entries.map((entry) =>
-      HashSet.has(modified, RecordKeyed.keyOf(entry)) ? f(entry) : entry
+      HashSet.has(modified, RecordKeyed.keyOf(entry)) ? modify(entry) : entry
     ),
   }
 }
 
 /** The existing record `entry`'s effective choice merges it into; `None` for any other choice and for no choice. */
-const existingMergedIntoBy = (entry: PlanEntry.Type): Option.Option<FhirResourceWithId> =>
+const existingResourceIfMergeChosen = (entry: PlanEntry.Type): Option.Option<FhirResourceWithId> =>
   Option.flatMap(RecordReviewed.effectiveChoiceOf(entry), RecordChoice.existingIfMerge)
 
 /**
- * `changed`, a plan made from `plan` by a choice or a reset, with the edit
- * removed of every record after a changed record in merge order
- * (`IncomingRecord.inMergeOrder`) that merges into an existing record the
- * changed record merged into or now merges into (`sameStoredResource`),
- * when the changed record's contribution changes
- * (`ContributionsMemo.contributionIfMergeOf`).
+ * Whether `entry`'s effective choice merges it into one of
+ * `existingRecords`, each compared as one server record (`sameStoredResource`).
+ */
+const mergesIntoOneOf = ({
+  entry,
+  existingRecords,
+}: {
+  readonly entry: PlanEntry.Type
+  readonly existingRecords: readonly FhirResourceWithId[]
+}): boolean =>
+  Option.exists(existingResourceIfMergeChosen(entry), (existing) =>
+    existingRecords.some((existingRecord) => sameStoredResource(existingRecord, existing))
+  )
+
+/** Whether `left` and `right`, two entries of one record, contribute the same to the existing record they merge into (`ContributionsMemo.contributionIfMergeOf`, through `contributionsMemo`). */
+const haveSameContribution = (
+  contributionsMemo: ContributionsMemo.Type,
+  left: PlanEntry.Type,
+  right: PlanEntry.Type
+): boolean =>
+  left === right ||
+  Equal.equals(
+    ContributionsMemo.contributionIfMergeOf(contributionsMemo, left),
+    ContributionsMemo.contributionIfMergeOf(contributionsMemo, right)
+  )
+
+/** The entries of `among` after `than` in merge order (`IncomingRecord.inMergeOrder`). */
+const laterInMergeOrder = ({
+  than,
+  among,
+}: {
+  readonly than: PlanEntry.Type
+  readonly among: readonly PlanEntry.Type[]
+}): readonly PlanEntry.Type[] =>
+  pipe(
+    IncomingRecord.inMergeOrder(among),
+    Arr.dropWhile((entry) => !RecordKeyed.sameKey(entry, than)),
+    Arr.drop(1)
+  )
+
+/**
+ * The keys of the records edited in `after` whose edit no longer starts
+ * where it was made: each record later in merge order than a record whose
+ * contribution changed from `before` to `after`, into an existing record
+ * that record merged into before or merges into after.
  *
  * @remarks
  * An edit of a merge starts from the existing record with the records
  * ahead of it applied (`resourceEditStartsFrom`), so a change to what one
  * of those contributes moves where the edit starts.
  */
-const withLaterEditsRemoved = (plan: Type, changed: Type): Type => {
-  /** Whether a record's contribution differs between `before` and `after`, its entries before and after the change. */
-  const isContributionChanged = (before: PlanEntry.Type, after: PlanEntry.Type): boolean =>
-    before !== after &&
-    !Equal.equals(
-      ContributionsMemo.contributionIfMergeOf(plan.contributionsMemo, before),
-      ContributionsMemo.contributionIfMergeOf(plan.contributionsMemo, after)
-    )
-  const entriesInMergeOrder = IncomingRecord.inMergeOrder(changed.entries)
-  const keysWithEditRemoved = Arr.flatMap(
-    Arr.zip(plan.entries, changed.entries),
-    ([before, after]) => {
-      if (!isContributionChanged(before, after)) return []
-      const existingRecordsTouched = [before, after].flatMap((entry) =>
-        Option.toArray(existingMergedIntoBy(entry))
+const keysWithEditStartMoved = ({
+  before,
+  after,
+}: {
+  readonly before: Type
+  readonly after: Type
+}): readonly RecordKey.Type[] =>
+  Arr.flatMap(
+    Arr.zip(before.entries, after.entries),
+    ([entryBefore, entryAfter]: readonly [PlanEntry.Type, PlanEntry.Type]) => {
+      if (haveSameContribution(before.contributionsMemo, entryBefore, entryAfter)) return []
+      const existingBeforeAndAfter = [entryBefore, entryAfter].flatMap((entry) =>
+        Option.toArray(existingResourceIfMergeChosen(entry))
       )
       return pipe(
-        entriesInMergeOrder,
-        Arr.dropWhile((entry) => !RecordKeyed.sameKey(entry, after)),
-        Arr.drop(1),
+        laterInMergeOrder({ than: entryAfter, among: after.entries }),
         Arr.filter(
-          (entry) =>
-            RecordReviewed.isEdited(entry) &&
-            Option.exists(existingMergedIntoBy(entry), (existing) =>
-              existingRecordsTouched.some((touched) => sameStoredResource(touched, existing))
-            )
+          (later) =>
+            RecordReviewed.isEdited(later) &&
+            mergesIntoOneOf({ entry: later, existingRecords: existingBeforeAndAfter })
         ),
         Arr.map(RecordKeyed.keyOf)
       )
     }
   )
-  return modifyEntries(changed, keysWithEditRemoved, (entry) =>
-    PlanEntry.withEdit(entry, Option.none())
-  )
-}
 
 /**
  * `plan` with the reviewer's `choice` for every record under one of `keys`,
  * each edit removed whose start that moves: the record's own
  * (`PlanEntry.withChoice`), and each later record's into the same existing
- * record ({@link withLaterEditsRemoved}).
+ * record ({@link keysWithEditStartMoved}).
  */
-const choose = (plan: Type, keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type): Type =>
-  withLaterEditsRemoved(
+const choose = (plan: Type, keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type): Type => {
+  const chosen = modifyEntries({
     plan,
-    modifyEntries(plan, keys, (entry) => PlanEntry.withChoice(entry, choice))
-  )
+    keys,
+    modify: (entry) => PlanEntry.withChoice(entry, choice),
+  })
+  return modifyEntries({
+    plan: chosen,
+    keys: keysWithEditStartMoved({ before: plan, after: chosen }),
+    modify: (entry) => PlanEntry.withEdit(entry, Option.none()),
+  })
+}
 
 /**
  * `plan` with the reviewer's choice cleared for every record under one of
  * `keys`, back to its suggestion, each edit removed whose start that
  * moves: the record's own (`PlanEntry.withChoiceCleared`), and each later
- * record's into the same existing record
- * ({@link withLaterEditsRemoved}).
+ * record's into the same existing record ({@link keysWithEditStartMoved}).
  */
-const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type =>
-  withLaterEditsRemoved(plan, modifyEntries(plan, keys, PlanEntry.withChoiceCleared))
+const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type => {
+  const cleared = modifyEntries({ plan, keys, modify: PlanEntry.withChoiceCleared })
+  return modifyEntries({
+    plan: cleared,
+    keys: keysWithEditStartMoved({ before: plan, after: cleared }),
+    modify: (entry) => PlanEntry.withEdit(entry, Option.none()),
+  })
+}
 
 /** `plan` with the entry of the record under `key` edited to `edit`, or its edit cleared by `None`. */
 const setEdit = (plan: Type, key: RecordKey.Type, edit: Option.Option<FhirResource>): Type =>
-  modifyEntries(plan, [key], (entry) => PlanEntry.withEdit(entry, edit))
+  modifyEntries({ plan, keys: [key], modify: (entry) => PlanEntry.withEdit(entry, edit) })
 
 /**
  * The keys of the records edited in `before` whose edit `after`, the plan
