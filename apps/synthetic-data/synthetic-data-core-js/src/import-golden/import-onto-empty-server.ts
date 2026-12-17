@@ -52,11 +52,8 @@ interface ResolvedRecordRow {
   readonly title: string
   readonly reason: Suggestion.Reason['_tag']
   readonly label: PlanResolution.Label
-  /**
-   * Whether the record is implied (`FileSetMember.isImplied`). The field keeps
-   * the name the goldens were written with.
-   */
-  readonly isPlaceholder: boolean
+  /** Whether the record is implied (`FileSetMember.isImplied`). */
+  readonly isImplied: boolean
   readonly written: string | null
 }
 
@@ -144,7 +141,7 @@ const resolvedRecordRowsOf = (imported: SuggestedImport): readonly ResolvedRecor
     title: RecordDesignation.designationOf(resolved),
     reason: resolved.entry.suggestion.reason._tag,
     label: PlanResolution.labelOf(resolved),
-    isPlaceholder: FileSetMember.isImplied(resolved),
+    isImplied: FileSetMember.isImplied(resolved),
     written: Option.getOrNull(Option.map(PlanResolution.writtenOf(resolved), literalReferenceOf)),
   }))
 
