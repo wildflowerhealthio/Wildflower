@@ -18,7 +18,7 @@
   width: 100%;
   min-height: 152px;
   padding: var(--space-10) var(--space-9);
-  border: 1.5px dashed var(--element-color-border);
+  border: var(--element-border-width) dashed var(--element-color-border);
   border-radius: var(--card-border-radius);
   background: var(--color-raised);
   color: inherit;
@@ -53,23 +53,6 @@
   align-self: flex-start;
 }
 
-/*
- * Visually hidden but reachable: the zone/button opens it with a programmatic
- * click, and it stays a named, focus-order-absent input for assistive tech.
- * `display: none` would let some upload implementations refuse it.
- */
-.import-file-picker__file-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 /* A list of files under its heading: from this device, or on the server. */
 .import-file-picker__list {
   display: flex;
@@ -79,9 +62,7 @@
 
 .import-file-picker__heading {
   margin: 0;
-  font-size: var(--font-size-2);
   font-weight: var(--font-weight-2);
-  letter-spacing: var(--letter-spacing-4);
   color: var(--color-neutral-4);
 }
 

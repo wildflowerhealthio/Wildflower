@@ -212,6 +212,28 @@ describe('Dialog', () => {
     expect(screen.getByRole('dialog', { name: 'Device Authorization' })).toBeDefined()
   })
 
+  it('spans the screen unless asked to keep to the page column', () => {
+    // Arrange + Act
+    render(
+      <>
+        <Dialog open={true} onClose={vi.fn()} title="Screen">
+          Body
+        </Dialog>
+        <Dialog open={true} onClose={vi.fn()} title="Column" width="column">
+          Body
+        </Dialog>
+      </>
+    )
+
+    // Assert
+    const widthClassOf = (name: string): readonly string[] =>
+      [...screen.getByRole('dialog', { name }).classList].filter((c) => /dialog--/u.test(c))
+    expect({ screen: widthClassOf('Screen'), column: widthClassOf('Column') }).toEqual({
+      screen: [expect.stringContaining('dialog--screen')],
+      column: [expect.stringContaining('dialog--column')],
+    })
+  })
+
   it('leaves ESC as a close request when dismissable', () => {
     // Arrange + Act
     render(

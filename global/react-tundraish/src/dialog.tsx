@@ -10,6 +10,12 @@ import {
 
 import styles from './dialog.module.css'
 
+/**
+ * How wide a {@link Dialog} is: `screen`, the viewport less a margin each
+ * side; `column`, no wider than the page column (720px, `.page`'s cap).
+ */
+type DialogWidth = 'screen' | 'column'
+
 type DialogProps = {
   readonly open: boolean
   readonly onClose: () => void
@@ -17,6 +23,8 @@ type DialogProps = {
   readonly title?: ReactNode
   readonly children: ReactNode
   readonly className?: string
+  /** How wide the dialog is (`DialogWidth`). Defaults to `screen`. */
+  readonly width?: DialogWidth
   /**
    * Whether the user may dismiss the dialog without an explicit
    * action. Defaults to `true` (regular dialog behaviour: backdrop
@@ -46,6 +54,7 @@ const Dialog = ({
   title,
   children,
   className,
+  width = 'screen',
   dismissable = true,
 }: DialogProps): JSX.Element => {
   const ref = useRef<HTMLDialogElement>(null)
@@ -68,7 +77,7 @@ const Dialog = ({
   return (
     <dialog
       ref={ref}
-      className={cn(styles['dialog'], className)}
+      className={cn(styles['dialog'], styles[`dialog--${width}`], className)}
       aria-labelledby={title === undefined ? undefined : titleId}
       closedby={dismissable ? undefined : 'none'}
       onClose={(event) => {
@@ -126,4 +135,4 @@ const Dialog = ({
   )
 }
 
-export { Dialog, type DialogProps }
+export { Dialog, type DialogProps, type DialogWidth }
