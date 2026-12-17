@@ -600,8 +600,8 @@ describe('a file’s settings’ text', () => {
 
   it('says how many choices a read again could not keep, singular for one', () => {
     expect([choicesNotKeptLine(1), choicesNotKeptLine(2)]).toEqual([
-      '1 choice was not kept: its record changed under the new settings.',
-      '2 choices were not kept: their records changed under the new settings.',
+      '1 choice was not kept when the files were read again under the new settings.',
+      '2 choices were not kept when the files were read again under the new settings.',
     ])
   })
 })
