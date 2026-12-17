@@ -303,8 +303,8 @@ Resolve works in this order:
 1. Every record gets its target (`ReferenceTarget`): what a reference to it becomes for its choice. A record whose choice adds it has a literal under its id: the existing record's id for a merge, its `idIfSavedAsNew` for a record saved as new. A record later left out keeps it.
 2. The targets say where a reference to each record lands (`landReferences`, a `ReferenceTable`). The table holds what a choice changes: each record's target and each external reference's link. Which record a reference names, it reads off the record key index (below).
 3. Each record's resource as reviewed has its references resolved by that table. That is the record landed (`LandedRecord`).
-4. The decoded records' writes are made alone. An implied record is left out unless one of those writes names it.
-5. The writes are made again, of every record not left out, when an implied record among them merges into an existing record. Implied records contribute after every decoded record, so otherwise the writes are those of step 4.
+4. The decoded records' writes are made alone.
+5. An implied record is kept while a kept record's write names it, the decoded records' first: what a kept record saves as new, its edit included, and the existing record it merges into can name another implied record, which is then kept too. The writes are made again, of every kept record, each time a newly kept implied record merges into an existing record; implied records contribute after every decoded record, so otherwise they stay as they were. An implied record no kept record's write names is left out.
 6. Each record is resolved, in plan order.
 
 Where a reference lands, by the target of the record it names:
