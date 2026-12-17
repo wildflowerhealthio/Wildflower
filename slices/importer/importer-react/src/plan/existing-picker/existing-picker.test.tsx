@@ -13,6 +13,7 @@ import { Array as Arr, Option } from 'effect'
 import type { ComponentProps, JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { stubNativeDialogPerTest } from '../../native-dialog.test-helpers.ts'
 import { clearRecorded, reads, routingServer } from '../../screen-server.test-helpers.ts'
 import {
   batchOf,
@@ -117,32 +118,17 @@ class InViewIntersectionObserver {
   disconnect(): void {}
 }
 
-const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
-const originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close')
+stubNativeDialogPerTest()
 
 beforeEach(() => {
   clearRecorded()
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  HTMLDialogElement.prototype.showModal = function showModal(): void {
-    this.setAttribute('open', '')
-  }
-  HTMLDialogElement.prototype.close = function closeDialog(): void {
-    this.removeAttribute('open')
-    this.dispatchEvent(new Event('close'))
-  }
 })
 
 afterEach(() => {
   cleanup()
   queryClient.clear()
   vi.unstubAllGlobals()
-  for (const [key, descriptor] of [
-    ['showModal', originalShowModal],
-    ['close', originalClose],
-  ] as const) {
-    if (descriptor === undefined) Reflect.deleteProperty(HTMLDialogElement.prototype, key)
-    else Object.defineProperty(HTMLDialogElement.prototype, key, descriptor)
-  }
 })
 
 describe('ExistingPicker', () => {

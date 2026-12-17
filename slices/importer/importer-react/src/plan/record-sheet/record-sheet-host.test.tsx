@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- a sheet's tests need the plan's contexts and helpers, a stubbed server and the native dialog stub, each its own module
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
@@ -12,8 +13,9 @@ import { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import { type JSX, StrictMode, useState } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { stubNativeDialogPerTest } from '../../native-dialog.test-helpers.ts'
 import type * as RowChoiceSelectModule from '../automatic-choice-records/automatic-choice-record-row/row-choice-select/row-choice-select.tsx'
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { ImportPlanPage } from '../import-plan-page.tsx'
@@ -52,28 +54,10 @@ vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
   return { ...actual, useRunAuthed: (): RunSmart => () => new Promise<never>(() => {}) }
 })
 
-const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
-const originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close')
-
-beforeEach(() => {
-  HTMLDialogElement.prototype.showModal = function showModal(): void {
-    this.setAttribute('open', '')
-  }
-  HTMLDialogElement.prototype.close = function closeDialog(): void {
-    this.removeAttribute('open')
-    this.dispatchEvent(new Event('close'))
-  }
-})
+stubNativeDialogPerTest()
 
 afterEach(() => {
   cleanup()
-  for (const [key, descriptor] of [
-    ['showModal', originalShowModal],
-    ['close', originalClose],
-  ] as const) {
-    if (descriptor === undefined) Reflect.deleteProperty(HTMLDialogElement.prototype, key)
-    else Object.defineProperty(HTMLDialogElement.prototype, key, descriptor)
-  }
 })
 
 /** `review` after `event`, as the Review machine gives it. */

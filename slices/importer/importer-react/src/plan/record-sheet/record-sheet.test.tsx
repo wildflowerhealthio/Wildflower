@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- a sheet's tests need the plan's contexts and helpers, a stubbed server and the native dialog stub, each its own module
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
@@ -17,8 +18,9 @@ import {
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { stubNativeDialogPerTest } from '../../native-dialog.test-helpers.ts'
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
 import * as PlanPageMemo from '../plan-page-memo.ts'
@@ -54,28 +56,10 @@ vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
   return { ...actual, useRunAuthed: (): RunSmart => () => new Promise<never>(() => {}) }
 })
 
-const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
-const originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close')
-
-beforeEach(() => {
-  HTMLDialogElement.prototype.showModal = function showModal(): void {
-    this.setAttribute('open', '')
-  }
-  HTMLDialogElement.prototype.close = function closeDialog(): void {
-    this.removeAttribute('open')
-    this.dispatchEvent(new Event('close'))
-  }
-})
+stubNativeDialogPerTest()
 
 afterEach(() => {
   cleanup()
-  for (const [key, descriptor] of [
-    ['showModal', originalShowModal],
-    ['close', originalClose],
-  ] as const) {
-    if (descriptor === undefined) Reflect.deleteProperty(HTMLDialogElement.prototype, key)
-    else Object.defineProperty(HTMLDialogElement.prototype, key, descriptor)
-  }
 })
 
 /** `review` after `event`, as the Review machine gives it. */

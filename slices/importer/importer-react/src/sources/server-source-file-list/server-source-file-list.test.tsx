@@ -27,6 +27,7 @@ import { DateTime, Effect, Layer, Option, Schema } from 'effect'
 import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { stubNativeDialogPerTest } from '../../native-dialog.test-helpers.ts'
 import { formatRegistry } from '../../registry.ts'
 import {
   binaryFileNotice,
@@ -73,16 +74,7 @@ vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
   return { ...actual, useRunSmart: (): RunSmart => currentRunSmart }
 })
 
-const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
-const originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close')
-
-const restoreDialog = (
-  key: 'showModal' | 'close',
-  descriptor: PropertyDescriptor | undefined
-): void => {
-  if (descriptor === undefined) Reflect.deleteProperty(HTMLDialogElement.prototype, key)
-  else Object.defineProperty(HTMLDialogElement.prototype, key, descriptor)
-}
+stubNativeDialogPerTest()
 
 const SERVER_URL = 'http://127.0.0.1:8080'
 const ACCESS_TOKEN = 'tok-abc'
@@ -99,14 +91,6 @@ beforeEach(() => {
   sentRequests = []
   createdBlobs = []
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-  HTMLDialogElement.prototype.showModal = function showModal(): void {
-    this.setAttribute('open', '')
-  }
-  HTMLDialogElement.prototype.close = function close(): void {
-    this.removeAttribute('open')
-    this.dispatchEvent(new Event('close'))
-  }
 
   // Synthetic object URL — the tests assert what got minted, not that
   // the URL loads. Spied so `vi.restoreAllMocks()` in afterEach reverts
@@ -125,8 +109,6 @@ afterEach(() => {
   queryClient.clear()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
-  restoreDialog('showModal', originalShowModal)
-  restoreDialog('close', originalClose)
 })
 
 describe('ServerSourceFileList', () => {

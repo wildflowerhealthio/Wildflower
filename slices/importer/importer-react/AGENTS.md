@@ -1957,8 +1957,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   where `importActionsOf` makes the actions a test gives and every other
   one a function that fails the test when called. A test that opens a
   `Dialog` jsdom cannot show stubs `showModal` and `close` for each of its
-  tests with `plan/native-dialog.test-helpers.ts`'s
-  `stubNativeDialogPerTest`. These tests, and
+  tests with `native-dialog.test-helpers.ts`'s
+  `stubNativeDialogPerTest`, under which `focus()` does nothing on the page
+  behind the topmost modal dialog, as on a browser's inert page. These tests, and
   `plan/reviewed-plan.test.tsx`'s, count renders with
   `plan/render-counts.test-helpers.ts`: the file mocks `react` with
   `withCountedMemo`, whose `memo` counts each render of the function

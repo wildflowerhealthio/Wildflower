@@ -2,8 +2,9 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import { Either, Schema } from 'effect'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { stubNativeDialogPerTest } from '../../../native-dialog.test-helpers.ts'
 import { NEW_RECORD_EDIT_CONSEQUENCE } from '../../wording/plan-text.ts'
 import {
   editableJsonOf,
@@ -15,27 +16,7 @@ import {
 } from './resource-editor-helpers.ts'
 import { ResourceEditor } from './resource-editor.tsx'
 
-// jsdom does not implement the native <dialog> element. Patch the two
-// methods `Dialog` calls per-test and restore the descriptors after so the
-// patches never leak across files. Same pattern the tundraish package uses
-// in `dialog.test.tsx`.
-const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
-const originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close')
-
-const restore = (key: 'showModal' | 'close', descriptor: PropertyDescriptor | undefined): void => {
-  if (descriptor === undefined) Reflect.deleteProperty(HTMLDialogElement.prototype, key)
-  else Object.defineProperty(HTMLDialogElement.prototype, key, descriptor)
-}
-
-beforeEach(() => {
-  HTMLDialogElement.prototype.showModal = function showModal(): void {
-    this.setAttribute('open', '')
-  }
-  HTMLDialogElement.prototype.close = function close(): void {
-    this.removeAttribute('open')
-    this.dispatchEvent(new Event('close'))
-  }
-})
+stubNativeDialogPerTest()
 
 /**
  * The JSON editor is one dialog with two invariants: an edit is refused
@@ -49,8 +30,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  restore('showModal', originalShowModal)
-  restore('close', originalClose)
 })
 
 /** A minimal wire-shape Patient the FhirResource schema decodes. */
