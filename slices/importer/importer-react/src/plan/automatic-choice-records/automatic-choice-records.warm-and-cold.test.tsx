@@ -17,8 +17,7 @@ import {
   ReviewMachine,
 } from '@wildflowerhealthio/importer-core/review'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Option, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Array as Arr, FastCheck as fc, Option, Schema } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 

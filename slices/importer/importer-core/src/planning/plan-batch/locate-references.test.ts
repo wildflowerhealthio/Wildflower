@@ -2,8 +2,7 @@ import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Equal, HashMap, Option, Order } from 'effect'
-import fc from 'fast-check'
+import { Array as Arr, Equal, FastCheck as fc, HashMap, Option, Order } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
