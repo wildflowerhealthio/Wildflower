@@ -143,7 +143,8 @@ const keepsEdit = (before: Type, after: Type): boolean =>
  * @remarks
  * An edit only means something over the resource it was made from, so a
  * choice it does not stand under ({@link keepsEdit} false) removes the
- * edit.
+ * edit. The edits of later records into the same existing record, which
+ * the choice can move too, are the plan's to remove (`ImportPlan.choose`).
  *
  * Giving back `entry` itself keeps what resolving found for it, and for
  * every record that can reach it, the objects they were.
