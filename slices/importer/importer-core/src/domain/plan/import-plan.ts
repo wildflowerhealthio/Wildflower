@@ -131,7 +131,7 @@ const existingMergedIntoBy = (entry: PlanEntry.Type): Option.Option<FhirResource
  * ahead of it applied (`resourceEditStartsFrom`), so a change to what one
  * of those contributes moves where the edit starts.
  */
-const withLaterEditsIntoChangedMergesRemoved = (plan: Type, changed: Type): Type => {
+const withLaterEditsRemoved = (plan: Type, changed: Type): Type => {
   /** Whether a record's contribution differs between `before` and `after`, its entries before and after the change. */
   const isContributionChanged = (before: PlanEntry.Type, after: PlanEntry.Type): boolean =>
     before !== after &&
@@ -171,10 +171,10 @@ const withLaterEditsIntoChangedMergesRemoved = (plan: Type, changed: Type): Type
  * `plan` with the reviewer's `choice` for every record under one of `keys`,
  * each edit removed whose start that moves: the record's own
  * (`PlanEntry.withChoice`), and each later record's into the same existing
- * record ({@link withLaterEditsIntoChangedMergesRemoved}).
+ * record ({@link withLaterEditsRemoved}).
  */
 const choose = (plan: Type, keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type): Type =>
-  withLaterEditsIntoChangedMergesRemoved(
+  withLaterEditsRemoved(
     plan,
     modifyEntries(plan, keys, (entry) => PlanEntry.withChoice(entry, choice))
   )
@@ -184,13 +184,10 @@ const choose = (plan: Type, keys: Iterable<RecordKey.Type>, choice: RecordChoice
  * `keys`, back to its suggestion, each edit removed whose start that
  * moves: the record's own (`PlanEntry.withChoiceCleared`), and each later
  * record's into the same existing record
- * ({@link withLaterEditsIntoChangedMergesRemoved}).
+ * ({@link withLaterEditsRemoved}).
  */
 const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type =>
-  withLaterEditsIntoChangedMergesRemoved(
-    plan,
-    modifyEntries(plan, keys, PlanEntry.withChoiceCleared)
-  )
+  withLaterEditsRemoved(plan, modifyEntries(plan, keys, PlanEntry.withChoiceCleared))
 
 /** `plan` with the entry of the record under `key` edited to `edit`, or its edit cleared by `None`. */
 const setEdit = (plan: Type, key: RecordKey.Type, edit: Option.Option<FhirResource>): Type =>
