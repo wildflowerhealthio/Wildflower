@@ -122,7 +122,7 @@ const fileSetRecordsOf = (records: readonly IncomingRecord.Type[]): readonly Fil
     )
   )
 
-/** The one record the file `fileName` brings, a file-set record of the resource of the wire `fields`, designated `designation`. */
+/** The one record the file `fileName` brings, a file-set record of the resource of the wire `fields`, designated `designation`, under an id minted for it. */
 const incomingRecordOf = (
   fields: object,
   designation: string,

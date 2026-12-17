@@ -51,11 +51,6 @@ const summaryOf = (write: ImportWrite.Type): unknown =>
     Blocked: ({ undecided }) => ({ blocked: undecided.length }),
   })
 
-/** The sample plan's prescription, saved as new, as it is written: its resource under its id if saved as new. */
-const newPrescriptionOf = (prescription: PlanEntry.Type): FhirResourceWithId => ({
-  ...IncomingResource.resourceOf(prescription),
-  id: prescription.idIfSavedAsNew,
-})
 const tyraWithGender = stored({ ...tyraWire('tyra', { gender: 'female' }), id: 'p-1' })
 
 describe('ImportWrite.of', () => {
@@ -100,23 +95,20 @@ describe('ImportWrite.of', () => {
     })
   })
 
-  it('should keep the first of two resources written under one literal reference, where its first record is', () => {
+  it('should throw on two different resources written under one literal reference', () => {
     // Arrange
     const { entries } = samplePlan()
-    const [, prescription] = entries
-    if (prescription === undefined) throw new Error('The sample plan has three records')
     const tyraWithBirthDate = stored({
       ...tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' }),
       id: 'p-1',
     })
 
     // Act
-    const write = ImportWrite.of(resolutionOf(entries, [tyraWithGender, null, tyraWithBirthDate]))
+    const write = (): ImportWrite.Type =>
+      ImportWrite.of(resolutionOf(entries, [tyraWithGender, null, tyraWithBirthDate]))
 
     // Assert
-    expect(
-      ImportWrite.match(write, { Ready: ({ resources }) => resources, Blocked: () => [] })
-    ).toEqual([tyraWithGender, newPrescriptionOf(prescription)])
+    expect(write).toThrow('Two different resources are written under Patient/p-1')
   })
 
   it('should have nothing to import when no record has a write and none is undecided', () => {

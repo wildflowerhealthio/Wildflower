@@ -29,7 +29,8 @@ import type * as Suggestion from './suggestion.ts'
  * `record` is the incoming record whole, as Group settled it from its file-set records, given candidates, suggested
  * and written by its resource (`IncomingResource.resourceOf`).
  * `idIfSavedAsNew` is the id the record is written under if it is saved as
- * new. Find candidates decides it (`RecordWithCandidates.make`). `chosen` is the reviewer's
+ * new. Find candidates decides it (`RecordWithCandidates.make`), and a pick
+ * of the server record under it decides it again (`chooseExisting`). `chosen` is the reviewer's
  * choice, over the suggestion's. `edit` is the reviewer's edit of the
  * record's resource, which replaces that resource as it stands.
  *
@@ -38,7 +39,7 @@ import type * as Suggestion from './suggestion.ts'
  * (`FileSetMember.Type`), and holds its record as reviewed
  * (`RecordReviewed.Type`), which takes holding the record's incoming
  * resource (`IncomingResource.Type`). An object spread of one is no entry, so each
- * `with…` below goes through {@link withReviewerChanges}.
+ * `with…` below goes through {@link withChanges}.
  */
 class PlanEntry
   extends Data.Class<
@@ -100,20 +101,26 @@ const make = (
   })
 
 /**
- * `entry` with what the reviewer made of it replaced by `changes`: the only
- * two things of an entry that change once it is made.
+ * `entry` with `changes`: the only three things of an entry that change once
+ * it is made, what the reviewer made of it and its id if saved as new.
  */
-const withReviewerChanges = (entry: Type, changes: Partial<Pick<Type, 'chosen' | 'edit'>>): Type =>
+const withChanges = (
+  entry: Type,
+  changes: Partial<Pick<Type, 'chosen' | 'edit' | 'idIfSavedAsNew'>>
+): Type =>
   new PlanEntry({
     record: entry.record,
     searchResult: entry.searchResult,
     serverRecordUnderDerivedId: entry.serverRecordUnderDerivedId,
-    idIfSavedAsNew: entry.idIfSavedAsNew,
+    idIfSavedAsNew: changes.idIfSavedAsNew ?? entry.idIfSavedAsNew,
     suggestion: entry.suggestion,
-    chosen: entry.chosen,
-    edit: entry.edit,
-    ...changes,
+    chosen: changes.chosen ?? entry.chosen,
+    edit: changes.edit ?? entry.edit,
   })
+
+/** `entry` with `idIfSavedAsNew` in place of its own. */
+const withIdIfSavedAsNew = (entry: Type, idIfSavedAsNew: string): Type =>
+  withChanges(entry, { idIfSavedAsNew })
 
 /**
  * Whether an edit made under `before`'s effective choice
@@ -145,7 +152,7 @@ const withChoice = (entry: Type, choice: RecordChoice.Type): Type => {
   if (Option.exists(entry.chosen, (alreadyChosen) => Equal.equals(alreadyChosen, choice))) {
     return entry
   }
-  const chosen = withReviewerChanges(entry, { chosen: Option.some(choice) })
+  const chosen = withChanges(entry, { chosen: Option.some(choice) })
   return keepsEdit(entry, chosen) ? chosen : withEdit(chosen, Option.none())
 }
 
@@ -157,13 +164,13 @@ const withChoice = (entry: Type, choice: RecordChoice.Type): Type => {
  * ({@link keepsEdit} false) removes the edit.
  */
 const withChoiceCleared = (entry: Type): Type => {
-  const cleared = withReviewerChanges(entry, { chosen: Option.none() })
+  const cleared = withChanges(entry, { chosen: Option.none() })
   return keepsEdit(entry, cleared) ? cleared : withEdit(cleared, Option.none())
 }
 
 /** `entry` edited to `edit`, or with its edit cleared by `None`. */
 const withEdit = (entry: Type, edit: Option.Option<FhirResource>): Type =>
-  withReviewerChanges(entry, { edit })
+  withChanges(entry, { edit })
 
 /**
  * `entry`'s resource as reviewed once `choice` is made
@@ -248,5 +255,6 @@ export {
   withChoice,
   withChoiceCleared,
   withEdit,
+  withIdIfSavedAsNew,
 }
 export type { Type }
