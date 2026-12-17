@@ -61,7 +61,8 @@
   white-space: nowrap;
 }
 
-/* A file's title in a kicker keeps the kicker's size. */
+/* A file's title in a kicker keeps the kicker's size, and wraps: it joins every file name in the set. */
 .option-body__kicker code {
   font-size: var(--font-size-2);
+  white-space: normal;
 }
