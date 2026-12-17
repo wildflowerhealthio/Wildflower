@@ -295,7 +295,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`RowDependenciesKey`, made by `makeRowDependenciesKey`), what the row
     shows that a choice can change: its `ResolvedRecord`, then its possible merges, then what it
     shows of each record its references name (its reference display: the
-    title, and whether the record is not added). The key compares by
+    title, and whether the reference as resolved is display only). The key compares by
     identity, and a review makes a new possible merge for every record on
     every choice and a new referenced record for every record resolved
     again, so the memo gives each back as one canonical object while it
@@ -304,7 +304,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     a `Data` value); a possible merge is the one kept for its own content
     (`CanonicalPossibleMergeKey`: its existing record, that record
     with what has accumulated into it applied, and its differences). So an edit or a choice on a record that leaves its title
-    and whether it is added as they were, a merge taking other fields or
+    and what a reference to it lands on as they were, a merge taking other fields or
     none, makes again its own row and no row that references it.
     `referencedRecordsOf(memo, resolution)` is every record of the
     resolution by its key, each held by its `ResolvedRecord`
@@ -525,8 +525,14 @@ The importer has no HTTP wire union to derive, so there is no separate
       records will reference it instead.", "Linked to it." when nothing
       references the record), **Save as a new record** ("22 records will
       reference the new record.", "Written as a new record.") and **Don't
-      add** ("Not written. 22 records keep the display “Tyra Banks” with no
-      reference.", "Not written."). The option the record's suggestion chose
+      add** ("Not written. 22 records keep a reference to “Tyra Banks” by
+      identifier only.", "Not written."), what the referrers keep read off
+      the stub their references land on (`ReferenceTarget.stubOf`): a
+      reference by identifier, quoting the stub's display when it has one,
+      for a record with a key identifier, else "keep the display “Weight”
+      with no reference". For a record that is `Unneeded`, Use
+      this existing record and Save as a new record each say "Not written:
+      no record written references it.", as its row does. The option the record's suggestion chose
       carries a Suggested `Chip` and why it was suggested
       (`ReasonTag.suggestionReasonOf`: a row's reason tag, or what a card's
       meta line counts for a record that needs a decision). Use this existing
@@ -718,7 +724,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     records are asked about, and one `ManualInspectionRecordCard` per record in plan
     order, rendered inline, each given what the review says of its record
     (importer-core's `recordReviewOf`: its entry, how many records
-    reference it, its possible merges), its DOM id (its
+    reference it, its possible merges), narrowed to one that needs a
+    decision (`ReasonTag.isAskedRecordReview`), its DOM id (its
     index in the plan's entries, which a choice never changes;
     `manual-inspection-record-card-ids.ts`, which also gives its React key, its record key
     as text).
@@ -800,9 +807,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     edits it did not keep, as another ("1 edit was
     not kept: the files were read again under the new settings."): a read
     again keeps no edit. When nothing would be written the section ends in
-    `NothingToWriteSentence`, a sentence alone with no Import and no bar
-    (one for a plan whose records are all the same as existing ones, one
-    for files no record could be read from).
+    `NothingToWriteSentence`, a sentence alone with no Import and no bar,
+    chosen by the plan's counts: one for files no record could be read
+    from, one for a plan whose records are all the same as existing ones
+    (each linked, or not needed by any record written), and one for a plan
+    with records not added ("Nothing to import. No record is new or
+    updated.").
   - `write-bar/write-bar.tsx` — `WriteBar`, a card with the text that
     describes Import at its start and the Import button (`WriteButton`,
     always "Import", tundra's `button-2 filled`, 44px tall below 768px
@@ -1207,7 +1217,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     "Identifier match · adds an identifier"; "New · no match",
     "New · not referenced". `DecidedReason` is a suggestion's reason that
     `Suggestion.isAskedOfReviewer` does not list under Needs a decision, so a
-    row's tag is exhaustive over what a row can have. A person's last line adds its file and its
+    row's tag is exhaustive over what a row can have; `AskedReason` is its
+    complement, so what a card counts is exhaustive over what a card can
+    have: a card takes an `AskedRecordReview`, a record review whose entry
+    is suggested for one. A person's last line adds its file and its
     referrers; a record that is `Unneeded` adds that it is not written.
   - `row-detail-text.tsx` — `RowDetailText`, a row's detail as shown: its
     text, or an identifier's value in mono.
@@ -1228,9 +1241,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     being what a reference shows a reader (`readableDisplayOf`): the title
     of the record of the import it names
     (`PlanResolution.ResolvedReference`'s `namedRecordKey`, the plan's own
-    naming, `namedRecordOf`), whatever its choice, with " (display only)"
-    for a record not added or a reference that names nothing, else the
-    reference's own display. A reference with neither has no part, and two
+    naming, `namedRecordOf`), whatever its choice, else the reference's own
+    display, either with " (display only)" when the reference as resolved
+    names nothing by literal or identifier (`isDisplayOnly`), as a
+    reference to a record not added with no key identifier does. A reference with neither has no part, and two
     parts that read the same are one. A record's sheet shows such a
     reference by its literal, else its identifier's value
     (`referenceDisplayOf`), so a reference to an identifier several
@@ -1257,7 +1271,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     the zone of the review's `readAt`, which `useImportMachine` reads in
     `DateTime.layerCurrentZoneLocal`), which is the zone a DICOM import reads its
     files' dates in unless its settings say another, so the row and the
-    study's name at Choose files say the same day. A
+    study's name at Choose files say the same day. A DiagnosticReport
+    reads as its code, the day of its `effective[x]` in the same time zone
+    (a period's start and end days, one day when they are the same), how
+    many results it lists, and its status
+    (`Laboratory report · 2026-08-13 · 2 results · final`); its decode holds
+    `effective[x]` as an instant, so a date written without a time is its
+    UTC midnight and reads as the day before west of UTC (LifeLabs, the
+    only format that makes one, writes an instant). A
     ServiceRequest reads as its `code`, else as its first identifier typed
     an accession number (`fhir-r4`'s `IdentifierTypeCoding.AccessionNumber`,
     HL7 v2-0203 `ACSN`, whatever its system): `Accession 12345`.
@@ -1632,7 +1653,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   automatically rows (a re-import with every row folded behind "N same as
   existing", each tagged the same as existing once shown, nothing written;
   a person changed to Don't add, its Changed chip, the counts moving, its
-  referrers' detail "(display only)", and Reset; a group's Don't add any,
+  referrers' detail still naming her, by identifier, and Reset; a group's Don't add any,
   Reset to suggested, and Create all writing new records; an identifier
   match whose field differs, its update selected and written; a folded
   row's select keeping focus when it is changed, and getting it back on
