@@ -673,7 +673,10 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
       sameSideEffect: answer.answers === PLAN_BATCH,
       logs: logSink.map(({ level, message }) => `${level} ${message}`),
     }).toEqual({
-      answer: Event.PlanningBatchFailed({ answers: PLAN_BATCH }),
+      answer: Event.PlanningBatchFailed({
+        answers: PLAN_BATCH,
+        failure: PlanningFailure.MatchingFailed(),
+      }),
       sameSideEffect: true,
       logs: ["ERROR The files' records could not be matched against the server"],
     })
