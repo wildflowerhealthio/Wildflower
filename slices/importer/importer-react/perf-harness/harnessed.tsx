@@ -1,6 +1,9 @@
 // The import plan page as the harness mounts it: the real ImportPlanPage under
 // the real ImportActionsProvider, its actions wired to ReviewMachine.apply plus
-// a state set.
+// a state set, both within the event's handler. The screen's own path from a
+// choice to the page (the event delivered to the import machine, its apply,
+// and ImporterScreen and ReviewedPlan rendering again on its notification) is
+// in no timing.
 import { RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
