@@ -1105,7 +1105,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     an empty list); and, only once the list is read to its end, "No records
     match “q”." or, with no text, "There are no existing Patient records.".
     A selected record the search no longer lists once it lands is not
-    selected. Once one is, what merging into it would change in the plan
+    selected, nor is it once a later search lists it again. Once one is, what merging into it would change in the plan
     under review (`possibleMergeIntoPicked`, once per selection): the
     card tray's list of differences (`DifferenceList`), or "No fields
     differ", and each identifier the merge adds. Last, a footnote saying
@@ -1722,7 +1722,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   it off (three reads), saying a search was cut off though nothing it read
   holds every word, and keeping
   the last search's records and selection while the next is read, the
-  selection dropped once it lands without it;
+  selection dropped once it lands without it and not back once a wider
+  search lists the record again;
   `plan/automatic-choice-records/resource-type-group/resource-type-group.test.tsx`
   renders a group's heading, counting its folded rows, its status line,
   and the menu its section passes, if any;

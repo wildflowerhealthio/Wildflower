@@ -241,7 +241,7 @@ describe('ExistingPicker', () => {
     expect(screen.queryByText(noRecordsMatch('tyra zed'))).toBeNull()
   })
 
-  it('keeps the last search’s records while the next is read, and drops a selection it no longer lists once it lands', async () => {
+  it('keeps the last search’s records while the next is read, and drops a selection it no longer lists once it lands, for good', async () => {
     // Arrange — every read after the first held until released
     const server = routingServer({
       stored: [
@@ -283,6 +283,22 @@ describe('ExistingPicker', () => {
     await waitFor(() => {
       expect(listedTitles()).toEqual(['Tyra Banks'])
     })
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: CHOOSE_A_RECORD_LABEL }).disabled
+    ).toBe(true)
+
+    // Act — widen the search again, so she is listed again
+    await userEvent.clear(field)
+    await userEvent.type(field, 'tyra')
+
+    // Assert — listed, and still not selected
+    await waitFor(() => {
+      expect(listedTitles()).toEqual(['Tyra Banks', 'Tyra Ashford'])
+    })
+    expect(screen.getAllByRole<HTMLInputElement>('radio').map(({ checked }) => checked)).toEqual([
+      false,
+      false,
+    ])
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: CHOOSE_A_RECORD_LABEL }).disabled
     ).toBe(true)
