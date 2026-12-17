@@ -180,28 +180,72 @@ const statusOk = (status: string): boolean => successCode(Number.parseInt(status
 /** Whether HTTP status `code` is a success, a `2xx`. */
 const successCode = (code: number): boolean => code >= 200 && code < 300
 
-/**
- * Whether a `2xx` of HTTP status `code` says the request was carried out:
- * any but `202 Accepted`, which says it was taken to carry out later (FHIR's
- * asynchronous request pattern) and may yet fail.
- */
-const carriedOut = (code: number): boolean => code !== 202
-
 /** The two `Bundle.type`s a submission of PUT entries is sent as. */
 type BundleWriteType = 'batch' | 'transaction'
 
-/** A whole-bundle failure every submitted resource is reported under. */
-interface BundleFailure {
-  readonly _tag: 'failed'
-  readonly status: string
-  readonly issues: readonly WriteIssue[]
+/** What came back for a submitted bundle, before what it says of each entry. */
+type BundleAnswer = Data.TaggedEnum<{
+  /** Nothing was sent: a resource or the payload did not encode, or the request could not be made. */
+  NotSent: { readonly cause: unknown }
+  /** Sent, and nothing readable came back: a transport failure, or anything unforeseen. */
+  NoAnswer: { readonly cause: unknown }
+  /** A non-2xx answer to the whole bundle: a refusal, a proxy's `502`, an auth layer's `401`. */
+  ErrorAnswer: { readonly code: number; readonly body: string }
+  /** A `202`: taken to carry out later (FHIR's asynchronous request pattern), so whether it lands is unknown. */
+  Accepted: { readonly cause: unknown }
+  /** Any other `2xx`, whose body could not be read as a response bundle. */
+  CarriedOutUnread: { readonly code: number; readonly cause: unknown }
+  /** A response bundle: an entry response per submitted entry. */
+  Responded: { readonly response: Bundle.BundleValue<unknown> }
+}>
+
+/** The constructors and matchers of {@link BundleAnswer}. */
+const BundleAnswer = Data.taggedEnum<BundleAnswer>()
+
+/**
+ * What a {@link HttpClientError.ResponseError} says: a `2xx` is an answer
+ * whose body the client could not read; any other is an error answer to the
+ * whole bundle, a refusal included, with its body.
+ */
+const responseErrorAnswer = (error: HttpClientError.ResponseError): Effect.Effect<BundleAnswer> => {
+  const code = error.response.status
+  if (!successCode(code)) {
+    return error.response.text.pipe(
+      Effect.orElseSucceed(() => ''),
+      Effect.map((body) => BundleAnswer.ErrorAnswer({ code, body }))
+    )
+  }
+  return Effect.succeed(
+    code === 202
+      ? BundleAnswer.Accepted({ cause: error })
+      : BundleAnswer.CarriedOutUnread({ code, cause: error })
+  )
 }
 
-/** A transaction answered with a `2xx` whose body could not be read: every entry landed, under `status`. */
-interface TransactionLanded {
-  readonly _tag: 'landed'
-  readonly status: string
-}
+/**
+ * What a {@link HttpClientError.RequestError} says: a request that could not
+ * be made (its body did not encode, or its url is not one) sent nothing;
+ * one that failed in transport may have reached the server.
+ */
+const requestErrorAnswer = (error: HttpClientError.RequestError): BundleAnswer =>
+  error.reason === 'Transport'
+    ? BundleAnswer.NoAnswer({ cause: error })
+    : BundleAnswer.NotSent({ cause: error })
+
+/** What an answer says of one entry: a {@link BatchEntryOutcome} but its target. */
+type EntryReport = Omit<BatchEntryOutcome, 'target'>
+
+/** An entry failed under `status`, for the reasons in `issues`. */
+const failedUnder = (status: string, issues: readonly WriteIssue[]): EntryReport => ({
+  status,
+  ok: false,
+  issues,
+})
+
+/** `cause` as the one issue of an entry it failed. */
+const issuesOfCause = (cause: unknown): readonly WriteIssue[] => [
+  { severity: 'error', code: 'exception', text: unknownErrorToString(cause) },
+]
 
 /** A response body read as an OperationOutcome, when it is one. */
 const decodeOperationOutcome = Schema.decodeUnknownOption(
@@ -209,101 +253,90 @@ const decodeOperationOutcome = Schema.decodeUnknownOption(
 )
 
 /**
- * The server's error answer at HTTP status `code` with `body`: its status,
- * and the body's OperationOutcome's issues when it is one, else one issue
- * whose text is the body (empty when there was none, or it could not be
- * read).
+ * The issues of an error answer's `body`: its OperationOutcome's when it is
+ * one, else one issue whose text is the body (empty when there was none, or
+ * it could not be read).
  */
-const answeredWithError = (code: number, body: string): BundleFailure => ({
-  _tag: 'failed',
-  status: statusLine(code),
-  issues: decodeOperationOutcome(body).pipe(
+const issuesOfErrorBody = (body: string): readonly WriteIssue[] =>
+  decodeOperationOutcome(body).pipe(
     Option.map(issuesOf),
     Option.getOrElse((): readonly WriteIssue[] => [
       { severity: 'error', code: 'exception', text: body },
     ])
-  ),
-})
-
-/** A whole-bundle failure under `status` with `cause` as its one issue. */
-const failedWithCause = (status: string, cause: unknown): BundleFailure => ({
-  _tag: 'failed',
-  status,
-  issues: [{ severity: 'error', code: 'exception', text: unknownErrorToString(cause) }],
-})
-
-/** A round trip with no status to report, failed under {@link NO_RESPONSE_STATUS} with `cause`. */
-const unanswered = (cause: unknown): BundleFailure => failedWithCause(NO_RESPONSE_STATUS, cause)
-
-/** A bundle never sent, failed under {@link NOT_SENT_STATUS} with `cause`. */
-const notSent = (cause: unknown): BundleFailure => failedWithCause(NOT_SENT_STATUS, cause)
+  )
 
 /**
- * What a `2xx` answer of HTTP status `code` whose body could not be read
- * says of a bundle of `bundleType`, with `cause`: a transaction it says was
- * carried out landed whole, so every entry under that status; which entries
- * of a batch landed, or whether a transaction only accepted lands, is
- * unknown, so {@link NO_RESPONSE_STATUS}, not the status, which would read as
- * a success to `statusOk` and mark every entry written.
+ * An entry of a bundle of `bundleType` that the server carried out without
+ * saying how the entry went. A transaction lands every entry or none, so
+ * the entry landed, under `status`. A batch's entries land on their own, so
+ * whether it did is unknown: {@link NO_RESPONSE_STATUS}, with `issues`, not
+ * `status`, which would read as a success to `statusOk`.
  */
-const unreadableSuccess = (
+const carriedOutUnreported = (
   bundleType: BundleWriteType,
-  code: number,
-  cause: unknown
-): BundleFailure | TransactionLanded =>
-  bundleType === 'transaction' && carriedOut(code)
-    ? { _tag: 'landed', status: statusLine(code) }
-    : unanswered(cause)
+  status: string,
+  issues: readonly WriteIssue[]
+): EntryReport =>
+  bundleType === 'transaction'
+    ? { status, ok: true, issues: [] }
+    : failedUnder(NO_RESPONSE_STATUS, issues)
+
+/** The report an entry's `response` gives: its echoed status and its issues. */
+const reportOfResponse = (response: Bundle.EntryResponseType): EntryReport => ({
+  status: response.status,
+  ok: statusOk(response.status),
+  issues: issuesOf(response.outcome),
+})
+
+/** `resource` under `report`, as its outcome. */
+const outcomeOf = (resource: FhirResourceWithId, report: EntryReport): BatchEntryOutcome => ({
+  target: describeResource(resource),
+  ...report,
+})
 
 /**
- * What a {@link HttpClientError.ResponseError} to a bundle of `bundleType`
- * says: a `2xx` is an answer the client could not read
- * ({@link unreadableSuccess}); any other is an error answer to the whole
- * bundle, a refusal included, under its status and its body.
+ * Each of `resources`' outcomes, at its position, from `answer` to the bundle
+ * of `bundleType` that submitted `submitted`.
+ *
+ * @remarks
+ * An answer to the whole bundle gives every resource one report. A response
+ * bundle gives each the response for its `Type/id`, paired by position with
+ * the submitted entries: FHIR § 3.2.5.2 says a batch-response bundle holds
+ * one entry per request entry, in the same order. A resource the response
+ * bundle holds no response for (a truncated response) was carried out
+ * unreported, under `200 OK`.
  */
-const responseErrorAnswer = (
+const outcomesFromAnswer = (
   bundleType: BundleWriteType,
-  error: HttpClientError.ResponseError
-): Effect.Effect<BundleFailure | TransactionLanded> =>
-  successCode(error.response.status)
-    ? Effect.succeed(unreadableSuccess(bundleType, error.response.status, error))
-    : error.response.text.pipe(
-        Effect.orElseSucceed(() => ''),
-        Effect.map((body) => answeredWithError(error.response.status, body))
+  submitted: readonly FhirResourceWithId[],
+  resources: ReadonlyArray<FhirResourceWithId>,
+  answer: BundleAnswer
+): readonly BatchEntryOutcome[] => {
+  const everyEntry = (report: EntryReport): readonly BatchEntryOutcome[] =>
+    resources.map((resource) => outcomeOf(resource, report))
+  return BundleAnswer.$match(answer, {
+    NotSent: ({ cause }) => everyEntry(failedUnder(NOT_SENT_STATUS, issuesOfCause(cause))),
+    NoAnswer: ({ cause }) => everyEntry(failedUnder(NO_RESPONSE_STATUS, issuesOfCause(cause))),
+    ErrorAnswer: ({ code, body }) =>
+      everyEntry(failedUnder(statusLine(code), issuesOfErrorBody(body))),
+    Accepted: ({ cause }) => everyEntry(failedUnder(NO_RESPONSE_STATUS, issuesOfCause(cause))),
+    CarriedOutUnread: ({ code, cause }) =>
+      everyEntry(carriedOutUnreported(bundleType, statusLine(code), issuesOfCause(cause))),
+    Responded: ({ response }) => {
+      const responseByUrl = new Map(
+        Arr.zip(submitted, response.entry ?? []).map(
+          ([resource, entry]) => [literalReferenceOf(resource), entry.response] as const
+        )
       )
-
-/**
- * What a {@link HttpClientError.RequestError} says: a request that could not
- * be made (its body did not encode, or its url is not one) sent nothing;
- * one that failed in transport may have reached the server.
- */
-const requestErrorFailure = (error: HttpClientError.RequestError): BundleFailure =>
-  error.reason === 'Transport' ? unanswered(error) : notSent(error)
-
-/**
- * The outcome of a submitted `resource` from its entry's `response` to a
- * bundle of `bundleType`: the echoed status and its issues. When the
- * response bundle holds no entry or no status for it (a truncated
- * response), a transaction's `200` answer still says it landed, under
- * `200 OK`; a batch's says nothing of it, {@link NO_RESPONSE_STATUS}.
- */
-const answeredOutcome = (
-  bundleType: BundleWriteType,
-  resource: FhirResourceWithId,
-  response: Bundle.EntryResponseType | null | undefined
-): BatchEntryOutcome => {
-  const target = describeResource(resource)
-  if (response !== null && response !== undefined) {
-    return {
-      target,
-      status: response.status,
-      ok: statusOk(response.status),
-      issues: issuesOf(response.outcome),
-    }
-  }
-  return bundleType === 'transaction'
-    ? { target, status: statusLine(200), ok: true, issues: [] }
-    : { target, status: NO_RESPONSE_STATUS, ok: false, issues: [] }
+      return resources.map((resource) =>
+        Option.fromNullable(responseByUrl.get(literalReferenceOf(resource))).pipe(
+          Option.map(reportOfResponse),
+          Option.getOrElse(() => carriedOutUnreported(bundleType, statusLine(200), [])),
+          (report) => outcomeOf(resource, report)
+        )
+      )
+    },
+  })
 }
 
 /**
@@ -404,60 +437,33 @@ const persistBundle = (
       Effect.tap((payload) => Schema.encode(SubmittedBundleSchema)(payload))
     )
 
-    const result = yield* Effect.matchEffect(encodedPayload, {
-      onFailure: (cause) => Effect.succeed(notSent(cause)),
+    const answer = yield* Effect.matchEffect(encodedPayload, {
+      onFailure: (cause) => Effect.succeed(BundleAnswer.NotSent({ cause })),
       onSuccess: (payload) =>
         client.Bundle.Submit({ payload }).pipe(
-          Effect.map((response) => ({ _tag: 'answered' as const, response })),
+          Effect.map((response) => BundleAnswer.Responded({ response })),
           // The client reads a declared 400 as its typed error with the body, and
           // a declared 403 or 503 without one.
           Effect.catchTags({
             BundleBadRequest: (badRequest) =>
-              Effect.succeed(answeredWithError(400, badRequest.body)),
-            Forbidden: () => Effect.succeed(answeredWithError(403, '')),
-            ServiceUnavailable: () => Effect.succeed(answeredWithError(503, '')),
-            // Every other non-2xx: the server's own answer for the bundle, whose
-            // status and issues are every entry's.
-            ResponseError: (error) => responseErrorAnswer(bundleType, error),
-            RequestError: (error) => Effect.succeed(requestErrorFailure(error)),
+              Effect.succeed(BundleAnswer.ErrorAnswer({ code: 400, body: badRequest.body })),
+            Forbidden: () => Effect.succeed(BundleAnswer.ErrorAnswer({ code: 403, body: '' })),
+            ServiceUnavailable: () =>
+              Effect.succeed(BundleAnswer.ErrorAnswer({ code: 503, body: '' })),
+            // Every other non-2xx: the server's own answer for the bundle.
+            ResponseError: responseErrorAnswer,
+            RequestError: (error) => Effect.succeed(requestErrorAnswer(error)),
             // The `200` answer's body is not a response bundle.
-            ParseError: (error) => Effect.succeed(unreadableSuccess(bundleType, 200, error)),
+            ParseError: (error) =>
+              Effect.succeed(BundleAnswer.CarriedOutUnread({ code: 200, cause: error })),
           }),
-          // Every entry inherits any other whole-bundle failure, so it cannot
-          // silently drop the batch, under the no-response sentinel.
-          Effect.catchAll((cause: unknown) => Effect.succeed(unanswered(cause)))
+          // Any other whole-bundle failure is every entry's, so it cannot
+          // silently drop the batch.
+          Effect.catchAll((cause: unknown) => Effect.succeed(BundleAnswer.NoAnswer({ cause })))
         ),
     })
 
-    if (result._tag === 'failed') {
-      return resources.map((resource): BatchEntryOutcome => ({
-        target: describeResource(resource),
-        status: result.status,
-        ok: false,
-        issues: result.issues,
-      }))
-    }
-    if (result._tag === 'landed') {
-      return resources.map((resource): BatchEntryOutcome => ({
-        target: describeResource(resource),
-        status: result.status,
-        ok: true,
-        issues: [],
-      }))
-    }
-
-    // Pair each submitted entry with its response entry by position — FHIR §
-    // 3.2.5.2 says a batch-response bundle contains one entry per request
-    // entry, in the same order — then hand each input position the response
-    // for its `Type/id`.
-    const responseByUrl = new Map(
-      Arr.zip(submitted, result.response.entry ?? []).map(
-        ([resource, entry]) => [literalReferenceOf(resource), entry.response] as const
-      )
-    )
-    return resources.map((resource) =>
-      answeredOutcome(bundleType, resource, responseByUrl.get(literalReferenceOf(resource)))
-    )
+    return outcomesFromAnswer(bundleType, submitted, resources, answer)
   }).pipe(
     Effect.withSpan(Telemetry.Persist.Bundle.Span.Name, {
       attributes: {
