@@ -582,7 +582,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       (`subject.display “Tyra Banks”, no reference value`; `subject: no display or
       reference value` when it keeps none), then "And N more.",
       counting records. Over them, for a Patient, while one references it as
-      its subject, a warning note: "22 records will have a subject with no
+      its subject, a warning `Notice`: "22 records will have a subject with no
       linked Patient record.".
     - `incoming-reference-counts/` — **Referenced by**, while records
       reference the record (`incomingReferenceCountsOf`, each an
@@ -666,8 +666,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       message spells out every resource type).
     - `resource-editor/edit-refusal-banner.tsx` — `EditRefusalBanner`, why
       the editor did not keep an edit, by its `_tag`: a
-      `ShortenedValuesEditedWarningBanner` for `ShortenedValuesEdited`, the
-      warning with **Go back** and **Keep anyway**
+      `ShortenedValuesEditedWarningBanner` for `ShortenedValuesEdited`, a
+      warning `Notice` with **Go back** and **Keep anyway** under its message
       (`shortened-values-edited-warning-banner.tsx`); else an
       `ErrorBanner`. The editor holds one `Option<EditRefusal>`.
   - `summary-card/summary-card.tsx` — `SummaryCard`, over the totals and
@@ -770,10 +770,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     the server." when it failed in its plan; "The new settings for chest.dcm
     were not applied." when none failed under the requested settings. It ends "The import plan
     shown was read under the settings before, and Import writes that
-    plan.". `ChoicesNotKeptLine` is the choices the last
+    plan.". `NotKeptLines` is the choices the last
     read again could not keep, as a plain muted line ("2 choices were not
-    kept when the files were read again under the new settings."), and
-    `EditsNotKeptLine` the edits it did not keep, as another ("1 edit was
+    kept when the files were read again under the new settings."), and the
+    edits it did not keep, as another ("1 edit was
     not kept: the files were read again under the new settings."): a read
     again keeps no edit. When nothing would be written the section ends in
     `NothingToWriteSentence`, a sentence alone with no Import and no bar

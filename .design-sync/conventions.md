@@ -23,7 +23,8 @@ ad-hoc inline styles:
 
 - Spacing, radius, color, and type scale come from tundra-css custom
   properties (`--color-neutral-*`, `--radius-*`, `--font-size-*`,
-  `--font-weight-*`). Use tokens, not literal values.
+  `--font-weight-*`). Use tokens, not literal values. `--tap-target` (44px)
+  is the least height of a control the reader taps.
 - **Dark mode** is driven by the `:root[data-color-scheme='dark']` attribute
   (set in JS), **not** `prefers-color-scheme`.
 - **Fonts** — one UI family, **Atkinson Hyperlegible Next Variable**

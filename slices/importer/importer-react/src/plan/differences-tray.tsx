@@ -181,7 +181,9 @@ const DifferencesTray = ({
     )),
     Option.getOrElse(() => (
       <>
-        <p className={styles['differences-tray__heading']}>{DIFFERENCES_HEADING}</p>
+        <p className={cn('text-label-2', styles['differences-tray__heading'])}>
+          {DIFFERENCES_HEADING}
+        </p>
         <DifferenceList now={now} incoming={incoming} possibleMerge={possibleMerge} />
       </>
     ))

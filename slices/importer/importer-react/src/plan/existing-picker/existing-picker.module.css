@@ -42,9 +42,7 @@
 .existing-picker__subheading {
   margin: 0;
   color: var(--color-neutral-4);
-  font-size: var(--font-size-2);
   font-weight: var(--font-weight-2);
-  letter-spacing: var(--letter-spacing-4);
 }
 
 .existing-picker__records {
@@ -74,7 +72,7 @@
 
 .existing-picker__record > input {
   flex: none;
-  margin-top: 2px;
+  margin-top: var(--space-1);
 }
 
 .existing-picker__record-text {
@@ -168,10 +166,5 @@
 }
 
 .existing-picker__buttons > button {
-  min-height: 44px;
-}
-
-/* The dialog keeps the page column's width rather than the screen's; the element in the selector outranks the dialog's own width. */
-dialog.existing-picker {
-  width: min(calc(100vw - 2 * var(--space-6)), 720px);
+  min-height: var(--tap-target);
 }

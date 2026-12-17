@@ -1,5 +1,6 @@
 import type { RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
+import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { type JSX, type RefObject, useId } from 'react'
 
 import type * as PlanPageMemo from '../plan-page-memo.ts'
@@ -55,7 +56,7 @@ const AutomaticChoiceRecords = ({
   return (
     <section aria-labelledby={headingDomId} className={styles['automatic-choice-records']}>
       <div className={styles['automatic-choice-records__heading']}>
-        <span className={styles['automatic-choice-records__kicker']}>
+        <span className={cn('text-label-2', styles['automatic-choice-records__kicker'])}>
           {DECIDED_AUTOMATICALLY_KICKER}
         </span>
         <h2
