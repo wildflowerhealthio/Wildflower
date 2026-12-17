@@ -178,8 +178,11 @@ Every machine's module exports:
   answers with an event. It never fails. It logs a failure, a defect or an
   interruption raised inside the run with `Effect.logError` and answers
   with **`failedAnswerTo(sideEffect)`**, the event that answers a side
-  effect that failed or never ran. A run interrupted from outside answers
-  nothing. A handler names its parameter for the side effect it runs
+  effect that failed or never ran. Each run has a time limit, a
+  `Duration` constant beside the machine named for the run
+  (`<NAME>_TIME_LIMIT`): a run that outlasts it is interrupted
+  (`Effect.timeout`) and answered the same way. A run interrupted from
+  outside, as when the `Machine` aborts it, answers nothing. A handler names its parameter for the side effect it runs
   (`readFiles`, `planBatch`, `writeResources`).
 
 **An answer is taken only while it answers the side effect the machine
@@ -970,6 +973,11 @@ each in its place, and the instant the batch was first read.
 **`handlePlanBatchSideEffect(findCandidates, findExternalReferenceTargets,
 planBatch)`** finds what the server holds of the batch's records and external
 references and plans them (`planImport`).
+A read or a read again that outlasts **`READING_FILES_TIME_LIMIT`** (five
+minutes: reading runs on the device, but a DICOM study or long PDF reports
+on a slow device take a while) answers `ReadingFilesFailed`; a plan that
+outlasts **`PLANNING_BATCH_TIME_LIMIT`** (five minutes: a big batch sends
+hundreds of searches) answers `PlanningBatchFailed`.
 **`handleSideEffect(environment, sideEffect)`** runs any of them. Its **`Environment<E, R>`**
 `{ registry, findCandidates, findExternalReferenceTargets }` is the formats it
 reads with and how it finds what the server holds. `R` is what the registry's
@@ -1830,7 +1838,11 @@ resources as one transaction (`persistTransactionBundle`). It answers
 `ResourcesWereWritten` when the server accepted every entry, else
 `WritingResourcesFailed` with why (`WriteFailure.fromOutcomes`).
 **`failedAnswerTo`** answers `WritingResourcesFailed` as `Unanswered`: the
-write may have landed.
+write may have landed. A write that outlasts
+**`WRITING_RESOURCES_TIME_LIMIT`** (ten minutes) is answered so too, never
+`Refused`: the server may still commit it. The limit is the most generous
+of the flow's, since a write given up leaves the reviewer not knowing
+whether the records were imported.
 
 - **`WriteFailure`** (`write-failure.ts`) — **`Type`**, `Refused
   { outcomes }` when the server answered and refused the transaction, so
@@ -2057,7 +2069,8 @@ starts, its apply event by event, and its handlers over a fake registry
 (`testing/read-picked-files.test-helpers.ts`) and an in-memory server.
 `writing-machine.test.ts` runs the Writing machine's handler against an in-memory
 server. Each pins a failure, a defect or an interruption raised inside
-the run logged and answered as failed, and `failedAnswerTo`. `review-machine.test.ts` pins
+the run logged and answered as failed, a run that outlasts its time limit
+(on `TestClock`) answered so too, and `failedAnswerTo`. `review-machine.test.ts` pins
 the Review machine's starts and apply event by event, an edit put on the
 plan and removed, a merge into the existing record
 an edited record already merges into made as chosen with the edit kept,

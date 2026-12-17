@@ -118,7 +118,9 @@ The importer has no HTTP wire union to derive, so there is no separate
   files.
   Picking, Planning and Failed are one `ImportFilePicker`, Choose files,
   told where the read of its batch is (`readStatusOf`: `NotAsked`,
-  `Reading` or `Failed`): while reading, its Continue is busy; a failed
+  `Reading` or `Failed`): while reading, its Continue is busy, with
+  **Cancel import** (`startOver`, its `onCancelImport`) before it, the way
+  out of a read that does not answer, which it aborts; a failed
   read is a danger `Notice` above its lists, the batch still there to fix
   and send again. Reviewing, Writing and Done are one `ReviewedPlan`, at
   the same place for all three, under the import's actions
@@ -126,8 +128,9 @@ The importer has no HTTP wire union to derive, so there is no separate
   react-tundraish's `Notice`, so it looks and announces as an
   `ErrorBanner` does. The screen holds the **staged batch**
   (`sources/staged-batch.ts`, React state only: the import's machine never
-  sees it), so it outlives the picker. **Cancel import** is `startOver` and
-  comes back to the batch that was read; **Import more files**, after a
+  sees it), so it outlives the picker. **Cancel import**, at the plan or
+  while its batch is read, is `startOver` and comes back to the batch that
+  was read; **Import more files**, after a
   write, empties the batch and then starts over, and is the screen's
   handler, passed to `ReviewedPlan` and on to `WriteCompleteNotice`.
   It reads everything from router context (no props).
@@ -215,7 +218,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     is logged as the cause (`Effect.logError`) and the side effect is
     answered with `ImportMachine.failedAnswerTo`: a read ends at Failed, a
     read again ends with the import at Reviewing and the review as it was,
-    and a write goes back to Reviewing as `Unanswered`. After a write,
+    and a write goes back to Reviewing as `Unanswered`. A run that outlasts
+    its time limit is answered the same way, by `importer-core`'s handlers
+    (`PlanningMachine.READING_FILES_TIME_LIMIT`, `PLANNING_BATCH_TIME_LIMIT`
+    and `WritingMachine.WRITING_RESOURCES_TIME_LIMIT`), so a server that
+    never answers does not hold the screen. After a write,
     answered or rejected, the handler invalidates the
     source-file list and the server records, since it may have landed.
     Each action delivers its event through `react-kitchen-sink`'s
@@ -1351,7 +1358,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     fetches and while `readStatus` is `Reading`, doing nothing then, marked
     unavailable with `aria-disabled` rather than `disabled` so it keeps
     focus through a fetch or read that fails, and disabled while the batch
-    would send nothing. A fetch that fails keeps the batch, and the rows say so under
+    would send nothing. While `readStatus` is `Reading`, **Cancel import**
+    stands before it (`onCancelImport`, the plan's words). It takes itself
+    away, the read status back at `NotAsked`, so focus moves to Continue
+    (`useValueChangeEffect`), the batch there to send again. A fetch that
+    fails keeps the batch, and the rows say so under
     their heading. A folder is the same batch path: a DICOM study arrives
     as a directory of hundreds of `.dcm` files.
   - `server-source-file-list/` — the uploaded source files on the FHIR
@@ -1578,8 +1589,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   the previous one's or the drop zone, list an unrecognised file without
   sending or counting it, disable Continue while it would send nothing, show
   it busy, unavailable and focused while the batch is read and keep the
-  batch, and the focus, when the read fails, and keep both when a ticked
-  source file cannot be fetched;
+  batch, and the focus, when the read fails, offer Cancel import only
+  while the batch is read, focus moving to Continue when the read is left,
+  and keep both when a ticked source file cannot be fetched;
   the server source file fixtures are hand-built `DocumentReference` JSON with base64
   `data` so a `Uint8Array` from jsdom's realm never has to satisfy the codec's
   `instanceof` check.
@@ -1673,7 +1685,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   listing both files apart under it, not in either section, Import still
   enabled, two such studies in one pick as two warnings, each naming its
   own files, the red lines of an unreadable and an unrecognised file with no record read
-  from either, Continue busy and focused while a read is in flight, a failed search
+  from either, Continue busy and focused while a read is in flight, Cancel
+  import while it is in flight coming back to the batch with focus on
+  Continue, the read's signal aborted and nothing written, a failed search
   and a runner that rejects the read each keeping the batch to send
   again, Import busy, the plan saying it is importing and no way to leave
   while a held transaction is in flight, Import complete listing each
