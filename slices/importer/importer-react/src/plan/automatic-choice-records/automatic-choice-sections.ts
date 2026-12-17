@@ -10,11 +10,10 @@
 import {
   IncomingResource,
   notesOf,
-  type FileSet as PlacedFileSet,
+  type FileSet,
   FileSetMember,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind } from '@wildflowerhealthio/importer-core/formats'
-import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashMap, Number as Num, Option, Order, Predicate } from 'effect'
@@ -32,9 +31,9 @@ type Row = AutomaticChoiceRecordRows.Row
  * records it brought other than the people, by resource type, and the notes
  * its section says.
  */
-interface FileSet {
+interface FileSetSection {
   /** The file set as Place gave it, read or not, with the settings it was read under. */
-  readonly placed: PlacedFileSet.Type
+  readonly placed: FileSet.Type
   readonly rowsByResourceType: readonly ResourceTypeRows.Type[]
   /**
    * The notes its section says, in order: its notes (`notesOf`) but for an
@@ -51,15 +50,8 @@ interface FileSet {
  */
 interface Sections {
   readonly people: readonly ResourceTypeRows.Type[]
-  readonly fileSets: readonly FileSet[]
+  readonly fileSets: readonly FileSetSection[]
 }
-
-/**
- * What the sections are read from: a review's file sets as read, its plan
- * (whose record references say who references each record), its
- * resolution and possible merges, and when it was read.
- */
-type ReviewedPlan = Pick<Review, 'fileSets' | 'plan' | 'resolution' | 'possibleMerges' | 'readAt'>
 
 /** Whether `format` has settings a reviewer can change: a settings picker in the registry. */
 const hasSettings = (format: FormatKind): boolean =>
@@ -93,7 +85,7 @@ const groupByResourceType = (rows: readonly Row[]): readonly ResourceTypeRows.Ty
  */
 const sectionsFromReview = (
   planPageMemo: PlanPageMemo.Type,
-  review: ReviewedPlan,
+  review: AutomaticChoiceRecordRows.ReviewForRows,
   referencedRecords: ReferencedRecords
 ): Sections => {
   const [others, people] = Arr.partition(
@@ -146,4 +138,4 @@ const recordCountOf = (sections: Sections): number =>
   Num.sumAll(rowsByResourceTypeOf(sections).map(ResourceTypeRows.recordCountOf))
 
 export { hasSettings, isEmpty, recordCountOf, rowsByResourceTypeOf, sectionsFromReview }
-export type { FileSet, ReviewedPlan, Sections }
+export type { FileSetSection, Sections }

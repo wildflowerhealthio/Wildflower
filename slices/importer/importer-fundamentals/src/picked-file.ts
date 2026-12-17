@@ -219,7 +219,7 @@ const SourceFileOfFormat = DocumentReferenceAsItself.pipe(
  *
  * @remarks
  * No instant of any kind: the source file states what the file *is*, not when it
- * reached the device, and the stored resource's own `meta.lastUpdated` is what
+ * reached the server, and the stored resource's own `meta.lastUpdated` is what
  * the server list dates a row by.
  */
 const wireOf = (

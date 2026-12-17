@@ -1,7 +1,7 @@
 {
   "name": "@wildflowerhealthio/fhir-r4",
   "version": "0.0.1",
-  "description": "FHIR R4 wire schemas, HttpApi description, and HTTP client",
+  "description": "FHIR R4 wire schemas and data types, the HttpApi description, the HTTP clients over it (reads, writes, batch bundles, and ResourceMatch, which finds the server's records of the entity a resource is about), and the id an import derives for a resource (identity).",
   "license": "MIT",
   "author": "Ruth Marks",
   "type": "module",

@@ -18,7 +18,7 @@ import { FileSetSection } from './file-set-section.tsx'
 afterEach(cleanup)
 
 /** A capture with no rows, whose decode noted a response it could not read and two pages no importer reads. */
-const NOTED_CAPTURE: AutomaticChoiceSections.FileSet = {
+const NOTED_CAPTURE: AutomaticChoiceSections.FileSetSection = {
   placed: readUnderDefaultSettings(
     { format: 'har', pickedFiles: [emptyPickedFile(0, 'a.har')] },
     []

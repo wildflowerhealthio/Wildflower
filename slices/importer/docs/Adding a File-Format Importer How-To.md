@@ -104,7 +104,7 @@ system: everything Place needs is on the records. A record's
 `fileSetScopedKey` is your stable name for it within the set: it only has to be unique
 within the set, and Place builds the record's batch-scoped key from it;
 for a format with settings it must be stable across a settings re-decode. Place
-titles every record by the reference it will be written under
+designates every record by the reference it will be written under
 (`FileSetRecord.fromRecordWithProvisionalId`), and makes every `wf-` id; the decode
 makes neither.
 
@@ -302,7 +302,7 @@ so re-importing the same file under the same name upserts rather than piling up
 duplicates — and a file re-picked off the server mints exactly the source file it
 came from, which the import plan finds stored under its own id and suggests
 merging into, the same as existing. The source file carries **no instant**: what it states is
-what the file _is_, and when it reached the device is the server's own
+what the file _is_, and when it reached the server is the server's own
 `meta.lastUpdated`. The encode ignores the value's own `id`, and reading an
 source file back yields the stored one, so decode-then-encode is the identity on it.
 
