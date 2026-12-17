@@ -10,8 +10,9 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect, FastCheck as fc, Option, ParseResult, Schema } from 'effect'
 
-import { type FormatKind, formatRegistry } from '../formats/index.ts'
+import type { FormatKind } from '../formats/index.ts'
 import type { ReadRegistry } from '../planning/read-files/claim-picks.ts'
+import { fakeRegistryOf } from './read-picked-files.test-helpers.ts'
 
 /**
  * Picks for the properties of claiming and reading a batch, and a fake
@@ -94,36 +95,20 @@ const fakeDecode = <K extends FormatKind>(kind: K): DecodeFunction.Type<unknown,
           }),
   })
 
-/** Source-file constants for a fake format. */
-const sourceFileFormatOf = (kind: FormatKind): PickedFile.FormatValue => ({
-  coding: { system: 'https://example.test/fhir/CodeSystem/source-file', code: kind },
-  contentType: 'application/octet-stream',
-  descriptionPrefix: `${kind}: `,
-})
-
 /** The fake registry: each format claims the picks its prefix names, and decodes them with {@link fakeDecode}. */
-const fakeRegistry: ReadRegistry<never> = {
+const fakeRegistry: ReadRegistry<never> = fakeRegistryOf({
   har: {
-    format: 'har',
     detect: (_b: Uint8Array, name: string) => kindOf(name) === 'har',
-    defaultSettings: null,
     decode: fakeDecode('har'),
-    sourceFileFormat: sourceFileFormatOf('har'),
   },
   'lifelabs-pdf': {
-    format: 'lifelabs-pdf',
     detect: (_b: Uint8Array, name: string) => kindOf(name) === 'lifelabs-pdf',
-    defaultSettings: formatRegistry['lifelabs-pdf'].defaultSettings,
     decode: fakeDecode('lifelabs-pdf'),
-    sourceFileFormat: sourceFileFormatOf('lifelabs-pdf'),
   },
   dicom: {
-    format: 'dicom',
     detect: (_b: Uint8Array, name: string) => kindOf(name) === 'dicom',
-    defaultSettings: formatRegistry.dicom.defaultSettings,
     decode: fakeDecode('dicom'),
-    sourceFileFormat: sourceFileFormatOf('dicom'),
   },
-}
+})
 
 export { batchArbitrary, fakeRegistry, kindOf, pickArbitrary, sameBytes, withIds }

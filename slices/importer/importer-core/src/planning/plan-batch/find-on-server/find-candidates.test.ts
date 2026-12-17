@@ -212,10 +212,10 @@ describe('FindCandidates.findCandidatesOnServer', () => {
       identifier: [{ system: SOURCE, value: 'a1c-2' }],
     }
     const records = groupFileSetRecords([
-      fileSetRecordOf(detached(tyraWire), 'tyra'),
+      fileSetRecordOf(detached(sampleTyraWire), 'tyra'),
       fileSetRecordOf(detached(observationWire), 'a1c-1'),
       fileSetRecordOf(detached(secondObservationWire), 'a1c-2'),
-      fileSetRecordOf(detached(prescriptionWire), 'rx-1'),
+      fileSetRecordOf(detached(samplePrescriptionWire), 'rx-1'),
     ]).records
     const storedResources = [
       stored({ ...sampleTyraWire, id: 'p-1' }),
