@@ -29,9 +29,14 @@
   cursor: pointer;
 }
 
-.import-file-picker__drop-zone:hover,
+.import-file-picker__drop-zone:hover:not(:disabled),
 .import-file-picker__drop-zone:focus-visible {
   border-color: var(--color-neutral-9);
+}
+
+.import-file-picker__drop-zone:disabled {
+  color: var(--color-neutral-5);
+  cursor: default;
 }
 
 .import-file-picker__drop-zone--active {
