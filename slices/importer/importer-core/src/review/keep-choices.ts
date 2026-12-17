@@ -28,7 +28,7 @@ import { possibleMergeOf } from './possible-merges.ts'
 /**
  * The reviewer's choices kept on a plan read again. `plan` is that plan
  * with the choices kept. `keysOfChoicesNotKept` are the keys of the records
- * whose choice is not kept ({@link isChoiceKept}), in the order of the plan
+ * whose choice is not kept ({@link keptChoiceOf}), in the order of the plan
  * the choices were made on. `keysOfEditsNotKept` are
  * the keys of the records the reviewer edited, in the same order: no edit
  * is kept.
@@ -39,13 +39,23 @@ interface KeptChoices {
   readonly keysOfEditsNotKept: readonly RecordKey.Type[]
 }
 
+/** A reviewer's choice beside the entry it was made on. */
+interface ReviewerChoiceMade {
+  readonly entryChosenOn: PlanEntry.Type
+  readonly reviewerChoice: RecordChoice.Type
+}
+
 /** The reviewer's choice in each entry of `plan` that holds one, by its record's key. */
 const reviewerChoicesOf = (
   plan: ImportPlan.Type
-): HashMap.HashMap<RecordKey.Type, RecordChoice.Type> =>
+): HashMap.HashMap<RecordKey.Type, ReviewerChoiceMade> =>
   HashMap.fromIterable(
-    Arr.filterMap(plan.entries, ({ record, chosen }) =>
-      Option.map(chosen, (choice) => [RecordKeyed.keyOf(record), choice] as const)
+    Arr.filterMap(plan.entries, (entryChosenOn) =>
+      Option.map(
+        entryChosenOn.chosen,
+        (reviewerChoice) =>
+          [RecordKeyed.keyOf(entryChosenOn), { entryChosenOn, reviewerChoice }] as const
+      )
     )
   )
 
@@ -70,78 +80,71 @@ const reboundExistingOf = (
   )
 
 /**
- * `choice` as it is kept on `entry`, an entry of the plan read again.
+ * `reviewerChoice`, made on `entryChosenOn`, as it is kept on
+ * `entryReadAgain`, the entry of the plan read again for the same record.
  * `mergeSequencesBeforeEntry` is what has accumulated into existing when
- * the entry's record's turn comes. A merge goes into its server record as the
- * plan read again found it ({@link reboundExistingOf}). Of its fields
- * taken, it keeps only those that differ from that record with what has
- * accumulated into it applied (`possibleMergeOf`). Save as new and don't
- * add are kept as they are, when kept at all ({@link isChoiceKept}).
+ * the record's turn comes.
+ *
+ * - A merge is kept, adjusted. It goes into its server record as the plan
+ *   read again found it ({@link reboundExistingOf}). Of its fields taken, it
+ *   keeps only those that differ from that record with what has accumulated
+ *   into it applied (`possibleMergeOf`).
+ * - Save as new is kept as it is, unless the record read again has an
+ *   identity match it lacked ({@link hasNewIdentityMatch}): saved as new, it
+ *   would be a second copy of that server record, so the reviewer decides
+ *   again and it is `None`.
+ * - Don't add is kept as it is.
  */
 const keptChoiceOf = (
   differencesMemo: DifferencesMemo.Type,
   contributionsMemo: ContributionsMemo.Type,
   mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
-  entry: PlanEntry.Type,
-  choice: RecordChoice.Type
-): RecordChoice.Type =>
-  Match.value(choice).pipe(
+  entryChosenOn: PlanEntry.Type,
+  entryReadAgain: PlanEntry.Type,
+  reviewerChoice: RecordChoice.Type
+): Option.Option<RecordChoice.Type> =>
+  Match.value(reviewerChoice).pipe(
     Match.tag('MergeIntoExistingRecord', ({ existing, fieldsTaken }) => {
-      const rebound = reboundExistingOf(entry, existing)
+      const rebound = reboundExistingOf(entryReadAgain, existing)
       const { differences } = possibleMergeOf(
         differencesMemo,
         contributionsMemo,
         mergeSequencesBeforeEntry,
-        entry,
+        entryReadAgain,
         rebound
       )
-      return RecordChoice.MergeIntoExistingRecord({
-        existing: rebound.resource,
-        fieldsTaken: HashSet.intersection(
-          fieldsTaken,
-          HashSet.fromIterable(differences.map(({ field }) => field))
-        ),
-      })
+      const fieldsStillDiffering = HashSet.fromIterable(differences.map(({ field }) => field))
+      return Option.some(
+        RecordChoice.MergeIntoExistingRecord({
+          existing: rebound.resource,
+          fieldsTaken: HashSet.intersection(fieldsTaken, fieldsStillDiffering),
+        })
+      )
     }),
-    Match.tag('SaveAsNewRecord', 'DontAdd', () => choice),
+    Match.tag('SaveAsNewRecord', () => {
+      const mayAlreadyBeOnServer = hasNewIdentityMatch(entryChosenOn, entryReadAgain)
+      return mayAlreadyBeOnServer ? Option.none() : Option.some(reviewerChoice)
+    }),
+    Match.tag('DontAdd', () => Option.some(reviewerChoice)),
     Match.exhaustive
   )
 
 /**
- * Whether `readAgain`'s record has an identity match `entry`'s lacked
- * (`RecordWithCandidates.identityMatchesOf`): a server record the earlier
- * read did not find, as a write that got no answer but landed leaves.
+ * Whether `entryReadAgain`'s record has an identity match `entryChosenOn`'s
+ * lacked (`RecordWithCandidates.identityMatchesOf`): a server record the
+ * earlier read did not find, as a write that got no answer but landed
+ * leaves.
  */
-const hasNewIdentityMatch = (entry: PlanEntry.Type, readAgain: PlanEntry.Type): boolean => {
+const hasNewIdentityMatch = (
+  entryChosenOn: PlanEntry.Type,
+  entryReadAgain: PlanEntry.Type
+): boolean => {
   const earlierMatches = new Set(
-    RecordWithCandidates.identityMatchesOf(entry).map(literalReferenceOf)
+    RecordWithCandidates.identityMatchesOf(entryChosenOn).map(literalReferenceOf)
   )
-  return RecordWithCandidates.identityMatchesOf(readAgain).some(
+  return RecordWithCandidates.identityMatchesOf(entryReadAgain).some(
     (match) => !earlierMatches.has(literalReferenceOf(match))
   )
-}
-
-/**
- * Whether `reviewerChoice`, made on `entryChosenOn`, is kept on
- * `planReadAgain`. It is not when `planReadAgain` holds no entry for its
- * record, nor when it is Save as new and the record read again has an
- * identity match it lacked ({@link hasNewIdentityMatch}): saved as new, it
- * would be a second copy of that server record, so the reviewer decides
- * again.
- */
-const isChoiceKept = (
-  planReadAgain: ImportPlan.Type,
-  entryChosenOn: PlanEntry.Type,
-  reviewerChoice: RecordChoice.Type
-): boolean => {
-  const entryReadAgain = ImportPlan.get(planReadAgain, RecordKeyed.keyOf(entryChosenOn))
-  if (Option.isNone(entryReadAgain)) {
-    return false
-  }
-  const isSaveAsNew = RecordChoice.is('SaveAsNewRecord')(reviewerChoice)
-  const mayAlreadyBeOnServer = hasNewIdentityMatch(entryChosenOn, entryReadAgain.value)
-  const wouldWriteSecondCopy = isSaveAsNew && mayAlreadyBeOnServer
-  return !wouldWriteSecondCopy
 }
 
 /**
@@ -192,36 +195,43 @@ const keepChoices = ({
   readonly from: ImportPlan.Type
   readonly onto: ImportPlan.Type
 }): KeptChoices => {
-  const keysOfChoicesNotKept = from.entries
-    .filter((entry) =>
-      Option.exists(entry.chosen, (reviewerChoice) => !isChoiceKept(onto, entry, reviewerChoice))
-    )
-    .map(RecordKeyed.keyOf)
-  const reviewerChoices = HashMap.removeMany(reviewerChoicesOf(from), keysOfChoicesNotKept)
-  /** `entry` with the reviewer's choice for its record kept, when they made one. */
+  const reviewerChoices = reviewerChoicesOf(from)
+  /** `entryReadAgain` with the reviewer's choice for its record, when they made one and it is kept. */
   const keepNext = (
     mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
-    entry: PlanEntry.Type
+    entryReadAgain: PlanEntry.Type
   ): PlanEntry.Type =>
     pipe(
-      HashMap.get(reviewerChoices, RecordKeyed.keyOf(entry)),
-      Option.map((choice) =>
+      HashMap.get(reviewerChoices, RecordKeyed.keyOf(entryReadAgain)),
+      Option.flatMap(({ entryChosenOn, reviewerChoice }) =>
         keptChoiceOf(
           onto.differencesMemo,
           onto.contributionsMemo,
           mergeSequencesBeforeEntry,
-          entry,
-          choice
+          entryChosenOn,
+          entryReadAgain,
+          reviewerChoice
         )
       ),
-      Option.map((keptChoice) => PlanEntry.withChoice(entry, keptChoice)),
-      Option.getOrElse(() => entry)
+      Option.map((keptChoice) => PlanEntry.withChoice(entryReadAgain, keptChoice)),
+      Option.getOrElse(() => entryReadAgain)
     )
+  const plan = ImportPlan.withEntries(
+    onto,
+    decideEntriesInMergeOrder(onto.contributionsMemo, onto.entries, keepNext)
+  )
+  const keysOfChoicesNotKept = from.entries
+    .filter((entryChosenOn) => {
+      const hasReviewerChoice = Option.isSome(entryChosenOn.chosen)
+      const entryReturned = ImportPlan.get(plan, RecordKeyed.keyOf(entryChosenOn))
+      const isReviewerChoiceKept = Option.exists(entryReturned, ({ chosen }) =>
+        Option.isSome(chosen)
+      )
+      return hasReviewerChoice && !isReviewerChoiceKept
+    })
+    .map(RecordKeyed.keyOf)
   return {
-    plan: ImportPlan.withEntries(
-      onto,
-      decideEntriesInMergeOrder(onto.contributionsMemo, onto.entries, keepNext)
-    ),
+    plan,
     keysOfChoicesNotKept,
     keysOfEditsNotKept: from.entries
       .filter(({ edit }) => Option.isSome(edit))
