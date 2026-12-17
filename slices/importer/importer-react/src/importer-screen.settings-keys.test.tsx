@@ -24,11 +24,13 @@ import {
   applySettingsToAllLabel,
   choicesNotKeptLine,
   DONT_ADD_LABEL,
+  IMPORT_PLAN_LABEL,
   IMPORTING_LABEL,
   onImportLabel,
   READING_AGAIN_MESSAGE,
   SAVE_AS_NEW_LABEL,
   SETTINGS_LABEL,
+  SUMMARY_LABEL,
   summaryTitle,
   UNREADABLE_LINE,
 } from './plan/wording/plan-text.ts'
@@ -234,7 +236,7 @@ describe('ImporterScreen, a settings change that makes a file set unreadable', (
     await userEvent.upload(screen.getByLabelText('Import file'), dicomFile('I1.dcm', {}))
     await userEvent.click(await screen.findByRole('button', { name: continueLabel(1) }))
     await screen.findByRole('combobox', { name: onImportLabel('Zone reading') })
-    const summary = screen.getByRole('region', { name: 'Summary' })
+    const summary = screen.getByRole('region', { name: SUMMARY_LABEL })
 
     // Act — a time zone the study is rejected in
     await setTimeZone(REJECTING_ZONE)
@@ -375,7 +377,7 @@ const pageNow = (
 
 /** The write bar's text beside Import: what the write holds, or that the files are read again; or the sentence in its place. */
 const statusLine = (): string | null =>
-  within(screen.getByRole('region', { name: 'Import plan' })).getByRole('status').textContent
+  within(screen.getByRole('region', { name: IMPORT_PLAN_LABEL })).getByRole('status').textContent
 
 const withQueryClient = ({ children }: { readonly children: ReactNode }): JSX.Element => (
   <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
