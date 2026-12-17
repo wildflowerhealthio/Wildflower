@@ -212,9 +212,8 @@ folder of the package. Exports `formatRegistry`, `formatKinds`,
   **`FormatSettings`** is each format's settings type by tag, `null` for a
   format with no settings (HAR) — **`FormatKind`** is its key union, and
   **`formatKinds`** the typed registry-order walk, _derived_ from
-  `formatRegistry` rather than listed, because a hand-written
-  `readonly FormatKind[]` was the one slot a missing format could slip
-  through silently. A file set is first read under its format's
+  `formatRegistry` rather than listed, so a format missing from the
+  registry cannot be missing from the walk. A file set is first read under its format's
   `defaultSettings`, read off its registry entry; a caller that needs
   another default passes a registry whose entry says so. Adding a format is
   one `FormatSettings` entry and one registry entry, both mapped or

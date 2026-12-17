@@ -92,8 +92,7 @@ fails to compile too. `har`, `lifelabs-pdf`, and `dicom` are registered; `har` h
 settings, so its entry adds its plural title alone.
 This module exports **only what it adds**: `formatKinds`, `FormatKind`
 and `FormatSettings` are `importer-core`'s and are
-imported from there directly, since re-exporting them here gave the package two
-routes to the same symbol and it used both. There is no format-specific review UI slot: the
+imported from there directly, so each has one route. There is no format-specific review UI slot: the
 import plan page shows every format the same way, from its records.
 The importer has no HTTP wire union to derive, so there is no separate
 `importer-registry` package.
@@ -946,8 +945,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     rows `FOLDED_PAGING`, 750 at a time, so unfolding a group of
     thousands mounts one page of them. Long
     groups page with "Show N more" where the style guide prefers infinite
-    scroll: the design and the maintainer chose it for these groups
-    (2026-11-27), and the folded rows 500 to 1,000 at a time (2026-12-16).
+    scroll: the design chose it for these groups.
   - `automatic-choice-records/resource-type-group/resource-type-group.tsx` — `ResourceTypeGroup`, one type's rows, no landmark of its own:
     "MedicationRequest · 9" (every row, folded ones included), its status
     line ("2 new · 7 linked"), the `menu` its section passes in, if any,
