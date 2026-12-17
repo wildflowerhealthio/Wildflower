@@ -19,12 +19,18 @@
  * A file is the same file as another when their contents are, whatever
  * their names: the same file chosen twice, a copy of it under another
  * name, or a file from this device and an uploaded source file of the same
- * bytes. One is staged at most once. A drop, a dialog or a tick that brings
- * a file already staged, or two of one file, stages the first and skips the
- * rest, and the batch holds the files it skipped until its next change.
- * Two copies of one file would be read as two file sets whose records share
- * their provisional ids, and a choice made on one copy's record could land
- * on the other's.
+ * bytes. One is read at most once. A drop, a dialog or a tick that brings
+ * a file already staged to be read, or two of one file, stages the first
+ * and skips the rest, and the batch holds the files it skipped until its
+ * next change. Two copies of one file would be read as two file sets whose
+ * records share their provisional ids, and a choice made on one copy's
+ * record could land on the other's.
+ *
+ * An unrecognised file is never read, so it skips no other: recognition
+ * depends on the name as well as the bytes, and a copy under a name a
+ * format recognises (`IM0001.dcm` beside `IM0001`) is staged beside it.
+ * An unrecognised file is skipped only when a file of its contents is
+ * staged to be read.
  *
  * An uploaded source file is staged as the server's row of it. Its bytes
  * are fetched when Continue sends the batch, never while it is ticked, so
@@ -110,43 +116,54 @@ const empty: Type = {
   skippedDuplicateFiles: [],
 }
 
-/** The hashes of the files `batch` stages: each from this device's, and each ticked row's that carries one. */
-const stagedContentHashesOf = ({ localFiles, serverFiles }: Type): ReadonlySet<string> =>
+/**
+ * The hashes of the files `batch` stages to be read: each recognised file
+ * from this device's, and each ticked row's that carries one.
+ */
+const contentHashesToReadOf = ({ localFiles, serverFiles }: Type): ReadonlySet<string> =>
   new Set([
-    ...localFiles.map(({ localFile }) => localFile.contentHash),
+    ...localFiles
+      .map(({ localFile }) => localFile)
+      .filter(LocalFile.$is('Recognised'))
+      .map(({ contentHash }) => contentHash),
     ...Arr.getSomes(serverFiles.map(({ contentHash }) => contentHash)),
   ])
 
 /**
- * `candidates` split into the files new to a batch that stages files of
- * `stagedContentHashes`, and the rest: each the same file as one staged or
- * as a candidate before it. A candidate with no hash is new.
+ * `candidates` split into the files new to a batch that reads files of
+ * `contentHashesToRead`, and the rest: each the same file as one it reads
+ * or as a candidate before it that is read. A candidate with no hash is new.
  */
 const partitionByNewContent = <A>(
-  stagedContentHashes: ReadonlySet<string>,
+  contentHashesToRead: ReadonlySet<string>,
   contentHashOf: (candidate: A) => Option.Option<string>,
+  isRead: (candidate: A) => boolean,
   candidates: readonly A[]
 ): readonly [newFiles: readonly A[], duplicateFiles: readonly A[]] => {
   const isSameFileAsOneBefore = (candidate: A, index: number): boolean =>
     Option.exists(
       contentHashOf(candidate),
       (contentHash) =>
-        stagedContentHashes.has(contentHash) ||
-        candidates.findIndex((earlier) => Option.contains(contentHashOf(earlier), contentHash)) <
-          index
+        contentHashesToRead.has(contentHash) ||
+        candidates
+          .slice(0, index)
+          .some(
+            (earlier) => isRead(earlier) && Option.contains(contentHashOf(earlier), contentHash)
+          )
     )
   return Arr.partition(candidates, isSameFileAsOneBefore)
 }
 
 /**
  * `batch` with `files` staged after the files from this device it already
- * holds, but for each that is the same file as one it stages or one before
- * it in `files`: those it skips, and holds.
+ * holds, but for each that is the same file as one it reads or a
+ * recognised one before it in `files`: those it skips, and holds.
  */
 const withLocalFiles = (batch: Type, files: readonly LocalFile[]): Type => {
   const [newFiles, duplicateFiles] = partitionByNewContent(
-    stagedContentHashesOf(batch),
+    contentHashesToReadOf(batch),
     ({ contentHash }: LocalFile) => Option.some(contentHash),
+    LocalFile.$is('Recognised'),
     files
   )
   return {
@@ -172,7 +189,7 @@ const withoutLocalFile = (batch: Type, id: number): Type => ({
 
 /**
  * `batch` with `serverFiles` as the uploaded source files ticked, but for
- * each row newly ticked that is the same file as one `batch` stages or a
+ * each row newly ticked that is the same file as one `batch` reads or a
  * row newly ticked before it: those it leaves unticked, and holds.
  */
 const withServerFiles = (batch: Type, serverFiles: SourceFileSelection.Type): Type => {
@@ -180,8 +197,9 @@ const withServerFiles = (batch: Type, serverFiles: SourceFileSelection.Type): Ty
     SourceFileSelection.isSelected(batch.serverFiles, row.id)
   const stillTicked = serverFiles.filter(wasTicked)
   const [, duplicateRows] = partitionByNewContent(
-    stagedContentHashesOf({ ...batch, serverFiles: stillTicked }),
+    contentHashesToReadOf({ ...batch, serverFiles: stillTicked }),
     ({ contentHash }: SourceFileRow) => contentHash,
+    () => true,
     serverFiles.filter(Predicate.not(wasTicked))
   )
   return {

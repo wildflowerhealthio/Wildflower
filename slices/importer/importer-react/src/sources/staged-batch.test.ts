@@ -16,9 +16,9 @@ const recognisedHar = (fileName: string, content: string = fileName): StagedBatc
     contentHash: contentHashOf(content),
   })
 
-/** A file from this device no format recognises, its bytes its name. */
-const unrecognised = (fileName: string): StagedBatch.LocalFile =>
-  StagedBatch.LocalFile.Unrecognised({ fileName, contentHash: contentHashOf(fileName) })
+/** A file from this device no format recognises, its bytes `content`, by default its name. */
+const unrecognised = (fileName: string, content: string = fileName): StagedBatch.LocalFile =>
+  StagedBatch.LocalFile.Unrecognised({ fileName, contentHash: contentHashOf(content) })
 
 /** A HAR source file's row on the server under `id`, carrying the hash of `content` when given one. */
 const rowOf = (id: string, content?: string): SourceFileRow => ({
@@ -42,15 +42,57 @@ const skippedRow = (row: SourceFileRow): StagedBatch.SkippedFile =>
 const localFilesOf = (batch: StagedBatch.Type): readonly (readonly [number, string])[] =>
   batch.localFiles.map(({ id, localFile }) => [id, StagedBatch.fileNameOf(localFile)])
 
-/** A drop or dialog of files of `content` under `fileName`, staged into `batch`. */
-const stagePick = (
-  batch: StagedBatch.Type,
-  pick: readonly { readonly fileName: string; readonly content: string }[]
-): StagedBatch.Type =>
-  StagedBatch.withLocalFiles(
-    batch,
-    pick.map(({ fileName, content }) => recognisedHar(fileName, content))
-  )
+/** A file from this device a pick brings, recognised or not. */
+interface BroughtLocalFile {
+  readonly source: 'local'
+  readonly fileName: string
+  readonly content: string
+  readonly isRecognised: boolean
+}
+
+/** A server row a tick brings. */
+interface BroughtRow {
+  readonly source: 'server'
+  readonly id: string
+  readonly content: string
+}
+
+/** A file brought to the batch. */
+type BroughtFile = BroughtLocalFile | BroughtRow
+
+/** A drop or dialog, or a tick of more rows: the files it brings, in order. */
+type BringingStep =
+  | { readonly kind: 'pick'; readonly files: readonly BroughtLocalFile[] }
+  | { readonly kind: 'tick'; readonly files: readonly BroughtRow[] }
+
+/** `step` staged into `batch`: a pick's files from this device, or a tick's rows beside those ticked. */
+const stageStep = (batch: StagedBatch.Type, step: BringingStep): StagedBatch.Type =>
+  step.kind === 'pick'
+    ? StagedBatch.withLocalFiles(
+        batch,
+        step.files.map(({ fileName, content, isRecognised }) =>
+          isRecognised ? recognisedHar(fileName, content) : unrecognised(fileName, content)
+        )
+      )
+    : StagedBatch.withServerFiles(batch, [
+        ...batch.serverFiles,
+        ...step.files.map(({ id, content }) => rowOf(id, content)),
+      ])
+
+/**
+ * Whether `file` is staged after the files brought before it, whose read
+ * contents are `readContents`, and the read contents after it: a file is
+ * skipped when a file of its contents is read, and is read itself unless
+ * it is from this device and unrecognised.
+ */
+const withBroughtFile = (
+  readContents: ReadonlySet<string>,
+  file: BroughtFile
+): [readContents: ReadonlySet<string>, isStaged: boolean] => {
+  if (readContents.has(file.content)) return [readContents, false]
+  const isRead = file.source === 'server' || file.isRecognised
+  return [isRead ? new Set([...readContents, file.content]) : readContents, true]
+}
 
 describe('StagedBatch', () => {
   it('should stage files over two picks in order, and hold none skipped', () => {
@@ -84,7 +126,6 @@ describe('StagedBatch', () => {
       recognisedHar('a.har'),
       recognisedHar('b.har'),
       recognisedHar('a copy.har', 'a.har'),
-      unrecognised('notes.txt'),
     ])
 
     // Assert
@@ -96,8 +137,40 @@ describe('StagedBatch', () => {
     expect(twice.skippedDuplicateFiles).toEqual([
       skippedLocal(recognisedHar('a.har')),
       skippedLocal(recognisedHar('a copy.har', 'a.har')),
-      skippedLocal(unrecognised('notes.txt')),
     ])
+  })
+
+  it('should stage a recognised file beside an unrecognised one of the same bytes, and skip an unrecognised one after a recognised one', () => {
+    // Arrange — DICOM bytes with no preamble are recognised only under a `.dcm` name
+    const unnamedDicom = unrecognised('IM0001')
+    const namedDicom = StagedBatch.LocalFile.Recognised({
+      file: { fileName: 'IM0001.dcm', bytes: new TextEncoder().encode('IM0001') },
+      format: 'dicom',
+      contentHash: contentHashOf('IM0001'),
+    })
+    const once = StagedBatch.withLocalFiles(StagedBatch.empty, [unnamedDicom, namedDicom])
+
+    // Act
+    const twice = StagedBatch.withLocalFiles(once, [unnamedDicom, unrecognised('notes.txt')])
+    const ticked = StagedBatch.withServerFiles(
+      StagedBatch.withLocalFiles(StagedBatch.empty, [unrecognised('b.har')]),
+      [rowOf('s-b', 'b.har')]
+    )
+
+    // Assert
+    expect(localFilesOf(once)).toEqual([
+      [0, 'IM0001'],
+      [1, 'IM0001.dcm'],
+    ])
+    expect(once.skippedDuplicateFiles).toEqual([])
+    expect(StagedBatch.countToRead(once)).toBe(1)
+    expect(localFilesOf(twice)).toEqual([
+      [0, 'IM0001'],
+      [1, 'IM0001.dcm'],
+      [2, 'notes.txt'],
+    ])
+    expect(twice.skippedDuplicateFiles).toEqual([skippedLocal(unnamedDicom)])
+    expect(ticked.serverFiles).toEqual([rowOf('s-b', 'b.har')])
   })
 
   it('should stage the first of two copies of a file in one pick, and skip the second', () => {
@@ -171,35 +244,70 @@ describe('StagedBatch', () => {
     expect(staged.skippedDuplicateFiles).toEqual([skippedLocal(recognisedHar('a.har'))])
   })
 
-  it('should stage each content once over any picks, and skip every other file brought', () => {
-    // Arrange — picks of files drawn from a few contents, so copies are common
-    const picksArbitrary = fc.array(
-      fc.array(fc.record({ fileName: fc.string(), content: fc.constantFrom('x', 'y', 'z') }), {
-        maxLength: 4,
+  it('should read each content once over any picks and ticks, by the first recognised file or row that brought it, and stage an unrecognised file unless a file of its contents is read', () => {
+    // Arrange — picks of files drawn from a few contents, each recognised or
+    // not, and ticks of rows of those contents, so copies are common
+    const contentArbitrary = fc.constantFrom('x', 'y', 'z')
+    const localFileArbitrary = fc.record({
+      source: fc.constant('local' as const),
+      fileName: fc.string(),
+      content: contentArbitrary,
+      isRecognised: fc.boolean(),
+    })
+    const stepArbitrary = fc.oneof(
+      fc.record({
+        kind: fc.constant('pick' as const),
+        files: fc.array(localFileArbitrary, { maxLength: 4 }),
       }),
-      { maxLength: 4 }
+      fc.record({
+        kind: fc.constant('tick' as const),
+        contents: fc.array(contentArbitrary, { maxLength: 3 }),
+      })
+    )
+    const stepsArbitrary = fc.array(stepArbitrary, { maxLength: 5 }).map((steps) =>
+      steps.map((step, stepIndex): BringingStep =>
+        step.kind === 'pick'
+          ? step
+          : {
+              kind: 'tick',
+              files: step.contents.map((content, index): BroughtRow => ({
+                source: 'server',
+                id: `s-${stepIndex}-${index}`,
+                content,
+              })),
+            }
+      )
     )
 
     fc.assert(
-      fc.property(picksArbitrary, (picks) => {
-        // Act — the batch after each pick, from the empty one
-        const batches = Arr.scan(picks, StagedBatch.empty, stagePick)
+      fc.property(stepsArbitrary, (steps) => {
+        // Act — the batch after each step, from the empty one
+        const batches = Arr.scan(steps, StagedBatch.empty, stageStep)
 
-        // Assert — every content brought is staged once, by the first file that brought it
+        // Assert — the batch stages exactly the files the rule stages, in order
         const batch = Arr.lastNonEmpty(batches)
-        const brought = picks.flat()
-        const firstOfEachContent = Arr.dedupeWith(
-          brought,
-          (one, other) => one.content === other.content
-        )
+        const brought = steps.flatMap(({ files }): readonly BroughtFile[] => files)
+        const [, isStagedByRule] = Arr.mapAccum(brought, new Set<string>(), withBroughtFile)
+        const stagedByRule = brought.filter((_, index) => isStagedByRule[index])
         expect(localFilesOf(batch).map(([, fileName]) => fileName)).toEqual(
-          firstOfEachContent.map(({ fileName }) => fileName)
+          stagedByRule.flatMap((file) => (file.source === 'local' ? [file.fileName] : []))
         )
-        // and the picks hold every other file they brought as skipped
+        expect(batch.serverFiles.map(({ id }) => id)).toEqual(
+          stagedByRule.flatMap((file) => (file.source === 'server' ? [file.id] : []))
+        )
+        // and every file it sends is a different file
+        const contentHashesSent = [
+          ...StagedBatch.localFilesToRead(batch).map(({ bytes }) =>
+            contentHashOf(new TextDecoder().decode(bytes))
+          ),
+          ...Arr.getSomes(batch.serverFiles.map(({ contentHash }) => contentHash)),
+        ]
+        expect(Arr.dedupe(contentHashesSent)).toEqual(contentHashesSent)
+        // and the steps hold every other file they brought as skipped
         const skippedCount = batches.flatMap(
           ({ skippedDuplicateFiles }) => skippedDuplicateFiles
         ).length
-        expect(skippedCount).toBe(brought.length - firstOfEachContent.length)
+        expect(skippedCount).toBe(brought.length - stagedByRule.length)
       }),
       { numRuns: numRunsFor({ base: 100 }) }
     )
