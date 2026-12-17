@@ -765,7 +765,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     it once. `SettingsNotAppliedNotice` is settings not applied to the plan
     shown, once, in a danger `Notice` with **Try again**
     (`settingsNotAppliedMessage`), each file set the status names by id
-    looked up in the batch (`fileSetWithId`). It names one file set by its files,
+    looked up in the batch (`fileSetWithId`). Try again starts a read
+    again, which takes the notice away, so focus moves to the section's
+    heading (`tabIndex={-1}`, the notice's `fallbackFocus`). It names one file set by its files,
     "chest.dcm", and several by their number, "2 groups of files", the
     page's word for file sets. The notice opens with why: "The files could
     not be read again under the new settings for chest.dcm." when the last
@@ -1644,7 +1646,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   summary and field as they were; a read
   again whose search fails keeping the plan and saying once, above
   Import, that the records could not be matched; one whose read is
-  rejected saying that the files could not be read again; still saying
+  rejected saying that the files could not be read again, its Try again
+  moving focus to the Import these records heading; still saying
   why after a refused write, and Try again reading again and writing the
   plan read again;
   a study's routine notes folded after its Settings, and no Settings for a

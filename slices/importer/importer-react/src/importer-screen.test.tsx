@@ -47,6 +47,7 @@ import {
   needsADecisionLabel,
   identifierMatchTag,
   IMPORT_MORE_FILES_LABEL,
+  IMPORT_THESE_RECORDS_HEADING,
   IMPORTING_LABEL,
   IMPORTING_PLAN_KICKER,
   NO_MATCH_TAG,
@@ -2195,11 +2196,17 @@ describe('ImporterScreen', () => {
 
       // Act
       planRunner = currentRunAuthed
-      await userEvent.click(screen.getByRole('button', { name: TRY_AGAIN_LABEL }))
+      screen.getByRole('button', { name: TRY_AGAIN_LABEL }).focus()
+      await userEvent.keyboard('{Enter}')
+      const focusedWhileReading = document.activeElement?.textContent
 
-      // Assert
+      // Assert — the notice gone, focus on its section's heading
       await waitFor(() => {
         expect(screen.queryByRole('alert')).toBeNull()
+      })
+      expect({ focusedWhileReading, focused: document.activeElement?.textContent }).toEqual({
+        focusedWhileReading: IMPORT_THESE_RECORDS_HEADING,
+        focused: IMPORT_THESE_RECORDS_HEADING,
       })
     })
 

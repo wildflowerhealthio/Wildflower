@@ -2,7 +2,7 @@ import { type BatchAsRead, fileSetWithId } from '@wildflowerhealthio/importer-co
 import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { Notice } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Match } from 'effect'
-import type { JSX } from 'react'
+import type { JSX, RefObject } from 'react'
 
 import { fileSetTitleOf } from '../file-set-title.ts'
 import { useImportActions } from '../import-actions-context.ts'
@@ -14,21 +14,32 @@ interface SettingsNotAppliedNoticeProps {
   readonly batch: Pick<BatchAsRead, 'fileSets'>
   /** Whether the plan shown was read under the reviewer's settings. */
   readonly settingsStatus: SettingsStatus
+  /** Where focus goes once Try again takes the notice away: focusable from script (`tabIndex={-1}`). */
+  readonly fallbackFocus: RefObject<HTMLElement | null>
 }
 
 /**
  * Above the write bar, while the reviewer's settings were not applied: by
  * file set, each titled as its section is (`fileSetTitleOf`), and why the
  * last read again failed, with Try again. Nothing otherwise.
+ *
+ * @remarks
+ * Try again starts a read again, which takes the notice away, so focus
+ * moves to `fallbackFocus`.
  */
 const SettingsNotAppliedNotice = ({
   batch,
   settingsStatus,
+  fallbackFocus,
 }: SettingsNotAppliedNoticeProps): JSX.Element | null => {
   const { askToReadAgain } = useImportActions()
+  const handleTryAgain = (): void => {
+    askToReadAgain()
+    fallbackFocus.current?.focus()
+  }
   return Match.value(settingsStatus).pipe(
     Match.tag('NotApplied', ({ fileSetIds, readAgainFailure }) => (
-      <Notice tone="danger" action={{ label: TRY_AGAIN_LABEL, onClick: askToReadAgain }}>
+      <Notice tone="danger" action={{ label: TRY_AGAIN_LABEL, onClick: handleTryAgain }}>
         {settingsNotAppliedMessage(
           Arr.map(fileSetIds, (fileSetId) => fileSetTitleOf(fileSetWithId(batch, fileSetId))),
           readAgainFailure
