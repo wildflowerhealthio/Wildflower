@@ -1212,7 +1212,7 @@ Find candidates, for the records:
     stored record the client cannot read fails it naming that record
     (**`StoredRecordUnreadable { storedLiteral }`**,
     `stored-record-unreadable.ts`, read off the `ParseError` by
-    `namingStoredRecordUnreadable`: the innermost stored record on the way
+    `namingStoredRecordUnreadable`: the outermost stored record on the way
     to the value that failed), since it may be a match.
   - **`nothingFound`** is Find candidates with no server: nothing found for
     any query, and nothing is sent.

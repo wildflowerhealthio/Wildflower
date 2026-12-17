@@ -44,13 +44,14 @@ const issuesUnder: (issue: ParseResult.ParseIssue) => readonly ParseResult.Parse
   )
 
 /**
- * The literal reference of the innermost stored record on the way from
- * `issue` to the first value that failed: the record that value is part of.
+ * The literal reference of the outermost stored record on the way from
+ * `issue` to the first value that failed: the record that value is part of,
+ * not a resource it holds, such as a contained one.
  */
 const storedLiteralUnder = (issue: ParseResult.ParseIssue): Option.Option<string> =>
   pipe(
-    Arr.findFirst(issuesUnder(issue), (under) => storedLiteralUnder(under)),
-    Option.orElse(() => storedLiteralIfStoredRecord(issue.actual))
+    storedLiteralIfStoredRecord(issue.actual),
+    Option.orElse(() => Arr.findFirst(issuesUnder(issue), (under) => storedLiteralUnder(under)))
   )
 
 /**
