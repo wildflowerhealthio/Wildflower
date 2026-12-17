@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import { batchOf, observationPlanOf, observationRowsOf, READ_AT } from '../../plan.test-helpers.ts'
-import { recordGroupHeading, recordGroupLine } from '../../wording/plan-text.ts'
+import { recordGroupHeading } from '../../wording/plan-text.ts'
 import { ResourceTypeGroup } from './resource-type-group.tsx'
 
 afterEach(cleanup)
@@ -31,7 +31,7 @@ describe('ResourceTypeGroup', () => {
     // Assert
     expect({
       headings: screen.getAllByRole('heading', { level: 4 }).map(({ textContent }) => textContent),
-      line: within(withMenu).getByText(recordGroupLine(rows.counts)) !== null,
+      line: within(withMenu).getByText('8 new · 2 linked') !== null,
       menus: [withMenu, withoutMenu].map(
         (group) => within(group).queryByRole('button', { name: 'Menu' }) !== null
       ),

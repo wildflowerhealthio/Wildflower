@@ -1766,9 +1766,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   file set of one included, a DICOM study of two files one section) getting
   a section, in the batch's order, one
   with none of them, or with an action-required note alone, not, an
-  action-required note left out of its section's notes, and a page of
-  listed rows (6, then 20 more) and of folded rows (750 at a time), each
-  to the last, and none more after exactly one page; `plan/wording/reason-tag.test.ts` and
+  action-required note left out of its section's notes;
+  `plan/automatic-choice-records/resource-type-group/resource-type-rows.test.ts`
+  pins a page of listed rows (6, then 20 more) and of folded rows (750 at a
+  time), each to the last, and none more after exactly one page; `plan/wording/reason-tag.test.ts` and
   `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a
   reference to a record with no choice yet titled by that record), and the
   suggestion reason a sheet says for a record that needs a decision and
@@ -1961,8 +1962,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   where `importActionsOf` makes the actions a test gives and every other
   one a function that fails the test when called. A test that opens a
   `Dialog` jsdom cannot show stubs `showModal` and `close` for each of its
-  tests with `plan/native-dialog.test-helpers.ts`'s
-  `stubNativeDialogPerTest`. These tests, and
+  tests with `native-dialog.test-helpers.ts`'s
+  `stubNativeDialogPerTest`, under which `focus()` does nothing on the page
+  behind the topmost modal dialog, as on a browser's inert page. These tests, and
   `plan/reviewed-plan.test.tsx`'s, count renders with
   `plan/render-counts.test-helpers.ts`: the file mocks `react` with
   `withCountedMemo`, whose `memo` counts each render of the function
@@ -1976,7 +1978,12 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
 headless Chromium (#1566). `main.tsx` mounts the real `ImportPlanPage`
 (`harnessed.tsx`) over plans built by `importer-core`'s plan-at-scale test
 helpers, and `run.ts` drives it through `playwright-core`, making each timed
-choice on a newly built plan and a newly started review, mounted fresh. No
+choice on a newly built plan and a newly started review, mounted fresh. The
+page's actions apply a choice to the Review machine within the event's
+handler, so no timing holds the screen's own path from a choice to the page:
+the event delivered to the import machine, its apply, and `ImporterScreen` and
+`ReviewedPlan` rendering again. `mergingIntoOne`'s file set holds none of its
+records, a page the screen never shows. No
 task builds or runs it: `vp pack` and `vp test` leave it out, and `vp check`
 lints and type-checks it. From `perf-harness/`:
 

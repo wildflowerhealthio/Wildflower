@@ -370,6 +370,7 @@ export {
   emptyPickedFile,
   exactMatches,
   fileSetIdOf,
+  fileSetRecordsOf,
   fuzzyMatches,
   incomingRecordOf,
   needingDecision,

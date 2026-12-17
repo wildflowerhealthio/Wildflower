@@ -20,6 +20,7 @@ import {
   STEPS_LABEL,
 } from './importer-screen-text.ts'
 import { ImporterScreen } from './importer-screen.tsx'
+import { stubNativeDialogPerTest } from './native-dialog.test-helpers.ts'
 import {
   ADDS_IDENTIFIER_LEAD,
   CANCEL_IMPORT_LABEL,
@@ -178,39 +179,6 @@ afterEach(() => {
   // jsdom has no `scrollIntoView` of its own to put back.
   Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
 })
-
-/**
- * For the tests of the `describe` it is called in: jsdom has no native
- * `<dialog>`, so open and close one as a browser does, a close firing
- * `close`.
- */
-const openAndCloseDialogsAsABrowserDoes = (): void => {
-  const originalShowModal = Object.getOwnPropertyDescriptor(
-    HTMLDialogElement.prototype,
-    'showModal'
-  )
-  const originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close')
-
-  beforeEach(() => {
-    HTMLDialogElement.prototype.showModal = function showModal(): void {
-      this.setAttribute('open', '')
-    }
-    HTMLDialogElement.prototype.close = function closeDialog(): void {
-      this.removeAttribute('open')
-      this.dispatchEvent(new Event('close'))
-    }
-  })
-
-  afterEach(() => {
-    for (const [key, descriptor] of [
-      ['showModal', originalShowModal],
-      ['close', originalClose],
-    ] as const) {
-      if (descriptor === undefined) Reflect.deleteProperty(HTMLDialogElement.prototype, key)
-      else Object.defineProperty(HTMLDialogElement.prototype, key, descriptor)
-    }
-  })
-}
 
 describe('ImporterScreen', () => {
   it('reads a capture into its import plan, sending only searches and reads', async () => {
@@ -975,11 +943,20 @@ describe('ImporterScreen', () => {
     ).toBeDefined()
   })
 
-  it('goes back to Choose files with the files read still there and nothing written when the import is cancelled', async () => {
-    // Arrange
-    currentRunAuthed = routingServer({})
+  it('goes back to Choose files with the files read still there, a server file still ticked, and nothing written when the import is cancelled', async () => {
+    // Arrange — a file picked from this device and a source file ticked off the server
+    const stored = await storedSourceFile(
+      formatRegistry.har.sourceFileFormat,
+      'server-session.har',
+      NAMED_PATIENT_HAR
+    )
+    currentRunAuthed = routingServer({ sourceFiles: [stored] })
     render(<ImporterScreen />, { wrapper: withQueryClient })
-    await readFiles(harFile('portal-session.har'))
+    await userEvent.upload(screen.getByLabelText('Import file'), [harFile('portal-session.har')])
+    await userEvent.click(
+      await screen.findByRole('checkbox', { name: 'Select server-session.har' })
+    )
+    await userEvent.click(screen.getByRole('button', { name: continueLabel(2) }))
 
     // Act
     await userEvent.click(await screen.findByRole('button', { name: CANCEL_IMPORT_LABEL }))
@@ -989,7 +966,10 @@ describe('ImporterScreen', () => {
     expect(
       screen.getByRole('button', { name: removeFileLabel('portal-session.har') })
     ).toBeDefined()
-    expect(screen.getByRole('button', { name: continueLabel(1) })).toHaveProperty('disabled', false)
+    expect(
+      screen.getByRole<HTMLInputElement>('checkbox', { name: 'Select server-session.har' }).checked
+    ).toBe(true)
+    expect(screen.getByRole('button', { name: continueLabel(2) })).toHaveProperty('disabled', false)
     expect(writes()).toHaveLength(0)
   })
 
@@ -1366,7 +1346,7 @@ describe('ImporterScreen', () => {
   })
 
   describe('the record sheet', () => {
-    openAndCloseDialogsAsABrowserDoes()
+    stubNativeDialogPerTest()
 
     it('opens a row’s sheet from its text, takes Don’t add chosen there as the row’s choice, and puts focus back on the row when it closes', async () => {
       // Arrange
@@ -1581,7 +1561,7 @@ describe('ImporterScreen', () => {
   })
 
   describe('the existing-record picker', () => {
-    openAndCloseDialogsAsABrowserDoes()
+    stubNativeDialogPerTest()
 
     /**
      * Read Tyra Banks off server A with no birth date, and whatever `patient`

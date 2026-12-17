@@ -13,10 +13,10 @@ import { Option } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { stubNativeDialogPerTest } from '../native-dialog.test-helpers.ts'
 import type { ChoiceChangeOutcome, ImportActions } from '../use-import-machine.ts'
 import { useImportActions } from './import-actions-context.ts'
 import { ImportActionsProvider } from './import-actions-provider.tsx'
-import { stubNativeDialogPerTest } from './native-dialog.test-helpers.ts'
 import { importActionsOf } from './plan-contexts.test-helpers.tsx'
 import { batchOf, observationPlanOf, READ_AT } from './plan.test-helpers.ts'
 

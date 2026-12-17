@@ -84,6 +84,13 @@ describe('FieldValueText.shownValueOfWire', () => {
     ])
   })
 
+  it('says a bare Coding by its display, else its code', () => {
+    expect([
+      shown('class', { code: 'AMB', display: 'ambulatory' }),
+      shown('class', { code: 'AMB' }),
+    ]).toEqual(['ambulatory', 'AMB'])
+  })
+
   it('says a value that does not read as its field type as compact JSON', () => {
     expect(FieldValueText.shownValueOfWire(NOW, 'telecom', { value: 7 })).toEqual({
       text: '{"value":7}',

@@ -108,6 +108,42 @@ const timeRuns = (runs: number, warmup: number, work: () => unknown): number[] =
   return times
 }
 
+/** Don't add for the entry of `state`'s plan at `index`. */
+const dontAddAt = (state: ReviewMachine.State, index: number): ReviewMachine.Event => {
+  const entry = state.review.plan.entries.at(index)
+  if (entry === undefined) throw new Error('no entry')
+  return ReviewMachine.Event.ChoiceMade({
+    keys: [RecordKeyed.keyOf(entry)],
+    choice: RecordChoice.DontAdd(),
+  })
+}
+
+/**
+ * Times a choice on a newly started review, as the benchmark's
+ * timedOnNewReview: before each run, untimed, `scenario`'s plan at `n` is
+ * built, its review started, and `choiceOn` makes ready on it the choice
+ * the run times, so no run finds what an earlier one left in a memo.
+ */
+const timeRunsOnNewReview = (
+  scenario: Scenario,
+  n: number,
+  runs: number,
+  warmup: number,
+  choiceOn: (started: ReviewMachine.State) => () => unknown
+): number[] => {
+  const timedOnce = (): number => {
+    fileSetRecordsOfBatch = scenarios[scenario].fileSetRecordsOf(n)
+    const choice = choiceOn(
+      ReviewMachine.startReviewing(plannedBatchOf(scenarios[scenario].planOf(n)))
+    )
+    const start = performance.now()
+    choice()
+    return performance.now() - start
+  }
+  for (let index = 0; index < warmup; index++) timedOnce()
+  return Array.from({ length: runs }, timedOnce)
+}
+
 /** One measured event, in ms from its listener's start; null where it ran no apply or changed no DOM. */
 type Measured = {
   readonly beforeApplyMs: number | null
@@ -151,8 +187,7 @@ const harness = {
   /** The model timings Node's benchmark takes, in the browser, plus the page's per-review model work. */
   modelTimings(scenario: Scenario, n: number, runs: number, warmup: number) {
     if (started === undefined) throw new Error('setup first')
-    const state = started
-    const plan = state.review.plan
+    const plan = started.review.plan
     const out: Record<string, number[]> = {}
     if (scenario === 'first' || scenario === 'again') {
       const fileSetRecords = scenarios[scenario].fileSetRecordsOf(n)
@@ -168,31 +203,24 @@ const harness = {
     out['T2 review started'] = timeRuns(runs, warmup, () =>
       ReviewMachine.startReviewing(plannedBatchOf(plan))
     )
-    const prescription = plan.entries.at(plan.entries.length - Math.ceil(n / 2))
-    const first = plan.entries.at(0)
-    const last = plan.entries.at(-1)
-    if (prescription === undefined || first === undefined || last === undefined) {
-      throw new Error('no entries')
-    }
-    const dontAdd = (entry: typeof first): ReviewMachine.Event =>
-      ReviewMachine.Event.ChoiceMade({
-        keys: [RecordKeyed.keyOf(entry)],
-        choice: RecordChoice.DontAdd(),
-      })
+    const prescriptionIndex = plan.entries.length - Math.ceil(n / 2)
+    const timedOnNewReview = (
+      choiceOn: (newlyStarted: ReviewMachine.State) => () => unknown
+    ): number[] => timeRunsOnNewReview(scenario, n, runs, warmup, choiceOn)
     if (scenario !== 'mergingIntoOne') {
-      out["T3 prescription don't add (apply)"] = timeRuns(runs, warmup, () =>
-        ReviewMachine.apply({ state, event: dontAdd(prescription) })
-      )
-    }
-    out["Patient/first don't add (apply)"] = timeRuns(runs, warmup, () =>
-      ReviewMachine.apply({ state, event: dontAdd(first) })
-    )
-    out["editsRemovedBy prescription/last don't add"] = timeRuns(runs, warmup, () =>
-      ReviewMachine.editsRemovedBy({
-        state,
-        event: dontAdd(scenario === 'mergingIntoOne' ? last : prescription),
+      out["T3 prescription don't add (apply)"] = timedOnNewReview((newlyStarted) => {
+        const event = dontAddAt(newlyStarted, prescriptionIndex)
+        return () => ReviewMachine.apply({ state: newlyStarted, event })
       })
-    )
+    }
+    out["Patient/first don't add (apply)"] = timedOnNewReview((newlyStarted) => {
+      const event = dontAddAt(newlyStarted, 0)
+      return () => ReviewMachine.apply({ state: newlyStarted, event })
+    })
+    out["editsRemovedBy prescription/last don't add"] = timedOnNewReview((newlyStarted) => {
+      const event = dontAddAt(newlyStarted, scenario === 'mergingIntoOne' ? -1 : prescriptionIndex)
+      return () => ReviewMachine.editsRemovedBy({ state: newlyStarted, event })
+    })
     return out
   },
 

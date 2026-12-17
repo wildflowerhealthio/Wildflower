@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   batchOf,
+  fileSetRecordsOf,
   incomingRecordOf,
   needingDecision,
   planOfEntries,
+  recordOfFileSetRecords,
   storedOf,
   tyraWire,
 } from '../plan.test-helpers.ts'
@@ -16,6 +18,35 @@ describe('RecordText.fileTitleOf', () => {
     const batch = batchOf(planOfEntries([needingDecision(record, [])]))
 
     expect(RecordText.fileTitleOf(batch, record)).toBe('b.har')
+  })
+
+  it('is the name of the file the resource of a record two files bring is taken from, not another file of the batch', () => {
+    // Arrange — Tyra, by one identifier, brought by a.har then b.har, whose decoded resource prevails, and a Weight from c.har after both
+    const tyra = recordOfFileSetRecords(
+      fileSetRecordsOf(
+        ['a.har', 'b.har'].map((fileName) =>
+          incomingRecordOf(
+            tyraWire({ identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }] }),
+            'Tyra',
+            fileName
+          )
+        )
+      )
+    )
+    const weight = incomingRecordOf(
+      { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
+      'Weight',
+      'c.har'
+    )
+    const batch = batchOf(
+      planOfEntries([tyra, weight].map((record) => needingDecision(record, [])))
+    )
+
+    // Act
+    const titles = [tyra, weight].map((record) => RecordText.fileTitleOf(batch, record))
+
+    // Assert
+    expect(titles).toEqual(['b.har', 'c.har'])
   })
 })
 

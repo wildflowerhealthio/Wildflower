@@ -9,7 +9,6 @@ import {
   FileSetRecord,
   PlanEntry,
   RecordChoice,
-  FileSetMember,
   RecordReviewed,
   RecordKeyed,
   RecordWithCandidates,
@@ -28,8 +27,6 @@ import {
   countingMinter,
   emptyPickedFile,
   fileSetIdOf,
-  observationPlanOf,
-  observationRowsOf,
   planOfEntries,
   readUnderDefaultSettings,
   recordOfFileSetRecords,
@@ -79,23 +76,51 @@ interface RecordShape {
   readonly chosen: 'None' | 'SaveAsNewRecord' | 'DontAdd' | 'MergeIntoExisting'
 }
 
-const arbitraryShape: fc.Arbitrary<RecordShape> = fc.record({
-  resourceType: fc.constantFrom(...RESOURCE_TYPES),
-  fileName: fc.constantFrom('a.har', 'b.har', 'c.har'),
-  alsoIn: fc
-    .option(fc.constantFrom('a.har', 'b.har', 'c.har'), { nil: undefined })
-    .map(Option.fromNullable),
-  isImplied: fc.boolean(),
-  reason: fc.constantFrom(
-    'SeveralIdentityMatches',
-    'OneIdentityMatch',
-    'NoMatch',
-    'NameMatchReferenced',
-    'NameMatchNotReferenced'
-  ),
-  differs: fc.boolean(),
-  chosen: fc.constantFrom('None', 'SaveAsNewRecord', 'DontAdd', 'MergeIntoExisting'),
-})
+/** The files the arbitrary records come from. */
+const FILE_NAMES = ['a.har', 'b.har', 'c.har'] as const
+
+/** A record's file, and perhaps another file that brings it first. */
+const arbitraryFiles: fc.Arbitrary<Pick<RecordShape, 'fileName' | 'alsoIn'>> = fc
+  .constantFrom(...FILE_NAMES)
+  .chain((fileName) =>
+    fc.record({
+      fileName: fc.constant(fileName),
+      alsoIn: fc
+        .option(fc.constantFrom(...FILE_NAMES.filter((other) => other !== fileName)), {
+          nil: undefined,
+        })
+        .map(Option.fromNullable),
+    })
+  )
+
+const arbitraryShape: fc.Arbitrary<RecordShape> = fc
+  .record({
+    resourceType: fc.constantFrom(...RESOURCE_TYPES),
+    files: arbitraryFiles,
+    isImplied: fc.boolean(),
+    reason: fc.constantFrom<RecordShape['reason']>(
+      'SeveralIdentityMatches',
+      'OneIdentityMatch',
+      'NoMatch',
+      'NameMatchReferenced',
+      'NameMatchNotReferenced'
+    ),
+    differs: fc.boolean(),
+    chosen: fc.constantFrom<RecordShape['chosen']>(
+      'None',
+      'SaveAsNewRecord',
+      'DontAdd',
+      'MergeIntoExisting'
+    ),
+  })
+  .map(({ files, ...shape }) => ({ ...files, ...shape }))
+
+/**
+ * The file `shape`'s resource is taken from: its own file, unless its own
+ * only names it and another file brings it first.
+ */
+const takenFromFileOf = ({ fileName, alsoIn, isImplied }: RecordShape): string =>
+  isImplied ? Option.getOrElse(alsoIn, () => fileName) : fileName
 
 /**
  * The record of the wire `fields` under the provisional id `provisionalId`: a decoded
@@ -231,9 +256,10 @@ describe('automaticChoiceSectionsOf', () => {
     )
   })
 
-  it('holds exactly the Patients and Practitioners among the people, and each file set’s other records in its one section', () => {
+  it('holds exactly the Patients and Practitioners among the people, and each other record in the one section of the file its resource is taken from', () => {
     fc.assert(
-      fc.property(arbitraryPlan, (plan) => {
+      fc.property(fc.array(arbitraryShape, { maxLength: 24 }), (shapes) => {
+        const plan = planOf(shapes)
         const { people, fileSets } = automaticChoiceSectionsOf(reviewedPlanOf(plan))
         expect(people.map(({ resourceType }) => resourceType)).toEqual(
           ['Patient', 'Practitioner'].filter((type) =>
@@ -247,7 +273,12 @@ describe('automaticChoiceSectionsOf', () => {
         for (const fileSet of fileSets) {
           for (const row of fileSet.rowsByResourceType.flatMap(ResourceTypeRows.everyRowOf)) {
             expect(['Patient', 'Practitioner']).not.toContain(IncomingResource.resourceTypeOf(row))
-            expect(FileSetMember.takenFrom(row)).toBe(fileSet.placed.id)
+            const shape = Option.getOrThrow(
+              Arr.get(shapes, Number(keyTextOf(row).split('stage-')[1]))
+            )
+            expect(fileSet.placed.pickedFiles.map(({ fileName }) => fileName)).toEqual([
+              takenFromFileOf(shape),
+            ])
           }
         }
         const fileSetIds = fileSets.map(({ placed }) => placed.id)
@@ -644,53 +675,6 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
       ['har', false],
       ['lifelabs-pdf', true],
       ['dicom', true],
-    ])
-  })
-})
-
-describe('ResourceTypeRows.pageOf', () => {
-  it('shows the first page of listed rows, then twenty more on each Show more, then none', () => {
-    // Arrange — thirty new Observations and two the same as stored ones
-    const observationRows = observationRowsOf(observationPlanOf(30, 2))
-
-    // Act
-    const pages = [6, 26, 46].map((shownCount) =>
-      ResourceTypeRows.pageOf(ResourceTypeRows.LISTED_PAGING, observationRows.listed, shownCount)
-    )
-
-    // Assert
-    expect(pages.map(({ shownRows, moreCount }) => [shownRows.length, moreCount])).toEqual([
-      [6, 20],
-      [26, 4],
-      [30, 0],
-    ])
-    expect(pages[0]?.shownRows).toEqual(observationRows.listed.slice(0, 6))
-  })
-
-  it('shows the first 750 folded rows, then 750 more on each Show more, then none', () => {
-    // Arrange — 1,800 folded rows and 750, each the one row of an Observation the same as a stored one
-    const foldedRow = Option.getOrThrow(Arr.head(observationRowsOf(observationPlanOf(1, 1)).folded))
-    const foldedRows = Arr.replicate(foldedRow, 1800)
-    const onePageOfFoldedRows = Arr.replicate(foldedRow, 750)
-
-    // Act
-    const pages = [750, 1500, 2250].map((shownCount) =>
-      ResourceTypeRows.pageOf(ResourceTypeRows.FOLDED_PAGING, foldedRows, shownCount)
-    )
-    const onePage = ResourceTypeRows.pageOf(
-      ResourceTypeRows.FOLDED_PAGING,
-      onePageOfFoldedRows,
-      750
-    )
-
-    // Assert
-    expect(
-      [...pages, onePage].map(({ shownRows, moreCount }) => [shownRows.length, moreCount])
-    ).toEqual([
-      [750, 750],
-      [1500, 300],
-      [1800, 0],
-      [750, 0],
     ])
   })
 })
