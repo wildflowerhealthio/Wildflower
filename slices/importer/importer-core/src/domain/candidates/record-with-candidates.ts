@@ -27,7 +27,7 @@ import * as RecordKeyed from '../records/record-keyed.ts'
  * `serverRecordUnderDerivedId` is read for every record whose provisional id
  * is derived (`ProvisionalId.Derived`), whatever was found for it by
  * identifier; `None` when its id is minted or the server holds nothing there.
- * `idIfSavedAsNew` follows from it ({@link make}).
+ * `idIfSavedAsNew` follows from it ({@link idIfSavedAsNewOf}).
  */
 interface Parts {
   readonly record: IncomingRecord.Type
@@ -70,17 +70,30 @@ class RecordWithCandidates
 type Type = RecordWithCandidates
 
 /**
+ * The id `record` is written under if it is saved as new: its provisional id
+ * (`IncomingRecord.provisionalIdOf`), or, when a server record sits under
+ * that id (`serverRecordUnderDerivedId`), an id drawn from `mintId` instead.
+ *
+ * @param mintId - Draws one id each time it is called; `randomResourceId`
+ *   outside tests. Called once when a server record sits under the
+ *   provisional id, and not otherwise.
+ */
+const idIfSavedAsNewOf = (
+  mintId: () => string,
+  record: IncomingRecord.Type,
+  serverRecordUnderDerivedId: Option.Option<FhirResourceWithId>
+): string =>
+  Option.match(serverRecordUnderDerivedId, {
+    onNone: () => IncomingRecord.provisionalIdOf(record).id,
+    onSome: () => mintId(),
+  })
+
+/**
  * `record` beside what was found for it: its `searchResult`, the server record under its derived
- * id, and its id if saved as new.
+ * id, and its id if saved as new ({@link idIfSavedAsNewOf}).
  *
  * @param mintId - Draws one id each time it is called; `randomResourceId`
  *   outside tests
- *
- * @remarks
- * The id if saved as new is the record's provisional id
- * (`IncomingRecord.provisionalIdOf`). When a server record sits under that
- * id (`serverRecordUnderDerivedId`), it is an id drawn from `mintId`
- * instead. `mintId` is called once in that case, and not otherwise.
  */
 const make = (
   mintId: () => string,
@@ -90,16 +103,13 @@ const make = (
     record,
     searchResult,
     serverRecordUnderDerivedId,
-    idIfSavedAsNew: Option.match(serverRecordUnderDerivedId, {
-      onNone: () => IncomingRecord.provisionalIdOf(record).id,
-      onSome: () => mintId(),
-    }),
+    idIfSavedAsNew: idIfSavedAsNewOf(mintId, record, serverRecordUnderDerivedId),
   })
 
 /**
  * `record` with nothing found: nothing by search, and nothing under its derived
  * id. Nothing sits under its provisional id, so that is its id if saved as
- * new ({@link make}'s rule), and no id is drawn.
+ * new ({@link idIfSavedAsNewOf}), and no id is drawn.
  */
 const nothingFound = (record: IncomingRecord.Type): Type =>
   new RecordWithCandidates({
@@ -146,6 +156,7 @@ const probableFuzzyMatchesOf = (
 
 export {
   resourcesFoundExactlyByIdentifier,
+  idIfSavedAsNewOf,
   make,
   probableFuzzyMatchesOf,
   identityMatchesOf,

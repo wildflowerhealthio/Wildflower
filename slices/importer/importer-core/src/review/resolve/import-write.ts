@@ -23,25 +23,40 @@ type Type = Data.TaggedEnum<{
 const { Ready, Blocked, $match: match } = Data.taggedEnum<Type>()
 
 /**
- * The write of `resolution`: `Blocked` while any record has no choice, else
- * `Ready` with what is written for every record, each resource once by its
- * literal reference (the first written under it), where its first record is
- * in plan order.
+ * `written`, each resource once, in order. Records that merge into one
+ * server record share its one write, so it is written once.
  *
- * @remarks
- * Records that merge into one server record share its one write, so it is written
- * once.
+ * @throws When two different resources are written under one literal
+ *   reference. A record is saved as new under an id no server record sits
+ *   under (`RecordWithCandidates.idIfSavedAsNewOf`, `chooseExisting`), and
+ *   records that merge into one server record share its one write, so that
+ *   is a defect.
+ */
+const resourcesOnce = (written: readonly FhirResourceWithId[]): readonly FhirResourceWithId[] => {
+  const resources = dedupeInOrderBy(written, literalReferenceOf)
+  const kept = new Map(resources.map((resource) => [literalReferenceOf(resource), resource]))
+  const overwriting = written.find(
+    (resource) => kept.get(literalReferenceOf(resource)) !== resource
+  )
+  if (overwriting !== undefined) {
+    throw new Error(`Two different resources are written under ${literalReferenceOf(overwriting)}`)
+  }
+  return resources
+}
+
+/**
+ * The write of `resolution`: `Blocked` while any record has no choice, else
+ * `Ready` with what is written for every record, each resource once
+ * ({@link resourcesOnce}), where its first record is in plan order.
+ *
+ * @throws When two different resources are written under one literal
+ *   reference ({@link resourcesOnce}): a defect.
  */
 const of = (resolution: PlanResolution.Type): Type => {
   const undecided = resolution.filter(RecordReviewed.isUndecided).map(RecordKeyed.keyOf)
   return Arr.isNonEmptyReadonlyArray(undecided)
     ? Blocked({ undecided })
-    : Ready({
-        resources: dedupeInOrderBy(
-          Arr.filterMap(resolution, PlanResolution.writtenOf),
-          literalReferenceOf
-        ),
-      })
+    : Ready({ resources: resourcesOnce(Arr.filterMap(resolution, PlanResolution.writtenOf)) })
 }
 
 /** Whether `write` is ready and writes nothing: no record has a write and none is undecided. */
