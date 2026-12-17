@@ -869,7 +869,7 @@ describe('ImporterScreen', () => {
     expect(screen.getByRole('button', { name: continueLabel(1) })).toHaveProperty('disabled', false)
   })
 
-  it('shows Continue busy while the files are read', async () => {
+  it('shows Continue busy while the files are read, keeping its focus', async () => {
     // Arrange — the plan's runner never answers, so the read stays in flight
     currentRunAuthed = routingServer({})
     currentRunPlan = () => new Promise<never>(() => {})
@@ -880,8 +880,11 @@ describe('ImporterScreen', () => {
 
     // Assert
     const reading = await screen.findByRole('button', { name: READING_LABEL })
-    expect(reading.getAttribute('aria-busy')).toBe('true')
-    expect(reading).toHaveProperty('disabled', true)
+    expect({
+      busy: reading.getAttribute('aria-busy'),
+      unavailable: reading.getAttribute('aria-disabled'),
+      focused: document.activeElement === reading,
+    }).toEqual({ busy: 'true', unavailable: 'true', focused: true })
   })
 
   it('shows Import busy and offers no way to leave while the transaction is in flight, and completes once it lands', async () => {

@@ -122,9 +122,11 @@ const useDirectoryInput = (): RefObject<HTMLInputElement | null> => {
  * @remarks
  * Continue fetches the ticked source files, then sends them with the
  * recognised files from this device as one batch (`onContinue`). It is busy
- * while it fetches and while the batch is read, and disabled while the
- * batch would send nothing. A fetch that fails keeps the batch, and the
- * server rows say so.
+ * while it fetches and while the batch is read, and does nothing then,
+ * marked unavailable (`aria-disabled`) rather than disabled so it keeps
+ * focus through a fetch or read that fails; it is disabled while the batch
+ * would send nothing. A fetch that fails keeps the batch, and the server
+ * rows say so.
  */
 const ImportFilePicker = ({
   batch,
@@ -180,6 +182,7 @@ const ImportFilePicker = ({
     applyBatchChange((current) => StagedBatch.withServerFiles(current, serverFiles))
   }
   const handleContinue = (): void => {
+    if (isBusy) return
     setFetching(true)
     // Two-argument `then`: a `catch` after it would also report a throw in
     // `onContinue` as a failed fetch.
@@ -275,7 +278,10 @@ const ImportFilePicker = ({
         type="button"
         className={cn('button-3 filled', styles['import-file-picker__continue'])}
         aria-busy={isBusy}
-        disabled={isBusy || countToRead === 0}
+        // aria-disabled, not disabled, while busy: a disabled button drops
+        // focus, and the reader who pressed it is left on nothing.
+        aria-disabled={isBusy}
+        disabled={countToRead === 0}
         onClick={handleContinue}
       >
         {Match.value({ isBusy, countToRead }).pipe(

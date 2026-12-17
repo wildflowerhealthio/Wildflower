@@ -454,30 +454,43 @@ describe('ImportFilePicker', () => {
     )
   })
 
-  it('should show Continue busy while the batch is read, then keep the batch and say so when the read fails', async () => {
+  it('should keep focus on Continue, busy and sending nothing, while the batch is read, then keep the batch and say so when the read fails', async () => {
     // Arrange
     serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
+    const sent: (readonly PickedFile.NamedBytes[])[] = []
+    const send = (picks: readonly PickedFile.NamedBytes[]): void => {
+      sent.push(picks)
+    }
     const { rerender } = renderPickerAt('NotAsked')
     await userEvent.upload(screen.getByLabelText('Import file'), harFile('one.har'))
-    await screen.findByRole('button', { name: continueLabel(1) })
+    screen.getByRole('button', { name: continueLabel(1) }).focus()
+    await userEvent.keyboard('{Enter}')
 
-    // Act — the batch is being read
-    rerender(<StagingPicker readStatus="Reading" onContinue={() => undefined} />)
+    // Act — the batch is being read, and Continue is pressed again
+    rerender(<StagingPicker readStatus="Reading" onContinue={send} />)
+    await userEvent.keyboard('{Enter}')
 
-    // Assert — Continue is busy and disabled
+    // Assert — Continue is busy, says it is unavailable, keeps focus and sends nothing
     const reading = screen.getByRole('button', { name: READING_LABEL })
-    expect(reading.getAttribute('aria-busy')).toBe('true')
-    expect(reading).toHaveProperty('disabled', true)
+    expect({
+      busy: reading.getAttribute('aria-busy'),
+      unavailable: reading.getAttribute('aria-disabled'),
+      focused: document.activeElement === reading,
+      sent: sent.length,
+    }).toEqual({ busy: 'true', unavailable: 'true', focused: true, sent: 0 })
 
     // Act — the read failed
-    rerender(<StagingPicker readStatus="Failed" onContinue={() => undefined} />)
+    rerender(<StagingPicker readStatus="Failed" onContinue={send} />)
 
-    // Assert — the failure is said, the batch is still there, and Continue sends it again
+    // Assert — the failure is said, the batch is still there, and Continue, still focused, sends it again
     expect(screen.getByRole('alert').textContent).toContain(READ_FAILED_MESSAGE)
     expect(stagedNames()).toEqual(['one.har'])
     const again = screen.getByRole('button', { name: continueLabel(1) })
-    expect(again.getAttribute('aria-busy')).toBe('false')
-    expect(again).toHaveProperty('disabled', false)
+    expect({
+      busy: again.getAttribute('aria-busy'),
+      unavailable: again.getAttribute('aria-disabled'),
+      focused: document.activeElement === again,
+    }).toEqual({ busy: 'false', unavailable: 'false', focused: true })
   })
 
   it('should keep the batch, send nothing, and say so where the list does when a ticked source file cannot be fetched', async () => {
@@ -493,10 +506,12 @@ describe('ImportFilePicker', () => {
     )
 
     // Act
-    await userEvent.click(screen.getByRole('button', { name: continueLabel(1) }))
+    screen.getByRole('button', { name: continueLabel(1) }).focus()
+    await userEvent.keyboard('{Enter}')
 
-    // Assert
+    // Assert — the failure is said, and Continue keeps focus throughout the fetch
     expect((await screen.findByRole('alert')).textContent).toBe(SERVER_READ_ERROR)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: continueLabel(1) }))
     expect(screen.getByRole('checkbox', { name: 'Select portal-session.har' })).toHaveProperty(
       'checked',
       true

@@ -1326,8 +1326,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     holds them) and calls `onContinue` with the
     recognised files from this device, then those, as one batch. It is busy
     (`aria-busy`, react-tundraish's `InlineSpinner`, **Reading…**) while it
-    fetches and while `readStatus` is `Reading`, and disabled while the batch would send
-    nothing. A fetch that fails keeps the batch, and the rows say so under
+    fetches and while `readStatus` is `Reading`, doing nothing then, marked
+    unavailable with `aria-disabled` rather than `disabled` so it keeps
+    focus through a fetch or read that fails, and disabled while the batch
+    would send nothing. A fetch that fails keeps the batch, and the rows say so under
     their heading. A folder is the same batch path: a DICOM study arrives
     as a directory of hundreds of `.dcm` files.
   - `server-source-file-list/` — the uploaded source files on the FHIR
@@ -1552,8 +1554,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   the list does (an untitled row as untitled) until a Remove,
   Remove one file of two, list an unrecognised file without
   sending or counting it, disable Continue while it would send nothing, show
-  it busy while the batch is read and keep the batch when the read fails,
-  and keep it when a ticked source file cannot be fetched;
+  it busy, unavailable and focused while the batch is read and keep the
+  batch, and the focus, when the read fails, and keep both when a ticked
+  source file cannot be fetched;
   the server source file fixtures are hand-built `DocumentReference` JSON with base64
   `data` so a `Uint8Array` from jsdom's realm never has to satisfy the codec's
   `instanceof` check.
@@ -1645,7 +1648,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   listing both files apart under it, not in either section, Import still
   enabled, two such studies in one pick as two warnings, each naming its
   own files, the red lines of an unreadable and an unrecognised file with no record read
-  from either, Continue busy while a read is in flight, a failed search
+  from either, Continue busy and focused while a read is in flight, a failed search
   and a runner that rejects the read each keeping the batch to send
   again, Import busy, the plan saying it is importing and no way to leave
   while a held transaction is in flight, Import complete listing each
