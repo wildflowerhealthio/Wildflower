@@ -34,8 +34,8 @@ interface Grouped {
  */
 const groupFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): Grouped => {
   const groupedRecords = groupInOrder(fileSetRecords, RecordKeyed.keyOf).map(
-    ({ key, items }): GroupedRecord => ({
-      record: IncomingRecord.fromFileSetRecords(key, items),
+    ({ items }): GroupedRecord => ({
+      record: IncomingRecord.fromFileSetRecords(items),
       fileSetRecords: items,
     })
   )
