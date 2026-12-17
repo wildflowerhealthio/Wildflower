@@ -57,7 +57,10 @@ type ChoiceChangeEvent = Data.TaggedEnum.Value<
 >
 
 interface ImportActions {
-  /** Deliver `FilesPicked`: read `picks` into a plan to review, at any phase. No picks change nothing. */
+  /**
+   * Deliver `FilesPicked`: read `picks` into a plan to review, at any
+   * phase, aborting a read or a plan under way. No picks change nothing.
+   */
   readonly pickFiles: (picks: readonly PickedFile.NamedBytes[]) => void
   /**
    * Deliver the Review machine's `ChoiceMade`: make `choice` the
@@ -106,7 +109,8 @@ interface ImportActions {
    * Reviewing it also starts a read again: every file set whose settings
    * are not those it was read under is read again, and the batch is
    * planned again. The reviewer's choices are kept for the records the new
-   * plan still has; the page shows how many were not kept.
+   * plan still has; the page shows how many were not kept. A read again
+   * under way is aborted.
    */
   readonly changeSettings: <K extends FormatKind>(
     format: K,
@@ -115,8 +119,8 @@ interface ImportActions {
   ) => void
   /**
    * Deliver `ReadAgainAsked`: at Reviewing, start a read again under the
-   * requested settings, as a settings change does. At any other phase it
-   * changes nothing.
+   * requested settings, as a settings change does, aborting one under way.
+   * At any other phase it changes nothing.
    */
   readonly askToReadAgain: () => void
   /**
