@@ -170,8 +170,3 @@
 .existing-picker__buttons > button {
   min-height: 44px;
 }
-
-/* The dialog keeps the page column's width rather than the screen's; the element in the selector outranks the dialog's own width. */
-dialog.existing-picker {
-  width: min(calc(100vw - 2 * var(--space-6)), 720px);
-}

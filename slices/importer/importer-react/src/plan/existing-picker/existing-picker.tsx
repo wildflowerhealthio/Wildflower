@@ -449,12 +449,7 @@ const ExistingPicker = ({
   }
 
   return (
-    <Dialog
-      open={open}
-      onClose={onClosed}
-      title={EXISTING_RECORDS_TITLE}
-      className={styles['existing-picker']}
-    >
+    <Dialog open={open} onClose={onClosed} title={EXISTING_RECORDS_TITLE} width="column">
       <div className={styles['existing-picker__heading']}>
         <p className={styles['existing-picker__title']}>{chooseExistingHeading(resourceType)}</p>
         <p className={styles['existing-picker__for']}>

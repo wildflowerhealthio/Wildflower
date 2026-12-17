@@ -93,7 +93,7 @@ const ResourceEditor = ({
   }
 
   return (
-    <Dialog open={open} onClose={onClosed} title={EDIT_TITLE} className={styles['resource-editor']}>
+    <Dialog open={open} onClose={onClosed} title={EDIT_TITLE} width="column">
       <div className={styles['resource-editor__heading']}>
         <h3 className={styles['resource-editor__title']}>{title}</h3>
         <p className={styles['resource-editor__consequence']}>{consequence}</p>
