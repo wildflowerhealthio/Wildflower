@@ -317,7 +317,7 @@ describe('RecordSheet', () => {
           name: "Don't add",
           checked: false,
           disabled: false,
-          description: ['Not written. 2 records keep the display “Bo Bell” with no reference.'],
+          description: ['Not written. 2 records keep a reference to “Bo Bell” by identifier only.'],
         },
       ],
       details: 'DetailsPractitioner/bell',
