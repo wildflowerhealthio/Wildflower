@@ -1459,20 +1459,22 @@ own. `landReferences` is a step of resolving.
 - **`RecordKeyIndex`** (`record-key-index.ts`) — the keys of a plan's
   records by everything a resource can name one by, which records a
   resource can reach, and which record each of its references names.
-  **`Type`** holds the keys by provisional literal (the records Place
-  wrote under it), by identifier and by source URL, each a kitchen-sink
-  `TextKeyedMap` of lists, the key of the record each logical reference
+  **`Type`** holds the key of the one record Place wrote under each
+  provisional literal, the keys by identifier and by source URL, each a
+  kitchen-sink `TextKeyedMap` of lists, the key of the record each logical reference
   names (`byLogicalReference`, the plan's record references' `named`), and
   each record's key identifier by its key (`keyIdentifiers`). A caller
   hands one an index key (a literal, an identifier, a `URL`) and never the
   text it is held under, and an index key that names no record gives no
-  keys. **`fromPlan(plan)`** makes one.
+  keys. **`fromPlan(plan)`** makes one, and throws when two records share
+  a provisional literal: a provisional literal is derived from what its
+  record is keyed by or from a source file's bytes, or minted, and
+  `claimPicks` sets a file picked twice aside, so that is a defect.
 
   Three reads give what a reference names, and both the record sheet's
   rule below and the reference table (`ReferenceTable`) read them:
-  **`recordKeysUnderProvisionalLiteral(recordKeyIndex, provisionalLiteral)`**,
-  the records Place wrote under it in plan order (one, unless one file was
-  picked twice, #1555); **`recordKeysUnderSourceUrl(recordKeyIndex,
+  **`recordKeyUnderProvisionalLiteral(recordKeyIndex, provisionalLiteral)`**,
+  the record Place wrote under it; **`recordKeysUnderSourceUrl(recordKeyIndex,
   url)`**, the records read from a literal or an `Attachment.url` as
   their source URL, none when it is not an absolute URL; and **`recordKeyNamedByLogicalReference(recordKeyIndex,
   unlinkedReference)`**, the one record the plan names by it.
@@ -1491,14 +1493,12 @@ own. `landReferences` is a step of resolving.
   record of the import each reference of `resource` names, by the
   reference's path (**`NamedRecordKeys`**), read off the reference as the
   record holds it, before it is resolved. By its literal, a reference
-  names the first record written under that provisional literal, else the
+  names the record written under that provisional literal, else the
   first record read from that source URL; else, by its logical reference,
   the one record the plan names by it, so where several records carry one
   identifier the plan's naming decides. It reads the index as the
   reference table does when it lands a reference, so a reference names
-  the record it lands on, but where two records share a provisional
-  literal it names the first, and the table lands on the last with a
-  target. A reference that names none of them is absent.
+  the record it lands on. A reference that names none of them is absent.
 
 - **`ResolutionMemo`** (`resolution-memo.ts`) — what resolving a plan
   found for each record, held by the objects it was found from. A review
