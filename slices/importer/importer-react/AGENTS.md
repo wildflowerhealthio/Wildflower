@@ -83,13 +83,13 @@ settings (both words in `plan/wording/plan-text.ts`) — attached to each entry 
 a field added to it cannot be silently dropped on the way through. The importer
 half is registered in `importer-core/src/formats/registry.ts`; this file is the single
 edit point for a format's UI. **`FormatWithComponents<K>`** — named for what it
-adds, and defined as `importer-core`'s `BoundFormat<K>` intersected with its plural title and the settings slot rather than restating it — keeps per-format concrete types against
+adds, and defined as `importer-core`'s `BoundFormat<K>` intersected with the settings slot rather than restating it — keeps per-format concrete types against
 `FormatSettings[K]`, so a picker typed against another format's settings fails
 to compile here. The slot is conditional per format (`SettingsSlot<K>`):
 forbidden for a format whose `FormatSettings` entry is `null`, required for
 every other, so a format with settings that is missing its picker or its line
 fails to compile too. `har`, `lifelabs-pdf`, and `dicom` are registered; `har` has no
-settings, so its entry adds its plural title alone.
+settings, so its entry is core's, unchanged.
 This module exports **only what it adds**: `formatKinds`, `FormatKind`
 and `FormatSettings` are `importer-core`'s and are
 imported from there directly, so each has one route. There is no format-specific review UI slot: the
