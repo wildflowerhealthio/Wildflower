@@ -138,6 +138,30 @@ describe('ResourceTypeRowList', () => {
     })
   })
 
+  it('moves focus to the first row it shows when the last Show more takes itself away', async () => {
+    // Arrange — thirty new Observations and seven the same as stored ones
+    renderInPlanContexts(
+      <ResourceTypeRowList
+        rows={observationRowsOf(observationPlanOf(30, 7))}
+        openExistingRecordPicker={vi.fn()}
+      />
+    )
+    await userEvent.click(screen.getByRole('button', { name: showMoreLabel(20) }))
+
+    // Act — the last page of listed rows, then of folded ones, each by keyboard
+    screen.getByRole('button', { name: showMoreLabel(4) }).focus()
+    await userEvent.keyboard('{Enter}')
+    const afterListed = document.activeElement === screen.getAllByRole('combobox')[26]
+    await userEvent.click(foldButton(7))
+    await userEvent.click(screen.getByRole('button', { name: showMoreLabel(3) }))
+    screen.getByRole('button', { name: showMoreLabel(1) }).focus()
+    await userEvent.keyboard('{Enter}')
+    const afterFolded = document.activeElement === screen.getAllByRole('combobox')[36]
+
+    // Assert — the 27th listed row's choice, then the 7th folded row's
+    expect({ afterListed, afterFolded }).toEqual({ afterListed: true, afterFolded: true })
+  })
+
   it('keeps the folded rows shown when a choice moves one of them to the listed rows', async () => {
     // Arrange — one new Observation and seven the same as stored ones, unfolded to the second page
     const before = reviewedPlanOf(observationPlanOf(1, 7))

@@ -967,7 +967,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     rows, each "Show N more" and the fold line are one keyed list, so a row
     keeps its element, and its select its focus, when a choice moves it
     between the folded and the listed rows, and a "Show N more" keeps its
-    focus as its rows come in above it. How many rows of each kind are
+    focus as its rows come in above it. The last page takes its "Show N
+    more" away, so focus moves to the select of the first row it shows. How many rows of each kind are
     shown and whether the fold is open are its own state, kept across a
     choice since the group is keyed by its type within its section; folding
     again puts the folded rows back to their first page, so unfolding never
@@ -1732,8 +1733,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   "Show N more" and the fold line, the folded rows only while it is open,
   with no "Show N more" of their own when they fit one page, else
   a page at a time with their own "Show N more", back to their first page
-  when folded again, and the pages shown kept across a choice that moves a
-  folded row to the listed rows;
+  when folded again, the pages shown kept across a choice that moves a
+  folded row to the listed rows, and focus on the first row the last "Show
+  N more" shows;
   `plan/action-required-notes.test.ts` pins two sets carrying an equal
   note as one note naming both, different notes each their own, in the
   order first met, and other jobs left out;
