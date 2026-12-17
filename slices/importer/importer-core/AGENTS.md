@@ -508,13 +508,12 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   server record under its derived id, read for every record whose
   provisional id is derived, and the id its record is written under if it
   is saved as new. Find candidates decides that id, because only it knows whether a server record sits under the provisional id.
-  **`idIfSavedAsNewOf(mintId, record, serverRecordUnderDerivedId)`**
-  holds the one rule for it. It is the record's provisional id. When a
-  server record sits under that id (`serverRecordUnderDerivedId`), it is an
-  id drawn from `mintId` instead, called once. **`make(mintId, { record,
-  searchResult, serverRecordUnderDerivedId })`** gives the id by it, and
-  `chooseExisting` applies it again to a server record picked under a
-  record's id. **`nothingFound(record)`** is
+  **`make(mintId, { record, searchResult, serverRecordUnderDerivedId })`**
+  gives that id: the record's provisional id, unless a server record sits
+  under it (`serverRecordUnderDerivedId`). A record is never saved as new
+  under an id a server record holds; it draws a fresh id from `mintId`
+  instead, called once. `chooseExisting` holds a picked server record to
+  the same rule. **`nothingFound(record)`** is
   the nothing-found case: nothing by search, nothing under the provisional id,
   so the provisional id and no id drawn.
   **`resourcesFoundExactlyByIdentifier`** is the record's exact matches.
@@ -1748,7 +1747,7 @@ read through the import's record key index (`RecordKeyIndex`,
   of the records with no choice, in plan order. **`of(resolution)`** is
   the one way to build one. It throws on two different resources written
   under one literal reference: no record is saved as new under a server
-  record's id (`RecordWithCandidates.idIfSavedAsNewOf`, `chooseExisting`),
+  record's id (`RecordWithCandidates.make`, `chooseExisting`),
   so that is a defect; **`isNothingToWrite`**, a ready write of
   nothing; **`match`**.
 - **`PlanTotals`** (`plan-totals.ts`) — **`Counts`** `{ byLabel, needsDecision }`: the

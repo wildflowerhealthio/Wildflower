@@ -28,7 +28,7 @@ const { Ready, Blocked, $match: match } = Data.taggedEnum<Type>()
  *
  * @throws When two different resources are written under one literal
  *   reference. A record is saved as new under an id no server record sits
- *   under (`RecordWithCandidates.idIfSavedAsNewOf`, `chooseExisting`), and
+ *   under (`RecordWithCandidates.make`, `chooseExisting`), and
  *   records that merge into one server record share its one write, so that
  *   is a defect.
  */
