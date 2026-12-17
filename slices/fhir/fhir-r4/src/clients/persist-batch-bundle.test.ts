@@ -23,6 +23,7 @@ import {
   type BatchEntryOutcome,
   groupByStatus,
   NO_RESPONSE_STATUS,
+  NOT_SENT_STATUS,
   persistBatchBundle,
   persistBatchBundleOrFail,
   persistTransactionBundle,
@@ -38,8 +39,9 @@ import {
  *   {@link BatchEntryOutcome} at its position — its echoed status, whether
  *   that status succeeded, and any OperationOutcome diagnostics. An error
  *   answer to the whole bundle attributes every resource to that answer's
- *   status; a round trip with no status to report (transport, an encode
- *   failure, an unreadable `2xx`), to the no-response sentinel. Two resources
+ *   status; a bundle never sent (an encode failure, a request that could not
+ *   be made), to the not-sent sentinel; a round trip with no status to report
+ *   (transport, an unreadable `2xx`), to the no-response sentinel. Two resources
  *   under one `Type/id` are one entry, the last, whose outcome both positions
  *   get.
  */
@@ -232,11 +234,28 @@ describe('persistBatchBundle', () => {
     expect(captured.outcomes.map((outcome) => outcome.target.id)).toEqual(['p-1', 'blank-1'])
     expect(captured.outcomes.every((outcome) => !outcome.ok)).toBe(true)
     expect(captured.outcomes.map((outcome) => outcome.status)).toEqual([
-      NO_RESPONSE_STATUS,
-      NO_RESPONSE_STATUS,
+      NOT_SENT_STATUS,
+      NOT_SENT_STATUS,
     ])
     expect(captured.outcomes[1]?.issues[0]?.severity).toBe('error')
   })
+
+  it.each(['Encode', 'InvalidUrl'] as const)(
+    'attributes every entry to the not-sent status when the request cannot be made (%s)',
+    async (reason) => {
+      const outcomes = await Effect.runPromise(
+        persistBatchBundle([makePatient('a'), makePatient('b')]).pipe(
+          Effect.provide(
+            FhirR4ResourcesHttpApiClient.layer.pipe(Layer.provide(failingRequestLayer(reason)))
+          )
+        )
+      )
+      expect(outcomes.map((outcome) => [outcome.target.id, outcome.status])).toEqual([
+        ['a', NOT_SENT_STATUS],
+        ['b', NOT_SENT_STATUS],
+      ])
+    }
+  )
 
   it('never issues a request for an empty batch', async () => {
     const captured = await runWith([], allOk)
@@ -297,6 +316,93 @@ describe('persistTransactionBundle', () => {
       ['p-1', '200 OK'],
       ['o-1', '201 Created'],
     ])
+  })
+
+  it.each([
+    {
+      answer: '200 whose body is not a Bundle',
+      response: () =>
+        new Response(JSON.stringify({ resourceType: 'Patient' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      status: '200 OK',
+    },
+    {
+      answer: '200 whose body is not JSON',
+      response: () =>
+        new Response('committed', { status: 200, headers: { 'content-type': 'application/json' } }),
+      status: '200 OK',
+    },
+    {
+      answer: 'undeclared 201',
+      response: () =>
+        new Response(JSON.stringify({ resourceType: 'Bundle', type: 'transaction-response' }), {
+          status: 201,
+          headers: { 'content-type': 'application/json' },
+        }),
+      status: '201 Created',
+    },
+  ])(
+    'gives every entry a success under its status for a $answer, since a transaction lands whole',
+    async ({ response, status }) => {
+      const captured = await runWith(
+        [makePatient('a'), makeObservation('b')],
+        rawResponse(response()),
+        persistTransactionBundle
+      )
+      expect(captured.outcomes).toEqual<BatchEntryOutcome[]>([
+        { target: { label: 'Patient', id: 'a' }, status, ok: true, issues: [] },
+        { target: { label: 'Observation', id: 'b' }, status, ok: true, issues: [] },
+      ])
+    }
+  )
+
+  it('gives an entry the transaction-response holds no response for a success, since a transaction lands whole', async () => {
+    const captured = await runWith(
+      [makePatient('a'), makeObservation('b')],
+      (body) => bundleOk((body.entry ?? []).slice(1).map(() => ({ status: '201 Created' }))),
+      persistTransactionBundle
+    )
+    expect(captured.outcomes.map(({ target, status, ok }) => [target.id, status, ok])).toEqual([
+      ['a', '201 Created', true],
+      ['b', '200 OK', true],
+    ])
+  })
+
+  it('gives every entry the not-sent status, sending nothing, when a resource does not encode', async () => {
+    const observation = Schema.decodeUnknownSync(withMandatoryId(Observation.Schema))({
+      resourceType: 'Observation',
+      id: 'blank-1',
+      status: 'final',
+      code: { text: 'Heart rate' },
+    })
+    const captured = await runWith(
+      [makePatient('p-1'), { ...observation, code: { ...observation.code, text: '' } }],
+      allOk,
+      persistTransactionBundle
+    )
+    expect({
+      requests: captured.requests,
+      outcomes: captured.outcomes.map(({ status, ok }) => [status, ok]),
+    }).toEqual({
+      requests: [],
+      outcomes: [
+        [NOT_SENT_STATUS, false],
+        [NOT_SENT_STATUS, false],
+      ],
+    })
+  })
+
+  it('gives every entry the no-response status when the transaction gets no answer', async () => {
+    const outcomes = await Effect.runPromise(
+      persistTransactionBundle([makePatient('a')]).pipe(
+        Effect.provide(
+          FhirR4ResourcesHttpApiClient.layer.pipe(Layer.provide(failingTransportLayer))
+        )
+      )
+    )
+    expect(outcomes.map(({ status, ok }) => [status, ok])).toEqual([[NO_RESPONSE_STATUS, false]])
   })
 
   it("gives every entry the refusal's status and the server's issues when it refuses the transaction", async () => {
@@ -635,15 +741,22 @@ const recordingHttpClientLayer = (
     )
   )
 
-/** An `HttpClient` whose every request fails before reaching a server. */
-const failingTransportLayer: Layer.Layer<HttpClient.HttpClient> = Layer.succeed(
-  HttpClient.HttpClient,
-  HttpClient.make((request) =>
-    Effect.fail(
-      new HttpClientError.RequestError({ request, reason: 'Transport', cause: 'offline' })
+/** An `HttpClient` whose every request fails as a {@link HttpClientError.RequestError} for `reason`. */
+const failingRequestLayer = (
+  reason: HttpClientError.RequestError['reason']
+): Layer.Layer<HttpClient.HttpClient> =>
+  Layer.succeed(
+    HttpClient.HttpClient,
+    HttpClient.mapRequest(
+      HttpClient.make((request) =>
+        Effect.fail(new HttpClientError.RequestError({ request, reason, cause: 'offline' }))
+      ),
+      HttpClientRequest.prependUrl(TEST_ORIGIN)
     )
   )
-)
+
+/** An `HttpClient` whose every request fails before reaching a server. */
+const failingTransportLayer: Layer.Layer<HttpClient.HttpClient> = failingRequestLayer('Transport')
 
 const runOrFailWith = (
   httpClientLayer: Layer.Layer<HttpClient.HttpClient>,
