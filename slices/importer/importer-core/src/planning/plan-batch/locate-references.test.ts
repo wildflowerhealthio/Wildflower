@@ -116,18 +116,6 @@ describe('groupFileSetRecords, the references between records', () => {
     expect([...HashMap.keys(references.referrers)]).toEqual([RecordKeyed.keyOf(brownByLicence)])
   })
 
-  it('should name neither of two decoded records carrying a reference’s identifier, though one is keyed by it, and not count it as external', () => {
-    // Arrange
-    const labTyra = tyraCarrying([hcn], 'patient', 'lab.pdf')
-    const bySourceTyra = observationAbout('in-import', { system: SOURCE, value: 'tyra' })
-
-    // Act
-    const references = referencesOf([ehrTyra, labTyra, labObservation, bySourceTyra])
-
-    // Assert
-    expect(references).toEqual({ referenced: ['ehr.har/tyra'], external: 0 })
-  })
-
   it('should name the decoded record carrying a reference’s identifier over the implied record the reference names', () => {
     // Arrange
     const impliedTyra = fileSetRecordOf(
@@ -144,7 +132,7 @@ describe('groupFileSetRecords, the references between records', () => {
     expect(references).toEqual({ referenced: ['ehr.har/tyra'], external: 0 })
   })
 
-  it('should name none of several decoded records carrying a reference’s identifier, though one is keyed by it', () => {
+  it('should name none of several decoded records carrying a reference’s identifier, though one is keyed by it, and not count it as external', () => {
     // Arrange
     const pharmacyTyra = tyraCarrying(
       [{ system: OTHER_SOURCE, value: 'tyra' }, hcn],

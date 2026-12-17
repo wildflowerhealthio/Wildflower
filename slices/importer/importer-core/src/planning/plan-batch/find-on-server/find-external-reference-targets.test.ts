@@ -60,8 +60,13 @@ const BROWN_WIRE = {
   resourceType: 'Practitioner',
   identifier: [{ system: NAMES, value: 'Dr. Brown' }],
 }
+const GREEN_WIRE = {
+  resourceType: 'Practitioner',
+  identifier: [{ system: NAMES, value: 'Dr. Green' }],
+}
 const TYRA_REFERENCE = referenceTo('Patient', tyraWire)
 const BROWN_REFERENCE = referenceTo('Practitioner', BROWN_WIRE)
+const GREEN_REFERENCE = referenceTo('Practitioner', GREEN_WIRE)
 
 describe('buildExternalReferenceTargetQueries', () => {
   it('should search for the target of each external reference by its identifier, in their order', () => {
@@ -114,18 +119,19 @@ describe('FindExternalReferenceTargets.findExternalReferenceTargetsOnServer', ()
       stored({ ...tyraWire, id: 'p-1' }),
       stored({ ...BROWN_WIRE, id: 'pr-1' }),
       stored({ ...BROWN_WIRE, id: 'pr-2' }),
+      stored({ ...GREEN_WIRE, id: 'pr-3' }),
     ]
 
     // Act
     const { result, requests } = await runAgainst(
-      findOnServer([TYRA_REFERENCE, BROWN_REFERENCE]),
+      findOnServer([BROWN_REFERENCE, TYRA_REFERENCE, GREEN_REFERENCE]),
       storedResources
     )
 
     // Assert
     expect({ requests: [...requests].toSorted(), answers: answersSummaryOf(result) }).toEqual({
-      requests: [`Patient ${SOURCE}|tyra`, `Practitioner ${NAMES}|Dr. Brown`],
-      answers: [['Patient/p-1'], ['Practitioner/pr-1', 'Practitioner/pr-2']],
+      requests: [`Patient ${SOURCE}|tyra`, `Practitioner ${NAMES}|Dr. Brown,${NAMES}|Dr. Green`],
+      answers: [['Practitioner/pr-1', 'Practitioner/pr-2'], ['Patient/p-1'], ['Practitioner/pr-3']],
     })
   })
 
