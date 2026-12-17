@@ -10,13 +10,13 @@
  * Reading the files runs Batch, Decode and Place. Planning the batch runs
  * Group, Find on server and Suggest. The machine takes an answer only when it
  * answers the very side effect it waits on. It hands on the planned batch,
- * or fails with the side effect that failed.
+ * or fails with the side effect that failed and why.
  *
  * @packageDocumentation
  */
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Data, DateTime, Duration, Effect } from 'effect'
+import { type Cause, Data, DateTime, Duration, Effect } from 'effect'
 
 import {
   type BatchAsRead,
@@ -30,6 +30,7 @@ import type { FormatKind } from '../formats/index.ts'
 import type * as FindCandidates from './plan-batch/find-on-server/find-candidates.ts'
 import type * as FindExternalReferenceTargets from './plan-batch/find-on-server/find-external-reference-targets.ts'
 import { planImport } from './plan-batch/plan-import.ts'
+import * as PlanningFailure from './planning-failure.ts'
 import type { ReadRegistry } from './read-files/claim-picks.ts'
 import { readFileSetAgain, readPickedFiles } from './read-files/read-picked-files.ts'
 
@@ -69,14 +70,17 @@ const SideEffect = Data.taggedEnum<SideEffect>()
  * - `ReadingFilesFailed`: a read or a read again failed.
  * - `BatchWasPlanned`: the batch planned as `plan`.
  * - `PlanningBatchFailed`: Find on server for the batch (its candidates or its
- *   external reference targets) or planning it failed.
+ *   external reference targets) or planning it failed, for `failure`.
  */
 type Event = Data.TaggedEnum<{
   FilesWereRead: { readonly answers: ReadFiles; readonly batch: BatchAsRead }
   FilesWereReadAgain: { readonly answers: ReadFilesAgain; readonly batch: BatchAsRead }
   ReadingFilesFailed: { readonly answers: ReadFiles | ReadFilesAgain }
   BatchWasPlanned: { readonly answers: PlanBatch; readonly plan: ImportPlan.Type }
-  PlanningBatchFailed: { readonly answers: PlanBatch }
+  PlanningBatchFailed: {
+    readonly answers: PlanBatch
+    readonly failure: PlanningFailure.OfPlanBatch
+  }
 }>
 
 const Event = Data.taggedEnum<Event>()
@@ -95,8 +99,14 @@ type State = Data.TaggedEnum<{
 
 const State = Data.taggedEnum<State>()
 
-/** What the Planning machine's apply gives the import: it is unchanged, continues, hands on the planned batch, or fails with the side effect that failed. */
-type Outcome = Machine.Outcome<State, SideEffect, PlannedBatch, SideEffect>
+/** What the Planning machine fails with: the side effect that failed, and why. */
+interface FailedSideEffect {
+  readonly sideEffect: SideEffect
+  readonly failure: PlanningFailure.Type
+}
+
+/** What the Planning machine's apply gives the import: it is unchanged, continues, hands on the planned batch, or fails with the side effect that failed and why. */
+type Outcome = Machine.Outcome<State, SideEffect, PlannedBatch, FailedSideEffect>
 
 /** The Planning machine started reading `picks`, and the read to run. */
 const startReadingFiles = (
@@ -149,13 +159,25 @@ const applyBatchWasPlanned = ({
   readonly event: Data.TaggedEnum.Value<Event, 'BatchWasPlanned'>
 }): Outcome => Machine.Outcome.Finished({ handedOn: { ...event.answers.batch, plan: event.plan } })
 
-/** Reading the files or planning the batch failed: fail with the side effect that failed. */
-const applyFailed = ({
+/** Reading the files failed: fail with the read that failed, the files not read. */
+const applyReadingFilesFailed = ({
   event,
 }: {
-  readonly state: State
-  readonly event: Data.TaggedEnum.Value<Event, 'ReadingFilesFailed' | 'PlanningBatchFailed'>
-}): Outcome => Machine.Outcome.Failed({ failure: event.answers })
+  readonly state: Data.TaggedEnum.Value<State, 'ReadingFiles'>
+  readonly event: Data.TaggedEnum.Value<Event, 'ReadingFilesFailed'>
+}): Outcome =>
+  Machine.Outcome.Failed({
+    failure: { sideEffect: event.answers, failure: PlanningFailure.FilesNotRead() },
+  })
+
+/** Planning the batch failed: fail with the plan that failed, and why. */
+const applyPlanningBatchFailed = ({
+  event,
+}: {
+  readonly state: Data.TaggedEnum.Value<State, 'PlanningBatch'>
+  readonly event: Data.TaggedEnum.Value<Event, 'PlanningBatchFailed'>
+}): Outcome =>
+  Machine.Outcome.Failed({ failure: { sideEffect: event.answers, failure: event.failure } })
 
 /**
  * `state` after `event`.
@@ -181,7 +203,7 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
           Event.$match(event, {
             FilesWereRead: (event) => applyFilesWereRead({ state, event }),
             FilesWereReadAgain: (event) => applyFilesWereRead({ state, event }),
-            ReadingFilesFailed: (event) => applyFailed({ state, event }),
+            ReadingFilesFailed: (event) => applyReadingFilesFailed({ state, event }),
             BatchWasPlanned: () => Machine.Outcome.Unchanged(),
             PlanningBatchFailed: () => Machine.Outcome.Unchanged(),
           }),
@@ -191,7 +213,7 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
             FilesWereReadAgain: () => Machine.Outcome.Unchanged(),
             ReadingFilesFailed: () => Machine.Outcome.Unchanged(),
             BatchWasPlanned: (event) => applyBatchWasPlanned({ state, event }),
-            PlanningBatchFailed: (event) => applyFailed({ state, event }),
+            PlanningBatchFailed: (event) => applyPlanningBatchFailed({ state, event }),
           }),
       })
 // oxlint-enable no-shadow
@@ -199,26 +221,32 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
 /**
  * The answer to `sideEffect` when it failed or never ran:
  * `ReadingFilesFailed` for `ReadFiles` or `ReadFilesAgain`,
- * `PlanningBatchFailed` for `PlanBatch`. Each handler answers its own
- * failure with it.
+ * `PlanningBatchFailed` for `PlanBatch`, as `MatchingFailed`, since
+ * nothing says a stored record was unreadable.
  */
 const failedAnswerTo = (sideEffect: SideEffect): Event =>
   SideEffect.$match(sideEffect, {
     ReadFiles: (readFiles) => Event.ReadingFilesFailed({ answers: readFiles }),
     ReadFilesAgain: (readFilesAgain) => Event.ReadingFilesFailed({ answers: readFilesAgain }),
-    PlanBatch: (planBatch) => Event.PlanningBatchFailed({ answers: planBatch }),
+    PlanBatch: (planBatch) =>
+      Event.PlanningBatchFailed({
+        answers: planBatch,
+        failure: PlanningFailure.MatchingFailed(),
+      }),
   })
 
 /**
- * `answer` as it is, or `failed` when it fails, dies or raises an
- * interruption inside its run. The failure is logged with
- * `Effect.logError` as `message`. A run interrupted from outside answers
- * nothing.
+ * `answer` as it is, or `failedAnswerOf(cause)` when it fails, dies or
+ * raises an interruption inside its run with `cause`. The failure is
+ * logged with `Effect.logError` as `message`. A run interrupted from
+ * outside answers nothing.
  */
 const answeredOrLoggedAs =
-  (message: string, failed: Event) =>
+  (message: string, failedAnswerOf: (cause: Cause.Cause<unknown>) => Event) =>
   <R>(answer: Effect.Effect<Event, unknown, R>): Effect.Effect<Event, never, R> =>
-    Effect.catchAllCause(answer, (cause) => Effect.as(Effect.logError(message, cause), failed))
+    Effect.catchAllCause(answer, (cause) =>
+      Effect.as(Effect.logError(message, cause), failedAnswerOf(cause))
+    )
 
 /**
  * How long a read or a read again may run before it is given up as failed.
@@ -267,7 +295,7 @@ const handleReadFilesSideEffect = <R>(
     Effect.map(({ readAt, read }) =>
       Event.FilesWereRead({ answers: readFiles, batch: { ...read, readAt } })
     ),
-    answeredOrLoggedAs('The picked files could not be read', failedAnswerTo(readFiles))
+    answeredOrLoggedAs('The picked files could not be read', () => failedAnswerTo(readFiles))
   )
 }
 
@@ -313,8 +341,7 @@ const handleReadFilesAgainSideEffect = <R>(
     Effect.map((fileSets) =>
       Event.FilesWereReadAgain({ answers: readFilesAgain, batch: { ...batch, fileSets } })
     ),
-    answeredOrLoggedAs(
-      'The files could not be read again under the new settings',
+    answeredOrLoggedAs('The files could not be read again under the new settings', () =>
       failedAnswerTo(readFilesAgain)
     )
   )
@@ -329,6 +356,8 @@ const handleReadFilesAgainSideEffect = <R>(
  * It never fails. A failure, a defect or an interruption raised inside
  * the run is logged and answered with `PlanningBatchFailed`, and so is a
  * run that outlasts {@link PLANNING_BATCH_TIME_LIMIT}, which is interrupted.
+ * The answer says why (`PlanningFailure.ofPlanBatchCause`): a stored record
+ * a finder could not read is named.
  *
  * @param findCandidates - How the plan finds what the server holds of the records
  * @param findExternalReferenceTargets - How the plan finds what the server
@@ -343,9 +372,11 @@ const handlePlanBatchSideEffect = <E, R>(
   planImport(fileSetRecordsOf(planBatch.batch), findCandidates, findExternalReferenceTargets).pipe(
     Effect.timeout(PLANNING_BATCH_TIME_LIMIT),
     Effect.map((plan) => Event.BatchWasPlanned({ answers: planBatch, plan })),
-    answeredOrLoggedAs(
-      "The files' records could not be matched against the server",
-      failedAnswerTo(planBatch)
+    answeredOrLoggedAs("The files' records could not be matched against the server", (cause) =>
+      Event.PlanningBatchFailed({
+        answers: planBatch,
+        failure: PlanningFailure.ofPlanBatchCause(cause),
+      })
     )
   )
 
@@ -402,4 +433,4 @@ export {
   startReadingFilesAgain,
   State,
 }
-export type { Environment, PlanBatch, ReadFiles, ReadFilesAgain }
+export type { Environment, FailedSideEffect, PlanBatch, ReadFiles, ReadFilesAgain }

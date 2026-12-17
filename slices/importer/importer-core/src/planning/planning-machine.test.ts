@@ -35,7 +35,9 @@ import {
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
 import * as FindCandidates from './plan-batch/find-on-server/find-candidates.ts'
 import * as FindExternalReferenceTargets from './plan-batch/find-on-server/find-external-reference-targets.ts'
+import { StoredRecordUnreadable } from './plan-batch/find-on-server/stored-record-unreadable.ts'
 import { planImport } from './plan-batch/plan-import.ts'
+import * as PlanningFailure from './planning-failure.ts'
 import * as PlanningMachine from './planning-machine.ts'
 import type { ReadRegistry } from './read-files/claim-picks.ts'
 
@@ -212,7 +214,7 @@ describe('PlanningMachine.apply', () => {
     )
   })
 
-  it('should fail with the side effect that failed: a ReadFiles, a ReadFilesAgain or a PlanBatch', () => {
+  it('should fail with the side effect that failed and why: a ReadFiles or a ReadFilesAgain, the files not read, or a PlanBatch, for its failure', () => {
     // Arrange
     const read = readOf()
 
@@ -228,15 +230,27 @@ describe('PlanningMachine.apply', () => {
       }),
       PlanningMachine.apply({
         state: planningBatchOn(PLAN_BATCH),
-        event: Event.PlanningBatchFailed({ answers: PLAN_BATCH }),
+        event: Event.PlanningBatchFailed({
+          answers: PLAN_BATCH,
+          failure: PlanningFailure.StoredRecordUnreadable({ storedLiteral: 'Patient/ann' }),
+        }),
       }),
     ]
 
     // Assert
     expect(outcomes).toEqual([
-      Machine.Outcome.Failed({ failure: read }),
-      Machine.Outcome.Failed({ failure: READ_AGAIN }),
-      Machine.Outcome.Failed({ failure: PLAN_BATCH }),
+      Machine.Outcome.Failed({
+        failure: { sideEffect: read, failure: PlanningFailure.FilesNotRead() },
+      }),
+      Machine.Outcome.Failed({
+        failure: { sideEffect: READ_AGAIN, failure: PlanningFailure.FilesNotRead() },
+      }),
+      Machine.Outcome.Failed({
+        failure: {
+          sideEffect: PLAN_BATCH,
+          failure: PlanningFailure.StoredRecordUnreadable({ storedLiteral: 'Patient/ann' }),
+        },
+      }),
     ])
   })
 
@@ -255,7 +269,7 @@ describe('PlanningMachine.apply', () => {
       }),
       Event.ReadingFilesFailed({ answers: READ_AGAIN }),
       Event.BatchWasPlanned({ answers: PLAN_BATCH, plan: planOf([tyraA]) }),
-      Event.PlanningBatchFailed({ answers: PLAN_BATCH }),
+      Event.PlanningBatchFailed({ answers: PLAN_BATCH, failure: PlanningFailure.MatchingFailed() }),
     ]
 
     // Act
@@ -278,7 +292,7 @@ describe('PlanningMachine.apply', () => {
 })
 
 describe('PlanningMachine.failedAnswerTo', () => {
-  it('should answer a ReadFiles and a ReadFilesAgain as ReadingFilesFailed and a PlanBatch as PlanningBatchFailed, each answering that very side effect', () => {
+  it('should answer a ReadFiles and a ReadFilesAgain as ReadingFilesFailed and a PlanBatch as PlanningBatchFailed, matching failed, each answering that very side effect', () => {
     // Arrange
     const read = readOf()
     const sideEffects = [read, READ_AGAIN, PLAN_BATCH]
@@ -296,7 +310,10 @@ describe('PlanningMachine.failedAnswerTo', () => {
       answers: [
         Event.ReadingFilesFailed({ answers: read }),
         Event.ReadingFilesFailed({ answers: READ_AGAIN }),
-        Event.PlanningBatchFailed({ answers: PLAN_BATCH }),
+        Event.PlanningBatchFailed({
+          answers: PLAN_BATCH,
+          failure: PlanningFailure.MatchingFailed(),
+        }),
       ],
       answersThatVerySideEffect: [true, true, true],
     })
@@ -569,9 +586,11 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
     })
   })
 
-  it('should log and answer as failed a PlanBatch that fails, one that dies and one that is interrupted', async () => {
+  it('should log and answer as failed a PlanBatch that fails, one that dies and one that is interrupted, matching failed, and one that fails on an unreadable stored record, naming it', async () => {
     // Arrange
     const unreachable: FindCandidates.Type<string, never> = () => Effect.fail('unreachable')
+    const unreadable: FindCandidates.Type<StoredRecordUnreadable, never> = () =>
+      Effect.fail(new StoredRecordUnreadable({ storedLiteral: 'Patient/ann' }))
     const dies: FindCandidates.Type<never, never> = () => Effect.dieMessage('the server vanished')
     const interrupted: FindCandidates.Type<never, never> = () => Effect.interrupt
     const { layer, logSink } = LoggingLayerTest.make()
@@ -594,6 +613,11 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
           FindExternalReferenceTargets.nothingFound,
           PLAN_BATCH
         ),
+        PlanningMachine.handlePlanBatchSideEffect(
+          unreadable,
+          FindExternalReferenceTargets.nothingFound,
+          PLAN_BATCH
+        ),
       ]).pipe(Effect.provide(layer), Effect.provide(IN_READER_TIME_ZONE))
     )
 
@@ -603,10 +627,21 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
       sameSideEffect: answers.map((answer) => answer.answers === PLAN_BATCH),
       logs: logSink.map(({ level, message }) => `${level} ${message}`),
     }).toEqual({
-      answers: Array.from({ length: 3 }, () => Event.PlanningBatchFailed({ answers: PLAN_BATCH })),
-      sameSideEffect: [true, true, true],
+      answers: [
+        ...Array.from({ length: 3 }, () =>
+          Event.PlanningBatchFailed({
+            answers: PLAN_BATCH,
+            failure: PlanningFailure.MatchingFailed(),
+          })
+        ),
+        Event.PlanningBatchFailed({
+          answers: PLAN_BATCH,
+          failure: PlanningFailure.StoredRecordUnreadable({ storedLiteral: 'Patient/ann' }),
+        }),
+      ],
+      sameSideEffect: [true, true, true, true],
       logs: Array.from(
-        { length: 3 },
+        { length: 4 },
         () => "ERROR The files' records could not be matched against the server"
       ),
     })

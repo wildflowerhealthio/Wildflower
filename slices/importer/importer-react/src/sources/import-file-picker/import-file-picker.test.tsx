@@ -20,6 +20,7 @@ import {
   HAR_ARCHIVE_CODE,
   WEB_TRACE_CODE_SYSTEM,
 } from '@wildflowerhealthio/har-importer-core/source-file'
+import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import { type PickedFile, sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
 import {
   LIFELABS_PDF_SOURCE_FILE_CODE,
@@ -36,15 +37,15 @@ import {
   continueLabel,
   NOT_RECOGNISED_LINE,
   NOTHING_TO_CONTINUE_LABEL,
-  READ_FAILED_MESSAGE,
   READING_LABEL,
+  readFailedMessage,
   removeFileLabel,
   SERVER_READ_ERROR,
   skippedDuplicatesMessage,
   UNTITLED_LABEL,
 } from '../sources-text.ts'
 import * as StagedBatch from '../staged-batch.ts'
-import { ImportFilePicker, type ReadStatus } from './import-file-picker.tsx'
+import { ImportFilePicker, ReadStatus } from './import-file-picker.tsx'
 
 /**
  * The whole picker, driven over the real
@@ -527,13 +528,13 @@ describe('ImportFilePicker', () => {
     const send = (picks: readonly PickedFile.NamedBytes[]): void => {
       sent.push(picks)
     }
-    const { rerender } = renderPickerAt('NotAsked')
+    const { rerender } = renderPickerAt(ReadStatus.NotAsked())
     await userEvent.upload(screen.getByLabelText('Import file'), harFile('one.har'))
     screen.getByRole('button', { name: continueLabel(1) }).focus()
     await userEvent.keyboard('{Enter}')
 
     // Act — the batch is being read, and Continue is pressed again
-    rerender(<StagingPicker readStatus="Reading" onContinue={send} />)
+    rerender(<StagingPicker readStatus={ReadStatus.Reading()} onContinue={send} />)
     await userEvent.keyboard('{Enter}')
 
     // Assert — Continue is busy, says it is unavailable but is not disabled, keeps focus and sends nothing
@@ -547,10 +548,17 @@ describe('ImportFilePicker', () => {
     }).toEqual({ busy: 'true', unavailable: 'true', disabled: false, focused: true, sent: 0 })
 
     // Act — the read failed
-    rerender(<StagingPicker readStatus="Failed" onContinue={send} />)
+    rerender(
+      <StagingPicker
+        readStatus={ReadStatus.Failed({ failure: PlanningFailure.FilesNotRead() })}
+        onContinue={send}
+      />
+    )
 
     // Assert — the failure is said, the batch is still there, and Continue, still focused, sends it again
-    expect(screen.getByRole('alert').textContent).toContain(READ_FAILED_MESSAGE)
+    expect(screen.getByRole('alert').textContent).toContain(
+      readFailedMessage(PlanningFailure.FilesNotRead())
+    )
     expect(stagedNames()).toEqual(['one.har'])
     const again = screen.getByRole('button', { name: continueLabel(1) })
     expect({
@@ -687,9 +695,12 @@ const renderPickerAt = (readStatus: ReadStatus): ReturnType<typeof render> =>
 /** Renders the picker before any read, and gives every batch Continue sends, in order. */
 const renderPicker = (): (readonly PickedFile.NamedBytes[])[] => {
   const sent: (readonly PickedFile.NamedBytes[])[] = []
-  render(<StagingPicker readStatus="NotAsked" onContinue={(picks) => sent.push(picks)} />, {
-    wrapper: withQueryClient,
-  })
+  render(
+    <StagingPicker readStatus={ReadStatus.NotAsked()} onContinue={(picks) => sent.push(picks)} />,
+    {
+      wrapper: withQueryClient,
+    }
+  )
   return sent
 }
 

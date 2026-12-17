@@ -12,10 +12,7 @@ import {
 } from './importer-screen-text.ts'
 import { ImportActionsProvider } from './plan/import-actions-provider.tsx'
 import { ReviewedPlan } from './plan/reviewed-plan.tsx'
-import {
-  ImportFilePicker,
-  type ReadStatus,
-} from './sources/import-file-picker/import-file-picker.tsx'
+import { ImportFilePicker, ReadStatus } from './sources/import-file-picker/import-file-picker.tsx'
 import * as StagedBatch from './sources/staged-batch.ts'
 import { useImportMachine } from './use-import-machine.ts'
 import styles from './importer-screen.module.css'
@@ -68,9 +65,9 @@ type PhaseChoosingFiles = Data.TaggedEnum.Value<
 const readStatusOf: (phase: PhaseChoosingFiles) => ReadStatus =
   Match.type<PhaseChoosingFiles>().pipe(
     Match.tagsExhaustive({
-      Picking: (): ReadStatus => 'NotAsked',
-      Planning: (): ReadStatus => 'Reading',
-      Failed: (): ReadStatus => 'Failed',
+      Picking: (): ReadStatus => ReadStatus.NotAsked(),
+      Planning: (): ReadStatus => ReadStatus.Reading(),
+      Failed: ({ failure }): ReadStatus => ReadStatus.Failed({ failure }),
     })
   )
 

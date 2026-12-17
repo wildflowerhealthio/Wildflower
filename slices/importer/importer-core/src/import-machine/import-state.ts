@@ -17,7 +17,7 @@ import type { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Data, type Option } from 'effect'
 
 import type { RequestedSettings } from '../domain/index.ts'
-import type { PlanningMachine } from '../planning/index.ts'
+import type { PlanningFailure, PlanningMachine } from '../planning/index.ts'
 import type { ReviewMachine } from '../review/index.ts'
 import type { WriteFailure, WritingMachine } from '../writing/index.ts'
 import type { SideEffect } from './import-side-effect.ts'
@@ -27,7 +27,7 @@ import type { SideEffect } from './import-side-effect.ts'
  *
  * - `Picking`: the files are chosen.
  * - `Planning`: the picks are read and planned, by the Planning machine.
- * - `Failed`: the planning failed. It waits for Start over.
+ * - `Failed`: the planning failed, for `failure`. It waits for Start over.
  * - `Reviewing`: the planned batch is reviewed, in the Review machine.
  *   Beside the review: each file set's requested settings; a read again
  *   under way, in the Planning machine; the side effect of the last read
@@ -47,8 +47,7 @@ type State = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   Picking: Record<never, never>
   Planning: { readonly planning: PlanningMachine.State }
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  Failed: Record<never, never>
+  Failed: { readonly failure: PlanningFailure.Type }
   Reviewing: {
     readonly reviewing: ReviewMachine.State
     readonly requestedSettings: RequestedSettings.Type
