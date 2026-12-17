@@ -1481,9 +1481,10 @@ The importer has no HTTP wire union to derive, so there is no separate
   and a run that failed outright, is `Unanswered`, and the page says it is
   not known whether the records were written. A transaction never sent (a
   resource that does not encode) is `NotSent`, and the page says the
-  records could not be sent to the server. Any `2xx` answer is the import
-  done, since the transaction landed whole. Nothing offers a way off the page while the write is in flight,
-  since it lands whatever the page shows.
+  records could not be sent to the server. Any `2xx` answer but a
+  `202 Accepted` is the import done, since the transaction landed whole. Nothing
+  offers a way off the page while the write is in flight, since it lands
+  whatever the page shows.
 - **`ServerSourceFileList` never writes.** The list is a search, a selection is
   a `DocumentReference` GET, and a preview is the same GET plus a bytes
   render. It is exported into the anonymizer shell's `serverSource` slot

@@ -358,6 +358,17 @@ describe('persistTransactionBundle', () => {
     }
   )
 
+  it('gives every entry the no-response status for a 202 Accepted, which says the transaction is yet to be carried out', async () => {
+    const captured = await runWith(
+      [makePatient('a')],
+      rawResponse(new Response(null, { status: 202 })),
+      persistTransactionBundle
+    )
+    expect(captured.outcomes.map(({ status, ok }) => [status, ok])).toEqual([
+      [NO_RESPONSE_STATUS, false],
+    ])
+  })
+
   it('gives an entry the transaction-response holds no response for a success, since a transaction lands whole', async () => {
     const captured = await runWith(
       [makePatient('a'), makeObservation('b')],

@@ -1813,12 +1813,13 @@ read through the import's record key index (`RecordKeyIndex`,
 ### `src/writing/` — the Writing machine
 
 The Writing machine sends the write as one FHIR `transaction`, with
-`fhir-r4`'s `persistTransactionBundle`. Every entry lands, or none, so any `2xx`
-answer is every entry landed. The send never fails: a transaction never
-sent is an outcome of `NOT_SENT_STATUS`, and a round trip with no
-readable answer one of `NO_RESPONSE_STATUS`. `WriteFailure` reads the answer. It takes every
-entry's `BatchEntryOutcome` and gives why a write that was sent did not end
-in an import. The folder imports no other folder of the package. Exports
+`fhir-r4`'s `persistTransactionBundle`. Every entry lands, or none, so a
+`2xx` answer is every entry landed, but for a `202 Accepted`, which says
+only that the server will carry it out later. The send never fails: a
+transaction never sent is an outcome of `NOT_SENT_STATUS`, and a round trip
+with no readable answer one of `NO_RESPONSE_STATUS`. `WriteFailure` reads
+the answer. It takes every entry's `BatchEntryOutcome` and gives why a
+write did not end in an import. The folder imports no other folder of the package. Exports
 `WriteFailure`, and `WritingMachine` for `import-machine/`.
 
 #### `WritingMachine` (`writing-machine.ts`)

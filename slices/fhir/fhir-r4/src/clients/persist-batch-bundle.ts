@@ -53,10 +53,12 @@ import { describeResource, type ResourceWriteTarget } from './persist-resources.
  * batch whose body is not a response bundle. One bad server response cannot
  * silently drop the batch.
  *
- * A transaction lands every entry or none, so any `2xx` answer to one says
+ * A transaction lands every entry or none, so a `2xx` answer to one says
  * every entry landed: every entry is reported under that status, ok, when
  * the body cannot be read, and an entry the response bundle holds no
- * response for under `200 OK`.
+ * response for under `200 OK`. A `202 Accepted` is not one: it says the
+ * server took the bundle to carry out later, so whether it lands is
+ * unknown, {@link NO_RESPONSE_STATUS}.
  *
  * Every resource handed in has an id (`FhirResourceWithId`), which its entry
  * is PUT to; the bundle carries one entry per `Type/id`, and the outcomes come
@@ -131,7 +133,6 @@ const NOT_SENT_STATUS = 'Not sent'
 const REASON_PHRASES: Readonly<Record<number, string>> = {
   200: 'OK',
   201: 'Created',
-  202: 'Accepted',
   204: 'No Content',
   400: 'Bad Request',
   401: 'Unauthorized',
@@ -178,6 +179,13 @@ const statusOk = (status: string): boolean => successCode(Number.parseInt(status
 
 /** Whether HTTP status `code` is a success, a `2xx`. */
 const successCode = (code: number): boolean => code >= 200 && code < 300
+
+/**
+ * Whether a `2xx` of HTTP status `code` says the request was carried out:
+ * any but `202 Accepted`, which says it was taken to carry out later (FHIR's
+ * asynchronous request pattern) and may yet fail.
+ */
+const carriedOut = (code: number): boolean => code !== 202
 
 /** The two `Bundle.type`s a submission of PUT entries is sent as. */
 type BundleWriteType = 'batch' | 'transaction'
@@ -232,8 +240,9 @@ const notSent = (cause: unknown): BundleFailure => failedWithCause(NOT_SENT_STAT
 
 /**
  * What a `2xx` answer of HTTP status `code` whose body could not be read
- * says of a bundle of `bundleType`, with `cause`: a transaction landed whole,
- * so every entry under that status; which entries of a batch landed is
+ * says of a bundle of `bundleType`, with `cause`: a transaction it says was
+ * carried out landed whole, so every entry under that status; which entries
+ * of a batch landed, or whether a transaction only accepted lands, is
  * unknown, so {@link NO_RESPONSE_STATUS}, not the status, which would read as
  * a success to `statusOk` and mark every entry written.
  */
@@ -242,7 +251,9 @@ const unreadableSuccess = (
   code: number,
   cause: unknown
 ): BundleFailure | TransactionLanded =>
-  bundleType === 'transaction' ? { _tag: 'landed', status: statusLine(code) } : unanswered(cause)
+  bundleType === 'transaction' && carriedOut(code)
+    ? { _tag: 'landed', status: statusLine(code) }
+    : unanswered(cause)
 
 /**
  * What a {@link HttpClientError.ResponseError} to a bundle of `bundleType`
@@ -476,8 +487,8 @@ const persistBatchBundle = (
  *
  * @param resources - The batch to write
  * @returns Every resource's outcome, at its position, as {@link persistBundle}
- *   gives it: all 2xx when the transaction landed (any `2xx` answer says so,
- *   read or not), every one failed under the server's refusal, its status and
+ *   gives it: all 2xx when the transaction landed (any `2xx` answer but a
+ *   `202 Accepted` says so, read or not), every one failed under the server's refusal, its status and
  *   its issues, when it did not
  */
 const persistTransactionBundle = (
