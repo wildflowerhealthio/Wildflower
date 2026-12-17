@@ -18,6 +18,12 @@ import { Array as Arr, Data, Match, Option, String as Str, Struct } from 'effect
 import type * as ExistingRecordQuery from '../existing-picker/existing-record-query.ts'
 import type { FileSetTitle } from '../file-set-title.ts'
 
+/** The name of the region that holds the whole import plan. */
+const IMPORT_PLAN_LABEL = 'Import plan'
+
+/** The name of the summary card's region. */
+const SUMMARY_LABEL = 'Summary'
+
 /** The kicker over the summary card's title: the plan is not written yet. */
 const IMPORT_PLAN_KICKER = 'Import plan · not imported yet'
 
@@ -1160,6 +1166,7 @@ export {
   identifierMatchTag,
   IMPORT_MORE_FILES_LABEL,
   IMPORT_PLAN_KICKER,
+  IMPORT_PLAN_LABEL,
   IMPORT_THESE_RECORDS_HEADING,
   IMPORT_THESE_RECORDS_LINE,
   IMPORTING_LABEL,
@@ -1219,6 +1226,7 @@ export {
   showMoreLabel,
   SIMILAR_RECORDS_HEADING,
   SUGGESTED_CHIP,
+  SUMMARY_LABEL,
   skippedAsSameFileLine,
   summaryHeadingOf,
   summaryTitle,

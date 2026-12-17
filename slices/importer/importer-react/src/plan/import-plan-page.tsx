@@ -14,7 +14,7 @@ import { RecordSheetHost } from './record-sheet/record-sheet-host.tsx'
 import { SummaryCard } from './summary-card/summary-card.tsx'
 import { usePlanPageMemo } from './use-plan-page-memo.ts'
 import { useReferencedRecords } from './use-referenced-records.ts'
-import { CANCEL_IMPORT_LABEL } from './wording/plan-text.ts'
+import { CANCEL_IMPORT_LABEL, IMPORT_PLAN_LABEL } from './wording/plan-text.ts'
 import { WriteSection } from './write-bar/write-section.tsx'
 import { useWriteInFlight } from './write-in-flight-context.ts'
 import styles from './import-plan-page.module.css'
@@ -63,7 +63,7 @@ const ImportPlanPage = ({
   const referencedRecords = useReferencedRecords(planPageMemo, review)
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   return (
-    <section aria-label="Import plan" className={styles['import-plan-page']}>
+    <section aria-label={IMPORT_PLAN_LABEL} className={styles['import-plan-page']}>
       <SummaryCard totals={review.totals} batch={review} />
       <ManualInspectionRecords review={review} />
       <WriteSection
