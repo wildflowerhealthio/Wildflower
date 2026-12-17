@@ -508,10 +508,13 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   server record under its derived id, read for every record whose
   provisional id is derived, and the id its record is written under if it
   is saved as new. Find candidates decides that id, because only it knows whether a server record sits under the provisional id.
-  **`make(mintId, { record, searchResult, serverRecordUnderDerivedId })`**
+  **`idIfSavedAsNewOf(mintId, record, serverRecordUnderDerivedId)`**
   holds the one rule for it. It is the record's provisional id. When a
   server record sits under that id (`serverRecordUnderDerivedId`), it is an
-  id drawn from `mintId` instead, called once. **`nothingFound(record)`** is
+  id drawn from `mintId` instead, called once. **`make(mintId, { record,
+  searchResult, serverRecordUnderDerivedId })`** gives the id by it, and
+  `chooseExisting` applies it again to a server record picked under a
+  record's id. **`nothingFound(record)`** is
   the nothing-found case: nothing by search, nothing under the provisional id,
   so the provisional id and no id drawn.
   **`resourcesFoundExactlyByIdentifier`** is the record's exact matches.
@@ -671,7 +674,9 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   record. **`Type`** extends `RecordWithCandidates.Type` with
   `{ suggestion, chosen, edit }`. It holds the `IncomingRecord` whole, its
   search result, the server record under its derived id and its
-  `idIfSavedAsNew`, as Find candidates gave them. **`make(recordWithCandidates,
+  `idIfSavedAsNew`, as Find candidates gave them, the id given again by
+  **`withIdIfSavedAsNew(entry, idIfSavedAsNew)`** when a server record
+  picked sits under it (`chooseExisting`). **`make(recordWithCandidates,
   suggestion)`** takes the fields of one (`RecordWithCandidates.Parts`), with
   nothing chosen or edited. It is record keyed (`RecordKeyed`), holds an incoming resource
   (`IncomingResource`) and holds its record as reviewed (`RecordReviewed`),
@@ -1349,7 +1354,7 @@ once, in `planChangedBy`, for both `apply` and the page.
 
 Beside it:
 
-- **`chooseExisting(plan, key, existing)`** (`choose-existing.ts`) — the
+- **`chooseExisting(mintId, plan, key, existing)`** (`choose-existing.ts`) — the
   rule for a server record the reviewer picks. It is `plan` with the record
   under `key` merged into `existing`. The merge takes the fields that fill
   a gap in it (`RecordChoice.mergeFillingGaps` over the differences of
@@ -1357,12 +1362,19 @@ Beside it:
   bring (`PlanEntry.reviewedResourceIfChosen`): its own resource, not its edit,
   since a pick moves where an edit starts and so removes the edit
   (`ImportPlan.choose`), unless the record already merges into `existing`;
-  then it keeps the edit. It is `None` when `plan` holds no entry for a record under
+  then it keeps the edit. A record whose id if saved as new `existing`
+  sits under, a server record that appeared after Find candidates, is
+  given an id from `mintId` by Find candidates' rule
+  (`RecordWithCandidates.idIfSavedAsNewOf`, `PlanEntry.withIdIfSavedAsNew`),
+  so saving it as new writes beside the merge; the Review machine passes
+  `randomResourceId`. It is `None` when `plan` holds no entry for a record under
   `key`. The Review machine's apply calls it for `ExistingRecordPicked`. Its tests pin a field that fills a gap taken, a
   field that overwrites not taken, the gaps of an edited record read off
   its resource with the edit removed, the edit kept on a pick of the
   existing record the record merges into, and `None` for a key the plan does not
-  hold.
+  hold. `choose-existing.planned.test.ts` pins, through `planImport` and
+  `ExistingRecordPicked`, a pick under another record's derived id: that
+  record saved as new under a minted id, and both written.
 - **`keepChoices({ from, onto })`** (`keep-choices.ts`) — the reviewer's
   choices on `from` kept on `onto`, a plan of the same batch read again
   under other settings. It gives **`KeptChoices`** `{ plan,
@@ -1731,10 +1743,13 @@ read through the import's record key index (`RecordKeyIndex`,
   its landed choice. A resolved record's id, when it is written or
   linked, is its entry's (`PlanEntry.idIfAdded`).
 - **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources }`, one transaction, each
-  resource once in plan order (the first written under its literal
-  reference), or **`Blocked`** `{ undecided }`, the keys
+  resource once in plan order (records that merge into one server record
+  share its one write), or **`Blocked`** `{ undecided }`, the keys
   of the records with no choice, in plan order. **`of(resolution)`** is
-  the one way to build one; **`isNothingToWrite`**, a ready write of
+  the one way to build one. It throws on two different resources written
+  under one literal reference: no record is saved as new under a server
+  record's id (`RecordWithCandidates.idIfSavedAsNewOf`, `chooseExisting`),
+  so that is a defect; **`isNothingToWrite`**, a ready write of
   nothing; **`match`**.
 - **`PlanTotals`** (`plan-totals.ts`) — **`Counts`** `{ byLabel, needsDecision }`: the
   resolved records under each `PlanResolution.Label`, every label present,
