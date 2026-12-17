@@ -1235,11 +1235,13 @@ Suggest:
 - **`suggestRecord(facts)`** (`suggest-record.ts`) reads as the rule list.
   Its **`SuggestionFacts`** are the record with candidates, whether it is
   referenced, what has accumulated into existing when its turn comes
-  (`accumulatedIntoExisting`) and the differences memo. Several identity matches leave the record undecided
-  (`SeveralIdentityMatches`). One identity match is merged into, taking
-  the fields whose difference fills a gap (`RecordChoice.mergeFillingGaps`),
-  for a `OneIdentityMatch` holding the merge's differences and the
-  identifiers it adds (`IdentifierUnion.missingFrom`). With no probable fuzzy match
+  (`accumulatedIntoExisting`), the differences memo, and the contributions
+  memo it is applied through (`contributionsMemo`). Several identity
+  matches leave the record undecided (`SeveralIdentityMatches`). One
+  identity match is merged into, taking the fields whose difference fills a
+  gap (`RecordChoice.mergeFillingGaps`), for a `OneIdentityMatch` holding
+  the merge's differences and the identifiers it adds
+  (`IdentifierUnion.missingFrom`). With no probable fuzzy match
   (`RecordWithCandidates.probableFuzzyMatchesOf`, so a `possible` match never
   counts), the record is saved as new. A record another incoming record
   references (it has a referrer, `RecordReferences.isReferenced`: by its
