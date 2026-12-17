@@ -67,8 +67,12 @@ type State = Data.TaggedEnum<{
 
 const State = Data.taggedEnum<State>()
 
-/** The transition an event makes in an import: the state it leads to, and the side effects to run. */
-type Transition = Machine.Transition<State, SideEffect>
+/**
+ * The transition an event makes in an import: the state it leads to, and
+ * the side effects to run, `Machine.AbortRunning` among them when it
+ * replaces or drops a read or a plan under way.
+ */
+type Transition = Machine.Transition<State, SideEffect | Machine.AbortRunning>
 
 /** A new import, choosing files. */
 const initial: State = State.Picking()
