@@ -924,7 +924,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     namespace, is one type's rows (`fromRows`): its `listed` rows run
     changed or edited first, then by label (Update, Create, Don't add and
     not needed, Link to existing), plan order among equals (`rowOrder`);
-    its `folded` rows are those the same as existing (`isSameAsExisting`:
+    its `folded` rows are those the same as existing (`isFolded`:
     the suggestion's reason says so, `ReasonTag.isSameAsExisting`, and the
     reviewer neither changed nor edited the record, so a choice or an edit
     of another record never folds or unfolds it); and it holds its counts

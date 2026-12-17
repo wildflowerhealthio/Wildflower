@@ -23,7 +23,7 @@ type Row = AutomaticChoiceRecordRows.Row
 /**
  * The rows of one FHIR resource type in a section: the `listed` rows, in row
  * order ({@link rowOrder}), then the rows `folded` away as the same as
- * existing records ({@link isSameAsExisting}), in plan order.
+ * existing records ({@link isFolded}), in plan order.
  */
 interface Type {
   readonly resourceType: string
@@ -58,7 +58,7 @@ const isChangedOrEdited = (row: Row): boolean =>
  * reviewer neither changed its choice nor edited it. What the reviewer
  * chooses for or edits of another record never folds or unfolds it.
  */
-const isSameAsExisting = (row: Row): boolean =>
+const isFolded = (row: Row): boolean =>
   ReasonTag.isSameAsExisting(AutomaticChoiceRecordRows.reasonOf(row)) && !isChangedOrEdited(row)
 
 /** Where a label sorts among the listed rows: Update, Create, then not added or needed, then linked. */
@@ -82,7 +82,7 @@ const rowOrder: Order.Order<Row> = Order.combine(
 
 /** The rows of `resourceType` from `rows`, all of it, in plan order: listed in {@link rowOrder}, the same as existing folded. */
 const fromRows = (resourceType: string, rows: readonly Row[]): Type => {
-  const [listed, folded] = Arr.partition(rows, isSameAsExisting)
+  const [listed, folded] = Arr.partition(rows, isFolded)
   return {
     resourceType,
     listed: Arr.sort(listed, rowOrder),
