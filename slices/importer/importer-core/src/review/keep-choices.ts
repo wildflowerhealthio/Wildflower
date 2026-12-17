@@ -122,21 +122,27 @@ const hasNewIdentityMatch = (entry: PlanEntry.Type, readAgain: PlanEntry.Type): 
 }
 
 /**
- * Whether the reviewer's choice in `entry`, an entry of `from`, is kept on
- * `onto`. It is not when `onto` holds no entry for its record, nor when it
- * is Save as new and the record read again has an identity match it lacked
- * ({@link hasNewIdentityMatch}): saved as new, it would be a second copy of
- * that server record, so the reviewer decides again.
+ * Whether `reviewerChoice`, made on `entryChosenOn`, is kept on
+ * `planReadAgain`. It is not when `planReadAgain` holds no entry for its
+ * record, nor when it is Save as new and the record read again has an
+ * identity match it lacked ({@link hasNewIdentityMatch}): saved as new, it
+ * would be a second copy of that server record, so the reviewer decides
+ * again.
  */
-const isChoiceKept = (onto: ImportPlan.Type, entry: PlanEntry.Type): boolean =>
-  Option.exists(
-    ImportPlan.get(onto, RecordKeyed.keyOf(entry)),
-    (readAgain) =>
-      !(
-        Option.exists(entry.chosen, RecordChoice.is('SaveAsNewRecord')) &&
-        hasNewIdentityMatch(entry, readAgain)
-      )
-  )
+const isChoiceKept = (
+  planReadAgain: ImportPlan.Type,
+  entryChosenOn: PlanEntry.Type,
+  reviewerChoice: RecordChoice.Type
+): boolean => {
+  const entryReadAgain = ImportPlan.get(planReadAgain, RecordKeyed.keyOf(entryChosenOn))
+  if (Option.isNone(entryReadAgain)) {
+    return false
+  }
+  const isSaveAsNew = RecordChoice.is('SaveAsNewRecord')(reviewerChoice)
+  const mayAlreadyBeOnServer = hasNewIdentityMatch(entryChosenOn, entryReadAgain.value)
+  const wouldWriteSecondCopy = isSaveAsNew && mayAlreadyBeOnServer
+  return !wouldWriteSecondCopy
+}
 
 /**
  * The reviewer's choices on `from` kept on `onto`, a plan of the same batch
@@ -187,7 +193,9 @@ const keepChoices = ({
   readonly onto: ImportPlan.Type
 }): KeptChoices => {
   const keysOfChoicesNotKept = from.entries
-    .filter((entry) => Option.isSome(entry.chosen) && !isChoiceKept(onto, entry))
+    .filter((entry) =>
+      Option.exists(entry.chosen, (reviewerChoice) => !isChoiceKept(onto, entry, reviewerChoice))
+    )
     .map(RecordKeyed.keyOf)
   const reviewerChoices = HashMap.removeMany(reviewerChoicesOf(from), keysOfChoicesNotKept)
   /** `entry` with the reviewer's choice for its record kept, when they made one. */
