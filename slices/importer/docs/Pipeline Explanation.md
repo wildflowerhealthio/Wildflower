@@ -427,7 +427,7 @@ Whether the plan shown was read under the requested settings is derived, never h
 `importer-react` holds the import in a kitchen-sink `Machine` over `ImportMachine`. `useImportMachine` gives `{ state, actions }`.
 
 - `state` is the import's state: its phase.
-- `actions` deliver events, one action per event (`ImportActions`). The import's own are `pickFiles`, `changeSettings`, `askToReadAgain` and `startOver`. The reviewer's are `makeChoice`, `resetChoices`, `pickExistingRecord` and `askToWrite`, delivered to the Review machine.
+- `actions` deliver events (`ImportActions`). The import's own are `pickFiles`, `changeSettings`, `askToReadAgain` and `startOver`. The reviewer's are `makeChoice`, `resetChoices` and `pickExistingRecord`, which each deliver a choice change through `changeChoices`, plus `setRecordEdit` (`RecordEditSet`) and `askToWrite`, all delivered to the Review machine.
 - Each side effect runs through `ImportMachine.handleSideEffect`, and its answer goes back in as an event. When the run itself is rejected, the side effect is answered as failed (`ImportMachine.failedAnswerTo`).
 - The hook makes one machine for as long as the screen is mounted. The actions are one object while the authed runner and the query client stay the same.
 - After a write, however it ended, the source-file list and the server records the page queried are invalidated.
