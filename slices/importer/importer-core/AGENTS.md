@@ -156,7 +156,7 @@ answers with an event, which goes in like any other.
 **`Machine.make({ initial, apply, handle })`** makes one; its `apply`
 takes `{ state, event }`. One side effect is the `Machine`'s own,
 **`Machine.AbortRunning`**: it interrupts every handler still running,
-and the handler never sees it. Each machine here is a child machine: its apply
+and no handler sees it. Only the import gives it. Each machine here is a child machine: its apply
 gives its parent, the import, a **`Machine.Outcome`**. `Unchanged` says
 it does not take the event. `Continues` holds its transition. `Finished`
 holds what it hands on. `Failed` holds why it could not do its job. The
@@ -185,9 +185,9 @@ Every machine's module exports:
 **An answer is taken only while it answers the side effect the machine
 waits on**, compared by reference. Each answer names the side effect it
 answers in `answers`. So the answer to a side effect a later event
-overtook changes nothing, though it equals the one waited on. That is
-what lets an abort be loose: an answer that comes in once its work was
-aborted is not waited on, and changes nothing.
+overtook changes nothing, though it equals the one waited on. So the
+`Machine` filters no answer when it aborts: an answer that comes in once
+its work was aborted is no longer waited on, and changes nothing.
 
 A machine imports the shared values (`formats/`, `domain/`, `merging/`)
 and the files of its own folder. It never imports another machine or

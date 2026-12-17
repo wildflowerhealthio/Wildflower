@@ -20,9 +20,14 @@ import { initial, State, type Transition } from './import-state.ts'
 /** Whether a read or a plan may be under way at `state`: at Planning, and at Reviewing while a read again is. */
 const isReadingOrPlanning = (state: State): boolean =>
   Match.value(state).pipe(
-    Match.tag('Planning', () => true),
-    Match.tag('Reviewing', ({ readAgain }) => Option.isSome(readAgain)),
-    Match.orElse(() => false)
+    Match.tagsExhaustive({
+      Picking: () => false,
+      Planning: () => true,
+      Failed: () => false,
+      Reviewing: ({ readAgain }) => Option.isSome(readAgain),
+      Writing: () => false,
+      Done: () => false,
+    })
   )
 
 /**
