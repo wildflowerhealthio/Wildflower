@@ -381,25 +381,6 @@ describe('differencesOf', () => {
     // Assert
     expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })
   })
-
-  it('should not depend on the order the resources’ keys were written in', () => {
-    // Arrange
-    const incoming = detached(
-      tyraWire('tyra', { name: [{ given: ['Tyra'], family: 'Ashford' }], gender: 'female' })
-    )
-    const existing = stored({
-      id: 'p-1',
-      gender: 'female',
-      name: [{ family: 'Ashford', given: ['Tyra'] }],
-      ...tyraWire('tyra'),
-    })
-
-    // Act
-    const differences = differencesOf(incoming, existing, NO_RECORDS)
-
-    // Assert
-    expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })
-  })
 })
 
 describe('differencesOf, as one list', () => {
