@@ -14,7 +14,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import { flushSync } from 'react-dom'
 
 import { fetchSourceFiles } from '../../queries/source-files.ts'
 import { ImporterWalkthroughAnchor } from '../../walkthrough-anchors.ts'
@@ -183,16 +182,15 @@ const ImportFilePicker = ({
     setDragActive(false)
   }
   const unstageFileById = (id: number): void => {
+    // Remove takes itself away: before it goes, focus the next file's Remove,
+    // else the previous one's, else, as the list goes too, the drop zone.
+    // Each is on the page already, so focus moves before the change.
     const place = batch.localFiles.findIndex((stagedFile) => stagedFile.id === id)
-    flushSync(() => {
-      applyBatchChange((current) => StagedBatch.withoutLocalFile(current, id))
-    })
-    // Remove took itself away: focus the Remove now in its place, else the
-    // one before it, else, with the list gone, the drop zone.
     const items = localFileList.current?.children
-    const neighbour = items?.item(Math.min(place, items.length - 1))
+    const neighbour = items?.item(place + 1) ?? items?.item(place - 1)
     const nextFocus = neighbour?.querySelector('button') ?? dropZone.current
     nextFocus?.focus()
+    applyBatchChange((current) => StagedBatch.withoutLocalFile(current, id))
   }
   const handleServerFilesChange = (serverFiles: SourceFileSelection.Type): void => {
     applyBatchChange((current) => StagedBatch.withServerFiles(current, serverFiles))
