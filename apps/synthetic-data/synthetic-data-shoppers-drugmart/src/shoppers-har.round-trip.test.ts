@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- a round trip through the generator, its importer and the import plan, each importer-core sub-path its own module
 import type {
   FhirResource,
   MedicationDispense,

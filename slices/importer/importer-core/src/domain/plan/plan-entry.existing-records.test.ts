@@ -1,8 +1,7 @@
 import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Match, Option } from 'effect'
-import fc from 'fast-check'
+import { Array as Arr, FastCheck as fc, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {

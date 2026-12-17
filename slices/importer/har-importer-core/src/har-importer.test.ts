@@ -33,7 +33,7 @@ import {
   jsonBody,
   traceExchange,
 } from '@wildflowerhealthio/web-trace-core/test-helpers'
-import { Array as Arr, Effect, FastCheck as fc, Option, Schema, pipe } from 'effect'
+import { Array as Arr, Effect, FastCheck as fc, Option, pipe, Schema } from 'effect'
 import { describe, expect, it, test } from 'vite-plus/test'
 
 import { harImporter } from './har-importer.ts'

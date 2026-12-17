@@ -456,6 +456,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   the nothing-found case: nothing by search, nothing under the provisional id,
   so the provisional id and no id drawn.
   **`resourcesFoundExactlyByIdentifier`** is the record's exact matches.
+  It and the two below take only the fields they read, so a plan entry,
+  which holds them, is read the same way.
   **`identityMatchesOf`** is the one answer to which server records
   are taken to be about the same entity as the record: its exact matches and the one under its derived
   id, each once by literal reference. **`probableFuzzyMatchesOf`** is the
@@ -521,7 +523,9 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   record is named by any of its file-set records' provisional literals and by a
   identity match's literal (`RecordWithCandidates.identityMatchesOf`).
   Records under one provisional literal share a set, and a literal two sets
-  would claim is in neither. **`make(recordsWithCandidates)`**;
+  would claim is in neither. **`make(recordsWithCandidates)`**, which reads of each
+  only its record and what identifies its identity matches
+  (**`ClaimingRecord`**), so a plan's entries serve as well;
   **`equivalentsOf(equivalentLiteralReferences, literal)`**, the literal
   alone when it names no one record. `EquivalentLiteralReferences` is not
   exported from the folder.
@@ -606,8 +610,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `{ suggestion, chosen, edit }`. It holds the `IncomingRecord` whole, its
   search result, the server record under its derived id and its
   `idIfSavedAsNew`, as Find candidates gave them. **`make(recordWithCandidates,
-  suggestion)`** takes a `RecordWithCandidates.Type`, with nothing chosen or
-  edited. It is record keyed (`RecordKeyed`), holds an incoming resource
+  suggestion)`** takes the fields of one (`RecordWithCandidates.Parts`), with
+  nothing chosen or edited. It is record keyed (`RecordKeyed`), holds an incoming resource
   (`IncomingResource`) and holds its record as reviewed (`RecordReviewed`),
   which gives its effective choice and its resource as reviewed; how the
   plan counts the entry is

@@ -1,8 +1,7 @@
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Equal, HashMap, HashSet, Option, pipe } from 'effect'
-import fc from 'fast-check'
+import { Array as Arr, Equal, FastCheck as fc, HashMap, HashSet, Option, pipe } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { differencesOf } from '../domain/differences/differences-of.ts'
