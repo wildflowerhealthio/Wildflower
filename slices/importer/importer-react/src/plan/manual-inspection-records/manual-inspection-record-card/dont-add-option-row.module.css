@@ -12,7 +12,7 @@
   margin: 0;
 }
 
-.dont-add-option__outcome {
+.dont-add-option-row__outcome {
   font-weight: var(--font-weight-1);
   color: var(--color-neutral-4);
 }
