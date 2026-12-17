@@ -116,9 +116,10 @@ const canonicalPossibleMergeKeyOf = ({
  * dependencies key stays the same while what the row shows does.
  *
  * A reference display is all of another record that a row reads: its
- * title, and whether it is not added. So an edit or a choice on a record
- * that leaves both as they were, a merge taking other fields or none,
- * makes again the record's own row and no row that references it.
+ * title, and whether the reference to it as resolved is display only. So
+ * an edit or a choice on a record that leaves both as they were, a merge
+ * taking other fields or none, makes again the record's own row and no row
+ * that references it.
  *
  * A row also shows its record's file sets and how many records reference
  * it. Those and `readAt` are in no key: a choice changes none of them, and
