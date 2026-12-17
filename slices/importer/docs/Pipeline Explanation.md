@@ -474,7 +474,7 @@ Folders at one place in the order never import each other, so no machine imports
 
 A folder's sub-folders are in an order too:
 
-- `domain/`: `records/`, `batch/`, `matches/`, `differences/`, `plan/`.
+- `domain/`: `records/`, `batch/`, `candidates/`, `differences/`, `plan/`.
 - `planning/`, as the pipeline runs: `read-files/`, then `plan-batch/find-on-server/`, then `plan-batch/`.
 - `review/`: `resolve/`.
 

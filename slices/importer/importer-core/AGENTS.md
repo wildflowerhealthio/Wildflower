@@ -80,9 +80,9 @@ another folder of the package uses; each folder's section says which.
   folder's index. A sub-folder has no index.
 - A folder's sub-folders are in an order too, and a sub-folder imports, of
   its own folder, only the sub-folders before it and none of the folder's
-  own files. In `domain/`: `records`, `batch`, `matches`, `differences`,
+  own files. In `domain/`: `records`, `batch`, `candidates`, `differences`,
   `plan`. In `planning/`, as the pipeline runs: `read-files`, then
-  `plan-batch/find-candidates`, then `plan-batch`. In `review/`: `resolve`.
+  `plan-batch/find-on-server`, then `plan-batch`. In `review/`: `resolve`.
 - `import-with-suggestions/` names no machine, and imports no machine's
   folder whole.
 - No production file imports a test, a test helper, `testing/` or the
