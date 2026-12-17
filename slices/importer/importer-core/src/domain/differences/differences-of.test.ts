@@ -1,5 +1,5 @@
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { HashSet, Option } from 'effect'
+import { Array as Arr, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as RecordsWithCandidates from '../../planning/plan-batch/find-on-server/records-with-candidates.ts'
@@ -345,6 +345,88 @@ describe('differencesOf', () => {
 
     // Assert
     expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })
+  })
+
+  it('should find a literal reference two records claim different from a literal reference to either record', () => {
+    // Arrange — Tyra and her twin each identity match the stored p-1
+    const tyra = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
+      provisionalId: { _tag: 'Derived', id: 'p-derived' },
+    })
+    const twin = fileSetRecordOf(detached(tyraWire('twin')), 'twin', 'a.har', {
+      provisionalId: { _tag: 'Derived', id: 'p-twin-derived' },
+    })
+    const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const equivalentLiteralReferences = EquivalentLiteralReferences.make(
+      groupFileSetRecords([tyra, twin]).records.map((record) =>
+        RecordWithCandidates.make(countingMinter(), {
+          record,
+          searchResult: exactMatches(storedTyra),
+          serverRecordUnderDerivedId: Option.none(),
+        })
+      )
+    )
+    const observationWire = {
+      resourceType: 'Observation',
+      identifier: [{ system: SOURCE, value: 'a1c-1' }],
+      status: 'final',
+      code: { text: 'A1c' },
+    }
+    const incoming = detached({ ...observationWire, subject: { reference: 'Patient/p-derived' } })
+    const existing = stored({
+      ...observationWire,
+      id: 'o-1',
+      subject: { reference: 'Patient/p-1' },
+    })
+
+    // Act
+    const differences = differencesOf(incoming, existing, equivalentLiteralReferences)
+
+    // Assert
+    expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: ['subject'] })
+  })
+
+  it('should find a record’s provisional literal another record claims different from the record’s other literals', () => {
+    // Arrange — Tyra is under p-1, where an earlier import wrote her, and identity matches p-2 too; her twin identity matches p-1
+    const tyra = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
+      provisionalId: { _tag: 'Derived', id: 'p-1' },
+    })
+    const twin = fileSetRecordOf(detached(tyraWire('twin')), 'twin', 'a.har', {
+      provisionalId: { _tag: 'Derived', id: 'p-twin-derived' },
+    })
+    const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const storedTyraAgain = stored({ ...tyraWire('tyra'), id: 'p-2' })
+    const equivalentLiteralReferences = EquivalentLiteralReferences.make(
+      Arr.zipWith(
+        groupFileSetRecords([tyra, twin]).records,
+        [
+          {
+            searchResult: exactMatches(storedTyraAgain),
+            serverRecordUnderDerivedId: Option.some(storedTyra),
+          },
+          { searchResult: exactMatches(storedTyra), serverRecordUnderDerivedId: Option.none() },
+        ],
+        (record, candidates) =>
+          RecordWithCandidates.make(countingMinter(), { record, ...candidates })
+      )
+    )
+    const observationWire = {
+      resourceType: 'Observation',
+      identifier: [{ system: SOURCE, value: 'a1c-1' }],
+      status: 'final',
+      code: { text: 'A1c' },
+    }
+    const incoming = detached({ ...observationWire, subject: { reference: 'Patient/p-1' } })
+    const existing = stored({
+      ...observationWire,
+      id: 'o-1',
+      subject: { reference: 'Patient/p-2' },
+    })
+
+    // Act
+    const differences = differencesOf(incoming, existing, equivalentLiteralReferences)
+
+    // Assert
+    expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: ['subject'] })
   })
 })
 

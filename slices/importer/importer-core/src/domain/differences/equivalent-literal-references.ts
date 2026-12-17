@@ -63,15 +63,13 @@ const uncontested = (claims: readonly Claim[]): readonly Claim[] =>
     )
   )
 
-/** The set of each provisional literal in `claims`: itself and every literal claimed under it. */
+/** The set of each provisional literal in `claims`: every literal claimed under it. */
 const setsOf = (claims: readonly Claim[]): readonly HashSet.HashSet<string>[] =>
   pipe(
     claims,
     Arr.groupBy(([, provisionalLiteral]) => provisionalLiteral),
     Record.toEntries,
-    Arr.map(([provisionalLiteral, claimsUnderIt]) =>
-      HashSet.fromIterable([provisionalLiteral, ...claimsUnderIt.map(([literal]) => literal)])
-    )
+    Arr.map(([, claimsUnderIt]) => HashSet.fromIterable(claimsUnderIt.map(([literal]) => literal)))
   )
 
 /** The equivalent literal references of `recordsWithCandidates`, each record named by its file-set records and its identity matches. */
