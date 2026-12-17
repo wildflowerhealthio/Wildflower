@@ -68,15 +68,23 @@ describe('AutomaticChoiceRecordRows.rowFromResolved', () => {
         .filter((row) => IncomingResource.resourceTypeOf(row) === 'Practitioner')
         .map((row) => [row.title, row.label, row.reasonLine])
     ).toEqual([
-      ['Cole Cole', 'Update', 'a.har · Identifier match · 1 field differs'],
-      ['Dee Dunn', 'Update', 'a.har · Identifier match · 2 fields differ'],
-      ['Bo Bell', 'Create', 'a.har · New · no match'],
+      [
+        'Cole Cole',
+        'Update',
+        'a.har · Identifier match · 1 field differs · referenced by 1 record',
+      ],
+      ['Dee Dunn', 'Update', 'a.har · Identifier match · 2 fields differ · referenced by 1 record'],
+      ['Bo Bell', 'Create', 'a.har · New · no match · referenced by 2 records'],
       [
         'Dr Unnamed',
         'Unneeded',
-        'a.har · New · no match · Not written: no record written references it',
+        'a.har · New · no match · referenced by 1 record · Not written: no record written references it',
       ],
-      ['Ann Ames', 'LinkToExisting', 'a.har · Identifier match · same as existing'],
+      [
+        'Ann Ames',
+        'LinkToExisting',
+        'a.har · Identifier match · same as existing · referenced by 1 record',
+      ],
     ])
   })
 })

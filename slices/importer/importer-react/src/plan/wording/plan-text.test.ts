@@ -48,13 +48,14 @@ import {
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
   READING_AGAIN_MESSAGE,
+  ALL_SAME_AS_EXISTING_SENTENCE,
   HIDE_LABEL,
   IMPORT_PLAN_KICKER,
   IMPORTING_PLAN_KICKER,
   needsADecisionLabel,
   NO_RECORDS_READ_SENTENCE,
+  NONE_NEW_OR_UPDATED_SENTENCE,
   NOT_RECOGNISED_LINE,
-  NOTHING_TO_WRITE_SENTENCE,
   SHOW_LABEL,
   UNREADABLE_LINE,
   SETTINGS_LABEL,
@@ -222,9 +223,14 @@ describe('the texts said in place of each other', () => {
     ])
   })
 
-  it('says there is no Import because every record is the same as an existing one, or because none was read', () => {
-    expect([NOTHING_TO_WRITE_SENTENCE, NO_RECORDS_READ_SENTENCE]).toEqual([
+  it('says there is no Import because every record is the same as an existing one, because none is new or updated, or because none was read', () => {
+    expect([
+      ALL_SAME_AS_EXISTING_SENTENCE,
+      NONE_NEW_OR_UPDATED_SENTENCE,
+      NO_RECORDS_READ_SENTENCE,
+    ]).toEqual([
       'Nothing to import. Every record is the same as an existing record.',
+      'Nothing to import. No record is new or updated.',
       'No records could be read from these files.',
     ])
   })
