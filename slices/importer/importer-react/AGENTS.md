@@ -1095,13 +1095,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     gender (`existingRecordSubtitleIfAny`), its qualified identifiers' values in
     mono, and "updated YYYY-MM-DD" when it says. Under the groups, never inside one, so it is
     there when a group lists none: the list's end, which reads the next
-    page as it scrolls into view (infinite scroll) or says the page limit
-    cut the list off; one status line, always mounted so it is announced,
+    page as it scrolls into view (infinite scroll), says with Try again that
+    a next page could not be read (the records before it still listed, the
+    selection with them), or says the page limit cut the list off; one
+    status line, always mounted so it is announced,
     saying "Searching the existing records…" while nothing is read yet,
     while a new search is read under the last one's records (which stay
     listed, the selection with them), or while more pages are read for a
-    list that lists none yet; a danger `Notice` when a search fails (never
-    an empty list); and, only once the list is read to its end, "No records
+    list that lists none yet; a danger `Notice` when a search fails before
+    any records are read (never an empty list); and, only once the list is read to its end, "No records
     match “q”." or, with no text, "There are no existing Patient records.".
     A selected record the search no longer lists once it lands is not
     selected. Once one is, what merging into it would change in the plan

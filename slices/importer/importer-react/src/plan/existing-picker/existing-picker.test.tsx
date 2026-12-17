@@ -23,6 +23,7 @@ import {
 } from '../plan.test-helpers.ts'
 import {
   CHOOSE_A_RECORD_LABEL,
+  EXISTING_NEXT_PAGE_FAILED_MESSAGE,
   EXISTING_SEARCH_FAILED_MESSAGE,
   existingRecordsCutOffLine,
   noExistingRecords,
@@ -30,6 +31,7 @@ import {
   SEARCH_LABEL,
   SEARCHING_EXISTING_MESSAGE,
   EXISTING_RECORDS_TITLE,
+  TRY_AGAIN_LABEL,
   USE_THIS_RECORD_LABEL,
 } from '../wording/plan-text.ts'
 import * as RecordText from '../wording/record-text.ts'
@@ -175,6 +177,74 @@ describe('ExistingPicker', () => {
       `⚠Error: ${EXISTING_SEARCH_FAILED_MESSAGE}`
     )
     expect(screen.queryByText(noExistingRecords('Patient'))).toBeNull()
+  })
+
+  it('says a new search could not be read, rather than keep the last one’s records', async () => {
+    // Arrange — the list read, then every search by name failing
+    currentRunAuthed = routingServer({
+      stored: [storedPatient(0)],
+      failSearch: ({ form }) => form.has('name'),
+    })
+    renderPicker()
+    expect(await screen.findByRole('radio', { name: /Given Family0/u })).toBeDefined()
+
+    // Act
+    await userEvent.type(screen.getByLabelText(SEARCH_LABEL), 'given')
+
+    // Assert
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      `⚠Error: ${EXISTING_SEARCH_FAILED_MESSAGE}`
+    )
+    expect(listedTitles()).toEqual([])
+  })
+
+  it('keeps the records listed and the one selected when a later page fails, and reads it again on Try again', async () => {
+    // Arrange — four Patients, two to a page; every read after the first
+    // held until released, and the next page failing until told otherwise
+    vi.stubGlobal('IntersectionObserver', InViewIntersectionObserver)
+    let nextPageFails = true
+    const server = routingServer({
+      stored: Arr.makeBy(4, storedPatient),
+      failSearch: ({ form }) => nextPageFails && form.has('_cursor'),
+    })
+    let release = (): void => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    currentRunAuthed = (effect, options) =>
+      reads().length === 0 ? server(effect, options) : held.then(() => server(effect, options))
+    renderPicker()
+    await userEvent.click(await screen.findByRole('radio', { name: /Given Family1/u }))
+
+    // Act
+    release()
+
+    // Assert — the first page still listed, Given Family1 still selected,
+    // and the failure said with Try again rather than over the whole list
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      `⚠Error: ${EXISTING_NEXT_PAGE_FAILED_MESSAGE} ${TRY_AGAIN_LABEL}`
+    )
+    expect(listedTitles()).toEqual(['Given Family0', 'Given Family1'])
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: /Given Family1/u }).checked).toBe(
+      true
+    )
+    expect(screen.getByRole('button', { name: USE_THIS_RECORD_LABEL })).toBeDefined()
+    expect(screen.queryByText(EXISTING_SEARCH_FAILED_MESSAGE)).toBeNull()
+
+    // Act
+    nextPageFails = false
+    await userEvent.click(screen.getByRole('button', { name: TRY_AGAIN_LABEL }))
+
+    // Assert
+    await waitFor(() => {
+      expect(listedTitles()).toEqual([
+        'Given Family0',
+        'Given Family1',
+        'Given Family2',
+        'Given Family3',
+      ])
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('lists a stored Practitioner by its name, its identifiers and when it was updated, with no line of detail', async () => {
