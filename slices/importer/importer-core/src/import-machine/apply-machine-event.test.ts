@@ -4,7 +4,7 @@ import { DateTime, Equal, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ImportPlan, RecordChoice } from '../domain/index.ts'
-import { PlanningMachine } from '../planning/index.ts'
+import { PlanningFailure, PlanningMachine } from '../planning/index.ts'
 import { chooseExisting } from '../review/choose-existing.ts'
 import { ReviewMachine } from '../review/index.ts'
 import { reviewOf } from '../review/review.ts'
@@ -146,7 +146,7 @@ describe('ImportMachine: the Planning machine at Planning', () => {
     })
   })
 
-  it('should be at Failed when reading the files fails, and when planning the batch fails', () => {
+  it('should be at Failed, with why, when reading the files fails, and when planning the batch fails', () => {
     // Arrange
     const picked = foldOf([Event.FilesPicked({ picks: PICKS })])
     const planningBatch = filesWereRead(picked)
@@ -163,6 +163,7 @@ describe('ImportMachine: the Planning machine at Planning', () => {
       event: planningEvent(
         PlanningMachine.Event.PlanningBatchFailed({
           answers: waitingOn(planningBatch, 'PlanBatch'),
+          failure: PlanningFailure.StoredRecordUnreadable({ storedLiteral: 'Patient/ann' }),
         })
       ),
     })
@@ -174,8 +175,13 @@ describe('ImportMachine: the Planning machine at Planning', () => {
         sideEffects,
       }))
     ).toEqual([
-      { phase: State.Failed(), sideEffects: [] },
-      { phase: State.Failed(), sideEffects: [] },
+      { phase: State.Failed({ failure: PlanningFailure.FilesNotRead() }), sideEffects: [] },
+      {
+        phase: State.Failed({
+          failure: PlanningFailure.StoredRecordUnreadable({ storedLiteral: 'Patient/ann' }),
+        }),
+        sideEffects: [],
+      },
     ])
   })
 
@@ -270,7 +276,12 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
       planningEvent(
         PlanningMachine.Event.BatchWasPlanned({ answers: overtaken, plan: planOf([tyraA]) })
       ),
-      planningEvent(PlanningMachine.Event.PlanningBatchFailed({ answers: overtaken })),
+      planningEvent(
+        PlanningMachine.Event.PlanningBatchFailed({
+          answers: overtaken,
+          failure: PlanningFailure.MatchingFailed(),
+        })
+      ),
     ])
 
     // Assert
@@ -300,7 +311,12 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
       planningEvent(
         PlanningMachine.Event.BatchWasPlanned({ answers: planBatch, plan: planOf([tyraA]) })
       ),
-      planningEvent(PlanningMachine.Event.PlanningBatchFailed({ answers: planBatch })),
+      planningEvent(
+        PlanningMachine.Event.PlanningBatchFailed({
+          answers: planBatch,
+          failure: PlanningFailure.MatchingFailed(),
+        })
+      ),
     ])
 
     // Assert
@@ -633,7 +649,12 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
       planningEvent(
         PlanningMachine.Event.BatchWasPlanned({ answers: overtaken, plan: planOf([tyraA]) })
       ),
-      planningEvent(PlanningMachine.Event.PlanningBatchFailed({ answers: overtaken })),
+      planningEvent(
+        PlanningMachine.Event.PlanningBatchFailed({
+          answers: overtaken,
+          failure: PlanningFailure.MatchingFailed(),
+        })
+      ),
     ])
 
     // Assert
@@ -667,6 +688,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
         event: planningEvent(
           PlanningMachine.Event.PlanningBatchFailed({
             answers: waitingOn(planningBatchAgain, 'PlanBatch'),
+            failure: PlanningFailure.MatchingFailed(),
           })
         ),
       }).destination,
