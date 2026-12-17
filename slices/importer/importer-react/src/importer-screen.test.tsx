@@ -1388,9 +1388,9 @@ describe('ImporterScreen', () => {
       expect(sheetHeadings).toEqual(['Patient', 'Tyra Banks', 'On import', 'Referenced by'])
       expect(selectedLabelOf(tyra)).toBe(DONT_ADD_LABEL)
       expect(rowTextOf(tyra)[0]).toBe(`Tyra Banks${CHANGED_CHIP}`)
-      expect(fileLinesIn(screen.getByRole('region', { name: 'Summary', hidden: true }))).toEqual([
-        ['a.har', '4 records · 3 new · 1 not added'],
-      ])
+      expect(
+        fileLinesIn(screen.getByRole('region', { name: SUMMARY_LABEL, hidden: true }))
+      ).toEqual([['a.har', '4 records · 3 new · 1 not added']])
 
       // Act
       await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
