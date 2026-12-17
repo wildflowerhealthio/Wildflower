@@ -1207,7 +1207,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     "Identifier match · adds an identifier"; "New · no match",
     "New · not referenced". `DecidedReason` is a suggestion's reason that
     `Suggestion.isAskedOfReviewer` does not list under Needs a decision, so a
-    row's tag is exhaustive over what a row can have. A person's last line adds its file and its
+    row's tag is exhaustive over what a row can have; `AskedReason` is its
+    complement, so what a card counts is exhaustive over what a card can
+    have. A person's last line adds its file and its
     referrers; a record that is `Unneeded` adds that it is not written.
   - `row-detail-text.tsx` — `RowDetailText`, a row's detail as shown: its
     text, or an identifier's value in mono.

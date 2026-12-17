@@ -67,6 +67,24 @@ const isSameAsExisting = (reason: Suggestion.Reason): boolean =>
   reason.identifiersAdded.length === 0
 
 /**
+ * The reason of a record that needs a decision: one of the two a record is
+ * listed under Needs a decision for, the complement of {@link DecidedReason}.
+ */
+type AskedReason = Exclude<Suggestion.Reason, DecidedReason>
+
+/**
+ * The plan entry of a record that needs a decision: one suggested for an
+ * {@link AskedReason}, which its card counts.
+ */
+type AskedEntry = PlanEntry.Type & {
+  readonly suggestion: { readonly reason: AskedReason }
+}
+
+/** Whether `entry` is of a record that needs a decision (`Suggestion.isAskedOfReviewer` of its suggestion's reason). */
+const isAskedEntry = (entry: PlanEntry.Type): entry is AskedEntry =>
+  Suggestion.isAskedOfReviewer(entry.suggestion.reason)
+
+/**
  * The tag of a record suggested for `reason`: "Identifier match · same as
  * existing", "Identifier match · 2 fields differ", or, when no field differs
  * but the merge adds an identifier the existing record lacks, "Identifier
@@ -91,29 +109,29 @@ const reasonTagOf = (reason: DecidedReason): string =>
 
 /**
  * Why `entry` needs a decision, counted for its card's meta line: its
- * identity matches
- * (`RecordWithCandidates.identityMatchesOf`) when there are several, else its
- * fuzzy matches and the identity fields none of `possibleMerges` differs on.
+ * identity matches (`RecordWithCandidates.identityMatchesOf`) when there are
+ * several, or, when it matches by name, its fuzzy matches and the identity
+ * fields none of `possibleMerges` differs on.
  */
 const decisionMatchesOf = (
-  entry: PlanEntry.Type,
+  entry: AskedEntry,
   possibleMerges: readonly PossibleMerge[]
 ): DecisionMatches =>
   Match.value(entry.suggestion.reason).pipe(
-    Match.tag('SeveralIdentityMatches', () =>
-      DecisionMatches.IdentifierMatches({
-        count: RecordWithCandidates.identityMatchesOf(entry).length,
-      })
-    ),
-    Match.orElse(() =>
-      DecisionMatches.NameMatches({
-        count: ResourceMatch.fuzzyMatchesOf(entry.searchResult).length,
-        sameFields: MergeDifferences.sameIdentityFieldsOf(
-          RecordText.statedIdentityFieldsOf(RecordReviewed.reviewedResourceOf(entry)),
-          possibleMerges
-        ),
-      })
-    )
+    Match.tagsExhaustive({
+      SeveralIdentityMatches: () =>
+        DecisionMatches.IdentifierMatches({
+          count: RecordWithCandidates.identityMatchesOf(entry).length,
+        }),
+      NameMatchReferenced: () =>
+        DecisionMatches.NameMatches({
+          count: ResourceMatch.fuzzyMatchesOf(entry.searchResult).length,
+          sameFields: MergeDifferences.sameIdentityFieldsOf(
+            RecordText.statedIdentityFieldsOf(RecordReviewed.reviewedResourceOf(entry)),
+            possibleMerges
+          ),
+        }),
+    })
   )
 
 /**
@@ -122,23 +140,26 @@ const decisionMatchesOf = (
  * record decided automatically, and what its card's meta line counts
  * (`decisionMetaLine`, never "Not selected") for one that needs a decision.
  */
-const suggestionReasonOf = ({ entry, possibleMerges, referrers }: RecordReview): string => {
-  const { reason } = entry.suggestion
-  return isDecided(reason)
-    ? reasonTagOf(reason)
-    : decisionMetaLine({
+const suggestionReasonOf = ({ entry, possibleMerges, referrers }: RecordReview): string =>
+  Match.value(entry).pipe(
+    Match.when(isDecidedEntry, (decided) => reasonTagOf(decided.suggestion.reason)),
+    Match.when(isAskedEntry, (asked) =>
+      decisionMetaLine({
         isOpen: false,
-        matches: decisionMatchesOf(entry, possibleMerges),
+        matches: decisionMatchesOf(asked, possibleMerges),
         referrers,
       })
-}
+    ),
+    Match.orElseAbsurd
+  )
 
 export {
   decisionMatchesOf,
+  isAskedEntry,
   isDecided,
   isDecidedEntry,
   isSameAsExisting,
   reasonTagOf,
   suggestionReasonOf,
 }
-export type { DecidedEntry, DecidedReason }
+export type { AskedEntry, AskedReason, DecidedEntry, DecidedReason }

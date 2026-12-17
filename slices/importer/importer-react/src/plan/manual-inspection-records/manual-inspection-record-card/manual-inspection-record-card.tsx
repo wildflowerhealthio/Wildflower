@@ -11,7 +11,7 @@ import {
 import { type RecordReview } from '@wildflowerhealthio/importer-core/review'
 import { cn, propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
-import { type DateTime, Option } from 'effect'
+import { type DateTime, Match, Option } from 'effect'
 import { type JSX, memo, useId } from 'react'
 
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
@@ -102,6 +102,12 @@ const UnmemoisedManualInspectionRecordCard = ({
     openExistingRecordPicker(RecordKeyed.keyOf(recordReview))
   }
   const queriableType = ExistingRecordQuery.queriableResourceTypeOf(recordReview)
+  const decisionMatches = Match.value(entry).pipe(
+    Match.when(ReasonTag.isAskedEntry, (asked) =>
+      ReasonTag.decisionMatchesOf(asked, possibleMerges)
+    ),
+    Match.orElseAbsurd
+  )
   return (
     <section
       id={domId}
@@ -123,7 +129,7 @@ const UnmemoisedManualInspectionRecordCard = ({
         >
           {decisionMetaLine({
             isOpen,
-            matches: ReasonTag.decisionMatchesOf(entry, possibleMerges),
+            matches: decisionMatches,
             referrers,
           })}
         </p>
