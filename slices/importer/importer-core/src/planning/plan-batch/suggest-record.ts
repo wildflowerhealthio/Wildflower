@@ -28,7 +28,7 @@ interface SuggestionFacts {
   /** Whether another incoming record references it. */
   readonly isReferenced: boolean
   /** What has accumulated into existing when this record's turn comes. */
-  readonly mergeSequencesSoFar: MergeSequencesByExistingRecord.Type
+  readonly accumulatedIntoExisting: MergeSequencesByExistingRecord.Type
   /** How the references of the import and the server records compare, and the differences found with references compared that way. */
   readonly differencesMemo: DifferencesMemo.Type
   /** The memo what has accumulated into existing is applied through. */
@@ -49,7 +49,7 @@ const differencesFor = (
     IncomingResource.resourceOf(facts.recordWithCandidates.record),
     MergeSequencesByExistingRecord.applyTo(
       facts.contributionsMemo,
-      facts.mergeSequencesSoFar,
+      facts.accumulatedIntoExisting,
       existing
     )
   )
@@ -66,7 +66,7 @@ const identifiersAddedTo = (
     MatchQuery.qualifiedIdentifiersOf(
       MergeSequencesByExistingRecord.applyTo(
         facts.contributionsMemo,
-        facts.mergeSequencesSoFar,
+        facts.accumulatedIntoExisting,
         existing
       )
     ),
