@@ -14,7 +14,8 @@
  *
  *   1. tokens.css            — design-token scales (--radius-N, --space-N,
  *                              --font-size-N, --font-weight-N,
- *                              --line-height-N, --letter-spacing-N) and
+ *                              --line-height-N, --letter-spacing-N),
+ *                              --tap-target, and
  *                              the font-family role assignments on
  *                              tundra's text-helper classes
  *   2. reset.css             — `@layer reset` + html/body/code/hr globals

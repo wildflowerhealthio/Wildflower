@@ -51,6 +51,9 @@
   --space-13: 56px;
   --space-14: 64px;
 
+  /* The least height a control the reader taps takes: 44px, the touch-target minimum. */
+  --tap-target: 44px;
+
   /*
    * Font weights — Atkinson Hyperlegible Next/Mono carry a continuous 200–800
    * variable `wght` axis; the refresh settles the UI hierarchy on 400/500/600/

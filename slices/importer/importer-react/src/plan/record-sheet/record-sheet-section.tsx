@@ -1,3 +1,4 @@
+import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { type JSX, type ReactNode, useId } from 'react'
 
 import styles from './record-sheet-section.module.css'
@@ -14,7 +15,7 @@ const RecordSheetSection = ({ heading, children }: RecordSheetSectionProps): JSX
   const headingDomId = useId()
   return (
     <section aria-labelledby={headingDomId} className={styles['record-sheet-section']}>
-      <h4 id={headingDomId} className={styles['record-sheet-section__heading']}>
+      <h4 id={headingDomId} className={cn('text-label-2', styles['record-sheet-section__heading'])}>
         {heading}
       </h4>
       {children}

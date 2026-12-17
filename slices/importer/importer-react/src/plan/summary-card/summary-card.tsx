@@ -35,7 +35,7 @@ const Count = ({
   readonly count: number
 }): JSX.Element => (
   <div className={styles['summary-card__count']}>
-    <dt className={styles['summary-card__label']}>{label}</dt>
+    <dt className={cn('text-label-2', styles['summary-card__label'])}>{label}</dt>
     <dd className={styles['summary-card__number']}>{count}</dd>
   </div>
 )
@@ -67,7 +67,7 @@ const SummaryCard = ({ totals, batch }: SummaryCardProps): JSX.Element => {
   return (
     <section aria-label="Summary" className={styles['summary-card']}>
       <div className={styles['summary-card__heading']}>
-        <span aria-live="polite" className={styles['summary-card__kicker']}>
+        <span aria-live="polite" className={cn('text-label-2', styles['summary-card__kicker'])}>
           {writeInFlight ? IMPORTING_PLAN_KICKER : IMPORT_PLAN_KICKER}
         </span>
         <h2 className={styles['summary-card__title']}>{title}</h2>
@@ -82,7 +82,9 @@ const SummaryCard = ({ totals, batch }: SummaryCardProps): JSX.Element => {
             openCount > 0 && styles['summary-card__count--open']
           )}
         >
-          <dt className={styles['summary-card__label']}>{NEEDS_A_DECISION_HEADING}</dt>
+          <dt className={cn('text-label-2', styles['summary-card__label'])}>
+            {NEEDS_A_DECISION_HEADING}
+          </dt>
           <dd className={styles['summary-card__number']}>{overall.needsDecision}</dd>
           {openCount > 0 ? (
             <dd className={styles['summary-card__open']}>{openLine(openCount)}</dd>

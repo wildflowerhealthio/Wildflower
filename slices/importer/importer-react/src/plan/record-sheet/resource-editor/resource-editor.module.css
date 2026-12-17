@@ -3,11 +3,6 @@
  * the text, why an edit is refused (`EditRefusalBanner`), then the actions.
  */
 
-/* The dialog keeps the page column's width rather than the screen's; the element in the selector outranks the dialog's own width. */
-dialog.resource-editor {
-  width: min(calc(100vw - 2 * var(--space-6)), 720px);
-}
-
 .resource-editor__heading {
   display: flex;
   flex-direction: column;
@@ -53,5 +48,5 @@ dialog.resource-editor {
 }
 
 .resource-editor__buttons > button {
-  min-height: 44px;
+  min-height: var(--tap-target);
 }

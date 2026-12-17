@@ -37,7 +37,7 @@ const DontAddOptionRow = ({
       <span>{DONT_ADD_LABEL}</span>
       {(checked ? dontAddOutcome({ referrers, title }) : Option.none()).pipe(
         Option.map((outcome) => (
-          <span key="outcome" className={styles['dont-add-option__outcome']}>
+          <span key="outcome" className={styles['dont-add-option-row__outcome']}>
             · {outcome}
           </span>
         )),

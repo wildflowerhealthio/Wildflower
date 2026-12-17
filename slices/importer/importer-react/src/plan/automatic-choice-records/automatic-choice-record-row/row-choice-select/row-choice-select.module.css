@@ -36,10 +36,10 @@
 
 .row-choice-select__select {
   width: 100%;
-  min-height: 44px;
+  min-height: var(--tap-target);
   padding: var(--space-3) var(--space-11) var(--space-3) var(--space-5);
   overflow: hidden;
-  border: 1.5px solid var(--row-choice-select-border);
+  border: var(--element-border-width) solid var(--row-choice-select-border);
   border-radius: var(--input-border-radius);
   background: var(--row-choice-select-background);
   color: inherit;

@@ -1,5 +1,5 @@
 /* Information, muted. */
-.choices-not-kept-line {
+.not-kept-lines__line {
   margin: 0;
   font-size: var(--font-size-2);
   line-height: var(--line-height-4);

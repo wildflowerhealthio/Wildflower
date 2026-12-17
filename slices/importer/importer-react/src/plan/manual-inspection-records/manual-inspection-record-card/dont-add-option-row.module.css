@@ -1,7 +1,7 @@
 /* Don't add: a full-width radio line in the same group, under the options. */
 .dont-add-option-row {
   flex-wrap: wrap;
-  min-height: 44px;
+  min-height: var(--tap-target);
   padding: var(--space-2) var(--space-1);
   font-size: var(--font-size-3);
   font-weight: var(--font-weight-2);
@@ -12,7 +12,7 @@
   margin: 0;
 }
 
-.dont-add-option__outcome {
+.dont-add-option-row__outcome {
   font-weight: var(--font-weight-1);
   color: var(--color-neutral-4);
 }

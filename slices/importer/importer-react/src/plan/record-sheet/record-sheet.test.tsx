@@ -825,11 +825,12 @@ describe('RecordSheet referrers', () => {
     await userEvent.click(option("Don't add"))
 
     expect({
-      warning: within(screen.getByRole('region', { name: 'Referencing records' })).getByRole('note')
-        .textContent,
+      warning: within(screen.getByRole('region', { name: 'Referencing records' }))
+        .getByRole('status')
+        .querySelector('p')?.textContent,
       referencingRecords: itemsOf('Referencing records'),
     }).toEqual({
-      warning: '1 record will have a subject with no linked Patient record.',
+      warning: 'Warning: 1 record will have a subject with no linked Patient record.',
       referencingRecords: ['Weight 0subject.display “U0 Other”, no reference value'],
     })
   })

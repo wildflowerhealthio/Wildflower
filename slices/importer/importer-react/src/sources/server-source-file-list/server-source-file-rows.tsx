@@ -1,4 +1,4 @@
-import { useElementEntersViewListener } from '@wildflowerhealthio/react-kitchen-sink'
+import { cn, useElementEntersViewListener } from '@wildflowerhealthio/react-kitchen-sink'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { Array as Arr, DateTime, Option } from 'effect'
 import { type JSX, type ReactNode, useCallback, useMemo, useState } from 'react'
@@ -241,7 +241,7 @@ const ServerSourceFileRows = ({
   return (
     <>
       <h3
-        className={styles['server-source-file-rows__heading']}
+        className={cn('text-label-2', styles['server-source-file-rows__heading'])}
         {...walkthroughAnchor(ImporterWalkthroughAnchor.serverSourceFiles)}
       >
         {SERVER_SOURCE_FILES_HEADING}

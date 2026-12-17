@@ -813,7 +813,7 @@ describe('ResourceEditor dialog', () => {
     const warned = {
       showsPlaceholder: shown.includes(placeholder) && !shown.includes(longFamily),
       kept: onEdit.mock.calls.length,
-      warning: screen.getByRole('alert').querySelector('p')?.textContent,
+      warning: screen.getByRole('status').querySelector('p')?.textContent,
     }
     await userEvent.click(screen.getByRole('button', { name: 'Keep anyway' }))
 
@@ -823,7 +823,7 @@ describe('ResourceEditor dialog', () => {
         showsPlaceholder: true,
         kept: 0,
         warning:
-          'You edited 1 shortened value (name.0.family). What you typed replaces the whole original value, not just what was shown.',
+          'Warning: You edited 1 shortened value (name.0.family). What you typed replaces the whole original value, not just what was shown.',
       },
       kept: [[decoded({ resourceType: 'Patient', name: [{ family: 'Banks' }], gender: 'female' })]],
     })
@@ -842,8 +842,8 @@ describe('ResourceEditor dialog', () => {
     expect({
       kept: onEdit.mock.calls.length,
       closed: onClosed.mock.calls.length,
-      alerts: screen.queryAllByRole('alert').length,
-    }).toEqual({ kept: 0, closed: 0, alerts: 0 })
+      warnings: screen.queryAllByRole('status').length,
+    }).toEqual({ kept: 0, closed: 0, warnings: 0 })
   })
 
   it('should keep a long value whole where a name inserted before it moves its placeholder', async () => {
@@ -855,8 +855,8 @@ describe('ResourceEditor dialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Keep edit' }))
 
     // Assert — no warning, and the long value is whole where its placeholder went
-    expect({ alerts: screen.queryAllByRole('alert').length, kept: onEdit.mock.calls }).toEqual({
-      alerts: 0,
+    expect({ warnings: screen.queryAllByRole('status').length, kept: onEdit.mock.calls }).toEqual({
+      warnings: 0,
       kept: [
         [
           decoded({
