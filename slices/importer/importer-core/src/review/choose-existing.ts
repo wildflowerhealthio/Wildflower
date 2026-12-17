@@ -16,24 +16,6 @@ import {
 import { possibleMergeIntoPicked } from './possible-merges.ts'
 
 /**
- * `entry` with a fresh id if saved as new when `existing`, a server record,
- * sits under its id if saved as new; else `entry` itself. A record is never
- * saved as new under an id a server record holds; it draws a fresh id instead.
- *
- * @param mintId - Draws one id each time it is called; called once when
- *   `existing` sits under the entry's id if saved as new, and not otherwise.
- */
-const withIdIfSavedAsNewMovedOff = (
-  mintId: () => string,
-  existing: FhirResourceWithId,
-  entry: PlanEntry.Type
-): PlanEntry.Type =>
-  IncomingResource.resourceTypeOf(entry) === existing.resourceType &&
-  entry.idIfSavedAsNew === existing.id
-    ? PlanEntry.withIdIfSavedAsNew(entry, mintId())
-    : entry
-
-/**
  * `plan` with the record under `key` merged into `existing`, a server
  * record the reviewer picks. The merge takes the fields that fill a gap in
  * `existing` (`RecordChoice.mergeFillingGaps`).
@@ -47,9 +29,9 @@ const withIdIfSavedAsNewMovedOff = (
  * the record's turn comes is applied to it first.
  *
  * `existing` may sit under another record's id if saved as new: it appeared
- * on the server after Find candidates. That record's id if saved as new is
- * then moved off it ({@link withIdIfSavedAsNewMovedOff}), so saving it as
- * new writes beside the merge, not over it.
+ * on the server after Find candidates. A record is never saved as new under
+ * an id a server record holds; it draws a fresh id instead. So saving that
+ * record as new writes beside the merge, not over it.
  *
  * @returns `None` when `plan` holds no entry for a record under `key`.
  */
@@ -67,7 +49,15 @@ const chooseExisting = (
     )
     return ImportPlan.withEntries(
       chosen,
-      chosen.entries.map((entry) => withIdIfSavedAsNewMovedOff(mintId, existing, entry))
+      chosen.entries.map((entry) => {
+        const entrysIdIfSavedAsNewCollidesWithServer =
+          IncomingResource.resourceTypeOf(entry) === existing.resourceType &&
+          entry.idIfSavedAsNew === existing.id
+        if (entrysIdIfSavedAsNewCollidesWithServer) {
+          return PlanEntry.withIdIfSavedAsNew(entry, mintId())
+        }
+        return entry
+      })
     )
   })
 

@@ -1363,7 +1363,7 @@ Beside it:
   (`ImportPlan.choose`), unless the record already merges into `existing`;
   then it keeps the edit. A record whose id if saved as new `existing`
   sits under, a server record that appeared after Find candidates, has
-  that id moved off it (`withIdIfSavedAsNewMovedOff`): a record is never
+  that id moved off it: a record is never
   saved as new under an id a server record holds; it draws a fresh id
   from `mintId` instead, so saving it as new writes beside the merge; the
   Review machine passes `randomResourceId`. It is `None` when `plan` holds no entry for a record under
