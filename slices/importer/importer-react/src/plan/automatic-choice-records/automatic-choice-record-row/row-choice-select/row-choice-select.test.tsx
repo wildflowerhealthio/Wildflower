@@ -73,7 +73,10 @@ const editedMergePlan = (): ImportPlan.Type => {
       Option.some(
         RecordChoice.mergeFillingGaps(stored, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.OneIdentityMatch()
+      Suggestion.OneIdentityMatch({
+        differences: [Difference.FillsGap({ field: 'gender' })],
+        identifiersAdded: [],
+      })
     )
   )
   return ImportPlan.setEdit(
