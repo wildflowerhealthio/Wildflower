@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { HashSet } from 'effect'
-import fc from 'fast-check'
+import { FastCheck as fc, HashSet } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ImportPlan, type FileSetRecord, RecordChoice, RecordKeyed } from '../../domain/index.ts'

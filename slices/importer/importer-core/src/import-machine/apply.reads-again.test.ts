@@ -1,7 +1,6 @@
 // oxlint-disable import/max-dependencies -- compares every query, so it names every type they answer
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, DateTime, Option } from 'effect'
-import fc from 'fast-check'
+import { Array as Arr, DateTime, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {

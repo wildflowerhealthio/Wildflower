@@ -5,8 +5,7 @@ import {
   type FhirResourceWithId,
   LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, HashSet, Option, type Record } from 'effect'
-import fc from 'fast-check'
+import { Array as Arr, FastCheck as fc, HashSet, Option, type Record } from 'effect'
 
 import {
   ExternalReferenceExactMatches,

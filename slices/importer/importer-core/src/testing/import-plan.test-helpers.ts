@@ -8,8 +8,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { type PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Either, HashSet, Option, Schema } from 'effect'
-import fc from 'fast-check'
+import { Array as Arr, Either, FastCheck as fc, HashSet, Option, Schema } from 'effect'
 
 import {
   ContributionsMemo,

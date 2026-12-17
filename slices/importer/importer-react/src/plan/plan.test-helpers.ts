@@ -210,16 +210,22 @@ const countingMinter = (): (() => string) => {
  *
  * @remarks
  * Built as `planImport` builds a plan, from the file-set records the
- * entries' records were made of, with the entries as their records with
- * candidates (`importer-core/testing`'s `planOf`), then holding `entries`
- * themselves, each with the suggestion and the id if saved as new a test
- * gave it.
+ * entries' records were made of, with each entry's record and what was
+ * found for it as its record with candidates (`importer-core/testing`'s
+ * `planOf`), then holding `entries` themselves, each with the suggestion
+ * and the id if saved as new a test gave it.
  */
 const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type =>
   ImportPlan.withEntries(
-    planOf(fileSetRecordsOf(entries.map(({ record }) => record)), () => entries),
+    planOf(fileSetRecordsOf(entries.map(({ record }) => record)), () =>
+      entries.map(recordWithCandidatesOf)
+    ),
     entries
   )
+
+/** `entry`'s record beside what was found for it; an id it draws is the entry's id if saved as new. */
+const recordWithCandidatesOf = (entry: PlanEntry.Type): RecordWithCandidates.Type =>
+  RecordWithCandidates.make(() => entry.idIfSavedAsNew, entry)
 
 /** Each format's default settings, by tag, as the registry states them. */
 const DEFAULT_SETTINGS: {
