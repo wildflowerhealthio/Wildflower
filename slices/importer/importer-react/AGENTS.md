@@ -1371,7 +1371,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     one before, else the drop zone; an
     unrecognised one titled by its name, tinted and saying so), the server source file rows (`ServerSourceFileRows`,
     their selection the batch's ticked source files), and **Continue with N
-    files**. A drop or a dialog stages every file it yields, recognised or
+    files**. The two lists' headings are `<h2>`s, one level under the
+    page's `<h1>`. A drop or a dialog stages every file it yields, recognised or
     not, but for a file already added; `local-file.ts`'s
     `identifyLocalFile` reads a file's bytes, hashes them, and identifies it as a `LocalFile` against the registry's formats in
     registry order (no format's `decode` runs while staging); the picker,

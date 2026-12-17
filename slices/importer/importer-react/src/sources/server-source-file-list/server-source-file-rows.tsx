@@ -240,12 +240,12 @@ const ServerSourceFileRows = ({
   }
   return (
     <>
-      <h3
+      <h2
         className={cn('text-label-2', styles['server-source-file-rows__heading'])}
         {...walkthroughAnchor(ImporterWalkthroughAnchor.serverSourceFiles)}
       >
         {SERVER_SOURCE_FILES_HEADING}
-      </h3>
+      </h2>
       {selectionFetchFailed ? (
         <p role="alert" className={styles['server-source-file-rows__error']}>
           {SERVER_READ_ERROR}

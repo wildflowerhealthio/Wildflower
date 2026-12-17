@@ -34,12 +34,14 @@ import { formatRegistry } from '../../registry.ts'
 import {
   CANCEL_IMPORT_LABEL,
   continueLabel,
+  LOCAL_FILES_HEADING,
   NOT_RECOGNISED_LINE,
   NOTHING_TO_CONTINUE_LABEL,
   READ_FAILED_MESSAGE,
   READING_LABEL,
   removeFileLabel,
   SERVER_READ_ERROR,
+  SERVER_SOURCE_FILES_HEADING,
   skippedDuplicatesMessage,
   UNTITLED_LABEL,
 } from '../sources-text.ts'
@@ -253,6 +255,24 @@ describe('ImportFilePicker', () => {
     expect(region).toBeDefined()
     expect(button.tagName).toBe('BUTTON')
     expect(screen.getByLabelText('Import file')).toBeDefined()
+  })
+
+  it("should head the lists from this device and on the server one level under the page's heading", async () => {
+    // Arrange
+    serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
+    renderPicker()
+
+    // Act
+    await userEvent.upload(screen.getByLabelText('Import file'), harFile('one.har'))
+    await screen.findByRole('button', { name: continueLabel(1) })
+
+    // Assert — the page's heading is its `<h1>`, so the step's are `<h2>`s, in order
+    expect(
+      screen.getAllByRole('heading').map((heading) => [heading.tagName, heading.textContent])
+    ).toEqual([
+      ['H2', LOCAL_FILES_HEADING],
+      ['H2', SERVER_SOURCE_FILES_HEADING],
+    ])
   })
 
   it('should stage files over two picks, skip a file already added and say so, and send each file once in the order staged', async () => {
