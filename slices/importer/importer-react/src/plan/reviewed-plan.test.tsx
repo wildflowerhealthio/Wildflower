@@ -319,10 +319,10 @@ describe('ReviewedPlan', () => {
     })
 
     // Assert
-    expect({ rowsShown: before > 0, rendersAgain: rendersOfEveryMemoised() - before }).toEqual({
-      rowsShown: true,
-      rendersAgain: 0,
-    })
+    expect({
+      rowsShown: screen.queryAllByLabelText(/^On import:/u).length > 0,
+      rendersAgain: rendersOfEveryMemoised() - before,
+    }).toEqual({ rowsShown: true, rendersAgain: 0 })
   })
 
   it('should render no row, nor any other memoised component, again for a write asked', async () => {
@@ -341,9 +341,9 @@ describe('ReviewedPlan', () => {
     })
 
     // Assert
-    expect({ rowsShown: before > 0, rendersAgain: rendersOfEveryMemoised() - before }).toEqual({
-      rowsShown: true,
-      rendersAgain: 0,
-    })
+    expect({
+      rowsShown: screen.queryAllByLabelText(/^On import:/u).length > 0,
+      rendersAgain: rendersOfEveryMemoised() - before,
+    }).toEqual({ rowsShown: true, rendersAgain: 0 })
   })
 })

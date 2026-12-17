@@ -52,6 +52,16 @@ import {
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
   READING_AGAIN_MESSAGE,
+  ALL_SAME_AS_EXISTING_SENTENCE,
+  HIDE_LABEL,
+  IMPORT_PLAN_KICKER,
+  IMPORTING_PLAN_KICKER,
+  needsADecisionLabel,
+  NO_RECORDS_READ_SENTENCE,
+  NONE_NEW_OR_UPDATED_SENTENCE,
+  NOT_RECOGNISED_LINE,
+  SHOW_LABEL,
+  UNREADABLE_LINE,
   SETTINGS_LABEL,
   createAllLabel,
   decidedAutomaticallyLine,
@@ -194,6 +204,45 @@ describe('the Import these records section', () => {
       'Import these records',
       'The records are written to the server together. If the server refuses any one of them, none are written.',
       'Import',
+    ])
+  })
+})
+
+describe('the texts said in place of each other', () => {
+  it('unfolds with Show and folds with Hide', () => {
+    expect([SHOW_LABEL, HIDE_LABEL]).toEqual(['Show', 'Hide'])
+  })
+
+  it('kicks the summary card as not imported before the write, and as importing during it', () => {
+    expect([IMPORT_PLAN_KICKER, IMPORTING_PLAN_KICKER]).toEqual([
+      'Import plan · not imported yet',
+      'Import plan · importing…',
+    ])
+  })
+
+  it('says a picked file no format recognised apart from one its format could not read', () => {
+    expect([NOT_RECOGNISED_LINE, UNREADABLE_LINE]).toEqual([
+      'Not a recognised format',
+      'Could not be read',
+    ])
+  })
+
+  it('says there is no Import because every record is the same as an existing one, because none is new or updated, or because none was read', () => {
+    expect([
+      ALL_SAME_AS_EXISTING_SENTENCE,
+      NONE_NEW_OR_UPDATED_SENTENCE,
+      NO_RECORDS_READ_SENTENCE,
+    ]).toEqual([
+      'Nothing to import. Every record is the same as an existing record.',
+      'Nothing to import. No record is new or updated.',
+      'No records could be read from these files.',
+    ])
+  })
+
+  it('counts the records that need a decision, singular for one', () => {
+    expect([needsADecisionLabel(1), needsADecisionLabel(2)]).toEqual([
+      '1 record needs a decision',
+      '2 records need a decision',
     ])
   })
 })
