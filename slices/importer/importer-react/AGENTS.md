@@ -478,8 +478,11 @@ The importer has no HTTP wire union to derive, so there is no separate
       (`PlanResolution.ResolvedReference`'s `namedRecordKey`, which
       importer-core reads off the record's resource as reviewed, before its
       references are resolved), each with the `display` its reference
-      there holds once resolved. A referrer whose edit takes out every
-      reference to the record names it in no field, and is not listed.
+      there holds once resolved. Who references the record is read off
+      each record's resource before any edit: a referrer whose edit takes
+      out every reference to the record names it in no field, and is not
+      listed, and a record whose edit adds one is no referrer, and is not
+      listed either.
     - `record-sheet-host.tsx` — `RecordSheetHost` (above).
     - One folder per section, each the same three parts: the section's
       reading, a pure function exported for its test, beside a hook that

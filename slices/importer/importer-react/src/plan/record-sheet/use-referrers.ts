@@ -62,8 +62,10 @@ const fieldsNamingIn = (
  *
  * @remarks
  * Who references the record is the plan's, so the sheet lists the records
- * its On import and the row cards count. A referrer whose edit takes out
- * every reference to the record names it in no field, and is not listed.
+ * its On import and the row cards count, read off each record's resource
+ * before any edit. A referrer whose edit takes out every reference to the
+ * record names it in no field, and is not listed; a record whose edit adds
+ * one is no referrer, and is not listed either.
  */
 const referrersOf = (
   { plan, resolution }: Pick<Review, 'plan' | 'resolution'>,
