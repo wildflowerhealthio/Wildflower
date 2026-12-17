@@ -313,17 +313,21 @@ describe('dontAddOutcome', () => {
 })
 
 describe('existingRecordConsequence', () => {
-  it('says how many records will reference the existing record, that the record is linked to it when none does, and to select one while there is none', () => {
+  it('says how many records will reference the existing record, that the record is linked to it when none does, that it is not written when it is not needed, and to select one while there is none', () => {
     expect([
-      existingRecordConsequence({ hasExisting: true, referrers: 22 }),
-      existingRecordConsequence({ hasExisting: true, referrers: 1 }),
-      existingRecordConsequence({ hasExisting: true, referrers: 0 }),
-      existingRecordConsequence({ hasExisting: false, referrers: 22 }),
-      existingRecordConsequence({ hasExisting: false, referrers: 0 }),
+      existingRecordConsequence({ hasExisting: true, referrers: 22, isUnneeded: false }),
+      existingRecordConsequence({ hasExisting: true, referrers: 1, isUnneeded: false }),
+      existingRecordConsequence({ hasExisting: true, referrers: 0, isUnneeded: false }),
+      existingRecordConsequence({ hasExisting: true, referrers: 1, isUnneeded: true }),
+      existingRecordConsequence({ hasExisting: false, referrers: 22, isUnneeded: false }),
+      existingRecordConsequence({ hasExisting: false, referrers: 0, isUnneeded: false }),
+      existingRecordConsequence({ hasExisting: false, referrers: 1, isUnneeded: true }),
     ]).toEqual([
       '22 records will reference it instead.',
       '1 record will reference it instead.',
       'Linked to it.',
+      'Not written: no record written references it.',
+      'Select an existing record.',
       'Select an existing record.',
       'Select an existing record.',
     ])
@@ -331,10 +335,15 @@ describe('existingRecordConsequence', () => {
 })
 
 describe('saveAsNewConsequence', () => {
-  it('says how many records will reference the new record, and that it is written as one when none will', () => {
-    expect([saveAsNewConsequence(22), saveAsNewConsequence(0)]).toEqual([
+  it('says how many records will reference the new record, that it is written as one when none will, and that it is not written when it is not needed', () => {
+    expect([
+      saveAsNewConsequence({ referrers: 22, isUnneeded: false }),
+      saveAsNewConsequence({ referrers: 0, isUnneeded: false }),
+      saveAsNewConsequence({ referrers: 1, isUnneeded: true }),
+    ]).toEqual([
       '22 records will reference the new record.',
       'Written as a new record.',
+      'Not written: no record written references it.',
     ])
   })
 })

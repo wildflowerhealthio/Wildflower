@@ -610,18 +610,23 @@ const SUGGESTED_CHIP = 'Suggested'
 /**
  * Said under "Use this existing record" in a record's sheet: "22 records
  * will reference it instead."; "Linked to it." when no record references
- * the record; "Select an existing record." while there is none to use.
+ * the record; {@link UNNEEDED_LINE} for a record that is not needed;
+ * "Select an existing record." while there is none to use.
  */
 const existingRecordConsequence = ({
   hasExisting,
   referrers,
+  isUnneeded,
 }: {
   /** Whether there is an existing record the option would use. */
   readonly hasExisting: boolean
   readonly referrers: number
+  /** Whether the record is not needed: no record written references it, so nothing is written for it. */
+  readonly isUnneeded: boolean
 }): string =>
-  Match.value({ hasExisting, isReferenced: referrers > 0 }).pipe(
+  Match.value({ hasExisting, isUnneeded, isReferenced: referrers > 0 }).pipe(
     Match.when({ hasExisting: false }, () => 'Select an existing record.'),
+    Match.when({ isUnneeded: true }, () => `${UNNEEDED_LINE}.`),
     Match.when(
       { isReferenced: true },
       () => `${countOf(referrers, 'record')} will reference it instead.`
@@ -632,10 +637,19 @@ const existingRecordConsequence = ({
 /**
  * Said under "Save as a new record" in a record's sheet: "22 records will
  * reference the new record."; "Written as a new record." when no record
- * references it.
+ * references it; {@link UNNEEDED_LINE} for a record that is not needed.
  */
-const saveAsNewConsequence = (referrers: number): string =>
-  Option.getOrElse(saveAsNewOutcome(referrers), () => 'Written as a new record.')
+const saveAsNewConsequence = ({
+  referrers,
+  isUnneeded,
+}: {
+  readonly referrers: number
+  /** Whether the record is not needed: no record written references it, so nothing is written for it. */
+  readonly isUnneeded: boolean
+}): string =>
+  isUnneeded
+    ? `${UNNEEDED_LINE}.`
+    : Option.getOrElse(saveAsNewOutcome(referrers), () => 'Written as a new record.')
 
 /**
  * Said under "Don't add" in a record's sheet: "Not written. 22 records keep

@@ -526,7 +526,9 @@ The importer has no HTTP wire union to derive, so there is no separate
       references the record), **Save as a new record** ("22 records will
       reference the new record.", "Written as a new record.") and **Don't
       add** ("Not written. 22 records keep the display “Tyra Banks” with no
-      reference.", "Not written."). The option the record's suggestion chose
+      reference.", "Not written."). For a record that is `Unneeded`, Use
+      this existing record and Save as a new record each say "Not written:
+      no record written references it.", as its row does. The option the record's suggestion chose
       carries a Suggested `Chip` and why it was suggested
       (`ReasonTag.suggestionReasonOf`: a row's reason tag, or what a card's
       meta line counts for a record that needs a decision). Use this existing

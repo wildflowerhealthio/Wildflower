@@ -342,7 +342,7 @@ describe('RecordSheet', () => {
     })
   })
 
-  it('says an implied record that nothing written names has no reference, though it is saved as new', () => {
+  it('says an implied record that nothing written names has no reference and is not written, though it is saved as new', () => {
     const read = asRead()
     const rxZeroNotAdded = afterEvent(
       read,
@@ -355,10 +355,28 @@ describe('RecordSheet', () => {
     renderSheet(rxZeroNotAdded, 'Dr Unnamed')
 
     expect({
-      savedAsNew: option('Save as a new record').checked,
+      options: optionsShown(),
       details: detailsShown(),
     }).toEqual({
-      savedAsNew: true,
+      options: [
+        {
+          name: 'Use this existing record',
+          checked: false,
+          disabled: true,
+          description: ['Select an existing record.'],
+        },
+        {
+          name: 'Save as a new record',
+          checked: true,
+          disabled: false,
+          description: [
+            'Suggested',
+            'New · no match',
+            'Not written: no record written references it.',
+          ],
+        },
+        { name: "Don't add", checked: false, disabled: false, description: ['Not written.'] },
+      ],
       details: 'DetailsNot written, so it has no reference',
     })
   })

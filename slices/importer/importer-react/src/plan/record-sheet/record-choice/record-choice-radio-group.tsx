@@ -66,6 +66,7 @@ const RecordChoiceRadioGroup = ({
   openExistingRecordPicker,
 }: RecordChoiceRadioGroupProps): JSX.Element => {
   const { referrers, possibleMerges } = recordReview
+  const isUnneeded = recordReview.label === 'Unneeded'
   const suggestionReason = ReasonTag.suggestionReasonOf(recordReview)
   const writeInFlight = useWriteInFlight()
   const { makeChoice } = useImportActions()
@@ -108,6 +109,7 @@ const RecordChoiceRadioGroup = ({
               possibleMerge={possibleMerge}
               choice={choice}
               referrers={referrers}
+              isUnneeded={isUnneeded}
               suggestionReason={
                 Option.contains(suggestedMerge, possibleMerge)
                   ? Option.some(suggestionReason)
@@ -125,6 +127,7 @@ const RecordChoiceRadioGroup = ({
                     key="use-existing"
                     name={radioName}
                     referrers={referrers}
+                    isUnneeded={isUnneeded}
                     onOpenExistingRecordPicker={handleOpenExistingRecordPicker}
                   />
                 )
@@ -136,7 +139,7 @@ const RecordChoiceRadioGroup = ({
           name={radioName}
           value="SaveAsNewRecord"
           label={SAVE_AS_NEW_LABEL}
-          consequence={saveAsNewConsequence(referrers)}
+          consequence={saveAsNewConsequence({ referrers, isUnneeded })}
           checked={isChosen('SaveAsNewRecord')}
           suggestionReason={suggestionReasonIfSuggested('SaveAsNewRecord')}
           onSelect={() => {
