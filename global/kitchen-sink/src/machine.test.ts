@@ -1,12 +1,27 @@
-import { Cause, Chunk, Context, Data, Deferred, Effect, Exit, Fiber, Stream } from 'effect'
+import {
+  Array as Arr,
+  Cause,
+  Chunk,
+  Context,
+  Data,
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  Option,
+  Order,
+  Ref,
+  Stream,
+} from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { Machine } from './index.ts'
 
 /**
  * Covers the machine over a small tally: events that add to it, and a
- * side effect that fetches a number, whose answer adds that number. Every
- * wait is on a `Deferred`, never on time.
+ * side effect that fetches a number, whose answer adds that number, and
+ * events that abort the fetches running. Every wait is on a `Deferred` or
+ * on scheduler turns, never on time.
  */
 
 /** An event of the tally. */
@@ -17,11 +32,24 @@ type Event = Data.TaggedEnum<{
   Asked: { readonly key: number }
   /** The person's: ask for the numbers under `first` and `second` at once. */
   AskedBoth: { readonly first: number; readonly second: number }
+  /** The person's: ask for the number under `key` instead, aborting every fetch running. */
+  AskedInstead: { readonly key: number }
+  /** The person's: abort every fetch running. */
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  Cancelled: Record<never, never>
   /** An answer: the number under `key` is `amount`. */
   Fetched: { readonly key: number; readonly amount: number }
 }>
 
-const { Added, Asked, AskedBoth, Fetched, $match: match } = Data.taggedEnum<Event>()
+const {
+  Added,
+  Asked,
+  AskedBoth,
+  AskedInstead,
+  Cancelled,
+  Fetched,
+  $match: match,
+} = Data.taggedEnum<Event>()
 
 /** The tally's side effect: fetch the number under `key`. */
 interface Fetch {
@@ -38,8 +66,9 @@ const initial: Tally = { total: 0, took: [] }
 
 /**
  * The tally after `event`. Asking gives a fetch; asking for both gives
- * two. An answer adds its number and, under `chainTo`, gives the fetch of
- * the next key.
+ * two; asking instead gives an abort and a fetch; cancelling gives an
+ * abort. An answer adds its number and, under `chainTo`, gives the fetch
+ * of the next key.
  */
 const applyUpTo =
   (chainTo: number) =>
@@ -49,7 +78,7 @@ const applyUpTo =
   }: {
     readonly state: Tally
     readonly event: Event
-  }): Machine.Transition<Tally, Fetch> => {
+  }): Machine.Transition<Tally, Fetch | Machine.AbortRunning> => {
     const took = [...state.took, event._tag]
     return match(event, {
       Added: ({ amount }) => ({
@@ -61,6 +90,14 @@ const applyUpTo =
         destination: { ...state, took },
         sideEffects: [{ key: first }, { key: second }],
       }),
+      AskedInstead: ({ key }) => ({
+        destination: { ...state, took },
+        sideEffects: [new Machine.AbortRunning(), { key }],
+      }),
+      Cancelled: () => ({
+        destination: { ...state, took },
+        sideEffects: [new Machine.AbortRunning()],
+      }),
       Fetched: ({ key, amount }) => ({
         destination: { total: state.total + amount, took },
         sideEffects: key < chainTo ? [{ key: key + 1 }] : [],
@@ -71,6 +108,74 @@ const applyUpTo =
 /** Answers a fetch with ten times its key. */
 const tenTimes = ({ key }: Fetch): Effect.Effect<Event> =>
   Effect.succeed(Fetched({ key, amount: key * 10 }))
+
+/**
+ * Scheduler turns that let an interruption reach every fiber it stops,
+ * so a fiber still running after them is waiting on something else.
+ */
+const SCHEDULER_TURNS = 20
+
+/** A handler that holds some fetches, and what it saw. */
+interface Holding {
+  readonly handle: (fetch: Fetch) => Effect.Effect<Event>
+  /** Done once the held fetch of `key` has started. */
+  readonly heldStarted: (key: number) => Effect.Effect<void>
+  /** Lets every held fetch go on to its answer. */
+  readonly release: Effect.Effect<void>
+  /** The held keys whose fetch was interrupted, in order. */
+  readonly interrupted: Ref.Ref<readonly number[]>
+  /** The keys whose fetch ran to its answer, in order. */
+  readonly answered: Ref.Ref<readonly number[]>
+}
+
+/**
+ * A handler that answers each fetch with ten times its key, holding the
+ * fetch of each of `heldKeys` until `release`. Under `uninterruptible`,
+ * each fetch runs uninterruptibly, as a write does.
+ */
+const holdingFetches = (
+  heldKeys: readonly number[],
+  { uninterruptible }: { readonly uninterruptible: boolean }
+): Effect.Effect<Holding> =>
+  Effect.gen(function* () {
+    const heldStartedByKey = new Map(
+      yield* Effect.forEach(heldKeys, (key) =>
+        Effect.map(Deferred.make<void>(), (heldStarted) => [key, heldStarted] as const)
+      )
+    )
+    const released = yield* Deferred.make<void>()
+    const interrupted = yield* Ref.make<readonly number[]>([])
+    const answered = yield* Ref.make<readonly number[]>([])
+    const holdIfHeld = (key: number): Effect.Effect<void> => {
+      const heldStarted = heldStartedByKey.get(key)
+      return heldStarted === undefined
+        ? Effect.void
+        : Deferred.succeed(heldStarted, undefined).pipe(
+            Effect.zipRight(Deferred.await(released)),
+            Effect.onInterrupt(() => Ref.update(interrupted, (keys) => [...keys, key]))
+          )
+    }
+    const fetchAndAnswer = (fetch: Fetch): Effect.Effect<Event> =>
+      holdIfHeld(fetch.key).pipe(
+        Effect.zipRight(Ref.update(answered, (keys) => [...keys, fetch.key])),
+        Effect.zipRight(tenTimes(fetch))
+      )
+    return {
+      handle: uninterruptible
+        ? (fetch) => Effect.uninterruptible(fetchAndAnswer(fetch))
+        : fetchAndAnswer,
+      heldStarted: (key) =>
+        Effect.suspend(() => {
+          const heldStarted = heldStartedByKey.get(key)
+          return heldStarted === undefined
+            ? Effect.die(`${key} is not held`)
+            : Deferred.await(heldStarted)
+        }),
+      release: Deferred.succeed(released, undefined),
+      interrupted,
+      answered,
+    }
+  })
 
 describe('Machine', () => {
   it('should apply an event and publish the state it leaves', async () => {
@@ -264,6 +369,172 @@ describe('Machine', () => {
 
     // Assert
     expect(totals).toEqual({ changes: [0, 1, 3], now: 3 })
+  })
+
+  it('should end a delivery interrupted from outside only once its uninterruptible side effect has run to its answer, delivering no answer', async () => {
+    // Act — the delivery is interrupted while the fetch of 1 is held, and the fetch is released only once the interruption has had its turns
+    const { interruptionEndedBeforeRelease, answered, state } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const holding = yield* holdingFetches([1], { uninterruptible: true })
+        const machine = yield* Machine.make({
+          initial,
+          apply: applyUpTo(0),
+          handle: holding.handle,
+        })
+        const asked = yield* Effect.fork(machine.deliver(Asked({ key: 1 })))
+        yield* holding.heldStarted(1)
+        const interrupting = yield* Effect.fork(Fiber.interrupt(asked))
+        yield* Effect.repeatN(Effect.yieldNow(), SCHEDULER_TURNS)
+        const interruptionEnded = yield* Fiber.poll(interrupting)
+        yield* holding.release
+        yield* Fiber.join(interrupting)
+        return {
+          interruptionEndedBeforeRelease: Option.isSome(interruptionEnded),
+          answered: yield* Ref.get(holding.answered),
+          state: yield* machine.state.get,
+        }
+      })
+    )
+
+    // Assert
+    expect({ interruptionEndedBeforeRelease, answered, state }).toEqual({
+      interruptionEndedBeforeRelease: false,
+      answered: [1],
+      state: { total: 0, took: ['Asked'] },
+    })
+  })
+})
+
+describe('Machine: AbortRunning', () => {
+  it('should interrupt a handler an earlier event set running, its answer never delivered, and end the delivery that ran it', async () => {
+    // Act — the fetch of 1 is held when the person cancels
+    const { interrupted, answered, state } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const holding = yield* holdingFetches([1], { uninterruptible: false })
+        const machine = yield* Machine.make({
+          initial,
+          apply: applyUpTo(0),
+          handle: holding.handle,
+        })
+        const asked = yield* Effect.fork(machine.deliver(Asked({ key: 1 })))
+        yield* holding.heldStarted(1)
+        yield* machine.deliver(Cancelled())
+        yield* Fiber.join(asked)
+        return {
+          interrupted: yield* Ref.get(holding.interrupted),
+          answered: yield* Ref.get(holding.answered),
+          state: yield* machine.state.get,
+        }
+      })
+    )
+
+    // Assert
+    expect({ interrupted, answered, state }).toEqual({
+      interrupted: [1],
+      answered: [],
+      state: { total: 0, took: ['Asked', 'Cancelled'] },
+    })
+  })
+
+  it('should spare the side effects of the apply that gave it, which run to their answers', async () => {
+    // Act — the fetch of 1 is held when the person asks for 2 instead, and the fetch of 2 is held until released
+    const { interrupted, answered, state } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const holding = yield* holdingFetches([1, 2], { uninterruptible: false })
+        const machine = yield* Machine.make({
+          initial,
+          apply: applyUpTo(0),
+          handle: holding.handle,
+        })
+        const asked = yield* Effect.fork(machine.deliver(Asked({ key: 1 })))
+        yield* holding.heldStarted(1)
+        const askedInstead = yield* Effect.fork(machine.deliver(AskedInstead({ key: 2 })))
+        yield* holding.heldStarted(2)
+        yield* holding.release
+        yield* Fiber.join(asked)
+        yield* Fiber.join(askedInstead)
+        return {
+          interrupted: yield* Ref.get(holding.interrupted),
+          answered: yield* Ref.get(holding.answered),
+          state: yield* machine.state.get,
+        }
+      })
+    )
+
+    // Assert
+    expect({ interrupted, answered, state }).toEqual({
+      interrupted: [1],
+      answered: [2],
+      state: { total: 20, took: ['Asked', 'AskedInstead', 'Fetched'] },
+    })
+  })
+
+  it('should interrupt every handler running, from every delivery', async () => {
+    // Act — the fetches of 1 and 2, asked by two deliveries, are both held when the person cancels
+    const { interrupted, answered, state } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const holding = yield* holdingFetches([1, 2], { uninterruptible: false })
+        const machine = yield* Machine.make({
+          initial,
+          apply: applyUpTo(0),
+          handle: holding.handle,
+        })
+        const askedFirst = yield* Effect.fork(machine.deliver(Asked({ key: 1 })))
+        const askedSecond = yield* Effect.fork(machine.deliver(Asked({ key: 2 })))
+        yield* holding.heldStarted(1)
+        yield* holding.heldStarted(2)
+        yield* machine.deliver(Cancelled())
+        yield* Fiber.join(askedFirst)
+        yield* Fiber.join(askedSecond)
+        return {
+          interrupted: Arr.sort(yield* Ref.get(holding.interrupted), Order.number),
+          answered: yield* Ref.get(holding.answered),
+          state: yield* machine.state.get,
+        }
+      })
+    )
+
+    // Assert
+    expect({ interrupted, answered, state }).toEqual({
+      interrupted: [1, 2],
+      answered: [],
+      state: { total: 0, took: ['Asked', 'Asked', 'Cancelled'] },
+    })
+  })
+
+  it('should not wait for an uninterruptible handler, which runs to its end with its answer not delivered', async () => {
+    // Act — the fetch of 1 runs uninterruptibly and is held when the person cancels, and is released only once the cancel has had its turns
+    const { cancelEndedBeforeRelease, interrupted, answered, state } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const holding = yield* holdingFetches([1], { uninterruptible: true })
+        const machine = yield* Machine.make({
+          initial,
+          apply: applyUpTo(0),
+          handle: holding.handle,
+        })
+        const asked = yield* Effect.fork(machine.deliver(Asked({ key: 1 })))
+        yield* holding.heldStarted(1)
+        const cancelled = yield* Effect.fork(machine.deliver(Cancelled()))
+        yield* Effect.repeatN(Effect.yieldNow(), SCHEDULER_TURNS)
+        const cancelEnded = yield* Fiber.poll(cancelled)
+        yield* holding.release
+        yield* Fiber.join(asked)
+        return {
+          cancelEndedBeforeRelease: Option.isSome(cancelEnded),
+          interrupted: yield* Ref.get(holding.interrupted),
+          answered: yield* Ref.get(holding.answered),
+          state: yield* machine.state.get,
+        }
+      })
+    )
+
+    // Assert
+    expect({ cancelEndedBeforeRelease, interrupted, answered, state }).toEqual({
+      cancelEndedBeforeRelease: true,
+      interrupted: [],
+      answered: [1],
+      state: { total: 0, took: ['Asked', 'Cancelled'] },
+    })
   })
 })
 
