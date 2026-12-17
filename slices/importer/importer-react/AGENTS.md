@@ -677,7 +677,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `summary-card/summary-card.tsx` — `SummaryCard`, over the totals and
     the batch: the kicker ("Import plan · not imported yet", "Import plan ·
     importing…" while the write is in flight; `aria-live="polite"`, so a screen
-    reader hears the write start after the disabled Import drops focus),
+    reader hears that the write started; the step focus at Writing says only "Import"),
     "N records from M files" (M counts every picked file, those nothing was
     read from included; `summary-files.ts`' `pickedFileCountOf`), the four
     counts

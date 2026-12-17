@@ -50,8 +50,8 @@ const FileLine = ({ title, line, failed }: Omit<SummaryFiles.FileLine, 'key'>): 
 
 /**
  * The top of the import plan: whether it is not imported yet or importing
- * (live, so a screen reader hears the write start once Import's focus is
- * gone),
+ * (live, so a screen reader hears that the write started; the step focus
+ * at Writing says only "Import"),
  * how many records from how many files, what becomes of them
  * (New, Updated, Linked, Needs a decision), and one line per
  * file set, then one per picked file nothing was read from or skipped.
