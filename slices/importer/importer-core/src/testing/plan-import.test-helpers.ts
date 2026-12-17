@@ -26,8 +26,9 @@ import type { PlacingFormat } from '../planning/read-files/place-decoded.ts'
  * Builders for the tests of building the import plan: the test format, its one
  * picked file, the records it decodes, file-set records of them, and an in-memory
  * FHIR server that answers `POST <Type>/_search` by `identifier` (every
- * stored resource of the type for a name-stage search) and a `POST /` batch
- * of reads by literal reference, recording each request.
+ * stored resource of the type for a name-stage search), a `POST /` batch
+ * of reads by literal reference, and any other `POST /` bundle, a write, by
+ * accepting every entry, recording each request.
  */
 
 const TEST_ORIGIN = 'http://fhir.test'
@@ -118,13 +119,30 @@ const wireOf = (resource: FhirResourceWithId): Wire =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the encoded resource carries at least these fields
   Schema.encodeSync(FhirResourceSchema)(resource) as Wire
 
-/** A batch request's GET urls; the test sends nothing else to `/`. */
-const batchUrlsOf = (raw: string): readonly string[] => {
-  // oxlint-disable-next-line typescript/no-unsafe-assignment -- the body this suite's own batch carries
-  const bundle: { readonly entry: readonly { readonly request: { readonly url: string } }[] } =
-    JSON.parse(raw)
-  return bundle.entry.map(({ request }) => request.url)
+/** A bundle posted to `/`: its type, and each entry's method and url. */
+interface PostedBundle {
+  readonly type: string
+  readonly entry: readonly { readonly request: { readonly method: string; readonly url: string } }[]
 }
+
+/** The bundle a `POST /` carries. */
+const postedBundleOf = (raw: string): PostedBundle => {
+  // oxlint-disable-next-line typescript/no-unsafe-assignment -- the body this suite's own clients post
+  const bundle: PostedBundle = JSON.parse(raw)
+  return bundle
+}
+
+/** Whether `bundle` is a batch of reads: a `batch` of GETs only. */
+const isBatchOfReads = (bundle: PostedBundle): boolean =>
+  bundle.type === 'batch' && bundle.entry.every(({ request }) => request.method === 'GET')
+
+/** Each entry's url in `bundle`. */
+const entryUrlsOf = (bundle: PostedBundle): readonly string[] =>
+  bundle.entry.map(({ request }) => request.url)
+
+/** A write as the server logs it: its bundle type, then each entry's method and url. */
+const writeLineOf = (bundle: PostedBundle): string =>
+  `${bundle.type} ${bundle.entry.map(({ request }) => `${request.method} ${request.url}`).join(', ')}`
 
 /** The answer to a search: the stored resources of its type carrying any of its identifier tokens, or, for a name-stage search, every one. */
 const searchAnswer = (
@@ -168,13 +186,26 @@ const batchAnswer = (
   }),
 })
 
-/** The two kinds of request Find candidates sends: a search, or a batch of reads. */
-type RequestKind = 'search' | 'read'
+/** The answer to a write: a `<type>-response` accepting every entry with a `201`. */
+const writeAnswer = (bundle: PostedBundle): object => ({
+  resourceType: 'Bundle',
+  type: `${bundle.type}-response`,
+  entry: bundle.entry.map(() => ({ response: { status: '201 Created' } })),
+})
+
+/** The kinds of request the import sends: a search, a batch of reads, or a write. */
+type RequestKind = 'search' | 'read' | 'write'
+
+/** A refusal: the kind of request refused, and the HTTP status it is refused with. */
+interface Refusal {
+  readonly kind: RequestKind
+  readonly status: number
+}
 
 /** How the in-memory server treats a request before it answers. */
 interface ServerBehaviour {
-  /** The kind of request the server refuses with a `500`; `None` for a server that answers every request. */
-  readonly refuses: Option.Option<RequestKind>
+  /** The request the server refuses, with an OperationOutcome; `None` for a server that answers every request. */
+  readonly refuses: Option.Option<Refusal>
   /** What the server waits for before it answers a request of `kind`. */
   readonly beforeAnswering: (kind: RequestKind) => Effect.Effect<void>
   /** The literal reference whose stored resource the server answers a read of `readLiteralReference` with: the one read, for a server that reads truly. */
@@ -188,7 +219,20 @@ const ANSWERS_AT_ONCE: ServerBehaviour = {
   answeredLiteralReferenceOf: (readLiteralReference) => readLiteralReference,
 }
 
-/** The server's answer to one request: `answer` as a FHIR JSON body, or a `500` for a kind it refuses. */
+/** A FHIR JSON response of `body` at HTTP `status`. */
+const fhirJsonResponse = (status: number, body: object): Response =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/fhir+json' },
+  })
+
+/** The OperationOutcome a refusal carries, as HFS answers one. */
+const REFUSAL_OUTCOME = {
+  resourceType: 'OperationOutcome',
+  issue: [{ severity: 'error', code: 'processing', diagnostics: 'Refused' }],
+}
+
+/** The server's answer to one request: `answer` as a FHIR JSON body, or the refusal of a kind it refuses. */
 const responseOf = (
   request: HttpClientRequest.HttpClientRequest,
   behaviour: ServerBehaviour,
@@ -197,19 +241,20 @@ const responseOf = (
 ): HttpClientResponse.HttpClientResponse =>
   HttpClientResponse.fromWeb(
     request,
-    Option.contains(behaviour.refuses, kind)
-      ? new Response('{}', { status: 500, headers: { 'content-type': 'application/fhir+json' } })
-      : new Response(JSON.stringify(answer), {
-          status: 200,
-          headers: { 'content-type': 'application/fhir+json' },
-        })
+    behaviour.refuses.pipe(
+      Option.filter((refusal) => refusal.kind === kind),
+      Option.match({
+        onNone: () => fhirJsonResponse(200, answer),
+        onSome: ({ status }) => fhirJsonResponse(status, REFUSAL_OUTCOME),
+      })
+    )
   )
 
 /**
  * A server holding `storedResources`, its client layer, and the requests it
  * was sent: `<Type> <identifier tokens>` per search, `<Type> by name` per
- * name-stage search, and `read <urls>` per batch of reads. It treats each
- * request as `behaviour` says.
+ * name-stage search, `read <urls>` per batch of reads, and `<bundle type>
+ * <method> <url>, …` per write. It treats each request as `behaviour` says.
  */
 const inMemoryServer = (
   storedResources: readonly FhirResourceWithId[],
@@ -227,12 +272,17 @@ const inMemoryServer = (
         const [kind, answer] =
           resourceType === undefined
             ? (() => {
-                const urls = batchUrlsOf(raw)
-                requests.push(`read ${urls.join(', ')}`)
-                return [
-                  'read',
-                  batchAnswer(storedWires, behaviour.answeredLiteralReferenceOf, urls),
-                ] as const
+                const bundle = postedBundleOf(raw)
+                if (isBatchOfReads(bundle)) {
+                  const urls = entryUrlsOf(bundle)
+                  requests.push(`read ${urls.join(', ')}`)
+                  return [
+                    'read',
+                    batchAnswer(storedWires, behaviour.answeredLiteralReferenceOf, urls),
+                  ] as const
+                }
+                requests.push(writeLineOf(bundle))
+                return ['write', writeAnswer(bundle)] as const
               })()
             : (() => {
                 const form = new URLSearchParams(raw)
@@ -330,4 +380,4 @@ export {
   stored,
   tyraWire,
 }
-export type { RequestKind }
+export type { Refusal, RequestKind }

@@ -128,7 +128,7 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
     }).toEqual({
       exit: Exit.succeed(Event.ResourcesWereWritten({ answers: WRITE })),
       answers: true,
-      requests: ['read Patient/p-1'],
+      requests: ['transaction PUT Patient/p-1'],
     })
   })
 
@@ -137,7 +137,7 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
     const { exit } = await exitAgainst(
       WritingMachine.handleWriteResourcesSideEffect(WRITE),
       [storedTyra],
-      { ...ANSWERS_AT_ONCE, refuses: Option.some('read') }
+      { ...ANSWERS_AT_ONCE, refuses: Option.some({ kind: 'write', status: 400 }) }
     )
 
     // Assert
@@ -146,14 +146,57 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
         answer._tag === 'WritingResourcesFailed'
           ? {
               failure: answer.failure._tag,
-              ok:
+              statuses:
                 answer.failure._tag === 'Refused'
-                  ? answer.failure.outcomes.map(({ ok }) => ok)
+                  ? answer.failure.outcomes.map(({ status, ok }) => `${status} ${ok}`)
                   : [],
             }
           : answer._tag
       )
-    ).toEqual(Exit.succeed({ failure: 'Refused', ok: [false] }))
+    ).toEqual(Exit.succeed({ failure: 'Refused', statuses: ['400 Bad Request false'] }))
+  })
+
+  it.each([500, 502, 504])(
+    'should answer WritingResourcesFailed as Unanswered when the write is answered with a %d',
+    async (status) => {
+      // Arrange / Act
+      const { exit } = await exitAgainst(
+        WritingMachine.handleWriteResourcesSideEffect(WRITE),
+        [storedTyra],
+        { ...ANSWERS_AT_ONCE, refuses: Option.some({ kind: 'write', status }) }
+      )
+
+      // Assert
+      expect(exit).toEqual(
+        Exit.succeed(
+          Event.WritingResourcesFailed({ answers: WRITE, failure: WriteFailure.Unanswered() })
+        )
+      )
+    }
+  )
+
+  it('should answer WritingResourcesFailed as NotSent, sending nothing, when a resource does not encode', async () => {
+    // Arrange — FHIR forbids a blank string, so encode refuses Tyra's blank family name
+    const blankFamily =
+      storedTyra.resourceType === 'Patient'
+        ? { ...storedTyra, name: storedTyra.name.map((name) => ({ ...name, family: '' })) }
+        : storedTyra
+    const write = SideEffect.WriteResources({ resources: [blankFamily] })
+
+    // Act
+    const { exit, requests } = await exitAgainst(
+      WritingMachine.handleWriteResourcesSideEffect(write),
+      [storedTyra],
+      ANSWERS_AT_ONCE
+    )
+
+    // Assert
+    expect({ exit, requests }).toEqual({
+      exit: Exit.succeed(
+        Event.WritingResourcesFailed({ answers: write, failure: WriteFailure.NotSent() })
+      ),
+      requests: [],
+    })
   })
 
   it('should answer WritingResourcesFailed as Unanswered when no readable answer comes back', async () => {

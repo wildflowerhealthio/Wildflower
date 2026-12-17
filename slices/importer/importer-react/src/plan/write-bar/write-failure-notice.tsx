@@ -31,7 +31,7 @@ const focusOnMount = (element: HTMLElement | null): void => {
 const WriteFailureNotice = ({ failure }: WriteFailureNoticeProps): JSX.Element => {
   const refusals: Option.Option<readonly string[]> = Match.value(failure).pipe(
     Match.tag('Refused', ({ outcomes }) => Option.some(refusalMessagesOf(outcomes))),
-    Match.tag('Unanswered', () => Option.none()),
+    Match.tag('NotSent', 'Unanswered', () => Option.none()),
     Match.exhaustive
   )
   return (

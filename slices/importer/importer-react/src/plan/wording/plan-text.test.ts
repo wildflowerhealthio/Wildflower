@@ -1,5 +1,9 @@
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
-import { type BatchEntryOutcome, NO_RESPONSE_STATUS } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  type BatchEntryOutcome,
+  NO_RESPONSE_STATUS,
+  NOT_SENT_STATUS,
+} from '@wildflowerhealthio/fhir-r4/clients'
 import {
   ExistingRecord,
   type IncomingRecord,
@@ -477,7 +481,8 @@ describe('refusalMessagesOf', () => {
 })
 
 describe('writeFailureMessage', () => {
-  it('says nothing was written when the transaction was refused, and that it is not known when no answer came back', () => {
+  it('says the records could not be sent when the transaction was never sent, nothing was written when it was refused, and that it is not known when no answer came back', () => {
+    const notSent = WriteFailure.fromOutcomes([refusedOutcome(NOT_SENT_STATUS, [])])
     const refused = WriteFailure.fromOutcomes([refusedOutcome('400 Bad Request', ['Refused'])])
     const unanswered = WriteFailure.fromOutcomes([
       refusedOutcome('400 Bad Request', ['Refused']),
@@ -485,8 +490,11 @@ describe('writeFailureMessage', () => {
     ])
 
     expect(
-      [refused, unanswered].map((failure) => failure.pipe(Option.map(writeFailureMessage)))
+      [notSent, refused, unanswered].map((failure) => failure.pipe(Option.map(writeFailureMessage)))
     ).toEqual([
+      Option.some(
+        'The records could not be sent to the server. No records were written. The import plan is kept.'
+      ),
       Option.some('No records were written. The import plan is kept.'),
       Option.some(
         'No answer came back, so it is not known whether the records were written. The import plan is kept.'

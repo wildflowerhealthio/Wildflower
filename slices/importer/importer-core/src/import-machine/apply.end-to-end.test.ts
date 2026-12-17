@@ -1,4 +1,9 @@
-import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
+import {
+  HttpClient,
+  HttpClientError,
+  HttpClientRequest,
+  HttpClientResponse,
+} from '@effect/platform'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Deferred, Effect, Fiber, Layer, Option, Ref } from 'effect'
@@ -41,8 +46,9 @@ import { initial, type State } from './import-state.ts'
  * and answers a read with it, and the requests it was sent: `search <Type>`
  * per search, `read <urls>` per batch of reads, `write <urls>` per
  * transaction. It finds nothing by search. With `writesAnswered` false, it
- * keeps each transaction's resources but answers it with no response bundle,
- * so the write is `Unanswered` though it landed.
+ * keeps each transaction's resources but its answer never comes back, the
+ * round trip failing in transport, so the write is `Unanswered` though it
+ * landed.
  */
 const fakeServer = ({
   writesAnswered,
@@ -91,7 +97,11 @@ const fakeServer = ({
         requests.push(`${isWrite ? 'write' : 'read'} ${urls}`)
         if (isWrite) {
           for (const { request: entry, resource } of bundle.entry) held.set(entry.url, resource)
-          if (!writesAnswered) return Effect.succeed(answer(request, {}))
+          if (!writesAnswered) {
+            return Effect.fail(
+              new HttpClientError.RequestError({ request, reason: 'Transport', cause: 'no answer' })
+            )
+          }
         }
         return Effect.succeed(
           answer(request, {
@@ -241,7 +251,7 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
   })
 
   it('should not keep a Save as new whose record a write that got no answer landed, and name its key among the choices not kept', async () => {
-    // Arrange — the server keeps the transaction but answers it with no response bundle
+    // Arrange — the server keeps the transaction but its answer never comes back
     const server = fakeServer({ writesAnswered: false })
 
     // Act

@@ -65,6 +65,7 @@ export {
   type BatchEntryOutcome,
   groupByStatus,
   NO_RESPONSE_STATUS,
+  NOT_SENT_STATUS,
   persistBatchBundle,
   persistBatchBundleOrFail,
   persistTransactionBundle,
