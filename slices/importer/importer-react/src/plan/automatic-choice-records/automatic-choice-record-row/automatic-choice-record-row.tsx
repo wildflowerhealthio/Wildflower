@@ -71,15 +71,17 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
   const rowRef = useRef<HTMLDivElement>(null)
   const key = RecordKeyed.keyOf(row)
   const queriableType = ExistingRecordQuery.queriableResourceTypeOf(row)
-  // A change that sorts the row off the shown page or into the closed fold
-  // unmounts it, its select or Reset maybe focused: as it goes, still on the
-  // page, hand focus to its group's heading, so focus is not left on nothing.
+  // A choice or Reset can sort the row off the shown page or into the closed
+  // fold, unmounting it. A layout effect's cleanup runs while the row is still
+  // in the document, so the focus it holds can still be seen and moved.
   useLayoutEffect(() => {
-    const element = rowRef.current
-    const headingElement = heading.current
-    return () => {
-      if (element?.contains(document.activeElement) === true) headingElement?.focus()
+    const rowElement = rowRef.current
+    const groupHeadingElement = heading.current
+    const handFocusToGroupHeadingAsRowLeaves = (): void => {
+      const rowHoldsFocus = rowElement?.contains(document.activeElement) === true
+      if (rowHoldsFocus) groupHeadingElement?.focus()
     }
+    return handFocusToGroupHeadingAsRowLeaves
   }, [heading])
   const handleReset = (): void => {
     // The Reset link takes itself away: once the reset is made, focus the
