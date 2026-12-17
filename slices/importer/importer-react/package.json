@@ -2,7 +2,7 @@
   "name": "@wildflowerhealthio/importer-react",
   "version": "0.0.0",
   "private": true,
-  "description": "Browser UI adapter for the importer slice: the source picker that hands the importer one or more files to import. A file dropped or picked on device (HAR, LifeLabs PDF or DICOM), or a previously uploaded source file read back off the device's own FHIR server, all converge on one PickedFile carrying bytes. The picker identifies each file syntactically against the registered formats' detect; the full parse runs in that format's decode one step downstream. Presentation and interaction only.",
+  "description": "Browser UI adapter and shell of the importer slice: the whole import flow a host mounts as ImporterScreen. Choose files stages a batch of files from this device (HAR, LifeLabs PDF or DICOM) and source files already on the FHIR server; Continue reads the batch into an import plan against the records on the FHIR server; the import plan page reviews it; and the import writes it to the FHIR server as one transaction. Also exports ServerSourceFileList, the pick source of source files on the FHIR server that a host passes to the anonymizer. Presentation and interaction only.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -29,7 +29,6 @@
   "devDependencies": {
     "@effect/platform": "catalog:",
     "@tanstack/react-query": "catalog:",
-    "@tanstack/react-router": "catalog:",
     "@testing-library/dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@testing-library/user-event": "catalog:",
@@ -44,7 +43,6 @@
     "@wildflowerhealthio/fhir-r4-react": "workspace:*",
     "@wildflowerhealthio/har-importer-core": "workspace:*",
     "@wildflowerhealthio/http-archive": "workspace:*",
-    "@wildflowerhealthio/http-extraction-fundamentals": "workspace:*",
     "@wildflowerhealthio/importer-core": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
@@ -53,7 +51,6 @@
     "@wildflowerhealthio/positioned-text-web": "workspace:*",
     "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
-    "@wildflowerhealthio/scopes-core": "workspace:*",
     "@wildflowerhealthio/walkthrough-core": "workspace:*",
     "@wildflowerhealthio/web-trace-core": "workspace:*",
     "effect": "catalog:",
@@ -66,27 +63,23 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
-    "@effect/platform": "catalog:",
     "@tanstack/react-query": "catalog:",
-    "@tanstack/react-router": "catalog:",
     "@wildflowerhealthio/dicom-importer-core": "workspace:*",
     "@wildflowerhealthio/dicom-importer-react": "workspace:*",
     "@wildflowerhealthio/fhir-ca-infoway": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/fhir-r4-react": "workspace:*",
-    "@wildflowerhealthio/har-importer-core": "workspace:*",
-    "@wildflowerhealthio/http-archive": "workspace:*",
-    "@wildflowerhealthio/http-extraction-fundamentals": "workspace:*",
     "@wildflowerhealthio/importer-core": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
+    "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/lifelabs-pdf-importer-core": "workspace:*",
     "@wildflowerhealthio/lifelabs-pdf-importer-react": "workspace:*",
     "@wildflowerhealthio/positioned-text-web": "workspace:*",
     "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
-    "@wildflowerhealthio/scopes-core": "workspace:*",
     "@wildflowerhealthio/walkthrough-core": "workspace:*",
     "effect": "catalog:",
-    "react": "catalog:"
+    "react": "catalog:",
+    "react-dom": "catalog:"
   }
 }
