@@ -8,6 +8,7 @@ import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4Smart from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
+import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { Option, Schema } from 'effect'
 import type { JSX, ReactNode } from 'react'
@@ -109,8 +110,8 @@ import {
   continueLabel,
   DROP_ZONE_LABEL,
   NOTHING_TO_CONTINUE_LABEL,
-  READ_FAILED_MESSAGE,
   READING_LABEL,
+  readFailedMessage,
   removeFileLabel,
 } from './sources/sources-text.ts'
 
@@ -834,7 +835,9 @@ describe('ImporterScreen', () => {
     await readFiles(harFile('portal-session.har'))
 
     // Assert — said above the files, which are still there to read again
-    expect((await screen.findByRole('alert')).textContent).toBe(`⚠Error: ${READ_FAILED_MESSAGE}`)
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      `⚠Error: ${readFailedMessage(PlanningFailure.FilesNotRead())}`
+    )
     expect(
       screen.getByRole('button', { name: removeFileLabel('portal-session.har') })
     ).toBeDefined()
@@ -949,16 +952,17 @@ describe('ImporterScreen', () => {
     expect(writes().filter(isResourceWrite)).toHaveLength(3)
   })
 
-  it('says the files could not be planned when a search fails, and reads them again from the same batch', async () => {
+  it('says the records could not be matched against the server when a search fails, and reads them again from the same batch', async () => {
     // Arrange
     currentRunAuthed = routingServer({ failSearches: true })
     render(<ImporterScreen />, { wrapper: withQueryClient })
+    const matchingFailed = `⚠Error: ${readFailedMessage(PlanningFailure.MatchingFailed())}`
 
     // Act
     await readFiles(harFile('portal-session.har'))
 
     // Assert
-    expect((await screen.findByRole('alert')).textContent).toBe(`⚠Error: ${READ_FAILED_MESSAGE}`)
+    expect((await screen.findByRole('alert')).textContent).toBe(matchingFailed)
 
     // Act — Continue again, the search failing again
     const readsOfFirstTry = reads().length
@@ -968,10 +972,39 @@ describe('ImporterScreen', () => {
     await waitFor(() => {
       expect(reads().length).toBeGreaterThan(readsOfFirstTry)
     })
-    expect((await screen.findByRole('alert')).textContent).toBe(`⚠Error: ${READ_FAILED_MESSAGE}`)
+    expect((await screen.findByRole('alert')).textContent).toBe(matchingFailed)
     expect(
       screen.getByRole('button', { name: removeFileLabel('portal-session.har') })
     ).toBeDefined()
+  })
+
+  it('names the stored record this app cannot read when the server holds one born the day the files’ Patient was, and keeps the files', async () => {
+    // Arrange — Ann Zed, born the day Tyra Banks was, stored with a gender
+    // FHIR does not have
+    currentRunAuthed = routingServer({
+      stored: [
+        {
+          resourceType: 'Patient',
+          id: 'ann',
+          name: [{ family: 'Zed', given: ['Ann'] }],
+          birthDate: '1990-01-02',
+          gender: 'banana',
+        },
+      ],
+    })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act
+    await readFiles(harOf(NAMED_PATIENT_HAR, 'a.har'))
+
+    // Assert
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      `⚠Error: ${readFailedMessage(
+        PlanningFailure.StoredRecordUnreadable({ storedLiteral: 'Patient/ann' })
+      )}`
+    )
+    expect(screen.getByRole('button', { name: removeFileLabel('a.har') })).toBeDefined()
+    expect(writes()).toHaveLength(0)
   })
 
   it('goes back to Choose files with the files read still there, a server file still ticked, and nothing written when the import is cancelled', async () => {

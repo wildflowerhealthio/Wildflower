@@ -1,10 +1,11 @@
 // oxlint-disable import/max-dependencies -- Choose files lays out its parts, each a file of its own: the staged rows, the server rows, the walkthrough anchors and the fetch Continue makes
 import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
+import type { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { cn, useValueChangeEffect } from '@wildflowerhealthio/react-kitchen-sink'
 import { InlineSpinner, LinkButton, Notice } from '@wildflowerhealthio/react-tundraish'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
-import { Effect, Match, Option } from 'effect'
+import { Data, Effect, Match, Option } from 'effect'
 import {
   type ChangeEvent,
   type DragEvent,
@@ -29,8 +30,8 @@ import {
   FOLDER_INPUT_LABEL,
   LOCAL_FILES_HEADING,
   NOTHING_TO_CONTINUE_LABEL,
-  READ_FAILED_MESSAGE,
   READING_LABEL,
+  readFailedMessage,
   rowFileNameOf,
   skippedDuplicatesMessage,
   SUPPORTED_FORMATS_LINE,
@@ -70,9 +71,18 @@ import styles from './import-file-picker.module.css'
 
 /**
  * Where the read of the batch Continue sent is: none asked since Choose
- * files showed (`NotAsked`), under way (`Reading`), or failed (`Failed`).
+ * files showed (`NotAsked`), under way (`Reading`), or failed, for
+ * `failure` (`Failed`).
  */
-type ReadStatus = 'NotAsked' | 'Reading' | 'Failed'
+type ReadStatus = Data.TaggedEnum<{
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  NotAsked: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  Reading: Record<never, never>
+  Failed: { readonly failure: PlanningFailure.Type }
+}>
+
+const ReadStatus = Data.taggedEnum<ReadStatus>()
 
 /** Props for {@link ImportFilePicker}. */
 interface ImportFilePickerProps {
@@ -159,11 +169,12 @@ const ImportFilePicker = ({
   const [isDragActive, setDragActive] = useState(false)
   const [isFetching, setFetching] = useState(false)
   const [selectionFetchFailed, setSelectionFetchFailed] = useState(false)
-  const isBusy = isFetching || readStatus === 'Reading'
+  const isBusy = isFetching || readStatus._tag === 'Reading'
   const countToRead = StagedBatch.countToRead(batch)
-  useValueChangeEffect(readStatus, () => {
+  // Its tag, since each render may build the status anew.
+  useValueChangeEffect(readStatus._tag, () => {
     // Only Cancel import ends a read back at `NotAsked`, and it took itself away.
-    if (readStatus === 'NotAsked') continueButton.current?.focus()
+    if (readStatus._tag === 'NotAsked') continueButton.current?.focus()
   })
   const stageFiles = (files: readonly ReadableFile[]): void => {
     // The batch Continue sent stays as it was while it is read.
@@ -286,7 +297,9 @@ const ImportFilePicker = ({
           onChange={handleInputChange}
         />
       </div>
-      {readStatus === 'Failed' ? <Notice tone="danger">{READ_FAILED_MESSAGE}</Notice> : null}
+      {readStatus._tag === 'Failed' ? (
+        <Notice tone="danger">{readFailedMessage(readStatus.failure)}</Notice>
+      ) : null}
       {batch.skippedDuplicateFiles.length > 0 ? (
         <Notice tone="warning">
           {skippedDuplicatesMessage(batch.skippedDuplicateFiles.map(skippedFileNameOf))}
@@ -319,7 +332,7 @@ const ImportFilePicker = ({
         />
       </div>
       <div className={styles['import-file-picker__actions']}>
-        {readStatus === 'Reading' ? (
+        {readStatus._tag === 'Reading' ? (
           <LinkButton onClick={onCancelImport}>{CANCEL_IMPORT_LABEL}</LinkButton>
         ) : null}
         <button
@@ -349,5 +362,4 @@ const ImportFilePicker = ({
   )
 }
 
-export { ImportFilePicker }
-export type { ReadStatus }
+export { ImportFilePicker, ReadStatus }

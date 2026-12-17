@@ -41,11 +41,12 @@ const PICKED_FILE: PickedFile.WithContentHash = await Effect.runPromise(
   })
 )
 
-/** A stored resource as the server holds it: its wire JSON. */
+/** A stored resource as the server holds it: its wire JSON, which the client may not be able to read. */
 interface Wire {
   readonly resourceType: string
   readonly id: string
   readonly identifier?: readonly { readonly system?: string; readonly value?: string }[]
+  readonly [field: string]: unknown
 }
 
 const wireOf = (resource: FhirResourceWithId): Wire =>
@@ -184,17 +185,16 @@ const responseOf = (
   )
 
 /**
- * A server holding `storedResources`, its client layer, and the requests it
+ * A server holding `storedWires`, its client layer, and the requests it
  * was sent: `<Type> <identifier tokens>` per search, `<Type> by name` per
  * name-stage search, `read <urls>` per batch of reads, and `<bundle type>
  * <method> <url>, …` per write. It treats each request as `behaviour` says.
  */
 const inMemoryServer = (
-  storedResources: readonly FhirResourceWithId[],
+  storedWires: readonly Wire[],
   behaviour: ServerBehaviour
 ): { readonly layer: Layer.Layer<FhirR4ResourcesHttpApiClient>; readonly requests: string[] } => {
   const requests: string[] = []
-  const storedWires = storedResources.map(wireOf)
   const httpClient = Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.mapRequest(
@@ -234,6 +234,21 @@ const inMemoryServer = (
 }
 
 /**
+ * `effect` run against a server holding `storedWires`, as wire JSON the
+ * client may not be able to read, treating each request as `behaviour`
+ * says, and the requests it sent: its exit, so a test can see a failure.
+ */
+const exitAgainstWires = async <A, E>(
+  effect: Effect.Effect<A, E, FhirR4ResourcesHttpApiClient>,
+  storedWires: readonly Wire[],
+  behaviour: ServerBehaviour
+): Promise<{ readonly exit: Exit.Exit<A, E>; readonly requests: readonly string[] }> => {
+  const server = inMemoryServer(storedWires, behaviour)
+  const exit = await Effect.runPromiseExit(effect.pipe(Effect.provide(server.layer)))
+  return { exit, requests: server.requests }
+}
+
+/**
  * `effect` run against a server holding `storedResources`, treating each
  * request as `behaviour` says, and the requests it sent: its exit, so a
  * test can see a failure.
@@ -242,18 +257,15 @@ const exitAgainst = async <A, E>(
   effect: Effect.Effect<A, E, FhirR4ResourcesHttpApiClient>,
   storedResources: readonly FhirResourceWithId[],
   behaviour: ServerBehaviour
-): Promise<{ readonly exit: Exit.Exit<A, E>; readonly requests: readonly string[] }> => {
-  const server = inMemoryServer(storedResources, behaviour)
-  const exit = await Effect.runPromiseExit(effect.pipe(Effect.provide(server.layer)))
-  return { exit, requests: server.requests }
-}
+): Promise<{ readonly exit: Exit.Exit<A, E>; readonly requests: readonly string[] }> =>
+  exitAgainstWires(effect, storedResources.map(wireOf), behaviour)
 
 /** `effect` run against a server holding `storedResources` that answers every request at once, and the requests it sent. */
 const runAgainst = async <A, E>(
   effect: Effect.Effect<A, E, FhirR4ResourcesHttpApiClient>,
   storedResources: readonly FhirResourceWithId[]
 ): Promise<{ readonly result: A; readonly requests: readonly string[] }> => {
-  const server = inMemoryServer(storedResources, ANSWERS_AT_ONCE)
+  const server = inMemoryServer(storedResources.map(wireOf), ANSWERS_AT_ONCE)
   const result = await Effect.runPromise(effect.pipe(Effect.provide(server.layer)))
   return { result, requests: server.requests }
 }
@@ -299,6 +311,7 @@ export {
   decodedOf,
   decodedOfRecords,
   exitAgainst,
+  exitAgainstWires,
   PICKED_FILE,
   placedFileSetRecordsOf,
   runAgainst,

@@ -15,12 +15,14 @@ import {
 import {
   ANSWERS_AT_ONCE,
   exitAgainst,
+  exitAgainstWires,
   runAgainst,
 } from '../../../testing/plan-import.test-helpers.ts'
 import { FindExternalReferenceTargets } from '../../index.ts'
 import { assignExternalReferenceTargetAnswers } from './assign-answers.ts'
 import { buildExternalReferenceTargetQueries } from './build-external-reference-target-queries.ts'
 import type * as ExternalReferenceTargetAnswers from './external-reference-target-answers.ts'
+import { StoredRecordUnreadable } from './stored-record-unreadable.ts'
 
 /**
  * Covers Find external reference targets: the queries built, the answers
@@ -167,6 +169,26 @@ describe('FindExternalReferenceTargets.findExternalReferenceTargetsOnServer', ()
         onFailure: (cause) => Option.map(Cause.failureOption(cause), ({ _tag }) => _tag),
       })
     ).toEqual(Option.some('ResponseError'))
+  })
+
+  it('should fail naming a stored target the client cannot read, rather than find nothing', async () => {
+    // Arrange — Dr. Brown stored with a gender FHIR does not have
+    const unreadableBrown = { ...BROWN_WIRE, id: 'pr-1', gender: 'banana' }
+
+    // Act
+    const { exit } = await exitAgainstWires(
+      findOnServer([BROWN_REFERENCE]),
+      [unreadableBrown],
+      ANSWERS_AT_ONCE
+    )
+
+    // Assert
+    expect(
+      Exit.match(exit, {
+        onSuccess: () => Option.none(),
+        onFailure: Cause.failureOption,
+      })
+    ).toEqual(Option.some(new StoredRecordUnreadable({ storedLiteral: 'Practitioner/pr-1' })))
   })
 })
 

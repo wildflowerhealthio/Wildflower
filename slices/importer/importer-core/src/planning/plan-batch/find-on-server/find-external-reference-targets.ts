@@ -12,6 +12,10 @@ import { Effect } from 'effect'
 
 import * as ExternalReferenceTargetAnswers from './external-reference-target-answers.ts'
 import type * as ExternalReferenceTargetQueries from './external-reference-target-queries.ts'
+import {
+  namingStoredRecordUnreadable,
+  type StoredRecordUnreadable,
+} from './stored-record-unreadable.ts'
 
 /**
  * How an import finds what the server holds of its external references'
@@ -31,8 +35,12 @@ type Type<out E, out R> = (
 const nothingFound: Type<never, never> = (externalReferenceTargetQueries) =>
   Effect.succeed(ExternalReferenceTargetAnswers.nothingFound(externalReferenceTargetQueries))
 
-/** What finding external reference targets on the server can fail with: any failed search. A failed search is not "no match". */
-type Failure = ResourceMatch.Failure
+/**
+ * What finding external reference targets on the server can fail with: any
+ * failed search, or a stored record a search answered with that the client
+ * cannot read. A failed search is not "no match".
+ */
+type Failure = ResourceMatch.Failure | StoredRecordUnreadable
 
 /**
  * The answers to `externalReferenceTargetQueries` from the FHIR server: each
@@ -40,7 +48,9 @@ type Failure = ResourceMatch.Failure
  * (`ResourceMatch.searchExactly`).
  *
  * @returns One answer per query, in the queries' order; fails when any
- *   search fails, since a failed search is not "no match"
+ *   search fails, since a failed search is not "no match", and names a
+ *   stored record it answered with that the client cannot read
+ *   (`StoredRecordUnreadable`), since that record may be a target
  *
  * @remarks
  * Its searches are its own, apart from Find candidates': a type that both a
@@ -49,7 +59,10 @@ type Failure = ResourceMatch.Failure
  */
 const findExternalReferenceTargetsOnServer: Type<Failure, FhirR4ResourcesHttpApiClient> = (
   externalReferenceTargetQueries
-) => ResourceMatch.searchExactly(externalReferenceTargetQueries.map((query) => query.search))
+) =>
+  namingStoredRecordUnreadable(
+    ResourceMatch.searchExactly(externalReferenceTargetQueries.map((query) => query.search))
+  )
 
 export { findExternalReferenceTargetsOnServer, nothingFound }
 export type { Failure, Type }

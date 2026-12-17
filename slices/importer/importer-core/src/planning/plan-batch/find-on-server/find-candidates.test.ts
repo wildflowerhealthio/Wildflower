@@ -22,6 +22,7 @@ import {
 import {
   ANSWERS_AT_ONCE,
   exitAgainst,
+  exitAgainstWires,
   type RequestKind,
   runAgainst,
 } from '../../../testing/plan-import.test-helpers.ts'
@@ -32,6 +33,7 @@ import { buildCandidateQueries } from './build-candidate-queries.ts'
 import * as CandidateAnswers from './candidate-answers.ts'
 import * as CandidateQueries from './candidate-queries.ts'
 import type * as RecordsWithCandidates from './records-with-candidates.ts'
+import { StoredRecordUnreadable } from './stored-record-unreadable.ts'
 
 /**
  * Covers Find candidates: the queries built, the answers assigned, and what
@@ -368,6 +370,42 @@ describe('FindCandidates.findCandidatesOnServer', () => {
       )
     )
   })
+
+  it.each<{ readonly answeredBy: string; readonly storedId: string }>([
+    { answeredBy: 'the name stage’s search, on the same birth date', storedId: 'ann' },
+    { answeredBy: 'the read of the derived id', storedId: derivedId('Patient', 'tyra') },
+  ])(
+    'should fail naming a stored Patient the client cannot read when $answeredBy answers with it, rather than find nothing',
+    async ({ storedId }) => {
+      // Arrange — Ann Zed, born the day Tyra was, stored with a gender
+      // FHIR does not have, which the narrowed schema refuses
+      const records = groupFileSetRecords([
+        fileSetRecordOf(detached(sampleTyraWire), 'tyra'),
+      ]).records
+      const unreadableAnn = {
+        resourceType: 'Patient',
+        id: storedId,
+        name: [{ family: 'Zed', given: ['Ann'] }],
+        birthDate: '1990-01-02',
+        gender: 'banana',
+      }
+
+      // Act
+      const { exit } = await exitAgainstWires(
+        findOnServer(records),
+        [unreadableAnn],
+        ANSWERS_AT_ONCE
+      )
+
+      // Assert
+      expect(
+        Exit.match(exit, {
+          onSuccess: () => Option.none(),
+          onFailure: Cause.failureOption,
+        })
+      ).toEqual(Option.some(new StoredRecordUnreadable({ storedLiteral: `Patient/${storedId}` })))
+    }
+  )
 
   it('should send the searches and the reads without either waiting for the other’s answer', async () => {
     // Arrange: a server that answers a search only once a read has been

@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import { sentenceJoin } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
 
@@ -56,9 +57,25 @@ const NOTHING_TO_CONTINUE_LABEL = 'Choose files to continue'
 /** Continue while the ticked source files are fetched and the batch is read. */
 const READING_LABEL = 'Reading…'
 
-/** Said when the batch could not be read and planned against the existing records. */
-const READ_FAILED_MESSAGE =
-  'These files could not be planned against the existing records. Nothing was imported.'
+/**
+ * Said when the batch Continue sent could not be read, or could not be
+ * planned against the existing records, by why (`failure`):
+ *
+ * - The files could not be read (`FilesNotRead`).
+ * - Their records could not be matched against the server
+ *   (`MatchingFailed`): it refused, did not answer, or answered with what
+ *   this app cannot read.
+ * - The server holds a record this app cannot read
+ *   (`StoredRecordUnreadable`), named by its type and id, which may be a
+ *   record of the same person or thing as one of the files' records.
+ */
+const readFailedMessage: (failure: PlanningFailure.Type) => string = PlanningFailure.match({
+  FilesNotRead: () => 'These files could not be read. Nothing was imported.',
+  MatchingFailed: () =>
+    "These files' records could not be matched against the server. Nothing was imported.",
+  StoredRecordUnreadable: ({ storedLiteral }) =>
+    `The server holds a record this app cannot read, ${storedLiteral}, so these files' records could not be matched against it. Nothing was imported. Correct that record on the server, then continue again.`,
+})
 
 /**
  * Said when a drop or a dialog brought files already added, by the names
@@ -173,8 +190,8 @@ export {
   PREVIEW_LABEL,
   PREVIEW_LOADING,
   previewRowLabel,
-  READ_FAILED_MESSAGE,
   READING_LABEL,
+  readFailedMessage,
   REMOVE_LABEL,
   removeFileLabel,
   rowFileNameOf,

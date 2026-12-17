@@ -1,6 +1,7 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { PlanningFailure } from '../planning/index.ts'
 import { ReviewMachine } from '../review/index.ts'
 import { WriteFailure } from '../writing/index.ts'
 import { apply } from './apply.ts'
@@ -31,7 +32,10 @@ describe('failedAnswerTo', () => {
     expect({
       given: planningSideEffects.map(({ sideEffect }) => sideEffect._tag),
       phase: answered,
-    }).toEqual({ given: ['ReadFiles'], phase: State.Failed() })
+    }).toEqual({
+      given: ['ReadFiles'],
+      phase: State.Failed({ failure: PlanningFailure.FilesNotRead() }),
+    })
   })
 
   it('should take the planned batch back under review, the write unanswered, for the write it gave', () => {

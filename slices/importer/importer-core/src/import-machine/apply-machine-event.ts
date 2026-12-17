@@ -58,7 +58,7 @@ const applyMachineOutcome = <MachineState, MachineSideEffect, HandedOn, Failure>
     Failed: ({ failure }) => transitionWhenFailed(failure),
   })
 
-/** The Planning machine's event, the import being at Planning. Finished, its planned batch is under review. Failed, the import is at Failed. */
+/** The Planning machine's event, the import being at Planning. Finished, its planned batch is under review. Failed, the import is at Failed, with why. */
 const applyPlanningEventAtPlanning = ({
   state,
   event: { event: planningEvent },
@@ -81,8 +81,8 @@ const applyPlanningEventAtPlanning = ({
       }),
       sideEffects: [],
     }),
-    transitionWhenFailed: () => ({
-      destination: State.Failed(),
+    transitionWhenFailed: ({ failure }) => ({
+      destination: State.Failed({ failure }),
       sideEffects: [],
     }),
   })
@@ -120,7 +120,7 @@ const applyPlanningEventAtReviewing = ({
           }),
           sideEffects: [],
         }),
-        transitionWhenFailed: (failedSideEffect) => ({
+        transitionWhenFailed: ({ sideEffect: failedSideEffect }) => ({
           destination: State.Reviewing({
             ...state,
             readAgain: Option.none(),
