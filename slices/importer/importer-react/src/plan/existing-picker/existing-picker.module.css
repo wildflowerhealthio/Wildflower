@@ -72,7 +72,7 @@
 
 .existing-picker__record > input {
   flex: none;
-  margin-top: 2px;
+  margin-top: var(--space-1);
 }
 
 .existing-picker__record-text {

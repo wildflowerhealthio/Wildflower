@@ -223,12 +223,13 @@ const ImportFilePicker = ({
         >
           {CHOOSE_FOLDER_LABEL}
         </button>
+        {/* Visually hidden rather than `display: none`, which some upload implementations refuse: the buttons open each with a programmatic click. */}
         <input
           ref={fileInput}
           type="file"
           aria-label={FILE_INPUT_LABEL}
           multiple
-          className={styles['import-file-picker__file-input']}
+          className="sr-only"
           onChange={handleInputChange}
         />
         <input
@@ -236,7 +237,7 @@ const ImportFilePicker = ({
           type="file"
           aria-label={FOLDER_INPUT_LABEL}
           multiple
-          className={styles['import-file-picker__file-input']}
+          className="sr-only"
           onChange={handleInputChange}
         />
       </div>
