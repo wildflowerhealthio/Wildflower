@@ -1,8 +1,8 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+// oxlint-disable import/max-dependencies -- an import end to end: read, planned against a server, resolved and written, each stage with its own test helpers
+import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
+import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
-  FhirResourceSchema,
   type FhirResourceWithId,
   literalReferenceOf,
   StoredResourceSchema,
@@ -10,13 +10,12 @@ import {
 import {
   DecodedFileSet,
   DecodeFunction,
-  FileImporter,
   type DecodedRecord,
   type PickedFile,
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Cause, Effect, Either, Exit, Option, Predicate, Schema } from 'effect'
+import { Cause, Effect, Exit, Option, Predicate, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -30,7 +29,6 @@ import {
   RecordKeyed,
   IncomingResource,
 } from '../domain/index.ts'
-import { formatRegistry } from '../formats/index.ts'
 import {
   FindCandidates,
   FindExternalReferenceTargets,
@@ -39,11 +37,17 @@ import {
 import * as CandidateAnswers from '../planning/plan-batch/find-on-server/candidate-answers.ts'
 import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
 import { possibleMergeIntoPicked, ImportWrite, PlanResolution } from '../review/index.ts'
+import { detached, SOURCE } from '../testing/import-plan.test-helpers.ts'
 import {
   decodedOfRecords,
   placedFileSetRecordsOf,
   runAgainst,
 } from '../testing/plan-import.test-helpers.ts'
+import {
+  fakeRegistryOf,
+  linkFailingOnLostHar,
+  sourceFileFormatOf,
+} from '../testing/read-picked-files.test-helpers.ts'
 import {
   importFileSetRecordsWithSuggestions,
   importWithSuggestions,
@@ -58,11 +62,6 @@ import {
  * set as Place finishes it (`fileSetsOf`), imported with no server: where
  * each reference between its records lands.
  */
-
-const SOURCE = 'https://source.example/id'
-
-const detached = (fields: object): DetachedResource.Type =>
-  Either.getOrThrow(DetachedResource.decodeUnknownEither(FhirResourceSchema)(fields))
 
 const tyra = detached({
   resourceType: 'Patient',
@@ -80,12 +79,6 @@ const resultFor = (value: string): DetachedResource.Type =>
     code: { text: 'A1c' },
     subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
   })
-
-const sourceFileFormat: PickedFile.FormatValue = {
-  coding: { system: 'https://example.test/fhir/CodeSystem/source-file', code: 'har' },
-  contentType: 'application/octet-stream',
-  descriptionPrefix: 'har: ',
-}
 
 /** A fake HAR decode: each pick Tyra and a result keyed by the pick's name. */
 const decodeHar = DecodeFunction.make({
@@ -107,47 +100,17 @@ const decodeHar = DecodeFunction.make({
     }),
 })
 
-/** Claims nothing: the formats the test does not pick. */
-const claimsNothing = {
-  detect: () => false,
-  decode: () => Effect.die('never claimed'),
-  sourceFileFormat,
-}
-
 /**
  * The fake registry: HAR claims `.har` picks, and its `linkToSourceFiles`
  * fails a pick named `lost.har`, as a record naming a file its set lacks.
  */
-const registry: ReadRegistry<never> = {
+const registry: ReadRegistry<never> = fakeRegistryOf({
   har: {
-    format: 'har',
     detect: (_bytes, name) => name.endsWith('.har'),
-    defaultSettings: null,
     decode: decodeHar,
-    sourceFileFormat,
-    linkToSourceFiles: (resource, sourceFiles) =>
-      sourceFiles.some(({ pickedFile }) => pickedFile.fileName === 'lost.har')
-        ? Effect.fail(
-            new FileImporter.SourceFileNotFound({
-              identifier: Schema.decodeUnknownSync(IdentifierAndReference.IdentifierSchema)({
-                system: SOURCE,
-                value: 'missing-file',
-              }),
-            })
-          )
-        : Effect.succeed(resource),
+    linkToSourceFiles: linkFailingOnLostHar,
   },
-  'lifelabs-pdf': {
-    format: 'lifelabs-pdf',
-    defaultSettings: formatRegistry['lifelabs-pdf'].defaultSettings,
-    ...claimsNothing,
-  },
-  dicom: {
-    format: 'dicom',
-    defaultSettings: formatRegistry.dicom.defaultSettings,
-    ...claimsNothing,
-  },
-}
+})
 
 const pick = (fileName: string): PickedFile.NamedBytes => ({
   fileName,
@@ -404,7 +367,7 @@ const writtenOf = (
   Effect.runPromise(
     Effect.gen(function* () {
       const fileSetRecords = yield* placedFileSetRecordsOf(
-        { sourceFileFormat },
+        { sourceFileFormat: sourceFileFormatOf('har') },
         decodedOfRecords(records)
       )
       const { resources } = yield* importFileSetRecordsWithSuggestions(

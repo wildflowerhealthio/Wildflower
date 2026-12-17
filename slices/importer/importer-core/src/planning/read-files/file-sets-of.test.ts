@@ -17,14 +17,16 @@ import { describe, expect, it } from 'vite-plus/test'
 import { fileSetRecordsOf, FileSet, type FileSetRecord } from '../../domain/index.ts'
 import { formatRegistry } from '../../formats/index.ts'
 import {
-  decodedOf,
   detached,
   NAMES,
+  samplePrescriptionWire,
+  sampleTyraWire,
+} from '../../testing/import-plan.test-helpers.ts'
+import {
+  decodedOf,
   PICKED_FILE,
   placedFileSetRecordsOf,
-  prescriptionWire,
   sourceFileFormat,
-  tyraWire,
 } from '../../testing/plan-import.test-helpers.ts'
 import { fileSetsOf } from './file-sets-of.ts'
 
@@ -37,7 +39,7 @@ import { fileSetsOf } from './file-sets-of.ts'
 describe('fileSetsOf', () => {
   it('should carry its decode’s format, and every file-set record should name its file set by its id', async () => {
     // Arrange
-    const decoded = decodedOf([['tyra', detached(tyraWire)]])
+    const decoded = decodedOf([['tyra', detached(sampleTyraWire)]])
 
     // Act
     const fileSets = await Effect.runPromise(fileSetsOf({ sourceFileFormat }, null, decoded))
@@ -55,8 +57,8 @@ describe('fileSetsOf', () => {
   it('should read a file set as its source file, then its records, then its implied records, all detached', async () => {
     // Arrange
     const decoded = decodedOf([
-      ['tyra', detached(tyraWire)],
-      ['rx-1', detached(prescriptionWire)],
+      ['tyra', detached(sampleTyraWire)],
+      ['rx-1', detached(samplePrescriptionWire)],
     ])
 
     // Act
@@ -108,8 +110,8 @@ describe('fileSetsOf', () => {
   it('should keep each reference between a set’s records as decoded', async () => {
     // Arrange
     const decoded = decodedOf([
-      ['tyra', detached(tyraWire)],
-      ['rx-1', detached(prescriptionWire)],
+      ['tyra', detached(sampleTyraWire)],
+      ['rx-1', detached(samplePrescriptionWire)],
     ])
 
     // Act
@@ -166,8 +168,8 @@ describe('fileSetsOf', () => {
       format: 'har',
       files: [goodFile, badFile],
       fileSets: [
-        setOf(goodFile, 'tyra', tyraWire, 'good set'),
-        setOf(badFile, 'rx-1', prescriptionWire, 'bad set'),
+        setOf(goodFile, 'tyra', sampleTyraWire, 'good set'),
+        setOf(badFile, 'rx-1', samplePrescriptionWire, 'bad set'),
       ],
       unreadableFiles: [],
       unreadableFileSets: [],

@@ -26,8 +26,6 @@ import {
   drBrown,
   drBrownWire,
   keyByBatchScopedKey,
-  type CandidatesBy,
-  type ExternalReferenceTargetsBy,
   noExternalReferenceTargets,
   OTHER_SOURCE,
   prescription,
@@ -41,7 +39,7 @@ import {
   tyraA,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
-import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
+import { planOf, resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
 import * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
 import { suggestPlan } from './suggest-plan.ts'
@@ -52,24 +50,6 @@ import { suggestPlan } from './suggest-plan.ts'
  * records merge into measured as the earlier one's merge leaves it, the plan's
  * entries in plan order.
  */
-
-/**
- * The plan of `fileSetRecords`, grouped into records as `planImport` groups them,
- * given candidates by `candidatesBy` and external reference targets by
- * `externalReferenceTargetsBy` (nothing found by default) and suggested.
- */
-const planOf = (
-  fileSetRecords: readonly FileSetRecord.Type[],
-  candidatesBy: CandidatesBy,
-  externalReferenceTargetsBy: ExternalReferenceTargetsBy = noExternalReferenceTargets
-): ImportPlan.Type => {
-  const { records, recordReferences } = groupFileSetRecords(fileSetRecords)
-  return suggestPlan(
-    candidatesBy(records),
-    externalReferenceTargetsBy(recordReferences.external),
-    recordReferences
-  )
-}
 
 /** A plan's entries by what a reviewer sees of their suggestion, labelled as the plan resolves. */
 const suggestionsOf = (plan: ImportPlan.Type): unknown =>
