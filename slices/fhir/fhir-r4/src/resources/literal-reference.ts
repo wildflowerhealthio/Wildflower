@@ -26,10 +26,12 @@ interface Type {
  * R4's literal-reference grammar: an optional `http(s)` base ending in `/`,
  * a resource-type token, `/`, a logical id, and an optional
  * `/_history/<version>`. An id and a version are each 1 to 64 of
- * `A-Z a-z 0-9 - .`.
+ * `A-Z a-z 0-9 - .`. A base's host and path segments are of
+ * `A-Z a-z 0-9 - \ . : % $`, as in R4's grammar. R4's grammar allows an
+ * empty host; this one does not, since `https:///Patient/1` names no server.
  */
 const LITERAL_REFERENCE =
-  /^(https?:\/\/(?:[A-Za-z0-9\-\\.:%$]*\/)+)?([A-Za-z]+)\/([A-Za-z0-9\-.]{1,64})(?:\/_history\/([A-Za-z0-9\-.]{1,64}))?$/u
+  /^(https?:\/\/[A-Za-z0-9\-\\.:%$]+\/(?:[A-Za-z0-9\-\\.:%$]*\/)*)?([A-Za-z]+)\/([A-Za-z0-9\-.]{1,64})(?:\/_history\/([A-Za-z0-9\-.]{1,64}))?$/u
 
 /**
  * The resource `literal` names, read by R4's grammar: relative
@@ -37,7 +39,8 @@ const LITERAL_REFERENCE =
  * base is `https://fhir.example/r4/`) or versioned
  * (`Patient/123/_history/2`). `None` for any other literal: a
  * `#fragment`, a `urn:`, a search URL, a URL of no resource, an id past 64
- * characters, or a type token R4 does not define.
+ * characters, a type token R4 does not define, or a base with no host or
+ * with a character R4's grammar does not allow in one (`_`, `@`).
  */
 const parse = (literal: string): Option.Option<Type> =>
   Option.fromNullable(LITERAL_REFERENCE.exec(literal)).pipe(
