@@ -175,14 +175,14 @@ describe('ImportPlan properties', () => {
   })
 })
 
-describe('ImportPlan, its differences memo', () => {
-  it('should share one differences memo between a plan and every copy its transitions make', () => {
+describe('ImportPlan, its memos', () => {
+  it('should share its differences and contributions memos with every copy its transitions make', () => {
     // Arrange
     const plan = samplePlan()
     const tyraKey = RecordKeyed.keyOf(tyraA)
 
     // Act
-    const fileSetRecords = [
+    const plans = [
       ImportPlan.choose(plan, [tyraKey], RecordChoice.DontAdd()),
       ImportPlan.reset(plan, [tyraKey]),
       ImportPlan.setEdit(plan, tyraKey, Option.none()),
@@ -191,7 +191,10 @@ describe('ImportPlan, its differences memo', () => {
 
     // Assert
     expect(
-      fileSetRecords.map(({ differencesMemo }) => differencesMemo === plan.differencesMemo)
-    ).toEqual([true, true, true, true])
+      plans.map(({ differencesMemo, contributionsMemo }) => ({
+        differencesMemo: differencesMemo === plan.differencesMemo,
+        contributionsMemo: contributionsMemo === plan.contributionsMemo,
+      }))
+    ).toEqual(Arr.replicate({ differencesMemo: true, contributionsMemo: true }, plans.length))
   })
 })
