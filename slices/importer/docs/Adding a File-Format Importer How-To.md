@@ -497,10 +497,10 @@ Changes must include tests (see [AGENTS.md](../../../AGENTS.md) and the
 
 - **Decode** — a fixture file decodes to the expected sections and notes; for
   a format with settings, file-set-scoped keys are stable across a settings change. Pin the
-  source file contract too: a pick yields a "Source file" first section and
+  source file contract too: a pick's source file leads its set's file-set records,
   `meta.source` on every extracted resource, the minted id is the same for the
-  same bytes and name, and malformed bytes yield an `unreadableFiles` entry
-  rather than a failed Effect. A format with a `groupBy` also pins the grouping
+  same bytes and name, and malformed bytes yield an `unreadableFileSets` entry
+  (an `unreadableFiles` entry for a `groupBy` `Left`) rather than a failed Effect. A format with a `groupBy` also pins the grouping
   itself: which picks share a key, which are `Left`, and that the resources are
   identical whatever order the files were picked in.
 - **Settings picker** (a format with settings) — a change reports the next

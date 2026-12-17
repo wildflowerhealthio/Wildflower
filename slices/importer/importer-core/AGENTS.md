@@ -2180,8 +2180,10 @@ Planning's and Review's steps and names no machine.
   name stay distinct — and a re-read reads the same picks back off the
   format's entry (`files`), so the same ids come out and every batch-scoped key,
   and every record key built on one, comes out as before.
-- **`decode` never fails.** A malformed file is an `unreadableFiles` entry,
-  folded by `DecodeFunction.make`; there is no `catchAll` in the read half, and a
+- **`decode` never fails.** A set its decode rejects is an `unreadableFileSets` entry
+  and a pick `groupBy` puts in no set an `unreadableFiles` entry, folded by
+  `DecodeFunction.make`. A set Place cannot finish becomes an unreadable file set
+  (`finishedFileSetOf`'s `catchAll`), and a
   format that raised would be a contract bug, not a case to handle here.
 - **Nothing here is exported twice.** A symbol has one route: one
   folder's `index.ts` exports it, a model as its namespace, and a flat
