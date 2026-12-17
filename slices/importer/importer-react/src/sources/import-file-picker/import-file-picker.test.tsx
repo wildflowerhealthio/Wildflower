@@ -499,14 +499,15 @@ describe('ImportFilePicker', () => {
     rerender(<StagingPicker readStatus="Reading" onContinue={send} />)
     await userEvent.keyboard('{Enter}')
 
-    // Assert — Continue is busy, says it is unavailable, keeps focus and sends nothing
-    const reading = screen.getByRole('button', { name: READING_LABEL })
+    // Assert — Continue is busy, says it is unavailable but is not disabled, keeps focus and sends nothing
+    const reading = screen.getByRole<HTMLButtonElement>('button', { name: READING_LABEL })
     expect({
       busy: reading.getAttribute('aria-busy'),
       unavailable: reading.getAttribute('aria-disabled'),
+      disabled: reading.disabled,
       focused: document.activeElement === reading,
       sent: sent.length,
-    }).toEqual({ busy: 'true', unavailable: 'true', focused: true, sent: 0 })
+    }).toEqual({ busy: 'true', unavailable: 'true', disabled: false, focused: true, sent: 0 })
 
     // Act — the read failed
     rerender(<StagingPicker readStatus="Failed" onContinue={send} />)
