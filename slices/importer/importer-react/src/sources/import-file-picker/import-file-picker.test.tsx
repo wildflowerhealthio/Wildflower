@@ -333,6 +333,42 @@ describe('ImportFilePicker', () => {
     })
   })
 
+  it('should keep the batch as it was sent while it is read, every way to change it disabled and a drop staging nothing', async () => {
+    // Arrange — a file staged and a source file on the server
+    serveArchives({
+      pages: [{ sourceFiles: [{ id: 'archive-1', fileName: 'portal-session.har' }] }],
+      harTextById: { 'archive-1': VALID_HAR },
+    })
+    const { rerender } = renderPickerAt('NotAsked')
+    await userEvent.upload(screen.getByLabelText('Import file'), harFile('one.har'))
+    await screen.findByRole('button', { name: continueLabel(1) })
+    const row = await screen.findByRole('checkbox', { name: 'Select portal-session.har' })
+
+    // Act — the batch is being read, and a file is dropped on the zone
+    rerender(<StagingPicker readStatus="Reading" onContinue={() => undefined} />)
+    fireEvent.drop(zone(), { dataTransfer: dataTransferOf(harFile('dropped.har')) })
+
+    // Assert — the zone, Choose a folder, Remove and the row are disabled
+    const isUnavailable = (control: HTMLElement): boolean =>
+      control.hasAttribute('disabled') || control.getAttribute('aria-disabled') === 'true'
+    const controls = (): readonly HTMLElement[] => [
+      zone(),
+      screen.getByRole('button', { name: 'Choose a folder' }),
+      screen.getByRole('button', { name: removeFileLabel('one.har') }),
+      row,
+    ]
+    expect(controls().map(isUnavailable)).toEqual([true, true, true, true])
+
+    // Act — the read failed, and a file is chosen
+    rerender(<StagingPicker readStatus="Failed" onContinue={() => undefined} />)
+    await userEvent.upload(screen.getByLabelText('Import file'), harFile('chosen.har'))
+    await screen.findByRole('button', { name: continueLabel(2) })
+
+    // Assert — the batch can change again, and holds the file chosen, never the one dropped
+    expect(controls().map(isUnavailable)).toEqual([false, false, false, false])
+    expect(stagedNames()).toEqual(['one.har', 'chosen.har'])
+  })
+
   it('should stage a whole folder through a directory input', async () => {
     // Arrange — a study arrives as a directory, not as files chosen by hand
     serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })

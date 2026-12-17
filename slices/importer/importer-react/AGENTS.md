@@ -1386,7 +1386,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`useValueChangeEffect`), the batch there to send again. A fetch that
     fails keeps the batch, and the rows say so under
     their heading. A folder is the same batch path: a DICOM study arrives
-    as a directory of hundreds of `.dcm` files.
+    as a directory of hundreds of `.dcm` files. While Continue's batch is
+    fetched and read it stays as it was sent, so the plan and the batch
+    Cancel import comes back to are the same: the drop zone, Choose a
+    folder, each Remove and the server rows' selection
+    (`selectionDisabled`) are disabled, and a drop stages nothing.
   - `server-source-file-list/` — the uploaded source files on the FHIR
     server. `server-source-file-rows.tsx`'s `ServerSourceFileRows` is the
     heading, what a failed fetch of the selection says (`selectionFetchFailed`), one
@@ -1395,7 +1399,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     control and an explicit **Preview**; it holds no selection
     (`selection`, `onSelectionChange`, `maxPicks`), but a toggle hands the
     caller the selection with the row in its listed place, since only the
-    rows know the server's order. What its caller passes as `children` (the
+    rows know the server's order. With `selectionDisabled` every row's
+    control is disabled, its Preview still open. What its caller passes as `children` (the
     list's action) shows after the rows once the server lists any. It spans every
     registered format through `PickedFile.FromDocumentReference` under that
     format's constants. `SourceFileRows` shows what it holds: a failed load,
@@ -1612,7 +1617,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   leave a row unticked that is the same file as one staged, naming it as
   the list does (an untitled row as untitled) until a Remove,
   Remove one file of two, move focus from a Remove to the next file's,
-  the previous one's or the drop zone, list an unrecognised file without
+  the previous one's or the drop zone, disable the drop zone, Choose a
+  folder, Remove and the server rows while the batch is read, a drop then
+  staging nothing, list an unrecognised file without
   sending or counting it, disable Continue while it would send nothing, show
   it busy, unavailable and focused while the batch is read and keep the
   batch, and the focus, when the read fails, offer Cancel import only
@@ -1720,7 +1727,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   file's results, focus moving to the current step after Continue reaches
   the plan and Import reaches Import complete but not on first render, and
   to the write failure notice when a refused write comes back to the plan, Cancel
-  import coming back to the batch, Import more files coming back to an
+  import coming back to the batch, and to the batch the plan holds
+  when Remove and a drop are tried while it is read, Import more files coming back to an
   empty one, and a batch of
   several files with a DICOM study among them. It
   re-wraps `TextEncoder` output through the ambient `Uint8Array` (a jsdom
