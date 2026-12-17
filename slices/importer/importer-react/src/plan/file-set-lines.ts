@@ -32,4 +32,3 @@ const fileSetLinesOf = (
   }))
 
 export { fileSetLinesOf }
-export type { FileSetLine }

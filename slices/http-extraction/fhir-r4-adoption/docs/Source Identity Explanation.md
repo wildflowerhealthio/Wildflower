@@ -318,17 +318,6 @@ names the same Patient. Otherwise it is left with no `subject`. A dispense
 that has a `subject` keeps it, whatever it names and whether or not it
 resolves: it is the source's own statement of who received the fill.
 
-`originalIdOf(system, resource)` reads the source's id back off a stored
-resource: the value of its identifier in `system` (`<baseUrl>/<Type>` for a
-FHIR server's record, not the base). Anything that needs the source's id after
-import (to build a source-server URL, say) reads it there, never off
-`resource.id`. `adoptedReferenceOf(system, Type, id)` is the literal
-reference the import stores the record with that key under, beside the
-logical reference to it, for a resource written outside that source that must point at what
-its import stores (a synthetic DICOM image filed on the Patient a
-pharmacy import made); `fhir-r4/resources`' `withSubject` files such a
-resource on it.
-
 ### Implied records
 
 A reference can name a record its source never sends: a provider a pharmacy

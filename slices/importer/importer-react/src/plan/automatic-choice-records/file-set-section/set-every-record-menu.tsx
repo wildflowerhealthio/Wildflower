@@ -58,4 +58,3 @@ const SetEveryRecordMenu = ({ rows }: SetEveryRecordMenuProps): JSX.Element => {
 }
 
 export { SetEveryRecordMenu }
-export type { SetEveryRecordMenuProps }

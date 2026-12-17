@@ -45,4 +45,3 @@ const WriteButton = ({ disabled, descriptionId }: WriteButtonProps): JSX.Element
 }
 
 export { WriteButton }
-export type { WriteButtonProps }

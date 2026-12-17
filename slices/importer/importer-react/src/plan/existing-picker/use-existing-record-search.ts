@@ -309,4 +309,4 @@ const useExistingRecordSearch = (
 }
 
 export { ExistingRecordSearch, LIST_PAGING, ListEnd, useExistingRecordSearch }
-export type { ExistingRecordSearchField, ListPaging }
+export type { ListPaging }

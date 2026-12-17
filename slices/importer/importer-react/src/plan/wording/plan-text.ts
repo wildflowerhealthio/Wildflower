@@ -1118,9 +1118,7 @@ export {
   choiceChangeConfirmWording,
   EDIT_DECIDES_LINE,
   EDIT_TITLE,
-  MERGE_EDIT_CONSEQUENCE,
   NEW_RECORD_EDIT_CONSEQUENCE,
-  NOT_ADDED_EDIT_CONSEQUENCE,
   RECORD_JSON_LABEL,
   KEEP_EDIT_LABEL,
   GO_BACK_LABEL,
@@ -1253,4 +1251,4 @@ export {
   referenceFieldLabel,
   DISPLAY_ONLY_STATE,
 }
-export type { ChoiceChangeConfirmWording, RecordToSelect }
+export type { ChoiceChangeConfirmWording }

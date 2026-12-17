@@ -54,4 +54,3 @@ const PeopleSection = ({
 }
 
 export { PeopleSection }
-export type { PeopleSectionProps }

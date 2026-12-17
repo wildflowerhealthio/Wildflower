@@ -71,4 +71,3 @@ const WriteSection = ({
 }
 
 export { WriteSection }
-export type { WriteSectionProps }

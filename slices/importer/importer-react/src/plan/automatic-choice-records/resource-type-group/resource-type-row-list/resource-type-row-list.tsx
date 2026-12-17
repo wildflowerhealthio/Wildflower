@@ -133,4 +133,3 @@ const ResourceTypeRowList = ({
 }
 
 export { ResourceTypeRowList }
-export type { ResourceTypeRowListProps }

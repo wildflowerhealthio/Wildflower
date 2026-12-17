@@ -14,7 +14,12 @@ import {
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
-import { dedupeInOrderBy, TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
+import {
+  dedupeInOrderBy,
+  groupInOrder,
+  onlyElement,
+  TextKeyedMap,
+} from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Function, HashMap, Option } from 'effect'
 
 import {
@@ -54,8 +59,8 @@ const recordKeysUnderEach = <IndexKey>(
  * it names (`RecordReferences.Type`'s `named`).
  */
 interface Type {
-  /** Under each provisional literal, the keys of the records Place wrote under it, in plan order. */
-  readonly byProvisionalLiteral: RecordKeysBy<string>
+  /** Under each provisional literal, the key of the one record Place wrote under it. */
+  readonly byProvisionalLiteral: HashMap.HashMap<string, RecordKey.Type>
   readonly byIdentifier: RecordKeysBy<IdentifierAndReference.QualifiedIdentifierType>
   readonly bySourceUrl: RecordKeysBy<URL>
   /** The key of the record each logical reference names, by `LogicalReference.key`. */
@@ -81,6 +86,55 @@ const identifierTextOf = ({
   value,
 }: IdentifierAndReference.QualifiedIdentifierType): string => JSON.stringify([system.href, value])
 
+/**
+ * The key of the one record `recordKeys` are of, the keys of the records
+ * Place wrote under `provisionalLiteral`.
+ *
+ * @throws When they are of two records. A provisional literal is derived
+ *   from what its record is keyed by, or from a source file's bytes, or
+ *   minted for it, and a file picked twice is set aside (`claimPicks`), so
+ *   two records sharing one is a defect.
+ */
+const onlyRecordKeyUnder = (
+  provisionalLiteral: string,
+  recordKeys: Arr.NonEmptyReadonlyArray<RecordKey.Type>
+): RecordKey.Type =>
+  Option.getOrThrowWith(
+    onlyElement(Arr.dedupe(recordKeys)),
+    () => new Error(`Two records of the plan share the provisional literal ${provisionalLiteral}`)
+  )
+
+/**
+ * The key of the one record of `plan` written under each of its provisional
+ * literals.
+ *
+ * @throws When two records share one ({@link onlyRecordKeyUnder}).
+ */
+const recordKeyByProvisionalLiteral = (
+  plan: ImportPlan.Type
+): HashMap.HashMap<string, RecordKey.Type> => {
+  const recordKeysByProvisionalLiteral = groupInOrder(
+    plan.entries.flatMap(({ record }) =>
+      record.provisionalLiterals.map(
+        (provisionalLiteral) => [provisionalLiteral, RecordKeyed.keyOf(record)] as const
+      )
+    ),
+    ([provisionalLiteral]) => provisionalLiteral
+  )
+  return HashMap.fromIterable(
+    recordKeysByProvisionalLiteral.map(
+      ({ key: provisionalLiteral, items }) =>
+        [
+          provisionalLiteral,
+          onlyRecordKeyUnder(
+            provisionalLiteral,
+            Arr.map(items, ([, recordKey]) => recordKey)
+          ),
+        ] as const
+    )
+  )
+}
+
 /** The text the records read from a source URL are held under: its `href`. */
 const sourceUrlTextOf = ({ href }: URL): string => href
 
@@ -88,16 +142,11 @@ const sourceUrlTextOf = ({ href }: URL): string => href
  * The record key index of `plan`: the keys of its records by each
  * provisional literal, identifier and source URL that names them, and each
  * record's key identifier.
+ *
+ * @throws When two records share a provisional literal ({@link onlyRecordKeyUnder}).
  */
 const fromPlan = (plan: ImportPlan.Type): Type => ({
-  byProvisionalLiteral: TextKeyedMap.fromGroupedEntries({
-    textOf: Function.identity,
-    entries: plan.entries.flatMap(({ record }) =>
-      record.provisionalLiterals.map(
-        (provisionalLiteral) => [provisionalLiteral, RecordKeyed.keyOf(record)] as const
-      )
-    ),
-  }),
+  byProvisionalLiteral: recordKeyByProvisionalLiteral(plan),
   byIdentifier: TextKeyedMap.fromGroupedEntries({
     textOf: identifierTextOf,
     entries: plan.recordReferences.named.map(
@@ -128,14 +177,11 @@ const fromPlan = (plan: ImportPlan.Type): Type => ({
   ),
 })
 
-/**
- * The keys of the records Place wrote under `provisionalLiteral`, in plan
- * order: one, unless two records share it (one file picked twice, #1555).
- */
-const recordKeysUnderProvisionalLiteral = (
+/** The key of the record Place wrote under `provisionalLiteral`; `None` when it wrote none. */
+const recordKeyUnderProvisionalLiteral = (
   { byProvisionalLiteral }: Type,
   provisionalLiteral: string
-): readonly RecordKey.Type[] => TextKeyedMap.listAt(byProvisionalLiteral, provisionalLiteral)
+): Option.Option<RecordKey.Type> => HashMap.get(byProvisionalLiteral, provisionalLiteral)
 
 /**
  * The keys of the records read from `url`, a literal or an
@@ -210,9 +256,9 @@ const reachableFrom = (
   ]
   return dedupeInOrderBy(
     [
-      ...recordKeysUnderEach(byProvisionalLiteral, possibleProvisionalLiterals).flatMap(
-        withKeyIdentifierNames
-      ),
+      ...Arr.filterMap(possibleProvisionalLiterals, (provisionalLiteral) =>
+        HashMap.get(byProvisionalLiteral, provisionalLiteral)
+      ).flatMap(withKeyIdentifierNames),
       ...recordKeysUnderEach(byIdentifier, referenceIdentifiers),
       ...recordKeysUnderEach(bySourceUrl, possibleSourceUrls),
     ],
@@ -221,15 +267,14 @@ const reachableFrom = (
 }
 
 /**
- * The key of the record `literal` names: the first record written under
- * it, as a provisional literal, else the first record read from it, as a
- * source URL.
+ * The key of the record `literal` names: the record written under it, as a
+ * provisional literal, else the first record read from it, as a source URL.
  */
 const recordKeyUnderLiteral = (
   recordKeyIndex: Type,
   literal: string
 ): Option.Option<RecordKey.Type> =>
-  Arr.head(recordKeysUnderProvisionalLiteral(recordKeyIndex, literal)).pipe(
+  recordKeyUnderProvisionalLiteral(recordKeyIndex, literal).pipe(
     Option.orElse(() => Arr.head(recordKeysUnderSourceUrl(recordKeyIndex, literal)))
   )
 
@@ -243,9 +288,7 @@ const recordKeyUnderLiteral = (
  * It reads the index as the reference table does when it lands a
  * reference (`ReferenceTable.resolve`), so the record a reference names is
  * the one it is resolved to. Several records can carry one identifier: the
- * plan names at most one of them by it. Where two records share a
- * provisional literal (#1555), it names the first, and the table lands on
- * the last with a target.
+ * plan names at most one of them by it.
  */
 const recordKeyNamedBy = (
   recordKeyIndex: Type,
@@ -278,7 +321,7 @@ export {
   namedRecordKeysIn,
   reachableFrom,
   recordKeyNamedByLogicalReference,
-  recordKeysUnderProvisionalLiteral,
+  recordKeyUnderProvisionalLiteral,
   recordKeysUnderSourceUrl,
 }
 export type { NamedRecordKeys, Type }

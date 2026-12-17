@@ -10,7 +10,6 @@ import {
   type IdentifierType,
   type ReferenceType,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   type FhirResource,
   ResourceAttachments,
@@ -182,14 +181,6 @@ const keyIdentifierOf = (
 /** `record`'s {@link Key}: the `system` and `value` of its {@link keyIdentifierOf}. */
 const keyOf = (record: Type): Option.Option<Key> =>
   Option.map(keyIdentifierOf(record), ({ system, value }) => ({ system: system.href, value }))
-
-/**
- * The literal reference Place stores the record of `resourceType`
- * keyed by `key` under, `<Type>/<localResourceId(key.system, Type, key.value)>`,
- * derived from the key alone.
- */
-const storedReferenceOf = (resourceType: string, { system, value }: Key): string =>
-  `${resourceType}/${localResourceId(system, resourceType, value)}`
 
 /**
  * FHIR R4's relative-reference grammar: a resource-type token, `/`, and a
@@ -468,6 +459,5 @@ export {
   keyOf,
   logicalReferenceWire,
   serverBinaryUrlIfRead,
-  storedReferenceOf,
 }
 export type { Detached, Key, Type }

@@ -43,4 +43,3 @@ const RoutineNotes = ({ notes }: RoutineNotesProps): JSX.Element => {
 }
 
 export { RoutineNotes }
-export type { RoutineNotesProps }

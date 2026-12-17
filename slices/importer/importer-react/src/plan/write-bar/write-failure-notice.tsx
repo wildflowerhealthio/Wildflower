@@ -57,4 +57,3 @@ const WriteFailureNotice = ({ failure }: WriteFailureNoticeProps): JSX.Element =
 }
 
 export { WriteFailureNotice }
-export type { WriteFailureNoticeProps }

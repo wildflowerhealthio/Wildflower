@@ -12,7 +12,6 @@ import {
 } from '../../domain/index.ts'
 import * as RecordsWithCandidates from '../../planning/plan-batch/find-on-server/records-with-candidates.ts'
 import {
-  exactMatches,
   fuzzyMatches,
   serverHolding,
   fileSetRecordOf,
@@ -21,7 +20,6 @@ import {
   OTHER_SOURCE,
   prescription,
   SOURCE,
-  stored,
   storedBrown,
   storedTyra,
   tyraA as tyra,
@@ -371,48 +369,6 @@ describe('landReferences, a record’s provisional literal, source URL and meta.
 
     // Assert
     expect(target).toMatchObject({ reference: `Binary/${second.provisionalId.id}` })
-  })
-
-  it('should land a provisional literal two records share, one file picked twice, and `meta.source` by it, on the last of them with a choice', () => {
-    // Arrange
-    const pickedAgain = fileSetRecordOf(sourceFile.resource, 'source-file', 'b.har', {
-      provisionalId: sourceFile.provisionalId,
-    })
-    const derived = detached({
-      resourceType: 'Observation',
-      meta: { source: 'DocumentReference/source-file-id' },
-      status: 'final',
-      code: { text: 'A1c' },
-      derivedFrom: [{ reference: 'DocumentReference/source-file-id' }],
-    })
-    const foundTwice = serverHolding([
-      [
-        RecordKeyed.keyOf(pickedAgain),
-        exactMatches(
-          stored({ ...sourceFile.resource, id: 'f-1' }),
-          stored({ ...sourceFile.resource, id: 'f-2' })
-        ),
-      ],
-    ])
-    const mergeFirst = [sourceFile, mergedUnder('minted-1', sourceFile)] as const
-
-    // Act
-    const resolved = [
-      planWith([sourceFile, pickedAgain], [mergeFirst, [pickedAgain, RecordChoice.DontAdd()]]),
-      planWith([sourceFile, pickedAgain], [mergeFirst], foundTwice),
-    ].map((plan) => resolvedBy(plan, derived))
-
-    // Assert
-    expect(resolved).toMatchObject([
-      {
-        meta: { source: 'DocumentReference/source-file-id' },
-        derivedFrom: [{ reference: null, type: 'DocumentReference' }],
-      },
-      {
-        meta: { source: 'DocumentReference/minted-1' },
-        derivedFrom: [{ reference: 'DocumentReference/minted-1' }],
-      },
-    ])
   })
 
   it('should point `meta.source` at the server record its source file merges into', () => {

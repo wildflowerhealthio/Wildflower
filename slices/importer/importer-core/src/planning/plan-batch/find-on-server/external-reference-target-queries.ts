@@ -25,4 +25,4 @@ const makeExternalReferenceQuery = ({
 }: ExternalReferenceQuery): ExternalReferenceQuery => ({ externalReference, search })
 
 export { makeExternalReferenceQuery }
-export type { ExternalReferenceQuery, Type }
+export type { Type }

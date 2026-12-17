@@ -78,4 +78,3 @@ const StubbedReferrersSection = ({
 }
 
 export { StubbedReferrersSection }
-export type { StubbedReferrersSectionProps }

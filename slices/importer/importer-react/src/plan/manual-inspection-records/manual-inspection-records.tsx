@@ -70,4 +70,3 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
 }
 
 export { ManualInspectionRecords }
-export type { ManualInspectionRecordsProps }

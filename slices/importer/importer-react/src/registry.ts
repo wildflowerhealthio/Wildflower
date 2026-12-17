@@ -89,5 +89,5 @@ const formatRegistry: { readonly [K in FormatKind]: FormatWithComponents<K> } = 
 // `FormatSettings` are `importer-core`'s and are imported
 // from there directly — re-exporting them here gave the package two routes to
 // the same symbol, and it used both.
-export { formatRegistry, withComponents }
-export type { FormatSettingsPicker, FormatWithComponents, SettingsSlot }
+export { formatRegistry }
+export type { FormatSettingsPicker }

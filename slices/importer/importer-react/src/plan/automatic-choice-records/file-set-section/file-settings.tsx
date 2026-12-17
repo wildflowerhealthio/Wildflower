@@ -95,4 +95,3 @@ const FileSettings = <K extends FormatKind>({
 }
 
 export { FileSettings }
-export type { FileSettingsProps }

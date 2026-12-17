@@ -51,4 +51,3 @@ const ActionRequiredNotices = ({ batch }: ActionRequiredNoticesProps): JSX.Eleme
 }
 
 export { ActionRequiredNotices }
-export type { ActionRequiredNoticesProps }

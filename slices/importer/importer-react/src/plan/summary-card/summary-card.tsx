@@ -101,4 +101,3 @@ const SummaryCard = ({ totals, batch }: SummaryCardProps): JSX.Element => {
 }
 
 export { SummaryCard }
-export type { SummaryCardProps }

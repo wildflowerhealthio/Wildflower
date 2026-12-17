@@ -289,8 +289,6 @@ export {
   fetchSourceFile,
   fetchSourceFiles,
   SOURCE_FILES_CATEGORY_TOKEN,
-  type SourceFilePage,
-  type SourceFilePageParam,
   type SourceFileRow,
   sourceFilesInfiniteQueryOptions,
   useSourceFilesQuery,

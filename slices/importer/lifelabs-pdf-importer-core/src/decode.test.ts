@@ -167,8 +167,11 @@ describe('decodeLifeLabsPdfDocument', () => {
         const decoded = Effect.runSync(decodeLifeLabsPdfDocument(document, SETTINGS))
         const keyedReferences = recordsOf(decoded).flatMap(({ resource }) =>
           Option.toArray(
-            Option.map(DetachedResource.keyOf(resource), (key) =>
-              DetachedResource.storedReferenceOf(resource.resourceType, key)
+            Option.map(DetachedResource.keyIdentifierOf(resource), (identifier) =>
+              ProvisionalId.literalReference(
+                resource.resourceType,
+                ProvisionalId.derived(resource.resourceType, identifier)
+              )
             )
           )
         )

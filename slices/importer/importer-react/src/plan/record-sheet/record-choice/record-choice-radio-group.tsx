@@ -160,4 +160,3 @@ const RecordChoiceRadioGroup = ({
 }
 
 export { RecordChoiceRadioGroup }
-export type { RecordChoiceRadioGroupProps }

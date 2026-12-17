@@ -40,4 +40,3 @@ const actionRequiredNotesOf = (
   ).map(({ key, items }) => ({ note: key, fileSets: Arr.map(items, ({ fileSet }) => fileSet) }))
 
 export { actionRequiredNotesOf }
-export type { ActionRequiredNote }

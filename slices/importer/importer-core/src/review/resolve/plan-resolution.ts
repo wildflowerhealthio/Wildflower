@@ -339,4 +339,4 @@ export {
   makeUnneededRecord,
   writtenOf,
 }
-export type { Label, LandedChoice, LandedRecord, Outcome, ResolvedRecord, ResolvedReference, Type }
+export type { Label, LandedRecord, Outcome, ResolvedRecord, ResolvedReference, Type }

@@ -46,4 +46,3 @@ const RecordChoiceSection = ({
 }
 
 export { RecordChoiceSection }
-export type { RecordChoiceSectionProps }

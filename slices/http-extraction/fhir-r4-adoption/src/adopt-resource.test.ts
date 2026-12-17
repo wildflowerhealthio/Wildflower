@@ -39,7 +39,6 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Arbitrary, Effect, FastCheck as fc, Option, Schema, SchemaAST } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { adoptedReferenceOf, originalIdOf } from './adopt-resource.ts'
 import * as DetachedResource from './detached-resource.ts'
 
 /**
@@ -65,9 +64,6 @@ const BASE = 'https://source.example/baseR4'
 
 /** {@link BASE}'s system for `resourceType`, `<baseUrl>/<Type>`. */
 const fhirSystem = (resourceType: string): string => `${BASE}/${resourceType}`
-
-/** A system no record here is keyed in. */
-const SYSTEM = 'https://wildflowerhealth.io/fhir/sid/example-portal'
 
 /** {@link BASE}'s `fromServerRecord`. */
 const detachFhir = DetachedResource.fromServerRecord(BASE)
@@ -1433,64 +1429,5 @@ describe('writing a record detached', () => {
     expect(Effect.runSync(Effect.either(decodeDetachedObservation(wire)))).toMatchObject({
       _tag: 'Left',
     })
-  })
-})
-
-describe('adoptedReferenceOf', () => {
-  /** A record of `resourceType` its source calls `id`. */
-  const targetOf = (resourceType: 'Patient' | 'Practitioner', id: string): FhirResource =>
-    resourceType === 'Patient'
-      ? { ...sample(Patient.Schema, 29), id }
-      : { ...sample(Practitioner.Schema, 31), id }
-
-  test('property: spells the logical reference detach writes, its target’s stored reference as its literal', () => {
-    fc.assert(
-      fc.property(
-        fc.constantFrom(BASE, 'https://other.example/fhir'),
-        fc.constantFrom<'Patient' | 'Practitioner'>('Patient', 'Practitioner'),
-        fc.stringMatching(/^[A-Za-z0-9\-.]{1,64}$/),
-        (baseUrl, resourceType, originalId) => {
-          const target = DetachedResource.fromServerRecord(baseUrl)(
-            targetOf(resourceType, originalId)
-          )
-          const observation = DetachedResource.fromServerRecord(baseUrl)({
-            ...sample(Observation.Schema, 27),
-            id: 'obs-1',
-            subject: reference({ reference: `${resourceType}/${originalId}` }),
-          })
-          expect(
-            adoptedReferenceOf(`${baseUrl}/${resourceType}`, resourceType, originalId)
-          ).toEqual({
-            ...asObservation(observation).subject,
-            reference: DetachedResource.storedReferenceOf(
-              resourceType,
-              Option.getOrThrow(DetachedResource.keyOf(target))
-            ),
-          })
-        }
-      ),
-      { numRuns: numRunsFor({ base: 100 }) }
-    )
-  })
-})
-
-describe('originalIdOf', () => {
-  test('reads the id a source gave a record back off it, in the system its server gives the type', () => {
-    for (const resource of resources) {
-      if (resource.resourceType === 'Binary' || resource.resourceType === 'Provenance') continue
-      expect(originalIdOf(fhirSystem(resource.resourceType), detachFhir(resource))).toBe('src-1')
-    }
-  })
-
-  test('reads nothing off a Binary, which carries no identifiers', () => {
-    expect(
-      originalIdOf(fhirSystem('Binary'), detachFhir({ ...sample(Binary.Schema, 12), id: 'src-1' }))
-    ).toBeNull()
-  })
-
-  test('reads nothing off a record with no identifier in the system', () => {
-    expect(
-      originalIdOf(SYSTEM, detachFhir({ ...sample(Observation.Schema, 27), id: 'src-1' }))
-    ).toBeNull()
   })
 })

@@ -294,4 +294,4 @@ const ImportFilePicker = ({
 }
 
 export { ImportFilePicker }
-export type { ImportFilePickerProps, ReadStatus }
+export type { ReadStatus }

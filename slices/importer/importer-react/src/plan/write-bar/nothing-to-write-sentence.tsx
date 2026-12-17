@@ -18,4 +18,3 @@ const NothingToWriteSentence = ({ overall }: NothingToWriteSentenceProps): JSX.E
 )
 
 export { NothingToWriteSentence }
-export type { NothingToWriteSentenceProps }

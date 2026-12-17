@@ -277,4 +277,3 @@ const ServerSourceFileRows = ({
 }
 
 export { ServerSourceFileRows }
-export type { ServerSourceFileRowsProps }

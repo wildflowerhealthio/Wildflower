@@ -33,4 +33,4 @@ const derivedLiteralReferencesOf = (queries: Type): readonly string[] =>
   Arr.getSomes(queries.map(({ derivedLiteralReference }) => derivedLiteralReference))
 
 export { derivedLiteralReferencesOf, makeRecordQuery }
-export type { RecordQuery, Type }
+export type { Type }

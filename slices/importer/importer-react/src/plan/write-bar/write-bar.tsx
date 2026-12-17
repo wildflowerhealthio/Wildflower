@@ -201,4 +201,3 @@ const WriteBar = ({ review, settingsStatus }: WriteBarProps): JSX.Element => {
 }
 
 export { WriteBar }
-export type { WriteBarProps }

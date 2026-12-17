@@ -87,6 +87,24 @@ const documentHolding = (attachment: object, fields: object = {}): object => ({
   ...fields,
 })
 
+describe('RecordKeyIndex.fromPlan', () => {
+  it('should throw on two records written under one provisional literal, a defect', () => {
+    // Arrange
+    const sharingTheLiteral = fileSetRecordOf(sourceFile.resource, 'source-file', 'b.har', {
+      provisionalId: sourceFile.provisionalId,
+    })
+    const plan = planOf([sourceFile, sharingTheLiteral])
+
+    // Act
+    const indexing = (): RecordKeyIndex.Type => RecordKeyIndex.fromPlan(plan)
+
+    // Assert
+    expect(indexing).toThrow(
+      `Two records of the plan share the provisional literal ${SOURCE_FILE_LITERAL}`
+    )
+  })
+})
+
 describe('RecordKeyIndex.reachableFrom', () => {
   it('should reach the record a reference names by its provisional literal', () => {
     // Act
@@ -282,23 +300,6 @@ describe('RecordKeyIndex.namedRecordKeysIn', () => {
 
     // Assert
     expect(named).toEqual({ 'author[0]': keyOf(sourceFile) })
-  })
-
-  it('should name the first record written under a provisional literal two records share, one file picked twice', () => {
-    // Arrange
-    const pickedAgain = fileSetRecordOf(sourceFile.resource, 'source-file', 'b.har', {
-      provisionalId: sourceFile.provisionalId,
-    })
-    const sharingIndex = RecordKeyIndex.fromPlan(planOf([sourceFile, pickedAgain]))
-
-    // Act
-    const named = namedBy(
-      prescriptionNaming({ subject: { reference: SOURCE_FILE_LITERAL } }),
-      sharingIndex
-    )
-
-    // Assert
-    expect(named).toEqual({ subject: keyOf(sourceFile) })
   })
 
   it('should name nothing by a literal no record is written under or read from', () => {

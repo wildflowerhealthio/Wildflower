@@ -35,4 +35,3 @@ const EditRefusalBanner = ({
   )
 
 export { EditRefusalBanner }
-export type { EditRefusalBannerProps }

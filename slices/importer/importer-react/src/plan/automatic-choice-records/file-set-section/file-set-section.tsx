@@ -93,4 +93,3 @@ const FileSetSection = ({
 }
 
 export { FileSetSection }
-export type { FileSetSectionProps }

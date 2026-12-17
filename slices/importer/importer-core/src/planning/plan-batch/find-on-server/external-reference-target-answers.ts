@@ -24,4 +24,4 @@ type Type = readonly ExternalReferenceAnswer[]
 const nothingFound = (queries: ExternalReferenceTargetQueries.Type): Type => queries.map(() => [])
 
 export { nothingFound }
-export type { ExternalReferenceAnswer, Type }
+export type { Type }
