@@ -2013,7 +2013,7 @@ browser (the Playwright cache's `chromium_headless_shell-1248` by default) and
 - [Pipeline Explanation](../docs/Pipeline%20Explanation.md) — the import's
   phases and machines, and what the page reads of them.
 - [slices/importer AGENTS.md](../../../slices/importer/AGENTS.md) — the slice's package roles,
-  guardrails, and the per-URL pick-review-confirm pipeline this package's flow
+  guardrails, and the pick → import plan → import pipeline this package's flow
   drives.
 - [importer-fundamentals AGENTS.md](../../../slices/importer/importer-fundamentals/AGENTS.md) — the
   `FileImporter` contract.

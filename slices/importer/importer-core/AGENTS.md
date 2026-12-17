@@ -629,7 +629,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   against the server record with what has accumulated into it applied. A
   choice or an edit the reviewer makes since changes neither. A server
   record under the id Place derived for the record counts for the
-  identifier reasons too, until #1467. **`make(choice, reason)`**; **`isAskedOfReviewer(reason)`**,
+  identity-match reasons too, until #1467. **`make(choice, reason)`**; **`isAskedOfReviewer(reason)`**,
   whether the reviewer is asked about a record suggested for the reason,
   which lists it under Needs a decision (`NameMatchReferenced` and
   `SeveralIdentityMatches`).
