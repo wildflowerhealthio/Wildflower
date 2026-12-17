@@ -367,7 +367,7 @@ describe('suggestRecord, one reason per rule', () => {
         { system: SOURCE, value: 'tyra-chart' },
       ],
     })
-    const mergeSequencesSoFar = MergeSequencesByExistingRecord.withContribution(
+    const accumulatedIntoExisting = MergeSequencesByExistingRecord.withContribution(
       MergeSequencesByExistingRecord.empty,
       Contribution.TakenFields({
         existing: storedTyra,
@@ -378,7 +378,7 @@ describe('suggestRecord, one reason per rule', () => {
 
     // Act
     const { reason } = suggestRecord(
-      factsFor(charted, exactMatches(storedTyra), { mergeSequencesSoFar })
+      factsFor(charted, exactMatches(storedTyra), { accumulatedIntoExisting })
     )
 
     // Assert

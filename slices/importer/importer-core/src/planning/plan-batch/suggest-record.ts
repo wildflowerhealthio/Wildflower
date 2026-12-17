@@ -66,7 +66,7 @@ const identifiersAddedTo = (
     MatchQuery.qualifiedIdentifiersOf(
       MergeSequencesByExistingRecord.applyTo(
         facts.contributionsMemo,
-        facts.mergeSequencesSoFar,
+        facts.accumulatedIntoExisting,
         existing
       )
     ),
