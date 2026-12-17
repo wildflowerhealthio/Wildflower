@@ -321,6 +321,37 @@ const samplePlan = (): ImportPlan.Type => {
   })
 }
 
+/** One stored Tyra carrying both sources' identifiers, so a record keyed in either is her. */
+const sharedTyra = stored({
+  ...tyraWire('tyra'),
+  id: 'p-1',
+  identifier: [
+    { system: SOURCE, value: 'tyra' },
+    { system: OTHER_SOURCE, value: 'tyra-at-other' },
+  ],
+})
+
+/** Tyra from `a.har`, stating her phone: the earlier of two records into `sharedTyra`. */
+const earlierIntoSharedTyra: FileSetRecord.Type = fileSetRecordOf(
+  detached(tyraWire('tyra', { telecom: [{ system: 'phone', value: '555-0100' }] })),
+  'tyra',
+  'a.har'
+)
+
+/** Tyra from `b.pdf`, keyed in the other source and stating her gender: the later of two records into `sharedTyra`. */
+const laterIntoSharedTyra: FileSetRecord.Type = fileSetRecordOf(
+  detached(tyraWire('tyra-at-other', { gender: 'female' }, OTHER_SOURCE)),
+  'tyra',
+  'b.pdf'
+)
+
+/** Find candidates on a server holding `sharedTyra`, which each of the two records into it finds by identifier. */
+const sharedTyraServer = (): CandidatesBy =>
+  serverHolding([
+    [RecordKeyed.keyOf(earlierIntoSharedTyra), exactMatches(sharedTyra)],
+    [RecordKeyed.keyOf(laterIntoSharedTyra), exactMatches(sharedTyra)],
+  ])
+
 /** Tyra as the server holds her under `id`, so several server resources can match one incoming record. */
 const storedTyraUnder = (id: string): FhirResourceWithId => ({ ...storedTyra, id })
 
@@ -422,6 +453,7 @@ export {
   detached,
   drBrown,
   drBrownWire,
+  earlierIntoSharedTyra,
   entryOf,
   exactMatches,
   fileSetIdOf,
@@ -429,6 +461,7 @@ export {
   fuzzyMatches,
   incomingRecordOfFileSetRecords,
   keyByBatchScopedKey,
+  laterIntoSharedTyra,
   NAMES,
   noExternalReferenceTargets,
   observationWire,
@@ -442,6 +475,8 @@ export {
   sampleServer,
   sampleTyraWire,
   serverHolding,
+  sharedTyra,
+  sharedTyraServer,
   SOURCE,
   stored,
   storedBrown,

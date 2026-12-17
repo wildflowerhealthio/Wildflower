@@ -235,7 +235,8 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
  * None when `event` changes no plan. Nothing is resolved.
  *
  * @remarks
- * A choice removes an edit when it moves where the edit starts.
+ * A choice removes an edit when it moves where the edit starts: its own
+ * record's, or a later record's into the same existing record.
  */
 const editsRemovedBy = ({
   state,
