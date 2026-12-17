@@ -14,9 +14,9 @@ import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Data, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { stubNativeDialogPerTest } from '../../../../native-dialog.test-helpers.ts'
 import type { ImportActions } from '../../../../use-import-machine.ts'
 import { ImportActionsProvider } from '../../../import-actions-provider.tsx'
-import { stubNativeDialogPerTest } from '../../../native-dialog.test-helpers.ts'
 import { importActionsOf, renderInPlanContexts } from '../../../plan-contexts.test-helpers.tsx'
 import {
   automaticChoiceRowsOf,
