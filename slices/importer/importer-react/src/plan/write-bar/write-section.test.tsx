@@ -1,4 +1,4 @@
-import { act, cleanup, screen, within } from '@testing-library/react'
+import { act, cleanup, type RenderResult, screen, within } from '@testing-library/react'
 import {
   RecordWithCandidates,
   PlanEntry,
@@ -10,6 +10,7 @@ import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { type PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { type Array as Arr, Option } from 'effect'
+import type { JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { fileSetTitleOf } from '../file-set-title.ts'
@@ -26,6 +27,7 @@ import {
 } from '../plan.test-helpers.ts'
 import {
   choicesNotKeptLine,
+  editsNotKeptLine,
   recordCountLine,
   recordGroupLine,
   IMPORT_THESE_RECORDS_HEADING,
@@ -76,31 +78,45 @@ const blocked = reviewedPlanOf(
   ])
 )
 
-/** Render the section over `review`, with no failure, nothing not kept, the settings applied and the write not in flight, but for what is given. */
-const renderSection = (
+/** What the section is given besides the review: no failure, nothing not kept and the settings applied, but for what is given. */
+interface SectionGiven {
+  readonly settingsStatus?: SettingsStatus
+  readonly writeFailure?: Option.Option<WriteFailure.Type>
+  readonly choicesNotKept?: number
+  readonly editsNotKept?: number
+}
+
+/** The section over `review` and what is `given`. */
+const sectionOf = (
   review: Review,
   {
-    writeInFlight = false,
     settingsStatus = SettingsStatus.Applied(),
     writeFailure = Option.none(),
     choicesNotKept = 0,
-  }: {
-    readonly writeInFlight?: boolean
-    readonly settingsStatus?: SettingsStatus
-    readonly writeFailure?: Option.Option<WriteFailure.Type>
-    readonly choicesNotKept?: number
-  } = {}
+    editsNotKept = 0,
+  }: SectionGiven = {}
+): JSX.Element => (
+  <WriteSection
+    review={review}
+    writeFailure={writeFailure}
+    settingsStatus={settingsStatus}
+    choicesNotKept={choicesNotKept}
+    editsNotKept={editsNotKept}
+  />
+)
+
+/** Render the section over `review` and what is `given`, the write not in flight unless `writeInFlight`; its `rerender` renders it again. */
+const renderSectionOf = (
+  review: Review,
+  { writeInFlight = false, ...given }: SectionGiven & { readonly writeInFlight?: boolean } = {}
+): RenderResult => renderInPlanContexts(sectionOf(review, given), { writeInFlight })
+
+/** Render the section over `review` and what is `given`, and return it. */
+const renderSection = (
+  review: Review,
+  given: SectionGiven & { readonly writeInFlight?: boolean } = {}
 ): HTMLElement => {
-  renderInPlanContexts(
-    <WriteSection
-      review={review}
-      writeFailure={writeFailure}
-      settingsStatus={settingsStatus}
-      choicesNotKept={choicesNotKept}
-      editsNotKept={0}
-    />,
-    { writeInFlight }
-  )
+  renderSectionOf(review, given)
   return screen.getByRole('region', { name: IMPORT_THESE_RECORDS_HEADING })
 }
 
@@ -198,14 +214,59 @@ describe('WriteSection', () => {
     ]).toEqual([IMPORT_THESE_RECORDS_HEADING, true])
   })
 
-  it('says how many records need a decision while one has none, beside Import waiting and described by it', () => {
+  it('says how many records need a decision while one has none, with a way to the first, beside Import waiting and described by it', () => {
     renderSection(blocked)
 
-    const count = screen.getByRole('button', { name: needsADecisionLabel(1) })
+    const status = screen.getByRole('status')
     expect({
+      status: status.textContent,
+      goToRecord: screen.queryAllByRole('button', { name: needsADecisionLabel(1) }).length,
       writeDisabled: writeButton().disabled,
-      describedByCount: descriptionOf(writeButton()) === count,
-    }).toEqual({ writeDisabled: true, describedByCount: true })
+      describedByStatus: descriptionOf(writeButton()) === status,
+    }).toEqual({
+      status: needsADecisionLabel(1),
+      goToRecord: 1,
+      writeDisabled: true,
+      describedByStatus: true,
+    })
+  })
+
+  it("announces each state from one status line, the card's, there in every state", () => {
+    const { rerender } = renderSectionOf(blocked)
+    const first = screen.queryAllByRole('status')
+    const states = [ready, blocked].map((review) => {
+      rerender(sectionOf(review))
+      const statuses = screen.queryAllByRole('status')
+      return {
+        sameLine: statuses.length === 1 && statuses[0] === first[0],
+        text: statuses[0]?.textContent,
+      }
+    })
+
+    expect({ first: first.map((status) => status.textContent), states }).toEqual({
+      first: [needsADecisionLabel(1)],
+      states: [
+        { sameLine: true, text: writeTally },
+        { sameLine: true, text: needsADecisionLabel(1) },
+      ],
+    })
+  })
+
+  it('announces the choices and edits not kept from a live region there before them', () => {
+    const { rerender } = renderSectionOf(ready)
+    const section = screen.getByRole('region', { name: IMPORT_THESE_RECORDS_HEADING })
+    const liveBefore = Array.from(section.querySelectorAll('[role="status"], [aria-live="polite"]'))
+
+    rerender(sectionOf(ready, { choicesNotKept: 2, editsNotKept: 1 }))
+
+    expect(
+      [choicesNotKeptLine(2), editsNotKeptLine(1)].map((text) =>
+        liveBefore.includes(
+          within(section).getByText(text).closest('[role="status"], [aria-live="polite"]') ??
+            section
+        )
+      )
+    ).toEqual([true, true])
   })
 
   it('says what the write holds and lets it be sent, and says the files are read again while they are, even while a record has no choice', () => {
@@ -362,9 +423,16 @@ describe('WriteSection', () => {
 
     reportCardTop(-1)
 
-    expect(writeButtons().map(descriptionOf)).toEqual(
-      screen.getAllByRole('button', { name: needsADecisionLabel(1) })
-    )
+    const descriptions = writeButtons().map(descriptionOf)
+    expect({
+      descriptions: descriptions.map((description) => description?.textContent),
+      distinctDescriptions: new Set(descriptions).size,
+      goToRecord: screen.getAllByRole('button', { name: needsADecisionLabel(1) }).length,
+    }).toEqual({
+      descriptions: Array(2).fill(needsADecisionLabel(1)),
+      distinctDescriptions: 2,
+      goToRecord: 2,
+    })
   })
 
   it('keeps the docked bar inert while it fades out once the card is back, and gone with its height once the fade ends', async () => {

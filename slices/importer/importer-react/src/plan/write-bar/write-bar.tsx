@@ -4,7 +4,12 @@ import { cn, useElementSize, useIsTopAboveViewport } from '@wildflowerhealthio/r
 import { Match, Option } from 'effect'
 import { type JSX, type ReactNode, useEffect, useId, useLayoutEffect, useState } from 'react'
 
-import { READING_AGAIN_MESSAGE, recordCountLine, recordGroupLine } from '../wording/plan-text.ts'
+import {
+  needsADecisionLabel,
+  READING_AGAIN_MESSAGE,
+  recordCountLine,
+  recordGroupLine,
+} from '../wording/plan-text.ts'
 import { GoToRecordButton } from './go-to-record-button.tsx'
 import { WriteButton } from './write-button.tsx'
 import styles from './write-bar.module.css'
@@ -39,32 +44,17 @@ interface DockedWriteBarProps {
  */
 const DOCKED_HEIGHT_PROPERTY = '--write-bar-docked-height'
 
-/** What {@link StatusLine} says, and whether it announces it. */
-interface StatusLineProps {
-  /** Its DOM id: Import, after it, is described by it. */
-  readonly id: string
-  /** Whether its text is announced as it changes. */
-  readonly announcesChanges: boolean
-  /** What it says of the write. */
-  readonly children: ReactNode
-}
-
-/** The write bar's text while nothing is left to decide: what the write holds, or that the files are read again. */
-const StatusLine = ({ id, announcesChanges, children }: StatusLineProps): JSX.Element => (
-  <p id={id} role={announcesChanges ? 'status' : undefined} className={styles['write-bar__status']}>
-    {children}
-  </p>
-)
-
 /**
- * The write bar's content, in the page's card and docked alike: what
- * describes Import, then Import. What describes Import, first that applies:
- * while the files are read again under changed settings, that they are, and
- * Import waits; while a record has no choice, how many need a decision
- * (`GoToRecordButton`, which goes to the first), and Import waits; else what
- * the write holds, how many records on one line and what becomes of them
- * on the next. Import is described by
- * it through an id each rendering makes.
+ * The write bar's content, in the page's card and docked alike: a status
+ * line, which describes Import, then Import. The status line says, first
+ * that applies: while the files are read again under changed settings, that
+ * they are, and Import waits; while a record has no choice, how many need a
+ * decision, and Import waits; else what the write holds, how many records
+ * on one line and what becomes of them on the next. It is there in every
+ * state, so a change to what it says is announced. How many need a decision
+ * is said by `GoToRecordButton`, which goes to the first, and so the line
+ * that says it too is visually hidden. Import is described by the line
+ * through an id each rendering makes.
  */
 const WriteBarContent = ({
   review,
@@ -73,34 +63,35 @@ const WriteBarContent = ({
 }: WriteBarContentProps): JSX.Element => {
   const descriptionId = useId()
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
+  const isBlocked = !isReadingAgain && review.write._tag === 'Blocked'
   return (
     <>
-      {isReadingAgain ? (
-        <StatusLine id={descriptionId} announcesChanges={announcesChanges}>
-          {READING_AGAIN_MESSAGE}
-        </StatusLine>
-      ) : (
-        Match.value(review.write).pipe(
-          Match.tag('Blocked', ({ undecided }) => (
-            <GoToRecordButton plan={review.plan} undecided={undecided} id={descriptionId} />
-          )),
-          Match.tag('Ready', () => (
-            <StatusLine id={descriptionId} announcesChanges={announcesChanges}>
-              <span className={styles['write-bar__record-count']}>
-                {recordCountLine(review.totals.overall)}
-              </span>{' '}
-              <span className={styles['write-bar__record-labels']}>
-                {recordGroupLine(review.totals.overall)}
-              </span>
-            </StatusLine>
-          )),
-          Match.exhaustive
-        )
+      <p
+        id={descriptionId}
+        role={announcesChanges ? 'status' : undefined}
+        className={cn(styles['write-bar__status'], isBlocked && 'sr-only')}
+      >
+        {isReadingAgain
+          ? READING_AGAIN_MESSAGE
+          : Match.value(review.write).pipe(
+              Match.tag('Blocked', ({ undecided }) => needsADecisionLabel(undecided.length)),
+              Match.tag('Ready', () => (
+                <>
+                  <span className={styles['write-bar__record-count']}>
+                    {recordCountLine(review.totals.overall)}
+                  </span>{' '}
+                  <span className={styles['write-bar__record-labels']}>
+                    {recordGroupLine(review.totals.overall)}
+                  </span>
+                </>
+              )),
+              Match.exhaustive
+            )}
+      </p>
+      {isReadingAgain || review.write._tag !== 'Blocked' ? null : (
+        <GoToRecordButton plan={review.plan} undecided={review.write.undecided} />
       )}
-      <WriteButton
-        disabled={isReadingAgain || review.write._tag === 'Blocked'}
-        descriptionId={descriptionId}
-      />
+      <WriteButton disabled={isReadingAgain || isBlocked} descriptionId={descriptionId} />
     </>
   )
 }
@@ -183,7 +174,7 @@ const DockedWriteBar = ({ isShown, card, children }: DockedWriteBarProps): JSX.E
  * top edge is scrolled past the window's, the same content docks to the
  * window's bottom edge ({@link DockedWriteBar}), after the card in the
  * document, and leaves once all of the card is back in the window. Only the card's
- * text is announced as it changes.
+ * status line is announced as it changes.
  */
 const WriteBar = ({ review, settingsStatus }: WriteBarProps): JSX.Element => {
   const [card, setCard] = useState<HTMLDivElement | null>(null)
