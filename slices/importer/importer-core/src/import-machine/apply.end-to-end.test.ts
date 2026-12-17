@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   ImportPlan,
+  IncomingRecord,
   RecordChoice,
   type RecordKey,
   RecordKeyed,
@@ -27,22 +28,31 @@ import { initial, type State } from './import-state.ts'
 
 /**
  * Covers an import end to end, its state in a `Machine` with the real
- * handlers, over a fake registry and a server that holds nothing and
- * accepts every write: picks read, given candidates and reviewed; a write sent and
- * done; and a choice made while a read again is under way, kept when it
- * finishes.
+ * handlers, over a fake registry and a server that starts holding nothing
+ * and keeps every write: picks read, given candidates and reviewed; a write
+ * sent and done; a choice made while a read again is under way, kept when it
+ * finishes; and a Save as new not kept once a write that got no answer has
+ * landed its record.
  */
 
 /**
- * A server that holds nothing and accepts every transaction, and the
- * requests it was sent: `search <Type>` per search, `read <urls>` per
- * batch of reads, `write <urls>` per transaction.
+ * A server that starts holding nothing, keeps what each transaction writes
+ * and answers a read with it, and the requests it was sent: `search <Type>`
+ * per search, `read <urls>` per batch of reads, `write <urls>` per
+ * transaction. It finds nothing by search. With `writesAnswered` false, it
+ * keeps each transaction's resources but answers it with no response bundle,
+ * so the write is `Unanswered` though it landed.
  */
-const emptyServer = (): {
+const fakeServer = ({
+  writesAnswered,
+}: {
+  readonly writesAnswered: boolean
+}): {
   readonly layer: Layer.Layer<FhirR4ResourcesHttpApiClient>
   readonly requests: string[]
 } => {
   const requests: string[] = []
+  const held = new Map<string, unknown>()
   const answer = (
     request: HttpClientRequest.HttpClientRequest,
     body: object
@@ -70,18 +80,29 @@ const emptyServer = (): {
         // oxlint-disable-next-line typescript/no-unsafe-assignment -- the body of the client's own bundle
         const bundle: {
           readonly type: string
-          readonly entry: readonly { readonly request: { readonly url: string } }[]
+          readonly entry: readonly {
+            readonly request: { readonly url: string }
+            readonly resource?: unknown
+          }[]
         } = JSON.parse(raw)
         const urls = bundle.entry.map(({ request: entry }) => entry.url).join(', ')
         const isWrite = bundle.type === 'transaction'
         requests.push(`${isWrite ? 'write' : 'read'} ${urls}`)
+        if (isWrite) {
+          for (const { request: entry, resource } of bundle.entry) held.set(entry.url, resource)
+          if (!writesAnswered) return Effect.succeed(answer(request, {}))
+        }
         return Effect.succeed(
           answer(request, {
             resourceType: 'Bundle',
             type: isWrite ? 'transaction-response' : 'batch-response',
-            entry: bundle.entry.map(() => ({
-              response: { status: isWrite ? '201 Created' : '404 Not Found' },
-            })),
+            entry: bundle.entry.map(({ request: entry }) => {
+              if (isWrite) return { response: { status: '201 Created' } }
+              const resource = held.get(entry.url)
+              return resource === undefined
+                ? { response: { status: '404 Not Found' } }
+                : { response: { status: '200 OK' }, resource }
+            }),
           })
         )
       }),
@@ -137,7 +158,7 @@ const choiceIn = (plan: ImportPlan.Type, key: RecordKey.Type): Option.Option<Rec
 describe('ImportMachine in a Machine, with the real handlers', () => {
   it('should read, match and review the picks delivered, then write the plan and be done when a write is asked', async () => {
     // Arrange
-    const server = emptyServer()
+    const server = fakeServer({ writesAnswered: true })
 
     // Act
     const { reviewed, done } = await Effect.runPromise(
@@ -166,7 +187,7 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
 
   it('should keep a choice delivered while a read again is under way on the plan it finishes as', async () => {
     // Arrange
-    const server = emptyServer()
+    const server = fakeServer({ writesAnswered: true })
 
     // Act
     const { during, landed, key } = await Effect.runPromise(
@@ -215,6 +236,58 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
       landed: true,
       patients: Option.some(['America/Vancouver']),
       chosen: Option.some(RecordChoice.DontAdd()),
+    })
+  })
+
+  it('should not keep a Save as new whose record a write that got no answer landed, and name its key among the choices not kept', async () => {
+    // Arrange — the server keeps the transaction but answers it with no response bundle
+    const server = fakeServer({ writesAnswered: false })
+
+    // Act
+    const { unanswered, landed, key } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const machine = yield* machineOf(handle)
+        yield* machine.deliver(Event.FilesPicked({ picks: REPORT_PICKS }))
+        const practitioner = practitionerKeyIn(
+          Option.getOrThrow(reviewedPlanOf(yield* machine.state.get))
+        )
+        yield* machine.deliver(
+          Event.ReviewMachine({
+            event: ReviewMachine.Event.ChoiceMade({
+              keys: [practitioner],
+              choice: RecordChoice.SaveAsNewRecord(),
+            }),
+          })
+        )
+        yield* machine.deliver(Event.ReviewMachine({ event: ReviewMachine.Event.WriteAsked() }))
+        const afterWrite = yield* machine.state.get
+        yield* machine.deliver(lifeLabsZoneChanged())
+        return { unanswered: afterWrite, landed: yield* machine.state.get, key: practitioner }
+      }).pipe(Effect.provide(server.layer))
+    )
+
+    // Assert
+    const practitionerEntry = Option.flatMap(reviewedPlanOf(landed), (plan) =>
+      ImportPlan.get(plan, key)
+    )
+    expect({
+      unanswered:
+        unanswered._tag === 'Reviewing'
+          ? Option.map(unanswered.lastWriteFailure, ({ _tag }) => _tag)
+          : Option.none(),
+      chosen: Option.flatMap(practitionerEntry, ({ chosen }) => chosen),
+      idUnderDerivedId: Option.flatMap(practitionerEntry, (entry) =>
+        Option.map(entry.serverRecordUnderDerivedId, ({ id }) => id)
+      ),
+      choicesNotKept: landed._tag === 'Reviewing' ? landed.reviewing.choicesNotKept : [],
+    }).toEqual({
+      unanswered: Option.some('Unanswered'),
+      chosen: Option.none(),
+      idUnderDerivedId: Option.map(
+        practitionerEntry,
+        ({ record }) => IncomingRecord.provisionalIdOf(record).id
+      ),
+      choicesNotKept: [key],
     })
   })
 })

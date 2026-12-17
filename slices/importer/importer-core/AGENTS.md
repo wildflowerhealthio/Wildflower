@@ -1289,13 +1289,17 @@ Beside it:
 - **`keepChoices({ from, onto })`** (`keep-choices.ts`) — the reviewer's
   choices on `from` kept on `onto`, a plan of the same batch read again
   under other settings. It gives **`KeptChoices`** `{ plan,
-  keysNoLongerInPlan, keysOfEditsNotKept }`. Only a reviewer's choice (`PlanEntry.chosen`)
+  keysOfChoicesNotKept, keysOfEditsNotKept }`. Only a reviewer's choice (`PlanEntry.chosen`)
   is kept, by record key. A record the reviewer made no choice for in
   `from` has `onto`'s suggestion, and so does a record only `onto` has. A
-  choice for a record only `from` has has nowhere to go: its key is in `keysNoLongerInPlan`, in
+  choice for a record only `from` has has nowhere to go: its key is in `keysOfChoicesNotKept`, in
   `from`'s order. A setting that changes a record's key makes it another
   record, as a health card province changing a Patient's identifier does.
-  Save as new and don't add are kept as they are. A kept merge can be
+  Don't add is kept as it is, and so is Save as new, but for a record read
+  again with an identity match it lacked (`RecordWithCandidates.identityMatchesOf`):
+  a write that got no answer may have landed it, so saving it as new could
+  write a second copy. That choice is not kept, the entry has `onto`'s
+  suggestion, and its key is in `keysOfChoicesNotKept`. A kept merge can be
   adjusted. It goes into its server record as `onto` found it, when `onto`
   lists the same server record for the record (`sameStoredResource` over
   `PlanEntry.existingRecordsOf`). Otherwise it goes into the reviewer's

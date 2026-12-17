@@ -196,11 +196,11 @@ const followMove = (followed: Followed, move: Move): Followed => {
   if (move.zone === zoneReadUnder) return { ...followed, state: zoneChanged }
   const landedPlan = planOfFileSetRecords(move.fileSetRecords)
   const state = readAgainPlannedAs(zoneChanged, landedPlan)
-  const { plan, keysNoLongerInPlan } = keepChoices({ from: followed.plan, onto: landedPlan })
+  const { plan, keysOfChoicesNotKept } = keepChoices({ from: followed.plan, onto: landedPlan })
   return {
     state,
     plan,
-    notKept: keysNoLongerInPlan,
+    notKept: keysOfChoicesNotKept,
     lastRead: Option.some({ zone: move.zone, plan: landedPlan }),
   }
 }
