@@ -913,7 +913,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     is never also a row. `Sections` holds the `people`, the Patients and
     Practitioners that need no decision by resource type (Patient, then
     Practitioner, `PEOPLE_TYPES`; empty when there are none), and the
-    `fileSets`, each a `FileSet` (the file set as placed, `placed`, read or
+    `fileSets`, each a `FileSetSection` (the file set as placed, `placed`, read or
     not, with the settings it was read under, and the notes its section
     says, every one of `notesOf` but an `ActionRequired` note, which is said
     above the write bar) holding its `rowsByResourceType` in the order the
