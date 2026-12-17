@@ -190,4 +190,3 @@ const DifferencesTray = ({
   )
 
 export { DifferenceList, DifferencesTray, UpdateWithImportCheckbox }
-export type { DifferencesTrayProps }

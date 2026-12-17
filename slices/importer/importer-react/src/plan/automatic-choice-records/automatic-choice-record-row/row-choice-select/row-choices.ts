@@ -105,4 +105,4 @@ const selectedIndexOf = (
   )
 
 export { choicesOf, selectedIndexOf }
-export type { RowChoice, Tone }
+export type { Tone }

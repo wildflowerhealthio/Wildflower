@@ -239,4 +239,3 @@ const ChangedFieldsSection = ({
 }
 
 export { ChangedFieldsSection }
-export type { ChangedFieldsSectionProps }

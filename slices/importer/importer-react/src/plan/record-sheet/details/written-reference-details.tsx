@@ -39,4 +39,3 @@ const WrittenReferenceDetails = ({
 )
 
 export { WrittenReferenceDetails }
-export type { WrittenReferenceDetailsProps }

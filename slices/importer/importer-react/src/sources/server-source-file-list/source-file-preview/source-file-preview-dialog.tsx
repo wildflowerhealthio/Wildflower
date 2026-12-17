@@ -237,4 +237,3 @@ const SourceFilePreviewDialog = ({
 )
 
 export { SourceFilePreviewDialog }
-export type { SourceFilePreviewDialogProps }

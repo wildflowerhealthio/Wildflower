@@ -60,4 +60,3 @@ const RecordEditLinks = ({
 }
 
 export { RecordEditLinks }
-export type { RecordEditLinksProps }

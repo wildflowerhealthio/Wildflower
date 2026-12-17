@@ -93,4 +93,3 @@ const ServerSourceFileList = ({ onPick, maxPicks }: ServerSourceFileListProps): 
 }
 
 export { ServerSourceFileList }
-export type { ServerSourceFileListProps }

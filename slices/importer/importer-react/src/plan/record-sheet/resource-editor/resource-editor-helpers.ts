@@ -419,7 +419,6 @@ export {
   EditNotJson,
   EditNotValidRecord,
   editableJsonOf,
-  IdentifiersChanged,
   isSameResource,
   parseRestoringShortenedValues,
   prettyPrintResource,
@@ -428,4 +427,4 @@ export {
   TRUNCATION_THRESHOLD,
   tryKeep,
 }
-export type { EditRefusal, RestoreResult, Substitution, TruncatedPrint }
+export type { EditRefusal, Substitution }

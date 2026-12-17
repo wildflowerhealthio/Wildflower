@@ -97,4 +97,3 @@ const ImportPlanPage = ({
 }
 
 export { ImportPlanPage }
-export type { ImportPlanPageProps }

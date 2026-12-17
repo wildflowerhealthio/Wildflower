@@ -41,4 +41,3 @@ const RecordSheetHeading = ({
 )
 
 export { RecordSheetHeading }
-export type { RecordSheetHeadingProps }

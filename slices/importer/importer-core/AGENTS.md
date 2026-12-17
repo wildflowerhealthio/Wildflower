@@ -298,8 +298,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   the key, for a map or set of keys or a caller that takes one;
   **`sameKey(left, right)`** is whether two record-keyed values are of the
   same record; **`isKeyedByIdentifier(keyed)`** is whether the record has
-  a key identifier (`ByIdentifier`); **`isRecordKeyed(value)`** is the
-  guard.
+  a key identifier (`ByIdentifier`).
 - **`IncomingResource`** (`incoming-resource.ts`) — the trait of a value
   that holds one incoming resource: the resource the import brought,
   detached, as Place finished it and before the reviewer or the resolver
@@ -337,10 +336,9 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   appearance, an `IncomingRecord` with every file-set record's and the file set Group
   took its resource from, and a `RecordWithCandidates`, a `PlanEntry`, a
   `PlanResolution.LandedRecord` and `ResolvedRecord`, a `RecordReview` and
-  a row by asking what they hold. **`heldBy(holder)`** and **`namedBy(holder)`** are the
-  ids of the file sets that hold it, and of those that name it and do not
-  hold it, each once; **`memberOf(holder)`** is both (the per-set
-  totals); **`takenFrom(holder)`** is the file set the plan lists the
+  a row by asking what they hold. **`heldBy(holder)`** are the
+  ids of the file sets that hold it, each once; **`memberOf(holder)`** is
+  those and the ones that name it (the per-set totals); **`takenFrom(holder)`** is the file set the plan lists the
   record under; **`isImplied(holder)`** is whether no file set holds
   it. **`membershipOf(holder)`** is the answer whole, for a value that holds
   `holder` to answer with.

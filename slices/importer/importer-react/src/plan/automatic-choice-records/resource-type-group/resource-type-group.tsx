@@ -75,4 +75,3 @@ const ResourceTypeGroup = ({
 }
 
 export { ResourceTypeGroup }
-export type { ResourceTypeGroupProps }
