@@ -2221,7 +2221,8 @@ import plan keys, walks and names records by, and `ReferenceRewrite` and
 `ResourceAttachments`, by which the reference table makes references and
 attachment URLs literal), `fhir-r4-adoption`
 (`DetachedResource`, and `randomResourceId` for Place's minted
-ids and the ids `planImport` draws for records saved as new),
+ids and the ids `planImport` and the Review machine's `chooseExisting` draw
+for records saved as new),
 `kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `WeakTupleMap`, `TextKeyedMap`, `Machine`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,

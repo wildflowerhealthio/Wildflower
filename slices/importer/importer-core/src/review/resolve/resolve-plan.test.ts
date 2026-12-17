@@ -939,7 +939,7 @@ describe('resolvePlan properties', () => {
             Blocked: (): readonly FhirResourceWithId[] => [],
           })
           const written = resources.map(literalReferenceOf)
-          // Every write before the write takes each once: a server record two records merge into is one write
+          // What the records write, before ImportWrite.of: a write records share (one server record they merge into) counted once
           const eachWriteOnce = Arr.dedupeWith(
             Arr.filterMap(resolution, PlanResolution.writtenOf),
             (left, right) => left === right
