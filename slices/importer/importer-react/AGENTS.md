@@ -365,8 +365,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`PlanEntry.existingRecordsOf`): the search's matches, best grade
     first, then the record under its derived id, then the one the reviewer
     chose when it is none of those. Every entry that has an existing record
-    has them, since a card's options and a row's reason tag, fold and
-    options all read them. `importer-core`'s `possibleMergesOfRecord`
+    has them, since a card's options and a row's options read them. `importer-core`'s `possibleMergesOfRecord`
     finds a record's. This namespace reads off possible
     merges whether one differs on a field, the fields they differ on, the
     identity fields none differs on, the fields a choice takes into one, how
@@ -897,8 +896,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `automatic-choice-record-row/automatic-choice-record-rows.ts`, the
     `AutomaticChoiceRecordRows` namespace: a `Row` holds what the review says
     of the record (the fields of importer-core's `RecordReview`, from `recordReviewOf`:
-    its plan entry, its label, how many records reference it and the
-    differences of the merge its suggestion makes), its label a `RowLabel`,
+    its plan entry, its label and how many records reference it), its label a `RowLabel`,
     never `Open`, since a record decided automatically always has a choice,
     its possible merges each with the title its option names it by, its
     title and detail (`wording/row-text.ts`, over the records the page
@@ -927,9 +925,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     changed or edited first, then by label (Update, Create, Don't add and
     not needed, Link to existing), plan order among equals (`rowOrder`);
     its `folded` rows are those the same as existing (`isSameAsExisting`:
-    one identifier match, no differences from the record it merges into,
-    linked, not changed; an edited record counts as an update, so it is
-    listed); and it holds its counts by label. It gives the rows' keys (a
+    the suggestion's reason says so, `ReasonTag.isSameAsExisting`, and the
+    reviewer neither changed nor edited the record, so a choice or an edit
+    of another record never folds or unfolds it); and it holds its counts
+    by label. It gives the rows' keys (a
     file set's menu acts on every record, folded ones included) and a page
     of rows (`pageOf`), by a `Paging` per kind of row: the listed rows
     `LISTED_PAGING`, the first 6, then 20 more per "Show more"; the folded
@@ -1168,10 +1167,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     one line, as its sheet says it (`suggestionReasonOf`, from the record's
     `RecordReview`), and a row's tag,
     the suggestion's whatever the reviewer
-    chose since: "Identifier match · same as existing", "Identifier match ·
-    N field(s) differ" (`suggestedDifferences`), or, with no field differing
-    but the record counted an `Update` (an identifier or a link it adds),
-    "Identifier match · adds an identifier or a link"; "New · no match",
+    chose or edited since (`reasonTagOf`, of the reason alone, which holds
+    what the suggested merge changes as the plan was made): "Identifier
+    match · same as existing" (`isSameAsExisting`, which the fold reads
+    too), "Identifier match · N field(s) differ", or, with no field
+    differing but an identifier the existing record lacks,
+    "Identifier match · adds an identifier"; "New · no match",
     "New · not referenced". `DecidedReason` is a suggestion's reason that
     `Suggestion.isAskedOfReviewer` does not list under Needs a decision, so a
     row's tag is exhaustive over what a row can have. A person's last line adds its file and its
@@ -1681,14 +1682,14 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   share, a field taken that no longer differs counting for nothing, the
   identifiers a merge adds, the possible merge a choice merges into, and a
   field taken or left keeping the rest); the lookups that find them are importer-core's
-  and tested there, `suggestedDifferencesOf` among them;
+  and tested there;
   `plan/automatic-choice-records/automatic-choice-sections.test.ts`
   pins as properties over arbitrary plans (records two file sets bring,
   implied file-set records, records not needed, identifier matches whose suggestion
   fills gaps) that every record that needs no decision is in exactly one
   group and none that needs one is, that the people's section holds
   exactly the Patients and Practitioners and each file set's section its
-  own records, and that changed rows come first and the fold holds exactly the unchanged identifier matches with nothing to merge, and as examples the order by label, an edited record listed first, out of the fold as an update, its row not equal to its row before the edit, and a file set
+  own records, and that changed rows come first and the fold holds exactly the unchanged identifier matches with nothing to merge, and as examples the order by label, an edited record listed first, out of the fold as an update, its row not equal to its row before the edit, a record the same as the existing record another record merges into folded whatever the reviewer chooses for that other record, and a file set
   with a row, with notes alone, or of a format with settings (an unreadable
   file set of one included, a DICOM study of two files one section) getting
   a section, in the batch's order, one
@@ -1699,7 +1700,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a
   reference to a record with no choice yet titled by that record), and the
   suggestion reason a sheet says for a record that needs a decision and
-  one decided automatically;
+  one decided automatically, an identifier match's tag the same whatever
+  the reviewer chooses for it or edits;
   `plan/automatic-choice-records/automatic-choice-record-row/row-choice-select/row-choices.test.ts` pins the choice each effective choice selects, ", updated"
   exactly when the merge a choice stands for takes a current difference,
   and a choice's merge filling that possible merge's gaps, and

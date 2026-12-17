@@ -35,7 +35,7 @@ const tyraWith = (
 ): PlanEntry.Type =>
   entryOf(
     [fileSetRecordOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)],
-    Suggestion.make(choice, Suggestion.OneIdentityMatch())
+    Suggestion.make(choice, Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] }))
   )
 
 /** Merge into Tyra's server record, taking `fieldsTaken`. */

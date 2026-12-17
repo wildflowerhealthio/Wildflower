@@ -8,17 +8,12 @@
  */
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
-  type Difference,
   RecordWithCandidates,
   type PlanEntry,
   Suggestion,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
-import {
-  type PlanResolution,
-  type PossibleMerge,
-  type RecordReview,
-} from '@wildflowerhealthio/importer-core/review'
+import { type PossibleMerge, type RecordReview } from '@wildflowerhealthio/importer-core/review'
 import { Match } from 'effect'
 
 import * as MergeDifferences from '../merge-differences.ts'
@@ -62,32 +57,33 @@ const isDecidedEntry = (entry: PlanEntry.Type): entry is DecidedEntry =>
   isDecided(entry.suggestion.reason)
 
 /**
+ * Whether `reason` is one identity match whose suggested merge changes
+ * nothing of the existing record, as the reason holds it: no field differs
+ * and no identifier is added. Its tag says "same as existing".
+ */
+const isSameAsExisting = (reason: Suggestion.Reason): boolean =>
+  reason._tag === 'OneIdentityMatch' &&
+  reason.differences.length === 0 &&
+  reason.identifiersAdded.length === 0
+
+/**
  * The tag of a record suggested for `reason`: "Identifier match · same as
  * existing", "Identifier match · 2 fields differ", or, when no field differs
- * but the record is counted an `Update` (it adds an identifier or a link),
- * "Identifier match · adds an identifier or a link"; "New · no match"; or
- * "New · not referenced".
- *
- * @param reason - The suggestion's reason
- * @param suggestedDifferences - What merging into the existing record the
- *   suggestion merges into would change
- * @param label - How the plan counts the record now
+ * but the merge adds an identifier the existing record lacks, "Identifier
+ * match · adds an identifier"; "New · no match"; or "New · not referenced".
  *
  * @remarks
- * The reason and the differences are the suggestion's: a choice the reviewer
- * makes does not change them, since the row's Changed chip says that.
+ * The tag is the suggestion's: it reads what the suggested merge changes as
+ * the reason holds it, found as the plan was made, so a choice or an edit
+ * the reviewer makes does not change it. The row's Changed chip says that.
  */
-const reasonTagOf = (
-  reason: DecidedReason,
-  suggestedDifferences: readonly Difference.Type[],
-  label: PlanResolution.Label
-): string =>
+const reasonTagOf = (reason: DecidedReason): string =>
   Match.value(reason).pipe(
     Match.tagsExhaustive({
-      OneIdentityMatch: () =>
-        suggestedDifferences.length === 0 && label === 'Update'
+      OneIdentityMatch: ({ differences, identifiersAdded }) =>
+        differences.length === 0 && identifiersAdded.length > 0
           ? IDENTIFIER_MATCH_ADDS_TAG
-          : identifierMatchTag(suggestedDifferences.length),
+          : identifierMatchTag(differences.length),
       NoMatch: () => NO_MATCH_TAG,
       NameMatchNotReferenced: () => NOT_REFERENCED_TAG,
     })
@@ -126,16 +122,10 @@ const decisionMatchesOf = (
  * record decided automatically, and what its card's meta line counts
  * (`decisionMetaLine`, never "Not selected") for one that needs a decision.
  */
-const suggestionReasonOf = ({
-  entry,
-  possibleMerges,
-  suggestedDifferences,
-  label,
-  referrers,
-}: RecordReview): string => {
+const suggestionReasonOf = ({ entry, possibleMerges, referrers }: RecordReview): string => {
   const { reason } = entry.suggestion
   return isDecided(reason)
-    ? reasonTagOf(reason, suggestedDifferences, label)
+    ? reasonTagOf(reason)
     : decisionMetaLine({
         isOpen: false,
         matches: decisionMatchesOf(entry, possibleMerges),
@@ -143,5 +133,12 @@ const suggestionReasonOf = ({
       })
 }
 
-export { decisionMatchesOf, isDecided, isDecidedEntry, reasonTagOf, suggestionReasonOf }
+export {
+  decisionMatchesOf,
+  isDecided,
+  isDecidedEntry,
+  isSameAsExisting,
+  reasonTagOf,
+  suggestionReasonOf,
+}
 export type { DecidedEntry, DecidedReason }

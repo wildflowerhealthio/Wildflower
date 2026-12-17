@@ -15,6 +15,7 @@ import {
 import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Order } from 'effect'
 
+import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as AutomaticChoiceRecordRows from '../automatic-choice-record-row/automatic-choice-record-rows.ts'
 
 type Row = AutomaticChoiceRecordRows.Row
@@ -47,17 +48,18 @@ const LISTED_PAGING: Paging = { firstPageSize: 6, pageSize: 20 }
  */
 const FOLDED_PAGING: Paging = { firstPageSize: 750, pageSize: 750 }
 
+/** Whether the reviewer changed a row's choice or edited its record: such a row sorts first. */
+const isChangedOrEdited = (row: Row): boolean =>
+  RecordReviewed.isChanged(row) || RecordReviewed.isEdited(row)
+
 /**
- * Whether a row is the same as an existing record: suggested for one
- * identifier match, no differences from the record it merges into, linked
- * to it, and not changed by the reviewer. A record the reviewer edited is
- * counted an update, not linked, so it is not one.
+ * Whether a row is folded away as the same as an existing record: its
+ * suggestion's reason says so (`ReasonTag.isSameAsExisting`), and the
+ * reviewer neither changed its choice nor edited it. What the reviewer
+ * chooses for or edits of another record never folds or unfolds it.
  */
 const isSameAsExisting = (row: Row): boolean =>
-  AutomaticChoiceRecordRows.reasonOf(row)._tag === 'OneIdentityMatch' &&
-  row.suggestedDifferences.length === 0 &&
-  row.label === 'LinkToExisting' &&
-  !RecordReviewed.isChanged(row)
+  ReasonTag.isSameAsExisting(AutomaticChoiceRecordRows.reasonOf(row)) && !isChangedOrEdited(row)
 
 /** Where a label sorts among the listed rows: Update, Create, then not added or needed, then linked. */
 const LABEL_RANK: { readonly [Label in AutomaticChoiceRecordRows.RowLabel]: number } = {
@@ -67,10 +69,6 @@ const LABEL_RANK: { readonly [Label in AutomaticChoiceRecordRows.RowLabel]: numb
   Unneeded: 3,
   LinkToExisting: 4,
 }
-
-/** Whether the reviewer changed a row's choice or edited its record: such a row sorts first. */
-const isChangedOrEdited = (row: Row): boolean =>
-  RecordReviewed.isChanged(row) || RecordReviewed.isEdited(row)
 
 /**
  * The order of the listed rows: the rows the reviewer changed or edited
