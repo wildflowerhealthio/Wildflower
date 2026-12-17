@@ -215,6 +215,12 @@ const tyra = incomingRecordOf(tyraWire({ gender: 'female' }), 'Tyra')
 /** A stored Tyra with another birth date and no gender. */
 const storedTyra = storedOf({ ...tyraWire({ birthDate: '1991-03-04' }), id: 's-1' })
 
+/** What merging Tyra into a stored Tyra with another birth date changes: her birth date overwrites one, her gender fills a gap. */
+const TYRA_DIFFERENCES = [
+  Difference.Overwrites({ field: 'birthDate' }),
+  Difference.FillsGap({ field: 'gender' }),
+]
+
 /** A weight as `a.har` brings it. */
 const weight = incomingRecordOf(
   { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
@@ -267,7 +273,7 @@ const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): R
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.OneIdentityMatch()
+      Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
     )
   )
   return reviewedPlanOf(
@@ -379,7 +385,7 @@ describe('RecordSheet', () => {
           Option.some(
             RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
           ),
-          Suggestion.OneIdentityMatch()
+          Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
         )
       ),
       'Tyra'
@@ -640,7 +646,7 @@ describe('RecordSheet', () => {
         storedWeight,
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedWeight)),
-          Suggestion.OneIdentityMatch()
+          Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
         )
       ),
       'Weight'
@@ -707,7 +713,7 @@ const reviewOfTyraFillingGaps = (): Review =>
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.OneIdentityMatch()
+      Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
     )
   )
 
@@ -1084,7 +1090,7 @@ describe('RecordSheet edit', () => {
             Difference.FillsGap({ field: 'gender' }),
           ])
         ),
-        Suggestion.OneIdentityMatch()
+        Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
       )
     )
 
@@ -1259,7 +1265,7 @@ describe('RecordSheet edit', () => {
         storedAsRead,
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedAsRead)),
-          Suggestion.OneIdentityMatch()
+          Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
         )
       ),
       'Tyra'
