@@ -427,7 +427,7 @@ Whether the plan shown was read under the requested settings is derived, never h
 `importer-react` holds the import in a kitchen-sink `Machine` over `ImportMachine`. `useImportMachine` gives `{ state, actions }`.
 
 - `state` is the import's state: its phase.
-- `actions` deliver events, one action per event (`ImportActions`). The import's own are `pickFiles`, `changeSettings`, `askToReadAgain` and `startOver`. The reviewer's are `makeChoice`, `resetChoices`, `pickExistingRecord` and `askToWrite`, delivered to the Review machine.
+- `actions` deliver events (`ImportActions`). The import's own are `pickFiles`, `changeSettings`, `askToReadAgain` and `startOver`. The reviewer's are `makeChoice`, `resetChoices` and `pickExistingRecord`, which each deliver a choice change through `changeChoices`, plus `setRecordEdit` (`RecordEditSet`) and `askToWrite`, all delivered to the Review machine.
 - Each side effect runs through `ImportMachine.handleSideEffect`, and its answer goes back in as an event. When the run itself is rejected, the side effect is answered as failed (`ImportMachine.failedAnswerTo`).
 - An event that replaces or drops a read or a plan under way aborts it: starting over, new picks, and a read again or a settings change at Reviewing while a read again runs. Its apply gives `Machine.AbortRunning`, and the `Machine` interrupts every handler still running, which aborts the run's requests to the server. Nothing aborts at Writing, and a write's run is uninterruptible, so no abort stops one: it may land whatever the page shows. An answer that comes in anyway changes nothing, as the import no longer waits on it.
 - The hook makes one machine for as long as the screen is mounted. The actions are one object while the authed runner and the query client stay the same.
@@ -486,7 +486,7 @@ The contract a format implements, and the placing of one file set, are in `impor
 ## Known gaps
 
 - **Minted ids are drawn again on every read.** A read again of its file set gives a resource with no key identifier a new provisional id. A record that only sits under its derived provisional id counts as an identifier match (#1467).
-- **A merge takes fields three ways only**: those that fill a gap, every differing field, or none. Choosing field by field is #1469.
+- **A card's tray takes fields three ways** (fill gaps, every, none); a record's sheet takes them one by one. A per-field list in the card is #1469.
 - **Two incoming records that are the same thing cannot be merged.** A reference by an identifier several of them carry names none, even when one of them is keyed by it, stays as it is, and the server is not asked about it (#1470).
 - **The server is read at Find on server and not checked again at Write.** A server that changes during the review is not noticed.
 
