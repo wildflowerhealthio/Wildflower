@@ -1293,9 +1293,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     once, and `withServerFiles` ticks a row only if it is a new file: each
     skips a file that is the same file as one staged to be read, or as one
     to be read brought earlier in the same drop, dialog or tick. An
-    unrecognised file is never read, so it skips no other: recognition
-    depends on the name too, and `IM0001.dcm` is staged beside an
-    unrecognised `IM0001` of the same bytes. Each holds the files it skipped in `skippedDuplicateFiles`
+    unrecognised file is never read, so it skips only itself brought again
+    under its own name: recognition depends on the name too, and
+    `IM0001.dcm` is staged beside an unrecognised `IM0001` of the same
+    bytes. Each holds the files it skipped in `skippedDuplicateFiles`
     until the batch's next change: each a `SkippedFile`, a `LocalFile`
     (`Local`) or a row (`Server`), which the picker names. Two copies of
     one file would be read as two file sets whose records share their
