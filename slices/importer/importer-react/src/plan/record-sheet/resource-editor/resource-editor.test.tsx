@@ -531,21 +531,17 @@ describe('parseRestoringSubstitutions', () => {
 describe('tryKeep with substitutions', () => {
   it('should restore truncated fields when text is unedited', () => {
     const longValue = 'x'.repeat(TRUNCATION_THRESHOLD)
-    const resource = { resourceType: 'Patient', id: 'pat-1', data: longValue }
+    const resource = { resourceType: 'Patient', id: 'pat-1', name: [{ family: longValue }] }
     const { text, substitutions } = prettyPrintResource(resource)
 
     const result = tryKeepAsKeepEdit(text, resource, substitutions)
 
-    expect(Either.isRight(result)).toBe(true)
-    if (Either.isRight(result)) {
-      expect(result.right.resourceType).toBe('Patient')
-      expect(result.right.id).toBe('pat-1')
-    }
+    expect(result).toEqual(Either.right(decoded(resource)))
   })
 
   it('should warn when a placeholder was edited', () => {
     const longValue = 'x'.repeat(TRUNCATION_THRESHOLD)
-    const resource = { resourceType: 'Patient', id: 'pat-1', data: longValue }
+    const resource = { resourceType: 'Patient', id: 'pat-1', name: [{ family: longValue }] }
     const { text, substitutions } = prettyPrintResource(resource)
 
     const edited = text.replace(
@@ -562,7 +558,7 @@ describe('tryKeep with substitutions', () => {
 
   it('should keep an edited placeholder when told to', () => {
     const longValue = 'x'.repeat(TRUNCATION_THRESHOLD)
-    const resource = { resourceType: 'Patient', id: 'pat-1', data: longValue }
+    const resource = { resourceType: 'Patient', id: 'pat-1', name: [{ family: longValue }] }
     const { text, substitutions } = prettyPrintResource(resource)
 
     const edited = text.replace(
@@ -576,11 +572,7 @@ describe('tryKeep with substitutions', () => {
       keepEditedShortenedValues: true,
     })
 
-    expect(Either.isRight(result)).toBe(true)
-    if (Either.isRight(result)) {
-      expect(result.right.resourceType).toBe('Patient')
-      expect(result.right.id).toBe('pat-1')
-    }
+    expect(result).toEqual(Either.right(decoded({ ...resource, name: [{ family: 'replaced' }] })))
   })
 })
 
