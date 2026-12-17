@@ -23,6 +23,19 @@ import { type ClaimedPicks, claimPicks } from './claim-picks.ts'
 const claim = (picks: readonly PickedFile.NamedBytes[]): Promise<ClaimedPicks> =>
   Effect.runPromise(claimPicks(fakeRegistry, picks))
 
+/**
+ * Picks of which about half take the bytes of a drawn earlier pick under
+ * their own name, so a batch often holds a duplicate, and often three
+ * copies of one file.
+ */
+const picksWithDuplicatesArbitrary = (maxLength: number): fc.Arbitrary<PickedFile.NamedBytes[]> =>
+  fc.array(fc.tuple(pickArbitrary, fc.option(fc.nat(), { freq: 2 })), { maxLength }).map((drawn) =>
+    drawn.reduce<PickedFile.NamedBytes[]>((picks, [pick, copied]) => {
+      const earlier = copied === null ? undefined : picks[copied % picks.length]
+      return [...picks, earlier === undefined ? pick : { ...pick, bytes: earlier.bytes }]
+    }, [])
+  )
+
 describe('claimPicks', () => {
   it('property: every pick is claimed by exactly one format (or unrecognized), pick order kept within each', async () => {
     await fc.assert(
@@ -43,7 +56,7 @@ describe('claimPicks', () => {
 
   it('property: the id it stamps is the slot in the whole batch, whatever format claimed it or whether it is a duplicate', async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(pickArbitrary, { maxLength: 8 }), async (picks) => {
+      fc.asyncProperty(picksWithDuplicatesArbitrary(8), async (picks) => {
         const { claimed, unrecognized, duplicates } = await claim(picks)
         const everyPick = [
           ...Object.values(claimed).flat(),
@@ -62,7 +75,7 @@ describe('claimPicks', () => {
 
   it('property: a pick with the bytes of an earlier pick is handed to no format, and names the first pick of those bytes', async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(pickArbitrary, { maxLength: 10 }), async (picks) => {
+      fc.asyncProperty(picksWithDuplicatesArbitrary(10), async (picks) => {
         const stamped = await withIds(picks)
         const firstOfEachContent = Arr.dedupeWith(stamped, sameBytes)
         const { claimed, unrecognized, duplicates } = await claim(picks)
