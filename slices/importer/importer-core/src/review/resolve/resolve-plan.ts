@@ -111,39 +111,43 @@ interface LeftOutAndWrites {
  *
  * @param kept - The records kept so far: the decoded ones first, which
  *   are never left out
- * @param keptWrites - What is written for the server records `kept`
+ * @param existingWrites - What is written for the server records `kept`
  *   merge into
  * @param undecided - The implied records not yet kept
  *
  * @remarks
  * Kept implied records that merge into a server record make the writes
- * again, with them counted in. Else the writes are `keptWrites`: implied
+ * again, with them counted in. Else the writes are `existingWrites`: implied
  * records contribute after every decoded record, so a kept record with no
  * contribution changes no merge sequence.
  */
 const leftOutAndWritesOf = (
   memoForPlan: ResolutionMemo.ForPlan,
   kept: readonly PlanResolution.LandedRecord[],
-  keptWrites: ExistingWrites.Type,
+  existingWrites: ExistingWrites.Type,
   undecided: readonly PlanResolution.LandedRecord[]
 ): LeftOutAndWrites => {
   const namedByKeptWrites = literalReferencesWrittenAmong(
     HashSet.fromIterable(Arr.filterMap(undecided, literalReferenceIfAdded)),
     kept,
-    keptWrites
+    existingWrites
   )
   const [newlyKept, leftOut] = Arr.partition(undecided, (record) =>
     isLeftOut(namedByKeptWrites, record)
   )
   if (!Arr.isNonEmptyReadonlyArray(newlyKept)) {
-    return { leftOut: new Set(leftOut), existingWrites: keptWrites }
+    return { leftOut: new Set(leftOut), existingWrites }
   }
   const nowKept = [...kept, ...newlyKept]
   const hasNewContribution = newlyKept.some((record) =>
     Option.isSome(PlanResolution.contributionIfMerged(record))
   )
-  const nowKeptWrites = hasNewContribution ? existingWritesOf(memoForPlan, nowKept) : keptWrites
-  return leftOutAndWritesOf(memoForPlan, nowKept, nowKeptWrites, leftOut)
+  return leftOutAndWritesOf(
+    memoForPlan,
+    nowKept,
+    hasNewContribution ? existingWritesOf(memoForPlan, nowKept) : existingWrites,
+    leftOut
+  )
 }
 
 /**
