@@ -235,7 +235,8 @@ describe('ExistingPicker', () => {
     nextPageFails = false
     await userEvent.click(screen.getByRole('button', { name: TRY_AGAIN_LABEL }))
 
-    // Assert
+    // Assert — focus at the list's end, on the status line, not dropped
+    // with the Try again the read took away
     await waitFor(() => {
       expect(listedTitles()).toEqual([
         'Given Family0',
@@ -245,6 +246,7 @@ describe('ExistingPicker', () => {
       ])
     })
     expect(screen.queryByRole('alert')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('status'))
   })
 
   it('lists a stored Practitioner by its name, its identifiers and when it was updated, with no line of detail', async () => {

@@ -283,14 +283,18 @@ const NextPageListEnd = ({
  * Where a list of existing records ends: nothing at its last record, the
  * element that reads the next page while there is one, that the next page
  * could not be read, with Try again, or that the page limit cut it off at
- * `limit` records.
+ * `limit` records. Try again takes itself away as the page is read again,
+ * so it moves focus to the status line after it (`statusLineDomId`), which
+ * stays at the list's end.
  */
 const ListEndLine = ({
   listEnd,
   limit,
+  statusLineDomId,
 }: {
   readonly listEnd: ListEnd
   readonly limit: number
+  readonly statusLineDomId: string
 }): JSX.Element | null =>
   ListEnd.$match(listEnd, {
     Complete: () => null,
@@ -298,7 +302,16 @@ const ListEndLine = ({
       <NextPageListEnd readNextPage={readNextPage} isReading={isReading} pagesRead={pagesRead} />
     ),
     NextPageFailed: ({ readNextPage }) => (
-      <Notice tone="danger" action={{ label: TRY_AGAIN_LABEL, onClick: readNextPage }}>
+      <Notice
+        tone="danger"
+        action={{
+          label: TRY_AGAIN_LABEL,
+          onClick: () => {
+            document.getElementById(statusLineDomId)?.focus()
+            readNextPage()
+          },
+        }}
+      >
         {EXISTING_NEXT_PAGE_FAILED_MESSAGE}
       </Notice>
     ),
@@ -394,6 +407,7 @@ const ExistingPicker = ({
   const [open, setOpen] = useState(true)
   const [selected, setSelected] = useState<Option.Option<FhirResourceWithId>>(Option.none())
   const searchDomId = useId()
+  const statusLineDomId = useId()
   const radioName = useId()
   const { searchText, changeSearchText, searchedText, searchQuery, serverSearch } =
     useExistingRecordSearch(paging, now, resourceType)
@@ -498,9 +512,18 @@ const ExistingPicker = ({
           onSelect={handleSelect}
         />
         {serverSearch._tag === 'Found' ? (
-          <ListEndLine listEnd={serverSearch.listEnd} limit={paging.pageSize * paging.pageLimit} />
+          <ListEndLine
+            listEnd={serverSearch.listEnd}
+            limit={paging.pageSize * paging.pageLimit}
+            statusLineDomId={statusLineDomId}
+          />
         ) : null}
-        <p role="status" className={styles['existing-picker__status']}>
+        <p
+          id={statusLineDomId}
+          role="status"
+          tabIndex={-1}
+          className={styles['existing-picker__status']}
+        >
           {statusTextOf(serverSearch, listsNone)}
         </p>
         {serverSearch._tag === 'Failed' ? (

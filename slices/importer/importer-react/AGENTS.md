@@ -1097,8 +1097,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     there when a group lists none: the list's end, which reads the next
     page as it scrolls into view (infinite scroll), says with Try again that
     a next page could not be read (the records before it still listed, the
-    selection with them), or says the page limit cut the list off; one
-    status line, always mounted so it is announced,
+    selection with them; Try again takes itself away as the page is read
+    again, so it moves focus to the status line), or says the page limit
+    cut the list off; one status line, always mounted so it is announced,
     saying "Searching the existing records…" while nothing is read yet,
     while a new search is read under the last one's records (which stay
     listed, the selection with them), or while more pages are read for a
