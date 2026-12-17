@@ -6,15 +6,16 @@ import * as LiteralReference from './literal-reference.ts'
 import * as ResourceType from './resource-type.ts'
 
 /**
- * Covers the literal reference: the type, id and version R4's grammar reads
- * off a relative, absolute or versioned literal, and none off anything else.
+ * Covers the literal reference: the base, type, id and version R4's grammar
+ * reads off a relative, absolute or versioned literal, and none off anything
+ * else.
  */
 
 /** An id or a version as R4 allows them: 1 to 64 of `A-Z a-z 0-9 - .`. */
 const idArbitrary = fc.stringMatching(/^[A-Za-z0-9\-.]{1,64}$/u)
 
 describe('LiteralReference.parse', () => {
-  it('reads the type, id and version of every literal R4 spells, relative or absolute, versioned or not', () => {
+  it('reads the base, type, id and version of every literal R4 spells, relative or absolute, versioned or not', () => {
     fc.assert(
       fc.property(
         fc.constantFrom(...ResourceType.VALUES),
@@ -25,11 +26,22 @@ describe('LiteralReference.parse', () => {
           const versionPart = version === undefined ? '' : `/_history/${version}`
 
           expect(LiteralReference.parse(`${base}${resourceType}/${id}${versionPart}`)).toEqual(
-            Option.some({ resourceType, id, version: Option.fromNullable(version) })
+            Option.some({
+              base: base === '' ? Option.none() : Option.some(base),
+              resourceType,
+              id,
+              version: Option.fromNullable(version),
+            })
           )
         }
       ),
       { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
+  it('keeps apart an absolute literal and the relative one it shares a type and id with', () => {
+    expect(LiteralReference.parse('https://other.example/fhir/Patient/1')).not.toEqual(
+      LiteralReference.parse('Patient/1')
     )
   })
 

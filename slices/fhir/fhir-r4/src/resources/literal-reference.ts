@@ -10,8 +10,13 @@ import { Option } from 'effect'
 
 import * as ResourceType from './resource-type.ts'
 
-/** The resource a literal reference names: its type, its logical id, and the version it pins, when it pins one. */
+/**
+ * The resource a literal reference names: the server base it names, when it
+ * is absolute; its type; its logical id; and the version it pins, when it
+ * pins one.
+ */
 interface Type {
+  readonly base: Option.Option<string>
   readonly resourceType: ResourceType.Type
   readonly id: string
   readonly version: Option.Option<string>
@@ -24,21 +29,23 @@ interface Type {
  * `A-Z a-z 0-9 - .`.
  */
 const LITERAL_REFERENCE =
-  /^(?:https?:\/\/(?:[A-Za-z0-9\-\\.:%$]*\/)+)?([A-Za-z]+)\/([A-Za-z0-9\-.]{1,64})(?:\/_history\/([A-Za-z0-9\-.]{1,64}))?$/u
+  /^(https?:\/\/(?:[A-Za-z0-9\-\\.:%$]*\/)+)?([A-Za-z]+)\/([A-Za-z0-9\-.]{1,64})(?:\/_history\/([A-Za-z0-9\-.]{1,64}))?$/u
 
 /**
  * The resource `literal` names, read by R4's grammar: relative
- * (`Patient/123`), absolute (`https://fhir.example/r4/Patient/123`) or
- * versioned (`Patient/123/_history/2`). `None` for any other literal: a
+ * (`Patient/123`), absolute (`https://fhir.example/r4/Patient/123`, whose
+ * base is `https://fhir.example/r4/`) or versioned
+ * (`Patient/123/_history/2`). `None` for any other literal: a
  * `#fragment`, a `urn:`, a search URL, a URL of no resource, an id past 64
  * characters, or a type token R4 does not define.
  */
 const parse = (literal: string): Option.Option<Type> =>
   Option.fromNullable(LITERAL_REFERENCE.exec(literal)).pipe(
-    Option.flatMap(([, token, id, version]) =>
+    Option.flatMap(([, base, token, id, version]) =>
       Option.liftPredicate(token, ResourceType.is).pipe(
         Option.flatMap((resourceType) =>
           Option.map(Option.fromNullable(id), (logicalId) => ({
+            base: Option.fromNullable(base),
             resourceType,
             id: logicalId,
             version: Option.fromNullable(version),
