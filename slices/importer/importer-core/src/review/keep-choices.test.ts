@@ -1,6 +1,6 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, FastCheck as fc, HashSet, Option } from 'effect'
+import { Array as Arr, Equal, FastCheck as fc, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -330,18 +330,18 @@ describe('keepChoices', () => {
     )
 
     // Act
-    const { plan: withChoicesKept, keysNoLongerInPlan } = keepChoices({
+    const { plan: withChoicesKept, keysOfChoicesNotKept } = keepChoices({
       from,
       onto: planOfFileSetRecords([first, second]),
     })
 
     // Assert
-    expect({ choices: reviewerChoicesOf(withChoicesKept), keysNoLongerInPlan }).toEqual({
+    expect({ choices: reviewerChoicesOf(withChoicesKept), keysOfChoicesNotKept }).toEqual({
       choices: [
         ['a.har/tyra', null],
         ['b.pdf/tyra', null],
       ],
-      keysNoLongerInPlan: [RecordKeyed.keyOf(prescription)],
+      keysOfChoicesNotKept: [RecordKeyed.keyOf(prescription)],
     })
   })
 
@@ -394,18 +394,18 @@ describe('keepChoices', () => {
     )
 
     // Act
-    const { plan: withChoicesKept, keysNoLongerInPlan } = keepChoices({
+    const { plan: withChoicesKept, keysOfChoicesNotKept } = keepChoices({
       from,
       onto: planOfFileSetRecords([tyraUnderOtherKey, prescription]),
     })
 
     // Assert
-    expect({ choices: reviewerChoicesOf(withChoicesKept), keysNoLongerInPlan }).toEqual({
+    expect({ choices: reviewerChoicesOf(withChoicesKept), keysOfChoicesNotKept }).toEqual({
       choices: [
         ['a.har/tyra', null],
         ['a.har/rx-1', 'DontAdd'],
       ],
-      keysNoLongerInPlan: [RecordKeyed.keyOf(first)],
+      keysOfChoicesNotKept: [RecordKeyed.keyOf(first)],
     })
   })
 
@@ -559,6 +559,44 @@ describe('keepChoices, the plan read again', () => {
       differencesMemo: withChoicesKept.differencesMemo === onto.differencesMemo,
     }).toEqual({ idsIfSavedAsNew: ['minted-1'], differencesMemo: true })
   })
+
+  it('should not keep a Save as new whose record the server now holds under its derived id, and name its key', () => {
+    // Arrange — the prescription saved as new; read again, a write that got no answer has landed it
+    const prescriptionKey = RecordKeyed.keyOf(prescription)
+    const from = ImportPlan.choose(
+      planOfFileSetRecords([first, prescription]),
+      [RecordKeyed.keyOf(first), prescriptionKey],
+      RecordChoice.SaveAsNewRecord()
+    )
+    const landed = stored({
+      ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
+      id: 'rx-1',
+    })
+    const onto = planOf([first, prescription], (records) => {
+      const mintId = countingMinter()
+      return SERVER(records).map(({ record, searchResult }) =>
+        RecordWithCandidates.make(mintId, {
+          record,
+          searchResult,
+          serverRecordUnderDerivedId: Option.some(
+            Equal.equals(RecordKeyed.keyOf(record), prescriptionKey) ? landed : sharedTyra
+          ),
+        })
+      )
+    })
+
+    // Act
+    const { plan: withChoicesKept, keysOfChoicesNotKept } = keepChoices({ from, onto })
+
+    // Assert — Tyra's Save as new is kept: the server record under her derived id was already an identity match
+    expect({ choices: reviewerChoicesOf(withChoicesKept), keysOfChoicesNotKept }).toEqual({
+      choices: [
+        ['a.har/tyra', 'SaveAsNewRecord'],
+        ['a.har/rx-1', null],
+      ],
+      keysOfChoicesNotKept: [prescriptionKey],
+    })
+  })
 })
 
 describe('keepChoices properties', () => {
@@ -616,10 +654,10 @@ describe('keepChoices properties', () => {
           const onto = planOfFileSetRecords(fileSetRecords)
 
           // Act
-          const { plan: withChoicesKept, keysNoLongerInPlan } = keepChoices({ from, onto })
+          const { plan: withChoicesKept, keysOfChoicesNotKept } = keepChoices({ from, onto })
 
           // Assert
-          expect(keysNoLongerInPlan).toEqual(
+          expect(keysOfChoicesNotKept).toEqual(
             from.entries
               .filter(
                 ({ record, chosen }) =>

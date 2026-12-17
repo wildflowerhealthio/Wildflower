@@ -1073,13 +1073,12 @@ const editsNotKeptLine = (edits: number): string =>
 
 /**
  * Said, above the write bar, of the reviewer's choices a read again could
- * not keep: "2 choices were not kept: their records changed under the new
- * settings."
+ * not keep, whether a record's key changed or the server now holds a
+ * record the reviewer chose to save as new: "2 choices were not kept when
+ * the files were read again under the new settings."
  */
 const choicesNotKeptLine = (choices: number): string =>
-  choices === 1
-    ? '1 choice was not kept: its record changed under the new settings.'
-    : `${choices} choices were not kept: their records changed under the new settings.`
+  `${countOf(choices, 'choice')} ${choices === 1 ? 'was' : 'were'} not kept when the files were read again under the new settings.`
 
 /** The line under the complete heading: "47 new, 2 updated, 65 linked." */
 const completeLine = (counts: PlanTotals.Counts): string => `${writtenCounts(counts)}.`

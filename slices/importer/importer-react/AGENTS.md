@@ -772,7 +772,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     shown was read under the settings before, and Import writes that
     plan.". `ChoicesNotKeptLine` is the choices the last
     read again could not keep, as a plain muted line ("2 choices were not
-    kept: their records changed under the new settings."), and
+    kept when the files were read again under the new settings."), and
     `EditsNotKeptLine` the edits it did not keep, as another ("1 edit was
     not kept: the files were read again under the new settings."): a read
     again keeps no edit. When nothing would be written the section ends in
