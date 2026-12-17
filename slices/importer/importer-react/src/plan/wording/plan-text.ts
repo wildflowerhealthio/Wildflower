@@ -10,13 +10,23 @@ import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { BatchEntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
 import { type ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
-import { type PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
+import {
+  type PlanResolution,
+  PlanTotals,
+  type ReferenceTarget,
+} from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { Array as Arr, Data, Match, Option, String as Str, Struct } from 'effect'
 
 import type * as ExistingRecordQuery from '../existing-picker/existing-record-query.ts'
 import type { FileSetTitle } from '../file-set-title.ts'
+
+/** The name of the region that holds the whole import plan. */
+const IMPORT_PLAN_LABEL = 'Import plan'
+
+/** The name of the summary card's region. */
+const SUMMARY_LABEL = 'Summary'
 
 /** The kicker over the summary card's title: the plan is not written yet. */
 const IMPORT_PLAN_KICKER = 'Import plan · not imported yet'
@@ -44,11 +54,18 @@ const skippedAsSameFileLine = (firstFileName: string): string =>
   `Skipped: the same file as ${firstFileName}`
 
 /** The Import these records section's sentence, with no Import, when every record is the same as an existing one. */
-const NOTHING_TO_WRITE_SENTENCE =
+const ALL_SAME_AS_EXISTING_SENTENCE =
   'Nothing to import. Every record is the same as an existing record.'
+
+/** The Import these records section's sentence, with no Import, when no record is new or updated and some are not added. */
+const NONE_NEW_OR_UPDATED_SENTENCE = 'Nothing to import. No record is new or updated.'
 
 /** The Import these records section's sentence, with no Import, when no record could be read from the picked files. */
 const NO_RECORDS_READ_SENTENCE = 'No records could be read from these files.'
+
+/** Said when the transaction was never sent, so nothing was written. */
+const NOT_SENT_MESSAGE =
+  'The records could not be sent to the server. No records were written. The import plan is kept.'
 
 /** Said when the transaction was refused, so nothing was written. */
 const REFUSED_MESSAGE = 'No records were written. The import plan is kept.'
@@ -57,9 +74,10 @@ const REFUSED_MESSAGE = 'No records were written. The import plan is kept.'
 const UNANSWERED_MESSAGE =
   'No answer came back, so it is not known whether the records were written. The import plan is kept.'
 
-/** What a write failure says: refused, or unanswered. */
+/** What a write failure says: not sent, refused, or unanswered. */
 const writeFailureMessage = (failure: WriteFailure.Type): string =>
   WriteFailure.match(failure, {
+    NotSent: () => NOT_SENT_MESSAGE,
     Refused: () => REFUSED_MESSAGE,
     Unanswered: () => UNANSWERED_MESSAGE,
   })
@@ -309,22 +327,41 @@ const existingRecordOutcome = ({
 }
 
 /**
- * Said beside Don't add once it is selected: "22 records keep the display
- * “Tyra Banks” with no reference"; `None` when no record references it.
+ * Said beside Don't add once it is selected, by the stub its referrers'
+ * references land on (`ReferenceTarget.stubOf`): "22 records keep a
+ * reference to “Tyra Banks” by identifier only" for a record with a key
+ * identifier, "… keep a reference by identifier only" when the stub shows
+ * nothing, and "22 records keep the display “Weight” with no reference"
+ * for one without; `None` when no record references it.
  */
 const dontAddOutcome = ({
   referrers,
-  title,
+  stub,
 }: {
   readonly referrers: number
-  /** The record's title in a sentence, which its referrers show it by. */
-  readonly title: string
-}): Option.Option<string> =>
-  referrers === 0
+  readonly stub: ReferenceTarget.StubTarget
+}): Option.Option<string> => {
+  const keep = `${countOf(referrers, 'record')} ${referrers === 1 ? 'keeps' : 'keep'}`
+  return referrers === 0
     ? Option.none()
     : Option.some(
-        `${countOf(referrers, 'record')} ${referrers === 1 ? 'keeps' : 'keep'} the display “${title}” with no reference`
+        Match.value({
+          isKeyed: Option.isSome(stub.keyIdentifier),
+          quoted: Option.map(stub.display, (display) => `“${display}”`),
+        }).pipe(
+          Match.when(
+            { isKeyed: true, quoted: Option.isSome },
+            ({ quoted }) => `${keep} a reference to ${quoted.value} by identifier only`
+          ),
+          Match.when({ isKeyed: true }, () => `${keep} a reference by identifier only`),
+          Match.when(
+            { quoted: Option.isSome },
+            ({ quoted }) => `${keep} the display ${quoted.value} with no reference`
+          ),
+          Match.orElse(() => `${keep} no reference to it`)
+        )
       )
+}
 
 /**
  * The checkbox that takes the import's fields into an existing record:
@@ -479,10 +516,10 @@ const identifierMatchTag = (differing: number): string =>
 
 /**
  * The tag of a record one existing record carries the identifier of that
- * differs from it on no field, though merging into it still writes to it: an
- * identifier or a link it gains.
+ * differs from it on no field, though merging into it adds an identifier
+ * the existing record lacks.
  */
-const IDENTIFIER_MATCH_ADDS_TAG = 'Identifier match · adds an identifier or a link'
+const IDENTIFIER_MATCH_ADDS_TAG = 'Identifier match · adds an identifier'
 
 /** The tag of a record no existing record matches. */
 const NO_MATCH_TAG = 'New · no match'
@@ -601,18 +638,23 @@ const SUGGESTED_CHIP = 'Suggested'
 /**
  * Said under "Use this existing record" in a record's sheet: "22 records
  * will reference it instead."; "Linked to it." when no record references
- * the record; "Select an existing record." while there is none to use.
+ * the record; {@link UNNEEDED_LINE} for a record that is not needed;
+ * "Select an existing record." while there is none to use.
  */
 const existingRecordConsequence = ({
   hasExisting,
   referrers,
+  isUnneeded,
 }: {
   /** Whether there is an existing record the option would use. */
   readonly hasExisting: boolean
   readonly referrers: number
+  /** Whether the record is not needed: no record written references it, so nothing is written for it. */
+  readonly isUnneeded: boolean
 }): string =>
-  Match.value({ hasExisting, isReferenced: referrers > 0 }).pipe(
+  Match.value({ hasExisting, isUnneeded, isReferenced: referrers > 0 }).pipe(
     Match.when({ hasExisting: false }, () => 'Select an existing record.'),
+    Match.when({ isUnneeded: true }, () => `${UNNEEDED_LINE}.`),
     Match.when(
       { isReferenced: true },
       () => `${countOf(referrers, 'record')} will reference it instead.`
@@ -623,25 +665,43 @@ const existingRecordConsequence = ({
 /**
  * Said under "Save as a new record" in a record's sheet: "22 records will
  * reference the new record."; "Written as a new record." when no record
- * references it.
+ * references it; {@link UNNEEDED_LINE} for a record that is not needed.
  */
-const saveAsNewConsequence = (referrers: number): string =>
-  Option.getOrElse(saveAsNewOutcome(referrers), () => 'Written as a new record.')
+const saveAsNewConsequence = ({
+  referrers,
+  isUnneeded,
+}: {
+  readonly referrers: number
+  /** Whether the record is not needed: no record written references it, so nothing is written for it. */
+  readonly isUnneeded: boolean
+}): string =>
+  isUnneeded
+    ? `${UNNEEDED_LINE}.`
+    : Option.getOrElse(saveAsNewOutcome(referrers), () => 'Written as a new record.')
 
 /**
- * Said under "Don't add" in a record's sheet: "Not written. 22 records keep
- * the display “Tyra Banks” with no reference."; "Not written." when no
- * record references it.
+ * Said under "Don't add" in a record's sheet: "Not written." then, when a
+ * record references it, what they keep ({@link dontAddOutcome}): "Not
+ * written. 22 records keep a reference to “Tyra Banks” by identifier only."
+ * Just "Not written." for a record that is not needed: none of the records
+ * that reference it is written, so none keeps anything.
  */
-const dontAddConsequence = (referred: {
+const dontAddConsequence = ({
+  referrers,
+  stub,
+  isUnneeded,
+}: {
   readonly referrers: number
-  /** The record's title in a sentence, which its referrers show it by. */
-  readonly title: string
+  readonly stub: ReferenceTarget.StubTarget
+  /** Whether the record is not needed: no record written references it, so nothing is written for it. */
+  readonly isUnneeded: boolean
 }): string =>
-  [
-    'Not written.',
-    ...Option.toArray(dontAddOutcome(referred)).map((outcome) => `${outcome}.`),
-  ].join(' ')
+  isUnneeded
+    ? 'Not written.'
+    : [
+        'Not written.',
+        ...Option.toArray(dontAddOutcome({ referrers, stub })).map((outcome) => `${outcome}.`),
+      ].join(' ')
 
 /** The existing record a record's sheet says its choice uses: "Tyra Banks · existing record". */
 const existingRecordLabel = (title: string): string => `${title} · existing record`
@@ -1160,6 +1220,7 @@ export {
   identifierMatchTag,
   IMPORT_MORE_FILES_LABEL,
   IMPORT_PLAN_KICKER,
+  IMPORT_PLAN_LABEL,
   IMPORT_THESE_RECORDS_HEADING,
   IMPORT_THESE_RECORDS_LINE,
   IMPORTING_LABEL,
@@ -1175,13 +1236,14 @@ export {
   NO_IDENTIFIER,
   NO_MATCH_TAG,
   NO_RECORDS_READ_SENTENCE,
+  NONE_NEW_OR_UPDATED_SENTENCE,
   NO_REFERENCE_LINE,
   noExistingRecords,
   noRecordsMatch,
   NOT_RECOGNISED_LINE,
   NOT_RECORDED,
   NOT_REFERENCED_TAG,
-  NOTHING_TO_WRITE_SENTENCE,
+  ALL_SAME_AS_EXISTING_SENTENCE,
   ON_IMPORT_HEADING,
   onImportLabel,
   openLine,
@@ -1219,6 +1281,7 @@ export {
   showMoreLabel,
   SIMILAR_RECORDS_HEADING,
   SUGGESTED_CHIP,
+  SUMMARY_LABEL,
   skippedAsSameFileLine,
   summaryHeadingOf,
   summaryTitle,

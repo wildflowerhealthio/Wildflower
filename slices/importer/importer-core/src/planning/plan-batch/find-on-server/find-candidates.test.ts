@@ -326,7 +326,7 @@ describe('FindCandidates.findCandidatesOnServer', () => {
       // Act
       const { exit } = await exitAgainst(findOnServer(sampleRecords()), [], {
         ...ANSWERS_AT_ONCE,
-        refuses: Option.some(refused),
+        refuses: Option.some({ kind: refused, status: 500 }),
       })
 
       // Assert
@@ -383,17 +383,19 @@ describe('FindCandidates.findCandidatesOnServer', () => {
     const { exit, requests } = await exitAgainst(findOnServer(sampleRecords()), [], {
       ...ANSWERS_AT_ONCE,
       beforeAnswering: (kind) =>
-        Effect.zipRight(
-          Deferred.succeed(sent[kind], undefined),
-          Deferred.await(sent[otherKind[kind]]).pipe(
-            Effect.timeoutFail({
-              duration: '500 millis',
-              onTimeout: () =>
-                new Error(`the ${kind} was answered before any ${otherKind[kind]} was sent`),
-            }),
-            Effect.orDie
-          )
-        ),
+        kind === 'write'
+          ? Effect.dieMessage('Find candidates sent a write')
+          : Effect.zipRight(
+              Deferred.succeed(sent[kind], undefined),
+              Deferred.await(sent[otherKind[kind]]).pipe(
+                Effect.timeoutFail({
+                  duration: '500 millis',
+                  onTimeout: () =>
+                    new Error(`the ${kind} was answered before any ${otherKind[kind]} was sent`),
+                }),
+                Effect.orDie
+              )
+            ),
     })
 
     // Assert

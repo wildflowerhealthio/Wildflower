@@ -16,19 +16,22 @@ import { ChoiceOption } from './choice-option.tsx'
 const ChooseExistingRecordOption = ({
   name,
   referrers,
+  isUnneeded,
   onOpenExistingRecordPicker,
 }: {
   /** The radio group's name, which its radios share. */
   readonly name: string
   /** How many records of the import reference the record. */
   readonly referrers: number
+  /** Whether the record is not needed: no record written references it, so nothing is written for it. */
+  readonly isUnneeded: boolean
   readonly onOpenExistingRecordPicker: () => void
 }): JSX.Element => (
   <ChoiceOption
     name={name}
     value="MergeIntoExistingRecord"
     label={USE_EXISTING_LABEL}
-    consequence={existingRecordConsequence({ hasExisting: false, referrers })}
+    consequence={existingRecordConsequence({ hasExisting: false, referrers, isUnneeded })}
     checked={false}
     disabled
     suggestionReason={Option.none()}

@@ -154,7 +154,9 @@ Events go in. Side effects come out. Applying an event gives a
 leads to and the side effects to run. A handler runs a side effect and
 answers with an event, which goes in like any other.
 **`Machine.make({ initial, apply, handle })`** makes one; its `apply`
-takes `{ state, event }`. Each machine here is a child machine: its apply
+takes `{ state, event }`. One side effect is the `Machine`'s own,
+**`Machine.AbortRunning`**: it interrupts every handler still running,
+and no handler sees it. Only the import gives it. Each machine here is a child machine: its apply
 gives its parent, the import, a **`Machine.Outcome`**. `Unchanged` says
 it does not take the event. `Continues` holds its transition. `Finished`
 holds what it hands on. `Failed` holds why it could not do its job. The
@@ -176,14 +178,19 @@ Every machine's module exports:
   answers with an event. It never fails. It logs a failure, a defect or an
   interruption raised inside the run with `Effect.logError` and answers
   with **`failedAnswerTo(sideEffect)`**, the event that answers a side
-  effect that failed or never ran. A run interrupted from outside answers
-  nothing. A handler names its parameter for the side effect it runs
+  effect that failed or never ran. Each run has a time limit, a
+  `Duration` constant beside the machine named for the run
+  (`<NAME>_TIME_LIMIT`): a run that outlasts it is interrupted
+  (`Effect.timeout`) and answered the same way. A run interrupted from
+  outside, as when the `Machine` aborts it, answers nothing. A handler names its parameter for the side effect it runs
   (`readFiles`, `planBatch`, `writeResources`).
 
 **An answer is taken only while it answers the side effect the machine
 waits on**, compared by reference. Each answer names the side effect it
 answers in `answers`. So the answer to a side effect a later event
-overtook changes nothing, though it equals the one waited on.
+overtook changes nothing, though it equals the one waited on. So the
+`Machine` filters no answer when it aborts: an answer that comes in once
+its work was aborted is no longer waited on, and changes nothing.
 
 A machine imports the shared values (`formats/`, `domain/`, `merging/`)
 and the files of its own folder. It never imports another machine or
@@ -614,11 +621,14 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   when the record is left undecided; **`Reason`**, a closed tagged enum
   with one reason per rule of `suggestRecord`, in rule order
   (`SeveralIdentityMatches`, `OneIdentityMatch`, `NoMatch`,
-  `NameMatchReferenced`, `NameMatchNotReferenced`), none with a payload,
-  with its constructors. A server record under the id Place
-  derived for the record counts for the identifier reasons too, until
-  #1467. Whether fields differ is no part of a reason: it is read from
-  `differencesOf`. **`make(choice, reason)`**; **`isAskedOfReviewer(reason)`**,
+  `NameMatchReferenced`, `NameMatchNotReferenced`), with its constructors.
+  Only `OneIdentityMatch` has a payload: what the merge it suggests changes
+  of the server record, found as the record is suggested, its
+  `differences` and the `identifiersAdded` the server record lacks, each
+  against the server record with what has accumulated into it applied. A
+  choice or an edit the reviewer makes since changes neither. A server
+  record under the id Place derived for the record counts for the
+  identifier reasons too, until #1467. **`make(choice, reason)`**; **`isAskedOfReviewer(reason)`**,
   whether the reviewer is asked about a record suggested for the reason,
   which lists it under Needs a decision (`NameMatchReferenced` and
   `SeveralIdentityMatches`).
@@ -966,6 +976,11 @@ each in its place, and the instant the batch was first read.
 **`handlePlanBatchSideEffect(findCandidates, findExternalReferenceTargets,
 planBatch)`** finds what the server holds of the batch's records and external
 references and plans them (`planImport`).
+A read or a read again that outlasts **`READING_FILES_TIME_LIMIT`** (five
+minutes: reading runs on the device, but a DICOM study or long PDF reports
+on a slow device take a while) answers `ReadingFilesFailed`; a plan that
+outlasts **`PLANNING_BATCH_TIME_LIMIT`** (five minutes: a big batch sends
+hundreds of searches) answers `PlanningBatchFailed`.
 **`handleSideEffect(environment, sideEffect)`** runs any of them. Its **`Environment<E, R>`**
 `{ registry, findCandidates, findExternalReferenceTargets }` is the formats it
 reads with and how it finds what the server holds. `R` is what the registry's
@@ -1221,9 +1236,10 @@ Suggest:
   Its **`SuggestionFacts`** are the record with candidates, whether it is
   referenced, what has accumulated into existing when its turn comes
   (`accumulatedIntoExisting`) and the differences memo. Several identity matches leave the record undecided
-  (`SeveralIdentityMatches`). One identity match is merged into
-  (`OneIdentityMatch`), taking the fields whose difference fills a gap
-  (`RecordChoice.mergeFillingGaps`). With no probable fuzzy match
+  (`SeveralIdentityMatches`). One identity match is merged into, taking
+  the fields whose difference fills a gap (`RecordChoice.mergeFillingGaps`),
+  for a `OneIdentityMatch` holding the merge's differences and the
+  identifiers it adds (`IdentifierUnion.missingFrom`). With no probable fuzzy match
   (`RecordWithCandidates.probableFuzzyMatchesOf`, so a `possible` match never
   counts), the record is saved as new. A record another incoming record
   references (it has a referrer, `RecordReferences.isReferenced`: by its
@@ -1260,14 +1276,14 @@ review a page reads off a planned batch (`reviewOf`), the possible merges,
 and Resolve. It imports `domain/` and `merging/`.
 
 Exports `ReviewMachine`, `Review`, `PlanResolution`,
-`PlanTotals`, `ImportWrite`, `PossibleMerge`, `possibleMergesOfRecord`,
+`PlanTotals`, `ImportWrite`, `ReferenceTarget`, `PossibleMerge`, `possibleMergesOfRecord`,
 `possibleMergeIntoPicked`, `resourceEditStartsFrom`, `RecordReview` and
 `recordReviewOf`. A page reads its review off the Review machine's state.
 The page builds the reviewer's events with `ReviewMachine`, and asks it
 which edits one removes (`ReviewMachine.editsRemovedBy`). `resolvePlan` is
 exported for `import-with-suggestions/`. `chooseExisting`, `keepChoices`,
 `reviewOf`, `reviewWithPlan`, `writeToSendOf`, `possibleMergesOf`,
-`possibleMergeInto`, `PossibleMerges`, `suggestedDifferencesOf`,
+`possibleMergeInto`, `PossibleMerges`,
 `countTotals`, `ResolutionMemo`, `resolvePlanThrough`, `ReferenceTable`,
 `ExistingWrites` and `landReferences` stay inside the folder.
 `importer-core/testing` hands out `recordReviewWithReferrers`, a record
@@ -1445,18 +1461,14 @@ Beside it:
   nothing. Comparing costs one `Equal.equals` per part of each possible
   merge a row or card holds.
   **`possibleMergeInto(possibleMerges, key, existing)`** finds the one into a server record the plan lists for
-  the record. **`suggestedDifferencesOf(possibleMerges, record)`**, for any record-keyed value that holds its record as
-  reviewed, gives the
-  differences of the merge the record's suggestion makes: none when the suggestion is no merge, or a merge
-  into an existing record the record has no possible merge into, and the
-  same empty list for each, so a value holding it compares equal by
-  reference. **`possibleMergeIntoPicked(plan, key, picked)`** makes the
+  the record. **`possibleMergeIntoPicked(plan, key, picked)`** makes the
   one into a server record the reviewer picks, which need not be one the
   plan lists. It is known by `ChosenByReviewer`, which is what the record
   becomes once picked. It reads what has accumulated into existing at that
   one record's turn. It is `None` when the plan holds no entry for a record under `key`. Then
   `chooseExisting` gives `None` and the picker previews nothing.
-  **`resourceEditStartsFrom(possibleMerges, record)`**, of the same kind of value, is the resource an
+  **`resourceEditStartsFrom(possibleMerges, record)`**, for any record-keyed value that holds its record as
+  reviewed, is the resource an
   edit of the record starts from, which the page's JSON editor opens on:
   its edit, when it has one; else, when its effective choice is a merge
   into an existing record, what that merge writes before any edit, under the existing
@@ -1471,9 +1483,7 @@ Beside it:
   `possibleMergesOf` gives every pair what building it with no walk in
   merge order gives. That oracle takes the entries before it from the plan
   sorted whole and adds their contributions one after another. They pin
-  that the single-pair form gives `None` for a record not in the plan,
-  that `suggestedDifferencesOf` gives the suggested merge's differences and
-  one shared empty list for entries suggested no merge, and
+  that the single-pair form gives `None` for a record not in the plan, and
   the differences from a server record the reviewer chose that no search
   found, which is `ChosenByReviewer`. They pin that after one entry's
   choice, an entry it leaves the same accumulated into existing gets the
@@ -1490,11 +1500,10 @@ Beside it:
 - **`recordReviewOf(review, resolved)`** (`record-review.ts`) — what a
   review says of one of its resolved records, which the page's rows,
   cards and record sheet each read: a **`RecordReview`** `{ entry, label,
-  referrers, possibleMerges, suggestedDifferences }`, its entry and label
-  the resolved record's, how many records of the import reference it
-  (`RecordReferences.referrersOf`), its possible merges
-  (`possibleMergesOfRecord`) and the differences of its suggested merge
-  (`suggestedDifferencesOf`). It is a class that answers the record traits
+  referrers, possibleMerges }`, its entry and label the resolved record's,
+  how many records of the import reference it
+  (`RecordReferences.referrersOf`) and its possible merges
+  (`possibleMergesOfRecord`). It is a class that answers the record traits
   by asking its entry (`RecordKeyed`, `IncomingResource`,
   `RecordDesignation`, `RecordReviewed`), so a reader asks the record
   review for its record's key, type, choice and edit.
@@ -1607,7 +1616,9 @@ read through the import's record key index (`RecordKeyIndex`,
   **`Literal`** `{ literalReference }`, for a record its choice adds, the
   literal to it under its id (`PlanEntry.idIfAdded`).
   **`of(now, entry)`** is the target of `entry`'s record, a function of
-  the two alone. A stub is shown by the reference's own display, else, for
+  the two alone; **`stubOf(now, record)`** is the `StubTarget` it is
+  when the record is not added, which a page reads to say what a record's
+  referrers keep once it is not added. A stub is shown by the reference's own display, else, for
   a Patient or a Practitioner, the name the person goes by at `now`
   (`HumanName.displayName`; which records have a name to show is this
   module's, `stubDisplayOf`), else, for a record with no key identifier,
@@ -1802,11 +1813,13 @@ read through the import's record key index (`RecordKeyIndex`,
 ### `src/writing/` — the Writing machine
 
 The Writing machine sends the write as one FHIR `transaction`, with
-`fhir-r4`'s `persistTransactionBundle`. Every entry lands, or none. The
-send never fails: a round trip with no readable answer is an outcome of
-`NO_RESPONSE_STATUS`. `WriteFailure` reads the answer. It takes every
-entry's `BatchEntryOutcome` and gives why a write that was sent did not end
-in an import. The folder imports no other folder of the package. Exports
+`fhir-r4`'s `persistTransactionBundle`. Every entry lands, or none, so a
+`2xx` answer is every entry landed, but for a `202 Accepted`, which says
+only that the server will carry it out later. The send never fails: a
+transaction never sent is an outcome of `NOT_SENT_STATUS`, and a round trip
+with no readable answer one of `NO_RESPONSE_STATUS`. `WriteFailure` reads
+the answer. It takes every entry's `BatchEntryOutcome` and gives why a
+write did not end in an import. The folder imports no other folder of the package. Exports
 `WriteFailure`, and `WritingMachine` for `import-machine/`.
 
 #### `WritingMachine` (`writing-machine.ts`)
@@ -1826,14 +1839,22 @@ resources as one transaction (`persistTransactionBundle`). It answers
 `ResourcesWereWritten` when the server accepted every entry, else
 `WritingResourcesFailed` with why (`WriteFailure.fromOutcomes`).
 **`failedAnswerTo`** answers `WritingResourcesFailed` as `Unanswered`: the
-write may have landed.
+write may have landed. A write that outlasts
+**`WRITING_RESOURCES_TIME_LIMIT`** (ten minutes) is answered so too, never
+`Refused`: the server may still commit it. The limit is the most generous
+of the flow's, since a write given up leaves the reviewer not knowing
+whether the records were imported.
 
-- **`WriteFailure`** (`write-failure.ts`) — **`Type`**, `Refused
-  { outcomes }` when the server answered and refused the transaction, so
-  nothing was written, or `Unanswered` when no readable answer came back,
-  so it may have been written. **`fromOutcomes(outcomes)`** reads a sent
-  write's outcomes: `None` when every one is ok, `Unanswered` when any is
-  `NO_RESPONSE_STATUS`, else `Refused`; **`match`** and **`Unanswered`**.
+- **`WriteFailure`** (`write-failure.ts`) — **`Type`**, `NotSent` when
+  the transaction never left for the server (a resource that does not
+  encode), so nothing was written, `Refused { outcomes }` when the server
+  answered and refused it, so nothing was written, or `Unanswered` when no
+  answer came back that says whether it was written, so it may have been.
+  **`fromOutcomes(outcomes)`** reads a write's outcomes: `None` when every
+  one is ok, `NotSent` when any is `NOT_SENT_STATUS`, `Refused` when every
+  one that is not ok is a `4xx`, else `Unanswered`: a `5xx`, which a
+  gateway answers for a transaction it gave up waiting on, or
+  `NO_RESPONSE_STATUS`; **`match`**, **`NotSent`** and **`Unanswered`**.
 
 ### `src/import-machine/` — the import
 
@@ -1873,7 +1894,10 @@ From Reviewing to Done it holds the Review machine's state, under
 - `apply-import-event.ts` — the import's own events, at a phase that
   takes them: `applyFilesPicked`, `applySettingsChangedAtReviewing`,
   `applySettingsChangedAtWriting`, `applyReadAgainAsked` and
-  `applyStartedOver`. A settings change at Reviewing sets its file sets'
+  `applyStartedOver`. Each that replaces or drops a read or a plan under
+  way, at Planning or as the read again at Reviewing, gives
+  `Machine.AbortRunning` beside its own side effects
+  (`abortingReadOrPlan`); none is given at Writing. A settings change at Reviewing sets its file sets'
   settings (`RequestedSettings.withSettingsChanged`), then starts the read
   again an ask starts while a file set's settings are not those it was
   read under; when every file set's are, as when a setting is put back,
@@ -1909,15 +1933,19 @@ A `SettingsChanged` sets its file sets' settings at Reviewing and Writing,
 the phases that hold them; at any other phase there is no file set to set,
 and it changes nothing. The movement between phases:
 
-- `StartedOver`: Picking, from any phase, with nothing kept.
+- `StartedOver`: Picking, from any phase, with nothing kept. A read or a
+  plan under way is aborted.
 - `FilesPicked`: Planning, from any phase, the Planning machine giving
-  its read. No files changes nothing.
+  its read. A read or a plan under way is aborted. No files changes
+  nothing.
 - `PlanningMachine` at Planning: to the Planning machine. When it hands on the
   planned batch, Reviewing. When it fails, Failed.
 - `SettingsChanged` at Reviewing: a read again starts while a file set's
   settings are not those it was read under; otherwise none, and a read
-  again under way is dropped.
-- `ReadAgainAsked` at Reviewing: a read again starts.
+  again under way is dropped. Either way, a read again under way is
+  aborted.
+- `ReadAgainAsked` at Reviewing: a read again starts, and one under way
+  is aborted.
 - `PlanningMachine` at Reviewing: to the read again under way, if any.
 - `ReviewMachine` at Reviewing: to the Review machine. When it hands on the
   resources of a write, Writing, keeping the Review machine's state, the
@@ -2030,8 +2058,10 @@ The package's own tests import the helper files directly.
   references (`groupFileSetRecords`).
 - `resolve-plan.test-helpers.ts` — a plan with choices made, and its
   resolution at one instant (`NOW`).
-- `plan-import.test-helpers.ts` — an in-memory server, which can refuse a
-  kind of request or hold an answer, and decoded file sets.
+- `plan-import.test-helpers.ts` — an in-memory server, which reads each
+  `POST /` bundle's type and entry methods, answers a batch of reads and a
+  write apart, can refuse a kind of request at a given status with an
+  OperationOutcome, or hold an answer, and decoded file sets.
 - `planned-batch.test-helpers.ts` — a batch as read and a planned batch.
 - `record-review.test-helpers.ts` — a record review counted as referenced
   by a given number of records.
@@ -2052,7 +2082,8 @@ starts, its apply event by event, and its handlers over a fake registry
 (`testing/read-picked-files.test-helpers.ts`) and an in-memory server.
 `writing-machine.test.ts` runs the Writing machine's handler against an in-memory
 server. Each pins a failure, a defect or an interruption raised inside
-the run logged and answered as failed, and `failedAnswerTo`. `review-machine.test.ts` pins
+the run logged and answered as failed, a run that outlasts its time limit
+(on `TestClock`) answered so too, and `failedAnswerTo`. `review-machine.test.ts` pins
 the Review machine's starts and apply event by event, an edit put on the
 plan and removed, a merge into the existing record
 an edited record already merges into made as chosen with the edit kept,

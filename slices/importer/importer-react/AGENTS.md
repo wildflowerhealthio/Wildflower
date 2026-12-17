@@ -118,7 +118,9 @@ The importer has no HTTP wire union to derive, so there is no separate
   files.
   Picking, Planning and Failed are one `ImportFilePicker`, Choose files,
   told where the read of its batch is (`readStatusOf`: `NotAsked`,
-  `Reading` or `Failed`): while reading, its Continue is busy; a failed
+  `Reading` or `Failed`): while reading, its Continue is busy, with
+  **Cancel import** (`startOver`, its `onCancelImport`) before it, the way
+  out of a read that does not answer, which it aborts; a failed
   read is a danger `Notice` above its lists, the batch still there to fix
   and send again. Reviewing, Writing and Done are one `ReviewedPlan`, at
   the same place for all three, under the import's actions
@@ -126,8 +128,9 @@ The importer has no HTTP wire union to derive, so there is no separate
   react-tundraish's `Notice`, so it looks and announces as an
   `ErrorBanner` does. The screen holds the **staged batch**
   (`sources/staged-batch.ts`, React state only: the import's machine never
-  sees it), so it outlives the picker. **Cancel import** is `startOver` and
-  comes back to the batch that was read; **Import more files**, after a
+  sees it), so it outlives the picker. **Cancel import**, at the plan or
+  while its batch is read, is `startOver` and comes back to the batch that
+  was read; **Import more files**, after a
   write, empties the batch and then starts over, and is the screen's
   handler, passed to `ReviewedPlan` and on to `WriteCompleteNotice`.
   It reads everything from router context (no props).
@@ -215,13 +218,26 @@ The importer has no HTTP wire union to derive, so there is no separate
     is logged as the cause (`Effect.logError`) and the side effect is
     answered with `ImportMachine.failedAnswerTo`: a read ends at Failed, a
     read again ends with the import at Reviewing and the review as it was,
-    and a write goes back to Reviewing as `Unanswered`. After a write,
+    and a write goes back to Reviewing as `Unanswered`. A run that outlasts
+    its time limit is answered the same way, by `importer-core`'s handlers
+    (`PlanningMachine.READING_FILES_TIME_LIMIT`, `PLANNING_BATCH_TIME_LIMIT`
+    and `WritingMachine.WRITING_RESOURCES_TIME_LIMIT`), so a server that
+    never answers does not hold the screen. After a write,
     answered or rejected, the handler invalidates the
     source-file list and the server records, since it may have landed.
     Each action delivers its event through `react-kitchen-sink`'s
     `useEffectAction` with `interruptOnUnmount`, over a layer of the
     render's `SideEffectServices`, and the handler passes the run's abort
     signal to `runAuthed` (`{ signal }`).
+  - **Aborting work in flight.** An event that replaces or drops a read
+    or a plan under way gives `Machine.AbortRunning` (`ImportMachine.apply`
+    decides which). The machine interrupts every handler still running,
+    without waiting for any, and the run's abort signal stops its
+    requests, so it sends the server nothing more. A write's run is
+    uninterruptible, so no abort stops one: a write in flight when the
+    import starts over lands, and the queries are invalidated. An answer
+    that comes in anyway changes nothing, as the import no longer waits on
+    it.
   - **Unmount.** When the screen unmounts, every delivery in flight is
     interrupted, and no answer is applied after it. A read or a plan in
     flight is stopped, its run aborted through its signal, so a read is
@@ -279,7 +295,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`RowDependenciesKey`, made by `makeRowDependenciesKey`), what the row
     shows that a choice can change: its `ResolvedRecord`, then its possible merges, then what it
     shows of each record its references name (its reference display: the
-    title, and whether the record is not added). The key compares by
+    title, and whether the reference as resolved is display only). The key compares by
     identity, and a review makes a new possible merge for every record on
     every choice and a new referenced record for every record resolved
     again, so the memo gives each back as one canonical object while it
@@ -288,7 +304,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     a `Data` value); a possible merge is the one kept for its own content
     (`CanonicalPossibleMergeKey`: its existing record, that record
     with what has accumulated into it applied, and its differences). So an edit or a choice on a record that leaves its title
-    and whether it is added as they were, a merge taking other fields or
+    and what a reference to it lands on as they were, a merge taking other fields or
     none, makes again its own row and no row that references it.
     `referencedRecordsOf(memo, resolution)` is every record of the
     resolution by its key, each held by its `ResolvedRecord`
@@ -366,8 +382,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`PlanEntry.existingRecordsOf`): the search's matches, best grade
     first, then the record under its derived id, then the one the reviewer
     chose when it is none of those. Every entry that has an existing record
-    has them, since a card's options and a row's reason tag, fold and
-    options all read them. `importer-core`'s `possibleMergesOfRecord`
+    has them, since a card's options and a row's options read them. `importer-core`'s `possibleMergesOfRecord`
     finds a record's. This namespace reads off possible
     merges whether one differs on a field, the fields they differ on, the
     identity fields none differs on, the fields a choice takes into one, how
@@ -510,8 +525,14 @@ The importer has no HTTP wire union to derive, so there is no separate
       records will reference it instead.", "Linked to it." when nothing
       references the record), **Save as a new record** ("22 records will
       reference the new record.", "Written as a new record.") and **Don't
-      add** ("Not written. 22 records keep the display “Tyra Banks” with no
-      reference.", "Not written."). The option the record's suggestion chose
+      add** ("Not written. 22 records keep a reference to “Tyra Banks” by
+      identifier only.", "Not written."), what the referrers keep read off
+      the stub their references land on (`ReferenceTarget.stubOf`): a
+      reference by identifier, quoting the stub's display when it has one,
+      for a record with a key identifier, else "keep the display “Weight”
+      with no reference". For a record that is `Unneeded`, Use
+      this existing record and Save as a new record each say "Not written:
+      no record written references it.", as its row does. The option the record's suggestion chose
       carries a Suggested `Chip` and why it was suggested
       (`ReasonTag.suggestionReasonOf`: a row's reason tag, or what a card's
       meta line counts for a record that needs a decision). Use this existing
@@ -703,7 +724,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     records are asked about, and one `ManualInspectionRecordCard` per record in plan
     order, rendered inline, each given what the review says of its record
     (importer-core's `recordReviewOf`: its entry, how many records
-    reference it, its possible merges), its DOM id (its
+    reference it, its possible merges), narrowed to one that needs a
+    decision (`ReasonTag.isAskedRecordReview`), its DOM id (its
     index in the plan's entries, which a choice never changes;
     `manual-inspection-record-card-ids.ts`, which also gives its React key, its record key
     as text).
@@ -785,9 +807,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     edits it did not keep, as another ("1 edit was
     not kept: the files were read again under the new settings."): a read
     again keeps no edit. When nothing would be written the section ends in
-    `NothingToWriteSentence`, a sentence alone with no Import and no bar
-    (one for a plan whose records are all the same as existing ones, one
-    for files no record could be read from).
+    `NothingToWriteSentence`, a sentence alone with no Import and no bar,
+    chosen by the plan's counts: one for files no record could be read
+    from, one for a plan whose records are all the same as existing ones
+    (each linked, or not needed by any record written), and one for a plan
+    with records not added ("Nothing to import. No record is new or
+    updated.").
   - `write-bar/write-bar.tsx` — `WriteBar`, a card with the text that
     describes Import at its start and the Import button (`WriteButton`,
     always "Import", tundra's `button-2 filled`, 44px tall below 768px
@@ -907,8 +932,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `automatic-choice-record-row/automatic-choice-record-rows.ts`, the
     `AutomaticChoiceRecordRows` namespace: a `Row` holds what the review says
     of the record (the fields of importer-core's `RecordReview`, from `recordReviewOf`:
-    its plan entry, its label, how many records reference it and the
-    differences of the merge its suggestion makes), its label a `RowLabel`,
+    its plan entry, its label and how many records reference it), its label a `RowLabel`,
     never `Open`, since a record decided automatically always has a choice,
     its possible merges each with the title its option names it by, its
     title and detail (`wording/row-text.ts`, over the records the page
@@ -936,10 +960,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     namespace, is one type's rows (`fromRows`): its `listed` rows run
     changed or edited first, then by label (Update, Create, Don't add and
     not needed, Link to existing), plan order among equals (`rowOrder`);
-    its `folded` rows are those the same as existing (`isSameAsExisting`:
-    one identifier match, no differences from the record it merges into,
-    linked, not changed; an edited record counts as an update, so it is
-    listed); and it holds its counts by label. It gives the rows' keys (a
+    its `folded` rows are those the same as existing (`isFolded`:
+    the suggestion's reason says so, `ReasonTag.isSameAsExisting`, and the
+    reviewer neither changed nor edited the record, so a choice or an edit
+    of another record never folds or unfolds it); and it holds its counts
+    by label. It gives the rows' keys (a
     file set's menu acts on every record, folded ones included) and a page
     of rows (`pageOf`), by a `Paging` per kind of row: the listed rows
     `LISTED_PAGING`, the first 6, then 20 more per "Show more"; the folded
@@ -1184,13 +1209,18 @@ The importer has no HTTP wire union to derive, so there is no separate
     one line, as its sheet says it (`suggestionReasonOf`, from the record's
     `RecordReview`), and a row's tag,
     the suggestion's whatever the reviewer
-    chose since: "Identifier match · same as existing", "Identifier match ·
-    N field(s) differ" (`suggestedDifferences`), or, with no field differing
-    but the record counted an `Update` (an identifier or a link it adds),
-    "Identifier match · adds an identifier or a link"; "New · no match",
+    chose or edited since (`reasonTagOf`, of the reason alone, which holds
+    what the suggested merge changes as the plan was made): "Identifier
+    match · same as existing" (`isSameAsExisting`, which the fold reads
+    too), "Identifier match · N field(s) differ", or, with no field
+    differing but an identifier the existing record lacks,
+    "Identifier match · adds an identifier"; "New · no match",
     "New · not referenced". `DecidedReason` is a suggestion's reason that
     `Suggestion.isAskedOfReviewer` does not list under Needs a decision, so a
-    row's tag is exhaustive over what a row can have. A person's last line adds its file and its
+    row's tag is exhaustive over what a row can have; `AskedReason` is its
+    complement, so what a card counts is exhaustive over what a card can
+    have: a card takes an `AskedRecordReview`, a record review whose entry
+    is suggested for one. A person's last line adds its file and its
     referrers; a record that is `Unneeded` adds that it is not written.
   - `row-detail-text.tsx` — `RowDetailText`, a row's detail as shown: its
     text, or an identifier's value in mono.
@@ -1211,9 +1241,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     being what a reference shows a reader (`readableDisplayOf`): the title
     of the record of the import it names
     (`PlanResolution.ResolvedReference`'s `namedRecordKey`, the plan's own
-    naming, `namedRecordOf`), whatever its choice, with " (display only)"
-    for a record not added or a reference that names nothing, else the
-    reference's own display. A reference with neither has no part, and two
+    naming, `namedRecordOf`), whatever its choice, else the reference's own
+    display, either with " (display only)" when the reference as resolved
+    names nothing by literal or identifier (`isDisplayOnly`), as a
+    reference to a record not added with no key identifier does. A reference with neither has no part, and two
     parts that read the same are one. A record's sheet shows such a
     reference by its literal, else its identifier's value
     (`referenceDisplayOf`), so a reference to an identifier several
@@ -1240,7 +1271,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     the zone of the review's `readAt`, which `useImportMachine` reads in
     `DateTime.layerCurrentZoneLocal`), which is the zone a DICOM import reads its
     files' dates in unless its settings say another, so the row and the
-    study's name at Choose files say the same day. A
+    study's name at Choose files say the same day. A DiagnosticReport
+    reads as its code, the day of its `effective[x]` in the same time zone
+    (a period's start and end days, one day when they are the same), how
+    many results it lists, and its status
+    (`Laboratory report · 2026-08-13 · 2 results · final`); its decode holds
+    `effective[x]` as an instant, so a date written without a time is its
+    UTC midnight and reads as the day before west of UTC (LifeLabs, the
+    only format that makes one, writes an instant). A
     ServiceRequest reads as its `code`, else as its first identifier typed
     an accession number (`fhir-r4`'s `IdentifierTypeCoding.AccessionNumber`,
     HL7 v2-0203 `ACSN`, whatever its system): `Accession 12345`.
@@ -1342,7 +1380,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     fetches and while `readStatus` is `Reading`, doing nothing then, marked
     unavailable with `aria-disabled` rather than `disabled` so it keeps
     focus through a fetch or read that fails, and disabled while the batch
-    would send nothing. A fetch that fails keeps the batch, and the rows say so under
+    would send nothing. While `readStatus` is `Reading`, **Cancel import**
+    stands before it (`onCancelImport`, the plan's words). It takes itself
+    away, the read status back at `NotAsked`, so focus moves to Continue
+    (`useValueChangeEffect`), the batch there to send again. A fetch that
+    fails keeps the batch, and the rows say so under
     their heading. A folder is the same batch path: a DICOM study arrives
     as a directory of hundreds of `.dcm` files.
   - `server-source-file-list/` — the uploaded source files on the FHIR
@@ -1432,13 +1474,17 @@ The importer has no HTTP wire union to derive, so there is no separate
   entry of or none (`fhir-r4-rust`'s `batch_bundle_at_base.rs` pins HFS doing
   so). `persistTransactionBundle`'s error channel is `never`, so a refusal is
   every entry's outcome failing under the one cause, not a raised error: the
-  page goes back to Reviewing with `WriteFailure.Refused`, and the plan and
-  its resolution as they were, so Import can be pressed again. An outcome of
-  `NO_RESPONSE_STATUS` means no readable answer came back, so the
-  transaction may have landed: that, and a run that failed outright, is
-  `Unanswered`, and the page says it is not known whether the records were
-  written. Nothing offers a way off the page while the write is in flight,
-  since it lands whatever the page shows.
+  page goes back to Reviewing with `WriteFailure.Refused` for a `4xx`, and
+  the plan and its resolution as they were, so Import can be pressed again.
+  A `5xx` (a gateway's `504` on a slow commit among them) or an outcome of
+  `NO_RESPONSE_STATUS` does not say whether the transaction landed: that,
+  and a run that failed outright, is `Unanswered`, and the page says it is
+  not known whether the records were written. A transaction never sent (a
+  resource that does not encode) is `NotSent`, and the page says the
+  records could not be sent to the server. Any `2xx` answer but a
+  `202 Accepted` is the import done, since the transaction landed whole. Nothing
+  offers a way off the page while the write is in flight, since it lands
+  whatever the page shows.
 - **`ServerSourceFileList` never writes.** The list is a search, a selection is
   a `DocumentReference` GET, and a preview is the same GET plus a bytes
   render. It is exported into the anonymizer shell's `serverSource` slot
@@ -1569,8 +1615,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   the previous one's or the drop zone, list an unrecognised file without
   sending or counting it, disable Continue while it would send nothing, show
   it busy, unavailable and focused while the batch is read and keep the
-  batch, and the focus, when the read fails, and keep both when a ticked
-  source file cannot be fetched;
+  batch, and the focus, when the read fails, offer Cancel import only
+  while the batch is read, focus moving to Continue when the read is left,
+  and keep both when a ticked source file cannot be fetched;
   the server source file fixtures are hand-built `DocumentReference` JSON with base64
   `data` so a `Uint8Array` from jsdom's realm never has to satisfy the codec's
   `instanceof` check.
@@ -1610,7 +1657,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   automatically rows (a re-import with every row folded behind "N same as
   existing", each tagged the same as existing once shown, nothing written;
   a person changed to Don't add, its Changed chip, the counts moving, its
-  referrers' detail "(display only)", and Reset; a group's Don't add any,
+  referrers' detail still naming her, by identifier, and Reset; a group's Don't add any,
   Reset to suggested, and Create all writing new records; an identifier
   match whose field differs, its update selected and written; a folded
   row's select keeping focus when it is changed, and getting it back on
@@ -1664,7 +1711,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   listing both files apart under it, not in either section, Import still
   enabled, two such studies in one pick as two warnings, each naming its
   own files, the red lines of an unreadable and an unrecognised file with no record read
-  from either, Continue busy and focused while a read is in flight, a failed search
+  from either, Continue busy and focused while a read is in flight, Cancel
+  import while it is in flight coming back to the batch with focus on
+  Continue, the read's signal aborted and nothing written, a failed search
   and a runner that rejects the read each keeping the batch to send
   again, Import busy, the plan saying it is importing and no way to leave
   while a held transaction is in flight, Import complete listing each
@@ -1693,7 +1742,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   jsdom test can read changes a key with a setting), and pins that a time
   zone change says the choice it could not keep above the write bar, keeps
   the other, and stops saying so at the next choice.
-- `plan/wording/plan-text.test.ts` pins the page's sentences as whole values (the editor's refusals, both write failures' and a file's settings' among them), and as a property that a file set's line
+- `plan/wording/plan-text.test.ts` pins the page's sentences as whole values (the editor's refusals, each write failure's and a file's settings' among them), and as a property that a file set's line
   leaves out exactly its zero parts and its parts sum to its records; `plan/wording/record-text.test.ts` pins the file title
   a record is listed under and the identity fields a resource states; `plan/wording/field-value-text.test.ts` pins each field's text, and as
   properties that a scalar reads as itself and a value of no common shape as
@@ -1705,14 +1754,14 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   share, a field taken that no longer differs counting for nothing, the
   identifiers a merge adds, the possible merge a choice merges into, and a
   field taken or left keeping the rest); the lookups that find them are importer-core's
-  and tested there, `suggestedDifferencesOf` among them;
+  and tested there;
   `plan/automatic-choice-records/automatic-choice-sections.test.ts`
   pins as properties over arbitrary plans (records two file sets bring,
   implied file-set records, records not needed, identifier matches whose suggestion
   fills gaps) that every record that needs no decision is in exactly one
   group and none that needs one is, that the people's section holds
   exactly the Patients and Practitioners and each file set's section its
-  own records, and that changed rows come first and the fold holds exactly the unchanged identifier matches with nothing to merge, and as examples the order by label, an edited record listed first, out of the fold as an update, its row not equal to its row before the edit, and a file set
+  own records, and that changed rows come first and the fold holds exactly the unchanged identifier matches with nothing to merge, and as examples the order by label, an edited record listed first, out of the fold as an update, its row not equal to its row before the edit, a record the same as the existing record another record merges into folded whatever the reviewer chooses for that other record, and a file set
   with a row, with notes alone, or of a format with settings (an unreadable
   file set of one included, a DICOM study of two files one section) getting
   a section, in the batch's order, one
@@ -1723,7 +1772,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a
   reference to a record with no choice yet titled by that record), and the
   suggestion reason a sheet says for a record that needs a decision and
-  one decided automatically;
+  one decided automatically, an identifier match's tag the same whatever
+  the reviewer chooses for it or edits;
   `plan/automatic-choice-records/automatic-choice-record-row/row-choice-select/row-choices.test.ts` pins the choice each effective choice selects, ", updated"
   exactly when the merge a choice stands for takes a current difference,
   and a choice's merge filling that possible merge's gaps, and

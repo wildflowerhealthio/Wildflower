@@ -80,7 +80,7 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
     }).toEqual({ atReview: true, atWrite: true })
   })
 
-  it('should take no choice, reset, existing record picked or edit while writing', () => {
+  it('should take no choice, reset, existing record picked, edit or write asked while writing', () => {
     // Arrange
     const whileWriting = writing(reviewing())
 
@@ -94,15 +94,18 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
       reviewEvent(
         ReviewMachine.Event.RecordEditSet({ key: keyOf(tyraA), edit: Option.some(storedTyra) })
       ),
+      WRITE_ASKED,
     ])
 
     // Assert
     expect({
       phase: whileWriting._tag,
       unchanged: after.destination === whileWriting,
+      sideEffects: after.sideEffects,
     }).toEqual({
       phase: 'Writing',
       unchanged: true,
+      sideEffects: [],
     })
   })
 })

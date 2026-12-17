@@ -8,6 +8,7 @@
 export * as PlanTotals from './resolve/plan-totals.ts'
 export * as PlanResolution from './resolve/plan-resolution.ts'
 export * as ImportWrite from './resolve/import-write.ts'
+export * as ReferenceTarget from './resolve/reference-target.ts'
 export { resolvePlan } from './resolve/resolve-plan.ts'
 export {
   possibleMergeIntoPicked,

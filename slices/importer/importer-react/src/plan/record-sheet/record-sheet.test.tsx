@@ -215,6 +215,12 @@ const tyra = incomingRecordOf(tyraWire({ gender: 'female' }), 'Tyra')
 /** A stored Tyra with another birth date and no gender. */
 const storedTyra = storedOf({ ...tyraWire({ birthDate: '1991-03-04' }), id: 's-1' })
 
+/** What merging Tyra into a stored Tyra with another birth date changes: her birth date overwrites one, her gender fills a gap. */
+const TYRA_DIFFERENCES = [
+  Difference.Overwrites({ field: 'birthDate' }),
+  Difference.FillsGap({ field: 'gender' }),
+]
+
 /** A weight as `a.har` brings it. */
 const weight = incomingRecordOf(
   { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
@@ -267,7 +273,7 @@ const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): R
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.OneIdentityMatch()
+      Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
     )
   )
   return reviewedPlanOf(
@@ -311,7 +317,7 @@ describe('RecordSheet', () => {
           name: "Don't add",
           checked: false,
           disabled: false,
-          description: ['Not written. 2 records keep the display “Bo Bell” with no reference.'],
+          description: ['Not written. 2 records keep a reference to “Bo Bell” by identifier only.'],
         },
       ],
       details: 'DetailsPractitioner/bell',
@@ -336,7 +342,7 @@ describe('RecordSheet', () => {
     })
   })
 
-  it('says an implied record that nothing written names has no reference, though it is saved as new', () => {
+  it('says an implied record that nothing written names has no reference and is not written, though it is saved as new', () => {
     const read = asRead()
     const rxZeroNotAdded = afterEvent(
       read,
@@ -349,10 +355,28 @@ describe('RecordSheet', () => {
     renderSheet(rxZeroNotAdded, 'Dr Unnamed')
 
     expect({
-      savedAsNew: option('Save as a new record').checked,
+      options: optionsShown(),
       details: detailsShown(),
     }).toEqual({
-      savedAsNew: true,
+      options: [
+        {
+          name: 'Use this existing record',
+          checked: false,
+          disabled: true,
+          description: ['Select an existing record.'],
+        },
+        {
+          name: 'Save as a new record',
+          checked: true,
+          disabled: false,
+          description: [
+            'Suggested',
+            'New · no match',
+            'Not written: no record written references it.',
+          ],
+        },
+        { name: "Don't add", checked: false, disabled: false, description: ['Not written.'] },
+      ],
       details: 'DetailsNot written, so it has no reference',
     })
   })
@@ -379,7 +403,7 @@ describe('RecordSheet', () => {
           Option.some(
             RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
           ),
-          Suggestion.OneIdentityMatch()
+          Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
         )
       ),
       'Tyra'
@@ -601,7 +625,7 @@ describe('RecordSheet', () => {
         name: "Don't add",
         checked: false,
         disabled: false,
-        description: ['Not written. 1 record keeps the display “U2 Other” with no reference.'],
+        description: ['Not written. 1 record keeps a reference to “U2 Other” by identifier only.'],
       },
     ])
   })
@@ -640,7 +664,7 @@ describe('RecordSheet', () => {
         storedWeight,
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedWeight)),
-          Suggestion.OneIdentityMatch()
+          Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
         )
       ),
       'Weight'
@@ -707,7 +731,7 @@ const reviewOfTyraFillingGaps = (): Review =>
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.OneIdentityMatch()
+      Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
     )
   )
 
@@ -1084,7 +1108,7 @@ describe('RecordSheet edit', () => {
             Difference.FillsGap({ field: 'gender' }),
           ])
         ),
-        Suggestion.OneIdentityMatch()
+        Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
       )
     )
 
@@ -1259,7 +1283,7 @@ describe('RecordSheet edit', () => {
         storedAsRead,
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedAsRead)),
-          Suggestion.OneIdentityMatch()
+          Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
         )
       ),
       'Tyra'

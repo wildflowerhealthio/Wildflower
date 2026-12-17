@@ -57,7 +57,7 @@ const tyraEntryWithChosen = (chosen: Option.Option<RecordChoice.Type>): PlanEntr
     }),
     Suggestion.make(
       Option.some(RecordChoice.mergeTakingNoField(same)),
-      Suggestion.OneIdentityMatch()
+      Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
     )
   )
   return Option.match(chosen, {

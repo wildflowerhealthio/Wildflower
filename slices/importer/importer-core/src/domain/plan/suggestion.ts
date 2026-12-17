@@ -3,8 +3,10 @@
  *
  * @packageDocumentation
  */
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Data, type Option } from 'effect'
 
+import type * as Difference from '../differences/difference.ts'
 import type * as RecordChoice from './record-choice.ts'
 
 /**
@@ -16,7 +18,12 @@ import type * as RecordChoice from './record-choice.ts'
  *   several carry its identifiers, or one does and another sits under the id
  *   Place derived for it.
  * - `OneIdentityMatch`: one server record is an identity match of the record, and the record
- *   merges into it.
+ *   merges into it. It holds what that merge changes of the server record,
+ *   found as the record is suggested: the `differences` of the record's
+ *   resource from it, and the `identifiersAdded` that the resource carries
+ *   and it lacks (`IdentifierUnion.missingFrom`), each with what has
+ *   accumulated into it by then applied. A choice or an edit the reviewer
+ *   makes since changes neither.
  * - `NoMatch`: the record has no identity match, and no fuzzy match but
  *   `possible` ones.
  * - `NameMatchReferenced`: server records match it by name, and other
@@ -26,15 +33,15 @@ import type * as RecordChoice from './record-choice.ts'
  *
  * An identity match (`RecordWithCandidates.identityMatchesOf`) is a server
  * record found by identifier, or sitting under the id Place derived for the
- * record. A fuzzy match is never one. Whether
- * the import's fields differ from the server record's is no part of the
- * reason: it is read from `differencesOf`.
+ * record. A fuzzy match is never one.
  */
 type Reason = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   SeveralIdentityMatches: Record<never, never>
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  OneIdentityMatch: Record<never, never>
+  OneIdentityMatch: {
+    readonly differences: readonly Difference.Type[]
+    readonly identifiersAdded: readonly IdentifierAndReference.QualifiedIdentifierType[]
+  }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoMatch: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant

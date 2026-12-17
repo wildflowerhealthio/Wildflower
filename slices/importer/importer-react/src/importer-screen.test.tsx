@@ -47,6 +47,7 @@ import {
   needsADecisionLabel,
   identifierMatchTag,
   IMPORT_MORE_FILES_LABEL,
+  IMPORT_PLAN_LABEL,
   IMPORT_THESE_RECORDS_HEADING,
   IMPORTING_LABEL,
   IMPORTING_PLAN_KICKER,
@@ -54,7 +55,7 @@ import {
   NO_RECORDS_READ_SENTENCE,
   NOT_RECOGNISED_LINE,
   skippedAsSameFileLine,
-  NOTHING_TO_WRITE_SENTENCE,
+  ALL_SAME_AS_EXISTING_SENTENCE,
   noRecordsMatch,
   onImportLabel,
   OTHER_EXISTING_RECORDS_HEADING,
@@ -72,6 +73,7 @@ import {
   SETTINGS_LABEL,
   SHOW_LABEL,
   SIMILAR_RECORDS_HEADING,
+  SUMMARY_LABEL,
   UNREADABLE_LINE,
   USE_EXISTING_LABEL,
   USE_EXISTING_LINK_LABEL,
@@ -220,7 +222,7 @@ describe('ImporterScreen', () => {
     await readFiles(harFile('portal-session.har'))
 
     // Assert — the source file, the Patient and two Observations, all new
-    const summary = await screen.findByRole('region', { name: 'Summary' })
+    const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
     expect(within(summary).getByRole('heading').textContent).toBe('4 records from 1 file')
     expect(countsIn(summary)).toEqual({
       New: ['4'],
@@ -288,7 +290,7 @@ describe('ImporterScreen', () => {
 
     // Act
     await readFiles(harFile('portal-session.har'))
-    await screen.findByRole('region', { name: 'Summary' })
+    await screen.findByRole('region', { name: SUMMARY_LABEL })
     const atReviewing = currentSteps()
     await userEvent.click(await findWriteButton())
     await screen.findByRole('heading', { name: COMPLETE_HEADING })
@@ -313,7 +315,7 @@ describe('ImporterScreen', () => {
 
     // Act
     await readFiles(harFile('portal-session.har'))
-    await screen.findByRole('region', { name: 'Summary' })
+    await screen.findByRole('region', { name: SUMMARY_LABEL })
     const atReviewing = focusedStep()
     await userEvent.click(await findWriteButton())
     await screen.findByRole('heading', { name: COMPLETE_HEADING })
@@ -392,7 +394,7 @@ describe('ImporterScreen', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent)
     ).toEqual(['Transaction failed at entry 0'])
-    expect(screen.getByRole('region', { name: 'Summary' })).toBeDefined()
+    expect(screen.getByRole('region', { name: SUMMARY_LABEL })).toBeDefined()
     expect(writes().filter(isResourceWrite)).toHaveLength(0)
 
     // Act — import again
@@ -417,9 +419,9 @@ describe('ImporterScreen', () => {
     await readFiles(harFile('portal-session.har'))
 
     // Assert — every record links to the record the first import wrote
-    const summary = await screen.findByRole('region', { name: 'Summary' })
+    const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
     expect(fileLinesIn(summary)).toEqual([['portal-session.har', '4 records · 4 linked']])
-    expect(statusLine()).toBe(NOTHING_TO_WRITE_SENTENCE)
+    expect(statusLine()).toBe(ALL_SAME_AS_EXISTING_SENTENCE)
     expect(screen.queryByRole('button', { name: 'Import' })).toBeNull()
     expect(writes()).toHaveLength(written)
   })
@@ -474,7 +476,7 @@ describe('ImporterScreen', () => {
     await readFiles(new File([NAMED_PATIENT_HAR], 'a.har', { type: 'application/json' }))
 
     // Assert
-    const summary = await screen.findByRole('region', { name: 'Summary' })
+    const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
     expect(countsIn(summary)['Needs a decision']).toEqual(['1', '1 open'])
     expect(fileLinesIn(summary)).toEqual([['a.har', '4 records · 3 new · 1 open']])
     expect(screen.getByRole('button', { name: needsADecisionLabel(1) })).toBeDefined()
@@ -626,7 +628,7 @@ describe('ImporterScreen', () => {
       ])
     })
 
-    it('writes no Patient when it is not added, and its Observations keep her name with no reference', async () => {
+    it('writes no Patient when it is not added, and its Observations keep a reference to her by identifier only', async () => {
       // Arrange
       render(<ImporterScreen />, { wrapper: withQueryClient })
       await readFiles(harOf(tyraBanksHar(SERVER_A), 'a.har'))
@@ -639,7 +641,7 @@ describe('ImporterScreen', () => {
 
       // Assert
       expect(
-        within(card).getByText('· 2 records keep the display “Tyra Banks” with no reference')
+        within(card).getByText('· 2 records keep a reference to “Tyra Banks” by identifier only')
       ).toBeDefined()
 
       // Act
@@ -813,7 +815,7 @@ describe('ImporterScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: continueLabel(2) }))
 
     // Assert — no records, both files counted, and nothing to import
-    const summary = await screen.findByRole('region', { name: 'Summary' })
+    const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
     expect(within(summary).getByRole('heading').textContent).toBe('0 records from 2 files')
     expect(fileLinesIn(summary)).toEqual([
       ['broken.har', UNREADABLE_LINE],
@@ -845,7 +847,7 @@ describe('ImporterScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: continueLabel(2) }))
 
     // Assert — both files counted, the copy on its own line naming the first
-    const summary = await screen.findByRole('region', { name: 'Summary' })
+    const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
     expect(within(summary).getByRole('heading').textContent).toMatch(/from 2 files$/u)
     expect(fileLinesIn(summary).slice(1)).toEqual([
       ['portal (1).har', skippedAsSameFileLine('portal.har')],
@@ -886,6 +888,36 @@ describe('ImporterScreen', () => {
       unavailable: reading.getAttribute('aria-disabled'),
       focused: document.activeElement === reading,
     }).toEqual({ busy: 'true', unavailable: 'true', focused: true })
+  })
+
+  it('goes back to Choose files with the files still there, focus on Continue, and the read aborted, when the import is cancelled while the files are read', async () => {
+    // Arrange — the plan's runner never answers, so the read stays in flight
+    currentRunAuthed = routingServer({})
+    let readSignal: AbortSignal | undefined
+    currentRunPlan = (_effect, options) => {
+      readSignal = options?.signal
+      return new Promise<never>(() => {})
+    }
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await readFiles(harFile('portal-session.har'))
+    await screen.findByRole('button', { name: READING_LABEL })
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: CANCEL_IMPORT_LABEL }))
+
+    // Assert — the batch is there to send again, Continue has focus in place of Cancel import, and the read's signal is aborted
+    const again = await screen.findByRole('button', { name: continueLabel(1) })
+    await waitFor(() => {
+      expect(document.activeElement).toBe(again)
+    })
+    expect({
+      disabled: again.hasAttribute('disabled'),
+      staged:
+        screen.queryByRole('button', { name: removeFileLabel('portal-session.har') }) !== null,
+      cancel: screen.queryByRole('button', { name: CANCEL_IMPORT_LABEL }),
+      readAborted: readSignal?.aborted,
+      writes: writes().length,
+    }).toEqual({ disabled: false, staged: true, cancel: null, readAborted: true, writes: 0 })
   })
 
   it('shows Import busy and offers no way to leave while the transaction is in flight, and completes once it lands', async () => {
@@ -1065,7 +1097,7 @@ describe('ImporterScreen', () => {
       ])
     })
 
-    it('marks a row changed to Don’t add, moves the counts, says its referrers keep the display only, and resets it', async () => {
+    it('marks a row changed to Don’t add, moves the counts, says its referrers keep a reference to her by identifier, and resets it', async () => {
       // Arrange
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -1080,9 +1112,9 @@ describe('ImporterScreen', () => {
       // Act
       await userEvent.selectOptions(tyra, DONT_ADD_LABEL)
 
-      // Assert — the row changed, the counts moved, the Observations name her by display only
+      // Assert — the row changed, the counts moved, the Observations name her by identifier, so not by display only
       expect(rowTextOf(tyra)[0]).toBe(`Tyra Banks${CHANGED_CHIP}`)
-      const summary = screen.getByRole('region', { name: 'Summary' })
+      const summary = screen.getByRole('region', { name: SUMMARY_LABEL })
       expect(countsIn(summary)['New']).toEqual(['3'])
       expect(fileLinesIn(summary)).toEqual([['a.har', '4 records · 3 new · 1 not added']])
       const observations = groupOf('Observation')
@@ -1090,7 +1122,7 @@ describe('ImporterScreen', () => {
         within(observations)
           .getAllByText(/^subject:/u)
           .map((detail) => detail.textContent)
-      ).toEqual(['subject: Tyra Banks (display only)', 'subject: Tyra Banks (display only)'])
+      ).toEqual(['subject: Tyra Banks', 'subject: Tyra Banks'])
 
       // Act
       await userEvent.click(within(rowOf(tyra)).getByRole('button', { name: 'Reset' }))
@@ -1118,7 +1150,7 @@ describe('ImporterScreen', () => {
       await readFiles(harFile('portal-session.har'))
       await screen.findByRole('heading', { name: /^Observation ·/u })
       const observations = groupOf('Observation')
-      const summary = screen.getByRole('region', { name: 'Summary' })
+      const summary = screen.getByRole('region', { name: SUMMARY_LABEL })
 
       // Act
       await chooseFromGroupMenu(observations, 'Observation', DONT_ADD_ANY_LABEL)
@@ -1303,7 +1335,7 @@ describe('ImporterScreen', () => {
 
     // Assert — the capture's four records, and the study's three source
     // files, Patient, ServiceRequest and one ImagingStudy
-    const summary = await screen.findByRole('region', { name: 'Summary' })
+    const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
     expect(within(summary).getByRole('heading').textContent).toBe('10 records from 4 files')
     expect(fileLinesIn(summary)).toEqual([
       ['a.har', '4 records · 4 new'],
@@ -1356,9 +1388,9 @@ describe('ImporterScreen', () => {
       expect(sheetHeadings).toEqual(['Patient', 'Tyra Banks', 'On import', 'Referenced by'])
       expect(selectedLabelOf(tyra)).toBe(DONT_ADD_LABEL)
       expect(rowTextOf(tyra)[0]).toBe(`Tyra Banks${CHANGED_CHIP}`)
-      expect(fileLinesIn(screen.getByRole('region', { name: 'Summary', hidden: true }))).toEqual([
-        ['a.har', '4 records · 3 new · 1 not added'],
-      ])
+      expect(
+        fileLinesIn(screen.getByRole('region', { name: SUMMARY_LABEL, hidden: true }))
+      ).toEqual([['a.har', '4 records · 3 new · 1 not added']])
 
       // Act
       await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
@@ -2113,7 +2145,7 @@ describe('ImporterScreen', () => {
       await userEvent.click(screen.getByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
       await readFiles(dicomFile('I1.dcm', STUDY_AT_NOON))
       const card = await screen.findByRole('region', { name: /^Select an ImagingStudy record/u })
-      const summary = screen.getByRole('region', { name: 'Summary' })
+      const summary = screen.getByRole('region', { name: SUMMARY_LABEL })
 
       // Act — use the first stored study, read the study on Chatham's clock
       // as before, then on another clock, and take its start
@@ -2678,7 +2710,7 @@ const fileLinesIn = (summary: HTMLElement): readonly (readonly string[])[] =>
 
 /** The write bar's text beside Import: what the write holds, or that the files are read again; or the sentence in its place. */
 const statusLine = (): string | null =>
-  within(screen.getByRole('region', { name: 'Import plan' })).getByRole('status').textContent
+  within(screen.getByRole('region', { name: IMPORT_PLAN_LABEL })).getByRole('status').textContent
 
 /** The Import button, once the plan is up. */
 const findWriteButton = (): Promise<HTMLButtonElement> =>

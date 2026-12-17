@@ -1,4 +1,5 @@
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
 
 import {
@@ -30,6 +31,7 @@ import {
 import { type WriteFailure, WritingMachine } from '../writing/index.ts'
 import { apply } from './apply.ts'
 import { Event } from './import-event.ts'
+import type { SideEffect } from './import-side-effect.ts'
 import { initial, State, type Transition } from './import-state.ts'
 import { SettingsStatus, settingsStatusOf } from './settings-status.ts'
 
@@ -78,6 +80,10 @@ const folded = (state: State, events: readonly Event[]): Transition =>
     },
     { destination: state, sideEffects: [] }
   )
+
+/** The side effects of `transition` that a handler runs: every one but `Machine.AbortRunning`. */
+const handledSideEffectsOf = ({ sideEffects }: Transition): readonly SideEffect[] =>
+  sideEffects.filter((sideEffect) => !(sideEffect instanceof Machine.AbortRunning))
 
 /** `state` after each of `events`, in order. */
 const afterEvents = (state: State, events: readonly Event[]): State =>
@@ -358,6 +364,7 @@ export {
   filesWereReadAgain,
   folded,
   foldOf,
+  handledSideEffectsOf,
   WRITE_ASKED,
   keyOf,
   lifeLabsZoneChanged,

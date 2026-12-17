@@ -16,8 +16,6 @@ interface RecordChoiceSectionProps {
   readonly review: Review
   /** The record the sheet is open for, as `review` resolves it. */
   readonly resolved: PlanResolution.ResolvedRecord
-  /** The record's title in a sentence, which its referrers show it by. */
-  readonly title: string
   /** Called with the record's own key: opens the existing-record picker the sheet shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
@@ -30,7 +28,6 @@ interface RecordChoiceSectionProps {
 const RecordChoiceSection = ({
   review,
   resolved,
-  title,
   openExistingRecordPicker,
 }: RecordChoiceSectionProps): JSX.Element => {
   return (
@@ -38,7 +35,6 @@ const RecordChoiceSection = ({
       <RecordChoiceRadioGroup
         now={review.readAt}
         recordReview={recordReviewOf(review, resolved)}
-        title={title}
         openExistingRecordPicker={openExistingRecordPicker}
       />
     </RecordSheetSection>

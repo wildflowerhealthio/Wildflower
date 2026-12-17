@@ -1,7 +1,12 @@
-import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
+import {
+  HttpClient,
+  HttpClientError,
+  HttpClientRequest,
+  HttpClientResponse,
+} from '@effect/platform'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Deferred, Effect, Fiber, Layer, Option } from 'effect'
+import { Array as Arr, Deferred, Effect, Fiber, Layer, Option, Ref } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -31,8 +36,9 @@ import { initial, type State } from './import-state.ts'
  * handlers, over a fake registry and a server that starts holding nothing
  * and keeps every write: picks read, given candidates and reviewed; a write
  * sent and done; a choice made while a read again is under way, kept when it
- * finishes; and a Save as new not kept once a write that got no answer has
- * landed its record.
+ * finishes; a Save as new not kept once a write that got no answer has
+ * landed its record; and a read again's plan aborted when the import starts
+ * over.
  */
 
 /**
@@ -40,8 +46,9 @@ import { initial, type State } from './import-state.ts'
  * and answers a read with it, and the requests it was sent: `search <Type>`
  * per search, `read <urls>` per batch of reads, `write <urls>` per
  * transaction. It finds nothing by search. With `writesAnswered` false, it
- * keeps each transaction's resources but answers it with no response bundle,
- * so the write is `Unanswered` though it landed.
+ * keeps each transaction's resources but its answer never comes back, the
+ * round trip failing in transport, so the write is `Unanswered` though it
+ * landed.
  */
 const fakeServer = ({
   writesAnswered,
@@ -90,7 +97,11 @@ const fakeServer = ({
         requests.push(`${isWrite ? 'write' : 'read'} ${urls}`)
         if (isWrite) {
           for (const { request: entry, resource } of bundle.entry) held.set(entry.url, resource)
-          if (!writesAnswered) return Effect.succeed(answer(request, {}))
+          if (!writesAnswered) {
+            return Effect.fail(
+              new HttpClientError.RequestError({ request, reason: 'Transport', cause: 'no answer' })
+            )
+          }
         }
         return Effect.succeed(
           answer(request, {
@@ -240,7 +251,7 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
   })
 
   it('should not keep a Save as new whose record a write that got no answer landed, and name its key among the choices not kept', async () => {
-    // Arrange — the server keeps the transaction but answers it with no response bundle
+    // Arrange — the server keeps the transaction but its answer never comes back
     const server = fakeServer({ writesAnswered: false })
 
     // Act
@@ -288,6 +299,59 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
         ({ record }) => IncomingRecord.provisionalIdOf(record).id
       ),
       choicesNotKept: [key],
+    })
+  })
+
+  it("should abort a read again's plan under way when the import starts over, sending the server nothing more", async () => {
+    // Arrange
+    const server = fakeServer({ writesAnswered: true })
+
+    // Act — the read again's plan is held when the import starts over, and released after
+    const { interrupted, requestsSinceReview, landed } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const planningAgain = yield* Deferred.make<void>()
+        const release = yield* Deferred.make<void>()
+        const planningAgainInterrupted = yield* Deferred.make<void>()
+        const plansStarted = yield* Ref.make(0)
+        const heldPlanAgain = (
+          sideEffect: SideEffect
+        ): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
+          sideEffect._tag === 'PlanningMachine' && sideEffect.sideEffect._tag === 'PlanBatch'
+            ? Effect.flatMap(
+                Ref.updateAndGet(plansStarted, (count) => count + 1),
+                (count) =>
+                  count === 1
+                    ? handle(sideEffect)
+                    : Deferred.succeed(planningAgain, undefined).pipe(
+                        Effect.zipRight(Deferred.await(release)),
+                        Effect.onInterrupt(() =>
+                          Deferred.succeed(planningAgainInterrupted, undefined)
+                        ),
+                        Effect.zipRight(handle(sideEffect))
+                      )
+              )
+            : handle(sideEffect)
+        const machine = yield* machineOf(heldPlanAgain)
+        yield* machine.deliver(Event.FilesPicked({ picks: REPORT_PICKS }))
+        const requestsAtReview = server.requests.length
+        const changed = yield* Effect.fork(machine.deliver(lifeLabsZoneChanged()))
+        yield* Deferred.await(planningAgain)
+        yield* machine.deliver(Event.StartedOver())
+        yield* Deferred.succeed(release, undefined)
+        yield* Fiber.join(changed)
+        return {
+          interrupted: yield* Deferred.isDone(planningAgainInterrupted),
+          requestsSinceReview: server.requests.slice(requestsAtReview),
+          landed: yield* machine.state.get,
+        }
+      }).pipe(Effect.provide(server.layer))
+    )
+
+    // Assert
+    expect({ interrupted, requestsSinceReview, landed: landed._tag }).toEqual({
+      interrupted: true,
+      requestsSinceReview: [],
+      landed: 'Picking',
     })
   })
 })
