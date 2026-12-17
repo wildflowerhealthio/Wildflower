@@ -34,6 +34,7 @@
     "@wildflowerhealthio/fhir-ca-infoway": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
     "@wildflowerhealthio/lifelabs-pdf-importer-core": "workspace:*",
+    "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
     "effect": "catalog:",
     "jsdom": "catalog:",
@@ -47,6 +48,7 @@
     "@wildflowerhealthio/fhir-ca-infoway": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
     "@wildflowerhealthio/lifelabs-pdf-importer-core": "workspace:*",
+    "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
     "react": "catalog:"
   }

@@ -4,8 +4,13 @@ import {
   type LifeLabsPdfSettings,
   makeLifeLabsPdfSettings,
 } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { Field, TimeZoneField } from '@wildflowerhealthio/react-tundraish'
-import { type JSX, useId } from 'react'
+import { useDebouncedCallback } from '@wildflowerhealthio/react-kitchen-sink'
+import {
+  Field,
+  TIME_ZONE_SETTLE_DELAY_MS,
+  TimeZoneField,
+} from '@wildflowerhealthio/react-tundraish'
+import { type JSX, useId, useState } from 'react'
 
 import { SUGGESTED_TIME_ZONES } from './time-zones.ts'
 
@@ -24,14 +29,32 @@ import { SUGGESTED_TIME_ZONES } from './time-zones.ts'
  *
  * The province is a `<select>` of `fhir-ca-infoway`'s `HealthCardProvince`s:
  * Ontario, British Columbia, and "Other province" for a card from anywhere
- * else, reported up as soon as it is picked. The picker is a fragment of the
- * two fields, so the container it is placed in lays them out.
+ * else. It shows the province picked at once and reports it after the zone
+ * field's wait, flushed on blur: a closed select changes its value per arrow
+ * press on Windows and in Firefox, and each province reported re-reads the
+ * report, so arrowing past one reads nothing. A province set from outside
+ * while it is mounted replaces what it shows. The picker is a fragment of
+ * the two fields, so the container it is placed in lays them out.
  */
 const LifeLabsPdfSettingsPicker = ({
   settings,
   onChange,
 }: SettingsPickerProps<LifeLabsPdfSettings>): JSX.Element => {
   const provinceId = useId()
+  const [shownProvince, setShownProvince] = useState(settings.healthCardProvince)
+  // The province the select and its caller last agreed on: the one it last
+  // reported, or the one it last took in. Settings with another were set from
+  // outside; settings with this one are a report echoing back.
+  const [agreedProvince, setAgreedProvince] = useState(settings.healthCardProvince)
+  if (settings.healthCardProvince !== agreedProvince) {
+    setAgreedProvince(settings.healthCardProvince)
+    setShownProvince(settings.healthCardProvince)
+  }
+  const reportProvince = useDebouncedCallback((healthCardProvince: HealthCardProvince.Type) => {
+    if (healthCardProvince !== shownProvince) return
+    setAgreedProvince(healthCardProvince)
+    onChange(makeLifeLabsPdfSettings({ ...settings, healthCardProvince }))
+  }, TIME_ZONE_SETTLE_DELAY_MS)
   return (
     <>
       <TimeZoneField
@@ -44,12 +67,15 @@ const LifeLabsPdfSettingsPicker = ({
         <select
           id={provinceId}
           className="input-3"
-          value={settings.healthCardProvince}
+          value={shownProvince}
           onChange={(event) => {
             const healthCardProvince = event.currentTarget.value
-            if (HealthCardProvince.is(healthCardProvince))
-              onChange(makeLifeLabsPdfSettings({ ...settings, healthCardProvince }))
+            if (!HealthCardProvince.is(healthCardProvince)) return
+            setShownProvince(healthCardProvince)
+            if (healthCardProvince === settings.healthCardProvince) reportProvince.cancel()
+            else reportProvince.call(healthCardProvince)
           }}
+          onBlur={reportProvince.flush}
         >
           {HealthCardProvince.all.map((province) => (
             <option key={province} value={province}>
