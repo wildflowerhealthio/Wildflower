@@ -74,19 +74,19 @@ that is not a zone is marked `aria-invalid` and described by a danger
 `Notice` (a `role="alert"`) saying `UNKNOWN_TIME_ZONE_MESSAGE`; the caller
 keeps the last zone that was recognized. A name still being typed is never
 flagged, so clearing the field or typing its first letters announces
-nothing, and typing a name that is a zone takes the flag down at once. A zone with `value`'s id is not
-reported, so deleting a letter and typing it back sets off nothing, nor does
-a link name the runtime resolves to that id (`US/Eastern` for
-`America/New_York`, where the runtime does). The field holds in
-state the zone id it and its caller last agreed on (the one it last
-reported, or the `value` it last took in), and the last `value` it was
-given. Only a `value` that changed counts: one that differs from the agreed
-id was set from outside, replaces the draft, drops any pending report and
-takes the flag down, while a report echoing back equals it and leaves what has been typed since
-alone. A caller that takes the report in renders later (a screen whose
-state is delivered on a fiber) still passes the old zone until then, and
-that unchanged `value` replaces nothing. Its tests drive the wait with fake
-timers.
+nothing, and typing a name that is a zone takes the flag down at once. A
+zone with `value`'s id is not reported, so deleting a letter and typing it
+back sets off nothing, nor does a link name the runtime resolves to that id
+(`US/Eastern` for `America/New_York`, where the runtime does). The field
+holds in state the zone id it and its caller last agreed on (the one it last
+reported, or the `value` it last took in), and notices a changed `value`
+with `usePreviousDistinctValue`. Only a `value` that changed counts: one
+that differs from the agreed id was set from outside, replaces the draft,
+drops any pending report and takes the flag down, while a report echoing
+back equals it and leaves what has been typed since alone. A caller that
+takes the report in renders later (a screen whose state is delivered on a
+fiber) still passes the old zone until then, and that unchanged `value`
+replaces nothing. Its tests drive the wait with fake timers.
 
 ## Testing a page around `RouteTabs`
 

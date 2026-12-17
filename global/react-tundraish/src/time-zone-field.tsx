@@ -1,4 +1,7 @@
-import { useDebouncedCallback } from '@wildflowerhealthio/react-kitchen-sink'
+import {
+  useDebouncedCallback,
+  usePreviousDistinctValue,
+} from '@wildflowerhealthio/react-kitchen-sink'
 import { DateTime, Option } from 'effect'
 import { useId, useState, type ComponentProps, type JSX, type ReactNode } from 'react'
 
@@ -64,9 +67,9 @@ interface TimeZoneFieldProps extends Omit<ComponentProps<'div'>, 'children' | 'o
  * A zone with `value`'s id is not reported: deleting a letter and typing it
  * back changes nothing the caller holds. A `value` changed from outside while
  * the field is mounted (the same setting edited in another place) replaces
- * the draft, drops any pending report and takes the flag down; a report echoing back as `value`
- * is the zone the field already holds, so what has been typed since is kept,
- * however many renders after the report it lands.
+ * the draft, drops any pending report and takes the flag down; a report
+ * echoing back as `value` is the zone the field already holds, so what has
+ * been typed since is kept, however many renders after the report it lands.
  */
 const TimeZoneField = ({
   label,
@@ -91,14 +94,11 @@ const TimeZoneField = ({
   // `value` that changed is either: the caller may take a report in renders
   // after the field made it, and until then still passes the old zone.
   const [agreed, setAgreed] = useState(value.id)
-  const [previousValueId, setPreviousValueId] = useState(value.id)
-  if (value.id !== previousValueId) {
-    setPreviousValueId(value.id)
-    if (value.id !== agreed) {
-      setAgreed(value.id)
-      setDraft(value.id)
-      setFlagged(false)
-    }
+  const previousValueId = usePreviousDistinctValue(value.id)
+  if (value.id !== previousValueId && value.id !== agreed) {
+    setAgreed(value.id)
+    setDraft(value.id)
+    setFlagged(false)
   }
 
   // A name pending when the draft was replaced from outside no longer
