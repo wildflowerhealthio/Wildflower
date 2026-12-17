@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { flushSync } from 'react-dom'
 
 import { fetchSourceFiles } from '../../queries/source-files.ts'
 import { ImporterWalkthroughAnchor } from '../../walkthrough-anchors.ts'
@@ -127,6 +128,10 @@ const useDirectoryInput = (): RefObject<HTMLInputElement | null> => {
  * focus through a fetch or read that fails; it is disabled while the batch
  * would send nothing. A fetch that fails keeps the batch, and the server
  * rows say so.
+ *
+ * A file's Remove takes itself away, so focus moves to the Remove now in
+ * its place, else the one before it, else, once the list is gone, the drop
+ * zone.
  */
 const ImportFilePicker = ({
   batch,
@@ -136,6 +141,8 @@ const ImportFilePicker = ({
 }: ImportFilePickerProps): JSX.Element => {
   const runSmart = useRunSmart()
   const fileInput = useRef<HTMLInputElement>(null)
+  const dropZone = useRef<HTMLButtonElement>(null)
+  const localFileList = useRef<HTMLUListElement>(null)
   const folderInput = useDirectoryInput()
   const [isDragActive, setDragActive] = useState(false)
   const [isFetching, setFetching] = useState(false)
@@ -176,7 +183,16 @@ const ImportFilePicker = ({
     setDragActive(false)
   }
   const unstageFileById = (id: number): void => {
-    applyBatchChange((current) => StagedBatch.withoutLocalFile(current, id))
+    const place = batch.localFiles.findIndex((stagedFile) => stagedFile.id === id)
+    flushSync(() => {
+      applyBatchChange((current) => StagedBatch.withoutLocalFile(current, id))
+    })
+    // Remove took itself away: focus the Remove now in its place, else the
+    // one before it, else, with the list gone, the drop zone.
+    const items = localFileList.current?.children
+    const neighbour = items?.item(Math.min(place, items.length - 1))
+    const nextFocus = neighbour?.querySelector('button') ?? dropZone.current
+    nextFocus?.focus()
   }
   const handleServerFilesChange = (serverFiles: SourceFileSelection.Type): void => {
     applyBatchChange((current) => StagedBatch.withServerFiles(current, serverFiles))
@@ -204,6 +220,7 @@ const ImportFilePicker = ({
     <section aria-label={FILE_SOURCE_LABEL} className={styles['import-file-picker']}>
       <div className={styles['import-file-picker__choose']}>
         <button
+          ref={dropZone}
           type="button"
           className={cn(
             styles['import-file-picker__drop-zone'],
@@ -255,7 +272,7 @@ const ImportFilePicker = ({
           <h3 className={cn('text-label-2', styles['import-file-picker__heading'])}>
             {LOCAL_FILES_HEADING}
           </h3>
-          <ul className={styles['import-file-picker__local-files']}>
+          <ul ref={localFileList} className={styles['import-file-picker__local-files']}>
             {batch.localFiles.map((stagedFile) => (
               <StagedLocalFileItem
                 key={stagedFile.id}

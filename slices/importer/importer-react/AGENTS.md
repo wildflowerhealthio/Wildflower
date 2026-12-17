@@ -1314,7 +1314,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     the read failure, a warning naming the files the latest drop, dialog
     or tick skipped as already added, the files staged **From this device**
     (`staged-local-file-item.tsx`'s `StagedLocalFileItem`: titled by the
-    format's registry title over the file name, with **Remove**; an
+    format's registry title over the file name, with **Remove**, which
+    takes itself away, so focus moves to the next file's Remove, else the
+    one before, else the drop zone; an
     unrecognised one titled by its name, tinted and saying so), the server source file rows (`ServerSourceFileRows`,
     their selection the batch's ticked source files), and **Continue with N
     files**. A drop or a dialog stages every file it yields, recognised or
@@ -1552,7 +1554,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   and skip a file already added and its renamed copy, saying so,
   leave a row unticked that is the same file as one staged, naming it as
   the list does (an untitled row as untitled) until a Remove,
-  Remove one file of two, list an unrecognised file without
+  Remove one file of two, move focus from a Remove to the next file's,
+  the previous one's or the drop zone, list an unrecognised file without
   sending or counting it, disable Continue while it would send nothing, show
   it busy, unavailable and focused while the batch is read and keep the
   batch, and the focus, when the read fails, and keep both when a ticked

@@ -303,6 +303,35 @@ describe('ImportFilePicker', () => {
     expect(sent[0]?.map(({ fileName }) => fileName)).toEqual(['two.har'])
   })
 
+  it('should move focus from a Remove to the next file’s, else the previous one’s, else the drop zone', async () => {
+    // Arrange
+    serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
+    renderPicker()
+    await userEvent.upload(screen.getByLabelText('Import file'), [
+      harFile('a.har'),
+      harFile('b.har'),
+      harFile('c.har'),
+    ])
+    await screen.findByRole('button', { name: continueLabel(3) })
+    const removeByKeyboard = async (fileName: string): Promise<string> => {
+      screen.getByRole('button', { name: removeFileLabel(fileName) }).focus()
+      await userEvent.keyboard('{Enter}')
+      return document.activeElement?.getAttribute('aria-label') ?? ''
+    }
+
+    // Act
+    const afterMiddle = await removeByKeyboard('b.har')
+    const afterLast = await removeByKeyboard('c.har')
+    await removeByKeyboard('a.har')
+
+    // Assert
+    expect({ afterMiddle, afterLast, afterOnly: document.activeElement }).toEqual({
+      afterMiddle: removeFileLabel('c.har'),
+      afterLast: removeFileLabel('a.har'),
+      afterOnly: zone(),
+    })
+  })
+
   it('should stage a whole folder through a directory input', async () => {
     // Arrange — a study arrives as a directory, not as files chosen by hand
     serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
