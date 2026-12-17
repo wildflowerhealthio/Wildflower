@@ -5,15 +5,17 @@ import { describe, expect, it } from 'vite-plus/test'
 import { type ImportPlan, type RecordKey, RecordKeyed } from '../domain/index.ts'
 import { FindCandidates, FindExternalReferenceTargets, planImport } from '../planning/index.ts'
 import {
-  decodedOf,
   derivedId,
   detached,
+  sampleTyraWire,
+  SOURCE,
+  stored,
+} from '../testing/import-plan.test-helpers.ts'
+import {
+  decodedOf,
   placedFileSetRecordsOf,
   runAgainst,
-  SOURCE,
   sourceFileFormat,
-  stored,
-  tyraWire,
 } from '../testing/plan-import.test-helpers.ts'
 import { plannedBatchOf } from '../testing/planned-batch.test-helpers.ts'
 import * as ImportWrite from './resolve/import-write.ts'
@@ -58,7 +60,7 @@ describe('an existing record picked under another record’s derived id', () => 
       placedFileSetRecordsOf(
         { sourceFileFormat },
         decodedOf([
-          ['tyra', detached(tyraWire)],
+          ['tyra', detached(sampleTyraWire)],
           ['ada', detached(adaWire)],
         ])
       )
