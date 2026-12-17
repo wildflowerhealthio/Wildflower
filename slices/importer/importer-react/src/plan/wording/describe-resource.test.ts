@@ -381,15 +381,10 @@ describe('summaryIfDescribed', () => {
   })
 
   it('summarises a decoded resource, every absent field null', () => {
-    // Arrange — what a decode hands the plan
-    const patient = decoded({
-      resourceType: 'Patient',
-      id: 'pat-7',
-      name: [{ given: ['Tyra'], family: 'Banks' }],
-      birthDate: '1990-01-02',
-    })
+    // Arrange — what a decode hands the plan of a Patient with no name
+    const patient = decoded({ resourceType: 'Patient', id: 'pat-7', birthDate: '1990-01-02' })
 
     // Act / Assert
-    expect(summaryOf(patient)).toEqual(Option.some('Tyra Banks · 1990-01-02'))
+    expect(summaryOf(patient)).toEqual(Option.some('1990-01-02'))
   })
 })

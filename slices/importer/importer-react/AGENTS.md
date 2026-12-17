@@ -1762,9 +1762,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   file set of one included, a DICOM study of two files one section) getting
   a section, in the batch's order, one
   with none of them, or with an action-required note alone, not, an
-  action-required note left out of its section's notes, and a page of
-  listed rows (6, then 20 more) and of folded rows (750 at a time), each
-  to the last, and none more after exactly one page; `plan/wording/reason-tag.test.ts` and
+  action-required note left out of its section's notes;
+  `plan/automatic-choice-records/resource-type-group/resource-type-rows.test.ts`
+  pins a page of listed rows (6, then 20 more) and of folded rows (750 at a
+  time), each to the last, and none more after exactly one page; `plan/wording/reason-tag.test.ts` and
   `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a
   reference to a record with no choice yet titled by that record), and the
   suggestion reason a sheet says for a record that needs a decision and
