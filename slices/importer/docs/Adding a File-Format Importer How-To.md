@@ -457,22 +457,22 @@ type FormatSettings = {
   'my-format': MySettings
 }
 
-const formatRegistry: { readonly [K in FormatKind]: BoundFormat<K> } = {
+const formatRegistry = {
   har: harImporter,
   'lifelabs-pdf': lifeLabsPdfImporter,
   dicom: dicomImporter,
   'my-format': myImporter,
-}
+} satisfies { readonly [K in FormatKind]: FileImporter.Type<FormatSettings[K], K, unknown> }
 ```
 
 **The UI half, in `importer-react/src/registry.ts`.** For a format with
 settings, add the `*-importer-react` package as a dependency of
 `importer-react`, run `vp install`, and add its settings picker and the
-line that says what its settings are, worded in `plan/plan-text.ts`, which
+line that says what its settings are, worded in `plan/wording/plan-text.ts`, which
 the import plan page shows beside a file set's Settings:
 
 ```ts
-const formatRegistry: { readonly [K in FormatKind]: BoundFormat<K> } = {
+const formatRegistry: { readonly [K in FormatKind]: FormatWithComponents<K> } = {
   …,
   'my-format': withComponents(coreRegistry['my-format'], {
         SettingsPicker: MySettingsPicker,
