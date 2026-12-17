@@ -86,7 +86,7 @@ type Type = PlanEntry
 
 /** The entry of `recordWithCandidates` as suggested `suggestion`: nothing chosen and nothing edited. */
 const make = (
-  { record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }: RecordWithCandidates.Type,
+  { record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }: RecordWithCandidates.Parts,
   suggestion: Suggestion.Type
 ): Type =>
   new PlanEntry({

@@ -5,8 +5,7 @@ import {
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { HashSet, Match, Option } from 'effect'
-import fc from 'fast-check'
+import { FastCheck as fc, HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {

@@ -6,8 +6,7 @@ import { PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/re
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { Array as Arr, DateTime, Option, Record as Rec, Struct } from 'effect'
-import * as fc from 'fast-check'
+import { Array as Arr, DateTime, FastCheck as fc, Option, Record as Rec, Struct } from 'effect'
 import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
 
 import type { FileSetTitle } from '../file-set-title.ts'

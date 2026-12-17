@@ -18,8 +18,7 @@ import {
 import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core/formats'
 import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Equal, Option, ParseResult, Schema } from 'effect'
-import fc from 'fast-check'
+import { Array as Arr, Equal, FastCheck as fc, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { formatRegistry } from '../../registry.ts'

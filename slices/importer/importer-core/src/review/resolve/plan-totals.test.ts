@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Record } from 'effect'
-import fc from 'fast-check'
+import { FastCheck as fc, Record } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { tyraA } from '../../testing/import-plan.test-helpers.ts'

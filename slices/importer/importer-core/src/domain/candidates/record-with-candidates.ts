@@ -111,7 +111,7 @@ const nothingFound = (record: IncomingRecord.Type): Type =>
 
 /** The server resources the record's search found exactly, by identifier: each carries an identifier of the record. */
 const resourcesFoundExactlyByIdentifier = (
-  recordWithCandidates: Type
+  recordWithCandidates: Pick<Parts, 'searchResult'>
 ): readonly FhirResourceWithId[] =>
   ResourceMatch.resourcesFoundExactlyByIdentifierOf(recordWithCandidates.searchResult)
 
@@ -121,7 +121,9 @@ const resourcesFoundExactlyByIdentifier = (
  * found exactly by identifier and the one under its derived id, each once by
  * literal reference.
  */
-const identityMatchesOf = (recordWithCandidates: Type): readonly FhirResourceWithId[] =>
+const identityMatchesOf = (
+  recordWithCandidates: Pick<Parts, 'searchResult' | 'serverRecordUnderDerivedId'>
+): readonly FhirResourceWithId[] =>
   dedupeInOrderBy(
     [
       ...resourcesFoundExactlyByIdentifier(recordWithCandidates),
@@ -135,7 +137,9 @@ const identityMatchesOf = (recordWithCandidates: Type): readonly FhirResourceWit
  * more review (`MatchGrade.mayNotNeedAdditionalReview`), best grade first. A
  * `possible` match is not one.
  */
-const probableFuzzyMatchesOf = (recordWithCandidates: Type): readonly FhirResourceWithId[] =>
+const probableFuzzyMatchesOf = (
+  recordWithCandidates: Pick<Parts, 'searchResult'>
+): readonly FhirResourceWithId[] =>
   ResourceMatch.fuzzyMatchesOf(recordWithCandidates.searchResult)
     .filter(({ grade }) => MatchGrade.mayNotNeedAdditionalReview(grade))
     .map(({ resource }) => resource)

@@ -32,8 +32,14 @@ type Type = HashMap.HashMap<string, HashSet.HashSet<string>>
 /** One literal reference that names a record, beside the provisional literal of that record. */
 type Claim = readonly [literal: string, provisionalLiteral: string]
 
+/** What a record's claims are read from: its record and what identifies its identity matches (`RecordWithCandidates.identityMatchesOf`). */
+type ClaimingRecord = Pick<
+  RecordWithCandidates.Parts,
+  'record' | 'searchResult' | 'serverRecordUnderDerivedId'
+>
+
 /** Every claim `recordWithCandidates` makes: each of its provisional literals and each of its identity matches' literals names its record. */
-const claimsOf = (recordWithCandidates: RecordWithCandidates.Type): readonly Claim[] => {
+const claimsOf = (recordWithCandidates: ClaimingRecord): readonly Claim[] => {
   const provisionalLiteral = IncomingRecord.provisionalLiteralOf(recordWithCandidates.record)
   return [
     ...recordWithCandidates.record.provisionalLiterals,
@@ -69,7 +75,7 @@ const setsOf = (claims: readonly Claim[]): readonly HashSet.HashSet<string>[] =>
   )
 
 /** The equivalent literal references of `recordsWithCandidates`, each record named by its file-set records and its identity matches. */
-const make = (recordsWithCandidates: readonly RecordWithCandidates.Type[]): Type =>
+const make = (recordsWithCandidates: readonly ClaimingRecord[]): Type =>
   HashMap.fromIterable(
     setsOf(uncontested(recordsWithCandidates.flatMap(claimsOf))).flatMap((equivalents) =>
       Arr.fromIterable(equivalents).map((literal) => [literal, equivalents] as const)
@@ -87,4 +93,4 @@ const equivalentsOf = (
   Option.getOrElse(HashMap.get(equivalentLiteralReferences, literal), () => HashSet.make(literal))
 
 export { equivalentsOf, make }
-export type { Type }
+export type { ClaimingRecord, Type }

@@ -25,7 +25,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { Array as Arr } from 'effect'
-import { DateTime, Effect, Either, FastCheck as fc, Option, Schema, pipe } from 'effect'
+import { DateTime, Effect, Either, FastCheck as fc, Option, pipe, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { DicomHeader } from '@wildflowerhealthio/dicom'

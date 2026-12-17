@@ -8,7 +8,6 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
 
-import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import type * as Difference from './difference.ts'
 import * as DifferencesOf from './differences-of.ts'
 import * as EquivalentLiteralReferences from './equivalent-literal-references.ts'
@@ -36,7 +35,9 @@ interface Type {
 }
 
 /** The memo of `recordsWithCandidates`: their equivalent literal references (`EquivalentLiteralReferences.make`), no differences found yet. */
-const make = (recordsWithCandidates: readonly RecordWithCandidates.Type[]): Type => ({
+const make = (
+  recordsWithCandidates: readonly EquivalentLiteralReferences.ClaimingRecord[]
+): Type => ({
   equivalentLiteralReferences: EquivalentLiteralReferences.make(recordsWithCandidates),
   differencesFound: WeakTupleMap.make(),
 })
