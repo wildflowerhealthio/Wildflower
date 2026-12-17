@@ -6,7 +6,7 @@ import { WriteFailure } from '../writing/index.ts'
 import { apply } from './apply.ts'
 import { failedAnswerTo } from './handle-side-effect.ts'
 import { Event } from './import-event.ts'
-import { foldOf, PICKS, reviewing } from './import-state.test-helpers.ts'
+import { foldOf, handledSideEffectsOf, PICKS, reviewing } from './import-state.test-helpers.ts'
 import { State } from './import-state.ts'
 
 /**
@@ -18,15 +18,13 @@ import { State } from './import-state.ts'
 describe('failedAnswerTo', () => {
   it('should end the import at Failed for the read it gave', () => {
     // Arrange
-    const { destination: planning, sideEffects: planningSideEffects } = apply({
-      state: foldOf([]),
-      event: Event.FilesPicked({ picks: PICKS }),
-    })
+    const picked = apply({ state: foldOf([]), event: Event.FilesPicked({ picks: PICKS }) })
+    const planningSideEffects = handledSideEffectsOf(picked)
 
     // Act
     const answered = planningSideEffects.reduce(
       (state, sideEffect) => apply({ state, event: failedAnswerTo(sideEffect) }).destination,
-      planning
+      picked.destination
     )
 
     // Assert
@@ -44,14 +42,15 @@ describe('failedAnswerTo', () => {
     })
 
     // Act
-    const answered = asked.sideEffects.reduce(
+    const writingSideEffects = handledSideEffectsOf(asked)
+    const answered = writingSideEffects.reduce(
       (state, sideEffect) => apply({ state, event: failedAnswerTo(sideEffect) }).destination,
       asked.destination
     )
 
     // Assert
     expect({
-      given: asked.sideEffects.map(({ sideEffect }) => sideEffect._tag),
+      given: writingSideEffects.map(({ sideEffect }) => sideEffect._tag),
       phase: answered._tag,
       lastWriteFailure: answered._tag === 'Reviewing' ? answered.lastWriteFailure : Option.none(),
     }).toEqual({
