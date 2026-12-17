@@ -24,7 +24,9 @@ handler (`WritingMachine.handleWriteResourcesSideEffect`, and
 `ImportMachine.handleSideEffect` over it), which requires the FHIR client.
 A read over a registry other than `formatRegistry` (`readPickedFiles`, the
 Planning machine's read handlers) requires what that registry's decodes
-require. A headless host can run a
+require. The Planning machine's read handlers and
+`ImportMachine.handleSideEffect` also require `DateTime.CurrentTimeZone`, the
+zone a batch is read in. A headless host can run a
 whole import with this package alone and a layer that provides those
 (`importWithSuggestions`, or `importFileSetRecordsWithSuggestions` over file-set records it
 read itself): it gets back the resources of one transaction
@@ -1933,7 +1935,8 @@ next write.
 - **`handleSideEffect(environment, sideEffect)`**
   (`handle-side-effect.ts`) — the event that answers a side effect, from
   its machine's handler. `environment` is the Planning machine's. It requires the
-  decodes' and the finders' requirements and the FHIR client. It never fails.
+  decodes' and the finders' requirements, the FHIR client and
+  `DateTime.CurrentTimeZone`. It never fails.
 - **`failedAnswerTo(sideEffect)`** (`handle-side-effect.ts`) — the event
   that answers a side effect that failed or never ran, as its machine says.
   A page that runs side effects through a runner of its own answers with
