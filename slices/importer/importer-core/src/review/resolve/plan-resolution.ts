@@ -23,10 +23,10 @@ import {
   FileSetMember,
   type RecordKey,
   RecordKeyed,
+  type RecordKeyIndex,
   RecordReviewed,
   Contribution,
 } from '../../domain/index.ts'
-import type * as RecordKeyIndex from './record-key-index.ts'
 
 /**
  * Every label the plan counts a resolved record by ({@link Label}), in the

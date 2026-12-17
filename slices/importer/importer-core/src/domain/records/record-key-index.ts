@@ -1,5 +1,5 @@
 /**
- * A record key index: the keys of a plan's records under everything a
+ * A record key index: the keys of an import's records under everything a
  * resource can name a record by (a provisional literal, an identifier, a
  * source URL), and the two rules read from it: which records a resource can
  * reach, and which record each of its references names.
@@ -22,13 +22,11 @@ import {
 } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Function, HashMap, Option } from 'effect'
 
-import {
-  type ImportPlan,
-  IncomingRecord,
-  type RecordKey,
-  RecordKeyed,
-  IncomingResource,
-} from '../../domain/index.ts'
+import * as IncomingRecord from './incoming-record.ts'
+import * as IncomingResource from './incoming-resource.ts'
+import type * as RecordKey from './record-key.ts'
+import * as RecordKeyed from './record-keyed.ts'
+import type * as RecordReferences from './record-references.ts'
 
 /**
  * The record keys under each index key of one kind (`TextKeyedMap`): a
@@ -48,15 +46,15 @@ const recordKeysUnderEach = <IndexKey>(
   indexKeys.flatMap((indexKey) => TextKeyedMap.listAt(recordKeysBy, indexKey))
 
 /**
- * The keys of a plan's records by everything a reference, an attachment's
- * URL or `meta.source` can name one by: a provisional literal, an
- * identifier, a source URL. The plan's records do not change with its
+ * The keys of an import's records by everything a reference, an
+ * attachment's URL or `meta.source` can name one by: a provisional literal,
+ * an identifier, a source URL. The records do not change with a plan's
  * choices, so these do not either.
  *
  * @remarks
  * An identifier gives the keys of the records it names, whatever their
- * type. A logical reference gives the key of the one record the plan says
- * it names (`RecordReferences.Type`'s `named`).
+ * type. A logical reference gives the key of the one record the import
+ * names by it (`RecordReferences.Type`'s `named`).
  */
 interface Type {
   /** Under each provisional literal, the key of the one record Place wrote under it. */
@@ -105,16 +103,16 @@ const onlyRecordKeyUnder = (
   )
 
 /**
- * The key of the one record of `plan` written under each of its provisional
- * literals.
+ * The key of the one record of `records` written under each of their
+ * provisional literals.
  *
  * @throws When two records share one ({@link onlyRecordKeyUnder}).
  */
 const recordKeyByProvisionalLiteral = (
-  plan: ImportPlan.Type
+  records: readonly IncomingRecord.Type[]
 ): HashMap.HashMap<string, RecordKey.Type> => {
   const recordKeysByProvisionalLiteral = groupInOrder(
-    plan.entries.flatMap(({ record }) =>
+    records.flatMap((record) =>
       record.provisionalLiterals.map(
         (provisionalLiteral) => [provisionalLiteral, RecordKeyed.keyOf(record)] as const
       )
@@ -139,23 +137,28 @@ const recordKeyByProvisionalLiteral = (
 const sourceUrlTextOf = ({ href }: URL): string => href
 
 /**
- * The record key index of `plan`: the keys of its records by each
+ * The record key index of an import's `records`, in plan order, and of
+ * `named`, the record each logical reference by an identifier names
+ * (`RecordReferences.Type`'s): the keys of the records by each
  * provisional literal, identifier and source URL that names them, and each
  * record's key identifier.
  *
  * @throws When two records share a provisional literal ({@link onlyRecordKeyUnder}).
  */
-const fromPlan = (plan: ImportPlan.Type): Type => ({
-  byProvisionalLiteral: recordKeyByProvisionalLiteral(plan),
+const make = (
+  records: readonly IncomingRecord.Type[],
+  named: readonly RecordReferences.NamedRecord[]
+): Type => ({
+  byProvisionalLiteral: recordKeyByProvisionalLiteral(records),
   byIdentifier: TextKeyedMap.fromGroupedEntries({
     textOf: identifierTextOf,
-    entries: plan.recordReferences.named.map(
+    entries: named.map(
       ({ logicalReference, key }) => [logicalReference.identifier[0], key] as const
     ),
   }),
   bySourceUrl: TextKeyedMap.fromGroupedEntries({
     textOf: sourceUrlTextOf,
-    entries: Arr.filterMap(plan.entries, ({ record }) =>
+    entries: Arr.filterMap(records, (record) =>
       Option.map(
         IncomingRecord.sourceUrlOf(record),
         (sourceUrl) => [sourceUrl, RecordKeyed.keyOf(record)] as const
@@ -163,12 +166,10 @@ const fromPlan = (plan: ImportPlan.Type): Type => ({
     ),
   }),
   byLogicalReference: HashMap.fromIterable(
-    plan.recordReferences.named.map(
-      ({ logicalReference, key }) => [LogicalReference.key(logicalReference), key] as const
-    )
+    named.map(({ logicalReference, key }) => [LogicalReference.key(logicalReference), key] as const)
   ),
   keyIdentifiers: HashMap.fromIterable(
-    Arr.filterMap(plan.entries, ({ record }) =>
+    Arr.filterMap(records, (record) =>
       Option.map(
         IncomingResource.keyIdentifierOf(record),
         (identifier) => [RecordKeyed.keyOf(record), identifier] as const
@@ -200,7 +201,7 @@ const recordKeysUnderSourceUrl = ({ bySourceUrl }: Type, url: string): readonly 
         Option.getOrElse(() => [])
       )
 
-/** The key of the one record the plan says `unlinkedReference` names (`RecordReferences.Type`'s `named`). */
+/** The key of the one record the import names by `unlinkedReference` (`RecordReferences.Type`'s `named`). */
 const recordKeyNamedByLogicalReference = (
   { byLogicalReference }: Type,
   unlinkedReference: LogicalReference.Type
@@ -282,13 +283,13 @@ const recordKeyUnderLiteral = (
  * The key of the record of the import `heldReference` names, as a record
  * holds it before it is resolved: by its literal
  * ({@link recordKeyUnderLiteral}), else by its logical reference, the
- * record the plan says it names. `None` when it names none of them.
+ * record the import names by it. `None` when it names none of them.
  *
  * @remarks
  * It reads the index as the reference table does when it lands a
  * reference (`ReferenceTable.resolve`), so the record a reference names is
  * the one it is resolved to. Several records can carry one identifier: the
- * plan names at most one of them by it.
+ * import names at most one of them by it.
  */
 const recordKeyNamedBy = (
   recordKeyIndex: Type,
@@ -317,7 +318,7 @@ const namedRecordKeysIn = (recordKeyIndex: Type, resource: FhirResource): NamedR
   )
 
 export {
-  fromPlan,
+  make,
   namedRecordKeysIn,
   reachableFrom,
   recordKeyNamedByLogicalReference,

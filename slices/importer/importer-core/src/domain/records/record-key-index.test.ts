@@ -1,7 +1,7 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { FileSetRecord, type RecordKey, RecordKeyed } from '../../domain/index.ts'
+import { BINARY_URL } from '../../review/resolve/generated-import.test-helpers.ts'
 import {
   fileSetRecordOf,
   detached,
@@ -14,8 +14,11 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import { planOf } from '../../testing/resolve-plan.test-helpers.ts'
-import { BINARY_URL } from './generated-import.test-helpers.ts'
+import type * as ImportPlan from '../plan/import-plan.ts'
+import * as FileSetRecord from './file-set-record.ts'
 import * as RecordKeyIndex from './record-key-index.ts'
+import type * as RecordKey from './record-key.ts'
+import * as RecordKeyed from './record-keyed.ts'
 
 /**
  * Covers which records of a plan a resource can reach, and which record
@@ -24,6 +27,13 @@ import * as RecordKeyIndex from './record-key-index.ts'
  */
 
 const keyOf = RecordKeyed.keyOf
+
+/** The record key index of `plan`'s records and the records it names by identifier. */
+const indexOf = (plan: ImportPlan.Type): RecordKeyIndex.Type =>
+  RecordKeyIndex.make(
+    plan.entries.map(({ record }) => record),
+    plan.recordReferences.named
+  )
 
 /** A Practitioner keyed by the identifier Tyra's Patient is keyed by. */
 const practitionerKeyedLikeTyra = fileSetRecordOf(
@@ -64,9 +74,7 @@ const TYRA_LITERAL = FileSetRecord.provisionalLiteralOf(tyra)
 const SHARED = { system: OTHER_SOURCE, value: 'shared' }
 
 /** The index of a plan of Tyra, the Practitioner keyed like her, Dr. Brown, the Binary and the source file. */
-const index = RecordKeyIndex.fromPlan(
-  planOf([tyra, practitionerKeyedLikeTyra, drBrown, binary, sourceFile])
-)
+const index = indexOf(planOf([tyra, practitionerKeyedLikeTyra, drBrown, binary, sourceFile]))
 
 /** The keys of the records a resource of the wire `fields` can reach in {@link index}. */
 const reachedBy = (fields: object): readonly RecordKey.Type[] =>
@@ -87,19 +95,18 @@ const documentHolding = (attachment: object, fields: object = {}): object => ({
   ...fields,
 })
 
-describe('RecordKeyIndex.fromPlan', () => {
-  it('should throw on two records written under one provisional literal, a defect', () => {
+describe('RecordKeyIndex.make', () => {
+  it('should throw on two records written under one provisional literal, a defect, as their import is planned', () => {
     // Arrange
     const sharingTheLiteral = fileSetRecordOf(sourceFile.resource, 'source-file', 'b.har', {
       provisionalId: sourceFile.provisionalId,
     })
-    const plan = planOf([sourceFile, sharingTheLiteral])
 
     // Act
-    const indexing = (): RecordKeyIndex.Type => RecordKeyIndex.fromPlan(plan)
+    const planning = (): ImportPlan.Type => planOf([sourceFile, sharingTheLiteral])
 
     // Assert
-    expect(indexing).toThrow(
+    expect(planning).toThrow(
       `Two records of the plan share the provisional literal ${SOURCE_FILE_LITERAL}`
     )
   })
@@ -265,7 +272,7 @@ describe('RecordKeyIndex.namedRecordKeysIn', () => {
 
   it('should name nothing by an identifier no record of its type carries, or that the plan names no record by', () => {
     // Arrange
-    const twinsIndex = RecordKeyIndex.fromPlan(planOf(twinsSharing))
+    const twinsIndex = indexOf(planOf(twinsSharing))
 
     // Act
     const named = [

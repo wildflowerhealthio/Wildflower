@@ -383,17 +383,70 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `IncomingResource`, its `designation` through `RecordDesignation` and
   its file sets, and whether it is implied, through `FileSetMember`.
 - **`RecordReferences`** (`record-references.ts`) — **`Type`** `{ referrers, named, external }`:
-  `referrers`, each record another record references by a logical
-  reference beside the records holding one that names it, in plan order,
-  each once, never the record itself; `named`,
+  `referrers`, each record another record references beside the records
+  whose resource holds a reference that names it, by its provisional
+  literal, its source URL or a logical reference
+  (`RecordKeyIndex.namedRecordKeysIn`), in plan order, each once, never
+  the record itself; `named`,
   each logical reference by a qualified identifier a record carries that
   names a record of the import, beside its key (**`NamedRecord`**), one per
   identifier in the order the identifiers are first carried; and
   `external`, the distinct external references in record order: the
-  unlinked references that point outside the import, since no record of it
-  carries their identifier, which the server is asked about.
+  unlinked references a record's resource holds that point outside the
+  import, since no record of it carries their identifier, which the server
+  is asked about.
   **`make`**; **`isReferenced`** (it has a referrer) and **`referrersOf`**
   (none when nothing references it). `locateReferences` computes it.
+- **`RecordKeyIndex`** (`record-key-index.ts`) — the keys of an import's
+  records by everything a resource can name one by, which records a
+  resource can reach, and which record each of its references names.
+  **`Type`** holds the key of the one record Place wrote under each
+  provisional literal, the keys by identifier and by source URL, each a
+  kitchen-sink `TextKeyedMap` of lists, the key of the record each logical reference
+  names (`byLogicalReference`, the record references' `named`), and
+  each record's key identifier by its key (`keyIdentifiers`). A caller
+  hands one an index key (a literal, an identifier, a `URL`) and never the
+  text it is held under, and an index key that names no record gives no
+  keys. **`make(records, named)`** makes one from the records in plan
+  order and the record references' `named`, and throws when two records
+  share a provisional literal: a provisional literal is derived from what
+  its record is keyed by or from a source file's bytes, or minted, and
+  `claimPicks` sets a file picked twice aside, so that is a defect. The
+  records do not change with
+  a plan's choices, so neither does the index: `locateReferences` builds
+  one to find each record's referrers, and the resolution memo builds one
+  from its plan.
+
+  Three reads give what a reference names, and both `namedRecordKeysIn`
+  below and the reference table (`ReferenceTable`) read them:
+  **`recordKeyUnderProvisionalLiteral(recordKeyIndex, provisionalLiteral)`**,
+  the record Place wrote under it; **`recordKeysUnderSourceUrl(recordKeyIndex,
+  url)`**, the records read from a literal or an `Attachment.url` as
+  their source URL, none when it is not an absolute URL; and **`recordKeyNamedByLogicalReference(recordKeyIndex,
+  unlinkedReference)`**, the one record the import names by it.
+
+  **`reachableFrom(recordKeyIndex, resource)`** is the keys of the
+  records `resource` can reach. A resource can reach a record when
+  resolving the resource can read where a reference to that record lands.
+  Its references can reach records, by their literal or their identifier,
+  and a provisional literal also reaches the records its record's key
+  identifier names, whatever their type. Its attachments' URLs can
+  (`ResourceAttachments.collectUrls`), and so can its `meta.source`. A
+  resource can reach more records than it names (`RecordReferences.Type`'s
+  `named`).
+
+  **`namedRecordKeysIn(recordKeyIndex, resource)`** is the key of the
+  record of the import each reference of `resource` names, by the
+  reference's path (**`NamedRecordKeys`**), read off the reference as the
+  record holds it, before it is resolved. By its literal, a reference
+  names the record written under that provisional literal, else the
+  first record read from that source URL; else, by its logical reference,
+  the one record the import names by it, so where several records carry
+  one identifier `locateReferences`' naming decides. It reads the index as the
+  reference table does when it lands a reference, so a reference names
+  the record it lands on. A reference that names none of them is absent. A record's
+  referrers (`RecordReferences`) and each resolved reference's
+  `namedRecordKey` (`PlanResolution`) are read by it.
 
 #### `batch/` — a batch read as file sets
 
@@ -1062,19 +1115,25 @@ server resources it names. Suggest gives each record its plan entry.
   the `RecordReferences` of an import, in one pass, from each record
   beside the file-set records that are it (`GroupedRecord`); only
   `groupFileSetRecords` calls it. It decides once per
-  identifier which record carrying it the identifier names (a decoded
-  record beats an implied record; then the one left is named, and several
-  left name none, even when one of them is keyed by that identifier),
-  which gives `named`; groups the logical references the
-  records hold so each distinct one appears once (its first-seen value,
-  as `kitchen-sink`'s `groupInOrder` groups); and gives each an outcome:
-  **in the import** (one record named),
-  **ambiguous in the import** (several carry its identifier and none is
-  named: linked to none, the server not asked; see Known gaps) or **not in
-  the import** (no record carries its identifier: the server is asked). A
-  record's referrers are the records holding a reference that names it,
-  other than itself, in plan order, each once, however many of its
-  references name it, so one that only names itself is not referenced.
+  identifier, across every file-set record's identifiers, which record
+  carrying it the identifier names (a decoded record beats an implied
+  record; then the one left is named, and several left name none, even
+  when one of them is keyed by that identifier), which gives `named`. It
+  reads the references off each record's own resource
+  (`IncomingResource.resourceOf`, the one that prevails among its
+  file-set records), never off a copy that did not prevail. A record's
+  referrers are the other records whose resource holds a reference that
+  names it, read through the import's record key index
+  (`RecordKeyIndex.make` of the records and `named`,
+  `namedRecordKeysIn`): by its provisional literal, its source URL or a
+  logical reference, the kinds Resolve lands on it alike. They are in
+  plan order, each once, however many of its references name it, so one
+  that only names itself is not referenced. A logical reference is **not
+  in the import** when no record carries its identifier: it is external,
+  each distinct one once at its first-seen value (`kitchen-sink`'s
+  `groupInOrder`), and the server is asked about it. One whose identifier
+  several records carry and none is named by is **ambiguous in the
+  import**: linked to none, and the server not asked (see Known gaps).
 
 Find on server (`find-on-server/`) is two finders with one shape: each
 builds its queries, has its `Type` answer them, and assigns each answer to
@@ -1167,9 +1226,10 @@ Suggest:
   (`RecordChoice.mergeFillingGaps`). With no probable fuzzy match
   (`RecordWithCandidates.probableFuzzyMatchesOf`, so a `possible` match never
   counts), the record is saved as new. A record another incoming record
-  references pre-selects its one fuzzy match, or is left undecided with
-  several. A record nothing references is saved as new whatever its
-  fuzzy matches.
+  references (it has a referrer, `RecordReferences.isReferenced`: by its
+  provisional literal, its source URL or a logical reference) pre-selects
+  its one fuzzy match, or is left undecided with several. A record nothing
+  references is saved as new whatever its fuzzy matches.
 - **`suggestPlan(recordsWithCandidates, externalReferenceExactMatches,
   recordReferences)`** (`suggest-plan.ts`) is a function of data alone.
   `recordsWithCandidates` is what Find candidates gives
@@ -1454,51 +1514,9 @@ Takes an `ImportPlan`; gives its `PlanResolution`, the `ImportWrite` the
 shell sends and the `PlanTotals`. A review resolves through its resolution
 memo (`resolvePlanThrough`) and calls `countTotals`; the imports with no
 reviewer call `resolvePlan`, which resolves once through a memo of its
-own. `landReferences` is a step of resolving.
-
-- **`RecordKeyIndex`** (`record-key-index.ts`) — the keys of a plan's
-  records by everything a resource can name one by, which records a
-  resource can reach, and which record each of its references names.
-  **`Type`** holds the key of the one record Place wrote under each
-  provisional literal, the keys by identifier and by source URL, each a
-  kitchen-sink `TextKeyedMap` of lists, the key of the record each logical reference
-  names (`byLogicalReference`, the plan's record references' `named`), and
-  each record's key identifier by its key (`keyIdentifiers`). A caller
-  hands one an index key (a literal, an identifier, a `URL`) and never the
-  text it is held under, and an index key that names no record gives no
-  keys. **`fromPlan(plan)`** makes one, and throws when two records share
-  a provisional literal: a provisional literal is derived from what its
-  record is keyed by or from a source file's bytes, or minted, and
-  `claimPicks` sets a file picked twice aside, so that is a defect.
-
-  Three reads give what a reference names, and both the record sheet's
-  rule below and the reference table (`ReferenceTable`) read them:
-  **`recordKeyUnderProvisionalLiteral(recordKeyIndex, provisionalLiteral)`**,
-  the record Place wrote under it; **`recordKeysUnderSourceUrl(recordKeyIndex,
-  url)`**, the records read from a literal or an `Attachment.url` as
-  their source URL, none when it is not an absolute URL; and **`recordKeyNamedByLogicalReference(recordKeyIndex,
-  unlinkedReference)`**, the one record the plan names by it.
-
-  **`reachableFrom(recordKeyIndex, resource)`** is the keys of the
-  records `resource` can reach. A resource can reach a record when
-  resolving the resource can read where a reference to that record lands.
-  Its references can reach records, by their literal or their identifier,
-  and a provisional literal also reaches the records its record's key
-  identifier names, whatever their type. Its attachments' URLs can
-  (`ResourceAttachments.collectUrls`), and so can its `meta.source`. A
-  resource can reach more records than it names (`RecordReferences.Type`'s
-  `named`).
-
-  **`namedRecordKeysIn(recordKeyIndex, resource)`** is the key of the
-  record of the import each reference of `resource` names, by the
-  reference's path (**`NamedRecordKeys`**), read off the reference as the
-  record holds it, before it is resolved. By its literal, a reference
-  names the record written under that provisional literal, else the
-  first record read from that source URL; else, by its logical reference,
-  the one record the plan names by it, so where several records carry one
-  identifier the plan's naming decides. It reads the index as the
-  reference table does when it lands a reference, so a reference names
-  the record it lands on. A reference that names none of them is absent.
+own. `landReferences` is a step of resolving. What a reference names is
+read through the import's record key index (`RecordKeyIndex`,
+`domain/records/`).
 
 - **`ResolutionMemo`** (`resolution-memo.ts`) — what resolving a plan
   found for each record, held by the objects it was found from. A review
@@ -2065,7 +2083,7 @@ lands somewhere and back (Don't add, Save as new, Don't add) keeps its
 referrers' objects; its generated server records include one read twice
 (`p-1` as two objects), so a merge can move between them.
 
-`review/resolve/record-key-index.test.ts` pins which records a resource
+`domain/records/record-key-index.test.ts` pins which records a resource
 can reach, one test per thing `RecordKeyIndex.reachableFrom`'s rule names:
 a provisional literal, the records its record's key identifier names, a
 source URL however it is spelt, a qualified identifier whatever type the
@@ -2074,12 +2092,12 @@ identifier with no system and a resource naming no record of the plan
 reach nothing, and that a record reached several ways is given once. It
 pins which record each reference names (`namedRecordKeysIn`): the record
 written under a provisional literal and none its key identifier names,
-the first of two records written under one provisional literal,
 the record read from a source URL however it is spelt, by a logical
 reference the one record of its type the plan names, a literal before an
 identifier the reference also states, and nothing by an identifier no
 record of its type carries, one the plan names no record by, or a literal
-no record is under. `review/resolve/resolve-plan.test.ts` pins each
+no record is under, and that `make` throws on two records written under
+one provisional literal. `review/resolve/resolve-plan.test.ts` pins each
 resolved reference carrying the key of the record it names, and none for
 one that names none, read off the record as reviewed: an edit's reference
 outside the import names none, and a reference to a record merged into an

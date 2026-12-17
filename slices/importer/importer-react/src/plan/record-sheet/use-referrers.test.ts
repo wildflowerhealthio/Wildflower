@@ -31,9 +31,9 @@ import {
 import { useReferrers } from './use-referrers.ts'
 
 /**
- * Covers `referrersOf` and `useReferrers`: the records that reference a
- * record by any reference that names it, each once, by the top-level fields
- * it references the record in, with the display each keeps.
+ * Covers `referrersOf` and `useReferrers`: the records the plan counts as
+ * referencing a record, by any reference that names it, each once, by the
+ * top-level fields it references the record in, with the display each keeps.
  */
 
 /** The referrers of `review`'s record titled `title`: each one's title, type and fields. */
@@ -72,7 +72,7 @@ describe('referrersOf', () => {
     ])
   })
 
-  it('is a record that references the record by its provisional literal alone, which the plan counts no referrer by', () => {
+  it('is a record that references the record by its provisional literal alone, which the plan counts as its referrer', () => {
     // Arrange — the weight names Pat by the literal Pat was placed under, not by an identifier
     const pat = incomingRecordOf(
       { resourceType: 'Patient', name: [{ family: 'Park', given: ['Pat'] }] },
@@ -99,7 +99,7 @@ describe('referrersOf', () => {
         .length,
       referrers: shownReferrersOf(review, 'Pat'),
     }).toEqual({
-      planCounts: 0,
+      planCounts: 1,
       referrers: [{ title: 'Weight', type: 'Observation', fields: ['subject'] }],
     })
   })

@@ -1,6 +1,7 @@
 /**
- * Locate references: where each logical reference an import's records hold
- * points, in the import or outside it, in one pass.
+ * Locate references: which records of an import each record's references
+ * name, and which of its logical references point outside the import, in
+ * one pass.
  *
  * @packageDocumentation
  */
@@ -11,33 +12,14 @@ import { Array as Arr, Data, HashMap, identity, Option } from 'effect'
 
 import {
   type IncomingRecord,
+  IncomingResource,
   FileSetMember,
   type FileSetRecord,
   type RecordKey,
+  RecordKeyIndex,
   RecordReferences,
   RecordKeyed,
 } from '../../domain/index.ts'
-
-/**
- * Where one distinct logical reference points.
- *
- * @remarks
- * - `InImport`: at exactly one record of the import, the one under `key`.
- * - `AmbiguousInImport`: several records of the import carry its identifier
- *   and the naming rule ({@link namedRecordKeyOf}) picks none. It is linked
- *   to none and stays as it is, and the server is not asked about it.
- * - `External`: outside the import, since no record of the import carries its
- *   identifier. These are the references the server is asked about.
- */
-type Outcome = Data.TaggedEnum<{
-  InImport: { readonly key: RecordKey.Type }
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  AmbiguousInImport: Record<never, never>
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  External: Record<never, never>
-}>
-
-const { InImport, AmbiguousInImport, External, $is: isOutcome } = Data.taggedEnum<Outcome>()
 
 /**
  * One record beside the file-set records that are it, in plan order: what
@@ -54,16 +36,10 @@ interface Carried {
   readonly record: IncomingRecord.Type
 }
 
-/** One unlinked reference a record holds, beside the key of the record holding it. */
-interface Held {
-  readonly holder: RecordKey.Type
-  readonly unlinkedReference: LogicalReference.Type
-}
-
 /**
- * One record holding a logical reference that names another record of the
- * import, built as a `Data` struct so two referrals by one record to one
- * record are equal.
+ * One record holding a reference that names another record of the import,
+ * built as a `Data` struct so two referrals by one record to one record are
+ * equal.
  */
 interface Referral {
   readonly referenced: RecordKey.Type
@@ -78,12 +54,6 @@ interface Referral {
 interface Identified {
   readonly logicalReference: LogicalReference.Type
   readonly named: Option.Option<RecordKey.Type>
-}
-
-/** One distinct logical reference, its first-held value, and where it points. */
-interface Located {
-  readonly unlinkedReference: LogicalReference.Type
-  readonly outcome: Outcome
 }
 
 /**
@@ -132,21 +102,41 @@ const namedRecordKeyOf = (
   return Option.map(onlyElement(contenders), ({ key }) => key)
 }
 
-/** Every unlinked reference the file-set records of `record` hold, at any depth, beside the record's key. */
-const heldBy = ({ record, fileSetRecords }: GroupedRecord): readonly Held[] =>
-  fileSetRecords.flatMap(({ resource }) =>
-    Arr.filterMap(ResourceReferences.collect(resource), ({ reference: heldReference }) =>
-      Option.map(LogicalReference.tryFromReference(heldReference), (unlinkedReference): Held => ({
-        holder: RecordKeyed.keyOf(record),
-        unlinkedReference,
-      }))
-    )
+/**
+ * Every unlinked reference `record`'s resource holds, at any depth: the
+ * resource Group settled for it (`IncomingResource.resourceOf`), so a
+ * reference only a copy that did not prevail held is not the record's.
+ */
+const unlinkedReferencesOf = (record: IncomingRecord.Type): readonly LogicalReference.Type[] =>
+  Arr.filterMap(ResourceReferences.collect(IncomingResource.resourceOf(record)), ({ reference }) =>
+    LogicalReference.tryFromReference(reference)
   )
 
 /**
- * Where each distinct unlinked reference `records` hold points, and so which
- * records reference each record and which references are external, for the
- * server to be asked about.
+ * The records of the import `record`'s resource names, other than itself,
+ * each as one {@link Referral}: by a provisional literal, a source URL or a
+ * logical reference, as `RecordKeyIndex.namedRecordKeysIn` reads them, so a
+ * record references the records its references land on.
+ */
+const referralsBy = (
+  recordKeyIndex: RecordKeyIndex.Type,
+  record: IncomingRecord.Type
+): readonly Referral[] =>
+  Arr.filterMap(
+    [
+      ...HashMap.values(
+        RecordKeyIndex.namedRecordKeysIn(recordKeyIndex, IncomingResource.resourceOf(record))
+      ),
+    ],
+    (referenced) =>
+      RecordKeyed.sameKey(record, referenced)
+        ? Option.none()
+        : Option.some(Data.struct({ referenced, referrer: RecordKeyed.keyOf(record) }))
+  )
+
+/**
+ * Which records of the import each record references and which logical
+ * references point outside the import, for the server to be asked about.
  *
  * @param records - The import's records, in plan order, each beside the
  *   file-set records that are it ({@link GroupedRecord})
@@ -156,15 +146,19 @@ const heldBy = ({ record, fileSetRecords }: GroupedRecord): readonly Held[] =>
  * (`groupInOrder`): decide once per identifier which record it names
  * ({@link namedRecordKeyOf}), which gives `named`, each identifier that
  * names a record by its first-seen logical reference, in the order the
- * identifiers are first carried; group the references the records hold, so
- * each distinct one appears once, its first-seen value beside its
- * {@link Outcome} by its identifier, which gives `external`; and group the
- * references held that name another record of the import by the record
- * they name, each holder and the record it names once (a
+ * identifiers are first carried; read the records each record's resource
+ * names through the import's record key index (`RecordKeyIndex.make` of
+ * the records and `named`), by provisional literal, source URL or logical
+ * reference, each holder and the record it names once (a
  * {@link Referral}), which gives `referrers`, each record's holders in plan
- * order, each once. A record's referrers are the holders of a reference
- * pointing at it other than itself, so a record that only names itself is
- * not referenced.
+ * order, each once; and group the logical references the records hold that
+ * no record of the import carries the identifier of, each once by its
+ * first-seen value, which gives `external`. A reference whose identifier
+ * several records carry and none is named by is neither: it is linked to
+ * none, and the server is not asked about it. A record's referrers are the
+ * holders of a reference naming it other than itself, so a record that only
+ * names itself is not referenced. Only each record's own resource is read,
+ * never a copy of it that did not prevail.
  */
 const locateReferences = (records: readonly GroupedRecord[]): RecordReferences.Type => {
   const identified = groupInOrder(records.flatMap(carriedBy), ({ logicalReference }) =>
@@ -180,29 +174,23 @@ const locateReferences = (records: readonly GroupedRecord[]): RecordReferences.T
       ] as const
   )
   const byIdentifier = HashMap.fromIterable(identified)
-  const outcomeOf = (unlinkedReference: LogicalReference.Type): Outcome =>
-    Option.match(HashMap.get(byIdentifier, LogicalReference.key(unlinkedReference)), {
-      onNone: () => External(),
-      onSome: ({ named }) =>
-        Option.match(named, {
-          onNone: () => AmbiguousInImport(),
-          onSome: (key) => InImport({ key }),
-        }),
-    })
-  const held = records.flatMap(heldBy)
-  const referralOf = ({ holder, unlinkedReference }: Held): Option.Option<Referral> => {
-    const outcome = outcomeOf(unlinkedReference)
-    return isOutcome('InImport')(outcome) && !RecordKeyed.sameKey(holder, outcome.key)
-      ? Option.some(Data.struct({ referenced: outcome.key, referrer: holder }))
-      : Option.none()
-  }
-  const distinctReferrals = dedupeInOrderBy(Arr.filterMap(held, referralOf), identity)
-  const located = groupInOrder(held, ({ unlinkedReference }) =>
-    LogicalReference.key(unlinkedReference)
-  ).map(({ items }): Located => {
-    const { unlinkedReference } = Arr.headNonEmpty(items)
-    return { unlinkedReference, outcome: outcomeOf(unlinkedReference) }
-  })
+  const named = Arr.filterMap(identified, ([, { logicalReference, named: namedKey }]) =>
+    Option.map(namedKey, (key): RecordReferences.NamedRecord => ({ logicalReference, key }))
+  )
+  const recordKeyIndex = RecordKeyIndex.make(
+    records.map(({ record }) => record),
+    named
+  )
+  const distinctReferrals = dedupeInOrderBy(
+    records.flatMap(({ record }) => referralsBy(recordKeyIndex, record)),
+    identity
+  )
+  const external = groupInOrder(
+    records.flatMap(({ record }) => unlinkedReferencesOf(record)),
+    LogicalReference.key
+  )
+    .filter(({ key }) => !HashMap.has(byIdentifier, key))
+    .map(({ items }) => Arr.headNonEmpty(items))
   return RecordReferences.make({
     referrers: HashMap.fromIterable(
       groupInOrder(distinctReferrals, ({ referenced }) => referenced).map(
@@ -210,12 +198,8 @@ const locateReferences = (records: readonly GroupedRecord[]): RecordReferences.T
           [key, Arr.map(referrals, ({ referrer }) => referrer)] as const
       )
     ),
-    named: Arr.filterMap(identified, ([, { logicalReference, named }]) =>
-      Option.map(named, (key): RecordReferences.NamedRecord => ({ logicalReference, key }))
-    ),
-    external: located
-      .filter(({ outcome }) => isOutcome('External')(outcome))
-      .map(({ unlinkedReference }) => unlinkedReference),
+    named,
+    external,
   })
 }
 

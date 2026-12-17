@@ -1,6 +1,6 @@
 /**
  * Record references: what an import's records say of each other by their
- * logical references, before any is resolved.
+ * references, before any is resolved.
  *
  * @packageDocumentation
  */
@@ -22,8 +22,10 @@ interface NamedRecord {
 interface Type {
   /**
    * Each record another record of the import references, beside its
-   * referrers: the records holding a logical reference that names it, in
-   * plan order, each once. A record is never its own referrer.
+   * referrers: the records whose resource holds a reference that names it,
+   * by its provisional literal, its source URL or a logical reference
+   * (`RecordKeyIndex.namedRecordKeysIn`), in plan order, each once. A
+   * record is never its own referrer.
    */
   readonly referrers: HashMap.HashMap<RecordKey.Type, Arr.NonEmptyReadonlyArray<RecordKey.Type>>
   /**
@@ -34,8 +36,8 @@ interface Type {
   readonly named: readonly NamedRecord[]
   /**
    * Each distinct external reference, in record order: an unlinked reference
-   * a record holds that points outside the import, since no record of the
-   * import carries its identifier.
+   * a record's resource holds that points outside the import, since no
+   * record of the import carries its identifier.
    */
   readonly external: readonly LogicalReference.Type[]
 }
@@ -52,8 +54,8 @@ const isReferenced = (recordReferences: Type, key: RecordKey.Type): boolean =>
   HashMap.has(recordReferences.referrers, key)
 
 /**
- * The records holding a logical reference that names the record under
- * `key`, in plan order, each once; none when nothing else references it.
+ * The records holding a reference that names the record under `key`, in
+ * plan order, each once; none when nothing else references it.
  */
 const referrersOf = (recordReferences: Type, key: RecordKey.Type): readonly RecordKey.Type[] =>
   HashMap.get(recordReferences.referrers, key).pipe(Option.getOrElse(() => []))

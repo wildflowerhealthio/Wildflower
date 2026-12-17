@@ -469,17 +469,20 @@ The importer has no HTTP wire union to derive, so there is no separate
     - `use-referrers.ts` — `useReferrers`, a record's referrers, read once
       per sheet, over the records the page titled once
       (`useReferencedRecords`), for the sections that show them. `referrersOf`,
-      beside it, is the records of the resolution holding a reference that
-      names a record, in plan order, each once, a record never its own
-      referrer: read off each referrer's resolved references
+      beside it, is the records the plan counts as referencing a record
+      (`RecordReferences.referrersOf`: by provisional literal, source URL
+      or logical reference), the same records On import and the row cards
+      count, in plan order, each once, a record never its own referrer.
+      Each carries the top-level fields it does so in
+      (`ReferencingField`), read off its resolved references
       (`PlanResolution.ResolvedReference`'s `namedRecordKey`, which
       importer-core reads off the record's resource as reviewed, before its
-      references are resolved, by the plan's own naming), so a reference by
-      provisional literal or source URL counts as one by identifier does.
-      Each referrer carries the top-level fields it does so in
-      (`ReferencingField`), each with the `display` its reference there
-      holds once resolved. The cards' and the On import count still read
-      the plan's `RecordReferences.referrersOf`, logical references only.
+      references are resolved), each with the `display` its reference
+      there holds once resolved. Who references the record is read off
+      each record's resource before any edit: a referrer whose edit takes
+      out every reference to the record names it in no field, and is not
+      listed, and a record whose edit adds one is no referrer, and is not
+      listed either.
     - `record-sheet-host.tsx` — `RecordSheetHost` (above).
     - One folder per section, each the same three parts: the section's
       reading, a pure function exported for its test, beside a hook that
@@ -1791,6 +1794,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   changed fields for a merge the import does not differ from or a record
   that merges into none; how many records reference a record by type and
   field; the records that reference a Patient not added, with the warning;
+  a Patient referenced by its provisional literal alone counted alike in
+  On import, Referencing records and Referenced by;
   and the references a record makes, one followed to the record it names
   with focus on its title, and a reference that names no record of the
   import as a plain row; and the editor opened over the sheet on the record
@@ -1841,7 +1846,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   keyed by it, naming neither, and none for a record that makes no
   reference.
   `record-sheet/use-referrers.test.ts` pins the referrers with their
-  fields, a referrer by provisional literal the plan counts none by, the
+  fields, a referrer by provisional literal the plan counts too, the
   display each field keeps (a person's name, none for a record keyed by
   identifier), a referrer listed once whatever fields and however
   many references name the record, and no referrer by an identifier two

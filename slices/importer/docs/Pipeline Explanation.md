@@ -87,7 +87,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - An **implied record** is one no file contains: a reference in a file's resources names it, and Place adds it to the file set from what the reference says of it. A file set **holds** its decoded records and **names** its implied ones.
 - A **record key** is what file-set records are grouped by (`RecordKey`). File-set records with equal keys are taken to be about one entity, and become one incoming record. Two with the same type and key identifier have equal keys, and so do two with no key identifier, served at the same source URL. Any other file-set record is a record of its own, keyed by its batch-scoped key.
 - An **incoming record** is what the import says of one record, however many file sets brought it (`IncomingRecord`).
-- The **record references** say which records of the import name which (`RecordReferences`): each record's referrers, each identifier that names one record of the import, and the external references. An **external reference** is a reference by an identifier no record of the import carries. Find external reference targets asks the server about it.
+- The **record references** say which records of the import name which (`RecordReferences`): each record's referrers, each identifier that names one record of the import, and the external references. A record's **referrers** are the other records whose resource holds a reference that names it: by its provisional literal, by the source URL it was read from, or by an identifier that names it. These are the references Resolve lands on it, so a reference of any of these kinds counts alike. An **external reference** is a reference by an identifier no record of the import carries. Find external reference targets asks the server about it.
 - **Plan order** is the order of the file-set records: format by format in registry order, file set by file set, each set's source files before its records. Records are in the order of their first file-set records. **Merge order** is the decoded records, then the implied records, each group in plan order (`IncomingRecord.mergeOrder`).
 - A search's **result** is what it found for a record: **exact matches**, server records carrying one of its identifiers (one is certain, each of several probable); **fuzzy matches**, server records its name and birth date resemble, graded certain, probable or possible; or nothing. Never both kinds: a record is searched by name only when nothing was found by identifier (`ResourceMatch.SearchResult`).
 - A **record with candidates** is an incoming record beside what the server holds of it (`RecordWithCandidates`): its search result, the server record under its derived provisional id, and its `idIfSavedAsNew`.
@@ -197,7 +197,7 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 - **Takes**: the batch's file-set records, in plan order (`fileSetRecordsOf`).
 - **Gives**: the incoming records, and the record references between them.
 - **Folder**: `planning/plan-batch/`, `groupFileSetRecords`, with `locateReferences`.
-- **Rule**: file-set records with equal keys become one incoming record (see **record key**). Group is the only place a record is made, and nothing after it sees which file-set records a record was made of. What a record says is what its last decoded file-set record says, with the identifiers of its other decoded file-set records added. When every file-set record is implied, it is the last one.
+- **Rule**: file-set records with equal keys become one incoming record (see **record key**). Group is the only place a record is made, and nothing after it sees which file-set records a record was made of. What a record says is what its last decoded file-set record says, with the identifiers of its other decoded file-set records added. When every file-set record is implied, it is the last one. The record references are read off what each record says, so a reference only a file-set record that does not prevail holds is no record's.
 
 ### Find on server
 
@@ -228,8 +228,8 @@ Two independent finders, one for the records and one for the references that poi
   1. Several identity matches: undecided (`SeveralIdentityMatches`).
   2. One identity match: merge into it, taking the fields that fill a gap (`OneIdentityMatch`).
   3. No probable fuzzy match: save as new (`NoMatch`).
-  4. Fuzzy matches, and another record names this one: merge into the one fuzzy match, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
-  5. Fuzzy matches, and no other record names this one: save as new (`NameMatchNotReferenced`).
+  4. Fuzzy matches, and another record references this one (it has a referrer): merge into the one fuzzy match, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
+  5. Fuzzy matches, and no other record references this one: save as new (`NameMatchNotReferenced`).
 
 Suggest takes the records in merge order (`decideEntriesInMergeOrder`). Each record is compared with its existing record with what has accumulated into it applied. So two suggestions never take one field twice. Whether fields differ changes which fields a merge takes, never the reason.
 

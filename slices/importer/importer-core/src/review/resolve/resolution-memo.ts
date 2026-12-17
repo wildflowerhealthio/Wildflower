@@ -19,10 +19,10 @@ import {
   RecordReviewed,
   type Contribution,
   MergeSequence,
+  RecordKeyIndex,
 } from '../../domain/index.ts'
 import * as ExistingWrites from './existing-writes.ts'
 import * as PlanResolution from './plan-resolution.ts'
-import * as RecordKeyIndex from './record-key-index.ts'
 import * as ReferenceTable from './reference-table.ts'
 import * as ReferenceTarget from './reference-target.ts'
 
@@ -110,7 +110,10 @@ interface Type {
  */
 const of = (resolvesAt: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
   resolvesAt,
-  recordKeyIndex: RecordKeyIndex.fromPlan(plan),
+  recordKeyIndex: RecordKeyIndex.make(
+    plan.entries.map(({ record }) => record),
+    plan.recordReferences.named
+  ),
   reachableRecordKeysFound: WeakTupleMap.make(),
   namedRecordKeysFound: WeakTupleMap.make(),
   canonicalTargetsByRecord: WeakTupleMap.make(),
