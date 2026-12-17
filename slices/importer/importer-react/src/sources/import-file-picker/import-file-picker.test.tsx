@@ -275,6 +275,29 @@ describe('ImportFilePicker', () => {
     ])
   })
 
+  it('should keep the hidden file and folder inputs out of the tab order, since the buttons open them', async () => {
+    // Arrange
+    serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
+    renderPicker()
+    const hiddenInputs = [
+      screen.getByLabelText('Import file'),
+      screen.getByLabelText('Import folder'),
+    ]
+    act(() => {
+      screen.getByRole('button', { name: 'Choose a folder' }).focus()
+    })
+
+    // Act — tab on from the last button before the inputs
+    await userEvent.tab()
+    const focusedAfterOneTab = document.activeElement
+    await userEvent.tab()
+    const focusedAfterTwoTabs = document.activeElement
+
+    // Assert
+    expect(hiddenInputs).not.toContain(focusedAfterOneTab)
+    expect(hiddenInputs).not.toContain(focusedAfterTwoTabs)
+  })
+
   it('should stage files over two picks, skip a file already added and say so, and send each file once in the order staged', async () => {
     // Arrange
     serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })

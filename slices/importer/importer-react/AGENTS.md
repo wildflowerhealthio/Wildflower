@@ -1579,9 +1579,10 @@ The importer has no HTTP wire union to derive, so there is no separate
 - **The drop zone is a button, so drop is an enhancement rather than the only
   path.** The zone itself opens the file picker on click, so the whole
   surface is keyboard-reachable and screen-reader named; the
-  `<input type="file">` it opens is visually hidden but kept a named,
-  reachable input (`aria-label="Import file"`), not `display: none` — some
-  upload implementations refuse an invisible input. The folder pick's input is
+  `<input type="file">` it opens is visually hidden (the global `.sr-only`)
+  but kept a named input (`aria-label="Import file"`), not `display: none` —
+  some upload implementations refuse an invisible input — and is out of the tab
+  order (`tabIndex={-1}`), since the button already opens it. The folder pick's input is
   the same, named `aria-label="Import folder"`; `webkitdirectory` is set on it
   through a ref rather than as JSX, since React does not declare the attribute
   and writing it as a prop would need a cast.
