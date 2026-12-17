@@ -90,6 +90,25 @@ const stubDisplayOf = (
 ): Option.Option<string> =>
   Option.orElse(personNameOf(now, record), () => designationIfKeyless(record))
 
+/** A {@link Type} that is a stub: what a reference to a record not added names it by. */
+type StubTarget = Extract<Type, { readonly _tag: 'Stub' }>
+
+/**
+ * The stub a reference to `record` lands on when the record is not added:
+ * its type, its key identifier, and what it shows ({@link stubDisplayOf}).
+ *
+ * @param now - The instant the name a stub shows a person by is judged at
+ */
+const stubOf = (
+  now: DateTime.DateTime,
+  record: IncomingResource.Type & RecordDesignation.Type
+): StubTarget =>
+  Stub({
+    resourceType: IncomingResource.resourceTypeOf(record),
+    keyIdentifier: IncomingResource.keyIdentifierOf(record),
+    display: stubDisplayOf(now, record),
+  })
+
 /**
  * The target of `entry`'s record, by the entry's effective choice: as it
  * is when it has none (`RecordReviewed.isUndecided`), a literal to the
@@ -110,12 +129,7 @@ const of = (now: DateTime.DateTime, entry: PlanEntry.Type): Type =>
         Option.match({
           onSome: (id) =>
             Literal({ literalReference: IncomingResource.literalReferenceUnder(entry, id) }),
-          onNone: () =>
-            Stub({
-              resourceType: IncomingResource.resourceTypeOf(entry),
-              keyIdentifier: IncomingResource.keyIdentifierOf(entry),
-              display: stubDisplayOf(now, entry),
-            }),
+          onNone: () => stubOf(now, entry),
         })
       )
 
@@ -153,5 +167,6 @@ export {
   literalReferenceIfLiteral,
   of,
   Stub,
+  stubOf,
 }
-export type { Type }
+export type { StubTarget, Type }

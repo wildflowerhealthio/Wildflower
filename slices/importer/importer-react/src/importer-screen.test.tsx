@@ -628,7 +628,7 @@ describe('ImporterScreen', () => {
       ])
     })
 
-    it('writes no Patient when it is not added, and its Observations keep her name with no reference', async () => {
+    it('writes no Patient when it is not added, and its Observations keep a reference to her by identifier only', async () => {
       // Arrange
       render(<ImporterScreen />, { wrapper: withQueryClient })
       await readFiles(harOf(tyraBanksHar(SERVER_A), 'a.har'))
@@ -641,7 +641,7 @@ describe('ImporterScreen', () => {
 
       // Assert
       expect(
-        within(card).getByText('· 2 records keep the display “Tyra Banks” with no reference')
+        within(card).getByText('· 2 records keep a reference to “Tyra Banks” by identifier only')
       ).toBeDefined()
 
       // Act
@@ -1097,7 +1097,7 @@ describe('ImporterScreen', () => {
       ])
     })
 
-    it('marks a row changed to Don’t add, moves the counts, says its referrers keep the display only, and resets it', async () => {
+    it('marks a row changed to Don’t add, moves the counts, says its referrers keep a reference to her by identifier, and resets it', async () => {
       // Arrange
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -1112,7 +1112,7 @@ describe('ImporterScreen', () => {
       // Act
       await userEvent.selectOptions(tyra, DONT_ADD_LABEL)
 
-      // Assert — the row changed, the counts moved, the Observations name her by display only
+      // Assert — the row changed, the counts moved, the Observations name her by identifier, so not by display only
       expect(rowTextOf(tyra)[0]).toBe(`Tyra Banks${CHANGED_CHIP}`)
       const summary = screen.getByRole('region', { name: SUMMARY_LABEL })
       expect(countsIn(summary)['New']).toEqual(['3'])
@@ -1122,7 +1122,7 @@ describe('ImporterScreen', () => {
         within(observations)
           .getAllByText(/^subject:/u)
           .map((detail) => detail.textContent)
-      ).toEqual(['subject: Tyra Banks (display only)', 'subject: Tyra Banks (display only)'])
+      ).toEqual(['subject: Tyra Banks', 'subject: Tyra Banks'])
 
       // Act
       await userEvent.click(within(rowOf(tyra)).getByRole('button', { name: 'Reset' }))

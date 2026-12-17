@@ -1,8 +1,16 @@
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { type BatchEntryOutcome, NO_RESPONSE_STATUS } from '@wildflowerhealthio/fhir-r4/clients'
-import { ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import {
+  ExistingRecord,
+  type IncomingRecord,
+  RecordChoice,
+} from '@wildflowerhealthio/importer-core/domain'
 import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
-import { PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
+import {
+  PlanResolution,
+  PlanTotals,
+  ReferenceTarget,
+} from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
@@ -10,7 +18,7 @@ import { Array as Arr, DateTime, FastCheck as fc, Option, Record as Rec, Struct 
 import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
 
 import type { FileSetTitle } from '../file-set-title.ts'
-import { storedOf } from '../plan.test-helpers.ts'
+import { incomingRecordOf, READ_AT, storedOf, tyraWire } from '../plan.test-helpers.ts'
 import {
   CHOOSE_ANOTHER_EXISTING_LABEL,
   editConsequenceOf,
@@ -298,15 +306,59 @@ describe('existingRecordOutcome', () => {
   })
 })
 
+/** The stub a reference to `record` lands on once it is not added, as the tests read it. */
+const stubOfRecord = (record: IncomingRecord.Type): ReferenceTarget.StubTarget =>
+  ReferenceTarget.stubOf(READ_AT, record)
+
+/** A Patient keyed by identifier, whose stub shows her name. */
+const keyedTyra = stubOfRecord(
+  incomingRecordOf(
+    tyraWire({ identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }] }),
+    'Tyra'
+  )
+)
+
+/** A prescription keyed by identifier, whose stub shows nothing. */
+const keyedPrescription = stubOfRecord(
+  incomingRecordOf(
+    {
+      resourceType: 'MedicationRequest',
+      status: 'active',
+      intent: 'order',
+      subject: { display: 'Tyra Banks' },
+      medicationCodeableConcept: { text: 'Amoxicillin 500 mg' },
+      identifier: [{ system: 'https://a.example/rx', value: 'rx-1' }],
+    },
+    'Rx 1'
+  )
+)
+
+/** An Observation with no key identifier, whose stub shows its designation. */
+const keylessWeight = stubOfRecord(
+  incomingRecordOf(
+    { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
+    'Weight'
+  )
+)
+
 describe('dontAddOutcome', () => {
-  it('says how many records keep the display with no reference, and nothing when none does', () => {
+  it('says how many records keep a reference by identifier, or the display with no reference, and nothing when none does', () => {
     expect([
-      dontAddOutcome({ referrers: 22, title: 'Tyra Banks' }),
-      dontAddOutcome({ referrers: 1, title: 'Tyra Banks' }),
-      dontAddOutcome({ referrers: 0, title: 'Tyra Banks' }),
+      dontAddOutcome({ referrers: 22, stub: keyedTyra }),
+      dontAddOutcome({ referrers: 1, stub: keyedTyra }),
+      dontAddOutcome({ referrers: 2, stub: keyedPrescription }),
+      dontAddOutcome({ referrers: 1, stub: keylessWeight }),
+      dontAddOutcome({
+        referrers: 1,
+        stub: ReferenceTarget.Stub({ ...keylessWeight, display: Option.none() }),
+      }),
+      dontAddOutcome({ referrers: 0, stub: keyedTyra }),
     ]).toEqual([
-      Option.some('22 records keep the display “Tyra Banks” with no reference'),
-      Option.some('1 record keeps the display “Tyra Banks” with no reference'),
+      Option.some('22 records keep a reference to “Tyra Banks” by identifier only'),
+      Option.some('1 record keeps a reference to “Tyra Banks” by identifier only'),
+      Option.some('2 records keep a reference by identifier only'),
+      Option.some('1 record keeps the display “Weight” with no reference'),
+      Option.some('1 record keeps no reference to it'),
       Option.none(),
     ])
   })
@@ -349,14 +401,14 @@ describe('saveAsNewConsequence', () => {
 })
 
 describe('dontAddConsequence', () => {
-  it('says the record is not written, and how many records keep its display with no reference', () => {
+  it('says the record is not written, and what the records that reference it keep', () => {
     expect([
-      dontAddConsequence({ referrers: 22, title: 'Tyra Banks' }),
-      dontAddConsequence({ referrers: 1, title: 'Tyra Banks' }),
-      dontAddConsequence({ referrers: 0, title: 'Tyra Banks' }),
+      dontAddConsequence({ referrers: 22, stub: keyedTyra }),
+      dontAddConsequence({ referrers: 1, stub: keylessWeight }),
+      dontAddConsequence({ referrers: 0, stub: keyedTyra }),
     ]).toEqual([
-      'Not written. 22 records keep the display “Tyra Banks” with no reference.',
-      'Not written. 1 record keeps the display “Tyra Banks” with no reference.',
+      'Not written. 22 records keep a reference to “Tyra Banks” by identifier only.',
+      'Not written. 1 record keeps the display “Weight” with no reference.',
       'Not written.',
     ])
   })

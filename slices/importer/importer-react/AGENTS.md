@@ -295,7 +295,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`RowDependenciesKey`, made by `makeRowDependenciesKey`), what the row
     shows that a choice can change: its `ResolvedRecord`, then its possible merges, then what it
     shows of each record its references name (its reference display: the
-    title, and whether the record is not added). The key compares by
+    title, and whether the reference as resolved is display only). The key compares by
     identity, and a review makes a new possible merge for every record on
     every choice and a new referenced record for every record resolved
     again, so the memo gives each back as one canonical object while it
@@ -304,7 +304,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     a `Data` value); a possible merge is the one kept for its own content
     (`CanonicalPossibleMergeKey`: its existing record, that record
     with what has accumulated into it applied, and its differences). So an edit or a choice on a record that leaves its title
-    and whether it is added as they were, a merge taking other fields or
+    and what a reference to it lands on as they were, a merge taking other fields or
     none, makes again its own row and no row that references it.
     `referencedRecordsOf(memo, resolution)` is every record of the
     resolution by its key, each held by its `ResolvedRecord`
@@ -525,8 +525,12 @@ The importer has no HTTP wire union to derive, so there is no separate
       records will reference it instead.", "Linked to it." when nothing
       references the record), **Save as a new record** ("22 records will
       reference the new record.", "Written as a new record.") and **Don't
-      add** ("Not written. 22 records keep the display “Tyra Banks” with no
-      reference.", "Not written."). For a record that is `Unneeded`, Use
+      add** ("Not written. 22 records keep a reference to “Tyra Banks” by
+      identifier only.", "Not written."), what the referrers keep read off
+      the stub their references land on (`ReferenceTarget.stubOf`): a
+      reference by identifier, quoting the stub's display when it has one,
+      for a record with a key identifier, else "keep the display “Weight”
+      with no reference". For a record that is `Unneeded`, Use
       this existing record and Save as a new record each say "Not written:
       no record written references it.", as its row does. The option the record's suggestion chose
       carries a Suggested `Chip` and why it was suggested
@@ -1235,9 +1239,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     being what a reference shows a reader (`readableDisplayOf`): the title
     of the record of the import it names
     (`PlanResolution.ResolvedReference`'s `namedRecordKey`, the plan's own
-    naming, `namedRecordOf`), whatever its choice, with " (display only)"
-    for a record not added or a reference that names nothing, else the
-    reference's own display. A reference with neither has no part, and two
+    naming, `namedRecordOf`), whatever its choice, else the reference's own
+    display, either with " (display only)" when the reference as resolved
+    names nothing by literal or identifier (`isDisplayOnly`), as a
+    reference to a record not added with no key identifier does. A reference with neither has no part, and two
     parts that read the same are one. A record's sheet shows such a
     reference by its literal, else its identifier's value
     (`referenceDisplayOf`), so a reference to an identifier several
@@ -1646,7 +1651,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   automatically rows (a re-import with every row folded behind "N same as
   existing", each tagged the same as existing once shown, nothing written;
   a person changed to Don't add, its Changed chip, the counts moving, its
-  referrers' detail "(display only)", and Reset; a group's Don't add any,
+  referrers' detail still naming her, by identifier, and Reset; a group's Don't add any,
   Reset to suggested, and Create all writing new records; an identifier
   match whose field differs, its update selected and written; a folded
   row's select keeping focus when it is changed, and getting it back on

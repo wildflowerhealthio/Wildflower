@@ -625,7 +625,7 @@ describe('RecordSheet', () => {
         name: "Don't add",
         checked: false,
         disabled: false,
-        description: ['Not written. 1 record keeps the display “U2 Other” with no reference.'],
+        description: ['Not written. 1 record keeps a reference to “U2 Other” by identifier only.'],
       },
     ])
   })

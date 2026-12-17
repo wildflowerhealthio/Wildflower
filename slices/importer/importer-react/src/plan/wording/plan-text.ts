@@ -10,7 +10,11 @@ import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { BatchEntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
 import { type ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
-import { type PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
+import {
+  type PlanResolution,
+  PlanTotals,
+  type ReferenceTarget,
+} from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { Array as Arr, Data, Match, Option, String as Str, Struct } from 'effect'
@@ -318,22 +322,41 @@ const existingRecordOutcome = ({
 }
 
 /**
- * Said beside Don't add once it is selected: "22 records keep the display
- * “Tyra Banks” with no reference"; `None` when no record references it.
+ * Said beside Don't add once it is selected, by the stub its referrers'
+ * references land on (`ReferenceTarget.stubOf`): "22 records keep a
+ * reference to “Tyra Banks” by identifier only" for a record with a key
+ * identifier, "… keep a reference by identifier only" when the stub shows
+ * nothing, and "22 records keep the display “Weight” with no reference"
+ * for one without; `None` when no record references it.
  */
 const dontAddOutcome = ({
   referrers,
-  title,
+  stub,
 }: {
   readonly referrers: number
-  /** The record's title in a sentence, which its referrers show it by. */
-  readonly title: string
-}): Option.Option<string> =>
-  referrers === 0
+  readonly stub: ReferenceTarget.StubTarget
+}): Option.Option<string> => {
+  const keep = `${countOf(referrers, 'record')} ${referrers === 1 ? 'keeps' : 'keep'}`
+  return referrers === 0
     ? Option.none()
     : Option.some(
-        `${countOf(referrers, 'record')} ${referrers === 1 ? 'keeps' : 'keep'} the display “${title}” with no reference`
+        Match.value({
+          isKeyed: Option.isSome(stub.keyIdentifier),
+          quoted: Option.map(stub.display, (display) => `“${display}”`),
+        }).pipe(
+          Match.when(
+            { isKeyed: true, quoted: Option.isSome },
+            ({ quoted }) => `${keep} a reference to ${quoted.value} by identifier only`
+          ),
+          Match.when({ isKeyed: true }, () => `${keep} a reference by identifier only`),
+          Match.when(
+            { quoted: Option.isSome },
+            ({ quoted }) => `${keep} the display ${quoted.value} with no reference`
+          ),
+          Match.orElse(() => `${keep} no reference to it`)
+        )
       )
+}
 
 /**
  * The checkbox that takes the import's fields into an existing record:
@@ -652,14 +675,13 @@ const saveAsNewConsequence = ({
     : Option.getOrElse(saveAsNewOutcome(referrers), () => 'Written as a new record.')
 
 /**
- * Said under "Don't add" in a record's sheet: "Not written. 22 records keep
- * the display “Tyra Banks” with no reference."; "Not written." when no
- * record references it.
+ * Said under "Don't add" in a record's sheet: "Not written." then, when a
+ * record references it, what they keep ({@link dontAddOutcome}): "Not
+ * written. 22 records keep a reference to “Tyra Banks” by identifier only."
  */
 const dontAddConsequence = (referred: {
   readonly referrers: number
-  /** The record's title in a sentence, which its referrers show it by. */
-  readonly title: string
+  readonly stub: ReferenceTarget.StubTarget
 }): string =>
   [
     'Not written.',

@@ -207,7 +207,7 @@ describe('ManualInspectionRecordCard', () => {
     // Assert
     expect(screen.getByRole<HTMLInputElement>('radio', { name: /^Don't add/u }).checked).toBe(true)
     expect(
-      screen.getByText('· 2 records keep the display “Tyra Banks” with no reference')
+      screen.getByText('· 2 records keep a reference to “Tyra Banks” by identifier only')
     ).toBeDefined()
     expect(screen.queryByText(/will reference/u)).toBeNull()
   })

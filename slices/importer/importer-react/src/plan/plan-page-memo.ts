@@ -170,20 +170,19 @@ const referencedRecordsOf = (memo: Type, resolution: PlanResolution.Type): Refer
   )
 
 /**
- * The canonical reference display of `referenced`: what a reference to it
- * shows (`displayOfRecord`), as the one object the memo keeps for every
- * reference display that shows the same (`Equal.equals`).
+ * The canonical reference display of `currentDisplay`, what a reference
+ * to a record shows (`displayOfRecord`), as the one object the memo keeps
+ * for every reference display that shows the same (`Equal.equals`).
  *
  * @remarks
- * Two records with the same title, both added or both not, share one: a
- * row's dependencies key says what the row shows, and its resolved record already says
- * which records it names.
+ * Two references showing the same title, both display only or both not,
+ * share one: a row's dependencies key says what the row shows, and its
+ * resolved record already says which records it names.
  */
 const canonicalReferenceDisplayOf = (
   memo: Type,
-  referenced: ReferencedRecord
+  currentDisplay: ReferenceDisplay
 ): ReferenceDisplay => {
-  const currentDisplay = displayOfRecord(referenced)
   const equalCanonicalDisplay = MutableHashMap.get(memo.canonicalReferenceDisplays, currentDisplay)
   const hasCanonicalDisplay = Option.isSome(equalCanonicalDisplay)
   if (hasCanonicalDisplay) {
@@ -225,13 +224,12 @@ const rowOf = (
   const canonicalPossibleMerges = possibleMerges.map((possibleMerge) =>
     canonicalPossibleMergeOf(memo, possibleMerge)
   )
-  const recordsNamed = Arr.getSomes(
+  const canonicalReferenceDisplays = Arr.getSomes(
     decided.resolvedReferences.map((resolvedReference) =>
-      namedRecordOf(referencedRecords, resolvedReference)
+      Option.map(namedRecordOf(referencedRecords, resolvedReference), (referenced) =>
+        canonicalReferenceDisplayOf(memo, displayOfRecord(referenced, resolvedReference))
+      )
     )
-  )
-  const canonicalReferenceDisplays = recordsNamed.map((referenced) =>
-    canonicalReferenceDisplayOf(memo, referenced)
   )
   return WeakTupleMap.getOrInsertComputed(
     memo.rowsFound,

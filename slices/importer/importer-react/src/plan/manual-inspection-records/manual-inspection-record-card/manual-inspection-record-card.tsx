@@ -8,7 +8,7 @@ import {
   RecordKeyed,
   IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
-import { type RecordReview } from '@wildflowerhealthio/importer-core/review'
+import { type RecordReview, ReferenceTarget } from '@wildflowerhealthio/importer-core/review'
 import { cn, propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, Match, Option } from 'effect'
@@ -169,7 +169,7 @@ const UnmemoisedManualInspectionRecordCard = ({
           ))}
           <DontAddOptionRow
             name={radioName}
-            title={title}
+            stub={ReferenceTarget.stubOf(now, recordReview)}
             referrers={referrers}
             checked={Option.exists(choice, RecordChoice.is('DontAdd'))}
             onChoose={handleChoose}
