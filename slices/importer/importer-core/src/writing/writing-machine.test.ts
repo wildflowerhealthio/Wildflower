@@ -1,6 +1,6 @@
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { LoggingLayerTest } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Exit, Option } from 'effect'
+import { Effect, Exit, Fiber, Option, TestClock, TestContext } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { storedTyra } from '../testing/import-plan.test-helpers.ts'
@@ -12,8 +12,8 @@ import * as WritingMachine from './writing-machine.ts'
 /**
  * Covers the Writing machine: how it starts, its apply event by event, and
  * its handler against an in-memory server: a write accepted, refused, or
- * with no readable answer, and an interrupted one logged and answered as
- * unanswered.
+ * with no readable answer, and an interrupted one and one that outlasts
+ * its time limit logged and answered as unanswered.
  */
 
 const { Event, SideEffect } = WritingMachine
@@ -181,6 +181,33 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
       WritingMachine.handleWriteResourcesSideEffect(WRITE).pipe(Effect.provide(layer)),
       [storedTyra],
       { ...ANSWERS_AT_ONCE, beforeAnswering: () => Effect.interrupt }
+    )
+
+    // Assert
+    expect({
+      exit,
+      logs: logSink.map(({ level, message }) => `${level} ${message}`),
+    }).toEqual({
+      exit: Exit.succeed(
+        Event.WritingResourcesFailed({ answers: WRITE, failure: WriteFailure.Unanswered() })
+      ),
+      logs: ['ERROR The import plan could not be written'],
+    })
+  })
+
+  it('should log and answer as Unanswered a write that outlasts the writing time limit', async () => {
+    // Arrange
+    const { layer, logSink } = LoggingLayerTest.make()
+
+    // Act — the server never answers the write
+    const { exit } = await exitAgainst(
+      Effect.gen(function* () {
+        const running = yield* Effect.fork(WritingMachine.handleWriteResourcesSideEffect(WRITE))
+        yield* TestClock.adjust(WritingMachine.WRITING_RESOURCES_TIME_LIMIT)
+        return yield* Fiber.join(running)
+      }).pipe(Effect.provide(layer), Effect.provide(TestContext.TestContext)),
+      [storedTyra],
+      { ...ANSWERS_AT_ONCE, beforeAnswering: () => Effect.never }
     )
 
     // Assert
