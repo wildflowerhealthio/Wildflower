@@ -16,6 +16,10 @@ import { Array as Arr, Effect, HashMap, Option } from 'effect'
 
 import * as CandidateAnswers from './candidate-answers.ts'
 import * as CandidateQueries from './candidate-queries.ts'
+import {
+  namingStoredRecordUnreadable,
+  type StoredRecordUnreadable,
+} from './stored-record-unreadable.ts'
 
 /**
  * How an import finds what the server holds of its records: given their
@@ -34,8 +38,16 @@ type Type<out E, out R> = (
 const nothingFound: Type<never, never> = (candidateQueries) =>
   Effect.succeed(CandidateAnswers.nothingFound(candidateQueries))
 
-/** What finding candidates on the server can fail with: any failed search or read. A failed search is not "no match". */
-type Failure = ResourceMatch.Failure | BatchSubmitFailure | BatchReadFailure
+/**
+ * What finding candidates on the server can fail with: any failed search or
+ * read, or a stored record a search or a read answered with that the client
+ * cannot read. A failed search is not "no match".
+ */
+type Failure =
+  | ResourceMatch.Failure
+  | BatchSubmitFailure
+  | BatchReadFailure
+  | StoredRecordUnreadable
 
 /** The search results of `candidateQueries`, from one `ResourceMatch.search` over them, every grade. */
 const search = (
@@ -107,7 +119,9 @@ const answersOf = (
  * answer per query ({@link answersOf}).
  *
  * @returns One answer per query, in the queries' order; fails when any
- *   search or read fails, since a failed search is not "no match"
+ *   search or read fails, since a failed search is not "no match", and
+ *   names a stored record it answered with that the client cannot read
+ *   (`StoredRecordUnreadable`), since that record may be a match
  *
  * @remarks
  * The search and its grading are `ResourceMatch.search`'s own: exact matches by
@@ -125,7 +139,8 @@ const findCandidatesOnServer: Type<Failure, FhirR4ResourcesHttpApiClient> = (can
   ).pipe(
     Effect.map(({ searchResults, serverRecordsByLiteralReference }) =>
       answersOf(candidateQueries, serverRecordsByLiteralReference, searchResults)
-    )
+    ),
+    namingStoredRecordUnreadable
   )
 
 export { findCandidatesOnServer, nothingFound }

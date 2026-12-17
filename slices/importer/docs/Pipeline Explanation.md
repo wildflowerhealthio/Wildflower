@@ -32,7 +32,7 @@ flowchart LR
 
 - **Picking**: the person chooses files.
 - **Planning**: the Planning machine reads the files, then plans them against the server. It hands on a planned batch, and the import moves to Reviewing. If it fails, the import moves to Failed.
-- **Failed**: the files could not be planned. Nothing is held.
+- **Failed**: the files could not be planned. It holds why (`PlanningFailure`): the files could not be read, their records could not be matched against the server, or the server holds a stored record the client cannot read, named by its literal reference. Nothing else is held.
 - **Reviewing**: the Review machine waits on the reviewer's choices. Beside it, a read again may be under way. When a write is asked and it is ready, the import moves to Writing.
 - **Writing**: the Writing machine sends the review's write and waits on the server's answer. The import keeps the Review machine's state. If every entry is written, the import moves to Done. If the write fails, the import goes back to Reviewing, at the same review, with the failure.
 - **Done**: the review's write is written. The import keeps the Review machine's state.
@@ -165,7 +165,9 @@ Each state waits on one side effect:
 | `ReadingFiles`  | `ReadFilesAgain` | Decode and Place                  | `FilesWereReadAgain` | `ReadingFilesFailed`  |
 | `PlanningBatch` | `PlanBatch`      | Group, Find on server and Suggest | `BatchWasPlanned`    | `PlanningBatchFailed` |
 
-When the files are read, the machine continues with `PlanBatch` on the batch as read. When the batch is planned, the machine hands on the planned batch. On a failed answer the machine fails with the side effect that failed. A handler never fails itself: it logs what went wrong and answers with the failed answer (`PlanningMachine.failedAnswerTo`). Each run has a time limit, so a server that takes a search and never answers ends the plan as failed rather than holding it: a read or a read again gives up after `READING_FILES_TIME_LIMIT`, a plan after `PLANNING_BATCH_TIME_LIMIT`, five minutes each.
+When the files are read, the machine continues with `PlanBatch` on the batch as read. When the batch is planned, the machine hands on the planned batch. On a failed answer the machine fails with the side effect that failed and why (`PlanningFailure`): `ReadingFilesFailed` is `FilesNotRead`, and `PlanningBatchFailed` carries its own, `MatchingFailed` or `StoredRecordUnreadable`. A handler never fails itself: it logs what went wrong and answers with the failed answer. The plan's handler reads why from what failed: a finder that names a stored record the client cannot read gives `StoredRecordUnreadable`, and anything else `MatchingFailed`. `PlanningMachine.failedAnswerTo` answers a side effect that never ran, a plan as `MatchingFailed`. Each run has a time limit, so a server that takes a search and never answers ends the plan as failed rather than holding it: a read or a read again gives up after `READING_FILES_TIME_LIMIT`, a plan after `PLANNING_BATCH_TIME_LIMIT`, five minutes each.
+
+A stored record the client cannot read fails the plan rather than drop out of the candidates. Patients are searched by birth date alone, so such a record may be the same person as one of the files' Patients, and dropping it would suggest Save as new and write a second record of that person.
 
 The handlers run with an environment: the formats to read with, and the two finders (`PlanningMachine.Environment`).
 
@@ -437,7 +439,7 @@ Whether the plan shown was read under the requested settings is derived, never h
 
 - **Picking**: the import file picker (`ImportFilePicker`).
 - **Planning**: the import file picker, its Continue busy, with Cancel import before it. Cancel import starts over with the files staged still there, and aborts the read or the plan under way, so a read that does not answer can be left.
-- **Failed**: the import file picker, a notice above its files that they could not be planned, and Continue to send them again.
+- **Failed**: the import file picker, a notice above its files, worded by why (`readFailedMessage`): they could not be read, or could not be matched against the server, and Continue to send them again. A stored record the client cannot read is named, so it can be corrected on the server.
 - **Reviewing**, **Writing** and **Done**: the review (`ReviewedPlan`), at one place, so it stays mounted from Reviewing to Done. At Reviewing and Writing it is the plan page (`ImportPlanPage`). At Done it is the totals written, with Import more files.
 
 The plan page shows the review. Its summary reads the totals. Its cards, rows and record sheet read each record's record review. Its write bar reads the write. `ReviewedPlan` takes the phase, which holds the review as `reviewing` at each of the three phases, so the page resolves nothing. At Writing it says no choices or edits not kept, whatever the Review machine's state holds.
