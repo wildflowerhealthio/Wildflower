@@ -15,12 +15,14 @@ import { FindCandidates, FindExternalReferenceTargets, planImport } from '../../
 import {
   detached,
   observationWire,
-  placedFileSetRecordsOf,
-  prescriptionWire,
-  runAgainst,
+  samplePrescriptionWire,
+  sampleTyraWire,
   SOURCE,
+} from '../../testing/import-plan.test-helpers.ts'
+import {
+  placedFileSetRecordsOf,
+  runAgainst,
   sourceFileFormat,
-  tyraWire,
 } from '../../testing/plan-import.test-helpers.ts'
 import * as ImportWrite from './import-write.ts'
 import * as PlanResolution from './plan-resolution.ts'
@@ -153,7 +155,7 @@ describe('a server record’s unlinked reference on a later import', () => {
       [
         'report.test',
         [
-          ['tyra', tyraWire],
+          ['tyra', sampleTyraWire],
           ['a1c-1', observation],
         ],
       ],
@@ -200,7 +202,7 @@ describe('a server record’s unlinked reference on a later import', () => {
         { type: 'MedicationRequest', identifier: { system: SOURCE, value: 'rx-1' } },
       ],
     }
-    const prescription = { ...prescriptionWire, requester: null }
+    const prescription = { ...samplePrescriptionWire, requester: null }
     const fills: readonly [string, readonly (readonly [string, object])[]] = [
       'fills.test',
       [['fill-1', dispense]],

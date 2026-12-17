@@ -1,34 +1,93 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
   DecodeFunction,
+  FileImporter,
   type PickedFile,
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, DateTime, Effect, Either, Option } from 'effect'
+import { Array as Arr, DateTime, Effect, Either, Option, Schema } from 'effect'
 
 import type * as ImportPlan from '../domain/plan/import-plan.ts'
 import { type BatchAsRead, fileSetRecordsOf } from '../domain/plan/planned-batch.ts'
 import * as IncomingResource from '../domain/records/incoming-resource.ts'
-import { formatRegistry } from '../formats/registry.ts'
+import { formatRegistry, type FormatKind } from '../formats/registry.ts'
 import type { ReadRegistry } from '../planning/read-files/claim-picks.ts'
+import { SOURCE } from './import-plan.test-helpers.ts'
 
 /**
- * A fake registry for the tests of reading and planning a batch: a LifeLabs
- * report reads one Patient, keyed by the report's time zone, so a setting
- * changes the record read, and one Practitioner no setting changes. Every
- * other format claims nothing.
+ * Fake registries for the tests of reading and planning a batch: one built
+ * from what each test says of the formats it picks, every other format
+ * claiming nothing, and the one the planning tests share, in which a
+ * LifeLabs report reads one Patient, keyed by the report's time zone, so a
+ * setting changes the record read, and one Practitioner no setting changes.
  */
 
-const SOURCE = 'https://source.example/id'
+/** The source-file constants of the fake format `kind`. */
+const sourceFileFormatOf = (kind: FormatKind): PickedFile.FormatValue => ({
+  coding: { system: 'https://example.test/fhir/CodeSystem/source-file', code: kind },
+  contentType: 'application/octet-stream',
+  descriptionPrefix: `${kind}: `,
+})
 
-const sourceFileFormat: PickedFile.FormatValue = {
-  coding: { system: 'https://example.test/fhir/CodeSystem/source-file', code: 'report' },
-  contentType: 'application/pdf',
-  descriptionPrefix: 'report: ',
-}
+/** Claims nothing: a format a test does not pick. */
+const claimsNothingOf = (
+  kind: FormatKind
+): {
+  readonly detect: () => boolean
+  readonly decode: () => Effect.Effect<never>
+  readonly sourceFileFormat: PickedFile.FormatValue
+} => ({
+  detect: () => false,
+  decode: () => Effect.die('never claimed'),
+  sourceFileFormat: sourceFileFormatOf(kind),
+})
+
+/** What a test says of the formats it picks: each one's fields over a format that claims nothing. */
+type FakeFormats = { readonly [K in FormatKind]?: Partial<ReadRegistry<never>[K]> }
+
+/**
+ * A fake registry of `formats`: each format under its real default
+ * settings and fake source-file constants ({@link sourceFileFormatOf}),
+ * claiming nothing but where `formats` says otherwise.
+ */
+const fakeRegistryOf = (formats: FakeFormats): ReadRegistry<never> => ({
+  har: { format: 'har', defaultSettings: null, ...claimsNothingOf('har'), ...formats.har },
+  'lifelabs-pdf': {
+    format: 'lifelabs-pdf',
+    defaultSettings: formatRegistry['lifelabs-pdf'].defaultSettings,
+    ...claimsNothingOf('lifelabs-pdf'),
+    ...formats['lifelabs-pdf'],
+  },
+  dicom: {
+    format: 'dicom',
+    defaultSettings: formatRegistry.dicom.defaultSettings,
+    ...claimsNothingOf('dicom'),
+    ...formats.dicom,
+  },
+})
+
+/**
+ * A `linkToSourceFiles` that fails a set holding a file named `lost.har`,
+ * as a record naming a file its set lacks, and links nothing otherwise.
+ */
+const linkFailingOnLostHar: ReadRegistry<never>['har']['linkToSourceFiles'] = (
+  resource,
+  sourceFiles
+) =>
+  sourceFiles.some(({ pickedFile }) => pickedFile.fileName === 'lost.har')
+    ? Effect.fail(
+        new FileImporter.SourceFileNotFound({
+          identifier: Schema.decodeUnknownSync(IdentifierAndReference.IdentifierSchema)({
+            system: SOURCE,
+            value: 'missing-file',
+          }),
+        })
+      )
+    : Effect.succeed(resource)
 
 /** A Patient keyed by `value`. */
 const patientKeyedBy = (value: string): DetachedResource.Type =>
@@ -48,55 +107,40 @@ const practitionerKeyedBy = (value: string): DetachedResource.Type =>
     })
   )
 
-/** Claims nothing: the formats the tests do not pick. */
-const claimsNothing = {
-  detect: () => false,
-  decode: () => Effect.die('never claimed'),
-  sourceFileFormat,
-}
-
 /**
- * The fake registry, whose LifeLabs decode first runs `beforeDecoding`: a
- * wait on the test clock, a failure or a defect.
+ * The planning tests' fake registry, whose LifeLabs decode first runs
+ * `beforeDecoding`: a wait on the test clock, a failure or a defect.
  */
-const registryDecodingAfter = (beforeDecoding: Effect.Effect<void>): ReadRegistry<never> => ({
-  har: { format: 'har', defaultSettings: null, ...claimsNothing },
-  'lifelabs-pdf': {
-    format: 'lifelabs-pdf',
-    defaultSettings: formatRegistry['lifelabs-pdf'].defaultSettings,
-    detect: (_bytes, name) => name.endsWith('.pdf'),
-    decode: DecodeFunction.make({
-      format: 'lifelabs-pdf',
-      decodeFileSet: (pickedFiles, { timeZone }) =>
-        Effect.as(beforeDecoding, {
-          pickedFiles: Arr.map(pickedFiles, DecodedFileSet.unidentified),
-          sectionedList: SectionedList.make([
-            Section.make('records', [
-              {
-                fileSetScopedKey: 'patient',
-                resource: patientKeyedBy(DateTime.zoneToString(timeZone)),
-                sourceUrl: Option.none(),
-              },
-              {
-                fileSetScopedKey: 'practitioner',
-                resource: practitionerKeyedBy('dr-1'),
-                sourceUrl: Option.none(),
-              },
+const registryDecodingAfter = (beforeDecoding: Effect.Effect<void>): ReadRegistry<never> =>
+  fakeRegistryOf({
+    'lifelabs-pdf': {
+      detect: (_bytes, name) => name.endsWith('.pdf'),
+      decode: DecodeFunction.make({
+        format: 'lifelabs-pdf',
+        decodeFileSet: (pickedFiles, { timeZone }) =>
+          Effect.as(beforeDecoding, {
+            pickedFiles: Arr.map(pickedFiles, DecodedFileSet.unidentified),
+            sectionedList: SectionedList.make([
+              Section.make('records', [
+                {
+                  fileSetScopedKey: 'patient',
+                  resource: patientKeyedBy(DateTime.zoneToString(timeZone)),
+                  sourceUrl: Option.none(),
+                },
+                {
+                  fileSetScopedKey: 'practitioner',
+                  resource: practitionerKeyedBy('dr-1'),
+                  sourceUrl: Option.none(),
+                },
+              ]),
             ]),
-          ]),
-          notes: [],
-        }),
-    }),
-    sourceFileFormat,
-  },
-  dicom: {
-    format: 'dicom',
-    defaultSettings: formatRegistry.dicom.defaultSettings,
-    ...claimsNothing,
-  },
-})
+            notes: [],
+          }),
+      }),
+    },
+  })
 
-/** The fake registry, decoding at once. */
+/** The planning tests' fake registry, decoding at once. */
 const registry = registryDecodingAfter(Effect.void)
 
 /** The tests' one pick: a LifeLabs report. */
@@ -121,4 +165,14 @@ const patientsPlannedIn = (plan: ImportPlan.Type): readonly string[] =>
       : []
   })
 
-export { patientsPlannedIn, patientsReadIn, registry, registryDecodingAfter, REPORT_PICKS }
+export {
+  fakeRegistryOf,
+  linkFailingOnLostHar,
+  patientKeyedBy,
+  patientsPlannedIn,
+  patientsReadIn,
+  registry,
+  registryDecodingAfter,
+  REPORT_PICKS,
+  sourceFileFormatOf,
+}

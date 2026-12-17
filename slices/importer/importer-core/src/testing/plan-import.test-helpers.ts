@@ -1,12 +1,7 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
-import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
-import {
-  FhirResourceSchema,
-  type FhirResourceWithId,
-  StoredResourceSchema,
-} from '@wildflowerhealthio/fhir-r4/resources'
+import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
   type DecodedRecord,
@@ -14,26 +9,23 @@ import {
   PickedFile,
   Section,
   SectionedList,
-  FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Effect, Either, type Exit, Layer, Option, Schema } from 'effect'
+import { Effect, type Exit, Layer, Option, Schema } from 'effect'
 import { fileSetRecordsOf } from '../domain/plan/planned-batch.ts'
-import * as FileSetRecord from '../domain/records/file-set-record.ts'
+import type * as FileSetRecord from '../domain/records/file-set-record.ts'
 import { fileSetsOf } from '../planning/read-files/file-sets-of.ts'
 import type { PlacingFormat } from '../planning/read-files/place-decoded.ts'
 
 /**
  * Builders for the tests of building the import plan: the test format, its one
- * picked file, the records it decodes, file-set records of them, and an in-memory
- * FHIR server that answers `POST <Type>/_search` by `identifier` (every
- * stored resource of the type for a name-stage search), a `POST /` batch
- * of reads by literal reference, and any other `POST /` bundle, a write, by
- * accepting every entry, recording each request.
+ * picked file, the records it decodes, the file-set records Place makes of
+ * them, and an in-memory FHIR server that answers `POST <Type>/_search` by
+ * `identifier` (every stored resource of the type for a name-stage search), a
+ * `POST /` batch of reads by literal reference, and any other `POST /` bundle,
+ * a write, by accepting every entry, recording each request.
  */
 
 const TEST_ORIGIN = 'http://fhir.test'
-const SOURCE = 'https://source.example/id'
-const NAMES = 'https://pharmacy.example/practitioner-name'
 
 const sourceFileFormat: PickedFile.FormatValue = {
   coding: { system: 'https://example.test/fhir/CodeSystem/source-file', code: 'example' },
@@ -48,65 +40,6 @@ const PICKED_FILE: PickedFile.WithContentHash = await Effect.runPromise(
     bytes: new Uint8Array([1, 2, 3]),
   })
 )
-
-/** A detached resource of the wire `fields`. */
-const detached = (fields: object): DetachedResource.Type =>
-  Either.getOrThrow(DetachedResource.decodeUnknownEither(FhirResourceSchema)(fields))
-
-/** A stored resource of the wire `fields`. */
-const stored = (fields: object): FhirResourceWithId =>
-  Schema.decodeUnknownSync(StoredResourceSchema)(fields)
-
-const tyraWire = {
-  resourceType: 'Patient',
-  identifier: [{ system: SOURCE, value: 'tyra' }],
-  name: [{ family: 'Ashford', given: ['Tyra'] }],
-  birthDate: '1990-01-02',
-}
-
-const observationWire = {
-  resourceType: 'Observation',
-  identifier: [{ system: SOURCE, value: 'a1c-1' }],
-  status: 'final',
-  code: { text: 'A1c' },
-}
-
-const prescriptionWire = {
-  resourceType: 'MedicationRequest',
-  identifier: [{ system: SOURCE, value: 'rx-1' }],
-  status: 'active',
-  intent: 'order',
-  medicationCodeableConcept: { text: 'Metformin' },
-  subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
-  requester: {
-    type: 'Practitioner',
-    identifier: { system: NAMES, value: 'Dr. Brown' },
-    display: 'Dr. Brown',
-  },
-}
-
-/** The id the import derives for the record of `resourceType` keyed by `value` in {@link SOURCE}. */
-const derivedId = (resourceType: string, value: string): string =>
-  localResourceId(SOURCE, resourceType, value)
-
-/** The file-set record of `resource` the test's one file brings under `fileSetScopedKey`. */
-const fileSetRecordOf = (
-  resource: DetachedResource.Type,
-  fileSetScopedKey: string
-): FileSetRecord.Type =>
-  FileSetRecord.fromParts({
-    fileSetId: FileSetId.make('har', [PICKED_FILE]),
-    batchScopedKey: `${PICKED_FILE.id}/${fileSetScopedKey}`,
-    designation: fileSetScopedKey,
-    isImplied: false,
-    resource,
-    sourceUrl: Option.none(),
-    provisionalId: Option.match(DetachedResource.keyIdentifierOf(resource), {
-      onNone: () => ({ _tag: 'Minted', id: `minted/${fileSetScopedKey}` }) as const,
-      onSome: ({ value }) =>
-        ({ _tag: 'Derived', id: derivedId(resource.resourceType, value) }) as const,
-    }),
-  })
 
 /** A stored resource as the server holds it: its wire JSON. */
 interface Wire {
@@ -363,21 +296,12 @@ const placedFileSetRecordsOf = (
 
 export {
   ANSWERS_AT_ONCE,
-  fileSetRecordOf,
   decodedOf,
   decodedOfRecords,
-  derivedId,
-  detached,
   exitAgainst,
-  NAMES,
-  observationWire,
   PICKED_FILE,
   placedFileSetRecordsOf,
-  prescriptionWire,
   runAgainst,
-  SOURCE,
   sourceFileFormat,
-  stored,
-  tyraWire,
 }
 export type { Refusal, RequestKind }

@@ -2052,9 +2052,10 @@ the one incoming record of some file-set records
 referenced by a given number of records (`recordReviewWithReferrers`).
 The package's own tests import the helper files directly.
 
-- `import-plan.test-helpers.ts` — the sample file-set records, server records and
-  plan, built from models alone but for a plan's record references
-  (`groupFileSetRecords`).
+- `import-plan.test-helpers.ts` — the sample wires, file-set records (each
+  under the provisional id Place gives it, `ProvisionalId.make`), server
+  records and plan, built from models alone but for a plan's record
+  references (`groupFileSetRecords`).
 - `resolve-plan.test-helpers.ts` — a plan with choices made, and its
   resolution at one instant (`NOW`).
 - `plan-import.test-helpers.ts` — an in-memory server, which reads each
@@ -2064,8 +2065,13 @@ The package's own tests import the helper files directly.
 - `planned-batch.test-helpers.ts` — a batch as read and a planned batch.
 - `record-review.test-helpers.ts` — a record review counted as referenced
   by a given number of records.
-- `read-picked-files.test-helpers.ts` — a fake registry for the tests of
-  reading and planning a batch.
+- `read-picked-files.test-helpers.ts` — fake registries for the tests of
+  reading and planning a batch: one of what a test says of the formats it
+  picks (`fakeRegistryOf`), every other format claiming nothing.
+- `claim-picks.test-helpers.ts` — generated picks and batches for the
+  properties of claiming and reading a batch (`pickArbitrary`,
+  `batchArbitrary`), and a fake registry (`fakeRegistry`, made with
+  `fakeRegistryOf`) whose formats claim picks by name prefix.
 - `plan-at-scale.test-helpers.ts` — imports as large as asked: a
   prescribing import of one Patient, 20 Practitioners and n prescriptions,
   imported first or again over what the first import wrote, and k records

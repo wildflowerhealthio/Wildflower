@@ -332,12 +332,12 @@ describe('differencesOf', () => {
     }
     const incoming = detached({
       ...observationWire,
-      focus: [{ reference: 'Binary/minted/a.har/binary' }],
+      focus: [{ reference: 'Binary/minted-a.har-binary' }],
     })
     const existing = stored({
       ...observationWire,
       id: 'o-1',
-      focus: [{ reference: 'Binary/minted/b.har/binary' }],
+      focus: [{ reference: 'Binary/minted-b.har-binary' }],
     })
 
     // Act

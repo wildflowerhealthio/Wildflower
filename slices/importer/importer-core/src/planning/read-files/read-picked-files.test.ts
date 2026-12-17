@@ -1,11 +1,8 @@
 import { writeDicom } from '@wildflowerhealthio/dicom/test-helpers'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { type FhirResourceWithId, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
   DecodeFunction,
-  FileImporter,
   FileSetNote,
   type PickedFile,
   Section,
@@ -18,7 +15,6 @@ import {
   Array as Arr,
   DateTime,
   Effect,
-  Either,
   FastCheck as fc,
   Layer,
   Option,
@@ -46,6 +42,11 @@ import {
   kindOf,
   withIds,
 } from '../../testing/claim-picks.test-helpers.ts'
+import {
+  fakeRegistryOf,
+  linkFailingOnLostHar,
+  patientKeyedBy,
+} from '../../testing/read-picked-files.test-helpers.ts'
 import type { ReadRegistry } from './claim-picks.ts'
 import { readFileSetAgain, readPickedFiles } from './read-picked-files.ts'
 
@@ -58,21 +59,6 @@ import { readFileSetAgain, readPickedFiles } from './read-picked-files.ts'
  * shows the claiming holds with a genuine DICOM file and a PDF beside an
  * unrecognized one.
  */
-
-const SOURCE = 'https://source.example/id'
-
-const detached = (fields: object): DetachedResource.Type =>
-  Either.getOrThrow(DetachedResource.decodeUnknownEither(FhirResourceSchema)(fields))
-
-/** A Patient keyed by `value`. */
-const patientKeyedBy = (value: string): DetachedResource.Type =>
-  detached({ resourceType: 'Patient', identifier: [{ system: SOURCE, value }] })
-
-const sourceFileFormatOf = (kind: FormatKind): PickedFile.FormatValue => ({
-  coding: { system: 'https://example.test/fhir/CodeSystem/source-file', code: kind },
-  contentType: 'application/octet-stream',
-  descriptionPrefix: `${kind}: `,
-})
 
 /**
  * A fake decode of `kind`: each file one Patient keyed by its name, with a
@@ -108,40 +94,17 @@ const decodeOneEach = <K extends FormatKind>(kind: K): DecodeFunction.Type<unkno
  * `lost.har` at Place, as a record naming a file its set lacks;
  * LifeLabs claims `.pdf` picks; DICOM claims nothing.
  */
-const registry: ReadRegistry<never> = {
+const registry: ReadRegistry<never> = fakeRegistryOf({
   har: {
-    format: 'har',
     detect: (_bytes, name) => name.endsWith('.har'),
-    defaultSettings: null,
     decode: decodeOneEach('har'),
-    sourceFileFormat: sourceFileFormatOf('har'),
-    linkToSourceFiles: (resource, sourceFiles) =>
-      sourceFiles.some(({ pickedFile }) => pickedFile.fileName === 'lost.har')
-        ? Effect.fail(
-            new FileImporter.SourceFileNotFound({
-              identifier: Schema.decodeUnknownSync(IdentifierAndReference.IdentifierSchema)({
-                system: SOURCE,
-                value: 'missing-file',
-              }),
-            })
-          )
-        : Effect.succeed(resource),
+    linkToSourceFiles: linkFailingOnLostHar,
   },
   'lifelabs-pdf': {
-    format: 'lifelabs-pdf',
     detect: (_bytes, name) => name.endsWith('.pdf'),
-    defaultSettings: formatRegistry['lifelabs-pdf'].defaultSettings,
     decode: decodeOneEach('lifelabs-pdf'),
-    sourceFileFormat: sourceFileFormatOf('lifelabs-pdf'),
   },
-  dicom: {
-    format: 'dicom',
-    detect: () => false,
-    defaultSettings: formatRegistry.dicom.defaultSettings,
-    decode: () => Effect.die('never claimed'),
-    sourceFileFormat: sourceFileFormatOf('dicom'),
-  },
-}
+})
 
 const pick = (fileName: string): PickedFile.NamedBytes => ({
   fileName,
