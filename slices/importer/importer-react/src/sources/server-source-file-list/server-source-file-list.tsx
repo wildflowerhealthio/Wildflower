@@ -78,6 +78,7 @@ const ServerSourceFileList = ({ onPick, maxPicks }: ServerSourceFileListProps): 
         onSelectionChange={setSelection}
         maxPicks={cap}
         selectionFetchFailed={selectionFetchFailed}
+        selectionDisabled={false}
       >
         <button
           type="button"

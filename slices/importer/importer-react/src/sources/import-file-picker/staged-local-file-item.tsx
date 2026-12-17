@@ -13,6 +13,8 @@ interface StagedLocalFileItemProps {
   readonly stagedFile: StagedBatch.StagedLocalFile
   /** Takes the file under `id` out of the batch: what its Remove does. */
   readonly unstageFileById: (id: number) => void
+  /** Whether Remove is disabled: while the batch is read. */
+  readonly removeDisabled: boolean
 }
 
 /**
@@ -23,6 +25,7 @@ interface StagedLocalFileItemProps {
 const StagedLocalFileItem = ({
   stagedFile: { id, localFile },
   unstageFileById,
+  removeDisabled,
 }: StagedLocalFileItemProps): JSX.Element => {
   const fileName = StagedBatch.fileNameOf(localFile)
   const title = StagedBatch.LocalFile.$match(localFile, {
@@ -47,6 +50,7 @@ const StagedLocalFileItem = ({
       </span>
       <LinkButton
         aria-label={removeFileLabel(fileName)}
+        disabled={removeDisabled}
         onClick={() => {
           unstageFileById(id)
         }}

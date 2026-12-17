@@ -68,6 +68,8 @@ interface ServerSourceFileRowsProps {
    * the last time Continue or Use as source asked for them.
    */
   readonly selectionFetchFailed: boolean
+  /** Whether every row's selection control is disabled, as while Continue's batch is read. */
+  readonly selectionDisabled: boolean
   /** What follows the rows once the server lists any: the list's Use as source. */
   readonly children?: ReactNode
 }
@@ -77,12 +79,13 @@ interface ServerSourceFileRowsProps {
  * name beneath and the resource it is a source of when it names one, then its
  * date and its Preview action. Under a cap of one
  * its control is a radio, else a checkbox, disabled once the cap is reached
- * while it is not selected.
+ * while it is not selected, and whenever the selection is disabled.
  */
 const SourceFileRowItem = ({
   row,
   maxPicks,
   selection,
+  selectionDisabled,
   onToggle,
   onPreview,
 }: {
@@ -90,6 +93,7 @@ const SourceFileRowItem = ({
   /** How many source files may be selected at once; `None` for no cap. */
   readonly maxPicks: Option.Option<number>
   readonly selection: SourceFileSelection.Type
+  readonly selectionDisabled: boolean
   readonly onToggle: (row: SourceFileRow) => void
   readonly onPreview: (row: SourceFileRow) => void
 }): JSX.Element => {
@@ -103,7 +107,10 @@ const SourceFileRowItem = ({
         {...(takesOne ? { name: SINGLE_PICK_GROUP } : {})}
         className={styles['server-source-file-rows__select']}
         checked={isSelected}
-        disabled={!isSelected && SourceFileSelection.isCapReached(maxPicks, selection)}
+        disabled={
+          selectionDisabled ||
+          (!isSelected && SourceFileSelection.isCapReached(maxPicks, selection))
+        }
         aria-label={selectRowLabel(fileName)}
         onChange={() => {
           onToggle(row)
@@ -155,6 +162,7 @@ const SourceFileRows = ({
   isPending,
   maxPicks,
   selection,
+  selectionDisabled,
   onToggle,
   onPreview,
 }: {
@@ -163,6 +171,7 @@ const SourceFileRows = ({
   readonly isPending: boolean
   readonly maxPicks: Option.Option<number>
   readonly selection: SourceFileSelection.Type
+  readonly selectionDisabled: boolean
   readonly onToggle: (row: SourceFileRow) => void
   readonly onPreview: (row: SourceFileRow) => void
 }): JSX.Element => {
@@ -191,6 +200,7 @@ const SourceFileRows = ({
           row={row}
           maxPicks={maxPicks}
           selection={selection}
+          selectionDisabled={selectionDisabled}
           onToggle={onToggle}
           onPreview={onPreview}
         />
@@ -213,6 +223,7 @@ const ServerSourceFileRows = ({
   onSelectionChange,
   maxPicks,
   selectionFetchFailed,
+  selectionDisabled,
   children,
 }: ServerSourceFileRowsProps): JSX.Element => {
   const { data, isError, isPending, hasNextPage, isFetchingNextPage, fetchNextPage } =
@@ -257,6 +268,7 @@ const ServerSourceFileRows = ({
         isPending={isPending}
         maxPicks={maxPicks}
         selection={selection}
+        selectionDisabled={selectionDisabled}
         onToggle={handleToggle}
         onPreview={handlePreview}
       />

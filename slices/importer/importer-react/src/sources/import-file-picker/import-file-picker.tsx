@@ -57,7 +57,10 @@ import styles from './import-file-picker.module.css'
  * detectors and staged, a file no format claims included, which the list
  * shows as not recognised; a file already staged is skipped, and a notice
  * above the list names it. The server rows come from
- * `ServerSourceFileRows`, their selection the batch's.
+ * `ServerSourceFileRows`, their selection the batch's. While Continue's
+ * batch is fetched and read it stays as it was sent: the drop zone, Choose
+ * a folder, each Remove and the server rows' selection are disabled, and a
+ * drop stages nothing.
  *
  * Presentation and interaction only. Nothing here parses HAR or opens a PDF:
  * both are the format's `decode`'s, one step downstream.
@@ -163,6 +166,8 @@ const ImportFilePicker = ({
     if (readStatus === 'NotAsked') continueButton.current?.focus()
   })
   const stageFiles = (files: readonly ReadableFile[]): void => {
+    // The batch Continue sent stays as it was while it is read.
+    if (isBusy) return
     void Effect.runPromise(
       Effect.forEach(files, (file) => identifyLocalFile(file), {
         concurrency: 'unbounded',
@@ -173,7 +178,9 @@ const ImportFilePicker = ({
       )
     )
   }
-  const handleOpenFileDialog = (): void => fileInput.current?.click()
+  const handleOpenFileDialog = (): void => {
+    if (!isBusy) fileInput.current?.click()
+  }
   const handleOpenFolderDialog = (): void => folderInput.current?.click()
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>): void => {
     const files = Array.from(event.target.files ?? [])
@@ -189,8 +196,10 @@ const ImportFilePicker = ({
     if (files.length > 0) stageFiles(files)
   }
   const handleDragOver = (event: DragEvent<HTMLButtonElement>): void => {
+    // Taken even while busy, so a file dropped then is not opened by the browser.
     event.preventDefault()
-    setDragActive(true)
+    if (isBusy) event.dataTransfer.dropEffect = 'none'
+    else setDragActive(true)
   }
   const handleDragLeave = (): void => {
     setDragActive(false)
@@ -238,6 +247,9 @@ const ImportFilePicker = ({
             styles['import-file-picker__drop-zone'],
             isDragActive ? styles['import-file-picker__drop-zone--active'] : null
           )}
+          // aria-disabled, not disabled: a disabled control may get no drag
+          // events, and a file dropped on it would then be opened by the browser.
+          aria-disabled={isBusy}
           onClick={handleOpenFileDialog}
           onDrop={handleDrop}
           onDragOver={handleDragOver}
@@ -250,6 +262,7 @@ const ImportFilePicker = ({
         <button
           type="button"
           className={cn('button-3 outline', styles['import-file-picker__folder'])}
+          disabled={isBusy}
           onClick={handleOpenFolderDialog}
           {...walkthroughAnchor(ImporterWalkthroughAnchor.chooseFolder)}
         >
@@ -290,6 +303,7 @@ const ImportFilePicker = ({
                 key={stagedFile.id}
                 stagedFile={stagedFile}
                 unstageFileById={unstageFileById}
+                removeDisabled={isBusy}
               />
             ))}
           </ul>
@@ -301,6 +315,7 @@ const ImportFilePicker = ({
           onSelectionChange={handleServerFilesChange}
           maxPicks={Option.none()}
           selectionFetchFailed={selectionFetchFailed}
+          selectionDisabled={isBusy}
         />
       </div>
       <div className={styles['import-file-picker__actions']}>
