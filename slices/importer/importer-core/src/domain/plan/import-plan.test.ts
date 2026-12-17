@@ -7,6 +7,7 @@ import {
   afterSteps,
   drBrown,
   earlierIntoSharedTyra,
+  fileSetRecordOf,
   keyByBatchScopedKey,
   laterIntoSharedTyra,
   prescription,
@@ -212,6 +213,51 @@ describe('ImportPlan.choose and reset, an edit of a later record into the same e
       { removed: [], laterEdited: true },
       { removed: [], laterEdited: true },
     ])
+  })
+
+  it('should keep an earlier record’s edit when a later record’s contribution changes, and a later record’s edit when an edited earlier record takes other fields', () => {
+    // Arrange — both records merge into shared Tyra taking no field, both edited
+    const bothEdited = ImportPlan.setEdit(
+      laterEditedAfter(RecordChoice.mergeTakingNoField(sharedTyra)),
+      earlierKey,
+      Option.some(stored({ ...tyraWire('tyra', { gender: 'male' }), id: 'p-1' }))
+    )
+
+    // Act — the earlier record's edit stands under any merge into shared Tyra, and takes no field while it stands
+    const changes = [
+      ImportPlan.choose(bothEdited, [laterKey], RecordChoice.DontAdd()),
+      ImportPlan.choose(
+        bothEdited,
+        [earlierKey],
+        RecordChoice.MergeIntoExistingRecord({
+          existing: sharedTyra,
+          fieldsTaken: HashSet.make('telecom'),
+        })
+      ),
+    ]
+
+    // Assert
+    expect(
+      changes.map((after) => ImportPlan.keysWithEditRemoved({ before: bothEdited, after }))
+    ).toEqual([[laterKey], []])
+  })
+
+  it('should take merge order, not plan order: an implied record merges after a decoded one it comes before', () => {
+    // Arrange — the implied record first in plan order, edited
+    const impliedTyra = fileSetRecordOf(laterIntoSharedTyra.resource, 'tyra', 'b.pdf', {
+      isImplied: true,
+    })
+    const before = ImportPlan.setEdit(
+      planOf([impliedTyra, earlierIntoSharedTyra], sharedTyraServer()),
+      laterKey,
+      Option.some(stored({ ...tyraWire('tyra', { gender: 'other' }), id: 'p-1' }))
+    )
+
+    // Act
+    const after = ImportPlan.choose(before, [earlierKey], RecordChoice.DontAdd())
+
+    // Assert
+    expect(ImportPlan.keysWithEditRemoved({ before, after })).toEqual([laterKey])
   })
 })
 
