@@ -6,7 +6,7 @@ import {
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { FastCheck as fc, HashSet, Option, Schema } from 'effect'
+import { Array as Arr, FastCheck as fc, HashSet, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -930,7 +930,8 @@ describe('resolvePlan properties', () => {
           )
 
           // Act
-          const write = ImportWrite.of(resolutionOf(plan))
+          const resolution = resolutionOf(plan)
+          const write = ImportWrite.of(resolution)
 
           // Assert
           const resources = ImportWrite.match(write, {
@@ -938,6 +939,11 @@ describe('resolvePlan properties', () => {
             Blocked: (): readonly FhirResourceWithId[] => [],
           })
           const written = resources.map(literalReferenceOf)
+          // What the records write, before ImportWrite.of: a write records share (one server record they merge into) counted once
+          const eachWriteOnce = Arr.dedupeWith(
+            Arr.filterMap(resolution, PlanResolution.writtenOf),
+            (left, right) => left === right
+          ).map(literalReferenceOf)
           const used = choices.flatMap((choice) =>
             choice._tag === 'MergeIntoExistingRecord' ? [literalReferenceOf(choice.existing)] : []
           )
@@ -955,7 +961,9 @@ describe('resolvePlan properties', () => {
             )
           )
           expect({
-            repeatedIds: written.filter((literal, index) => written.indexOf(literal) !== index),
+            repeatedIds: eachWriteOnce.filter(
+              (literal, index) => eachWriteOnce.indexOf(literal) !== index
+            ),
             unnamed: literals.filter(isRelative).filter((literal) => !named.has(literal)),
             unusedStoredWritten: written.filter(
               (literal) => storedLiterals.includes(literal) && !used.includes(literal)
