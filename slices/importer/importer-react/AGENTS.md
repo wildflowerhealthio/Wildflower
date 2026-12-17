@@ -724,7 +724,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     records are asked about, and one `ManualInspectionRecordCard` per record in plan
     order, rendered inline, each given what the review says of its record
     (importer-core's `recordReviewOf`: its entry, how many records
-    reference it, its possible merges), its DOM id (its
+    reference it, its possible merges), narrowed to one that needs a
+    decision (`ReasonTag.isAskedRecordReview`), its DOM id (its
     index in the plan's entries, which a choice never changes;
     `manual-inspection-record-card-ids.ts`, which also gives its React key, its record key
     as text).
@@ -1218,7 +1219,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     `Suggestion.isAskedOfReviewer` does not list under Needs a decision, so a
     row's tag is exhaustive over what a row can have; `AskedReason` is its
     complement, so what a card counts is exhaustive over what a card can
-    have. A person's last line adds its file and its
+    have: a card takes an `AskedRecordReview`, a record review whose entry
+    is suggested for one. A person's last line adds its file and its
     referrers; a record that is `Unneeded` adds that it is not written.
   - `row-detail-text.tsx` — `RowDetailText`, a row's detail as shown: its
     text, or an identifier's value in mono.

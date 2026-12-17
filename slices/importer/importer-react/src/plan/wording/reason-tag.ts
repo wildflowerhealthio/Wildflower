@@ -84,6 +84,13 @@ type AskedEntry = PlanEntry.Type & {
 const isAskedEntry = (entry: PlanEntry.Type): entry is AskedEntry =>
   Suggestion.isAskedOfReviewer(entry.suggestion.reason)
 
+/** What the review says of a record that needs a decision: a record review of an {@link AskedEntry}, which its card shows. */
+type AskedRecordReview = RecordReview & { readonly entry: AskedEntry }
+
+/** Whether `recordReview` is of a record that needs a decision ({@link isAskedEntry} of its entry). */
+const isAskedRecordReview = (recordReview: RecordReview): recordReview is AskedRecordReview =>
+  isAskedEntry(recordReview.entry)
+
 /**
  * The tag of a record suggested for `reason`: "Identifier match · same as
  * existing", "Identifier match · 2 fields differ", or, when no field differs
@@ -156,10 +163,11 @@ const suggestionReasonOf = ({ entry, possibleMerges, referrers }: RecordReview):
 export {
   decisionMatchesOf,
   isAskedEntry,
+  isAskedRecordReview,
   isDecided,
   isDecidedEntry,
   isSameAsExisting,
   reasonTagOf,
   suggestionReasonOf,
 }
-export type { AskedEntry, AskedReason, DecidedEntry, DecidedReason }
+export type { AskedEntry, AskedReason, AskedRecordReview, DecidedEntry, DecidedReason }

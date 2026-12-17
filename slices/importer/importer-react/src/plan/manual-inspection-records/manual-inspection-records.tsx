@@ -10,6 +10,7 @@ import {
   recordKeyText,
 } from '../manual-inspection-record-card-ids.ts'
 import { NEEDS_A_DECISION_HEADING, NEEDS_A_DECISION_LINE } from '../wording/plan-text.ts'
+import * as ReasonTag from '../wording/reason-tag.ts'
 import * as RecordText from '../wording/record-text.ts'
 import { ManualInspectionRecordCard } from './manual-inspection-record-card/manual-inspection-record-card.tsx'
 import styles from './manual-inspection-records.module.css'
@@ -22,9 +23,9 @@ interface ManualInspectionRecordsProps {
 /**
  * The records that need a decision, one card each in plan order, under the
  * heading and why they are asked about; nothing when no record needs one.
- * Each card is given what the review says of its record (`recordReviewOf`).
- * A record stays listed once it is decided:
- * `RecordReviewed.isAskedOfReviewer` reads its suggestion.
+ * Each card is given what the review says of its record (`recordReviewOf`),
+ * narrowed to a record that needs a decision (`ReasonTag.isAskedRecordReview`).
+ * A record stays listed once it is decided: both read its suggestion.
  * The list holds which of its records the existing-record picker is open
  * for, and shows the picker after its cards (`useExistingRecordPicking`),
  * which it asks before it shows nothing, so a record that stops needing a
@@ -49,18 +50,19 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
         </h2>
         <p className={styles['manual-inspection-records__line']}>{NEEDS_A_DECISION_LINE}</p>
       </div>
-      {review.resolution.map((resolved, index) =>
-        RecordReviewed.isAskedOfReviewer(resolved) ? (
+      {review.resolution.map((resolved, index) => {
+        const recordReview = recordReviewOf(review, resolved)
+        return ReasonTag.isAskedRecordReview(recordReview) ? (
           <ManualInspectionRecordCard
             key={recordKeyText(RecordKeyed.keyOf(resolved))}
-            recordReview={recordReviewOf(review, resolved)}
+            recordReview={recordReview}
             now={review.readAt}
             fileTitle={RecordText.fileTitleOf(review, resolved)}
             domId={manualInspectionRecordCardDomId(index)}
             openExistingRecordPicker={openExistingRecordPicker}
           />
         ) : null
-      )}
+      })}
       {existingRecordPicker.pipe(
         Option.map((pickerProps) => <ExistingPicker key="existing-picker" {...pickerProps} />),
         Option.getOrNull

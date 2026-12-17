@@ -8,10 +8,10 @@ import {
   RecordKeyed,
   IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
-import { type RecordReview, ReferenceTarget } from '@wildflowerhealthio/importer-core/review'
+import { ReferenceTarget } from '@wildflowerhealthio/importer-core/review'
 import { cn, propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
-import { type DateTime, Match, Option } from 'effect'
+import { type DateTime, Option } from 'effect'
 import { type JSX, memo, useId } from 'react'
 
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
@@ -37,8 +37,8 @@ const SAVE_AS_NEW = RecordChoice.SaveAsNewRecord()
 
 /** What {@link ManualInspectionRecordCard} shows and does. */
 interface ManualInspectionRecordCardProps {
-  /** What the review says of the record that needs a decision (`recordReviewOf`). */
-  readonly recordReview: RecordReview
+  /** What the review says of the record that needs a decision (`recordReviewOf`, narrowed by `ReasonTag.isAskedRecordReview`). */
+  readonly recordReview: ReasonTag.AskedRecordReview
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.Zoned
   /** The title of the file the record is listed under (`RecordText.fileTitleOf`). */
@@ -102,12 +102,6 @@ const UnmemoisedManualInspectionRecordCard = ({
     openExistingRecordPicker(RecordKeyed.keyOf(recordReview))
   }
   const queriableType = ExistingRecordQuery.queriableResourceTypeOf(recordReview)
-  const decisionMatches = Match.value(entry).pipe(
-    Match.when(ReasonTag.isAskedEntry, (asked) =>
-      ReasonTag.decisionMatchesOf(asked, possibleMerges)
-    ),
-    Match.orElseAbsurd
-  )
   return (
     <section
       id={domId}
@@ -129,7 +123,7 @@ const UnmemoisedManualInspectionRecordCard = ({
         >
           {decisionMetaLine({
             isOpen,
-            matches: decisionMatches,
+            matches: ReasonTag.decisionMatchesOf(entry, possibleMerges),
             referrers,
           })}
         </p>
