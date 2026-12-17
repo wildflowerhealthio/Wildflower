@@ -22,7 +22,7 @@ interface Grouped {
 
 /**
  * The records `fileSetRecords` are, and what those records say of each
- * other by their logical references ({@link locateReferences}).
+ * other by their references ({@link locateReferences}).
  *
  * @param fileSetRecords - Every file-set record of the import, in plan order
  * @returns Each record where its first file-set record is

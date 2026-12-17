@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   type IncomingRecord,
-  type FileSetRecord,
+  IncomingResource,
+  FileSetRecord,
   type RecordKey,
   RecordKeyed,
   RecordReferences,
@@ -350,6 +351,144 @@ describe('groupFileSetRecords, the references between records, its rules', () =>
   })
 })
 
+/** Pat's Patient, keyed by no identifier, read from `sourceUrl` when given. */
+const patFrom = (sourceUrl: Option.Option<URL> = Option.none()): FileSetRecord.Type =>
+  fileSetRecordOf(
+    detached({ resourceType: 'Patient', name: [{ family: 'Park', given: ['Pat'] }] }),
+    'pat',
+    'a.har',
+    { sourceUrl }
+  )
+
+/** An Observation `value`, its `subject` the reference `subject`. */
+const observationReferencing = (value: string, subject: object): FileSetRecord.Type =>
+  fileSetRecordOf(
+    detached({
+      resourceType: 'Observation',
+      identifier: [{ system: SOURCE, value }],
+      status: 'final',
+      code: { text: 'Weight' },
+      subject,
+    }),
+    value
+  )
+
+describe('groupFileSetRecords, the references between records, by every kind of reference', () => {
+  it('should count a record referenced by its provisional literal alone', () => {
+    // Arrange
+    const pat = patFrom()
+    const weight = observationReferencing('weight', {
+      reference: FileSetRecord.provisionalLiteralOf(pat),
+    })
+
+    // Act
+    const references = referencesOf([pat, weight])
+
+    // Assert
+    expect(references).toEqual({ referenced: ['a.har/pat'], external: 0 })
+  })
+
+  it('should count a record referenced by the source URL it was read from', () => {
+    // Arrange
+    const patUrl = 'https://ehr.example/fhir/Patient/pat'
+    const pat = patFrom(Option.some(new URL(patUrl)))
+    const weight = observationReferencing('weight', { reference: patUrl })
+
+    // Act
+    const references = referencesOf([pat, weight])
+
+    // Assert
+    expect(references).toEqual({ referenced: ['a.har/pat'], external: 0 })
+  })
+
+  it('should not count a record referencing itself by its provisional literal', () => {
+    // Arrange — Pat links to herself by the provisional literal Place gives her
+    const selfReferencing = fileSetRecordOf(
+      detached({
+        resourceType: 'Patient',
+        name: [{ family: 'Park', given: ['Pat'] }],
+        link: [
+          {
+            type: 'seealso',
+            other: { reference: FileSetRecord.provisionalLiteralOf(patFrom()) },
+          },
+        ],
+      }),
+      'pat'
+    )
+
+    // Act
+    const references = referencesOf([selfReferencing])
+
+    // Assert
+    expect(references).toEqual({ referenced: [], external: 0 })
+  })
+})
+
+describe('groupFileSetRecords, the references between records, from the copy that prevails', () => {
+  it('should read neither a referrer nor an external reference off a copy of a record that does not prevail', () => {
+    // Arrange — a.har's a1c-1 names Tyra and someone outside the import; b.har's, which prevails, names neither
+    const dropped = fileSetRecordOf(
+      detached({
+        resourceType: 'Observation',
+        identifier: [{ system: SOURCE, value: 'a1c-1' }],
+        status: 'final',
+        code: { text: 'A1c' },
+        subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
+        performer: [{ type: 'Practitioner', identifier: { system: SOURCE, value: 'dr-gone' } }],
+      }),
+      'a1c-1'
+    )
+    const prevailing = fileSetRecordOf(
+      detached({
+        resourceType: 'Observation',
+        identifier: [{ system: SOURCE, value: 'a1c-1' }],
+        status: 'final',
+        code: { text: 'A1c' },
+      }),
+      'a1c-1',
+      'b.har'
+    )
+
+    // Act
+    const references = referencesOf([ehrTyra, dropped, prevailing])
+
+    // Assert
+    expect(references).toEqual({ referenced: [], external: 0 })
+  })
+
+  it('should read a referrer and an external reference off the copy that prevails', () => {
+    // Arrange — the same two copies, b.har's naming Tyra and someone outside the import
+    const dropped = fileSetRecordOf(
+      detached({
+        resourceType: 'Observation',
+        identifier: [{ system: SOURCE, value: 'a1c-1' }],
+        status: 'final',
+        code: { text: 'A1c' },
+      }),
+      'a1c-1'
+    )
+    const prevailing = fileSetRecordOf(
+      detached({
+        resourceType: 'Observation',
+        identifier: [{ system: SOURCE, value: 'a1c-1' }],
+        status: 'final',
+        code: { text: 'A1c' },
+        subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
+        performer: [{ type: 'Practitioner', identifier: { system: SOURCE, value: 'dr-gone' } }],
+      }),
+      'a1c-1',
+      'b.har'
+    )
+
+    // Act
+    const references = referencesOf([ehrTyra, dropped, prevailing])
+
+    // Assert
+    expect(references).toEqual({ referenced: ['ehr.har/tyra'], external: 1 })
+  })
+})
+
 /** Tyra naming herself by her own key identifier, in a `link`. */
 const selfNamingTyra = fileSetRecordOf(
   detached(
@@ -389,15 +528,13 @@ const carriedKeysOf = (
     )
   )
 
-/** Each unlinked reference a file-set record of `record` holds, as a `LogicalReference.key`. */
-const heldKeysOf = (
-  fileSetRecords: readonly FileSetRecord.Type[],
-  record: IncomingRecord.Type
-): readonly string[] =>
-  resourcesOf(fileSetRecords, record).flatMap((resource) =>
-    Arr.filterMap(ResourceReferences.collect(resource), ({ reference }) =>
-      Option.map(LogicalReference.tryFromReference(reference), LogicalReference.key)
-    )
+/**
+ * Each unlinked reference `record`'s own resource holds, the one that
+ * prevails among its file-set records, as a `LogicalReference.key`.
+ */
+const heldKeysOf = (record: IncomingRecord.Type): readonly string[] =>
+  Arr.filterMap(ResourceReferences.collect(IncomingResource.resourceOf(record)), ({ reference }) =>
+    Option.map(LogicalReference.tryFromReference(reference), LogicalReference.key)
   )
 
 /**
@@ -411,7 +548,7 @@ const holdsReferenceTo = (
   named: IncomingRecord.Type
 ): boolean => {
   const carried = carriedKeysOf(fileSetRecords, named)
-  return heldKeysOf(fileSetRecords, holder).some((key) => carried.has(key))
+  return heldKeysOf(holder).some((key) => carried.has(key))
 }
 
 /**
@@ -430,9 +567,7 @@ const holdsUnambiguousReferenceTo = (
       .filter((record) => !RecordKeyed.sameKey(record, named.key))
       .flatMap((record) => [...carriedKeysOf(fileSetRecords, record)])
   )
-  return heldKeysOf(fileSetRecords, holder).some(
-    (key) => carried.has(key) && !carriedByOthers.has(key)
-  )
+  return heldKeysOf(holder).some((key) => carried.has(key) && !carriedByOthers.has(key))
 }
 
 /**

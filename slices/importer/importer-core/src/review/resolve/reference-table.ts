@@ -18,8 +18,7 @@ import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashMap, Match, Option, pipe } from 'effect'
 
-import type { RecordKey } from '../../domain/index.ts'
-import * as RecordKeyIndex from './record-key-index.ts'
+import { type RecordKey, RecordKeyIndex } from '../../domain/index.ts'
 import * as ReferenceTarget from './reference-target.ts'
 
 /**
