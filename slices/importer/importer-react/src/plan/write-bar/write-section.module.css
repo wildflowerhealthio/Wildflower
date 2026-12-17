@@ -28,3 +28,18 @@
   line-height: var(--line-height-4);
   color: var(--color-neutral-3);
 }
+
+/* The choices and edits not kept: always there, so what they say is announced; while they say nothing it takes no room. */
+.write-section__not-kept {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.write-section__not-kept:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

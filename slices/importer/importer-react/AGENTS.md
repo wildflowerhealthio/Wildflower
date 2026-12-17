@@ -805,7 +805,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     kept when the files were read again under the new settings."), and the
     edits it did not keep, as another ("1 edit was
     not kept: the files were read again under the new settings."): a read
-    again keeps no edit. When nothing would be written the section ends in
+    again keeps no edit. The two sit in a live region (`aria-live="polite"`)
+    that is always there and takes no room while they say nothing, so each
+    is announced as it comes. When nothing would be written the section ends in
     `NothingToWriteSentence`, a sentence alone with no Import and no bar,
     chosen by the plan's counts: one for files no record could be read
     from, one for a plan whose records are all the same as existing ones
@@ -816,22 +818,23 @@ The importer has no HTTP wire union to derive, so there is no separate
     describes Import at its start and the Import button (`WriteButton`,
     always "Import", tundra's `button-2 filled`, 44px tall below 768px
     and, from 768px, wide enough for **Importing…**) at its end; when the two do not fit on one row,
-    Import wraps below. The text, first that applies: while the files are
+    Import wraps below. The text is one status line, there in every state
+    so each change is announced, and says, first that applies: while the files are
     read again under changed settings, "Reading the files again under the
     new settings…", and Import waits; while a record has no choice, how
-    many need a decision ("2 records need a decision", `GoToRecordButton`,
-    which scrolls the first one's card into view, smoothly unless the
-    reader asked for reduced motion, and focuses its first radio), and
-    Import waits; else what the write holds, over the plan's counts, on two
+    many need a decision ("2 records need a decision", visually hidden,
+    since `GoToRecordButton` beside it says the same and scrolls the first
+    one's card into view, smoothly unless the reader asked for reduced
+    motion, and focuses its first radio), and Import waits; else what the write holds, over the plan's counts, on two
     lines: how many records (`recordCountLine`: "62 records"), then,
     quieter, what becomes of them (`recordGroupLine`: "11 new · 2 updated ·
-    49 linked"). Import is described by the text through the id
+    49 linked"). Import is described by the status line through the id
     the bar makes, and is busy while the write is in flight (`aria-busy`,
     react-tundraish's `InlineSpinner`, **Importing…**). The card stays where it is in the page. Once
     its top edge is scrolled past the window's (react-kitchen-sink's
     `useIsTopAboveViewport`), the same content (`WriteBarContent`, rendered
-    in both places, each Import described by its own text, and only the
-    card's text a live region) docks to the window's bottom edge
+    in both places, each Import described by its own status line, and only
+    the card's a live region) docks to the window's bottom edge
     (`DockedWriteBar`, after the card in the document and in the tab
     order), as wide as the card (react-kitchen-sink's `useElementSize`)
     and over the content, its background running to the window's sides
@@ -1365,7 +1368,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     one before, else the drop zone; an
     unrecognised one titled by its name, tinted and saying so), the server source file rows (`ServerSourceFileRows`,
     their selection the batch's ticked source files), and **Continue with N
-    files**. A drop or a dialog stages every file it yields, recognised or
+    files**. The two lists' headings are `<h2>`s, one level under the
+    page's `<h1>`. A drop or a dialog stages every file it yields, recognised or
     not, but for a file already added; `local-file.ts`'s
     `identifyLocalFile` reads a file's bytes, hashes them, and identifies it as a `LocalFile` against the registry's formats in
     registry order (no format's `decode` runs while staging); the picker,
@@ -1825,7 +1829,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   sets every record of a group from its menu, the rows not shown and those
   folded included;
   `plan/write-bar/write-section.test.tsx` renders what the Import these
-  records section, its bar and the lines above it say for each state, that nothing is docked while the card is in the window or below it, that the same content docks once it is scrolled past with its own descriptions and no second live region, inert while it fades out and gone with its height on the root once the fade ends, and that it hands focus to the card's Import as it leaves, `plan/summary-card/summary-card.test.tsx`
+  records section, its bar and the lines above it say for each state, that the bar's status line and the lines not kept are announced from live regions there before they change, that nothing is docked while the card is in the window or below it, that the same content docks once it is scrolled past with its own descriptions and no second live region, inert while it fades out and gone with its height on the root once the fade ends, and that it hands focus to the card's Import as it leaves, `plan/summary-card/summary-card.test.tsx`
   the summary's title and open count and `summary-files.test.ts` its file
   lines and picked-file count, and
   `plan/manual-inspection-records/manual-inspection-records.test.tsx` a card per
