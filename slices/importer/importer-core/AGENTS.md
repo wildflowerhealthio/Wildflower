@@ -1276,7 +1276,7 @@ review a page reads off a planned batch (`reviewOf`), the possible merges,
 and Resolve. It imports `domain/` and `merging/`.
 
 Exports `ReviewMachine`, `Review`, `PlanResolution`,
-`PlanTotals`, `ImportWrite`, `PossibleMerge`, `possibleMergesOfRecord`,
+`PlanTotals`, `ImportWrite`, `ReferenceTarget`, `PossibleMerge`, `possibleMergesOfRecord`,
 `possibleMergeIntoPicked`, `resourceEditStartsFrom`, `RecordReview` and
 `recordReviewOf`. A page reads its review off the Review machine's state.
 The page builds the reviewer's events with `ReviewMachine`, and asks it
@@ -1616,7 +1616,9 @@ read through the import's record key index (`RecordKeyIndex`,
   **`Literal`** `{ literalReference }`, for a record its choice adds, the
   literal to it under its id (`PlanEntry.idIfAdded`).
   **`of(now, entry)`** is the target of `entry`'s record, a function of
-  the two alone. A stub is shown by the reference's own display, else, for
+  the two alone; **`stubOf(now, record)`** is the `StubTarget` it is
+  when the record is not added, which a page reads to say what a record's
+  referrers keep once it is not added. A stub is shown by the reference's own display, else, for
   a Patient or a Practitioner, the name the person goes by at `now`
   (`HumanName.displayName`; which records have a name to show is this
   module's, `stubDisplayOf`), else, for a record with no key identifier,

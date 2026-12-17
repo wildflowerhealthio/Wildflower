@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- renders one card under the page's contexts from a plan built here, narrowed to a record that needs a decision
 import { cleanup, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
@@ -29,6 +30,7 @@ import {
   storedOf,
 } from '../../plan.test-helpers.ts'
 import { rendersOf } from '../../render-counts.test-helpers.ts'
+import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as RecordText from '../../wording/record-text.ts'
 import {
   ManualInspectionRecordCard,
@@ -77,7 +79,7 @@ const renderCard = (
 }
 
 /**
- * The card of `entry`, alone in its plan but counted as referenced by
+ * The card of `entry`, which needs a decision, alone in its plan but counted as referenced by
  * `referrers` records, rendered under the page's contexts. It gives the `makeChoice` those
  * hold, its props, and a function that renders it again with `props` under
  * the same contexts.
@@ -94,9 +96,14 @@ const renderEntry = (
   const review = reviewedPlanOf(plan)
   const makeChoice = vi.fn<ImportActions['makeChoice']>()
   const props: ManualInspectionRecordCardProps = {
-    recordReview: recordReviewWithReferrers(
-      recordReviewOf(review, Option.getOrThrow(Arr.head(review.resolution))),
-      referrers
+    recordReview: Option.getOrThrow(
+      Option.liftPredicate(
+        recordReviewWithReferrers(
+          recordReviewOf(review, Option.getOrThrow(Arr.head(review.resolution))),
+          referrers
+        ),
+        ReasonTag.isAskedRecordReview
+      )
     ),
     now: READ_AT,
     fileTitle: RecordText.fileTitleOf(batchOf(plan), entry),
@@ -207,7 +214,7 @@ describe('ManualInspectionRecordCard', () => {
     // Assert
     expect(screen.getByRole<HTMLInputElement>('radio', { name: /^Don't add/u }).checked).toBe(true)
     expect(
-      screen.getByText('· 2 records keep the display “Tyra Banks” with no reference')
+      screen.getByText('· 2 records keep a reference to “Tyra Banks” by identifier only')
     ).toBeDefined()
     expect(screen.queryByText(/will reference/u)).toBeNull()
   })

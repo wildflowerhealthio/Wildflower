@@ -88,7 +88,6 @@ const RecordSheet = ({
           <RecordChoiceSection
             review={review}
             resolved={resolved}
-            title={recordSheetTitle}
             openExistingRecordPicker={openExistingRecordPicker}
           />
           <ChangedFieldsSection

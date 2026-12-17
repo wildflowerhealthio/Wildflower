@@ -12,6 +12,7 @@ import {
   NEEDS_A_DECISION_HEADING,
   openLine,
   summaryHeadingOf,
+  SUMMARY_LABEL,
   summaryTitle,
 } from '../wording/plan-text.ts'
 import { useWriteInFlight } from '../write-in-flight-context.ts'
@@ -65,7 +66,7 @@ const SummaryCard = ({ totals, batch }: SummaryCardProps): JSX.Element => {
     SummaryFiles.pickedFileCountOf(totals, batch)
   )
   return (
-    <section aria-label="Summary" className={styles['summary-card']}>
+    <section aria-label={SUMMARY_LABEL} className={styles['summary-card']}>
       <div className={styles['summary-card__heading']}>
         <span aria-live="polite" className={cn('text-label-2', styles['summary-card__kicker'])}>
           {writeInFlight ? IMPORTING_PLAN_KICKER : IMPORT_PLAN_KICKER}

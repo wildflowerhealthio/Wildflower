@@ -68,20 +68,34 @@ const joinWords = (words: readonly string[]): string => joinNonEmpty(' ', words)
 const nonEmpty = (text: string): Option.Option<string> =>
   Option.liftPredicate(text, (summary) => summary.length > 0)
 
-/** An instant as ISO text; `None` when it is absent. */
-const instantText = (instant: NullishOr<DateTime.Utc>): Option.Option<string> =>
-  Option.map(Option.fromNullable(instant), DateTime.formatIso)
+/** The day `instant` falls on in `timeZone`, as `YYYY-MM-DD`. */
+const dayIn = (timeZone: DateTime.TimeZone, instant: DateTime.DateTime): string =>
+  DateTime.formatIsoDate(DateTime.setZone(instant, timeZone))
 
-/** A DiagnosticReport's `effective[x]` as text: the instant, or the period's start and end. */
+/** The day an instant falls on in `timeZone` ({@link dayIn}); `None` when it is absent. */
+const instantDayText = (
+  timeZone: DateTime.TimeZone,
+  instant: NullishOr<DateTime.Utc>
+): Option.Option<string> =>
+  Option.map(Option.fromNullable(instant), (present) => dayIn(timeZone, present))
+
+/**
+ * A DiagnosticReport's `effective[x]` as the days it names in `timeZone`:
+ * the instant's day, or the period's start and end days, one day when they
+ * fall on the same one.
+ */
 const effectiveText = (
+  timeZone: DateTime.TimeZone,
   effectiveDateTime: NullishOr<DateTime.Utc>,
   effectivePeriod: NullishOr<typeof Period.Schema.Type>
 ): string =>
   pipe(
-    instantText(effectiveDateTime),
+    instantDayText(timeZone, effectiveDateTime),
     Option.orElse(() =>
       Option.map(Option.fromNullable(effectivePeriod), ({ start, end }) =>
-        Arr.getSomes([instantText(start), instantText(end)]).join(' – ')
+        Arr.dedupe(
+          Arr.getSomes([instantDayText(timeZone, start), instantDayText(timeZone, end)])
+        ).join(' – ')
       )
     ),
     Option.getOrElse(() => '')
@@ -89,15 +103,13 @@ const effectiveText = (
 
 /**
  * A FHIR `dateTime` as the day it names: a date as written, an instant as the
- * day it falls on in `timeZone` (`YYYY-MM-DD`); empty for none.
+ * day it falls on in `timeZone` ({@link dayIn}); empty for none.
  */
 const dayText = (timeZone: DateTime.TimeZone, dateTime: NullishOr<string>): string =>
   Option.fromNullable(dateTime).pipe(
     Option.flatMap((text) =>
       text.includes('T')
-        ? Option.map(DateTime.make(text), (instant) =>
-            DateTime.formatIsoDate(DateTime.setZone(instant, timeZone))
-          )
+        ? Option.map(DateTime.make(text), (instant) => dayIn(timeZone, instant))
         : Option.some(text)
     ),
     Option.getOrElse(() => '')
@@ -175,7 +187,7 @@ const summaryIfDescribed = (
       DiagnosticReport: ({ code, effectiveDateTime, effectivePeriod, result, status }) =>
         joinSummary([
           codeableText(code),
-          effectiveText(effectiveDateTime, effectivePeriod),
+          effectiveText(timeZone, effectiveDateTime, effectivePeriod),
           resultCountText(listOrEmpty(result).length),
           textOrEmpty(status),
         ]),

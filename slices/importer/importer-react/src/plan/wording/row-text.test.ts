@@ -240,8 +240,8 @@ describe('RowText.detailOf', () => {
     ])
   })
 
-  it('names each reference, in the resource’s field order, by the record it names whatever its choice, display only where nothing is named, and leaves off one with nothing to show a reader', () => {
-    // Arrange — a request for Tyra, by Dr. Brown, who is not added, seen by a nurse named only, and by a practitioner outside the import named by literal alone
+  it('names each reference, in the resource’s field order, by the record it names whatever its choice, display only where it names nothing by literal or identifier, and leaves off one with nothing to show a reader', () => {
+    // Arrange — a request for Tyra, by Dr. Brown, who is not added but still named by identifier, seen by a nurse named only, and by a practitioner outside the import named by literal alone
     const request = resolvedOf(
       entryOf(
         { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
@@ -273,7 +273,7 @@ describe('RowText.detailOf', () => {
     // Assert
     expect(details).toEqual([
       RowText.RowDetail.Text({
-        text: 'basedOn: ServiceRequest/order · performer: Brown (display only) · performer: Nurse Joy (display only) · subject: Tyra Banks',
+        text: 'basedOn: ServiceRequest/order · performer: Brown · performer: Nurse Joy (display only) · subject: Tyra Banks',
       }),
       RowText.RowDetail.Text({ text: 'No references to these records' }),
     ])

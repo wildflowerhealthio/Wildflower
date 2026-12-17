@@ -118,19 +118,15 @@ describe('the plan page after one step', () => {
     expect(names).toEqual(['On import: Drug 3 · active'])
   })
 
-  it('renders a row whose detail names a record no longer added', () => {
+  it('renders no row whose detail names a record no longer added but still named by identifier, as it shows the same', () => {
     // Arrange
     const before = reviewAsRead()
 
     // Act
     const names = renderedAgain(before, withChoice(before, 'Dr Bell', RecordChoice.DontAdd()))
 
-    // Assert
-    expect(names).toEqual([
-      'On import: Bo Bell',
-      'On import: Drug 1 · active',
-      'On import: Drug 5 · active',
-    ])
+    // Assert — Drug 1 and Drug 5 name Dr Bell by identifier once he is not added, so their rows still read "requester: Bo Bell"
+    expect(names).toEqual(['On import: Bo Bell'])
   })
 
   it('renders the rows whose possible merges change with the one chosen for, and none whose references name another record', () => {
@@ -144,12 +140,9 @@ describe('the plan page after one step', () => {
     // Dr Dunn merges into the server record Dr Cole merges into, so its
     // possible merges change and its row renders again. Dr Dunn's
     // prescription names Dr Dunn, whatever server record both merge into,
-    // so its row does not.
-    expect(names).toEqual([
-      'On import: Cole Cole',
-      'On import: Dee Dunn',
-      'On import: Drug 2 · active',
-    ])
+    // so its row does not. Dr Cole's prescription names him by identifier
+    // once he is not added, so its row shows the same and does not either.
+    expect(names).toEqual(['On import: Cole Cole', 'On import: Dee Dunn'])
   })
 
   it('renders an implied record whose label changes, as nothing written names it', () => {

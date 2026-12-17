@@ -4,7 +4,7 @@ import {
   type RecordKey,
   RecordKeyed,
 } from '@wildflowerhealthio/importer-core/domain'
-import { type RecordReview } from '@wildflowerhealthio/importer-core/review'
+import { type RecordReview, ReferenceTarget } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, type DateTime, Option } from 'effect'
 import { type JSX, useId } from 'react'
 
@@ -31,8 +31,6 @@ interface RecordChoiceRadioGroupProps {
   readonly now: DateTime.Zoned
   /** What the review says of the record chosen for (`recordReviewOf`). */
   readonly recordReview: RecordReview
-  /** The record's title in a sentence, which its referrers show it by. */
-  readonly title: string
   /** Called with the record's own key: opens the existing-record picker the sheet shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
@@ -62,10 +60,10 @@ type ChoiceTag = RecordChoice.Type['_tag']
 const RecordChoiceRadioGroup = ({
   now,
   recordReview,
-  title,
   openExistingRecordPicker,
 }: RecordChoiceRadioGroupProps): JSX.Element => {
   const { referrers, possibleMerges } = recordReview
+  const isUnneeded = recordReview.label === 'Unneeded'
   const suggestionReason = ReasonTag.suggestionReasonOf(recordReview)
   const writeInFlight = useWriteInFlight()
   const { makeChoice } = useImportActions()
@@ -108,6 +106,7 @@ const RecordChoiceRadioGroup = ({
               possibleMerge={possibleMerge}
               choice={choice}
               referrers={referrers}
+              isUnneeded={isUnneeded}
               suggestionReason={
                 Option.contains(suggestedMerge, possibleMerge)
                   ? Option.some(suggestionReason)
@@ -125,6 +124,7 @@ const RecordChoiceRadioGroup = ({
                     key="use-existing"
                     name={radioName}
                     referrers={referrers}
+                    isUnneeded={isUnneeded}
                     onOpenExistingRecordPicker={handleOpenExistingRecordPicker}
                   />
                 )
@@ -136,7 +136,7 @@ const RecordChoiceRadioGroup = ({
           name={radioName}
           value="SaveAsNewRecord"
           label={SAVE_AS_NEW_LABEL}
-          consequence={saveAsNewConsequence(referrers)}
+          consequence={saveAsNewConsequence({ referrers, isUnneeded })}
           checked={isChosen('SaveAsNewRecord')}
           suggestionReason={suggestionReasonIfSuggested('SaveAsNewRecord')}
           onSelect={() => {
@@ -147,7 +147,11 @@ const RecordChoiceRadioGroup = ({
           name={radioName}
           value="DontAdd"
           label={DONT_ADD_LABEL}
-          consequence={dontAddConsequence({ referrers, title })}
+          consequence={dontAddConsequence({
+            referrers,
+            stub: ReferenceTarget.stubOf(now, recordReview),
+            isUnneeded,
+          })}
           checked={isChosen('DontAdd')}
           suggestionReason={suggestionReasonIfSuggested('DontAdd')}
           onSelect={() => {

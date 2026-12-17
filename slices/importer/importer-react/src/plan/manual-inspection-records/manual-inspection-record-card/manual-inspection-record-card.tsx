@@ -8,7 +8,7 @@ import {
   RecordKeyed,
   IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
-import { type RecordReview } from '@wildflowerhealthio/importer-core/review'
+import { ReferenceTarget } from '@wildflowerhealthio/importer-core/review'
 import { cn, propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, Option } from 'effect'
@@ -37,8 +37,8 @@ const SAVE_AS_NEW = RecordChoice.SaveAsNewRecord()
 
 /** What {@link ManualInspectionRecordCard} shows and does. */
 interface ManualInspectionRecordCardProps {
-  /** What the review says of the record that needs a decision (`recordReviewOf`). */
-  readonly recordReview: RecordReview
+  /** What the review says of the record that needs a decision (`recordReviewOf`, narrowed by `ReasonTag.isAskedRecordReview`). */
+  readonly recordReview: ReasonTag.AskedRecordReview
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.Zoned
   /** The title of the file the record is listed under (`RecordText.fileTitleOf`). */
@@ -163,7 +163,7 @@ const UnmemoisedManualInspectionRecordCard = ({
           ))}
           <DontAddOptionRow
             name={radioName}
-            title={title}
+            stub={ReferenceTarget.stubOf(now, recordReview)}
             referrers={referrers}
             checked={Option.exists(choice, RecordChoice.is('DontAdd'))}
             onChoose={handleChoose}

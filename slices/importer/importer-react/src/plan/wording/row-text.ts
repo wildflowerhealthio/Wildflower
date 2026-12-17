@@ -131,15 +131,25 @@ interface ReferenceDisplay {
 }
 
 /**
- * What `referenced` shows a reference to it as: its title, display only
- * when it is not added. It is all of a referenced record that a row's
- * detail reads, as a `Data` value: two are `Equal.equals` when they show
- * the same.
+ * Whether `resolvedReference`, as resolved, names nothing a reader could
+ * follow: neither a literal nor an identifier, a display alone.
  */
-const displayOfRecord = (referenced: ReferencedRecord): ReferenceDisplay =>
+const isDisplayOnly = ({ reference }: PlanResolution.ResolvedReference): boolean =>
+  reference.reference === null && reference.identifier === null
+
+/**
+ * What `resolvedReference` to `referenced` shows: the record's title,
+ * display only when the reference as resolved names nothing by literal or
+ * identifier ({@link isDisplayOnly}). As a `Data` value: two are
+ * `Equal.equals` when they show the same.
+ */
+const displayOfRecord = (
+  referenced: ReferencedRecord,
+  resolvedReference: PlanResolution.ResolvedReference
+): ReferenceDisplay =>
   Data.struct({
     display: referenced.title,
-    isDisplayOnly: referenced.label === 'DontAdd',
+    isDisplayOnly: isDisplayOnly(resolvedReference),
   })
 
 /** The record of the import `resolvedReference` names (`PlanResolution.ResolvedReference`), whatever its choice. */
@@ -151,10 +161,11 @@ const namedRecordOf = (
 
 /**
  * What `resolvedReference` shows a reader: the title of the record of the
- * import it names ({@link namedRecordOf}), display only when it is not
- * added; else its own non-blank `display`, display only when it names
- * nothing by literal or identifier. `None` when it names no record of the
- * import and has no display, so a row's detail leaves it off.
+ * import it names ({@link namedRecordOf}); else its own non-blank
+ * `display`. Either is display only when the reference as resolved names
+ * nothing by literal or identifier ({@link isDisplayOnly}). `None` when it
+ * names no record of the import and has no display, so a row's detail
+ * leaves it off.
  */
 const readableDisplayOf = (
   referencedRecords: ReferencedRecords,
@@ -162,13 +173,13 @@ const readableDisplayOf = (
 ): Option.Option<ReferenceDisplay> => {
   const { reference } = resolvedReference
   return namedRecordOf(referencedRecords, resolvedReference).pipe(
-    Option.map(displayOfRecord),
+    Option.map((referenced) => displayOfRecord(referenced, resolvedReference)),
     Option.orElse(() =>
       Option.fromNullable(reference.display).pipe(
         Option.filter((display) => display.trim() !== ''),
         Option.map((display): ReferenceDisplay => ({
           display,
-          isDisplayOnly: reference.reference === null && reference.identifier === null,
+          isDisplayOnly: isDisplayOnly(resolvedReference),
         }))
       )
     )

@@ -91,6 +91,23 @@ describe('ReferenceTarget.of', () => {
   })
 })
 
+describe('ReferenceTarget.stubOf', () => {
+  it('should be the stub a record lands on once it is not added, whatever its choice now', () => {
+    // Arrange
+    const notAdded = planWith([tyra], [[tyra, RecordChoice.DontAdd()]])
+    const savedAsNew = planWith([tyra], [[tyra, RecordChoice.SaveAsNewRecord()]])
+
+    // Act
+    const stub = ReferenceTarget.stubOf(
+      NOW,
+      Option.getOrThrow(ImportPlan.get(savedAsNew, RecordKeyed.keyOf(tyra)))
+    )
+
+    // Assert
+    expect(stub).toEqual(targetIn(notAdded, tyra))
+  })
+})
+
 describe('ReferenceTarget.equivalence', () => {
   it('should hold two targets one when they say the same thing: a literal by its text, a stub by every part, as it is by its case', () => {
     // Arrange

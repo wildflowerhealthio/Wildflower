@@ -49,6 +49,25 @@ describe('ReasonTag.isDecided', () => {
   })
 })
 
+describe('ReasonTag.isAskedEntry', () => {
+  it('holds of exactly the entries of the plan that ReasonTag.isDecidedEntry does not', () => {
+    const { plan } = asRead()
+    expect(
+      plan.entries.map((entry) => [
+        entry.suggestion.reason._tag,
+        ReasonTag.isAskedEntry(entry),
+        ReasonTag.isDecidedEntry(entry),
+      ])
+    ).toEqual(
+      plan.entries.map((entry) => [
+        entry.suggestion.reason._tag,
+        Suggestion.isAskedOfReviewer(entry.suggestion.reason),
+        !Suggestion.isAskedOfReviewer(entry.suggestion.reason),
+      ])
+    )
+  })
+})
+
 describe('ReasonTag.reasonTagOf', () => {
   it('tags each reason of a record decided automatically, an identifier match by what its suggested merge changes', () => {
     const gap = Difference.FillsGap({ field: 'gender' })
