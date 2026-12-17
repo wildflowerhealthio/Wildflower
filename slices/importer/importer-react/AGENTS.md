@@ -960,6 +960,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     the one stable `openExistingRecordPicker`, and the group shows the
     picker itself, after its rows, from what the hook gives while it is open
     (`existingRecordPicker`, the picker's props, never markup).
+    `ManualInspectionRecords` does the same for its cards. So a row and a card take
+    neither the picker nor the plan it reads. A list hands the hook the
+    entries of its own records, shown or not, and its heading.
   - `resource-type-group/resource-type-row-list/resource-type-row-list.tsx`
     — `ResourceTypeRowList`, the listed rows a page at a time, "Show N
     more", then "N same as existing · Show/Hide" over the folded rows, a
@@ -978,9 +981,6 @@ The importer has no HTTP wire union to derive, so there is no separate
     choice since the group is keyed by its type within its section; folding
     again puts the folded rows back to their first page, so unfolding never
     mounts more than one page.
-    `ManualInspectionRecords` does the same for its cards. So a row and a card take
-    neither the picker nor the plan it reads. A list hands the hook the
-    entries of its own records, shown or not, and its heading.
   - `automatic-choice-record-row.tsx` and `manual-inspection-record-card.tsx` are `React.memo` over
     `propsAreEffectTsEqual` (react-kitchen-sink): a row or card renders again only
     when a prop changes in value (`Equal.equals`). The row is a `Data`
