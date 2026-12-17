@@ -34,7 +34,6 @@
     "@wildflowerhealthio/dicom-importer-core": "workspace:*",
     "@wildflowerhealthio/dicom-react": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
-    "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
     "effect": "catalog:",
     "jsdom": "catalog:",
@@ -48,7 +47,6 @@
     "@wildflowerhealthio/dicom-importer-core": "workspace:*",
     "@wildflowerhealthio/dicom-react": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
-    "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
     "effect": "catalog:",
     "react": "catalog:"
