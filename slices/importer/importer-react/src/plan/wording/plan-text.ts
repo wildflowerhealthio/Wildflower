@@ -815,6 +815,9 @@ const SEARCHING_EXISTING_MESSAGE = 'Searching the existing records…'
 /** Said when the picker's records could not be read. */
 const EXISTING_SEARCH_FAILED_MESSAGE = 'The existing records could not be searched.'
 
+/** Said at the end of the picker's list when its next page could not be read. */
+const EXISTING_NEXT_PAGE_FAILED_MESSAGE = 'More existing records could not be read from the server.'
+
 /** Said under a list the page limit cut off: "Only the first 500 records found are listed.". */
 const existingRecordsCutOffLine = (listed: number): string =>
   `Only the first ${countOf(listed, 'record')} found are listed.`
@@ -903,7 +906,7 @@ const settingsNotAppliedMessage = (
   return `${why} ${PLAN_READ_BEFORE_SENTENCE}`
 }
 
-/** The action that reads the files again under the settings that were not applied. */
+/** The action that reads again what could not be read: the files under the settings not applied, or the picker's next page. */
 const TRY_AGAIN_LABEL = 'Try again'
 
 /** The chip on a record the reviewer edited, on its row and in its sheet. */
@@ -1148,6 +1151,7 @@ export {
   dicomSettingsLine,
   dontAddConsequence,
   dontAddOutcome,
+  EXISTING_NEXT_PAGE_FAILED_MESSAGE,
   EXISTING_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
   existingKicker,

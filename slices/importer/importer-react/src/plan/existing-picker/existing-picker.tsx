@@ -38,6 +38,7 @@ import {
   chooseExistingForLine,
   chooseExistingHeading,
   DIFFERENCES_HEADING,
+  EXISTING_NEXT_PAGE_FAILED_MESSAGE,
   EXISTING_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
   existingRecordsCutOffLine,
@@ -51,6 +52,7 @@ import {
   SEARCHING_EXISTING_MESSAGE,
   SEARCH_PLACEHOLDERS,
   SIMILAR_RECORDS_HEADING,
+  TRY_AGAIN_LABEL,
   updatedOnText,
   USE_THIS_RECORD_LABEL,
 } from '../wording/plan-text.ts'
@@ -279,8 +281,9 @@ const NextPageListEnd = ({
 
 /**
  * Where a list of existing records ends: nothing at its last record, the
- * element that reads the next page while there is one, or that the page
- * limit cut it off at `limit` records.
+ * element that reads the next page while there is one, that the next page
+ * could not be read, with Try again, or that the page limit cut it off at
+ * `limit` records.
  */
 const ListEndLine = ({
   listEnd,
@@ -293,6 +296,11 @@ const ListEndLine = ({
     Complete: () => null,
     MorePages: ({ readNextPage, isReading, pagesRead }) => (
       <NextPageListEnd readNextPage={readNextPage} isReading={isReading} pagesRead={pagesRead} />
+    ),
+    NextPageFailed: ({ readNextPage }) => (
+      <Notice tone="danger" action={{ label: TRY_AGAIN_LABEL, onClick: readNextPage }}>
+        {EXISTING_NEXT_PAGE_FAILED_MESSAGE}
+      </Notice>
     ),
     CutOff: () => (
       <p className={styles['existing-picker__line']}>{existingRecordsCutOffLine(limit)}</p>

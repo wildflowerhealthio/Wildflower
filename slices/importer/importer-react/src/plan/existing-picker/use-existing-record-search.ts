@@ -45,7 +45,9 @@ const SEARCH_DELAY_MS = 300
 /**
  * Where the list ends: at its last record (`Complete`), before pages read
  * as it scrolls (`MorePages`, with how many pages are read and whether the
- * next is being read), or cut off by the page limit (`CutOff`).
+ * next is being read), before a next page that failed to be read
+ * (`NextPageFailed`, read again by `readNextPage`), or cut off by the page
+ * limit (`CutOff`).
  */
 type ListEnd = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -56,6 +58,9 @@ type ListEnd = Data.TaggedEnum<{
     /** How many pages are read: a new count is a new end, observed afresh. */
     readonly pagesRead: number
   }
+  NextPageFailed: {
+    readonly readNextPage: () => void
+  }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   CutOff: Record<never, never>
 }>
@@ -63,10 +68,10 @@ type ListEnd = Data.TaggedEnum<{
 const ListEnd = Data.taggedEnum<ListEnd>()
 
 /**
- * What the search found: nothing yet (`Searching`), a failure (`Failed`,
- * which is never "no records"), or the records and where their list ends
- * (`Found`), with whether they are the last search's, shown while the next
- * one is read (`isUpdating`).
+ * What the search found: nothing yet (`Searching`), a failure before any
+ * records were read (`Failed`, which is never "no records"), or the records
+ * and where their list ends (`Found`), with whether they are the last
+ * search's, shown while the next one is read (`isUpdating`).
  */
 type ExistingRecordSearch = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -178,21 +183,25 @@ const readPageOf = (
 }
 
 /**
- * Where a list read so far ends: before more pages while there is a next
- * one to read, else cut off when its last page read left pages unread (the
+ * Where a list read so far ends: before a next page that failed while it is
+ * not being read again, else before more pages while there is a next one to
+ * read, else cut off when its last page read left pages unread (the
  * page limit), else at its last record.
  */
 const listEndOf = ({
   pages,
   hasNextPage,
   isReadingNextPage,
+  isNextPageFailed,
   readNextPage,
 }: {
   readonly pages: readonly ReadPage[]
   readonly hasNextPage: boolean
   readonly isReadingNextPage: boolean
+  readonly isNextPageFailed: boolean
   readonly readNextPage: () => void
 }): ListEnd => {
+  if (isNextPageFailed && !isReadingNextPage) return ListEnd.NextPageFailed({ readNextPage })
   if (hasNextPage) {
     return ListEnd.MorePages({
       readNextPage,
@@ -267,7 +276,15 @@ const useExistingRecordSearch = (
     retry: false,
   })
 
-  const { fetchNextPage, hasNextPage, isFetchingNextPage, isError, isPlaceholderData, data } = pages
+  const {
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    isError,
+    isPlaceholderData,
+    data,
+  } = pages
   const readNextPage = useCallback((): void => {
     void fetchNextPage()
   }, [fetchNextPage])
@@ -283,9 +300,10 @@ const useExistingRecordSearch = (
         pages: data?.pages ?? [],
         hasNextPage,
         isReadingNextPage: isFetchingNextPage,
+        isNextPageFailed: isFetchNextPageError,
         readNextPage,
       }),
-    [data, hasNextPage, isFetchingNextPage, readNextPage]
+    [data, hasNextPage, isFetchingNextPage, isFetchNextPageError, readNextPage]
   )
 
   const handleSearchTextChange = (next: string): void => {
@@ -294,8 +312,9 @@ const useExistingRecordSearch = (
   }
 
   const serverSearchNow = (): ExistingRecordSearch => {
-    if (isError) return ExistingRecordSearch.Failed()
-    if (data === undefined) return ExistingRecordSearch.Searching()
+    if (data === undefined) {
+      return isError ? ExistingRecordSearch.Failed() : ExistingRecordSearch.Searching()
+    }
     return ExistingRecordSearch.Found({ resources, listEnd, isUpdating: isPlaceholderData })
   }
 
