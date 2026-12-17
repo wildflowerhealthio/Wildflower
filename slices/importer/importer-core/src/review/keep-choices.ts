@@ -41,7 +41,7 @@ interface KeptChoices {
 
 /** A reviewer's choice beside the entry it was made on. */
 interface ReviewerChoiceMade {
-  readonly entryChosenOn: PlanEntry.Type
+  readonly earlierEntry: PlanEntry.Type
   readonly reviewerChoice: RecordChoice.Type
 }
 
@@ -50,11 +50,11 @@ const reviewerChoicesOf = (
   plan: ImportPlan.Type
 ): HashMap.HashMap<RecordKey.Type, ReviewerChoiceMade> =>
   HashMap.fromIterable(
-    Arr.filterMap(plan.entries, (entryChosenOn) =>
+    Arr.filterMap(plan.entries, (earlierEntry) =>
       Option.map(
-        entryChosenOn.chosen,
+        earlierEntry.chosen,
         (reviewerChoice) =>
-          [RecordKeyed.keyOf(entryChosenOn), { entryChosenOn, reviewerChoice }] as const
+          [RecordKeyed.keyOf(earlierEntry), { earlierEntry, reviewerChoice }] as const
       )
     )
   )
@@ -80,7 +80,7 @@ const reboundExistingOf = (
   )
 
 /**
- * `reviewerChoice`, made on `entryChosenOn`, as it is kept on
+ * `reviewerChoice`, made on `earlierEntry`, as it is kept on
  * `entryReadAgain`, the entry of the plan read again for the same record.
  * `mergeSequencesBeforeEntry` is what has accumulated into existing when
  * the record's turn comes.
@@ -99,7 +99,7 @@ const keptChoiceOf = (
   differencesMemo: DifferencesMemo.Type,
   contributionsMemo: ContributionsMemo.Type,
   mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
-  entryChosenOn: PlanEntry.Type,
+  earlierEntry: PlanEntry.Type,
   entryReadAgain: PlanEntry.Type,
   reviewerChoice: RecordChoice.Type
 ): Option.Option<RecordChoice.Type> =>
@@ -122,7 +122,7 @@ const keptChoiceOf = (
       )
     }),
     Match.tag('SaveAsNewRecord', () => {
-      const mayAlreadyBeOnServer = hasNewIdentityMatch(entryChosenOn, entryReadAgain)
+      const mayAlreadyBeOnServer = hasNewIdentityMatch(earlierEntry, entryReadAgain)
       return mayAlreadyBeOnServer ? Option.none() : Option.some(reviewerChoice)
     }),
     Match.tag('DontAdd', () => Option.some(reviewerChoice)),
@@ -130,17 +130,17 @@ const keptChoiceOf = (
   )
 
 /**
- * Whether `entryReadAgain`'s record has an identity match `entryChosenOn`'s
+ * Whether `entryReadAgain`'s record has an identity match `earlierEntry`'s
  * lacked (`RecordWithCandidates.identityMatchesOf`): a server record the
  * earlier read did not find, as a write that got no answer but landed
  * leaves.
  */
 const hasNewIdentityMatch = (
-  entryChosenOn: PlanEntry.Type,
+  earlierEntry: PlanEntry.Type,
   entryReadAgain: PlanEntry.Type
 ): boolean => {
   const earlierMatches = new Set(
-    RecordWithCandidates.identityMatchesOf(entryChosenOn).map(literalReferenceOf)
+    RecordWithCandidates.identityMatchesOf(earlierEntry).map(literalReferenceOf)
   )
   return RecordWithCandidates.identityMatchesOf(entryReadAgain).some(
     (match) => !earlierMatches.has(literalReferenceOf(match))
@@ -203,12 +203,12 @@ const keepChoices = ({
   ): PlanEntry.Type =>
     pipe(
       HashMap.get(reviewerChoices, RecordKeyed.keyOf(entryReadAgain)),
-      Option.flatMap(({ entryChosenOn, reviewerChoice }) =>
+      Option.flatMap(({ earlierEntry, reviewerChoice }) =>
         keptChoiceOf(
           onto.differencesMemo,
           onto.contributionsMemo,
           mergeSequencesBeforeEntry,
-          entryChosenOn,
+          earlierEntry,
           entryReadAgain,
           reviewerChoice
         )
@@ -221,13 +221,13 @@ const keepChoices = ({
     decideEntriesInMergeOrder(onto.contributionsMemo, onto.entries, keepNext)
   )
   const keysOfChoicesNotKept = from.entries
-    .filter((entryChosenOn) => {
-      const hasReviewerChoice = Option.isSome(entryChosenOn.chosen)
-      const entryReturned = ImportPlan.get(plan, RecordKeyed.keyOf(entryChosenOn))
-      const isReviewerChoiceKept = Option.exists(entryReturned, ({ chosen }) =>
-        Option.isSome(chosen)
+    .filter((earlierEntry) => {
+      const hasReviewerChoice = Option.isSome(earlierEntry.chosen)
+      const keptChoice = Option.flatMap(
+        ImportPlan.get(plan, RecordKeyed.keyOf(earlierEntry)),
+        ({ chosen }) => chosen
       )
-      return hasReviewerChoice && !isReviewerChoiceKept
+      return hasReviewerChoice && Option.isNone(keptChoice)
     })
     .map(RecordKeyed.keyOf)
   return {
