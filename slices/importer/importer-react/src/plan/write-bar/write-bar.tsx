@@ -88,9 +88,10 @@ const WriteBarContent = ({
               Match.exhaustive
             )}
       </p>
-      {isReadingAgain || review.write._tag !== 'Blocked' ? null : (
-        <GoToRecordButton plan={review.plan} undecided={review.write.undecided} />
-      )}
+      {review.write._tag === 'Blocked' && !isReadingAgain
+        ? <GoToRecordButton plan={review.plan} undecided={review.write.undecided} />
+        : null
+      }
       <WriteButton disabled={isReadingAgain || isBlocked} descriptionId={descriptionId} />
     </>
   )
