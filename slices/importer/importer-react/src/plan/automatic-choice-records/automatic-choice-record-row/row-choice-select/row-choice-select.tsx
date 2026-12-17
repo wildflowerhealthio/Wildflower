@@ -1,7 +1,7 @@
 import { RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Array as Arr, Option } from 'effect'
-import type { ChangeEvent, JSX } from 'react'
+import { type ChangeEvent, type JSX, useRef, useState } from 'react'
 
 import { useImportActions } from '../../../import-actions-context.ts'
 import { onImportLabel, SELECT_PLACEHOLDER } from '../../../wording/plan-text.ts'
@@ -9,7 +9,7 @@ import type * as AutomaticChoiceRecordRows from '../automatic-choice-record-rows
 import * as RowChoices from './row-choices.ts'
 import styles from './row-choice-select.module.css'
 
-/** The colour the choice wears: its picked choice's tone, or `warning` while none is picked. */
+/** The colour the choice wears: its shown choice's tone, or `warning` while none is shown. */
 type SelectTone = RowChoices.Tone | 'warning'
 
 /** What {@link RowChoiceSelect} shows and does. */
@@ -20,7 +20,7 @@ interface RowChoiceSelectProps {
 /**
  * A row's choice: a native `<select>` of what to do with its record
  * (`RowChoices.choicesOf`), named "On import: Tyra Banks", coloured by the
- * picked choice's tone. While none of them is the record's choice, "Select…"
+ * shown choice's tone. While none of them is the record's choice, "Select…"
  * fills it and it wears the warning tone.
  *
  * @remarks
@@ -28,27 +28,65 @@ interface RowChoiceSelectProps {
  * keyboard reader arrows past it, since a closed select changes its value
  * per option on Windows and in Firefox. A choice's value is its place in the
  * list.
+ *
+ * For the same reason a choice the keys moved the select to is held, not
+ * made: the select shows it (its tone too), and it is made on Enter or when
+ * focus leaves the select, so arrowing across the list makes one choice,
+ * and an edited record's page asks once whether to remove its edits, not at
+ * each option passed. Arrowing back to the record's choice drops the one
+ * held. A choice picked from the opened list after a pointer press (a click
+ * or a tap) is made at once: the list changes the value once, on the pick.
+ * A list opened from the keyboard (macOS, Alt+Down) also changes it once,
+ * and its choice is held like an arrowed one, made on a second Enter or on
+ * leaving.
  */
 const RowChoiceSelect = ({ row }: RowChoiceSelectProps): JSX.Element => {
   const { makeChoice } = useImportActions()
+  const [heldIndex, setHeldIndex] = useState<Option.Option<number>>(Option.none())
+  // Whether the select was last pressed by the pointer rather than a key.
+  const pressedByPointer = useRef(false)
   const choices = RowChoices.choicesOf(row)
   const selectedIndex = RowChoices.selectedIndexOf(row, choices)
-  const selectedTone = selectedIndex.pipe(
+  const shownIndex = Option.orElse(heldIndex, () => selectedIndex)
+  const shownTone = shownIndex.pipe(
     Option.flatMap((index) => Arr.get(choices, index)),
     Option.map(({ tone }): SelectTone => tone),
     Option.getOrElse((): SelectTone => 'warning')
   )
-  const handleChange = (event: ChangeEvent<HTMLSelectElement>): void => {
-    const picked = Arr.get(choices, Number(event.target.value))
+  const makeChoiceAt = (index: number): void => {
+    const picked = Arr.get(choices, index)
     if (Option.isSome(picked)) void makeChoice([RecordKeyed.keyOf(row)], picked.value.choice)
   }
+  const handleChange = (event: ChangeEvent<HTMLSelectElement>): void => {
+    const index = Number(event.target.value)
+    if (Option.contains(selectedIndex, index)) setHeldIndex(Option.none())
+    else if (pressedByPointer.current) {
+      setHeldIndex(Option.none())
+      makeChoiceAt(index)
+    } else setHeldIndex(Option.some(index))
+  }
+  const makeHeldChoice = (): void => {
+    setHeldIndex(Option.none())
+    if (Option.isSome(heldIndex)) makeChoiceAt(heldIndex.value)
+  }
   return (
-    <span className={cn(styles['row-choice-select'], styles[`row-choice-select--${selectedTone}`])}>
+    <span className={cn(styles['row-choice-select'], styles[`row-choice-select--${shownTone}`])}>
       <select
         className={styles['row-choice-select__select']}
         aria-label={onImportLabel(row.title)}
-        value={Option.match(selectedIndex, { onNone: () => '', onSome: String })}
+        value={Option.match(shownIndex, { onNone: () => '', onSome: String })}
         onChange={handleChange}
+        onPointerDown={() => {
+          pressedByPointer.current = true
+        }}
+        onKeyDown={(event) => {
+          pressedByPointer.current = false
+          if (event.key === 'Enter' && Option.isSome(heldIndex)) {
+            event.preventDefault()
+            makeHeldChoice()
+          }
+        }}
+        onBlur={makeHeldChoice}
       >
         {Option.isNone(selectedIndex) ? (
           <option value="" disabled={true}>

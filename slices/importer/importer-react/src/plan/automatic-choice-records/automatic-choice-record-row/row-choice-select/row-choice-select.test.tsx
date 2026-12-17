@@ -1,17 +1,35 @@
-import { cleanup, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { PlanEntry, RecordChoice, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import {
+  Difference,
+  ImportPlan,
+  IncomingResource,
+  PlanEntry,
+  RecordChoice,
+  RecordKeyed,
+  RecordWithCandidates,
+  Suggestion,
+} from '@wildflowerhealthio/importer-core/domain'
+import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Data, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../../../../use-import-machine.ts'
-import { renderInPlanContexts } from '../../../plan-contexts.test-helpers.tsx'
+import { ImportActionsProvider } from '../../../import-actions-provider.tsx'
+import { stubNativeDialogPerTest } from '../../../native-dialog.test-helpers.ts'
+import { importActionsOf, renderInPlanContexts } from '../../../plan-contexts.test-helpers.tsx'
 import {
   automaticChoiceRowsOf,
+  batchOf,
+  countingMinter,
+  exactMatches,
+  incomingRecordOf,
   newObservationOf,
   planOfEntries,
+  READ_AT,
   reviewedPlanOf,
   storedOf,
+  tyraWire,
 } from '../../../plan.test-helpers.ts'
 import {
   DONT_ADD_LABEL,
@@ -37,6 +55,80 @@ const shownChoice = (
     selected: select.selectedOptions[0]?.textContent ?? '',
   }
 }
+
+/**
+ * Tyra's Patient, found by identifier as a stored Tyra and merged into it,
+ * edited to her own resource: an edit that starts from the merge, so every
+ * other choice of her row removes it.
+ */
+const editedMergePlan = (): ImportPlan.Type => {
+  const stored = storedOf({ ...tyraWire(), id: 's-1' })
+  const entry = PlanEntry.make(
+    RecordWithCandidates.make(countingMinter(), {
+      record: incomingRecordOf(tyraWire({ gender: 'female' }), 'Patient/pat-7'),
+      searchResult: exactMatches(stored),
+      serverRecordUnderDerivedId: Option.none(),
+    }),
+    Suggestion.make(
+      Option.some(
+        RecordChoice.mergeFillingGaps(stored, [Difference.FillsGap({ field: 'gender' })])
+      ),
+      Suggestion.OneIdentityMatch()
+    )
+  )
+  return ImportPlan.setEdit(
+    planOfEntries([entry]),
+    RecordKeyed.keyOf(entry),
+    Option.some(IncomingResource.resourceOf(entry))
+  )
+}
+
+/**
+ * The select of `plan`'s one row under `ImportActionsProvider` over the
+ * Review machine reviewing `plan`, the screen's `changeChoices` being
+ * `changeChoices`; returns the select.
+ */
+const renderUnderProvider = (
+  plan: ImportPlan.Type,
+  changeChoices: ImportActions['changeChoices']
+): HTMLSelectElement => {
+  const row = Option.getOrThrow(Arr.head(automaticChoiceRowsOf(reviewedPlanOf(plan))))
+  renderInPlanContexts(
+    <ImportActionsProvider
+      actions={importActionsOf({ changeChoices })}
+      reviewMachineState={ReviewMachine.startReviewing({ ...batchOf(plan), readAt: READ_AT, plan })}
+    >
+      <RowChoiceSelect row={row} />
+    </ImportActionsProvider>
+  )
+  return screen.getByRole<HTMLSelectElement>('combobox', { name: onImportLabel(row.title) })
+}
+
+/**
+ * Press `key` on `select`, closed and focused, as Windows and Firefox do:
+ * while the key is down its value moves to the option at `index` and
+ * `change` fires. user-event moves no select's value by key, so the change
+ * is fired here.
+ */
+const pressMovingTo = async (
+  select: HTMLSelectElement,
+  key: 'ArrowDown' | 'ArrowUp',
+  index: number
+): Promise<void> => {
+  await userEvent.keyboard(`{${key}>}`)
+  fireEvent.change(select, { target: { value: String(index) } })
+  await userEvent.keyboard(`{/${key}}`)
+}
+
+/** The confirm the provider asks with before a change of one record removes its edit, if open. */
+const queryConfirm = (): HTMLElement | null =>
+  screen.queryByRole('dialog', { name: 'Remove your edits to this record?' })
+
+/** The screen's `changeChoices`, resolving `Changed` as the screen's does once it delivers. */
+const changeChoicesChanging = (): ReturnType<typeof vi.fn<ImportActions['changeChoices']>> =>
+  vi.fn<ImportActions['changeChoices']>(() => Promise.resolve('Changed'))
+
+stubNativeDialogPerTest()
 
 afterEach(cleanup)
 
@@ -91,5 +183,102 @@ describe('RowChoiceSelect', () => {
       },
       true,
     ])
+  })
+
+  it('holds each choice arrowed to, asking nothing mid-sweep over an edited record, and asks for the one held on Enter', async () => {
+    // Arrange
+    const plan = editedMergePlan()
+    const changeChoices = changeChoicesChanging()
+    const select = renderUnderProvider(plan, changeChoices)
+    act(() => {
+      select.focus()
+    })
+
+    // Act
+    await pressMovingTo(select, 'ArrowDown', 1)
+    await pressMovingTo(select, 'ArrowDown', 2)
+    const midSweep = {
+      asked: queryConfirm() !== null,
+      made: changeChoices.mock.calls.length,
+      shown: select.selectedOptions[0]?.textContent,
+    }
+    await pressMovingTo(select, 'ArrowUp', 1)
+    await userEvent.keyboard('{Enter}')
+    const confirm = screen.getByRole('dialog', { name: 'Remove your edits to this record?' })
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Change and remove edits' }))
+
+    // Assert
+    expect({ midSweep, made: changeChoices.mock.calls }).toEqual({
+      midSweep: { asked: false, made: 0, shown: DONT_ADD_LABEL },
+      made: [
+        [
+          ReviewMachine.Event.ChoiceMade({
+            keys: plan.entries.map(RecordKeyed.keyOf),
+            choice: RecordChoice.SaveAsNewRecord(),
+          }),
+        ],
+      ],
+    })
+  })
+
+  it('makes a choice held when focus leaves, and none once arrowed back to the record’s choice', async () => {
+    // Arrange
+    const row = rowOf(newObservationOf(0))
+    const makeChoice = vi.fn<ImportActions['makeChoice']>()
+    renderInPlanContexts(<RowChoiceSelect row={row} />, { actions: { makeChoice } })
+    const select = screen.getByRole<HTMLSelectElement>('combobox', {
+      name: onImportLabel(row.title),
+    })
+    act(() => {
+      select.focus()
+    })
+
+    // Act
+    await pressMovingTo(select, 'ArrowDown', 1)
+    await pressMovingTo(select, 'ArrowUp', 0)
+    act(() => {
+      select.blur()
+    })
+    const madeBack = [...makeChoice.mock.calls]
+    act(() => {
+      select.focus()
+    })
+    await pressMovingTo(select, 'ArrowDown', 1)
+    const madeHeld = [...makeChoice.mock.calls]
+    act(() => {
+      select.blur()
+    })
+
+    // Assert
+    expect({ madeBack, madeHeld, made: makeChoice.mock.calls }).toEqual({
+      madeBack: [],
+      madeHeld: [],
+      made: [[[RecordKeyed.keyOf(row)], RecordChoice.DontAdd()]],
+    })
+  })
+
+  it('makes a choice picked with the pointer at once, dropping the one held', async () => {
+    // Arrange
+    const row = Option.getOrThrow(
+      Arr.head(automaticChoiceRowsOf(reviewedPlanOf(editedMergePlan())))
+    )
+    const makeChoice = vi.fn<ImportActions['makeChoice']>()
+    renderInPlanContexts(<RowChoiceSelect row={row} />, { actions: { makeChoice } })
+    const select = screen.getByRole<HTMLSelectElement>('combobox', {
+      name: onImportLabel(row.title),
+    })
+    act(() => {
+      select.focus()
+    })
+
+    // Act
+    await pressMovingTo(select, 'ArrowDown', 1)
+    await userEvent.selectOptions(select, DONT_ADD_LABEL)
+    act(() => {
+      select.blur()
+    })
+
+    // Assert
+    expect(makeChoice.mock.calls).toEqual([[[RecordKeyed.keyOf(row)], RecordChoice.DontAdd()]])
   })
 })

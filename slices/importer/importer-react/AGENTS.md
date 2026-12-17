@@ -1055,7 +1055,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     as a new record (accent) and Don't add (muted). The selected choice is
     the row's effective choice (`selectedIndexOf`): a merge selects its existing record's
     choice whatever fields it takes. While none is, "Select…" fills the
-    select in the warning tone. The select holds choices only. A Patient's or
+    select in the warning tone. The select holds choices only. Since a
+    closed select changes its value per option on Windows and in Firefox,
+    a choice the keys moved it to is held, shown (its tone too) but not
+    made, and made on Enter or when focus leaves the select, so an edited
+    record's confirm (below) opens once, not at each option passed.
+    Arrowing back to the record's choice drops the one held. After a
+    pointer press (a click or a tap) the opened list changes the value
+    once, on the pick, so that choice is made at once; a list opened from
+    the keyboard (macOS, Alt+Down) holds its pick like an arrowed one. A Patient's or
     a Practitioner's row also carries a link into the existing-record
     picker, under its select, which asks its group to
     open the picker for its record: "Use existing…" while the
@@ -1788,7 +1796,12 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   exactly when the merge a choice stands for takes a current difference,
   and a choice's merge filling that possible merge's gaps, and
   `row-choice-select.test.tsx` renders the select picking a choice and its
-  placeholder while none is the record's;
+  placeholder while none is the record's, its arrowed choices (the keys
+  pressed with user-event, the change per press fired as Windows and
+  Firefox fire it) held, under the provider over an edited record with
+  nothing asked mid-sweep and the one held asked for on Enter, the one
+  held made on leaving, none once arrowed back, and a pointer's pick made
+  at once, dropping the one held;
   `automatic-choice-record-row/automatic-choice-record-rows.test.ts` pins a
   person's reason line naming its file and another record's not;
   `plan/existing-picker/existing-record-query.test.ts` pins what text asks for by type
