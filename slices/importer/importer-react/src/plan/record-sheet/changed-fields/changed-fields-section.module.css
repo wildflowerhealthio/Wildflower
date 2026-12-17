@@ -69,7 +69,7 @@
 
 .changed-fields-section__side-label {
   font-size: var(--font-size-2);
-  color: var(--color-neutral-5);
+  color: var(--color-neutral-3);
 }
 
 .changed-fields-section__value {
@@ -93,5 +93,5 @@
 }
 
 .changed-fields-section__value--left {
-  color: var(--color-neutral-5);
+  color: var(--color-neutral-3);
 }

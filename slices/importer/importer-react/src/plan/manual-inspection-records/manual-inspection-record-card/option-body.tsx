@@ -17,7 +17,7 @@ interface FieldRow {
 
 /**
  * An option's kicker: its parts joined by " · ", each kept whole, so a line
- * breaks only between parts.
+ * breaks only between parts, but for a file's title, which wraps.
  */
 const Kicker = ({ parts }: { readonly parts: readonly ReactNode[] }): JSX.Element => (
   <span className={cn('text-label-2', styles['option-body__kicker'])}>

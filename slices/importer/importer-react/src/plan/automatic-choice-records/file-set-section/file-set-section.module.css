@@ -20,12 +20,10 @@
 }
 
 .file-set-section__files {
-  overflow: hidden;
   font-family: var(--font-mono);
   font-size: var(--font-size-2);
   color: var(--color-neutral-4);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 /* The notes that need the reviewer's attention: information, one plain line each. */

@@ -55,7 +55,7 @@
   margin: 0;
   font-size: var(--font-size-2);
   font-weight: var(--font-weight-2);
-  color: var(--color-neutral-5);
+  color: var(--color-neutral-3);
 }
 
 .manual-inspection-record-card__meta--open {
