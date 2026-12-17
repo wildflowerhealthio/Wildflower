@@ -31,7 +31,6 @@
     "test": "vp test"
   },
   "devDependencies": {
-    "@effect/platform": "catalog:",
     "@types/node": "catalog:",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
@@ -50,7 +49,6 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
-    "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
     "@wildflowerhealthio/fhir-r4-source": "workspace:*",
     "@wildflowerhealthio/http-archive": "workspace:*",
