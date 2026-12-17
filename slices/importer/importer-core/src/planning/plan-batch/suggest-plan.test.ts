@@ -1,5 +1,5 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResourceWithId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
 import { HashMap, HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -11,7 +11,7 @@ import {
   ExternalReferenceExactMatches,
   ImportPlan,
   IncomingResource,
-  type FileSetRecord,
+  FileSetRecord,
   RecordChoice,
   RecordReviewed,
   RecordKeyed,
@@ -21,6 +21,7 @@ import { possibleMergesOf } from '../../review/possible-merges.ts'
 import {
   exactMatches,
   fileSetRecordOf,
+  fuzzyMatches,
   detached,
   drBrown,
   drBrownWire,
@@ -340,5 +341,71 @@ describe('suggestPlan', () => {
     expect(plan.externalReferenceExactMatches).toEqual(
       ExternalReferenceExactMatches.fromEntries([[tyraReference, [storedTyra]]])
     )
+  })
+
+  it('should ask about a name-matched record another record references only by its provisional literal or source URL, its one match pre-selected', () => {
+    // Arrange — Pat, keyed by no identifier, matches one server Patient by name; Lee matches two. The weight names Pat by her provisional literal, the height Lee by the URL Lee was read from.
+    const leeUrl = 'https://ehr.example/fhir/Patient/lee'
+    const patient = (
+      given: string,
+      batchScopedKey: string,
+      sourceUrl: Option.Option<URL>
+    ): FileSetRecord.Type =>
+      fileSetRecordOf(
+        detached({ resourceType: 'Patient', name: [{ family: 'Park', given: [given] }] }),
+        batchScopedKey,
+        'a.har',
+        { sourceUrl }
+      )
+    const pat = patient('Pat', 'pat', Option.none())
+    const lee = patient('Lee', 'lee', Option.some(new URL(leeUrl)))
+    const observationOf = (value: string, reference: string): FileSetRecord.Type =>
+      fileSetRecordOf(
+        detached({
+          resourceType: 'Observation',
+          identifier: [{ system: SOURCE, value }],
+          status: 'final',
+          code: { text: value },
+          subject: { reference },
+        }),
+        value
+      )
+    const storedPark = (id: string, given: string): FhirResourceWithId =>
+      stored({ resourceType: 'Patient', id, name: [{ family: 'Park', given: [given] }] })
+    const storedPat = storedPark('p-pat', 'Pat')
+    const server = serverHolding([
+      [RecordKeyed.keyOf(pat), fuzzyMatches([storedPat, 'probable'])],
+      [
+        RecordKeyed.keyOf(lee),
+        fuzzyMatches(
+          [storedPark('p-lee-1', 'Lee'), 'probable'],
+          [storedPark('p-lee-2', 'Lee'), 'probable']
+        ),
+      ],
+    ])
+
+    // Act
+    const plan = planOf(
+      [
+        pat,
+        lee,
+        observationOf('weight', FileSetRecord.provisionalLiteralOf(pat)),
+        observationOf('height', leeUrl),
+      ],
+      server
+    )
+
+    // Assert
+    expect(
+      plan.entries.slice(0, 2).map(({ suggestion: { reason, choice } }) => ({
+        reason: reason._tag,
+        mergesInto: Option.map(choice, (chosen) =>
+          RecordChoice.is('MergeIntoExistingRecord')(chosen) ? chosen.existing.id : chosen._tag
+        ),
+      }))
+    ).toEqual([
+      { reason: 'NameMatchReferenced', mergesInto: Option.some(storedPat.id) },
+      { reason: 'NameMatchReferenced', mergesInto: Option.none() },
+    ])
   })
 })
