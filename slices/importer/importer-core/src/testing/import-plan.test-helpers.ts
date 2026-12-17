@@ -65,7 +65,7 @@ const fileSetIdOf = (fileName: string): FileSetId.Type<'har'> =>
  * The file-set record of `resource` the file `fileName` brings under
  * `batchScopedKey`, under the provisional id Place gives it
  * (`ProvisionalId.make`): a keyed record's derived from its key, a keyless
- * one's minted as `minted/<fileName>/<batchScopedKey>`.
+ * one's minted as `minted-<fileName>-<batchScopedKey>`.
  */
 const fileSetRecordOf = (
   resource: DetachedResource.Type,
@@ -80,7 +80,7 @@ const fileSetRecordOf = (
     isImplied: false,
     resource,
     sourceUrl: Option.none(),
-    provisionalId: ProvisionalId.make(resource, () => `minted/${fileName}/${batchScopedKey}`),
+    provisionalId: ProvisionalId.make(resource, () => `minted-${fileName}-${batchScopedKey}`),
     ...overrides,
   })
 
