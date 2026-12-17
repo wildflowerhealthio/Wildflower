@@ -21,7 +21,7 @@ interface WrittenReferenceDetailsProps {
 const WrittenReferenceDetails = ({
   literalReference,
 }: WrittenReferenceDetailsProps): JSX.Element => (
-  <details className={styles['written-reference-details']}>
+  <details>
     <summary className={styles['written-reference-details__summary']}>{DETAILS_LABEL}</summary>
     <div className={styles['written-reference-details__panel']}>
       {literalReference.pipe(
