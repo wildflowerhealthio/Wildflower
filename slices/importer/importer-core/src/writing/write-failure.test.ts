@@ -1,4 +1,8 @@
-import { type BatchEntryOutcome, NO_RESPONSE_STATUS } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  type BatchEntryOutcome,
+  NO_RESPONSE_STATUS,
+  NOT_SENT_STATUS,
+} from '@wildflowerhealthio/fhir-r4/clients'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -32,6 +36,17 @@ describe('WriteFailure.fromOutcomes', () => {
       Option.some({ _tag: 'Refused', outcomes: [refused] }),
       Option.some(WriteFailure.Unanswered()),
     ])
+  })
+
+  it('should say NotSent when the transaction was never sent', () => {
+    // Act
+    const failure = WriteFailure.fromOutcomes([
+      outcomeOf(NOT_SENT_STATUS, false),
+      outcomeOf(NOT_SENT_STATUS, false),
+    ])
+
+    // Assert
+    expect(failure).toEqual(Option.some(WriteFailure.NotSent()))
   })
 
   it.each(['500 Internal Server Error', '502 Bad Gateway', '504 Gateway Timeout'])(

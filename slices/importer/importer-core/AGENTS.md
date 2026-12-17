@@ -1813,9 +1813,10 @@ read through the import's record key index (`RecordKeyIndex`,
 ### `src/writing/` — the Writing machine
 
 The Writing machine sends the write as one FHIR `transaction`, with
-`fhir-r4`'s `persistTransactionBundle`. Every entry lands, or none. The
-send never fails: a round trip with no readable answer is an outcome of
-`NO_RESPONSE_STATUS`. `WriteFailure` reads the answer. It takes every
+`fhir-r4`'s `persistTransactionBundle`. Every entry lands, or none, so any `2xx`
+answer is every entry landed. The send never fails: a transaction never
+sent is an outcome of `NOT_SENT_STATUS`, and a round trip with no
+readable answer one of `NO_RESPONSE_STATUS`. `WriteFailure` reads the answer. It takes every
 entry's `BatchEntryOutcome` and gives why a write that was sent did not end
 in an import. The folder imports no other folder of the package. Exports
 `WriteFailure`, and `WritingMachine` for `import-machine/`.
@@ -1843,14 +1844,16 @@ write may have landed. A write that outlasts
 of the flow's, since a write given up leaves the reviewer not knowing
 whether the records were imported.
 
-- **`WriteFailure`** (`write-failure.ts`) — **`Type`**, `Refused
-  { outcomes }` when the server answered and refused the transaction, so
-  nothing was written, or `Unanswered` when no answer came back that says
-  whether it was written, so it may have been. **`fromOutcomes(outcomes)`**
-  reads a sent write's outcomes: `None` when every one is ok, `Refused`
-  when every one that is not is a `4xx`, else `Unanswered`: a `5xx`, which
-  a gateway answers for a transaction it gave up waiting on, or
-  `NO_RESPONSE_STATUS`; **`match`** and **`Unanswered`**.
+- **`WriteFailure`** (`write-failure.ts`) — **`Type`**, `NotSent` when
+  the transaction never left for the server (a resource that does not
+  encode), so nothing was written, `Refused { outcomes }` when the server
+  answered and refused it, so nothing was written, or `Unanswered` when no
+  answer came back that says whether it was written, so it may have been.
+  **`fromOutcomes(outcomes)`** reads a write's outcomes: `None` when every
+  one is ok, `NotSent` when any is `NOT_SENT_STATUS`, `Refused` when every
+  one that is not ok is a `4xx`, else `Unanswered`: a `5xx`, which a
+  gateway answers for a transaction it gave up waiting on, or
+  `NO_RESPONSE_STATUS`; **`match`**, **`NotSent`** and **`Unanswered`**.
 
 ### `src/import-machine/` — the import
 

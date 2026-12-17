@@ -63,6 +63,10 @@ const NONE_NEW_OR_UPDATED_SENTENCE = 'Nothing to import. No record is new or upd
 /** The Import these records section's sentence, with no Import, when no record could be read from the picked files. */
 const NO_RECORDS_READ_SENTENCE = 'No records could be read from these files.'
 
+/** Said when the transaction was never sent, so nothing was written. */
+const NOT_SENT_MESSAGE =
+  'The records could not be sent to the server. No records were written. The import plan is kept.'
+
 /** Said when the transaction was refused, so nothing was written. */
 const REFUSED_MESSAGE = 'No records were written. The import plan is kept.'
 
@@ -70,9 +74,10 @@ const REFUSED_MESSAGE = 'No records were written. The import plan is kept.'
 const UNANSWERED_MESSAGE =
   'No answer came back, so it is not known whether the records were written. The import plan is kept.'
 
-/** What a write failure says: refused, or unanswered. */
+/** What a write failure says: not sent, refused, or unanswered. */
 const writeFailureMessage = (failure: WriteFailure.Type): string =>
   WriteFailure.match(failure, {
+    NotSent: () => NOT_SENT_MESSAGE,
     Refused: () => REFUSED_MESSAGE,
     Unanswered: () => UNANSWERED_MESSAGE,
   })

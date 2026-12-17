@@ -175,6 +175,30 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
     }
   )
 
+  it('should answer WritingResourcesFailed as NotSent, sending nothing, when a resource does not encode', async () => {
+    // Arrange — FHIR forbids a blank string, so encode refuses Tyra's blank family name
+    const blankFamily =
+      storedTyra.resourceType === 'Patient'
+        ? { ...storedTyra, name: storedTyra.name.map((name) => ({ ...name, family: '' })) }
+        : storedTyra
+    const write = SideEffect.WriteResources({ resources: [blankFamily] })
+
+    // Act
+    const { exit, requests } = await exitAgainst(
+      WritingMachine.handleWriteResourcesSideEffect(write),
+      [storedTyra],
+      ANSWERS_AT_ONCE
+    )
+
+    // Assert
+    expect({ exit, requests }).toEqual({
+      exit: Exit.succeed(
+        Event.WritingResourcesFailed({ answers: write, failure: WriteFailure.NotSent() })
+      ),
+      requests: [],
+    })
+  })
+
   it('should answer WritingResourcesFailed as Unanswered when no readable answer comes back', async () => {
     // Arrange / Act
     const { exit } = await exitAgainst(
