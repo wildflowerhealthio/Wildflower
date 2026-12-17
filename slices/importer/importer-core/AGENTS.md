@@ -1182,7 +1182,7 @@ Suggest:
   targets gives. It makes the differences memo of the records with candidates
   (`DifferencesMemo.make`) and suggests every record in merge order with it.
   It returns the plan (`ImportPlan.make`): its entries in plan order, the
-  record references, that same memo, and the external reference exact matches.
+  record references, that same memo, the contributions memo it made, and the external reference exact matches.
   So the plan's first possible merges read the differences Suggest found. Its
   `suggestNext` decides each entry in merge order (`decideEntriesInMergeOrder`).
   Each suggestion reads `accumulatedIntoExisting`. Say a record merges

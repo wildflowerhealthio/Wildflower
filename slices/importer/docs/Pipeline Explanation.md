@@ -96,7 +96,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 
 ### The plan
 
-- The **import plan** is one **plan entry** per incoming record, in plan order (`ImportPlan`, `PlanEntry`). It also holds the record references, the external reference exact matches and the plan's differences memo.
+- The **import plan** is one **plan entry** per incoming record, in plan order (`ImportPlan`, `PlanEntry`). It also holds the record references, the external reference exact matches, and the plan's differences and contributions memos.
 - A **choice** is what the import does with one entry's record (`RecordChoice`): merge it into an existing record, save it as a new record, or don't add it. An entry with no choice is undecided.
 - A **suggestion** is the import's own choice for a record, or none, and the reason for it (`Suggestion`). The reviewer's choice, else the suggestion's, is the entry's **effective choice**.
 - An **edit** is the reviewer's own resource for an entry, in place of the record's. The entry's **resource as reviewed** is its edit, else its record's resource.
@@ -222,7 +222,7 @@ Two independent finders, one for the records and one for the references that poi
 ### Suggest
 
 - **Takes**: the records with candidates, and the record references.
-- **Gives**: the import plan, each entry with its suggestion. The plan holds the differences memo its suggestions were measured with.
+- **Gives**: the import plan, each entry with its suggestion. The plan holds the differences and contributions memos its suggestions were made with.
 - **Folder**: `planning/plan-batch/`, `suggestPlan` and `suggestRecord`. `planImport` runs Group, Find on server and Suggest together.
 - **Rule**: `suggestRecord` is the rule list, one reason each.
   1. Several identity matches: undecided (`SeveralIdentityMatches`).
