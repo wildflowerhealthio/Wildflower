@@ -802,8 +802,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     quieter, what becomes of them (`recordGroupLine`: "11 new · 2 updated ·
     49 linked"). Import is described by the text through the id
     the bar makes, and is busy while the write is in flight (`aria-busy`,
-    react-tundraish's `InlineSpinner`, **Importing…**). The record's own
-    card carries its title. The card stays where it is in the page. Once
+    react-tundraish's `InlineSpinner`, **Importing…**). The card stays where it is in the page. Once
     its top edge is scrolled past the window's (react-kitchen-sink's
     `useIsTopAboveViewport`), the same content (`WriteBarContent`, rendered
     in both places, each Import described by its own text, and only the
