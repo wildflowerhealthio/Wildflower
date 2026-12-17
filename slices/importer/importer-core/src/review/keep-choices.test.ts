@@ -1,11 +1,12 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Equal, FastCheck as fc, HashSet, Option } from 'effect'
+import { Array as Arr, Equal, FastCheck as fc, HashSet, Option, type Record } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
   ImportPlan,
   IncomingRecord,
+  IncomingResource,
   type FileSetRecord,
   PlanEntry,
   RecordChoice,
@@ -154,22 +155,36 @@ const differingFieldsOf = (
 
 const FIELDS = ['gender', 'birthDate', 'name', 'status'] as const
 
-/** A choice a reviewer can make of any record, with any fields taken. */
-const anyChoiceArbitrary: fc.Arbitrary<RecordChoice.Type> = fc.oneof(
-  fc.constant(RecordChoice.SaveAsNewRecord()),
-  fc.constant(RecordChoice.DontAdd()),
-  fc
-    .record({
-      existing: fc.constantFrom(sharedTyra, storedBrown),
-      fieldsTaken: fc.subarray([...FIELDS]),
-    })
-    .map(({ existing, fieldsTaken }) =>
-      RecordChoice.MergeIntoExistingRecord({
-        existing,
-        fieldsTaken: HashSet.fromIterable(fieldsTaken),
+/** {@link prescription} as the server holds it. */
+const storedPrescription = stored({
+  ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
+  id: 'rx-stored',
+})
+
+/** The server records a record of each type of the batch can merge into: only those of its own type. */
+const SERVER_RECORDS: Record.ReadonlyRecord<string, readonly FhirResourceWithId[]> = {
+  Patient: [sharedTyra],
+  Practitioner: [storedBrown],
+  MedicationRequest: [storedPrescription],
+}
+
+/** A choice a reviewer can make of a record of `resourceType`, with any fields taken. */
+const choiceArbitraryFor = (resourceType: string): fc.Arbitrary<RecordChoice.Type> =>
+  fc.oneof(
+    fc.constant(RecordChoice.SaveAsNewRecord()),
+    fc.constant(RecordChoice.DontAdd()),
+    fc
+      .record({
+        existing: fc.constantFrom(...(SERVER_RECORDS[resourceType] ?? [])),
+        fieldsTaken: fc.subarray([...FIELDS]),
       })
-    )
-)
+      .map(({ existing, fieldsTaken }) =>
+        RecordChoice.MergeIntoExistingRecord({
+          existing,
+          fieldsTaken: HashSet.fromIterable(fieldsTaken),
+        })
+      )
+  )
 
 /** The file-set records of a batch read again: each file-set record left out, kept, or read as its other file-set record. */
 const readAgainFileSetRecordsArbitrary: fc.Arbitrary<readonly FileSetRecord.Type[]> = fc
@@ -180,25 +195,28 @@ const readAgainFileSetRecordsArbitrary: fc.Arbitrary<readonly FileSetRecord.Type
   )
   .map((fileSetRecords) => fileSetRecords.flat())
 
-/** The batch's plan with the reviewer's choices, `null` for none, laid on its entries in plan order. */
+/** The batch's plan as suggested, before the reviewer chooses. */
+const SUGGESTED_PLAN = planOfFileSetRecords(
+  FILE_SET_RECORDS_AND_READ_AGAIN.map(([asRead]) => asRead)
+)
+
+/** The batch's plan with the reviewer's choices, each for its record's type or none, laid on its entries in plan order. */
 const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
-  .array(fc.option(anyChoiceArbitrary, { nil: null }), {
-    minLength: FILE_SET_RECORDS_AND_READ_AGAIN.length,
-    maxLength: FILE_SET_RECORDS_AND_READ_AGAIN.length,
-  })
-  .map((choices) => {
-    const suggested = planOfFileSetRecords(
-      FILE_SET_RECORDS_AND_READ_AGAIN.map(([asRead]) => asRead)
+  .tuple(
+    ...SUGGESTED_PLAN.entries.map(({ record }) =>
+      fc.option(choiceArbitraryFor(IncomingResource.resourceTypeOf(record)), { nil: null })
     )
-    return suggested.entries.reduce(
+  )
+  .map((choices) =>
+    SUGGESTED_PLAN.entries.reduce(
       (reviewed, { record }, index) =>
         Option.match(Option.fromNullable(choices[index]), {
           onNone: () => reviewed,
           onSome: (choice) => ImportPlan.choose(reviewed, [RecordKeyed.keyOf(record)], choice),
         }),
-      suggested
+      SUGGESTED_PLAN
     )
-  })
+  )
 
 /** How a reviewer picks an entry's choice from its differences: one of the choices a row or a card offers. */
 type ConsistentPick = 'None' | 'SaveAsNew' | 'DontAdd' | 'FillGaps' | 'TakeEvery' | 'TakeNone'

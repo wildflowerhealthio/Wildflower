@@ -1,8 +1,14 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { FastCheck as fc, HashSet } from 'effect'
+import { Array as Arr, FastCheck as fc, HashSet } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, type FileSetRecord, RecordChoice, RecordKeyed } from '../../domain/index.ts'
+import {
+  FileSetMember,
+  ImportPlan,
+  type FileSetRecord,
+  RecordChoice,
+  RecordKeyed,
+} from '../../domain/index.ts'
 import {
   afterSteps,
   fileSetRecordOf,
@@ -165,6 +171,31 @@ describe('countTotals', () => {
 
         // Assert
         expect(PlanTotals.recordsOf(overall)).toBe(plan.entries.length)
+      }),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
+  })
+
+  it('should count in each file set the records that are members of it, whatever the reviewer chooses', () => {
+    fc.assert(
+      fc.property(fc.array(reviewerStepArbitrary), (steps) => {
+        // Arrange
+        const resolution = resolutionOf(afterSteps(samplePlan(), steps))
+        const fileSetIds = Arr.dedupe(resolution.flatMap(FileSetMember.memberOf))
+
+        // Act
+        const { fileSets } = countTotals(resolution)
+
+        // Assert
+        expect(
+          fileSets.map(({ fileSetId, counts }) => [fileSetId, PlanTotals.recordsOf(counts)])
+        ).toEqual(
+          fileSetIds.map((fileSetId) => [
+            fileSetId,
+            resolution.filter((resolved) => FileSetMember.memberOf(resolved).includes(fileSetId))
+              .length,
+          ])
+        )
       }),
       { numRuns: numRunsFor({ base: 50 }) }
     )
