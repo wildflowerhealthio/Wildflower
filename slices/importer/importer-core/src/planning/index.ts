@@ -11,4 +11,5 @@ export { readFileSetAgain, readPickedFiles } from './read-files/read-picked-file
 export * as FindCandidates from './plan-batch/find-on-server/find-candidates.ts'
 export * as FindExternalReferenceTargets from './plan-batch/find-on-server/find-external-reference-targets.ts'
 export { planImport } from './plan-batch/plan-import.ts'
+export * as PlanningFailure from './planning-failure.ts'
 export * as PlanningMachine from './planning-machine.ts'
