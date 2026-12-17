@@ -107,6 +107,7 @@ import {
 } from './screen-server.test-helpers.ts'
 import {
   continueLabel,
+  DROP_ZONE_LABEL,
   NOTHING_TO_CONTINUE_LABEL,
   READ_FAILED_MESSAGE,
   READING_LABEL,
@@ -838,6 +839,36 @@ describe('ImporterScreen', () => {
       screen.getByRole('button', { name: removeFileLabel('portal-session.har') })
     ).toBeDefined()
     expect(screen.getByRole('button', { name: continueLabel(1) })).toHaveProperty('disabled', false)
+  })
+
+  it('keeps the batch as it was sent while it is read, so Cancel import comes back to the batch the plan holds', async () => {
+    // Arrange — the plan's runner held until released
+    currentRunAuthed = routingServer({})
+    let release = (): void => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    currentRunPlan = (effect, options) => held.then(() => currentRunAuthed(effect, options))
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await readFiles([harOf(RECOGNIZED_HAR, 'a.har'), harOf(tyraBanksHar(SERVER_A), 'b.har')])
+    await screen.findByRole('button', { name: READING_LABEL })
+
+    // Act — remove b.har and drop c.har while the batch is read
+    await userEvent.click(screen.getByRole('button', { name: removeFileLabel('b.har') }))
+    fireEvent.drop(screen.getByRole('button', { name: DROP_ZONE_LABEL }), {
+      dataTransfer: { files: [harOf(tyraBanksHar(SERVER_B), 'c.har')] },
+    })
+    release()
+
+    // Assert — the plan holds the batch sent
+    const summary = await screen.findByRole('region', { name: 'Summary' })
+    expect(fileLinesIn(summary).map(([fileName]) => fileName)).toEqual(['a.har', 'b.har'])
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: CANCEL_IMPORT_LABEL }))
+
+    // Assert — the batch the plan holds, and no other
+    expect(stagedFileNames()).toEqual(['a.har', 'b.har'])
   })
 
   it('shows Continue busy while the files are read, keeping its focus', async () => {
@@ -2687,6 +2718,12 @@ const fileLinesIn = (summary: HTMLElement): readonly (readonly string[])[] =>
   within(summary)
     .getAllByRole('listitem')
     .map((item) => [...item.children].map((child) => child.textContent))
+
+/** The names of the files staged from this device, by their Remove buttons. */
+const stagedFileNames = (): readonly string[] =>
+  screen
+    .getAllByRole('button', { name: /^Remove / })
+    .map((remove) => remove.getAttribute('aria-label')?.replace(/^Remove /, '') ?? '')
 
 /** The write bar's text beside Import: what the write holds, or that the files are read again; or the sentence in its place. */
 const statusLine = (): string | null =>
