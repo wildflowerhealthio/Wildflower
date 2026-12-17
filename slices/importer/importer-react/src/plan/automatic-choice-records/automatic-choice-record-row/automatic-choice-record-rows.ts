@@ -142,10 +142,7 @@ const reasonLineOf = (
 }
 
 /** What the rows are read from: a review's file sets, plan, resolution and possible merges, and when it was read. */
-type ReviewedRecords = Pick<
-  Review,
-  'fileSets' | 'plan' | 'resolution' | 'possibleMerges' | 'readAt'
->
+type ReviewForRows = Pick<Review, 'fileSets' | 'plan' | 'resolution' | 'possibleMerges' | 'readAt'>
 
 /**
  * `label` as a row's.
@@ -171,7 +168,7 @@ const isDecidedRecord = (resolved: PlanResolution.ResolvedRecord): resolved is D
  * titles it, each existing record it could merge into titled once.
  */
 const rowFromResolved = (
-  review: ReviewedRecords,
+  review: ReviewForRows,
   referencedRecords: RowText.ReferencedRecords,
   decided: DecidedRecord
 ): Row => {
@@ -199,4 +196,4 @@ const rowFromResolved = (
 }
 
 export { isDecidedRecord, isPerson, PEOPLE_TYPES, reasonOf, rowFromParts, rowFromResolved }
-export type { DecidedRecord, ReviewedRecords, Row, RowLabel }
+export type { DecidedRecord, ReviewForRows, Row, RowLabel }

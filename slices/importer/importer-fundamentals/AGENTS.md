@@ -162,7 +162,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   sections, an Effect failing with the
   `ParseError` an implied record's schema rejects it with. It is what this
   package gives `importer-core`'s Place (`fileSetsOf`), which builds each
-  record's file-set record from it, the batch-scoped key and the title its own
+  record's file-set record from it, the batch-scoped key and the designation its own
   (`FileSetRecord.fromRecordWithProvisionalId`). Placing gives every record its
   provisional id (`assignProvisionalIds`: `ProvisionalId.make`, none
   implied), a keyed record the id its key derives and a keyless one an
