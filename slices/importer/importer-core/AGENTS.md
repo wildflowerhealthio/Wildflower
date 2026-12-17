@@ -1450,7 +1450,7 @@ Beside it:
 #### `resolve/` — Resolve
 
 Takes an `ImportPlan`; gives its `PlanResolution`, the `ImportWrite` the
-shell sends and the `PlanTotals`. A review resolves through its resolution
+Writing machine sends and the `PlanTotals`. A review resolves through its resolution
 memo (`resolvePlanThrough`) and calls `countTotals`; the imports with no
 reviewer call `resolvePlan`, which resolves once through a memo of its
 own. `landReferences` is a step of resolving.

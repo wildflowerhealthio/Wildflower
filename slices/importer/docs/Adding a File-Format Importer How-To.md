@@ -35,7 +35,7 @@ it does for them.
 | Response kinds  | `slices/http-extraction/*-source/`             | `HttpResponseKind` — recognize + parse (only if HTTP-shaped) |
 | Importer        | `*-importer-core/src/<format>-importer.ts`     | one `FileImporter.Type` literal over `DecodeFunction.make`   |
 | Settings        | `*-importer-core/src/settings.ts`              | `TSettings` + `defaultSettings` (both `null` if none)        |
-| Persistence     | shell-owned                                    | one shared `persistTransactionBundle` — write no sink        |
+| Persistence     | `importer-core`'s Write step                   | one `persistTransactionBundle` — write no sink               |
 | Source file     | the `sourceFileFormat` you state               | minted by `importer-core`'s Place step                       |
 | Settings picker | `*-importer-react/src/settings-picker.tsx`     | `SettingsPickerProps<TSettings>` (only if it has settings)   |
 | Registry entry  | `importer-core/src/formats/registry.ts`        | `FormatSettings` + `formatRegistry`                          |
@@ -259,12 +259,12 @@ it, so it is never re-decoded.
 
 ## 3. Persistence — nothing to write
 
-There is no `persist` field. Every FHIR-targeting importer writes through the
-shell's one shared `persistTransactionBundle` (`fhir-r4/clients`), so a binding
+There is no `persist` field. Every FHIR-targeting importer writes through
+`importer-core`'s Write step, one `persistTransactionBundle` (`fhir-r4/clients`), so a binding
 brings no write sink and names no write client — `FileImporter`'s `R` is only
 what its decode requires to read its bytes (§1). The resolved import plan's
 write (`importer-core`'s `ImportWrite`) holds every record of every
-format once, and the shell sends it as one `POST /` transaction bundle when
+format once, and the Writing machine sends it as one `POST /` transaction bundle when
 the reviewer presses Import. The write adds nothing to any resource: the
 `meta.source` links are already there, set by Place.
 
