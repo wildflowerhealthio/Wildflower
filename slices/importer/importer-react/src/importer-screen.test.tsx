@@ -992,8 +992,8 @@ describe('ImporterScreen', () => {
     // Act
     await userEvent.click(await screen.findByRole('button', { name: CANCEL_IMPORT_LABEL }))
 
-    // Assert
-    expect(screen.getByRole('region', { name: 'File source' })).toBeDefined()
+    // Assert — the machine takes the event after the click returns, so wait for Choose files
+    expect(await screen.findByRole('region', { name: 'File source' })).toBeDefined()
     expect(
       screen.getByRole('button', { name: removeFileLabel('portal-session.har') })
     ).toBeDefined()
@@ -1014,8 +1014,8 @@ describe('ImporterScreen', () => {
     // Act
     await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
 
-    // Assert
-    expect(screen.getByRole('region', { name: 'File source' })).toBeDefined()
+    // Assert — the machine takes the event after the click returns, so wait for Choose files
+    expect(await screen.findByRole('region', { name: 'File source' })).toBeDefined()
     expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull()
     expect(screen.getByRole('button', { name: NOTHING_TO_CONTINUE_LABEL })).toHaveProperty(
       'disabled',
