@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { type DicomSettings, makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
-import { TIME_ZONE_COMMIT_DELAY_MS } from '@wildflowerhealthio/react-tundraish'
+import { TIME_ZONE_SETTLE_DELAY_MS } from '@wildflowerhealthio/react-tundraish'
 import { DateTime, Option } from 'effect'
 import { type JSX, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -77,7 +77,7 @@ describe('DicomSettingsPicker', () => {
     const input = screen.getByLabelText<HTMLInputElement>(ZONE_FIELD)
 
     typeZone(input, 'America/Vancouver')
-    wait(TIME_ZONE_COMMIT_DELAY_MS - 1)
+    wait(TIME_ZONE_SETTLE_DELAY_MS - 1)
     expect(changes).toEqual([])
     wait(1)
 

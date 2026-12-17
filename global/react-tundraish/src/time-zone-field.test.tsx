@@ -4,7 +4,7 @@ import { DateTime } from 'effect'
 import { type JSX, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { TIME_ZONE_COMMIT_DELAY_MS, TimeZoneField, UNKNOWN_TIME_ZONE_MESSAGE } from './index.ts'
+import { TIME_ZONE_SETTLE_DELAY_MS, TimeZoneField, UNKNOWN_TIME_ZONE_MESSAGE } from './index.ts'
 
 const LABEL = 'Time zone'
 const SUGGESTIONS = ['America/Toronto', 'America/Vancouver']
@@ -119,7 +119,7 @@ describe('TimeZoneField', () => {
 
     typeZone(input, 'America/Vancouver')
     expect(input.value).toBe('America/Vancouver')
-    wait(TIME_ZONE_COMMIT_DELAY_MS - 1)
+    wait(TIME_ZONE_SETTLE_DELAY_MS - 1)
     expect(onChange).not.toHaveBeenCalled()
     wait(1)
 
@@ -138,7 +138,7 @@ describe('TimeZoneField', () => {
     )
 
     typeZone(zoneInput(), 'America/Toronto')
-    wait(TIME_ZONE_COMMIT_DELAY_MS)
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
 
     const [[reported]] = onChange.mock.calls
     expect(DateTime.isTimeZoneNamed(reported)).toBe(true)
@@ -151,7 +151,7 @@ describe('TimeZoneField', () => {
     const input = zoneInput()
 
     typeZone(input, 'america/toronto')
-    wait(TIME_ZONE_COMMIT_DELAY_MS)
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
 
     expect(onChange.mock.calls).toEqual([['America/Toronto']])
     expect(input.value).toBe('america/toronto')
@@ -163,7 +163,7 @@ describe('TimeZoneField', () => {
     render(<Harness initial="America/New_York" onChange={onChange} />)
 
     typeZone(zoneInput(), 'US/Eastern')
-    wait(TIME_ZONE_COMMIT_DELAY_MS * 2)
+    wait(TIME_ZONE_SETTLE_DELAY_MS * 2)
 
     expect(onChange).not.toHaveBeenCalled()
   })
@@ -174,7 +174,7 @@ describe('TimeZoneField', () => {
     const input = zoneInput()
 
     typeZone(input, 'America/Tor')
-    wait(TIME_ZONE_COMMIT_DELAY_MS * 2)
+    wait(TIME_ZONE_SETTLE_DELAY_MS * 2)
     fireEvent.blur(input)
 
     expect(onChange).not.toHaveBeenCalled()
@@ -192,7 +192,7 @@ describe('TimeZoneField', () => {
     render(<Harness initial="America/Toronto" onChange={onChange} />)
 
     typeZone(zoneInput(), 'UTCx')
-    wait(TIME_ZONE_COMMIT_DELAY_MS * 2)
+    wait(TIME_ZONE_SETTLE_DELAY_MS * 2)
 
     expect(onChange).not.toHaveBeenCalled()
   })
@@ -206,7 +206,7 @@ describe('TimeZoneField', () => {
     fireEvent.blur(input)
 
     expect(onChange.mock.calls).toEqual([['America/Halifax']])
-    wait(TIME_ZONE_COMMIT_DELAY_MS)
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
     expect(onChange.mock.calls).toEqual([['America/Halifax']])
   })
 
@@ -226,7 +226,7 @@ describe('TimeZoneField', () => {
     const input = zoneInput()
 
     typeZone(input, 'America/Denver')
-    wait(TIME_ZONE_COMMIT_DELAY_MS)
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
     fireEvent.change(input, { target: { value: 'America/DenverX' } })
 
     expect(input.value).toBe('America/DenverX')
@@ -237,7 +237,7 @@ describe('TimeZoneField', () => {
     const input = zoneInput()
 
     typeZone(input, 'America/Denver')
-    wait(TIME_ZONE_COMMIT_DELAY_MS)
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
     const beforeLanding = input.value
     fireEvent.change(input, { target: { value: 'America/DenverX' } })
     deliver()
@@ -256,7 +256,7 @@ describe('TimeZoneField', () => {
     typeZone(input, 'America/Halifax')
     setElsewhere()
     expect(input.value).toBe(ELSEWHERE_ZONE)
-    wait(TIME_ZONE_COMMIT_DELAY_MS * 2)
+    wait(TIME_ZONE_SETTLE_DELAY_MS * 2)
     fireEvent.blur(input)
 
     expect(onChange).not.toHaveBeenCalled()
@@ -271,7 +271,7 @@ describe('TimeZoneField', () => {
 
     fireEvent.change(input, { target: { value: 'America/Toront' } })
     fireEvent.change(input, { target: { value: 'America/Toronto' } })
-    wait(TIME_ZONE_COMMIT_DELAY_MS * 2)
+    wait(TIME_ZONE_SETTLE_DELAY_MS * 2)
     fireEvent.blur(input)
 
     expect(onChange).not.toHaveBeenCalled()
@@ -283,7 +283,7 @@ describe('TimeZoneField', () => {
     const input = zoneInput()
 
     typeZone(input, 'America/Denver')
-    wait(TIME_ZONE_COMMIT_DELAY_MS)
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
     fireEvent.blur(input)
 
     expect(onChange.mock.calls).toEqual([['America/Denver']])
@@ -295,7 +295,7 @@ describe('TimeZoneField', () => {
 
     typeZone(zoneInput(), 'America/Denver')
     unmount()
-    wait(TIME_ZONE_COMMIT_DELAY_MS * 2)
+    wait(TIME_ZONE_SETTLE_DELAY_MS * 2)
 
     expect(onChange).not.toHaveBeenCalled()
   })
@@ -324,7 +324,7 @@ describe('TimeZoneField', () => {
     const cleared = flagOf(input)
     fireEvent.change(input, { target: { value: 'A' } })
     const firstLetter = flagOf(input)
-    wait(TIME_ZONE_COMMIT_DELAY_MS)
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
 
     expect({ cleared, firstLetter, paused: flagOf(input) }).toEqual({
       cleared: { invalid: 'false', alerts: 0 },
@@ -339,7 +339,7 @@ describe('TimeZoneField', () => {
 
     typeZone(input, 'UTCx')
     const typing = flagOf(input)
-    wait(TIME_ZONE_COMMIT_DELAY_MS)
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
 
     expect({ typing, paused: flagOf(input) }).toEqual({
       typing: { invalid: 'false', alerts: 0 },
@@ -367,7 +367,7 @@ describe('TimeZoneField', () => {
     render(<Harness initial="UTC" onChange={() => {}} />)
     const input = zoneInput()
     typeZone(input, 'Mars/Olympus')
-    wait(TIME_ZONE_COMMIT_DELAY_MS)
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
     expect(input.getAttribute('aria-invalid')).toBe('true')
 
     typeZone(input, 'America/Vancouver')

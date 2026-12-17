@@ -3,7 +3,7 @@ import {
   type LifeLabsPdfSettings,
   makeLifeLabsPdfSettings,
 } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { TIME_ZONE_COMMIT_DELAY_MS } from '@wildflowerhealthio/react-tundraish'
+import { TIME_ZONE_SETTLE_DELAY_MS } from '@wildflowerhealthio/react-tundraish'
 import { DateTime } from 'effect'
 import { type JSX, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -84,7 +84,7 @@ describe('LifeLabsPdfSettingsPicker', () => {
     const input = screen.getByLabelText<HTMLInputElement>(ZONE_FIELD)
 
     typeZone(input, 'America/Tor')
-    wait(TIME_ZONE_COMMIT_DELAY_MS * 2)
+    wait(TIME_ZONE_SETTLE_DELAY_MS * 2)
     fireEvent.blur(input)
 
     expect(changes).toEqual([])
@@ -105,7 +105,7 @@ describe('LifeLabsPdfSettingsPicker', () => {
     const input = screen.getByLabelText<HTMLInputElement>(ZONE_FIELD)
 
     typeZone(input, 'America/Toronto')
-    wait(TIME_ZONE_COMMIT_DELAY_MS - 1)
+    wait(TIME_ZONE_SETTLE_DELAY_MS - 1)
     expect(changes).toEqual([])
     wait(1)
 
@@ -203,7 +203,7 @@ describe('LifeLabsPdfSettingsPicker', () => {
 
     typeZone(screen.getByLabelText<HTMLInputElement>(ZONE_FIELD), 'America/Toronto')
     fireEvent.change(screen.getByLabelText(PROVINCE_FIELD), { target: { value: 'BC' } })
-    wait(TIME_ZONE_COMMIT_DELAY_MS)
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
 
     expect(changes).toEqual([
       { timeZone: 'America/Vancouver', healthCardProvince: 'BC' },

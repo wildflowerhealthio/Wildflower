@@ -24,7 +24,7 @@ const UNKNOWN_TIME_ZONE_MESSAGE =
  * normal typing, short enough that a reviewer who pauses sees the result
  * follow.
  */
-const TIME_ZONE_COMMIT_DELAY_MS = 400
+const TIME_ZONE_SETTLE_DELAY_MS = 400
 
 /**
  * Props for {@link TimeZoneField}: its label, committed zone, suggestions and
@@ -53,7 +53,7 @@ interface TimeZoneFieldProps extends Omit<ComponentProps<'div'>, 'children' | 'o
  * @remarks
  * What is typed is the field's own draft, and the field reports a zone up
  * only when the runtime makes one of the name (`DateTime.zoneMakeNamed`), on a
- * {@link TIME_ZONE_COMMIT_DELAY_MS} wait after the last keystroke, flushed on
+ * {@link TIME_ZONE_SETTLE_DELAY_MS} wait after the last keystroke, flushed on
  * blur or Enter. Every half-typed prefix of `America/Toronto` is itself a
  * name the runtime rejects, so reporting them would hand the caller a run of
  * unusable zones on the way to a good one. A name settled on that wait,
@@ -112,7 +112,7 @@ const TimeZoneField = ({
     if (Option.isNone(zone) || zone.value.id === value.id) return
     setAgreed(zone.value.id)
     onChange(zone.value)
-  }, TIME_ZONE_COMMIT_DELAY_MS)
+  }, TIME_ZONE_SETTLE_DELAY_MS)
 
   // Each keystroke replaces the pending name, so a zone typed past (`UTC` on
   // the way to `UTC-nonsense`) is never settled. A name that is a zone takes
@@ -159,5 +159,5 @@ const TimeZoneField = ({
   )
 }
 
-export { TIME_ZONE_COMMIT_DELAY_MS, TimeZoneField, UNKNOWN_TIME_ZONE_MESSAGE }
+export { TIME_ZONE_SETTLE_DELAY_MS, TimeZoneField, UNKNOWN_TIME_ZONE_MESSAGE }
 export type { TimeZoneFieldProps }

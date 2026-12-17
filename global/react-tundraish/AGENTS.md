@@ -67,7 +67,7 @@ so a caller never holds a zone the runtime cannot resolve. What is typed is
 its own draft, and `onChange` runs only with the zone
 `DateTime.zoneMakeNamed` makes of it (the runtime's spelling:
 `america/toronto` reports `America/Toronto`), on a
-`TIME_ZONE_COMMIT_DELAY_MS` (400ms) wait after the last keystroke, or at once
+`TIME_ZONE_SETTLE_DELAY_MS` (400ms) wait after the last keystroke, or at once
 on blur or Enter. A recognized zone typed past (`UTC` on the way to `UTCx`) is
 dropped, not reported late. A name settled on that same wait, blur or Enter
 that is not a zone is marked `aria-invalid` and described by a danger
