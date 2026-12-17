@@ -33,15 +33,21 @@ interface StubbedReferrers {
 const subjectReferrersIn = (referrers: readonly Referrer[]): number =>
   referrers.filter(({ fields }) => Arr.some(fields, ({ field }) => field === 'subject')).length
 
+/** Whether `referrer` is written, new or updated, and so writes its stub. */
+const isWritten = ({ record }: Referrer): boolean =>
+  record.label === 'Create' || record.label === 'Update'
+
 /**
- * What **Referencing records** shows of `referrers`, the records that
- * reference `resolved`'s record. `None`, and no section, unless the
- * record's choice is not to add it and something references it.
+ * What **Referencing records** shows of the records written, new or
+ * updated, among `referrers`, the records that reference `resolved`'s
+ * record ({@link isWritten}). `None`, and no section, unless the record's
+ * choice is not to add it and a record written references it.
  */
 const stubbedReferrersOf = (
   resolved: PlanResolution.ResolvedRecord,
-  referrers: readonly Referrer[]
+  allReferrers: readonly Referrer[]
 ): Option.Option<StubbedReferrers> => {
+  const referrers = allReferrers.filter(isWritten)
   const isNotAdded = Option.exists(
     RecordReviewed.effectiveChoiceOf(resolved),
     RecordChoice.is('DontAdd')

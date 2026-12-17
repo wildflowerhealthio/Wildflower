@@ -369,7 +369,8 @@ const statusTextOf = (search: ExistingRecordSearch, listsNone: boolean): string 
  * first (`ImportActionsProvider`), and Cancel there leaves the picker
  * open. While a search is read the last one's records
  * stay listed, the selection with them; a record the search no longer lists
- * once it lands is not selected. "No records match" is said only once the
+ * once it lands is not selected, nor is it once a later search lists it
+ * again. "No records match" is said only once the
  * list is read to its end. One status line, always there, says while the
  * records are read.
  */
@@ -418,6 +419,9 @@ const ExistingPicker = ({
   const selectedListed = Option.filter(selected, (resource) =>
     [...similar, ...others].some((listed) => sameStoredResource(listed.resource, resource))
   )
+  const isLanded = serverSearch._tag === 'Found' && !serverSearch.isUpdating
+  if (isLanded && Option.isSome(selected) && Option.isNone(selectedListed))
+    setSelected(Option.none())
   const selectedResource = Option.getOrNull(selectedListed)
   const selectedPossibleMerge = useMemo(
     () =>
