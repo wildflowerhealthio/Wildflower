@@ -25,7 +25,7 @@ const NOW = DateTime.unsafeMake('2026-01-01T00:00:00Z')
 
 const SOURCE_URL = 'https://source.example/fhir/Binary/b-1'
 
-/** A file-set record of `wire` under the provisional id `stage-<name>`, titled `Lab report`, with `overrides` over it. */
+/** A file-set record of `wire` under the provisional id `stage-<name>`, designated `Lab report`, with `overrides` over it. */
 const stagedFileSetRecordOf = (
   name: string,
   wire: object,

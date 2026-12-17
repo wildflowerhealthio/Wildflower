@@ -1224,8 +1224,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `wording/row-text.ts` — a record's title, which its row, its Needs a
     decision card and its sheet all show (`rowTitleOf`, read off its resource
     as reviewed: a person's name, else the resource's one-line summary,
-    `wording/describe-resource.ts`' `summaryIfDescribed`, else the plan's title
-    for it), an existing record's title in an option (`existingRecordTitleOf`:
+    `wording/describe-resource.ts`' `summaryIfDescribed`, else its designation
+    (`RecordDesignation.designationOf`)), an existing record's title in an option (`existingRecordTitleOf`:
     the same, else its literal reference), an existing record's subtitle in
     the existing-record picker (`existingRecordSubtitleIfAny`, read off the
     stored resource), and a row's

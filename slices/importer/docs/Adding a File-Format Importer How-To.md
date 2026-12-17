@@ -104,7 +104,7 @@ system: everything Place needs is on the records. A record's
 `fileSetScopedKey` is your stable name for it within the set: it only has to be unique
 within the set, and Place builds the record's batch-scoped key from it;
 for a format with settings it must be stable across a settings re-decode. Place
-titles every record by the reference it will be written under
+designates every record by the reference it will be written under
 (`FileSetRecord.fromRecordWithProvisionalId`), and makes every `wf-` id; the decode
 makes neither.
 
