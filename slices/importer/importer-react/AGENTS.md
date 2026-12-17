@@ -35,8 +35,8 @@ walkthrough itself is the host's.
 It depends on `importer-core` (the importer registry, `FindCandidates.findCandidatesOnServer`,
 the import and its machines, `ImportMachine`, `ReviewMachine`,
 `PlanningMachine.Environment`, `Review`,
-`SettingsStatus` and `settingsStatusOf`, the match's `FindCandidates.Failure`, the
-write's
+`SettingsStatus` and `settingsStatusOf`, the match's `FindCandidates.Failure`, why
+planning failed (`PlanningFailure`), the write's
 `WriteFailure`, and the import
 plan the components read: `ImportPlan`, `PlanTotals`, `ImportWrite`,
 `IncomingRecord`, `RecordChoice`, `RecordReview` and `recordReviewOf`,
@@ -116,12 +116,15 @@ The importer has no HTTP wire union to derive, so there is no separate
   own on arrival: it opens at the window's scroll position from Choose
   files.
   Picking, Planning and Failed are one `ImportFilePicker`, Choose files,
-  told where the read of its batch is (`readStatusOf`: `NotAsked`,
-  `Reading` or `Failed`): while reading, its Continue is busy, with
-  **Cancel import** (`startOver`, its `onCancelImport`) before it, the way
-  out of a read that does not answer, which it aborts; a failed
-  read is a danger `Notice` above its lists, the batch still there to fix
-  and send again. Reviewing, Writing and Done are one `ReviewedPlan`, at
+  told where the read of its batch is (`readStatusOf`, a `ReadStatus`:
+  `NotAsked`, `Reading` or `Failed { failure }`): while reading, its
+  Continue is busy, with **Cancel import** (`startOver`, its
+  `onCancelImport`) before it, the way out of a read that does not answer,
+  which it aborts; a failed read is a danger `Notice` above its lists,
+  worded by the `PlanningFailure` (`readFailedMessage`): the files could
+  not be planned, their records could not be matched against the server,
+  or the server holds a record this app cannot read, named by its
+  `Type/id`. The batch is still there to fix and send again. Reviewing, Writing and Done are one `ReviewedPlan`, at
   the same place for all three, under the import's actions
   (`ImportActionsContext`). Every message of the flow that is a notice is
   react-tundraish's `Notice`, so it looks and announces as an

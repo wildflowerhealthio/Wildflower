@@ -122,11 +122,11 @@ and apply. The import runs a machine at a phase. A machine runs pipeline
 steps inside it. Those steps are its own business. The page sees the
 phases and the machines, not the steps inside them.
 
-| Machine           | File                           | Run at                               | Waits on                         | Pipeline steps inside it                             | Hands on                                                    |
-| ----------------- | ------------------------------ | ------------------------------------ | -------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------- |
-| `PlanningMachine` | `planning/planning-machine.ts` | Planning; Reviewing, as a read again | the files, the server's searches | Batch, Decode, Place; Group, Find on server, Suggest | a `PlannedBatch`, or fails with the side effect that failed |
-| `ReviewMachine`   | `review/review-machine.ts`     | Reviewing                            | a person                         | Resolve (`reviewOf`)                                 | its write's resources                                       |
-| `WritingMachine`  | `writing/writing-machine.ts`   | Writing                              | the server's write               | Write                                                | nothing, or fails with a `WriteFailure`                     |
+| Machine           | File                           | Run at                               | Waits on                         | Pipeline steps inside it                             | Hands on                                                                            |
+| ----------------- | ------------------------------ | ------------------------------------ | -------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `PlanningMachine` | `planning/planning-machine.ts` | Planning; Reviewing, as a read again | the files, the server's searches | Batch, Decode, Place; Group, Find on server, Suggest | a `PlannedBatch`, or fails with the side effect that failed and a `PlanningFailure` |
+| `ReviewMachine`   | `review/review-machine.ts`     | Reviewing                            | a person                         | Resolve (`reviewOf`)                                 | its write's resources                                                               |
+| `WritingMachine`  | `writing/writing-machine.ts`   | Writing                              | the server's write               | Write                                                | nothing, or fails with a `WriteFailure`                                             |
 
 At Picking, Failed and Done the import runs no machine: it waits on a
 person to pick files or start over.
@@ -930,10 +930,10 @@ A picked batch read as file sets and planned against what the server
 holds, and the machine that waits on the files and the server's searches to
 do it. It imports `formats/`, `domain/` and `merging/`.
 
-Exports `FindCandidates`, `FindExternalReferenceTargets` and
+Exports `FindCandidates`, `FindExternalReferenceTargets`, `PlanningFailure` and
 `fileSetsOf`. `PlanningMachine` is exported for
 `import-machine/`; the page names only its `Environment`, what the Planning
-machine's handlers run with. `readPickedFiles`, `readFileSetAgain`,
+machine's handlers run with, and words its notice by `PlanningFailure`. `readPickedFiles`, `readFileSetAgain`,
 `ReadRegistry` and `planImport` are exported for
 `import-with-suggestions/` and headless callers. `groupFileSetRecords`,
 `suggestPlan`, `claimPicks`, `PlacingFormat` and the other parts of Find on
@@ -964,8 +964,27 @@ Its events:
   batch as read.
 - `BatchWasPlanned { plan }`: hand on the batch as read that the
   `PlanBatch` names, and its plan.
-- `ReadingFilesFailed`, `PlanningBatchFailed`: fail with the side effect
-  that failed.
+- `ReadingFilesFailed`: fail with the side effect that failed, the files
+  not read (`FilesNotRead`).
+- `PlanningBatchFailed { failure }`: fail with the side effect that
+  failed, and its `failure`, `MatchingFailed` or `StoredRecordUnreadable`.
+
+The machine fails with a **`FailedSideEffect`** `{ sideEffect, failure }`:
+the side effect that failed, and why, a **`PlanningFailure`**
+(`planning-failure.ts`). Its **`Type`** is `FilesNotRead` (the files could
+not be read, or read again), `MatchingFailed` (their records could not be
+matched against the server: a search or a read refused, unanswered, or
+answered with what the client cannot read, naming no stored record) or
+`StoredRecordUnreadable { storedLiteral }` (a search or a read answered
+with a stored record the client cannot read, under `storedLiteral`).
+**`OfPlanBatch`** is the two a plan fails with.
+**`ofPlanBatchCause(cause)`** reads a failed plan's cause:
+`StoredRecordUnreadable` when a finder failed with one, else
+`MatchingFailed`. A stored record the client cannot read fails the plan
+rather than drop out of the candidates: a Patient is searched by birth
+date alone, so it may be a record of the same person as an incoming
+Patient, and without it that Patient would be saved as new, a second
+record of that person.
 
 Its handlers: **`handleReadFilesSideEffect(registry, readFiles)`** reads the
 picks (`readPickedFiles`) and answers with the batch as read, at the
@@ -976,7 +995,8 @@ and answers with the batch as read again: every other file set as it was,
 each in its place, and the instant the batch was first read.
 **`handlePlanBatchSideEffect(findCandidates, findExternalReferenceTargets,
 planBatch)`** finds what the server holds of the batch's records and external
-references and plans them (`planImport`).
+references and plans them (`planImport`); a failure is answered with why
+(`PlanningFailure.ofPlanBatchCause`).
 A read or a read again that outlasts **`READING_FILES_TIME_LIMIT`** (five
 minutes: reading runs on the device, but a DICOM study or long PDF reports
 on a slow device take a while) answers `ReadingFilesFailed`; a plan that
@@ -987,7 +1007,7 @@ hundreds of searches) answers `PlanningBatchFailed`.
 reads with and how it finds what the server holds. `R` is what the registry's
 decodes and the two finders require between them. **`failedAnswerTo`** answers `ReadFiles` and
 `ReadFilesAgain` with `ReadingFilesFailed`, and `PlanBatch` with
-`PlanningBatchFailed`.
+`PlanningBatchFailed` as `MatchingFailed`.
 
 #### `read-files/` — Batch, Decode and Place
 
@@ -1188,7 +1208,12 @@ Find candidates, for the records:
     grading, certain, probable or possible, is `ResourceMatch.search`'s own:
     exact matches by identifier, else fuzzy matches by name for a Patient or
     a Practitioner. Any failed search or read fails it (**`Failure`**): a
-    failed search is not "no match".
+    failed search is not "no match". A search or a read answered with a
+    stored record the client cannot read fails it naming that record
+    (**`StoredRecordUnreadable { storedLiteral }`**,
+    `stored-record-unreadable.ts`, read off the `ParseError` by
+    `namingStoredRecordUnreadable`: the innermost stored record on the way
+    to the value that failed), since it may be a match.
   - **`nothingFound`** is Find candidates with no server: nothing found for
     any query, and nothing is sent.
 - **`RecordsWithCandidates`** (`records-with-candidates.ts`) — **`Type`**:
@@ -1214,7 +1239,9 @@ import (`RecordReferences.Type`'s `external`):
   - **`findExternalReferenceTargetsOnServer(externalReferenceTargetQueries)`**:
     one `ResourceMatch.searchExactly` over every query, one identifier
     search per type, and no read. Any failed search fails it
-    (**`Failure`**, `ResourceMatch.Failure`).
+    (**`Failure`**, `ResourceMatch.Failure`), and a stored record the
+    client cannot read fails it naming that record
+    (`StoredRecordUnreadable`).
   - **`nothingFound`**: nothing found for any query, and nothing is sent.
 
 Both:
@@ -1878,7 +1905,8 @@ From Reviewing to Done it holds the Review machine's state, under
 `reviewing` at each of the three phases.
 
 - `import-state.ts` — what the import holds. **`State`** is its phase:
-  `Picking`, `Planning { planning }`, `Failed`,
+  `Picking`, `Planning { planning }`, `Failed { failure }` (why, a
+  `PlanningFailure`),
   `Reviewing { reviewing, requestedSettings, readAgain, lastReadAgainFailure, lastWriteFailure }`,
   `Writing { reviewing, writing, requestedSettings, lastReadAgainFailure }` or
   `Done { reviewing }`. `reviewing` is the Review machine's state, kept at
@@ -1942,7 +1970,7 @@ and it changes nothing. The movement between phases:
   its read. A read or a plan under way is aborted. No files changes
   nothing.
 - `PlanningMachine` at Planning: to the Planning machine. When it hands on the
-  planned batch, Reviewing. When it fails, Failed.
+  planned batch, Reviewing. When it fails, Failed, with why.
 - `SettingsChanged` at Reviewing: a read again starts while a file set's
   settings are not those it was read under; otherwise none, and a read
   again under way is dropped. Either way, a read again under way is
@@ -2065,7 +2093,9 @@ The package's own tests import the helper files directly.
 - `plan-import.test-helpers.ts` — an in-memory server, which reads each
   `POST /` bundle's type and entry methods, answers a batch of reads and a
   write apart, can refuse a kind of request at a given status with an
-  OperationOutcome, or hold an answer, and decoded file sets.
+  OperationOutcome, or hold an answer, and holds stored resources or, through
+  `exitAgainstWires`, wire JSON the client may not be able to read; and
+  decoded file sets.
 - `planned-batch.test-helpers.ts` — a batch as read and a planned batch.
 - `record-review.test-helpers.ts` — a record review counted as referenced
   by a given number of records.
