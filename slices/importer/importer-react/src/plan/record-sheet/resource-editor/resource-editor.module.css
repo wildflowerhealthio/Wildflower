@@ -48,5 +48,5 @@
 }
 
 .resource-editor__buttons > button {
-  min-height: 44px;
+  min-height: var(--tap-target);
 }

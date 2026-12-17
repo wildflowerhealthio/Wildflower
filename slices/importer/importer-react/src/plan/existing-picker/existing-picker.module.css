@@ -42,9 +42,7 @@
 .existing-picker__subheading {
   margin: 0;
   color: var(--color-neutral-4);
-  font-size: var(--font-size-2);
   font-weight: var(--font-weight-2);
-  letter-spacing: var(--letter-spacing-4);
 }
 
 .existing-picker__records {
@@ -168,5 +166,5 @@
 }
 
 .existing-picker__buttons > button {
-  min-height: 44px;
+  min-height: var(--tap-target);
 }

@@ -20,7 +20,7 @@ interface FieldRow {
  * breaks only between parts.
  */
 const Kicker = ({ parts }: { readonly parts: readonly ReactNode[] }): JSX.Element => (
-  <span className={styles['option-body__kicker']}>
+  <span className={cn('text-label-2', styles['option-body__kicker'])}>
     {parts.map((part, index) => (
       // The parts are fixed for the option, in a fixed order.
       // oxlint-disable-next-line react/no-array-index-key

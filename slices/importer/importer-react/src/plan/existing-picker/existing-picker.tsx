@@ -17,7 +17,7 @@ import {
   type PossibleMerge,
   possibleMergeIntoPicked,
 } from '@wildflowerhealthio/importer-core/review'
-import { useElementEntersViewListener } from '@wildflowerhealthio/react-kitchen-sink'
+import { cn, useElementEntersViewListener } from '@wildflowerhealthio/react-kitchen-sink'
 import {
   Dialog,
   Notice,
@@ -224,7 +224,7 @@ const RecordGroup = ({
   if (records.length === 0) return null
   return (
     <section className={styles['existing-picker__group']} aria-labelledby={headingDomId}>
-      <h3 id={headingDomId} className={styles['existing-picker__subheading']}>
+      <h3 id={headingDomId} className={cn('text-label-2', styles['existing-picker__subheading'])}>
         {heading}
       </h3>
       <div
@@ -318,7 +318,7 @@ const SelectedDifferences = ({
   const headingDomId = useId()
   return (
     <section aria-labelledby={headingDomId} className={styles['existing-picker__differences']}>
-      <h3 id={headingDomId} className={styles['existing-picker__subheading']}>
+      <h3 id={headingDomId} className={cn('text-label-2', styles['existing-picker__subheading'])}>
         {DIFFERENCES_HEADING}
       </h3>
       {possibleMerge.differences.length === 0 ? (

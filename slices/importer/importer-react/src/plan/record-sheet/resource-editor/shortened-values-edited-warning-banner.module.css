@@ -8,5 +8,5 @@
 }
 
 .shortened-values-edited-warning-banner__buttons > button {
-  min-height: 44px;
+  min-height: var(--tap-target);
 }

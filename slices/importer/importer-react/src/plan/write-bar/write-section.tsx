@@ -6,8 +6,7 @@ import { type JSX, useId } from 'react'
 
 import { ActionRequiredNotices } from '../action-required-notices.tsx'
 import { IMPORT_THESE_RECORDS_HEADING, IMPORT_THESE_RECORDS_LINE } from '../wording/plan-text.ts'
-import { ChoicesNotKeptLine } from './choices-not-kept-line.tsx'
-import { EditsNotKeptLine } from './edits-not-kept-line.tsx'
+import { NotKeptLines } from './not-kept-lines.tsx'
 import { NothingToWriteSentence } from './nothing-to-write-sentence.tsx'
 import { SettingsNotAppliedNotice } from './settings-not-applied-notice.tsx'
 import { WriteBar } from './write-bar.tsx'
@@ -61,8 +60,7 @@ const WriteSection = ({
         Option.getOrNull
       )}
       <SettingsNotAppliedNotice batch={review} settingsStatus={settingsStatus} />
-      <ChoicesNotKeptLine choicesNotKept={choicesNotKept} />
-      <EditsNotKeptLine editsNotKept={editsNotKept} />
+      <NotKeptLines choicesNotKept={choicesNotKept} editsNotKept={editsNotKept} />
       {isNothingToWrite ? (
         <NothingToWriteSentence overall={review.totals.overall} />
       ) : (

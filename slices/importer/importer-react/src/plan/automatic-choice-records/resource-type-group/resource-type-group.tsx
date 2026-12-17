@@ -1,4 +1,5 @@
 import type { BatchAsRead, ImportPlan } from '@wildflowerhealthio/importer-core/domain'
+import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { type DateTime, Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
@@ -51,7 +52,11 @@ const ResourceTypeGroup = ({
     <div className={styles['resource-type-group']}>
       <div className={styles['resource-type-group__heading']}>
         <span className={styles['resource-type-group__titles']}>
-          <h4 ref={headingRef} tabIndex={-1} className={styles['resource-type-group__title']}>
+          <h4
+            ref={headingRef}
+            tabIndex={-1}
+            className={cn('text-label-2', styles['resource-type-group__title'])}
+          >
             {recordGroupHeading(rows.resourceType, ResourceTypeRows.recordCountOf(rows))}
           </h4>
           <span className={styles['resource-type-group__line']}>

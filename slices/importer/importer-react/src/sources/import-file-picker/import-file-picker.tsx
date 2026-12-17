@@ -248,7 +248,9 @@ const ImportFilePicker = ({
       ) : null}
       {batch.localFiles.length > 0 ? (
         <div className={styles['import-file-picker__list']}>
-          <h3 className={styles['import-file-picker__heading']}>{LOCAL_FILES_HEADING}</h3>
+          <h3 className={cn('text-label-2', styles['import-file-picker__heading'])}>
+            {LOCAL_FILES_HEADING}
+          </h3>
           <ul className={styles['import-file-picker__local-files']}>
             {batch.localFiles.map((stagedFile) => (
               <StagedLocalFileItem
