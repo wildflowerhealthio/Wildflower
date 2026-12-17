@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { ImportPlan, RecordChoice, RecordKeyed } from '../domain/index.ts'
 import {
+  countingMinter,
   fileSetRecordOf,
   detached,
   samplePlan,
@@ -35,7 +36,7 @@ describe('chooseExisting', () => {
     const picked = storedTyraUnder('p-9')
 
     // Act
-    const chosen = chooseExisting(samplePlan(), RecordKeyed.keyOf(tyraA), picked)
+    const chosen = chooseExisting(countingMinter(), samplePlan(), RecordKeyed.keyOf(tyraA), picked)
 
     // Assert
     expect(Option.flatMap(chosen, tyraMergeIn)).toEqual(
@@ -48,7 +49,7 @@ describe('chooseExisting', () => {
     const picked = stored({ ...tyraWire('tyra'), id: 'p-9', gender: 'male' })
 
     // Act
-    const chosen = chooseExisting(samplePlan(), RecordKeyed.keyOf(tyraA), picked)
+    const chosen = chooseExisting(countingMinter(), samplePlan(), RecordKeyed.keyOf(tyraA), picked)
 
     // Assert
     expect(Option.flatMap(chosen, tyraMergeIn)).toEqual(
@@ -61,7 +62,12 @@ describe('chooseExisting', () => {
     const ada = fileSetRecordOf(detached(tyraWire('ada')), 'ada', 'c.har')
 
     // Act
-    const chosen = chooseExisting(samplePlan(), RecordKeyed.keyOf(ada), storedTyra)
+    const chosen = chooseExisting(
+      countingMinter(),
+      samplePlan(),
+      RecordKeyed.keyOf(ada),
+      storedTyra
+    )
 
     // Assert
     expect(chosen).toEqual(Option.none())
@@ -85,7 +91,7 @@ describe('chooseExisting', () => {
     )
 
     // Act
-    const chosen = chooseExisting(edited, key, picked)
+    const chosen = chooseExisting(countingMinter(), edited, key, picked)
 
     // Assert
     expect({
@@ -106,7 +112,7 @@ describe('chooseExisting', () => {
     const edited = ImportPlan.setEdit(samplePlan(), key, Option.some(edit))
 
     // Act
-    const chosen = chooseExisting(edited, key, storedTyra)
+    const chosen = chooseExisting(countingMinter(), edited, key, storedTyra)
 
     // Assert
     expect(
