@@ -401,14 +401,16 @@ describe('saveAsNewConsequence', () => {
 })
 
 describe('dontAddConsequence', () => {
-  it('says the record is not written, and what the records that reference it keep', () => {
+  it('says the record is not written, and what the written records that reference it keep', () => {
     expect([
-      dontAddConsequence({ referrers: 22, stub: keyedTyra }),
-      dontAddConsequence({ referrers: 1, stub: keylessWeight }),
-      dontAddConsequence({ referrers: 0, stub: keyedTyra }),
+      dontAddConsequence({ referrers: 22, stub: keyedTyra, isUnneeded: false }),
+      dontAddConsequence({ referrers: 1, stub: keylessWeight, isUnneeded: false }),
+      dontAddConsequence({ referrers: 0, stub: keyedTyra, isUnneeded: false }),
+      dontAddConsequence({ referrers: 1, stub: keylessWeight, isUnneeded: true }),
     ]).toEqual([
       'Not written. 22 records keep a reference to “Tyra Banks” by identifier only.',
       'Not written. 1 record keeps the display “Weight” with no reference.',
+      'Not written.',
       'Not written.',
     ])
   })

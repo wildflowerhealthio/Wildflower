@@ -150,6 +150,7 @@ const RecordChoiceRadioGroup = ({
           consequence={dontAddConsequence({
             referrers,
             stub: ReferenceTarget.stubOf(now, recordReview),
+            isUnneeded,
           })}
           checked={isChosen('DontAdd')}
           suggestionReason={suggestionReasonIfSuggested('DontAdd')}

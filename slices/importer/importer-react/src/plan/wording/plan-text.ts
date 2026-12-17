@@ -678,15 +678,25 @@ const saveAsNewConsequence = ({
  * Said under "Don't add" in a record's sheet: "Not written." then, when a
  * record references it, what they keep ({@link dontAddOutcome}): "Not
  * written. 22 records keep a reference to “Tyra Banks” by identifier only."
+ * Just "Not written." for a record that is not needed: none of the records
+ * that reference it is written, so none keeps anything.
  */
-const dontAddConsequence = (referred: {
+const dontAddConsequence = ({
+  referrers,
+  stub,
+  isUnneeded,
+}: {
   readonly referrers: number
   readonly stub: ReferenceTarget.StubTarget
+  /** Whether the record is not needed: no record written references it, so nothing is written for it. */
+  readonly isUnneeded: boolean
 }): string =>
-  [
-    'Not written.',
-    ...Option.toArray(dontAddOutcome(referred)).map((outcome) => `${outcome}.`),
-  ].join(' ')
+  isUnneeded
+    ? 'Not written.'
+    : [
+        'Not written.',
+        ...Option.toArray(dontAddOutcome({ referrers, stub })).map((outcome) => `${outcome}.`),
+      ].join(' ')
 
 /** The existing record a record's sheet says its choice uses: "Tyra Banks · existing record". */
 const existingRecordLabel = (title: string): string => `${title} · existing record`
