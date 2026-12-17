@@ -221,4 +221,4 @@ const useChosenContribution = (
   useMemo(() => chosenContributionOf(review, resolved), [review, resolved])
 
 export { chosenContributionOf, useChosenContribution }
-export type { ChangedField, ChosenContribution, EditedField, RemovedField, TakeableField }
+export type { ChangedField, ChosenContribution, RemovedField }

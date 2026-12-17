@@ -28,4 +28,3 @@ const NotKeptLines = ({ choicesNotKept, editsNotKept }: NotKeptLinesProps): JSX.
 )
 
 export { NotKeptLines }
-export type { NotKeptLinesProps }

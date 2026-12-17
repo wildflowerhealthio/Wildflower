@@ -87,4 +87,4 @@ const useReferrers = (
 }
 
 export { referrersOf, useReferrers }
-export type { ReferencingField, Referrer }
+export type { Referrer }

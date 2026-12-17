@@ -47,4 +47,3 @@ const IncomingReferenceCountsSection = ({
 }
 
 export { IncomingReferenceCountsSection }
-export type { IncomingReferenceCountsSectionProps }

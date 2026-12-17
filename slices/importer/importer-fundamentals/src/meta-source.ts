@@ -60,4 +60,4 @@ const sourceOf = (resource: Sourceable): Option.Option<Reference> =>
   )
 
 export { isReference, makeReference, sourceOf, stamp }
-export type { Reference, Sourceable }
+export type { Reference }

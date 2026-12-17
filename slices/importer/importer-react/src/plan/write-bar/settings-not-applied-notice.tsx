@@ -40,4 +40,3 @@ const SettingsNotAppliedNotice = ({
 }
 
 export { SettingsNotAppliedNotice }
-export type { SettingsNotAppliedNoticeProps }

@@ -223,4 +223,3 @@ const layoutDocument = (
 }
 
 export { layoutDocument, layoutReport }
-export type { LayoutOptions }

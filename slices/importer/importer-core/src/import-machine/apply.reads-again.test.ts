@@ -130,11 +130,15 @@ const reviewerEventOn = (plan: ImportPlan.Type, event: ReviewerEvent): ReturnTyp
 
 /** Tyra's Patient from `b.pdf`, which states her gender. */
 const tyraB = fileSetRecordOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'b.pdf')
-/** Tyra from `b.pdf` read under another setting: keyed in another source, so another record. */
+/**
+ * Tyra from `b.pdf` read under another setting: keyed in another source, so
+ * another record, under a provisional id of its own.
+ */
 const tyraBRekeyed = fileSetRecordOf(
   detached(tyraWire('tyra-at-other', { gender: 'male' }, OTHER_SOURCE)),
   'tyra',
-  'b.pdf'
+  'b.pdf',
+  { provisionalId: { _tag: 'Minted', id: 'minted/b.pdf/tyra-at-other' } }
 )
 
 /** Some of the sample import's file-set records, a Tyra keyed in another source among them: one read of a small batch. */

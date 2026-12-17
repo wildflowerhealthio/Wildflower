@@ -17,7 +17,12 @@ interface LinkButtonProps extends Omit<ComponentProps<'button'>, 'type' | 'onCli
  * `className` added to its own) goes to the button.
  */
 const LinkButton = ({ onClick, children, className, ...rest }: LinkButtonProps): JSX.Element => (
-  <button {...rest} type="button" className={cn(styles['link'], className)} onClick={onClick}>
+  <button
+    {...rest}
+    type="button"
+    className={cn(styles['link-button'], className)}
+    onClick={onClick}
+  >
     {children}
   </button>
 )

@@ -67,4 +67,3 @@ const RemoveEditButton = ({ recordKey, onRemoved }: RemoveEditButtonProps): JSX.
 }
 
 export { RemoveEditButton }
-export type { RemoveEditButtonProps }

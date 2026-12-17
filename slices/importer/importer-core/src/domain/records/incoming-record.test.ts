@@ -87,7 +87,6 @@ describe('groupFileSetRecords, what a record holds', () => {
       isImplied: FileSetMember.isImplied(record),
       takenFrom: FileSetMember.takenFrom(record),
       heldBy: FileSetMember.heldBy(record),
-      namedBy: FileSetMember.namedBy(record),
       provisionalLiterals: record.provisionalLiterals,
       batchScopedKeys: record.batchScopedKeys,
       resourceOfIsHeld: IncomingResource.resourceOf(record) === record.resource,
@@ -101,7 +100,6 @@ describe('groupFileSetRecords, what a record holds', () => {
       isImplied: false,
       takenFrom: fromB.fileSetId,
       heldBy: [fromA.fileSetId, fromB.fileSetId],
-      namedBy: [],
       provisionalLiterals: ['Patient/p', 'Patient/p-b', 'Patient/p'],
       batchScopedKeys: ['a.har/tyra', 'b.pdf/tyra', 'b.pdf/tyra'],
       resourceOfIsHeld: true,
@@ -350,7 +348,7 @@ describe('IncomingRecord, the file sets it is in', () => {
     })
   })
 
-  it('should say which file sets hold a record and which only name it, each once, in plan order', () => {
+  it('should say which file sets hold a record and which it is a member of, each once, in plan order', () => {
     // Arrange
     const impliedIn = (fileName: string): ReturnType<typeof fileSetRecordOf> =>
       fileSetRecordOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isImplied: true })
@@ -361,7 +359,6 @@ describe('IncomingRecord, the file sets it is in', () => {
     // Act
     const fileSets = [held, onlyNamed].map((record) => ({
       heldBy: FileSetMember.heldBy(record),
-      namedBy: FileSetMember.namedBy(record),
       heldOrNamedBy: FileSetMember.memberOf(record),
       isImplied: FileSetMember.isImplied(record),
     }))
@@ -371,11 +368,10 @@ describe('IncomingRecord, the file sets it is in', () => {
     expect(fileSets).toEqual([
       {
         heldBy: [fromB.fileSetId],
-        namedBy: [a, c],
         heldOrNamedBy: [a, fromB.fileSetId, c],
         isImplied: false,
       },
-      { heldBy: [], namedBy: [a, c], heldOrNamedBy: [a, c], isImplied: true },
+      { heldBy: [], heldOrNamedBy: [a, c], isImplied: true },
     ])
   })
 })

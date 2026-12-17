@@ -101,4 +101,3 @@ const OutgoingReferencesSection = ({
 }
 
 export { OutgoingReferencesSection }
-export type { OutgoingReferencesSectionProps }

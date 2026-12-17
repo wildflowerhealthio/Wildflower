@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { Equal, Predicate } from 'effect'
+import { Equal } from 'effect'
 
 import type * as RecordKey from './record-key.ts'
 
@@ -45,9 +45,6 @@ interface Type {
  */
 const keyOf = (keyed: Type): RecordKey.Type => keyed[symbol]()
 
-/** Whether `value` is of one record of the import. */
-const isRecordKeyed = (value: unknown): value is Type => Predicate.hasProperty(value, symbol)
-
 /** Whether `left` and `right` are of the same record: their keys are equal. */
 const sameKey = (left: Type, right: Type): boolean => Equal.equals(keyOf(left), keyOf(right))
 
@@ -58,5 +55,5 @@ const sameKey = (left: Type, right: Type): boolean => Equal.equals(keyOf(left), 
  */
 const isKeyedByIdentifier = (keyed: Type): boolean => keyOf(keyed)._tag === 'ByIdentifier'
 
-export { isKeyedByIdentifier, isRecordKeyed, keyOf, sameKey, symbol }
+export { isKeyedByIdentifier, keyOf, sameKey, symbol }
 export type { Type }
