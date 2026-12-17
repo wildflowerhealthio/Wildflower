@@ -1399,7 +1399,7 @@ The importer has no HTTP wire union to derive, so there is no separate
 - **The source file is a record of the plan Place minted.**
   Every pick's source file `DocumentReference` is minted by `importer-core`'s
   Place step, which `readPickedFiles` runs over every format's `decode`, under
-  that format's constants, and is its file set's first file-set record, keyed `<pick
+  that format's constants, and its file set's file-set records start with the source files of its picks, each keyed `<pick
   id>/source-file/<fileName>`. The shell neither mints it nor keys it, and
   dispatches on no format tag to get it: the plan suggests a choice for it like
   any other record. Its id is deterministic in the file, so the `meta.source`
