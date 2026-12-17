@@ -74,4 +74,4 @@ const make = (overall: Counts, fileSets: readonly FileSetCounts[]): Type => ({ o
 const recordsOf = (counts: Counts): number => Num.sumAll(Record.values(counts.byLabel))
 
 export { make, makeCounts, makeFileSetCounts, recordsOf }
-export type { Counts, FileSetCounts, Type }
+export type { Counts, Type }

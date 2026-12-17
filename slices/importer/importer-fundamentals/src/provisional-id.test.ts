@@ -97,6 +97,6 @@ describe('ProvisionalId.literalReference', () => {
         'Binary',
         ProvisionalId.make(binary(), () => 'minted-1')
       ),
-    ]).toEqual([DetachedResource.storedReferenceOf('Patient', KEY), 'Binary/minted-1'])
+    ]).toEqual([`Patient/${localResourceId(KEY.system, 'Patient', KEY.value)}`, 'Binary/minted-1'])
   })
 })

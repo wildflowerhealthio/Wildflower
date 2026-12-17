@@ -21,9 +21,7 @@ vocabulary) stays FHIR-free and below it.
 - `src/detached-resource.ts` — `DetachedResource.Type`, `FhirResource`
   narrowed to `id: null`; `keyIdentifierOf` (the qualified `identifier[0]`,
   `None` for a keyless record, a `Binary` always) and `keyOf` (its `system`
-  and `value` as a `Key`), `storedReferenceOf` (a keyed record's
-  stored reference derived from its key, `<Type>/<localResourceId(…)>`), and
-  `hasIdentifier` (whether the record's type has an `identifier`
+  and `value` as a `Key`), and `hasIdentifier` (whether the record's type has an `identifier`
   element: every `fhir-r4` schema with one defaults it to `[]`, so the
   decoded record carries the property exactly then). How a decoder writes a
   record detached: `keyIdentifierWire(key)` for its `identifier[0]`,
@@ -83,11 +81,6 @@ vocabulary) stays FHIR-free and below it.
   its implied-record and dispense steps read it from the environment.
 - `src/adopt-resource.ts` — `randomResourceId` is a fresh UUID, the id Place mints for a keyless
   record.
-  `adoptedReferenceOf(system, Type, id)` is the literal reference the
-  import stores the record with that key under, for a resource written
-  outside that source; `originalIdOf(system, resource)` reads the value of a
-  resource's identifier in `system` (`<baseUrl>/<Type>` for a FHIR server's
-  record).
 
 ## Layering
 

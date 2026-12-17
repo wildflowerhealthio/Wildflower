@@ -369,7 +369,6 @@ export {
   planningWaitingOn,
   readAgainPlannedAs,
   readAndPlannedAs,
-  readUnderSettingsIn,
   reviewAt,
   reviewEvent,
   reviewing,
@@ -378,10 +377,8 @@ export {
   summaryOf,
   tyraB,
   waitingOn,
-  waitingOnTagOf,
   writeFailed,
   writeOf,
   writing,
   writingEvent,
-  writingWaitingOn,
 }

@@ -139,7 +139,7 @@ const incomingRecordOf = (
     isImplied: false,
     resource,
     sourceUrl: Option.none(),
-    provisionalId: { _tag: 'Minted', id: 'stage-id' },
+    provisionalId: { _tag: 'Minted', id: `minted/${fileName}/${designation}` },
   })
   return recordOfFileSetRecords([fileSetRecord])
 }

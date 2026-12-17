@@ -61,7 +61,7 @@ interface Membership {
  * Three things are asked of the answer, and they agree by construction: a
  * record is implied ({@link isImplied}) exactly when no file set
  * holds it ({@link heldBy} empty), and then it is taken from one that names
- * it ({@link namedBy}); any other record is taken from one that holds it.
+ * it; any other record is taken from one that holds it.
  *
  * Only a class implements this, as a method on its prototype
  * (`RecordKeyed.Type` says why).
@@ -85,15 +85,6 @@ const heldBy = (holder: Type): readonly FileSetId.Type<FormatKind>[] =>
   )
 
 /**
- * The id of every file set that names `holder`'s record and does not hold
- * it, each once, in plan order.
- */
-const namedBy = (holder: Type): readonly FileSetId.Type<FormatKind>[] => {
-  const holding = heldBy(holder)
-  return memberOf(holder).filter((fileSetId) => !holding.includes(fileSetId))
-}
-
-/**
  * The id of every file set `holder`'s record is a member of, held by it or
  * named by it, each once, in plan order.
  */
@@ -113,5 +104,5 @@ const takenFrom = (holder: Type): FileSetId.Type<FormatKind> => membershipOf(hol
 const isImplied = (holder: Type): boolean =>
   !membershipOf(holder).appearances.some(({ holds }) => holds)
 
-export { heldBy, isImplied, memberOf, membershipOf, namedBy, symbol, takenFrom }
+export { heldBy, isImplied, memberOf, membershipOf, symbol, takenFrom }
 export type { Appearance, Membership, Type }

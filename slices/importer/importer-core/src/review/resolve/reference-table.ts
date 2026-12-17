@@ -39,22 +39,17 @@ interface Type {
 }
 
 /**
- * The target of the last record, in plan order, that Place wrote under
- * `provisionalLiteral` and whose target changes a reference
- * (`ReferenceTarget.changesReference`); `None` when none does.
- *
- * @remarks
- * Two records share a provisional literal only when one file is picked
- * twice (#1555). The record a reference names by it is the first
- * (`RecordKeyIndex.namedRecordKeysIn`).
+ * The target of the record Place wrote under `provisionalLiteral`, when it
+ * changes a reference (`ReferenceTarget.changesReference`); `None` when it
+ * does not or no record is written under it.
  */
 const provisionalLiteralTargetOf = (
   table: Type,
   provisionalLiteral: string
 ): Option.Option<ReferenceTarget.Type> =>
-  Arr.findLast(
-    RecordKeyIndex.recordKeysUnderProvisionalLiteral(table.recordKeyIndex, provisionalLiteral),
-    (key) => Option.filter(HashMap.get(table.targets, key), ReferenceTarget.changesReference)
+  RecordKeyIndex.recordKeyUnderProvisionalLiteral(table.recordKeyIndex, provisionalLiteral).pipe(
+    Option.flatMap((key) => HashMap.get(table.targets, key)),
+    Option.filter(ReferenceTarget.changesReference)
   )
 
 /** The literal a reference to the record of `key` lands on; `None` when it lands on a stub or nowhere. */

@@ -77,4 +77,3 @@ const RowChoiceSelect = ({ row }: RowChoiceSelectProps): JSX.Element => {
 }
 
 export { RowChoiceSelect }
-export type { RowChoiceSelectProps }

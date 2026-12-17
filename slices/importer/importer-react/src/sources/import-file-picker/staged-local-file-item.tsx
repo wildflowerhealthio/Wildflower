@@ -58,4 +58,3 @@ const StagedLocalFileItem = ({
 }
 
 export { StagedLocalFileItem }
-export type { StagedLocalFileItemProps }

@@ -100,4 +100,3 @@ const AutomaticChoiceRecords = ({
 }
 
 export { AutomaticChoiceRecords }
-export type { AutomaticChoiceRecordsProps }
