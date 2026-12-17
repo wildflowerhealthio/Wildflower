@@ -22,6 +22,7 @@ import {
   exactMatches,
   fileSetRecordOf,
   detached,
+  drBrown,
   drBrownWire,
   keyByBatchScopedKey,
   type CandidatesBy,
@@ -322,25 +323,22 @@ describe('suggestPlan', () => {
   })
 
   it('should keep the exact matches of each reference no record of the import resolves', () => {
-    // Arrange
+    // Arrange — the implied Dr. Brown resolves the prescription's requester; nothing resolves its subject, Tyra
     const tyraReference = LogicalReference.make(
       'Patient',
       Option.getOrThrow(DetachedResource.keyIdentifierOf(tyraA.resource))
     )
-    const resourcesFoundExactlyByIdentifier = [storedTyra]
 
     // Act
-    const plan = planOf([prescription], RecordsWithCandidates.nothingFound, () =>
-      ExternalReferenceExactMatches.fromEntries([
-        [tyraReference, resourcesFoundExactlyByIdentifier],
-      ])
+    const plan = planOf([prescription, drBrown], RecordsWithCandidates.nothingFound, (external) =>
+      ExternalReferenceExactMatches.fromEntries(
+        external.map((externalReference) => [externalReference, [storedTyra]])
+      )
     )
 
     // Assert
     expect(plan.externalReferenceExactMatches).toEqual(
-      ExternalReferenceExactMatches.fromEntries([
-        [tyraReference, resourcesFoundExactlyByIdentifier],
-      ])
+      ExternalReferenceExactMatches.fromEntries([[tyraReference, [storedTyra]]])
     )
   })
 })
