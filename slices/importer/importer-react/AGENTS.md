@@ -575,9 +575,10 @@ The importer has no HTTP wire union to derive, so there is no separate
       on the choice, so they are back as they were once the edit is
       removed.
     - `stubbed-referrers/` — **Referencing records**, while the record is
-      not added and records reference it, so each reference to it becomes a
-      stub (`stubbedReferrersOf`, the `StubbedReferrers`;
-      `StubbedReferrersSection`): the first three referrers, each its title
+      not added and records written (new or updated) reference it, so each
+      of their references to it becomes a stub (`stubbedReferrersOf`, the
+      `StubbedReferrers`; `StubbedReferrersSection`): the first three of
+      those referrers, each its title
       over the display its stub keeps in each field that references it
       (`subject.display “Tyra Banks”, no reference value`; `subject: no display or
       reference value` when it keeps none), then "And N more.",
@@ -1825,8 +1826,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   record that merges into none;
   `stubbed-referrers/use-stubbed-referrers.test.ts` the referrers listed,
   how many more, the Patient warning counting subject referrers only, none
-  of either for a record that is no Patient, and no section while the
-  record is added or nothing references it, with
+  of either for a record that is no Patient, only referrers written (new
+  or updated) listed, counted and warned of, and no section while the
+  record is added or no record written references it, with
   `stubbed-referrers-section.test.tsx` rendering three listed records,
   each with the display its stub keeps, with "And 2 more." and no warning,
   "no display" for a stub that keeps none, and nothing for a record that
