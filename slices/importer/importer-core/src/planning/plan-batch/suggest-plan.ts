@@ -43,7 +43,7 @@ const suggestedEntryOf = (
         recordReferences,
         RecordKeyed.keyOf(recordWithCandidates.record)
       ),
-      mergeSequencesSoFar: accumulatedIntoExisting,
+      accumulatedIntoExisting,
       differencesMemo,
       contributionsMemo,
     })
