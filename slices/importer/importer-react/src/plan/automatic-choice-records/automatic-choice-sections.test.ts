@@ -33,8 +33,11 @@ import {
   planOfEntries,
   readUnderDefaultSettings,
   recordOfFileSetRecords,
+  exactMatches,
+  incomingRecordOf,
   reviewedPlanOf,
   storedOf,
+  suggestedPlanOf,
 } from '../plan.test-helpers.ts'
 import type * as AutomaticChoiceRecordRows from './automatic-choice-record-row/automatic-choice-record-rows.ts'
 import * as AutomaticChoiceSections from './automatic-choice-sections.ts'
@@ -148,6 +151,7 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
     matches: [{ resource: existing, grade: 'probable' }],
   })
   const linkExisting = RecordChoice.mergeTakingNoField(existing)
+  const differences = shape.differs ? [Difference.FillsGap({ field: 'language' })] : []
   const { searchResult, suggestion } = {
     SeveralIdentityMatches: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing, other] }),
@@ -156,13 +160,8 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
     OneIdentityMatch: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),
       suggestion: Suggestion.make(
-        Option.some(
-          RecordChoice.mergeFillingGaps(
-            existing,
-            shape.differs ? [Difference.FillsGap({ field: 'language' })] : []
-          )
-        ),
-        Suggestion.OneIdentityMatch()
+        Option.some(RecordChoice.mergeFillingGaps(existing, differences)),
+        Suggestion.OneIdentityMatch({ differences, identifiersAdded: [] })
       ),
     },
     NoMatch: {
@@ -422,6 +421,60 @@ describe('automaticChoiceSectionsOf, a record the reviewer edited', () => {
       Equal.equals(rowOf(plan), rowOf(plan)),
       Equal.equals(rowOf(plan), rowOf(withEdited(plan, 0))),
     ]).toEqual([true, false])
+  })
+})
+
+describe('automaticChoiceSectionsOf, two records merging into one existing record', () => {
+  /** A Practitioner's wire, keyed by each of `keys`, named Ames, with `fields` over it. */
+  const amesWire = (keys: readonly string[], fields: object = {}): object => ({
+    resourceType: 'Practitioner',
+    identifier: keys.map((value) => ({ system: 'https://a.example/id', value })),
+    name: [{ family: 'Ames', given: ['Ann'] }],
+    ...fields,
+  })
+
+  /**
+   * Two records of Dr Ames, found by identifier as one stored Practitioner
+   * that carries both their identifiers: the first stating a gender the
+   * stored one lacks, so its merge is suggested to take it, the second the
+   * same as the stored one.
+   */
+  const plan = suggestedPlanOf(
+    [
+      incomingRecordOf(amesWire(['ames-a'], { gender: 'female' }), 'Dr Ames gendered'),
+      incomingRecordOf(amesWire(['ames-b']), 'Dr Ames as stored'),
+    ].map(
+      (record) =>
+        [record, exactMatches(storedOf(amesWire(['ames-a', 'ames-b'], { id: 's-ames' })))] as const
+    )
+  )
+
+  /** Which of the Practitioner rows of `planAsReviewed` are listed and which folded, by title. */
+  const shownIn = (planAsReviewed: ImportPlan.Type): unknown => {
+    const [rows] = AutomaticChoiceSections.rowsByResourceTypeOf(
+      automaticChoiceSectionsOf(reviewedPlanOf(planAsReviewed))
+    )
+    return {
+      listed: rows?.listed.map(({ entry }) => entry.record.designation),
+      folded: rows?.folded.map(({ entry }) => entry.record.designation),
+    }
+  }
+
+  it('folds the record the same as the existing record whatever the reviewer chooses for the other', () => {
+    // Arrange
+    const gendered = Option.getOrThrow(Arr.head(plan.entries))
+
+    // Act
+    const shown = [
+      plan,
+      ImportPlan.choose(plan, [RecordKeyed.keyOf(gendered)], RecordChoice.DontAdd()),
+    ].map(shownIn)
+
+    // Assert
+    expect(shown).toEqual([
+      { listed: ['Dr Ames gendered'], folded: ['Dr Ames as stored'] },
+      { listed: ['Dr Ames gendered'], folded: ['Dr Ames as stored'] },
+    ])
   })
 })
 

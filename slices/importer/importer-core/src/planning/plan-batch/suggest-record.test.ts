@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   Contribution,
   ContributionsMemo,
+  Difference,
   DifferencesMemo,
   RecordWithCandidates,
   RecordChoice,
@@ -24,6 +25,7 @@ import {
   countingMinter,
   detached,
   drBrownWire,
+  SOURCE,
   stored,
   tyraWithCandidatesArbitrary,
   tyraWire,
@@ -309,15 +311,42 @@ describe('suggestRecord', () => {
   })
 })
 
+/** A reason's tag, and for one identity match the differences and the values of the identifiers its merge adds. */
+const changesOf = (reason: Suggestion.Reason): unknown =>
+  reason._tag === 'OneIdentityMatch'
+    ? {
+        tag: reason._tag,
+        differences: reason.differences,
+        identifiersAdded: reason.identifiersAdded.map(({ value }) => value),
+      }
+    : { tag: reason._tag }
+
 describe('suggestRecord, one reason per rule', () => {
   const probableFuzzyMatch = fuzzyMatches([storedTyra, 'probable'])
 
   it.each([
-    ['nothing differs', detached(tyraWire('tyra'))],
-    ['fields differ', detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' }))],
+    ['nothing differs', detached(tyraWire('tyra')), [], []],
+    [
+      'fields differ',
+      detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' })),
+      [Difference.Overwrites({ field: 'birthDate' }), Difference.FillsGap({ field: 'gender' })],
+      [],
+    ],
+    [
+      'only an identifier is added',
+      detached({
+        ...tyraWire('tyra'),
+        identifier: [
+          { system: SOURCE, value: 'tyra' },
+          { system: SOURCE, value: 'tyra-chart' },
+        ],
+      }),
+      [],
+      ['tyra-chart'],
+    ],
   ])(
-    'should give rule 2, one identity match, the reason OneIdentityMatch when %s',
-    (_, resource) => {
+    'should give rule 2, one identity match, the reason OneIdentityMatch holding what the merge changes when %s',
+    (_, resource, differences, identifiersAdded) => {
       // Arrange
       const facts = factsFor(resource, exactMatches(storedTyra))
 
@@ -325,9 +354,40 @@ describe('suggestRecord, one reason per rule', () => {
       const { reason } = suggestRecord(facts)
 
       // Assert
-      expect(reason).toEqual(Suggestion.OneIdentityMatch())
+      expect(changesOf(reason)).toEqual({ tag: 'OneIdentityMatch', differences, identifiersAdded })
     }
   )
+
+  it('should give rule 2 the identifiers and differences against the server record with what an earlier record contributes to it applied', () => {
+    // Arrange — an earlier record takes Tyra's gender and adds `tyra-chart`
+    const charted = detached({
+      ...tyraWire('tyra', { gender: 'female' }),
+      identifier: [
+        { system: SOURCE, value: 'tyra' },
+        { system: SOURCE, value: 'tyra-chart' },
+      ],
+    })
+    const mergeSequencesSoFar = MergeSequencesByExistingRecord.withContribution(
+      MergeSequencesByExistingRecord.empty,
+      Contribution.TakenFields({
+        existing: storedTyra,
+        incomingResource: charted,
+        fieldsTaken: HashSet.make('gender'),
+      })
+    )
+
+    // Act
+    const { reason } = suggestRecord(
+      factsFor(charted, exactMatches(storedTyra), { mergeSequencesSoFar })
+    )
+
+    // Assert
+    expect(changesOf(reason)).toEqual({
+      tag: 'OneIdentityMatch',
+      differences: [],
+      identifiersAdded: [],
+    })
+  })
 
   it('should give rule 3, no fuzzy match that counts, the reason NoMatch', () => {
     // Arrange

@@ -29,10 +29,10 @@ import * as RowText from '../../wording/row-text.ts'
 /**
  * What of a record review (`recordReviewOf`) the row of a record decided
  * automatically holds: its entry, suggested for a reason a row shows; its
- * label, which is never `Open`; its referrers and its suggested differences.
+ * label, which is never `Open`; and its referrers.
  * Its possible merges the row holds titled ({@link RowPossibleMerge}).
  */
-interface DecidedRecordReview extends Pick<RecordReview, 'referrers' | 'suggestedDifferences'> {
+interface DecidedRecordReview extends Pick<RecordReview, 'referrers'> {
   readonly entry: ReasonTag.DecidedEntry
   readonly label: RowLabel
 }
@@ -62,9 +62,10 @@ interface RowParts extends DecidedRecordReview {
  * says of it, each of its possible merges titled, and the row's own text.
  *
  * @remarks
- * `reason` and `suggestedDifferences` are the suggestion's, whatever the
- * reviewer chose since. The suggestion's reason is read off the entry
- * (`reasonOf`), not held beside it.
+ * Its reason, and what the suggested merge changes that the reason holds,
+ * are the suggestion's, whatever the reviewer chose or edited since. The
+ * suggestion's reason is read off the entry (`reasonOf`), not held beside
+ * it.
  *
  * A class, so that it is record keyed (`RecordKeyed.Type`), holds its
  * record's file sets (`FileSetMember.Type`) and holds its
@@ -72,7 +73,7 @@ interface RowParts extends DecidedRecordReview {
  * only {@link rowFromResolved} makes one.
  *
  * A row is a `Data` value: it is `Equal.equals` to another when each of its
- * parts is, its entry and its differences the same objects, its text the
+ * parts is, its entry the same object, its text the
  * same, and its possible merges equal. It holds only what its row shows, not
  * the record's resolution, so a choice that resolves a record again but
  * changes nothing its row shows gives an equal row.
@@ -128,7 +129,7 @@ const reasonLineOf = (
   batch: Pick<BatchAsRead, 'fileSets'>,
   decided: DecidedRecordReview
 ): string => {
-  const tag = ReasonTag.reasonTagOf(reasonOf(decided), decided.suggestedDifferences, decided.label)
+  const tag = ReasonTag.reasonTagOf(reasonOf(decided))
   const isUnneeded = decided.label === 'Unneeded'
   return isPerson(decided.entry)
     ? personReasonLine({
@@ -174,12 +175,11 @@ const rowFromResolved = (
   referencedRecords: RowText.ReferencedRecords,
   decided: DecidedRecord
 ): Row => {
-  const { label, referrers, suggestedDifferences, possibleMerges } = recordReviewOf(review, decided)
+  const { label, referrers, possibleMerges } = recordReviewOf(review, decided)
   const decidedReview: DecidedRecordReview = {
     entry: decided.entry,
     label: rowLabelOf(label),
     referrers,
-    suggestedDifferences,
   }
   const key = RecordKeyed.keyOf(decided)
   return rowFromParts({

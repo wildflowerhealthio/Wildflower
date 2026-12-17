@@ -258,7 +258,7 @@ const samplePlan = (): ImportPlan.Type => {
             fieldsTaken: HashSet.make('gender'),
           })
         ),
-        Suggestion.OneIdentityMatch()
+        Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
       )
     ),
     entryOf(

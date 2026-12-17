@@ -479,10 +479,10 @@ const identifierMatchTag = (differing: number): string =>
 
 /**
  * The tag of a record one existing record carries the identifier of that
- * differs from it on no field, though merging into it still writes to it: an
- * identifier or a link it gains.
+ * differs from it on no field, though merging into it adds an identifier
+ * the existing record lacks.
  */
-const IDENTIFIER_MATCH_ADDS_TAG = 'Identifier match · adds an identifier or a link'
+const IDENTIFIER_MATCH_ADDS_TAG = 'Identifier match · adds an identifier'
 
 /** The tag of a record no existing record matches. */
 const NO_MATCH_TAG = 'New · no match'

@@ -27,7 +27,7 @@ describe('Suggestion.isAskedOfReviewer', () => {
     // Arrange
     const reasons: readonly Suggestion.Reason[] = [
       Suggestion.SeveralIdentityMatches(),
-      Suggestion.OneIdentityMatch(),
+      Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] }),
       Suggestion.NoMatch(),
       Suggestion.NameMatchReferenced(),
       Suggestion.NameMatchNotReferenced(),

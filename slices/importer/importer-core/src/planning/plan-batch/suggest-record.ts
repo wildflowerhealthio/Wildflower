@@ -4,6 +4,8 @@
  *
  * @packageDocumentation
  */
+import { IdentifierUnion, MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
@@ -52,15 +54,44 @@ const differencesFor = (
     )
   )
 
-/** Merge into `existing`, the record's one identity match, taking only the fields that fill a gap. */
+/**
+ * The identifiers the record's resource carries that `existing` with what
+ * has accumulated into it applied lacks (`IdentifierUnion.missingFrom`).
+ */
+const identifiersAddedTo = (
+  facts: SuggestionFacts,
+  existing: FhirResourceWithId
+): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
+  IdentifierUnion.missingFrom(
+    MatchQuery.qualifiedIdentifiersOf(
+      MergeSequencesByExistingRecord.applyTo(
+        facts.contributionsMemo,
+        facts.mergeSequencesSoFar,
+        existing
+      )
+    ),
+    IncomingResource.resourceOf(facts.recordWithCandidates.record)
+  )
+
+/**
+ * Merge into `existing`, the record's one identity match, taking only the
+ * fields that fill a gap, for a reason that holds what the merge changes:
+ * its differences ({@link differencesFor}) and the identifiers it adds
+ * ({@link identifiersAddedTo}).
+ */
 const suggestIdentityMatch = (
   facts: SuggestionFacts,
   existing: FhirResourceWithId
-): Suggestion.Type =>
-  Suggestion.make(
-    Option.some(RecordChoice.mergeFillingGaps(existing, differencesFor(facts, existing))),
-    Suggestion.OneIdentityMatch()
+): Suggestion.Type => {
+  const differences = differencesFor(facts, existing)
+  return Suggestion.make(
+    Option.some(RecordChoice.mergeFillingGaps(existing, differences)),
+    Suggestion.OneIdentityMatch({
+      differences,
+      identifiersAdded: identifiersAddedTo(facts, existing),
+    })
   )
+}
 
 /** Needs a decision: the one fuzzy match pre-selected, taking only gap-filling fields; several leave it undecided. */
 const suggestNameMatchReferenced = (
@@ -86,7 +117,7 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  *    anything references it. That is several server records found by
  *    identifier, or one found by identifier and another under the id Place derived for it.
  * 2. One identity match: merge into it, taking the fields that fill a gap (none
- *    when no difference fills one).
+ *    when no difference fills one), the reason holding what the merge changes.
  * 3. No fuzzy match that may not need more review: save as new (no match).
  *    Only `possible` matches count as none.
  * 4. Fuzzy matches, and another incoming record references it: Needs a

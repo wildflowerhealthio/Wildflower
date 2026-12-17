@@ -2,7 +2,6 @@ import { Equal } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  Difference,
   ImportPlan,
   IncomingResource,
   type FileSetRecord,
@@ -73,7 +72,7 @@ const withChoice = (
   reviewWithPlan(review, ImportPlan.choose(review.plan, [RecordKeyed.keyOf(fileSetRecord)], choice))
 
 describe('recordReviewOf', () => {
-  it('should give a record’s entry, label, referrers, possible merges and the differences of its suggested merge', () => {
+  it('should give a record’s entry, label, referrers and possible merges', () => {
     // Arrange
     const review = reviewAsRead()
     const resolvedTyra = resolvedOf(review.resolution, tyra)
@@ -89,13 +88,11 @@ describe('recordReviewOf', () => {
         label: tyraReview.label,
         referrers: tyraReview.referrers,
         possibleMerges: tyraReview.possibleMerges.map(({ existing }) => existing),
-        suggestedDifferences: tyraReview.suggestedDifferences,
       },
       {
         label: prescriptionReview.label,
         referrers: prescriptionReview.referrers,
         possibleMerges: prescriptionReview.possibleMerges.length,
-        suggestedDifferences: prescriptionReview.suggestedDifferences,
       },
     ]).toEqual([
       {
@@ -103,12 +100,8 @@ describe('recordReviewOf', () => {
         label: 'Update',
         referrers: 2,
         possibleMerges: [storedTyra],
-        suggestedDifferences: [
-          Difference.Overwrites({ field: 'birthDate' }),
-          Difference.FillsGap({ field: 'gender' }),
-        ],
       },
-      { label: 'Create', referrers: 0, possibleMerges: 0, suggestedDifferences: [] },
+      { label: 'Create', referrers: 0, possibleMerges: 0 },
     ])
   })
 

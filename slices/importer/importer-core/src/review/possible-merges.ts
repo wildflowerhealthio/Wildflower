@@ -170,34 +170,6 @@ const possibleMergeInto = (
   )
 
 /**
- * No differences, one shared list: a caller that compares by reference sees
- * every entry with none as unchanged.
- */
-const NO_DIFFERENCES: readonly Difference.Type[] = []
-
-/**
- * The differences of the merge `record`'s suggestion makes ({@link
- * possibleMergeInto}); none when it suggests no merge, or a merge into an
- * existing record it has no possible merge into.
- *
- * @remarks
- * A record with none gets the same empty list on every call, so a value
- * holding it compares equal by reference.
- */
-const suggestedDifferencesOf = (
-  possibleMerges: PossibleMerges,
-  record: RecordKeyed.Type & RecordReviewed.Type
-): readonly Difference.Type[] =>
-  RecordReviewed.suggestedChoiceOf(record).pipe(
-    Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
-    Option.flatMap(({ existing }) =>
-      possibleMergeInto(possibleMerges, RecordKeyed.keyOf(record), existing)
-    ),
-    Option.map(({ differences }) => differences),
-    Option.getOrElse(() => NO_DIFFERENCES)
-  )
-
-/**
  * The possible merge of the entry of `plan` for the record under `key` into
  * `picked`, a server record the reviewer picks, made on its own. Call it
  * for a record the reviewer picks, which need not be one the plan lists
@@ -305,6 +277,5 @@ export {
   possibleMergesOf,
   possibleMergesOfRecord,
   resourceEditStartsFrom,
-  suggestedDifferencesOf,
 }
 export type { PossibleMerge, PossibleMerges }

@@ -48,7 +48,7 @@ import * as PlanPageMemo from './plan-page-memo.ts'
  *
  * @remarks
  * One of the two mutable values of the module, written only by
- * {@link recordOfFileSetRecords}.
+ * {@link recordOfFileSetRecords} and {@link suggestedPlanOf}.
  */
 const fileSetRecordsByRecord = new WeakMap<IncomingRecord.Type, readonly FileSetRecord.Type[]>()
 
@@ -223,6 +223,33 @@ const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type =>
     entries
   )
 
+/**
+ * The plan of `found`'s records, each beside the search result found for
+ * it, and each suggested as planning suggests it (`importer-core/testing`'s
+ * `planOf`). Each record the plan holds is made of its file-set records
+ * again, so it is remembered beside them for {@link fileSetRecordsOf}.
+ */
+const suggestedPlanOf = (
+  found: readonly (readonly [IncomingRecord.Type, ResourceMatch.SearchResult])[]
+): ImportPlan.Type => {
+  const foundByDesignation = new Map(
+    found.map(([record, searchResult]) => [record.designation, { record, searchResult }])
+  )
+  return planOf(fileSetRecordsOf(found.map(([record]) => record)), (records) =>
+    records.map((record) => {
+      const { record: asFound, searchResult } = Option.getOrThrow(
+        Option.fromNullable(foundByDesignation.get(record.designation))
+      )
+      fileSetRecordsByRecord.set(record, fileSetRecordsOf([asFound]))
+      return RecordWithCandidates.make(countingMinter(), {
+        record,
+        searchResult,
+        serverRecordUnderDerivedId: Option.none(),
+      })
+    })
+  )
+}
+
 /** `entry`'s record beside what was found for it; an id it draws is the entry's id if saved as new. */
 const recordWithCandidatesOf = (entry: PlanEntry.Type): RecordWithCandidates.Type =>
   RecordWithCandidates.make(() => entry.idIfSavedAsNew, entry)
@@ -305,7 +332,7 @@ const storedObservationOf = (index: number): PlanEntry.Type => {
     }),
     Suggestion.make(
       Option.some(RecordChoice.mergeTakingNoField(stored)),
-      Suggestion.OneIdentityMatch()
+      Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
     )
   )
 }
@@ -357,5 +384,6 @@ export {
   readUnderDefaultSettings,
   reviewedPlanOf,
   storedOf,
+  suggestedPlanOf,
   tyraWire,
 }

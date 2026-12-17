@@ -41,7 +41,6 @@ import {
   possibleMergesOf,
   possibleMergesOfRecord,
   resourceEditStartsFrom,
-  suggestedDifferencesOf,
 } from './possible-merges.ts'
 import * as PlanResolution from './resolve/plan-resolution.ts'
 
@@ -718,61 +717,6 @@ describe('possibleMergeIntoPicked, a server record the reviewer chose', () => {
     }).toEqual({
       knownBy: Option.some(ExistingRecord.ChosenByReviewer()),
       differences: Option.some([Difference.FillsGap({ field: 'telecom' })]),
-    })
-  })
-})
-
-describe('suggestedDifferencesOf', () => {
-  it('should give the differences of the merge an entry’s suggestion makes, and one shared empty list for entries suggested no merge', () => {
-    // Arrange — Tyra is found by identifier and suggested a merge; two prescriptions match nothing
-    const tyra = fileSetRecordOf(
-      detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' })),
-      'tyra'
-    )
-    const prescriptions = [
-      fileSetRecordOf(
-        detached(prescriptionWire('rx-1', { system: SOURCE, value: 'dr-1' })),
-        'rx-1'
-      ),
-      fileSetRecordOf(
-        detached(prescriptionWire('rx-2', { system: SOURCE, value: 'dr-1' })),
-        'rx-2'
-      ),
-    ]
-    const plan = planOf(
-      [tyra, ...prescriptions],
-      serverHolding([[RecordKeyed.keyOf(tyra), exactMatches(storedTyra)]])
-    )
-    const possibleMerges = possibleMergesOf(plan)
-    const differencesOfFileSetRecord = (
-      fileSetRecord: FileSetRecord.Type
-    ): readonly Difference.Type[] =>
-      suggestedDifferencesOf(
-        possibleMerges,
-        Option.getOrThrow(
-          Arr.findFirst(plan.entries, ({ record }) =>
-            RecordKeyed.sameKey(record, RecordKeyed.keyOf(fileSetRecord))
-          )
-        )
-      )
-
-    // Act
-    const [tyraDifferences, ...prescriptionDifferences] = [tyra, ...prescriptions].map(
-      differencesOfFileSetRecord
-    )
-
-    // Assert
-    expect({
-      tyraDifferences,
-      prescriptionDifferences,
-      isOneSharedList: prescriptionDifferences[0] === prescriptionDifferences[1],
-    }).toEqual({
-      tyraDifferences: [
-        Difference.Overwrites({ field: 'birthDate' }),
-        Difference.FillsGap({ field: 'gender' }),
-      ],
-      prescriptionDifferences: [[], []],
-      isOneSharedList: true,
     })
   })
 })
