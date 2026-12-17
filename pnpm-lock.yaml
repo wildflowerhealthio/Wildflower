@@ -3156,9 +3156,6 @@ importers:
       '@wildflowerhealthio/http-archive':
         specifier: workspace:*
         version: link:../../../slices/file-formats/http-archive
-      '@wildflowerhealthio/http-extraction-fundamentals':
-        specifier: workspace:*
-        version: link:../../../slices/http-extraction/http-extraction-fundamentals
       '@wildflowerhealthio/importer-core':
         specifier: workspace:*
         version: link:../../../slices/importer/importer-core
@@ -3808,10 +3805,6 @@ importers:
         version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
 
   global/react-kitchen-sink:
-    dependencies:
-      '@wildflowerhealthio/react-kitchen-sink':
-        specifier: workspace:*
-        version: 'link:'
     devDependencies:
       '@testing-library/dom':
         specifier: 'catalog:'
@@ -5021,9 +5014,6 @@ importers:
       '@wildflowerhealthio/importer-fundamentals':
         specifier: workspace:*
         version: link:../importer-fundamentals
-      '@wildflowerhealthio/react-kitchen-sink':
-        specifier: workspace:*
-        version: link:../../../global/react-kitchen-sink
       '@wildflowerhealthio/react-tundraish':
         specifier: workspace:*
         version: link:../../../global/react-tundraish
@@ -5051,9 +5041,6 @@ importers:
 
   slices/importer/har-importer-core:
     devDependencies:
-      '@effect/platform':
-        specifier: 'catalog:'
-        version: 0.97.4(effect@3.22.6)
       '@types/node':
         specifier: ^26
         version: 26.6.12
@@ -5117,9 +5104,6 @@ importers:
       '@wildflowerhealthio/dicom-importer-core':
         specifier: workspace:*
         version: link:../dicom-importer-core
-      '@wildflowerhealthio/fhir-ca-infoway':
-        specifier: workspace:*
-        version: link:../../fhir/fhir-ca-infoway
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../fhir/fhir-r4
@@ -5198,9 +5182,6 @@ importers:
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.108.7(@types/react@19.3.3)(react@19.3.1)
-      '@tanstack/react-router':
-        specifier: 'catalog:'
-        version: 1.171.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2
@@ -5243,9 +5224,6 @@ importers:
       '@wildflowerhealthio/http-archive':
         specifier: workspace:*
         version: link:../../file-formats/http-archive
-      '@wildflowerhealthio/http-extraction-fundamentals':
-        specifier: workspace:*
-        version: link:../../http-extraction/http-extraction-fundamentals
       '@wildflowerhealthio/importer-core':
         specifier: workspace:*
         version: link:../importer-core
@@ -5270,9 +5248,6 @@ importers:
       '@wildflowerhealthio/react-tundraish':
         specifier: workspace:*
         version: link:../../../global/react-tundraish
-      '@wildflowerhealthio/scopes-core':
-        specifier: workspace:*
-        version: link:../../scopes/scopes-core
       '@wildflowerhealthio/walkthrough-core':
         specifier: workspace:*
         version: link:../../walkthrough/walkthrough-core
@@ -5306,9 +5281,6 @@ importers:
 
   slices/importer/lifelabs-pdf-importer-core:
     devDependencies:
-      '@effect/platform':
-        specifier: 'catalog:'
-        version: 0.97.4(effect@3.22.6)
       '@types/node':
         specifier: ^26
         version: 26.6.12
@@ -5366,9 +5338,6 @@ importers:
       '@wildflowerhealthio/importer-fundamentals':
         specifier: workspace:*
         version: link:../importer-fundamentals
-      '@wildflowerhealthio/kitchen-sink':
-        specifier: workspace:*
-        version: link:../../../global/kitchen-sink
       '@wildflowerhealthio/lifelabs-pdf-importer-core':
         specifier: workspace:*
         version: link:../lifelabs-pdf-importer-core
