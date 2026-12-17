@@ -12,27 +12,25 @@ import {
   PlanEntry,
   RecordChoice,
   type RecordKey,
-  RecordWithCandidates,
 } from '../domain/index.ts'
 import { possibleMergeIntoPicked } from './possible-merges.ts'
 
 /**
- * `entry` with a minted id if saved as new when `existing`, a server record,
- * sits under its id if saved as new: the rule Find candidates applies to a
- * server record under a record's derived id (`RecordWithCandidates.idIfSavedAsNewOf`).
- * Else `entry` itself.
+ * `entry` with a fresh id if saved as new when `existing`, a server record,
+ * sits under its id if saved as new; else `entry` itself. A record is never
+ * saved as new under an id a server record holds; it draws a fresh id instead.
+ *
+ * @param mintId - Draws one id each time it is called; called once when
+ *   `existing` sits under the entry's id if saved as new, and not otherwise.
  */
-const mintedIfUnder = (
+const withIdIfSavedAsNewMovedOff = (
   mintId: () => string,
   existing: FhirResourceWithId,
   entry: PlanEntry.Type
 ): PlanEntry.Type =>
   IncomingResource.resourceTypeOf(entry) === existing.resourceType &&
   entry.idIfSavedAsNew === existing.id
-    ? PlanEntry.withIdIfSavedAsNew(
-        entry,
-        RecordWithCandidates.idIfSavedAsNewOf(mintId, entry.record, Option.some(existing))
-      )
+    ? PlanEntry.withIdIfSavedAsNew(entry, mintId())
     : entry
 
 /**
@@ -49,8 +47,8 @@ const mintedIfUnder = (
  * the record's turn comes is applied to it first.
  *
  * `existing` may sit under another record's id if saved as new: it appeared
- * on the server after Find candidates. That record is then given a minted
- * id, as Find candidates gives one ({@link mintedIfUnder}), so saving it as
+ * on the server after Find candidates. That record's id if saved as new is
+ * then moved off it ({@link withIdIfSavedAsNewMovedOff}), so saving it as
  * new writes beside the merge, not over it.
  *
  * @returns `None` when `plan` holds no entry for a record under `key`.
@@ -69,7 +67,7 @@ const chooseExisting = (
     )
     return ImportPlan.withEntries(
       chosen,
-      chosen.entries.map((entry) => mintedIfUnder(mintId, existing, entry))
+      chosen.entries.map((entry) => withIdIfSavedAsNewMovedOff(mintId, existing, entry))
     )
   })
 

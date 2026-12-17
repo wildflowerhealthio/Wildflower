@@ -1363,11 +1363,11 @@ Beside it:
   since a pick moves where an edit starts and so removes the edit
   (`ImportPlan.choose`), unless the record already merges into `existing`;
   then it keeps the edit. A record whose id if saved as new `existing`
-  sits under, a server record that appeared after Find candidates, is
-  given an id from `mintId` by Find candidates' rule
-  (`RecordWithCandidates.idIfSavedAsNewOf`, `PlanEntry.withIdIfSavedAsNew`),
-  so saving it as new writes beside the merge; the Review machine passes
-  `randomResourceId`. It is `None` when `plan` holds no entry for a record under
+  sits under, a server record that appeared after Find candidates, has
+  that id moved off it (`withIdIfSavedAsNewMovedOff`): a record is never
+  saved as new under an id a server record holds; it draws a fresh id
+  from `mintId` instead, so saving it as new writes beside the merge; the
+  Review machine passes `randomResourceId`. It is `None` when `plan` holds no entry for a record under
   `key`. The Review machine's apply calls it for `ExistingRecordPicked`. Its tests pin a field that fills a gap taken, a
   field that overwrites not taken, the gaps of an edited record read off
   its resource with the edit removed, the edit kept on a pick of the
