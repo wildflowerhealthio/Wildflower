@@ -14,13 +14,23 @@ import {
   FileSetNote,
   type DecodedRecord,
   FormatDecode,
+  MetaSource,
   PickedFile,
   Section,
   SectionedList,
   FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Effect, Either, FastCheck as fc, Option, ParseResult, Schema } from 'effect'
+import {
+  Array as Arr,
+  Effect,
+  Either,
+  FastCheck as fc,
+  Option,
+  Order,
+  ParseResult,
+  Schema,
+} from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { fileSetRecordsOf, FileSet, type FileSetRecord } from '../../domain/index.ts'
@@ -619,8 +629,15 @@ describe('a grouped decode', () => {
           const files = bytes.map((byte) => oneFile(`s-${byte}.bin`, new Uint8Array([byte])))
           const straight = await Effect.runPromise(groupedDecode(asBatch(files), null))
           const reversed = await Effect.runPromise(groupedDecode(asBatch(files.toReversed()), null))
-          expect(stampsOf(straight).size).toBe(1)
-          expect(stampsOf(reversed)).toEqual(stampsOf(straight))
+          const sourceFileIds = sourceFileRecordsOf(straight).map(
+            ({ provisionalId }) => provisionalId.id
+          )
+          if (!Arr.isNonEmptyReadonlyArray(sourceFileIds)) throw new Error('a set lists its files')
+          const smallestSourceFileId = Arr.min(sourceFileIds, Order.string)
+          expect([stampsOf(straight), stampsOf(reversed)]).toEqual([
+            new Set([MetaSource.makeReference(smallestSourceFileId)]),
+            new Set([MetaSource.makeReference(smallestSourceFileId)]),
+          ])
         }
       ),
       { numRuns: numRunsFor({ base: 30 }) }
