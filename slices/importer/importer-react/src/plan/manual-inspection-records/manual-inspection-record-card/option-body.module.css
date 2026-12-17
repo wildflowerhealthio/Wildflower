@@ -32,7 +32,7 @@
 
 .option-body__field-name {
   font-size: var(--font-size-2);
-  color: var(--color-neutral-5);
+  color: var(--color-neutral-3);
 }
 
 .option-body__field-value {
@@ -52,14 +52,15 @@
 
 .option-body__field-value--not-recorded {
   font-family: inherit;
-  color: var(--color-neutral-5);
+  color: var(--color-neutral-3);
 }
 
 .option-body__kicker-part {
   white-space: nowrap;
 }
 
-/* A file's title in a kicker keeps the kicker's size. */
+/* A file's title in a kicker keeps the kicker's size, and wraps: it joins every file name in the set. */
 .option-body__kicker code {
   font-size: var(--font-size-2);
+  white-space: normal;
 }

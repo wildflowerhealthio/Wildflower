@@ -35,6 +35,6 @@
 .stubbed-referrers-section__kept,
 .stubbed-referrers-section__more {
   font-size: var(--font-size-2);
-  color: var(--color-neutral-5);
+  color: var(--color-neutral-3);
   overflow-wrap: anywhere;
 }
