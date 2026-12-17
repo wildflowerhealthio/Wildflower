@@ -61,16 +61,16 @@ const reviewerChoicesOf = (
 
 /**
  * `existing`, the server record a reviewer's merge names, as the plan read
- * again knows it. That is the existing record `entry` lists for the same
- * server record (`PlanEntry.existingRecordsOf`: its candidates and the
- * record under its derived id). When `entry` lists none, it is `existing`
- * itself, the reviewer's own (`ChosenByReviewer`).
+ * again knows it. That is the existing record `entryReadAgain` lists for
+ * the same server record (`PlanEntry.existingRecordsOf`: its candidates and
+ * the record under its derived id). When `entryReadAgain` lists none, it is
+ * `existing` itself, the reviewer's own (`ChosenByReviewer`).
  */
-const reboundExistingOf = (
-  entry: PlanEntry.Type,
+const existingRecordAsReadAgain = (
+  entryReadAgain: PlanEntry.Type,
   existing: FhirResourceWithId
 ): ExistingRecord.Type =>
-  Arr.findFirst(PlanEntry.existingRecordsOf(entry), ({ resource }) =>
+  Arr.findFirst(PlanEntry.existingRecordsOf(entryReadAgain), ({ resource }) =>
     sameStoredResource(resource, existing)
   ).pipe(
     Option.getOrElse((): ExistingRecord.Type => ({
@@ -86,7 +86,7 @@ const reboundExistingOf = (
  * the record's turn comes.
  *
  * - A merge is kept, adjusted. It goes into its server record as the plan
- *   read again found it ({@link reboundExistingOf}). Of its fields taken, it
+ *   read again found it ({@link existingRecordAsReadAgain}). Of its fields taken, it
  *   keeps only those that differ from that record with what has accumulated
  *   into it applied (`possibleMergeOf`).
  * - Save as new is kept as it is, unless the record read again has an
@@ -105,18 +105,18 @@ const keptChoiceOf = (
 ): Option.Option<RecordChoice.Type> =>
   Match.value(reviewerChoice).pipe(
     Match.tag('MergeIntoExistingRecord', ({ existing, fieldsTaken }) => {
-      const rebound = reboundExistingOf(entryReadAgain, existing)
+      const existingAsReadAgain = existingRecordAsReadAgain(entryReadAgain, existing)
       const { differences } = possibleMergeOf(
         differencesMemo,
         contributionsMemo,
         mergeSequencesBeforeEntry,
         entryReadAgain,
-        rebound
+        existingAsReadAgain
       )
       const fieldsStillDiffering = HashSet.fromIterable(differences.map(({ field }) => field))
       return Option.some(
         RecordChoice.MergeIntoExistingRecord({
-          existing: rebound.resource,
+          existing: existingAsReadAgain.resource,
           fieldsTaken: HashSet.intersection(fieldsTaken, fieldsStillDiffering),
         })
       )
