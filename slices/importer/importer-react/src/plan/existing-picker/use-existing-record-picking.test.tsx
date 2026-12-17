@@ -303,15 +303,26 @@ describe('the existing-record picker a list holds', () => {
     // Act — a read again drops him, and the next brings him back
     stepPage((review) => afterReadAgain(review, ['Dr Bell']))
     const openWhileDropped = screen.queryAllByRole('dialog').length
+    const focusedWhileDropped = {
+      tag: document.activeElement?.tagName,
+      isPractitioners: (document.activeElement?.textContent ?? '').includes('Practitioner'),
+    }
     stepPage((review) => afterReadAgain(review, []))
 
-    // Assert
+    // Assert — focus on his group's heading once the picker is gone
     expect({
       openBefore,
       openWhileDropped,
+      focusedWhileDropped,
       isListedAgain: screen.queryByLabelText('On import: Bo Bell') !== null,
       openAfter: screen.queryAllByRole('dialog').length,
-    }).toEqual({ openBefore: 1, openWhileDropped: 0, isListedAgain: true, openAfter: 0 })
+    }).toEqual({
+      openBefore: 1,
+      openWhileDropped: 0,
+      focusedWhileDropped: { tag: 'H4', isPractitioners: true },
+      isListedAgain: true,
+      openAfter: 0,
+    })
   })
 
   it('does not open again when the row a pick moved below its group’s shown page is shown by Show more', async () => {

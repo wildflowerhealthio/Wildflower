@@ -2,7 +2,7 @@ import { type FileSet, RequestedSettings } from '@wildflowerhealthio/importer-co
 import type { FormatKind, FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Option } from 'effect'
-import type { JSX } from 'react'
+import { type JSX, useRef } from 'react'
 
 import { type FormatSettingsPicker, formatRegistry } from '../../../registry.ts'
 import { useImportActions } from '../../import-actions-context.ts'
@@ -37,7 +37,8 @@ interface FormatSettingsSlot<K extends FormatKind> {
  * through the import's `changeSettings` (`useImportActions`), then, while
  * another file set of the format has other requested settings, an action
  * that sets every file set of the format to this one's in one
- * `changeSettings`. Nothing for a format with no settings. The summary says
+ * `changeSettings`, which takes the action away, so focus moves to the
+ * summary. Nothing for a format with no settings. The summary says
  * the settings as the reviewer set them; whether the plan shown was read
  * under them is said once, above the write bar.
  *
@@ -51,6 +52,7 @@ const FileSettings = <K extends FormatKind>({
   requestedSettings,
 }: FileSettingsProps<K>): JSX.Element | null => {
   const { changeSettings } = useImportActions()
+  const summaryRef = useRef<HTMLElement>(null)
   const { id, format } = fileSet
   const { pluralTitle } = formatRegistry[format].display
   const slot: FormatSettingsSlot<K> = formatRegistry[format]
@@ -75,7 +77,7 @@ const FileSettings = <K extends FormatKind>({
       : Option.none()
   return (
     <details className={styles['file-settings']}>
-      <summary className={styles['file-settings__summary']}>
+      <summary ref={summaryRef} className={styles['file-settings__summary']}>
         <span>{SETTINGS_LABEL}</span>
         <span className={styles['file-settings__line']}>{settingsLineOf(settings)}</span>
       </summary>
@@ -83,7 +85,13 @@ const FileSettings = <K extends FormatKind>({
         <Picker settings={settings} onChange={(next) => changeSettings(format, [id], next)} />
         {idsToSet.pipe(
           Option.map((ids) => (
-            <LinkButton key="apply-to-all" onClick={() => changeSettings(format, ids, settings)}>
+            <LinkButton
+              key="apply-to-all"
+              onClick={() => {
+                changeSettings(format, ids, settings)
+                summaryRef.current?.focus()
+              }}
+            >
               {applySettingsToAllLabel(ids.length, pluralTitle)}
             </LinkButton>
           )),
