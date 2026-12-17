@@ -9,9 +9,9 @@
  * The state is held in a `SubscriptionRef`. Its applies are serialised, and
  * its changes can be followed. A side effect is never an event: the
  * machine never applies one, and runs each with its handler. One side
- * effect is the machine's own, {@link AbortRunning}: it stops the side
+ * effect is the machine's own, {@link AbortRunning}: it aborts the side
  * effects still running, as Elm's `Http.cancel` does, so an apply that
- * replaces or drops work in flight stops it.
+ * replaces or drops work in flight aborts it.
  *
  * @packageDocumentation
  */
