@@ -417,7 +417,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     automatically heading (the host's `fallbackFocus`), which is focusable
     from script. When a read
     again drops the active record, the sheet closes from that render on,
-    so a later read that brings the record back does not open it. Its
+    focus going to the same heading, so a later read that brings the record
+    back does not open it. Its
     active record, its opener and that fallback are a record
     dialog's (`use-record-dialog.ts`). A read
     again that keeps the record leaves it open, and a choice made in it
@@ -1075,7 +1076,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     was closed), both stable, and `close()` closes it and, when what opened
     it is gone from the page, focuses the list's fallback (focusable from
     script). Once the list no longer holds the active record, the dialog
-    closes from that render on. The record sheet's host and
+    closes from that render on, unmounted rather than closed, so the hook
+    then forgets the record and focuses the fallback itself. The record sheet's host and
     the existing-record picker's lists hold their dialog with it, each
     unpacking it under its own names (`openRecordSheet`,
     `openExistingRecordPicker`).
@@ -1869,14 +1871,15 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   Decided automatically heading when the choice folded the row away, the
   sheet stays open through a read again that keeps its record, does not
   open again for a record a read again dropped once a later one brings it
-  back, renders no row again when it opens or closes, and follows a
+  back, focus on the Decided automatically heading once it is dropped, renders no row again when it opens or closes, and follows a
   reference without rendering a row again, focus back on the row that
   opened it once closed.
   `plan/existing-picker/use-existing-record-picking.test.tsx`, under StrictMode, pins that
   the picker does not open again for a row a pick folded away once it is
   unfolded, nor for a row a pick sorted below its group's shown page once
   "Show more" shows it, nor for a record a read again dropped while it was
-  open once a later read again brings it back, nor for a card whose record
+  open once a later read again brings it back, focus on the group's heading
+  once it is dropped, nor for a card whose record
   stopped needing a decision once it needs one again; that it closes when
   a read again moves its record from its group to the cards; and that
   focus goes back to the link that opened it, or to the group's heading
