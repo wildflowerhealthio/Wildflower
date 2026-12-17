@@ -178,26 +178,27 @@ describe('the record sheet the import plan page’s RecordSheetHost holds', () =
     })
   })
 
-  it('renders no row again when it opens or closes, and only the row chosen for after a choice made in it', async () => {
+  it('renders no row again when it opens or closes, and only the row chosen for and the rows that reference it, after a choice made in it', async () => {
     // Arrange
     renderPage(ReviewMachine.startReviewing(generatedBatchOf(6)).review)
     const bell = rowTextOf('Bo Bell')
     rowsRendered.clear()
 
-    // Act — Dr Bell's sheet opened, Don't add chosen in it, then closed
+    // Act — Dr Bell's sheet opened, Don't add chosen in it, then closed;
+    // Drug 1 and Drug 5 name him as requester
     await userEvent.click(bell)
     const onOpening = [...rowsRendered]
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('radio', { name: "Don't add" })
     )
-    const onChoice = [...rowsRendered].filter((name) => name === 'On import: Bo Bell')
+    const onChoice = [...rowsRendered].toSorted()
     rowsRendered.clear()
     await closeSheet()
 
     // Assert
     expect({ onOpening, onChoice, onClosing: [...rowsRendered] }).toEqual({
       onOpening: [],
-      onChoice: ['On import: Bo Bell'],
+      onChoice: ['On import: Bo Bell', 'On import: Drug 1 · active', 'On import: Drug 5 · active'],
       onClosing: [],
     })
   })
