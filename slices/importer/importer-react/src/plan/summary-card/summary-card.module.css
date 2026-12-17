@@ -98,11 +98,9 @@
 .summary-card__file-title {
   flex: 1 1 200px;
   min-width: 0;
-  overflow: hidden;
   font-family: var(--font-mono);
   color: var(--color-neutral-2);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .summary-card__file-line {
