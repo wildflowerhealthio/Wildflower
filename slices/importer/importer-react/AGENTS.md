@@ -1065,8 +1065,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     does (`Changed`), so its caller can move focus; Cancel changes nothing
     and resolves `Cancelled`. So no control knows of the confirm: the row's select
     and Reset, the menu's items, the sheet's On import, a card's options
-    and the picker's **Use this record** call the actions as they always
-    did. Reset focuses the row's select on `Changed`, and the picker
+    the sheet's Take checkboxes, the update checkbox and the picker's **Use this record** call the actions with no
+    knowledge of the confirm. Reset focuses the row's select on `Changed`, and the picker
     closes itself on `Changed`, so on Cancel it stays open. The actions are
     one object while the screen's are, each reading the Review machine as
     it is when called (a ref), so a memoised row or card is not rendered
