@@ -1474,12 +1474,12 @@ The importer has no HTTP wire union to derive, so there is no separate
   entry of or none (`fhir-r4-rust`'s `batch_bundle_at_base.rs` pins HFS doing
   so). `persistTransactionBundle`'s error channel is `never`, so a refusal is
   every entry's outcome failing under the one cause, not a raised error: the
-  page goes back to Reviewing with `WriteFailure.Refused`, and the plan and
-  its resolution as they were, so Import can be pressed again. An outcome of
-  `NO_RESPONSE_STATUS` means no readable answer came back, so the
-  transaction may have landed: that, and a run that failed outright, is
-  `Unanswered`, and the page says it is not known whether the records were
-  written. Nothing offers a way off the page while the write is in flight,
+  page goes back to Reviewing with `WriteFailure.Refused` for a `4xx`, and
+  the plan and its resolution as they were, so Import can be pressed again.
+  A `5xx` (a gateway's `504` on a slow commit among them) or an outcome of
+  `NO_RESPONSE_STATUS` does not say whether the transaction landed: that,
+  and a run that failed outright, is `Unanswered`, and the page says it is
+  not known whether the records were written. Nothing offers a way off the page while the write is in flight,
   since it lands whatever the page shows.
 - **`ServerSourceFileList` never writes.** The list is a search, a selection is
   a `DocumentReference` GET, and a preview is the same GET plus a bytes

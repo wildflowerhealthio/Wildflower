@@ -376,7 +376,7 @@ The Writing machine waits on the server's write. Its state is the write it waits
 ### Write
 
 - **Takes**: the write's resources.
-- **Gives**: nothing when the server took every entry (`ResourcesWereWritten`). Otherwise a write failure (`WritingResourcesFailed`, with a `WriteFailure`): `Refused` when the server answered and wrote nothing, `Unanswered` when no readable answer came back and the write may have landed.
+- **Gives**: nothing when the server took every entry (`ResourcesWereWritten`). Otherwise a write failure (`WritingResourcesFailed`, with a `WriteFailure`): `Refused` when the server answered with a `4xx` and wrote nothing, `Unanswered` when a `5xx` or no readable answer came back and the write may have landed.
 - **Folder**: `writing/`, the Writing machine's handler (`handleWriteResourcesSideEffect`), with `persistTransactionBundle`.
 - **Rule**: the write is one FHIR transaction. Every entry lands, or none.
 

@@ -156,6 +156,25 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
     ).toEqual(Exit.succeed({ failure: 'Refused', statuses: ['400 Bad Request false'] }))
   })
 
+  it.each([500, 502, 504])(
+    'should answer WritingResourcesFailed as Unanswered when the write is answered with a %d',
+    async (status) => {
+      // Arrange / Act
+      const { exit } = await exitAgainst(
+        WritingMachine.handleWriteResourcesSideEffect(WRITE),
+        [storedTyra],
+        { ...ANSWERS_AT_ONCE, refuses: Option.some({ kind: 'write', status }) }
+      )
+
+      // Assert
+      expect(exit).toEqual(
+        Exit.succeed(
+          Event.WritingResourcesFailed({ answers: WRITE, failure: WriteFailure.Unanswered() })
+        )
+      )
+    }
+  )
+
   it('should answer WritingResourcesFailed as Unanswered when no readable answer comes back', async () => {
     // Arrange / Act
     const { exit } = await exitAgainst(

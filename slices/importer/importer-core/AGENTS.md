@@ -1845,10 +1845,12 @@ whether the records were imported.
 
 - **`WriteFailure`** (`write-failure.ts`) — **`Type`**, `Refused
   { outcomes }` when the server answered and refused the transaction, so
-  nothing was written, or `Unanswered` when no readable answer came back,
-  so it may have been written. **`fromOutcomes(outcomes)`** reads a sent
-  write's outcomes: `None` when every one is ok, `Unanswered` when any is
-  `NO_RESPONSE_STATUS`, else `Refused`; **`match`** and **`Unanswered`**.
+  nothing was written, or `Unanswered` when no answer came back that says
+  whether it was written, so it may have been. **`fromOutcomes(outcomes)`**
+  reads a sent write's outcomes: `None` when every one is ok, `Refused`
+  when every one that is not is a `4xx`, else `Unanswered`: a `5xx`, which
+  a gateway answers for a transaction it gave up waiting on, or
+  `NO_RESPONSE_STATUS`; **`match`** and **`Unanswered`**.
 
 ### `src/import-machine/` — the import
 

@@ -33,4 +33,29 @@ describe('WriteFailure.fromOutcomes', () => {
       Option.some(WriteFailure.Unanswered()),
     ])
   })
+
+  it.each(['500 Internal Server Error', '502 Bad Gateway', '504 Gateway Timeout'])(
+    'should say Unanswered, not Refused, for a %s, which does not say whether the transaction was written',
+    (status) => {
+      // Act
+      const failure = WriteFailure.fromOutcomes([outcomeOf(status, false)])
+
+      // Assert
+      expect(failure).toEqual(Option.some(WriteFailure.Unanswered()))
+    }
+  )
+
+  it.each(['401 Unauthorized', '409 Conflict', '422 Unprocessable Entity'])(
+    'should say Refused for a %s, which refuses the transaction as sent',
+    (status) => {
+      // Arrange
+      const refused = outcomeOf(status, false)
+
+      // Act
+      const failure = WriteFailure.fromOutcomes([refused])
+
+      // Assert
+      expect(failure).toEqual(Option.some({ _tag: 'Refused', outcomes: [refused] }))
+    }
+  )
 })
