@@ -1,18 +1,24 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, FastCheck as fc, Option } from 'effect'
+import { Array as Arr, FastCheck as fc, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { PlanResolution } from '../../review/index.ts'
 import {
   afterSteps,
   drBrown,
+  earlierIntoSharedTyra,
   keyByBatchScopedKey,
+  laterIntoSharedTyra,
   prescription,
   reviewerStepArbitrary,
   samplePlan,
+  sharedTyra,
+  sharedTyraServer,
+  stored,
   tyraA,
+  tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
-import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
+import { planOf, resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import * as ImportPlan from './import-plan.ts'
@@ -124,6 +130,87 @@ describe('ImportPlan.choose and reset, an edit', () => {
     expect([chosen, reset].map((plan) => entryUnder(plan, drBrownKey).edit)).toEqual([
       Option.none(),
       Option.none(),
+    ])
+  })
+})
+
+const earlierKey = RecordKeyed.keyOf(earlierIntoSharedTyra)
+const laterKey = RecordKeyed.keyOf(laterIntoSharedTyra)
+
+/** The plan of the earlier then the later record into `sharedTyra`, the earlier given `earlierChoice`, then the later edited. */
+const laterEditedAfter = (earlierChoice: RecordChoice.Type): ImportPlan.Type =>
+  ImportPlan.setEdit(
+    ImportPlan.choose(
+      planOf([earlierIntoSharedTyra, laterIntoSharedTyra], sharedTyraServer()),
+      [earlierKey],
+      earlierChoice
+    ),
+    laterKey,
+    Option.some(stored({ ...tyraWire('tyra', { gender: 'other' }), id: 'p-1' }))
+  )
+
+/** The edits `change` removes from `before`, and the later record's edit after it. */
+const laterEditAfter = (
+  before: ImportPlan.Type,
+  change: (plan: ImportPlan.Type) => ImportPlan.Type
+): { readonly removed: readonly RecordKey.Type[]; readonly laterEdited: boolean } => {
+  const after = change(before)
+  return {
+    removed: ImportPlan.keysWithEditRemoved({ before, after }),
+    laterEdited: RecordReviewed.isEdited(entryUnder(after, laterKey)),
+  }
+}
+
+describe('ImportPlan.choose and reset, an edit of a later record into the same existing record', () => {
+  it('should remove the later record’s edit when the earlier record’s contribution changes, both ways', () => {
+    // Arrange — the earlier record merges taking no field, or is not added
+    const merged = laterEditedAfter(RecordChoice.mergeTakingNoField(sharedTyra))
+    const notAdded = laterEditedAfter(RecordChoice.DontAdd())
+
+    // Act
+    const changes = [
+      laterEditAfter(merged, (plan) =>
+        ImportPlan.choose(plan, [earlierKey], RecordChoice.DontAdd())
+      ),
+      laterEditAfter(merged, (plan) =>
+        ImportPlan.choose(
+          plan,
+          [earlierKey],
+          RecordChoice.MergeIntoExistingRecord({
+            existing: sharedTyra,
+            fieldsTaken: HashSet.make('telecom'),
+          })
+        )
+      ),
+      laterEditAfter(notAdded, (plan) => ImportPlan.reset(plan, [earlierKey])),
+    ]
+
+    // Assert
+    expect(changes).toEqual([
+      { removed: [laterKey], laterEdited: false },
+      { removed: [laterKey], laterEdited: false },
+      { removed: [laterKey], laterEdited: false },
+    ])
+  })
+
+  it('should keep the later record’s edit when the earlier record’s choice changes but not its contribution, or the later record’s own choice changes', () => {
+    // Arrange — the earlier record not added
+    const notAdded = laterEditedAfter(RecordChoice.DontAdd())
+
+    // Act
+    const changes = [
+      laterEditAfter(notAdded, (plan) =>
+        ImportPlan.choose(plan, [earlierKey], RecordChoice.SaveAsNewRecord())
+      ),
+      laterEditAfter(notAdded, (plan) =>
+        ImportPlan.choose(plan, [laterKey], RecordChoice.mergeTakingNoField(sharedTyra))
+      ),
+    ]
+
+    // Assert
+    expect(changes).toEqual([
+      { removed: [], laterEdited: true },
+      { removed: [], laterEdited: true },
     ])
   })
 })

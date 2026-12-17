@@ -3,10 +3,12 @@ import { userEvent } from '@testing-library/user-event'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   ImportPlan,
-  type PlanEntry,
+  PlanEntry,
   RecordChoice,
   RecordKeyed,
+  RecordWithCandidates,
   IncomingResource,
+  Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
@@ -18,7 +20,15 @@ import type { ChoiceChangeOutcome, ImportActions } from '../use-import-machine.t
 import { useImportActions } from './import-actions-context.ts'
 import { ImportActionsProvider } from './import-actions-provider.tsx'
 import { importActionsOf } from './plan-contexts.test-helpers.tsx'
-import { batchOf, observationPlanOf, READ_AT } from './plan.test-helpers.ts'
+import {
+  batchOf,
+  exactMatches,
+  incomingRecordOf,
+  observationPlanOf,
+  planOfEntries,
+  READ_AT,
+  storedOf,
+} from './plan.test-helpers.ts'
 
 stubNativeDialogPerTest()
 
@@ -50,6 +60,40 @@ const editedPlan = (): {
   const [newEntry, storedEntry] = plan.entries
   if (newEntry === undefined || storedEntry === undefined) throw new Error('Two entries expected')
   return { plan, newEntry, storedEntry }
+}
+
+/**
+ * A plan of two Observations from two files, each the same as one stored
+ * Observation and suggested to merge into it taking no field, the later
+ * one edited to its own resource: its edit starts from the stored one with
+ * the earlier one's contribution applied.
+ */
+const laterEditedIntoSharedPlan = (): {
+  readonly plan: ImportPlan.Type
+  readonly earlierEntry: PlanEntry.Type
+} => {
+  const wire = { resourceType: 'Observation', status: 'final', code: { text: 'Glucose' } }
+  const shared = storedOf({ ...wire, id: 's-0' })
+  const entryFrom = (fileName: string): PlanEntry.Type =>
+    PlanEntry.make(
+      RecordWithCandidates.make(() => `new-${fileName}`, {
+        record: incomingRecordOf(wire, `Observation/glucose-${fileName}`, fileName),
+        searchResult: exactMatches(shared),
+        serverRecordUnderDerivedId: Option.none(),
+      }),
+      Suggestion.make(
+        Option.some(RecordChoice.mergeTakingNoField(shared)),
+        Suggestion.OneIdentityMatch()
+      )
+    )
+  const earlierEntry = entryFrom('a.har')
+  const laterEntry = entryFrom('b.har')
+  const plan = ImportPlan.setEdit(
+    planOfEntries([earlierEntry, laterEntry]),
+    RecordKeyed.keyOf(laterEntry),
+    Option.some(IncomingResource.resourceOf(laterEntry))
+  )
+  return { plan, earlierEntry }
 }
 
 /** The Review machine started reviewing `plan`, read from the batch {@link batchOf} gives at {@link READ_AT}. */
@@ -194,6 +238,23 @@ describe('ImportActionsProvider', () => {
     // Assert
     expect(within(confirm).getByText(/^1 of these records/u).textContent).toBe(
       '1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost.'
+    )
+  })
+
+  it('words a change that removes the edit of a later record into the same existing record as removing that record’s edit', () => {
+    // Arrange
+    const { plan, earlierEntry } = laterEditedIntoSharedPlan()
+    const { providedActions } = renderHost(plan, importActionsOf())
+
+    // Act
+    act(() => {
+      void providedActions().makeChoice([RecordKeyed.keyOf(earlierEntry)], RecordChoice.DontAdd())
+    })
+    const confirm = screen.getByRole('dialog', { name: 'Remove your edits to 1 record?' })
+
+    // Assert
+    expect(within(confirm).getByText(/^Your edits to this record/u).textContent).toBe(
+      "Your edits to this record, or to records that update the same existing record after it, were made for this record's current choice, so changing it removes them. What you typed will be lost."
     )
   })
 

@@ -777,11 +777,13 @@ describe('the record editor’s text', () => {
 })
 
 describe('the confirm before a choice change removes edits', () => {
-  it('says one record’s edit is lost, and how many edits a change of several removes, singular for one', () => {
+  it('says one record’s edit is lost, how many edits a change of several removes, singular for one, and when later records into the same existing record lose theirs', () => {
     expect([
       choiceChangeConfirmWording('Record', 1),
       choiceChangeConfirmWording('Records', 1),
       choiceChangeConfirmWording('Records', 2),
+      choiceChangeConfirmWording('RecordAndLaterRecords', 1),
+      choiceChangeConfirmWording('RecordsAndLaterRecords', 3),
     ]).toEqual([
       {
         title: 'Remove your edits to this record?',
@@ -796,6 +798,16 @@ describe('the confirm before a choice change removes edits', () => {
       {
         title: 'Remove your edits to 2 records?',
         line: '2 of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost.',
+        confirmLabel: 'Change and remove edits',
+      },
+      {
+        title: 'Remove your edits to 1 record?',
+        line: "Your edits to this record, or to records that update the same existing record after it, were made for this record's current choice, so changing it removes them. What you typed will be lost.",
+        confirmLabel: 'Change and remove edits',
+      },
+      {
+        title: 'Remove your edits to 3 records?',
+        line: 'Your edits to these records, or to records that update the same existing records after them, were made for their current choices, so changing them removes those edits. What you typed will be lost.',
         confirmLabel: 'Change and remove edits',
       },
     ])
