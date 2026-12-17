@@ -33,6 +33,13 @@ const badRequestAsText = HttpApiSchema.withEncoding(
 )
 
 /**
+ * The Bundle a `POST /` carries, its entries' `resource` loose (see
+ * {@link httpApiGroup}): the endpoint's payload schema, for a caller that
+ * encodes a payload ahead of sending it.
+ */
+const SubmittedBundleSchema = Bundle.Schema(Schema.Any)
+
+/**
  * The FHIR `POST /` endpoint: submit a `Bundle{ type: 'batch' | 'transaction' }`
  * against the FHIR base and get back a
  * `Bundle{ type: 'batch-response' | 'transaction-response' }` with a per-entry
@@ -78,11 +85,11 @@ const badRequestAsText = HttpApiSchema.withEncoding(
  */
 const httpApiGroup = HttpApiGroup.make('Bundle').add(
   HttpApiEndpoint.post('Submit', `/`)
-    .setPayload(Bundle.Schema(Schema.Any))
+    .setPayload(SubmittedBundleSchema)
     .addSuccess(Bundle.Schema(Schema.Any))
     .addError(badRequestAsText, { status: 400 })
     .addError(HttpApiError.ServiceUnavailable)
     .addError(HttpApiError.Forbidden)
 )
 
-export { httpApiGroup }
+export { httpApiGroup, SubmittedBundleSchema }
