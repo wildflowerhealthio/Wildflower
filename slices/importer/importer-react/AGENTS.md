@@ -83,17 +83,16 @@ settings (both words in `plan/wording/plan-text.ts`) — attached to each entry 
 a field added to it cannot be silently dropped on the way through. The importer
 half is registered in `importer-core/src/formats/registry.ts`; this file is the single
 edit point for a format's UI. **`FormatWithComponents<K>`** — named for what it
-adds, and defined as `importer-core`'s `BoundFormat<K>` intersected with its plural title and the settings slot rather than restating it — keeps per-format concrete types against
+adds, and defined as `importer-core`'s `BoundFormat<K>` intersected with the settings slot rather than restating it — keeps per-format concrete types against
 `FormatSettings[K]`, so a picker typed against another format's settings fails
 to compile here. The slot is conditional per format (`SettingsSlot<K>`):
 forbidden for a format whose `FormatSettings` entry is `null`, required for
 every other, so a format with settings that is missing its picker or its line
 fails to compile too. `har`, `lifelabs-pdf`, and `dicom` are registered; `har` has no
-settings, so its entry adds its plural title alone.
+settings, so its entry is core's, unchanged.
 This module exports **only what it adds**: `formatKinds`, `FormatKind`
 and `FormatSettings` are `importer-core`'s and are
-imported from there directly, since re-exporting them here gave the package two
-routes to the same symbol and it used both. There is no format-specific review UI slot: the
+imported from there directly, so each has one route. There is no format-specific review UI slot: the
 import plan page shows every format the same way, from its records.
 The importer has no HTTP wire union to derive, so there is no separate
 `importer-registry` package.
@@ -211,7 +210,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     chain of side effects runs on the services of the action that began
     it. The handler runs each side effect with
     `ImportMachine.handleSideEffect` over this package's `formatRegistry`
-    and `FindCandidates.findCandidatesOnServer` (`PLANNING_ENVIRONMENT`), under the pdfjs
+    and `FindCandidates.findCandidatesOnServer` and `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` (`PLANNING_ENVIRONMENT`), under the pdfjs
     layer and the reader's own time zone (`DateTime.layerCurrentZoneLocal`),
     through `runAuthed`. The machine gives each side effect once,
     so each is run once. When the runner's promise rejects, the rejection
@@ -699,7 +698,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `summary-card/summary-card.tsx` — `SummaryCard`, over the totals and
     the batch: the kicker ("Import plan · not imported yet", "Import plan ·
     importing…" while the write is in flight; `aria-live="polite"`, so a screen
-    reader hears the write start after the disabled Import drops focus),
+    reader hears that the write started; the step focus at Writing says only "Import"),
     "N records from M files" (M counts every picked file, those nothing was
     read from included; `summary-files.ts`' `pickedFileCountOf`), the four
     counts
@@ -772,8 +771,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     · K of N" checkbox over the same list (the count only when more than one
     field differs), checked when every differing field is taken, empty when
     none is, partly checked otherwise. A click
-    takes none when every one is taken (a link), else every one. It is the
-    parent of the per-field list #1469 adds.
+    takes none when every one is taken (a link), else every one. The card has no
+    per-field list (#1469); the sheet's Changed fields has one.
   - `write-bar/write-section.tsx` — `WriteSection`, the **Import these
     records** section, over the review, the write's failure, the settings'
     status and the choices and edits not kept. Its heading, then, while there is an Import, its line ("The
@@ -828,8 +827,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     quieter, what becomes of them (`recordGroupLine`: "11 new · 2 updated ·
     49 linked"). Import is described by the text through the id
     the bar makes, and is busy while the write is in flight (`aria-busy`,
-    react-tundraish's `InlineSpinner`, **Importing…**). The record's own
-    card carries its title. The card stays where it is in the page. Once
+    react-tundraish's `InlineSpinner`, **Importing…**). The card stays where it is in the page. Once
     its top edge is scrolled past the window's (react-kitchen-sink's
     `useIsTopAboveViewport`), the same content (`WriteBarContent`, rendered
     in both places, each Import described by its own text, and only the
@@ -971,8 +969,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     rows `FOLDED_PAGING`, 750 at a time, so unfolding a group of
     thousands mounts one page of them. Long
     groups page with "Show N more" where the style guide prefers infinite
-    scroll: the design and the maintainer chose it for these groups
-    (2026-11-27), and the folded rows 500 to 1,000 at a time (2026-12-16).
+    scroll: the design chose it for these groups.
   - `automatic-choice-records/resource-type-group/resource-type-group.tsx` — `ResourceTypeGroup`, one type's rows, no landmark of its own:
     "MedicationRequest · 9" (every row, folded ones included), its status
     line ("2 new · 7 linked"), the `menu` its section passes in, if any,
@@ -987,6 +984,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     the one stable `openExistingRecordPicker`, and the group shows the
     picker itself, after its rows, from what the hook gives while it is open
     (`existingRecordPicker`, the picker's props, never markup).
+    `ManualInspectionRecords` does the same for its cards. So a row and a card take
+    neither the picker nor the plan it reads. A list hands the hook the
+    entries of its own records, shown or not, and its heading.
   - `resource-type-group/resource-type-row-list/resource-type-row-list.tsx`
     — `ResourceTypeRowList`, the listed rows a page at a time, "Show N
     more", then "N same as existing · Show/Hide" over the folded rows, a
@@ -1005,9 +1005,6 @@ The importer has no HTTP wire union to derive, so there is no separate
     choice since the group is keyed by its type within its section; folding
     again puts the folded rows back to their first page, so unfolding never
     mounts more than one page.
-    `ManualInspectionRecords` does the same for its cards. So a row and a card take
-    neither the picker nor the plan it reads. A list hands the hook the
-    entries of its own records, shown or not, and its heading.
   - `automatic-choice-record-row.tsx` and `manual-inspection-record-card.tsx` are `React.memo` over
     `propsAreEffectTsEqual` (react-kitchen-sink): a row or card renders again only
     when a prop changes in value (`Equal.equals`). The row is a `Data`
@@ -1093,8 +1090,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     does (`Changed`), so its caller can move focus; Cancel changes nothing
     and resolves `Cancelled`. So no control knows of the confirm: the row's select
     and Reset, the menu's items, the sheet's On import, a card's options
-    and the picker's **Use this record** call the actions as they always
-    did. Reset focuses the row's select on `Changed`, and the picker
+    the sheet's Take checkboxes, the update checkbox and the picker's **Use this record** call the actions with no
+    knowledge of the confirm. Reset focuses the row's select on `Changed`, and the picker
     closes itself on `Changed`, so on Cancel it stays open. The actions are
     one object while the screen's are, each reading the Review machine as
     it is when called (a ref), so a memoised row or card is not rendered
@@ -1449,7 +1446,7 @@ The importer has no HTTP wire union to derive, so there is no separate
 - **The source file is a record of the plan Place minted.**
   Every pick's source file `DocumentReference` is minted by `importer-core`'s
   Place step, which `readPickedFiles` runs over every format's `decode`, under
-  that format's constants, and is its file set's first file-set record, keyed `<pick
+  that format's constants, and its file set's file-set records start with the source files of its picks, each keyed `<pick
   id>/source-file/<fileName>`. The shell neither mints it nor keys it, and
   dispatches on no format tag to get it: the plan suggests a choice for it like
   any other record. Its id is deterministic in the file, so the `meta.source`
