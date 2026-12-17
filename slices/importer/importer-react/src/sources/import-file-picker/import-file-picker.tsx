@@ -164,7 +164,9 @@ const ImportFilePicker = ({
       )
     )
   }
-  const handleOpenFileDialog = (): void => fileInput.current?.click()
+  const handleOpenFileDialog = (): void => {
+    if (!isBusy) fileInput.current?.click()
+  }
   const handleOpenFolderDialog = (): void => folderInput.current?.click()
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>): void => {
     const files = Array.from(event.target.files ?? [])
@@ -231,7 +233,9 @@ const ImportFilePicker = ({
             styles['import-file-picker__drop-zone'],
             isDragActive ? styles['import-file-picker__drop-zone--active'] : null
           )}
-          disabled={isBusy}
+          // aria-disabled, not disabled: a disabled control may get no drag
+          // events, and a file dropped on it would then be opened by the browser.
+          aria-disabled={isBusy}
           onClick={handleOpenFileDialog}
           onDrop={handleDrop}
           onDragOver={handleDragOver}

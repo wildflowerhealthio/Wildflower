@@ -348,18 +348,15 @@ describe('ImportFilePicker', () => {
     fireEvent.drop(zone(), { dataTransfer: dataTransferOf(harFile('dropped.har')) })
 
     // Assert — the zone, Choose a folder, Remove and the row are disabled
+    const isUnavailable = (control: HTMLElement): boolean =>
+      control.hasAttribute('disabled') || control.getAttribute('aria-disabled') === 'true'
     const controls = (): readonly HTMLElement[] => [
       zone(),
       screen.getByRole('button', { name: 'Choose a folder' }),
       screen.getByRole('button', { name: removeFileLabel('one.har') }),
       row,
     ]
-    expect(controls().map((control) => control.hasAttribute('disabled'))).toEqual([
-      true,
-      true,
-      true,
-      true,
-    ])
+    expect(controls().map(isUnavailable)).toEqual([true, true, true, true])
 
     // Act — the read failed, and a file is chosen
     rerender(<StagingPicker readStatus="Failed" onContinue={() => undefined} />)
@@ -367,12 +364,7 @@ describe('ImportFilePicker', () => {
     await screen.findByRole('button', { name: continueLabel(2) })
 
     // Assert — the batch can change again, and holds the file chosen, never the one dropped
-    expect(controls().map((control) => control.hasAttribute('disabled'))).toEqual([
-      false,
-      false,
-      false,
-      false,
-    ])
+    expect(controls().map(isUnavailable)).toEqual([false, false, false, false])
     expect(stagedNames()).toEqual(['one.har', 'chosen.har'])
   })
 
