@@ -183,7 +183,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     write is in flight reads it with `useWriteInFlight()`, which throws
     outside the screen's review: the summary's kicker, a card, the records
     decided automatically, the write bar's Import, the record sheet's
-    choice, changed fields and edit links, and the page's Cancel import. `ImportFilePicker`, before the
+    choice, changed fields and edit links, the settings-not-applied
+    notice's Try again, and the page's Cancel import. `ImportFilePicker`, before the
     review, takes `pickFiles` as its `onContinue`.
     An action returns before its event is applied: the
     event is applied after the action returns, never inside it. The
@@ -339,7 +340,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     the moves to Writing and Done keep the same review, that a choice
     shows a new review with the choice made, that the settings are never shown as read again
     at Writing, and that settings changed while a write is sent are said
-    not applied, with no failure of a read again, at Writing and back at
+    not applied, with no failure of a read again and no Try again, at Writing and back at
     Reviewing when the write fails, and that neither a settings change at
     Reviewing nor a write asked renders a row, or any other memoised
     component, again.
@@ -767,7 +768,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`settingsNotAppliedMessage`), each file set the status names by id
     looked up in the batch (`fileSetWithId`). Try again starts a read
     again, which takes the notice away, so focus moves to the section's
-    heading (`tabIndex={-1}`, the notice's `fallbackFocus`). It names one file set by its files,
+    heading (`tabIndex={-1}`, the notice's `fallbackFocus`); it is gone
+    while the write is in flight, since the import reads again only at
+    Reviewing. It names one file set by its files,
     "chest.dcm", and several by their number, "2 groups of files", the
     page's word for file sets. The notice opens with why: "The files could
     not be read again under the new settings for chest.dcm." when the last
