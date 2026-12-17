@@ -864,7 +864,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`applySettingsToAllLabel`: how many file sets of the format, this one
     among them, and the format's `display.pluralTitle`), makes one
     `changeSettings` call naming every file set of the format with this
-    file set's requested settings; otherwise nothing is rendered. A file
+    file set's requested settings, which takes it away, so focus moves to
+    the summary; otherwise nothing is rendered. A file
     set already read under equal settings is not read again. It takes the file set (`FileSet.Of<K>`), the batch's file sets
     and the requested settings, and shows this file set's requested
     settings, else as read (`RequestedSettings.requestedSettingsOf`). The summary says the settings
