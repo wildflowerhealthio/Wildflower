@@ -16,7 +16,7 @@
  */
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Data, DateTime, Effect } from 'effect'
+import { Data, DateTime, Duration, Effect } from 'effect'
 
 import {
   type BatchAsRead,
@@ -220,13 +220,36 @@ const answeredOrLoggedAs =
     Effect.catchAllCause(answer, (cause) => Effect.as(Effect.logError(message, cause), failed))
 
 /**
+ * How long a read or a read again may run before it is given up as failed.
+ *
+ * @remarks
+ * Reading runs on this device, with no server to wait on, but a batch can
+ * be big: a DICOM study of hundreds of files, or long PDF reports on a slow
+ * device. Five minutes is well past a big batch's read, so only a read
+ * that is stuck reaches it.
+ */
+const READING_FILES_TIME_LIMIT = Duration.minutes(5)
+
+/**
+ * How long planning a batch may run before it is given up as failed.
+ *
+ * @remarks
+ * Planning searches the server for every record of the batch and for the
+ * targets of its external references, a search each, so a big batch sends
+ * hundreds. Five minutes is well past a big batch's searches against a slow
+ * server, so only a server that has stopped answering reaches it.
+ */
+const PLANNING_BATCH_TIME_LIMIT = Duration.minutes(5)
+
+/**
  * The answer to `readFiles`: its picks read (`readPickedFiles`), as a
  * batch read at the clock's instant when the read starts, in the current
  * time zone (`DateTime.nowInCurrentZone`).
  *
  * @remarks
  * It never fails. A failure, a defect or an interruption raised inside
- * the run is logged and answered with `ReadingFilesFailed`.
+ * the run is logged and answered with `ReadingFilesFailed`, and so is a
+ * run that outlasts {@link READING_FILES_TIME_LIMIT}, which is interrupted.
  *
  * @param registry - The formats to read with
  * @param readFiles - The read to run
@@ -239,6 +262,7 @@ const handleReadFilesSideEffect = <R>(
     readAt: DateTime.nowInCurrentZone,
     read: readPickedFiles(registry, readFiles.picks),
   }).pipe(
+    Effect.timeout(READING_FILES_TIME_LIMIT),
     Effect.map(({ readAt, read }) =>
       Event.FilesWereRead({ answers: readFiles, batch: { ...read, readAt } })
     ),
@@ -268,7 +292,8 @@ const readAgainIfSettingsChanged = <K extends FormatKind, R>(
  *
  * @remarks
  * It never fails. A failure, a defect or an interruption raised inside
- * the run is logged and answered with `ReadingFilesFailed`.
+ * the run is logged and answered with `ReadingFilesFailed`, and so is a
+ * run that outlasts {@link READING_FILES_TIME_LIMIT}, which is interrupted.
  *
  * @param registry - The formats to read with
  * @param readFilesAgain - The read again to run
@@ -283,6 +308,7 @@ const handleReadFilesAgainSideEffect = <R>(
     (fileSet) => readAgainIfSettingsChanged(registry, settings, fileSet),
     { concurrency: 'unbounded' }
   ).pipe(
+    Effect.timeout(READING_FILES_TIME_LIMIT),
     Effect.map((fileSets) =>
       Event.FilesWereReadAgain({ answers: readFilesAgain, batch: { ...batch, fileSets } })
     ),
@@ -300,7 +326,8 @@ const handleReadFilesAgainSideEffect = <R>(
  *
  * @remarks
  * It never fails. A failure, a defect or an interruption raised inside
- * the run is logged and answered with `PlanningBatchFailed`.
+ * the run is logged and answered with `PlanningBatchFailed`, and so is a
+ * run that outlasts {@link PLANNING_BATCH_TIME_LIMIT}, which is interrupted.
  *
  * @param findCandidates - How the plan finds what the server holds of the records
  * @param findExternalReferenceTargets - How the plan finds what the server
@@ -313,6 +340,7 @@ const handlePlanBatchSideEffect = <E, R>(
   planBatch: PlanBatch
 ): Effect.Effect<Event, never, R> =>
   planImport(fileSetRecordsOf(planBatch.batch), findCandidates, findExternalReferenceTargets).pipe(
+    Effect.timeout(PLANNING_BATCH_TIME_LIMIT),
     Effect.map((plan) => Event.BatchWasPlanned({ answers: planBatch, plan })),
     answeredOrLoggedAs(
       "The files' records could not be matched against the server",
@@ -366,6 +394,8 @@ export {
   handleReadFilesAgainSideEffect,
   handleReadFilesSideEffect,
   handleSideEffect,
+  PLANNING_BATCH_TIME_LIMIT,
+  READING_FILES_TIME_LIMIT,
   SideEffect,
   startReadingFiles,
   startReadingFilesAgain,

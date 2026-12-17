@@ -165,7 +165,7 @@ Each state waits on one side effect:
 | `ReadingFiles`  | `ReadFilesAgain` | Decode and Place                  | `FilesWereReadAgain` | `ReadingFilesFailed`  |
 | `PlanningBatch` | `PlanBatch`      | Group, Find on server and Suggest | `BatchWasPlanned`    | `PlanningBatchFailed` |
 
-When the files are read, the machine continues with `PlanBatch` on the batch as read. When the batch is planned, the machine hands on the planned batch. On a failed answer the machine fails with the side effect that failed. A handler never fails itself: it logs what went wrong and answers with the failed answer (`PlanningMachine.failedAnswerTo`).
+When the files are read, the machine continues with `PlanBatch` on the batch as read. When the batch is planned, the machine hands on the planned batch. On a failed answer the machine fails with the side effect that failed. A handler never fails itself: it logs what went wrong and answers with the failed answer (`PlanningMachine.failedAnswerTo`). Each run has a time limit, so a server that takes a search and never answers ends the plan as failed rather than holding it: a read or a read again gives up after `READING_FILES_TIME_LIMIT`, a plan after `PLANNING_BATCH_TIME_LIMIT`, five minutes each.
 
 The handlers run with an environment: the formats to read with, and the two finders (`PlanningMachine.Environment`).
 
@@ -380,7 +380,7 @@ The Writing machine waits on the server's write. Its state is the write it waits
 - **Folder**: `writing/`, the Writing machine's handler (`handleWriteResourcesSideEffect`), with `persistTransactionBundle`.
 - **Rule**: the write is one FHIR transaction. Every entry lands, or none.
 
-A write whose handler fails or never runs is answered as `Unanswered`.
+A write whose handler fails or never runs is answered as `Unanswered`. So is a write that outlasts `WRITING_RESOURCES_TIME_LIMIT`, ten minutes: the server may still commit a write given up on, so it is never `Refused`.
 
 A write failure takes the import back to Reviewing, at the review it left (`ReviewMachine.resumeReviewing`). Nothing is resolved again. The page says why the write did not end in an import, until the next write.
 
@@ -436,8 +436,8 @@ Whether the plan shown was read under the requested settings is derived, never h
 `ImporterScreen` shows the phase:
 
 - **Picking**: the import file picker (`ImportFilePicker`).
-- **Planning**: a card that says the files are being read.
-- **Failed**: a notice that the files could not be planned, with Choose other files.
+- **Planning**: the import file picker, its Continue busy, with Cancel import before it. Cancel import starts over with the files staged still there, and aborts the read or the plan under way, so a read that does not answer can be left.
+- **Failed**: the import file picker, a notice above its files that they could not be planned, and Continue to send them again.
 - **Reviewing**, **Writing** and **Done**: the review (`ReviewedPlan`), at one place, so it stays mounted from Reviewing to Done. At Reviewing and Writing it is the plan page (`ImportPlanPage`). At Done it is the totals written, with Import more files.
 
 The plan page shows the review. Its summary reads the totals. Its cards, rows and record sheet read each record's record review. Its write bar reads the write. `ReviewedPlan` takes the phase, which holds the review as `reviewing` at each of the three phases, so the page resolves nothing. At Writing it says no choices or edits not kept, whatever the Review machine's state holds.

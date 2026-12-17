@@ -2,7 +2,7 @@
 import { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { LoggingLayerTest } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime, Effect, Option, TestClock, TestContext } from 'effect'
+import { DateTime, Effect, Fiber, Option, TestClock, TestContext } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -336,12 +336,12 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
   })
 
   it('should time the read at the clock’s instant when it starts, not when it ends', async () => {
-    // Arrange — the decode takes an hour
-    const anHourLong = registryDecodingAfter(TestClock.adjust('1 hour'))
+    // Arrange — the decode takes a minute
+    const aMinuteLong = registryDecodingAfter(TestClock.adjust('1 minute'))
 
     // Act
     const answer = await Effect.runPromise(
-      PlanningMachine.handleReadFilesSideEffect(anHourLong, readOf()).pipe(
+      PlanningMachine.handleReadFilesSideEffect(aMinuteLong, readOf()).pipe(
         Effect.provide(TestContext.TestContext),
         Effect.provide(IN_READER_TIME_ZONE)
       )
@@ -493,6 +493,51 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
       ],
     })
   })
+  it('should log and answer as failed a read and a read again that outlast the reading time limit', async () => {
+    // Arrange — every decode waits forever
+    const neverDecodes = registryDecodingAfter(Effect.never)
+    const read = readOf()
+    const { layer, logSink } = LoggingLayerTest.make()
+
+    // Act
+    const answers = await Effect.runPromise(
+      Effect.gen(function* () {
+        const running = yield* Effect.fork(
+          Effect.all(
+            [
+              PlanningMachine.handleReadFilesSideEffect(neverDecodes, read),
+              PlanningMachine.handleReadFilesAgainSideEffect(neverDecodes, READ_AGAIN),
+            ],
+            { concurrency: 'unbounded' }
+          )
+        )
+        yield* TestClock.adjust(PlanningMachine.READING_FILES_TIME_LIMIT)
+        return yield* Fiber.join(running)
+      }).pipe(
+        Effect.provide(layer),
+        Effect.provide(TestContext.TestContext),
+        Effect.provide(IN_READER_TIME_ZONE)
+      )
+    )
+
+    // Assert
+    expect({
+      answers,
+      sameSideEffects: answers.map((answer, index) => answer.answers === [read, READ_AGAIN][index]),
+      // The two time out together, so their logs come in either order
+      logs: logSink.map(({ level, message }) => `${level} ${message}`).toSorted(),
+    }).toEqual({
+      answers: [
+        Event.ReadingFilesFailed({ answers: read }),
+        Event.ReadingFilesFailed({ answers: READ_AGAIN }),
+      ],
+      sameSideEffects: [true, true],
+      logs: [
+        'ERROR The files could not be read again under the new settings',
+        'ERROR The picked files could not be read',
+      ],
+    })
+  })
 })
 
 describe('PlanningMachine.handlePlanBatchSideEffect', () => {
@@ -564,6 +609,38 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
         { length: 3 },
         () => "ERROR The files' records could not be matched against the server"
       ),
+    })
+  })
+
+  it('should log and answer as failed a PlanBatch that outlasts the planning time limit', async () => {
+    // Arrange — the server never answers a search
+    const neverAnswers: FindCandidates.Type<never, never> = () => Effect.never
+    const { layer, logSink } = LoggingLayerTest.make()
+
+    // Act
+    const answer = await Effect.runPromise(
+      Effect.gen(function* () {
+        const running = yield* Effect.fork(
+          PlanningMachine.handlePlanBatchSideEffect(
+            neverAnswers,
+            FindExternalReferenceTargets.nothingFound,
+            PLAN_BATCH
+          )
+        )
+        yield* TestClock.adjust(PlanningMachine.PLANNING_BATCH_TIME_LIMIT)
+        return yield* Fiber.join(running)
+      }).pipe(Effect.provide(layer), Effect.provide(TestContext.TestContext))
+    )
+
+    // Assert
+    expect({
+      answer,
+      sameSideEffect: answer.answers === PLAN_BATCH,
+      logs: logSink.map(({ level, message }) => `${level} ${message}`),
+    }).toEqual({
+      answer: Event.PlanningBatchFailed({ answers: PLAN_BATCH }),
+      sameSideEffect: true,
+      logs: ["ERROR The files' records could not be matched against the server"],
     })
   })
 })
