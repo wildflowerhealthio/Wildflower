@@ -140,30 +140,47 @@ describe('summaryIfDescribed', () => {
 
     // Act / Assert
     expect(summaryOf(decoded(report))).toEqual(
-      Option.some('Laboratory report · 2026-08-13T17:02:00.000Z · 2 results · final')
+      Option.some('Laboratory report · 2026-08-13 · 2 results · final')
     )
   })
 
-  it('summarises a DiagnosticReport with effectivePeriod instead of effectiveDateTime', () => {
-    // Arrange
+  it('dates a DiagnosticReport collected in the evening by the reader’s day, not the UTC instant’s', () => {
+    // Arrange — collected 13 Aug at 20:30 in Toronto, already 14 Aug in UTC
     const report = {
       resourceType: 'DiagnosticReport',
-      id: 'dr-2',
+      id: 'dr-3',
       status: 'final',
       code: { text: 'Laboratory report' },
-      effectivePeriod: {
-        start: '2026-08-13T08:00:00.000Z',
-        end: '2026-08-13T17:00:00.000Z',
-      },
+      effectiveDateTime: '2026-08-14T00:30:00.000Z',
       result: [{ reference: 'Observation/a' }],
     }
 
     // Act / Assert
     expect(summaryOf(decoded(report))).toEqual(
-      Option.some(
-        'Laboratory report · 2026-08-13T08:00:00.000Z – 2026-08-13T17:00:00.000Z · 1 result · final'
-      )
+      Option.some('Laboratory report · 2026-08-13 · 1 result · final')
     )
+  })
+
+  it('summarises a DiagnosticReport with effectivePeriod by its start and end days, one day when they are the same', () => {
+    // Arrange — a period over three days, and one within a day
+    const reportOver = (start: string, end: string): FhirResource =>
+      decoded({
+        resourceType: 'DiagnosticReport',
+        id: 'dr-2',
+        status: 'final',
+        code: { text: 'Laboratory report' },
+        effectivePeriod: { start, end },
+        result: [{ reference: 'Observation/a' }],
+      })
+
+    // Act / Assert
+    expect([
+      summaryOf(reportOver('2026-08-13T08:00:00.000Z', '2026-08-15T17:00:00.000Z')),
+      summaryOf(reportOver('2026-08-13T08:00:00.000Z', '2026-08-13T17:00:00.000Z')),
+    ]).toEqual([
+      Option.some('Laboratory report · 2026-08-13 – 2026-08-15 · 1 result · final'),
+      Option.some('Laboratory report · 2026-08-13 · 1 result · final'),
+    ])
   })
 
   it('summarises a Practitioner by name, and one with no name not at all', () => {

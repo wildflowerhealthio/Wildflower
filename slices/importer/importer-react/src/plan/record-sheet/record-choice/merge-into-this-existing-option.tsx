@@ -31,6 +31,7 @@ const MergeIntoThisExistingOption = ({
   possibleMerge,
   choice,
   referrers,
+  isUnneeded,
   suggestionReason,
   isQueriable,
   onChoose,
@@ -46,6 +47,8 @@ const MergeIntoThisExistingOption = ({
   readonly choice: Option.Option<RecordChoice.Type>
   /** How many records of the import reference the record. */
   readonly referrers: number
+  /** Whether the record is not needed: no record written references it, so nothing is written for it. */
+  readonly isUnneeded: boolean
   /** Why the suggestion chose this existing record; `None` when it chose another, or none. */
   readonly suggestionReason: Option.Option<string>
   /** Whether an existing-record query can be made for the record's type (`ExistingRecordQuery.queriableResourceTypeOf`). */
@@ -62,7 +65,7 @@ const MergeIntoThisExistingOption = ({
       name={name}
       value="MergeIntoExistingRecord"
       label={USE_EXISTING_LABEL}
-      consequence={existingRecordConsequence({ hasExisting: true, referrers })}
+      consequence={existingRecordConsequence({ hasExisting: true, referrers, isUnneeded })}
       checked={isChosen}
       suggestionReason={suggestionReason}
       describingChildDomId={existingLabelDomId}

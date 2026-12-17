@@ -32,6 +32,7 @@ import {
   IMPORT_THESE_RECORDS_LINE,
   IMPORTING_LABEL,
   NO_RECORDS_READ_SENTENCE,
+  NONE_NEW_OR_UPDATED_SENTENCE,
   READING_AGAIN_MESSAGE,
   settingsNotAppliedMessage,
   needsADecisionLabel,
@@ -272,6 +273,20 @@ describe('WriteSection', () => {
       screen.queryByRole('button'),
       section.textContent.includes(IMPORT_THESE_RECORDS_LINE),
     ]).toEqual([NO_RECORDS_READ_SENTENCE, null, false])
+  })
+
+  it('says no record is new or updated when every record read is not added, not that each is the same as an existing one', () => {
+    const notAdded = PlanEntry.make(
+      RecordWithCandidates.nothingFound(incomingRecordOf(tyraWire(), 'Tyra')),
+      Suggestion.make(Option.some(RecordChoice.DontAdd()), Suggestion.NoMatch())
+    )
+
+    renderSection(reviewedPlanOf(planOfEntries([notAdded])))
+
+    expect([screen.getByRole('status').textContent, screen.queryByRole('button')]).toEqual([
+      NONE_NEW_OR_UPDATED_SENTENCE,
+      null,
+    ])
   })
 
   it('says why the write failed, the settings not applied and the choices not kept above Import, only when there are', () => {

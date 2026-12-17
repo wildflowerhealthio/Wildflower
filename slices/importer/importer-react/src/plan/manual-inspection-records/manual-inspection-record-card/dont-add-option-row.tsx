@@ -1,4 +1,5 @@
 import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import type { ReferenceTarget } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Option } from 'effect'
 import type { JSX } from 'react'
@@ -9,14 +10,14 @@ import styles from './dont-add-option-row.module.css'
 /** The option row not to add the record, on a line of its own, and what that does once it is selected. */
 const DontAddOptionRow = ({
   name,
-  title,
+  stub,
   referrers,
   checked,
   onChoose,
 }: {
   readonly name: string
-  /** The record's title in a sentence. */
-  readonly title: string
+  /** The stub the record's referrers' references land on once it is not added (`ReferenceTarget.stubOf`). */
+  readonly stub: ReferenceTarget.StubTarget
   readonly referrers: number
   readonly checked: boolean
   readonly onChoose: (choice: RecordChoice.Type) => void
@@ -35,7 +36,7 @@ const DontAddOptionRow = ({
         onChange={handleSelect}
       />
       <span>{DONT_ADD_LABEL}</span>
-      {(checked ? dontAddOutcome({ referrers, title }) : Option.none()).pipe(
+      {(checked ? dontAddOutcome({ referrers, stub }) : Option.none()).pipe(
         Option.map((outcome) => (
           <span key="outcome" className={styles['dont-add-option-row__outcome']}>
             · {outcome}
