@@ -127,8 +127,9 @@ interface ImportActions {
   readonly askToWrite: () => void
   /**
    * Deliver `StartedOver`: go back to choosing files.
-   * What is read or planned is dropped. A write under way still lands and
-   * the queries it changes are invalidated; only its answer is not taken.
+   * What is read or planned is dropped, and a read or a plan under way is
+   * aborted. A write under way still lands and the queries it changes are
+   * invalidated; only its answer is not taken.
    */
   readonly startOver: () => void
 }
