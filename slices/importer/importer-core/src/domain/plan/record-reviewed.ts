@@ -58,7 +58,8 @@ interface Review {
  * for it are read from the entry and its resolved record. And nothing here
  * changes a review: only an entry does (`PlanEntry.withChoice`,
  * `withChoiceCleared`, `withEdit`), since a choice the edit does not stand
- * under removes the edit (`PlanEntry.keepsEdit`).
+ * under removes the edit (`PlanEntry.keepsEdit`), as does a change to what
+ * a record ahead of it contributes (`ImportPlan.choose`).
  *
  * Only a class implements this, as a method on its prototype
  * (`RecordKeyed.Type` says why).
