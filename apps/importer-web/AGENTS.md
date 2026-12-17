@@ -337,6 +337,26 @@ workspace `source` condition at bundle time.
   bar, with `authorization-core`'s token exchange stubbed: the callback URL is left alone
   until the exchange completes, then the page opens on `/import`.
 
+### Manual testing in the browser
+
+`audit.html` is a second HTML entry for the dev server only. The build reads
+`index.html` alone, so it never ships. Under `vp dev` it opens at
+`/audit.html` and mounts the real `ImporterApp` at `/import` over a stub FHIR
+server held in the page (`src/audit-server.ts`, a fork of `importer-react`'s
+`screen-server.test-helpers.ts`). Nothing leaves the browser, and a reload
+starts from nothing. It reads `window.importerAudit` once, as its script
+starts, so set that first (a Playwright init script, for example) to
+configure it:
+
+- `stored`: resources the server starts with.
+- `failWriteMatching`: a write whose URL contains this string fails.
+- `holdTransactions`: transactions wait until `releaseTransactions()` is called.
+- `holdSearches`: searches never answer.
+- `held()`: everything written since the page loaded.
+
+The in-browser demo epic (#1777) replaces this with a shared server that every
+SMART app can open.
+
 ## References
 
 - [fhir slice AGENTS.md](../../slices/fhir/AGENTS.md) — the shared SMART runtime
