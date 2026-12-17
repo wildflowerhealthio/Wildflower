@@ -39,10 +39,6 @@ import { SERVER_RESOURCES_QUERY_KEY, SOURCE_FILES_QUERY_KEY } from './queries/ke
 import { formatRegistry } from './registry.ts'
 
 /**
- * The screen's actions. Each is named for the event it delivers to the
- * import, and delivers only that event.
- */
-/**
  * How a choice action ended: `Changed` once its change is delivered, or
  * `Cancelled` when the reviewer cancelled the confirm the page asked first
  * (`ImportActionsProvider`). A control the change takes away moves focus
@@ -56,6 +52,10 @@ type ChoiceChangeEvent = Data.TaggedEnum.Value<
   'ChoiceMade' | 'ChoicesReset' | 'ExistingRecordPicked'
 >
 
+/**
+ * The screen's actions. Each delivers one event to the import; the three
+ * choice actions deliver theirs through `changeChoices`.
+ */
 interface ImportActions {
   /** Deliver `FilesPicked`: read `picks` into a plan to review, at any phase. No picks change nothing. */
   readonly pickFiles: (picks: readonly PickedFile.NamedBytes[]) => void
