@@ -48,7 +48,6 @@
     "@wildflowerhealthio/dicom-react": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
-    "effect": "catalog:",
     "react": "catalog:"
   }
 }

@@ -53,7 +53,6 @@
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/fhir-stu3-as-r4": "workspace:*",
     "@wildflowerhealthio/http-archive": "workspace:*",
-    "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/rexall-be-well-source": "workspace:*",
     "@wildflowerhealthio/synthetic-data-fundamentals": "workspace:*",
     "effect": "catalog:"
