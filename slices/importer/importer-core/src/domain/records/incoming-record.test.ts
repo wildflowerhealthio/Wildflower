@@ -138,9 +138,9 @@ describe('groupFileSetRecords by source URL', () => {
     ).toEqual([
       {
         batchScopedKeys: ['a.har/binary', 'b.har/binary'],
-        provisionalLiterals: ['Binary/minted/a.har/binary', 'Binary/minted/b.har/binary'],
+        provisionalLiterals: ['Binary/minted-a.har-binary', 'Binary/minted-b.har-binary'],
         resource: fromSecondCapture.resource,
-        provisionalLiteral: 'Binary/minted/b.har/binary',
+        provisionalLiteral: 'Binary/minted-b.har-binary',
         literalReferenceIfDerived: Option.none(),
       },
     ])
@@ -288,7 +288,7 @@ describe('IncomingRecord.provisionalLiteralOf and literalReferenceIfDerived', ()
       ],
     }).toEqual({
       derived: ['Patient/p-derived', Option.some('Patient/p-derived')],
-      minted: ['Binary/minted/a.har/binary', Option.none()],
+      minted: ['Binary/minted-a.har-binary', Option.none()],
     })
   })
 })
