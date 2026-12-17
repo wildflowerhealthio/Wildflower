@@ -217,7 +217,7 @@ const canonicalPossibleMergeOf = (memo: Type, possibleMerge: PossibleMerge): Pos
  */
 const rowOf = (
   memo: Type,
-  review: AutomaticChoiceRecordRows.ReviewedRecords,
+  review: AutomaticChoiceRecordRows.ReviewForRows,
   referencedRecords: ReferencedRecords,
   decided: AutomaticChoiceRecordRows.DecidedRecord
 ): AutomaticChoiceRecordRows.Row => {

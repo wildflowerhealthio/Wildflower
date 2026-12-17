@@ -32,7 +32,7 @@ import { DateTime, Effect, Option, Order, Predicate, Schema } from 'effect'
 
 /**
  * A picked batch imported headless through `importer-core` with every
- * suggestion taken, onto a device that holds nothing
+ * suggestion taken, onto a server that holds nothing
  * (`importWithSuggestions` with `FindCandidates.nothingFound` and
  * `FindExternalReferenceTargets.nothingFound`), so every record is saved as new.
  * What comes back is what the transaction writes and the plan it is written
@@ -52,11 +52,8 @@ interface ResolvedRecordRow {
   readonly title: string
   readonly reason: Suggestion.Reason['_tag']
   readonly label: PlanResolution.Label
-  /**
-   * Whether the record is implied (`FileSetMember.isImplied`). The field keeps
-   * the name the goldens were written with.
-   */
-  readonly isPlaceholder: boolean
+  /** Whether the record is implied (`FileSetMember.isImplied`). */
+  readonly isImplied: boolean
   readonly written: string | null
 }
 
@@ -144,12 +141,12 @@ const resolvedRecordRowsOf = (imported: SuggestedImport): readonly ResolvedRecor
     title: RecordDesignation.designationOf(resolved),
     reason: resolved.entry.suggestion.reason._tag,
     label: PlanResolution.labelOf(resolved),
-    isPlaceholder: FileSetMember.isImplied(resolved),
+    isImplied: FileSetMember.isImplied(resolved),
     written: Option.getOrNull(Option.map(PlanResolution.writtenOf(resolved), literalReferenceOf)),
   }))
 
 /**
- * `picks` imported with every suggestion taken, onto an empty device. The
+ * `picks` imported with every suggestion taken, onto an empty server. The
  * read requires the registry's `DecodeRequirements`, which the caller
  * provides.
  *

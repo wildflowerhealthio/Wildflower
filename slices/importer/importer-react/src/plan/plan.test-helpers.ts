@@ -295,7 +295,7 @@ const reviewedPlanOf = (plan: ImportPlan.Type): Review =>
 
 /** The sections of `review`'s automatic-choice records, made as the plan page makes them, through a new plan page memo (`PlanPageMemo.emptyWithReadAt`). */
 const automaticChoiceSectionsOf = (
-  review: AutomaticChoiceSections.ReviewedPlan
+  review: AutomaticChoiceRecordRows.ReviewForRows
 ): AutomaticChoiceSections.Sections => {
   const planPageMemo = PlanPageMemo.emptyWithReadAt(review.readAt)
   return AutomaticChoiceSections.sectionsFromReview(
@@ -356,7 +356,7 @@ const observationRowsOf = (plan: ImportPlan.Type): ResourceTypeRows.Type =>
 
 /** Every automatic-choice row of `review`, section by section, listed then folded. */
 const automaticChoiceRowsOf = (
-  review: AutomaticChoiceSections.ReviewedPlan
+  review: AutomaticChoiceRecordRows.ReviewForRows
 ): readonly AutomaticChoiceRecordRows.Row[] =>
   AutomaticChoiceSections.rowsByResourceTypeOf(automaticChoiceSectionsOf(review)).flatMap(
     ResourceTypeRows.everyRowOf

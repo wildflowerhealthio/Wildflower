@@ -13,7 +13,7 @@
   },
   "plan": [
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:rexall.har/source-file/rexall.har"
       ],
@@ -23,7 +23,7 @@
       "written": "DocumentReference/wf-6f43dede19e181c370562894bdb79370"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:rexall.har/har-entry-2:0"
       ],
@@ -33,7 +33,7 @@
       "written": "Patient/wf-1cff30d9a05e8302ed25a3a2f466ce63"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:rexall.har/har-entry-3:0"
       ],
@@ -43,7 +43,7 @@
       "written": "MedicationRequest/wf-522e02b6a9336219dd71d9d54c32d9e6"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:rexall.har/har-entry-3:1"
       ],
@@ -53,7 +53,7 @@
       "written": "MedicationRequest/wf-efcc018fbef8bb2c57a6dad7598132d7"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:rexall.har/har-entry-3:2"
       ],
@@ -63,7 +63,7 @@
       "written": "MedicationRequest/wf-ec1eb2f83df5ebca00522ea9a5cd2fd5"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:rexall.har/har-entry-3:3"
       ],
@@ -73,7 +73,7 @@
       "written": "MedicationDispense/wf-eaacc6398e039cd717b811357fc3742c"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:rexall.har/har-entry-3:4"
       ],
@@ -83,7 +83,7 @@
       "written": "MedicationDispense/wf-d7d96e9b5617945a72bdf5b6e894391d"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:rexall.har/har-entry-3:5"
       ],
@@ -93,7 +93,7 @@
       "written": "MedicationDispense/wf-42402150c21db460736ca3b9469713db"
     },
     {
-      "isPlaceholder": true,
+      "isImplied": true,
       "keys": [
         "0:rexall.har/har-entry-3:0#placeholder:Practitioner|https://rexall-prd-tunnel.letsbewell.ca/enduser/health/v1/fhir/stu3/Practitioner|257ba733-6479-4c16-ac63-40dab75b75c5"
       ],

@@ -12,7 +12,7 @@ import type { ReferencedRecords } from '../wording/row-text.ts'
 import * as AutomaticChoiceSections from './automatic-choice-sections.ts'
 
 /** What {@link useAutomaticChoiceRecords} gives the automatic-choice records. */
-interface AutomaticChoiceRecords {
+interface SectionsWithRecordCount {
   /** The people, then one section per file set (`AutomaticChoiceSections.sectionsFromReview`). */
   readonly sections: AutomaticChoiceSections.Sections
   /** How many records the sections hold. */
@@ -24,7 +24,7 @@ const useAutomaticChoiceRecords = (
   planPageMemo: PlanPageMemo.Type,
   review: Review,
   referencedRecords: ReferencedRecords
-): AutomaticChoiceRecords =>
+): SectionsWithRecordCount =>
   useMemo(() => {
     const sections = AutomaticChoiceSections.sectionsFromReview(
       planPageMemo,

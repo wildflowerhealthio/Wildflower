@@ -200,7 +200,7 @@ Three things ride along, none of them moving an extension:
   a logical reference: `type` Practitioner, the name identifier, and the name
   as `display`), so Place adds one implied Practitioner per name,
   named by that display, which the import plan matches by name against the
-  device's records. The system is Rexall's own: the same name from another
+  server's records. The system is Rexall's own: the same name from another
   source is another record of the plan. A `display`-only requester with a blank
   or absent name is dropped; one carrying a literal or an identifier is left
   alone.

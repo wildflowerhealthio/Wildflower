@@ -916,7 +916,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     is never also a row. `Sections` holds the `people`, the Patients and
     Practitioners that need no decision by resource type (Patient, then
     Practitioner, `PEOPLE_TYPES`; empty when there are none), and the
-    `fileSets`, each a `FileSet` (the file set as placed, `placed`, read or
+    `fileSets`, each a `FileSetSection` (the file set as placed, `placed`, read or
     not, with the settings it was read under, and the notes its section
     says, every one of `notesOf` but an `ActionRequired` note, which is said
     above the write bar) holding its `rowsByResourceType` in the order the
@@ -1227,8 +1227,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `wording/row-text.ts` — a record's title, which its row, its Needs a
     decision card and its sheet all show (`rowTitleOf`, read off its resource
     as reviewed: a person's name, else the resource's one-line summary,
-    `wording/describe-resource.ts`' `summaryIfDescribed`, else the plan's title
-    for it), an existing record's title in an option (`existingRecordTitleOf`:
+    `wording/describe-resource.ts`' `summaryIfDescribed`, else its designation
+    (`RecordDesignation.designationOf`)), an existing record's title in an option (`existingRecordTitleOf`:
     the same, else its literal reference), an existing record's subtitle in
     the existing-record picker (`existingRecordSubtitleIfAny`, read off the
     stored resource), and a row's
@@ -2017,7 +2017,7 @@ browser (the Playwright cache's `chromium_headless_shell-1248` by default) and
 - [Pipeline Explanation](../docs/Pipeline%20Explanation.md) — the import's
   phases and machines, and what the page reads of them.
 - [slices/importer AGENTS.md](../../../slices/importer/AGENTS.md) — the slice's package roles,
-  guardrails, and the per-URL pick-review-confirm pipeline this package's flow
+  guardrails, and the pick → import plan → import pipeline this package's flow
   drives.
 - [importer-fundamentals AGENTS.md](../../../slices/importer/importer-fundamentals/AGENTS.md) — the
   `FileImporter` contract.

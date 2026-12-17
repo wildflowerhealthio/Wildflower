@@ -18,7 +18,7 @@ import styles from './file-set-section.module.css'
 /** What {@link FileSetSection} shows and does. */
 interface FileSetSectionProps {
   /** The file set it is of: the file set as placed, its rows by resource type, and the notes it says. */
-  readonly fileSet: AutomaticChoiceSections.FileSet
+  readonly fileSet: AutomaticChoiceSections.FileSetSection
   /** Each file set's settings as the reviewer last set them. */
   readonly requestedSettings: RequestedSettings.Type
   /** The instant a person's name in use is judged at. */
