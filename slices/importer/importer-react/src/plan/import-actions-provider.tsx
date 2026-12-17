@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import { type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Match, Option } from 'effect'
 import {
@@ -26,7 +27,11 @@ import {
 } from '../use-import-machine.ts'
 import { ChoiceChangeConfirmDialog } from './choice-change-confirm-dialog.tsx'
 import { ImportActionsContext } from './import-actions-context.ts'
-import { type ChoiceChangeConfirmWording, choiceChangeConfirmWording } from './wording/plan-text.ts'
+import {
+  type ChoiceChangeConfirmScope,
+  type ChoiceChangeConfirmWording,
+  choiceChangeConfirmWording,
+} from './wording/plan-text.ts'
 
 /** A choice change waiting on the reviewer's answer: what the confirm says, and what each answer does. */
 interface AskedChoiceChange {
@@ -37,13 +42,30 @@ interface AskedChoiceChange {
   readonly cancel: () => void
 }
 
-/** How many records `change` names: its keys, or the one an existing record is picked for. */
-const recordCountOf = (change: ChoiceChangeEvent): number =>
+/** The keys of the records `change` names: its keys, or the one an existing record is picked for. */
+const keysOf = (change: ChoiceChangeEvent): readonly RecordKey.Type[] =>
   Match.valueTags(change, {
-    ChoiceMade: ({ keys }) => keys.length,
-    ChoicesReset: ({ keys }) => keys.length,
-    ExistingRecordPicked: () => 1,
+    ChoiceMade: ({ keys }) => keys,
+    ChoicesReset: ({ keys }) => keys,
+    ExistingRecordPicked: ({ key }) => [key],
   })
+
+/**
+ * Which records `change` removes the edits of, `editsRemoved`: by how many
+ * records it names, and whether every edit removed is of one of them, or
+ * some are of records after them into the same existing record.
+ */
+const confirmScopeOf = (
+  change: ChoiceChangeEvent,
+  editsRemoved: readonly RecordKey.Type[]
+): ChoiceChangeConfirmScope => {
+  const changed = keysOf(change)
+  const isOfChangedOnly = editsRemoved.every((removed) =>
+    changed.some((key) => RecordKeyed.sameKey(key, removed))
+  )
+  if (changed.length === 1) return isOfChangedOnly ? 'Record' : 'RecordAndLaterRecords'
+  return isOfChangedOnly ? 'Records' : 'RecordsAndLaterRecords'
+}
 
 /**
  * A ref that holds `value` as of the latest render, for a callback that is
@@ -75,14 +97,16 @@ interface ImportActionsProviderProps {
  *
  * @remarks
  * An edit is made over where it starts, so a choice change that moves that
- * start removes it (`PlanEntry.withChoice`). `makeChoice`, `resetChoices`
+ * start removes it: the record's own (`PlanEntry.withChoice`), or a later
+ * record's into the same existing record (`ImportPlan.choose`). `makeChoice`, `resetChoices`
  * and `pickExistingRecord` each build their Review machine event
  * (`choiceActionsOf`) and hand it to `changeChoices`, which asks the
  * Review machine which edits that event removes
  * (`ReviewMachine.editsRemovedBy`) and delivers that same event. One that
  * removes none is delivered at once. One that removes some opens the
  * confirm, worded for one record or several by how many records the event
- * names (`choiceChangeConfirmWording`), and is delivered only on the
+ * names, and for whether it removes edits of later records into the same
+ * existing record too (`confirmScopeOf`, `choiceChangeConfirmWording`), and is delivered only on the
  * reviewer's yes: the confirm closes first, so the page is no longer inert
  * and the caller can move focus once the action resolves `Changed`.
  * Cancel changes nothing, and the action resolves `Cancelled`.
@@ -111,7 +135,7 @@ const ImportActionsProvider = ({
         setAsked(
           Option.some({
             wording: choiceChangeConfirmWording(
-              recordCountOf(change) === 1 ? 'Record' : 'Records',
+              confirmScopeOf(change, editsRemoved),
               editsRemoved.length
             ),
             confirm: () => {

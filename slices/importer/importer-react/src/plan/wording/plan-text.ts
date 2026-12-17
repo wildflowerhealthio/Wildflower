@@ -995,6 +995,19 @@ interface ChoiceChangeConfirmWording {
 }
 
 /**
+ * Which records a choice change removes edits of: of the one record it
+ * changes (`Record`), of the several it changes (`Records`), or of those
+ * and of records after them that update the same existing record
+ * (`RecordAndLaterRecords`, `RecordsAndLaterRecords`), whose edits start
+ * from what the changed records contribute to it.
+ */
+type ChoiceChangeConfirmScope =
+  | 'Record'
+  | 'Records'
+  | 'RecordAndLaterRecords'
+  | 'RecordsAndLaterRecords'
+
+/**
  * What the confirm says before a choice change removes edits, naming the
  * loss first, and in the plural: an edit can change many fields. For one
  * record's change, "Remove your edits to this record?", "Your edits were made
@@ -1005,26 +1018,46 @@ interface ChoiceChangeConfirmWording {
  * choice, so changing it removes them. What you typed in them will be
  * lost."; for 1, "Remove your edits to 1 record?" and "1 of these records has
  * edits made for its current choice, so changing it removes them. What
- * you typed in it will be lost."
+ * you typed in it will be lost." When records after the changed ones that
+ * update the same existing record lose their edits too, "Remove your edits
+ * to 2 records?" and, for one record's change, "Your edits to this record,
+ * or to records that update the same existing record after it, were made
+ * for this record's current choice, so changing it removes them. What you
+ * typed will be lost."; for several, "Your edits to these records, or to
+ * records that update the same existing records after them, were made for
+ * their current choices, so changing them removes those edits. What you
+ * typed will be lost."
  */
 const choiceChangeConfirmWording = (
-  scope: 'Record' | 'Records',
+  scope: ChoiceChangeConfirmScope,
   editsRemoved: number
 ): ChoiceChangeConfirmWording =>
-  scope === 'Record'
-    ? {
-        title: 'Remove your edits to this record?',
-        line: "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost.",
-        confirmLabel: 'Change and remove edits',
-      }
-    : {
-        title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
-        line:
-          editsRemoved === 1
-            ? '1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost.'
-            : `${editsRemoved} of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost.`,
-        confirmLabel: 'Change and remove edits',
-      }
+  Match.value(scope).pipe(
+    Match.when('Record', () => ({
+      title: 'Remove your edits to this record?',
+      line: "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost.",
+      confirmLabel: 'Change and remove edits',
+    })),
+    Match.when('Records', () => ({
+      title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
+      line:
+        editsRemoved === 1
+          ? '1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost.'
+          : `${editsRemoved} of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost.`,
+      confirmLabel: 'Change and remove edits',
+    })),
+    Match.when('RecordAndLaterRecords', () => ({
+      title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
+      line: "Your edits to this record, or to records that update the same existing record after it, were made for this record's current choice, so changing it removes them. What you typed will be lost.",
+      confirmLabel: 'Change and remove edits',
+    })),
+    Match.when('RecordsAndLaterRecords', () => ({
+      title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
+      line: 'Your edits to these records, or to records that update the same existing records after them, were made for their current choices, so changing them removes those edits. What you typed will be lost.',
+      confirmLabel: 'Change and remove edits',
+    })),
+    Match.exhaustive
+  )
 
 /** The title of the editor's dialog. */
 const EDIT_TITLE = 'Edit JSON'
@@ -1314,4 +1347,4 @@ export {
   referenceFieldLabel,
   DISPLAY_ONLY_STATE,
 }
-export type { ChoiceChangeConfirmWording }
+export type { ChoiceChangeConfirmScope, ChoiceChangeConfirmWording, RecordToSelect }
