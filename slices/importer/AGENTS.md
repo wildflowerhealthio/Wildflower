@@ -192,7 +192,7 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   `ImporterScreen`, the whole flow a host app mounts: choose files, read them
   into an import plan against the existing records (a `Machine` over
   `ImportMachine` the screen holds through `useImportMachine`, its side
-  effects handled with `FindCandidates.findCandidatesOnServer`), review the plan on the
+  effects handled with `FindCandidates.findCandidatesOnServer` and `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer`), review the plan on the
   import plan page (its summary, its Needs a decision cards, its import
   bar, the records decided automatically and each file set's notes and
   Settings, a settings change reading again the one file set it sets),

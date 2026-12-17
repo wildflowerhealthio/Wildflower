@@ -88,7 +88,8 @@ const DifferenceLine = ({
  * record's sheet under the existing record its choice uses.
  *
  * @remarks
- * It is the parent of a per-field list to come (#1469), so it reads as one.
+ * It reads as the parent of a per-field list: a record's sheet has one,
+ * its Changed fields; a card's tray has none (#1469).
  */
 const UpdateWithImportCheckbox = ({
   possibleMerge,
