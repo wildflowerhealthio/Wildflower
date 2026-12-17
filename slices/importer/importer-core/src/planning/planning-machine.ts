@@ -8,7 +8,7 @@
  * again.
  *
  * Reading the files runs Batch, Decode and Place. Planning the batch runs
- * Group, Find candidates and Suggest. The machine takes an answer only when it
+ * Group, Find on server and Suggest. The machine takes an answer only when it
  * answers the very side effect it waits on. It hands on the planned batch,
  * or fails with the side effect that failed.
  *
@@ -55,7 +55,7 @@ type SideEffect = Data.TaggedEnum<{
 type ReadFiles = Data.TaggedEnum.Value<SideEffect, 'ReadFiles'>
 /** A read again of some file sets of a batch. */
 type ReadFilesAgain = Data.TaggedEnum.Value<SideEffect, 'ReadFilesAgain'>
-/** A batch to find candidates for on the server and plan. */
+/** A batch to find candidates and external reference targets for on the server, and plan. */
 type PlanBatch = Data.TaggedEnum.Value<SideEffect, 'PlanBatch'>
 
 const SideEffect = Data.taggedEnum<SideEffect>()
@@ -68,7 +68,8 @@ const SideEffect = Data.taggedEnum<SideEffect>()
  * - `FilesWereReadAgain`: the batch read again as `batch`.
  * - `ReadingFilesFailed`: a read or a read again failed.
  * - `BatchWasPlanned`: the batch planned as `plan`.
- * - `PlanningBatchFailed`: finding candidates for the batch or planning it failed.
+ * - `PlanningBatchFailed`: Find on server for the batch (its candidates or its
+ *   external reference targets) or planning it failed.
  */
 type Event = Data.TaggedEnum<{
   FilesWereRead: { readonly answers: ReadFiles; readonly batch: BatchAsRead }
@@ -84,8 +85,8 @@ const Event = Data.taggedEnum<Event>()
  * Where the Planning machine is, and the side effect it waits on.
  *
  * - `ReadingFiles`: the files are read, or read again.
- * - `PlanningBatch`: candidates for the batch as read are found on the server and
- *   it is planned.
+ * - `PlanningBatch`: candidates and external reference targets for the batch as
+ *   read are found on the server (Find on server) and it is planned.
  */
 type State = Data.TaggedEnum<{
   ReadingFiles: { readonly waitingOn: ReadFiles | ReadFilesAgain }
