@@ -96,7 +96,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 
 ### The plan
 
-- The **import plan** is one **plan entry** per incoming record, in plan order (`ImportPlan`, `PlanEntry`). It also holds the record references, the external reference exact matches and the plan's differences memo.
+- The **import plan** is one **plan entry** per incoming record, in plan order (`ImportPlan`, `PlanEntry`). It also holds the record references, the external reference exact matches, and the plan's differences and contributions memos.
 - A **choice** is what the import does with one entry's record (`RecordChoice`): merge it into an existing record, save it as a new record, or don't add it. An entry with no choice is undecided.
 - A **suggestion** is the import's own choice for a record, or none, and the reason for it (`Suggestion`). The reviewer's choice, else the suggestion's, is the entry's **effective choice**.
 - An **edit** is the reviewer's own resource for an entry, in place of the record's. The entry's **resource as reviewed** is its edit, else its record's resource.
@@ -222,7 +222,7 @@ Two independent finders, one for the records and one for the references that poi
 ### Suggest
 
 - **Takes**: the records with candidates, and the record references.
-- **Gives**: the import plan, each entry with its suggestion. The plan holds the differences memo its suggestions were measured with.
+- **Gives**: the import plan, each entry with its suggestion. The plan holds the differences and contributions memos its suggestions were made with.
 - **Folder**: `planning/plan-batch/`, `suggestPlan` and `suggestRecord`. `planImport` runs Group, Find on server and Suggest together.
 - **Rule**: `suggestRecord` is the rule list, one reason each.
   1. Several identity matches: undecided (`SeveralIdentityMatches`).
@@ -386,7 +386,7 @@ A write failure takes the import back to Reviewing, at the review it left (`Revi
 
 ## A read again
 
-A settings change at Reviewing sets one file set's settings and starts a read again (`SettingsChanged`). So does Try again (`ReadAgainAsked`), which the page offers while the settings shown are not applied. The Planning machine runs a second time, beside the Review machine. The reviewer can go on choosing while it runs, but Import waits.
+A settings change at Reviewing sets the settings of the file sets it names (one, or every file set of the format with Apply to all) (`SettingsChanged`). It starts a read again when a file set's settings are then not those it was read under; when every file set is back under the settings it was read under, a read again under way is dropped, with the last read again's failure. Try again (`ReadAgainAsked`), which the page offers while the settings shown are not applied, starts a read again too. The Planning machine runs a second time, beside the Review machine. The reviewer can go on choosing while it runs, but Import waits.
 
 ```mermaid
 flowchart TB
@@ -414,7 +414,7 @@ Keeping choices has four rules:
 - A kept merge goes into its server record as the new plan found it. Of its fields taken, it keeps only those that still differ.
 - A choice whose record is no longer in the plan is not kept. Its key is among the choices not kept, and the page says how many there are. A setting that changes a record's key makes it another record.
 
-A settings change at Writing sets the file set's settings for the review a failed write goes back to, and reads nothing again. At any other phase there is no file set to set, and it changes nothing.
+A settings change at Writing sets the named file sets' settings for the review a failed write goes back to, and reads nothing again. At any other phase there is no file set to set, and it changes nothing.
 
 Whether the plan shown was read under the requested settings is derived, never held (`SettingsStatus`, `settingsStatusOf`):
 
@@ -475,7 +475,7 @@ Folders at one place in the order never import each other, so no machine imports
 
 A folder's sub-folders are in an order too:
 
-- `domain/`: `records/`, `batch/`, `matches/`, `differences/`, `plan/`.
+- `domain/`: `records/`, `batch/`, `candidates/`, `differences/`, `plan/`.
 - `planning/`, as the pipeline runs: `read-files/`, then `plan-batch/find-on-server/`, then `plan-batch/`.
 - `review/`: `resolve/`.
 

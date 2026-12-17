@@ -35,7 +35,7 @@ it does for them.
 | Response kinds  | `slices/http-extraction/*-source/`             | `HttpResponseKind` — recognize + parse (only if HTTP-shaped) |
 | Importer        | `*-importer-core/src/<format>-importer.ts`     | one `FileImporter.Type` literal over `DecodeFunction.make`   |
 | Settings        | `*-importer-core/src/settings.ts`              | `TSettings` + `defaultSettings` (both `null` if none)        |
-| Persistence     | shell-owned                                    | one shared `persistTransactionBundle` — write no sink        |
+| Persistence     | `importer-core`'s Write step                   | one `persistTransactionBundle` — write no sink               |
 | Source file     | the `sourceFileFormat` you state               | minted by `importer-core`'s Place step                       |
 | Settings picker | `*-importer-react/src/settings-picker.tsx`     | `SettingsPickerProps<TSettings>` (only if it has settings)   |
 | Registry entry  | `importer-core/src/formats/registry.ts`        | `FormatSettings` + `formatRegistry`                          |
@@ -259,12 +259,12 @@ it, so it is never re-decoded.
 
 ## 3. Persistence — nothing to write
 
-There is no `persist` field. Every FHIR-targeting importer writes through the
-shell's one shared `persistTransactionBundle` (`fhir-r4/clients`), so a binding
+There is no `persist` field. Every FHIR-targeting importer writes through
+`importer-core`'s Write step, one `persistTransactionBundle` (`fhir-r4/clients`), so a binding
 brings no write sink and names no write client — `FileImporter`'s `R` is only
 what its decode requires to read its bytes (§1). The resolved import plan's
 write (`importer-core`'s `ImportWrite`) holds every record of every
-format once, and the shell sends it as one `POST /` transaction bundle when
+format once, and the Writing machine sends it as one `POST /` transaction bundle when
 the reviewer presses Import. The write adds nothing to any resource: the
 `meta.source` links are already there, set by Place.
 
@@ -457,22 +457,22 @@ type FormatSettings = {
   'my-format': MySettings
 }
 
-const formatRegistry: { readonly [K in FormatKind]: BoundFormat<K> } = {
+const formatRegistry = {
   har: harImporter,
   'lifelabs-pdf': lifeLabsPdfImporter,
   dicom: dicomImporter,
   'my-format': myImporter,
-}
+} satisfies { readonly [K in FormatKind]: FileImporter.Type<FormatSettings[K], K, unknown> }
 ```
 
 **The UI half, in `importer-react/src/registry.ts`.** For a format with
 settings, add the `*-importer-react` package as a dependency of
 `importer-react`, run `vp install`, and add its settings picker and the
-line that says what its settings are, worded in `plan/plan-text.ts`, which
+line that says what its settings are, worded in `plan/wording/plan-text.ts`, which
 the import plan page shows beside a file set's Settings:
 
 ```ts
-const formatRegistry: { readonly [K in FormatKind]: BoundFormat<K> } = {
+const formatRegistry: { readonly [K in FormatKind]: FormatWithComponents<K> } = {
   …,
   'my-format': withComponents(coreRegistry['my-format'], {
         SettingsPicker: MySettingsPicker,
@@ -497,10 +497,10 @@ Changes must include tests (see [AGENTS.md](../../../AGENTS.md) and the
 
 - **Decode** — a fixture file decodes to the expected sections and notes; for
   a format with settings, file-set-scoped keys are stable across a settings change. Pin the
-  source file contract too: a pick yields a "Source file" first section and
+  source file contract too: a pick's source file leads its set's file-set records,
   `meta.source` on every extracted resource, the minted id is the same for the
-  same bytes and name, and malformed bytes yield an `unreadableFiles` entry
-  rather than a failed Effect. A format with a `groupBy` also pins the grouping
+  same bytes and name, and malformed bytes yield an `unreadableFileSets` entry
+  (an `unreadableFiles` entry for a `groupBy` `Left`) rather than a failed Effect. A format with a `groupBy` also pins the grouping
   itself: which picks share a key, which are `Left`, and that the resources are
   identical whatever order the files were picked in.
 - **Settings picker** (a format with settings) — a change reports the next
