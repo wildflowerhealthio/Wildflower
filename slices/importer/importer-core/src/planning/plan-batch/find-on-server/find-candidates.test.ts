@@ -379,12 +379,14 @@ describe('FindCandidates.findCandidatesOnServer', () => {
     async ({ storedId }) => {
       // Arrange — Ann Zed, born the day Tyra was, stored with a gender
       // FHIR does not have, which the narrowed schema refuses
-      const records = groupFileSetRecords([fileSetRecordOf(detached(tyraWire), 'tyra')]).records
+      const records = groupFileSetRecords([
+        fileSetRecordOf(detached(sampleTyraWire), 'tyra'),
+      ]).records
       const unreadableAnn = {
         resourceType: 'Patient',
         id: storedId,
         name: [{ family: 'Zed', given: ['Ann'] }],
-        birthDate: tyraWire.birthDate,
+        birthDate: '1990-01-02',
         gender: 'banana',
       }
 
