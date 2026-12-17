@@ -108,8 +108,9 @@ const applyReadAgainStarted = ({ state }: { readonly state: State }): State => (
  *   its settings, and the instant the files were first read.
  * - The reviewer's choices are kept on its plan (`keepChoices`). A choice
  *   made while the read again ran is kept too.
- * - A choice for a record the new plan holds no entry for is not kept. Its
- *   key is among the choices not kept.
+ * - A choice for a record the new plan holds no entry for is not kept, nor
+ *   is a Save as new for a record read again with an identity match it
+ *   lacked. Its key is among the choices not kept.
  * - No edit is kept: the key of each record the reviewer edited is among
  *   the edits not kept.
  * - The review is the new batch's (`reviewOf`), with a new resolution
@@ -122,13 +123,13 @@ const applyReadAgainFinished = ({
   readonly state: State
   readonly plannedBatch: PlannedBatch
 }): State => {
-  const { plan, keysNoLongerInPlan, keysOfEditsNotKept } = keepChoices({
+  const { plan, keysOfChoicesNotKept, keysOfEditsNotKept } = keepChoices({
     from: state.review.plan,
     onto: plannedBatch.plan,
   })
   return {
     review: reviewOf({ ...plannedBatch, plan }),
-    choicesNotKept: keysNoLongerInPlan,
+    choicesNotKept: keysOfChoicesNotKept,
     editsNotKept: keysOfEditsNotKept,
   }
 }
