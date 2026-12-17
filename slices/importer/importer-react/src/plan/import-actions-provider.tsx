@@ -51,9 +51,9 @@ const keysOf = (change: ChoiceChangeEvent): readonly RecordKey.Type[] =>
   })
 
 /**
- * Which records `change` removes the edits of, `editsRemoved`: by how many
- * records it names, and whether every edit removed is of one of them, or
- * some are of records after them into the same existing record.
+ * Which records `change` removes the edits of, `editsRemoved`: when every
+ * edit removed is of a record it names, by how many it names; else some are
+ * of records after them into the same existing record.
  */
 const confirmScopeOf = (
   change: ChoiceChangeEvent,
@@ -63,8 +63,8 @@ const confirmScopeOf = (
   const isOfChangedOnly = editsRemoved.every((removed) =>
     changed.some((key) => RecordKeyed.sameKey(key, removed))
   )
-  if (changed.length === 1) return isOfChangedOnly ? 'Record' : 'RecordAndLaterRecords'
-  return isOfChangedOnly ? 'Records' : 'RecordsAndLaterRecords'
+  if (!isOfChangedOnly) return 'RecordsAndLaterRecords'
+  return changed.length === 1 ? 'Record' : 'Records'
 }
 
 /**

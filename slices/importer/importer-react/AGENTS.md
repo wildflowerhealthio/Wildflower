@@ -1090,12 +1090,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     ("Remove your edits to N records?", "N of these records have edits made for
     their current choice, so changing it removes them. What you typed in
     them will be lost."), and, when it removes edits of later records into
-    the same existing record too (`confirmScopeOf`), "Remove your edits to
-    N records?" and "Your edits to this record, or to records that update
-    the same existing record after it, were made for this record's current
-    choice, so changing it removes them. What you typed will be lost." (for
-    several, "these records … after them … their current choices"), each
-    with **Change and remove edits**. The
+    the same existing record (`confirmScopeOf`), however many records it
+    names, "Remove your edits to N records?" and "Your edits were made for
+    the current choices of their records and of the records before them
+    that update the same existing record, so this change removes them. What
+    you typed will be lost.", each with **Change and remove edits**. The
     wording says edits, plural: one edit can change many fields. The change is made only on its yes, once
     the confirm has closed, and the action then resolves as the screen's
     does (`Changed`), so its caller can move focus; Cancel changes nothing

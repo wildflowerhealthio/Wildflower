@@ -996,16 +996,12 @@ interface ChoiceChangeConfirmWording {
 
 /**
  * Which records a choice change removes edits of: of the one record it
- * changes (`Record`), of the several it changes (`Records`), or of those
- * and of records after them that update the same existing record
- * (`RecordAndLaterRecords`, `RecordsAndLaterRecords`), whose edits start
- * from what the changed records contribute to it.
+ * changes (`Record`), of the several it changes (`Records`), or of records
+ * after them that update the same existing record, whose edits start from
+ * what the changed records bring to it, and maybe of theirs too
+ * (`RecordsAndLaterRecords`).
  */
-type ChoiceChangeConfirmScope =
-  | 'Record'
-  | 'Records'
-  | 'RecordAndLaterRecords'
-  | 'RecordsAndLaterRecords'
+type ChoiceChangeConfirmScope = 'Record' | 'Records' | 'RecordsAndLaterRecords'
 
 /**
  * What the confirm says before a choice change removes edits, naming the
@@ -1018,14 +1014,11 @@ type ChoiceChangeConfirmScope =
  * choice, so changing it removes them. What you typed in them will be
  * lost."; for 1, "Remove your edits to 1 record?" and "1 of these records has
  * edits made for its current choice, so changing it removes them. What
- * you typed in it will be lost." When records after the changed ones that
- * update the same existing record lose their edits too, "Remove your edits
- * to 2 records?" and, for one record's change, "Your edits to this record,
- * or to records that update the same existing record after it, were made
- * for this record's current choice, so changing it removes them. What you
- * typed will be lost."; for several, "Your edits to these records, or to
- * records that update the same existing records after them, were made for
- * their current choices, so changing them removes those edits. What you
+ * you typed in it will be lost." For a change that removes edits of later
+ * records into the same existing record, however many records it changes,
+ * "Remove your edits to 2 records?" and "Your edits were made for the
+ * current choices of their records and of the records before them that
+ * update the same existing record, so this change removes them. What you
  * typed will be lost."
  */
 const choiceChangeConfirmWording = (
@@ -1046,14 +1039,9 @@ const choiceChangeConfirmWording = (
           : `${editsRemoved} of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost.`,
       confirmLabel: 'Change and remove edits',
     })),
-    Match.when('RecordAndLaterRecords', () => ({
-      title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
-      line: "Your edits to this record, or to records that update the same existing record after it, were made for this record's current choice, so changing it removes them. What you typed will be lost.",
-      confirmLabel: 'Change and remove edits',
-    })),
     Match.when('RecordsAndLaterRecords', () => ({
       title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
-      line: 'Your edits to these records, or to records that update the same existing records after them, were made for their current choices, so changing them removes those edits. What you typed will be lost.',
+      line: 'Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. What you typed will be lost.',
       confirmLabel: 'Change and remove edits',
     })),
     Match.exhaustive

@@ -253,8 +253,8 @@ describe('ImportActionsProvider', () => {
     const confirm = screen.getByRole('dialog', { name: 'Remove your edits to 1 record?' })
 
     // Assert
-    expect(within(confirm).getByText(/^Your edits to this record/u).textContent).toBe(
-      "Your edits to this record, or to records that update the same existing record after it, were made for this record's current choice, so changing it removes them. What you typed will be lost."
+    expect(within(confirm).getByText(/^Your edits were made/u).textContent).toBe(
+      'Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. What you typed will be lost.'
     )
   })
 
