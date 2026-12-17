@@ -112,11 +112,10 @@ const withChanges = (
     record: entry.record,
     searchResult: entry.searchResult,
     serverRecordUnderDerivedId: entry.serverRecordUnderDerivedId,
-    idIfSavedAsNew: entry.idIfSavedAsNew,
+    idIfSavedAsNew: changes.idIfSavedAsNew ?? entry.idIfSavedAsNew,
     suggestion: entry.suggestion,
-    chosen: entry.chosen,
-    edit: entry.edit,
-    ...changes,
+    chosen: changes.chosen ?? entry.chosen,
+    edit: changes.edit ?? entry.edit,
   })
 
 /** `entry` with `idIfSavedAsNew` in place of its own. */
