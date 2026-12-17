@@ -386,7 +386,7 @@ A write failure takes the import back to Reviewing, at the review it left (`Revi
 
 ## A read again
 
-A settings change at Reviewing sets one file set's settings and starts a read again (`SettingsChanged`). So does Try again (`ReadAgainAsked`), which the page offers while the settings shown are not applied. The Planning machine runs a second time, beside the Review machine. The reviewer can go on choosing while it runs, but Import waits.
+A settings change at Reviewing sets the settings of the file sets it names (one, or every file set of the format with Apply to all) (`SettingsChanged`). It starts a read again when a file set's settings are then not those it was read under; when every file set is back under the settings it was read under, a read again under way is dropped, with the last read again's failure. Try again (`ReadAgainAsked`), which the page offers while the settings shown are not applied, starts a read again too. The Planning machine runs a second time, beside the Review machine. The reviewer can go on choosing while it runs, but Import waits.
 
 ```mermaid
 flowchart TB
@@ -414,7 +414,7 @@ Keeping choices has four rules:
 - A kept merge goes into its server record as the new plan found it. Of its fields taken, it keeps only those that still differ.
 - A choice whose record is no longer in the plan is not kept. Its key is among the choices not kept, and the page says how many there are. A setting that changes a record's key makes it another record.
 
-A settings change at Writing sets the file set's settings for the review a failed write goes back to, and reads nothing again. At any other phase there is no file set to set, and it changes nothing.
+A settings change at Writing sets the named file sets' settings for the review a failed write goes back to, and reads nothing again. At any other phase there is no file set to set, and it changes nothing.
 
 Whether the plan shown was read under the requested settings is derived, never held (`SettingsStatus`, `settingsStatusOf`):
 
