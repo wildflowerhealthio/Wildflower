@@ -800,9 +800,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     edits it did not keep, as another ("1 edit was
     not kept: the files were read again under the new settings."): a read
     again keeps no edit. When nothing would be written the section ends in
-    `NothingToWriteSentence`, a sentence alone with no Import and no bar
-    (one for a plan whose records are all the same as existing ones, one
-    for files no record could be read from).
+    `NothingToWriteSentence`, a sentence alone with no Import and no bar,
+    chosen by the plan's counts: one for files no record could be read
+    from, one for a plan whose records are all the same as existing ones
+    (each linked, or not needed by any record written), and one for a plan
+    with records not added ("Nothing to import. No record is new or
+    updated.").
   - `write-bar/write-bar.tsx` — `WriteBar`, a card with the text that
     describes Import at its start and the Import button (`WriteButton`,
     always "Import", tundra's `button-2 filled`, 44px tall below 768px

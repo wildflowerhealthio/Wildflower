@@ -50,8 +50,11 @@ const skippedAsSameFileLine = (firstFileName: string): string =>
   `Skipped: the same file as ${firstFileName}`
 
 /** The Import these records section's sentence, with no Import, when every record is the same as an existing one. */
-const NOTHING_TO_WRITE_SENTENCE =
+const ALL_SAME_AS_EXISTING_SENTENCE =
   'Nothing to import. Every record is the same as an existing record.'
+
+/** The Import these records section's sentence, with no Import, when no record is new or updated and some are not added. */
+const NONE_NEW_OR_UPDATED_SENTENCE = 'Nothing to import. No record is new or updated.'
 
 /** The Import these records section's sentence, with no Import, when no record could be read from the picked files. */
 const NO_RECORDS_READ_SENTENCE = 'No records could be read from these files.'
@@ -1182,13 +1185,14 @@ export {
   NO_IDENTIFIER,
   NO_MATCH_TAG,
   NO_RECORDS_READ_SENTENCE,
+  NONE_NEW_OR_UPDATED_SENTENCE,
   NO_REFERENCE_LINE,
   noExistingRecords,
   noRecordsMatch,
   NOT_RECOGNISED_LINE,
   NOT_RECORDED,
   NOT_REFERENCED_TAG,
-  NOTHING_TO_WRITE_SENTENCE,
+  ALL_SAME_AS_EXISTING_SENTENCE,
   ON_IMPORT_HEADING,
   onImportLabel,
   openLine,

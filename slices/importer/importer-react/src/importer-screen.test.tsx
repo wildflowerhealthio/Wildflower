@@ -55,7 +55,7 @@ import {
   NO_RECORDS_READ_SENTENCE,
   NOT_RECOGNISED_LINE,
   skippedAsSameFileLine,
-  NOTHING_TO_WRITE_SENTENCE,
+  ALL_SAME_AS_EXISTING_SENTENCE,
   noRecordsMatch,
   onImportLabel,
   OTHER_EXISTING_RECORDS_HEADING,
@@ -421,7 +421,7 @@ describe('ImporterScreen', () => {
     // Assert — every record links to the record the first import wrote
     const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
     expect(fileLinesIn(summary)).toEqual([['portal-session.har', '4 records · 4 linked']])
-    expect(statusLine()).toBe(NOTHING_TO_WRITE_SENTENCE)
+    expect(statusLine()).toBe(ALL_SAME_AS_EXISTING_SENTENCE)
     expect(screen.queryByRole('button', { name: 'Import' })).toBeNull()
     expect(writes()).toHaveLength(written)
   })
