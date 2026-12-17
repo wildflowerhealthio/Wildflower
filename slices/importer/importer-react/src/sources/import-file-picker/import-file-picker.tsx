@@ -1,8 +1,8 @@
 // oxlint-disable import/max-dependencies -- Choose files lays out its parts, each a file of its own: the staged rows, the server rows, the walkthrough anchors and the fetch Continue makes
 import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { InlineSpinner, Notice } from '@wildflowerhealthio/react-tundraish'
+import { cn, useValueChangeEffect } from '@wildflowerhealthio/react-kitchen-sink'
+import { InlineSpinner, LinkButton, Notice } from '@wildflowerhealthio/react-tundraish'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { Effect, Match, Option } from 'effect'
 import {
@@ -20,6 +20,7 @@ import { ImporterWalkthroughAnchor } from '../../walkthrough-anchors.ts'
 import { ServerSourceFileRows } from '../server-source-file-list/server-source-file-rows.tsx'
 import type * as SourceFileSelection from '../server-source-file-list/source-file-selection.ts'
 import {
+  CANCEL_IMPORT_LABEL,
   CHOOSE_FOLDER_LABEL,
   continueLabel,
   DROP_ZONE_LABEL,
@@ -43,7 +44,8 @@ import styles from './import-file-picker.module.css'
  * Choose files: the staged batch, and every way to add to it. Files from
  * this device are dropped on the zone, chosen through the OS dialog the
  * zone opens, or chosen as a whole folder; uploaded source files on the FHIR server are
- * ticked. Continue sends the batch to be read.
+ * ticked. Continue sends the batch to be read, and Cancel import, while it
+ * is read, leaves the read with the batch still there.
  *
  * @remarks
  * Drop is an enhancement, not the only path: the zone is itself a button that
@@ -89,6 +91,8 @@ interface ImportFilePickerProps {
    * source files, fetched, in the order the server lists them.
    */
   readonly onContinue: (picks: readonly PickedFile.NamedBytes[]) => void
+  /** Called by Cancel import, shown while the batch is read: leave the read, the batch kept. */
+  readonly onCancelImport: () => void
 }
 
 /** The name a skipped file is shown under: a file from this device by its own, a row as the server list shows it. */
@@ -117,7 +121,7 @@ const useDirectoryInput = (): RefObject<HTMLInputElement | null> => {
  * The picker: the drop zone and the dialog it opens, Choose a folder and
  * its dialog, the read failure, the files the latest drop, dialog or tick
  * skipped, the files staged from this device, the server source file rows,
- * and Continue.
+ * and Continue, with Cancel import before it while the batch is read.
  *
  * @remarks
  * Continue fetches the ticked source files, then sends them with the
@@ -131,23 +135,33 @@ const useDirectoryInput = (): RefObject<HTMLInputElement | null> => {
  * A file's Remove takes itself away, so focus moves to the Remove now in
  * its place, else the one before it, else, once the list is gone, the drop
  * zone.
+ *
+ * Cancel import (`onCancelImport`) is the way out of a read that does not
+ * answer. It takes itself away, as the read status goes back to
+ * `NotAsked`, so focus moves to Continue, which sends the batch again.
  */
 const ImportFilePicker = ({
   batch,
   applyBatchChange,
   readStatus,
   onContinue,
+  onCancelImport,
 }: ImportFilePickerProps): JSX.Element => {
   const runSmart = useRunSmart()
   const fileInput = useRef<HTMLInputElement>(null)
   const dropZone = useRef<HTMLButtonElement>(null)
   const localFileList = useRef<HTMLUListElement>(null)
+  const continueButton = useRef<HTMLButtonElement>(null)
   const folderInput = useDirectoryInput()
   const [isDragActive, setDragActive] = useState(false)
   const [isFetching, setFetching] = useState(false)
   const [selectionFetchFailed, setSelectionFetchFailed] = useState(false)
   const isBusy = isFetching || readStatus === 'Reading'
   const countToRead = StagedBatch.countToRead(batch)
+  useValueChangeEffect(readStatus, () => {
+    // Only Cancel import ends a read back at `NotAsked`, and it took itself away.
+    if (readStatus === 'NotAsked') continueButton.current?.focus()
+  })
   const stageFiles = (files: readonly ReadableFile[]): void => {
     void Effect.runPromise(
       Effect.forEach(files, (file) => identifyLocalFile(file), {
@@ -289,27 +303,33 @@ const ImportFilePicker = ({
           selectionFetchFailed={selectionFetchFailed}
         />
       </div>
-      <button
-        type="button"
-        className={cn('button-3 filled', styles['import-file-picker__continue'])}
-        aria-busy={isBusy}
-        // aria-disabled, not disabled, while busy: a disabled button drops
-        // focus, and the reader who pressed it is left on nothing.
-        aria-disabled={isBusy}
-        disabled={countToRead === 0}
-        onClick={handleContinue}
-      >
-        {Match.value({ isBusy, countToRead }).pipe(
-          Match.when({ isBusy: true }, () => (
-            <>
-              <InlineSpinner />
-              {READING_LABEL}
-            </>
-          )),
-          Match.when({ countToRead: 0 }, () => NOTHING_TO_CONTINUE_LABEL),
-          Match.orElse(() => continueLabel(countToRead))
-        )}
-      </button>
+      <div className={styles['import-file-picker__actions']}>
+        {readStatus === 'Reading' ? (
+          <LinkButton onClick={onCancelImport}>{CANCEL_IMPORT_LABEL}</LinkButton>
+        ) : null}
+        <button
+          ref={continueButton}
+          type="button"
+          className={cn('button-3 filled', styles['import-file-picker__continue'])}
+          aria-busy={isBusy}
+          // aria-disabled, not disabled, while busy: a disabled button drops
+          // focus, and the reader who pressed it is left on nothing.
+          aria-disabled={isBusy}
+          disabled={countToRead === 0}
+          onClick={handleContinue}
+        >
+          {Match.value({ isBusy, countToRead }).pipe(
+            Match.when({ isBusy: true }, () => (
+              <>
+                <InlineSpinner />
+                {READING_LABEL}
+              </>
+            )),
+            Match.when({ countToRead: 0 }, () => NOTHING_TO_CONTINUE_LABEL),
+            Match.orElse(() => continueLabel(countToRead))
+          )}
+        </button>
+      </div>
     </section>
   )
 }

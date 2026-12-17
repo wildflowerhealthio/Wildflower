@@ -130,7 +130,8 @@ interface ImportActions {
    */
   readonly askToWrite: () => void
   /**
-   * Deliver `StartedOver`: go back to choosing files.
+   * Deliver `StartedOver`: go back to choosing files, from the plan or from
+   * the read of the batch (Cancel import).
    * What is read or planned is dropped, and a read or a plan under way is
    * aborted. A write under way still lands and the queries it changes are
    * invalidated; only its answer is not taken.
@@ -213,11 +214,14 @@ const invalidateAfterWrite = (queryClient: QueryClient): Effect.Effect<void> =>
  * answer. When the runner's promise rejects, the rejection is logged and
  * the side effect is answered as failed (`ImportMachine.failedAnswerTo`):
  * a read ends at Failed, a read again ends with the review as it was, and
- * a write goes back to Reviewing as `Unanswered`.
+ * a write goes back to Reviewing as `Unanswered`. A run that outlasts its
+ * time limit ends the same way, answered by `ImportMachine.handleSideEffect`.
  *
  * A read or a plan can be interrupted, which stops its run. A write
  * cannot: once started it runs to its end and invalidates the queries, and an
- * interruption takes effect after it.
+ * interruption takes effect after it. Its time limit still ends it:
+ * `runAuthed` runs it on a fiber of its own, which `Effect.uninterruptible`
+ * here does not reach.
  */
 const handleSideEffectThroughAuthedRunner = (
   sideEffect: ImportMachine.SideEffect

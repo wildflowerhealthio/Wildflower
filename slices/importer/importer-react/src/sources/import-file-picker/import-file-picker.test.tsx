@@ -32,6 +32,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { SOURCE_FILES_CATEGORY_TOKEN } from '../../queries/source-files.ts'
 import { formatRegistry } from '../../registry.ts'
 import {
+  CANCEL_IMPORT_LABEL,
   continueLabel,
   NOT_RECOGNISED_LINE,
   NOTHING_TO_CONTINUE_LABEL,
@@ -523,6 +524,58 @@ describe('ImportFilePicker', () => {
     }).toEqual({ busy: 'false', unavailable: 'false', focused: true })
   })
 
+  it('should offer Cancel import only while the batch is read, and move focus to Continue when the read is left', async () => {
+    // Arrange
+    serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
+    let cancelled = 0
+    const cancelImport = (): void => {
+      cancelled += 1
+    }
+    const { rerender } = render(
+      <StagingPicker
+        readStatus="NotAsked"
+        onContinue={() => undefined}
+        onCancelImport={cancelImport}
+      />,
+      { wrapper: withQueryClient }
+    )
+    await userEvent.upload(screen.getByLabelText('Import file'), harFile('one.har'))
+    await screen.findByRole('button', { name: continueLabel(1) })
+    const offeredBeforeReading = screen.queryByRole('button', { name: CANCEL_IMPORT_LABEL })
+    rerender(
+      <StagingPicker
+        readStatus="Reading"
+        onContinue={() => undefined}
+        onCancelImport={cancelImport}
+      />
+    )
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: CANCEL_IMPORT_LABEL }))
+    rerender(
+      <StagingPicker
+        readStatus="NotAsked"
+        onContinue={() => undefined}
+        onCancelImport={cancelImport}
+      />
+    )
+
+    // Assert — Cancel import is gone, and focus is on Continue, the batch still there to send
+    expect({
+      offeredBeforeReading,
+      cancelled,
+      offeredAfter: screen.queryByRole('button', { name: CANCEL_IMPORT_LABEL }),
+      focused: document.activeElement === screen.getByRole('button', { name: continueLabel(1) }),
+      staged: stagedNames(),
+    }).toEqual({
+      offeredBeforeReading: null,
+      cancelled: 1,
+      offeredAfter: null,
+      focused: true,
+      staged: ['one.har'],
+    })
+  })
+
   it('should keep the batch, send nothing, and say so where the list does when a ticked source file cannot be fetched', async () => {
     // Arrange
     serveArchives({
@@ -571,9 +624,11 @@ const harFile = (name: string, creatorName: string = name): File =>
 const StagingPicker = ({
   readStatus,
   onContinue,
+  onCancelImport = () => undefined,
 }: {
   readonly readStatus: ReadStatus
   readonly onContinue: (picks: readonly PickedFile.NamedBytes[]) => void
+  readonly onCancelImport?: () => void
 }): JSX.Element => {
   const [batch, setBatch] = useState(StagedBatch.empty)
   return (
@@ -582,6 +637,7 @@ const StagingPicker = ({
       applyBatchChange={setBatch}
       readStatus={readStatus}
       onContinue={onContinue}
+      onCancelImport={onCancelImport}
     />
   )
 }

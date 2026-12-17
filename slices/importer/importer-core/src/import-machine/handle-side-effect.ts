@@ -17,8 +17,9 @@ import { SideEffect } from './import-side-effect.ts'
  * The event that answers `sideEffect`, from its machine's handler.
  *
  * @remarks
- * It never fails. Each handler logs a failure and answers with the side
- * effect's failed answer ({@link failedAnswerTo}).
+ * It never fails. Each handler logs a failure, or a run that outlasts its
+ * time limit, and answers with the side effect's failed answer
+ * ({@link failedAnswerTo}).
  *
  * @param environment - The formats to read with and how candidates are found
  * @param sideEffect - The side effect to run
