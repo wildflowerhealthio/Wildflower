@@ -7,7 +7,10 @@
 import { sentenceJoin } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
 
-import { NOT_RECOGNISED_LINE as PLAN_NOT_RECOGNISED_LINE } from '../plan/wording/plan-text.ts'
+import {
+  CANCEL_IMPORT_LABEL as PLAN_CANCEL_IMPORT_LABEL,
+  NOT_RECOGNISED_LINE as PLAN_NOT_RECOGNISED_LINE,
+} from '../plan/wording/plan-text.ts'
 import type { SourceFileRow } from '../queries/source-files.ts'
 
 /** The name of the import file picker's section, for a screen reader. */
@@ -43,6 +46,9 @@ const removeFileLabel = (fileName: string): string => `Remove ${fileName}`
 /** Continue, naming how many files it sends to be read. */
 const continueLabel = (count: number): string =>
   `Continue with ${count} ${count === 1 ? 'file' : 'files'}`
+
+/** The action that leaves the read of the batch, the files chosen still there: the plan's words for leaving it. */
+const CANCEL_IMPORT_LABEL = PLAN_CANCEL_IMPORT_LABEL
 
 /** Continue while it would send nothing, so it is disabled. */
 const NOTHING_TO_CONTINUE_LABEL = 'Choose files to continue'
@@ -145,6 +151,7 @@ const binaryFileNotice = (sizeBytes: number): string =>
 
 export {
   binaryFileNotice,
+  CANCEL_IMPORT_LABEL,
   CHOOSE_FOLDER_LABEL,
   CLOSE_LABEL,
   continueLabel,

@@ -16,7 +16,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Data, Effect, Option } from 'effect'
+import { Data, Duration, Effect, Option } from 'effect'
 
 import * as WriteFailure from './write-failure.ts'
 
@@ -100,6 +100,18 @@ const failedAnswerTo = (writeResources: WriteResources): Event =>
   Event.WritingResourcesFailed({ answers: writeResources, failure: WriteFailure.Unanswered() })
 
 /**
+ * How long a write may run before it is given up as `Unanswered`.
+ *
+ * @remarks
+ * A write is one transaction, which the server may take minutes to commit
+ * for a big plan. A write given up may still commit, and the reviewer is
+ * then told it is not known whether the records were imported, so the limit
+ * is generous: ten minutes is well past a big transaction on a slow server,
+ * so only a server that has stopped answering reaches it.
+ */
+const WRITING_RESOURCES_TIME_LIMIT = Duration.minutes(10)
+
+/**
  * The answer to `writeResources`: its resources sent as one transaction
  * (`persistTransactionBundle`). `ResourcesWereWritten` when the server
  * accepted every entry. Else `WritingResourcesFailed`, with why
@@ -108,13 +120,16 @@ const failedAnswerTo = (writeResources: WriteResources): Event =>
  * @remarks
  * It never fails. A failure, a defect or an interruption raised inside
  * the run is logged with `Effect.logError` and answered
- * `WritingResourcesFailed` as `Unanswered`: the write may have landed. A
- * run interrupted from outside answers nothing.
+ * `WritingResourcesFailed` as `Unanswered`: the write may have landed. So
+ * is a run that outlasts {@link WRITING_RESOURCES_TIME_LIMIT}, which is
+ * interrupted: the server may still commit it. A run interrupted from
+ * outside answers nothing.
  */
 const handleWriteResourcesSideEffect = (
   writeResources: WriteResources
 ): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
   persistTransactionBundle(writeResources.resources).pipe(
+    Effect.timeout(WRITING_RESOURCES_TIME_LIMIT),
     Effect.map((outcomes) =>
       Option.match(WriteFailure.fromOutcomes(outcomes), {
         onNone: () => Event.ResourcesWereWritten({ answers: writeResources }),
@@ -136,5 +151,6 @@ export {
   handleWriteResourcesSideEffect,
   SideEffect,
   startWritingResources,
+  WRITING_RESOURCES_TIME_LIMIT,
 }
 export type { State, WriteResources }

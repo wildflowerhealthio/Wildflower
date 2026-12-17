@@ -888,6 +888,36 @@ describe('ImporterScreen', () => {
     }).toEqual({ busy: 'true', unavailable: 'true', focused: true })
   })
 
+  it('goes back to Choose files with the files still there, focus on Continue, and the read aborted, when the import is cancelled while the files are read', async () => {
+    // Arrange — the plan's runner never answers, so the read stays in flight
+    currentRunAuthed = routingServer({})
+    let readSignal: AbortSignal | undefined
+    currentRunPlan = (_effect, options) => {
+      readSignal = options?.signal
+      return new Promise<never>(() => {})
+    }
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await readFiles(harFile('portal-session.har'))
+    await screen.findByRole('button', { name: READING_LABEL })
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: CANCEL_IMPORT_LABEL }))
+
+    // Assert — the batch is there to send again, Continue has focus in place of Cancel import, and the read's signal is aborted
+    const again = await screen.findByRole('button', { name: continueLabel(1) })
+    await waitFor(() => {
+      expect(document.activeElement).toBe(again)
+    })
+    expect({
+      disabled: again.hasAttribute('disabled'),
+      staged:
+        screen.queryByRole('button', { name: removeFileLabel('portal-session.har') }) !== null,
+      cancel: screen.queryByRole('button', { name: CANCEL_IMPORT_LABEL }),
+      readAborted: readSignal?.aborted,
+      writes: writes().length,
+    }).toEqual({ disabled: false, staged: true, cancel: null, readAborted: true, writes: 0 })
+  })
+
   it('shows Import busy and offers no way to leave while the transaction is in flight, and completes once it lands', async () => {
     // Arrange — the server holds the transaction until released
     let release = (): void => {}
