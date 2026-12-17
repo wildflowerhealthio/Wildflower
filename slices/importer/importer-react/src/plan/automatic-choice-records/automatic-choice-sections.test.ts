@@ -556,7 +556,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
    * a decision and whose only note is action-required; a LifeLabs report
    * whose only record needs a decision, and one unreadable.
    */
-  const review = (): AutomaticChoiceSections.ReviewedPlan => {
+  const review = (): AutomaticChoiceRecordRows.ReviewForRows => {
     const plan = planOfEntries([
       observationOf('har', withRow, 'NoMatch'),
       observationOf('har', withNotes, 'NameMatchReferenced'),

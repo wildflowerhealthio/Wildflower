@@ -21,7 +21,7 @@
   },
   "plan": [
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/source-file/shoppers.har"
       ],
@@ -31,7 +31,7 @@
       "written": "DocumentReference/wf-0e1e698b827b1113735d4b7a0d260788"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/har-entry-3:0"
       ],
@@ -41,7 +41,7 @@
       "written": "MedicationRequest/wf-894a2cb76071d22b5a607debd3a504a2"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/har-entry-3:1"
       ],
@@ -51,7 +51,7 @@
       "written": "MedicationDispense/wf-c991be6fac6003d98aab57fb15739a2a"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/har-entry-4:0"
       ],
@@ -61,7 +61,7 @@
       "written": "MedicationRequest/wf-895b547b10f50cd1127bf7eb44946980"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/har-entry-4:1"
       ],
@@ -71,7 +71,7 @@
       "written": "MedicationDispense/wf-76534491d6f470e9db6510108fb798da"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/har-entry-5:0"
       ],
@@ -81,7 +81,7 @@
       "written": "MedicationRequest/wf-5dcc5db37af85538ca6feb3ae2f0bebd"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/har-entry-5:1"
       ],
@@ -91,7 +91,7 @@
       "written": "MedicationDispense/wf-7e3738209bd0038e115c6204114a9031"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/har-entry-7:2"
       ],
@@ -101,7 +101,7 @@
       "written": "MedicationDispense/wf-71a9fd54b27cdbc7da4c36ea58315f7c"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/har-entry-7:3"
       ],
@@ -111,7 +111,7 @@
       "written": "MedicationDispense/wf-c5743dbe6262e44241a26b7bcc076c4d"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/har-entry-7:4"
       ],
@@ -121,7 +121,7 @@
       "written": "MedicationDispense/wf-f6746200efd6198f1869bb923b931af0"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/har-entry-7:5"
       ],
@@ -131,7 +131,7 @@
       "written": "MedicationDispense/wf-e658bb38865a221cbc8deb148dfa802f"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/har-entry-7:6"
       ],
@@ -141,7 +141,7 @@
       "written": "MedicationDispense/wf-0e417791d5d74cdeb30700b70c6f6421"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/har-entry-7:8"
       ],
@@ -151,7 +151,7 @@
       "written": "MedicationDispense/wf-66b9ed6ca118c41d3e698628eb8cd7b6"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/har-entry-7:9"
       ],
@@ -161,7 +161,7 @@
       "written": "MedicationDispense/wf-961f6d6eb5e9d872f4741c0ba64e0509"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/har-entry-7:10"
       ],
@@ -171,7 +171,7 @@
       "written": "MedicationDispense/wf-7b2dafddd386d49e9f23335e2c3e8225"
     },
     {
-      "isPlaceholder": false,
+      "isImplied": false,
       "keys": [
         "0:shoppers.har/har-entry-8:0"
       ],
@@ -181,7 +181,7 @@
       "written": "Patient/wf-ccb700654cb9cf0ca2fab03a4b96b209"
     },
     {
-      "isPlaceholder": true,
+      "isImplied": true,
       "keys": [
         "0:shoppers.har/har-entry-3:0#placeholder:Practitioner|https://mypharmacy.shoppersdrugmart.ca/fhir/identifier/practitioner-name|Dr. Lee Nguyen"
       ],
