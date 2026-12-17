@@ -257,7 +257,9 @@ const mergedResourceOf = (
  * (`MergeSequence`), so an edit of a merge starts from the merge's result,
  * and keeps every field only the existing record holds. Records after it
  * in merge order still lay their taken fields over the edit. A choice the
- * edit does not stand under removes it (`PlanEntry.keepsEdit`).
+ * edit does not stand under removes it (`PlanEntry.keepsEdit`), and so
+ * does a change to what a record ahead of it contributes to the existing
+ * record (`ImportPlan.choose`).
  */
 const resourceEditStartsFrom = (
   possibleMerges: PossibleMerges,
