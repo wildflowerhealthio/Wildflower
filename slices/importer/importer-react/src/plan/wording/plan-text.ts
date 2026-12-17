@@ -1335,4 +1335,4 @@ export {
   referenceFieldLabel,
   DISPLAY_ONLY_STATE,
 }
-export type { ChoiceChangeConfirmScope, ChoiceChangeConfirmWording, RecordToSelect }
+export type { ChoiceChangeConfirmScope, ChoiceChangeConfirmWording }
