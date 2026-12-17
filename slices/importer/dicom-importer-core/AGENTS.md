@@ -20,7 +20,7 @@ carrying the one `ImagingStudy` its files make up.
   (`…/dicom/patient-id`), `AccessionNumber` (`…/dicom/accession-number`),
   `PatientNameBirthDate` (`…/dicom/patient-name-birth-date`), all
   Wildflower-minted and meaning "a DICOM number of this kind whose issuer the
-  file does not state", and `StudyInstanceUid` (`urn:dicom:uid`, FHIR's own);
+  file does not state", and `Uid` (`urn:dicom:uid`, FHIR's own);
   and **`DICOM_PRACTITIONER_NAME_SYSTEM`** (`<DICOM_SYSTEM>/practitioner-name`),
   the system a referring physician known only by name is keyed in. All
   persisted wire format.

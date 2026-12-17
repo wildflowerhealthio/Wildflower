@@ -207,7 +207,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     chain of side effects runs on the services of the action that began
     it. The handler runs each side effect with
     `ImportMachine.handleSideEffect` over this package's `formatRegistry`
-    and `FindCandidates.findCandidatesOnServer` (`PLANNING_ENVIRONMENT`), under the pdfjs
+    and `FindCandidates.findCandidatesOnServer` and `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` (`PLANNING_ENVIRONMENT`), under the pdfjs
     layer and the reader's own time zone (`DateTime.layerCurrentZoneLocal`),
     through `runAuthed`. The machine gives each side effect once,
     so each is run once. When the runner's promise rejects, the rejection

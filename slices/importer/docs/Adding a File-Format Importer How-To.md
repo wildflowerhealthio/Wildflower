@@ -526,7 +526,7 @@ Changes must include tests (see [AGENTS.md](../../../AGENTS.md) and the
 ## 8. Verify
 
 ```bash
-vp run ready   # fmt + lint + lint:comments + lint:docs + pack + test:all
+vp run ready   # fmt + lint + lint:deps + lint:comments + lint:docs + pack + test:all
 ```
 
 `vp run ready` is the pre-PR gate. No Rust is touched, so `./scripts/checks/rust.sh`
@@ -537,7 +537,7 @@ is a no-op here.
 - [slices/importer AGENTS.md](../AGENTS.md) — package roles, guardrails, and the
   pick-plan-import pipeline.
 - [importer-fundamentals AGENTS.md](../importer-fundamentals/AGENTS.md) — the
-  `FileImporter` contract, the source-file seam, and the import plan.
+  `FileImporter` contract and the source-file seam.
 - [importer-core AGENTS.md](../../../slices/importer/importer-core/AGENTS.md) — the closed registry and
   the batch machinery the two registry edits feed.
 - [har-importer-core AGENTS.md](../har-importer-core/AGENTS.md) — the worked HAR
