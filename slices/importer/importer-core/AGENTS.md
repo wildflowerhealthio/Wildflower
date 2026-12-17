@@ -293,8 +293,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   with its `key`, and a `PlanEntry` and a `PlanResolution.ResolvedRecord`
   by asking what they hold, so the key has one home. A `FileSetRecord`
   answers with the key it is grouped by. Each of these is a
-  class whose constructor is not exported; an object spread or a
-  hand-written literal of one does not type-check. **`keyOf(keyed)`** is
+  class whose constructor is not exported; an object spread of one does
+  not type-check. **`keyOf(keyed)`** is
   the key, for a map or set of keys or a caller that takes one;
   **`sameKey(left, right)`** is whether two record-keyed values are of the
   same record; **`isKeyedByIdentifier(keyed)`** is whether the record has
