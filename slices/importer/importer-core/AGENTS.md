@@ -2177,8 +2177,8 @@ Planning's and Review's steps and names no machine.
 - **Ids are deterministic via `FileSetId.make`.** An id is derived from
   the format tag and the picked files' own ids — which `claimPicks` mints
   from each file's position in the batch and its name, so two picks of the same
-  name stay distinct — and a re-read reads the same picks back off the
-  format's entry (`files`), so the same ids come out and every batch-scoped key,
+  name stay distinct — and a read again decodes the file set's own picked files
+  (`readFileSetAgain`), which keep the ids `claimPicks` gave them, so the same ids come out and every batch-scoped key,
   and every record key built on one, comes out as before.
 - **`decode` never fails.** A set its decode rejects is an `unreadableFileSets` entry
   and a pick `groupBy` puts in no set an `unreadableFiles` entry, folded by
