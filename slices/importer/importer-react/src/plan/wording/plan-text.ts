@@ -1073,9 +1073,9 @@ const editsNotKeptLine = (edits: number): string =>
 
 /**
  * Said, above the write bar, of the reviewer's choices a read again could
- * not keep, whether a record changed or the server now holds one saved as
- * new: "2 choices were not kept when the files were read again under the
- * new settings."
+ * not keep, whether a record's key changed or the server now holds a
+ * record the reviewer chose to save as new: "2 choices were not kept when
+ * the files were read again under the new settings."
  */
 const choicesNotKeptLine = (choices: number): string =>
   `${countOf(choices, 'choice')} ${choices === 1 ? 'was' : 'were'} not kept when the files were read again under the new settings.`

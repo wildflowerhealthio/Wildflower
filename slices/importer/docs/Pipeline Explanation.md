@@ -410,7 +410,7 @@ flowchart TB
 Keeping choices has four rules:
 
 - Only a reviewer's choice is kept, never a suggestion. A reviewer's edit is not kept: it was made over the record as read under the settings before. The key of each record edited is among the edits not kept, and the page says how many there are.
-- Save as new and don't add are kept as they are.
+- Don't add is kept as it is, and so is Save as new, but for a record read again with an identity match it lacked: a write that got no answer may have landed it, so saving it as new could write a second copy. That choice is not kept, the entry has the new plan's suggestion, and its key is among the choices not kept.
 - A kept merge goes into its server record as the new plan found it. Of its fields taken, it keeps only those that still differ.
 - A choice whose record is no longer in the plan is not kept. Its key is among the choices not kept, and the page says how many there are. A setting that changes a record's key makes it another record.
 

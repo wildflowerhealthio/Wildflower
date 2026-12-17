@@ -139,20 +139,6 @@ const isChoiceKept = (onto: ImportPlan.Type, entry: PlanEntry.Type): boolean =>
   )
 
 /**
- * The key of each record of `from` whose reviewer's choice is not kept on
- * `onto` ({@link isChoiceKept}), in `from`'s order.
- */
-const keysOfChoicesNotKeptOf = (
-  from: ImportPlan.Type,
-  onto: ImportPlan.Type
-): readonly RecordKey.Type[] =>
-  Arr.filterMap(from.entries, (entry) =>
-    Option.isSome(entry.chosen) && !isChoiceKept(onto, entry)
-      ? Option.some(RecordKeyed.keyOf(entry))
-      : Option.none()
-  )
-
-/**
  * The reviewer's choices on `from` kept on `onto`, a plan of the same batch
  * read again under other settings.
  *
@@ -200,7 +186,9 @@ const keepChoices = ({
   readonly from: ImportPlan.Type
   readonly onto: ImportPlan.Type
 }): KeptChoices => {
-  const keysOfChoicesNotKept = keysOfChoicesNotKeptOf(from, onto)
+  const keysOfChoicesNotKept = from.entries
+    .filter((entry) => Option.isSome(entry.chosen) && !isChoiceKept(onto, entry))
+    .map(RecordKeyed.keyOf)
   const reviewerChoices = HashMap.removeMany(reviewerChoicesOf(from), keysOfChoicesNotKept)
   /** `entry` with the reviewer's choice for its record kept, when they made one. */
   const keepNext = (

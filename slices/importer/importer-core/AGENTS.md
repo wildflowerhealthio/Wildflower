@@ -1319,9 +1319,10 @@ Beside it:
   plan are named. An entry stays changed or unchanged when its suggestion
   and choice are kept as they were. As examples, they pin a key that
   changes, a merge rebound to the server record as read again, a
-  hand-picked server record that the merge still goes into, and no edit
-  kept, each edited record's key named whether the plan read again holds
-  the record or not.
+  hand-picked server record that the merge still goes into, a Save as new
+  not kept once the server holds its record under its derived id, and no
+  edit kept, each edited record's key named whether the plan read again
+  holds the record or not.
 - **`reviewOf(plannedBatch)`** (`review.ts`) — the **`Review`** of
   a planned batch as read. It makes a resolution memo of the plan at
   `readAt` (`ResolutionMemo.of`), resolves the plan through it
