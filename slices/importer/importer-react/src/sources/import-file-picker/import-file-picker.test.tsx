@@ -45,7 +45,7 @@ import {
   UNTITLED_LABEL,
 } from '../sources-text.ts'
 import * as StagedBatch from '../staged-batch.ts'
-import { ImportFilePicker, type ReadStatus } from './import-file-picker.tsx'
+import { ImportFilePicker, ReadStatus } from './import-file-picker.tsx'
 
 /**
  * The whole picker, driven over the real
@@ -340,13 +340,13 @@ describe('ImportFilePicker', () => {
       pages: [{ sourceFiles: [{ id: 'archive-1', fileName: 'portal-session.har' }] }],
       harTextById: { 'archive-1': VALID_HAR },
     })
-    const { rerender } = renderPickerAt('NotAsked')
+    const { rerender } = renderPickerAt(ReadStatus.NotAsked())
     await userEvent.upload(screen.getByLabelText('Import file'), harFile('one.har'))
     await screen.findByRole('button', { name: continueLabel(1) })
     const row = await screen.findByRole('checkbox', { name: 'Select portal-session.har' })
 
     // Act — the batch is being read, and a file is dropped on the zone
-    rerender(<StagingPicker readStatus="Reading" onContinue={() => undefined} />)
+    rerender(<StagingPicker readStatus={ReadStatus.Reading()} onContinue={() => undefined} />)
     fireEvent.drop(zone(), { dataTransfer: dataTransferOf(harFile('dropped.har')) })
 
     // Assert — the zone, Choose a folder, Remove and the row are disabled
@@ -361,7 +361,12 @@ describe('ImportFilePicker', () => {
     expect(controls().map(isUnavailable)).toEqual([true, true, true, true])
 
     // Act — the read failed, and a file is chosen
-    rerender(<StagingPicker readStatus="Failed" onContinue={() => undefined} />)
+    rerender(
+      <StagingPicker
+        readStatus={ReadStatus.Failed({ failure: PlanningFailure.FilesNotRead() })}
+        onContinue={() => undefined}
+      />
+    )
     await userEvent.upload(screen.getByLabelText('Import file'), harFile('chosen.har'))
     await screen.findByRole('button', { name: continueLabel(2) })
 
@@ -528,13 +533,13 @@ describe('ImportFilePicker', () => {
     const send = (picks: readonly PickedFile.NamedBytes[]): void => {
       sent.push(picks)
     }
-    const { rerender } = renderPickerAt('NotAsked')
+    const { rerender } = renderPickerAt(ReadStatus.NotAsked())
     await userEvent.upload(screen.getByLabelText('Import file'), harFile('one.har'))
     screen.getByRole('button', { name: continueLabel(1) }).focus()
     await userEvent.keyboard('{Enter}')
 
     // Act — the batch is being read, and Continue is pressed again
-    rerender(<StagingPicker readStatus="Reading" onContinue={send} />)
+    rerender(<StagingPicker readStatus={ReadStatus.Reading()} onContinue={send} />)
     await userEvent.keyboard('{Enter}')
 
     // Assert — Continue is busy, says it is unavailable but is not disabled, keeps focus and sends nothing
@@ -550,8 +555,7 @@ describe('ImportFilePicker', () => {
     // Act — the read failed
     rerender(
       <StagingPicker
-        readStatus="Failed"
-        readFailure={Option.some(PlanningFailure.FilesNotRead())}
+        readStatus={ReadStatus.Failed({ failure: PlanningFailure.FilesNotRead() })}
         onContinue={send}
       />
     )
@@ -578,7 +582,7 @@ describe('ImportFilePicker', () => {
     }
     const { rerender } = render(
       <StagingPicker
-        readStatus="NotAsked"
+        readStatus={ReadStatus.NotAsked()}
         onContinue={() => undefined}
         onCancelImport={cancelImport}
       />,
@@ -589,7 +593,7 @@ describe('ImportFilePicker', () => {
     const offeredBeforeReading = screen.queryByRole('button', { name: CANCEL_IMPORT_LABEL })
     rerender(
       <StagingPicker
-        readStatus="Reading"
+        readStatus={ReadStatus.Reading()}
         onContinue={() => undefined}
         onCancelImport={cancelImport}
       />
@@ -599,7 +603,7 @@ describe('ImportFilePicker', () => {
     await userEvent.click(screen.getByRole('button', { name: CANCEL_IMPORT_LABEL }))
     rerender(
       <StagingPicker
-        readStatus="NotAsked"
+        readStatus={ReadStatus.NotAsked()}
         onContinue={() => undefined}
         onCancelImport={cancelImport}
       />
@@ -664,17 +668,15 @@ const harFile = (name: string, creatorName: string = name): File =>
 
 /**
  * The picker as the screen holds it: the staged batch in state above it, at
- * `readStatus` (failed for `readFailure`, none unless given), sending
+ * `readStatus`, sending
  * Continue's batch to `onContinue`.
  */
 const StagingPicker = ({
   readStatus,
-  readFailure = Option.none(),
   onContinue,
   onCancelImport = () => undefined,
 }: {
   readonly readStatus: ReadStatus
-  readonly readFailure?: Option.Option<PlanningFailure.Type>
   readonly onContinue: (picks: readonly PickedFile.NamedBytes[]) => void
   readonly onCancelImport?: () => void
 }): JSX.Element => {
@@ -684,7 +686,6 @@ const StagingPicker = ({
       batch={batch}
       applyBatchChange={setBatch}
       readStatus={readStatus}
-      readFailure={readFailure}
       onContinue={onContinue}
       onCancelImport={onCancelImport}
     />
@@ -700,9 +701,12 @@ const renderPickerAt = (readStatus: ReadStatus): ReturnType<typeof render> =>
 /** Renders the picker before any read, and gives every batch Continue sends, in order. */
 const renderPicker = (): (readonly PickedFile.NamedBytes[])[] => {
   const sent: (readonly PickedFile.NamedBytes[])[] = []
-  render(<StagingPicker readStatus="NotAsked" onContinue={(picks) => sent.push(picks)} />, {
-    wrapper: withQueryClient,
-  })
+  render(
+    <StagingPicker readStatus={ReadStatus.NotAsked()} onContinue={(picks) => sent.push(picks)} />,
+    {
+      wrapper: withQueryClient,
+    }
+  )
   return sent
 }
 

@@ -117,8 +117,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   files.
   Picking, Planning and Failed are one `ImportFilePicker`, Choose files,
   told where the read of its batch is (`readStatusOf`: `NotAsked`,
-  `Reading` or `Failed`) and, beside it, why a failed read failed
-  (`readFailureOf`, the `PlanningFailure`): while reading, its Continue is
+  `Reading`, or `Failed` with its `PlanningFailure`): while reading, its Continue is
   busy, with **Cancel import** (`startOver`, its `onCancelImport`) before
   it, the way out of a read that does not answer, which it aborts; a
   failed read is a danger `Notice` above its lists, worded by the

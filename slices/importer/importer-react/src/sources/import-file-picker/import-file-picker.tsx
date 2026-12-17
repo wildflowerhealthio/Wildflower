@@ -5,7 +5,7 @@ import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { cn, useValueChangeEffect } from '@wildflowerhealthio/react-kitchen-sink'
 import { InlineSpinner, LinkButton, Notice } from '@wildflowerhealthio/react-tundraish'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
-import { Effect, Match, Option } from 'effect'
+import { Data, Effect, Match, Option } from 'effect'
 import {
   type ChangeEvent,
   type DragEvent,
@@ -71,9 +71,18 @@ import styles from './import-file-picker.module.css'
 
 /**
  * Where the read of the batch Continue sent is: none asked since Choose
- * files showed (`NotAsked`), under way (`Reading`), or failed (`Failed`).
+ * files showed (`NotAsked`), under way (`Reading`), or failed, for
+ * `failure` (`Failed`).
  */
-type ReadStatus = 'NotAsked' | 'Reading' | 'Failed'
+type ReadStatus = Data.TaggedEnum<{
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  NotAsked: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  Reading: Record<never, never>
+  Failed: { readonly failure: PlanningFailure.Type }
+}>
+
+const ReadStatus = Data.taggedEnum<ReadStatus>()
 
 /** Props for {@link ImportFilePicker}. */
 interface ImportFilePickerProps {
@@ -89,8 +98,6 @@ interface ImportFilePickerProps {
   readonly applyBatchChange: (change: (batch: StagedBatch.Type) => StagedBatch.Type) => void
   /** Where the read of the batch Continue last sent is. */
   readonly readStatus: ReadStatus
-  /** Why the read of the batch Continue last sent failed, if it did. */
-  readonly readFailure: Option.Option<PlanningFailure.Type>
   /**
    * Called by Continue with every file the batch sends to be read: the
    * recognised files from this device, in the order staged, then the ticked
@@ -150,7 +157,6 @@ const ImportFilePicker = ({
   batch,
   applyBatchChange,
   readStatus,
-  readFailure,
   onContinue,
   onCancelImport,
 }: ImportFilePickerProps): JSX.Element => {
@@ -163,11 +169,12 @@ const ImportFilePicker = ({
   const [isDragActive, setDragActive] = useState(false)
   const [isFetching, setFetching] = useState(false)
   const [selectionFetchFailed, setSelectionFetchFailed] = useState(false)
-  const isBusy = isFetching || readStatus === 'Reading'
+  const isBusy = isFetching || readStatus._tag === 'Reading'
   const countToRead = StagedBatch.countToRead(batch)
-  useValueChangeEffect(readStatus, () => {
+  // Its tag, since each render may build the status anew.
+  useValueChangeEffect(readStatus._tag, () => {
     // Only Cancel import ends a read back at `NotAsked`, and it took itself away.
-    if (readStatus === 'NotAsked') continueButton.current?.focus()
+    if (readStatus._tag === 'NotAsked') continueButton.current?.focus()
   })
   const stageFiles = (files: readonly ReadableFile[]): void => {
     // The batch Continue sent stays as it was while it is read.
@@ -290,14 +297,9 @@ const ImportFilePicker = ({
           onChange={handleInputChange}
         />
       </div>
-      {readFailure.pipe(
-        Option.map((failure) => (
-          <Notice key="read-failure" tone="danger">
-            {readFailedMessage(failure)}
-          </Notice>
-        )),
-        Option.getOrNull
-      )}
+      {readStatus._tag === 'Failed' ? (
+        <Notice tone="danger">{readFailedMessage(readStatus.failure)}</Notice>
+      ) : null}
       {batch.skippedDuplicateFiles.length > 0 ? (
         <Notice tone="warning">
           {skippedDuplicatesMessage(batch.skippedDuplicateFiles.map(skippedFileNameOf))}
@@ -330,7 +332,7 @@ const ImportFilePicker = ({
         />
       </div>
       <div className={styles['import-file-picker__actions']}>
-        {readStatus === 'Reading' ? (
+        {readStatus._tag === 'Reading' ? (
           <LinkButton onClick={onCancelImport}>{CANCEL_IMPORT_LABEL}</LinkButton>
         ) : null}
         <button
@@ -360,5 +362,4 @@ const ImportFilePicker = ({
   )
 }
 
-export { ImportFilePicker }
-export type { ReadStatus }
+export { ImportFilePicker, ReadStatus }

@@ -1,5 +1,4 @@
 import type { ImportMachine } from '@wildflowerhealthio/importer-core/import-machine'
-import type { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import { useValueChangeEffect } from '@wildflowerhealthio/react-kitchen-sink'
 import { StepIndicator } from '@wildflowerhealthio/react-tundraish'
 import { type Data, Match, Option } from 'effect'
@@ -13,10 +12,7 @@ import {
 } from './importer-screen-text.ts'
 import { ImportActionsProvider } from './plan/import-actions-provider.tsx'
 import { ReviewedPlan } from './plan/reviewed-plan.tsx'
-import {
-  ImportFilePicker,
-  type ReadStatus,
-} from './sources/import-file-picker/import-file-picker.tsx'
+import { ImportFilePicker, ReadStatus } from './sources/import-file-picker/import-file-picker.tsx'
 import * as StagedBatch from './sources/staged-batch.ts'
 import { useImportMachine } from './use-import-machine.ts'
 import styles from './importer-screen.module.css'
@@ -69,15 +65,11 @@ type PhaseChoosingFiles = Data.TaggedEnum.Value<
 const readStatusOf: (phase: PhaseChoosingFiles) => ReadStatus =
   Match.type<PhaseChoosingFiles>().pipe(
     Match.tagsExhaustive({
-      Picking: (): ReadStatus => 'NotAsked',
-      Planning: (): ReadStatus => 'Reading',
-      Failed: (): ReadStatus => 'Failed',
+      Picking: () => ReadStatus.NotAsked(),
+      Planning: () => ReadStatus.Reading(),
+      Failed: ({ failure }) => ReadStatus.Failed({ failure }),
     })
   )
-
-/** Why the read of the batch failed, at a phase that shows Choose files. */
-const readFailureOf = (phase: PhaseChoosingFiles): Option.Option<PlanningFailure.Type> =>
-  phase._tag === 'Failed' ? Option.some(phase.failure) : Option.none()
 
 /**
  * The importer flow. Takes no props — it reads everything from router context.
@@ -124,7 +116,6 @@ const ImporterScreen = (): JSX.Element => {
         batch={stagedBatch}
         applyBatchChange={setStagedBatch}
         readStatus={readStatusOf(phase)}
-        readFailure={readFailureOf(phase)}
         onContinue={actions.pickFiles}
         onCancelImport={actions.startOver}
       />
