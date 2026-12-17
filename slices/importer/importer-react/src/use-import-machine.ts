@@ -219,7 +219,9 @@ const invalidateAfterWrite = (queryClient: QueryClient): Effect.Effect<void> =>
  *
  * A read or a plan can be interrupted, which stops its run. A write
  * cannot: once started it runs to its end and invalidates the queries, and an
- * interruption takes effect after it.
+ * interruption takes effect after it. Its time limit still ends it:
+ * `runAuthed` runs it on a fiber of its own, which `Effect.uninterruptible`
+ * here does not reach.
  */
 const handleSideEffectThroughAuthedRunner = (
   sideEffect: ImportMachine.SideEffect
