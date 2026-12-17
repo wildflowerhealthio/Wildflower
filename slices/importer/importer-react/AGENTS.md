@@ -1974,7 +1974,12 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
 headless Chromium (#1566). `main.tsx` mounts the real `ImportPlanPage`
 (`harnessed.tsx`) over plans built by `importer-core`'s plan-at-scale test
 helpers, and `run.ts` drives it through `playwright-core`, making each timed
-choice on a newly built plan and a newly started review, mounted fresh. No
+choice on a newly built plan and a newly started review, mounted fresh. The
+page's actions apply a choice to the Review machine within the event's
+handler, so no timing holds the screen's own path from a choice to the page:
+the event delivered to the import machine, its apply, and `ImporterScreen` and
+`ReviewedPlan` rendering again. `mergingIntoOne`'s file set holds none of its
+records, a page the screen never shows. No
 task builds or runs it: `vp pack` and `vp test` leave it out, and `vp check`
 lints and type-checks it. From `perf-harness/`:
 
