@@ -33,7 +33,6 @@
     "@types/react-dom": "catalog:",
     "@wildflowerhealthio/fhir-ca-infoway": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
-    "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/lifelabs-pdf-importer-core": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
     "effect": "catalog:",
