@@ -8,20 +8,22 @@ import { Cause, Deferred, Effect, Exit, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { IncomingRecord, IncomingResource, RecordDesignation } from '../../../domain/index.ts'
-import { countingMinter } from '../../../testing/import-plan.test-helpers.ts'
 import {
-  ANSWERS_AT_ONCE,
-  fileSetRecordOf,
+  countingMinter,
   derivedId,
   detached,
-  exitAgainst,
+  fileSetRecordOf,
   observationWire,
-  prescriptionWire,
-  type RequestKind,
-  runAgainst,
+  samplePrescriptionWire,
+  sampleTyraWire,
   SOURCE,
   stored,
-  tyraWire,
+} from '../../../testing/import-plan.test-helpers.ts'
+import {
+  ANSWERS_AT_ONCE,
+  exitAgainst,
+  type RequestKind,
+  runAgainst,
 } from '../../../testing/plan-import.test-helpers.ts'
 import { FindCandidates } from '../../index.ts'
 import { groupFileSetRecords } from '../group-file-set-records.ts'
@@ -71,9 +73,9 @@ const findOnServer = (
 /** Tyra, an Observation and a prescription naming Dr. Brown, whom no record of the import carries. */
 const sampleRecords = (): readonly IncomingRecord.Type[] =>
   groupFileSetRecords([
-    fileSetRecordOf(detached(tyraWire), 'tyra'),
+    fileSetRecordOf(detached(sampleTyraWire), 'tyra'),
     fileSetRecordOf(detached(observationWire), 'a1c-1'),
-    fileSetRecordOf(detached(prescriptionWire), 'rx-1'),
+    fileSetRecordOf(detached(samplePrescriptionWire), 'rx-1'),
   ]).records
 
 const KEYLESS_BINARY = fileSetRecordOf(
@@ -85,7 +87,7 @@ describe('buildCandidateQueries', () => {
   it('should give one search per record, and a read for each record whose id is derived', () => {
     // Arrange
     const records = groupFileSetRecords([
-      fileSetRecordOf(detached(tyraWire), 'tyra'),
+      fileSetRecordOf(detached(sampleTyraWire), 'tyra'),
       KEYLESS_BINARY,
     ]).records
 
@@ -122,12 +124,12 @@ describe('assignCandidateAnswers', () => {
   it('should assign each record the answer at its query’s position', () => {
     // Arrange
     const records = groupFileSetRecords([
-      fileSetRecordOf(detached(tyraWire), 'tyra'),
+      fileSetRecordOf(detached(sampleTyraWire), 'tyra'),
       KEYLESS_BINARY,
       fileSetRecordOf(detached(observationWire), 'a1c-1'),
     ]).records
     const candidateQueries = buildCandidateQueries(records)
-    const storedTyra = stored({ ...tyraWire, id: 'p-1' })
+    const storedTyra = stored({ ...sampleTyraWire, id: 'p-1' })
     const storedObservation = stored({ ...observationWire, id: 'o-1' })
 
     // Act
@@ -167,10 +169,10 @@ describe('assignCandidateAnswers', () => {
   it('should draw one id if saved as new, in plan order, for each record a server record sits under the provisional id of, and give every other record its provisional id', () => {
     // Arrange
     const records = groupFileSetRecords([
-      fileSetRecordOf(detached(tyraWire), 'tyra'),
+      fileSetRecordOf(detached(sampleTyraWire), 'tyra'),
       KEYLESS_BINARY,
       fileSetRecordOf(detached(observationWire), 'a1c-1'),
-      fileSetRecordOf(detached(prescriptionWire), 'rx-1'),
+      fileSetRecordOf(detached(samplePrescriptionWire), 'rx-1'),
     ]).records
     const candidateQueries = buildCandidateQueries(records)
     const underDerivedId = (wire: object, id: string): CandidateAnswers.RecordAnswer =>
@@ -186,10 +188,10 @@ describe('assignCandidateAnswers', () => {
     // Act
     const recordsWithCandidates = Effect.runSync(
       assignCandidateAnswers(countingMinter(), candidateQueries, [
-        underDerivedId(tyraWire, 't-1'),
+        underDerivedId(sampleTyraWire, 't-1'),
         nothingThere,
         nothingThere,
-        underDerivedId(prescriptionWire, 'rx-1'),
+        underDerivedId(samplePrescriptionWire, 'rx-1'),
       ])
     )
 
@@ -210,13 +212,13 @@ describe('FindCandidates.findCandidatesOnServer', () => {
       identifier: [{ system: SOURCE, value: 'a1c-2' }],
     }
     const records = groupFileSetRecords([
-      fileSetRecordOf(detached(tyraWire), 'tyra'),
+      fileSetRecordOf(detached(sampleTyraWire), 'tyra'),
       fileSetRecordOf(detached(observationWire), 'a1c-1'),
       fileSetRecordOf(detached(secondObservationWire), 'a1c-2'),
-      fileSetRecordOf(detached(prescriptionWire), 'rx-1'),
+      fileSetRecordOf(detached(samplePrescriptionWire), 'rx-1'),
     ]).records
     const storedResources = [
-      stored({ ...tyraWire, id: 'p-1' }),
+      stored({ ...sampleTyraWire, id: 'p-1' }),
       stored({ ...observationWire, identifier: [], id: derivedId('Observation', 'a1c-1') }),
       stored({ ...secondObservationWire, id: 'o-2' }),
     ]
@@ -258,12 +260,12 @@ describe('FindCandidates.findCandidatesOnServer', () => {
   it('should answer each record query with its search result and, when its id is derived, its own read', async () => {
     // Arrange
     const records = groupFileSetRecords([
-      fileSetRecordOf(detached(tyraWire), 'tyra'),
+      fileSetRecordOf(detached(sampleTyraWire), 'tyra'),
       KEYLESS_BINARY,
       fileSetRecordOf(detached(observationWire), 'a1c-1'),
     ]).records
     const storedResources = [
-      stored({ ...tyraWire, id: 'p-1' }),
+      stored({ ...sampleTyraWire, id: 'p-1' }),
       stored({ ...observationWire, identifier: [], id: derivedId('Observation', 'a1c-1') }),
     ]
 
@@ -286,11 +288,11 @@ describe('FindCandidates.findCandidatesOnServer', () => {
 
   it('should read the derived id of a record found by identifier too', async () => {
     // Arrange
-    const records = groupFileSetRecords([fileSetRecordOf(detached(tyraWire), 'tyra')]).records
+    const records = groupFileSetRecords([fileSetRecordOf(detached(sampleTyraWire), 'tyra')]).records
 
     // Act
     const { requests } = await runAgainst(findOnServer(records), [
-      stored({ ...tyraWire, id: 'p-1' }),
+      stored({ ...sampleTyraWire, id: 'p-1' }),
     ])
 
     // Assert
@@ -339,12 +341,12 @@ describe('FindCandidates.findCandidatesOnServer', () => {
 
   it('should fail when the server answers the read of a derived id with a resource under another id, rather than find nothing under it', async () => {
     // Arrange — a server that answers every read with the Tyra stored as p-1
-    const records = groupFileSetRecords([fileSetRecordOf(detached(tyraWire), 'tyra')]).records
+    const records = groupFileSetRecords([fileSetRecordOf(detached(sampleTyraWire), 'tyra')]).records
 
     // Act
     const { exit } = await exitAgainst(
       findOnServer(records),
-      [stored({ ...tyraWire, id: 'p-1' })],
+      [stored({ ...sampleTyraWire, id: 'p-1' })],
       {
         ...ANSWERS_AT_ONCE,
         answeredLiteralReferenceOf: () => 'Patient/p-1',
