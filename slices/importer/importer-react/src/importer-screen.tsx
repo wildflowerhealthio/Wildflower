@@ -79,8 +79,9 @@ const readStatusOf: (phase: PhaseChoosingFiles) => ReadStatus =
  *
  * @remarks
  * It holds the staged batch, so the batch outlives the picker: Cancel
- * import, which starts over, comes back to the batch that was read, and
- * Import more files, after a write, empties it before starting over.
+ * import, which starts over, comes back to the batch that was read, from
+ * the plan or from its read, and Import more files, after a write, empties
+ * it before starting over.
  *
  * Above every phase it shows the step indicator, marking the step the
  * phase is a part of (`stepOf`). When the step changes, focus moves to the
@@ -119,6 +120,7 @@ const ImporterScreen = (): JSX.Element => {
         applyBatchChange={setStagedBatch}
         readStatus={readStatusOf(phase)}
         onContinue={actions.pickFiles}
+        onCancelImport={actions.startOver}
       />
     )),
     Match.tag('Reviewing', 'Writing', 'Done', (phase) => (
