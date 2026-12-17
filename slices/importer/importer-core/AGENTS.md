@@ -1745,8 +1745,11 @@ read through the import's record key index (`RecordKeyIndex`,
   resource once in plan order (records that merge into one server record
   share its one write), or **`Blocked`** `{ undecided }`, the keys
   of the records with no choice, in plan order. **`of(resolution)`** is
-  the one way to build one. It throws on two different resources written
-  under one literal reference: no record is saved as new under a server
+  the one way to build one. It deduplicates by literal reference and
+  throws on a reference collision
+  (`deduplicateThrowingOnReferenceCollision`): two different objects
+  (`!==`) under one literal reference, not two record keys under one, which
+  is the merge it deduplicates. No record is saved as new under a server
   record's id (`RecordWithCandidates.make`, `chooseExisting`),
   so that is a defect; **`isNothingToWrite`**, a ready write of
   nothing; **`match`**.

@@ -23,23 +23,26 @@ type Type = Data.TaggedEnum<{
 const { Ready, Blocked, $match: match } = Data.taggedEnum<Type>()
 
 /**
- * `written`, each resource once, in order. Records that merge into one
- * server record share its one write, so it is written once.
+ * `written`, one resource per literal reference, in order. Records that
+ * merge into one server record share that write's one object, so it is
+ * written once.
  *
- * @throws When two different resources are written under one literal
- *   reference. A record is saved as new under an id no server record sits
- *   under (`RecordWithCandidates.make`, `chooseExisting`), and
- *   records that merge into one server record share its one write, so that
- *   is a defect.
+ * @throws On a reference collision: two different objects (`!==`) written
+ *   under one literal reference. That is a defect, since a record is saved
+ *   as new under an id no server record sits under
+ *   (`RecordWithCandidates.make`, `chooseExisting`). A collision is not two
+ *   record keys under one reference, which is the merge this deduplicates,
+ *   nor two different values: a dedupe by value (`Equal`) would hide the
+ *   defect this guards.
  */
-const resourcesOnce = (written: readonly FhirResourceWithId[]): readonly FhirResourceWithId[] => {
+const deduplicateThrowingOnReferenceCollision = (
+  written: readonly FhirResourceWithId[]
+): readonly FhirResourceWithId[] => {
   const resources = dedupeInOrderBy(written, literalReferenceOf)
   const kept = new Map(resources.map((resource) => [literalReferenceOf(resource), resource]))
-  const overwriting = written.find(
-    (resource) => kept.get(literalReferenceOf(resource)) !== resource
-  )
-  if (overwriting !== undefined) {
-    throw new Error(`Two different resources are written under ${literalReferenceOf(overwriting)}`)
+  const colliding = written.find((resource) => kept.get(literalReferenceOf(resource)) !== resource)
+  if (colliding !== undefined) {
+    throw new Error(`Two different resources are written under ${literalReferenceOf(colliding)}`)
   }
   return resources
 }
@@ -47,16 +50,21 @@ const resourcesOnce = (written: readonly FhirResourceWithId[]): readonly FhirRes
 /**
  * The write of `resolution`: `Blocked` while any record has no choice, else
  * `Ready` with what is written for every record, each resource once
- * ({@link resourcesOnce}), where its first record is in plan order.
+ * ({@link deduplicateThrowingOnReferenceCollision}), where its first record
+ * is in plan order.
  *
- * @throws When two different resources are written under one literal
- *   reference ({@link resourcesOnce}): a defect.
+ * @throws On a reference collision
+ *   ({@link deduplicateThrowingOnReferenceCollision}): a defect.
  */
 const of = (resolution: PlanResolution.Type): Type => {
   const undecided = resolution.filter(RecordReviewed.isUndecided).map(RecordKeyed.keyOf)
   return Arr.isNonEmptyReadonlyArray(undecided)
     ? Blocked({ undecided })
-    : Ready({ resources: resourcesOnce(Arr.filterMap(resolution, PlanResolution.writtenOf)) })
+    : Ready({
+        resources: deduplicateThrowingOnReferenceCollision(
+          Arr.filterMap(resolution, PlanResolution.writtenOf)
+        ),
+      })
 }
 
 /** Whether `write` is ready and writes nothing: no record has a write and none is undecided. */
