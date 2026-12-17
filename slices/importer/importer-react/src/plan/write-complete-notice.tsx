@@ -64,4 +64,3 @@ const WriteCompleteNotice = ({
 }
 
 export { WriteCompleteNotice }
-export type { WriteCompleteNoticeProps }

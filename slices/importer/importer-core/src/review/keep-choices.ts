@@ -240,4 +240,3 @@ const keepChoices = ({
 }
 
 export { keepChoices }
-export type { KeptChoices }

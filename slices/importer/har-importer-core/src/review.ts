@@ -98,4 +98,4 @@ const preview = <TParsed>(
 }
 
 export { preview }
-export type { PreviewedOutcome, PreviewedResource, PreviewedResponse }
+export type { PreviewedResource, PreviewedResponse }

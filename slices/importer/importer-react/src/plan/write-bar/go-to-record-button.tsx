@@ -48,4 +48,3 @@ const GoToRecordButton = ({ plan, undecided, id }: GoToRecordButtonProps): JSX.E
 }
 
 export { GoToRecordButton }
-export type { GoToRecordButtonProps }

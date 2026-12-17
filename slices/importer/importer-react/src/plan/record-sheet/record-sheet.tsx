@@ -125,4 +125,3 @@ const RecordSheet = ({
 }
 
 export { RecordSheet }
-export type { RecordSheetProps }

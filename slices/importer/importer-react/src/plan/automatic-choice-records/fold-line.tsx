@@ -35,4 +35,3 @@ const FoldLine = ({ line, isUnfolded, onToggle }: FoldLineProps): JSX.Element =>
 )
 
 export { FoldLine }
-export type { FoldLineProps }

@@ -24,4 +24,3 @@ const RecordSheetSection = ({ heading, children }: RecordSheetSectionProps): JSX
 }
 
 export { RecordSheetSection }
-export type { RecordSheetSectionProps }

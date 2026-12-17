@@ -43,4 +43,3 @@ const ShortenedValuesEditedWarningBanner = ({
 )
 
 export { ShortenedValuesEditedWarningBanner }
-export type { ShortenedValuesEditedWarningBannerProps }
