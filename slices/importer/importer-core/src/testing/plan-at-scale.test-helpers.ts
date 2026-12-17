@@ -1,6 +1,5 @@
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-import { ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, HashMap, HashSet, Option } from 'effect'
 
 import * as RecordWithCandidates from '../domain/candidates/record-with-candidates.ts'
@@ -60,12 +59,8 @@ const practitionerWire = (index: number): object => ({
  * brings under `batchScopedKey`, under the provisional id Place gives it:
  * the one its key derives, the same on every import.
  */
-const keyedFileSetRecordOf = (wire: object, batchScopedKey: string): FileSetRecord.Type => {
-  const resource = detached(wire)
-  return fileSetRecordOf(resource, batchScopedKey, 'a.har', {
-    provisionalId: ProvisionalId.make(resource, countingMinter()),
-  })
-}
+const keyedFileSetRecordOf = (wire: object, batchScopedKey: string): FileSetRecord.Type =>
+  fileSetRecordOf(detached(wire), batchScopedKey)
 
 /**
  * A prescribing import's file-set records, from one file, in plan order:

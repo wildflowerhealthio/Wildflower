@@ -6,14 +6,16 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import type { ExternalReferenceExactMatches } from '../../../domain/index.ts'
 import {
-  ANSWERS_AT_ONCE,
   detached,
-  exitAgainst,
   NAMES,
-  runAgainst,
+  sampleTyraWire,
   SOURCE,
   stored,
-  tyraWire,
+} from '../../../testing/import-plan.test-helpers.ts'
+import {
+  ANSWERS_AT_ONCE,
+  exitAgainst,
+  runAgainst,
 } from '../../../testing/plan-import.test-helpers.ts'
 import { FindExternalReferenceTargets } from '../../index.ts'
 import { assignExternalReferenceTargetAnswers } from './assign-answers.ts'
@@ -64,7 +66,7 @@ const GREEN_WIRE = {
   resourceType: 'Practitioner',
   identifier: [{ system: NAMES, value: 'Dr. Green' }],
 }
-const TYRA_REFERENCE = referenceTo('Patient', tyraWire)
+const TYRA_REFERENCE = referenceTo('Patient', sampleTyraWire)
 const BROWN_REFERENCE = referenceTo('Practitioner', BROWN_WIRE)
 const GREEN_REFERENCE = referenceTo('Practitioner', GREEN_WIRE)
 
@@ -116,7 +118,7 @@ describe('FindExternalReferenceTargets.findExternalReferenceTargetsOnServer', ()
   it('should search each type once for the targets of all its external references, and read nothing', async () => {
     // Arrange
     const storedResources = [
-      stored({ ...tyraWire, id: 'p-1' }),
+      stored({ ...sampleTyraWire, id: 'p-1' }),
       stored({ ...BROWN_WIRE, id: 'pr-1' }),
       stored({ ...BROWN_WIRE, id: 'pr-2' }),
       stored({ ...GREEN_WIRE, id: 'pr-3' }),

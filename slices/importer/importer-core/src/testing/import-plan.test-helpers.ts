@@ -6,7 +6,11 @@ import {
   type LogicalReference,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { type PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
+import {
+  type PickedFile,
+  FileSetId,
+  ProvisionalId,
+} from '@wildflowerhealthio/importer-fundamentals'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Either, FastCheck as fc, HashSet, Option, Schema } from 'effect'
 
@@ -57,7 +61,12 @@ const pickedFile = (fileName: string): PickedFile.Type => ({
 const fileSetIdOf = (fileName: string): FileSetId.Type<'har'> =>
   FileSetId.make('har', [pickedFile(fileName)])
 
-/** The file-set record of `resource` the file `fileName` brings under `batchScopedKey`. */
+/**
+ * The file-set record of `resource` the file `fileName` brings under
+ * `batchScopedKey`, under the provisional id Place gives it
+ * (`ProvisionalId.make`): a keyed record's derived from its key, a keyless
+ * one's minted as `minted/<fileName>/<batchScopedKey>`.
+ */
 const fileSetRecordOf = (
   resource: DetachedResource.Type,
   batchScopedKey: string,
@@ -71,7 +80,7 @@ const fileSetRecordOf = (
     isImplied: false,
     resource,
     sourceUrl: Option.none(),
-    provisionalId: { _tag: 'Minted', id: `minted/${fileName}/${batchScopedKey}` },
+    provisionalId: ProvisionalId.make(resource, () => `minted/${fileName}/${batchScopedKey}`),
     ...overrides,
   })
 
@@ -135,6 +144,15 @@ const prescriptionWire = (
   requester: { type: 'Practitioner', identifier: requester, display: 'Dr. Brown' },
 })
 
+/** Tyra's Patient wire as the sample import's files hold her: keyed by `tyra` under {@link SOURCE}. */
+const sampleTyraWire: object = tyraWire('tyra')
+
+/** Tyra's prescription wire as the sample import's file holds it: keyed by `rx-1`, its requester Dr. Brown by his printed name. */
+const samplePrescriptionWire: object = prescriptionWire('rx-1', {
+  system: NAMES,
+  value: 'Dr. Brown',
+})
+
 /** A minter that counts: `minted-1`, `minted-2`, …. */
 const countingMinter = (): (() => string) => {
   let minted = 0
@@ -186,7 +204,7 @@ const serverHolding =
   }
 
 /** Tyra's Patient from `a.har`, as the sample import's first file holds her. */
-const tyraA: FileSetRecord.Type = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'a.har')
+const tyraA: FileSetRecord.Type = fileSetRecordOf(detached(sampleTyraWire), 'tyra', 'a.har')
 /** Tyra's record of `a.har` alone. */
 const tyraRecord: IncomingRecord.Type = incomingRecordOfFileSetRecords([tyraA])
 /** Tyra's Patient from `b.pdf`, which states her gender. */
@@ -197,7 +215,7 @@ const tyraB: FileSetRecord.Type = fileSetRecordOf(
 )
 /** Tyra's prescription from `a.har`, its requester Dr. Brown by his printed name. */
 const prescription: FileSetRecord.Type = fileSetRecordOf(
-  detached(prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' })),
+  detached(samplePrescriptionWire),
   'rx-1',
   'a.har'
 )
@@ -405,7 +423,9 @@ export {
   reviewerStepArbitrary,
   SAMPLE_FILE_SET_RECORDS,
   samplePlan,
+  samplePrescriptionWire,
   sampleServer,
+  sampleTyraWire,
   serverHolding,
   SOURCE,
   stored,

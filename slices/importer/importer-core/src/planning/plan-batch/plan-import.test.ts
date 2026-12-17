@@ -21,18 +21,21 @@ import {
 import { importFileSetRecordsWithSuggestions } from '../../import-with-suggestions/index.ts'
 import { PlanResolution, possibleMergeIntoPicked } from '../../review/index.ts'
 import {
+  detached,
+  samplePrescriptionWire,
+  sampleTyraWire,
+  SOURCE,
+  stored,
+  tyraWire,
+} from '../../testing/import-plan.test-helpers.ts'
+import {
   decodedOf,
   derivedId,
-  detached,
   observationWire,
   PICKED_FILE,
   placedFileSetRecordsOf,
-  prescriptionWire,
   runAgainst,
-  SOURCE,
   sourceFileFormat,
-  stored,
-  tyraWire,
 } from '../../testing/plan-import.test-helpers.ts'
 import { resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
 import * as CandidateAnswers from './find-on-server/candidate-answers.ts'
@@ -145,7 +148,12 @@ const ehrAndLabFile = (): Promise<FormatDecode.Decoded<'har', PickedFile.WithCon
   decodedOfFileSets([
     {
       fileName: 'ehr.test',
-      records: [recordOf('tyra', { ...tyraWire, identifier: [...tyraWire.identifier, HCN] })],
+      records: [
+        recordOf(
+          'tyra',
+          tyraWire('tyra', { identifier: [{ system: SOURCE, value: 'tyra' }, HCN] })
+        ),
+      ],
     },
     {
       fileName: 'lab.test',
@@ -162,14 +170,18 @@ describe('planImport', () => {
   it('should find a re-imported source file and record the same as existing under their derived ids', async () => {
     // Arrange — the server's Tyra lacks her identifier, so her merge adds it
     const fileSetRecords = await Effect.runPromise(
-      placedFileSetRecordsOf({ sourceFileFormat }, decodedOf([['tyra', detached(tyraWire)]]))
+      placedFileSetRecordsOf({ sourceFileFormat }, decodedOf([['tyra', detached(sampleTyraWire)]]))
     )
     const storedSourceFile = await Effect.runPromise(
       Schema.encode(PickedFile.FromDocumentReference)(PICKED_FILE).pipe(
         Effect.provideService(PickedFile.Format, sourceFileFormat)
       )
     )
-    const storedTyra = stored({ ...tyraWire, identifier: [], id: derivedId('Patient', 'tyra') })
+    const storedTyra = stored({
+      ...sampleTyraWire,
+      identifier: [],
+      id: derivedId('Patient', 'tyra'),
+    })
 
     // Act
     const { result } = await runAgainst(
@@ -200,12 +212,16 @@ describe('planImport', () => {
       placedFileSetRecordsOf(
         { sourceFileFormat },
         decodedOf([
-          ['tyra', detached(tyraWire)],
-          ['rx-1', detached(prescriptionWire)],
+          ['tyra', detached(sampleTyraWire)],
+          ['rx-1', detached(samplePrescriptionWire)],
         ])
       )
     )
-    const storedTyra = stored({ ...tyraWire, identifier: [], id: derivedId('Patient', 'tyra') })
+    const storedTyra = stored({
+      ...sampleTyraWire,
+      identifier: [],
+      id: derivedId('Patient', 'tyra'),
+    })
 
     // Act
     const { result } = await runAgainst(
@@ -302,8 +318,8 @@ describe('planImport', () => {
   it('should find everything a first import wrote the same as existing on a re-import, references and all', async () => {
     // Arrange
     const decoded = decodedOf([
-      ['tyra', detached(tyraWire)],
-      ['rx-1', detached(prescriptionWire)],
+      ['tyra', detached(sampleTyraWire)],
+      ['rx-1', detached(samplePrescriptionWire)],
     ])
     const fileSetRecords = await Effect.runPromise(
       placedFileSetRecordsOf({ sourceFileFormat }, decoded)
@@ -345,8 +361,8 @@ describe('planImport', () => {
       placedFileSetRecordsOf(
         { sourceFileFormat },
         decodedOf([
-          ['tyra', detached(tyraWire)],
-          ['rx-1', detached(prescriptionWire)],
+          ['tyra', detached(sampleTyraWire)],
+          ['rx-1', detached(samplePrescriptionWire)],
         ])
       )
     )
@@ -401,8 +417,8 @@ describe('planImport', () => {
         placedFileSetRecordsOf(
           { sourceFileFormat },
           decodedOf([
-            ['tyra', detached(tyraWire)],
-            ['rx-1', detached(prescriptionWire)],
+            ['tyra', detached(sampleTyraWire)],
+            ['rx-1', detached(samplePrescriptionWire)],
           ])
         )
       )
