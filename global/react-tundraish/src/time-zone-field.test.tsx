@@ -89,6 +89,14 @@ const typeZone = (input: HTMLInputElement, text: string): void => {
   }
 }
 
+/** Whether the field flags its name: the input's `aria-invalid`, and how many alerts are up. */
+const flagOf = (
+  input: HTMLInputElement
+): { readonly invalid: string | null; readonly alerts: number } => ({
+  invalid: input.getAttribute('aria-invalid'),
+  alerts: screen.queryAllByRole('alert').length,
+})
+
 const wait = (ms: number): void => {
   act(() => {
     vi.advanceTimersByTime(ms)
@@ -308,10 +316,58 @@ describe('TimeZoneField', () => {
     expect(input.value).toBe('America/Denver')
   })
 
+  it('flags nothing while a name is being typed, and flags it once typing pauses', () => {
+    render(<Harness initial="UTC" onChange={() => {}} />)
+    const input = zoneInput()
+
+    fireEvent.change(input, { target: { value: '' } })
+    const cleared = flagOf(input)
+    fireEvent.change(input, { target: { value: 'A' } })
+    const firstLetter = flagOf(input)
+    wait(TIME_ZONE_COMMIT_DELAY_MS)
+
+    expect({ cleared, firstLetter, paused: flagOf(input) }).toEqual({
+      cleared: { invalid: 'false', alerts: 0 },
+      firstLetter: { invalid: 'false', alerts: 0 },
+      paused: { invalid: 'true', alerts: 1 },
+    })
+  })
+
+  it('flags nothing on typing past a zone until typing pauses', () => {
+    render(<Harness initial="America/Toronto" onChange={() => {}} />)
+    const input = zoneInput()
+
+    typeZone(input, 'UTCx')
+    const typing = flagOf(input)
+    wait(TIME_ZONE_COMMIT_DELAY_MS)
+
+    expect({ typing, paused: flagOf(input) }).toEqual({
+      typing: { invalid: 'false', alerts: 0 },
+      paused: { invalid: 'true', alerts: 1 },
+    })
+  })
+
+  it('flags a name that is not a zone at once when the field is left or on Enter', () => {
+    render(<Harness initial="UTC" onChange={() => {}} />)
+    const input = zoneInput()
+
+    typeZone(input, 'Mars/Olympus')
+    fireEvent.blur(input)
+    const left = flagOf(input)
+    typeZone(input, 'Mars/Tharsis')
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect({ left, entered: flagOf(input) }).toEqual({
+      left: { invalid: 'true', alerts: 1 },
+      entered: { invalid: 'true', alerts: 1 },
+    })
+  })
+
   it('clears the flag once the name is a zone', () => {
     render(<Harness initial="UTC" onChange={() => {}} />)
     const input = zoneInput()
     typeZone(input, 'Mars/Olympus')
+    wait(TIME_ZONE_COMMIT_DELAY_MS)
     expect(input.getAttribute('aria-invalid')).toBe('true')
 
     typeZone(input, 'America/Vancouver')
