@@ -132,12 +132,12 @@ const existingMergedIntoBy = (entry: PlanEntry.Type): Option.Option<FhirResource
  * of those contributes moves where the edit starts.
  */
 const withLaterEditsIntoChangedMergesRemoved = (plan: Type, changed: Type): Type => {
-  /** Whether `entry`'s contribution differs from `before`'s, the same record's before the change. */
-  const isContributionChanged = (before: PlanEntry.Type, entry: PlanEntry.Type): boolean =>
-    before !== entry &&
+  /** Whether a record's contribution differs between `before` and `after`, its entries before and after the change. */
+  const isContributionChanged = (before: PlanEntry.Type, after: PlanEntry.Type): boolean =>
+    before !== after &&
     !Equal.equals(
       ContributionsMemo.contributionIfMergeOf(plan.contributionsMemo, before),
-      ContributionsMemo.contributionIfMergeOf(plan.contributionsMemo, entry)
+      ContributionsMemo.contributionIfMergeOf(plan.contributionsMemo, after)
     )
   const entriesInMergeOrder = IncomingRecord.inMergeOrder(changed.entries)
   const keysWithEditRemoved = Arr.flatMap(
