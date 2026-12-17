@@ -1015,8 +1015,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     focus once it is made. A reset or a choice can sort the row off its
     group's shown page or into its closed fold, unmounting it: a row that
     leaves the page holding focus hands it, as it goes, to its group's
-    heading (`heading`, the group's `headingRef`, passed through
-    `ResourceTypeRowList`). Its choice is `row-choice-select/row-choice-select.tsx`'s
+    heading (`fallbackFocus`, the group's `headingRef`, passed through
+    `ResourceTypeRowList`; react-kitchen-sink's `useFallbackFocusOnUnmount`). Its choice is `row-choice-select/row-choice-select.tsx`'s
     `RowChoiceSelect`, a native select (16px below 768px, so iOS does not
     zoom in on it, 14px from 768px) named "On import: {title}" of
     `row-choices.ts`' choices (`choicesOf`), each one's value its place in

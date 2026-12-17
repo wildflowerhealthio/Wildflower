@@ -69,7 +69,7 @@ const ResourceTypeGroup = ({
       <ResourceTypeRowList
         rows={rows}
         openExistingRecordPicker={openExistingRecordPicker}
-        heading={headingRef}
+        fallbackFocus={headingRef}
       />
       {existingRecordPicker.pipe(
         Option.map((pickerProps) => <ExistingPicker key="existing-picker" {...pickerProps} />),

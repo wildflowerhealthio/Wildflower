@@ -15,8 +15,8 @@ interface ResourceTypeRowListProps {
   readonly rows: ResourceTypeRows.Type
   /** Opens the existing-record picker its group shows, for the record under `key`: the same function on every render. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
-  /** Its group's heading, focusable from script: where focus goes when a change takes a row off the page. */
-  readonly heading: RefObject<HTMLElement | null>
+  /** Where focus goes when a change takes a row holding it off the page: its group's heading, focusable from script. */
+  readonly fallbackFocus: RefObject<HTMLElement | null>
 }
 
 /** What {@link ShowMoreItem} shows and does. */
@@ -73,7 +73,7 @@ const ShowMoreItem = ({ moreCount, onShowMore }: ShowMoreItemProps): JSX.Element
 const ResourceTypeRowList = ({
   rows,
   openExistingRecordPicker,
-  heading,
+  fallbackFocus,
 }: ResourceTypeRowListProps): JSX.Element => {
   const [listedShownCount, setListedShownCount] = useState(
     ResourceTypeRows.LISTED_PAGING.firstPageSize
@@ -110,7 +110,7 @@ const ResourceTypeRowList = ({
       <AutomaticChoiceRecordRow
         row={row}
         openExistingRecordPicker={openExistingRecordPicker}
-        heading={heading}
+        fallbackFocus={fallbackFocus}
       />
     </li>
   )

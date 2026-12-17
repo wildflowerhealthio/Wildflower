@@ -3,10 +3,13 @@ import {
   RecordKeyed,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
-import { propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
+import {
+  propsAreEffectTsEqual,
+  useFallbackFocusOnUnmount,
+} from '@wildflowerhealthio/react-kitchen-sink'
 import { Chip, LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
-import { type JSX, memo, type RefObject, useLayoutEffect, useRef } from 'react'
+import { type JSX, memo, type RefObject, useRef } from 'react'
 
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
 import { useImportActions } from '../../import-actions-context.ts'
@@ -28,8 +31,8 @@ interface AutomaticChoiceRecordRowProps {
   readonly row: AutomaticChoiceRecordRows.Row
   /** Called with the row's own record's key: opens the existing-record picker its group shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
-  /** Its group's heading, focusable from script (`tabIndex={-1}`): where focus goes when the row leaves the page holding it. */
-  readonly heading: RefObject<HTMLElement | null>
+  /** Where focus goes when the row leaves the page holding it: its group's heading, focusable from script (`tabIndex={-1}`). */
+  readonly fallbackFocus: RefObject<HTMLElement | null>
 }
 
 /**
@@ -41,8 +44,8 @@ interface AutomaticChoiceRecordRowProps {
  * offered only for a changed row; it takes itself away, so once the row is
  * back to its suggestion, focus moves to the row's choice. A reset or a
  * choice can sort the row off its group's shown page or into its closed
- * fold: a row that leaves the page holding focus hands it to its group's
- * `heading`. A reset that
+ * fold: a row that leaves the page holding focus hands it to
+ * `fallbackFocus`, its group's heading. A reset that
  * removes the record's edit asks first (`ImportActionsProvider`). A Patient's or a
  * Practitioner's row also links, under its choice, to the existing-record
  * picker: "Use existing…" while it has no existing record, else "Choose
@@ -63,7 +66,7 @@ interface AutomaticChoiceRecordRowProps {
 const UnmemoisedAutomaticChoiceRecordRow = ({
   row,
   openExistingRecordPicker,
-  heading,
+  fallbackFocus,
 }: AutomaticChoiceRecordRowProps): JSX.Element => {
   const { resetChoices } = useImportActions()
   const openRecord = useOpenRecordAction()
@@ -72,17 +75,8 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
   const key = RecordKeyed.keyOf(row)
   const queriableType = ExistingRecordQuery.queriableResourceTypeOf(row)
   // A choice or Reset can sort the row off the shown page or into the closed
-  // fold, unmounting it. A layout effect's cleanup runs while the row is still
-  // in the document, so the focus it holds can still be seen and moved.
-  useLayoutEffect(() => {
-    const rowElement = rowRef.current
-    const groupHeadingElement = heading.current
-    const handFocusToGroupHeadingAsRowLeaves = (): void => {
-      const rowHoldsFocus = rowElement?.contains(document.activeElement) === true
-      if (rowHoldsFocus) groupHeadingElement?.focus()
-    }
-    return handFocusToGroupHeadingAsRowLeaves
-  }, [heading])
+  // fold, unmounting it, maybe while its select or Reset holds focus.
+  useFallbackFocusOnUnmount({ element: rowRef, fallbackFocus })
   const handleReset = (): void => {
     // The Reset link takes itself away: once the reset is made, focus the
     // row's choice, so focus is not left on nothing.

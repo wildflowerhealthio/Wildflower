@@ -88,7 +88,7 @@ const ReviewedRowList = ({ initial }: { readonly initial: Review }): JSX.Element
       <ResourceTypeRowList
         rows={observationRowsOfReview(review)}
         openExistingRecordPicker={vi.fn()}
-        heading={heading}
+        fallbackFocus={heading}
       />
     </PlanContexts>
   )
@@ -110,7 +110,7 @@ describe('ResourceTypeRowList', () => {
       <ResourceTypeRowList
         rows={observationRowsOf(observationPlanOf(30, 2))}
         openExistingRecordPicker={vi.fn()}
-        heading={createRef()}
+        fallbackFocus={createRef()}
       />
     )
     const firstPage = {
@@ -153,7 +153,7 @@ describe('ResourceTypeRowList', () => {
       <ResourceTypeRowList
         rows={observationRowsOf(observationPlanOf(1, 7))}
         openExistingRecordPicker={vi.fn()}
-        heading={createRef()}
+        fallbackFocus={createRef()}
       />
     )
 
@@ -195,7 +195,7 @@ describe('ResourceTypeRowList', () => {
       <ResourceTypeRowList
         rows={observationRowsOf(observationPlanOf(30, 7))}
         openExistingRecordPicker={vi.fn()}
-        heading={createRef()}
+        fallbackFocus={createRef()}
       />
     )
     await userEvent.click(screen.getByRole('button', { name: showMoreLabel(20) }))
@@ -275,7 +275,7 @@ describe('ResourceTypeRowList', () => {
       <ResourceTypeRowList
         rows={observationRowsOfReview(before)}
         openExistingRecordPicker={vi.fn()}
-        heading={createRef()}
+        fallbackFocus={createRef()}
       />
     )
     await userEvent.click(foldButton(7))
@@ -286,7 +286,7 @@ describe('ResourceTypeRowList', () => {
       <ResourceTypeRowList
         rows={observationRowsOfReview(withNotAdded(before, 'Observation/same-1'))}
         openExistingRecordPicker={vi.fn()}
-        heading={createRef()}
+        fallbackFocus={createRef()}
       />
     )
 
