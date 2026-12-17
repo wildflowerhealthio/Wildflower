@@ -155,7 +155,7 @@ describe('FindExternalReferenceTargets.findExternalReferenceTargetsOnServer', ()
     // Arrange / Act
     const { exit } = await exitAgainst(findOnServer([TYRA_REFERENCE]), [], {
       ...ANSWERS_AT_ONCE,
-      refuses: Option.some('search'),
+      refuses: Option.some({ kind: 'search', status: 500 }),
     })
 
     // Assert

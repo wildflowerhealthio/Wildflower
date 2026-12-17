@@ -2051,8 +2051,10 @@ The package's own tests import the helper files directly.
   (`groupFileSetRecords`).
 - `resolve-plan.test-helpers.ts` — a plan with choices made, and its
   resolution at one instant (`NOW`).
-- `plan-import.test-helpers.ts` — an in-memory server, which can refuse a
-  kind of request or hold an answer, and decoded file sets.
+- `plan-import.test-helpers.ts` — an in-memory server, which reads each
+  `POST /` bundle's type and entry methods, answers a batch of reads and a
+  write apart, can refuse a kind of request at a given status with an
+  OperationOutcome, or hold an answer, and decoded file sets.
 - `planned-batch.test-helpers.ts` — a batch as read and a planned batch.
 - `record-review.test-helpers.ts` — a record review counted as referenced
   by a given number of records.

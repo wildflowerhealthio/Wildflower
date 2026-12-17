@@ -128,7 +128,7 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
     }).toEqual({
       exit: Exit.succeed(Event.ResourcesWereWritten({ answers: WRITE })),
       answers: true,
-      requests: ['read Patient/p-1'],
+      requests: ['transaction PUT Patient/p-1'],
     })
   })
 
@@ -137,7 +137,7 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
     const { exit } = await exitAgainst(
       WritingMachine.handleWriteResourcesSideEffect(WRITE),
       [storedTyra],
-      { ...ANSWERS_AT_ONCE, refuses: Option.some('read') }
+      { ...ANSWERS_AT_ONCE, refuses: Option.some({ kind: 'write', status: 400 }) }
     )
 
     // Assert
@@ -146,14 +146,14 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
         answer._tag === 'WritingResourcesFailed'
           ? {
               failure: answer.failure._tag,
-              ok:
+              statuses:
                 answer.failure._tag === 'Refused'
-                  ? answer.failure.outcomes.map(({ ok }) => ok)
+                  ? answer.failure.outcomes.map(({ status, ok }) => `${status} ${ok}`)
                   : [],
             }
           : answer._tag
       )
-    ).toEqual(Exit.succeed({ failure: 'Refused', ok: [false] }))
+    ).toEqual(Exit.succeed({ failure: 'Refused', statuses: ['400 Bad Request false'] }))
   })
 
   it('should answer WritingResourcesFailed as Unanswered when no readable answer comes back', async () => {
