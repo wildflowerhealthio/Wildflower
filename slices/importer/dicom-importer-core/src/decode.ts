@@ -314,7 +314,7 @@ const linkToPatientAndStudy = (
  * Each picked file's header is parsed here, having already been parsed once in
  * `groupBy` for the study key. A header that parsed there parses again; a
  * `Left` here is a `ParseError` for the whole set, which the decode constructor
- * folds into one `unreadableFiles` row per picked file.
+ * keeps as one `unreadableFileSets` entry, every picked file of the set with it.
  *
  * The file-set-scoped keys are fixed — `patient`, `service-request`,
  * `imaging-study` — and are unique only *within* one study; Place prefixes them
