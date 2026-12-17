@@ -1,7 +1,7 @@
 /**
  * One file set as its format decoded it: the picked files read together, and
- * the records read out of them, before Place makes them the
- * device's.
+ * the records read out of them, before Place readies them for the
+ * server.
  *
  * @packageDocumentation
  */

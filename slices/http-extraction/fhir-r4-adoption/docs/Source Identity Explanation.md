@@ -2,7 +2,7 @@
 
 Why an imported resource is not stored under the id its source gave it, what
 replaces that id, and how an import decides which of the records already on
-the device each record its sources name is. The derivation is `fhir-r4`'s
+the server each record its sources name is. The derivation is `fhir-r4`'s
 (`fhir-r4/identity`); detaching a decoded resource from its source and
 resolving its references by a file set's literal reference map are this
 package's; the
@@ -10,7 +10,7 @@ import plan is `importer-core`'s, stated here as a model.
 
 ## Why a source's id is not the store's id
 
-The on-device FHIR store is keyed by resource id: every write is a
+The FHIR server is keyed by resource id: every write is a
 `PUT /{Type}/{id}` (one per resource from `upsertResource`, or one per
 entry of `persistBatchBundle`'s batch Bundle), so the id _is_ the upsert key.
 Writing the id a source uses would make that key mean whatever each source means
@@ -547,7 +547,7 @@ record written, on the existing record it merges into, or, for a record not
 added, a name-only stub. The plan is written as one transaction
 (`ImportWrite`), every record once.
 
-Resources already on the device from earlier imports are not re-linked: the
+Resources already on the server from earlier imports are not re-linked: the
 Patients earlier imports wrote stay separate records, and the resources filed
 on them keep pointing at them. Merging a record into one of them adds
 identifiers to it, so the next import of the same source finds it by that

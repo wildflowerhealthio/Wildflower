@@ -218,7 +218,7 @@ const encodeReference = Schema.encodeSync(IdentifierAndReference.ReferenceSchema
 const tryReferenceWireFromName = (system: string, name: string): Option.Option<FhirR4.Reference> =>
   Option.map(tryReferenceFromName(system, name), encodeReference)
 
-/** A `Practitioner` on, or bound for, the device: one with an `id`. */
+/** A `Practitioner` on, or bound for, the server: one with an `id`. */
 type WithId = Type & { readonly id: string }
 
 export {
