@@ -753,6 +753,41 @@ describe('resolvePlan, a server record’s unlinked references', () => {
   })
 })
 
+/** A Patient the import holds only as implied, by its key identifier, beside Tyra. */
+const impliedPatient = fileSetRecordOf(
+  detached(tyraWire('implied-patient')),
+  'obs-bp#placeholder',
+  'c.har',
+  { isImplied: true }
+)
+/** A decoded Observation naming {@link impliedPatient} by its provisional literal, which keeps it while added. */
+const bloodPressure = fileSetRecordOf(
+  detached({
+    resourceType: 'Observation',
+    identifier: [{ system: SOURCE, value: 'obs-bp' }],
+    status: 'final',
+    code: { text: 'BP' },
+    subject: { reference: `Patient/${impliedPatient.provisionalId.id}` },
+  }),
+  'obs-bp',
+  'c.har'
+)
+/** A server Patient naming Dr. Brown by a stub, so a merge into it links it to him. */
+const storedTyraNamingBrown = stored({
+  ...tyraWire('tyra', {
+    generalPractitioner: [
+      { type: 'Practitioner', identifier: { system: NAMES, value: 'Dr. Brown' } },
+    ],
+  }),
+  id: 'p-3',
+})
+/** {@link impliedPatient} as a reviewer edits it to name Dr. Brown by his provisional literal. */
+const impliedPatientNamingBrown = detached(
+  tyraWire('implied-patient', {
+    generalPractitioner: [{ reference: `Practitioner/${drBrown.provisionalId.id}` }],
+  })
+)
+
 describe('resolvePlan, an implied record', () => {
   it('should write it only while a written record names it, else label it unneeded', () => {
     // Arrange
@@ -866,6 +901,81 @@ describe('resolvePlan, an implied record', () => {
       written: Option.none(),
     })
   })
+
+  it('should write it when a server record a kept implied record merges into is linked to it', () => {
+    // Arrange — no decoded record names Dr. Brown once the prescription is not added
+    const plan = planWith(
+      [prescription, drBrown, impliedPatient, bloodPressure],
+      [
+        [prescription, RecordChoice.DontAdd()],
+        [
+          impliedPatient,
+          RecordChoice.MergeIntoExistingRecord({
+            existing: storedTyraNamingBrown,
+            fieldsTaken: HashSet.empty(),
+          }),
+        ],
+      ]
+    )
+
+    // Act
+    const resolution = resolutionOf(plan)
+
+    // Assert
+    const written = Option.map(
+      PlanResolution.writtenOf(resolvedOf(resolution, impliedPatient)),
+      (resource) => (resource.resourceType === 'Patient' ? resource.generalPractitioner : null)
+    )
+    expect({
+      brown: PlanResolution.labelOf(resolvedOf(resolution, drBrown)),
+      generalPractitioner: written,
+    }).toMatchObject({
+      brown: 'Create',
+      generalPractitioner: Option.some([{ reference: `Practitioner/${drBrown.provisionalId.id}` }]),
+    })
+  })
+
+  it('should write it when the edit of a kept implied record names it', () => {
+    // Arrange
+    const plan = ImportPlan.setEdit(
+      planWith(
+        [prescription, drBrown, impliedPatient, bloodPressure],
+        [[prescription, RecordChoice.DontAdd()]]
+      ),
+      RecordKeyed.keyOf(impliedPatient),
+      Option.some(impliedPatientNamingBrown)
+    )
+
+    // Act
+    const written = writtenReferencesOf(plan)
+
+    // Assert
+    expect(written).toEqual(
+      expect.arrayContaining([
+        `Practitioner/${drBrown.provisionalId.id}`,
+        `Patient/${impliedPatient.provisionalId.id}`,
+      ])
+    )
+  })
+
+  it('should leave it out when only an implied record that is left out names it', () => {
+    // Arrange — nothing decoded names the implied Patient, whose edit alone names Dr. Brown
+    const plan = ImportPlan.setEdit(
+      planWith([prescription, drBrown, impliedPatient], [[prescription, RecordChoice.DontAdd()]]),
+      RecordKeyed.keyOf(impliedPatient),
+      Option.some(impliedPatientNamingBrown)
+    )
+
+    // Act
+    const resolution = resolutionOf(plan)
+
+    // Assert
+    expect(
+      [drBrown, impliedPatient].map((fileSetRecord) =>
+        PlanResolution.labelOf(resolvedOf(resolution, fileSetRecord))
+      )
+    ).toEqual(['Unneeded', 'Unneeded'])
+  })
 })
 
 /** A choice a reviewer can make for a record of `existing`'s type: save as new, don't add, or use `existing`. */
@@ -911,23 +1021,33 @@ describe('resolvePlan properties', () => {
           choiceArbitrary(storedPrescription),
           choiceArbitrary(storedBrown),
           choiceArbitrary(storedTyra),
+          choiceArbitrary(storedResult),
+          choiceArbitrary(storedTyraNamingBrown),
           choiceArbitrary(storedResult)
         ),
-        (choices) => {
-          // Arrange
+        fc.boolean(),
+        (choices, editsImpliedPatient) => {
+          // Arrange — the implied Patient, kept by the blood pressure, can merge into a server record linked to Dr. Brown, or be edited to name him
           const suggested = planOf(
-            [prescription, drBrown, tyra, result],
+            [prescription, drBrown, tyra, result, impliedPatient, bloodPressure],
             serverUnder(tyra, serverRecordUnderTyrasDerivedId)
           )
-          const plan = suggested.entries.reduce(
-            (chosen, { record }, index) =>
+          const chosen = suggested.entries.reduce(
+            (chosenSoFar, { record }, index) =>
               ImportPlan.choose(
-                chosen,
+                chosenSoFar,
                 [RecordKeyed.keyOf(record)],
                 choices[index] ?? RecordChoice.DontAdd()
               ),
             suggested
           )
+          const plan = editsImpliedPatient
+            ? ImportPlan.setEdit(
+                chosen,
+                RecordKeyed.keyOf(impliedPatient),
+                Option.some(impliedPatientNamingBrown)
+              )
+            : chosen
 
           // Act
           const resolution = resolutionOf(plan)
@@ -952,6 +1072,7 @@ describe('resolvePlan properties', () => {
             storedBrown,
             storedTyra,
             storedResult,
+            storedTyraNamingBrown,
             serverRecordUnderTyrasDerivedId,
           ].map(literalReferenceOf)
           const named = new Set([...written, ...used])
@@ -971,7 +1092,7 @@ describe('resolvePlan properties', () => {
           }).toEqual({ repeatedIds: [], unnamed: [], unusedStoredWritten: [] })
         }
       ),
-      { numRuns: numRunsFor({ base: 60 }) }
+      { numRuns: numRunsFor({ base: 200 }) }
     )
   })
 })
