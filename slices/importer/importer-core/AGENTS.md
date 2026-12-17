@@ -351,8 +351,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `{ key, resource, provisionalId, designation, sourceUrl,
   membership, provisionalLiterals, batchScopedKeys }`.
   Nothing after Group reads a file-set record of the record.
-  **`fromFileSetRecords(key, fileSetRecords)`** settles a record from
-  the file-set records that are it, and owns which one the record is taken
+  **`fromFileSetRecords(fileSetRecords)`** settles a record from
+  the file-set records that are it, under the key they share, and owns which one the record is taken
   from, the one that prevails (`lastDecodedElseLast`): the last decoded
   one in plan order (one whose file set holds the record), else the last when every one is
   implied. It gives

@@ -145,18 +145,17 @@ const withIdentifiersAdded = ({
     : to
 
 /**
- * The record under `key` that `fileSetRecords` are, in plan order: what the
- * one that prevails says of it ({@link lastDecodedElseLast}), with every
- * identifier, appearance, provisional literal and batch-scoped key of
- * them all.
+ * The record that `fileSetRecords`, the file-set records of one key in plan
+ * order, are: under the key they share, what the one that prevails says of
+ * it ({@link lastDecodedElseLast}), with every identifier, appearance,
+ * provisional literal and batch-scoped key of them all.
  */
 const fromFileSetRecords = (
-  key: RecordKey.Type,
   fileSetRecords: Arr.NonEmptyReadonlyArray<FileSetRecord.Type>
 ): Type => {
   const prevailing = lastDecodedElseLast(fileSetRecords)
   return new IncomingRecord({
-    key,
+    key: RecordKeyed.keyOf(Arr.headNonEmpty(fileSetRecords)),
     resource: withIdentifiersAdded({ to: prevailing.resource, from: fileSetRecords }),
     provisionalId: prevailing.provisionalId,
     designation: RecordDesignation.designationOf(prevailing),
