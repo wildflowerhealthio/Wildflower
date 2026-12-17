@@ -58,8 +58,8 @@ const NOTHING_TO_CONTINUE_LABEL = 'Choose files to continue'
 const READING_LABEL = 'Reading…'
 
 /**
- * Said when the batch Continue sent could not be read and planned against
- * the existing records, by why (`failure`):
+ * Said when the batch Continue sent could not be read, or could not be
+ * planned against the existing records, by why (`failure`):
  *
  * - The files could not be read (`FilesNotRead`).
  * - Their records could not be matched against the server
@@ -70,8 +70,7 @@ const READING_LABEL = 'Reading…'
  *   record of the same person or thing as one of the files' records.
  */
 const readFailedMessage: (failure: PlanningFailure.Type) => string = PlanningFailure.match({
-  FilesNotRead: () =>
-    'These files could not be planned against the existing records. Nothing was imported.',
+  FilesNotRead: () => 'These files could not be read. Nothing was imported.',
   MatchingFailed: () =>
     "These files' records could not be matched against the server. Nothing was imported.",
   StoredRecordUnreadable: ({ storedLiteral }) =>

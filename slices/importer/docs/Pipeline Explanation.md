@@ -439,7 +439,7 @@ Whether the plan shown was read under the requested settings is derived, never h
 
 - **Picking**: the import file picker (`ImportFilePicker`).
 - **Planning**: the import file picker, its Continue busy, with Cancel import before it. Cancel import starts over with the files staged still there, and aborts the read or the plan under way, so a read that does not answer can be left.
-- **Failed**: the import file picker, a notice above its files, worded by why (`readFailedMessage`), that they could not be planned, and Continue to send them again. A stored record the client cannot read is named, so it can be corrected on the server.
+- **Failed**: the import file picker, a notice above its files, worded by why (`readFailedMessage`): they could not be read, or could not be matched against the server, and Continue to send them again. A stored record the client cannot read is named, so it can be corrected on the server.
 - **Reviewing**, **Writing** and **Done**: the review (`ReviewedPlan`), at one place, so it stays mounted from Reviewing to Done. At Reviewing and Writing it is the plan page (`ImportPlanPage`). At Done it is the totals written, with Import more files.
 
 The plan page shows the review. Its summary reads the totals. Its cards, rows and record sheet read each record's record review. Its write bar reads the write. `ReviewedPlan` takes the phase, which holds the review as `reviewing` at each of the three phases, so the page resolves nothing. At Writing it says no choices or edits not kept, whatever the Review machine's state holds.
