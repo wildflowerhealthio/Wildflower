@@ -20,7 +20,7 @@ import {
 /**
  * The source file Place mints for a picked file of this format —
  * the schema driven under `dicomImporter`'s own format constants, which is
- * what Place (`importer-core`'s `finishEachFileSet`) provides it
+ * what Place (`importer-core`'s `fileSetsOf`) provides it
  * under.
  */
 const mint = (bytes: Uint8Array, fileName = 'scan.dcm'): Promise<PickedFile.SourceFile> =>

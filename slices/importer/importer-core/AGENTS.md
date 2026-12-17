@@ -24,7 +24,9 @@ handler (`WritingMachine.handleWriteResourcesSideEffect`, and
 `ImportMachine.handleSideEffect` over it), which requires the FHIR client.
 A read over a registry other than `formatRegistry` (`readPickedFiles`, the
 Planning machine's read handlers) requires what that registry's decodes
-require. A headless host can run a
+require. The Planning machine's read handlers and
+`ImportMachine.handleSideEffect` also require `DateTime.CurrentTimeZone`, the
+zone a batch is read in. A headless host can run a
 whole import with this package alone and a layer that provides those
 (`importWithSuggestions`, or `importFileSetRecordsWithSuggestions` over file-set records it
 read itself): it gets back the resources of one transaction
@@ -78,9 +80,9 @@ another folder of the package uses; each folder's section says which.
   folder's index. A sub-folder has no index.
 - A folder's sub-folders are in an order too, and a sub-folder imports, of
   its own folder, only the sub-folders before it and none of the folder's
-  own files. In `domain/`: `records`, `batch`, `matches`, `differences`,
+  own files. In `domain/`: `records`, `batch`, `candidates`, `differences`,
   `plan`. In `planning/`, as the pipeline runs: `read-files`, then
-  `plan-batch/find-candidates`, then `plan-batch`. In `review/`: `resolve`.
+  `plan-batch/find-on-server`, then `plan-batch`. In `review/`: `resolve`.
 - `import-with-suggestions/` names no machine, and imports no machine's
   folder whole.
 - No production file imports a test, a test helper, `testing/` or the
@@ -1256,7 +1258,7 @@ Suggest:
   targets gives. It makes the differences memo of the records with candidates
   (`DifferencesMemo.make`) and suggests every record in merge order with it.
   It returns the plan (`ImportPlan.make`): its entries in plan order, the
-  record references, that same memo, and the external reference exact matches.
+  record references, that same memo, the contributions memo it made, and the external reference exact matches.
   So the plan's first possible merges read the differences Suggest found. Its
   `suggestNext` decides each entry in merge order (`decideEntriesInMergeOrder`).
   Each suggestion reads `accumulatedIntoExisting`. Say a record merges
@@ -1522,7 +1524,7 @@ Beside it:
 #### `resolve/` — Resolve
 
 Takes an `ImportPlan`; gives its `PlanResolution`, the `ImportWrite` the
-shell sends and the `PlanTotals`. A review resolves through its resolution
+Writing machine sends and the `PlanTotals`. A review resolves through its resolution
 memo (`resolvePlanThrough`) and calls `countTotals`; the imports with no
 reviewer call `resolvePlan`, which resolves once through a memo of its
 own. `landReferences` is a step of resolving. What a reference names is
@@ -1984,7 +1986,8 @@ next write.
 - **`handleSideEffect(environment, sideEffect)`**
   (`handle-side-effect.ts`) — the event that answers a side effect, from
   its machine's handler. `environment` is the Planning machine's. It requires the
-  decodes' and the finders' requirements and the FHIR client. It never fails.
+  decodes' and the finders' requirements, the FHIR client and
+  `DateTime.CurrentTimeZone`. It never fails.
 - **`failedAnswerTo(sideEffect)`** (`handle-side-effect.ts`) — the event
   that answers a side effect that failed or never ran, as its machine says.
   A page that runs side effects through a runner of its own answers with
@@ -2234,11 +2237,13 @@ Planning's and Review's steps and names no machine.
 - **Ids are deterministic via `FileSetId.make`.** An id is derived from
   the format tag and the picked files' own ids — which `claimPicks` mints
   from each file's position in the batch and its name, so two picks of the same
-  name stay distinct — and a re-read reads the same picks back off the
-  format's entry (`files`), so the same ids come out and every batch-scoped key,
+  name stay distinct — and a read again decodes the file set's own picked files
+  (`readFileSetAgain`), which keep the ids `claimPicks` gave them, so the same ids come out and every batch-scoped key,
   and every record key built on one, comes out as before.
-- **`decode` never fails.** A malformed file is an `unreadableFiles` entry,
-  folded by `DecodeFunction.make`; there is no `catchAll` in the read half, and a
+- **`decode` never fails.** A set its decode rejects is an `unreadableFileSets` entry
+  and a pick `groupBy` puts in no set an `unreadableFiles` entry, folded by
+  `DecodeFunction.make`. A set Place cannot finish becomes an unreadable file set
+  (`finishedFileSetOf`'s `catchAll`), and a
   format that raised would be a contract bug, not a case to handle here.
 - **Nothing here is exported twice.** A symbol has one route: one
   folder's `index.ts` exports it, a model as its namespace, and a flat

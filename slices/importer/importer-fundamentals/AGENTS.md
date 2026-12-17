@@ -335,8 +335,8 @@ is no `TParsed` left to abstract over), for the `Patient` and `Practitioner` sch
 implied Practitioner's name reads as, `fhir-r4/identity` for the shared id
 derivation, and `fhir`'s wire types. Hosting the source file codec is what widened
 `fhir-r4` from a type-only import to the `DocumentReference` runtime schema
-(it builds and decodes the resource). No `persistResources`: the write sink stays at the
-shell (`fhir-r4/clients`' `persistBatchBundle`). It deliberately does **not** depend
+(it builds and decodes the resource). No write sink: `importer-core`'s Writing machine
+sends the plan's write as one `persistTransactionBundle` (`fhir-r4/clients`). It deliberately does **not** depend
 on `web-trace-core`: the digest helper (`sha256.ts`) and `meta-source.ts` are
 both verbatim-in-spirit copies of web-trace's, for the same reason — standard,
 project-neutral helpers, and moving them would invert the importer →

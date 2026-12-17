@@ -572,7 +572,7 @@ describe('harImporter.decode over a Shoppers capture', () => {
 // ---------------------------------------------------------------------------
 // The source file Place mints for this format — the schema driven
 // under `harImporter`'s own format constants, which is what Place
-// (`importer-core`'s `finishEachFileSet`) provides it under.
+// (`importer-core`'s `fileSetsOf`) provides it under.
 // ---------------------------------------------------------------------------
 
 const mintSourceFile = (
