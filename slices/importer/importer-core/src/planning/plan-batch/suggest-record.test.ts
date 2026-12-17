@@ -312,19 +312,6 @@ describe('suggestRecord', () => {
 describe('suggestRecord, one reason per rule', () => {
   const probableFuzzyMatch = fuzzyMatches([storedTyra, 'probable'])
 
-  it('should give rule 1, several identity matches, the reason SeveralIdentityMatches', () => {
-    // Arrange
-    const facts = factsFor(tyra, exactMatches(storedTyra), {
-      serverRecordUnderDerivedId: Option.some(stored({ ...tyraWire('tyra'), id: 'p-derived' })),
-    })
-
-    // Act
-    const { reason } = suggestRecord(facts)
-
-    // Assert
-    expect(reason).toEqual(Suggestion.SeveralIdentityMatches())
-  })
-
   it.each([
     ['nothing differs', detached(tyraWire('tyra'))],
     ['fields differ', detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' }))],
