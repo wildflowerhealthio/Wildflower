@@ -122,9 +122,15 @@ const useDirectoryInput = (): RefObject<HTMLInputElement | null> => {
  * @remarks
  * Continue fetches the ticked source files, then sends them with the
  * recognised files from this device as one batch (`onContinue`). It is busy
- * while it fetches and while the batch is read, and disabled while the
- * batch would send nothing. A fetch that fails keeps the batch, and the
- * server rows say so.
+ * while it fetches and while the batch is read, and does nothing then,
+ * marked unavailable (`aria-disabled`) rather than disabled so it keeps
+ * focus through a fetch or read that fails; it is disabled while the batch
+ * would send nothing. A fetch that fails keeps the batch, and the server
+ * rows say so.
+ *
+ * A file's Remove takes itself away, so focus moves to the Remove now in
+ * its place, else the one before it, else, once the list is gone, the drop
+ * zone.
  */
 const ImportFilePicker = ({
   batch,
@@ -134,6 +140,8 @@ const ImportFilePicker = ({
 }: ImportFilePickerProps): JSX.Element => {
   const runSmart = useRunSmart()
   const fileInput = useRef<HTMLInputElement>(null)
+  const dropZone = useRef<HTMLButtonElement>(null)
+  const localFileList = useRef<HTMLUListElement>(null)
   const folderInput = useDirectoryInput()
   const [isDragActive, setDragActive] = useState(false)
   const [isFetching, setFetching] = useState(false)
@@ -174,12 +182,21 @@ const ImportFilePicker = ({
     setDragActive(false)
   }
   const unstageFileById = (id: number): void => {
+    // Remove takes itself away: before it goes, focus the next file's Remove,
+    // else the previous one's, else, as the list goes too, the drop zone.
+    // Each is on the page already, so focus moves before the change.
+    const place = batch.localFiles.findIndex((stagedFile) => stagedFile.id === id)
+    const items = localFileList.current?.children
+    const neighbour = items?.item(place + 1) ?? items?.item(place - 1)
+    const nextFocus = neighbour?.querySelector('button') ?? dropZone.current
+    nextFocus?.focus()
     applyBatchChange((current) => StagedBatch.withoutLocalFile(current, id))
   }
   const handleServerFilesChange = (serverFiles: SourceFileSelection.Type): void => {
     applyBatchChange((current) => StagedBatch.withServerFiles(current, serverFiles))
   }
   const handleContinue = (): void => {
+    if (isBusy) return
     setFetching(true)
     // Two-argument `then`: a `catch` after it would also report a throw in
     // `onContinue` as a failed fetch.
@@ -201,6 +218,7 @@ const ImportFilePicker = ({
     <section aria-label={FILE_SOURCE_LABEL} className={styles['import-file-picker']}>
       <div className={styles['import-file-picker__choose']}>
         <button
+          ref={dropZone}
           type="button"
           className={cn(
             styles['import-file-picker__drop-zone'],
@@ -252,7 +270,7 @@ const ImportFilePicker = ({
           <h3 className={cn('text-label-2', styles['import-file-picker__heading'])}>
             {LOCAL_FILES_HEADING}
           </h3>
-          <ul className={styles['import-file-picker__local-files']}>
+          <ul ref={localFileList} className={styles['import-file-picker__local-files']}>
             {batch.localFiles.map((stagedFile) => (
               <StagedLocalFileItem
                 key={stagedFile.id}
@@ -275,7 +293,10 @@ const ImportFilePicker = ({
         type="button"
         className={cn('button-3 filled', styles['import-file-picker__continue'])}
         aria-busy={isBusy}
-        disabled={isBusy || countToRead === 0}
+        // aria-disabled, not disabled, while busy: a disabled button drops
+        // focus, and the reader who pressed it is left on nothing.
+        aria-disabled={isBusy}
+        disabled={countToRead === 0}
         onClick={handleContinue}
       >
         {Match.value({ isBusy, countToRead }).pipe(

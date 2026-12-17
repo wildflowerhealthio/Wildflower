@@ -2,7 +2,7 @@ import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-ma
 import { ImportWrite, type Review } from '@wildflowerhealthio/importer-core/review'
 import type { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { Option } from 'effect'
-import { type JSX, useId } from 'react'
+import { type JSX, useId, useRef } from 'react'
 
 import { ActionRequiredNotices } from '../action-required-notices.tsx'
 import { IMPORT_THESE_RECORDS_HEADING, IMPORT_THESE_RECORDS_LINE } from '../wording/plan-text.ts'
@@ -43,11 +43,17 @@ const WriteSection = ({
   editsNotKept,
 }: WriteSectionProps): JSX.Element => {
   const headingDomId = useId()
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const isNothingToWrite = ImportWrite.isNothingToWrite(review.write)
   return (
     <section aria-labelledby={headingDomId} className={styles['write-section']}>
       <div className={styles['write-section__heading']}>
-        <h2 id={headingDomId} className={styles['write-section__title']}>
+        <h2
+          ref={headingRef}
+          id={headingDomId}
+          tabIndex={-1}
+          className={styles['write-section__title']}
+        >
           {IMPORT_THESE_RECORDS_HEADING}
         </h2>
         {isNothingToWrite ? null : (
@@ -59,7 +65,11 @@ const WriteSection = ({
         Option.map((failure) => <WriteFailureNotice key="write-failure" failure={failure} />),
         Option.getOrNull
       )}
-      <SettingsNotAppliedNotice batch={review} settingsStatus={settingsStatus} />
+      <SettingsNotAppliedNotice
+        batch={review}
+        settingsStatus={settingsStatus}
+        fallbackFocus={headingRef}
+      />
       <NotKeptLines choicesNotKept={choicesNotKept} editsNotKept={editsNotKept} />
       {isNothingToWrite ? (
         <NothingToWriteSentence overall={review.totals.overall} />

@@ -31,7 +31,8 @@ interface ResourceTypeGroupProps {
  * @remarks
  * The group holds which of its records the existing-record picker is open
  * for (`useExistingRecordPicking`); its heading takes focus when the picker
- * closes and the row that opened it is no longer shown.
+ * closes and the row that opened it is no longer shown, and when a row's
+ * reset or choice takes the row off the page.
  */
 const ResourceTypeGroup = ({
   rows,
@@ -65,7 +66,11 @@ const ResourceTypeGroup = ({
         </span>
         {menu}
       </div>
-      <ResourceTypeRowList rows={rows} openExistingRecordPicker={openExistingRecordPicker} />
+      <ResourceTypeRowList
+        rows={rows}
+        openExistingRecordPicker={openExistingRecordPicker}
+        fallbackFocus={headingRef}
+      />
       {existingRecordPicker.pipe(
         Option.map((pickerProps) => <ExistingPicker key="existing-picker" {...pickerProps} />),
         Option.getOrNull

@@ -290,15 +290,23 @@ describe('the record sheet the import plan page’s RecordSheetHost holds', () =
     // Act — a read again drops him, and the next brings him back
     stepPage((review) => afterReadAgain(review, ['Dr Bell']))
     const openWhileDropped = screen.queryAllByRole('dialog').length
+    const focusedWhileDropped = document.activeElement?.textContent
     stepPage((review) => afterReadAgain(review, []))
 
-    // Assert
+    // Assert — focus on the Decided automatically heading once his sheet is gone
     expect({
       openBefore,
       openWhileDropped,
+      focusedWhileDropped,
       isListedAgain: screen.queryByLabelText('On import: Bo Bell') !== null,
       openAfter: screen.queryAllByRole('dialog').length,
-    }).toEqual({ openBefore: 1, openWhileDropped: 0, isListedAgain: true, openAfter: 0 })
+    }).toEqual({
+      openBefore: 1,
+      openWhileDropped: 0,
+      focusedWhileDropped: 'Decided automatically',
+      isListedAgain: true,
+      openAfter: 0,
+    })
   })
 
   it('stays open for its record through a read again that keeps the record', async () => {
