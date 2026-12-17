@@ -42,7 +42,7 @@ describe('StubbedReferrersSection', () => {
     expect({
       listed: screen.getAllByRole('listitem').map((item) => item.textContent),
       more: screen.getByText(/^And /u).textContent,
-      warning: screen.queryByRole('note'),
+      warning: screen.queryByRole('status'),
     }).toEqual({
       listed: [
         'Weight 0subject.display “Bo Bell”, no reference value',
