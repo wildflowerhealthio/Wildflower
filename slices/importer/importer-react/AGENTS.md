@@ -1144,9 +1144,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     the server, each search read whole up to the page limit
     (`searchPagesOfType` under the type's own search parameters: the
     importer builds only the parameters). What it finds is `Searching`,
-    `Failed` or `Found` with its records, where its list ends (`ListEnd`:
-    `Complete`, `MorePages` with a stable way to read the next page,
-    `CutOff`) and whether they are the last search's (`isUpdating`).
+    `Failed` (a search that read no records failing) or `Found` with its
+    records, split as react-kitchen-sink's `pagedQueryStatusOf` splits a
+    paged read; where its list ends (`ListEnd`: `Complete`, `MorePages`
+    with a stable way to read the next page, `NextPageFailed` with the same
+    way to read it again, `CutOff`) and whether they are the last search's
+    (`isUpdating`).
   - `existing-picker/existing-record-query.ts` — the `ExistingRecordQuery` namespace, pure:
     what the text asks for, by the type searched (`fromSearchText`), and the one list
     of the types it has a query for (`QueriableResourceType`: a Patient and a

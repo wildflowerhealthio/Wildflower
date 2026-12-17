@@ -22,8 +22,8 @@ import {
   StringSearchParam,
   TokenSearchParam,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { useDebouncedCallback } from '@wildflowerhealthio/react-kitchen-sink'
-import { Data, type DateTime, Effect, Option } from 'effect'
+import { pagedQueryStatusOf, useDebouncedCallback } from '@wildflowerhealthio/react-kitchen-sink'
+import { Data, type DateTime, Effect, Match, Option } from 'effect'
 import { useCallback, useMemo, useState } from 'react'
 
 import { SERVER_RESOURCES_QUERY_KEY } from '../../queries/keys.ts'
@@ -281,7 +281,6 @@ const useExistingRecordSearch = (
     hasNextPage,
     isFetchingNextPage,
     isFetchNextPageError,
-    isError,
     isPlaceholderData,
     data,
   } = pages
@@ -311,12 +310,14 @@ const useExistingRecordSearch = (
     debouncedSearch.call(next)
   }
 
-  const serverSearchNow = (): ExistingRecordSearch => {
-    if (data === undefined) {
-      return isError ? ExistingRecordSearch.Failed() : ExistingRecordSearch.Searching()
-    }
-    return ExistingRecordSearch.Found({ resources, listEnd, isUpdating: isPlaceholderData })
-  }
+  const serverSearchNow = (): ExistingRecordSearch =>
+    Match.value(pagedQueryStatusOf(pages)).pipe(
+      Match.when({ kind: 'loading' }, () => ExistingRecordSearch.Searching()),
+      Match.when({ kind: 'failed' }, () => ExistingRecordSearch.Failed()),
+      Match.orElse(() =>
+        ExistingRecordSearch.Found({ resources, listEnd, isUpdating: isPlaceholderData })
+      )
+    )
 
   return {
     searchText,
