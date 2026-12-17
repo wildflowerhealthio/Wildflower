@@ -203,12 +203,22 @@ describe('assignCandidateAnswers', () => {
 })
 
 describe('FindCandidates.findCandidatesOnServer', () => {
-  it('should match every record in one batch of searches, and read every derived id in one batch', async () => {
+  it('should match every record in one batch of searches, one search per type, and read every derived id in one batch', async () => {
     // Arrange
-    const records = sampleRecords()
+    const secondObservationWire = {
+      ...observationWire,
+      identifier: [{ system: SOURCE, value: 'a1c-2' }],
+    }
+    const records = groupFileSetRecords([
+      fileSetRecordOf(detached(tyraWire), 'tyra'),
+      fileSetRecordOf(detached(observationWire), 'a1c-1'),
+      fileSetRecordOf(detached(secondObservationWire), 'a1c-2'),
+      fileSetRecordOf(detached(prescriptionWire), 'rx-1'),
+    ]).records
     const storedResources = [
       stored({ ...tyraWire, id: 'p-1' }),
       stored({ ...observationWire, identifier: [], id: derivedId('Observation', 'a1c-1') }),
+      stored({ ...secondObservationWire, id: 'o-2' }),
     ]
 
     // Act
@@ -221,9 +231,9 @@ describe('FindCandidates.findCandidatesOnServer', () => {
     }).toEqual({
       requests: [
         `MedicationRequest ${SOURCE}|rx-1`,
-        `Observation ${SOURCE}|a1c-1`,
+        `Observation ${SOURCE}|a1c-1,${SOURCE}|a1c-2`,
         `Patient ${SOURCE}|tyra`,
-        `read Patient/${derivedId('Patient', 'tyra')}, Observation/${derivedId('Observation', 'a1c-1')}, MedicationRequest/${derivedId('MedicationRequest', 'rx-1')}`,
+        `read Patient/${derivedId('Patient', 'tyra')}, Observation/${derivedId('Observation', 'a1c-1')}, Observation/${derivedId('Observation', 'a1c-2')}, MedicationRequest/${derivedId('MedicationRequest', 'rx-1')}`,
       ],
       answers: [
         {
@@ -235,6 +245,10 @@ describe('FindCandidates.findCandidatesOnServer', () => {
           serverRecordUnderDerivedId: Option.some(
             `Observation/${derivedId('Observation', 'a1c-1')}`
           ),
+        },
+        {
+          searchResult: { exactly: ['Observation/o-2'] },
+          serverRecordUnderDerivedId: Option.none(),
         },
         { searchResult: 'nothing', serverRecordUnderDerivedId: Option.none() },
       ],

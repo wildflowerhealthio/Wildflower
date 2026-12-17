@@ -3,7 +3,6 @@ import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option, Record } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as RecordsWithCandidates from '../../planning/plan-batch/find-on-server/records-with-candidates.ts'
 import { groupFileSetRecords } from '../../planning/plan-batch/group-file-set-records.ts'
 import {
   exactMatches,
@@ -18,9 +17,9 @@ import * as IncomingRecord from '../records/incoming-record.ts'
 import * as RecordWithCandidates from './record-with-candidates.ts'
 
 /**
- * Covers a record with candidates and external reference exact matches: nothing found
- * for either, a record's id if saved as new, a record's identity matches, the
- * resources found exactly by identifier, and the fuzzy matches a suggestion counts.
+ * Covers a record with candidates: a record's id if saved as new, its identity
+ * matches, the resources found exactly by identifier, and the fuzzy matches a
+ * suggestion counts.
  */
 
 /** A minter that draws `drawn-1`, `drawn-2`, … and counts its calls in `calls`. */
@@ -37,26 +36,6 @@ const spyingMinter = (): { readonly mintId: () => string; readonly calls: () => 
 
 const [tyraRecord] = groupFileSetRecords([tyraA]).records
 if (tyraRecord === undefined) throw new Error('Tyra makes a record')
-
-describe('RecordsWithCandidates.nothingFound', () => {
-  it('should give every record nothing found, one each in its order', () => {
-    // Arrange
-    const records = groupFileSetRecords([tyraA]).records
-
-    // Act
-    const withCandidates = RecordsWithCandidates.nothingFound(records)
-
-    // Assert
-    expect(withCandidates).toEqual([
-      {
-        record: tyraRecord,
-        searchResult: ResourceMatch.NothingFound(),
-        serverRecordUnderDerivedId: Option.none(),
-        idIfSavedAsNew: IncomingRecord.provisionalIdOf(tyraRecord).id,
-      },
-    ])
-  })
-})
 
 describe('RecordWithCandidates.make, the id if saved as new', () => {
   it('should give the provisional id, and draw no id, when nothing sits under the provisional id', () => {

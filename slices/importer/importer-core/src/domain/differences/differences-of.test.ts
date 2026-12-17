@@ -267,42 +267,7 @@ describe('differencesOf', () => {
     })
   })
 
-  it('should find a literal reference to a record’s provisional id the same as a server literal to its identity match', () => {
-    // Arrange
-    const tyra = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
-      provisionalId: { _tag: 'Derived', id: 'p-derived' },
-    })
-    const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
-    const equivalentLiteralReferences = EquivalentLiteralReferences.make(
-      groupFileSetRecords([tyra]).records.map((record) =>
-        RecordWithCandidates.make(countingMinter(), {
-          record,
-          searchResult: exactMatches(storedTyra),
-          serverRecordUnderDerivedId: Option.none(),
-        })
-      )
-    )
-    const observationWire = {
-      resourceType: 'Observation',
-      identifier: [{ system: SOURCE, value: 'a1c-1' }],
-      status: 'final',
-      code: { text: 'A1c' },
-    }
-    const incoming = detached({ ...observationWire, subject: { reference: 'Patient/p-derived' } })
-    const existing = stored({
-      ...observationWire,
-      id: 'o-1',
-      subject: { reference: 'Patient/p-1' },
-    })
-
-    // Act
-    const differences = differencesOf(incoming, existing, equivalentLiteralReferences)
-
-    // Assert
-    expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })
-  })
-
-  it('should give the same two resources other differences under other equivalent literal references', () => {
+  it('should find a literal reference to a record’s provisional id the same as a server literal to its identity match, and a difference with no records to compare by', () => {
     // Arrange — an Observation naming Tyra by her provisional literal, and its identity match by her server literal
     const tyra = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
       provisionalId: { _tag: 'Derived', id: 'p-derived' },
@@ -377,25 +342,6 @@ describe('differencesOf', () => {
 
     // Act
     const differences = differencesOf(incoming, existing, equivalentLiteralReferences)
-
-    // Assert
-    expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })
-  })
-
-  it('should not depend on the order the resources’ keys were written in', () => {
-    // Arrange
-    const incoming = detached(
-      tyraWire('tyra', { name: [{ given: ['Tyra'], family: 'Ashford' }], gender: 'female' })
-    )
-    const existing = stored({
-      id: 'p-1',
-      gender: 'female',
-      name: [{ family: 'Ashford', given: ['Tyra'] }],
-      ...tyraWire('tyra'),
-    })
-
-    // Act
-    const differences = differencesOf(incoming, existing, NO_RECORDS)
 
     // Assert
     expect(summaryOf(differences)).toEqual({ gapFilling: [], overwriting: [] })

@@ -25,7 +25,7 @@ describe('RecordDesignation.designationOf', () => {
     const decoded = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'b.pdf', {
       designation: 'Patient/p',
     })
-    const entry = entryOf([decoded, implied], Suggestion.make(Option.none(), Suggestion.NoMatch()))
+    const entry = entryOf([implied, decoded], Suggestion.make(Option.none(), Suggestion.NoMatch()))
 
     // Act
     const designations = [implied, decoded, entry.record, entry].map(
