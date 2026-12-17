@@ -332,6 +332,23 @@ describe('summaryIfDescribed', () => {
     expect(summary).toEqual(Option.some('29463-7 · 81 mg'))
   })
 
+  it('summarises an Observation by a coded value', () => {
+    // Arrange — a coded result, as a LifeLabs report gives one
+    const observation = {
+      resourceType: 'Observation',
+      id: 'obs-4',
+      status: 'final',
+      code: { text: 'COVID-19 PCR' },
+      valueCodeableConcept: { text: 'Negative' },
+    }
+
+    // Act
+    const summary = summaryOf(decoded(observation))
+
+    // Assert
+    expect(summary).toEqual(Option.some('COVID-19 PCR · Negative'))
+  })
+
   it('summarises what a resource no decode made does state, its other summary fields left undefined', () => {
     // Arrange — resources built in code, which leave absent fields undefined where a decode leaves null
     // oxlint-disable typescript/no-unsafe-type-assertion -- values no decode produces, to reach the fields left undefined
@@ -364,15 +381,10 @@ describe('summaryIfDescribed', () => {
   })
 
   it('summarises a decoded resource, every absent field null', () => {
-    // Arrange — what a decode hands the plan
-    const patient = decoded({
-      resourceType: 'Patient',
-      id: 'pat-7',
-      name: [{ given: ['Tyra'], family: 'Banks' }],
-      birthDate: '1990-01-02',
-    })
+    // Arrange — what a decode hands the plan of a Patient with no name
+    const patient = decoded({ resourceType: 'Patient', id: 'pat-7', birthDate: '1990-01-02' })
 
     // Act / Assert
-    expect(summaryOf(patient)).toEqual(Option.some('Tyra Banks · 1990-01-02'))
+    expect(summaryOf(patient)).toEqual(Option.some('1990-01-02'))
   })
 })
