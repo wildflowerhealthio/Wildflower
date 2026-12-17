@@ -1187,6 +1187,38 @@ describe('ImporterScreen', () => {
       expect(document.activeElement).toBe(second)
     })
 
+    it('moves focus to the group’s heading when Reset puts a row back into the closed fold', async () => {
+      // Arrange — the capture imported once, then chosen again, one Observation not added and the fold closed
+      currentRunAuthed = routingServer({})
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await readFiles(harFile('portal-session.har'))
+      await userEvent.click(await findWriteButton())
+      await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+      await readFiles(harFile('portal-session.har'))
+      await screen.findByRole('heading', { name: /^Observation ·/u })
+      const observations = groupOf('Observation')
+      const foldLine = (): HTMLElement =>
+        within(observations).getByRole('button', { name: /^\d+ same as existing/u })
+      await userEvent.click(foldLine())
+      const [, second] = within(observations).getAllByRole<HTMLSelectElement>('combobox')
+      if (second === undefined) throw new Error('Two Observation rows are shown')
+      await userEvent.selectOptions(second, DONT_ADD_LABEL)
+      await userEvent.click(foldLine())
+
+      // Act
+      within(rowOf(second)).getByRole('button', { name: 'Reset' }).focus()
+      await userEvent.keyboard('{Enter}')
+
+      // Assert — folded away, focus on its group's heading
+      expect({
+        isShown: second.isConnected,
+        focused: document.activeElement,
+      }).toEqual({
+        isShown: false,
+        focused: screen.getByRole('heading', { name: /^Observation ·/u }),
+      })
+    })
+
     it('says an identifier match whose field differs, offers its update selected, and writes it', async () => {
       // Arrange — a stored Tyra Banks carrying her identifier off server A,
       // with no gender; the capture gives her one

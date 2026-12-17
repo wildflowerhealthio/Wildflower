@@ -1,11 +1,16 @@
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { RecordChoice, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
-import { Array as Arr, Option } from 'effect'
+import { Array as Arr } from 'effect'
+import { createRef, type JSX, useRef, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { renderInPlanContexts } from '../../../plan-contexts.test-helpers.tsx'
+import {
+  importActionsOf,
+  PlanContexts,
+  renderInPlanContexts,
+} from '../../../plan-contexts.test-helpers.tsx'
 import {
   observationPlanOf,
   observationRowsOf,
@@ -29,20 +34,64 @@ const showMoreNames = (): readonly string[] =>
     .queryAllByRole('button', { name: /^Show \d+ more$/u })
     .map((button) => button.textContent ?? '')
 
-/** `review` with Don't add chosen for the record `designation` names, as the Review machine makes it. */
-const withNotAdded = (review: Review, designation: string): Review => {
-  const entry = Option.getOrThrow(
-    Arr.findFirst(review.plan.entries, ({ record }) => record.designation === designation)
-  )
+/** `review` after `event`, as the Review machine makes it. */
+const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
   const outcome = ReviewMachine.apply({
     state: { review, choicesNotKept: [], editsNotKept: [] },
-    event: ReviewMachine.Event.ChoiceMade({
-      keys: [RecordKeyed.keyOf(entry)],
-      choice: RecordChoice.DontAdd(),
-    }),
+    event,
   })
   if (outcome._tag !== 'Continues') throw new Error('A choice continues the review')
   return outcome.destination.review
+}
+
+/** `review` with Don't add chosen for the records `designations` name, as the Review machine makes it. */
+const withNotAdded = (review: Review, ...designations: readonly string[]): Review =>
+  afterEvent(
+    review,
+    ReviewMachine.Event.ChoiceMade({
+      keys: review.plan.entries
+        .filter(({ record }) => designations.includes(record.designation))
+        .map(RecordKeyed.keyOf),
+      choice: RecordChoice.DontAdd(),
+    })
+  )
+
+/**
+ * The list over a review it holds, under its group's heading, focusable from
+ * script: a choice or a reset in it is applied as the Review machine applies
+ * it, and resolves `Changed`.
+ */
+const ReviewedRowList = ({ initial }: { readonly initial: Review }): JSX.Element => {
+  const [review, setReview] = useState(initial)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const [actions] = useState(() =>
+    importActionsOf({
+      makeChoice: (keys, choice) => {
+        setReview((current) =>
+          afterEvent(current, ReviewMachine.Event.ChoiceMade({ keys: [...keys], choice }))
+        )
+        return Promise.resolve('Changed' as const)
+      },
+      resetChoices: (keys) => {
+        setReview((current) =>
+          afterEvent(current, ReviewMachine.Event.ChoicesReset({ keys: [...keys] }))
+        )
+        return Promise.resolve('Changed' as const)
+      },
+    })
+  )
+  return (
+    <PlanContexts actions={actions}>
+      <h4 ref={heading} tabIndex={-1}>
+        Observations
+      </h4>
+      <ResourceTypeRowList
+        rows={observationRowsOfReview(review)}
+        openExistingRecordPicker={vi.fn()}
+        heading={heading}
+      />
+    </PlanContexts>
+  )
 }
 
 // Folded rows page three at a time here, so a page and the next take a few
@@ -61,6 +110,7 @@ describe('ResourceTypeRowList', () => {
       <ResourceTypeRowList
         rows={observationRowsOf(observationPlanOf(30, 2))}
         openExistingRecordPicker={vi.fn()}
+        heading={createRef()}
       />
     )
     const firstPage = {
@@ -103,6 +153,7 @@ describe('ResourceTypeRowList', () => {
       <ResourceTypeRowList
         rows={observationRowsOf(observationPlanOf(1, 7))}
         openExistingRecordPicker={vi.fn()}
+        heading={createRef()}
       />
     )
 
@@ -144,6 +195,7 @@ describe('ResourceTypeRowList', () => {
       <ResourceTypeRowList
         rows={observationRowsOf(observationPlanOf(30, 7))}
         openExistingRecordPicker={vi.fn()}
+        heading={createRef()}
       />
     )
     await userEvent.click(screen.getByRole('button', { name: showMoreLabel(20) }))
@@ -162,6 +214,60 @@ describe('ResourceTypeRowList', () => {
     expect({ afterListed, afterFolded }).toEqual({ afterListed: true, afterFolded: true })
   })
 
+  it('moves focus to the group’s heading when a reset sorts its row off the shown page', async () => {
+    // Arrange — seven new Observations, every one not added, so each is changed and listed
+    const designations = Arr.makeBy(7, (index) => `Observation/new-${index}`)
+    render(
+      <ReviewedRowList
+        initial={withNotAdded(reviewedPlanOf(observationPlanOf(7, 0)), ...designations)}
+      />
+    )
+    const [top] = screen.getAllByRole('button', { name: 'Reset' })
+    if (top === undefined) throw new Error('Every row is changed')
+
+    // Act — reset the top row, which sorts it after the six still changed, past the first page
+    top.focus()
+    await userEvent.keyboard('{Enter}')
+
+    // Assert
+    expect({
+      isShown: top.isConnected,
+      showMore: showMoreNames(),
+      focused: document.activeElement,
+    }).toEqual({
+      isShown: false,
+      showMore: [showMoreLabel(1)],
+      focused: screen.getByRole('heading', { name: 'Observations' }),
+    })
+  })
+
+  it('moves focus to the group’s heading when a choice puts its row back into the closed fold', async () => {
+    // Arrange — one new Observation, and two the same as stored ones, the first not added
+    render(
+      <ReviewedRowList
+        initial={withNotAdded(reviewedPlanOf(observationPlanOf(1, 2)), 'Observation/same-1')}
+      />
+    )
+    const [choice] = screen.getAllByRole('combobox')
+    if (choice === undefined) throw new Error('The changed row is listed first')
+
+    // Act — choose its suggestion again, its stored record
+    const [suggestion] = within(choice).getAllByRole('option', { name: /^Use /u })
+    if (suggestion === undefined) throw new Error('The row offers its stored record')
+    await userEvent.selectOptions(choice, suggestion)
+
+    // Assert
+    expect({
+      isShown: choice.isConnected,
+      foldExpanded: foldButton(2).getAttribute('aria-expanded'),
+      focused: document.activeElement,
+    }).toEqual({
+      isShown: false,
+      foldExpanded: 'false',
+      focused: screen.getByRole('heading', { name: 'Observations' }),
+    })
+  })
+
   it('keeps the folded rows shown when a choice moves one of them to the listed rows', async () => {
     // Arrange — one new Observation and seven the same as stored ones, unfolded to the second page
     const before = reviewedPlanOf(observationPlanOf(1, 7))
@@ -169,6 +275,7 @@ describe('ResourceTypeRowList', () => {
       <ResourceTypeRowList
         rows={observationRowsOfReview(before)}
         openExistingRecordPicker={vi.fn()}
+        heading={createRef()}
       />
     )
     await userEvent.click(foldButton(7))
@@ -179,6 +286,7 @@ describe('ResourceTypeRowList', () => {
       <ResourceTypeRowList
         rows={observationRowsOfReview(withNotAdded(before, 'Observation/same-1'))}
         openExistingRecordPicker={vi.fn()}
+        heading={createRef()}
       />
     )
 

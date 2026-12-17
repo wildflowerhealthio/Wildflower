@@ -1,5 +1,5 @@
 import { type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
-import { type JSX, useRef, useState } from 'react'
+import { type JSX, type RefObject, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 import { recordKeyText } from '../../../manual-inspection-record-card-ids.ts'
@@ -15,6 +15,8 @@ interface ResourceTypeRowListProps {
   readonly rows: ResourceTypeRows.Type
   /** Opens the existing-record picker its group shows, for the record under `key`: the same function on every render. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
+  /** Its group's heading, focusable from script: where focus goes when a change takes a row off the page. */
+  readonly heading: RefObject<HTMLElement | null>
 }
 
 /** What {@link ShowMoreItem} shows and does. */
@@ -71,6 +73,7 @@ const ShowMoreItem = ({ moreCount, onShowMore }: ShowMoreItemProps): JSX.Element
 const ResourceTypeRowList = ({
   rows,
   openExistingRecordPicker,
+  heading,
 }: ResourceTypeRowListProps): JSX.Element => {
   const [listedShownCount, setListedShownCount] = useState(
     ResourceTypeRows.LISTED_PAGING.firstPageSize
@@ -104,7 +107,11 @@ const ResourceTypeRowList = ({
       key={recordKeyText(RecordKeyed.keyOf(row))}
       className={styles['resource-type-row-list__item']}
     >
-      <AutomaticChoiceRecordRow row={row} openExistingRecordPicker={openExistingRecordPicker} />
+      <AutomaticChoiceRecordRow
+        row={row}
+        openExistingRecordPicker={openExistingRecordPicker}
+        heading={heading}
+      />
     </li>
   )
   const foldItem = (

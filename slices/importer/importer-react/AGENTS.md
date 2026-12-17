@@ -1012,7 +1012,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     once the reviewer edited the record, and its
     choice. Reset moves focus once its reset resolves `Changed`, so a
     reset the reviewer confirms first (`ImportActionsProvider`) moves
-    focus once it is made. Its choice is `row-choice-select/row-choice-select.tsx`'s
+    focus once it is made. A reset or a choice can sort the row off its
+    group's shown page or into its closed fold, unmounting it: a row that
+    leaves the page holding focus hands it, as it goes, to its group's
+    heading (`heading`, the group's `headingRef`, passed through
+    `ResourceTypeRowList`). Its choice is `row-choice-select/row-choice-select.tsx`'s
     `RowChoiceSelect`, a native select (16px below 768px, so iOS does not
     zoom in on it, 14px from 768px) named "On import: {title}" of
     `row-choices.ts`' choices (`choicesOf`), each one's value its place in
@@ -1610,7 +1614,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   Reset to suggested, and Create all writing new records; an identifier
   match whose field differs, its update selected and written; a folded
   row's select keeping focus when it is changed, and getting it back on
-  Reset; every select and menu disabled while a held transaction is in
+  Reset; focus on the group's heading when Reset puts a row back into the
+  closed fold; every select and menu disabled while a held transaction is in
   flight), the record sheet (a row's text opening its record's sheet,
   Don't add chosen there the row's choice and the counts', and focus back
   on the row; an identifier match's overwritten field taken in its changed
@@ -1749,8 +1754,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   with no "Show N more" of their own when they fit one page, else
   a page at a time with their own "Show N more", back to their first page
   when folded again, the pages shown kept across a choice that moves a
-  folded row to the listed rows, and focus on the first row the last "Show
-  N more" shows;
+  folded row to the listed rows, focus on the first row the last "Show
+  N more" shows, and focus on the group's heading when a reset sorts a row
+  off the shown page or a choice puts it back into the closed fold;
   `plan/action-required-notes.test.ts` pins two sets carrying an equal
   note as one note naming both, different notes each their own, in the
   order first met, and other jobs left out;

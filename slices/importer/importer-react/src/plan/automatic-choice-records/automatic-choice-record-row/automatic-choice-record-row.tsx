@@ -6,7 +6,7 @@ import {
 import { propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { Chip, LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
-import { type JSX, memo, useRef } from 'react'
+import { type JSX, memo, type RefObject, useLayoutEffect, useRef } from 'react'
 
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
 import { useImportActions } from '../../import-actions-context.ts'
@@ -28,6 +28,8 @@ interface AutomaticChoiceRecordRowProps {
   readonly row: AutomaticChoiceRecordRows.Row
   /** Called with the row's own record's key: opens the existing-record picker its group shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
+  /** Its group's heading, focusable from script (`tabIndex={-1}`): where focus goes when the row leaves the page holding it. */
+  readonly heading: RefObject<HTMLElement | null>
 }
 
 /**
@@ -37,7 +39,10 @@ interface AutomaticChoiceRecordRowProps {
  * opens the record's sheet, with a chevron at its end, and its choice (`RowChoiceSelect`): use one of
  * its existing records, save it as a new record, or don't add it. Reset is
  * offered only for a changed row; it takes itself away, so once the row is
- * back to its suggestion, focus moves to the row's choice. A reset that
+ * back to its suggestion, focus moves to the row's choice. A reset or a
+ * choice can sort the row off its group's shown page or into its closed
+ * fold: a row that leaves the page holding focus hands it to its group's
+ * `heading`. A reset that
  * removes the record's edit asks first (`ImportActionsProvider`). A Patient's or a
  * Practitioner's row also links, under its choice, to the existing-record
  * picker: "Use existing…" while it has no existing record, else "Choose
@@ -58,6 +63,7 @@ interface AutomaticChoiceRecordRowProps {
 const UnmemoisedAutomaticChoiceRecordRow = ({
   row,
   openExistingRecordPicker,
+  heading,
 }: AutomaticChoiceRecordRowProps): JSX.Element => {
   const { resetChoices } = useImportActions()
   const openRecord = useOpenRecordAction()
@@ -65,6 +71,16 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
   const rowRef = useRef<HTMLDivElement>(null)
   const key = RecordKeyed.keyOf(row)
   const queriableType = ExistingRecordQuery.queriableResourceTypeOf(row)
+  // A change that sorts the row off the shown page or into the closed fold
+  // unmounts it, its select or Reset maybe focused: as it goes, still on the
+  // page, hand focus to its group's heading, so focus is not left on nothing.
+  useLayoutEffect(() => {
+    const element = rowRef.current
+    const headingElement = heading.current
+    return () => {
+      if (element?.contains(document.activeElement) === true) headingElement?.focus()
+    }
+  }, [heading])
   const handleReset = (): void => {
     // The Reset link takes itself away: once the reset is made, focus the
     // row's choice, so focus is not left on nothing.
