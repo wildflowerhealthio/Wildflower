@@ -52,7 +52,10 @@ const reviewOfTyra = (choice: RecordChoice.Type): Review =>
           searchResult: ResourceMatch.ExactMatches({ resources: [storedTyra] }),
           serverRecordUnderDerivedId: Option.none(),
         }),
-        Suggestion.make(Option.some(choice), Suggestion.OneIdentityMatch())
+        Suggestion.make(
+          Option.some(choice),
+          Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
+        )
       ),
     ])
   )

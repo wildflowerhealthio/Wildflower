@@ -70,7 +70,6 @@ describe('RowChoiceSelect', () => {
     const mergedElsewhere = AutomaticChoiceRecordRows.rowFromParts({
       label: row.label,
       referrers: row.referrers,
-      suggestedDifferences: row.suggestedDifferences,
       title: row.title,
       detail: row.detail,
       reasonLine: row.reasonLine,

@@ -618,11 +618,14 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   when the record is left undecided; **`Reason`**, a closed tagged enum
   with one reason per rule of `suggestRecord`, in rule order
   (`SeveralIdentityMatches`, `OneIdentityMatch`, `NoMatch`,
-  `NameMatchReferenced`, `NameMatchNotReferenced`), none with a payload,
-  with its constructors. A server record under the id Place
-  derived for the record counts for the identifier reasons too, until
-  #1467. Whether fields differ is no part of a reason: it is read from
-  `differencesOf`. **`make(choice, reason)`**; **`isAskedOfReviewer(reason)`**,
+  `NameMatchReferenced`, `NameMatchNotReferenced`), with its constructors.
+  Only `OneIdentityMatch` has a payload: what the merge it suggests changes
+  of the server record, found as the record is suggested, its
+  `differences` and the `identifiersAdded` the server record lacks, each
+  against the server record with what has accumulated into it applied. A
+  choice or an edit the reviewer makes since changes neither. A server
+  record under the id Place derived for the record counts for the
+  identifier reasons too, until #1467. **`make(choice, reason)`**; **`isAskedOfReviewer(reason)`**,
   whether the reviewer is asked about a record suggested for the reason,
   which lists it under Needs a decision (`NameMatchReferenced` and
   `SeveralIdentityMatches`).
@@ -1225,9 +1228,10 @@ Suggest:
   Its **`SuggestionFacts`** are the record with candidates, whether it is
   referenced, what has accumulated into existing when its turn comes
   (`accumulatedIntoExisting`) and the differences memo. Several identity matches leave the record undecided
-  (`SeveralIdentityMatches`). One identity match is merged into
-  (`OneIdentityMatch`), taking the fields whose difference fills a gap
-  (`RecordChoice.mergeFillingGaps`). With no probable fuzzy match
+  (`SeveralIdentityMatches`). One identity match is merged into, taking
+  the fields whose difference fills a gap (`RecordChoice.mergeFillingGaps`),
+  for a `OneIdentityMatch` holding the merge's differences and the
+  identifiers it adds (`IdentifierUnion.missingFrom`). With no probable fuzzy match
   (`RecordWithCandidates.probableFuzzyMatchesOf`, so a `possible` match never
   counts), the record is saved as new. A record another incoming record
   references (it has a referrer, `RecordReferences.isReferenced`: by its
@@ -1271,7 +1275,7 @@ The page builds the reviewer's events with `ReviewMachine`, and asks it
 which edits one removes (`ReviewMachine.editsRemovedBy`). `resolvePlan` is
 exported for `import-with-suggestions/`. `chooseExisting`, `keepChoices`,
 `reviewOf`, `reviewWithPlan`, `writeToSendOf`, `possibleMergesOf`,
-`possibleMergeInto`, `PossibleMerges`, `suggestedDifferencesOf`,
+`possibleMergeInto`, `PossibleMerges`,
 `countTotals`, `ResolutionMemo`, `resolvePlanThrough`, `ReferenceTable`,
 `ExistingWrites` and `landReferences` stay inside the folder.
 `importer-core/testing` hands out `recordReviewWithReferrers`, a record
@@ -1449,18 +1453,14 @@ Beside it:
   nothing. Comparing costs one `Equal.equals` per part of each possible
   merge a row or card holds.
   **`possibleMergeInto(possibleMerges, key, existing)`** finds the one into a server record the plan lists for
-  the record. **`suggestedDifferencesOf(possibleMerges, record)`**, for any record-keyed value that holds its record as
-  reviewed, gives the
-  differences of the merge the record's suggestion makes: none when the suggestion is no merge, or a merge
-  into an existing record the record has no possible merge into, and the
-  same empty list for each, so a value holding it compares equal by
-  reference. **`possibleMergeIntoPicked(plan, key, picked)`** makes the
+  the record. **`possibleMergeIntoPicked(plan, key, picked)`** makes the
   one into a server record the reviewer picks, which need not be one the
   plan lists. It is known by `ChosenByReviewer`, which is what the record
   becomes once picked. It reads what has accumulated into existing at that
   one record's turn. It is `None` when the plan holds no entry for a record under `key`. Then
   `chooseExisting` gives `None` and the picker previews nothing.
-  **`resourceEditStartsFrom(possibleMerges, record)`**, of the same kind of value, is the resource an
+  **`resourceEditStartsFrom(possibleMerges, record)`**, for any record-keyed value that holds its record as
+  reviewed, is the resource an
   edit of the record starts from, which the page's JSON editor opens on:
   its edit, when it has one; else, when its effective choice is a merge
   into an existing record, what that merge writes before any edit, under the existing
@@ -1475,9 +1475,7 @@ Beside it:
   `possibleMergesOf` gives every pair what building it with no walk in
   merge order gives. That oracle takes the entries before it from the plan
   sorted whole and adds their contributions one after another. They pin
-  that the single-pair form gives `None` for a record not in the plan,
-  that `suggestedDifferencesOf` gives the suggested merge's differences and
-  one shared empty list for entries suggested no merge, and
+  that the single-pair form gives `None` for a record not in the plan, and
   the differences from a server record the reviewer chose that no search
   found, which is `ChosenByReviewer`. They pin that after one entry's
   choice, an entry it leaves the same accumulated into existing gets the
@@ -1494,11 +1492,10 @@ Beside it:
 - **`recordReviewOf(review, resolved)`** (`record-review.ts`) — what a
   review says of one of its resolved records, which the page's rows,
   cards and record sheet each read: a **`RecordReview`** `{ entry, label,
-  referrers, possibleMerges, suggestedDifferences }`, its entry and label
-  the resolved record's, how many records of the import reference it
-  (`RecordReferences.referrersOf`), its possible merges
-  (`possibleMergesOfRecord`) and the differences of its suggested merge
-  (`suggestedDifferencesOf`). It is a class that answers the record traits
+  referrers, possibleMerges }`, its entry and label the resolved record's,
+  how many records of the import reference it
+  (`RecordReferences.referrersOf`) and its possible merges
+  (`possibleMergesOfRecord`). It is a class that answers the record traits
   by asking its entry (`RecordKeyed`, `IncomingResource`,
   `RecordDesignation`, `RecordReviewed`), so a reader asks the record
   review for its record's key, type, choice and edit.
