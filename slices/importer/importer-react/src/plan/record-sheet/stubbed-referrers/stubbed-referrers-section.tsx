@@ -1,4 +1,5 @@
 import type { PlanResolution } from '@wildflowerhealthio/importer-core/review'
+import { Notice } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
@@ -41,9 +42,9 @@ const StubbedReferrersSection = ({
       <RecordSheetSection key="stubbed-referrers" heading={REFERENCING_RECORDS_HEADING}>
         {withoutLinkedPatient.pipe(
           Option.map((records) => (
-            <p key="warning" role="note" className={styles['stubbed-referrers-section__warning']}>
+            <Notice key="warning" tone="warning">
               {noLinkedPatientWarning(records)}
-            </p>
+            </Notice>
           )),
           Option.getOrNull
         )}

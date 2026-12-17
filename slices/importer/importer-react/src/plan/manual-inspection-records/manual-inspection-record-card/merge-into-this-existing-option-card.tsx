@@ -105,7 +105,10 @@ const MergeIntoThisExistingOptionCard = ({
         rows={existingRowsFromPossibleMerge(now, fields, incoming, possibleMerge)}
         notes={MergeDifferences.identifiersAddedBy(incoming, possibleMerge).map(
           ({ system, value }) => (
-            <p key={`${system}|${value}`} className={styles['existing-option__note']}>
+            <p
+              key={`${system}|${value}`}
+              className={styles['merge-into-this-existing-option-card__note']}
+            >
               {ADDS_IDENTIFIER_LEAD} <Code>{value}</Code>
             </p>
           )

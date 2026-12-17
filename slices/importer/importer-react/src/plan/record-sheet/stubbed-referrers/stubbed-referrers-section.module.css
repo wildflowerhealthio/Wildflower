@@ -1,7 +1,7 @@
 /*
- * The records that reference a record not added, in its sheet: a warning
- * note, then one card of records, a divider between them, each its title
- * over what it keeps.
+ * The records that reference a record not added, in its sheet, under the
+ * warning `Notice`: one card of records, a divider between them, each its
+ * title over what it keeps.
  */
 .stubbed-referrers-section {
   display: flex;
@@ -13,18 +13,6 @@
   border: 1px solid var(--card-color-border);
   border-radius: var(--radius-4);
   background: var(--card-color-background);
-}
-
-.stubbed-referrers-section__warning {
-  margin: 0;
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--color-warning-border);
-  border-radius: var(--radius-3);
-  background: var(--color-warning-background);
-  font-size: var(--font-size-3);
-  font-weight: var(--font-weight-2);
-  color: var(--color-warning-foreground);
-  text-wrap: pretty;
 }
 
 .stubbed-referrers-section__record {
