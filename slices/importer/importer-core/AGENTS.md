@@ -806,11 +806,20 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   with other choices, and keeps the rest (`keepChoices`). **`get`** reads
   the entry for one record key, and **`has`** whether the plan holds one. **`choose(plan, keys, choice)`**,
   **`reset(plan, keys)`** and **`setEdit`** each make an entry's own
-  transition on the entries of the records they name.
+  transition on the entries of the records they name. `choose` and
+  `reset` also remove the edit of every record after a changed record in
+  merge order (`IncomingRecord.inMergeOrder`) that merges into an
+  existing record the changed record merged into or now merges into
+  (`sameStoredResource`), when the changed record's contribution
+  (`ContributionsMemo.contributionIfMergeOf`) changes: that record's edit
+  started from the existing record with the changed record's contribution
+  applied (`resourceEditStartsFrom`). A choice that leaves the
+  contribution as it was, such as Don't add to Save as new, removes none.
+  `setEdit` removes no other record's edit.
   **`keysWithEditRemoved({ before, after })`** is the key of each record
   edited in `before` whose edit `after`, the plan after a change, no
-  longer holds: the edits a change removes
-  (`ReviewMachine.editsRemovedBy`).
+  longer holds: the edits a change removes, its own records' and later
+  records' alike (`ReviewMachine.editsRemovedBy`).
 - **`BatchAsRead`** (`planned-batch.ts`) — a batch as read: its file sets,
   read or unreadable, in plan order (`fileSets`), each holding the settings
   it was read under; the picks a format claimed that are in no file set,
@@ -1361,7 +1370,9 @@ Beside it:
   bring (`PlanEntry.reviewedResourceIfChosen`): its own resource, not its edit,
   since a pick moves where an edit starts and so removes the edit
   (`ImportPlan.choose`), unless the record already merges into `existing`;
-  then it keeps the edit. A record whose id if saved as new `existing`
+  then it keeps the edit. Through `ImportPlan.choose`, a pick that changes
+  what the record contributes also removes the edit of each later record
+  into the same existing record. A record whose id if saved as new `existing`
   sits under, a server record that appeared after Find candidates, has
   that id moved off it: a record is never
   saved as new under an id a server record holds; it draws a fresh id
@@ -2114,7 +2125,10 @@ through the machine: an edited record's key for a choice into another
 merge or out of its merge, for a reset back into its merge and for a pick
 of another existing record, and none for a merge into the same existing
 record, a move between Save as new and Don't add, a pick of the record it
-merges into, an event the machine is unchanged by and Write asked. It pins a record a
+merges into, an event the machine is unchanged by and Write asked. It
+pins a later record's key, into the same existing record as an earlier
+one, for a choice, a reset and a pick of the earlier one that change what
+it contributes, and none for one that does not. It pins a record a
 choice does not touch kept as the same object, so a review after a choice
 shares its memo. It pins Import handing on the resources of the write the
 review holds, and a review resumed as it was.
