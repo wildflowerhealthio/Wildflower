@@ -4,6 +4,10 @@ export { useElementSize, type ElementSize } from './use-element-size.ts'
 export { useElementEntersViewListener } from './use-element-enters-view-listener.ts'
 export { useEffectAction, type EffectAction } from './use-effect-action.ts'
 export { useEffectTs } from './use-effect-ts.ts'
+export {
+  useFallbackFocusOnUnmount,
+  type FallbackFocusOnUnmount,
+} from './use-fallback-focus-on-unmount.ts'
 export { useIsTopAboveViewport } from './use-is-top-above-viewport.ts'
 export { useFunctionSafeState } from './use-function-safe-state.ts'
 export { usePreviousDistinctValue } from './use-previous-distinct-value.ts'

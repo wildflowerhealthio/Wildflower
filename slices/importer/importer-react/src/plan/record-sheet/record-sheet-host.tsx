@@ -48,7 +48,8 @@ interface RecordSheetHostProps {
  * Its active record, and where focus goes when it closes, are a record
  * dialog's (`useRecordDialog`): when the row that opened it is gone, focus
  * goes to `fallbackFocus`; when the plan no longer holds the active record,
- * a read again having dropped it, the sheet closes.
+ * a read again having dropped it, the sheet closes and focus goes to
+ * `fallbackFocus` too.
  *
  * A reference followed in the sheet makes the record it names the sheet's
  * active record (`switchActiveRecordInSheet`), so what opened the sheet

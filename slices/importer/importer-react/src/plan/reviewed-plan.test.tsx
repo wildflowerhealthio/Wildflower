@@ -17,7 +17,11 @@ import { useImportMachine } from '../use-import-machine.ts'
 import { ImportActionsContext } from './import-actions-context.ts'
 import { rendersOfEveryMemoised } from './render-counts.test-helpers.ts'
 import { ReviewedPlan } from './reviewed-plan.tsx'
-import { READING_AGAIN_MESSAGE, settingsNotAppliedMessage } from './wording/plan-text.ts'
+import {
+  READING_AGAIN_MESSAGE,
+  settingsNotAppliedMessage,
+  TRY_AGAIN_LABEL,
+} from './wording/plan-text.ts'
 
 /**
  * Covers `ReviewedPlan`, under `useImportMachine`, as the screen renders it.
@@ -221,7 +225,7 @@ describe('ReviewedPlan', () => {
     expect(underReview.resolution.map(PlanResolution.labelOf)).toEqual(keys.map(() => 'DontAdd'))
   })
 
-  it('should never show the settings as read again at Writing, the settings changed while writing included, which it says were not applied', async () => {
+  it('should never show the settings as read again at Writing, the settings changed while writing included, which it says were not applied with no Try again', async () => {
     // Arrange — the server holds the transaction until released
     let release = (): void => {}
     const held = new Promise<void>((resolve) => {
@@ -252,7 +256,13 @@ describe('ReviewedPlan', () => {
         .getAllByRole('status')
         .some(({ textContent }) => textContent === READING_AGAIN_MESSAGE),
       notAppliedSaid: screen.queryByText(STUDY_NOT_APPLIED) !== null,
-    }).toEqual({ phase: 'Writing', readAgainShown: false, notAppliedSaid: true })
+      tryAgainOffered: screen.queryByRole('button', { name: TRY_AGAIN_LABEL }) !== null,
+    }).toEqual({
+      phase: 'Writing',
+      readAgainShown: false,
+      notAppliedSaid: true,
+      tryAgainOffered: false,
+    })
     release()
     await waitFor(() => {
       expect(lastOf(pages).state._tag).toBe('Done')

@@ -47,6 +47,7 @@ import {
   needsADecisionLabel,
   identifierMatchTag,
   IMPORT_MORE_FILES_LABEL,
+  IMPORT_THESE_RECORDS_HEADING,
   IMPORTING_LABEL,
   IMPORTING_PLAN_KICKER,
   NO_MATCH_TAG,
@@ -869,7 +870,7 @@ describe('ImporterScreen', () => {
     expect(screen.getByRole('button', { name: continueLabel(1) })).toHaveProperty('disabled', false)
   })
 
-  it('shows Continue busy while the files are read', async () => {
+  it('shows Continue busy while the files are read, keeping its focus', async () => {
     // Arrange — the plan's runner never answers, so the read stays in flight
     currentRunAuthed = routingServer({})
     currentRunPlan = () => new Promise<never>(() => {})
@@ -880,8 +881,11 @@ describe('ImporterScreen', () => {
 
     // Assert
     const reading = await screen.findByRole('button', { name: READING_LABEL })
-    expect(reading.getAttribute('aria-busy')).toBe('true')
-    expect(reading).toHaveProperty('disabled', true)
+    expect({
+      busy: reading.getAttribute('aria-busy'),
+      unavailable: reading.getAttribute('aria-disabled'),
+      focused: document.activeElement === reading,
+    }).toEqual({ busy: 'true', unavailable: 'true', focused: true })
   })
 
   it('shows Import busy and offers no way to leave while the transaction is in flight, and completes once it lands', async () => {
@@ -1181,6 +1185,38 @@ describe('ImporterScreen', () => {
       // Assert
       expect(second.selectedIndex).toBe(0)
       expect(document.activeElement).toBe(second)
+    })
+
+    it('moves focus to the group’s heading when Reset puts a row back into the closed fold', async () => {
+      // Arrange — the capture imported once, then chosen again, one Observation not added and the fold closed
+      currentRunAuthed = routingServer({})
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await readFiles(harFile('portal-session.har'))
+      await userEvent.click(await findWriteButton())
+      await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+      await readFiles(harFile('portal-session.har'))
+      await screen.findByRole('heading', { name: /^Observation ·/u })
+      const observations = groupOf('Observation')
+      const foldLine = (): HTMLElement =>
+        within(observations).getByRole('button', { name: /^\d+ same as existing/u })
+      await userEvent.click(foldLine())
+      const [, second] = within(observations).getAllByRole<HTMLSelectElement>('combobox')
+      if (second === undefined) throw new Error('Two Observation rows are shown')
+      await userEvent.selectOptions(second, DONT_ADD_LABEL)
+      await userEvent.click(foldLine())
+
+      // Act
+      within(rowOf(second)).getByRole('button', { name: 'Reset' }).focus()
+      await userEvent.keyboard('{Enter}')
+
+      // Assert — folded away, focus on its group's heading
+      expect({
+        isShown: second.isConnected,
+        focused: document.activeElement,
+      }).toEqual({
+        isShown: false,
+        focused: screen.getByRole('heading', { name: /^Observation ·/u }),
+      })
     })
 
     it('says an identifier match whose field differs, offers its update selected, and writes it', async () => {
@@ -2192,11 +2228,17 @@ describe('ImporterScreen', () => {
 
       // Act
       planRunner = currentRunAuthed
-      await userEvent.click(screen.getByRole('button', { name: TRY_AGAIN_LABEL }))
+      screen.getByRole('button', { name: TRY_AGAIN_LABEL }).focus()
+      await userEvent.keyboard('{Enter}')
+      const focusedWhileReading = document.activeElement?.textContent
 
-      // Assert
+      // Assert — the notice gone, focus on its section's heading
       await waitFor(() => {
         expect(screen.queryByRole('alert')).toBeNull()
+      })
+      expect({ focusedWhileReading, focused: document.activeElement?.textContent }).toEqual({
+        focusedWhileReading: IMPORT_THESE_RECORDS_HEADING,
+        focused: IMPORT_THESE_RECORDS_HEADING,
       })
     })
 

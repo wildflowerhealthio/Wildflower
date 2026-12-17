@@ -1,5 +1,6 @@
 import { type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
-import { type JSX, useState } from 'react'
+import { type JSX, type RefObject, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import { recordKeyText } from '../../../manual-inspection-record-card-ids.ts'
 import { sameAsExistingLine, showMoreLabel } from '../../../wording/plan-text.ts'
@@ -14,6 +15,8 @@ interface ResourceTypeRowListProps {
   readonly rows: ResourceTypeRows.Type
   /** Opens the existing-record picker its group shows, for the record under `key`: the same function on every render. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
+  /** Where focus goes when a change takes a row holding it off the page: its group's heading, focusable from script. */
+  readonly fallbackFocus: RefObject<HTMLElement | null>
 }
 
 /** What {@link ShowMoreItem} shows and does. */
@@ -24,14 +27,31 @@ interface ShowMoreItemProps {
   readonly onShowMore: () => void
 }
 
-/** An item of the list holding "Show N more", under the rows it shows more of. */
-const ShowMoreItem = ({ moreCount, onShowMore }: ShowMoreItemProps): JSX.Element => (
-  <li className={styles['resource-type-row-list__item']}>
-    <button type="button" className={styles['resource-type-row-list__more']} onClick={onShowMore}>
-      {showMoreLabel(moreCount)}
-    </button>
-  </li>
-)
+/**
+ * An item of the list holding "Show N more", under the rows it shows more of.
+ * The last page takes it away, so focus moves to the choice of the first row
+ * shown in its place.
+ */
+const ShowMoreItem = ({ moreCount, onShowMore }: ShowMoreItemProps): JSX.Element => {
+  const itemRef = useRef<HTMLLIElement>(null)
+  const handleShowMore = (): void => {
+    const list = itemRef.current?.parentElement
+    const place = Array.from(list?.children ?? []).findIndex((item) => item === itemRef.current)
+    flushSync(onShowMore)
+    if (itemRef.current === null) list?.children.item(place)?.querySelector('select')?.focus()
+  }
+  return (
+    <li ref={itemRef} className={styles['resource-type-row-list__item']}>
+      <button
+        type="button"
+        className={styles['resource-type-row-list__more']}
+        onClick={handleShowMore}
+      >
+        {showMoreLabel(moreCount)}
+      </button>
+    </li>
+  )
+}
 
 /**
  * The rows of one resource type, in one card: the first page of listed rows
@@ -47,11 +67,13 @@ const ShowMoreItem = ({ moreCount, onShowMore }: ShowMoreItemProps): JSX.Element
  * more" and the fold line are one keyed list, so a row keeps its element,
  * and its select its focus, when a choice moves it between the folded and
  * the listed rows, and a "Show more" keeps its focus as its rows come in
- * above it.
+ * above it. The last page takes its "Show more" away, so focus moves to the
+ * choice of the first row it shows.
  */
 const ResourceTypeRowList = ({
   rows,
   openExistingRecordPicker,
+  fallbackFocus,
 }: ResourceTypeRowListProps): JSX.Element => {
   const [listedShownCount, setListedShownCount] = useState(
     ResourceTypeRows.LISTED_PAGING.firstPageSize
@@ -85,7 +107,11 @@ const ResourceTypeRowList = ({
       key={recordKeyText(RecordKeyed.keyOf(row))}
       className={styles['resource-type-row-list__item']}
     >
-      <AutomaticChoiceRecordRow row={row} openExistingRecordPicker={openExistingRecordPicker} />
+      <AutomaticChoiceRecordRow
+        row={row}
+        openExistingRecordPicker={openExistingRecordPicker}
+        fallbackFocus={fallbackFocus}
+      />
     </li>
   )
   const foldItem = (

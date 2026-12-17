@@ -87,8 +87,9 @@ const readStatusOf: (phase: PhaseChoosingFiles) => ReadStatus =
  * current step, scrolled into view, so a screen reader announces it ("2
  * Plan") and focus is not left on a control the change took away (Continue,
  * Import). Back at the plan from a write that failed, the write failure
- * notice takes focus instead. A failed read stays at Choose files, so focus
- * stays where it was. Under that it shows the phase: the picker
+ * notice takes focus instead. A failed read stays at Choose files, where
+ * Continue, unavailable but not disabled while the batch is read, kept
+ * focus. Under that it shows the phase: the picker
  * at Picking, Planning (its batch being read) and Failed (its read
  * failed); the planned batch at
  * Reviewing, Writing and Done, under the import's actions
