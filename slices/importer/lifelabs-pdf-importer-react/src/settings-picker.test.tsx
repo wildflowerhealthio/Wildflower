@@ -256,6 +256,40 @@ describe('LifeLabsPdfSettingsPicker', () => {
     })
   })
 
+  it('keeps the province shown while its report lands late', () => {
+    // The import screen takes a report on a fiber, so it still passes the
+    // province it held in the renders after the report.
+    const Outer = (): JSX.Element => {
+      const [settings, setSettings] = useState<LifeLabsPdfSettings>(
+        makeLifeLabsPdfSettings({ timeZone: zone('America/Toronto'), healthCardProvince: 'ON' })
+      )
+      const [reported, setReported] = useState<readonly LifeLabsPdfSettings[]>([])
+      return (
+        <>
+          <button type="button" onClick={() => reported.forEach(setSettings)}>
+            take the report
+          </button>
+          <LifeLabsPdfSettingsPicker
+            settings={settings}
+            onChange={(next) => setReported((before) => [...before, next])}
+          />
+        </>
+      )
+    }
+    render(<Outer />)
+    const select = screen.getByLabelText<HTMLSelectElement>(PROVINCE_FIELD)
+
+    fireEvent.change(select, { target: { value: 'BC' } })
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
+    const beforeTaken = select.value
+    fireEvent.click(screen.getByRole('button', { name: 'take the report' }))
+
+    expect({ beforeTaken, afterTaken: select.value }).toEqual({
+      beforeTaken: 'BC',
+      afterTaken: 'BC',
+    })
+  })
+
   it('keeps a province picked while a zone is pending when the zone is reported', () => {
     const changes: WithZoneId[] = []
     render(

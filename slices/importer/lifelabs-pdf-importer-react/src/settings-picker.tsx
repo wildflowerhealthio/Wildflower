@@ -4,7 +4,10 @@ import {
   type LifeLabsPdfSettings,
   makeLifeLabsPdfSettings,
 } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { useDebouncedCallback } from '@wildflowerhealthio/react-kitchen-sink'
+import {
+  useDebouncedCallback,
+  usePreviousDistinctValue,
+} from '@wildflowerhealthio/react-kitchen-sink'
 import {
   Field,
   TIME_ZONE_SETTLE_DELAY_MS,
@@ -33,8 +36,9 @@ import { SUGGESTED_TIME_ZONES } from './time-zones.ts'
  * field's wait, flushed on blur: a closed select changes its value per arrow
  * press on Windows and in Firefox, and each province reported re-reads the
  * report, so arrowing past one reads nothing. A province set from outside
- * while it is mounted replaces what it shows. The picker is a fragment of
- * the two fields, so the container it is placed in lays them out.
+ * while it is mounted replaces what it shows; its own report echoing back
+ * does not, however late it lands. The picker is a fragment of the two
+ * fields, so the container it is placed in lays them out.
  */
 const LifeLabsPdfSettingsPicker = ({
   settings,
@@ -43,10 +47,16 @@ const LifeLabsPdfSettingsPicker = ({
   const provinceId = useId()
   const [shownProvince, setShownProvince] = useState(settings.healthCardProvince)
   // The province the select and its caller last agreed on: the one it last
-  // reported, or the one it last took in. Settings with another were set from
-  // outside; settings with this one are a report echoing back.
+  // reported, or the one it last took in. A changed province that equals it
+  // is a report echoing back; one that differs was set from outside. Only a
+  // province that changed is either: the caller may take a report in renders
+  // after the select made it, and until then still passes the old province.
   const [agreedProvince, setAgreedProvince] = useState(settings.healthCardProvince)
-  if (settings.healthCardProvince !== agreedProvince) {
+  const previousProvince = usePreviousDistinctValue(settings.healthCardProvince)
+  if (
+    settings.healthCardProvince !== previousProvince &&
+    settings.healthCardProvince !== agreedProvince
+  ) {
     setAgreedProvince(settings.healthCardProvince)
     setShownProvince(settings.healthCardProvince)
   }
