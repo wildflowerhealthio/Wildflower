@@ -1,7 +1,7 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Deferred, Effect, Fiber, Layer, Option } from 'effect'
+import { Array as Arr, Deferred, Effect, Fiber, Layer, Option, Ref } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -31,8 +31,9 @@ import { initial, type State } from './import-state.ts'
  * handlers, over a fake registry and a server that starts holding nothing
  * and keeps every write: picks read, given candidates and reviewed; a write
  * sent and done; a choice made while a read again is under way, kept when it
- * finishes; and a Save as new not kept once a write that got no answer has
- * landed its record.
+ * finishes; a Save as new not kept once a write that got no answer has
+ * landed its record; and a read again's plan aborted when the import starts
+ * over.
  */
 
 /**
@@ -288,6 +289,59 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
         ({ record }) => IncomingRecord.provisionalIdOf(record).id
       ),
       choicesNotKept: [key],
+    })
+  })
+
+  it("should abort a read again's plan under way when the import starts over, sending the server nothing more", async () => {
+    // Arrange
+    const server = fakeServer({ writesAnswered: true })
+
+    // Act — the read again's plan is held when the import starts over, and released after
+    const { interrupted, requestsSinceReview, landed } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const planningAgain = yield* Deferred.make<void>()
+        const release = yield* Deferred.make<void>()
+        const planningAgainInterrupted = yield* Deferred.make<void>()
+        const plansStarted = yield* Ref.make(0)
+        const heldPlanAgain = (
+          sideEffect: SideEffect
+        ): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
+          sideEffect._tag === 'PlanningMachine' && sideEffect.sideEffect._tag === 'PlanBatch'
+            ? Effect.flatMap(
+                Ref.updateAndGet(plansStarted, (count) => count + 1),
+                (count) =>
+                  count === 1
+                    ? handle(sideEffect)
+                    : Deferred.succeed(planningAgain, undefined).pipe(
+                        Effect.zipRight(Deferred.await(release)),
+                        Effect.onInterrupt(() =>
+                          Deferred.succeed(planningAgainInterrupted, undefined)
+                        ),
+                        Effect.zipRight(handle(sideEffect))
+                      )
+              )
+            : handle(sideEffect)
+        const machine = yield* machineOf(heldPlanAgain)
+        yield* machine.deliver(Event.FilesPicked({ picks: REPORT_PICKS }))
+        const requestsAtReview = server.requests.length
+        const changed = yield* Effect.fork(machine.deliver(lifeLabsZoneChanged()))
+        yield* Deferred.await(planningAgain)
+        yield* machine.deliver(Event.StartedOver())
+        yield* Deferred.succeed(release, undefined)
+        yield* Fiber.join(changed)
+        return {
+          interrupted: yield* Deferred.isDone(planningAgainInterrupted),
+          requestsSinceReview: server.requests.slice(requestsAtReview),
+          landed: yield* machine.state.get,
+        }
+      }).pipe(Effect.provide(server.layer))
+    )
+
+    // Assert
+    expect({ interrupted, requestsSinceReview, landed: landed._tag }).toEqual({
+      interrupted: true,
+      requestsSinceReview: [],
+      landed: 'Picking',
     })
   })
 })

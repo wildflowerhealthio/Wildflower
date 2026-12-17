@@ -8,11 +8,25 @@
  * @remarks
  * The state is held in a `SubscriptionRef`. Its applies are serialised, and
  * its changes can be followed. A side effect is never an event: the
- * machine never applies one, and runs each with its handler.
+ * machine never applies one, and runs each with its handler. One side
+ * effect is the machine's own, {@link AbortRunning}: it aborts the side
+ * effects still running, as Elm's `Http.cancel` does, so an apply that
+ * replaces or drops work in flight aborts it.
  *
  * @packageDocumentation
  */
-import { Data, Effect, type Subscribable, SubscriptionRef } from 'effect'
+import {
+  Array as Arr,
+  Cause,
+  Data,
+  Effect,
+  Exit,
+  Fiber,
+  HashSet,
+  Ref,
+  type Subscribable,
+  SubscriptionRef,
+} from 'effect'
 
 /** What applying an event gives: the state it leads to, and the side effects to run. */
 interface Transition<State, SideEffect> {
@@ -54,6 +68,14 @@ interface OutcomeDefinition extends Data.TaggedEnum.WithGenerics<4> {
 const Outcome = Data.taggedEnum<OutcomeDefinition>()
 
 /**
+ * The machine's own side effect: abort every side effect still running.
+ * An apply gives it, beside its other side effects, when it replaces or
+ * drops work in flight. The machine runs it; a handler never sees it.
+ */
+// oxlint-disable-next-line typescript/no-generated-empty-object-type -- it holds nothing
+class AbortRunning extends Data.TaggedClass('AbortRunning')<Record<never, never>> {}
+
+/**
  * A machine over states of `State` and events of `Event`.
  *
  * @typeParam State - What the machine holds
@@ -73,22 +95,33 @@ interface Type<State, Event, R> {
  * @remarks
  * A delivery applies its event, then runs every side effect the event
  * gave, all at once, and delivers each answer the same way. Its effect
- * ends once every side effect it set off has been answered. It forks
- * nothing: two deliveries run as two fibers, and an apply waits for no
- * handler.
+ * ends once every side effect it set off has been answered or aborted.
+ * Each handler runs in a fiber of its own, which the delivery awaits: two
+ * deliveries run as two fibers, and an apply waits for no handler.
  *
- * The side effects one event gives run as one group, in the delivery's
- * fiber. When one of them dies, in its handler or in the apply of its
- * answer, the delivery dies with that defect and the others of the group
- * are interrupted: their answers are never delivered. A delivery
- * interrupted from outside delivers no further answer either. In both
- * cases the state stays where the last apply left it, which can be a
- * state that waits on an answer. So a handler answers its own failures
- * and defects with an event, and an apply does not throw.
+ * When an apply gives `AbortRunning`, the machine interrupts every handler
+ * that was running before it, and does not wait for any to end; the other
+ * side effects the apply gave start as usual. An aborted handler answers
+ * nothing. One that runs uninterruptibly, as a write must, runs to its
+ * end, and answers nothing either. An answer given before the abort
+ * reached its handler is delivered like any other: the apply decides what
+ * an answer to work it dropped does. The apply, the abort and the start
+ * of the new handlers happen together, under the state's lock, so no
+ * other apply comes between them.
+ *
+ * The side effects one event gives run as one group. When one of them
+ * dies, in its handler or in the apply of its answer, the delivery dies
+ * with that defect and the others of the group are interrupted: their
+ * answers are never delivered. A delivery interrupted from outside
+ * interrupts its handlers, waits for each to end, and delivers no further
+ * answer. In both cases the state stays where the last apply left it,
+ * which can be a state that waits on an answer. So a handler answers its
+ * own failures and defects with an event, and an apply does not throw.
  *
  * @param options.initial - The state before any event
  * @param options.apply - The transition an event makes from a state: the
- *   state it leads to, and the side effects to run
+ *   state it leads to, and the side effects to run, `AbortRunning` among
+ *   them when it aborts what is running
  * @param options.handle - Runs a side effect and answers with an event.
  *   It never fails.
  */
@@ -97,25 +130,68 @@ const make = <State, Event, SideEffect, R>(options: {
   readonly apply: (applying: {
     readonly state: State
     readonly event: Event
-  }) => Transition<State, SideEffect>
+  }) => Transition<State, SideEffect | AbortRunning>
   readonly handle: (sideEffect: SideEffect) => Effect.Effect<Event, never, R>
 }): Effect.Effect<Type<State, Event, R>> =>
-  Effect.map(SubscriptionRef.make(options.initial), (ref) => {
-    const deliver = (event: Event): Effect.Effect<void, never, R> =>
-      SubscriptionRef.modify(ref, (state) => {
-        const { destination, sideEffects } = options.apply({ state, event })
-        return [sideEffects, destination] as const
-      }).pipe(
-        Effect.flatMap((sideEffects) =>
-          Effect.forEach(
-            sideEffects,
-            (sideEffect) => Effect.flatMap(options.handle(sideEffect), deliver),
-            { concurrency: 'unbounded', discard: true }
-          )
-        )
+  Effect.gen(function* () {
+    const ref = yield* SubscriptionRef.make(options.initial)
+    const running = yield* Ref.make(HashSet.empty<Fiber.RuntimeFiber<Event>>())
+
+    /** Interrupt every handler running, waiting for none. */
+    const abortRunning = Effect.flatMap(
+      Ref.getAndSet(running, HashSet.empty()),
+      Effect.forEach(Fiber.interruptFork, { discard: true })
+    )
+
+    /**
+     * Await each of `handlers` and deliver its answer. An aborted one
+     * answers nothing. When one dies, the others are interrupted.
+     * Interrupted from outside, it interrupts them and waits for each.
+     */
+    const deliverAnswers = (
+      handlers: readonly Fiber.RuntimeFiber<Event>[]
+    ): Effect.Effect<void, never, R> =>
+      Effect.forEach(
+        handlers,
+        (handler) =>
+          Fiber.await(handler).pipe(
+            Effect.onInterrupt(() => Fiber.interrupt(handler)),
+            Effect.ensuring(Ref.update(running, HashSet.remove(handler))),
+            Effect.flatMap(
+              Exit.match({
+                onSuccess: deliver,
+                onFailure: (cause) =>
+                  Cause.isInterruptedOnly(cause) ? Effect.void : Effect.failCause(cause),
+              })
+            )
+          ),
+        { concurrency: 'unbounded', discard: true }
       )
+
+    // The apply, the abort and the forks run uninterruptibly under the lock,
+    // so every handler started is recorded as running and awaited; each
+    // handler, and the wait for it, runs interruptibly (`restore`).
+    const deliver = (event: Event): Effect.Effect<void, never, R> =>
+      Effect.uninterruptibleMask((restore) =>
+        SubscriptionRef.modifyEffect(ref, (state) => {
+          const { destination, sideEffects } = options.apply({ state, event })
+          const [sideEffectsToHandle, aborts] = Arr.partition(
+            sideEffects,
+            (sideEffect) => sideEffect instanceof AbortRunning
+          )
+          return Effect.gen(function* () {
+            if (Arr.isNonEmptyReadonlyArray(aborts)) yield* abortRunning
+            const handlers = yield* Effect.forEach(sideEffectsToHandle, (sideEffect) =>
+              Effect.fork(restore(options.handle(sideEffect)))
+            )
+            yield* Ref.update(running, HashSet.union(handlers))
+            return [handlers, destination] as const
+          })
+        }).pipe(Effect.flatMap((handlers) => restore(deliverAnswers(handlers))))
+      )
+
     return { state: ref, deliver }
   })
 
-export { make, Outcome }
+export { AbortRunning, make, Outcome }
 export type { Transition, Type }

@@ -1,4 +1,5 @@
 // oxlint-disable import/max-dependencies -- folds every machine's events over plans built from testing/'s helpers
+import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { DateTime, Equal, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -41,6 +42,7 @@ import {
   filesWereReadAgain,
   folded,
   foldOf,
+  handledSideEffectsOf,
   WRITE_ASKED,
   keyOf,
   lifeLabsZoneChanged,
@@ -310,6 +312,36 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
     })
   })
 
+  it('should change nothing when an aborted read or read again answers: at Picking once started over, and at Planning once files are picked again', () => {
+    // Arrange — a read at Planning and a read again at Reviewing, each aborted by starting over and by new picks
+    const planning = foldOf([Event.FilesPicked({ picks: PICKS })])
+    const readingAgain = afterEvents(reviewing(), [Event.ReadAgainAsked()])
+    const reads = [
+      { read: planning, aborted: waitingOn(planning, 'ReadFiles') },
+      { read: readingAgain, aborted: waitingOn(readingAgain, 'ReadFilesAgain') },
+    ]
+    const abortedReads = reads.flatMap(({ read, aborted }) =>
+      [Event.StartedOver(), Event.FilesPicked({ picks: PICKS })].map((aborting) => ({
+        afterAbort: apply({ state: read, event: aborting }).destination,
+        answer: planningEvent(PlanningMachine.Event.ReadingFilesFailed({ answers: aborted })),
+      }))
+    )
+
+    // Act
+    const answered = abortedReads.map(({ afterAbort, answer }) => {
+      const { destination, sideEffects } = apply({ state: afterAbort, event: answer })
+      return { phase: afterAbort._tag, unchanged: destination === afterAbort, sideEffects }
+    })
+
+    // Assert
+    expect(answered).toEqual([
+      { phase: 'Picking', unchanged: true, sideEffects: [] },
+      { phase: 'Planning', unchanged: true, sideEffects: [] },
+      { phase: 'Picking', unchanged: true, sideEffects: [] },
+      { phase: 'Planning', unchanged: true, sideEffects: [] },
+    ])
+  })
+
   it('should change nothing at Picking: a write’s answer once the import has started over', () => {
     // Arrange
     const whileWriting = writing(reviewing())
@@ -468,7 +500,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
       settingsStatus: summaryOf(read.destination).settingsStatus,
       waitsOnWhatItGave:
         Option.getOrNull(planningWaitingOn(read.destination)) ===
-        read.sideEffects.map(({ sideEffect }) => sideEffect)[0],
+        handledSideEffectsOf(read).map(({ sideEffect }) => sideEffect)[0],
     }).toEqual({
       sideEffects: [SideEffect.PlanningMachine({ sideEffect: planBatch })],
       settingsStatus: Option.some(SettingsStatus.ReadingAgain()),
@@ -545,7 +577,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     ])
   })
 
-  it('should read again under the second of two overlapping changes, the first’s answer changing nothing', () => {
+  it('should read again under the second of two overlapping changes, aborting the first, whose answer changes nothing', () => {
     // Arrange
     const firstChange = apply({ state: reviewing(), event: lifeLabsZoneChanged() }).destination
     const overtaken = waitingOn(firstChange, 'ReadFilesAgain')
@@ -573,7 +605,10 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
       settingsStatus: summaryOf(landed).settingsStatus,
       readUnder: plannedBatchOf(landed).fileSets.map(({ settings }) => settings),
     }).toEqual({
-      secondGave: [SideEffect.PlanningMachine({ sideEffect: overtaken })],
+      secondGave: [
+        new Machine.AbortRunning(),
+        SideEffect.PlanningMachine({ sideEffect: overtaken }),
+      ],
       equalSideEffects: overtaken,
       overtakenDropped: true,
       settingsStatus: Option.some(SettingsStatus.Applied()),

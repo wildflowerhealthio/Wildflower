@@ -405,7 +405,7 @@ flowchart TB
 - When a read again starts, the choices and edits not kept and the last read again's failure are cleared.
 - When the read again hands on its planned batch, the Review machine reviews it, with a new resolution memo, as its plan has a new differences memo. The reviewer's choices are kept on its plan by record key (`keepChoices`). A choice made while the read again ran is kept too.
 - When the read again fails, the review stays as it was. The import holds the side effect that failed.
-- A later settings change overtakes a read again under way.
+- A later settings change overtakes a read again under way, and aborts it.
 
 Keeping choices has four rules:
 
@@ -429,6 +429,7 @@ Whether the plan shown was read under the requested settings is derived, never h
 - `state` is the import's state: its phase.
 - `actions` deliver events, one action per event (`ImportActions`). The import's own are `pickFiles`, `changeSettings`, `askToReadAgain` and `startOver`. The reviewer's are `makeChoice`, `resetChoices`, `pickExistingRecord` and `askToWrite`, delivered to the Review machine.
 - Each side effect runs through `ImportMachine.handleSideEffect`, and its answer goes back in as an event. When the run itself is rejected, the side effect is answered as failed (`ImportMachine.failedAnswerTo`).
+- An event that replaces or drops a read or a plan under way aborts it: starting over, new picks, and a read again or a settings change at Reviewing while a read again runs. Its apply gives `Machine.AbortRunning`, and the `Machine` interrupts every handler still running, which aborts the run's requests to the server. Nothing aborts at Writing, and a write's run is uninterruptible, so no abort stops one: it may land whatever the page shows. An answer that comes in anyway changes nothing, as the import no longer waits on it.
 - The hook makes one machine for as long as the screen is mounted. The actions are one object while the authed runner and the query client stay the same.
 - After a write, however it ended, the source-file list and the server records the page queried are invalidated.
 

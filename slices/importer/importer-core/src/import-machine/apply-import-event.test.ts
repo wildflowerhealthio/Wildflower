@@ -1,3 +1,4 @@
+import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -58,12 +59,13 @@ describe('ImportMachine: files picked', () => {
     })
   })
 
-  it('should plan the files picked from every phase, overtaking whatever was under way', () => {
+  it('should plan the files picked from every phase, overtaking whatever was under way and aborting a read or a plan', () => {
     // Arrange
     const whileWriting = writing(reviewing())
     const states = [
       foldOf([Event.FilesPicked({ picks: PICKS })]),
       failed(),
+      reviewing(),
       apply({ state: reviewing(), event: lifeLabsZoneChanged() }).destination,
       whileWriting,
       apply({
@@ -80,17 +82,19 @@ describe('ImportMachine: files picked', () => {
     )
 
     // Assert
+    const readFiles = SideEffect.PlanningMachine({
+      sideEffect: PlanningMachine.SideEffect.ReadFiles({ picks: PICKS }),
+    })
     expect(
-      picked.map(({ destination, sideEffects }) => ({
-        phase: destination._tag,
-        sideEffects: sideEffects.map(({ sideEffect }) => sideEffect),
-      }))
-    ).toEqual(
-      states.map(() => ({
-        phase: 'Planning',
-        sideEffects: [PlanningMachine.SideEffect.ReadFiles({ picks: PICKS })],
-      }))
-    )
+      picked.map(({ destination, sideEffects }) => ({ phase: destination._tag, sideEffects }))
+    ).toEqual([
+      { phase: 'Planning', sideEffects: [new Machine.AbortRunning(), readFiles] },
+      { phase: 'Planning', sideEffects: [readFiles] },
+      { phase: 'Planning', sideEffects: [readFiles] },
+      { phase: 'Planning', sideEffects: [new Machine.AbortRunning(), readFiles] },
+      { phase: 'Planning', sideEffects: [readFiles] },
+      { phase: 'Planning', sideEffects: [readFiles] },
+    ])
   })
 })
 
@@ -156,7 +160,7 @@ describe('ImportMachine: settings changed and a read again asked', () => {
     })
   })
 
-  it('should read nothing again when a file set is set to settings equal to those it was read under, dropping a read again under way', () => {
+  it('should read nothing again when a file set is set to settings equal to those it was read under, dropping and aborting a read again under way', () => {
     // Arrange — the default settings made again: equal, not the same object
     const setBack = lifeLabsSettingsInZone(LIFELABS_DEFAULT.timeZone)
     const states = [reviewing(), afterEvents(reviewing(), [lifeLabsZoneChanged()])]
@@ -173,7 +177,10 @@ describe('ImportMachine: settings changed and a read again asked', () => {
       })),
     }).toEqual({
       sameObject: false,
-      changed: states.map(() => ({ summary: SETTLED, sideEffects: [] })),
+      changed: [
+        { summary: SETTLED, sideEffects: [] },
+        { summary: SETTLED, sideEffects: [new Machine.AbortRunning()] },
+      ],
     })
   })
 
@@ -244,7 +251,7 @@ describe('ImportMachine: starting over', () => {
       pickedAgain: pickedAgain.sideEffects,
     }).toEqual({
       startedOver: initial,
-      sideEffects: [],
+      sideEffects: [new Machine.AbortRunning()],
       pickedAgain: [
         SideEffect.PlanningMachine({
           sideEffect: PlanningMachine.SideEffect.ReadFiles({ picks: PICKS }),
@@ -253,7 +260,7 @@ describe('ImportMachine: starting over', () => {
     })
   })
 
-  it('should go back to Picking from every phase but Picking, which it leaves as it is', () => {
+  it('should go back to Picking from every phase but Picking, which it leaves as it is, aborting a read or a plan but not a write', () => {
     // Arrange
     const choosing = initial
     const whileWriting = writing(reviewing())
@@ -261,6 +268,7 @@ describe('ImportMachine: starting over', () => {
       foldOf([Event.FilesPicked({ picks: PICKS })]),
       failed(),
       reviewing(),
+      afterEvents(reviewing(), [Event.ReadAgainAsked()]),
       whileWriting,
       apply({
         state: whileWriting,
@@ -283,11 +291,15 @@ describe('ImportMachine: starting over', () => {
       })),
       atPickingUnchanged: atPicking.destination === choosing,
     }).toEqual({
-      from: ['Planning', 'Failed', 'Reviewing', 'Writing', 'Done'],
-      to: Array.from({ length: 5 }, () => ({
-        phase: State.Picking(),
-        sideEffects: [],
-      })),
+      from: ['Planning', 'Failed', 'Reviewing', 'Reviewing', 'Writing', 'Done'],
+      to: [
+        { phase: State.Picking(), sideEffects: [new Machine.AbortRunning()] },
+        { phase: State.Picking(), sideEffects: [] },
+        { phase: State.Picking(), sideEffects: [] },
+        { phase: State.Picking(), sideEffects: [new Machine.AbortRunning()] },
+        { phase: State.Picking(), sideEffects: [] },
+        { phase: State.Picking(), sideEffects: [] },
+      ],
       atPickingUnchanged: true,
     })
   })

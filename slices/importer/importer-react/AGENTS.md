@@ -222,6 +222,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     `useEffectAction` with `interruptOnUnmount`, over a layer of the
     render's `SideEffectServices`, and the handler passes the run's abort
     signal to `runAuthed` (`{ signal }`).
+  - **Aborting work in flight.** An event that replaces or drops a read
+    or a plan under way gives `Machine.AbortRunning` (`ImportMachine.apply`
+    decides which). The machine interrupts every handler still running,
+    without waiting for any, and the run's abort signal stops its
+    requests, so it sends the server nothing more. A write's run is
+    uninterruptible, so no abort stops one: a write in flight when the
+    import starts over lands, and the queries are invalidated. An answer
+    that comes in anyway changes nothing, as the import no longer waits on
+    it.
   - **Unmount.** When the screen unmounts, every delivery in flight is
     interrupted, and no answer is applied after it. A read or a plan in
     flight is stopped, its run aborted through its signal, so a read is

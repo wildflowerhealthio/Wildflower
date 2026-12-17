@@ -154,7 +154,9 @@ Events go in. Side effects come out. Applying an event gives a
 leads to and the side effects to run. A handler runs a side effect and
 answers with an event, which goes in like any other.
 **`Machine.make({ initial, apply, handle })`** makes one; its `apply`
-takes `{ state, event }`. Each machine here is a child machine: its apply
+takes `{ state, event }`. One side effect is the `Machine`'s own,
+**`Machine.AbortRunning`**: it interrupts every handler still running,
+and no handler sees it. Only the import gives it. Each machine here is a child machine: its apply
 gives its parent, the import, a **`Machine.Outcome`**. `Unchanged` says
 it does not take the event. `Continues` holds its transition. `Finished`
 holds what it hands on. `Failed` holds why it could not do its job. The
@@ -183,7 +185,9 @@ Every machine's module exports:
 **An answer is taken only while it answers the side effect the machine
 waits on**, compared by reference. Each answer names the side effect it
 answers in `answers`. So the answer to a side effect a later event
-overtook changes nothing, though it equals the one waited on.
+overtook changes nothing, though it equals the one waited on. So the
+`Machine` filters no answer when it aborts: an answer that comes in once
+its work was aborted is no longer waited on, and changes nothing.
 
 A machine imports the shared values (`formats/`, `domain/`, `merging/`)
 and the files of its own folder. It never imports another machine or
@@ -1873,7 +1877,10 @@ From Reviewing to Done it holds the Review machine's state, under
 - `apply-import-event.ts` — the import's own events, at a phase that
   takes them: `applyFilesPicked`, `applySettingsChangedAtReviewing`,
   `applySettingsChangedAtWriting`, `applyReadAgainAsked` and
-  `applyStartedOver`. A settings change at Reviewing sets its file sets'
+  `applyStartedOver`. Each that replaces or drops a read or a plan under
+  way, at Planning or as the read again at Reviewing, gives
+  `Machine.AbortRunning` beside its own side effects
+  (`abortingReadOrPlan`); none is given at Writing. A settings change at Reviewing sets its file sets'
   settings (`RequestedSettings.withSettingsChanged`), then starts the read
   again an ask starts while a file set's settings are not those it was
   read under; when every file set's are, as when a setting is put back,
@@ -1909,15 +1916,19 @@ A `SettingsChanged` sets its file sets' settings at Reviewing and Writing,
 the phases that hold them; at any other phase there is no file set to set,
 and it changes nothing. The movement between phases:
 
-- `StartedOver`: Picking, from any phase, with nothing kept.
+- `StartedOver`: Picking, from any phase, with nothing kept. A read or a
+  plan under way is aborted.
 - `FilesPicked`: Planning, from any phase, the Planning machine giving
-  its read. No files changes nothing.
+  its read. A read or a plan under way is aborted. No files changes
+  nothing.
 - `PlanningMachine` at Planning: to the Planning machine. When it hands on the
   planned batch, Reviewing. When it fails, Failed.
 - `SettingsChanged` at Reviewing: a read again starts while a file set's
   settings are not those it was read under; otherwise none, and a read
-  again under way is dropped.
-- `ReadAgainAsked` at Reviewing: a read again starts.
+  again under way is dropped. Either way, a read again under way is
+  aborted.
+- `ReadAgainAsked` at Reviewing: a read again starts, and one under way
+  is aborted.
 - `PlanningMachine` at Reviewing: to the read again under way, if any.
 - `ReviewMachine` at Reviewing: to the Review machine. When it hands on the
   resources of a write, Writing, keeping the Review machine's state, the
