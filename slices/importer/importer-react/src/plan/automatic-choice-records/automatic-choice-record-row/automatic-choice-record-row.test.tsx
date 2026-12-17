@@ -12,6 +12,7 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Option } from 'effect'
 import type * as React from 'react'
+import { createRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../../../use-import-machine.ts'
@@ -78,6 +79,7 @@ const renderRow = (
   const props: AutomaticChoiceRecordRowProps = {
     row,
     openExistingRecordPicker: vi.fn(),
+    fallbackFocus: createRef(),
   }
   const { rerender } = renderInPlanContexts(<AutomaticChoiceRecordRow {...props} />, {
     actions: { makeChoice, resetChoices },

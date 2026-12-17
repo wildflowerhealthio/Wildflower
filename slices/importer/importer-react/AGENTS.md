@@ -183,7 +183,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     write is in flight reads it with `useWriteInFlight()`, which throws
     outside the screen's review: the summary's kicker, a card, the records
     decided automatically, the write bar's Import, the record sheet's
-    choice, changed fields and edit links, and the page's Cancel import. `ImportFilePicker`, before the
+    choice, changed fields and edit links, the settings-not-applied
+    notice's Try again, and the page's Cancel import. `ImportFilePicker`, before the
     review, takes `pickFiles` as its `onContinue`.
     An action returns before its event is applied: the
     event is applied after the action returns, never inside it. The
@@ -339,7 +340,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     the moves to Writing and Done keep the same review, that a choice
     shows a new review with the choice made, that the settings are never shown as read again
     at Writing, and that settings changed while a write is sent are said
-    not applied, with no failure of a read again, at Writing and back at
+    not applied, with no failure of a read again and no Try again, at Writing and back at
     Reviewing when the write fails, and that neither a settings change at
     Reviewing nor a write asked renders a row, or any other memoised
     component, again.
@@ -417,7 +418,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     automatically heading (the host's `fallbackFocus`), which is focusable
     from script. When a read
     again drops the active record, the sheet closes from that render on,
-    so a later read that brings the record back does not open it. Its
+    focus going to the same heading, so a later read that brings the record
+    back does not open it. Its
     active record, its opener and that fallback are a record
     dialog's (`use-record-dialog.ts`). A read
     again that keeps the record leaves it open, and a choice made in it
@@ -764,7 +766,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     it once. `SettingsNotAppliedNotice` is settings not applied to the plan
     shown, once, in a danger `Notice` with **Try again**
     (`settingsNotAppliedMessage`), each file set the status names by id
-    looked up in the batch (`fileSetWithId`). It names one file set by its files,
+    looked up in the batch (`fileSetWithId`). Try again starts a read
+    again, which takes the notice away, so focus moves to the section's
+    heading (`tabIndex={-1}`, the notice's `fallbackFocus`); it is gone
+    while the write is in flight, since the import reads again only at
+    Reviewing. It names one file set by its files,
     "chest.dcm", and several by their number, "2 groups of files", the
     page's word for file sets. The notice opens with why: "The files could
     not be read again under the new settings for chest.dcm." when the last
@@ -864,7 +870,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`applySettingsToAllLabel`: how many file sets of the format, this one
     among them, and the format's `display.pluralTitle`), makes one
     `changeSettings` call naming every file set of the format with this
-    file set's requested settings; otherwise nothing is rendered. A file
+    file set's requested settings, which takes it away, so focus moves to
+    the summary; otherwise nothing is rendered. A file
     set already read under equal settings is not read again. It takes the file set (`FileSet.Of<K>`), the batch's file sets
     and the requested settings, and shows this file set's requested
     settings, else as read (`RequestedSettings.requestedSettingsOf`). The summary says the settings
@@ -967,7 +974,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     rows, each "Show N more" and the fold line are one keyed list, so a row
     keeps its element, and its select its focus, when a choice moves it
     between the folded and the listed rows, and a "Show N more" keeps its
-    focus as its rows come in above it. How many rows of each kind are
+    focus as its rows come in above it. The last page takes its "Show N
+    more" away, so focus moves to the select of the first row it shows. How many rows of each kind are
     shown and whether the fold is open are its own state, kept across a
     choice since the group is keyed by its type within its section; folding
     again puts the folded rows back to their first page, so unfolding never
@@ -1004,7 +1012,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     once the reviewer edited the record, and its
     choice. Reset moves focus once its reset resolves `Changed`, so a
     reset the reviewer confirms first (`ImportActionsProvider`) moves
-    focus once it is made. Its choice is `row-choice-select/row-choice-select.tsx`'s
+    focus once it is made. A reset or a choice can sort the row off its
+    group's shown page or into its closed fold, unmounting it: a row that
+    leaves the page holding focus hands it, as it goes, to its group's
+    heading (`fallbackFocus`, the group's `headingRef`, passed through
+    `ResourceTypeRowList`; react-kitchen-sink's `useFallbackFocusOnUnmount`). Its choice is `row-choice-select/row-choice-select.tsx`'s
     `RowChoiceSelect`, a native select (16px below 768px, so iOS does not
     zoom in on it, 14px from 768px) named "On import: {title}" of
     `row-choices.ts`' choices (`choicesOf`), each one's value its place in
@@ -1073,7 +1085,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     was closed), both stable, and `close()` closes it and, when what opened
     it is gone from the page, focuses the list's fallback (focusable from
     script). Once the list no longer holds the active record, the dialog
-    closes from that render on. The record sheet's host and
+    closes from that render on, unmounted rather than closed, so the hook
+    then forgets the record and focuses the fallback itself. The record sheet's host and
     the existing-record picker's lists hold their dialog with it, each
     unpacking it under its own names (`openRecordSheet`,
     `openExistingRecordPicker`).
@@ -1312,7 +1325,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     the read failure, a warning naming the files the latest drop, dialog
     or tick skipped as already added, the files staged **From this device**
     (`staged-local-file-item.tsx`'s `StagedLocalFileItem`: titled by the
-    format's registry title over the file name, with **Remove**; an
+    format's registry title over the file name, with **Remove**, which
+    takes itself away, so focus moves to the next file's Remove, else the
+    one before, else the drop zone; an
     unrecognised one titled by its name, tinted and saying so), the server source file rows (`ServerSourceFileRows`,
     their selection the batch's ticked source files), and **Continue with N
     files**. A drop or a dialog stages every file it yields, recognised or
@@ -1324,8 +1339,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     holds them) and calls `onContinue` with the
     recognised files from this device, then those, as one batch. It is busy
     (`aria-busy`, react-tundraish's `InlineSpinner`, **Reading…**) while it
-    fetches and while `readStatus` is `Reading`, and disabled while the batch would send
-    nothing. A fetch that fails keeps the batch, and the rows say so under
+    fetches and while `readStatus` is `Reading`, doing nothing then, marked
+    unavailable with `aria-disabled` rather than `disabled` so it keeps
+    focus through a fetch or read that fails, and disabled while the batch
+    would send nothing. A fetch that fails keeps the batch, and the rows say so under
     their heading. A folder is the same batch path: a DICOM study arrives
     as a directory of hundreds of `.dcm` files.
   - `server-source-file-list/` — the uploaded source files on the FHIR
@@ -1548,10 +1565,12 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   and skip a file already added and its renamed copy, saying so,
   leave a row unticked that is the same file as one staged, naming it as
   the list does (an untitled row as untitled) until a Remove,
-  Remove one file of two, list an unrecognised file without
+  Remove one file of two, move focus from a Remove to the next file's,
+  the previous one's or the drop zone, list an unrecognised file without
   sending or counting it, disable Continue while it would send nothing, show
-  it busy while the batch is read and keep the batch when the read fails,
-  and keep it when a ticked source file cannot be fetched;
+  it busy, unavailable and focused while the batch is read and keep the
+  batch, and the focus, when the read fails, and keep both when a ticked
+  source file cannot be fetched;
   the server source file fixtures are hand-built `DocumentReference` JSON with base64
   `data` so a `Uint8Array` from jsdom's realm never has to satisfy the codec's
   `instanceof` check.
@@ -1595,7 +1614,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   Reset to suggested, and Create all writing new records; an identifier
   match whose field differs, its update selected and written; a folded
   row's select keeping focus when it is changed, and getting it back on
-  Reset; every select and menu disabled while a held transaction is in
+  Reset; focus on the group's heading when Reset puts a row back into the
+  closed fold; every select and menu disabled while a held transaction is in
   flight), the record sheet (a row's text opening its record's sheet,
   Don't add chosen there the row's choice and the counts', and focus back
   on the row; an identifier match's overwritten field taken in its changed
@@ -1634,7 +1654,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   summary and field as they were; a read
   again whose search fails keeping the plan and saying once, above
   Import, that the records could not be matched; one whose read is
-  rejected saying that the files could not be read again; still saying
+  rejected saying that the files could not be read again, its Try again
+  moving focus to the Import these records heading; still saying
   why after a refused write, and Try again reading again and writing the
   plan read again;
   a study's routine notes folded after its Settings, and no Settings for a
@@ -1643,7 +1664,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   listing both files apart under it, not in either section, Import still
   enabled, two such studies in one pick as two warnings, each naming its
   own files, the red lines of an unreadable and an unrecognised file with no record read
-  from either, Continue busy while a read is in flight, a failed search
+  from either, Continue busy and focused while a read is in flight, a failed search
   and a runner that rejects the read each keeping the batch to send
   again, Import busy, the plan saying it is importing and no way to leave
   while a held transaction is in flight, Import complete listing each
@@ -1732,8 +1753,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   "Show N more" and the fold line, the folded rows only while it is open,
   with no "Show N more" of their own when they fit one page, else
   a page at a time with their own "Show N more", back to their first page
-  when folded again, and the pages shown kept across a choice that moves a
-  folded row to the listed rows;
+  when folded again, the pages shown kept across a choice that moves a
+  folded row to the listed rows, focus on the first row the last "Show
+  N more" shows, and focus on the group's heading when a reset sorts a row
+  off the shown page or a choice puts it back into the closed fold;
   `plan/action-required-notes.test.ts` pins two sets carrying an equal
   note as one note naming both, different notes each their own, in the
   order first met, and other jobs left out;
@@ -1860,14 +1883,15 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   Decided automatically heading when the choice folded the row away, the
   sheet stays open through a read again that keeps its record, does not
   open again for a record a read again dropped once a later one brings it
-  back, renders no row again when it opens or closes, and follows a
+  back, focus on the Decided automatically heading once it is dropped, renders no row again when it opens or closes, and follows a
   reference without rendering a row again, focus back on the row that
   opened it once closed.
   `plan/existing-picker/use-existing-record-picking.test.tsx`, under StrictMode, pins that
   the picker does not open again for a row a pick folded away once it is
   unfolded, nor for a row a pick sorted below its group's shown page once
   "Show more" shows it, nor for a record a read again dropped while it was
-  open once a later read again brings it back, nor for a card whose record
+  open once a later read again brings it back, focus on the group's heading
+  once it is dropped, nor for a card whose record
   stopped needing a decision once it needs one again; that it closes when
   a read again moves its record from its group to the cards; and that
   focus goes back to the link that opened it, or to the group's heading

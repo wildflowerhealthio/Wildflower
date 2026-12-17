@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import { useValueChangeEffect } from '@wildflowerhealthio/react-kitchen-sink'
 import { Array as Arr, Equal, Option } from 'effect'
 import { type RefObject, useCallback, useRef, useState } from 'react'
 
@@ -34,7 +35,8 @@ interface RecordDialog<Item> {
  *
  * When `items` no longer holds the active record, because a read again
  * dropped it or moved it to another list, the dialog closes from that render
- * on, so a later read that brings the record back does not open it.
+ * on, so a later read that brings the record back does not open it, and
+ * focus goes to `fallbackFocus`, since the dialog was unmounted, not closed.
  *
  * @param fallbackFocus - Where focus goes when what opened the dialog is gone: focusable from script (`tabIndex={-1}`)
  * @param keyOf - The key of an item's record
@@ -60,8 +62,16 @@ const useRecordDialog = <Item>(
   const activeRecord = Option.flatMap(activeRecordKey, (key) =>
     Arr.findFirst(items, (item) => Equal.equals(keyOf(item), key))
   )
-  if (Option.isSome(activeRecordKey) && Option.isNone(activeRecord))
+  const isActiveRecordDropped = Option.isSome(activeRecordKey) && Option.isNone(activeRecord)
+  // A dropped record's dialog is unmounted, not closed, so neither `close`
+  // nor the `Dialog` moves focus: once it is gone, forget the record and
+  // focus the fallback.
+  useValueChangeEffect(isActiveRecordDropped, () => {
+    if (!isActiveRecordDropped) return
     setActiveRecordKey(Option.none())
+    fallbackFocus.current?.focus()
+    opener.current = null
+  })
   const close = (): void => {
     setActiveRecordKey(Option.none())
     if (opener.current?.isConnected !== true) fallbackFocus.current?.focus()
