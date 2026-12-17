@@ -59,7 +59,8 @@ interface TimeZoneFieldProps extends Omit<ComponentProps<'div'>, 'children' | 'o
  * back changes nothing the caller holds. A `value` changed from outside while
  * the field is mounted (the same setting edited in another place) replaces
  * the draft and drops any pending report; a report echoing back as `value`
- * is the zone the field already holds, so what has been typed since is kept.
+ * is the zone the field already holds, so what has been typed since is kept,
+ * however many renders after the report it lands.
  */
 const TimeZoneField = ({
   label,
@@ -75,12 +76,18 @@ const TimeZoneField = ({
 
   const [draft, setDraft] = useState(value.id)
   // The zone id the field and its caller last agreed on: the one it last
-  // reported, or the `value` it last took in. A `value` that differs from it
-  // was set from outside; one that equals it is a report echoing back.
+  // reported, or the `value` it last took in. A new `value` that equals it is
+  // a report echoing back; one that differs was set from outside. Only a
+  // `value` that changed is either: the caller may take a report in renders
+  // after the field made it, and until then still passes the old zone.
   const [agreed, setAgreed] = useState(value.id)
-  if (value.id !== agreed) {
-    setAgreed(value.id)
-    setDraft(value.id)
+  const [previousValueId, setPreviousValueId] = useState(value.id)
+  if (value.id !== previousValueId) {
+    setPreviousValueId(value.id)
+    if (value.id !== agreed) {
+      setAgreed(value.id)
+      setDraft(value.id)
+    }
   }
 
   // A report pending when the draft was replaced from outside no longer

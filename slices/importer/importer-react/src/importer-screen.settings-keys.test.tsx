@@ -333,6 +333,62 @@ describe('ImporterScreen, two studies set one at a time to one time zone', () =>
   })
 })
 
+describe('ImporterScreen, a time zone typed into a study’s Settings', () => {
+  it('never shows the zone it replaces while the plan is read again under it', async () => {
+    // Arrange
+    currentRunAuthed = routingServer({})
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await userEvent.upload(screen.getByLabelText('Import file'), dicomFile('I1.dcm', {}))
+    await userEvent.click(await screen.findByRole('button', { name: continueLabel(1) }))
+    await screen.findByRole('combobox', { name: onImportLabel('Zone reading') })
+    const section = screen.getByRole('region', { name: 'DICOM image I1.dcm' })
+    await userEvent.click(within(section).getByText(SETTINGS_LABEL))
+    const zoneInput = within(section).getByLabelText<HTMLInputElement>('Equipment time zone')
+    const replacedZone = zoneInput.value
+    await userEvent.clear(zoneInput)
+    const shown = valuesShownIn(zoneInput)
+
+    // Act
+    await userEvent.type(zoneInput, 'Pacific/Chatham{Enter}')
+    await waitFor(() => {
+      expect(settingsLineOf('I1.dcm')).toBe(`${SETTINGS_LABEL}Pacific/Chatham`)
+    })
+    await waitFor(() => {
+      expect(statusLine()).not.toBe(READING_AGAIN_MESSAGE)
+    })
+
+    // Assert
+    expect({ replacedShown: shown.includes(replacedZone), now: zoneInput.value }).toEqual({
+      replacedShown: false,
+      now: 'Pacific/Chatham',
+    })
+  })
+})
+
+/**
+ * Every value set on `input` from now on, by React or by a keystroke, in
+ * order: a value shown for a render and replaced in the next is still here.
+ * Wraps the instance's own `value` property, which React's change tracking
+ * has put there, so React and user-event still read and write through it.
+ */
+const valuesShownIn = (input: HTMLInputElement): readonly string[] => {
+  const shown: string[] = []
+  const own =
+    Object.getOwnPropertyDescriptor(input, 'value') ??
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+  Object.defineProperty(input, 'value', {
+    configurable: true,
+    get(this: HTMLInputElement) {
+      return own?.get?.call(this)
+    },
+    set(this: HTMLInputElement, value: string) {
+      shown.push(value)
+      own?.set?.call(this, value)
+    },
+  })
+  return shown
+}
+
 /** The Settings summary of the study of the one file `fileName`: "Settings" and what its settings say. */
 const settingsLineOf = (fileName: string): string | null =>
   within(screen.getByRole('region', { name: `DICOM image ${fileName}` }))

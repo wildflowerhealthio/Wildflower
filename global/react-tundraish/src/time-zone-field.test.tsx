@@ -47,6 +47,34 @@ const Harness = ({
   )
 }
 
+/**
+ * The field under a parent that takes a reported zone in only when the test
+ * delivers it, the way a screen whose state lands a render or more after the
+ * report does — so the field renders with its report made and the old zone
+ * still its `value`.
+ */
+const LateHarness = ({ initial }: { readonly initial: string }): JSX.Element => {
+  const [timeZone, setTimeZone] = useState(() => DateTime.zoneUnsafeMakeNamed(initial))
+  const [reported, setReported] = useState(timeZone)
+  return (
+    <>
+      <button type="button" onClick={() => setTimeZone(reported)}>
+        deliver
+      </button>
+      <TimeZoneField
+        label={LABEL}
+        value={timeZone}
+        suggestions={SUGGESTIONS}
+        onChange={setReported}
+      />
+    </>
+  )
+}
+
+const deliver = (): void => {
+  fireEvent.click(screen.getByRole('button', { name: 'deliver' }))
+}
+
 const setElsewhere = (): void => {
   fireEvent.click(screen.getByRole('button', { name: 'set elsewhere' }))
 }
@@ -194,6 +222,22 @@ describe('TimeZoneField', () => {
     fireEvent.change(input, { target: { value: 'America/DenverX' } })
 
     expect(input.value).toBe('America/DenverX')
+  })
+
+  it('keeps what is typed while its report has not landed as the value yet', () => {
+    render(<LateHarness initial="UTC" />)
+    const input = zoneInput()
+
+    typeZone(input, 'America/Denver')
+    wait(TIME_ZONE_COMMIT_DELAY_MS)
+    const beforeLanding = input.value
+    fireEvent.change(input, { target: { value: 'America/DenverX' } })
+    deliver()
+
+    expect({ beforeLanding, afterLanding: input.value }).toEqual({
+      beforeLanding: 'America/Denver',
+      afterLanding: 'America/DenverX',
+    })
   })
 
   it('shows a zone set from outside, and drops the report pending under it', () => {

@@ -17,4 +17,4 @@ keystroke, or at once on blur or Enter. An unrecognized name is marked
 `aria-invalid` with a danger `Notice` under the input, and the caller keeps the
 last zone that was recognized. A zone with `value`'s id is not reported. A
 `value` changed from outside replaces the draft and drops a pending report; a
-report echoing back leaves what has been typed alone.
+report echoing back leaves what has been typed alone, however late it lands.

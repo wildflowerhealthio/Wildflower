@@ -76,10 +76,14 @@ reported, so deleting a letter and typing it back sets off nothing, nor does
 a link name the runtime resolves to that id (`US/Eastern` for
 `America/New_York`, where the runtime does). The field holds in
 state the zone id it and its caller last agreed on (the one it last
-reported, or the `value` it last took in): a `value` that differs from it was
-set from outside, replaces the draft and drops any pending report, while a
-report echoing back equals it and leaves what has been typed since alone. Its
-tests drive the wait with fake timers.
+reported, or the `value` it last took in), and the last `value` it was
+given. Only a `value` that changed counts: one that differs from the agreed
+id was set from outside, replaces the draft and drops any pending report,
+while a report echoing back equals it and leaves what has been typed since
+alone. A caller that takes the report in renders later (a screen whose
+state is delivered on a fiber) still passes the old zone until then, and
+that unchanged `value` replaces nothing. Its tests drive the wait with fake
+timers.
 
 ## Testing a page around `RouteTabs`
 
