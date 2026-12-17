@@ -96,18 +96,17 @@ const documentHolding = (attachment: object, fields: object = {}): object => ({
 })
 
 describe('RecordKeyIndex.make', () => {
-  it('should throw on two records written under one provisional literal, a defect', () => {
+  it('should throw on two records written under one provisional literal, a defect, as their import is planned', () => {
     // Arrange
     const sharingTheLiteral = fileSetRecordOf(sourceFile.resource, 'source-file', 'b.har', {
       provisionalId: sourceFile.provisionalId,
     })
-    const plan = planOf([sourceFile, sharingTheLiteral])
 
     // Act
-    const indexing = (): RecordKeyIndex.Type => indexOf(plan)
+    const planning = (): ImportPlan.Type => planOf([sourceFile, sharingTheLiteral])
 
     // Assert
-    expect(indexing).toThrow(
+    expect(planning).toThrow(
       `Two records of the plan share the provisional literal ${SOURCE_FILE_LITERAL}`
     )
   })

@@ -870,8 +870,9 @@ describe('RecordSheet referrers', () => {
     // Assert
     expect({
       onImport: optionsShown().map(({ name, description }) => [name, description.at(-1)]),
-      warning: within(screen.getByRole('region', { name: 'Referencing records' })).getByRole('note')
-        .textContent,
+      warning: within(screen.getByRole('region', { name: 'Referencing records' }))
+        .getByRole('status')
+        .querySelector('p')?.textContent,
       referencedBy: itemsOf('Referenced by'),
     }).toEqual({
       onImport: [
@@ -879,7 +880,7 @@ describe('RecordSheet referrers', () => {
         ['Save as a new record', '1 record will reference the new record.'],
         ["Don't add", 'Not written. 1 record keeps the display “Pat Park” with no reference.'],
       ],
-      warning: '1 record will have a subject with no linked Patient record.',
+      warning: 'Warning: 1 record will have a subject with no linked Patient record.',
       referencedBy: ['Observation.subject1'],
     })
   })
