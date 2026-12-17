@@ -1,14 +1,18 @@
 /**
- * Use referrers: the records that reference a record, with the fields they
- * do so in, off the review's resolution, which more than one section of the
- * record's sheet reads.
+ * Use referrers: the records that reference a record, as the plan counts
+ * them, with the fields they do so in off the review's resolution, which
+ * more than one section of the record's sheet reads.
  *
  * @packageDocumentation
  */
-import { RecordKeyed, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import {
+  RecordKeyed,
+  type RecordKey,
+  RecordReferences,
+} from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Equal, HashMap, Option } from 'effect'
+import { Array as Arr, Equal, HashMap, HashSet, Option } from 'effect'
 import { useMemo } from 'react'
 
 import * as RowText from '../wording/row-text.ts'
@@ -50,25 +54,34 @@ const fieldsNamingIn = (
   )
 
 /**
- * The records of `review`'s resolution that reference the record under
- * `key` by any reference that names it (`namedRecordKey`: by provisional
- * literal, source URL or logical reference), in plan order, each once, with
- * the fields it does so in ({@link fieldsNamingIn}). A record is never its
+ * The records that reference the record under `key`, as the plan counts
+ * them (`RecordReferences.referrersOf`: by provisional literal, source URL
+ * or logical reference), in plan order, each with the fields its resource
+ * as reviewed does so in ({@link fieldsNamingIn}). A record is never its
  * own referrer.
+ *
+ * @remarks
+ * Who references the record is the plan's, so the sheet lists the records
+ * its On import and the row cards count. A referrer whose edit takes out
+ * every reference to the record names it in no field, and is not listed.
  */
 const referrersOf = (
-  { resolution }: Pick<Review, 'resolution'>,
+  { plan, resolution }: Pick<Review, 'plan' | 'resolution'>,
   referencedRecords: RowText.ReferencedRecords,
   key: RecordKey.Type
-): readonly Referrer[] =>
-  Arr.filterMap(resolution, (referrer) =>
+): readonly Referrer[] => {
+  const referrerKeys = HashSet.fromIterable(
+    RecordReferences.referrersOf(plan.recordReferences, key)
+  )
+  return Arr.filterMap(resolution, (referrer) =>
     Option.all({
       record: HashMap.get(referencedRecords, RecordKeyed.keyOf(referrer)).pipe(
-        Option.filter((referencing) => !RecordKeyed.sameKey(referencing.key, key))
+        Option.filter((referencing) => HashSet.has(referrerKeys, referencing.key))
       ),
       fields: Option.liftPredicate(fieldsNamingIn(key, referrer), Arr.isNonEmptyReadonlyArray),
     })
   )
+}
 
 /**
  * The records that reference `resolved`'s record ({@link referrersOf}), read

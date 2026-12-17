@@ -305,13 +305,13 @@ describe('RecordSheet', () => {
           name: 'Save as a new record',
           checked: true,
           disabled: false,
-          description: ['Suggested', 'New · no match', 'Written as a new record.'],
+          description: ['Suggested', 'New · no match', '2 records will reference the new record.'],
         },
         {
           name: "Don't add",
           checked: false,
           disabled: false,
-          description: ['Not written.'],
+          description: ['Not written. 2 records keep the display “Bo Bell” with no reference.'],
         },
       ],
       details: 'DetailsPractitioner/bell',
@@ -469,7 +469,7 @@ describe('RecordSheet', () => {
       description: [
         'Suggested',
         'Identifier match · 1 field differs',
-        'Linked to it.',
+        '6 records will reference it instead.',
         'Tyra Banks · existing record',
       ],
     })
@@ -832,6 +832,55 @@ describe('RecordSheet referrers', () => {
     }).toEqual({
       warning: 'Warning: 1 record will have a subject with no linked Patient record.',
       referencingRecords: ['Weight 0subject.display “U0 Other”, no reference value'],
+    })
+  })
+
+  it('counts a record that references a Patient by its provisional literal alone the same in On import, Referencing records and Referenced by', () => {
+    // Arrange — the weight names Pat by the literal Pat was placed under, not by an identifier
+    const pat = incomingRecordOf(
+      { resourceType: 'Patient', name: [{ family: 'Park', given: ['Pat'] }] },
+      'Pat'
+    )
+    const weightOfPat = incomingRecordOf(
+      {
+        resourceType: 'Observation',
+        status: 'final',
+        code: { text: 'Weight' },
+        subject: { reference: Arr.headNonEmpty(pat.provisionalLiterals) },
+      },
+      'Weight'
+    )
+    const entryOf = (record: typeof pat, choice: RecordChoice.Type): PlanEntry.Type =>
+      PlanEntry.make(
+        RecordWithCandidates.nothingFound(record),
+        Suggestion.make(Option.some(choice), Suggestion.NoMatch())
+      )
+
+    // Act
+    renderSheet(
+      reviewedPlanOf(
+        planOfEntries([
+          entryOf(pat, RecordChoice.DontAdd()),
+          entryOf(weightOfPat, RecordChoice.SaveAsNewRecord()),
+        ])
+      ),
+      'Pat'
+    )
+
+    // Assert
+    expect({
+      onImport: optionsShown().map(({ name, description }) => [name, description.at(-1)]),
+      warning: within(screen.getByRole('region', { name: 'Referencing records' })).getByRole('note')
+        .textContent,
+      referencedBy: itemsOf('Referenced by'),
+    }).toEqual({
+      onImport: [
+        ['Use this existing record', 'Select an existing record.'],
+        ['Save as a new record', '1 record will reference the new record.'],
+        ["Don't add", 'Not written. 1 record keeps the display “Pat Park” with no reference.'],
+      ],
+      warning: '1 record will have a subject with no linked Patient record.',
+      referencedBy: ['Observation.subject1'],
     })
   })
 })
