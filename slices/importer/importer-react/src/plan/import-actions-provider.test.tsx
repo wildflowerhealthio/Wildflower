@@ -1,10 +1,11 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   ImportPlan,
   PlanEntry,
   RecordChoice,
+  type RecordKey,
   RecordKeyed,
   RecordWithCandidates,
   IncomingResource,
@@ -13,12 +14,13 @@ import {
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import type { JSX } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { stubNativeDialogPerTest } from '../native-dialog.test-helpers.ts'
 import type { ChoiceChangeOutcome, ImportActions } from '../use-import-machine.ts'
 import { useImportActions } from './import-actions-context.ts'
 import { ImportActionsProvider } from './import-actions-provider.tsx'
+import { MANY_REFERRERS_RETARGETED } from './many-referrers-retargeted.ts'
 import { importActionsOf } from './plan-contexts.test-helpers.tsx'
 import {
   batchOf,
@@ -27,7 +29,9 @@ import {
   observationPlanOf,
   planOfEntries,
   READ_AT,
+  referencedTyraPlanOf,
   storedOf,
+  tyraWire,
 } from './plan.test-helpers.ts'
 
 stubNativeDialogPerTest()
@@ -321,5 +325,175 @@ describe('ImportActionsProvider', () => {
       asked: screen.queryByRole('dialog', { name: 'Remove your edits to this record?' }) !== null,
       made: changeChoices.mock.calls.length,
     }).toEqual({ same: true, asked: true, made: 0 })
+  })
+})
+
+describe('ImportActionsProvider: a change that lands many records’ references elsewhere', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'setTimeout'] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** What the status says while a change of Tyra's, referenced by the threshold, is applied. */
+  const UPDATING_MESSAGE = `Updating the references of ${MANY_REFERRERS_RETARGETED} records…`
+
+  /** Tyra's key in `plan`, a plan {@link referencedTyraPlanOf} made. */
+  const tyraKeyOf = (plan: ImportPlan.Type): RecordKey.Type => {
+    const [tyra] = plan.entries
+    if (tyra === undefined) throw new Error('Tyra expected')
+    return RecordKeyed.keyOf(tyra)
+  }
+
+  /** The status line's text, or `null` when it is not shown. */
+  const statusShown = (): string | null => screen.queryByRole('status')?.textContent ?? null
+
+  /** Let the next frame paint, and the task after it run. */
+  const paint = async (): Promise<void> => {
+    await act(async () => {
+      vi.advanceTimersToNextFrame()
+      vi.runOnlyPendingTimers()
+    })
+  }
+
+  it('shows its status before the change is delivered, delivers it once painted, and takes the status away once the review on screen is another', async () => {
+    // Arrange — Tyra referenced by as many records as make a change slow
+    const plan = referencedTyraPlanOf(MANY_REFERRERS_RETARGETED)
+    const tyra = tyraKeyOf(plan)
+    const changeChoices = changeChoicesChanging()
+    const { providedActions, renderOver } = renderHost(plan, importActionsOf({ changeChoices }))
+
+    // Act
+    let outcome: Promise<ChoiceChangeOutcome> = Promise.resolve('Cancelled')
+    act(() => {
+      outcome = providedActions().makeChoice([tyra], RecordChoice.DontAdd())
+    })
+    const beforePaint = { status: statusShown(), made: changeChoices.mock.calls.length }
+    await paint()
+    const afterPaint = { status: statusShown(), made: changeChoices.mock.calls.length }
+    renderOver(ImportPlan.choose(plan, [tyra], RecordChoice.DontAdd()))
+
+    // Assert
+    expect({
+      beforePaint,
+      afterPaint,
+      outcome: await outcome,
+      afterApplied: statusShown(),
+    }).toEqual({
+      beforePaint: { status: UPDATING_MESSAGE, made: 0 },
+      afterPaint: { status: UPDATING_MESSAGE, made: 1 },
+      outcome: 'Changed',
+      afterApplied: null,
+    })
+  })
+
+  it('delivers a change that lands fewer records’ references elsewhere at once, showing no status', () => {
+    // Arrange — Tyra referenced by one record fewer
+    const plan = referencedTyraPlanOf(MANY_REFERRERS_RETARGETED - 1)
+    const changeChoices = changeChoicesChanging()
+    const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
+
+    // Act
+    act(() => {
+      void providedActions().makeChoice([tyraKeyOf(plan)], RecordChoice.DontAdd())
+    })
+
+    // Assert
+    expect({ status: statusShown(), made: changeChoices.mock.calls.length }).toEqual({
+      status: null,
+      made: 1,
+    })
+  })
+
+  it('makes no other choice change while one is applied, resolving it Cancelled', async () => {
+    // Arrange
+    const plan = referencedTyraPlanOf(MANY_REFERRERS_RETARGETED)
+    const [, observation] = plan.entries
+    if (observation === undefined) throw new Error('An Observation expected')
+    const changeChoices = changeChoicesChanging()
+    const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
+    act(() => {
+      void providedActions().makeChoice([tyraKeyOf(plan)], RecordChoice.DontAdd())
+    })
+
+    // Act
+    const other = providedActions().resetChoices([RecordKeyed.keyOf(observation)])
+    await paint()
+
+    // Assert — only the change applied is delivered
+    expect({ other: await other, made: changeChoices.mock.calls.length }).toEqual({
+      other: 'Cancelled',
+      made: 1,
+    })
+  })
+
+  it('shows no status for a change the reviewer cancels in the confirm, and shows it once they say yes, before delivering it', async () => {
+    // Arrange — Tyra, saved as new, edited: a merge moves where her edit starts and where she lands
+    const referenced = referencedTyraPlanOf(MANY_REFERRERS_RETARGETED)
+    const tyra = tyraKeyOf(referenced)
+    const plan = ImportPlan.setEdit(
+      referenced,
+      tyra,
+      Option.some(storedOf({ ...tyraWire(), id: 'edited' }))
+    )
+    const merge = RecordChoice.mergeTakingNoField(storedOf({ ...tyraWire(), id: 'p-1' }))
+    const changeChoices = changeChoicesChanging()
+    const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
+    const confirmButton = (name: string): HTMLElement =>
+      within(screen.getByRole('dialog', { name: 'Remove your edits to this record?' })).getByRole(
+        'button',
+        { name }
+      )
+
+    // Act
+    act(() => {
+      void providedActions().makeChoice([tyra], merge)
+    })
+    fireEvent.click(confirmButton('Cancel'))
+    await paint()
+    const afterCancel = { status: statusShown(), made: changeChoices.mock.calls.length }
+    act(() => {
+      void providedActions().makeChoice([tyra], merge)
+    })
+    const whileAsked = statusShown()
+    fireEvent.click(confirmButton('Change and remove edits'))
+    const beforePaint = { status: statusShown(), made: changeChoices.mock.calls.length }
+    await paint()
+
+    // Assert
+    expect({
+      afterCancel,
+      whileAsked,
+      beforePaint,
+      made: changeChoices.mock.calls.length,
+    }).toEqual({
+      afterCancel: { status: null, made: 0 },
+      whileAsked: null,
+      beforePaint: { status: UPDATING_MESSAGE, made: 0 },
+      made: 1,
+    })
+  })
+
+  it('shows its status in the open dialog the change is made in', () => {
+    // Arrange — a dialog open over the page, as the record sheet is
+    const plan = referencedTyraPlanOf(MANY_REFERRERS_RETARGETED)
+    const { providedActions } = renderHost(
+      plan,
+      importActionsOf({ changeChoices: changeChoicesChanging() })
+    )
+    const sheet = document.createElement('dialog')
+    sheet.setAttribute('open', '')
+    document.body.append(sheet)
+
+    // Act
+    act(() => {
+      void providedActions().makeChoice([tyraKeyOf(plan)], RecordChoice.DontAdd())
+    })
+
+    // Assert
+    expect(sheet.contains(screen.getByRole('status'))).toBe(true)
+    sheet.remove()
   })
 })
