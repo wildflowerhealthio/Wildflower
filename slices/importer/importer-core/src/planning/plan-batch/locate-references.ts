@@ -57,7 +57,7 @@ interface Identified {
  * batch-scoped key.
  *
  * Which identifiers of its file-set records a record carries is settled
- * once, where its resource is (`IncomingRecord.fromFileSetRecords`): those
+ * once, where its resource is (`IncomingRecord.incomingRecordsOf`): those
  * of the one that prevails and of the decoded ones.
  */
 const carriedBy = (record: IncomingRecord.Type): readonly Carried[] => {

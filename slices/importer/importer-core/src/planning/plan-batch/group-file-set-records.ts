@@ -4,14 +4,7 @@
  *
  * @packageDocumentation
  */
-import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-
-import {
-  IncomingRecord,
-  type FileSetRecord,
-  RecordKeyed,
-  type RecordReferences,
-} from '../../domain/index.ts'
+import { IncomingRecord, type FileSetRecord, type RecordReferences } from '../../domain/index.ts'
 import { locateReferences } from './locate-references.ts'
 
 /** An import's records, in plan order, beside the references between them. */
@@ -29,13 +22,11 @@ interface Grouped {
  *
  * @remarks
  * File-set records with equal keys become one incoming record
- * (`RecordKey.Type` says why). This is the only place a record is made,
- * and the only one that sees which file-set records a record was made of.
+ * (`IncomingRecord.incomingRecordsOf`), and the references are read off
+ * the records alone.
  */
 const groupFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): Grouped => {
-  const records = groupInOrder(fileSetRecords, RecordKeyed.keyOf).map(({ items }) =>
-    IncomingRecord.fromFileSetRecords(items)
-  )
+  const records = IncomingRecord.incomingRecordsOf(fileSetRecords)
   return { records, recordReferences: locateReferences(records) }
 }
 
