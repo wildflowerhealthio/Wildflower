@@ -9,7 +9,7 @@ import {
   type IncomingRecord,
   RecordChoice,
 } from '@wildflowerhealthio/importer-core/domain'
-import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
+import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import {
   PlanResolution,
   PlanTotals,
@@ -712,16 +712,21 @@ describe('a file’s settings’ text', () => {
     ])
   })
 
-  it('says why the settings were not applied when the last read again failed: the files not read again, or their records not matched', () => {
-    expect([
-      settingsNotAppliedMessage([STUDY_TITLE], Option.some(ReadAgainFailure.ReadingFilesFailed())),
-      settingsNotAppliedMessage(
-        [REPORT_TITLE, STUDY_TITLE],
-        Option.some(ReadAgainFailure.PlanningBatchFailed())
-      ),
-    ]).toEqual([
+  it('says why the settings were not applied when the last read again failed: the files not read again, not read again in time on this device, their records not matched, or the server not answering in time', () => {
+    expect(
+      [
+        PlanningFailure.FilesNotRead(),
+        PlanningFailure.ReadingTimedOut(),
+        PlanningFailure.MatchingFailed(),
+        PlanningFailure.StoredRecordUnreadable({ storedLiteral: 'Patient/ann' }),
+        PlanningFailure.MatchingTimedOut(),
+      ].map((failure) => settingsNotAppliedMessage([STUDY_TITLE], Option.some(failure)))
+    ).toEqual([
       'The files could not be read again under the new settings for chest.dcm. The import plan shown was read under the settings before, and Import writes that plan.',
-      'The files were read again under the new settings for 2 groups of files, but their records could not be matched against the server. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files took too long to read again on this device under the new settings for chest.dcm. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files were read again under the new settings for chest.dcm, but their records could not be matched against the server. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files were read again under the new settings for chest.dcm, but their records could not be matched against the server. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files were read again under the new settings for chest.dcm, but the server did not answer in time, so their records could not be matched against it. The import plan shown was read under the settings before, and Import writes that plan.',
     ])
   })
 
