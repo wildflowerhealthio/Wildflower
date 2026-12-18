@@ -1,9 +1,9 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { Equal, Option } from 'effect'
+import { Equal, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { detached, OTHER_SOURCE, tyraWire } from '../../testing/import-plan.test-helpers.ts'
+import { detached, OTHER_SOURCE, SOURCE, tyraWire } from '../../testing/import-plan.test-helpers.ts'
 import * as RecordKey from './record-key.ts'
 
 /**
@@ -190,5 +190,46 @@ describe('RecordKey.logicalReferenceIfKeyedByIdentifier', () => {
       ),
       Option.none(),
     ])
+  })
+})
+
+/** A record key of any kind, among a few whose parts repeat across the kinds: a batch-scoped key spelt as a source URL, one identifier value in two systems. */
+const recordKeyArbitrary: fc.Arbitrary<RecordKey.Type> = fc
+  .record({
+    keyIdentifier: fc.option(
+      fc.record({
+        system: fc.constantFrom(SOURCE, OTHER_SOURCE),
+        value: fc.constantFrom('tyra', binaryUrl.href),
+      }),
+      { nil: undefined }
+    ),
+    sourceUrl: fc.option(
+      fc.constantFrom(binaryUrl, new URL('https://fhir.example/r4/Binary/report-2')),
+      { nil: undefined }
+    ),
+    batchScopedKey: fc.constantFrom('a.har/tyra', binaryUrl.href),
+  })
+  .map(({ keyIdentifier, sourceUrl, batchScopedKey }) =>
+    RecordKey.make({
+      resource:
+        keyIdentifier === undefined
+          ? binary
+          : detached(tyraWire(keyIdentifier.value, {}, keyIdentifier.system)),
+      sourceUrl: Option.fromNullable(sourceUrl),
+      batchScopedKey,
+    })
+  )
+
+describe('RecordKey.textOf', () => {
+  it('should give two keys one text exactly when they are equal, whatever kind each is', () => {
+    fc.assert(
+      fc.property(recordKeyArbitrary, recordKeyArbitrary, (left, right) => {
+        // Act
+        const haveOneText = RecordKey.textOf(left) === RecordKey.textOf(right)
+
+        // Assert
+        expect(haveOneText).toBe(Equal.equals(left, right))
+      })
+    )
   })
 })

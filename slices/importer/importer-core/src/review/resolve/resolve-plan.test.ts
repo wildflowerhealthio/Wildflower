@@ -44,6 +44,12 @@ import {
   resolutionOf,
   resolvedOf,
 } from '../../testing/resolve-plan.test-helpers.ts'
+import {
+  afterPlanStep,
+  generatedImportArbitrary,
+  generatedPlanOf,
+  planStepArbitrary,
+} from './generated-import.test-helpers.ts'
 import * as ImportWrite from './import-write.ts'
 import * as PlanResolution from './plan-resolution.ts'
 
@@ -976,6 +982,30 @@ describe('resolvePlan properties', () => {
         }
       ),
       { numRuns: numRunsFor({ base: 60 }) }
+    )
+  })
+
+  it('should resolve one record per entry of the plan, in plan order, each record key once, whatever the import and the reviewer’s steps', () => {
+    fc.assert(
+      fc.property(
+        generatedImportArbitrary,
+        fc.array(planStepArbitrary, { maxLength: 6 }),
+        (generated, steps) => {
+          // Arrange
+          const plan = steps.reduce(afterPlanStep, generatedPlanOf(generated))
+
+          // Act
+          const resolution = resolutionOf(plan)
+
+          // Assert
+          const entryKeys = plan.entries.map(RecordKeyed.keyOf)
+          expect({
+            resolvedKeys: OnePerRecord.inOrder(resolution).map(RecordKeyed.keyOf),
+            distinctEntryKeys: HashSet.size(HashSet.fromIterable(entryKeys)),
+          }).toEqual({ resolvedKeys: entryKeys, distinctEntryKeys: entryKeys.length })
+        }
+      ),
+      { numRuns: numRunsFor({ base: 40, minimum: 10 }) }
     )
   })
 })
