@@ -169,11 +169,13 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   `ImportWrite`, and its `PlanTotals`). Its code is grouped by the machine
   that runs it: `src/planning/`, `src/review/` and `src/writing/` each hold
   one machine and the pipeline steps it runs, `src/domain/` the values two or
-  more machines know, `src/formats/` the registry, `src/import-machine/`
+  more machines know, `src/merging/` the walk in merge order Planning and
+  Review share, `src/formats/` the registry, `src/import-machine/`
   the import, and `src/import-with-suggestions/` the import with no
-  reviewer. The package has no root entry: each of those seven folders is a
-  sub-path (`importer-core/domain` and so on), and `src/testing/`, the
-  builders other packages' tests share, is an eighth (`importer-core/testing`). An import moves through
+  reviewer. The package has no root entry: each of those folders but
+  `merging/`, which only the package's own folders import, is a sub-path
+  (`importer-core/domain` and so on), and `src/testing/`, the builders
+  other packages' tests share, is one more (`importer-core/testing`). An import moves through
   **phases**, where it is, and runs **machines**, each waiting on something
   outside the import: the Planning machine on the files and the server's searches,
   the Review machine on a person, the Writing machine on the server's
@@ -195,7 +197,8 @@ Each package's own AGENTS.md is the authority on its shape; the roles:
   effects handled with `FindCandidates.findCandidatesOnServer` and `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer`), review the plan on the
   import plan page (its summary, its Needs a decision cards, its import
   bar, the records decided automatically and each file set's notes and
-  Settings, a settings change reading again the one file set it sets),
+  Settings, a settings change reading again the file sets it sets: one,
+  or every file set of the format with Apply to all),
   and write it as
   one transaction; plus the React half of the registry (each `importer-core`
   importer spread with that format's `SettingsPicker` and the line that
