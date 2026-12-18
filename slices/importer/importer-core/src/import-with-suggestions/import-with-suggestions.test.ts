@@ -28,6 +28,7 @@ import {
   RecordReviewed,
   RecordKeyed,
   IncomingResource,
+  OnePerRecord,
 } from '../domain/index.ts'
 import {
   FindCandidates,
@@ -166,7 +167,7 @@ const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
  * which is all a possible merge reads of what the server holds.
  */
 const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] => {
-  const entries = imported.resolution.map(({ entry }) => entry)
+  const entries = OnePerRecord.inOrder(imported.resolution).map(({ entry }) => entry)
   const { recordReferences } = groupFileSetRecords(fileSetRecordsOf(imported))
   const plan = ImportPlan.make({
     entries,
@@ -202,7 +203,7 @@ describe('importWithSuggestions', () => {
 
     // Assert
     expect({
-      labels: imported.resolution.map(PlanResolution.labelOf),
+      labels: OnePerRecord.inOrder(imported.resolution).map(PlanResolution.labelOf),
       written: imported.resources.map(({ resourceType }) => resourceType),
     }).toEqual({
       labels: ['Create', 'Create', 'Create'],
@@ -241,7 +242,9 @@ describe('importWithSuggestions', () => {
       unreadable: imported.fileSets
         .filter(Predicate.not(FileSet.isRead))
         .flatMap(({ pickedFiles }) => pickedFiles.map(({ fileName }) => fileName)),
-      keys: imported.resolution.flatMap(({ entry }) => entry.record.batchScopedKeys),
+      keys: OnePerRecord.inOrder(imported.resolution).flatMap(
+        ({ entry }) => entry.record.batchScopedKeys
+      ),
     }).toEqual({
       unreadable: ['lost.har'],
       keys: ['0:a.har/source-file/a.har', '0:a.har/tyra', '0:a.har/result'],
@@ -337,7 +340,7 @@ describe('importWithSuggestions', () => {
     }).toEqual({
       nothingToWrite: true,
       written: [],
-      records: first.resolution.map(() => ({
+      records: OnePerRecord.inOrder(first.resolution).map(() => ({
         reason: 'OneIdentityMatch',
         differences: Option.some([]),
       })),

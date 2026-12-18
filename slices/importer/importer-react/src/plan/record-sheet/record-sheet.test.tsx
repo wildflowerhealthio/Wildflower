@@ -14,6 +14,7 @@ import {
   RecordWithCandidates,
   Suggestion,
   IncomingResource,
+  OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
@@ -137,9 +138,7 @@ const renderSheet = (initial: Review, title: string, isReadingAgain = false): Re
         <RecordSheet
           review={review}
           referencedRecords={referencedRecords}
-          resolved={Option.getOrThrow(
-            Arr.findFirst(review.resolution, ({ entry }) => RecordKeyed.sameKey(entry, key))
-          )}
+          resolved={Option.getOrThrow(OnePerRecord.get(review.resolution, key))}
           isReadingAgain={isReadingAgain}
           switchActiveRecord={setKey}
           onClosed={onClosed}

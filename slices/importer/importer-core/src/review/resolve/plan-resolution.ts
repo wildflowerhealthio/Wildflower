@@ -17,6 +17,7 @@ import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 
 import {
   IncomingResource,
+  type OnePerRecord,
   type PlanEntry,
   RecordChoice,
   RecordDesignation,
@@ -171,8 +172,11 @@ const writtenOf = ({ outcome }: ResolvedRecord): Option.Option<FhirResourceWithI
     Unneeded: () => Option.none(),
   })
 
-/** Every record of a plan resolved, in plan order. */
-type Type = readonly ResolvedRecord[]
+/**
+ * Every record of a plan resolved: one resolved record per record, in plan
+ * order, each found by its record's key (`OnePerRecord.Type`).
+ */
+type Type = OnePerRecord.Type<ResolvedRecord>
 
 /**
  * What a landed record's choice makes of its resolved resource.

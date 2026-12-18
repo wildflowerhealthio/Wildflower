@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   ImportPlan,
   FileSetRecord,
+  OnePerRecord,
   RecordChoice,
   RecordKeyed,
   RecordWithCandidates,
@@ -152,7 +153,10 @@ describe('resolvePlan, the id each record is written under', () => {
     const [first, second] = [resolutionOf(plan), resolutionOf(plan)]
 
     // Assert
-    expect({ ids: first.map(PlanResolution.idIfWrittenOrLinked), same: second }).toEqual({
+    expect({
+      ids: OnePerRecord.inOrder(first).map(PlanResolution.idIfWrittenOrLinked),
+      same: second,
+    }).toEqual({
       ids: [Option.some('minted-1'), Option.some(prescription.provisionalId.id)],
       same: first,
     })
@@ -222,7 +226,7 @@ describe('resolvePlan, the id each record is written under', () => {
 describe('resolvePlan, each record’s label', () => {
   it('should label each suggested record by its effective choice and what is written for it, Dr. Brown Update for the identifier he adds though he takes no field', () => {
     // Arrange / Act
-    const labels = resolutionOf(samplePlan()).map(PlanResolution.labelOf)
+    const labels = OnePerRecord.inOrder(resolutionOf(samplePlan())).map(PlanResolution.labelOf)
 
     // Assert
     expect(labels).toEqual(['Update', 'Create', 'Update'])
@@ -579,7 +583,7 @@ describe('resolvePlan, what each choice writes', () => {
 
     // Act
     const resolution = resolutionOf(plan)
-    const writes = resolution.flatMap((resolved) =>
+    const writes = OnePerRecord.inOrder(resolution).flatMap((resolved) =>
       Option.toArray(PlanResolution.writtenOf(resolved))
     )
 
@@ -941,7 +945,7 @@ describe('resolvePlan properties', () => {
           const written = resources.map(literalReferenceOf)
           // What the records write, before ImportWrite.of: a write records share (one server record they merge into) counted once
           const eachWriteOnce = Arr.dedupeWith(
-            Arr.filterMap(resolution, PlanResolution.writtenOf),
+            Arr.filterMap(OnePerRecord.inOrder(resolution), PlanResolution.writtenOf),
             (left, right) => left === right
           ).map(literalReferenceOf)
           const used = choices.flatMap((choice) =>
