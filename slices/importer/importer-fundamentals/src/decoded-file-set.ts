@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { DetachedResource, LiteralReferenceMap } from '@wildflowerhealthio/fhir-r4-adoption'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'effect'
@@ -13,6 +13,7 @@ import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'ef
 import type * as DecodedRecord from './decoded-record.ts'
 import type * as FileSetNote from './file-set-note.ts'
 import * as ImpliedRecord from './implied-record.ts'
+import * as LiteralReferenceMap from './literal-reference-map.ts'
 import type * as PickedFile from './picked-file.ts'
 import * as ProvisionalId from './provisional-id.ts'
 import * as Section from './section.ts'

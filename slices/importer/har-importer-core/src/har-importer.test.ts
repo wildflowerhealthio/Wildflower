@@ -1,4 +1,4 @@
-import { DetachedResource, randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { HarFromJson, HttpArchive, emitHar } from '@wildflowerhealthio/http-archive'
@@ -6,6 +6,7 @@ import {
   DecodedFileSet,
   FileSetNote,
   PickedFile,
+  ProvisionalId,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
@@ -154,7 +155,7 @@ const readOne = async (file: PickedFile.Type): Promise<PlacedFileSet> => {
   const { sectionedList, notes } = await decodeOne(file)
   return {
     sectionedList: Effect.runSync(
-      DecodedFileSet.recordsWithProvisionalIdsOf(sectionedList, randomResourceId)
+      DecodedFileSet.recordsWithProvisionalIdsOf(sectionedList, ProvisionalId.randomResourceId)
     ),
     notes,
   }
