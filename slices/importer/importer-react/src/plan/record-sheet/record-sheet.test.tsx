@@ -16,6 +16,7 @@ import {
   IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import { computeAccessibleName } from 'dom-accessibility-api'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -507,7 +508,7 @@ describe('RecordSheet', () => {
       options: optionsShown().slice(0, 2),
       buttons: within(sheet())
         .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+        .map((button) => computeAccessibleName(button)),
     })
     const whileNew = useExistingShown()
 
@@ -659,7 +660,7 @@ describe('RecordSheet', () => {
       chosen: option('Use this existing record').checked,
       buttons: within(sheet())
         .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+        .map((button) => computeAccessibleName(button)),
     }).toEqual({
       options: ['Use this existing record', 'Save as a new record', "Don't add"],
       chosen: true,
@@ -1013,7 +1014,7 @@ describe('RecordSheet edit', () => {
       edits: editsMade.map(Option.map((edit) => JSON.stringify(edit).includes('"Belle"'))),
       title: within(sheet()).getByRole('heading', { level: 3 }).textContent,
       after: editShown(),
-      focusOn: document.activeElement?.textContent,
+      focusOn: computeAccessibleName(document.activeElement ?? document.body),
     }).toEqual({
       before: { chips: [], links: ['Edit JSON'] },
       seededWith: [true, true],
@@ -1040,7 +1041,7 @@ describe('RecordSheet edit', () => {
       edits: editsMade.map(Option.isSome),
       title: within(sheet()).getByRole('heading', { level: 3 }).textContent,
       shown: editShown(),
-      focusOn: document.activeElement?.textContent,
+      focusOn: computeAccessibleName(document.activeElement ?? document.body),
     }).toEqual({
       seededAgain: true,
       edits: [true, false],

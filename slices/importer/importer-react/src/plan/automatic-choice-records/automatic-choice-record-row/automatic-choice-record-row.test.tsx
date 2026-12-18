@@ -10,6 +10,7 @@ import {
   Suggestion,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
+import { computeAccessibleName } from 'dom-accessibility-api'
 import { Array as Arr, Option } from 'effect'
 import type * as React from 'react'
 import { createRef } from 'react'
@@ -116,7 +117,7 @@ describe('AutomaticChoiceRecordRow', () => {
     expect(optionLabels()).toEqual(['Save as a new record', "Don't add"])
     expect(selectedLabel()).toBe('Save as a new record')
     expect(screen.queryByText('Changed')).toBeNull()
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+    expect(screen.getAllByRole('button').map((button) => computeAccessibleName(button))).toEqual([
       'Tyra Banks1990-01-02 · femalea.har · New · no match',
       'Use existing…',
     ])

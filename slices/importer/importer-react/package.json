@@ -53,6 +53,7 @@
     "@wildflowerhealthio/react-tundraish": "workspace:*",
     "@wildflowerhealthio/walkthrough-core": "workspace:*",
     "@wildflowerhealthio/web-trace-core": "workspace:*",
+    "dom-accessibility-api": "catalog:",
     "effect": "catalog:",
     "jsdom": "catalog:",
     "playwright-core": "catalog:",
