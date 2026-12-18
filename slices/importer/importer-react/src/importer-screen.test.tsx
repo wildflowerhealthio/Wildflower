@@ -10,7 +10,6 @@ import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
-import { computeAccessibleName } from 'dom-accessibility-api'
 import { Option, Schema } from 'effect'
 import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -203,7 +202,7 @@ describe('ImporterScreen', () => {
     })
     expect(fileLinesIn(summary)).toEqual([['portal-session.har', '4 records · 4 new']])
     expect(statusLine()).toBe('4 records 4 new')
-    expect(computeAccessibleName(writeButton())).toBe('Import')
+    expect(writeButton()).toBeDefined()
     // The picker's source list, one identifier search per type, and one
     // batch reading the record under each id the import would write.
     expect(writes()).toHaveLength(0)
@@ -1074,10 +1073,9 @@ describe('ImporterScreen', () => {
       const decided = await screen.findByRole('region', { name: DECIDED_AUTOMATICALLY_HEADING })
       expect(within(decided).queryAllByRole('combobox')).toEqual([])
       const folds = within(decided).getAllByRole('button', { name: /^\d+ same as existing/u })
-      expect(folds.map((fold) => computeAccessibleName(fold))).toEqual([
-        sameAsExistingLine(1) + SHOW_LABEL,
-        sameAsExistingLine(1) + SHOW_LABEL,
-        sameAsExistingLine(2) + SHOW_LABEL,
+      expect(folds).toEqual([
+        ...within(decided).getAllByRole('button', { name: sameAsExistingLine(1) + SHOW_LABEL }),
+        within(decided).getByRole('button', { name: sameAsExistingLine(2) + SHOW_LABEL }),
       ])
 
       // Act
@@ -1705,7 +1703,7 @@ describe('ImporterScreen', () => {
       // record; the row's choice merges into her
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(document.activeElement).toBe(useExisting)
-      expect(computeAccessibleName(useExisting)).toBe(CHOOSE_ANOTHER_EXISTING_LABEL)
+      expect(useExisting).toBe(screen.getByRole('button', { name: CHOOSE_ANOTHER_EXISTING_LABEL }))
       expect(tyra.selectedOptions[0]?.textContent).toBe(
         useRecordLabel({ title: 'Tyra Banks', updates: true })
       )

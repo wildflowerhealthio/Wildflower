@@ -1,6 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { computeAccessibleName } from 'dom-accessibility-api'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { HIDE_LABEL, SHOW_LABEL } from '../wording/plan-text.ts'
@@ -15,29 +14,19 @@ describe('FoldLine', () => {
     const { rerender } = render(
       <FoldLine line="6 routine notes" isUnfolded={false} onToggle={toggle} />
     )
-    const folded = screen.getByRole('button')
-    const foldedLook = {
-      name: computeAccessibleName(folded),
-      expanded: folded.getAttribute('aria-expanded'),
-    }
+    const folded = screen.getByRole('button', { name: `6 routine notes${SHOW_LABEL}` })
+    const foldedExpanded = folded.getAttribute('aria-expanded')
 
     // Act
     await userEvent.click(folded)
     rerender(<FoldLine line="6 routine notes" isUnfolded onToggle={toggle} />)
-    const unfolded = screen.getByRole('button')
+    const unfolded = screen.getByRole('button', { name: `6 routine notes${HIDE_LABEL}` })
 
     // Assert
     expect({
-      folded: foldedLook,
-      unfolded: {
-        name: computeAccessibleName(unfolded),
-        expanded: unfolded.getAttribute('aria-expanded'),
-      },
+      foldedExpanded,
+      unfoldedExpanded: unfolded.getAttribute('aria-expanded'),
       toggles: toggle.mock.calls.length,
-    }).toEqual({
-      folded: { name: `6 routine notes${SHOW_LABEL}`, expanded: 'false' },
-      unfolded: { name: `6 routine notes${HIDE_LABEL}`, expanded: 'true' },
-      toggles: 1,
-    })
+    }).toEqual({ foldedExpanded: 'false', unfoldedExpanded: 'true', toggles: 1 })
   })
 })
