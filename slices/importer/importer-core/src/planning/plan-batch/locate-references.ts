@@ -14,21 +14,11 @@ import {
   type IncomingRecord,
   IncomingResource,
   FileSetMember,
-  type FileSetRecord,
   type RecordKey,
   RecordKeyIndex,
   RecordReferences,
   RecordKeyed,
 } from '../../domain/index.ts'
-
-/**
- * One record beside the file-set records that are it, in plan order: what
- * Group holds of a record while it finds the references between records.
- */
-interface GroupedRecord {
-  readonly record: IncomingRecord.Type
-  readonly fileSetRecords: Arr.NonEmptyReadonlyArray<FileSetRecord.Type>
-}
 
 /** One qualified identifier a record keyed by identifier carries, as the logical reference that names it. */
 interface Carried {
@@ -57,8 +47,8 @@ interface Identified {
 }
 
 /**
- * Every qualified identifier the file-set records of `record` carry, under
- * its type, when the record is keyed by identifier.
+ * Every qualified identifier `record`'s resource carries, under its type,
+ * when the record is keyed by identifier.
  *
  * @remarks
  * A logical reference names a record by any of its identifiers, as a FHIR
@@ -66,28 +56,24 @@ interface Identified {
  * identifier name it nowhere, whether it is keyed by source URL or by an
  * batch-scoped key.
  *
- * Read off the file-set records, not the record's own resource. That
- * resource carries the identifiers of the file-set record that prevails
- * and of the decoded ones (`IncomingRecord.fromFileSetRecords`), so an
- * identifier only an implied file-set record carries is not on it, and
- * names the record all the same. Place builds an implied record with its
- * key identifier alone, which every file-set record of the record carries,
- * so the two differ for no record Place makes.
+ * Which identifiers of its file-set records a record carries is settled
+ * once, where its resource is (`IncomingRecord.fromFileSetRecords`): those
+ * of the one that prevails and of the decoded ones.
  */
-const carriedBy = ({ record, fileSetRecords }: GroupedRecord): readonly Carried[] =>
-  RecordKeyed.isKeyedByIdentifier(record)
-    ? fileSetRecords.flatMap(({ resource }) =>
-        MatchQuery.qualifiedIdentifiersOf(resource).map((identifier): Carried => ({
-          logicalReference: LogicalReference.make(resource.resourceType, identifier),
-          record,
-        }))
-      )
+const carriedBy = (record: IncomingRecord.Type): readonly Carried[] => {
+  const resource = IncomingResource.resourceOf(record)
+  return RecordKeyed.isKeyedByIdentifier(record)
+    ? MatchQuery.qualifiedIdentifiersOf(resource).map((identifier): Carried => ({
+        logicalReference: LogicalReference.make(resource.resourceType, identifier),
+        record,
+      }))
     : []
+}
 
 /**
  * The key of the record an identifier names, among the records carrying it
- * (`carrying`, one entry per file-set record's identifier); `None` when it
- * names none.
+ * (`carrying`, one entry each time a record's resource carries it); `None`
+ * when it names none.
  *
  * @remarks
  * A decoded record beats an implied record: when any record carrying it is
@@ -146,8 +132,7 @@ const referralsBy = (
  * Which records of the import each record references and which logical
  * references point outside the import, for the server to be asked about.
  *
- * @param records - The import's records, in plan order, each beside the
- *   file-set records that are it ({@link GroupedRecord})
+ * @param records - The import's records, in plan order
  *
  * @remarks
  * One pass, in three steps, each grouping in the order its items first come
@@ -170,7 +155,7 @@ const referralsBy = (
  * index the referrers were read through (`recordKeyIndex`), the import's
  * one, so Resolve reads it and makes none.
  */
-const locateReferences = (records: readonly GroupedRecord[]): RecordReferences.Type => {
+const locateReferences = (records: readonly IncomingRecord.Type[]): RecordReferences.Type => {
   const identified = groupInOrder(records.flatMap(carriedBy), ({ logicalReference }) =>
     LogicalReference.key(logicalReference)
   ).map(
@@ -187,18 +172,12 @@ const locateReferences = (records: readonly GroupedRecord[]): RecordReferences.T
   const named = Arr.filterMap(identified, ([, { logicalReference, named: namedKey }]) =>
     Option.map(namedKey, (key): RecordReferences.NamedRecord => ({ logicalReference, key }))
   )
-  const recordKeyIndex = RecordKeyIndex.make(
-    records.map(({ record }) => record),
-    named
-  )
+  const recordKeyIndex = RecordKeyIndex.make(records, named)
   const distinctReferrals = dedupeInOrderBy(
-    records.flatMap(({ record }) => referralsBy(recordKeyIndex, record)),
+    records.flatMap((record) => referralsBy(recordKeyIndex, record)),
     identity
   )
-  const external = groupInOrder(
-    records.flatMap(({ record }) => unlinkedReferencesOf(record)),
-    LogicalReference.key
-  )
+  const external = groupInOrder(records.flatMap(unlinkedReferencesOf), LogicalReference.key)
     .filter(({ key }) => !HashMap.has(byIdentifier, key))
     .map(({ items }) => Arr.headNonEmpty(items))
   return RecordReferences.make({
@@ -215,4 +194,3 @@ const locateReferences = (records: readonly GroupedRecord[]): RecordReferences.T
 }
 
 export { locateReferences }
-export type { GroupedRecord }

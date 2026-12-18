@@ -12,7 +12,7 @@ import {
   RecordKeyed,
   type RecordReferences,
 } from '../../domain/index.ts'
-import { type GroupedRecord, locateReferences } from './locate-references.ts'
+import { locateReferences } from './locate-references.ts'
 
 /** An import's records, in plan order, beside the references between them. */
 interface Grouped {
@@ -33,16 +33,10 @@ interface Grouped {
  * and the only one that sees which file-set records a record was made of.
  */
 const groupFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): Grouped => {
-  const groupedRecords = groupInOrder(fileSetRecords, RecordKeyed.keyOf).map(
-    ({ items }): GroupedRecord => ({
-      record: IncomingRecord.fromFileSetRecords(items),
-      fileSetRecords: items,
-    })
+  const records = groupInOrder(fileSetRecords, RecordKeyed.keyOf).map(({ items }) =>
+    IncomingRecord.fromFileSetRecords(items)
   )
-  return {
-    records: groupedRecords.map(({ record }) => record),
-    recordReferences: locateReferences(groupedRecords),
-  }
+  return { records, recordReferences: locateReferences(records) }
 }
 
 export { groupFileSetRecords }
