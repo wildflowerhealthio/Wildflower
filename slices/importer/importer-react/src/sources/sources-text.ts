@@ -62,17 +62,23 @@ const READING_LABEL = 'Reading…'
  * planned against the existing records, by why (`failure`):
  *
  * - The files could not be read (`FilesNotRead`).
+ * - Reading them on this device outlasted its time limit
+ *   (`ReadingTimedOut`).
  * - Their records could not be matched against the server
  *   (`MatchingFailed`): it refused, did not answer, or answered with what
  *   this app cannot read.
+ * - The server did not answer the searches in time (`MatchingTimedOut`).
  * - The server holds a record this app cannot read
  *   (`StoredRecordUnreadable`), named by its type and id, which may be a
  *   record of the same person or thing as one of the files' records.
  */
 const readFailedMessage: (failure: PlanningFailure.Type) => string = PlanningFailure.match({
   FilesNotRead: () => 'These files could not be read. Nothing was imported.',
+  ReadingTimedOut: () => 'These files took too long to read on this device. Nothing was imported.',
   MatchingFailed: () =>
     "These files' records could not be matched against the server. Nothing was imported.",
+  MatchingTimedOut: () =>
+    "The server did not answer in time, so these files' records could not be matched against it. Nothing was imported.",
   StoredRecordUnreadable: ({ storedLiteral }) =>
     `The server holds a record this app cannot read, ${storedLiteral}, so these files' records could not be matched against it. Nothing was imported. Correct that record on the server, then continue again.`,
 })
