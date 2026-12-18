@@ -816,7 +816,7 @@ const SEARCHING_EXISTING_MESSAGE = 'Searching the existing records…'
 const EXISTING_SEARCH_FAILED_MESSAGE = 'The existing records could not be searched.'
 
 /** Said at the end of the picker's list when its next page could not be read. */
-const EXISTING_NEXT_PAGE_FAILED_MESSAGE = 'More existing records could not be read from the server.'
+const EXISTING_NEXT_PAGE_FAILED_MESSAGE = 'More records could not be read from the server.'
 
 /** Said under a list the page limit cut off: "Only the first 500 records found are listed.". */
 const existingRecordsCutOffLine = (listed: number): string =>
