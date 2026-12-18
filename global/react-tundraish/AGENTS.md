@@ -58,6 +58,28 @@ message callout as a danger `Notice`, its **Show details** disclosure as the
 `details`, so a thrown error and a worded message cannot drift apart; its own
 module styles only the disclosure.
 
+## Labels that change in place
+
+A control whose label changes while it is on screen ("Import" and a spinner
+with "Importing…", "Show" and "Hide", a count) puts `WidestLabel` inside it,
+so the control stays as wide as its widest label and what sits beside it
+does not move. `children` is the label shown and `alternates` every label it
+can show there; all of them share one grid cell, the alternates
+`visibility: hidden` and `aria-hidden`, so they hold their width while the
+control's accessible name is the shown label alone, and a test still finds
+the control by role and that name. A label's text is in the DOM more than
+once, so a test reads a control by its accessible name, not its
+`textContent`. Each label is laid out with the control's own
+`justify-content` and `gap`: tundra makes every `<button>` an inline
+flexbox that centres its content, so a boxed button centres a narrower label
+and spaces a spinner from its words by its gap; a `LinkButton` starts its
+content at its start, as an anchor's text does; and a caller that wants the
+label at the end sets `justify-content` on the control. Digits are tabular, so a count holds
+its width while it keeps its number of digits; a label with a count passes
+among its alternates the label at the most the page can show (and at 1,
+where the noun is singular). A control that already fills its container,
+or has a fixed width, does not need it.
+
 ## Time-zone field
 
 `TimeZoneField` is the one input for an IANA time zone: a `Field` over a
