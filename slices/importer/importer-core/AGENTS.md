@@ -1884,18 +1884,19 @@ read through the import's record key index (`RecordKeyIndex`,
      record makes waits on an implied record (`IncomingRecord.mergeOrder`), so
      these writes can be read before any implied record is counted in.
   4. An implied record is kept while a kept record's write names it by
-     literal reference, the decoded records' first (`leftOutAndWritesOf`):
+     literal reference, the decoded records' first (`withNamedKept`):
      what a kept record saves as new, its edit included, and the server
      record it merges into, linked by the table, can name another implied
      record, which is then kept too, until no kept record's write names one
      not yet kept. An implied record no kept record's write names is left
-     out. The writes are made again, of every kept record, each time a newly
-     kept implied record merges into a server record; else they stay as
-     they were, since implied records contribute after every decoded record.
-     One function makes them (`existingWritesOf`), and it puts the records
-     it is handed in merge order itself (`IncomingRecord.inMergeOrder`).
-     The write of a server record no kept implied record merges into is the
-     one step 3 made, read from the memo.
+     out. The records kept so far travel beside their writes as one value
+     (`KeptRecords`), and `withAlsoKept` makes the writes again, of every
+     kept record, only when a newly kept implied record merges into a
+     server record: with no new contribution every merge sequence is as it
+     was. One function makes them (`existingWritesOf`), and it puts the
+     records it is handed in merge order itself
+     (`IncomingRecord.inMergeOrder`). The write of a server record no kept
+     implied record merges into is the one step 3 made, read from the memo.
   5. Each record is resolved, in plan order (the one the memo holds, an
      implied record left out as unneeded included).
 
