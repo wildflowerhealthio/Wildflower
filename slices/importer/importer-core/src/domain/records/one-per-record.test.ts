@@ -133,6 +133,35 @@ describe('OnePerRecord.fromValuesReusing', () => {
     )
   })
 
+  it('should give what fromValues gives of the values when some of the previous ones are replaced, each by another object of the same record', () => {
+    fc.assert(
+      fc.property(
+        fc.uniqueArray(fc.tuple(fc.string(), fc.boolean()), {
+          selector: ([batchScopedKey]) => batchScopedKey,
+          minLength: 1,
+          maxLength: 8,
+        }),
+        (keysAndIsReplaced) => {
+          // Arrange
+          const previousValues = keysAndIsReplaced.map(([batchScopedKey]) =>
+            keyedBy(batchScopedKey)
+          )
+          const previous = OnePerRecord.fromValues(previousValues)
+          const values = Arr.zip(previousValues, keysAndIsReplaced).map(
+            ([previousValue, [batchScopedKey, isReplaced]]) =>
+              isReplaced ? keyedBy(batchScopedKey) : previousValue
+          )
+
+          // Act
+          const reusing = outcomeOf(values, () => OnePerRecord.fromValuesReusing(previous, values))
+
+          // Assert
+          expect(reusing).toEqual(outcomeOf(values, () => OnePerRecord.fromValues(values)))
+        }
+      )
+    )
+  })
+
   it('should give back the previous one itself when every value is the object it holds', () => {
     // Arrange
     const values = [keyedBy('a.har/tyra'), keyedBy('a.har/brown')]
