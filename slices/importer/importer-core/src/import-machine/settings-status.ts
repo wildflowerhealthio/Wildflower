@@ -94,12 +94,6 @@ const SettingsStatus = Data.taggedEnum<SettingsStatus>()
  * sets whose requested settings are not those they were read under, with why
  * the last read again failed (`lastReadAgainFailure`) when it ran under the
  * requested settings.
- *
- * @param of.requestedSettings - Each file set's settings, as set
- * @param of.fileSets - The plan's file sets, each with the settings it was read under
- * @param of.isReadingAgain - Whether the files are read again
- * @param of.lastReadAgainFailure - The side effect of the last read again
- *   that failed, as the import holds it at Reviewing and Writing
  */
 const settingsStatusOf = ({
   requestedSettings,
@@ -107,9 +101,16 @@ const settingsStatusOf = ({
   isReadingAgain,
   lastReadAgainFailure,
 }: {
+  /** Each file set's settings, as set. */
   readonly requestedSettings: RequestedSettings.Type
+  /** The plan's file sets, each with the settings it was read under. */
   readonly fileSets: readonly FileSet.Type[]
+  /** Whether the files are read again. */
   readonly isReadingAgain: boolean
+  /**
+   * The side effect of the last read again that failed, as the import holds
+   * it at Reviewing and Writing.
+   */
   readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffect>
 }): SettingsStatus => {
   if (isReadingAgain) return SettingsStatus.ReadingAgain()

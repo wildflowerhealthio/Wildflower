@@ -97,9 +97,10 @@ const make = ({
 
 /**
  * Run the read `call` with `tools`, against the FHIR server in the context,
- * and succeed with its tool result: the JSON the tool read, or `is_error:
- * true` and why it failed. A call to a tool the chat doesn't have, or to a
- * write tool (which {@link propose} takes), is a failed result too.
+ * and succeed with its tool result: the JSON the tool read, or
+ * `is_error: true` and why it failed. A call to a tool the chat doesn't
+ * have, or to a write tool (which {@link propose} takes), is a failed result
+ * too.
  * `next_page` reads only a cursor in `cursorsIssued` ({@link cursorsIssuedIn}).
  */
 const run = (
