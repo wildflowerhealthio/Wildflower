@@ -77,7 +77,7 @@ export {
 } from './step-indicator.tsx'
 export { TextField, type TextFieldProps } from './text-field.tsx'
 export {
-  TIME_ZONE_COMMIT_DELAY_MS,
+  TIME_ZONE_SETTLE_DELAY_MS,
   TimeZoneField,
   UNKNOWN_TIME_ZONE_MESSAGE,
   type TimeZoneFieldProps,

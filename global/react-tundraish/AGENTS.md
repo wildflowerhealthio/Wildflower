@@ -67,19 +67,26 @@ so a caller never holds a zone the runtime cannot resolve. What is typed is
 its own draft, and `onChange` runs only with the zone
 `DateTime.zoneMakeNamed` makes of it (the runtime's spelling:
 `america/toronto` reports `America/Toronto`), on a
-`TIME_ZONE_COMMIT_DELAY_MS` (400ms) wait after the last keystroke, or at once
+`TIME_ZONE_SETTLE_DELAY_MS` (400ms) wait after the last keystroke, or at once
 on blur or Enter. A recognized zone typed past (`UTC` on the way to `UTCx`) is
-dropped, not reported late. An unrecognized name is marked `aria-invalid` and
-described by a danger `Notice` saying `UNKNOWN_TIME_ZONE_MESSAGE`; the caller
-keeps the last zone that was recognized. A zone with `value`'s id is not
-reported, so deleting a letter and typing it back sets off nothing, nor does
-a link name the runtime resolves to that id (`US/Eastern` for
-`America/New_York`, where the runtime does). The field holds in
-state the zone id it and its caller last agreed on (the one it last
-reported, or the `value` it last took in): a `value` that differs from it was
-set from outside, replaces the draft and drops any pending report, while a
-report echoing back equals it and leaves what has been typed since alone. Its
-tests drive the wait with fake timers.
+dropped, not reported late. A name settled on that same wait, blur or Enter
+that is not a zone is marked `aria-invalid` and described by a danger
+`Notice` (a `role="alert"`) saying `UNKNOWN_TIME_ZONE_MESSAGE`; the caller
+keeps the last zone that was recognized. A name still being typed is never
+flagged, so clearing the field or typing its first letters announces
+nothing, and typing a name that is a zone takes the flag down at once. A
+zone with `value`'s id is not reported, so deleting a letter and typing it
+back sets off nothing, nor does a link name the runtime resolves to that id
+(`US/Eastern` for `America/New_York`, where the runtime does). The field
+holds in state the zone id it and its caller last agreed on (the one it last
+reported, or the `value` it last took in), and notices a changed `value`
+with `usePreviousDistinctValue`. Only a `value` that changed counts: one
+that differs from the agreed id was set from outside, replaces the draft,
+drops any pending report and takes the flag down, while a report echoing
+back equals it and leaves what has been typed since alone. A caller that
+takes the report in renders later (a screen whose state is delivered on a
+fiber) still passes the old zone until then, and that unchanged `value`
+replaces nothing. Its tests drive the wait with fake timers.
 
 ## Testing a page around `RouteTabs`
 

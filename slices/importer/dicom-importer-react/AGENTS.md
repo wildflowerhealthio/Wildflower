@@ -21,9 +21,10 @@ package's `src/fhir/dates.ts`.
   on blur or Enter), because each report re-decodes every file of the study
   and re-runs the server comparison: every half-typed prefix of
   `America/Toronto` is itself a name the runtime rejects, and reporting those
-  would flip the study to "could not be read" and back on the way through. An
-  unrecognized name is flagged inline instead, and the decode carries on under
-  the last zone that was recognized. A zone set from outside while the picker
+  would flip the study to "could not be read" and back on the way through. A
+  name still unrecognized once typing pauses (or on blur or Enter) is flagged
+  inline instead, and the decode carries on under the last zone that was
+  recognized. A zone set from outside while the picker
   is mounted replaces what it shows; its own report echoing back does not.
 - `src/time-zones.ts` — `NORTH_AMERICAN_TIME_ZONES` (one name per distinct
   civil zone, east to west, plus `UTC`) and `suggestedTimeZones()`, which puts

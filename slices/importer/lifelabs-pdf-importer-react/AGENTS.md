@@ -20,8 +20,9 @@ per-resource include/edit) covers it.
   the last keystroke (flushed on blur or Enter): each zone it reports
   re-reads the LifeLabs report, and a half-typed zone would make it
   unreadable, dropping its records from the import plan and the reviewer's
-  choices on them. An unrecognized name is flagged inline instead, and the import keeps
-  the last zone that was recognized. A zone set from outside while the picker
+  choices on them. A name still unrecognized once typing pauses (or on blur
+  or Enter) is flagged inline instead, and the import keeps the last zone
+  that was recognized. A zone set from outside while the picker
   is mounted replaces what it shows; its own report echoing back does not.
   Beside it, a `<select>` (tundra's `input-3`, the field's size) of
   `fhir-ca-infoway`'s health card provinces (`HealthCardProvince.all`:
