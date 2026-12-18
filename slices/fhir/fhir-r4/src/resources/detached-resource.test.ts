@@ -1,12 +1,7 @@
-import {
-  type FhirResource,
-  FhirResourceSchema,
-  Patient,
-} from '@wildflowerhealthio/fhir-r4/resources'
 import { Arbitrary, Array as Arr, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
-import * as DetachedResource from './detached-resource.ts'
+import { DetachedResource, type FhirResource, FhirResourceSchema, Patient } from './index.ts'
 
 /**
  * The resource types of the union FHIR R4 defines no `identifier` element

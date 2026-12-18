@@ -1,9 +1,13 @@
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { Arbitrary, Effect, FastCheck as fc, Option, Schema, SchemaAST } from 'effect'
+import { describe, expect, test } from 'vite-plus/test'
+
 import {
   Attachment,
   IdentifierAndReference,
   type IdentifierType,
   type ReferenceType,
-} from '@wildflowerhealthio/fhir-r4/data-types'
+} from '../data-types/index.ts'
 import {
   AllergyIntolerance,
   Binary,
@@ -12,6 +16,7 @@ import {
   Condition,
   Consent,
   ConsentProvision,
+  DetachedResource,
   DiagnosticReport,
   DocumentReference,
   Endpoint,
@@ -34,12 +39,7 @@ import {
   Procedure,
   Provenance,
   ServiceRequest,
-} from '@wildflowerhealthio/fhir-r4/resources'
-import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, Effect, FastCheck as fc, Option, Schema, SchemaAST } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
-
-import * as DetachedResource from './detached-resource.ts'
+} from './index.ts'
 
 /**
  * Covers detaching a single resource from its source (no id, keyed by its

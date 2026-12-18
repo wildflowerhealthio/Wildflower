@@ -8,5 +8,5 @@
  * @packageDocumentation
  */
 export { randomResourceId } from './adopt-resource.ts'
-export * as DetachedResource from './detached-resource.ts'
+export { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
 export * as LiteralReferenceMap from './literal-reference-map.ts'

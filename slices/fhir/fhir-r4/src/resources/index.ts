@@ -7,6 +7,7 @@ export {
   sameStoredResource,
   StoredResourceSchema,
 } from './fhir-resource-with-id.ts'
+export * as DetachedResource from './detached-resource.ts'
 export * as LiteralReference from './literal-reference.ts'
 export * as LogicalReference from './logical-reference.ts'
 export * as DateSearchParam from './search/date-search-param.ts'
