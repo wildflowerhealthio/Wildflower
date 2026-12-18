@@ -107,7 +107,7 @@ describe('RecordKeyIndex.make', () => {
 
     // Assert
     expect(planning).toThrow(
-      `Two records of the plan share the provisional literal ${SOURCE_FILE_LITERAL}`
+      `Two records of the import share the provisional literal ${SOURCE_FILE_LITERAL}`
     )
   })
 })

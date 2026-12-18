@@ -25,7 +25,11 @@ No DOM, no `fs`, no React.
   value→pseudonym table, and `PseudonymSpaceExhausted`.
 - `src/shapes.ts` — `detectShape` and `generateFake`: the shape classes
   (`iso8601`, `jwt`, `uuid`, `email`, …, `freeText`) that make a pseudonym keep
-  its original's shape.
+  its original's shape. They are ordered most-specific-first and disjoint, and
+  every generator re-detects to its own class. A value a consumer parses with
+  a regex (`dotNetDate`'s `/Date(…)/`) needs its own class, since `freeText`
+  scrambles it: add a leaf shape before loosening `freeText`, and extend the
+  example table in `shapes.test.ts` when you touch a pattern.
 - `test-fixtures/readme-httpbin.har.json` — the user-supplied capture the
   no-alnum-freetext regression test replays.
 
