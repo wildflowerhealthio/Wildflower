@@ -822,7 +822,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `write-bar/write-bar.tsx` — `WriteBar`, a card with the text that
     describes Import at its start and the Import button (`WriteButton`,
     always "Import", tundra's `button-2 filled`, 44px tall below 768px,
-    and as wide as **Importing…** after its spinner) at its end; when the two do not fit on one row,
+    at least 8rem wide from 768px, and as wide as **Importing…** after its
+    spinner) at its end; when the two do not fit on one row,
     Import wraps below. The text is one status line, there in every state
     so each change is announced, and says, first that applies: while the files are
     read again under changed settings, "Reading the files again under the
