@@ -1371,10 +1371,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     file staged since the batch was empty has, each with its own Remove.
     Two files with one hash are the same file, whatever their names or
     sources: a ticked row is known by its `SourceFileRow.contentHash`, when
-    it carries one. `withLocalFiles` stages a file at most once, and
-    `withServerFiles` ticks a row only if it is a new file: each skips a
-    file already staged or brought earlier in the same drop, dialog or
-    tick, and holds the files it skipped in `skippedDuplicateFiles`
+    it carries one. `withLocalFiles` stages a file to be read at most
+    once, and `withServerFiles` ticks a row only if it is a new file: each
+    skips a file that is the same file as one staged to be read, or as one
+    to be read brought earlier in the same drop, dialog or tick. An
+    unrecognised file is never read, so it skips only itself brought again
+    under its own name: recognition depends on the name too, and
+    `IM0001.dcm` is staged beside an unrecognised `IM0001` of the same
+    bytes. Each holds the files it skipped in `skippedDuplicateFiles`
     until the batch's next change: each a `SkippedFile`, a `LocalFile`
     (`Local`) or a row (`Server`), which the picker names. Two copies of
     one file would be read as two file sets whose records share their
