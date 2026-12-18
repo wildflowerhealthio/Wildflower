@@ -2245,10 +2245,11 @@ It pins every record resolved from the same objects as before, as the
 memo's guarantee states them, as the same object it was, an implied record
 left out as unneeded included. A direct test pins that such an implied record
 is the same object after another record's choice and a new one after its
-own. A property over the same imports and steps
-(`review/resolve/resolve-plan.test.ts`) pins that a plan holds each record
-key once and resolves to one resolved record per entry, in plan order. The property takes up to 12 steps, the longest sequence fast-check
-makes at its default size. The package's tests run in the CPU-bound group
+own. The property takes up to 12 steps, the longest sequence fast-check
+makes at its default size. A property over the same imports and up to 6
+steps (`review/resolve/resolve-plan.test.ts`) pins that a plan holds each
+record key once and resolves to one resolved record per entry, in plan
+order. The package's tests run in the CPU-bound group
 (`cpuBoundTest` in `vite.config.ts`), after the rest of the workspace.
 
 The import's tests fold events through `apply` over the sample plan,
