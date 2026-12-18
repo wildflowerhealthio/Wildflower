@@ -1303,12 +1303,7 @@ Suggest:
   Each suggestion reads `accumulatedIntoExisting`. Say a record merges
   into a server record that a record before it in merge order merges into.
   Then it is compared with that server record with what has accumulated
-  into it applied. They pin where an edit starts: a merge's at the existing
-  record with its taken fields under its id, a later record's into one
-  existing record with the earlier one's contribution applied, a new
-  record's at its resource and an edited record's at its edit; and that an
-  edit of a merge made from there is written with the field only the
-  existing record holds.
+  into it applied.
   So a gap two records could fill is suggested to the decoded one, never
   to an implied record the write may drop.
 
@@ -1530,7 +1525,12 @@ Beside it:
   An edit replaces the content of what it writes whole, so an edit of a
   merge made from there keeps every field only the existing record holds.
   A merge into an existing record the entry has no possible merge into is
-  a defect, and throws.
+  a defect, and throws. `resourceEditStartsFrom`'s tests pin where an edit
+  starts: a merge's at the existing record with its taken fields under its
+  id, a later record's into one existing record with the earlier one's contribution applied, a new
+  record's at its resource and an edited record's at its edit; and that an
+  edit of a merge made from there is written with the field only the
+  existing record holds.
   Their tests pin, as a property over reviewed plans with edits, that
   `possibleMergesOf` gives every pair what building it with no walk in
   merge order gives. That oracle takes the entries before it from the plan

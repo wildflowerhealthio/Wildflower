@@ -106,17 +106,6 @@ shell's shared `persistTransactionBundle`.
   a response's kind to its source through the same list. Every kind yields
   detached records (`SourceDescriptor<DetachedResource.Type>`). Registering
   another source is one static append to `fhirSources`.
-- `src/anonymizer/` — **the shape-preserving pseudonymizer** behind the
-  anonymized `.har` export. `shapes.ts` is `detectShape` / `generateFake`: the
-  classes (`iso8601`, `dotNetDate`, `jwt`, `uuid`, `email`, `currency`,
-  `postalCode`, `phone`, `epochMillis`, `numericId`, `alphanumericId`,
-  `freeText`) are ordered most-specific-first and disjoint by construction, and
-  every generator re-detects to its own class. A value a consumer parses with a
-  regex needs its own class — `/Date(…)/` read as free text scrambled the word
-  and broke `lifelabs-source`'s date parse — so add a leaf shape before loosening
-  `freeText`, and extend the example table in `shapes.test.ts` when you touch a
-  pattern. `redact.ts` is the policy and the derivation loop; `leaves.ts` the
-  traversal. See [Anonymization Explanation](../../../slices/anonymizer/docs/Anonymization%20Explanation.md).
 - `src/fixtures/` — the archives `decode-har.test.ts` decodes:
   `chrome-fhir-capture.har.json`, a Chrome DevTools export of FHIR traffic,
   and the two portal sessions `*.generated.har.json`
