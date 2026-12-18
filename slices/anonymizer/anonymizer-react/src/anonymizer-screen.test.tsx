@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type { JSX } from 'react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
@@ -29,6 +29,21 @@ describe('AnonymizerScreen', () => {
     // Assert — identified as HAR, decoded, and the panel offers the download
     expect(await screen.findByRole('region', { name: 'Anonymize' })).toBeDefined()
     expect(await screen.findByRole('button', { name: 'Download anonymized HAR' })).toBeDefined()
+  })
+
+  it('should keep the hidden file input out of the tab order, since the drop zone opens it', async () => {
+    // Arrange
+    render(<AnonymizerScreen />)
+    const hiddenInput = screen.getByLabelText('File to anonymize')
+    act(() => {
+      screen.getByRole('button', { name: 'Choose a file, or drop it here' }).focus()
+    })
+
+    // Act — tab on from the zone, the control just before the input
+    await userEvent.tab()
+
+    // Assert
+    expect(document.activeElement).not.toBe(hiddenInput)
   })
 
   it('should show the generic alert for a file no format claims', async () => {
