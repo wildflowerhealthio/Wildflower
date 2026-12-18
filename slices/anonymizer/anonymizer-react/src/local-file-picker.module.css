@@ -20,20 +20,3 @@
   border-color: var(--color-neutral-9);
   border-style: solid;
 }
-
-/*
- * Visually hidden but reachable: the zone/button opens it with a programmatic
- * click, and it stays a named, focus-order-absent input for assistive tech.
- * `display: none` would let some upload implementations refuse it.
- */
-.fileInput {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
