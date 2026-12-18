@@ -185,8 +185,8 @@ const NEEDS_A_DECISION_LINE =
   'These records were matched on their contents rather than an identifier, or had an identifier that matched more than one existing record.'
 
 /**
- * Why a record needs a decision, as its card's meta line counts it: several
- * existing records carry its identifier (`IdentityMatches`), or existing
+ * Why a record needs a decision, as its card's meta line counts it: it has
+ * several identity matches (`IdentityMatches`), or existing
  * records match it by name and other records reference it (`NameMatches`,
  * with the identity fields the incoming record states that no match
  * differs on).
@@ -201,8 +201,8 @@ const DecisionMatches = Data.taggedEnum<DecisionMatches>()
 /**
  * A Needs a decision card's meta line: "Not selected · 2 possible matches ·
  * referenced by 22 records · same name, birthDate". "Not selected" only
- * while nothing is chosen; "N identifier matches" for a record several
- * existing records carry the identifier of, "N possible matches" and the
+ * while nothing is chosen; "N identifier matches" for a record with several
+ * identity matches, "N possible matches" and the
  * fields they agree on, when any, for a name match; the referrers only when
  * a record references it.
  */
@@ -507,15 +507,16 @@ const useRecordLabel = ({
 const onImportLabel = (title: string): string => `On import: ${title}`
 
 /**
- * The tag of a record one existing record carries the identifier of:
- * "Identifier match · same as existing", else "Identifier match · 2 fields
- * differ".
+ * The tag of a record with one identity match: "Identifier match · same as
+ * existing", else "Identifier match · 2 fields differ". The page says
+ * "identifier match" for an identity match
+ * (`RecordWithCandidates.identityMatchesOf`).
  */
 const identityMatchTag = (differing: number): string =>
   `Identifier match · ${differing === 0 ? 'same as existing' : `${countOf(differing, 'field')} ${differing === 1 ? 'differs' : 'differ'}`}`
 
 /**
- * The tag of a record one existing record carries the identifier of that
+ * The tag of a record with one identity match that
  * differs from it on no field, though merging into it adds an identifier
  * the existing record lacks.
  */

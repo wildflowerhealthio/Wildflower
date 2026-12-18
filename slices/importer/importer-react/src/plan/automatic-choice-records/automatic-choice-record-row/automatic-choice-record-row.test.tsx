@@ -129,7 +129,7 @@ describe('AutomaticChoiceRecordRow', () => {
     expect(openRecord.mock.calls).toEqual([[tyra.key]])
   })
 
-  it('selects an identifier match’s update, and chooses another option', async () => {
+  it('selects an identity match’s update, and chooses another option', async () => {
     const { makeChoice } = renderRow(
       entryOf(
         Suggestion.make(

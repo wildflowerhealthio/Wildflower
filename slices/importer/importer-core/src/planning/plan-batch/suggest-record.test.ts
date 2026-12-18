@@ -97,7 +97,7 @@ describe('suggestRecord', () => {
     })
   })
 
-  it('should merge an identifier match whose fields differ into the server record, taking only the fields that fill a gap', () => {
+  it('should merge an identity match whose fields differ into the server record, taking only the fields that fill a gap', () => {
     // Arrange
     const differingTyra = detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' }))
 

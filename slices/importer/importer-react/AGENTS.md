@@ -737,7 +737,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     one record that needs a decision: "Select a
     Patient record for Tyra Banks from `b.har`", a meta line ("Not
     selected" while nothing is chosen; "N identifier matches" for a record
-    several existing records carry the identifier of, else "N possible
+    with several identity matches, else "N possible
     matches" and the identity fields no match differs on; the referrers),
     and one
     react-tundraish `RadioCardGroup` named by the title: the incoming
@@ -1333,7 +1333,17 @@ The importer has no HTTP wire union to derive, so there is no separate
     headed by its count word capitalised (`summaryHeadingOf`); and the state
     a record's sheet gives a reference to a record with it. Counts and states
     say what became of a record; only the choices a reviewer clicks ("Save as
-    a new record", "Use Tyra Banks", "Don't add") use action words. The
+    a new record", "Use Tyra Banks", "Don't add") use action words. The page says "identifier match" for an
+    identity match (`RecordWithCandidates.identityMatchesOf`): the tag
+    "Identifier match · …" (`identityMatchTag`, `IDENTITY_MATCH_ADDS_TAG`) of
+    a record with one, and the count "N identifier matches"
+    (`DecisionMatches.IdentityMatches`) of a record with several. An
+    identifier is what the page already says a record is matched by
+    ("Matched by identifier", "adds an identifier"), and a record's identity
+    match is found through its identifier: by a search for it, or under the
+    id Place derived from it. A source file's is the exception: it is found
+    under the id derived from its bytes and name, and tagged alike.
+    Everywhere but in those strings, prose and names say identity match. The
     order of the listed rows by label is not wording, so it stays beside
     its rule (`ResourceTypeRows`' `rowOrder`).
     `wording/record-text.ts` — `updatedOnOf` (when a stored resource was
@@ -1706,7 +1716,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   closed fold; every select and menu disabled while a held transaction is in
   flight), the record sheet (a row's text opening its record's sheet,
   Don't add chosen there the row's choice and the counts', and focus back
-  on the row; an identifier match's overwritten field taken in its changed
+  on the row; an identity match's overwritten field taken in its changed
   fields, the row then its update, an Observation's reference followed to
   its subject's sheet with focus on that title and back on the
   Observation's row once closed, and the field taken written; a record's
@@ -1720,7 +1730,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   only, focus in the search field and back on the link, the same element
   once the row is changed,
   written as one Patient under the stored id carrying both identifiers that
-  both subjects name; a row's identifier match, graded Certain, merged into
+  both subjects name; a row's identity match, graded Certain, merged into
   another stored Patient picked, both then its options; a card's stored
   record picked, then an option of the card, selected; Cancel and Escape
   leaving the choice and putting focus back; a search finding none, and a
@@ -1799,11 +1809,11 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   and tested there;
   `plan/automatic-choice-records/automatic-choice-sections.test.ts`
   pins as properties over arbitrary plans (records two file sets bring,
-  implied file-set records, records not needed, identifier matches whose suggestion
+  implied file-set records, records not needed, identity matches whose suggestion
   fills gaps) that every record that needs no decision is in exactly one
   group and none that needs one is, that the people's section holds
   exactly the Patients and Practitioners and each file set's section its
-  own records, and that changed rows come first and the fold holds exactly the unchanged identifier matches with nothing to merge, and as examples the order by label, an edited record listed first, out of the fold as an update, its row not equal to its row before the edit, a record the same as the existing record another record merges into folded whatever the reviewer chooses for that other record, and a file set
+  own records, and that changed rows come first and the fold holds exactly the unchanged identity matches with nothing to merge, and as examples the order by label, an edited record listed first, out of the fold as an update, its row not equal to its row before the edit, a record the same as the existing record another record merges into folded whatever the reviewer chooses for that other record, and a file set
   with a row, with notes alone, or of a format with settings (an unreadable
   file set of one included, a DICOM study of two files one section) getting
   a section, in the batch's order, one
@@ -1815,7 +1825,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a
   reference to a record with no choice yet titled by that record), and the
   suggestion reason a sheet says for a record that needs a decision and
-  one decided automatically, an identifier match's tag the same whatever
+  one decided automatically, an identity match's tag the same whatever
   the reviewer chooses for it or edits;
   `plan/automatic-choice-records/automatic-choice-record-row/row-choice-select/row-choices.test.ts` pins the choice each effective choice selects, ", updated"
   exactly when the merge a choice stands for takes a current difference,
@@ -1876,7 +1886,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   record that needs a decision, under its DOM id;
   `plan/automatic-choice-records/automatic-choice-record-row/automatic-choice-record-row.test.tsx` renders a row suggested new, whose text
   opens its record's sheet, an
-  identifier match's update, each with its choices only and its link into
+  identity match's update, each with its choices only and its link into
   the existing-record picker, a changed row reset, and an edited row's
   chip, with Reset only for a changed choice;
   `plan/manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.test.tsx` renders a
@@ -1903,7 +1913,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   every step show what they show rendered once from a review of the same
   plan through a new memo, every fold open.
   `plan/record-sheet/record-sheet.test.tsx` renders the sheet of a record suggested
-  new, of an identifier match and of a record that needs a decision, each
+  new, of an identity match and of a record that needs a decision, each
   option with what describes it, the Suggested chip and its reason, each
   option's choice made by a click and by the arrow keys, the update
   checkbox partly checked, then taking every field, then none, the picker

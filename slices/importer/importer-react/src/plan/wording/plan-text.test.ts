@@ -269,7 +269,7 @@ describe('decisionMetaLine', () => {
     ).toBe('Not selected · 2 possible matches · referenced by 22 records · same name, birthDate')
   })
 
-  it('counts identifier matches, with no fields agreed on', () => {
+  it('counts identity matches, with no fields agreed on', () => {
     expect([
       decisionMetaLine({
         isOpen: true,
@@ -590,7 +590,7 @@ describe('a row’s text', () => {
     ]).toEqual(['Use Tyra Banks', 'Use Tyra Banks, updated', 'On import: Tyra Banks'])
   })
 
-  it('tags an identifier match the same as existing, or how many fields differ', () => {
+  it('tags an identity match the same as existing, or how many fields differ', () => {
     expect([0, 1, 3].map(identityMatchTag)).toEqual([
       'Identifier match · same as existing',
       'Identifier match · 1 field differs',
