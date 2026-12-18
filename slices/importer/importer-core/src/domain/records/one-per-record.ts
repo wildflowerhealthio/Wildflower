@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { Option } from 'effect'
+import { Array as Arr, Option } from 'effect'
 
 import * as RecordKey from './record-key.ts'
 import * as RecordKeyed from './record-keyed.ts'
@@ -53,11 +53,48 @@ const inOrder = <Value extends RecordKeyed.Type>({
   valuesByKeyText,
 }: Type<Value>): readonly Value[] => Array.from(valuesByKeyText.values())
 
+/**
+ * `values`, one per record, in the order given: what {@link fromValues}
+ * gives of them, made from `previous` when `values` are `previous`'s with
+ * some replaced, each by a value of the same record. Then only the
+ * replaced values are asked their key, and `previous` itself is given back
+ * when none is replaced. For any other `values` it is made as
+ * {@link fromValues} makes it.
+ *
+ * @param previous - What was made of the same records before, as after a
+ *   reviewer's earlier choice
+ * @param values - The values now, in order
+ *
+ * @throws When two of `values` are of one record ({@link fromValues}).
+ */
+const fromValuesReusing = <Value extends RecordKeyed.Type>(
+  previous: Type<Value>,
+  values: readonly Value[]
+): Type<Value> => {
+  const previousInOrder = inOrder(previous)
+  if (previousInOrder.length !== values.length) return fromValues(values)
+  const replacements = Arr.zip(previousInOrder, values).filter(
+    ([previousValue, value]) => previousValue !== value
+  )
+  if (replacements.length === 0) return previous
+  const isEachOfTheSameRecord = replacements.every(([previousValue, value]) =>
+    RecordKeyed.sameKey(previousValue, value)
+  )
+  return isEachOfTheSameRecord
+    ? {
+        valuesByKeyText: new Map([
+          ...previous.valuesByKeyText,
+          ...replacements.map(([, value]) => [keyTextOf(value), value] as const),
+        ]),
+      }
+    : fromValues(values)
+}
+
 /** The value `onePerRecord` holds of the record under `key`; `None` when it holds none. */
 const get = <Value extends RecordKeyed.Type>(
   { valuesByKeyText }: Type<Value>,
   key: RecordKey.Type
 ): Option.Option<Value> => Option.fromNullable(valuesByKeyText.get(RecordKey.textOf(key)))
 
-export { fromValues, get, inOrder }
+export { fromValues, fromValuesReusing, get, inOrder }
 export type { Type }
