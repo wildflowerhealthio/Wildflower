@@ -1,5 +1,5 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { fhirR4Source } from '@wildflowerhealthio/fhir-r4-source'
+import type { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
 import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { rexallBeWellSource } from '@wildflowerhealthio/rexall-be-well-source'
 import { shoppersDrugMartSource } from '@wildflowerhealthio/shoppers-drugmart-source'

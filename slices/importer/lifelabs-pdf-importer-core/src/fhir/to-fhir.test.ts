@@ -1,6 +1,5 @@
 import { HealthCardIdentifier } from '@wildflowerhealthio/fhir-ca-infoway'
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+import type { DetachedResource, FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Effect, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'

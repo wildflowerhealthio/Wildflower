@@ -1,6 +1,4 @@
-// oxlint-disable import/max-dependencies -- drives the decode from printed documents and reads back each part of what it yields
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
   FileSetNote,

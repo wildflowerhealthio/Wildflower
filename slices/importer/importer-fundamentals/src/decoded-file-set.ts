@@ -5,9 +5,12 @@
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
-import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  DetachedResource,
+  LogicalReference,
+  ResourceReferences,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'effect'
 
 import type * as DecodedRecord from './decoded-record.ts'

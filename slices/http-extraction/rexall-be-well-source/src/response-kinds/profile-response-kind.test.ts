@@ -1,5 +1,4 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import type { Patient } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource, type Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponse, Specificity } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
 import { numRunsFor, utilityExpectations } from '@wildflowerhealthio/kitchen-sink/test'

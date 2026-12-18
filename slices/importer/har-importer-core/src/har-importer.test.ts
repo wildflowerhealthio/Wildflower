@@ -1,6 +1,9 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
-import { type FhirResource, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  DetachedResource,
+  type FhirResource,
+  LogicalReference,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { HarFromJson, HttpArchive, emitHar } from '@wildflowerhealthio/http-archive'
 import {
   DecodedFileSet,

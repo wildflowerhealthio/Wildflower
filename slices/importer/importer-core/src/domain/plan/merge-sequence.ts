@@ -9,10 +9,10 @@
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { encodedFieldsOf, IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
+  DetachedResource,
   type FhirResource,
   type FhirResourceWithId,
   StoredResourceSchema,

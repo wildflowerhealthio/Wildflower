@@ -1,5 +1,8 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  DetachedResource,
+  LogicalReference,
+  ResourceReferences,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 

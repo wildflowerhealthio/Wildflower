@@ -1,4 +1,3 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 /**
  * A record with candidates: an incoming record beside what the server holds of it,
  * and the id its record is written under if it is saved as new. Find candidates
@@ -7,7 +6,11 @@ import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
  * @packageDocumentation
  */
 import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type DetachedResource,
+  type FhirResourceWithId,
+  literalReferenceOf,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Data, Option } from 'effect'
 

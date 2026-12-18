@@ -1,9 +1,8 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import {
   CanadianCodingSystem,
   IdentifierAndReference,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import { MedicationDispense } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource, MedicationDispense } from '@wildflowerhealthio/fhir-r4/resources'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponse, Specificity } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'

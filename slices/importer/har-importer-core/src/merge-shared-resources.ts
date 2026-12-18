@@ -1,6 +1,6 @@
 import { Option } from 'effect'
 
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
 import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 
 import type { PreviewedResource, PreviewedResponse } from './review.ts'

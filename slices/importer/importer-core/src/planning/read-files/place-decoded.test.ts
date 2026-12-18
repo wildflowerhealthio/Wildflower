@@ -1,7 +1,7 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
+  DetachedResource,
   DocumentReferenceContext,
   type FhirResource,
   Observation,

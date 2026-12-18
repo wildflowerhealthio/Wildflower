@@ -1,6 +1,5 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
   DecodeFunction,

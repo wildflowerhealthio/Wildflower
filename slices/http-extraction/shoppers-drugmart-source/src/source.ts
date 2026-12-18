@@ -1,4 +1,4 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 
 import { mergeShoppersResources } from './merge-resources.ts'

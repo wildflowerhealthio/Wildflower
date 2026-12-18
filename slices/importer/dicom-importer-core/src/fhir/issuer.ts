@@ -17,8 +17,8 @@
  * @packageDocumentation
  */
 import type { HierarchicDesignator } from '@wildflowerhealthio/dicom'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Match, Option, Schema } from 'effect'
 
 /**

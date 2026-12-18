@@ -1,6 +1,6 @@
 import { Array as Arr, Effect, Either, Match, Option } from 'effect'
 
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { type Extraction, SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import {
   DecodedFileSet,

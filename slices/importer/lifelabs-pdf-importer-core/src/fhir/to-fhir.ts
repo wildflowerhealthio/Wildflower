@@ -1,6 +1,10 @@
 import type { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { DiagnosticReport, Observation, Patient } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  DetachedResource,
+  DiagnosticReport,
+  Observation,
+  Patient,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import type { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, DateTime, Effect, Option, Order, type ParseResult } from 'effect'
 

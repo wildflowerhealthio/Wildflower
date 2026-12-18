@@ -27,13 +27,13 @@ import type { DicomHeader, PersonName } from '@wildflowerhealthio/dicom'
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import {
   HumanName,
   type IdentifierAndReference,
   IdentifierTypeCoding,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
+  DetachedResource,
   ImagingStudy,
   Patient,
   Practitioner,

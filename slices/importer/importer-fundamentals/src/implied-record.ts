@@ -5,9 +5,9 @@
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { HumanName, type IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
+  DetachedResource,
   type FhirResource,
   type LogicalReference,
   Patient,

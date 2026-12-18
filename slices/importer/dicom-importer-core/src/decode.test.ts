@@ -8,6 +8,7 @@ import {
 } from '@wildflowerhealthio/dicom/test-helpers'
 import { type ReferenceType, withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
+  DetachedResource,
   DocumentReference,
   type FhirResource,
   type FhirResourceWithId,
@@ -30,7 +31,6 @@ import { DateTime, Effect, Either, FastCheck as fc, Option, pipe, Schema } from 
 import { describe, expect, it } from 'vite-plus/test'
 
 import { DicomHeader } from '@wildflowerhealthio/dicom'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import {
   decodeStudy,
   linkToPatientAndStudy,

@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
 import type { Option } from 'effect'
 
 /**

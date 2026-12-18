@@ -4,9 +4,8 @@
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource, type ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
 import type { Option } from 'effect'
 
 /**

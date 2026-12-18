@@ -1,11 +1,11 @@
 import { type DicomHeader, PersonName } from '@wildflowerhealthio/dicom'
 import { dicomHeaderArb } from '@wildflowerhealthio/dicom/test-helpers'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   Practitioner,
   type ImagingStudy,
   type ServiceRequest,
+  DetachedResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'

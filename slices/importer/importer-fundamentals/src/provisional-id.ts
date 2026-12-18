@@ -1,3 +1,5 @@
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 /**
  * A provisional id: where one resource of a file set is written, decided by
  * Place before anything is chosen for any record of its set.
@@ -11,9 +13,7 @@
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Option } from 'effect'
 
 /**

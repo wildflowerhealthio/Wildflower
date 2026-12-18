@@ -1,6 +1,5 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { Practitioner } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource, Practitioner } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, type DateTime, pipe } from 'effect'
 
 import type * as Report from '../../models/report.ts'

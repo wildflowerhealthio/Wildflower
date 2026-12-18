@@ -1,6 +1,9 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { LogicalReference, ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  DetachedResource,
+  LogicalReference,
+  ResourceType,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Either, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 

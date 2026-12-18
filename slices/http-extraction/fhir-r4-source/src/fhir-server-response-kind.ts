@@ -5,8 +5,7 @@
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource, type FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type HttpMethod,
   type HttpResponse,
