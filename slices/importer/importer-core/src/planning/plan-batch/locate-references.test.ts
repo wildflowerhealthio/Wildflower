@@ -713,3 +713,145 @@ describe('groupFileSetRecords, the references between records, referrers', () =>
     )
   })
 })
+
+/** Each qualified identifier `record`'s own resource carries, under its type, as a `LogicalReference.key`, sorted. */
+const resourceCarriedKeysOf = (record: IncomingRecord.Type): readonly string[] => {
+  const resource = IncomingResource.resourceOf(record)
+  return Arr.sort(
+    Arr.dedupe(
+      MatchQuery.qualifiedIdentifiersOf(resource).map((identifier) =>
+        LogicalReference.key(LogicalReference.make(resource.resourceType, identifier))
+      )
+    ),
+    Order.string
+  )
+}
+
+/** Each qualified identifier a file-set record of `record` carries ({@link carriedKeysOf}), sorted. */
+const fileSetRecordsCarriedKeysOf = (
+  fileSetRecords: readonly FileSetRecord.Type[],
+  record: IncomingRecord.Type
+): readonly string[] => Arr.sort([...carriedKeysOf(fileSetRecords, record)], Order.string)
+
+const tyraKeyIdentifier = { system: SOURCE, value: 'tyra' }
+
+/** Tyra as a reference to her implies her from `fileName`: her key identifier alone, as Place builds an implied record. */
+const impliedTyraFrom = (fileName: string): FileSetRecord.Type =>
+  fileSetRecordOf(
+    detached({
+      resourceType: 'Patient',
+      identifier: [tyraKeyIdentifier],
+      name: [{ text: 'Tyra Ashford' }],
+    }),
+    'a1c-1#placeholder',
+    fileName,
+    { isImplied: true }
+  )
+
+/** A `Binary` the source served `fileName` at one URL: keyed by that URL, carrying no identifier. */
+const binaryFrom = (fileName: string): FileSetRecord.Type =>
+  fileSetRecordOf(
+    detached({ resourceType: 'Binary', contentType: 'text/plain' }),
+    'b-1',
+    fileName,
+    {
+      sourceUrl: Option.some(new URL('https://source.example/fhir/Binary/b-1')),
+    }
+  )
+
+/**
+ * File-set records several file sets bring of the same records: Tyra
+ * decoded with other identifiers in each (one twice, one twice with
+ * another `use`, one with no system), Tyra and Dr. Brown implied from
+ * several file sets, and a `Binary` by its source URL. Every implied one
+ * carries its key identifier alone, as Place builds it.
+ */
+const FILE_SET_RECORDS_OF_SHARED_RECORDS: readonly FileSetRecord.Type[] = [
+  ehrTyra,
+  tyraCarrying(
+    [tyraKeyIdentifier, { system: OTHER_SOURCE, value: 'tyra-at-other' }, { value: 'chart-7' }],
+    'tyra',
+    'b.har'
+  ),
+  tyraCarrying([tyraKeyIdentifier, hcn, { ...hcn, use: 'official' }], 'tyra', 'c.har'),
+  tyraCarrying(
+    [tyraKeyIdentifier, { system: OTHER_SOURCE, value: 'tyra-at-other' }, tyraKeyIdentifier],
+    'tyra',
+    'd.har'
+  ),
+  impliedTyraFrom('lab.pdf'),
+  impliedTyraFrom('other-lab.pdf'),
+  drBrown,
+  fileSetRecordOf(detached(drBrownWire), 'rx-2#placeholder', 'b.har', { isImplied: true }),
+  prescription,
+  labObservation,
+  binaryFrom('a.har'),
+  binaryFrom('b.har'),
+]
+
+describe('groupFileSetRecords, the identifiers a record’s resource carries beside those its file-set records carry', () => {
+  it('should give each record a resource carrying exactly the qualified identifiers its file-set records carry, when every implied one carries its key identifier alone', () => {
+    fc.assert(
+      fc.property(
+        fc.shuffledSubarray([...FILE_SET_RECORDS_OF_SHARED_RECORDS]),
+        (fileSetRecords) => {
+          // Act
+          const { records } = groupFileSetRecords(fileSetRecords)
+
+          // Assert
+          expect(records.map(resourceCarriedKeysOf)).toEqual(
+            records.map((record) => fileSetRecordsCarriedKeysOf(fileSetRecords, record))
+          )
+        }
+      ),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
+  it('should name a record by an identifier only an implied file-set record of it carries, which its resource does not carry', () => {
+    // Arrange
+    const fromAReference = { system: 'https://implied.example/id', value: 'from-a-reference' }
+    const impliedTyraWithAnotherIdentifier = fileSetRecordOf(
+      detached({
+        resourceType: 'Patient',
+        identifier: [tyraKeyIdentifier, fromAReference],
+        name: [{ text: 'Tyra Ashford' }],
+      }),
+      'a1c-1#placeholder',
+      'lab.pdf',
+      { isImplied: true }
+    )
+    const fileSetRecords = [
+      ehrTyra,
+      impliedTyraWithAnotherIdentifier,
+      observationAbout('a1c-9', fromAReference, 'lab.pdf'),
+    ]
+
+    // Act
+    const { records, recordReferences: references } = groupFileSetRecords(fileSetRecords)
+
+    // Assert
+    const tyra = Option.getOrThrow(Arr.head(records))
+    expect({
+      resourceCarries: MatchQuery.qualifiedIdentifiersOf(IncomingResource.resourceOf(tyra)).map(
+        ({ value }) => value
+      ),
+      named: references.named.map(({ logicalReference, key }) => ({
+        value: logicalReference.identifier[0].value,
+        isTyra: RecordKeyed.sameKey(tyra, key),
+      })),
+      referrers: RecordReferences.referrersOf(references, RecordKeyed.keyOf(tyra)).length,
+      external: references.external.length,
+    }).toEqual({
+      resourceCarries: ['tyra', hcn.value],
+      named: [
+        { value: 'tyra', isTyra: true },
+        { value: hcn.value, isTyra: true },
+        { value: 'from-a-reference', isTyra: true },
+        { value: 'a1c-9', isTyra: false },
+      ],
+      referrers: 1,
+      external: 0,
+    })
+  })
+})
