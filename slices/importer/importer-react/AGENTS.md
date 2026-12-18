@@ -731,8 +731,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     reference it, its possible merges), narrowed to one that needs a
     decision (`ReasonTag.isAskedRecordReview`), its DOM id (its
     index in the plan's entries, which a choice never changes;
-    `manual-inspection-record-card-ids.ts`, which also gives its React key, its record key
-    as text).
+    `manual-inspection-record-card-ids.ts`) and its React key, its record key
+    as text (importer-core's `RecordKey.textOf`).
   - `manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.tsx` — `ManualInspectionRecordCard`,
     one record that needs a decision: "Select a
     Patient record for Tyra Banks from `b.har`", a meta line ("Not
@@ -1127,7 +1127,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     the wording for one record and several, a reset and a pick, and the
     one actions object.
   - `use-record-dialog.ts` — `useRecordDialog`, which item of a list is a
-    dialog's active record (`activeRecord`), under its record's key:
+    dialog's active record (`activeRecord`), under its record's key, found
+    by the function the list hands it (`itemUnder`: the record sheet's host
+    reads the resolution by key, `OnePerRecord.get`; a picker's list finds
+    among its own entries):
     `openRecord(key)` remembers the element that has focus and opens it,
     `switchActiveRecord(key)` makes another record active in its place and
     keeps what opened it (remembering what has focus only when the dialog
