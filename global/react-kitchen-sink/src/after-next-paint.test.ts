@@ -8,6 +8,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
 /** Whether `promise` has resolved once the microtasks queued so far have run. */
@@ -39,5 +40,19 @@ describe('afterNextPaint', () => {
       atFrame: false,
       afterFrame: true,
     })
+  })
+
+  it('should resolve in the next task, with no frame, while the page is hidden', async () => {
+    // Arrange
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    const painted = afterNextPaint()
+
+    // Act
+    const beforeTask = await isResolved(painted)
+    vi.runOnlyPendingTimers()
+    const afterTask = await isResolved(painted)
+
+    // Assert
+    expect({ beforeTask, afterTask }).toEqual({ beforeTask: false, afterTask: true })
   })
 })
