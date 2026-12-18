@@ -108,14 +108,14 @@ const renderUnderProvider = (
 }
 
 /**
- * Press `key` on `select`, closed and focused, as Windows and Firefox do:
- * while the key is down its value moves to the option at `index` and
- * `change` fires. user-event moves no select's value by key, so the change
- * is fired here.
+ * Press `key` on focused `select` as Windows and Firefox do: while the key
+ * is down its value moves to the option at `index` and `change` fires (an
+ * arrow in the closed select, or Enter picking in its opened list).
+ * user-event moves no select's value by key, so the change is fired here.
  */
 const pressMovingTo = async (
   select: HTMLSelectElement,
-  key: 'ArrowDown' | 'ArrowUp',
+  key: 'ArrowDown' | 'ArrowUp' | 'Enter',
   index: number
 ): Promise<void> => {
   await userEvent.keyboard(`{${key}>}`)
@@ -258,6 +258,49 @@ describe('RowChoiceSelect', () => {
       madeHeld: [],
       made: [[[RecordKeyed.keyOf(row)], RecordChoice.DontAdd()]],
     })
+  })
+
+  it('drops the choice held on Escape, making none when focus leaves', async () => {
+    // Arrange
+    const row = rowOf(newObservationOf(0))
+    const makeChoice = vi.fn<ImportActions['makeChoice']>()
+    renderInPlanContexts(<RowChoiceSelect row={row} />, { actions: { makeChoice } })
+    const select = screen.getByRole<HTMLSelectElement>('combobox', {
+      name: onImportLabel(row.title),
+    })
+    act(() => {
+      select.focus()
+    })
+
+    // Act
+    await pressMovingTo(select, 'ArrowDown', 1)
+    await userEvent.keyboard('{Escape}')
+    const shown = select.selectedOptions[0]?.textContent
+    act(() => {
+      select.blur()
+    })
+
+    // Assert
+    expect({ shown, made: makeChoice.mock.calls }).toEqual({ shown: SAVE_AS_NEW_LABEL, made: [] })
+  })
+
+  it('makes a choice picked with Enter in the opened list at once', async () => {
+    // Arrange
+    const row = rowOf(newObservationOf(0))
+    const makeChoice = vi.fn<ImportActions['makeChoice']>()
+    renderInPlanContexts(<RowChoiceSelect row={row} />, { actions: { makeChoice } })
+    const select = screen.getByRole<HTMLSelectElement>('combobox', {
+      name: onImportLabel(row.title),
+    })
+    act(() => {
+      select.focus()
+    })
+
+    // Act
+    await pressMovingTo(select, 'Enter', 1)
+
+    // Assert
+    expect(makeChoice.mock.calls).toEqual([[[RecordKeyed.keyOf(row)], RecordChoice.DontAdd()]])
   })
 
   it('makes a choice picked with the pointer at once, dropping the one held', async () => {

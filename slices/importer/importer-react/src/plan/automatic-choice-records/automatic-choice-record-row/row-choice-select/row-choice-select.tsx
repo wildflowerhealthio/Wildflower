@@ -34,17 +34,19 @@ interface RowChoiceSelectProps {
  * focus leaves the select, so arrowing across the list makes one choice,
  * and an edited record's page asks once whether to remove its edits, not at
  * each option passed. Arrowing back to the record's choice drops the one
- * held. A choice picked from the opened list after a pointer press (a click
- * or a tap) is made at once: the list changes the value once, on the pick.
- * A list opened from the keyboard (macOS, Alt+Down) also changes it once,
- * and its choice is held like an arrowed one, made on a second Enter or on
- * leaving.
+ * held, and so does Escape. A choice picked from the opened list is made at
+ * once: the list changes the value once, on the pick, which follows a
+ * pointer press (a click or a tap) or, in a list the page sees keys in
+ * (Windows, Linux, Firefox), the Enter that picks it. A macOS menu keeps its
+ * keys from the page, so a pick from one opened by the keyboard is held like
+ * an arrowed one, made on a second Enter or on leaving.
  */
 const RowChoiceSelect = ({ row }: RowChoiceSelectProps): JSX.Element => {
   const { makeChoice } = useImportActions()
   const [heldIndex, setHeldIndex] = useState<Option.Option<number>>(Option.none())
-  // Whether the select was last pressed by the pointer rather than a key.
-  const pressedByPointer = useRef(false)
+  // Whether the next change is a pick from the opened list (after a pointer
+  // press or Enter) rather than a closed select's move per key.
+  const nextChangePicks = useRef(false)
   const choices = RowChoices.choicesOf(row)
   const selectedIndex = RowChoices.selectedIndexOf(row, choices)
   const shownIndex = Option.orElse(heldIndex, () => selectedIndex)
@@ -60,7 +62,7 @@ const RowChoiceSelect = ({ row }: RowChoiceSelectProps): JSX.Element => {
   const handleChange = (event: ChangeEvent<HTMLSelectElement>): void => {
     const index = Number(event.target.value)
     if (Option.contains(selectedIndex, index)) setHeldIndex(Option.none())
-    else if (pressedByPointer.current) {
+    else if (nextChangePicks.current) {
       setHeldIndex(Option.none())
       makeChoiceAt(index)
     } else setHeldIndex(Option.some(index))
@@ -77,14 +79,15 @@ const RowChoiceSelect = ({ row }: RowChoiceSelectProps): JSX.Element => {
         value={Option.match(shownIndex, { onNone: () => '', onSome: String })}
         onChange={handleChange}
         onPointerDown={() => {
-          pressedByPointer.current = true
+          nextChangePicks.current = true
         }}
         onKeyDown={(event) => {
-          pressedByPointer.current = false
+          nextChangePicks.current = event.key === 'Enter'
           if (event.key === 'Enter' && Option.isSome(heldIndex)) {
             event.preventDefault()
             makeHeldChoice()
           }
+          if (event.key === 'Escape') setHeldIndex(Option.none())
         }}
         onBlur={makeHeldChoice}
       >
