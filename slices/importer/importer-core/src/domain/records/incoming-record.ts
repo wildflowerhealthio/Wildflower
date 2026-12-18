@@ -1,10 +1,10 @@
-import { IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
 /**
  * An incoming record: what an import says of one record, however many of its
  * file sets brought it.
  *
  * @packageDocumentation
  */
+import { IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
 import type { ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, Option, Order } from 'effect'
