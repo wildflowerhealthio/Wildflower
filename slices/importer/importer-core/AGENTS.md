@@ -294,7 +294,9 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   batchScopedKey })`** is the one way to build one;
   **`logicalReferenceIfKeyedByIdentifier(resource)`**,
   the logical reference a record keyed by identifier is keyed by, `None`
-  for one with no key identifier.
+  for one with no key identifier. **`textOf(key)`** is the key as text,
+  one text per key (its kind, then what it keys by), for what tells keys
+  apart by a text: a native `Map`, a React key.
 - **`RecordKeyed`** (`record-keyed.ts`) — the trait of a value of exactly
   one record of the import: a method under **`symbol`** that answers with
   the record's key. A `RecordKey` answers with itself, an `IncomingRecord`
@@ -307,6 +309,21 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   **`sameKey(left, right)`** is whether two record-keyed values are of the
   same record; **`isKeyedByIdentifier(keyed)`** is whether the record has
   a key identifier (`ByIdentifier`).
+- **`OnePerRecord`** (`one-per-record.ts`) — **`Type<Value>`**: record-keyed
+  values, one for each of some records, in the order they were given, each
+  found by its record's key. Each value is held under its own record's key
+  as text (`RecordKey.textOf`) in a native `Map`, which gives its values
+  back in the order they went in; so a caller hands it values and keys,
+  never a key beside a value. **`fromValues(values)`** makes one and throws
+  when two values are of one record, a defect: every list of an import's
+  records comes from Group, which makes one record per key.
+  **`inOrder(onePerRecord)`** is every value in the order given, and
+  **`get(onePerRecord, key)`** the value of the record under `key`, `None`
+  when it holds none. **`fromValuesReusing(previous, values)`** is what
+  `fromValues(values)` gives, made from `previous` when `values` are
+  `previous`'s with some replaced, each by a value of the same record: only
+  the replaced values are asked their key, and `previous` itself comes back
+  when none is replaced. A plan's resolution is one (`PlanResolution.Type`).
 - **`IncomingResource`** (`incoming-resource.ts`) — the trait of a value
   that holds one incoming resource: the resource the import brought,
   detached, as Place finished it and before the reviewer or the resolver
@@ -1327,7 +1344,7 @@ which edits one removes (`ReviewMachine.editsRemovedBy`). `resolvePlan` is
 exported for `import-with-suggestions/`. `chooseExisting`, `keepChoices`,
 `reviewOf`, `reviewWithPlan`, `writeToSendOf`, `possibleMergesOf`,
 `possibleMergeInto`, `PossibleMerges`,
-`countTotals`, `ResolutionMemo`, `resolvePlanThrough`, `ReferenceTable`,
+`countTotals`, `ResolutionMemo`, `resolvePlanThrough`, `resolvePlanAgainThrough`, `ReferenceTable`,
 `ExistingWrites` and `landReferences` stay inside the folder.
 `importer-core/testing` hands out `recordReviewWithReferrers`, a record
 review counted as referenced by a given number of records, built with
@@ -1458,7 +1475,8 @@ Beside it:
   `possibleMerges` and `resolutionMemo`.
   **`reviewWithPlan(review, plan)`** is the review of the same batch with
   `plan`, the review's plan with other choices or edits. It resolves
-  `plan` through the review's resolution memo. Its value is what
+  `plan` through the review's resolution memo, from the review's own
+  resolution (`resolvePlanAgainThrough`). Its value is what
   `reviewOf` gives of the batch with `plan`. A record nothing in `plan`
   changes for is resolved as the object it was (see `ResolutionMemo` under
   Resolve).
@@ -1733,7 +1751,10 @@ read through the import's record key index (`RecordKeyIndex`,
   absent. **`writtenResourceFor(writes, existing)`** reads one's
   written resource, and **`toValues(writes)`** every write.
 - **`PlanResolution`** (`plan-resolution.ts`) — **`Type`**, the resolved records, one
-  **`ResolvedRecord`** per plan entry, in plan order: its `entry`, its
+  **`ResolvedRecord`** per plan entry, in plan order, each found by its
+  record's key: a `OnePerRecord` of them, so it holds no two of one record,
+  `OnePerRecord.inOrder(resolution)` reads them in plan order and
+  `OnePerRecord.get(resolution, key)` reads one. A resolved record holds its `entry`, its
   **`outcome`**, what becomes of it, and its `resolvedReferences` (every
   reference of the entry's resource as reviewed, once resolved, each a
   **`ResolvedReference`**: its path and reference beside the key of the
@@ -1819,6 +1840,11 @@ read through the import's record key index (`RecordKeyIndex`,
   plan alone: it is what a new memo gives. So one plan at one instant
   always gives the same resolution. **`resolvePlan(now, plan)`** resolves
   through a memo of its own, for a caller that resolves a plan once.
+  **`resolvePlanAgainThrough(memo, previous, plan)`** gives the same
+  resolution made from `previous`, the resolution of the plan with other
+  choices (`OnePerRecord.fromValuesReusing`): only the records resolved as
+  another object are put in place, and `previous` itself comes back when
+  none is.
   In order:
   1. `landReferences` says where a reference to each record lands, by
      each record's target (`ReferenceTarget.of`). A record whose choice
@@ -2199,7 +2225,13 @@ reference the one record of its type the plan names, a literal before an
 identifier the reference also states, and nothing by an identifier no
 record of its type carries, one the plan names no record by, or a literal
 no record is under, and that `make` throws on two records written under
-one provisional literal. `review/resolve/resolve-plan.test.ts` pins each
+one provisional literal. `domain/records/one-per-record.test.ts` pins that
+a `OnePerRecord` gives its values back in the order given, finds each by a
+key equal to its record's and none for another record, and refuses two
+values of one record, and that one made from a previous one
+(`fromValuesReusing`) is what `fromValues` gives of the values, whatever
+was made before; `record-key.test.ts` pins that two keys have one
+text exactly when they are equal. `review/resolve/resolve-plan.test.ts` pins each
 resolved reference carrying the key of the record it names, and none for
 one that names none, read off the record as reviewed: an edit's reference
 outside the import names none, and a reference to a record merged into an
@@ -2213,7 +2245,9 @@ It pins every record resolved from the same objects as before, as the
 memo's guarantee states them, as the same object it was, an implied record
 left out as unneeded included. A direct test pins that such an implied record
 is the same object after another record's choice and a new one after its
-own. The property takes up to 12 steps, the longest sequence fast-check
+own. A property over the same imports and steps
+(`review/resolve/resolve-plan.test.ts`) pins that a plan holds each record
+key once and resolves to one resolved record per entry, in plan order. The property takes up to 12 steps, the longest sequence fast-check
 makes at its default size. The package's tests run in the CPU-bound group
 (`cpuBoundTest` in `vite.config.ts`), after the rest of the workspace.
 
@@ -2231,7 +2265,10 @@ again finished, in any order. Every query on the state they leave, and
 the review of its planned batch, answers what it answers on a state
 rebuilt from the last plan read with the choices in force made. A model
 follows the choices and keeps them across each read again as
-`keepChoices` does. The choices not kept are the model's.
+`keepChoices` does. The choices not kept are the model's. A second
+property over the same moves pins that the plan under review holds each
+record key once and its resolution one resolved record per entry, in plan
+order.
 `handle-side-effect.test.ts` pins `ImportMachine.failedAnswerTo` as the
 import takes it. `apply.end-to-end.test.ts` runs the import in a
 `Machine` end to end with the real handlers over a fake registry and an
