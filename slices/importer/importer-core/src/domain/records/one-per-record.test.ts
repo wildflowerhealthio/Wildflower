@@ -1,3 +1,4 @@
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -46,7 +47,8 @@ describe('OnePerRecord.fromValues', () => {
             foundForAnotherRecord: Option.none(),
           })
         }
-      )
+      ),
+      { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 
@@ -129,7 +131,8 @@ describe('OnePerRecord.fromValuesReusing', () => {
           // Assert
           expect(reusing).toEqual(outcomeOf(values, () => OnePerRecord.fromValues(values)))
         }
-      )
+      ),
+      { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 
@@ -158,7 +161,8 @@ describe('OnePerRecord.fromValuesReusing', () => {
           // Assert
           expect(reusing).toEqual(outcomeOf(values, () => OnePerRecord.fromValues(values)))
         }
-      )
+      ),
+      { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 
