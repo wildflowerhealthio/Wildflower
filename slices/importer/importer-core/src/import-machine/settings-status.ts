@@ -9,31 +9,7 @@ import { Array as Arr, Data, Option } from 'effect'
 
 import { type FileSet, RequestedSettings } from '../domain/index.ts'
 import type { FormatKind } from '../formats/index.ts'
-import { PlanningMachine } from '../planning/index.ts'
-
-/**
- * Why a read again did not end in a plan read under the requested settings.
- *
- * - `ReadingFilesFailed`: the files could not be read again.
- * - `PlanningBatchFailed`: the files were read again, and candidates for
- *   the batch could not be found on the server, so it was not planned.
- */
-type ReadAgainFailure = Data.TaggedEnum<{
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  ReadingFilesFailed: Record<never, never>
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  PlanningBatchFailed: Record<never, never>
-}>
-
-const ReadAgainFailure = Data.taggedEnum<ReadAgainFailure>()
-
-/** Why a read again failed, from `failedSideEffect`, the side effect of the Planning machine that failed. */
-const readAgainFailureOf = (failedSideEffect: PlanningMachine.SideEffect): ReadAgainFailure =>
-  PlanningMachine.SideEffect.$match(failedSideEffect, {
-    ReadFiles: () => ReadAgainFailure.ReadingFilesFailed(),
-    ReadFilesAgain: () => ReadAgainFailure.ReadingFilesFailed(),
-    PlanBatch: () => ReadAgainFailure.PlanningBatchFailed(),
-  })
+import { type PlanningFailure, PlanningMachine } from '../planning/index.ts'
 
 /**
  * Whether `failedSideEffect` ran under `asSet`, each file set's settings as
@@ -68,7 +44,9 @@ const ranUnder = (
  * - `NotApplied`: the file sets of `fileSetIds` have requested settings that are
  *   not the ones they were read under. The plan shown, and what Import
  *   writes, is the one read before. `readAgainFailure` is why the last read
- *   again failed, when it ran under the requested settings. It is `None` when
+ *   again failed, when it ran under the requested settings: its read
+ *   (`FilesNotRead`, `ReadingTimedOut`) or its plan (any other
+ *   `PlanningFailure`). It is `None` when
  *   no read again failed under them: they were set while a write was sent,
  *   so none was tried under them.
  *
@@ -81,7 +59,7 @@ type SettingsStatus = Data.TaggedEnum<{
   ReadingAgain: Record<never, never>
   NotApplied: {
     readonly fileSetIds: Arr.NonEmptyReadonlyArray<FileSetId.Type<FormatKind>>
-    readonly readAgainFailure: Option.Option<ReadAgainFailure>
+    readonly readAgainFailure: Option.Option<PlanningFailure.Type>
   }
 }>
 
@@ -99,7 +77,7 @@ const SettingsStatus = Data.taggedEnum<SettingsStatus>()
  * @param of.fileSets - The plan's file sets, each with the settings it was read under
  * @param of.isReadingAgain - Whether the files are read again
  * @param of.lastReadAgainFailure - The side effect of the last read again
- *   that failed, as the import holds it at Reviewing and Writing
+ *   that failed, and why, as the import holds it at Reviewing and Writing
  */
 const settingsStatusOf = ({
   requestedSettings,
@@ -110,7 +88,7 @@ const settingsStatusOf = ({
   readonly requestedSettings: RequestedSettings.Type
   readonly fileSets: readonly FileSet.Type[]
   readonly isReadingAgain: boolean
-  readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffect>
+  readonly lastReadAgainFailure: Option.Option<PlanningMachine.FailedSideEffect>
 }): SettingsStatus => {
   if (isReadingAgain) return SettingsStatus.ReadingAgain()
   const fileSetIds = fileSets
@@ -120,11 +98,11 @@ const settingsStatusOf = ({
     ? SettingsStatus.NotApplied({
         fileSetIds,
         readAgainFailure: lastReadAgainFailure.pipe(
-          Option.filter((failedSideEffect) => ranUnder(requestedSettings, failedSideEffect)),
-          Option.map(readAgainFailureOf)
+          Option.filter(({ sideEffect }) => ranUnder(requestedSettings, sideEffect)),
+          Option.map(({ failure }) => failure)
         ),
       })
     : SettingsStatus.Applied()
 }
 
-export { ReadAgainFailure, SettingsStatus, settingsStatusOf }
+export { SettingsStatus, settingsStatusOf }
