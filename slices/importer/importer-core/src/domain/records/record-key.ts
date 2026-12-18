@@ -7,7 +7,7 @@
  */
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { Data, Option } from 'effect'
+import { Data, Match, Option } from 'effect'
 
 import * as RecordKeyed from './record-keyed.ts'
 
@@ -110,5 +110,35 @@ const make = ({
       }),
   })
 
-export { logicalReferenceIfKeyedByIdentifier, make }
+/** `key` as text, made anew: its kind, then what it keys by. */
+const makeText: (key: Type) => string = Match.type<Type>().pipe(
+  Match.tagsExhaustive({
+    ByIdentifier: ({ logicalReferenceKey }) => `identifier:${logicalReferenceKey}`,
+    BySourceUrl: ({ sourceUrl }) => `source-url:${sourceUrl}`,
+    ByBatchScopedKey: ({ batchScopedKey }) => `importer:${batchScopedKey}`,
+  })
+)
+
+/** The text of each key {@link textOf} was asked for, held for as long as the key is. */
+const textsFound = new WeakMap<Type, string>()
+
+/**
+ * `key` as text, one text per key: its kind, then what it keys by. For
+ * what tells keys apart by a text: a native `Map`, a React key.
+ *
+ * @remarks
+ * A key's text is made once and held with the key, as Effect holds a
+ * `Data` value's hash: a record keeps its one key through every choice, so
+ * a map made of a plan's records on each choice asks for the same texts
+ * again.
+ */
+const textOf = (key: Type): string => {
+  const textFound = textsFound.get(key)
+  if (textFound !== undefined) return textFound
+  const text = makeText(key)
+  textsFound.set(key, text)
+  return text
+}
+
+export { logicalReferenceIfKeyedByIdentifier, make, textOf }
 export type { Type }

@@ -9,6 +9,7 @@ import {
   FileSetRecord,
   PlanEntry,
   RecordChoice,
+  RecordKey,
   RecordReviewed,
   RecordKeyed,
   RecordWithCandidates,
@@ -21,7 +22,6 @@ import { Array as Arr, Equal, FastCheck as fc, Option, ParseResult, Schema } fro
 import { describe, expect, it } from 'vite-plus/test'
 
 import { formatRegistry } from '../../registry.ts'
-import { recordKeyText } from '../manual-inspection-record-card-ids.ts'
 import {
   automaticChoiceSectionsOf,
   countingMinter,
@@ -234,7 +234,7 @@ const planOf = (shapes: readonly RecordShape[]): ImportPlan.Type =>
 
 /** The key of a row's record as text. */
 const keyTextOf = (row: AutomaticChoiceRecordRows.Row): string =>
-  recordKeyText(RecordKeyed.keyOf(row))
+  RecordKey.textOf(RecordKeyed.keyOf(row))
 
 const arbitraryPlan = fc.array(arbitraryShape, { maxLength: 24 }).map(planOf)
 
@@ -248,7 +248,7 @@ describe('automaticChoiceSectionsOf', () => {
         expect(rows.map(keyTextOf).toSorted()).toEqual(
           plan.entries
             .filter((entry) => !RecordReviewed.isAskedOfReviewer(entry))
-            .map(({ record }) => recordKeyText(RecordKeyed.keyOf(record)))
+            .map(({ record }) => RecordKey.textOf(RecordKeyed.keyOf(record)))
             .toSorted()
         )
       }),

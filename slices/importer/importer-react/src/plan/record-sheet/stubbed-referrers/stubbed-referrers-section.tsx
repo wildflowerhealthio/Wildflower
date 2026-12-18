@@ -1,9 +1,9 @@
+import { RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Notice } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import { recordKeyText } from '../../manual-inspection-record-card-ids.ts'
 import {
   andMoreLine,
   noLinkedPatientWarning,
@@ -51,7 +51,7 @@ const StubbedReferrersSection = ({
         <ul className={styles['stubbed-referrers-section']}>
           {listed.map(({ record, fields }) => (
             <li
-              key={recordKeyText(record.key)}
+              key={RecordKey.textOf(record.key)}
               className={styles['stubbed-referrers-section__record']}
             >
               <span className={styles['stubbed-referrers-section__title']}>{record.title}</span>
