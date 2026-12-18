@@ -27,9 +27,19 @@ per-resource include/edit) covers it.
   Beside it, a `<select>` (tundra's `input-3`, the field's size) of
   `fhir-ca-infoway`'s health card provinces (`HealthCardProvince.all`:
   Ontario, British Columbia and "Other province", labelled by
-  `HealthCardProvince.names`), read back through `HealthCardProvince.is` and
-  reported as soon as it is picked. The picker is a fragment of the two
-  fields, so the container it is placed in spaces them.
+  `HealthCardProvince.names`), read back through `HealthCardProvince.is`.
+  It shows the province picked at once and reports it after the zone
+  field's wait (`TIME_ZONE_SETTLE_DELAY_MS`, react-kitchen-sink's
+  `useDebouncedCallback`), flushed on blur or Enter: a closed select changes
+  its value per arrow press on Windows and in Firefox, and each province
+  reported re-reads the report, so arrowing past one reads nothing. Arrowed
+  back to the province the settings hold, or on Escape, it reports nothing
+  and shows the settings' province. A province picked from the opened list
+  (after a pointer press, or the Enter that picks in a list the page sees
+  keys in: Windows, Linux, Firefox) is reported at once. A province set from
+  outside while the picker is mounted replaces what it shows; its own
+  report echoing back does not, however late it lands. The picker is a
+  fragment of the two fields, so the container it is placed in spaces them.
 - `src/index.ts` — the package barrel: `LifeLabsPdfSettingsPicker` and the
   `SUGGESTED_TIME_ZONES` list it offers.
 
@@ -37,7 +47,9 @@ per-resource include/edit) covers it.
 
 Depends on `lifelabs-pdf-importer-core` (the settings type), `fhir-ca-infoway`
 (`HealthCardProvince`), `importer-fundamentals` (`SettingsPickerProps`),
-`react-tundraish` (`TimeZoneField`, `Field`), and `react`. Never
+`react-tundraish` (`TimeZoneField`, `Field`, `TIME_ZONE_SETTLE_DELAY_MS`),
+`react-kitchen-sink` (`useDebouncedCallback`, `usePreviousDistinctValue`),
+and `react`. Never
 imports `importer-react` or a sibling format's UI package.
 
 ## References

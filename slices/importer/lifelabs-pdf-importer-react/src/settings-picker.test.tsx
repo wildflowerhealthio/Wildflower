@@ -160,7 +160,38 @@ describe('LifeLabsPdfSettingsPicker', () => {
     expect(screen.getByLabelText<HTMLInputElement>(ZONE_FIELD).value).toBe('America/Vancouver')
   })
 
-  it('reports a change of health card province at once', () => {
+  it('reports the last health card province arrowed to once, a wait after the last change', () => {
+    const changes: WithZoneId[] = []
+    render(
+      <Harness
+        initial={makeLifeLabsPdfSettings({
+          timeZone: zone('America/Vancouver'),
+          healthCardProvince: 'ON',
+        })}
+        onChange={(s) => changes.push(withZoneId(s))}
+      />
+    )
+    const select = screen.getByLabelText<HTMLSelectElement>(PROVINCE_FIELD)
+    const before = {
+      shown: select.value,
+      options: [...select.options].map((option) => option.text),
+    }
+
+    // A closed select changes its value per arrow press on Windows and in Firefox.
+    fireEvent.change(select, { target: { value: 'BC' } })
+    fireEvent.change(select, { target: { value: 'Other' } })
+    wait(TIME_ZONE_SETTLE_DELAY_MS - 1)
+    const midWait = { shown: select.value, reported: changes.length }
+    wait(1)
+
+    expect({ before, midWait, changes }).toEqual({
+      before: { shown: 'ON', options: ['Ontario', 'British Columbia', 'Other province'] },
+      midWait: { shown: 'Other', reported: 0 },
+      changes: [{ timeZone: 'America/Vancouver', healthCardProvince: 'Other' }],
+    })
+  })
+
+  it('reports a pending health card province at once when the select is left, and none arrowed back to', () => {
     const changes: WithZoneId[] = []
     render(
       <Harness
@@ -173,20 +204,148 @@ describe('LifeLabsPdfSettingsPicker', () => {
     )
     const select = screen.getByLabelText<HTMLSelectElement>(PROVINCE_FIELD)
 
-    expect(select.value).toBe('ON')
-    expect([...select.options].map((option) => option.text)).toEqual([
-      'Ontario',
-      'British Columbia',
-      'Other province',
-    ])
     fireEvent.change(select, { target: { value: 'BC' } })
+    fireEvent.change(select, { target: { value: 'ON' } })
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
+    const arrowedBack = changes.length
+    fireEvent.change(select, { target: { value: 'BC' } })
+    fireEvent.blur(select)
+
+    expect({ arrowedBack, changes }).toEqual({
+      arrowedBack: 0,
+      changes: [{ timeZone: 'America/Vancouver', healthCardProvince: 'BC' }],
+    })
+  })
+
+  it('reports a pending health card province on Enter, and drops it on Escape', () => {
+    const changes: WithZoneId[] = []
+    render(
+      <Harness
+        initial={makeLifeLabsPdfSettings({
+          timeZone: zone('America/Vancouver'),
+          healthCardProvince: 'ON',
+        })}
+        onChange={(s) => changes.push(withZoneId(s))}
+      />
+    )
+    const select = screen.getByLabelText<HTMLSelectElement>(PROVINCE_FIELD)
+
+    fireEvent.keyDown(select, { key: 'ArrowDown' })
+    fireEvent.change(select, { target: { value: 'BC' } })
+    fireEvent.keyDown(select, { key: 'Escape' })
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
+    const escaped = { shown: select.value, reported: changes.length }
+    fireEvent.keyDown(select, { key: 'ArrowDown' })
+    fireEvent.change(select, { target: { value: 'Other' } })
+    fireEvent.keyDown(select, { key: 'Enter' })
+
+    expect({ escaped, changes }).toEqual({
+      escaped: { shown: 'ON', reported: 0 },
+      changes: [{ timeZone: 'America/Vancouver', healthCardProvince: 'Other' }],
+    })
+  })
+
+  it('reports a health card province picked from the opened list at once', () => {
+    const changes: WithZoneId[] = []
+    render(
+      <Harness
+        initial={makeLifeLabsPdfSettings({
+          timeZone: zone('America/Vancouver'),
+          healthCardProvince: 'ON',
+        })}
+        onChange={(s) => changes.push(withZoneId(s))}
+      />
+    )
+    const select = screen.getByLabelText<HTMLSelectElement>(PROVINCE_FIELD)
+
+    // A pointer opens the list, and its pick changes the value once.
+    fireEvent.pointerDown(select)
+    fireEvent.change(select, { target: { value: 'BC' } })
+    const byPointer = [...changes]
+    // In a list the page sees keys in, Enter picks and the value changes once.
+    fireEvent.keyDown(select, { key: 'Enter' })
     fireEvent.change(select, { target: { value: 'Other' } })
 
-    expect(changes).toEqual([
-      { timeZone: 'America/Vancouver', healthCardProvince: 'BC' },
-      { timeZone: 'America/Vancouver', healthCardProvince: 'Other' },
-    ])
-    expect(select.value).toBe('Other')
+    expect({ byPointer, changes }).toEqual({
+      byPointer: [{ timeZone: 'America/Vancouver', healthCardProvince: 'BC' }],
+      changes: [
+        { timeZone: 'America/Vancouver', healthCardProvince: 'BC' },
+        { timeZone: 'America/Vancouver', healthCardProvince: 'Other' },
+      ],
+    })
+  })
+
+  it('shows a health card province set from outside, dropping one pending', () => {
+    const changes: LifeLabsPdfSettings[] = []
+    const Outer = (): JSX.Element => {
+      const [settings, setSettings] = useState<LifeLabsPdfSettings>(
+        makeLifeLabsPdfSettings({ timeZone: zone('America/Toronto'), healthCardProvince: 'ON' })
+      )
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() =>
+              setSettings(makeLifeLabsPdfSettings({ ...settings, healthCardProvince: 'Other' }))
+            }
+          >
+            set elsewhere
+          </button>
+          <LifeLabsPdfSettingsPicker
+            settings={settings}
+            onChange={(next) => {
+              changes.push(next)
+              setSettings(next)
+            }}
+          />
+        </>
+      )
+    }
+    render(<Outer />)
+    const select = screen.getByLabelText<HTMLSelectElement>(PROVINCE_FIELD)
+
+    fireEvent.change(select, { target: { value: 'BC' } })
+    fireEvent.click(screen.getByRole('button', { name: 'set elsewhere' }))
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
+
+    expect({ shown: select.value, reported: changes.length }).toEqual({
+      shown: 'Other',
+      reported: 0,
+    })
+  })
+
+  it('keeps the province shown while its report lands late', () => {
+    // The import screen takes a report on a fiber, so it still passes the
+    // province it held in the renders after the report.
+    const Outer = (): JSX.Element => {
+      const [settings, setSettings] = useState<LifeLabsPdfSettings>(
+        makeLifeLabsPdfSettings({ timeZone: zone('America/Toronto'), healthCardProvince: 'ON' })
+      )
+      const [reported, setReported] = useState<readonly LifeLabsPdfSettings[]>([])
+      return (
+        <>
+          <button type="button" onClick={() => reported.forEach(setSettings)}>
+            take the report
+          </button>
+          <LifeLabsPdfSettingsPicker
+            settings={settings}
+            onChange={(next) => setReported((before) => [...before, next])}
+          />
+        </>
+      )
+    }
+    render(<Outer />)
+    const select = screen.getByLabelText<HTMLSelectElement>(PROVINCE_FIELD)
+
+    fireEvent.change(select, { target: { value: 'BC' } })
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
+    const beforeTaken = select.value
+    fireEvent.click(screen.getByRole('button', { name: 'take the report' }))
+
+    expect({ beforeTaken, afterTaken: select.value }).toEqual({
+      beforeTaken: 'BC',
+      afterTaken: 'BC',
+    })
   })
 
   it('keeps a province picked while a zone is pending when the zone is reported', () => {
@@ -203,6 +362,7 @@ describe('LifeLabsPdfSettingsPicker', () => {
 
     typeZone(screen.getByLabelText<HTMLInputElement>(ZONE_FIELD), 'America/Toronto')
     fireEvent.change(screen.getByLabelText(PROVINCE_FIELD), { target: { value: 'BC' } })
+    fireEvent.blur(screen.getByLabelText(PROVINCE_FIELD))
     wait(TIME_ZONE_SETTLE_DELAY_MS)
 
     expect(changes).toEqual([
