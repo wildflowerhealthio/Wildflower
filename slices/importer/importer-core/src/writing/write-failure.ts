@@ -28,7 +28,7 @@ const { NotSent, Refused, Unanswered, $match: match } = Data.taggedEnum<Type>()
  * a transaction it gave up waiting on, which may still commit.
  */
 const isRefusal = (status: string): boolean => {
-  const code = Number.parseInt(status, 10)
+  const code = BundleEntryStatus.statusCode(status)
   return code >= 400 && code < 500
 }
 
