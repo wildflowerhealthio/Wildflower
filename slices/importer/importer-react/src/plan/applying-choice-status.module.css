@@ -1,0 +1,31 @@
+/*
+ * A layer over the whole window (`applying-choice-status`) that takes the
+ * pointer from the page under it while a choice is applied, showing a
+ * progress cursor, and the status line at its top, centred: a card with a
+ * spinner before its text.
+ */
+.applying-choice-status {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: calc(var(--space-9) + env(safe-area-inset-top, 0px)) var(--space-6) 0;
+  cursor: progress;
+}
+
+.applying-choice-status__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-5) var(--space-7);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  background: var(--color-background);
+  box-shadow: var(--card-box-shadow);
+  font-size: var(--font-size-3);
+  line-height: var(--line-height-4);
+  text-wrap: pretty;
+}
