@@ -1,5 +1,6 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Equal, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -229,7 +230,8 @@ describe('RecordKey.textOf', () => {
 
         // Assert
         expect(haveOneText).toBe(Equal.equals(left, right))
-      })
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 })
