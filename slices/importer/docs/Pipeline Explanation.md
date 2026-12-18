@@ -135,8 +135,10 @@ flowchart TB
     subgraph planningBatch ["PlanningBatch: waits on the server's searches"]
         direction TB
         group("<b>Group</b>")
-        findCandidates("<b>Find candidates</b>")
-        findTargets("<b>Find external reference targets</b>")
+        subgraph findOnServer ["Find on server"]
+            findCandidates("<b>Find candidates</b>")
+            findTargets("<b>Find external reference targets</b>")
+        end
         suggest("<b>Suggest</b>")
         group -- "incoming records" --> findCandidates
         group -- "external references" --> findTargets

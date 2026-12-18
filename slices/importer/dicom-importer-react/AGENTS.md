@@ -4,8 +4,16 @@ The **DICOM UI** for the importer slice: the `DicomSettingsPicker` (the
 equipment time zone — the one knob the format has) and the
 `DicomFilePreview` (re-exported from `dicom-react`: identifying tags under
 a cornerstone-rendered image) for the server source file list's preview dialog.
-The DICOM format needs no interactive review body; the shell's generalized
-sectioned review covers it.
+The DICOM format has no review UI of its own: the shell's import plan page
+shows every format the same way, from its records. Each study's files are one
+file set's section, titled "DICOM image" and the files' names: its
+ImagingStudy, ServiceRequest and other records in a group per resource type,
+the notes its decode left, and its Settings, where this package's picker
+sits. Its Patient, and the Practitioner Place implies for a referring
+physician the files name, sit with every file's in the Patient and
+Practitioner section, and any record that needs a decision is a card under
+Needs a decision instead. Each record's row holds its choice, and its record
+sheet shows and edits the record.
 
 Why a time zone is the knob at all is explained in
 [dicom-importer-core AGENTS.md](../../../slices/importer/dicom-importer-core/AGENTS.md) and in that
