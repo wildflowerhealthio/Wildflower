@@ -1148,13 +1148,16 @@ The importer has no HTTP wire union to derive, so there is no separate
     gender (`existingRecordSubtitleIfAny`), its qualified identifiers' values in
     mono, and "updated YYYY-MM-DD" when it says. Under the groups, never inside one, so it is
     there when a group lists none: the list's end, which reads the next
-    page as it scrolls into view (infinite scroll) or says the page limit
+    page as it scrolls into view (infinite scroll), says with Try again that
+    a next page could not be read (the records before it still listed, the
+    selection with them; Try again takes itself away as the page is read
+    again, so it moves focus to the status line), or says the page limit
     cut the list off; one status line, always mounted so it is announced,
     saying "Searching the existing records…" while nothing is read yet,
     while a new search is read under the last one's records (which stay
     listed, the selection with them), or while more pages are read for a
-    list that lists none yet; a danger `Notice` when a search fails (never
-    an empty list); and, only once the list is read to its end, "No records
+    list that lists none yet; a danger `Notice` when a search fails before
+    any records are read (never an empty list); and, only once the list is read to its end, "No records
     match “q”." or, with no text, "There are no existing Patient records.".
     A selected record the search no longer lists once it lands is not
     selected, nor is it once a later search lists it again. Once one is, what merging into it would change in the plan
@@ -1195,9 +1198,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     the server, each search read whole up to the page limit
     (`searchPagesOfType` under the type's own search parameters: the
     importer builds only the parameters). What it finds is `Searching`,
-    `Failed` or `Found` with its records, where its list ends (`ListEnd`:
-    `Complete`, `MorePages` with a stable way to read the next page,
-    `CutOff`) and whether they are the last search's (`isUpdating`).
+    `Failed` (a search that read no records failing) or `Found` with its
+    records, split as react-kitchen-sink's `pagedQueryStatusOf` splits a
+    paged read; where its list ends (`ListEnd`: `Complete`, `MorePages`
+    with a stable way to read the next page, `NextPageFailed` with the same
+    way to read it again, `CutOff`) and whether they are the last search's
+    (`isUpdating`).
   - `existing-picker/existing-record-query.ts` — the `ExistingRecordQuery` namespace, pure:
     what the text asks for, by the type searched (`fromSearchText`), and the one list
     of the types it has a query for (`QueriableResourceType`: a Patient and a
