@@ -23,6 +23,11 @@ describe('matchKey', () => {
     expect(matchKey('σ')).toBe(matchKey('Σ'))
   })
 
+  it('should key both sharp s letters as ss', () => {
+    expect(matchKey('ß')).toBe('ss')
+    expect(matchKey('ẞ')).toBe('ss')
+  })
+
   it('should key compatibility variants as their plain letters', () => {
     expect(matchKey('ＪＯＨＮ')).toBe('john')
     expect(matchKey('Ⓙⓞⓗⓝ')).toBe('john')
