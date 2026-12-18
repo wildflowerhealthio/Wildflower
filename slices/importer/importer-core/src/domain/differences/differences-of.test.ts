@@ -506,6 +506,22 @@ describe('fieldsRemovedBy', () => {
     expect(removed).toEqual([])
   })
 
+  it('should not count meta as removed when the existing record holds only server-managed meta', () => {
+    // Arrange
+    const incoming = detached(tyraWire('tyra'))
+    const existing = stored({
+      ...tyraWire('tyra'),
+      id: 'p-1',
+      meta: { versionId: '3', lastUpdated: '2026-01-01T00:00:00Z', source: 'urn:import' },
+    })
+
+    // Act
+    const removed = fieldsRemovedBy(incoming, existing)
+
+    // Assert
+    expect(removed).toEqual([])
+  })
+
   it('should never count identifiers as removed, and count a narrative like any field', () => {
     // Arrange
     const incoming = detached({ resourceType: 'Patient', ...tyraWire('tyra'), identifier: [] })

@@ -71,9 +71,29 @@ describe('withoutServerManagedMeta', () => {
       withoutServerManagedMeta({
         resourceType: 'Observation',
         id: 'o1',
-        meta: { versionId: '3', lastUpdated: '2026-01-01T00:00:00Z', source: 'x', tag: [] },
+        meta: {
+          versionId: '3',
+          lastUpdated: '2026-01-01T00:00:00Z',
+          source: 'x',
+          profile: [],
+          tag: [{ code: 'imported' }],
+        },
       })
-    ).toEqual({ resourceType: 'Observation', id: 'o1', meta: { tag: [] } })
+    ).toEqual({
+      resourceType: 'Observation',
+      id: 'o1',
+      meta: { profile: [], tag: [{ code: 'imported' }] },
+    })
+  })
+
+  it('should drop meta when nothing but server-managed fields has a value in it', () => {
+    expect(
+      withoutServerManagedMeta({
+        resourceType: 'Observation',
+        id: 'o1',
+        meta: { versionId: '3', profile: [], security: null, tag: [] },
+      })
+    ).toEqual({ resourceType: 'Observation', id: 'o1' })
   })
 
   it.each([
