@@ -108,7 +108,9 @@
     margin-inline-start: 0;
   }
 
+  /* At the column's end, its label at the end of the width it holds. */
   .automatic-choice-record-row__end > .automatic-choice-record-row__pick-existing {
     align-self: flex-end;
+    justify-content: flex-end;
   }
 }

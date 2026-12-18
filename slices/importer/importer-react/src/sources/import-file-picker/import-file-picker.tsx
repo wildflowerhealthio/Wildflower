@@ -3,7 +3,7 @@ import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { cn, useValueChangeEffect } from '@wildflowerhealthio/react-kitchen-sink'
-import { InlineSpinner, LinkButton, Notice } from '@wildflowerhealthio/react-tundraish'
+import { InlineSpinner, LinkButton, Notice, WidestLabel } from '@wildflowerhealthio/react-tundraish'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { Data, Effect, Match, Option } from 'effect'
 import {
@@ -248,6 +248,12 @@ const ImportFilePicker = ({
         setFetching(false)
       })
   }
+  const reading = (
+    <>
+      <InlineSpinner />
+      {READING_LABEL}
+    </>
+  )
   return (
     <section aria-label={FILE_SOURCE_LABEL} className={styles['import-file-picker']}>
       <div className={styles['import-file-picker__choose']}>
@@ -348,16 +354,13 @@ const ImportFilePicker = ({
           disabled={countToRead === 0}
           onClick={handleContinue}
         >
-          {Match.value({ isBusy, countToRead }).pipe(
-            Match.when({ isBusy: true }, () => (
-              <>
-                <InlineSpinner />
-                {READING_LABEL}
-              </>
-            )),
-            Match.when({ countToRead: 0 }, () => NOTHING_TO_CONTINUE_LABEL),
-            Match.orElse(() => continueLabel(countToRead))
-          )}
+          <WidestLabel alternates={[NOTHING_TO_CONTINUE_LABEL, reading]}>
+            {Match.value({ isBusy, countToRead }).pipe(
+              Match.when({ isBusy: true }, () => reading),
+              Match.when({ countToRead: 0 }, () => NOTHING_TO_CONTINUE_LABEL),
+              Match.orElse(() => continueLabel(countToRead))
+            )}
+          </WidestLabel>
         </button>
       </div>
     </section>

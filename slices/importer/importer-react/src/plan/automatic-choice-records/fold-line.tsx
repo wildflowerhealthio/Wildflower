@@ -1,3 +1,4 @@
+import { WidestLabel } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
 import { HIDE_LABEL, SHOW_LABEL } from '../wording/plan-text.ts'
@@ -15,7 +16,8 @@ interface FoldLineProps {
 
 /**
  * A **fold line**: a full-width button on the sunken surface saying what is
- * folded under it, then Show, or Hide once it is unfolded.
+ * folded under it, then Show, or Hide once it is unfolded, held as wide as
+ * the wider of the two.
  *
  * @remarks
  * Whether it is unfolded is its caller's state, and what it folds its
@@ -30,7 +32,9 @@ const FoldLine = ({ line, isUnfolded, onToggle }: FoldLineProps): JSX.Element =>
     onClick={onToggle}
   >
     <span className={styles['fold-line__line']}>{line}</span>
-    <span className={styles['fold-line__action']}>{isUnfolded ? HIDE_LABEL : SHOW_LABEL}</span>
+    <WidestLabel className={styles['fold-line__action']} alternates={[SHOW_LABEL, HIDE_LABEL]}>
+      {isUnfolded ? HIDE_LABEL : SHOW_LABEL}
+    </WidestLabel>
   </button>
 )
 
