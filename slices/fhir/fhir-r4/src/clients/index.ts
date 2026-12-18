@@ -68,13 +68,6 @@ export {
   persistBatchBundleOrFail,
   persistTransactionBundle,
 } from './persist-bundle/persist-bundle.ts'
-export { NO_RESPONSE_STATUS, NOT_SENT_STATUS, statusOk } from './bundle-entry-status.ts'
-export {
-  type Type as BatchEntryOutcome,
-  groupByStatus,
-  type StatusGroup,
-  type Issue as WriteIssue,
-} from './persist-bundle/entry-outcome.ts'
 export {
   describeResource,
   persistResources,
