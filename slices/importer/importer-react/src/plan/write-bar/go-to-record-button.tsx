@@ -6,7 +6,7 @@ import {
 import { prefersReducedMotion } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, WidestLabel } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Option } from 'effect'
-import type { JSX } from 'react'
+import { type JSX, useMemo } from 'react'
 
 import { manualInspectionRecordCardDomIdOf } from '../manual-inspection-record-card-ids.ts'
 import { needsADecisionLabel } from '../wording/plan-text.ts'
@@ -29,9 +29,11 @@ interface GoToRecordButtonProps {
  * decision made leaves it, and Import beside it, as wide as before.
  */
 const GoToRecordButton = ({ plan, undecided }: GoToRecordButtonProps): JSX.Element => {
-  const mostUndecided = Arr.filter(plan.entries, (entry) =>
-    Option.isNone(RecordReviewed.suggestedChoiceOf(entry))
-  ).length
+  const mostUndecided = useMemo(
+    () =>
+      Arr.countBy(plan.entries, (entry) => Option.isNone(RecordReviewed.suggestedChoiceOf(entry))),
+    [plan]
+  )
   const handleGoToRecord = (): void => {
     const card = Option.flatMapNullable(
       manualInspectionRecordCardDomIdOf(plan, undecided[0]),
