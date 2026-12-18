@@ -74,5 +74,5 @@ The wire schemas cover these resources:
 - [Packages Explanation](./docs/Packages%20Explanation.md) — why the packages split the way they do
 - [Client Capabilities Reference](./fhir-r4/docs/Client%20Capabilities%20Reference.md) — client-side (TS) gap catalogue
 - [Consumer Gotchas Reference](./fhir-r4/docs/Consumer%20Gotchas%20Reference.md) — traps for packages that reuse `fhir-r4` schemas or re-decode its resources
-- [Source Identity Explanation](./fhir-r4/docs/Source%20Identity%20Explanation.md) — why an imported resource is stored under a derived id, and how a decoded record is detached and adopted
+- [Source Identity Explanation](./fhir-r4/docs/Source%20Identity%20Explanation.md) — why an imported resource is stored under a derived id, and how a decoded record is detached and its references resolved
 - [fhir-r4-rust Capability Statement](../../apps/host/wildflower-server/fhir-r4-rust/docs/Capability%20Statement.md) — server-side (HFS embedding) deltas from stock HFS
