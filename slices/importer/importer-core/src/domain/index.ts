@@ -10,6 +10,7 @@
 export * as FileSetRecord from './records/file-set-record.ts'
 export * as RecordKey from './records/record-key.ts'
 export * as RecordKeyed from './records/record-keyed.ts'
+export * as OnePerRecord from './records/one-per-record.ts'
 export * as IncomingResource from './records/incoming-resource.ts'
 export * as RecordDesignation from './records/record-designation.ts'
 export * as FileSetMember from './records/file-set-member.ts'

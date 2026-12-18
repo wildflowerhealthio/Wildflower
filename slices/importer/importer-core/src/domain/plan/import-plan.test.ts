@@ -20,6 +20,7 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import { planOf, resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
+import * as OnePerRecord from '../records/one-per-record.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import * as ImportPlan from './import-plan.ts'
@@ -41,7 +42,7 @@ const entryUnder = (plan: ImportPlan.Type, key: RecordKey.Type): PlanEntry.Type 
 
 /** The label of each record of `plan` once resolved, in plan order. */
 const labelsOf = (plan: ImportPlan.Type): readonly string[] =>
-  resolutionOf(plan).map(PlanResolution.labelOf)
+  OnePerRecord.inOrder(resolutionOf(plan)).map(PlanResolution.labelOf)
 
 describe('ImportPlan.get', () => {
   it('should read an entry by its record’s key, and nothing for a key the plan does not hold', () => {

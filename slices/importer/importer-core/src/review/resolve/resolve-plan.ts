@@ -11,6 +11,7 @@ import {
   type ImportPlan,
   IncomingRecord,
   FileSetMember,
+  OnePerRecord,
   PlanEntry,
   IncomingResource,
 } from '../../domain/index.ts'
@@ -148,8 +149,9 @@ const writtenForExistingOf = (
  * @param memo - The resolution memo of the plan `plan` is with other
  *   choices (`ResolutionMemo.of`)
  * @param plan - The plan, the reviewer's choices made
- * @returns The resolution, a pure function of the memo's instant and
- *   `plan`: the same as resolving `plan` through a new memo. A record
+ * @returns The resolution, one resolved record per entry of `plan`, in
+ *   plan order: a pure function of the memo's instant and `plan`, the same
+ *   as resolving `plan` through a new memo. A record
  *   saved as new is written under the id the plan holds for it
  *   (`PlanEntry.idIfSavedAsNew`). So resolving one plan at one instant
  *   always gives the same resolution.
@@ -203,6 +205,9 @@ const writtenForExistingOf = (
  * the same object, when it is left out as unneeded at both or at neither.
  * A target is the same object while it says the same thing
  * (`ResolutionMemo.canonicalTargetOf`).
+ *
+ * @throws When two entries of `plan` are of one record
+ *   (`OnePerRecord.fromValues`): a defect.
  */
 const resolvePlanThrough = (
   memo: ResolutionMemo.Type,
@@ -234,14 +239,16 @@ const resolvePlanThrough = (
   const existingWrites = hasImpliedContribution
     ? existingWritesOf(memoForPlan, [...decoded, ...impliedNotLeftOut])
     : decodedWrites
-  return landedRecords.map((record) =>
-    leftOut.has(record)
-      ? leftOutRecordOf(memoForPlan, record)
-      : ResolutionMemo.resolvedRecordOf(
-          memoForPlan,
-          record,
-          writtenForExistingOf(existingWrites, record)
-        )
+  return OnePerRecord.fromValues(
+    landedRecords.map((record) =>
+      leftOut.has(record)
+        ? leftOutRecordOf(memoForPlan, record)
+        : ResolutionMemo.resolvedRecordOf(
+            memoForPlan,
+            record,
+            writtenForExistingOf(existingWrites, record)
+          )
+    )
   )
 }
 

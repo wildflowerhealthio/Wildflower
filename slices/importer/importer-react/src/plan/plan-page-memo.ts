@@ -8,7 +8,7 @@
  *
  * @packageDocumentation
  */
-import { RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import { OnePerRecord, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PlanResolution,
   type PossibleMerge,
@@ -162,7 +162,7 @@ const emptyWithReadAt = (readAt: DateTime.Zoned): Type => ({
  */
 const referencedRecordsOf = (memo: Type, resolution: PlanResolution.Type): ReferencedRecords =>
   HashMap.fromIterable(
-    resolution.map((resolved) => [
+    OnePerRecord.inOrder(resolution).map((resolved) => [
       RecordKeyed.keyOf(resolved),
       WeakTupleMap.getOrInsertComputed(memo.referencedRecordsFound, [resolved], () =>
         referencedRecordOf(memo.readAt, resolved)

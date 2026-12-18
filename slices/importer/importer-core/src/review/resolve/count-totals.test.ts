@@ -8,6 +8,7 @@ import {
   type FileSetRecord,
   RecordChoice,
   RecordKeyed,
+  OnePerRecord,
 } from '../../domain/index.ts'
 import {
   afterSteps,
@@ -181,7 +182,8 @@ describe('countTotals', () => {
       fc.property(fc.array(reviewerStepArbitrary), (steps) => {
         // Arrange
         const resolution = resolutionOf(afterSteps(samplePlan(), steps))
-        const fileSetIds = Arr.dedupe(resolution.flatMap(FileSetMember.memberOf))
+        const resolvedInPlanOrder = OnePerRecord.inOrder(resolution)
+        const fileSetIds = Arr.dedupe(resolvedInPlanOrder.flatMap(FileSetMember.memberOf))
 
         // Act
         const { fileSets } = countTotals(resolution)
@@ -192,8 +194,9 @@ describe('countTotals', () => {
         ).toEqual(
           fileSetIds.map((fileSetId) => [
             fileSetId,
-            resolution.filter((resolved) => FileSetMember.memberOf(resolved).includes(fileSetId))
-              .length,
+            resolvedInPlanOrder.filter((resolved) =>
+              FileSetMember.memberOf(resolved).includes(fileSetId)
+            ).length,
           ])
         )
       }),

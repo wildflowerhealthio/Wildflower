@@ -8,7 +8,7 @@ import type { FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option, Record } from 'effect'
 
-import { FileSetMember, RecordReviewed } from '../../domain/index.ts'
+import { FileSetMember, OnePerRecord, RecordReviewed } from '../../domain/index.ts'
 import type { FormatKind } from '../../formats/index.ts'
 import * as PlanResolution from './plan-resolution.ts'
 import * as PlanTotals from './plan-totals.ts'
@@ -44,10 +44,11 @@ const inEachFileSet = (resolved: PlanResolution.ResolvedRecord): readonly Record
  * holds or names, so a record in two sets counts in each set's line,
  * the sets in the order a record is first in them.
  */
-const countTotals = (resolution: PlanResolution.Type): PlanTotals.Type =>
-  PlanTotals.make(
-    countsOf(resolution),
-    groupInOrder(resolution.flatMap(inEachFileSet), ({ fileSetId }) => fileSetId).map(
+const countTotals = (resolution: PlanResolution.Type): PlanTotals.Type => {
+  const resolvedInPlanOrder = OnePerRecord.inOrder(resolution)
+  return PlanTotals.make(
+    countsOf(resolvedInPlanOrder),
+    groupInOrder(resolvedInPlanOrder.flatMap(inEachFileSet), ({ fileSetId }) => fileSetId).map(
       ({ items: inFileSet }) =>
         PlanTotals.makeFileSetCounts(
           Arr.headNonEmpty(inFileSet).fileSetId,
@@ -55,5 +56,6 @@ const countTotals = (resolution: PlanResolution.Type): PlanTotals.Type =>
         )
     )
   )
+}
 
 export { countTotals }

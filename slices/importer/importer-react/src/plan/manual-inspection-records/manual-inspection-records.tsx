@@ -1,4 +1,9 @@
-import { RecordKey, RecordReviewed, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import {
+  OnePerRecord,
+  RecordKey,
+  RecordReviewed,
+  RecordKeyed,
+} from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf, type Review } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
@@ -47,7 +52,7 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
         </h2>
         <p className={styles['manual-inspection-records__line']}>{NEEDS_A_DECISION_LINE}</p>
       </div>
-      {review.resolution.map((resolved, index) => {
+      {OnePerRecord.inOrder(review.resolution).map((resolved, index) => {
         const recordReview = recordReviewOf(review, resolved)
         return ReasonTag.isAskedRecordReview(recordReview) ? (
           <ManualInspectionRecordCard

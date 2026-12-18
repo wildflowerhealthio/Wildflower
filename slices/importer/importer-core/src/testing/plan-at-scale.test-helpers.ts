@@ -7,6 +7,7 @@ import * as ImportPlan from '../domain/plan/import-plan.ts'
 import * as RecordChoice from '../domain/plan/record-choice.ts'
 import type * as FileSetRecord from '../domain/records/file-set-record.ts'
 import * as IncomingRecord from '../domain/records/incoming-record.ts'
+import * as OnePerRecord from '../domain/records/one-per-record.ts'
 import type * as RecordKey from '../domain/records/record-key.ts'
 import * as RecordKeyed from '../domain/records/record-keyed.ts'
 import * as PlanResolution from '../review/resolve/plan-resolution.ts'
@@ -140,7 +141,7 @@ const writtenByKeyOf = (
   resolution: PlanResolution.Type
 ): HashMap.HashMap<RecordKey.Type, FhirResourceWithId> =>
   HashMap.fromIterable(
-    Arr.filterMap(resolution, (resolved) =>
+    Arr.filterMap(OnePerRecord.inOrder(resolution), (resolved) =>
       Option.map(
         PlanResolution.writtenOf(resolved),
         (written) => [RecordKeyed.keyOf(resolved), written] as const
