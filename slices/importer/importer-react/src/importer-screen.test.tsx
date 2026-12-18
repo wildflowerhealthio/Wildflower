@@ -47,7 +47,7 @@ import {
   EXISTING_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
   needsADecisionLabel,
-  identifierMatchTag,
+  identityMatchTag,
   IMPORT_MORE_FILES_LABEL,
   IMPORT_PLAN_LABEL,
   IMPORT_THESE_RECORDS_HEADING,
@@ -1091,10 +1091,10 @@ describe('ImporterScreen', () => {
           .getAllByRole('combobox')
           .map((choice) => rowTextOf(choice)[2])
       ).toEqual([
-        `portal-session.har · ${identifierMatchTag(0)} · referenced by 2 records`,
-        identifierMatchTag(0),
-        identifierMatchTag(0),
-        identifierMatchTag(0),
+        `portal-session.har · ${identityMatchTag(0)} · referenced by 2 records`,
+        identityMatchTag(0),
+        identityMatchTag(0),
+        identityMatchTag(0),
       ])
       expect(folds.map((fold) => fold.getAttribute('aria-expanded'))).toEqual([
         'true',
@@ -1316,9 +1316,9 @@ describe('ImporterScreen', () => {
       expect(rowTextOf(tyra)).toEqual([
         'Tyra Banks',
         '1990-01-02 · female',
-        `a.har · ${identifierMatchTag(1)} · referenced by 2 records`,
+        `a.har · ${identityMatchTag(1)} · referenced by 2 records`,
       ])
-      expect(identifierMatchTag(1)).toBe('Identifier match · 1 field differs')
+      expect(identityMatchTag(1)).toBe('Identifier match · 1 field differs')
       expect(tyra.selectedOptions[0]?.textContent).toBe(
         useRecordLabel({ title: 'Tyra Banks', updates: true })
       )

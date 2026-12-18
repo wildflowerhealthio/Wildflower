@@ -186,13 +186,13 @@ const NEEDS_A_DECISION_LINE =
 
 /**
  * Why a record needs a decision, as its card's meta line counts it: several
- * existing records carry its identifier (`IdentifierMatches`), or existing
+ * existing records carry its identifier (`IdentityMatches`), or existing
  * records match it by name and other records reference it (`NameMatches`,
  * with the identity fields the incoming record states that no match
  * differs on).
  */
 type DecisionMatches = Data.TaggedEnum<{
-  IdentifierMatches: { readonly count: number }
+  IdentityMatches: { readonly count: number }
   NameMatches: { readonly count: number; readonly sameFields: readonly string[] }
 }>
 
@@ -219,7 +219,7 @@ const decisionMetaLine = ({
   [
     isOpen ? 'Not selected' : null,
     ...DecisionMatches.$match(matches, {
-      IdentifierMatches: ({ count }) => [
+      IdentityMatches: ({ count }) => [
         countOf(count, 'identifier match', 'identifier matches'),
         referredText(referrers),
       ],
@@ -511,7 +511,7 @@ const onImportLabel = (title: string): string => `On import: ${title}`
  * "Identifier match · same as existing", else "Identifier match · 2 fields
  * differ".
  */
-const identifierMatchTag = (differing: number): string =>
+const identityMatchTag = (differing: number): string =>
   `Identifier match · ${differing === 0 ? 'same as existing' : `${countOf(differing, 'field')} ${differing === 1 ? 'differs' : 'differ'}`}`
 
 /**
@@ -519,7 +519,7 @@ const identifierMatchTag = (differing: number): string =>
  * differs from it on no field, though merging into it adds an identifier
  * the existing record lacks.
  */
-const IDENTIFIER_MATCH_ADDS_TAG = 'Identifier match · adds an identifier'
+const IDENTITY_MATCH_ADDS_TAG = 'Identifier match · adds an identifier'
 
 /** The tag of a record no existing record matches. */
 const NO_MATCH_TAG = 'New · no match'
@@ -1241,8 +1241,8 @@ export {
   GRADED_ON_LINES,
   GRADE_LABELS,
   HIDE_LABEL,
-  IDENTIFIER_MATCH_ADDS_TAG,
-  identifierMatchTag,
+  IDENTITY_MATCH_ADDS_TAG,
+  identityMatchTag,
   IMPORT_MORE_FILES_LABEL,
   IMPORT_PLAN_KICKER,
   IMPORT_PLAN_LABEL,
