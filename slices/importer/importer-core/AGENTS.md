@@ -181,7 +181,8 @@ Every machine's module exports:
   interruption raised inside the run with `Effect.logError` and answers
   with **`failedAnswerTo(sideEffect)`**, the event that answers a side
   effect that failed or never ran, or, where the machine says why a run
-  failed, with why, read from the run's cause. Each run has a time limit, a
+  failed, with the failed answer carrying why, read from the run's cause.
+  Each run has a time limit, a
   `Duration` constant beside the machine named for the run
   (`<NAME>_TIME_LIMIT`): a run that outlasts it is interrupted
   (`Effect.timeout`) and answered as failed; the Planning machine says it
