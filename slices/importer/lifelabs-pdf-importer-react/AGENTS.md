@@ -5,8 +5,15 @@ The **LifeLabs PDF format's UI** for the importer slice: the
 province), mounted by the shell in each LifeLabs report's Settings — a change
 re-decodes that report under the new settings. Presentation and interaction only — nothing here decodes
 a report, recognizes it, or writes resources. The format has no review UI of
-its own; the shell's generalized sectioned review (per-report sections,
-per-resource include/edit) covers it.
+its own: the shell's import plan page shows every format the same way, from
+its records. Each report is one file set's section, titled "LifeLabs report"
+and the PDF's name: its DiagnosticReport, Observations and other records in a
+group per resource type, the notes its decode left, and its Settings, where
+this package's picker sits. Its Patient, and the Practitioners Place implies
+for the providers it names, sit with every file's in the Patient and
+Practitioner section, and any record that needs a decision is a card under
+Needs a decision instead. Each record's row holds its choice, and its record
+sheet shows and edits the record.
 
 ## Shape
 

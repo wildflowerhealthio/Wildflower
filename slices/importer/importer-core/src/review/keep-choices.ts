@@ -50,11 +50,11 @@ const reviewerChoicesOf = (
   plan: ImportPlan.Type
 ): HashMap.HashMap<RecordKey.Type, ReviewerChoiceMade> =>
   HashMap.fromIterable(
-    Arr.filterMap(plan.entries, (earlierEntry) =>
+    Arr.filterMap(plan.entries, (entry) =>
       Option.map(
-        earlierEntry.chosen,
+        entry.chosen,
         (reviewerChoice) =>
-          [RecordKeyed.keyOf(earlierEntry), { earlierEntry, reviewerChoice }] as const
+          [RecordKeyed.keyOf(entry), { earlierEntry: entry, reviewerChoice }] as const
       )
     )
   )

@@ -294,14 +294,12 @@ Three things ride along, none of them moving an extension:
   from `WildflowerExtension.MedicationDescription`, else the narrative. It
   spells no carebook url at all. Changing what this package emits can break
   that view — check it.
-- **`valuePositiveInt` used to decode to `null`.** `positiveInt` was not in
-  `fhir-r4`'s datatype registry, so `sort-order` and the `v1`
-  `number-of-repeats-available` were silently lost, and only the `v2`
-  `valueDecimal` copy survived. It is registered now; the dual-write is why
-  nobody noticed. It is registered **without** the spec's `> 0` refinement, and
-  that is deliberate: carebook sends `valuePositiveInt: 0` for a prescription
-  with no repeats left, and a refinement failure inside an extension fails the
-  whole resource — and with it the whole prescriptions list, since
+- **`valuePositiveInt` takes 0.** carebook sends `sort-order` and the `v1`
+  `number-of-repeats-available` as `valuePositiveInt` (the `v2` copy of the
+  repeats as `valueDecimal`). `fhir-r4`'s datatype registry holds `positiveInt`
+  **without** the spec's `> 0` refinement, and that is deliberate: carebook
+  sends `valuePositiveInt: 0` for a prescription with no repeats left, and a
+  refinement failure inside an extension fails the whole resource — and with it the whole prescriptions list, since
   `MedicationListResponseKind` drops only entries that are not medications. See the deviation note in
   [fhir-r4's Client Capabilities Reference](../../fhir/fhir-r4/docs/Client%20Capabilities%20Reference.md).
 
