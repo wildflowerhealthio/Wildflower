@@ -1,11 +1,12 @@
 // oxlint-disable import/max-dependencies -- compares every query, so it names every type they answer
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, DateTime, FastCheck as fc, Option } from 'effect'
+import { Array as Arr, DateTime, FastCheck as fc, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
   ImportPlan,
   type FileSetRecord,
+  OnePerRecord,
   RecordChoice,
   type RecordKey,
   RecordKeyed,
@@ -35,6 +36,7 @@ import {
   plannedBatchIn,
   planningWaitingOn,
   readAgainPlannedAs,
+  reviewAt,
   reviewing,
   settingsStatusIn,
 } from './import-state.test-helpers.ts'
@@ -54,6 +56,9 @@ import type { SettingsStatus } from './settings-status.ts'
  * record is gone is not kept, and a merge keeps only the fields that still
  * differ. The choices not kept are compared with the model's on their own,
  * since the rebuilt state makes its choices after its read.
+ *
+ * Covers too that the plan under review holds each record key once
+ * whatever the moves, and its resolution one resolved record per entry.
  */
 
 /**
@@ -291,6 +296,37 @@ describe('ImportMachine reads again', () => {
             answers: answersOf(followed.state),
             choicesNotKept: choicesNotKeptOf(followed.state),
           }).toEqual({ answers: answersOf(rebuilt), choicesNotKept: followed.notKept })
+        }
+      ),
+      { numRuns: numRunsFor({ base: 40 }) }
+    )
+  })
+
+  it('should hold one resolved record per entry of the plan under review, in plan order, each record key once, after choices, existing records picked and reads again', () => {
+    fc.assert(
+      fc.property(
+        fileSetRecordsArbitrary,
+        fc.array(moveArbitrary, { maxLength: 8 }),
+        (firstFileSetRecords, moves) => {
+          // Arrange
+          const firstPlan = planOfFileSetRecords(firstFileSetRecords)
+          const start: Followed = {
+            state: reviewing(firstPlan),
+            plan: firstPlan,
+            notKept: [],
+            lastRead: Option.none(),
+          }
+
+          // Act
+          const followed = moves.reduce(followMove, start)
+
+          // Assert
+          const { plan, resolution } = reviewAt(followed.state)
+          const entryKeys = plan.entries.map(RecordKeyed.keyOf)
+          expect({
+            resolvedKeys: OnePerRecord.inOrder(resolution).map(RecordKeyed.keyOf),
+            distinctEntryKeys: HashSet.size(HashSet.fromIterable(entryKeys)),
+          }).toEqual({ resolvedKeys: entryKeys, distinctEntryKeys: entryKeys.length })
         }
       ),
       { numRuns: numRunsFor({ base: 40 }) }
