@@ -180,10 +180,13 @@ Every machine's module exports:
   answers with an event. It never fails. It logs a failure, a defect or an
   interruption raised inside the run with `Effect.logError` and answers
   with **`failedAnswerTo(sideEffect)`**, the event that answers a side
-  effect that failed or never ran. Each run has a time limit, a
+  effect that failed or never ran, or, where the machine says why a run
+  failed, with the failed answer carrying why, read from the run's cause.
+  Each run has a time limit, a
   `Duration` constant beside the machine named for the run
   (`<NAME>_TIME_LIMIT`): a run that outlasts it is interrupted
-  (`Effect.timeout`) and answered the same way. A run interrupted from
+  (`Effect.timeout`) and answered as failed; the Planning machine says it
+  timed out. A run interrupted from
   outside, as when the `Machine` aborts it, answers nothing. A handler names its parameter for the side effect it runs
   (`readFiles`, `planBatch`, `writeResources`).
 
@@ -977,23 +980,30 @@ Its events:
   batch as read.
 - `BatchWasPlanned { plan }`: hand on the batch as read that the
   `PlanBatch` names, and its plan.
-- `ReadingFilesFailed`: fail with the side effect that failed, the files
-  not read (`FilesNotRead`).
+- `ReadingFilesFailed { failure }`: fail with the side effect that
+  failed, and its `failure`, `FilesNotRead` or `ReadingTimedOut`.
 - `PlanningBatchFailed { failure }`: fail with the side effect that
-  failed, and its `failure`, `MatchingFailed` or `StoredRecordUnreadable`.
+  failed, and its `failure`, `MatchingFailed`, `MatchingTimedOut` or
+  `StoredRecordUnreadable`.
 
 The machine fails with a **`FailedSideEffect`** `{ sideEffect, failure }`:
 the side effect that failed, and why, a **`PlanningFailure`**
 (`planning-failure.ts`). Its **`Type`** is `FilesNotRead` (the files could
-not be read, or read again), `MatchingFailed` (their records could not be
-matched against the server: a search or a read refused, unanswered, or
-answered with what the client cannot read, naming no stored record) or
-`StoredRecordUnreadable { storedLiteral }` (a search or a read answered
-with a stored record the client cannot read, under `storedLiteral`).
-**`OfPlanBatch`** is the two a plan fails with.
-**`ofPlanBatchCause(cause)`** reads a failed plan's cause:
-`StoredRecordUnreadable` when a finder failed with one, else
-`MatchingFailed`. A stored record the client cannot read fails the plan
+not be read, or read again), `ReadingTimedOut` (the read, or the read
+again, outlasted its time limit on this device), `MatchingFailed` (their
+records could not be matched against the server: a search or a read
+refused, unanswered, or answered with what the client cannot read, naming
+no stored record), `MatchingTimedOut` (the plan outlasted its time limit
+waiting on the server's searches) or `StoredRecordUnreadable
+{ storedLiteral }` (a search or a read answered with a stored record the
+client cannot read, under `storedLiteral`). **`OfReadFiles`** is the two a
+read fails with, and **`OfPlanBatch`** the three a plan fails with. Whether
+a run ran out of time is decided here, from its cause, and nowhere else:
+**`ofReadFilesCause(cause)`** reads a failed read's cause,
+`ReadingTimedOut` when it outlasted its limit (a `TimeoutException`), else
+`FilesNotRead`; **`ofPlanBatchCause(cause)`** reads a failed plan's,
+`MatchingTimedOut` when it outlasted its limit, `StoredRecordUnreadable`
+when a finder failed with one, else `MatchingFailed`. A stored record the client cannot read fails the plan
 rather than drop out of the candidates: a Patient is searched by birth
 date alone, so it may be a record of the same person as an incoming
 Patient, and without it that Patient would be saved as new, a second
@@ -1001,26 +1011,30 @@ record of that person.
 
 Its handlers: **`handleReadFilesSideEffect(registry, readFiles)`** reads the
 picks (`readPickedFiles`) and answers with the batch as read, at the
-clock's instant when the read starts.
+clock's instant when the read starts; a failure is answered with why
+(`PlanningFailure.ofReadFilesCause`).
 **`handleReadFilesAgainSideEffect(registry, readFilesAgain)`** reads again,
 concurrently, each file set whose settings changed (`readFileSetAgain`)
 and answers with the batch as read again: every other file set as it was,
-each in its place, and the instant the batch was first read.
+each in its place, and the instant the batch was first read; a failure is
+answered with why, as a read's is.
 **`handlePlanBatchSideEffect(findCandidates, findExternalReferenceTargets,
 planBatch)`** finds what the server holds of the batch's records and external
 references and plans them (`planImport`); a failure is answered with why
 (`PlanningFailure.ofPlanBatchCause`).
 A read or a read again that outlasts **`READING_FILES_TIME_LIMIT`** (five
 minutes: reading runs on the device, but a DICOM study or long PDF reports
-on a slow device take a while) answers `ReadingFilesFailed`; a plan that
-outlasts **`PLANNING_BATCH_TIME_LIMIT`** (five minutes: a big batch sends
-hundreds of searches) answers `PlanningBatchFailed`.
+on a slow device take a while) answers `ReadingFilesFailed` as
+`ReadingTimedOut`; a plan that outlasts **`PLANNING_BATCH_TIME_LIMIT`**
+(five minutes: a big batch sends hundreds of searches) answers
+`PlanningBatchFailed` as `MatchingTimedOut`.
 **`handleSideEffect(environment, sideEffect)`** runs any of them. Its **`Environment<E, R>`**
 `{ registry, findCandidates, findExternalReferenceTargets }` is the formats it
 reads with and how it finds what the server holds. `R` is what the registry's
 decodes and the two finders require between them. **`failedAnswerTo`** answers `ReadFiles` and
-`ReadFilesAgain` with `ReadingFilesFailed`, and `PlanBatch` with
-`PlanningBatchFailed` as `MatchingFailed`.
+`ReadFilesAgain` with `ReadingFilesFailed` as `FilesNotRead`, and
+`PlanBatch` with `PlanningBatchFailed` as `MatchingFailed`: a side effect
+that never ran says nothing of time or of a stored record.
 
 #### `read-files/` — Batch, Decode and Place
 
@@ -1927,7 +1941,7 @@ each file set holds its picks (its `pickedFiles`).
 The package exports it as one namespace, **`ImportMachine`**, which names
 its parts as every machine names its own. `import-machine.ts` gathers them
 from the files below. `index.ts` exports the namespace, and beside it
-`SettingsStatus`, `settingsStatusOf` and `ReadAgainFailure`. The folder
+`SettingsStatus` and `settingsStatusOf`. The folder
 imports `formats/`, `domain/` and the three machines' folders.
 From Reviewing to Done it holds the Review machine's state, under
 `reviewing` at each of the three phases.
@@ -2027,8 +2041,9 @@ as it was, so the status reads not applied, and the import holds the
 side effect that failed.
 
 **The last read again's failure** is `lastReadAgainFailure` at Reviewing
-and Writing: the side effect of the Planning machine that failed, the
-read (`ReadFilesAgain`) or the plan (`PlanBatch`). A read again that
+and Writing: the Planning machine's `FailedSideEffect`, the side effect
+that failed, the read (`ReadFilesAgain`) or the plan (`PlanBatch`), and
+why, its `PlanningFailure`. A read again that
 fails sets it. It stays through choices, a write and a write's failure,
 until the next read again starts. It is a fact about the settings that
 read again ran under: the settings status says it only while those are
@@ -2056,10 +2071,9 @@ next write.
   again. Else it says whether each of the plan's file sets was read under
   its requested settings; `NotApplied` names the file sets that were not, by
   id. It says why the last
-  read again failed, as a **`ReadAgainFailure`**: `ReadingFilesFailed`
-  (the files could not be read again) or `PlanningBatchFailed` (they were
-  read again, and candidates for the batch could not be found on the
-  server, so it was not planned). It says so only when that read again ran under the requested
+  read again failed, its `PlanningFailure`: a read's (`FilesNotRead`,
+  `ReadingTimedOut`) when the files were not read again, any other when
+  they were read again and the batch was not planned. It says so only when that read again ran under the requested
   settings. It is `None` when no read again failed under them: they were
   set while a write was sent, so none was tried under them.
 
@@ -2145,7 +2159,9 @@ starts, its apply event by event, and its handlers over a fake registry
 `writing-machine.test.ts` runs the Writing machine's handler against an in-memory
 server. Each pins a failure, a defect or an interruption raised inside
 the run logged and answered as failed, a run that outlasts its time limit
-(on `TestClock`) answered so too, and `failedAnswerTo`. `review-machine.test.ts` pins
+(on `TestClock`) answered so too (the Planning machine's as timed out),
+and `failedAnswerTo`. `planning-failure.test.ts` pins why a read and a
+plan failed, from their causes. `review-machine.test.ts` pins
 the Review machine's starts and apply event by event, an edit put on the
 plan and removed, a merge into the existing record
 an edited record already merges into made as chosen with the edit kept,
