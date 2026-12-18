@@ -32,21 +32,28 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isServerManaged = (key: string): boolean =>
   (SERVER_MANAGED_META_FIELDS as readonly string[]).includes(key)
 
+/** Whether a wire value says anything: neither absent, `null`, nor an empty list. */
+const hasValue = (value: unknown): boolean =>
+  value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0)
+
 /**
  * A wire-form resource with the {@link SERVER_MANAGED_META_FIELDS} dropped from
- * its `meta`: what a content compare or a field diff reads, so a stored resource
- * and a would-be write differ only where their content does. Anything that is
- * not an object, or has no `meta` object, is returned as it is.
+ * its `meta`, and `meta` itself dropped when nothing left in it has a value
+ * (every field `null` or `[]`): what a content compare or a field diff reads,
+ * so a stored resource and a would-be write differ only where their content
+ * does. Anything that is not an object, or has no `meta` object, is returned
+ * as it is.
  */
 const withoutServerManagedMeta = (encoded: unknown): unknown => {
   if (!isRecord(encoded)) return encoded
-  const meta = encoded['meta']
+  const { meta, ...withoutMeta } = encoded
   if (!isRecord(meta)) return encoded
-  const filtered: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(meta)) {
-    if (!isServerManaged(key)) filtered[key] = value
-  }
-  return { ...encoded, meta: filtered }
+  const contentMeta = Object.fromEntries(
+    Object.entries(meta).filter(([key]) => !isServerManaged(key))
+  )
+  return Object.values(contentMeta).some(hasValue)
+    ? { ...withoutMeta, meta: contentMeta }
+    : withoutMeta
 }
 
 /** A wire-form resource without its `id`: anything else is returned as it is. */
