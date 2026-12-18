@@ -217,6 +217,64 @@ describe('LifeLabsPdfSettingsPicker', () => {
     })
   })
 
+  it('reports a pending health card province on Enter, and drops it on Escape', () => {
+    const changes: WithZoneId[] = []
+    render(
+      <Harness
+        initial={makeLifeLabsPdfSettings({
+          timeZone: zone('America/Vancouver'),
+          healthCardProvince: 'ON',
+        })}
+        onChange={(s) => changes.push(withZoneId(s))}
+      />
+    )
+    const select = screen.getByLabelText<HTMLSelectElement>(PROVINCE_FIELD)
+
+    fireEvent.keyDown(select, { key: 'ArrowDown' })
+    fireEvent.change(select, { target: { value: 'BC' } })
+    fireEvent.keyDown(select, { key: 'Escape' })
+    wait(TIME_ZONE_SETTLE_DELAY_MS)
+    const escaped = { shown: select.value, reported: changes.length }
+    fireEvent.keyDown(select, { key: 'ArrowDown' })
+    fireEvent.change(select, { target: { value: 'Other' } })
+    fireEvent.keyDown(select, { key: 'Enter' })
+
+    expect({ escaped, changes }).toEqual({
+      escaped: { shown: 'ON', reported: 0 },
+      changes: [{ timeZone: 'America/Vancouver', healthCardProvince: 'Other' }],
+    })
+  })
+
+  it('reports a health card province picked from the opened list at once', () => {
+    const changes: WithZoneId[] = []
+    render(
+      <Harness
+        initial={makeLifeLabsPdfSettings({
+          timeZone: zone('America/Vancouver'),
+          healthCardProvince: 'ON',
+        })}
+        onChange={(s) => changes.push(withZoneId(s))}
+      />
+    )
+    const select = screen.getByLabelText<HTMLSelectElement>(PROVINCE_FIELD)
+
+    // A pointer opens the list, and its pick changes the value once.
+    fireEvent.pointerDown(select)
+    fireEvent.change(select, { target: { value: 'BC' } })
+    const byPointer = [...changes]
+    // In a list the page sees keys in, Enter picks and the value changes once.
+    fireEvent.keyDown(select, { key: 'Enter' })
+    fireEvent.change(select, { target: { value: 'Other' } })
+
+    expect({ byPointer, changes }).toEqual({
+      byPointer: [{ timeZone: 'America/Vancouver', healthCardProvince: 'BC' }],
+      changes: [
+        { timeZone: 'America/Vancouver', healthCardProvince: 'BC' },
+        { timeZone: 'America/Vancouver', healthCardProvince: 'Other' },
+      ],
+    })
+  })
+
   it('shows a health card province set from outside, dropping one pending', () => {
     const changes: LifeLabsPdfSettings[] = []
     const Outer = (): JSX.Element => {

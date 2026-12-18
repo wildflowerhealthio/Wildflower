@@ -13,7 +13,7 @@ import {
   TIME_ZONE_SETTLE_DELAY_MS,
   TimeZoneField,
 } from '@wildflowerhealthio/react-tundraish'
-import { type JSX, useId, useState } from 'react'
+import { type JSX, useId, useRef, useState } from 'react'
 
 import { SUGGESTED_TIME_ZONES } from './time-zones.ts'
 
@@ -33,9 +33,14 @@ import { SUGGESTED_TIME_ZONES } from './time-zones.ts'
  * The province is a `<select>` of `fhir-ca-infoway`'s `HealthCardProvince`s:
  * Ontario, British Columbia, and "Other province" for a card from anywhere
  * else. It shows the province picked at once and reports it after the zone
- * field's wait, flushed on blur: a closed select changes its value per arrow
- * press on Windows and in Firefox, and each province reported re-reads the
- * report, so arrowing past one reads nothing. A province set from outside
+ * field's wait, flushed on blur or Enter: a closed select changes its value
+ * per arrow press on Windows and in Firefox, and each province reported
+ * re-reads the report, so arrowing past one reads nothing. Escape drops the
+ * pending one and shows the settings' province again. A province picked from
+ * the opened list is reported at once: the list changes the value once, on
+ * the pick, which follows a pointer press (a click or a tap) or, in a list
+ * the page sees keys in (Windows, Linux, Firefox), the Enter that picks it.
+ * A province set from outside
  * while it is mounted replaces what it shows; its own report echoing back
  * does not, however late it lands. The picker is a fragment of the two
  * fields, so the container it is placed in lays them out.
@@ -60,10 +65,15 @@ const LifeLabsPdfSettingsPicker = ({
     setAgreedProvince(settings.healthCardProvince)
     setShownProvince(settings.healthCardProvince)
   }
-  const reportProvince = useDebouncedCallback((healthCardProvince: HealthCardProvince.Type) => {
-    if (healthCardProvince !== shownProvince) return
+  // Whether the next change is a pick from the opened list (after a pointer
+  // press or Enter) rather than a closed select's move per key.
+  const nextChangePicks = useRef(false)
+  const report = (healthCardProvince: HealthCardProvince.Type): void => {
     setAgreedProvince(healthCardProvince)
     onChange(makeLifeLabsPdfSettings({ ...settings, healthCardProvince }))
+  }
+  const reportProvince = useDebouncedCallback((healthCardProvince: HealthCardProvince.Type) => {
+    if (healthCardProvince === shownProvince) report(healthCardProvince)
   }, TIME_ZONE_SETTLE_DELAY_MS)
   return (
     <>
@@ -83,7 +93,21 @@ const LifeLabsPdfSettingsPicker = ({
             if (!HealthCardProvince.is(healthCardProvince)) return
             setShownProvince(healthCardProvince)
             if (healthCardProvince === settings.healthCardProvince) reportProvince.cancel()
-            else reportProvince.call(healthCardProvince)
+            else if (nextChangePicks.current) {
+              reportProvince.cancel()
+              report(healthCardProvince)
+            } else reportProvince.call(healthCardProvince)
+          }}
+          onPointerDown={() => {
+            nextChangePicks.current = true
+          }}
+          onKeyDown={(event) => {
+            nextChangePicks.current = event.key === 'Enter'
+            if (event.key === 'Enter') reportProvince.flush()
+            if (event.key === 'Escape') {
+              reportProvince.cancel()
+              setShownProvince(settings.healthCardProvince)
+            }
           }}
           onBlur={reportProvince.flush}
         >
