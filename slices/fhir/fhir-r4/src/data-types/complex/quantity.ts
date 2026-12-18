@@ -72,14 +72,14 @@ interface TextFields {
 
 /**
  * The quantity as a reader sees it: its `comparator` and `value`, then its
- * `unit`, else its `code`, as in "5.4 mmol/L" and "<5 mg"; `None` when it
+ * `unit`, else its `code`, as in `5.4 mmol/L` and `<5 mg`; `None` when it
  * has no value, unit or code. A blank `unit` or `code` (see
  * {@link FhirString.isBlank}) counts as absent.
  *
  * @remarks
  * `unit` is the unit as the source wrote it; `code` is its computable form,
  * shown only when there is no `unit`. The comparator is part of the value:
- * "<5" is not 5.
+ * `<5` is not 5.
  */
 const text = (quantity: TextFields): Option.Option<string> => {
   const amount = Option.map(
