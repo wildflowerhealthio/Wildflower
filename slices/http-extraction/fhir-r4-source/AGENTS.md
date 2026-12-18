@@ -30,7 +30,7 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   `tryRecognize` is a `PROTOCOL`-tier claim on whatever the matcher claims;
   `parse` is one linear `Effect`: the root the same matcher yields for the
   response's URL (a `ParseError` for one it does not claim), the records off
-  `extractJson` of the body, each detached with `fhir-r4-adoption`'s
+  `extractJson` of the body, each detached with `fhir-r4`'s
   `DetachedResource.fromServerRecord(root)`, so there is no second root regex
   to keep in step. That keys each type in `<root>/<Type>` and reads the
   server's absolute spelling of its own references as the relative one. Each
@@ -54,8 +54,8 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
 
 Pure like a `-core`: no DOM, no `fs`, no React. Depends on
 `http-extraction-fundamentals` (`HttpResponseKind`, `UrlMatch`, `Specificity`,
-`RecognizedUrlData`), `fhir-r4` (resources), `fhir-r4-adoption`
-(`DetachedResource`), `effect`, and `kitchen-sink` — nothing else. In
+`RecognizedUrlData`), `fhir-r4` (resources and
+`DetachedResource`), `effect`, and `kitchen-sink` — nothing else. In
 particular it must **never** import anything from `slices/importer` (whose
 `har-importer-core` consumes this package's `fhirR4Source.responseKinds`).
 This package's response-kind suites and `response-kinds.test.ts` pin only its
@@ -83,5 +83,5 @@ own surface's behaviour.
   — the vocabulary this package is written against.
 - [har-importer-core AGENTS.md](../../importer/har-importer-core/AGENTS.md)
   — the archive importer that runs these kinds.
-- [Source Identity Explanation](../fhir-r4-adoption/docs/Source%20Identity%20Explanation.md)
+- [Source Identity Explanation](../../fhir/fhir-r4/docs/Source%20Identity%20Explanation.md)
   — why a resource is detached, keyed, and stored under a derived local id.

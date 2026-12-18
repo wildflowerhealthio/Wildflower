@@ -203,7 +203,7 @@ A `-core`: pure, `lib: ["es2024"]` with no DOM, and no adapter among its
 dependencies, directly or through other packages. Depends on
 `positioned-text` (the positioned-text schema, the neutral seam between
 extraction and the dialect, and the `PositionedTextExtractor` service the
-decode requires), `fhir-r4` (resource schemas), `fhir-r4-adoption` (`DetachedResource`),
+decode requires), `fhir-r4` (resource schemas and `DetachedResource`),
 `importer-fundamentals` (`DecodeFunction.make`, `DecodedFileSet`, `PickedFile`),
 `fhir-ca-infoway` (`HealthCardIdentifier`, `HealthCardProvince`),
 `kitchen-sink`

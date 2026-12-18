@@ -85,7 +85,7 @@ const decodeMyFormat = <P extends PickedFile.Type>(
 //   )
 ```
 
-Write each resource detached (`fhir-r4-adoption`'s `DetachedResource`): no
+Write each resource detached (`fhir-r4`'s `DetachedResource`): no
 `id`, keyed by its `identifier[0]` (`DetachedResource.keyIdentifierWire`), and
 linked to your other resources by logical reference by their key
 (`DetachedResource.logicalReferenceWire`). Key a record by a real identifier
@@ -229,7 +229,7 @@ Four obligations:
   (`DecodedFileSet.recordsWithProvisionalIdsOf`), named by the display. A `display`-only
   reference, or an identifier-only one that states no type, names no record.
   See the
-  [Source Identity Explanation](../../http-extraction/fhir-r4-adoption/docs/Source%20Identity%20Explanation.md#the-import-plan).
+  [Source Identity Explanation](../../fhir/fhir-r4/docs/Source%20Identity%20Explanation.md#the-import-plan).
 
 ## 2. The settings
 

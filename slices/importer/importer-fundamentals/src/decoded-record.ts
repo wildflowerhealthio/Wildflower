@@ -9,7 +9,7 @@ import type { Option } from 'effect'
 
 /**
  * One record of a file set: the record as its source gave it, detached
- * (`fhir-r4-adoption`'s `DetachedResource`: no id, keyed by its first
+ * (`fhir-r4`'s `DetachedResource`: no id, keyed by its first
  * identifier, naming every other record of the set by a logical reference),
  * beside its file-set-scoped key and the URL its source served it at, if any.
  *

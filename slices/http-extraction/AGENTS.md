@@ -22,15 +22,6 @@ persistence, HAR, files, or apps.
   `Source` value (a `SourceDescriptor` recognizes nothing).
   Imports from no slice. See its
   [AGENTS.md](./http-extraction-fundamentals/AGENTS.md).
-- **`fhir-r4-adoption`** — the FHIR R4 side of extraction, above `fhir-r4`:
-  `DetachedResource`, the shape every response kind yields (no id, keyed by
-  its first identifier, its references logical) and how a kind writes one;
-  `DetachedResource.fromServerRecord(baseUrl)`, which takes a FHIR server's
-  record (its ids and literal references as the server spelled them) to a
-  detached one keyed in `<baseUrl>/<Type>`, for the kinds whose responses are
-  a FHIR server's; and `LiteralReferenceMap`, which tells what a reference
-  names within a file set. See its
-  [AGENTS.md](./fhir-r4-adoption/AGENTS.md).
 - **`fhir-r4-source`** — the first per-source package: `fhirR4Source`, a
   `SourceDescriptor` whose `responseKinds` parse a FHIR R4 server's resources
   and detach them under the root of the URL each claims — the single definition an
@@ -70,9 +61,17 @@ which is exactly what keeps the dependency graph acyclic.
 
 - **This slice imports from no slice but the resource and dialect packages it
   decodes with.** `http-extraction-fundamentals` depends only on `effect` and
-  `kitchen-sink`; `fhir-r4-adoption` adds `fhir-r4`, and a source package adds
+  `kitchen-sink`, and a source package adds
   the resource/dialect packages it decodes with (`fhir-r4-source` →
   `fhir-r4`). Never `importer-*`.
+- **Every response kind of a source package yields `fhir-r4`'s
+  `DetachedResource`** (`fhir-r4/resources`): no id, keyed by its first
+  identifier, its references logical. A kind whose response is a FHIR
+  server's detaches each record with
+  `DetachedResource.fromServerRecord(baseUrl)`, which keys it in
+  `<baseUrl>/<Type>`; a kind that synthesizes its records writes them
+  detached (`keyIdentifierWire`, `logicalReferenceWire`, `decodeUnknown`).
+  See [slices/fhir/AGENTS.md](../fhir/AGENTS.md).
 
 ## References
 
@@ -82,7 +81,7 @@ which is exactly what keeps the dependency graph acyclic.
   source package.
 - [slices/importer/AGENTS.md](../importer/AGENTS.md) — the archive-driven
   consumer.
-- [Source Identity Explanation](./fhir-r4-adoption/docs/Source%20Identity%20Explanation.md)
+- [Source Identity Explanation](../fhir/fhir-r4/docs/Source%20Identity%20Explanation.md)
   — how each source package's response kinds key their records, and what
   detaching and resolving do.
 - [slices/AGENTS.md](../AGENTS.md) — slice layering rules this slice follows.

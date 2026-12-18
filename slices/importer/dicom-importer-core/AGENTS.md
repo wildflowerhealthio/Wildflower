@@ -143,7 +143,7 @@ carrying the one `ImagingStudy` its files make up.
   again; that double parse is the deliberate price of a decode constructor with
   no parsed-value passthrough. It yields one `DecodedFileSet.Type`: one section
   of FHIR records, each written detached and keyed by the identifier its files
-  carry (`fhir-r4-adoption`'s `DetachedResource`), each record's file-set-scoped key fixed by its
+  carry (`fhir-r4`'s `DetachedResource`), each record's file-set-scoped key fixed by its
   type (`patient`, `service-request`, `imaging-study`), for Place to place
   before it runs
   `linkToPatientAndStudy` and `addGridfsFileIds`, and its `pickedFiles`, each picked file paired with its SOP Instance UID
@@ -212,8 +212,8 @@ carrying the one `ImagingStudy` its files make up.
 
 - **Depends on**: `dicom` (DICOM tag parsing), `importer-fundamentals`
   (`DecodeFunction.make`, the `FileImporter` contract, the `PickedFile`
-  vocabulary, `DecodedFileSet`), `fhir-r4` (resource types
-  and identity), `fhir-r4-adoption` (`DetachedResource`), `effect`
+  vocabulary, `DecodedFileSet`), `fhir-r4` (resource types,
+  `DetachedResource` and identity), `effect`
   (`DateTime`, the zone the settings hold); `kitchen-sink` in tests
   (`numRunsFor`).
 - **Depended on by**: `dicom-importer-react` (settings picker),

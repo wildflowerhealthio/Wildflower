@@ -2,11 +2,12 @@
 
 Why an imported resource is not stored under the id its source gave it, what
 replaces that id, and how an import decides which of the records already on
-the server each record its sources name is. The derivation is `fhir-r4`'s
-(`fhir-r4/identity`); detaching a decoded resource from its source and
-resolving its references by a file set's literal reference map are this
-package's; the
-import plan is `importer-core`'s, stated here as a model.
+the server each record its sources name is. The derivation
+(`fhir-r4/identity`) and detaching a decoded resource from its source
+(`fhir-r4/resources`' `DetachedResource`) are `fhir-r4`'s; resolving a
+detached resource's references by a file set's literal reference map is
+`importer-fundamentals`'; the import plan is `importer-core`'s, stated here as
+a model.
 
 ## Why a source's id is not the store's id
 
@@ -90,7 +91,7 @@ loudly.
 ## Detached resources
 
 A decoder hands Place **detached resources**: FHIR resources as
-they stand outside any server (`DetachedResource` in this package).
+they stand outside any server (`fhir-r4/resources`' `DetachedResource`).
 
 - **`id` is `null`.** FHIR's logical id only means something within the
   server that assigned it, so a record read out of a source carries none.
@@ -239,13 +240,13 @@ kept beside its record.
   above, so a re-import of the same record lands on the same id. Its provisional
   id derives it once.
 - **A keyless record** is `Minted`: stored under an id minted for it, a random
-  UUID (`randomResourceId`, injected so a test can count). A re-import of it
+  UUID (`ProvisionalId.randomResourceId`, injected so a test can count). A re-import of it
   is a second record.
 
 It then adds the records the set's references name and none of its records
 is, each given its provisional id from the reference that calls for it ([Implied records](#implied-records), below).
 From those provisional ids Place (`DecodedFileSet.recordsWithProvisionalIdsOf`) builds
-the set's **literal reference map** (`LiteralReferenceMap`, here): for each
+the set's **literal reference map** (`importer-fundamentals`' `LiteralReferenceMap`): for each
 logical reference (`fhir-r4`'s `LogicalReference`, a resource type and one
 qualified identifier), the literal reference it resolves to, and for each source
 URL, the literal reference a literal reference or an `Attachment.url` spelling
@@ -375,7 +376,7 @@ array), a nested `PlanDefinition.action[].subjectReference`, an
 The walk rebuilds only what a rewrite changed and replaces a `Reference` only
 with what the rewrite returns for it, so a resource keeps its own shape; the
 type system cannot follow that, so `fromServerRecord` casts back to the
-resource's own type once. `adopt-resource.test.ts` diffs every field that
+resource's own type once. `detached-resource.detaching.test.ts` diffs every field that
 holds no reference on generated resources, through `fromServerRecord`, so a
 field touched outside the references and attachments
 fails, and walks each resource schema's AST so the lists of reference and

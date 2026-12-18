@@ -23,7 +23,7 @@ import type { DicomHeader, PersonName } from '@wildflowerhealthio/dicom'
  * no part of a key. The same study picked twice, or from two discs, keys the same
  * records, and the order the files were picked in changes nothing (see
  * {@link compareInstances}). Each wire is validated through
- * `fhir-r4-adoption`'s `DetachedResource.decodeUnknown`.
+ * `fhir-r4`'s `DetachedResource.decodeUnknown`.
  *
  * @packageDocumentation
  */
