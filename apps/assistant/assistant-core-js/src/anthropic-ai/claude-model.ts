@@ -24,8 +24,8 @@ const CHOSEN_ID_STORAGE_KEY = 'wildflower.assistant.model'
 
 /**
  * A `ModelInfo`'s `capabilities` (the SDK's `ModelCapabilities`), narrowed
- * to the one a turn reads: whether the model takes `thinking: { type:
- * 'adaptive' }`.
+ * to the one a turn reads: whether the model takes
+ * `thinking: { type: 'adaptive' }`.
  */
 const AdaptiveThinkingCapabilities = Schema.Struct({
   thinking: Schema.Struct({

@@ -99,10 +99,11 @@ const fromParts = (parts: Parts): Type => new FileSetRecord(parts)
 
 /**
  * A record's designation (`RecordDesignation.Type`), the one handle every
- * record of a set is reviewed under, read off its provisional id: for a keyed record, the literal reference Place
- * writes it under, `<Type>/<id>`, its derived id; for a keyless record, whose
- * minted id changes on every re-decode, its type and its batch-scoped key, `<Type>
- * (<batchScopedKey>)`.
+ * record of a set is reviewed under, read off its provisional id: for a
+ * keyed record, the literal reference Place writes it under, `<Type>/<id>`,
+ * its derived id; for a keyless record, whose minted id changes on every
+ * re-decode, its type and its batch-scoped key,
+ * `<Type> (<batchScopedKey>)`.
  */
 const designationUnder = (
   resourceType: DetachedResource.Type['resourceType'],
