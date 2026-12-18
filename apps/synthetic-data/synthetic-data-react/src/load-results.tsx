@@ -1,8 +1,4 @@
-import {
-  type BatchEntryOutcome,
-  groupByStatus,
-  type StatusGroup,
-} from '@wildflowerhealthio/fhir-r4/clients'
+import { EntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
 import type { JSX } from 'react'
 
 import { countOf } from './count-of.ts'
@@ -15,11 +11,11 @@ const COMPLETE_HEADING = 'Snapshot loaded'
 const PARTIAL_HEADING = 'Loaded with some failures'
 
 /** One resource's `Type/id`, as the server addressed it. */
-const targetLabel = (outcome: BatchEntryOutcome): string =>
+const targetLabel = (outcome: EntryOutcome.Type): string =>
   `${outcome.target.label}/${outcome.target.id}`
 
 /** One resource's row: its `Type/id` and any diagnostics the server attached. */
-const OutcomeRow = ({ outcome }: { readonly outcome: BatchEntryOutcome }): JSX.Element => (
+const OutcomeRow = ({ outcome }: { readonly outcome: EntryOutcome.Type }): JSX.Element => (
   <li className={styles['load-results__row']}>
     <span className={styles['load-results__target']}>{targetLabel(outcome)}</span>
     {outcome.issues.length > 0 && (
@@ -45,7 +41,7 @@ const OutcomeRow = ({ outcome }: { readonly outcome: BatchEntryOutcome }): JSX.E
 const StatusSection = ({
   group,
 }: {
-  readonly group: StatusGroup<BatchEntryOutcome>
+  readonly group: EntryOutcome.StatusGroup<EntryOutcome.Type>
 }): JSX.Element => (
   <details className={styles['load-results__section']} open={!group.ok} data-status-ok={group.ok}>
     <summary className={styles['load-results__summary']}>
@@ -62,7 +58,7 @@ const StatusSection = ({
 /** Props for {@link LoadResults}. */
 interface LoadResultsProps {
   /** Every written resource's outcome. */
-  readonly outcomes: readonly BatchEntryOutcome[]
+  readonly outcomes: readonly EntryOutcome.Type[]
   /** Called to put the results away and load again. */
   readonly onDone: () => void
 }
@@ -83,7 +79,7 @@ const LoadResults = ({ outcomes, onDone }: LoadResultsProps): JSX.Element => {
         Wrote {written} of {countOf(outcomes.length, 'resource')}.
       </p>
       <div className={styles['load-results__groups']}>
-        {groupByStatus(outcomes).map((group) => (
+        {EntryOutcome.groupByStatus(outcomes).map((group) => (
           <StatusSection key={group.status} group={group} />
         ))}
       </div>

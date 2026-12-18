@@ -1,5 +1,5 @@
 import { useRunAuthed } from '@wildflowerhealthio/fhir-r4-react'
-import { type BatchEntryOutcome, persistBatchBundle } from '@wildflowerhealthio/fhir-r4/clients'
+import { persistBatchBundle, type EntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
 import { Snapshot } from '@wildflowerhealthio/synthetic-data-core-js'
 import { Effect } from 'effect'
 import { useCallback, useRef, useState } from 'react'
@@ -35,7 +35,7 @@ type LoadState =
   /** Some files did not read; nothing was written. */
   | { readonly _tag: 'unreadable'; readonly failures: readonly Snapshot.Reader.UnreadableFile[] }
   /** Every bundle was submitted; one outcome per resource, in write order. */
-  | { readonly _tag: 'done'; readonly outcomes: readonly BatchEntryOutcome[] }
+  | { readonly _tag: 'done'; readonly outcomes: readonly EntryOutcome.Type[] }
   /** The load stopped on something other than a file or an entry: a defect. */
   | { readonly _tag: 'failed'; readonly error: unknown }
 
@@ -91,7 +91,7 @@ const useSnapshotLoad = (): SnapshotLoad => {
       )
 
       const writeEvery = (resources: readonly Snapshot.Entry.StoredResource[]): Promise<void> => {
-        const outcomes: BatchEntryOutcome[] = []
+        const outcomes: EntryOutcome.Type[] = []
         update({ _tag: 'writing', written: 0, total })
         const writeBundles = Effect.forEach(
           Snapshot.WriteOrder.bundlesOf(resources),

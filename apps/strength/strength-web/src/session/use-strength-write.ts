@@ -4,10 +4,7 @@ import {
   useQueryClient,
   type UseMutationResult,
 } from '@tanstack/react-query'
-import {
-  type BatchEntryOutcome,
-  persistBatchBundleOrFail,
-} from '@wildflowerhealthio/fhir-r4/clients'
+import { persistBatchBundleOrFail, type EntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 
 import { strengthKeyOf, type StrengthSession } from './strength-session.ts'
@@ -29,7 +26,7 @@ import { strengthKeyOf, type StrengthSession } from './strength-session.ts'
 const useStrengthWrite = (
   session: StrengthSession,
   writeName: string
-): UseMutationResult<readonly BatchEntryOutcome[], Error, readonly FhirResourceWithId[]> => {
+): UseMutationResult<readonly EntryOutcome.Type[], Error, readonly FhirResourceWithId[]> => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...strengthKeyOf(session.patientId), writeName],
