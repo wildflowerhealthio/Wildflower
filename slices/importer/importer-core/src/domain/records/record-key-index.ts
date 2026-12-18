@@ -99,7 +99,7 @@ const onlyRecordKeyUnder = (
 ): RecordKey.Type =>
   Option.getOrThrowWith(
     onlyElement(Arr.dedupe(recordKeys)),
-    () => new Error(`Two records of the plan share the provisional literal ${provisionalLiteral}`)
+    () => new Error(`Two records of the import share the provisional literal ${provisionalLiteral}`)
   )
 
 /**
