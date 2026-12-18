@@ -1167,7 +1167,12 @@ server resources it names. Suggest gives each record its plan entry.
   identifier, across every file-set record's identifiers, which record
   carrying it the identifier names (a decoded record beats an implied
   record; then the one left is named, and several left name none, even
-  when one of them is keyed by that identifier), which gives `named`. It
+  when one of them is keyed by that identifier), which gives `named`. An
+  identifier only an implied file-set record of a record carries names
+  that record too, though the record's resource does not carry it
+  (`IncomingRecord.fromFileSetRecords` adds the decoded ones' alone);
+  Place builds an implied record with its key identifier alone, so the
+  two differ for no record Place makes, and a test pins both. It
   reads the references off each record's own resource
   (`IncomingResource.resourceOf`, the one that prevails among its
   file-set records), never off a copy that did not prevail. A record's
