@@ -390,7 +390,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   **`sourceUrlOf`**. Its resource is read through
   `IncomingResource`, its `designation` through `RecordDesignation` and
   its file sets, and whether it is implied, through `FileSetMember`.
-- **`RecordReferences`** (`record-references.ts`) — **`Type`** `{ referrers, named, external }`:
+- **`RecordReferences`** (`record-references.ts`) — **`Type`** `{ referrers, named, external, recordKeyIndex }`:
   `referrers`, each record another record references beside the records
   whose resource holds a reference that names it, by its provisional
   literal, its source URL or a logical reference
@@ -398,11 +398,13 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   the record itself; `named`,
   each logical reference by a qualified identifier a record carries that
   names a record of the import, beside its key (**`NamedRecord`**), one per
-  identifier in the order the identifiers are first carried; and
+  identifier in the order the identifiers are first carried;
   `external`, the distinct external references in record order: the
   unlinked references a record's resource holds that point outside the
   import, since no record of it carries their identifier, which the server
-  is asked about.
+  is asked about; and `recordKeyIndex`, the import's record key index
+  (`RecordKeyIndex`, below), made once per read: the one `referrers` were
+  read through, and the one Resolve reads what a reference names through.
   **`make`**; **`isReferenced`** (it has a referrer) and **`referrersOf`**
   (none when nothing references it). `locateReferences` computes it.
 - **`RecordKeyIndex`** (`record-key-index.ts`) — the keys of an import's
@@ -421,9 +423,10 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   its record is keyed by or from a source file's bytes, or minted, and
   `claimPicks` sets a file picked twice aside, so that is a defect. The
   records do not change with
-  a plan's choices, so neither does the index: `locateReferences` builds
-  one to find each record's referrers, and the resolution memo builds one
-  from its plan.
+  a plan's choices, so neither does the index, and an import's is made
+  once per read: `locateReferences` makes it to find each record's
+  referrers, the record references hold it (`RecordReferences.Type`'s
+  `recordKeyIndex`), and the resolution memo reads it off its plan.
 
   Three reads give what a reference names, and both `namedRecordKeysIn`
   below and the reference table (`ReferenceTable`) read them:
@@ -1177,7 +1180,8 @@ server resources it names. Suggest gives each record its plan entry.
   `namedRecordKeysIn`): by its provisional literal, its source URL or a
   logical reference, the kinds Resolve lands on it alike. They are in
   plan order, each once, however many of its references name it, so one
-  that only names itself is not referenced. A logical reference is **not
+  that only names itself is not referenced. The record references hold
+  that index (`recordKeyIndex`), so Resolve reads the same one. A logical reference is **not
   in the import** when no record carries its identifier: it is external,
   each distinct one once at its first-seen value (`kitchen-sink`'s
   `groupInOrder`), and the server is asked about it. One whose identifier
@@ -1583,7 +1587,8 @@ read through the import's record key index (`RecordKeyIndex`,
   found for each record, held by the objects it was found from. A review
   holds it. **`of(resolvesAt, plan)`** makes one, nothing found yet. It
   holds the instant it resolves at (`resolvesAt`). It holds `plan`'s
-  record key index (`RecordKeyIndex.Type`). Neither is part of any key. A
+  record key index (`RecordKeyIndex.Type`), the one `plan`'s record
+  references hold, made while the import was planned. Neither is part of any key. A
   plan resolved through the memo is `plan` with other choices or edits, so
   its records and instant are the memo's.
 
