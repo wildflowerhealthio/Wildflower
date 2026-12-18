@@ -187,8 +187,9 @@ const responseOf = (
 /**
  * A server holding `storedWires`, its client layer, and the requests it
  * was sent: `<Type> <identifier tokens>` per search, `<Type> by name` per
- * name-stage search, `read <urls>` per batch of reads, and `<bundle type>
- * <method> <url>, …` per write. It treats each request as `behaviour` says.
+ * name-stage search, `read <urls>` per batch of reads, and
+ * `<bundle type> <method> <url>, …` per write. It treats each request as
+ * `behaviour` says.
  */
 const inMemoryServer = (
   storedWires: readonly Wire[],

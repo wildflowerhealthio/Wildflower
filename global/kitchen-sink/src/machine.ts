@@ -89,6 +89,23 @@ interface Type<State, Event, R> {
   readonly deliver: (event: Event) => Effect.Effect<void, never, R>
 }
 
+/** Options for {@link make}. */
+interface MakeOptions<State, Event, SideEffect, R> {
+  /** The state before any event. */
+  readonly initial: State
+  /**
+   * The transition an event makes from a state: the state it leads to, and
+   * the side effects to run, `AbortRunning` among them when it aborts what
+   * is running.
+   */
+  readonly apply: (applying: {
+    readonly state: State
+    readonly event: Event
+  }) => Transition<State, SideEffect | AbortRunning>
+  /** Runs a side effect and answers with an event. It never fails. */
+  readonly handle: (sideEffect: SideEffect) => Effect.Effect<Event, never, R>
+}
+
 /**
  * A machine starting at `initial`.
  *
@@ -117,22 +134,10 @@ interface Type<State, Event, R> {
  * answer. In both cases the state stays where the last apply left it,
  * which can be a state that waits on an answer. So a handler answers its
  * own failures and defects with an event, and an apply does not throw.
- *
- * @param options.initial - The state before any event
- * @param options.apply - The transition an event makes from a state: the
- *   state it leads to, and the side effects to run, `AbortRunning` among
- *   them when it aborts what is running
- * @param options.handle - Runs a side effect and answers with an event.
- *   It never fails.
  */
-const make = <State, Event, SideEffect, R>(options: {
-  readonly initial: State
-  readonly apply: (applying: {
-    readonly state: State
-    readonly event: Event
-  }) => Transition<State, SideEffect | AbortRunning>
-  readonly handle: (sideEffect: SideEffect) => Effect.Effect<Event, never, R>
-}): Effect.Effect<Type<State, Event, R>> =>
+const make = <State, Event, SideEffect, R>(
+  options: MakeOptions<State, Event, SideEffect, R>
+): Effect.Effect<Type<State, Event, R>> =>
   Effect.gen(function* () {
     const ref = yield* SubscriptionRef.make(options.initial)
     const running = yield* Ref.make(HashSet.empty<Fiber.RuntimeFiber<Event>>())
