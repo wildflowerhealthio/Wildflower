@@ -19,12 +19,18 @@
  * A file is the same file as another when their contents are, whatever
  * their names: the same file chosen twice, a copy of it under another
  * name, or a file from this device and an uploaded source file of the same
- * bytes. One is staged at most once. A drop, a dialog or a tick that brings
- * a file already staged, or two of one file, stages the first and skips the
- * rest, and the batch holds the files it skipped until its next change.
- * Two copies of one file would be read as two file sets whose records share
- * their provisional ids, and a choice made on one copy's record could land
- * on the other's.
+ * bytes. One is read at most once. A drop, a dialog or a tick that brings
+ * a file already staged to be read, or two of one file, stages the first
+ * and skips the rest, and the batch holds the files it skipped until its
+ * next change. Two copies of one file would be read as two file sets whose
+ * records share their provisional ids, and a choice made on one copy's
+ * record could land on the other's.
+ *
+ * An unrecognised file is never read, so it skips only itself brought
+ * again under its own name: recognition depends on the name as well as the
+ * bytes, and a copy under a name a format recognises (`IM0001.dcm` beside
+ * `IM0001`) is staged beside it. An unrecognised file is skipped when a
+ * file of its contents is staged to be read, or when it is staged already.
  *
  * An uploaded source file is staged as the server's row of it. Its bytes
  * are fetched when Continue sends the batch, never while it is ticked, so
@@ -36,7 +42,7 @@
  */
 import type { FormatKind } from '@wildflowerhealthio/importer-core/formats'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Data, Option, Predicate } from 'effect'
+import { Array as Arr, Data, Option } from 'effect'
 
 import type { SourceFileRow } from '../queries/source-files.ts'
 import * as SourceFileSelection from './server-source-file-list/source-file-selection.ts'
@@ -110,58 +116,55 @@ const empty: Type = {
   skippedDuplicateFiles: [],
 }
 
-/** The hashes of the files `batch` stages: each from this device's, and each ticked row's that carries one. */
-const stagedContentHashesOf = ({ localFiles, serverFiles }: Type): ReadonlySet<string> =>
-  new Set([
-    ...localFiles.map(({ localFile }) => localFile.contentHash),
-    ...Arr.getSomes(serverFiles.map(({ contentHash }) => contentHash)),
-  ])
+/**
+ * Whether `batch` stages a file of `contentHash` to be read: a recognised
+ * file from this device, or a ticked row that carries the hash.
+ */
+const readsContent = ({ localFiles, serverFiles }: Type, contentHash: string): boolean =>
+  localFiles.some(
+    ({ localFile }) =>
+      LocalFile.$is('Recognised')(localFile) && localFile.contentHash === contentHash
+  ) || serverFiles.some((row) => Option.contains(row.contentHash, contentHash))
 
 /**
- * `candidates` split into the files new to a batch that stages files of
- * `stagedContentHashes`, and the rest: each the same file as one staged or
- * as a candidate before it. A candidate with no hash is new.
+ * Whether `batch` stages `candidate` already, under its own name. Only an
+ * unrecognised file can be: one a format recognises is read, and
+ * {@link readsContent} finds it first.
  */
-const partitionByNewContent = <A>(
-  stagedContentHashes: ReadonlySet<string>,
-  contentHashOf: (candidate: A) => Option.Option<string>,
-  candidates: readonly A[]
-): readonly [newFiles: readonly A[], duplicateFiles: readonly A[]] => {
-  const isSameFileAsOneBefore = (candidate: A, index: number): boolean =>
-    Option.exists(
-      contentHashOf(candidate),
-      (contentHash) =>
-        stagedContentHashes.has(contentHash) ||
-        candidates.findIndex((earlier) => Option.contains(contentHashOf(earlier), contentHash)) <
-          index
-    )
-  return Arr.partition(candidates, isSameFileAsOneBefore)
-}
-
-/**
- * `batch` with `files` staged after the files from this device it already
- * holds, but for each that is the same file as one it stages or one before
- * it in `files`: those it skips, and holds.
- */
-const withLocalFiles = (batch: Type, files: readonly LocalFile[]): Type => {
-  const [newFiles, duplicateFiles] = partitionByNewContent(
-    stagedContentHashesOf(batch),
-    ({ contentHash }: LocalFile) => Option.some(contentHash),
-    files
+const stagesUnderItsName = ({ localFiles }: Type, candidate: LocalFile): boolean =>
+  localFiles.some(
+    ({ localFile }) =>
+      localFile.contentHash === candidate.contentHash &&
+      fileNameOf(localFile) === fileNameOf(candidate)
   )
-  return {
-    ...batch,
-    localFiles: [
-      ...batch.localFiles,
-      ...newFiles.map((localFile, index): StagedLocalFile => ({
-        id: batch.localFilesEverStaged + index,
-        localFile,
-      })),
-    ],
-    localFilesEverStaged: batch.localFilesEverStaged + newFiles.length,
-    skippedDuplicateFiles: duplicateFiles.map((localFile) => SkippedFile.Local({ localFile })),
-  }
-}
+
+/** `batch` holding `skippedFile` after the files it skipped before. */
+const withSkippedFile = (batch: Type, skippedFile: SkippedFile): Type => ({
+  ...batch,
+  skippedDuplicateFiles: [...batch.skippedDuplicateFiles, skippedFile],
+})
+
+/**
+ * `batch` with `localFile` staged after the files from this device it
+ * holds; or skipped, and held, when `batch` reads a file of its contents
+ * or stages it already under its name.
+ */
+const withLocalFile = (batch: Type, localFile: LocalFile): Type =>
+  readsContent(batch, localFile.contentHash) || stagesUnderItsName(batch, localFile)
+    ? withSkippedFile(batch, SkippedFile.Local({ localFile }))
+    : {
+        ...batch,
+        localFiles: [...batch.localFiles, { id: batch.localFilesEverStaged, localFile }],
+        localFilesEverStaged: batch.localFilesEverStaged + 1,
+      }
+
+/**
+ * `batch` after a drop or dialog brings `files`: each staged or skipped in
+ * turn, so a file is a duplicate of one earlier in `files` just as it is
+ * of one staged before them.
+ */
+const withLocalFiles = (batch: Type, files: readonly LocalFile[]): Type =>
+  Arr.reduce(files, { ...batch, skippedDuplicateFiles: [] }, withLocalFile)
 
 /** `batch` without the file from this device under `id`. */
 const withoutLocalFile = (batch: Type, id: number): Type => ({
@@ -171,23 +174,33 @@ const withoutLocalFile = (batch: Type, id: number): Type => ({
 })
 
 /**
- * `batch` with `serverFiles` as the uploaded source files ticked, but for
- * each row newly ticked that is the same file as one `batch` stages or a
- * row newly ticked before it: those it leaves unticked, and holds.
+ * `batch` with `row` ticked; or left unticked, and held, when `batch`
+ * reads a file of its contents. A row that carries no hash is ticked.
+ */
+const withTickedRow = (batch: Type, row: SourceFileRow): Type =>
+  Option.exists(row.contentHash, (contentHash) => readsContent(batch, contentHash))
+    ? withSkippedFile(batch, SkippedFile.Server({ row }))
+    : { ...batch, serverFiles: [...batch.serverFiles, row] }
+
+/**
+ * `batch` with `serverFiles` as the uploaded source files ticked, in the
+ * order given: the rows still ticked, and each row newly ticked, ticked or
+ * skipped in turn.
  */
 const withServerFiles = (batch: Type, serverFiles: SourceFileSelection.Type): Type => {
-  const wasTicked = (row: SourceFileRow): boolean =>
+  const [newlyTicked, stillTicked] = Arr.partition(serverFiles, (row) =>
     SourceFileSelection.isSelected(batch.serverFiles, row.id)
-  const stillTicked = serverFiles.filter(wasTicked)
-  const [, duplicateRows] = partitionByNewContent(
-    stagedContentHashesOf({ ...batch, serverFiles: stillTicked }),
-    ({ contentHash }: SourceFileRow) => contentHash,
-    serverFiles.filter(Predicate.not(wasTicked))
+  )
+  const ticked = Arr.reduce(
+    newlyTicked,
+    { ...batch, serverFiles: stillTicked, skippedDuplicateFiles: [] },
+    withTickedRow
   )
   return {
-    ...batch,
-    serverFiles: serverFiles.filter((row) => !duplicateRows.includes(row)),
-    skippedDuplicateFiles: duplicateRows.map((row) => SkippedFile.Server({ row })),
+    ...ticked,
+    serverFiles: serverFiles.filter((row) =>
+      SourceFileSelection.isSelected(ticked.serverFiles, row.id)
+    ),
   }
 }
 
