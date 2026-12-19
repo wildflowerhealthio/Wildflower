@@ -31,8 +31,8 @@ import type { SideEffect } from './import-side-effect.ts'
  * - `Reviewing`: the planned batch is reviewed, in the Review machine.
  *   Beside the review: each file set's requested settings; a read again
  *   under way, in the Planning machine; the side effect of the last read
- *   again that failed, and why, until the next one starts; and why the last write
- *   did not end in an import.
+ *   again that failed, and why, until the next one starts; and why the
+ *   last write did not end in an import.
  * - `Writing`: the review's write is sent, and its answer awaited, by the
  *   Writing machine. It keeps the Review machine's state the write was
  *   asked from, each file set's requested settings, and the last read

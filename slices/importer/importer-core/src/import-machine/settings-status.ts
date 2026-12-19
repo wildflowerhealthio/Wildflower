@@ -46,9 +46,8 @@ const ranUnder = (
  *   writes, is the one read before. `readAgainFailure` is why the last read
  *   again failed, when it ran under the requested settings: its read
  *   (`FilesNotRead`, `ReadingTimedOut`) or its plan (any other
- *   `PlanningFailure`). It is `None` when
- *   no read again failed under them: they were set while a write was sent,
- *   so none was tried under them.
+ *   `PlanningFailure`). It is `None` when no read again failed under them:
+ *   they were set while a write was sent, so none was tried under them.
  *
  * Derived, never held: {@link settingsStatusOf}.
  */
