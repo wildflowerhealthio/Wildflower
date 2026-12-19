@@ -89,7 +89,7 @@ const settingsStatusOf = ({
    * The side effect of the last read again that failed, and why, as the
    * import holds it at Reviewing and Writing.
    */
-  readonly lastReadAgainFailure: Option.Option<PlanningMachine.FailedSideEffect>
+  readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffectFailure>
 }): SettingsStatus => {
   if (isReadingAgain) return SettingsStatus.ReadingAgain()
   const fileSetIds = fileSets

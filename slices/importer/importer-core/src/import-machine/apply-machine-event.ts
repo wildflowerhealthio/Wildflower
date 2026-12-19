@@ -120,11 +120,11 @@ const applyPlanningEventAtReviewing = ({
           }),
           sideEffects: [],
         }),
-        transitionWhenFailed: (failedSideEffect) => ({
+        transitionWhenFailed: (sideEffectFailure) => ({
           destination: State.Reviewing({
             ...state,
             readAgain: Option.none(),
-            lastReadAgainFailure: Option.some(failedSideEffect),
+            lastReadAgainFailure: Option.some(sideEffectFailure),
           }),
           sideEffects: [],
         }),

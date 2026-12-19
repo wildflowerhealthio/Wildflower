@@ -52,14 +52,14 @@ type State = Data.TaggedEnum<{
     readonly reviewing: ReviewMachine.State
     readonly requestedSettings: RequestedSettings.Type
     readonly readAgain: Option.Option<PlanningMachine.State>
-    readonly lastReadAgainFailure: Option.Option<PlanningMachine.FailedSideEffect>
+    readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffectFailure>
     readonly lastWriteFailure: Option.Option<WriteFailure.Type>
   }
   Writing: {
     readonly reviewing: ReviewMachine.State
     readonly writing: WritingMachine.State
     readonly requestedSettings: RequestedSettings.Type
-    readonly lastReadAgainFailure: Option.Option<PlanningMachine.FailedSideEffect>
+    readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffectFailure>
   }
   Done: { readonly reviewing: ReviewMachine.State }
 }>

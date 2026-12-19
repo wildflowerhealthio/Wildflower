@@ -103,13 +103,13 @@ type State = Data.TaggedEnum<{
 const State = Data.taggedEnum<State>()
 
 /** What the Planning machine fails with: the side effect that failed, and why. */
-interface FailedSideEffect {
+interface SideEffectFailure {
   readonly sideEffect: SideEffect
   readonly failure: PlanningFailure.Type
 }
 
 /** What the Planning machine's apply gives the import: it is unchanged, continues, hands on the planned batch, or fails with the side effect that failed and why. */
-type Outcome = Machine.Outcome<State, SideEffect, PlannedBatch, FailedSideEffect>
+type Outcome = Machine.Outcome<State, SideEffect, PlannedBatch, SideEffectFailure>
 
 /** The Planning machine started reading `picks`, and the read to run. */
 const startReadingFiles = (
@@ -455,4 +455,4 @@ export {
   startReadingFilesAgain,
   State,
 }
-export type { Environment, FailedSideEffect, PlanBatch, ReadFiles, ReadFilesAgain }
+export type { Environment, PlanBatch, ReadFiles, ReadFilesAgain, SideEffectFailure }

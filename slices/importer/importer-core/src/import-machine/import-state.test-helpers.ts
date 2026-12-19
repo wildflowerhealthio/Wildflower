@@ -321,7 +321,7 @@ const chosenFor = (
 interface Summary {
   readonly phase: State['_tag']
   readonly settingsStatus: Option.Option<SettingsStatus>
-  readonly lastReadAgainFailure: Option.Option<PlanningMachine.FailedSideEffect>
+  readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffectFailure>
   readonly lastWriteFailure: Option.Option<WriteFailure.Type>
   readonly choicesNotKept: readonly RecordKey.Type[]
   readonly waitingOn: Option.Option<string>

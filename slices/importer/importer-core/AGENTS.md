@@ -989,7 +989,7 @@ Its events:
   failed, and its `failure`, `MatchingFailed`, `MatchingTimedOut` or
   `StoredRecordUnreadable`.
 
-The machine fails with a **`FailedSideEffect`** `{ sideEffect, failure }`:
+The machine fails with a **`SideEffectFailure`** `{ sideEffect, failure }`:
 the side effect that failed, and why, a **`PlanningFailure`**
 (`planning-failure.ts`). Its **`Type`** is `FilesNotRead` (the files could
 not be read, or read again), `ReadingTimedOut` (the read, or the read
@@ -2051,7 +2051,7 @@ as it was, so the status reads not applied, and the import holds the
 side effect that failed.
 
 **The last read again's failure** is `lastReadAgainFailure` at Reviewing
-and Writing: the Planning machine's `FailedSideEffect`, the side effect
+and Writing: the Planning machine's `SideEffectFailure`, the side effect
 that failed, the read (`ReadFilesAgain`) or the plan (`PlanBatch`), and
 why, its `PlanningFailure`. A read again that
 fails sets it. It stays through choices, a write and a write's failure,

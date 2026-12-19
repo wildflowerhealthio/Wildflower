@@ -60,7 +60,7 @@ const settingsSetOn = (
 /** A read again of both reports under `settings` that outlasted its time limit. */
 const readAgainFailedUnder = (
   settings: RequestedSettings.Type
-): Option.Option<PlanningMachine.FailedSideEffect> =>
+): Option.Option<PlanningMachine.SideEffectFailure> =>
   Option.some({
     sideEffect: PlanningMachine.SideEffect.ReadFilesAgain({
       batch: {
