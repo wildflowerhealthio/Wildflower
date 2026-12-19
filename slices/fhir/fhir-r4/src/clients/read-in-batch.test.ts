@@ -7,8 +7,8 @@ import {
   BatchReadAnsweredAnotherResource,
   BatchReadRejected,
   FhirR4ResourcesHttpApiClient,
-  NO_RESPONSE_STATUS,
   readInBatch,
+  BundleEntryStatus,
 } from './index.ts'
 
 describe('readInBatch', () => {
@@ -111,7 +111,10 @@ describe('readInBatch', () => {
     // Assert
     expect(exit).toEqual(
       Exit.fail(
-        new BatchReadRejected({ literalReference: 'Patient/p-2', status: NO_RESPONSE_STATUS })
+        new BatchReadRejected({
+          literalReference: 'Patient/p-2',
+          status: BundleEntryStatus.NO_RESPONSE_STATUS,
+        })
       )
     )
   })

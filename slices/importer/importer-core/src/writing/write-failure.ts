@@ -3,7 +3,7 @@
  *
  * @packageDocumentation
  */
-import { type BatchEntryOutcome, NOT_SENT_STATUS } from '@wildflowerhealthio/fhir-r4/clients'
+import { type EntryOutcome, BundleEntryStatus } from '@wildflowerhealthio/fhir-r4/clients'
 import { Data, Option } from 'effect'
 
 /**
@@ -15,7 +15,7 @@ import { Data, Option } from 'effect'
 type Type = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NotSent: Record<never, never>
-  Refused: { readonly outcomes: readonly BatchEntryOutcome[] }
+  Refused: { readonly outcomes: readonly EntryOutcome.Type[] }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   Unanswered: Record<never, never>
 }>
@@ -28,20 +28,21 @@ const { NotSent, Refused, Unanswered, $match: match } = Data.taggedEnum<Type>()
  * a transaction it gave up waiting on, which may still commit.
  */
 const isRefusal = (status: string): boolean => {
-  const code = Number.parseInt(status, 10)
+  const code = BundleEntryStatus.statusCode(status)
   return code >= 400 && code < 500
 }
 
 /**
  * The failure the `outcomes` of a transaction say: `None` when every one is
- * ok, `NotSent` when it was never sent (`NOT_SENT_STATUS`), `Refused` when
+ * ok, `NotSent` when it was never sent (`BundleEntryStatus.NOT_SENT_STATUS`), `Refused` when
  * every one that is not ok is a `4xx`, else `Unanswered`: a `5xx`, or no
- * readable answer (`NO_RESPONSE_STATUS`).
+ * readable answer (`BundleEntryStatus.NO_RESPONSE_STATUS`).
  */
-const fromOutcomes = (outcomes: readonly BatchEntryOutcome[]): Option.Option<Type> => {
+const fromOutcomes = (outcomes: readonly EntryOutcome.Type[]): Option.Option<Type> => {
   const failed = outcomes.filter(({ ok }) => !ok)
   if (failed.length === 0) return Option.none()
-  if (failed.some(({ status }) => status === NOT_SENT_STATUS)) return Option.some(NotSent())
+  if (failed.some(({ status }) => status === BundleEntryStatus.NOT_SENT_STATUS))
+    return Option.some(NotSent())
   return Option.some(
     failed.every(({ status }) => isRefusal(status)) ? Refused({ outcomes }) : Unanswered()
   )
