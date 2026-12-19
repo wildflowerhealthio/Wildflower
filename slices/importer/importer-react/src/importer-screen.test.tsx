@@ -7,7 +7,6 @@ import type { RunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4Smart from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { Option, Schema } from 'effect'
@@ -2494,13 +2493,13 @@ const STUDY_AT_NOON = {
 /** What the page says when the DICOM study was read again under new settings and its records could not be matched against the server. */
 const STUDY_NOT_MATCHED_AGAIN = settingsNotAppliedMessage(
   [{ formatTitle: 'DICOM image', fileNames: 'I1.dcm' }],
-  Option.some(ReadAgainFailure.PlanningBatchFailed())
+  Option.some(PlanningFailure.MatchingFailed())
 )
 
 /** What the page says when the DICOM study could not be read again under new settings. */
 const STUDY_NOT_READ_AGAIN = settingsNotAppliedMessage(
   [{ formatTitle: 'DICOM image', fileNames: 'I1.dcm' }],
-  Option.some(ReadAgainFailure.ReadingFilesFailed())
+  Option.some(PlanningFailure.FilesNotRead())
 )
 
 /** A time zone 13:45 ahead of UTC in January. */

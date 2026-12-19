@@ -122,8 +122,9 @@ The importer has no HTTP wire union to derive, so there is no separate
   it, the way out of a read that does not answer, which it aborts; a
   failed read is a danger `Notice` above its lists, worded by the
   `PlanningFailure` (`readFailedMessage`): the files could not be read,
-  their records could not be matched against the server, or the server
-  holds a record this app cannot read, named by its `Type/id`. The batch
+  took too long to read on this device, their records could not be
+  matched against the server, the server did not answer in time, or the
+  server holds a record this app cannot read, named by its `Type/id`. The batch
   is still there to fix and send again. Reviewing, Writing and Done are
   one `ReviewedPlan`, at
   the same place for all three, under the import's actions
@@ -222,10 +223,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     answered with `ImportMachine.failedAnswerTo`: a read ends at Failed, a
     read again ends with the import at Reviewing and the review as it was,
     and a write goes back to Reviewing as `Unanswered`. A run that outlasts
-    its time limit is answered the same way, by `importer-core`'s handlers
+    its time limit is answered as failed by `importer-core`'s handlers
     (`PlanningMachine.READING_FILES_TIME_LIMIT`, `PLANNING_BATCH_TIME_LIMIT`
-    and `WritingMachine.WRITING_RESOURCES_TIME_LIMIT`), so a server that
-    never answers does not hold the screen. After a write,
+    and `WritingMachine.WRITING_RESOURCES_TIME_LIMIT`), a read or a plan
+    as timed out (`ReadingTimedOut`, `MatchingTimedOut`) and a write as
+    `Unanswered`, so a server that never answers does not hold the screen. After a write,
     answered or rejected, the handler invalidates the
     source-file list and the server records, since it may have landed.
     Each action delivers its event through `react-kitchen-sink`'s
@@ -798,12 +800,18 @@ The importer has no HTTP wire union to derive, so there is no separate
     while the write is in flight, since the import reads again only at
     Reviewing. It names one file set by its files,
     "chest.dcm", and several by their number, "2 groups of files", the
-    page's word for file sets. The notice opens with why: "The files could
-    not be read again under the new settings for chest.dcm." when the last
-    read again failed in its read; "The files were read again under the new
-    settings for chest.dcm, but their records could not be matched against
-    the server." when it failed in its plan; "The new settings for chest.dcm
-    were not applied." when none failed under the requested settings. It ends "The import plan
+    page's word for file sets. The notice opens with why, by the last read
+    again's `PlanningFailure`: "The files could not be read again under the
+    new settings for chest.dcm." when it failed in its read; "The files
+    took too long to read again on this device under the new settings for
+    chest.dcm." when its read outlasted its time limit; "The files were
+    read again under the new settings for chest.dcm, but their records
+    could not be matched against the server." when it failed in its plan;
+    "The files were read again under the new settings for chest.dcm, but
+    the server did not answer in time, so their records could not be
+    matched against it." when its plan outlasted its time limit; "The new
+    settings for chest.dcm were not applied." when none failed under the
+    requested settings. It ends "The import plan
     shown was read under the settings before, and Import writes that
     plan.". `NotKeptLines` is the choices the last
     read again could not keep, as a plain muted line ("2 choices were not
@@ -1684,6 +1692,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   size); and `ServerSourceFileRows` alone holding no selection and saying
   when its caller's fetch failed.
   The sources' pure rules are tested beside them without rendering:
+  `sources-text.test.ts` the failed read's notice, whole, for each
+  `PlanningFailure`;
   `staged-batch.test.ts` staging, Remove, what is sent and what is counted;
   `server-source-file-list/source-file-selection.test.ts` the selection
   under each cap and in the server's listed order; and

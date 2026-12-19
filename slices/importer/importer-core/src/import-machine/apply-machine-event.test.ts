@@ -67,7 +67,7 @@ import {
   writingEvent,
 } from './import-state.test-helpers.ts'
 import { State } from './import-state.ts'
-import { ReadAgainFailure, SettingsStatus } from './settings-status.ts'
+import { SettingsStatus } from './settings-status.ts'
 
 /**
  * Covers a machine's event, through the import's apply, where the import
@@ -155,7 +155,10 @@ describe('ImportMachine: the Planning machine at Planning', () => {
     const readingFilesFailed = apply({
       state: picked,
       event: planningEvent(
-        PlanningMachine.Event.ReadingFilesFailed({ answers: waitingOn(picked, 'ReadFiles') })
+        PlanningMachine.Event.ReadingFilesFailed({
+          answers: waitingOn(picked, 'ReadFiles'),
+          failure: PlanningFailure.ReadingTimedOut(),
+        })
       ),
     })
     const planningBatchFailed = apply({
@@ -175,7 +178,7 @@ describe('ImportMachine: the Planning machine at Planning', () => {
         sideEffects,
       }))
     ).toEqual([
-      { phase: State.Failed({ failure: PlanningFailure.FilesNotRead() }), sideEffects: [] },
+      { phase: State.Failed({ failure: PlanningFailure.ReadingTimedOut() }), sideEffects: [] },
       {
         phase: State.Failed({
           failure: PlanningFailure.StoredRecordUnreadable({ storedLiteral: 'Patient/ann' }),
@@ -252,7 +255,12 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
           batch: { ...BATCH, readAt: READ_AT },
         })
       ),
-      planningEvent(PlanningMachine.Event.ReadingFilesFailed({ answers: overtaken })),
+      planningEvent(
+        PlanningMachine.Event.ReadingFilesFailed({
+          answers: overtaken,
+          failure: PlanningFailure.FilesNotRead(),
+        })
+      ),
     ])
 
     // Assert
@@ -340,7 +348,12 @@ describe('ImportMachine: an answer to a side effect no longer waited on', () => 
     const abortedReads = reads.flatMap(({ read, aborted }) =>
       [Event.StartedOver(), Event.FilesPicked({ picks: PICKS })].map((aborting) => ({
         afterAbort: apply({ state: read, event: aborting }).destination,
-        answer: planningEvent(PlanningMachine.Event.ReadingFilesFailed({ answers: aborted })),
+        answer: planningEvent(
+          PlanningMachine.Event.ReadingFilesFailed({
+            answers: aborted,
+            failure: PlanningFailure.FilesNotRead(),
+          })
+        ),
       }))
     )
 
@@ -608,7 +621,12 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
           batch: { ...BATCH, readAt: READ_AT },
         })
       ),
-      planningEvent(PlanningMachine.Event.ReadingFilesFailed({ answers: overtaken })),
+      planningEvent(
+        PlanningMachine.Event.ReadingFilesFailed({
+          answers: overtaken,
+          failure: PlanningFailure.FilesNotRead(),
+        })
+      ),
     ])
     const landed = readAgainPlannedAs(afterOvertaken.destination, planOf([tyraA, tyraB]))
 
@@ -664,7 +682,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     }).toEqual({ unchanged: true, sideEffects: [] })
   })
 
-  it('should keep the plan, the settings and the last write’s failure when a read again fails, and hold the side effect that failed: the read, or the plan', () => {
+  it('should keep the plan, the settings and the last write’s failure when a read again fails, and hold the side effect that failed and why: the read, or the plan', () => {
     // Arrange
     const unanswered = writeFailed(writing(reviewing()), WriteFailure.Unanswered())
     const before = afterEvents(unanswered, [DONT_ADD_PRESCRIPTION])
@@ -680,6 +698,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
         event: planningEvent(
           PlanningMachine.Event.ReadingFilesFailed({
             answers: waitingOn(changed, 'ReadFilesAgain'),
+            failure: PlanningFailure.ReadingTimedOut(),
           })
         ),
       }).destination,
@@ -688,7 +707,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
         event: planningEvent(
           PlanningMachine.Event.PlanningBatchFailed({
             answers: waitingOn(planningBatchAgain, 'PlanBatch'),
-            failure: PlanningFailure.MatchingFailed(),
+            failure: PlanningFailure.MatchingTimedOut(),
           })
         ),
       }).destination,
@@ -703,15 +722,15 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
       }))
     ).toEqual(
       [
-        { held: readFilesAgain, why: ReadAgainFailure.ReadingFilesFailed() },
-        { held: planBatch, why: ReadAgainFailure.PlanningBatchFailed() },
-      ].map(({ held, why }) => ({
+        { sideEffect: readFilesAgain, failure: PlanningFailure.ReadingTimedOut() },
+        { sideEffect: planBatch, failure: PlanningFailure.MatchingTimedOut() },
+      ].map((held) => ({
         summary: {
           ...SETTLED,
           settingsStatus: Option.some(
             SettingsStatus.NotApplied({
               fileSetIds: [REPORT_ID],
-              readAgainFailure: Option.some(why),
+              readAgainFailure: Option.some(held.failure),
             })
           ),
           lastReadAgainFailure: Option.some(held),
@@ -763,13 +782,19 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
         ...SETTLED,
         phase: 'Writing',
         settingsStatus: notApplied,
-        lastReadAgainFailure: Option.some(readFilesAgain),
+        lastReadAgainFailure: Option.some({
+          sideEffect: readFilesAgain,
+          failure: PlanningFailure.FilesNotRead(),
+        }),
         waitingOn: Option.some('WriteResources'),
       },
       {
         ...SETTLED,
         settingsStatus: notApplied,
-        lastReadAgainFailure: Option.some(readFilesAgain),
+        lastReadAgainFailure: Option.some({
+          sideEffect: readFilesAgain,
+          failure: PlanningFailure.FilesNotRead(),
+        }),
         lastWriteFailure: Option.some(WriteFailure.Unanswered()),
       },
     ])
@@ -789,7 +814,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     const notApplied = Option.some(
       SettingsStatus.NotApplied({
         fileSetIds: [REPORT_ID],
-        readAgainFailure: Option.some(ReadAgainFailure.ReadingFilesFailed()),
+        readAgainFailure: Option.some(PlanningFailure.FilesNotRead()),
       })
     )
     expect([whileWriting, afterWriteFailed].map(summaryOf)).toEqual([
@@ -797,13 +822,19 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
         ...SETTLED,
         phase: 'Writing',
         settingsStatus: notApplied,
-        lastReadAgainFailure: Option.some(readFilesAgain),
+        lastReadAgainFailure: Option.some({
+          sideEffect: readFilesAgain,
+          failure: PlanningFailure.FilesNotRead(),
+        }),
         waitingOn: Option.some('WriteResources'),
       },
       {
         ...SETTLED,
         settingsStatus: notApplied,
-        lastReadAgainFailure: Option.some(readFilesAgain),
+        lastReadAgainFailure: Option.some({
+          sideEffect: readFilesAgain,
+          failure: PlanningFailure.FilesNotRead(),
+        }),
         lastWriteFailure: Option.some(WriteFailure.Unanswered()),
       },
     ])
@@ -949,6 +980,7 @@ describe('ImportMachine: the planned batch', () => {
       event: planningEvent(
         PlanningMachine.Event.ReadingFilesFailed({
           answers: waitingOn(askedAgain, 'ReadFilesAgain'),
+          failure: PlanningFailure.FilesNotRead(),
         })
       ),
     }).destination

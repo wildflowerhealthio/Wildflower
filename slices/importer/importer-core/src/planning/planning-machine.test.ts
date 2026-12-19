@@ -214,7 +214,7 @@ describe('PlanningMachine.apply', () => {
     )
   })
 
-  it('should fail with the side effect that failed and why: a ReadFiles or a ReadFilesAgain, the files not read, or a PlanBatch, for its failure', () => {
+  it('should fail with the side effect that failed and why: a ReadFiles, a ReadFilesAgain or a PlanBatch, each for its failure', () => {
     // Arrange
     const read = readOf()
 
@@ -222,11 +222,17 @@ describe('PlanningMachine.apply', () => {
     const outcomes = [
       PlanningMachine.apply({
         state: readingFilesOn(read),
-        event: Event.ReadingFilesFailed({ answers: read }),
+        event: Event.ReadingFilesFailed({
+          answers: read,
+          failure: PlanningFailure.FilesNotRead(),
+        }),
       }),
       PlanningMachine.apply({
         state: readingFilesOn(READ_AGAIN),
-        event: Event.ReadingFilesFailed({ answers: READ_AGAIN }),
+        event: Event.ReadingFilesFailed({
+          answers: READ_AGAIN,
+          failure: PlanningFailure.ReadingTimedOut(),
+        }),
       }),
       PlanningMachine.apply({
         state: planningBatchOn(PLAN_BATCH),
@@ -243,7 +249,7 @@ describe('PlanningMachine.apply', () => {
         failure: { sideEffect: read, failure: PlanningFailure.FilesNotRead() },
       }),
       Machine.Outcome.Failed({
-        failure: { sideEffect: READ_AGAIN, failure: PlanningFailure.FilesNotRead() },
+        failure: { sideEffect: READ_AGAIN, failure: PlanningFailure.ReadingTimedOut() },
       }),
       Machine.Outcome.Failed({
         failure: {
@@ -262,12 +268,12 @@ describe('PlanningMachine.apply', () => {
     const states = [readingFilesOn(readOf()), readingFilesOn(readAgain), planningBatchOn(planBatch)]
     const events = [
       Event.FilesWereRead({ answers: read, batch: BATCH_AS_READ }),
-      Event.ReadingFilesFailed({ answers: read }),
+      Event.ReadingFilesFailed({ answers: read, failure: PlanningFailure.FilesNotRead() }),
       Event.FilesWereReadAgain({
         answers: READ_AGAIN,
         batch: { ...BATCH_READ_AGAIN, readAt: READ_AT },
       }),
-      Event.ReadingFilesFailed({ answers: READ_AGAIN }),
+      Event.ReadingFilesFailed({ answers: READ_AGAIN, failure: PlanningFailure.FilesNotRead() }),
       Event.BatchWasPlanned({ answers: PLAN_BATCH, plan: planOf([tyraA]) }),
       Event.PlanningBatchFailed({ answers: PLAN_BATCH, failure: PlanningFailure.MatchingFailed() }),
     ]
@@ -292,7 +298,7 @@ describe('PlanningMachine.apply', () => {
 })
 
 describe('PlanningMachine.failedAnswerTo', () => {
-  it('should answer a ReadFiles and a ReadFilesAgain as ReadingFilesFailed and a PlanBatch as PlanningBatchFailed, matching failed, each answering that very side effect', () => {
+  it('should answer a ReadFiles and a ReadFilesAgain as ReadingFilesFailed, files not read, and a PlanBatch as PlanningBatchFailed, matching failed, each answering that very side effect', () => {
     // Arrange
     const read = readOf()
     const sideEffects = [read, READ_AGAIN, PLAN_BATCH]
@@ -308,8 +314,8 @@ describe('PlanningMachine.failedAnswerTo', () => {
       ),
     }).toEqual({
       answers: [
-        Event.ReadingFilesFailed({ answers: read }),
-        Event.ReadingFilesFailed({ answers: READ_AGAIN }),
+        Event.ReadingFilesFailed({ answers: read, failure: PlanningFailure.FilesNotRead() }),
+        Event.ReadingFilesFailed({ answers: READ_AGAIN, failure: PlanningFailure.FilesNotRead() }),
         Event.PlanningBatchFailed({
           answers: PLAN_BATCH,
           failure: PlanningFailure.MatchingFailed(),
@@ -498,9 +504,9 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
       logs: logSink.map(({ level, message }) => `${level} ${message}`),
     }).toEqual({
       answers: [
-        Event.ReadingFilesFailed({ answers: read }),
-        Event.ReadingFilesFailed({ answers: readAgain }),
-        Event.ReadingFilesFailed({ answers: read }),
+        Event.ReadingFilesFailed({ answers: read, failure: PlanningFailure.FilesNotRead() }),
+        Event.ReadingFilesFailed({ answers: readAgain, failure: PlanningFailure.FilesNotRead() }),
+        Event.ReadingFilesFailed({ answers: read, failure: PlanningFailure.FilesNotRead() }),
       ],
       sameSideEffects: [true, true, true],
       logs: [
@@ -510,7 +516,7 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
       ],
     })
   })
-  it('should log and answer as failed a read and a read again that outlast the reading time limit', async () => {
+  it('should log and answer as timed out a read and a read again that outlast the reading time limit', async () => {
     // Arrange — every decode waits forever
     const neverDecodes = registryDecodingAfter(Effect.never)
     const read = readOf()
@@ -545,8 +551,11 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
       logs: logSink.map(({ level, message }) => `${level} ${message}`).toSorted(),
     }).toEqual({
       answers: [
-        Event.ReadingFilesFailed({ answers: read }),
-        Event.ReadingFilesFailed({ answers: READ_AGAIN }),
+        Event.ReadingFilesFailed({ answers: read, failure: PlanningFailure.ReadingTimedOut() }),
+        Event.ReadingFilesFailed({
+          answers: READ_AGAIN,
+          failure: PlanningFailure.ReadingTimedOut(),
+        }),
       ],
       sameSideEffects: [true, true],
       logs: [
@@ -647,7 +656,7 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
     })
   })
 
-  it('should log and answer as failed a PlanBatch that outlasts the planning time limit', async () => {
+  it('should log and answer as timed out a PlanBatch that outlasts the planning time limit', async () => {
     // Arrange — the server never answers a search
     const neverAnswers: FindCandidates.Type<never, never> = () => Effect.never
     const { layer, logSink } = LoggingLayerTest.make()
@@ -675,7 +684,7 @@ describe('PlanningMachine.handlePlanBatchSideEffect', () => {
     }).toEqual({
       answer: Event.PlanningBatchFailed({
         answers: PLAN_BATCH,
-        failure: PlanningFailure.MatchingFailed(),
+        failure: PlanningFailure.MatchingTimedOut(),
       }),
       sameSideEffect: true,
       logs: ["ERROR The files' records could not be matched against the server"],
