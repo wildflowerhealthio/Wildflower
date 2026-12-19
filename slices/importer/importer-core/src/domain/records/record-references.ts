@@ -7,6 +7,7 @@
 import type { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { type Array as Arr, HashMap, Option } from 'effect'
 
+import type * as RecordKeyIndex from './record-key-index.ts'
 import type * as RecordKey from './record-key.ts'
 
 /** A logical reference that names a record of an import, and the key of the record it names. */
@@ -17,7 +18,8 @@ interface NamedRecord {
 
 /**
  * Who references each record of an import, the logical references that name
- * a record of the import, and the import's external references.
+ * a record of the import, the import's external references, and the record
+ * key index the import's references are read through.
  */
 interface Type {
   /**
@@ -40,13 +42,25 @@ interface Type {
    * record of the import carries its identifier.
    */
   readonly external: readonly LogicalReference.Type[]
+  /**
+   * The import's record key index, made once per read
+   * (`RecordKeyIndex.make` of the records and `named`): the one
+   * `referrers` were read through, and the one Resolve reads what a
+   * reference names through.
+   */
+  readonly recordKeyIndex: RecordKeyIndex.Type
 }
 
-/** The record references of each record's `referrers`, `named` records and `external` references. */
-const make = ({ referrers, named, external }: Type): Type => ({
+/**
+ * The record references of each record's `referrers`, `named` records and
+ * `external` references, beside the `recordKeyIndex` the referrers were
+ * read through.
+ */
+const make = ({ referrers, named, external, recordKeyIndex }: Type): Type => ({
   referrers,
   named,
   external,
+  recordKeyIndex,
 })
 
 /** Whether another record of the import references the record under `key`. */

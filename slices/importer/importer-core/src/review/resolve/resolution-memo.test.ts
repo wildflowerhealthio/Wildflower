@@ -261,6 +261,19 @@ const mergingIntoStubPlan = (): ImportPlan.Type =>
     ]
   )
 
+describe('ResolutionMemo.of', () => {
+  it('should hold the record key index its plan’s record references hold, the one made while the import was planned', () => {
+    // Arrange
+    const plan = planWith([tyra, prescription, drBrown])
+
+    // Act
+    const memo = ResolutionMemo.of(NOW, plan)
+
+    // Assert
+    expect(memo.recordKeyIndex).toBe(plan.recordReferences.recordKeyIndex)
+  })
+})
+
 describe('ResolutionMemo.canonicalTargetOf', () => {
   it('should give an entry asked again the target it gave it, another entry saying the same thing that same object, and one saying something else another', () => {
     // Arrange
