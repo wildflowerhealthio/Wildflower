@@ -101,7 +101,10 @@ interface Type {
 }
 
 /**
- * The memo of `plan`'s resolution at `resolvesAt`, nothing found yet.
+ * The memo of `plan`'s resolution at `resolvesAt`, nothing found yet. Its
+ * record key index is the one `plan`'s record references hold
+ * (`RecordReferences.Type`'s `recordKeyIndex`), made while the import was
+ * planned.
  *
  * @remarks
  * The caller keeps one rule: a plan resolved by this memo is `plan` with
@@ -110,10 +113,7 @@ interface Type {
  */
 const of = (resolvesAt: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
   resolvesAt,
-  recordKeyIndex: RecordKeyIndex.make(
-    plan.entries.map(({ record }) => record),
-    plan.recordReferences.named
-  ),
+  recordKeyIndex: plan.recordReferences.recordKeyIndex,
   reachableRecordKeysFound: WeakTupleMap.make(),
   namedRecordKeysFound: WeakTupleMap.make(),
   canonicalTargetsByRecord: WeakTupleMap.make(),
