@@ -1,11 +1,11 @@
+import { type EntryOutcome, HttpStatus } from '@wildflowerhealthio/fhir-r4/clients'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as HttpStatus from '../http-status.ts'
-import * as EntryOutcome from './entry-outcome.ts'
+import { statusGroupsOf } from './status-groups.ts'
 
-describe('groupByStatus', () => {
+describe('statusGroupsOf', () => {
   const outcome = (id: string, status: string, ok: boolean): EntryOutcome.Type => ({
     target: { label: 'Observation', id },
     status,
@@ -23,14 +23,14 @@ describe('groupByStatus', () => {
       outcome('f', '404 Not Found', false),
     ]
 
-    const groups = EntryOutcome.groupByStatus(outcomes)
+    const groups = statusGroupsOf(outcomes)
 
-    expect(groups.map((group) => [group.status, group.ok])).toEqual([
-      ['404 Not Found', false],
-      ['422 Unprocessable Entity', false],
-      [HttpStatus.NO_RESPONSE_STATUS, false],
-      ['200 OK', true],
-      ['201 Created', true],
+    expect(groups.map((group) => group.status)).toEqual([
+      '404 Not Found',
+      '422 Unprocessable Entity',
+      HttpStatus.NO_RESPONSE_STATUS,
+      '200 OK',
+      '201 Created',
     ])
     expect(groups[3]?.outcomes.map((one) => one.target.id)).toEqual(['a', 'e'])
   })
@@ -51,7 +51,7 @@ describe('groupByStatus', () => {
         ),
         (rows) => {
           const outcomes = rows.map(({ id, status }) => outcome(id, status, status.startsWith('2')))
-          const grouped = EntryOutcome.groupByStatus(outcomes).flatMap((group) => group.outcomes)
+          const grouped = statusGroupsOf(outcomes).flatMap((group) => group.outcomes)
           expect(asMultiset(grouped)).toEqual(asMultiset(outcomes))
         }
       ),
