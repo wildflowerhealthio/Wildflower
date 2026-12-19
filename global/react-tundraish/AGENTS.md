@@ -61,24 +61,27 @@ module styles only the disclosure.
 ## Labels that change in place
 
 A control whose label changes while it is on screen ("Import" and a spinner
-with "Importing…", "Show" and "Hide", a count) puts `WidestLabel` inside it,
-so the control stays as wide as its widest label and what sits beside it
-does not move. `children` is the label shown and `alternates` every label it
-can show there; all of them share one grid cell, the alternates
-`visibility: hidden` and `aria-hidden`, so they hold their width while the
-control's accessible name is the shown label alone, and a test still finds
-the control by role and that name. A label's text is in the DOM more than
-once, so a test reads a control by its accessible name, not its
-`textContent`. Each label is laid out with the control's own
-`justify-content` and `gap`: tundra makes every `<button>` an inline
-flexbox that centres its content, so a boxed button centres a narrower label
-and spaces a spinner from its words by its gap; a `LinkButton` starts its
-content at its start, as an anchor's text does; and a caller that wants the
-label at the end sets `justify-content` on the control. Digits are tabular, so a count holds
-its width while it keeps its number of digits; a label with a count passes
-among its alternates the label at the most the page can show (and at 1,
-where the noun is singular). A control that already fills its container,
-or has a fixed width, does not need it.
+with "Importing…", "Show" and "Hide", a count) spreads `widestLabel(...)`
+onto itself, so it stays as wide as its widest label and what sits beside it
+does not move. `labels` is every label of words alone it can show and
+`busyLabel` the one it shows after an `InlineSpinner`; give them all, in any
+order, since which is widest is the font's and the language's to say. A
+label with a count is given once per wording, the plural at
+`widestCountUpTo(most)`: as many digits as the most it can count, each an 8.
+
+It adds no element. The props are two `data-*` attributes, and
+`components.css` lays the labels out in the control's `::before`, one to a
+line in a block of no height: unseen, clipped, and with empty alternative
+text, so the control's children, `textContent` and accessible name are its
+shown label alone. The control becomes an inline block rather than tundra's
+inline flexbox (where the `::before` would sit beside the label), so its
+label is a line of text: a boxed button centres it, a `LinkButton` starts it
+at its start, and a caller that wants it elsewhere sets `text-align` on the
+control. `inline-spinner.module.css` keeps the spinner `--space-4` before
+the words there, and indents the busy label's line by the room the two
+take. Digits are tabular, so a count holds its width while it keeps its
+number of digits. A control that already fills its container, or has a
+fixed width, does not need it.
 
 ## Time-zone field
 
