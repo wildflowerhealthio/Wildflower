@@ -69,7 +69,7 @@ describe('ReasonTag.isAskedEntry', () => {
 })
 
 describe('ReasonTag.reasonTagOf', () => {
-  it('tags each reason of a record decided automatically, an identifier match by what its suggested merge changes', () => {
+  it('tags each reason of a record decided automatically, an identity match by what its suggested merge changes', () => {
     const gap = Difference.FillsGap({ field: 'gender' })
     const overwrite = Difference.Overwrites({ field: 'telecom' })
     const chart = Option.getOrThrow(

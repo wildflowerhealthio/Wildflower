@@ -20,8 +20,8 @@ import * as MergeDifferences from '../merge-differences.ts'
 import {
   DecisionMatches,
   decisionMetaLine,
-  IDENTIFIER_MATCH_ADDS_TAG,
-  identifierMatchTag,
+  IDENTITY_MATCH_ADDS_TAG,
+  identityMatchTag,
   NO_MATCH_TAG,
   NOT_REFERENCED_TAG,
 } from './plan-text.ts'
@@ -107,8 +107,8 @@ const reasonTagOf = (reason: DecidedReason): string =>
     Match.tagsExhaustive({
       OneIdentityMatch: ({ differences, identifiersAdded }) =>
         differences.length === 0 && identifiersAdded.length > 0
-          ? IDENTIFIER_MATCH_ADDS_TAG
-          : identifierMatchTag(differences.length),
+          ? IDENTITY_MATCH_ADDS_TAG
+          : identityMatchTag(differences.length),
       NoMatch: () => NO_MATCH_TAG,
       NameMatchNotReferenced: () => NOT_REFERENCED_TAG,
     })
@@ -127,7 +127,7 @@ const decisionMatchesOf = (
   Match.value(entry.suggestion.reason).pipe(
     Match.tagsExhaustive({
       SeveralIdentityMatches: () =>
-        DecisionMatches.IdentifierMatches({
+        DecisionMatches.IdentityMatches({
           count: RecordWithCandidates.identityMatchesOf(entry).length,
         }),
       NameMatchReferenced: () =>

@@ -65,7 +65,7 @@ import {
   SETTINGS_LABEL,
   createAllLabel,
   decidedAutomaticallyLine,
-  identifierMatchTag,
+  identityMatchTag,
   patientDetail,
   personReasonLine,
   recordGroupHeading,
@@ -269,16 +269,16 @@ describe('decisionMetaLine', () => {
     ).toBe('Not selected · 2 possible matches · referenced by 22 records · same name, birthDate')
   })
 
-  it('counts identifier matches, with no fields agreed on', () => {
+  it('counts identity matches, with no fields agreed on', () => {
     expect([
       decisionMetaLine({
         isOpen: true,
-        matches: DecisionMatches.IdentifierMatches({ count: 2 }),
+        matches: DecisionMatches.IdentityMatches({ count: 2 }),
         referrers: 0,
       }),
       decisionMetaLine({
         isOpen: false,
-        matches: DecisionMatches.IdentifierMatches({ count: 3 }),
+        matches: DecisionMatches.IdentityMatches({ count: 3 }),
         referrers: 1,
       }),
     ]).toEqual([
@@ -590,8 +590,8 @@ describe('a row’s text', () => {
     ]).toEqual(['Use Tyra Banks', 'Use Tyra Banks, updated', 'On import: Tyra Banks'])
   })
 
-  it('tags an identifier match the same as existing, or how many fields differ', () => {
-    expect([0, 1, 3].map(identifierMatchTag)).toEqual([
+  it('tags an identity match the same as existing, or how many fields differ', () => {
+    expect([0, 1, 3].map(identityMatchTag)).toEqual([
       'Identifier match · same as existing',
       'Identifier match · 1 field differs',
       'Identifier match · 3 fields differ',

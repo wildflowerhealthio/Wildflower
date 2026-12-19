@@ -47,7 +47,7 @@ import {
   EXISTING_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
   needsADecisionLabel,
-  identifierMatchTag,
+  identityMatchTag,
   IMPORT_MORE_FILES_LABEL,
   IMPORT_PLAN_LABEL,
   IMPORT_THESE_RECORDS_HEADING,
@@ -1091,10 +1091,10 @@ describe('ImporterScreen', () => {
           .getAllByRole('combobox')
           .map((choice) => rowTextOf(choice)[2])
       ).toEqual([
-        `portal-session.har · ${identifierMatchTag(0)} · referenced by 2 records`,
-        identifierMatchTag(0),
-        identifierMatchTag(0),
-        identifierMatchTag(0),
+        `portal-session.har · ${identityMatchTag(0)} · referenced by 2 records`,
+        identityMatchTag(0),
+        identityMatchTag(0),
+        identityMatchTag(0),
       ])
       expect(folds.map((fold) => fold.getAttribute('aria-expanded'))).toEqual([
         'true',
@@ -1295,7 +1295,7 @@ describe('ImporterScreen', () => {
       })
     })
 
-    it('says an identifier match whose field differs, offers its update selected, and writes it', async () => {
+    it('says an identity match whose field differs, offers its update selected, and writes it', async () => {
       // Arrange — a stored Tyra Banks carrying her identifier off server A,
       // with no gender; the capture gives her one
       currentRunAuthed = routingServer({
@@ -1316,9 +1316,9 @@ describe('ImporterScreen', () => {
       expect(rowTextOf(tyra)).toEqual([
         'Tyra Banks',
         '1990-01-02 · female',
-        `a.har · ${identifierMatchTag(1)} · referenced by 2 records`,
+        `a.har · ${identityMatchTag(1)} · referenced by 2 records`,
       ])
-      expect(identifierMatchTag(1)).toBe('Identifier match · 1 field differs')
+      expect(identityMatchTag(1)).toBe('Identifier match · 1 field differs')
       expect(tyra.selectedOptions[0]?.textContent).toBe(
         useRecordLabel({ title: 'Tyra Banks', updates: true })
       )
@@ -1444,7 +1444,7 @@ describe('ImporterScreen', () => {
       expect(document.activeElement).toBe(tyraText)
     })
 
-    it('takes a changed field in the sheet of an identifier match, follows a record’s reference to its subject’s sheet, and writes the field taken', async () => {
+    it('takes a changed field in the sheet of an identity match, follows a record’s reference to its subject’s sheet, and writes the field taken', async () => {
       // Arrange — a stored Tyra Banks carrying her identifier off server A,
       // a man; the capture says a woman, an overwrite her suggestion leaves
       currentRunAuthed = routingServer({
@@ -1767,7 +1767,7 @@ describe('ImporterScreen', () => {
       // Act
       await userEvent.click(pickerLink(tyra, CHOOSE_ANOTHER_EXISTING_LABEL))
 
-      // Assert — her identifier match among the similar records, graded; Tyra Ashford among the others
+      // Assert — her identity match among the similar records, graded; Tyra Ashford among the others
       const picker = pickerDialog()
       const similar = within(picker).getByRole('radiogroup', { name: SIMILAR_RECORDS_HEADING })
       expect(within(similar).getByRole('radio').closest('label')?.textContent).toBe(
