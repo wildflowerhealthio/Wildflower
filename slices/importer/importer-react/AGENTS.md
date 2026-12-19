@@ -50,7 +50,7 @@ no React package), the settings types of `lifelabs-pdf-importer-core` and
 beside a file set's Settings words, `fhir-r4` (the typed client,
 `HumanName` and `FhirResourceSchema`, which the JSON editor encodes and decodes through), `fhir-r4-react` (the authed runner and the slice runtime layer),
 `positioned-text-web` (the pdfjs `PositionedTextExtractor` layer the read runs
-under), `react-kitchen-sink` (`cn`, `prefersReducedMotion`, and
+under), `react-kitchen-sink` (`cn`, `prefersReducedMotion`, `afterNextPaint`, and
 `useSubscribable`, which reads the machine's state), `kitchen-sink`
 (`Machine`, which runs the import's machine) and
 `react-tundraish`. It names no format's core package and no
@@ -159,8 +159,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     which the actions also expose so the provider can deliver the event it
     asked about. They return a
     `Promise<ChoiceChangeOutcome>`: `Changed` once the change is
-    delivered, or `Cancelled` when the reviewer cancelled the page's
-    confirm. A control the change takes away moves focus on `Changed`;
+    delivered, or `Cancelled` when it was not made: the reviewer cancelled
+    the page's confirm, or another change was being applied. A control the change takes away moves focus on `Changed`;
     every other caller ignores it with `void`. The rest
     deliver the import's own: `pickFiles(picks)` `FilesPicked`,
     `changeSettings(format, fileSetIds, formatSettings)` `SettingsChanged`
@@ -1122,10 +1122,45 @@ The importer has no HTTP wire union to derive, so there is no separate
     closes itself on `Changed`, so on Cancel it stays open. The actions are
     one object while the screen's are, each reading the Review machine as
     it is when called (a ref), so a memoised row or card is not rendered
-    again by a new plan or by the confirm. Its test pins a change asked about and
+    again by a new plan or by the confirm. A change that lands many
+    records' references elsewhere (`many-referrers-retargeted.ts`'
+    `referrersRetargetedIfMany`, below) is applied behind its status:
+    once the reviewer has said yes, if asked, the provider commits the
+    status (`applying-choice-status.tsx`'s `ApplyingChoiceStatus`,
+    `flushSync`), waits for it to be painted (react-kitchen-sink's
+    `afterNextPaint`: a task after the next frame) and only then delivers
+    the change, since applying it holds the main thread for seconds at
+    10,000 records and a status set in the same task would never paint.
+    The status shows until the review on screen is another (the Review
+    machine's state it was applied to is no longer the one provided), and
+    while it shows a choice change makes nothing and resolves `Cancelled`.
+    Focus stays where the change left it. Its test pins a change asked about and
     not, Cancel and yes with the outcome each resolves,
     the wording for one record and several, a reset and a pick, and the
-    one actions object.
+    one actions object; and, for a change that lands many records'
+    references elsewhere, the status shown before the change is delivered
+    and gone once the review is another, none below the threshold, none on
+    Cancel and shown on the yes before the change is delivered, another
+    change refused while one is applied, and the status shown in the open
+    dialog.
+  - `many-referrers-retargeted.ts` — when a choice change is slow to
+    apply: **`MANY_REFERRERS_RETARGETED`** (300), the one threshold, and
+    `referrersRetargetedIfMany({ state, change })`, the records whose
+    references the change lands elsewhere (importer-core's
+    `ReviewMachine.referrersRetargetedBy`) when they are that many or
+    more. Each is resolved again, at about 0.35 to 0.45 ms a record at
+    10,000 records (#1566), so 300 take about the 100 ms a choice may take
+    without a sign of work. Its test pins one fewer and exactly the
+    threshold, and none for the same choice again and for a record no one
+    references.
+  - `applying-choice-status.tsx` — `ApplyingChoiceStatus`, the status of a
+    choice change being applied: a `role="status"` line with
+    react-tundraish's `InlineSpinner`, "Updating the references of N
+    records…" (`updatingReferencesMessage`), at the top of the window over
+    a layer that takes the pointer from the page under it. It takes no
+    focus. While a dialog is open it is rendered into the topmost one
+    (the provider's `topmostOpenDialog`), since a modal dialog makes the
+    page behind it inert and unseen by assistive tech.
   - `use-record-dialog.ts` — `useRecordDialog`, which item of a list is a
     dialog's active record (`activeRecord`), under its record's key:
     `openRecord(key)` remembers the element that has focus and opens it,
@@ -1420,8 +1455,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     registry order (no format's `decode` runs while staging); the picker,
     its rows and the server rows all read the registry themselves. Continue fetches the
     ticked source files (`fetchSourceFiles`, in the order the selection
-    holds them) and calls `onContinue` with the
-    recognised files from this device, then those, as one batch. It is busy
+    holds them) and, once it is painted busy (react-kitchen-sink's
+    `afterNextPaint`), calls `onContinue` with the
+    recognised files from this device, then those, as one batch: the read's
+    first stretch holds the main thread, so a batch sent in the same task
+    would leave the page still until it ends. From the press to the plan
+    page Continue is busy: fetching, then the read and the plan (Planning),
+    and the review's start, which the import applies before the phase
+    becomes Reviewing; its spinner turns on the compositor, so it keeps
+    turning while the main thread is held. It is busy
     (`aria-busy`, react-tundraish's `InlineSpinner`, **Reading…**) while it
     fetches and while `readStatus` is `Reading`, doing nothing then, marked
     unavailable with `aria-disabled` rather than `disabled` so it keeps
@@ -1667,8 +1709,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   the previous one's or the drop zone, disable the drop zone, Choose a
   folder, Remove and the server rows while the batch is read, a drop then
   staging nothing, list an unrecognised file without
-  sending or counting it, disable Continue while it would send nothing, show
-  it busy, unavailable and focused while the batch is read and keep the
+  sending or counting it, disable Continue while it would send nothing,
+  send the batch only in a task after the next frame, once Continue is
+  painted busy, show it busy, unavailable and focused while the batch is read and keep the
   batch, and the focus, when the read fails, offer Cancel import only
   while the batch is read, focus moving to Continue when the read is left,
   and keep both when a ticked source file cannot be fetched;
@@ -1765,7 +1808,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   listing both files apart under it, not in either section, Import still
   enabled, two such studies in one pick as two warnings, each naming its
   own files, the red lines of an unreadable and an unrecognised file with no record read
-  from either, Continue busy and focused while a read is in flight, Cancel
+  from either, Continue busy and focused while a read is in flight,
+  Continue busy at every change to the page from its press until the plan
+  page shows, Cancel
   import while it is in flight coming back to the batch with focus on
   Continue, the read's signal aborted and nothing written, a failed search
   and a runner that rejects the read each keeping the batch to send

@@ -40,7 +40,8 @@ import { formatRegistry } from './registry.ts'
 
 /**
  * How a choice action ended: `Changed` once its change is delivered, or
- * `Cancelled` when the reviewer cancelled the confirm the page asked first
+ * `Cancelled` when it was not made: the reviewer cancelled the confirm the
+ * page asked first, or another change was being applied
  * (`ImportActionsProvider`). A control the change takes away moves focus
  * on `Changed`; every other caller ignores it.
  */

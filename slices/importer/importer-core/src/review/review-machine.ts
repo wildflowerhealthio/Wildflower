@@ -14,17 +14,20 @@
  */
 import { randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Data, Option, pipe } from 'effect'
+import { dedupeInOrderBy, Machine } from '@wildflowerhealthio/kitchen-sink'
+import { Array as Arr, Data, Function as Fn, Option, pipe } from 'effect'
 
 import {
   ImportPlan,
   type PlannedBatch,
   type RecordChoice,
+  RecordKeyed,
   type RecordKey,
+  RecordReferences,
 } from '../domain/index.ts'
 import { chooseExisting } from './choose-existing.ts'
 import { keepChoices } from './keep-choices.ts'
+import * as ReferenceTarget from './resolve/reference-target.ts'
 import { type Review, reviewOf, reviewWithPlan, writeToSendOf } from './review.ts'
 
 /**
@@ -253,12 +256,55 @@ const editsRemovedBy = ({
     })
   )
 
+/**
+ * The keys of the records whose references `event` lands elsewhere: the
+ * referrers (`RecordReferences.referrersOf`) of each record that lands
+ * elsewhere in the plan `event` changes `state`'s plan to
+ * ({@link planChangedBy}, `ReferenceTarget.landsElsewhere`), each once.
+ * None when `event` changes no plan. Nothing is resolved.
+ *
+ * @remarks
+ * Resolving the plan `event` changes to resolves each of them again, so
+ * how many there are says, before the event is applied, how long applying
+ * it takes. A choice that leaves every record where it lands retargets
+ * none, whatever it changes.
+ */
+const referrersRetargetedBy = ({
+  state,
+  event,
+}: {
+  readonly state: State
+  readonly event: Event
+}): readonly RecordKey.Type[] => {
+  const {
+    review: { plan: before, readAt },
+  } = state
+  return pipe(
+    planChangedBy({ state, event }),
+    Option.match({
+      onNone: () => [],
+      onSome: (after) =>
+        pipe(
+          Arr.zip(before.entries, after.entries),
+          Arr.filter(([entryBefore, entryAfter]) =>
+            ReferenceTarget.landsElsewhere({ now: readAt, before: entryBefore, after: entryAfter })
+          ),
+          Arr.flatMap(([entryBefore]) =>
+            RecordReferences.referrersOf(before.recordReferences, RecordKeyed.keyOf(entryBefore))
+          ),
+          (referrers) => dedupeInOrderBy(referrers, Fn.identity)
+        ),
+    })
+  )
+}
+
 export {
   apply,
   applyReadAgainFinished,
   applyReadAgainStarted,
   editsRemovedBy,
   Event,
+  referrersRetargetedBy,
   resumeReviewing,
   startReviewing,
 }

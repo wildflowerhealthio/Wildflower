@@ -440,7 +440,7 @@ Whether the plan shown was read under the requested settings is derived, never h
 `ImporterScreen` shows the phase:
 
 - **Picking**: the import file picker (`ImportFilePicker`).
-- **Planning**: the import file picker, its Continue busy, with Cancel import before it. Cancel import starts over with the files staged still there, and aborts the read or the plan under way, so a read that does not answer can be left.
+- **Planning**: the import file picker, its Continue busy, with Cancel import before it. Cancel import starts over with the files staged still there, and aborts the read or the plan under way, so a read that does not answer can be left. Continue is busy from its press until the plan page shows: it sends the batch only once it is painted busy, and the review starts in the apply that ends Planning, so the page shows Planning until the review is made.
 - **Failed**: the import file picker, a notice above its files, worded by why (`readFailedMessage`): they could not be read, or could not be matched against the server, and Continue to send them again. A stored record the client cannot read is named, so it can be corrected on the server.
 - **Reviewing**, **Writing** and **Done**: the review (`ReviewedPlan`), at one place, so it stays mounted from Reviewing to Done. At Reviewing and Writing it is the plan page (`ImportPlanPage`). At Done it is the totals written, with Import more files.
 
@@ -454,6 +454,8 @@ After a choice, a row or a card renders again only when what it shows changes:
 - Rows and cards compare their props by value (`propsAreEffectTsEqual`).
 - A record the choice leaves alone resolves to the same objects. So its row is equal, and it is left alone.
 - A record whose possible merges are new on every review has a row or card that renders again on every choice.
+
+A choice that lands many records' references elsewhere resolves each of them again (`ReviewMachine.referrersRetargetedBy`, `ReferenceTarget.landsElsewhere`): seconds at 10,000 records, on the main thread. Before delivering a choice change, the page counts them, and from 300 (`MANY_REFERRERS_RETARGETED`) it shows that it is updating their references, waits for that to be painted, and only then delivers the change. A choice that leaves every record where it lands, such as a merge into the same existing record taking other fields, is delivered at once.
 
 A list of rows or cards holds which of its records the existing-record picker is open for (`useExistingRecordPicking`). So a row and a card take neither the picker nor the plan.
 
