@@ -39,7 +39,7 @@ import { RecordSheet } from './record-sheet.tsx'
 
 /**
  * Covers a record's sheet: what it shows of a record suggested new and of
- * an identifier match, the choice each option makes, the option its
+ * an identity match, the choice each option makes, the option its
  * suggestion chose, the existing record named whether or not it is used,
  * the update checkbox's three states, the link into the
  * existing-record picker for a type an existing-record query can be made
@@ -377,7 +377,7 @@ describe('RecordSheet', () => {
     })
   })
 
-  it('names the existing record an identifier match uses, and takes every differing field, then none, from its update checkbox', async () => {
+  it('names the existing record an identity match uses, and takes every differing field, then none, from its update checkbox', async () => {
     // Arrange — Tyra's gender fills a gap and her birth date overwrites one; her suggestion takes the gap
     const { choicesMade } = renderSheet(
       reviewOfMatch(
