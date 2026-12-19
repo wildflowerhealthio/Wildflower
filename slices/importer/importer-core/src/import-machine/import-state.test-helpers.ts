@@ -13,7 +13,7 @@ import {
   RequestedSettings,
 } from '../domain/index.ts'
 import type { FormatKind, FormatSettings } from '../formats/index.ts'
-import { PlanningMachine } from '../planning/index.ts'
+import { PlanningFailure, PlanningMachine } from '../planning/index.ts'
 import { type Review, ReviewMachine } from '../review/index.ts'
 import {
   fileSetRecordOf,
@@ -277,7 +277,10 @@ const failed = (): State => {
   return apply({
     state: picked,
     event: planningEvent(
-      PlanningMachine.Event.ReadingFilesFailed({ answers: waitingOn(picked, 'ReadFiles') })
+      PlanningMachine.Event.ReadingFilesFailed({
+        answers: waitingOn(picked, 'ReadFiles'),
+        failure: PlanningFailure.FilesNotRead(),
+      })
     ),
   }).destination
 }
@@ -318,7 +321,7 @@ const chosenFor = (
 interface Summary {
   readonly phase: State['_tag']
   readonly settingsStatus: Option.Option<SettingsStatus>
-  readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffect>
+  readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffectFailure>
   readonly lastWriteFailure: Option.Option<WriteFailure.Type>
   readonly choicesNotKept: readonly RecordKey.Type[]
   readonly waitingOn: Option.Option<string>

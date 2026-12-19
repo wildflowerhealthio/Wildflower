@@ -167,7 +167,7 @@ Each state waits on one side effect:
 | `ReadingFiles`  | `ReadFilesAgain` | Decode and Place                  | `FilesWereReadAgain` | `ReadingFilesFailed`  |
 | `PlanningBatch` | `PlanBatch`      | Group, Find on server and Suggest | `BatchWasPlanned`    | `PlanningBatchFailed` |
 
-When the files are read, the machine continues with `PlanBatch` on the batch as read. When the batch is planned, the machine hands on the planned batch. On a failed answer the machine fails with the side effect that failed and why (`PlanningFailure`): `ReadingFilesFailed` is `FilesNotRead`, and `PlanningBatchFailed` carries its own, `MatchingFailed` or `StoredRecordUnreadable`. A handler never fails itself: it logs what went wrong and answers with the failed answer. The plan's handler reads why from what failed: a finder that names a stored record the client cannot read gives `StoredRecordUnreadable`, and anything else `MatchingFailed`. `PlanningMachine.failedAnswerTo` answers a side effect that never ran, a plan as `MatchingFailed`. Each run has a time limit, so a server that takes a search and never answers ends the plan as failed rather than holding it: a read or a read again gives up after `READING_FILES_TIME_LIMIT`, a plan after `PLANNING_BATCH_TIME_LIMIT`, five minutes each.
+When the files are read, the machine continues with `PlanBatch` on the batch as read. When the batch is planned, the machine hands on the planned batch. On a failed answer the machine fails with the side effect that failed and why (`PlanningFailure`), which each failed answer carries: `ReadingFilesFailed` is `FilesNotRead` or `ReadingTimedOut`, and `PlanningBatchFailed` is `MatchingFailed`, `MatchingTimedOut` or `StoredRecordUnreadable`. A handler never fails itself: it logs what went wrong and answers with the failed answer. Each handler reads why from what failed (`PlanningFailure.ofReadFilesCause`, `ofPlanBatchCause`): a run that outlasted its time limit gives `ReadingTimedOut` or `MatchingTimedOut`, a finder that names a stored record the client cannot read gives `StoredRecordUnreadable`, and anything else `FilesNotRead` or `MatchingFailed`. `PlanningMachine.failedAnswerTo` answers a side effect that never ran, a read as `FilesNotRead` and a plan as `MatchingFailed`. Each run has a time limit, so a server that takes a search and never answers ends the plan as timed out rather than holding it: a read or a read again gives up after `READING_FILES_TIME_LIMIT`, a plan after `PLANNING_BATCH_TIME_LIMIT`, five minutes each. A read runs on this device and a plan waits on the server, so the two time-outs are worded apart.
 
 A stored record the client cannot read fails the plan rather than drop out of the candidates. Patients are searched by birth date alone, so such a record may be the same person as one of the files' Patients, and dropping it would suggest Save as new and write a second record of that person.
 
@@ -408,7 +408,7 @@ flowchart TB
 
 - When a read again starts, the choices and edits not kept and the last read again's failure are cleared.
 - When the read again hands on its planned batch, the Review machine reviews it, with a new resolution memo, as its plan has a new differences memo. The reviewer's choices are kept on its plan by record key (`keepChoices`). A choice made while the read again ran is kept too.
-- When the read again fails, the review stays as it was. The import holds the side effect that failed.
+- When the read again fails, the review stays as it was. The import holds the side effect that failed, and why.
 - A later settings change overtakes a read again under way, and aborts it.
 
 Keeping choices has four rules:
@@ -424,7 +424,7 @@ Whether the plan shown was read under the requested settings is derived, never h
 
 - `Applied`: it was.
 - `ReadingAgain`: a read again is under way.
-- `NotApplied`: some file sets' requested settings are not those they were read under. It names those file sets. It carries why the last read again failed, when that one ran under the requested settings. The page says the settings were not applied, and offers Try again.
+- `NotApplied`: some file sets' requested settings are not those they were read under. It names those file sets. It carries why the last read again failed (its `PlanningFailure`), when that one ran under the requested settings. The page says the settings were not applied, and why: the files could not be read again, took too long to read again on this device, could not be matched against the server, or the server did not answer in time; and offers Try again.
 
 ## The page
 
@@ -441,7 +441,7 @@ Whether the plan shown was read under the requested settings is derived, never h
 
 - **Picking**: the import file picker (`ImportFilePicker`).
 - **Planning**: the import file picker, its Continue busy, with Cancel import before it. Cancel import starts over with the files staged still there, and aborts the read or the plan under way, so a read that does not answer can be left.
-- **Failed**: the import file picker, a notice above its files, worded by why (`readFailedMessage`): they could not be read, or could not be matched against the server, and Continue to send them again. A stored record the client cannot read is named, so it can be corrected on the server.
+- **Failed**: the import file picker, a notice above its files, worded by why (`readFailedMessage`): they could not be read, took too long to read on this device, could not be matched against the server, or the server did not answer in time, and Continue to send them again. A stored record the client cannot read is named, so it can be corrected on the server.
 - **Reviewing**, **Writing** and **Done**: the review (`ReviewedPlan`), at one place, so it stays mounted from Reviewing to Done. At Reviewing and Writing it is the plan page (`ImportPlanPage`). At Done it is the totals written, with Import more files.
 
 The plan page shows the review. Its summary reads the totals. Its cards, rows and record sheet read each record's record review. Its write bar reads the write. `ReviewedPlan` takes the phase, which holds the review as `reviewing` at each of the three phases, so the page resolves nothing. At Writing it says no choices or edits not kept, whatever the Review machine's state holds.
