@@ -3,7 +3,13 @@ import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { cn, useValueChangeEffect } from '@wildflowerhealthio/react-kitchen-sink'
-import { InlineSpinner, LinkButton, Notice, widestLabel } from '@wildflowerhealthio/react-tundraish'
+import {
+  InlineSpinner,
+  LinkButton,
+  Notice,
+  widestCountUpTo,
+  widestLabel,
+} from '@wildflowerhealthio/react-tundraish'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { Data, Effect, Match, Option } from 'effect'
 import {
@@ -347,7 +353,14 @@ const ImportFilePicker = ({
           aria-disabled={isBusy}
           disabled={countToRead === 0}
           onClick={handleContinue}
-          {...widestLabel({ labels: [NOTHING_TO_CONTINUE_LABEL], busyLabel: READING_LABEL })}
+          {...widestLabel({
+            labels: [
+              NOTHING_TO_CONTINUE_LABEL,
+              continueLabel(1),
+              continueLabel(widestCountUpTo(countToRead)),
+            ],
+            busyLabel: READING_LABEL,
+          })}
         >
           {Match.value({ isBusy, countToRead }).pipe(
             Match.when({ isBusy: true }, () => (
