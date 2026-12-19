@@ -198,10 +198,10 @@ Three things ride along, none of them moving an extension:
   of that name in `REXALL_PRACTITIONER_NAME_SYSTEM`
   (`https://wildflowerhealth.io/fhir/sid/rexall-be-well/practitioner-name`;
   a logical reference: `type` Practitioner, the name identifier, and the name
-  as `display`), so the import stage implies one Practitioner per name,
-  named by that display, which the identity map can link. The system is
-  Rexall's own: the same name from another source is another referent until
-  the reviewer links them. A `display`-only requester with a blank
+  as `display`), so Place adds one implied Practitioner per name,
+  named by that display, which the import plan matches by name against the
+  server's records. The system is Rexall's own: the same name from another
+  source is another record of the plan. A `display`-only requester with a blank
   or absent name is dropped; one carrying a literal or an identifier is left
   alone.
 
@@ -251,6 +251,16 @@ Three things ride along, none of them moving an extension:
   identifier stays. The reference's
   `display` names the store, `Rexall (store <id>)`, unless the processor
   reference already carried one.
+- **Every reference to the pharmacy location names the store, from one
+  place.** Before anything is promoted, the store pair is read (not
+  consumed) and every `medication-processor` and `medicationrecord-processor`
+  reference without a `display` gets `Rexall (store <id>)`
+  (`pharmacy-location.ts`' `storeNameOf`, the same name the store link writes
+  on the performer or location). So the duplicate that stays an extension,
+  and a processor kept for want of a `dispenseRequest`, read as the store
+  does. With no store pair the store's name is not known, and every such
+  reference stays without a `display`. The `prescription-order` stub keeps
+  its captured `display: 'todo'`.
 - **The store pair is all-or-nothing.** `external-system-source` must read
   `RexallPharmacy` **and** a non-blank `external-store-id` must be present;
   either one alone is not a store link, so both stay. On a request, the pair is
@@ -263,7 +273,8 @@ Three things ride along, none of them moving an extension:
   `modifierExtension` — a value nobody promoted is never silently lost.
 - **The other redundant extensions are kept, deliberately.** `when-requested`
   (equals `whenPrepared`), both `estimated-pick-up`s (equal `whenHandedOver`),
-  `medicationrecord-processor` (byte-equal to `medication-processor`) and the
+  `medicationrecord-processor` (equal to `medication-processor`, both named
+  after the store as above) and the
   `prescription-order` stub (`display: 'todo'`) are all redundant with something
   that already carries the value. Dropping them is a separate decision from
   promoting misplaced ones, so promotion leaves them. The `v2` repeats copy is
@@ -283,14 +294,12 @@ Three things ride along, none of them moving an extension:
   from `WildflowerExtension.MedicationDescription`, else the narrative. It
   spells no carebook url at all. Changing what this package emits can break
   that view — check it.
-- **`valuePositiveInt` used to decode to `null`.** `positiveInt` was not in
-  `fhir-r4`'s datatype registry, so `sort-order` and the `v1`
-  `number-of-repeats-available` were silently lost, and only the `v2`
-  `valueDecimal` copy survived. It is registered now; the dual-write is why
-  nobody noticed. It is registered **without** the spec's `> 0` refinement, and
-  that is deliberate: carebook sends `valuePositiveInt: 0` for a prescription
-  with no repeats left, and a refinement failure inside an extension fails the
-  whole resource — and with it the whole prescriptions list, since
+- **`valuePositiveInt` takes 0.** carebook sends `sort-order` and the `v1`
+  `number-of-repeats-available` as `valuePositiveInt` (the `v2` copy of the
+  repeats as `valueDecimal`). `fhir-r4`'s datatype registry holds `positiveInt`
+  **without** the spec's `> 0` refinement, and that is deliberate: carebook
+  sends `valuePositiveInt: 0` for a prescription with no repeats left, and a
+  refinement failure inside an extension fails the whole resource — and with it the whole prescriptions list, since
   `MedicationListResponseKind` drops only entries that are not medications. See the deviation note in
   [fhir-r4's Client Capabilities Reference](../../fhir/fhir-r4/docs/Client%20Capabilities%20Reference.md).
 
@@ -339,7 +348,7 @@ Observed, not acted on — worth knowing before trusting a field:
   reference twice, differing only in `identifier.system` (`…-type-order` /
   `…-type-refill`). `PrescriptionOrder` is no R4 resource type, so detaching
   leaves these links exactly as carebook spelled them, identifier included, and
-  the import stage leaves them too: they pass through as the source wrote
+  Place leaves them too: they pass through as the source wrote
   them, not as references to the request.
 - `whenPrepared` / `whenHandedOver` are byte-equal to the `when-requested` /
   `estimated-pick-up` extensions — so for a `completed` dispense,
@@ -350,9 +359,9 @@ Observed, not acted on — worth knowing before trusting a field:
 - A request's `requester` can be a literal `Practitioner/<id>` to a
   practitioner carebook does not serve. It detaches to the logical reference by
   that id's key in `<base>/Practitioner`, keeping its `display`, and since no
-  record of the import holds that key the import stage implies the
-  Practitioner, keyed by it and named by the display: a referent like any
-  other, which the identity map offers to link.
+  record of the import holds that key Place adds an
+  implied Practitioner, keyed by it and named by the display: a record of the import
+  plan like any other.
 - `requester.agent.reference` and `subject.display` arrive as empty strings
   where the field should simply be absent.
 

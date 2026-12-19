@@ -1,0 +1,23 @@
+.write-complete-notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.write-complete-notice__heading {
+  margin: 0;
+  font-size: var(--font-size-7);
+  font-weight: var(--font-weight-3);
+  letter-spacing: var(--letter-spacing-1);
+  line-height: var(--line-height-2);
+}
+
+/* A file set's names, in the list's mono, over its line in the page's sans. */
+.write-complete-notice__file-names,
+.write-complete-notice__file-line {
+  display: block;
+}
+
+.write-complete-notice__file-line {
+  font-family: var(--font-sans);
+}

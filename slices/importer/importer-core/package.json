@@ -2,7 +2,7 @@
   "name": "@wildflowerhealthio/importer-core",
   "version": "0.0.0",
   "private": true,
-  "description": "The pure core of the importer slice: the closed format registry (every registered FileImporter, typed per format) and the batch machinery the shell drives — split a batch's picks by the format that claims each, read them into one review group per format through the import stage, re-decode one format under new settings, place the batch on the identity map, and plan the batch's write as a decision per reviewed resource. No DOM, no fs, no React.",
+  "description": "The pure core of the importer slice, imported by sub-path with no root entry: the closed format registry, every registered FileImporter typed per format (formats); the values two or more machines of an import know, from a batch's file-set records to the import plan (domain); the Planning machine, which reads a picked batch into file-set records, matches them against the server and plans them (planning); the Review machine, the review a page reads, the possible merges and the plan resolved into the resources of one transaction (review); the Writing machine and why a write did not end in an import (writing); the import's machine as a page holds it, ImportMachine: every format's settings beside the phase it is at, changed by events through one pure function that gives side effects, which ImportMachine.handleSideEffect runs (import-machine); and, with no reviewer, a batch imported through its plan with every suggestion taken (import-with-suggestions); and, for the tests of a package that shows an import, builders of its records, plans and record reviews (testing). No DOM, no fs, no React.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -14,13 +14,42 @@
   ],
   "type": "module",
   "exports": {
-    ".": {
-      "source": "./src/index.ts",
-      "default": "./dist/index.js"
+    "./formats": {
+      "source": "./src/formats/index.ts",
+      "default": "./dist/formats/index.js"
+    },
+    "./domain": {
+      "source": "./src/domain/index.ts",
+      "default": "./dist/domain/index.js"
+    },
+    "./planning": {
+      "source": "./src/planning/index.ts",
+      "default": "./dist/planning/index.js"
+    },
+    "./review": {
+      "source": "./src/review/index.ts",
+      "default": "./dist/review/index.js"
+    },
+    "./writing": {
+      "source": "./src/writing/index.ts",
+      "default": "./dist/writing/index.js"
+    },
+    "./import-machine": {
+      "source": "./src/import-machine/index.ts",
+      "default": "./dist/import-machine/index.js"
+    },
+    "./import-with-suggestions": {
+      "source": "./src/import-with-suggestions/index.ts",
+      "default": "./dist/import-with-suggestions/index.js"
+    },
+    "./testing": {
+      "source": "./src/testing/index.ts",
+      "default": "./dist/testing/index.js"
     },
     "./package.json": "./package.json"
   },
   "scripts": {
+    "bench": "vp test bench --reporter=verbose",
     "build": "vp pack",
     "check": "vp check",
     "dev": "vp pack --watch",
@@ -31,7 +60,6 @@
     "@types/node": "catalog:",
     "@wildflowerhealthio/dicom": "workspace:*",
     "@wildflowerhealthio/dicom-importer-core": "workspace:*",
-    "@wildflowerhealthio/fhir-ca-infoway": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
     "@wildflowerhealthio/har-importer-core": "workspace:*",
@@ -47,12 +75,12 @@
   },
   "peerDependencies": {
     "@wildflowerhealthio/dicom-importer-core": "workspace:*",
-    "@wildflowerhealthio/fhir-ca-infoway": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
+    "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
     "@wildflowerhealthio/har-importer-core": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
+    "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/lifelabs-pdf-importer-core": "workspace:*",
-    "@wildflowerhealthio/positioned-text": "workspace:*",
     "effect": "catalog:"
   }
 }

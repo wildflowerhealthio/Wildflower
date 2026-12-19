@@ -6,40 +6,41 @@ import {
   type StudyFixture,
   type DicomTagMap,
 } from '@wildflowerhealthio/dicom/test-helpers'
-import { withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { type ReferenceType, withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   DocumentReference,
+  type FhirResource,
   type FhirResourceWithId,
   type ImagingStudy,
+  LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type AdoptedFileSet,
   DecodedFileSet,
   type FileImporter,
-  FormatDecode,
+  FileSetNote,
+  type FormatDecode,
   type PickedFile,
-  Referent,
-  type ReviewRow,
   type Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { Array as Arr } from 'effect'
-import { Effect, Either, FastCheck as fc, Option, Schema } from 'effect'
+import { DateTime, Effect, Either, FastCheck as fc, Option, pipe, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { DicomHeader } from '@wildflowerhealthio/dicom'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { DetachedResource, randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
 import {
   decodeStudy,
   linkToPatientAndStudy,
-  SHARED_STUDY_NOTE,
+  sharedStudyNote,
+  sharedStudyNotesOf,
   sopInstanceIdentifier,
   studyGroupKey,
   studyKey,
 } from './decode.ts'
 import { dicomImporter } from './dicom-importer.ts'
-import { type DicomSettings } from './settings.ts'
+import { type DicomSettings, makeDicomSettings } from './settings.ts'
 import { DICOM_PRACTITIONER_NAME_SYSTEM, DicomIdentifierSystem } from './source-system.ts'
 
 /**
@@ -47,10 +48,12 @@ import { DICOM_PRACTITIONER_NAME_SYSTEM, DicomIdentifierSystem } from './source-
  * an assertion on a resolved `started` has to name the zone it was resolved
  * against or it passes only on the machine that wrote it.
  */
-const defaultDicomSettings: DicomSettings = { timeZone: 'America/Toronto' }
+const defaultDicomSettings: DicomSettings = makeDicomSettings({
+  timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto'),
+})
 
 /**
- * A stored source file with the given id — the shape the import stage hands
+ * A stored source file with the given id — the shape Place hands
  * `linkToPatientAndStudy`. Only its `id` matters here.
  */
 const sourceFileWithId = (id: string): PickedFile.SourceFile =>
@@ -93,26 +96,71 @@ const sample = (overrides: DicomTagMap = {}): Arr.NonEmptyReadonlyArray<PickedFi
   studyFile({ ...SAMPLE_TAGS, ...overrides }),
 ]
 
-/** A decode's records adopted as the import stage adopts them. */
-const adoptedOf = (decoded: DecodedFileSet.Type): AdoptedFileSet.Type =>
+/**
+ * A decode's records placed as Place places them
+ * (`DecodedFileSet.recordsWithProvisionalIdsOf`): each record detached, beside its
+ * provisional id, its references as decoded.
+ */
+const recordsWithProvisionalIdsOf = (
+  decoded: DecodedFileSet.Type
+): SectionedList.Type<DecodedFileSet.RecordWithProvisionalId> =>
   Effect.runSync(
-    DecodedFileSet.adopt(decoded, FormatDecode.keyPrefix(decoded.pickedFiles[0].pickedFile))
+    DecodedFileSet.recordsWithProvisionalIdsOf(decoded.sectionedList, randomResourceId)
   )
 
-/** The local keys of a decode's records, in order. */
-const localKeysOf = (decoded: DecodedFileSet.Type): readonly string[] =>
-  SectionedList.rows(decoded.sectionedList).map(({ localKey }) => localKey)
+/** The resource of a record under its provisional id, as a format's hooks are given it. */
+const underProvisionalId = ({
+  resource,
+  provisionalId,
+}: DecodedFileSet.RecordWithProvisionalId): FhirResourceWithId => ({
+  ...resource,
+  id: provisionalId.id,
+})
 
-/** The review key the import stage gives the record of `decoded` under `localKey`. */
-const reviewKeyOf = (decoded: DecodedFileSet.Type, localKey: string): string =>
-  `${FormatDecode.keyPrefix(decoded.pickedFiles[0].pickedFile)}${localKey}`
+/** The resource of the record of `decoded` under `fileSetScopedKey`, placed and detached. */
+const resourceUnderFileSetScopedKey = (
+  decoded: DecodedFileSet.Type,
+  fileSetScopedKey: string
+): FhirResource | undefined =>
+  SectionedList.rows(recordsWithProvisionalIdsOf(decoded)).find(
+    (record) => record.fileSetScopedKey === fileSetScopedKey
+  )?.resource
+
+/**
+ * The key of the logical reference `heldReference` is, as the decode wrote it
+ * (`LogicalReference.tryFromReference`, `LogicalReference.key`); `null` for a
+ * literal reference, or none.
+ */
+const logicalKeyOfHeld = (heldReference: ReferenceType | null | undefined): string | null =>
+  pipe(
+    Option.fromNullable(heldReference),
+    Option.flatMap(LogicalReference.tryFromReference),
+    Option.map(LogicalReference.key),
+    Option.getOrNull
+  )
+
+/**
+ * The key of the logical reference naming `resource` by its key identifier
+ * (`DetachedResource.keyIdentifierOf`); throws for no resource or a keyless
+ * one, so a comparison with {@link logicalKeyOfHeld} cannot pass empty.
+ */
+const logicalKeyOfResource = (resource: FhirResource | undefined): string => {
+  if (resource === undefined) throw new Error('expected a resource')
+  const keyIdentifier = Option.getOrThrowWith(
+    DetachedResource.keyIdentifierOf({ ...resource, id: null }),
+    () => new Error(`expected a ${resource.resourceType} keyed by identifier`)
+  )
+  return LogicalReference.key(LogicalReference.make(resource.resourceType, keyIdentifier))
+}
+
+/** The file-set-scoped keys of a decode's records, in order. */
+const fileSetScopedKeysOf = (decoded: DecodedFileSet.Type): readonly string[] =>
+  SectionedList.rows(decoded.sectionedList).map(({ fileSetScopedKey }) => fileSetScopedKey)
 
 describe('decodeStudy', () => {
   it('resolves ImagingStudy.started against the settings time zone', async () => {
     const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
-    const study = adoptedOf(result).sectionedList.sections[0].rows.find(
-      (r) => r.reviewKey === reviewKeyOf(result, 'imaging-study')
-    )?.resource
+    const study = resourceUnderFileSetScopedKey(result, 'imaging-study')
     expect(study?.resourceType).toBe('ImagingStudy')
     if (study?.resourceType !== 'ImagingStudy') return
     // StudyTime 14:30:22 in Toronto on Mar 15 is EDT (UTC-4).
@@ -120,11 +168,11 @@ describe('decodeStudy', () => {
   })
 
   it('reads the same file as a different instant under a different zone', async () => {
-    const startedIn = async (timeZone: string): Promise<string | null | undefined> => {
-      const result = await Effect.runPromise(decodeStudy(sample(), { timeZone }))
-      const study = adoptedOf(result).sectionedList.sections[0].rows.find(
-        (r) => r.reviewKey === reviewKeyOf(result, 'imaging-study')
-      )?.resource
+    const startedIn = async (name: string): Promise<string | null | undefined> => {
+      const result = await Effect.runPromise(
+        decodeStudy(sample(), makeDicomSettings({ timeZone: DateTime.zoneUnsafeMakeNamed(name) }))
+      )
+      const study = resourceUnderFileSetScopedKey(result, 'imaging-study')
       return study?.resourceType === 'ImagingStudy' ? study.started : undefined
     }
     expect(await startedIn('America/Toronto')).not.toBe(await startedIn('America/Vancouver'))
@@ -133,7 +181,7 @@ describe('decodeStudy', () => {
   it('yields one section with Patient, ServiceRequest, ImagingStudy', async () => {
     const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
     expect(result.sectionedList.sections).toHaveLength(1)
-    expect(localKeysOf(result)).toEqual(['patient', 'service-request', 'imaging-study'])
+    expect(fileSetScopedKeysOf(result)).toEqual(['patient', 'service-request', 'imaging-study'])
   })
 
   it("identifies each picked file as its SOP Instance UID, in FHIR's OID convention", async () => {
@@ -149,9 +197,7 @@ describe('decodeStudy', () => {
 
   it('names no file on an ImagingStudy instance', async () => {
     const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
-    const study = adoptedOf(result).sectionedList.sections[0].rows.find(
-      (r) => r.reviewKey === reviewKeyOf(result, 'imaging-study')
-    )?.resource
+    const study = resourceUnderFileSetScopedKey(result, 'imaging-study')
     if (study?.resourceType !== 'ImagingStudy') throw new Error('expected ImagingStudy')
     expect(study.series[0].instance[0].extension).toEqual([])
   })
@@ -187,8 +233,12 @@ describe('decodeStudy', () => {
       )
     )
     expect(result.notes).toEqual([
-      'IssuerOfPatientIDQualifiersSequence states pacs.example.org (DNS), which names no URI — the PatientID is keyed as one whose issuer is not stated.',
-      'IssuerOfAccessionNumberSequence states 1.02.3 (ISO), which names no URI — the AccessionNumber is keyed as one whose issuer is not stated.',
+      FileSetNote.attentionNeeded(
+        'IssuerOfPatientIDQualifiersSequence states pacs.example.org (DNS), which names no URI — the PatientID is keyed as one whose issuer is not stated.'
+      ),
+      FileSetNote.attentionNeeded(
+        'IssuerOfAccessionNumberSequence states 1.02.3 (ISO), which names no URI — the AccessionNumber is keyed as one whose issuer is not stated.'
+      ),
     ])
     expect(
       result.sectionedList.sections[0]?.rows.map(({ resource }) =>
@@ -233,8 +283,44 @@ describe('decodeStudy', () => {
     const result = await Effect.runPromise(
       decodeStudy(sample({ AccessionNumber: undefined }), defaultDicomSettings)
     )
-    expect(result.notes.some((n) => n.includes('AccessionNumber'))).toBe(true)
-    expect(localKeysOf(result)).not.toContain('service-request')
+    expect(result.notes).toEqual([
+      FileSetNote.routine('No AccessionNumber — no ServiceRequest will be created.'),
+    ])
+    expect(fileSetScopedKeysOf(result)).not.toContain('service-request')
+  })
+
+  it('notes that a study no file of which states a StudyDescription is named by its modality and date', async () => {
+    // Act
+    const result = await Effect.runPromise(
+      decodeStudy(sample({ StudyDescription: undefined }), defaultDicomSettings)
+    )
+
+    // Assert
+    expect(result.notes).toEqual([
+      FileSetNote.attentionNeeded(
+        'No StudyDescription — the study is named by its modality and date alone.'
+      ),
+    ])
+  })
+
+  it('notes no missing StudyDescription when any file of the study states one', async () => {
+    // Arrange — the representative file states none, the other does
+    const files: Arr.NonEmptyReadonlyArray<PickedFile.Type> = [
+      studyFile({ ...SAMPLE_TAGS, StudyDescription: undefined }, { fileName: 'a.dcm' }),
+      studyFile(
+        { ...SAMPLE_TAGS, SOPInstanceUID: '1.2.3.4.5.1.2' },
+        { fileName: 'b.dcm', index: 1 }
+      ),
+    ]
+
+    // Act
+    const result = await Effect.runPromise(decodeStudy(files, defaultDicomSettings))
+
+    // Assert
+    expect(result.notes).toEqual([
+      FileSetNote.routine('a.dcm: series 1.2.3.4.5.1, instance 1.2.3.4.5.1.1.'),
+      FileSetNote.routine('b.dcm: series 1.2.3.4.5.1, instance 1.2.3.4.5.1.2.'),
+    ])
   })
 
   it('yields zero sections and a note when no patient identity', async () => {
@@ -245,7 +331,11 @@ describe('decodeStudy', () => {
       )
     )
     expect(result.sectionedList.sections).toEqual([])
-    expect(result.notes.some((n) => n.includes('patient identity'))).toBe(true)
+    expect(result.notes).toEqual([
+      FileSetNote.attentionNeeded(
+        'No patient identity in the DICOM header (no PatientID or PatientName).'
+      ),
+    ])
   })
 
   it('treats a delimiters-only PatientName as no patient identity', async () => {
@@ -260,18 +350,24 @@ describe('decodeStudy', () => {
       )
     )
     expect(result.sectionedList.sections).toEqual([])
-    expect(result.notes.some((n) => n.includes('patient identity'))).toBe(true)
+    expect(result.notes).toEqual([
+      FileSetNote.attentionNeeded(
+        'No patient identity in the DICOM header (no PatientID or PatientName).'
+      ),
+    ])
   })
 
   it('resource keys are stable across the empty settings', async () => {
     const keysOf = async (): Promise<readonly string[]> => {
       const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
-      return adoptedOf(result).sectionedList.sections.flatMap((s) => s.rows.map((r) => r.reviewKey))
+      return SectionedList.rows(recordsWithProvisionalIdsOf(result)).map(
+        ({ fileSetScopedKey }) => fileSetScopedKey
+      )
     }
     expect(await keysOf()).toEqual(await keysOf())
   })
 
-  it("implies the referring physician's Practitioner, named by the PN, and requests the study of it", async () => {
+  it('adds an implied Practitioner for the referring physician, named by the PN, and requests the study of it', async () => {
     const result = await Effect.runPromise(
       decodeStudy(
         sample({ ReferringPhysicianName: { family: 'Smith', given: 'Jane', text: 'Smith Jane' } }),
@@ -279,7 +375,7 @@ describe('decodeStudy', () => {
       )
     )
 
-    const resources = SectionedList.rows(adoptedOf(result).sectionedList).map(
+    const resources = SectionedList.rows(recordsWithProvisionalIdsOf(result)).map(
       ({ resource }) => resource
     )
     const physician = resources.find((resource) => resource.resourceType === 'Practitioner')
@@ -297,16 +393,14 @@ describe('decodeStudy', () => {
       name: ['Jane Smith'],
     })
     expect(
-      request?.resourceType === 'ServiceRequest' ? request.requester?.reference : request
-    ).toBe(`Practitioner/${physician?.id}`)
-    const referents = Effect.runSync(
-      Referent.discover(SectionedList.rows(adoptedOf(result).sectionedList))
-    )
+      request?.resourceType === 'ServiceRequest' ? logicalKeyOfHeld(request.requester) : request
+    ).toBe(logicalKeyOfResource(physician))
     expect(
-      referents.map(({ logicalReference }) => [
-        logicalReference.resourceType,
-        logicalReference.identifier[0].system.href,
-      ])
+      resources.flatMap((resource) =>
+        resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
+          ? [[resource.resourceType, resource.identifier[0]?.system?.href]]
+          : []
+      )
     ).toEqual([
       ['Patient', DicomIdentifierSystem.PatientId],
       ['Practitioner', DICOM_PRACTITIONER_NAME_SYSTEM],
@@ -328,14 +422,14 @@ describe('decodeStudy', () => {
     it('is still one section with the same three keys', async () => {
       const result = await Effect.runPromise(decodeStudy(twoFiles, defaultDicomSettings))
       expect(result.sectionedList.sections).toHaveLength(1)
-      expect(localKeysOf(result)).toEqual(['patient', 'service-request', 'imaging-study'])
+      expect(fileSetScopedKeysOf(result)).toEqual(['patient', 'service-request', 'imaging-study'])
     })
 
     it('notes what each file contributed, in study order', async () => {
       const result = await Effect.runPromise(decodeStudy(twoFiles, defaultDicomSettings))
       expect(result.notes).toEqual([
-        'a.dcm: series 1, instance I1.',
-        'b.dcm: series 2, instance I2.',
+        FileSetNote.routine('a.dcm: series 1, instance I1.'),
+        FileSetNote.routine('b.dcm: series 2, instance I2.'),
       ])
     })
 
@@ -354,10 +448,12 @@ describe('decodeStudy', () => {
         ),
       ]
       const result = await Effect.runPromise(decodeStudy(conflicting, defaultDicomSettings))
-      expect(result.notes[0]).toContain('disagree on AccessionNumber')
-      const request = adoptedOf(result).sectionedList.sections[0].rows.find(
-        (r) => r.reviewKey === reviewKeyOf(result, 'service-request')
-      )?.resource
+      expect(result.notes[0]).toEqual(
+        FileSetNote.attentionNeeded(
+          'Files disagree on AccessionNumber (ACC002, ACC001) — the ServiceRequest uses ACC002.'
+        )
+      )
+      const request = resourceUnderFileSetScopedKey(result, 'service-request')
       if (request?.resourceType !== 'ServiceRequest') throw new Error('expected a ServiceRequest')
       // One request, built from the first accession in *study* order — a.dcm
       // is series 1 — with the other nowhere on it: the two are not merged.
@@ -384,6 +480,39 @@ describe('sectionTitle', () => {
       )
     )
     expect(result.sectionedList.sections[0].title).toBe('CT')
+  })
+
+  it('names every modality the study’s files state, in study order, picked in any order', async () => {
+    const result = await Effect.runPromise(
+      decodeStudy(
+        [
+          studyFile(
+            {
+              ...SAMPLE_TAGS,
+              Modality: 'CT',
+              StudyDescription: 'Whole body',
+              SeriesInstanceUID: '1.2.3.4.5.2',
+              SeriesNumber: 2,
+              SOPInstanceUID: 'I2',
+            },
+            { fileName: 'ct.dcm', index: 0 }
+          ),
+          studyFile(
+            {
+              ...SAMPLE_TAGS,
+              Modality: 'PT',
+              StudyDescription: 'Whole body',
+              SeriesInstanceUID: '1.2.3.4.5.1',
+              SeriesNumber: 1,
+              SOPInstanceUID: 'I1',
+            },
+            { fileName: 'pt.dcm', index: 1 }
+          ),
+        ],
+        defaultDicomSettings
+      )
+    )
+    expect(result.sectionedList.sections[0].title).toBe('PT CT Whole body · 2024-03-15')
   })
 
   it('includes modality and date when available', async () => {
@@ -418,34 +547,37 @@ describe('sectionTitle', () => {
 })
 
 /**
- * The format's decode as the importer exposes it, its file sets apart. The
- * import stage over it, source files and all, is `importer-core`'s to test.
+ * The format's decode as the importer exposes it, its file sets apart. Place
+ * over it, source files and all, is `importer-core`'s to test.
  */
 const decode = dicomImporter.decode
 
-const SETTINGS: DicomSettings = { timeZone: 'America/Toronto' }
+const SETTINGS: DicomSettings = makeDicomSettings({
+  timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto'),
+})
 
-/** The picks with the ids `readBatch` stamps them with, in pick order. */
+/** The picks with the ids `claimPicks` stamps them with, in pick order. */
 const asBatch = (files: readonly PickedFile.NamedBytes[]): readonly PickedFile.Type[] =>
   files.map((file, index) => ({ ...file, id: `${index}:${file.fileName}` }))
 
 const run = (files: readonly PickedFile.NamedBytes[]): Promise<FormatDecode.Decoded<string>> =>
   Effect.runPromise(decode(asBatch(files), SETTINGS))
 
-const rowsOf = (result: FormatDecode.Decoded<string>): readonly ReviewRow.Type[] =>
-  result.fileSets.flatMap((fileSet) => SectionedList.rows(adoptedOf(fileSet).sectionedList))
+/** Every resource of every file set of `result`, placed, under its provisional id. */
+const resourcesOf = (result: FormatDecode.Decoded<string>): readonly FhirResourceWithId[] =>
+  result.fileSets.flatMap((fileSet) =>
+    SectionedList.rows(recordsWithProvisionalIdsOf(fileSet)).map(underProvisionalId)
+  )
 
 /** Every decoded resource of one type, across every section. */
 const of = <K extends FhirResourceWithId['resourceType']>(
   result: FormatDecode.Decoded<string>,
   resourceType: K
 ): readonly Extract<FhirResourceWithId, { readonly resourceType: K }>[] =>
-  rowsOf(result)
-    .map((row) => row.resource)
-    .filter(
-      (resource): resource is Extract<FhirResourceWithId, { readonly resourceType: K }> =>
-        resource.resourceType === resourceType
-    )
+  resourcesOf(result).filter(
+    (resource): resource is Extract<FhirResourceWithId, { readonly resourceType: K }> =>
+      resource.resourceType === resourceType
+  )
 
 const studiesOf = (result: FormatDecode.Decoded<string>): readonly ImagingStudy.Type[] =>
   of(result, 'ImagingStudy')
@@ -453,18 +585,38 @@ const studiesOf = (result: FormatDecode.Decoded<string>): readonly ImagingStudy.
 /** The sections a study was decoded into. */
 const studySections = (
   result: FormatDecode.Decoded<string>
-): readonly Section.Type<ReviewRow.Type>[] =>
+): readonly Section.Type<DecodedFileSet.RecordWithProvisionalId>[] =>
   result.fileSets
-    .flatMap((fileSet) => adoptedOf(fileSet).sectionedList.sections)
-    .filter((section) => section.rows.some((row) => row.reviewKey.endsWith('imaging-study')))
+    .flatMap((fileSet) => recordsWithProvisionalIdsOf(fileSet).sections)
+    .filter((section) =>
+      section.rows.some(({ fileSetScopedKey }) => fileSetScopedKey === 'imaging-study')
+    )
 
 /** Each file set's source file as `linkToPatientAndStudy` links it, minted under `doc`. */
 const linkedSourceFilesOf = (
   result: FormatDecode.Decoded<string>
 ): readonly PickedFile.SourceFile[] =>
   result.fileSets.map((fileSet) =>
-    linkToPatientAndStudy(sourceFileWithId('doc'), adoptedOf(fileSet))
+    linkToPatientAndStudy(
+      sourceFileWithId('doc'),
+      SectionedList.map(recordsWithProvisionalIdsOf(fileSet), underProvisionalId)
+    )
   )
+
+/** The notes each file set of `result` earns from the others, from its decoded records (`sharedStudyNotesOf`). */
+const sharedStudyNotesOfDecode = (
+  result: FormatDecode.Decoded<string>
+): readonly (readonly FileSetNote.Type[])[] => {
+  const resourcesBySet = result.fileSets.map((fileSet) =>
+    SectionedList.rows(fileSet.sectionedList).map(({ resource }) => resource)
+  )
+  return resourcesBySet.map((resources, index) =>
+    sharedStudyNotesOf(
+      resources,
+      resourcesBySet.filter((_, otherIndex) => otherIndex !== index)
+    )
+  )
+}
 
 /** A study fixture's files, ready to pick. */
 const picksOf = (fixture: StudyFixture): readonly PickedFile.NamedBytes[] => writeStudy(fixture)
@@ -512,10 +664,21 @@ describe('the DICOM decode', () => {
     const [patient] = of(result, 'Patient')
     for (const sourceFile of linkedSourceFilesOf(result)) {
       expect(sourceFile.subject?.reference).toBe(`Patient/${patient.id}`)
-      expect(sourceFile.context?.related.map((one) => one.reference)).toEqual([
+      expect(sourceFile.context?.related.map(({ reference }) => reference)).toEqual([
         `ImagingStudy/${study.id}`,
       ])
     }
+  })
+
+  it("displays a source file's study reference as the study's section title", async () => {
+    const result = await run([
+      file('1', { SOPInstanceUID: 'I1', StudyDescription: 'Chest', StudyDate: '20240302' }),
+    ])
+    expect(
+      linkedSourceFilesOf(result).map((sourceFile) =>
+        sourceFile.context?.related.map(({ display }) => display)
+      )
+    ).toEqual([['CT Chest · 2024-03-02']])
   })
 
   it('splits a pick spanning two studies into two file sets', async () => {
@@ -535,17 +698,34 @@ describe('the DICOM decode', () => {
       file('2', { PatientID: 'P002', SOPInstanceUID: 'I2' }),
     ])
     // Two reviewable file sets under two patients; the Study Instance UID is
-    // the study's key, so both copies are one ImagingStudy (accepted), and
+    // the study's key, so both file-set records are one ImagingStudy (accepted), and
     // each set says so.
     expect(studySections(result)).toHaveLength(2)
     expect(new Set(of(result, 'Patient').map((one) => one.id)).size).toBe(2)
     const studies = studiesOf(result)
     expect(studies).toHaveLength(2)
     expect(new Set(studies.map((one) => one.id)).size).toBe(1)
-    expect(new Set(studies.map((one) => one.subject.reference)).size).toBe(2)
-    expect(result.fileSets.map((fileSet) => fileSet.notes.includes(SHARED_STUDY_NOTE))).toEqual([
-      true,
-      true,
+    expect(new Set(studies.map((one) => logicalKeyOfHeld(one.subject)))).toEqual(
+      new Set(of(result, 'Patient').map(logicalKeyOfResource))
+    )
+    expect(sharedStudyNotesOfDecode(result)).toEqual([
+      [sharedStudyNote(TAGS.StudyInstanceUID)],
+      [sharedStudyNote(TAGS.StudyInstanceUID)],
+    ])
+  })
+
+  it('notes each of two shared studies in one pick by its own Study Instance UID', async () => {
+    const result = await run([
+      file('1', { PatientID: 'P001', SOPInstanceUID: 'I1' }),
+      file('2', { PatientID: 'P002', SOPInstanceUID: 'I2' }),
+      file('3', { PatientID: 'P003', SOPInstanceUID: 'I3', StudyInstanceUID: '9.9.9' }),
+      file('4', { PatientID: 'P004', SOPInstanceUID: 'I4', StudyInstanceUID: '9.9.9' }),
+    ])
+    expect(sharedStudyNotesOfDecode(result)).toEqual([
+      [sharedStudyNote(TAGS.StudyInstanceUID)],
+      [sharedStudyNote(TAGS.StudyInstanceUID)],
+      [sharedStudyNote('9.9.9')],
+      [sharedStudyNote('9.9.9')],
     ])
   })
 
@@ -562,9 +742,9 @@ describe('the DICOM decode', () => {
         },
       }),
     ])
-    expect(result.fileSets.map((fileSet) => fileSet.notes.includes(SHARED_STUDY_NOTE))).toEqual([
-      true,
-      true,
+    expect(sharedStudyNotesOfDecode(result)).toEqual([
+      [sharedStudyNote(TAGS.StudyInstanceUID)],
+      [sharedStudyNote(TAGS.StudyInstanceUID)],
     ])
   })
 
@@ -573,10 +753,7 @@ describe('the DICOM decode', () => {
       file('1', { PatientID: 'P001', SOPInstanceUID: 'I1' }),
       file('2', { PatientID: 'P002', SOPInstanceUID: 'I2', StudyInstanceUID: '9.9.9' }),
     ])
-    expect(result.fileSets.map((fileSet) => fileSet.notes.includes(SHARED_STUDY_NOTE))).toEqual([
-      false,
-      false,
-    ])
+    expect(sharedStudyNotesOfDecode(result)).toEqual([[], []])
   })
 
   it('keys one ServiceRequest for two patients stating one accession', async () => {
@@ -588,21 +765,19 @@ describe('the DICOM decode', () => {
     expect(requests).toHaveLength(2)
     expect(new Set(requests.map((one) => one.id)).size).toBe(1)
     for (const study of studiesOf(result)) {
-      expect(study.basedOn.map((one) => one.reference)).toEqual([
-        `ServiceRequest/${requests[0]?.id}`,
-      ])
+      expect(study.basedOn.map(logicalKeyOfHeld)).toEqual([logicalKeyOfResource(requests[0])])
     }
   })
 
-  it('adopts the same study picked twice, or from two discs, to the same records', async () => {
+  it('places the same study picked twice, or from two discs, under the same ids', async () => {
     const idsOf = async (
       files: readonly PickedFile.NamedBytes[]
     ): Promise<readonly (readonly string[])[]> => {
       const result = await run(files)
       return ['Patient', 'ServiceRequest', 'ImagingStudy'].map((resourceType) =>
-        rowsOf(result)
-          .filter(({ resource }) => resource.resourceType === resourceType)
-          .map(({ resource }) => resource.id)
+        resourcesOf(result)
+          .filter((resource) => resource.resourceType === resourceType)
+          .map(({ id }) => id)
       )
     }
     const firstDisc = [
@@ -624,7 +799,9 @@ describe('the DICOM decode', () => {
       file('1', { SOPInstanceUID: 'I1' }),
       { fileName: 'junk.dcm', bytes: new Uint8Array([0x00, 0x01, 0x02]) },
     ])
-    expect(result.unreadableFiles.map((one) => one.title)).toEqual(['junk.dcm'])
+    expect(result.unreadableFiles.map(({ pickedFile }) => pickedFile.fileName)).toEqual([
+      'junk.dcm',
+    ])
     expect(studiesOf(result)).toHaveLength(1)
   })
 
@@ -673,16 +850,11 @@ describe('the DICOM decode', () => {
       file('1', { SOPInstanceUID: 'I1' }),
       { fileName: 'yamada.dcm', bytes: yamada },
     ])
-    expect(result.unreadableFiles.map((one) => one.title)).toEqual(['yamada.dcm'])
+    expect(result.unreadableFiles.map(({ pickedFile }) => pickedFile.fileName)).toEqual([
+      'yamada.dcm',
+    ])
     expect(result.unreadableFiles[0]?.error.message).toContain('ISO 2022')
     expect(studiesOf(result)).toHaveLength(1)
-  })
-
-  it('fails every file rather than guessing when the time zone is not a zone', async () => {
-    const files = [file('1', { SOPInstanceUID: 'I1' }), file('2', { SOPInstanceUID: 'I2' })]
-    const result = await Effect.runPromise(decode(asBatch(files), { timeZone: 'Mars/Olympus' }))
-    expect(result.unreadableFiles).toHaveLength(2)
-    expect(result.fileSets).toEqual([])
   })
 
   describe('over a generated study', () => {
@@ -732,9 +904,7 @@ describe('the DICOM decode', () => {
           const forward = await run(files)
           const reversed = await run(files.toReversed())
           const bodies = (result: FormatDecode.Decoded<string>): readonly unknown[] =>
-            rowsOf(result)
-              .map((row) => row.resource)
-              .toSorted((left, right) => left.id.localeCompare(right.id))
+            resourcesOf(result).toSorted((left, right) => left.id.localeCompare(right.id))
           expect(bodies(reversed)).toEqual(bodies(forward))
         }),
         { numRuns: numRunsFor({ base: 20 }) }

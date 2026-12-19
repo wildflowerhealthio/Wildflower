@@ -1,10 +1,8 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   Binary,
-  DocumentReference,
-  type FhirResourceWithId,
   MedicationDispense,
   MedicationRequest,
   Observation,
@@ -15,16 +13,15 @@ import { Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as DecodedFileSet from './decoded-file-set.ts'
-import type * as FileSetRecord from './file-set-record.ts'
-import * as FormatDecode from './format-decode.ts'
+import type * as DecodedRecord from './decoded-record.ts'
 import type * as PickedFile from './picked-file.ts'
-import type * as ReviewRow from './review-row.ts'
 import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
 
 /**
- * Covers the import stage's half of a decoded set: adopting every section's
- * detached records under one adoption, and the titles a decoder gives them.
+ * Covers Place's half of a decoded set: placing every section's detached
+ * records (provisional ids, implied records, a dispense's subject), every
+ * reference as decoded.
  */
 
 const BASE_URL = 'https://source.example/fhir'
@@ -34,7 +31,6 @@ const detachTest = DetachedResource.fromServerRecord(BASE_URL)
 const decodePatient = Schema.decodeUnknownSync(Patient.Schema)
 const decodeObservation = Schema.decodeUnknownSync(Observation.Schema)
 const decodeBinary = Schema.decodeUnknownSync(Binary.Schema)
-const decodeDocumentReference = Schema.decodeUnknownSync(DocumentReference.Schema)
 
 const patient = (id: string | null): DetachedResource.Type =>
   detachTest(decodePatient({ resourceType: 'Patient', ...(id === null ? {} : { id }) }))
@@ -53,6 +49,28 @@ const byHealthCard = (value: string): Record<string, unknown> => ({
   identifier: { system: HEALTH_CARD_SYSTEM, value },
 })
 
+/** A logical reference to the Patient carrying the health card number `1234`, shown as Tyra Banks. */
+const tyraByHealthCard = { ...byHealthCard('1234'), display: 'Tyra Banks' }
+
+/**
+ * What `reference` names its record by, as the decode wrote it: its literal,
+ * its type, and its identifier's system and value.
+ */
+const namingOf = (reference: ReferenceType | null | undefined): object => ({
+  reference: reference?.reference ?? null,
+  type: reference?.type ?? null,
+  system: reference?.identifier?.system?.href ?? null,
+  value: reference?.identifier?.value ?? null,
+})
+
+/** How a detached reference names the source's Patient `id`: by the key its id gives it. */
+const namingSourcePatient = (id: string): object => ({
+  reference: null,
+  type: 'Patient',
+  system: `${BASE_URL}/Patient`,
+  value: id,
+})
+
 const observationOn = (subject: Record<string, unknown>): DetachedResource.Type =>
   detachTest(
     decodeObservation({
@@ -64,15 +82,15 @@ const observationOn = (subject: Record<string, unknown>): DetachedResource.Type 
     })
   )
 
-/** A section of `resources`, each under a local key that is its position. */
+/** A section of `resources`, each under a file-set-scoped key that is its position. */
 const sectionOf = (
   title: string,
   resources: readonly DetachedResource.Type[]
-): Section.Type<FileSetRecord.Type> =>
+): Section.Type<DecodedRecord.Type> =>
   Section.make(
     title,
     resources.map((resource, index) => ({
-      localKey: `${title}:${index}`,
+      fileSetScopedKey: `${title}:${index}`,
       resource,
       sourceUrl: Option.none(),
     }))
@@ -81,11 +99,8 @@ const sectionOf = (
 /** The one picked file every set here was read from. */
 const PICKED_FILE: PickedFile.Type = { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }
 
-/** The prefix of every review key of a set read from {@link PICKED_FILE}. */
-const KEY_PREFIX = FormatDecode.keyPrefix(PICKED_FILE)
-
 /** The file set of `sections`, read from {@link PICKED_FILE}, with no notes. */
-const fileSetOf = (sections: readonly Section.Type<FileSetRecord.Type>[]): DecodedFileSet.Type => ({
+const fileSetOf = (sections: readonly Section.Type<DecodedRecord.Type>[]): DecodedFileSet.Type => ({
   pickedFiles: [DecodedFileSet.unidentified(PICKED_FILE)],
   sectionedList: SectionedList.make(sections),
   notes: [],
@@ -100,118 +115,52 @@ const countingMinter = (): (() => string) => {
   }
 }
 
-const adoptedIn = (
-  sections: readonly Section.Type<FileSetRecord.Type>[]
-): readonly FhirResourceWithId[] =>
-  SectionedList.rows(
-    Effect.runSync(DecodedFileSet.adopt(fileSetOf(sections), KEY_PREFIX, countingMinter()))
-      .sectionedList
-  ).map(({ resource }) => resource)
+/**
+ * The records of the set of `sections` with their provisional ids, read from {@link PICKED_FILE}:
+ * each beside its provisional id, keyless ids counted.
+ */
+const sectionsWithProvisionalIdsIn = (
+  sections: readonly Section.Type<DecodedRecord.Type>[]
+): SectionedList.Type<DecodedFileSet.RecordWithProvisionalId> =>
+  Effect.runSync(
+    DecodedFileSet.recordsWithProvisionalIdsOf(fileSetOf(sections).sectionedList, countingMinter())
+  )
 
-const subjectOf = (resource: FhirResourceWithId | undefined): string | null | undefined =>
-  resource?.resourceType === 'Observation' ? resource.subject?.reference : undefined
+/** The records of the set of `sections` with their provisional ids, in order. */
+const recordsWithProvisionalIdsIn = (
+  sections: readonly Section.Type<DecodedRecord.Type>[]
+): readonly DecodedFileSet.RecordWithProvisionalId[] =>
+  SectionedList.rows(sectionsWithProvisionalIdsIn(sections))
 
-describe('DecodedFileSet.adopt', () => {
-  it('stores a keyed record under the id its key derives', () => {
-    const [adopted] = adoptedIn([sectionOf('people', [patient('pat-7')])])
-    expect(adopted?.id).toBe(localResourceId(`${BASE_URL}/Patient`, 'Patient', 'pat-7'))
-  })
+/** The resources of the records of the set of `sections`, detached, in order. */
+const resourcesIn = (
+  sections: readonly Section.Type<DecodedRecord.Type>[]
+): readonly DetachedResource.Type[] =>
+  recordsWithProvisionalIdsIn(sections).map(({ resource }) => resource)
 
-  it('stores each keyless record under an id the injected minter mints, in review order', () => {
-    const binary = detachTest(decodeBinary({ resourceType: 'Binary', contentType: 'text/plain' }))
-    expect(
-      adoptedIn([sectionOf('a', [patient(null)]), sectionOf('b', [binary])]).map(({ id }) => id)
-    ).toEqual(['minted-1', 'minted-2'])
-  })
-
-  it("resolves a reference to a record in another of the set's sections", () => {
-    const [person, observation] = adoptedIn([
-      sectionOf('people', [patient('pat-7')]),
-      sectionOf('results', [observationOn({ reference: 'Patient/pat-7' })]),
-    ])
-    expect(subjectOf(observation)).toBe(`Patient/${person?.id}`)
-  })
-
-  // As a FHIR server leaves a conditional reference that matches nothing in
-  // the transaction: nothing is stored under the id its key would derive.
-  it('leaves a reference to a record the set does not hold logical, for the identity map', () => {
-    const [observation] = adoptedIn([
-      sectionOf('results', [observationOn({ reference: 'Patient/pat-9' })]),
-    ])
-    expect(subjectOf(observation)).toBeNull()
-  })
-
-  it('leaves a logical reference by an identifier no record of the set is keyed by for the identity map', () => {
-    const account = {
-      type: 'Patient',
-      identifier: { system: 'https://portal.example/fhir/identifier/customer-id', value: 'acct-1' },
-    }
-    const [observation] = adoptedIn([sectionOf('results', [observationOn(account)])])
-    expect(observation?.resourceType === 'Observation' ? observation.subject : null).toMatchObject({
-      reference: null,
-      ...account,
-      identifier: { system: new URL(account.identifier.system), value: 'acct-1' },
+describe('DecodedFileSet.recordsWithProvisionalIdsOf, provisional ids', () => {
+  it('gives a keyed record the id its key derives', () => {
+    const [placed] = recordsWithProvisionalIdsIn([sectionOf('people', [patient('pat-7')])])
+    expect(placed?.provisionalId).toEqual({
+      _tag: 'Derived',
+      id: localResourceId(`${BASE_URL}/Patient`, 'Patient', 'pat-7'),
     })
   })
 
-  // As a FHIR conditional reference matches a record by any of its identifiers.
-  it('resolves a reference by an identifier of a record other than its key', () => {
-    const [person, observation] = adoptedIn([
-      sectionOf('people', [
-        patientWith('pat-7', [{ system: HEALTH_CARD_SYSTEM, value: '1234-567-890' }]),
-      ]),
-      sectionOf('results', [observationOn(byHealthCard('1234-567-890'))]),
+  it('gives each keyless record an id the injected minter mints, in review order', () => {
+    const binary = detachTest(decodeBinary({ resourceType: 'Binary', contentType: 'text/plain' }))
+    expect(
+      recordsWithProvisionalIdsIn([sectionOf('a', [patient(null)]), sectionOf('b', [binary])]).map(
+        ({ provisionalId }) => provisionalId
+      )
+    ).toEqual([
+      { _tag: 'Minted', id: 'minted-1' },
+      { _tag: 'Minted', id: 'minted-2' },
     ])
-    expect(subjectOf(observation)).toBe(`Patient/${person?.id}`)
-  })
-
-  it('leaves a reference by an identifier two records of the set share logical, naming neither', () => {
-    const sharedCard = [{ system: HEALTH_CARD_SYSTEM, value: '1234-567-890' }]
-    const [first, , byCard, byKey] = adoptedIn([
-      sectionOf('people', [patientWith('pat-7', sharedCard), patientWith('pat-8', sharedCard)]),
-      sectionOf('results', [
-        observationOn(byHealthCard('1234-567-890')),
-        observationOn({ reference: 'Patient/pat-7' }),
-      ]),
-    ])
-    expect([subjectOf(byCard), subjectOf(byKey)]).toEqual([null, `Patient/${first?.id}`])
-  })
-
-  it('resolves a reference to a record listing its key, or another identifier, twice', () => {
-    const card = { system: HEALTH_CARD_SYSTEM, value: '1234-567-890' }
-    const [person, byCard, byKey] = adoptedIn([
-      sectionOf('people', [
-        patientWith('pat-7', [card, { system: `${BASE_URL}/Patient`, value: 'pat-7' }, card]),
-      ]),
-      sectionOf('results', [
-        observationOn(byHealthCard('1234-567-890')),
-        observationOn({ reference: 'Patient/pat-7' }),
-      ]),
-    ])
-    expect([subjectOf(byCard), subjectOf(byKey)]).toEqual([
-      `Patient/${person?.id}`,
-      `Patient/${person?.id}`,
-    ])
-  })
-
-  // A keyless record's id is minted at import, so nothing names it by key:
-  // not even an identifier it carries behind an unqualified first one.
-  it('leaves a reference to a keyless record of the set logical, whatever identifiers it carries', () => {
-    const keyless = detachTest(
-      decodePatient({
-        resourceType: 'Patient',
-        identifier: [{ value: 'unqualified' }, { system: `${BASE_URL}/Patient`, value: 'pat-7' }],
-      })
-    )
-    const [person, observation] = adoptedIn([
-      sectionOf('people', [keyless]),
-      sectionOf('results', [observationOn({ reference: 'Patient/pat-7' })]),
-    ])
-    expect([person?.id, subjectOf(observation)]).toEqual(['minted-1', null])
   })
 })
 
-describe("DecodedFileSet.adopt, a dispense's subject and its prescription's", () => {
+describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and its prescription's", () => {
   const decodeRequest = Schema.decodeUnknownSync(MedicationRequest.Schema)
   const decodeDispense = Schema.decodeUnknownSync(MedicationDispense.Schema)
 
@@ -261,19 +210,24 @@ describe("DecodedFileSet.adopt, a dispense's subject and its prescription's", ()
       })
     )
 
-  /** The adopted dispense and the Patient its prescription `rx-7` is for, read out of `records`. */
-  const adoptedFill = (
+  /** The placed dispense and the Patient its prescription `rx-7` is for, read out of `records`. */
+  const placedFill = (
     records: readonly DetachedResource.Type[]
-  ): { readonly dispense: FhirResourceWithId | undefined; readonly onPrescription: unknown } => {
-    const adopted = adoptedIn([sectionOf('records', records)])
-    const request = adopted.find(({ resourceType }) => resourceType === 'MedicationRequest')
+  ): {
+    readonly dispense: DetachedResource.Type | undefined
+    readonly onPrescription: ReferenceType | null | undefined
+  } => {
+    const placed = resourcesIn([sectionOf('records', records)])
+    const request = placed.find(({ resourceType }) => resourceType === 'MedicationRequest')
     return {
-      dispense: adopted.find(({ resourceType }) => resourceType === 'MedicationDispense'),
+      dispense: placed.find(({ resourceType }) => resourceType === 'MedicationDispense'),
       onPrescription: request?.resourceType === 'MedicationRequest' ? request.subject : undefined,
     }
   }
 
-  const subjectOfDispense = (dispense: FhirResourceWithId | undefined): unknown =>
+  const subjectOfDispense = (
+    dispense: DetachedResource.Type | undefined
+  ): ReferenceType | null | undefined =>
     dispense?.resourceType === 'MedicationDispense' ? dispense.subject : undefined
 
   it.each([
@@ -301,7 +255,7 @@ describe("DecodedFileSet.adopt, a dispense's subject and its prescription's", ()
       ],
     },
     {
-      name: 'one of two copies of its prescription names no Patient of the set',
+      name: 'one of two records of its prescription names no Patient of the set',
       records: [
         patient('pat-7'),
         prescriptionFor('rx-7', 'pat-7'),
@@ -312,11 +266,9 @@ describe("DecodedFileSet.adopt, a dispense's subject and its prescription's", ()
   ])(
     "takes its prescription's subject, as the prescription spells it, when $name",
     ({ records }) => {
-      const { dispense, onPrescription } = adoptedFill(records)
+      const { dispense, onPrescription } = placedFill(records)
       expect(subjectOfDispense(dispense)).toEqual(onPrescription)
-      expect(onPrescription).toMatchObject({
-        reference: `Patient/${localResourceId(`${BASE_URL}/Patient`, 'Patient', 'pat-7')}`,
-      })
+      expect(namingOf(onPrescription)).toEqual(namingSourcePatient('pat-7'))
     }
   )
 
@@ -349,7 +301,7 @@ describe("DecodedFileSet.adopt, a dispense's subject and its prescription's", ()
       ],
     },
     {
-      name: 'the copies of its prescription name different Patients',
+      name: 'the records of its prescription name different Patients',
       records: [
         patient('pat-7'),
         patient('pat-8'),
@@ -367,7 +319,7 @@ describe("DecodedFileSet.adopt, a dispense's subject and its prescription's", ()
       ],
     },
   ])('leaves it with no subject when $name', ({ records }) => {
-    const { dispense } = adoptedFill(records)
+    const { dispense } = placedFill(records)
     expect(subjectOfDispense(dispense)).toBeNull()
   })
 
@@ -402,7 +354,7 @@ describe("DecodedFileSet.adopt, a dispense's subject and its prescription's", ()
     },
   ])('keeps a subject naming $name', ({ subject }) => {
     const fill = dispenseOf(subject, ['rx-7'])
-    const { dispense } = adoptedFill([patient('pat-7'), prescriptionFor('rx-7', 'pat-7'), fill])
+    const { dispense } = placedFill([patient('pat-7'), prescriptionFor('rx-7', 'pat-7'), fill])
     expect(subjectOfDispense(dispense)).toEqual(
       fill.resourceType === 'MedicationDispense' ? fill.subject : undefined
     )
@@ -410,7 +362,7 @@ describe("DecodedFileSet.adopt, a dispense's subject and its prescription's", ()
 
   it('keeps a subject naming a Patient by an identifier two Patients of the set share', () => {
     const fill = dispenseOf(byHealthCard('1111'), ['rx-7'])
-    const { dispense } = adoptedFill([
+    const { dispense } = placedFill([
       patientWith('pat-7', [{ system: HEALTH_CARD_SYSTEM, value: '1111' }]),
       patientWith('pat-8', [{ system: HEALTH_CARD_SYSTEM, value: '1111' }]),
       prescriptionFor('rx-7', 'pat-7'),
@@ -429,7 +381,7 @@ describe("DecodedFileSet.adopt, a dispense's subject and its prescription's", ()
       reference: 'Patient/123',
     })
     const fill = dispenseOf(null, ['rx-7'])
-    const { dispense } = adoptedFill([
+    const { dispense } = placedFill([
       patient('pat-7'),
       prescriptionFor('rx-7', 'pat-7'),
       fill.resourceType === 'MedicationDispense' ? { ...fill, subject } : fill,
@@ -437,20 +389,50 @@ describe("DecodedFileSet.adopt, a dispense's subject and its prescription's", ()
     expect(subjectOfDispense(dispense)).toEqual(subject)
   })
 
-  it('leaves a dispense whose subject names a Patient of the set on that Patient', () => {
-    const { dispense } = adoptedFill([
+  it('keeps a subject naming a Patient of the set as the source wrote it', () => {
+    const { dispense } = placedFill([
       patient('pat-7'),
       patient('pat-8'),
       prescriptionFor('rx-7', 'pat-7'),
       dispenseOf({ reference: 'Patient/pat-8' }, ['rx-7']),
     ])
-    expect(subjectOfDispense(dispense)).toMatchObject({
-      reference: `Patient/${localResourceId(`${BASE_URL}/Patient`, 'Patient', 'pat-8')}`,
-    })
+    expect(namingOf(subjectOfDispense(dispense))).toEqual(namingSourcePatient('pat-8'))
+  })
+
+  it('files the dispense on its prescription’s subject as it places it, every record still detached', () => {
+    // Arrange
+    const prescription = prescriptionFor('rx-7', 'pat-7')
+    const records = [patient('pat-7'), prescription, dispenseOf(null, ['rx-7'])]
+
+    // Act
+    const placed = SectionedList.rows(
+      Effect.runSync(
+        DecodedFileSet.recordsWithProvisionalIdsOf(
+          SectionedList.make([sectionOf('records', records)]),
+          countingMinter()
+        )
+      )
+    )
+
+    // Assert
+    expect(
+      placed.map(({ resource }) => ({
+        id: resource.id,
+        subject:
+          resource.resourceType === 'MedicationDispense' ? resource.subject : 'not a dispense',
+      }))
+    ).toEqual([
+      { id: null, subject: 'not a dispense' },
+      { id: null, subject: 'not a dispense' },
+      {
+        id: null,
+        subject: prescription.resourceType === 'MedicationRequest' ? prescription.subject : null,
+      },
+    ])
   })
 })
 
-describe('DecodedFileSet.adopt, the records its references imply', () => {
+describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its references call for', () => {
   const decodeRequest = Schema.decodeUnknownSync(MedicationRequest.Schema)
   const decodeDispense = Schema.decodeUnknownSync(MedicationDispense.Schema)
 
@@ -477,25 +459,25 @@ describe('DecodedFileSet.adopt, the records its references imply', () => {
       })
     )
 
-  /** Every adopted row of `sections`, with its section's title. */
+  /** Every record of `sections` with its provisional id, beside its section's title. */
   const rowsIn = (
-    sections: readonly Section.Type<FileSetRecord.Type>[]
-  ): readonly (ReviewRow.Type & { readonly section: string })[] =>
-    Effect.runSync(
-      DecodedFileSet.adopt(fileSetOf(sections), KEY_PREFIX, countingMinter())
-    ).sectionedList.sections.flatMap(({ title, rows }) =>
-      rows.map((row) => ({ ...row, section: title }))
+    sections: readonly Section.Type<DecodedRecord.Type>[]
+  ): readonly (DecodedFileSet.RecordWithProvisionalId & { readonly section: string })[] =>
+    sectionsWithProvisionalIdsIn(sections).sections.flatMap(({ title, rows }) =>
+      rows.map((placed) => ({ ...placed, section: title }))
     )
 
-  const requesterOf = (resource: FhirResourceWithId | undefined): unknown =>
+  const requesterOf = (
+    resource: DetachedResource.Type | undefined
+  ): ReferenceType | null | undefined =>
     resource?.resourceType === 'MedicationRequest' ? resource.requester : undefined
 
   const practitionersIn = (
-    rows: readonly ReviewRow.Type[]
-  ): readonly Extract<FhirResourceWithId, { readonly resourceType: 'Practitioner' }>[] =>
+    rows: readonly { readonly resource: DetachedResource.Type }[]
+  ): readonly Extract<DetachedResource.Type, { readonly resourceType: 'Practitioner' }>[] =>
     rows.flatMap(({ resource }) => (resource.resourceType === 'Practitioner' ? [resource] : []))
 
-  it('implies one Practitioner for three prescriptions naming one provider, named by the display, and resolves each', () => {
+  it('adds one implied Practitioner for three prescriptions naming one provider, named by the display, each naming it by its key', () => {
     const rows = rowsIn([
       sectionOf('prescriptions', [
         patient('pat-7'),
@@ -507,45 +489,34 @@ describe('DecodedFileSet.adopt, the records its references imply', () => {
 
     const practitionerId = localResourceId(NAME_SYSTEM, 'Practitioner', 'Dr. A Smith')
     const [implied] = practitionersIn(rows)
+    const impliedRow = rows.find(({ resource }) => resource.resourceType === 'Practitioner')
     expect(practitionersIn(rows)).toHaveLength(1)
     expect({
-      id: implied?.id,
       identifier: implied?.identifier.map(({ system, value }) => [system?.href, value]),
       name: implied?.name.map(({ text, family, given }) => ({ text, family, given })),
     }).toEqual({
-      id: practitionerId,
       identifier: [[NAME_SYSTEM, 'Dr. A Smith']],
       name: [{ text: 'Dr. A Smith', family: 'Smith', given: ['A'] }],
     })
-    const impliedRow = rows.find(({ resource }) => resource.resourceType === 'Practitioner')
-    expect([impliedRow?.reviewKey, impliedRow?.title]).toEqual([
-      `${KEY_PREFIX}prescriptions:1#implied:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
-      `Practitioner/${practitionerId}`,
+    expect([impliedRow?.fileSetScopedKey, impliedRow?.provisionalId]).toEqual([
+      `prescriptions:1#placeholder:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
+      { _tag: 'Derived', id: practitionerId },
     ])
     expect(
       rows.flatMap(({ resource }) =>
         resource.resourceType === 'MedicationRequest' && resource.requester !== null
-          ? [
-              [
-                resource.requester.reference,
-                resource.requester.type,
-                resource.requester.identifier?.value,
-                resource.requester.display,
-              ],
-            ]
+          ? [[namingOf(resource.requester), resource.requester.display]]
           : []
       )
     ).toEqual(
       ['Dr. A Smith', 'DR A SMITH', 'Dr. A Smith'].map((display) => [
-        `Practitioner/${practitionerId}`,
-        'Practitioner',
-        'Dr. A Smith',
+        { reference: null, type: 'Practitioner', system: NAME_SYSTEM, value: 'Dr. A Smith' },
         display,
       ])
     )
   })
 
-  it('implies a Practitioner a server names by id and never serves, keyed in the server’s system', () => {
+  it('adds an implied Practitioner a server names by id and never serves, keyed in the server’s system', () => {
     const rows = rowsIn([
       sectionOf('prescriptions', [
         prescriptionBy('rx-1', { reference: 'Practitioner/dr-9', display: 'Dr. Jonathan Brown' }),
@@ -557,31 +528,35 @@ describe('DecodedFileSet.adopt, the records its references imply', () => {
       implied?.identifier.map(({ system, value }) => [system?.href, value]),
       implied?.name.map(({ text }) => text),
     ]).toEqual([[[`${BASE_URL}/Practitioner`, 'dr-9']], ['Dr. Jonathan Brown']])
-    expect(requesterOf(rows[0]?.resource)).toMatchObject({
-      reference: `Practitioner/${localResourceId(`${BASE_URL}/Practitioner`, 'Practitioner', 'dr-9')}`,
+    expect(namingOf(requesterOf(rows[0]?.resource))).toEqual({
+      reference: null,
+      type: 'Practitioner',
+      system: `${BASE_URL}/Practitioner`,
+      value: 'dr-9',
     })
   })
 
-  it('implies a Patient a reference names with a display', () => {
-    const rows = rowsIn([
-      sectionOf('results', [
-        observationOn({
-          type: 'Patient',
-          identifier: { system: HEALTH_CARD_SYSTEM, value: '1234' },
-          display: 'Tyra Banks',
-        }),
-      ]),
-    ])
+  it('adds an implied Patient a reference names with a display, keyed by its identifier', () => {
+    const rows = rowsIn([sectionOf('results', [observationOn(tyraByHealthCard)])])
 
-    const [observation, implied] = rows.map(({ resource }) => resource)
+    const [, impliedRow] = rows
+    const implied = impliedRow?.resource
     expect(
       implied?.resourceType === 'Patient'
-        ? [implied.name.map(({ text }) => text), subjectOf(observation)]
+        ? {
+            name: implied.name.map(({ text }) => text),
+            id: impliedRow?.provisionalId.id,
+            identifier: implied.identifier.map(({ system, value }) => [system?.href, value]),
+          }
         : implied
-    ).toEqual([['Tyra Banks'], `Patient/${implied?.id}`])
+    ).toEqual({
+      name: ['Tyra Banks'],
+      id: localResourceId(HEALTH_CARD_SYSTEM, 'Patient', '1234'),
+      identifier: [[HEALTH_CARD_SYSTEM, '1234']],
+    })
   })
 
-  it('implies nothing for a reference with no display, a literal one, or an untyped identifier', () => {
+  it('adds no implied record for a reference with no display, a literal one, or an untyped identifier', () => {
     const rows = rowsIn([
       sectionOf('prescriptions', [
         prescriptionBy('rx-1', byName('Dr. A Smith', null)),
@@ -604,7 +579,7 @@ describe('DecodedFileSet.adopt, the records its references imply', () => {
     expect(requesterOf(rows[0]?.resource)).toMatchObject({ reference: null })
   })
 
-  it('implies nothing for a type whose record needs more than a reference says, or one fhir-r4 does not model', () => {
+  it('adds no implied record for a type whose record needs more than a reference says, or one fhir-r4 does not model', () => {
     const fill = detachTest(
       decodeDispense({
         resourceType: 'MedicationDispense',
@@ -635,14 +610,13 @@ describe('DecodedFileSet.adopt, the records its references imply', () => {
     ).toEqual(['MedicationDispense'])
   })
 
-  it('implies nothing for a record the set holds by an identifier other than its key, and resolves to it', () => {
+  it('adds no implied record for a record the set holds by an identifier other than its key', () => {
     const rows = rowsIn([
       sectionOf('people', [patientWith('pat-7', [{ system: HEALTH_CARD_SYSTEM, value: '1234' }])]),
-      sectionOf('results', [observationOn({ ...byHealthCard('1234'), display: 'Tyra Banks' })]),
+      sectionOf('results', [observationOn(tyraByHealthCard)]),
     ])
 
     expect(rows.map(({ resource }) => resource.resourceType)).toEqual(['Patient', 'Observation'])
-    expect(subjectOf(rows[1]?.resource)).toBe(`Patient/${rows[0]?.resource.id}`)
   })
 
   it('places the implied records in a section of their own, last, in the order first named', () => {
@@ -679,15 +653,16 @@ describe('DecodedFileSet.adopt, the records its references imply', () => {
     ])
 
     const impliedRow = rows.find(({ isImplied }) => isImplied)
-    expect([impliedRow?.reviewKey, practitionersIn(rows).map(({ name }) => name[0]?.text)]).toEqual(
-      [
-        `${KEY_PREFIX}prescriptions:1#implied:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
-        ['DR A SMITH'],
-      ]
-    )
+    expect([
+      impliedRow?.fileSetScopedKey,
+      practitionersIn(rows).map(({ name }) => name[0]?.text),
+    ]).toEqual([
+      `prescriptions:1#placeholder:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
+      ['DR A SMITH'],
+    ])
   })
 
-  it('marks each implied row implied and no decoded row', () => {
+  it('marks each implied record implied and no decoded record', () => {
     const rows = rowsIn([
       sectionOf('prescriptions', [patient('pat-7'), prescriptionBy('rx-1', byName('Dr. A Smith'))]),
     ])
@@ -701,19 +676,33 @@ describe('DecodedFileSet.adopt, the records its references imply', () => {
     ])
   })
 
-  it('adds no section when the references imply nothing', () => {
-    const adopted = Effect.runSync(
-      DecodedFileSet.adopt(
-        fileSetOf([sectionOf('people', [patient('pat-7')])]),
-        KEY_PREFIX,
-        countingMinter()
-      )
-    )
+  it('adds no section when the references call for no implied record', () => {
+    const placed = sectionsWithProvisionalIdsIn([sectionOf('people', [patient('pat-7')])])
 
-    expect(adopted.sectionedList.sections.map(({ title }) => title)).toEqual(['people'])
+    expect(placed.sections.map(({ title }) => title)).toEqual(['people'])
   })
 
-  it('property: implies one record per distinct provider named, and resolves every reference to one', () => {
+  it('places the implied records detached and marked implied, in their own section last', () => {
+    // Arrange
+    const sections = [sectionOf('prescriptions', [prescriptionBy('rx-1', byName('Dr. A Smith'))])]
+
+    // Act
+    const placed = Effect.runSync(
+      DecodedFileSet.recordsWithProvisionalIdsOf(SectionedList.make(sections), countingMinter())
+    )
+
+    // Assert
+    expect(
+      placed.sections.flatMap(({ title, rows }) =>
+        rows.map(({ resource, isImplied }) => [title, isImplied, resource.id])
+      )
+    ).toEqual([
+      ['prescriptions', false, null],
+      ['Implied records', true, null],
+    ])
+  })
+
+  it('property: adds one implied record per distinct provider named, and every reference names one by its key', () => {
     fc.assert(
       fc.property(
         fc.array(fc.constantFrom('Dr. A Smith', 'Dr. B Jones', 'Dr. C Lee'), {
@@ -727,133 +716,17 @@ describe('DecodedFileSet.adopt, the records its references imply', () => {
               names.map((name, index) => prescriptionBy(`rx-${index}`, byName(name)))
             ),
           ])
-          const practitionerIds = new Set(practitionersIn(rows).map(({ id }) => id))
+          const practitionerKeys = practitionersIn(rows).map(({ identifier: [key] }) => key?.value)
 
-          expect(practitionerIds.size).toBe(new Set(names).size)
+          expect(new Set(practitionerKeys).size).toBe(new Set(names).size)
           for (const { resource } of rows) {
             if (resource.resourceType !== 'MedicationRequest') continue
-            expect([...practitionerIds].map((id) => `Practitioner/${id}`)).toContain(
-              resource.requester?.reference
-            )
+            expect(resource.requester?.reference).toBeNull()
+            expect(practitionerKeys).toContain(resource.requester?.identifier?.value)
           }
         }
       ),
       { numRuns: numRunsFor({ base: 50 }) }
     )
-  })
-})
-
-describe('DecodedFileSet.writtenReferenceTitle', () => {
-  it('names a keyed record by the reference the import stage writes it under', () => {
-    const [section] = Effect.runSync(
-      DecodedFileSet.adopt(fileSetOf([sectionOf('people', [patient('pat-7')])]), KEY_PREFIX)
-    ).sectionedList.sections
-    expect(section?.rows.map(({ title }) => title)).toEqual([
-      `Patient/${localResourceId(`${BASE_URL}/Patient`, 'Patient', 'pat-7')}`,
-    ])
-  })
-
-  it('names a keyless record by its type and its review key, which a re-decode keeps', () => {
-    const [section] = Effect.runSync(
-      DecodedFileSet.adopt(
-        fileSetOf([sectionOf('people', [patient(null)])]),
-        KEY_PREFIX,
-        countingMinter()
-      )
-    ).sectionedList.sections
-    expect(section?.rows.map(({ title, resource }) => [title, resource.id])).toEqual([
-      [`Patient (${KEY_PREFIX}people:0)`, 'minted-1'],
-    ])
-  })
-})
-
-describe('DecodedFileSet.adopt, review keys', () => {
-  it('keys each row by the key prefix before its local key', () => {
-    const [section] = Effect.runSync(
-      DecodedFileSet.adopt(
-        fileSetOf([sectionOf('people', [patient('pat-7'), patient(null)])]),
-        KEY_PREFIX
-      )
-    ).sectionedList.sections
-    expect(section?.rows.map(({ reviewKey }) => reviewKey)).toEqual([
-      '0:a.har/people:0',
-      '0:a.har/people:1',
-    ])
-  })
-})
-
-/** The source's Binary `id`, detached: keyless. */
-const binary = (id: string): DetachedResource.Type =>
-  detachTest(decodeBinary({ resourceType: 'Binary', id, contentType: 'application/pdf' }))
-
-/** The source's URL for its Binary `id`, which a read of it gives the record as its source URL. */
-const binaryUrl = (id: string): string => `${BASE_URL}/Binary/${id}`
-
-/** A section of `resource` alone, under the local key `<title>:0`, served at `sourceUrl`. */
-const servedSectionOf = (
-  title: string,
-  resource: DetachedResource.Type,
-  sourceUrl: string
-): Section.Type<FileSetRecord.Type> =>
-  Section.make(title, [
-    { localKey: `${title}:0`, resource, sourceUrl: Option.some(new URL(sourceUrl)) },
-  ])
-
-/** A DocumentReference whose attachment `url` and `context.related` both spell `literal`. */
-const documentNaming = (literal: string): DetachedResource.Type =>
-  detachTest(
-    decodeDocumentReference({
-      resourceType: 'DocumentReference',
-      id: 'doc-1',
-      status: 'current',
-      content: [{ attachment: { contentType: 'application/pdf', url: literal } }],
-      context: { related: [{ reference: literal }] },
-    })
-  )
-
-/** The attachment `url` and the `context.related` reference of a {@link documentNaming} document. */
-const binaryLinksOf = (resource: FhirResourceWithId | undefined): readonly (string | null)[] =>
-  resource?.resourceType === 'DocumentReference'
-    ? [resource.content[0]?.attachment.url ?? null, resource.context?.related[0]?.reference ?? null]
-    : []
-
-// As a FHIR server resolves a transaction bundle's literal references to an
-// entry with no identifier by the entry's `fullUrl`.
-describe('DecodedFileSet.adopt, a Binary named by its source URL', () => {
-  it('resolves an attachment URL and a reference to the Binary of the set to its minted id', () => {
-    const [document, stored] = adoptedIn([
-      sectionOf('documents', [documentNaming('Binary/bin-1')]),
-      servedSectionOf('binaries', binary('bin-1'), binaryUrl('bin-1')),
-    ])
-    expect(stored?.id).toBe('minted-1')
-    expect(binaryLinksOf(document)).toEqual(['Binary/minted-1', 'Binary/minted-1'])
-  })
-
-  it('writes a reference to a Binary the set does not hold as the source URL for it', () => {
-    const [document] = adoptedIn([
-      sectionOf('documents', [documentNaming('Binary/bin-2')]),
-      servedSectionOf('binaries', binary('bin-1'), binaryUrl('bin-1')),
-    ])
-    expect(binaryLinksOf(document)).toEqual([binaryUrl('bin-2'), binaryUrl('bin-2')])
-  })
-
-  it('names nothing by a keyless record with no source URL', () => {
-    const [document] = adoptedIn([
-      sectionOf('documents', [documentNaming('Binary/bin-1')]),
-      sectionOf('binaries', [binary('bin-1')]),
-    ])
-    expect(binaryLinksOf(document)).toEqual([binaryUrl('bin-1'), binaryUrl('bin-1')])
-  })
-
-  // A keyed record is named by its identifiers alone. The subject is a URL
-  // detach leaves literal (another server's), so only a source URL entry
-  // could resolve it.
-  it('names nothing by a keyed record, whatever its source URL', () => {
-    const elsewhere = 'https://elsewhere.example/fhir/Patient/pat-1'
-    const [observation] = adoptedIn([
-      sectionOf('results', [observationOn({ reference: elsewhere })]),
-      servedSectionOf('people', patient('pat-2'), elsewhere),
-    ])
-    expect(subjectOf(observation)).toBe(elsewhere)
   })
 })

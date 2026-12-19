@@ -23,7 +23,8 @@ ad-hoc inline styles:
 
 - Spacing, radius, color, and type scale come from tundra-css custom
   properties (`--color-neutral-*`, `--radius-*`, `--font-size-*`,
-  `--font-weight-*`). Use tokens, not literal values.
+  `--font-weight-*`). Use tokens, not literal values. `--tap-target` (44px)
+  is the least height of a control the reader taps.
 - **Dark mode** is driven by the `:root[data-color-scheme='dark']` attribute
   (set in JS), **not** `prefers-color-scheme`.
 - **Fonts** — one UI family, **Atkinson Hyperlegible Next Variable**
@@ -48,7 +49,9 @@ ad-hoc inline styles:
   `Dialog` directly only for a richer body.
 - A failed action on a still-usable screen is `ErrorBanner
   error={mutation.error}` (renders nothing when `null`); a failed *body* is
-  `PageBodyError`.
+  `PageBodyError`. A message the screen words itself — a failure, something
+  to act on before going on, or a step that finished — is a `Notice` with a
+  `tone` (`danger`, `warning`, `success`).
 - A body waiting on data it can't render without is `GateCard`; incomplete
   data shown anyway gets a `PartialBanner` above it.
 - An action inside prose or a compact surface is a `LinkButton`, not a
@@ -56,3 +59,5 @@ ad-hoc inline styles:
 - Tabs that switch a page's view are `RouteTabs` (one child route per tab, so
   each tab can be linked to); `SegmentedToggle` is for a one-of-N choice that
   isn't navigation, such as a range preset.
+- Where a reader is in a fixed sequence of steps is a `StepIndicator`; it
+  only shows the way through, so its steps are not links or buttons.

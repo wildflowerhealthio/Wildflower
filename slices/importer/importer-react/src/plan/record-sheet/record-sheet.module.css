@@ -1,0 +1,13 @@
+/*
+ * A record's sheet: one column at most 640px wide, its sections spaced
+ * apart, under the record's title and the file it is listed under.
+ */
+.record-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding-bottom: var(--space-8);
+}

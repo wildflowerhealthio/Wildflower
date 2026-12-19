@@ -1,0 +1,201 @@
+import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  Difference,
+  ImportPlan,
+  RecordChoice,
+  type RecordKey,
+  RecordKeyed,
+  Suggestion,
+} from '@wildflowerhealthio/importer-core/domain'
+import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
+import { Array as Arr, Option } from 'effect'
+import { describe, expect, it } from 'vite-plus/test'
+
+import {
+  exactMatches,
+  incomingRecordOf,
+  reviewedPlanOf,
+  storedOf,
+  suggestedPlanOf,
+  tyraWire,
+} from '../plan.test-helpers.ts'
+import { asRead, resolvedOf, SYSTEM } from '../record-sheet/record-sheet.test-helpers.ts'
+import * as ReasonTag from './reason-tag.ts'
+
+/** Every reason a suggestion can give. */
+const REASONS: readonly Suggestion.Reason[] = [
+  Suggestion.SeveralIdentityMatches(),
+  Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] }),
+  Suggestion.NoMatch(),
+  Suggestion.NameMatchReferenced(),
+  Suggestion.NameMatchNotReferenced(),
+]
+
+describe('ReasonTag.isDecided', () => {
+  it('keeps exactly the reasons of a record that does not need a decision', () => {
+    expect(
+      REASONS.map((reason) => [
+        reason._tag,
+        ReasonTag.isDecided(reason),
+        Suggestion.isAskedOfReviewer(reason),
+      ])
+    ).toEqual([
+      ['SeveralIdentityMatches', false, true],
+      ['OneIdentityMatch', true, false],
+      ['NoMatch', true, false],
+      ['NameMatchReferenced', false, true],
+      ['NameMatchNotReferenced', true, false],
+    ])
+  })
+})
+
+describe('ReasonTag.isAskedEntry', () => {
+  it('holds of exactly the entries of the plan that ReasonTag.isDecidedEntry does not', () => {
+    const { plan } = asRead()
+    expect(
+      plan.entries.map((entry) => [
+        entry.suggestion.reason._tag,
+        ReasonTag.isAskedEntry(entry),
+        ReasonTag.isDecidedEntry(entry),
+      ])
+    ).toEqual(
+      plan.entries.map((entry) => [
+        entry.suggestion.reason._tag,
+        Suggestion.isAskedOfReviewer(entry.suggestion.reason),
+        !Suggestion.isAskedOfReviewer(entry.suggestion.reason),
+      ])
+    )
+  })
+})
+
+describe('ReasonTag.reasonTagOf', () => {
+  it('tags each reason of a record decided automatically, an identity match by what its suggested merge changes', () => {
+    const gap = Difference.FillsGap({ field: 'gender' })
+    const overwrite = Difference.Overwrites({ field: 'telecom' })
+    const chart = Option.getOrThrow(
+      Arr.head(
+        MatchQuery.qualifiedIdentifiersOf(
+          storedOf({
+            resourceType: 'Patient',
+            id: 's-chart',
+            identifier: [{ system: SYSTEM, value: 'chart' }],
+          })
+        )
+      )
+    )
+    const identityMatch = (
+      differences: readonly Difference.Type[],
+      identifiersAdded: readonly (typeof chart)[]
+    ): ReasonTag.DecidedReason => Suggestion.OneIdentityMatch({ differences, identifiersAdded })
+    expect(
+      [
+        identityMatch([], []),
+        identityMatch([], [chart]),
+        identityMatch([gap], [chart]),
+        identityMatch([gap, overwrite], []),
+        Suggestion.NoMatch(),
+        Suggestion.NameMatchNotReferenced(),
+      ].map(ReasonTag.reasonTagOf)
+    ).toEqual([
+      'Identifier match · same as existing',
+      'Identifier match · adds an identifier',
+      'Identifier match · 1 field differs',
+      'Identifier match · 2 fields differ',
+      'New · no match',
+      'New · not referenced',
+    ])
+  })
+})
+
+describe('ReasonTag.suggestionReasonOf', () => {
+  it('says what a card counts for a record that needs a decision, and a row’s tag for one decided automatically', () => {
+    const review = asRead()
+    const reasonOf = (title: string): string =>
+      ReasonTag.suggestionReasonOf(recordReviewOf(review, resolvedOf(review, title)))
+
+    expect([reasonOf('U0'), reasonOf('Dr Bell')]).toEqual([
+      '2 possible matches · referenced by 1 record · same birthDate',
+      'New · no match',
+    ])
+  })
+})
+
+describe('ReasonTag.suggestionReasonOf of a record decided automatically', () => {
+  /**
+   * Tyra, found by her identifier `tyra` as the server record stating
+   * `stored`, the import stating `fields` over her wire.
+   */
+  const tyraPlanOf = (stored: object, fields: object): ImportPlan.Type =>
+    suggestedPlanOf([
+      [
+        incomingRecordOf(
+          tyraWire({ identifier: [{ system: SYSTEM, value: 'tyra' }], ...fields }),
+          'Tyra'
+        ),
+        exactMatches(
+          storedOf(
+            tyraWire({ id: 's-tyra', identifier: [{ system: SYSTEM, value: 'tyra' }], ...stored })
+          )
+        ),
+      ],
+    ])
+
+  /** The reason of `plan`'s Tyra, as her row tags it, in the plan's review. */
+  const tyraTagIn = (plan: ImportPlan.Type): string => {
+    const review = reviewedPlanOf(plan)
+    return ReasonTag.suggestionReasonOf(recordReviewOf(review, resolvedOf(review, 'Tyra')))
+  }
+
+  /** The key of `plan`'s one record. */
+  const keyIn = (plan: ImportPlan.Type): RecordKey.Type =>
+    RecordKeyed.keyOf(Option.getOrThrow(Arr.head(plan.entries)))
+
+  it('says a merge that adds only an identifier adds one, whatever the reviewer chooses', () => {
+    // Arrange — the import carries `tyra-chart`, which the server record lacks
+    const plan = tyraPlanOf(
+      {},
+      {
+        identifier: [
+          { system: SYSTEM, value: 'tyra' },
+          { system: SYSTEM, value: 'tyra-chart' },
+        ],
+      }
+    )
+
+    // Act
+    const tags = [
+      plan,
+      ImportPlan.choose(plan, [keyIn(plan)], RecordChoice.DontAdd()),
+      ImportPlan.choose(plan, [keyIn(plan)], RecordChoice.SaveAsNewRecord()),
+    ].map(tyraTagIn)
+
+    // Assert
+    expect(tags).toEqual([
+      'Identifier match · adds an identifier',
+      'Identifier match · adds an identifier',
+      'Identifier match · adds an identifier',
+    ])
+  })
+
+  it('counts the fields the suggested merge differs on, whatever the reviewer edits', () => {
+    // Arrange — the import states a gender the server record lacks
+    const plan = tyraPlanOf({}, { gender: 'female' })
+    const edit = tyraWire({
+      identifier: [{ system: SYSTEM, value: 'tyra' }],
+      gender: 'female',
+      telecom: [{ system: 'phone', value: '555-0100' }],
+    })
+
+    // Act
+    const tags = [
+      plan,
+      ImportPlan.setEdit(plan, keyIn(plan), Option.some(storedOf({ ...edit, id: 's-tyra' }))),
+    ].map(tyraTagIn)
+
+    // Assert
+    expect(tags).toEqual([
+      'Identifier match · 1 field differs',
+      'Identifier match · 1 field differs',
+    ])
+  })
+})

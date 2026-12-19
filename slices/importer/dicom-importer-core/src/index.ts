@@ -10,9 +10,10 @@ export {
   linkToPatientAndStudy,
   decodeStudy,
   sectionTitle,
+  sharedStudyNote,
+  sharedStudyNotesOf,
   studyGroupKey,
   studyKey,
-  withSharedStudyNotes,
   type StudyFile,
 } from './decode.ts'
 export { detectDicom } from './detect.ts'
@@ -29,7 +30,12 @@ export {
   type StudySeries,
 } from './fhir/to-fhir.ts'
 export { dicomCalendarDate, dicomInstant } from './fhir/dates.ts'
-export { defaultDicomSettings, runtimeTimeZone, type DicomSettings } from './settings.ts'
+export {
+  defaultDicomSettings,
+  type DicomSettings,
+  makeDicomSettings,
+  runtimeTimeZone,
+} from './settings.ts'
 export {
   DICOM_PRACTITIONER_NAME_SYSTEM,
   DICOM_SOURCE_FILE_CODE,

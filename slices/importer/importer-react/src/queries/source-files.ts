@@ -12,19 +12,20 @@ import {
   useRunSmart,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { DocumentReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
 import { Array as Arr, Effect, Option, Schema } from 'effect'
 
-import { formatKinds, type FormatKind } from '@wildflowerhealthio/importer-core'
+import { formatKinds, type FormatKind } from '@wildflowerhealthio/importer-core/formats'
 
 import { formatRegistry } from '../registry.ts'
 import { SOURCE_FILES_QUERY_KEY } from './keys.ts'
 
 /**
  * The paged read behind the server source: uploaded source-file
- * `DocumentReference`s off the device's own FHIR server, across every
+ * `DocumentReference`s off the FHIR server, across every
  * registered format, listed as rows and fetched whole only when one is
  * selected.
  *
@@ -85,30 +86,35 @@ interface SourceFileRow {
    * and the fetch's decoder.
    */
   readonly format: FormatKind
-  /** The source file's title — its original file name — or `null` when it carries none. */
-  readonly title: string | null
+  /** The source file's title — its original file name — when it carries one. */
+  readonly title: Option.Option<string>
   /**
-   * When the stored resource was last written, or `null` when it states no
-   * instant.
+   * The base64 SHA-256 of the source file's bytes, its attachment's `hash`,
+   * when it carries one: what tells it is the same file as another the
+   * reviewer stages, without fetching its bytes.
+   */
+  readonly contentHash: Option.Option<string>
+  /**
+   * When the stored resource was last written, when it states an instant.
    *
    * @remarks
    * The server's own `meta.lastUpdated`, not anything the source file carries: an
-   * source file states what the file *is*, and the instant it reached the device is
+   * source file states what the file *is*, and the instant it reached the server is
    * the server's to know.
    */
-  readonly lastUpdated: DateTime.Utc | null
+  readonly lastUpdated: Option.Option<DateTime.Utc>
   /**
-   * The resource this source file is one source of — `context.related` — or
-   * `null` when it names none.
+   * The reference to the resource this source file is one source of —
+   * `context.related` — when it names one.
    *
    * @remarks
-   * What lets the list show a study's files as one study rather than N loose
-   * rows. Only a group format writes it: a DICOM study's source files all name the
-   * `ImagingStudy` they were read into, which is the only thing on the stored
-   * resource that separates two studies of one patient (their `subject` is the
-   * same `Patient`). A format whose files stand alone leaves it `null`.
+   * Only a group format writes it: a DICOM study's source files all name the
+   * `ImagingStudy` they were read into, displayed as the study's title, which is
+   * the only thing on the stored resource that separates two studies of one
+   * patient (their `subject` is the same `Patient`). A format whose files stand
+   * alone names none.
    */
-  readonly related: string | null
+  readonly relatedReference: Option.Option<IdentifierAndReference.ReferenceType>
 }
 
 /** One page of source-file rows, plus the cursor for the next page. */
@@ -153,7 +159,7 @@ const classifySourceFile = (resource: DocumentReference.Type): FormatKind | unde
  * search returned it (the coding matched), but the format is not
  * registered here, so the shell has no reader for it. A source file with no
  * logical id is dropped too: a row exists to be selected, and a selection
- * needs an id to fetch by. The title comes off the attachment and the date off
+ * needs an id to fetch by. The title and the hash come off the attachment and the date off
  * the resource's own `meta`; neither decodes the bytes, so listing a page never
  * pulls a single source file's contents onto the device.
  */
@@ -166,9 +172,10 @@ const rowsOf = (resources: readonly DocumentReference.Type[]): readonly SourceFi
     return Option.some({
       id: resource.id,
       format,
-      title: attachment?.title ?? null,
-      lastUpdated: resource.meta?.lastUpdated ?? null,
-      related: resource.context?.related[0]?.reference ?? null,
+      title: Option.fromNullable(attachment?.title),
+      contentHash: Option.fromNullable(attachment?.hash),
+      lastUpdated: Option.fromNullable(resource.meta?.lastUpdated),
+      relatedReference: Option.fromNullable(resource.context?.related[0]),
     })
   })
 
@@ -216,7 +223,7 @@ const sourceFilesInfiniteQueryOptions = (
   })
 
 /**
- * Lists the device's uploaded source files across every registered format,
+ * Lists the FHIR server's uploaded source files across every registered format,
  * one page at a time, over the SMART runtime the page's handshake built
  * (`useRunSmart`).
  *
@@ -226,7 +233,10 @@ const sourceFilesInfiniteQueryOptions = (
 const useSourceFilesQuery = (): UseInfiniteQueryResult<
   InfiniteData<SourceFilePage, SourceFilePageParam>,
   Error
-> => useInfiniteQuery(sourceFilesInfiniteQueryOptions(useRunSmart()))
+> => {
+  const runSmart = useRunSmart()
+  return useInfiniteQuery(sourceFilesInfiniteQueryOptions(runSmart))
+}
 
 /**
  * Fetches one source file whole and reads it back as named bytes.
@@ -265,11 +275,20 @@ const fetchSourceFile = (
     })
   )
 
+/**
+ * Fetches every one of `rows`' source files, each as {@link fetchSourceFile}
+ * does, as one list in the order of `rows`: what a selection of rows hands on.
+ */
+const fetchSourceFiles = (
+  runAuthed: RunAuthed,
+  rows: readonly { readonly id: string; readonly format: FormatKind }[]
+): Promise<readonly PickedFile.NamedBytes[]> =>
+  Promise.all(rows.map((row) => fetchSourceFile(runAuthed, row)))
+
 export {
   fetchSourceFile,
+  fetchSourceFiles,
   SOURCE_FILES_CATEGORY_TOKEN,
-  type SourceFilePage,
-  type SourceFilePageParam,
   type SourceFileRow,
   sourceFilesInfiniteQueryOptions,
   useSourceFilesQuery,

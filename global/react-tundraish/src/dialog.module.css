@@ -19,7 +19,6 @@
   border-bottom: 0;
   border-radius: var(--radius-4) var(--radius-4) 0 0;
 
-  width: calc(100vw - 2 * var(--space-6));
   max-width: none;
 
   max-height: calc(100vh - max(var(--space-9), env(safe-area-inset-top) + var(--space-6)));
@@ -27,6 +26,16 @@
 
   /* Soft, low-spread elevation (design "dialog" shadow). */
   box-shadow: 0 26px 60px rgba(37, 37, 37, 0.32);
+}
+
+/* The viewport less a margin each side. */
+.dialog--screen {
+  width: calc(100vw - 2 * var(--space-6));
+}
+
+/* No wider than the page column (`.page`'s 720px cap in page-layout.module.css). */
+.dialog--column {
+  width: min(calc(100vw - 2 * var(--space-6)), 720px);
 }
 
 /* Sheet entry: slide up from the bottom edge. Applies each time the native

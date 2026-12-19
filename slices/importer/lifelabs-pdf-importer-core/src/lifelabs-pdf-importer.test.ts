@@ -2,13 +2,13 @@ import { HealthCardIdentifier, type HealthCardProvince } from '@wildflowerhealth
 import { PickedFile, SectionedList } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { PositionedTextExtractor, UnreadablePdf } from '@wildflowerhealthio/positioned-text'
-import { Effect, FastCheck as fc, Layer, Option, ParseResult, Schema } from 'effect'
+import { DateTime, Effect, FastCheck as fc, Layer, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { arbitrary as reportArbitrary } from './entities/report-arbitrary.ts'
-import type * as Report from './entities/report.ts'
 import { lifeLabsPdfImporter } from './lifelabs-pdf-importer.ts'
-import { defaultLifeLabsPdfSettings } from './settings.ts'
+import { arbitrary as reportArbitrary } from './models/report-arbitrary.ts'
+import type * as Report from './models/report.ts'
+import { defaultLifeLabsPdfSettings, makeLifeLabsPdfSettings } from './settings.ts'
 import {
   LIFELABS_PDF_SOURCE_FILE_CODE,
   LIFELABS_PDF_SOURCE_FILE_CONTENT_TYPE,
@@ -36,14 +36,18 @@ describe('lifeLabsPdfImporter', () => {
 
   it("defaultSettings are Toronto's zone and Ontario's health card", () => {
     expect(lifeLabsPdfImporter.defaultSettings).toEqual(defaultLifeLabsPdfSettings)
-    expect(lifeLabsPdfImporter.defaultSettings).toEqual({
+    const { timeZone, ...rest } = lifeLabsPdfImporter.defaultSettings
+    expect({ timeZone: timeZone.id, ...rest }).toEqual({
       timeZone: 'America/Toronto',
       healthCardProvince: 'ON',
     })
   })
 })
 
-const SETTINGS = { timeZone: 'America/Vancouver', healthCardProvince: 'ON' } as const
+const SETTINGS = makeLifeLabsPdfSettings({
+  timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
+  healthCardProvince: 'ON',
+})
 
 /** An extractor that reads any PDF as `reports` printed. */
 const extractorPrinting = (reports: readonly Report.Type[]): Layer.Layer<PositionedTextExtractor> =>
@@ -110,7 +114,7 @@ const printedHealthCardArbitrary: fc.Arbitrary<PrintedHealthCard> = fc
   )
 
 describe('lifeLabsPdfImporter decode', () => {
-  it('property: a picked file is one file set of detached records, each under its own local key', async () => {
+  it('property: a picked file is one file set of detached records, each under its own file-set-scoped key', async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.array(reportArbitrary, { minLength: 1, maxLength: 2 }),
@@ -127,7 +131,7 @@ describe('lifeLabsPdfImporter decode', () => {
               .pipe(Effect.provide(extractorPrinting(reports)))
           )
 
-          expect(decoded.unreadableFiles).toEqual([])
+          expect(decoded.unreadableFileSets).toEqual([])
           expect(decoded.fileSets.map((fileSet) => fileSet.pickedFiles)).toEqual([
             [{ pickedFile: file, identifiedAs: Option.none() }],
           ])
@@ -135,9 +139,9 @@ describe('lifeLabsPdfImporter decode', () => {
             SectionedList.rows(fileSet.sectionedList)
           )
           expect(records.map(({ resource }) => resource.id)).toEqual(records.map(() => null))
-          const localKeys = records.map(({ localKey }) => localKey)
-          expect(localKeys.length).toBeGreaterThan(0)
-          expect(new Set(localKeys).size).toBe(localKeys.length)
+          const fileSetScopedKeys = records.map(({ fileSetScopedKey }) => fileSetScopedKey)
+          expect(fileSetScopedKeys.length).toBeGreaterThan(0)
+          expect(new Set(fileSetScopedKeys).size).toBe(fileSetScopedKeys.length)
         }
       ),
       { numRuns: numRunsFor({ base: 10 }) }
@@ -154,7 +158,10 @@ describe('lifeLabsPdfImporter decode', () => {
 
         const decoded = await Effect.runPromise(
           lifeLabsPdfImporter
-            .decode([pickedReport], { ...SETTINGS, healthCardProvince: card.province })
+            .decode(
+              [pickedReport],
+              makeLifeLabsPdfSettings({ ...SETTINGS, healthCardProvince: card.province })
+            )
             .pipe(Effect.provide(extractorPrinting([report])))
         )
 
@@ -199,12 +206,15 @@ describe('lifeLabsPdfImporter decode', () => {
 
           const decoded = await Effect.runPromise(
             lifeLabsPdfImporter
-              .decode([pickedReport], { ...SETTINGS, healthCardProvince: 'BC' })
+              .decode(
+                [pickedReport],
+                makeLifeLabsPdfSettings({ ...SETTINGS, healthCardProvince: 'BC' })
+              )
               .pipe(Effect.provide(extractorPrinting([report])))
           )
 
           expect(decoded.fileSets).toEqual([])
-          expect(decoded.unreadableFiles.map(({ error }) => error.message)).toEqual([
+          expect(decoded.unreadableFileSets.map(({ error }) => error.message)).toEqual([
             expect.stringContaining('not a British Columbia PHN: expected exactly ten digits'),
           ])
         }
@@ -213,7 +223,7 @@ describe('lifeLabsPdfImporter decode', () => {
     )
   })
 
-  it('collects an unreadable file for bytes the extractor cannot open', async () => {
+  it('collects an unreadable file set for bytes the extractor cannot open', async () => {
     const file: PickedFile.Type = {
       id: '0:not-a-report.pdf',
       fileName: 'not-a-report.pdf',
@@ -227,18 +237,17 @@ describe('lifeLabsPdfImporter decode', () => {
     )
 
     expect(result.fileSets).toHaveLength(0)
-    expect(result.unreadableFiles).toHaveLength(1)
-    const [unreadable] = result.unreadableFiles
-    expect(unreadable?.title).toBe(file.fileName)
-    expect(unreadable?.pickedFile).toEqual(file)
+    expect(result.unreadableFiles).toEqual([])
+    const [unreadable] = result.unreadableFileSets
+    expect(unreadable?.pickedFiles).toEqual([file])
     expect(ParseResult.isParseError(unreadable?.error)).toBe(true)
   })
 })
 
 // ---------------------------------------------------------------------------
-// The source file the import stage mints for this format — the schema driven
+// The source file Place mints for this format — the schema driven
 // under `lifeLabsPdfImporter`'s own format constants, which is what
-// `importDecoded` provides it under.
+// Place (`importer-core`'s `fileSetsOf`) provides it under.
 // ---------------------------------------------------------------------------
 
 const mintSourceFile = (

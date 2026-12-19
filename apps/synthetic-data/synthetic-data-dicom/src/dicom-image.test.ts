@@ -11,7 +11,7 @@ import {
   withElementsSpliced,
   writeDicom,
 } from '@wildflowerhealthio/dicom/test-helpers'
-import { adoptedReferenceOf } from '@wildflowerhealthio/fhir-r4-adoption'
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { Person } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
@@ -89,12 +89,12 @@ const dateOfDa = (da: string): DateTime.Utc =>
 const isValidUid = (uid: string): boolean =>
   uid.length <= 64 && /^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))*$/.test(uid)
 
-/** A pharmacy Patient's reference, as a pharmacy generator names it. */
-const PHARMACY_PATIENT = adoptedReferenceOf(
-  'https://example.com/fhir/sid/pharmacy',
-  'Patient',
-  'P-1'
-)
+/** A reference to the person's Patient from another source. */
+const PHARMACY_PATIENT = {
+  ...IdentifierAndReference.emptyReference,
+  reference: 'Patient/pharmacy-p-1',
+  type: 'Patient',
+}
 
 describe('DicomImage.reidentify', () => {
   test('property: writes the patient, the story day and fresh UIDs into the header', () => {
@@ -472,7 +472,7 @@ describe('DicomImage.importWithSubject', () => {
           )
           // The day the importer's instant falls on, on the equipment's clock.
           const startedDay = new Intl.DateTimeFormat('en-CA', {
-            timeZone: DicomImage.EQUIPMENT_TIME_ZONE,
+            timeZone: DicomImage.EQUIPMENT_TIME_ZONE.id,
           }).format(new Date(String(study.started)))
           expect(startedDay.replaceAll('-', '')).toBe(expectedDaOf(asOf, reidentification.studyDay))
 

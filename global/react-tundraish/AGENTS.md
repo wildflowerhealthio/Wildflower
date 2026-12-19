@@ -27,13 +27,66 @@ while an `@import` would be inlined and ship twice. `tundra-css` and the two
 
 A component's props extend those of its outermost element, less the ones it
 sets itself, and it spreads the rest onto that element: `SettingsLink` takes
-`<Link>` props, `PageHeader` `<header>` props and `SegmentedToggle` `<div>`
-props, so a caller puts an `id`, `aria-*`, a `data-*` attribute (a
+`<Link>` props, `PageHeader` `<header>` props, `SegmentedToggle`, `Field`
+and `TimeZoneField` `<div>` props, and `InlineSpinner` `<span>` props, so a caller puts an `id`, `aria-*`, a `data-*` attribute (a
 `walkthroughAnchor(...)`), or a `ref` on it directly. The rest go first and
 the component's own attributes after, so a caller adds but never overrides;
 a caller's `className` joins the component's own through `cn`. Every prop the
 component sets is `Omit`ted from the type, so TypeScript rejects it rather
 than the component dropping it.
+
+## Notices
+
+`Notice` is the one inline callout for a message: its `tone` (`danger`,
+`warning` or `success`, a union that takes a new tone by adding a row to
+`toneLook` and a `.notice--<tone>` rule to its CSS module) sets
+the live-region role (`alert` for danger; `status` for warning and success,
+since a warning says what to know before acting, often from the moment its
+screen appears, and nothing has failed), the leading `aria-hidden` glyph
+(⚠, !, ✓), the screen-reader-only word before the message ("Error: ",
+"Warning: ", "Success: ", the words `StatusBadge` uses), and four custom
+properties in `notice.module.css` that the skin reads. Danger reads the
+`--color-red-*` ramp; warning reads the `--color-warning-*` tokens
+`PartialBanner` and the yellow `StatusBadge` read (`--color-warning-background`
+the fill, `--color-warning-border`, `--color-warning` the glyph and
+`--color-warning-foreground` the text); success reads `--color-success-tint` (the fill),
+`--color-success-border`, `--color-success` (the glyph) and
+`--color-success-foreground` (the text), all of which follow the scheme. The
+message is `children`, `details` render under it, and an `action` is a
+`LinkButton` inline after it, as `PartialBanner`'s is. `ErrorBanner` draws its
+message callout as a danger `Notice`, its **Show details** disclosure as the
+`details`, so a thrown error and a worded message cannot drift apart; its own
+module styles only the disclosure.
+
+## Time-zone field
+
+`TimeZoneField` is the one input for an IANA time zone: a `Field` over a
+free-text input with the caller's `suggestions` (names) in a `datalist`. Its
+`value` and what `onChange` reports are `effect` `DateTime.TimeZone.Named`s,
+so a caller never holds a zone the runtime cannot resolve. What is typed is
+its own draft, and `onChange` runs only with the zone
+`DateTime.zoneMakeNamed` makes of it (the runtime's spelling:
+`america/toronto` reports `America/Toronto`), on a
+`TIME_ZONE_SETTLE_DELAY_MS` (400ms) wait after the last keystroke, or at once
+on blur or Enter. A recognized zone typed past (`UTC` on the way to `UTCx`) is
+dropped, not reported late. A name settled on that same wait, blur or Enter
+that is not a zone is marked `aria-invalid` and described by a danger
+`Notice` (a `role="alert"`) saying `UNKNOWN_TIME_ZONE_MESSAGE`; the caller
+keeps the last zone that was recognized. A name still being typed is never
+flagged, so clearing the field or typing its first letters announces
+nothing, and typing a name that is a zone takes the flag down at once. A
+zone with `value`'s id is not reported, so deleting a letter and typing it
+back sets off nothing, nor does a link name the runtime resolves to that id
+(`US/Eastern` for `America/New_York`, where the runtime does). The field
+holds in state the zone id it and its caller last agreed on (the one it last
+reported, or the `value` it last took in), and notices a changed `value`
+with `usePreviousDistinctValue`. Only a `value` that changed counts: one
+that differs from the agreed id was set from outside, replaces the draft,
+drops any pending report and takes the flag down, while a report echoing
+back equals it and leaves what has been typed since alone. A caller that
+takes the report in renders later (a screen whose state is delivered on a
+fiber) still passes the old zone until then, and that unchanged `value`
+replaces nothing. Its tests drive the wait with fake timers.
 
 ## Testing a page around `RouteTabs`
 

@@ -1,6 +1,6 @@
 import { DateTime, Option } from 'effect'
 
-import type * as Report from '../../entities/report.ts'
+import type * as Report from '../../models/report.ts'
 import { parsePrintedDateTime } from '../dates.ts'
 import { ucumCodeFor, UCUM_SYSTEM } from '../units.ts'
 
@@ -8,7 +8,7 @@ type Wire = Record<string, unknown>
 
 const timingWire = (
   report: Report.Type,
-  timeZone: string
+  timeZone: DateTime.TimeZone.Named
 ): { readonly effectiveDateTime?: string; readonly issued?: string } => {
   const wire: { effectiveDateTime?: string; issued?: string } = {}
   const effective = parsePrintedDateTime(report.dateOfService, timeZone)

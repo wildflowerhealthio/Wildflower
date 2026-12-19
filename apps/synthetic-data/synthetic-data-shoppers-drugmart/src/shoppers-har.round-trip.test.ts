@@ -4,8 +4,15 @@ import type {
   Patient,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
-import { importDecoded } from '@wildflowerhealthio/importer-core'
-import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { fileSetRecordsOf, FileSet, notesOf } from '@wildflowerhealthio/importer-core/domain'
+import { formatRegistry, isSourceFileOf } from '@wildflowerhealthio/importer-core/formats'
+import { importFileSetRecordsWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
+import {
+  fileSetsOf,
+  FindCandidates,
+  FindExternalReferenceTargets,
+} from '@wildflowerhealthio/importer-core/planning'
+import { FileSetNote, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   dinOf,
@@ -21,10 +28,9 @@ import {
   asOfArbitrary,
   type ExpectedPrescription,
 } from '@wildflowerhealthio/synthetic-data-fundamentals/test-helpers'
-import { DateTime, Effect, FastCheck as fc } from 'effect'
+import { DateTime, Effect, FastCheck as fc, Predicate } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { shoppersPatientReferenceOf } from './shoppers-account.ts'
 import * as ShoppersHar from './shoppers-har.ts'
 import { type ShoppersCase, shoppersCaseArbitrary } from './test-helpers.ts'
 
@@ -51,12 +57,10 @@ const ROUND_TRIP_TIMEOUT_MILLIS = 60_000
 /** Days a prescription stays valid from the day it is written, as Ontario pharmacies apply. */
 const VALID_DAYS = 365
 
-/** What one import extracted, source file excluded, and the sections it came in. */
+/** What one import extracted, source file excluded. */
 interface Imported {
-  readonly notes: readonly string[]
+  readonly notes: readonly FileSetNote.Type[]
   readonly unreadableFiles: readonly unknown[]
-  /** One per response the import read. */
-  readonly sections: readonly (readonly FhirResource[])[]
   readonly resources: readonly FhirResource[]
   readonly requests: readonly MedicationRequestWithId[]
   readonly dispenses: readonly MedicationDispense.Type[]
@@ -69,26 +73,35 @@ const isDispense = (
 ): resource is MedicationDispense.Type & { readonly id: string } =>
   resource.resourceType === 'MedicationDispense'
 
-/** `har` through the HAR importer and the import stage, as one picked file. */
+/**
+ * `har` through the HAR importer as one picked file, imported with every
+ * suggestion taken onto a server that holds nothing: what the one transaction
+ * writes, source file excluded.
+ */
 const importHar = async (har: string): Promise<Imported> => {
-  const picked: PickedFile.Type = {
-    id: '0:shoppers.har',
-    fileName: 'shoppers.har',
-    bytes: new TextEncoder().encode(har),
-  }
-  const result = await Effect.runPromise(
-    harImporter
-      .decode([picked], null)
-      .pipe(Effect.flatMap((decoded) => importDecoded(harImporter, decoded)))
+  const picked = await Effect.runPromise(
+    PickedFile.precomputeContentHash({
+      id: '0:shoppers.har',
+      fileName: 'shoppers.har',
+      bytes: new TextEncoder().encode(har),
+    })
   )
-  const sections = result.sectionedList.sections
-    .filter((section) => section.title !== 'Source file')
-    .map((section) => section.rows.map((row) => row.resource))
-  const resources = sections.flat()
+  const decoded = await Effect.runPromise(harImporter.decode([picked], null))
+  const fileSets = await Effect.runPromise(fileSetsOf(harImporter, null, decoded))
+  const { resources: written } = await Effect.runPromise(
+    importFileSetRecordsWithSuggestions(
+      fileSetRecordsOf({ fileSets }),
+      FindCandidates.nothingFound,
+      FindExternalReferenceTargets.nothingFound
+    )
+  )
+  const resources = written.filter((resource) => !isSourceFileOf('har', resource))
   return {
-    notes: result.notes,
-    unreadableFiles: result.unreadableFiles,
-    sections,
+    notes: fileSets.flatMap((fileSet) => notesOf(formatRegistry, { fileSets }, fileSet)),
+    unreadableFiles: [
+      ...decoded.unreadableFiles,
+      ...fileSets.filter(Predicate.not(FileSet.isRead)),
+    ],
     resources,
     requests: resources.flatMap((resource) =>
       resource.resourceType === 'MedicationRequest' && resource.id !== null
@@ -241,10 +254,18 @@ describe(
       await assertRoundTrip((_run, imported) => {
         expect(imported.unreadableFiles).toEqual([])
         expect(imported.notes).toEqual([
-          'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/login',
-          'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/healthdashboard/',
-          'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/prescription-dashboard/?nav=featured-services/prescription-icon',
-          'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/prescription-history',
+          FileSetNote.routine(
+            'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/login'
+          ),
+          FileSetNote.routine(
+            'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/healthdashboard/'
+          ),
+          FileSetNote.routine(
+            'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/prescription-dashboard/?nav=featured-services/prescription-icon'
+          ),
+          FileSetNote.routine(
+            'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/prescription-history'
+          ),
         ])
       })
     })
@@ -285,19 +306,6 @@ describe(
       })
     })
 
-    test("property: shoppersPatientReferenceOf spells the subject of every request of that person's", async () => {
-      await assertRoundTrip(({ asOf, shoppersCase }, imported) => {
-        for (const each of prescriptionsOf(shoppersCase)) {
-          const managed = shoppersCase.account.patients[each.patientIndex]
-          const expected = managed === undefined ? null : shoppersPatientReferenceOf(managed)
-          expect(expected?.reference).toBe(
-            `Patient/${imported.personPatients[each.patientIndex]?.id}`
-          )
-          expect(requestFor(asOf, imported, each)?.subject, each.expected.key).toEqual(expected)
-        }
-      })
-    })
-
     test('property: yields a request per prescription, and a dispense per fill', async () => {
       await assertRoundTrip(({ shoppersCase }, imported) => {
         const prescriptions = prescriptionsOf(shoppersCase)
@@ -307,11 +315,11 @@ describe(
         )
         expect(imported.requests).toHaveLength(prescriptions.length)
         // The history feed lists every fill and the status feed each latest again; the
-        // import merges the two copies of a latest fill into one.
+        // import merges the two feeds' dispenses for a latest fill into one.
         expect(imported.dispenses).toHaveLength(fillCount)
         expect(new Set(imported.dispenses.map((dispense) => dispense.id)).size).toBe(fillCount)
-        // The feeds name each prescriber by printed name alone, so the import
-        // implies one Practitioner per distinct name, whitespace collapsed.
+        // The feeds name each prescriber by printed name alone, so Place
+        // adds one implied Practitioner per distinct name, whitespace collapsed.
         const prescriberCount = new Set(
           prescriptions.map(({ prescriber }) => prescriber.trim().replaceAll(/\s+/g, ' '))
         ).size
@@ -397,7 +405,7 @@ describe(
       })
     })
 
-    // The history feed names only the account; the import stage files each
+    // The history feed names only the account; Place files each
     // of its fills on the person its prescription is for.
     test('property: every fill names the patient its prescription is for', async () => {
       await assertRoundTrip(({ asOf, shoppersCase }, imported) => {

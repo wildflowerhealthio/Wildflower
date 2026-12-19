@@ -40,6 +40,21 @@ interface RouteTabsProps<
    * shrink-to-fit parent its width would follow its own content.
    */
   readonly wideFromOwnWidth?: number
+  /**
+   * The shape below the wide width: `'card'` (the default), the strip as
+   * the top edge of a card holding the panel; or `'pill'`, the wide shape
+   * at every width, for a panel that frames its own content, such as one
+   * made of cards.
+   */
+  readonly whenNarrow?: RouteTabsNarrowShape
+}
+
+/** The shape {@link RouteTabs} takes below its wide width. */
+type RouteTabsNarrowShape = 'card' | 'pill'
+
+const narrowShapeClassNames: Record<RouteTabsNarrowShape, string | undefined> = {
+  card: undefined,
+  pill: styles['route-tabs--pill-when-narrow'],
 }
 
 /** One tab as the strip renders it: a `<Link>`'s options and its label. */
@@ -173,7 +188,8 @@ const useRouteTabsShape = (
  *
  * From a 768px-wide viewport it is a pill track sized to its labels above an
  * unframed panel. Below that it is the top edge of a card holding the panel,
- * the strip running the card's full width. `wideFromOwnWidth` switches on
+ * the strip running the card's full width, unless `whenNarrow` is `'pill'`,
+ * which keeps the pill track at every width. `wideFromOwnWidth` switches on
  * the component's own width instead. In both shapes the current tab is a
  * raised neutral chip in the panel's surface colour, and a strip whose tabs
  * don't fit scrolls sideways (no visible scrollbar, a fade on each end with
@@ -189,10 +205,12 @@ function RouteTabs({
   tabs,
   'aria-label': ariaLabel,
   wideFromOwnWidth,
+  whenNarrow = 'card',
 }: {
   readonly tabs: readonly RouteTab[]
   readonly 'aria-label': string
   readonly wideFromOwnWidth?: number
+  readonly whenNarrow?: RouteTabsNarrowShape
 }): JSX.Element {
   const rootRef = useRef<HTMLDivElement>(null)
   const stripRef = useRef<HTMLElement>(null)
@@ -240,7 +258,14 @@ function RouteTabs({
   }, [])
 
   return (
-    <div ref={rootRef} className={cn(styles['route-tabs'], shapeClassNames[shape])}>
+    <div
+      ref={rootRef}
+      className={cn(
+        styles['route-tabs'],
+        shapeClassNames[shape],
+        narrowShapeClassNames[whenNarrow]
+      )}
+    >
       <nav
         ref={stripRef}
         className={cn(
@@ -268,4 +293,4 @@ function RouteTabs({
   )
 }
 
-export { RouteTabs, type RouteTabLabel, type RouteTabsProps }
+export { RouteTabs, type RouteTabLabel, type RouteTabsNarrowShape, type RouteTabsProps }

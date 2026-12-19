@@ -1,259 +1,2353 @@
 # AGENTS.md — slices/importer/importer-core
 
-The **pure core** of the importer slice: the closed format registry and the
-batch machinery a shell drives. It sits between the format bindings
+The **pure core** of the importer slice: the closed format registry, the
+batch machinery a shell drives, and the **import plan**: one choice per
+record of an import, over every file that brought it, suggested from what
+the server holds and changed by the reviewer. It sits between the format bindings
 (`har-importer-core`, `lifelabs-pdf-importer-core`, `dicom-importer-core`) and
 the React shell (`importer-react`), which adds each format's `SettingsPicker`
 (for a format that has settings) to the registry here and runs these functions
 from its hooks.
 
-No DOM, no `fs`, no React, no client: every export is a value or an Effect
-whose only requirement is **`DecodeRequirements`**, what the registered
-formats' decodes need to read their bytes (LifeLabs' `PositionedTextExtractor`).
-A headless host could run an import to the point of a write plan with this
-package alone and a layer that provides those.
+No DOM, no `fs`, no React. Every export is a value or an Effect whose only
+requirement is **`DecodeRequirements`**, what the registered formats' decodes
+need to read their bytes (LifeLabs' `PositionedTextExtractor`), but for
+`FindCandidates.findCandidatesOnServer` and
+`FindExternalReferenceTargets.findExternalReferenceTargetsOnServer`, which ask
+the server and so also require the FHIR client, `FhirR4ResourcesHttpApiClient`,
+and for `planImport`, the Planning machine's handlers
+(`PlanningMachine.handleSideEffect`, and `ImportMachine.handleSideEffect` over
+it), `importWithSuggestions` and `importFileSetRecordsWithSuggestions`, which also
+require what the two finders they are handed require (nothing for the
+`nothingFound`s), and for the Writing machine's
+handler (`WritingMachine.handleWriteResourcesSideEffect`, and
+`ImportMachine.handleSideEffect` over it), which requires the FHIR client.
+A read over a registry other than `formatRegistry` (`readPickedFiles`, the
+Planning machine's read handlers) requires what that registry's decodes
+require. The Planning machine's read handlers and
+`ImportMachine.handleSideEffect` also require `DateTime.CurrentTimeZone`, the
+zone a batch is read in. A headless host can run a
+whole import with this package alone and a layer that provides those
+(`importWithSuggestions`, or `importFileSetRecordsWithSuggestions` over file-set records it
+read itself): it gets back the resources of one transaction
+and persists them itself. The page runs the import's machine
+(`ImportMachine`) in a kitchen-sink `Machine`. It hands each side effect
+to `ImportMachine.handleSideEffect`, and answers one its runner did not
+run with `ImportMachine.failedAnswerTo`. It reads the review of the
+planned batch off the phase: the Review machine makes it (`reviewOf`).
 
 ## Shape
 
-- `src/registry.ts` — the closed, compile-time **`formatRegistry`**:
+The package is grouped by the machine that runs each file. An import is run
+by three machines, Planning, Review and Writing, and by the import's own
+machine, their parent. A folder holds one machine and everything only that
+machine runs. The values two or more machines know are in `domain/`.
+
+| Folder                         | Holds                                                               | Imported as                             |
+| ------------------------------ | ------------------------------------------------------------------- | --------------------------------------- |
+| `src/formats/`                 | which formats exist, and each format's settings type                | `importer-core/formats`                 |
+| `src/domain/`                  | the values two or more machines know                                | `importer-core/domain`                  |
+| `src/merging/`                 | the walk in merge order: what accumulates into each existing record | not exported                            |
+| `src/planning/`                | the Planning machine and the pipeline steps it runs                 | `importer-core/planning`                |
+| `src/review/`                  | the Review machine, `reviewOf`, the possible merges and Resolve     | `importer-core/review`                  |
+| `src/writing/`                 | the Writing machine and `WriteFailure`                              | `importer-core/writing`                 |
+| `src/import-machine/`          | the import's machine (`ImportMachine`) and the settings status      | `importer-core/import-machine`          |
+| `src/import-with-suggestions/` | an import run with no reviewer                                      | `importer-core/import-with-suggestions` |
+| `src/testing/`                 | the test helpers several folders' tests share                       | `importer-core/testing`, for tests      |
+
+**The package has no root entry.** A consumer imports from one of the seven
+sub-paths (`@wildflowerhealthio/importer-core/domain` and so on), so an
+import line says what the file is about, and a test may import from an
+eighth, `importer-core/testing`. `domain` is the vocabulary for
+talking about an import, whichever machine a file deals with. A machine's
+sub-path is that machine and what only it takes in and gives out.
+`package.json` lists the eight under `exports` by hand, each with a `source`
+condition. `vite.config.ts` packs them together, one entry each, so the code
+two sub-paths share is emitted once.
+
+**A folder's `index.ts` is its one surface.** It is both the sub-path and
+what the other folders import. So an index also exports the few names only
+another folder of the package uses; each folder's section says which.
+`src/folder-order.test.ts` holds every production file to these rules:
+
+- The folders are in an order: `formats`, then `domain`, then `merging`,
+  then `planning`, `review` and `writing`, then `import-machine` and
+  `import-with-suggestions`. A file imports only folders before its own.
+  Folders at the same place in the order never import each other, so no
+  machine imports another.
+- A file imports another top-level folder only through its `index.ts`.
+  Inside a folder, files import each other directly, never through their own
+  folder's index. A sub-folder has no index.
+- A folder's sub-folders are in an order too, and a sub-folder imports, of
+  its own folder, only the sub-folders before it and none of the folder's
+  own files. In `domain/`: `records`, `batch`, `candidates`, `differences`,
+  `plan`. In `planning/`, as the pipeline runs: `read-files`, then
+  `plan-batch/find-on-server`, then `plan-batch`. In `review/`: `resolve`.
+- `import-with-suggestions/` names no machine, and imports no machine's
+  folder whole.
+- No production file imports a test, a test helper, `testing/` or the
+  package's own name.
+
+Tests, test helpers and `testing/` may reach any file of any folder.
+
+An **entity** is the real thing: a person, a prescription, a result. A
+**record** is one system's account of an entity: a file set's, the import's,
+the server's. A **resource** is the FHIR data a record holds. The plan is
+about the import's records.
+
+The import plan's files, in every folder, follow one rule. A **model** owns its representation and
+invariants: its type, constructors, accessors, predicates and its own
+transitions, and it is exported as a namespace. An **operation** owns one
+rule that could change without the models changing: one verb, its argument
+struct and private helpers beside it, exported flat. Models never import
+operations. Outside its own file nobody builds a model with an object
+literal or re-derives a decision it owns, so every decision is written in one
+file. A model two or more machines know is in `domain/`. A model one
+machine owns (`RecordsWithCandidates`, `PlanResolution`, `PlanTotals`,
+`ImportWrite`, `WriteFailure`) stays in that machine's folder. Tests sit
+beside the file whose behaviour they pin; the builders several folders'
+tests share are in `testing/` (see below).
+
+### Steps, phases and machines
+
+The [Pipeline Explanation](../docs/Pipeline%20Explanation.md) draws what
+follows.
+
+A **pipeline step** transforms: Batch, Decode, Place, Group, Find on server,
+Suggest, Resolve and Write each take a value and give another. A
+**phase** is where the import is: each of the six (`ImportMachine.State`,
+see `src/import-machine/`) exists because the import waits on something outside
+it. A **machine** waits too: it has its own state, events, side effects
+and apply. The import runs a machine at a phase. A machine runs pipeline
+steps inside it. Those steps are its own business. The page sees the
+phases and the machines, not the steps inside them.
+
+| Machine           | File                           | Run at                               | Waits on                         | Pipeline steps inside it                             | Hands on                                                                            |
+| ----------------- | ------------------------------ | ------------------------------------ | -------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `PlanningMachine` | `planning/planning-machine.ts` | Planning; Reviewing, as a read again | the files, the server's searches | Batch, Decode, Place; Group, Find on server, Suggest | a `PlannedBatch`, or fails with the side effect that failed and a `PlanningFailure` |
+| `ReviewMachine`   | `review/review-machine.ts`     | Reviewing                            | a person                         | Resolve (`reviewOf`)                                 | its write's resources                                                               |
+| `WritingMachine`  | `writing/writing-machine.ts`   | Writing                              | the server's write               | Write                                                | nothing, or fails with a `WriteFailure`                                             |
+
+At Picking, Failed and Done the import runs no machine: it waits on a
+person to pick files or start over.
+
+A step's operations are in the folder of the machine that runs them. The
+values it hands on are in `domain/` when another machine knows them:
+
+| Step           | Its operations                                                          | The values it hands on                                                                           |
+| -------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Batch          | `planning/read-files/claim-picks.ts`                                    | none of its own                                                                                  |
+| Decode         | `planning/read-files/read-picked-files.ts`                              | none of its own                                                                                  |
+| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`               | `FileSetRecord` (`domain/records/`), `FileSet` (`domain/batch/`)                                 |
+| Group          | `planning/plan-batch/group-file-set-records.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                            |
+| Find on server | `planning/plan-batch/find-on-server/`                                   | `RecordWithCandidates`, `ExternalReferenceExactMatches`, `ExistingRecord` (`domain/candidates/`) |
+| Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`              | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                         |
+| Resolve        | `review/resolve/`                                                       | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                                |
+| Write          | the Writing machine's handler (`writing/writing-machine.ts`)            | `WriteFailure` (`writing/`)                                                                      |
+
+`planning/read-files/read-picked-files.ts` composes Batch, Decode and Place
+into the read of a batch (`BatchAsRead`, `domain/plan/`), and
+`planning/plan-batch/plan-import.ts` composes Group, Find on server and Suggest into
+its plan.
+
+**`Machine`** (kitchen-sink's `machine.ts`) runs a state machine.
+Events go in. Side effects come out. Applying an event gives a
+**`Machine.Transition`** `{ destination, sideEffects }`: the state it
+leads to and the side effects to run. A handler runs a side effect and
+answers with an event, which goes in like any other.
+**`Machine.make({ initial, apply, handle })`** makes one; its `apply`
+takes `{ state, event }`. One side effect is the `Machine`'s own,
+**`Machine.AbortRunning`**: it interrupts every handler still running,
+and no handler sees it. Only the import gives it. Each machine here is a child machine: its apply
+gives its parent, the import, a **`Machine.Outcome`**. `Unchanged` says
+it does not take the event. `Continues` holds its transition. `Finished`
+holds what it hands on. `Failed` holds why it could not do its job. The
+parent decides what follows.
+
+Every machine's module exports:
+
+- its **`State`**, its **`Event`** and, when it has any, its
+  **`SideEffect`**;
+- its starts, each a `Machine.Transition` or a `State`, and each named
+  `start` plus what the machine starts doing;
+- **`apply({ state, event })`**, which gives a `Machine.Outcome`, and
+  `Unchanged` for an event it does not take. It only routes: a `$match`
+  on the state (when it has more than one), then on the event, hands
+  each pair it takes to an `apply<Event>({ state, event })` with both
+  narrowed. Every pair is listed, so a new event or state does not
+  compile until each pair is decided;
+- for each side effect, **`handle<Name>SideEffect`**, which runs it and
+  answers with an event. It never fails. It logs a failure, a defect or an
+  interruption raised inside the run with `Effect.logError` and answers
+  with **`failedAnswerTo(sideEffect)`**, the event that answers a side
+  effect that failed or never ran. Each run has a time limit, a
+  `Duration` constant beside the machine named for the run
+  (`<NAME>_TIME_LIMIT`): a run that outlasts it is interrupted
+  (`Effect.timeout`) and answered the same way. A run interrupted from
+  outside, as when the `Machine` aborts it, answers nothing. A handler names its parameter for the side effect it runs
+  (`readFiles`, `planBatch`, `writeResources`).
+
+**An answer is taken only while it answers the side effect the machine
+waits on**, compared by reference. Each answer names the side effect it
+answers in `answers`. So the answer to a side effect a later event
+overtook changes nothing, though it equals the one waited on. So the
+`Machine` filters no answer when it aborts: an answer that comes in once
+its work was aborted is no longer waited on, and changes nothing.
+
+A machine imports the shared values (`formats/`, `domain/`, `merging/`)
+and the files of its own folder. It never imports another machine or
+`import-machine/`. The Review machine's helpers (`review.ts`,
+`choose-existing.ts`, `keep-choices.ts`, `possible-merges.ts`) sit beside
+it and import no machine.
+
+### `src/formats/` — the formats
+
+Which formats exist, and each format's settings type. It imports no other
+folder of the package. Exports `formatRegistry`, `formatKinds`,
+`isSourceFileOf`, `BoundFormat`, `DecodeRequirements`, `FormatKind` and
+`FormatSettings`.
+
+- `registry.ts` — the closed, compile-time **`formatRegistry`**:
   `{ har, 'lifelabs-pdf', dicom }`, each entry the format's `FileImporter`,
   checked with `satisfies` so per-format concrete types survive without casts
   and a format missing a field fails to compile here. **`FormatRequirements`**
   (internal) reads what each entry's decode requires back off it (`never` for HAR and
   DICOM, `PositionedTextExtractor` for LifeLabs), **`DecodeRequirements`** is
   their union, and **`BoundFormat<K>`** is one format's importer with its own
-  settings, tag and requirement.
-  **`FormatSettings`** is the per-format settings record and the source of
-  truth, `null` for a format with no settings (HAR) — **`FormatKind`** is its
-  key union, **`defaultFormatSettings`** the seed a fresh import starts from,
-  and **`formatKinds`** the typed registry-order walk, _derived_ from
-  `formatRegistry` rather than listed, because a hand-written
-  `readonly FormatKind[]` was the one slot a missing format could slip through silently.
-  `defaultFormatSettings`, by contrast, is written out per format on purpose:
-  `Object.fromEntries` erases the key-to-value correlation the record's type
-  states, so a derived version needs an `as FormatSettings` and checks nothing,
-  while the literal makes a missing format a compile error. Adding a format is
-  one `FormatSettings` entry, one registry entry, one default. All three are
-  mapped or exhaustive types over `FormatKind`, so missing any of them is a
-  compile error.
-- `src/import-decoded.ts` — **the import stage**, the one place a record is
-  made the device's own, a source file is minted and `meta.source` is
-  stamped. **`importDecoded(importer, decoded)`** takes one format's
-  `FormatDecode.Decoded` and the **`ImportingFormat`** it reads off the
-  format's importer (`sourceFileFormat`, `linkSourceFile`,
-  `linkToSourceFiles`), and returns the format's `ReviewGroup` (every file
-  set's adopted rows in sections, its notes, its unreadable files and the
-  picks the decode read), never failing.
-  Per file set it mints a source file for **every** picked file
-  (`Schema.encode(PickedFile.FromDocumentReference)`), its `masterIdentifier`
-  what the picked file identified itself as; adopts its detached records with
-  `DecodedFileSet.adopt` under the key prefix of the set's first picked file
-  (`FormatDecode.keyPrefix`), so each row's review key is that prefix before
-  the record's local key (a keyed record under the id its key derives, a
-  keyless one under a random id, the records the set's references name and
-  none of its records is implied, each logical reference to a record of the
-  set resolved to a literal one, and each literal reference or
-  `Attachment.url` spelling a keyless record's source URL to that record);
-  runs `linkSourceFile` over each source file with the
-  set's adopted records, then `linkToSourceFiles` over every record with each
-  picked file and its linked source file; stamps every record's `meta.source`
-  with the set's **representative** — the picked file whose source file id is
-  lexicographically smallest, and a source file id is a content hash, so the
-  stamp is independent of the order the files were picked in
-  (`MetaSource.stampAdopted`) — and prepends the source files as the set's
-  **"Source file"** / **"Source files"** section. Nothing is de-duplicated
-  across sets or files: each set's records are kept and keyed as they are. A
-  set whose source file cannot be minted, or whose `linkToSourceFiles` fails
-  with `FileImporter.SourceFileNotFound`, becomes one `unreadableFiles` row per
-  picked file, after the decode's own. It provides `PickedFile.Format`
-  internally, so what it returns requires nothing.
-- `src/read-batch.ts` — the read half as pure functions over a
-  **`ReadRegistry<R>`** (`format`, `detect` and `decode` of each format's
-  `FileImporter`, its decodes requiring `R`, and the `sourceFileFormat`,
-  `linkSourceFile` and `linkToSourceFiles` the import stage reads — deliberately not the whole
+  settings, tag and requirement. **`isSourceFileOf(kind, resource)`** says
+  whether a resource is a format's own source file, the `DocumentReference`
+  Place minted for a picked file (`PickedFile.isSourceFile` under
+  the format's constants).
+  **`FormatSettings`** is each format's settings type by tag, `null` for a
+  format with no settings (HAR) — **`FormatKind`** is its key union, and
+  **`formatKinds`** the typed registry-order walk, _derived_ from
+  `formatRegistry` rather than listed, so a format missing from the
+  registry cannot be missing from the walk. A file set is first read under its format's
+  `defaultSettings`, read off its registry entry; a caller that needs
+  another default passes a registry whose entry says so. Adding a format is
+  one `FormatSettings` entry and one registry entry, both mapped or
+  exhaustive types over `FormatKind`, so missing either is a compile error.
+
+### `src/domain/` — the values two or more machines know
+
+What the machines hand each other, and what a page reads whichever machine
+it deals with: the file-set records a batch is read as, the records they
+make, what the server holds of them, the differences between an incoming
+record and an existing one, the import plan, and what a record merging
+into an existing one contributes to it. No file here runs a
+pipeline step: the step that makes a value is in the folder of the machine
+that runs it. It imports `formats/` alone.
+
+Exports every model below as its namespace, and the batch's types flat.
+`EquivalentLiteralReferences` and the plain `differencesOf` stay inside
+`differences/`: other folders read differences through `DifferencesMemo`.
+`fieldsRemovedBy` is exported for the page.
+`fileSetRecordsOf`, `BatchAsRead`, `DifferencesMemo`, `Contribution` and
+`MergeSequence` are exported for the other folders of the package; of
+them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
+`fileSetWithId` is exported for the page.
+
+#### `records/` — a file-set record, and the record file-set records make
+
+- **`FileSetRecord`** (`file-set-record.ts`) — one file set's record of an entity,
+  as Place finished it: its file set's id (`fileSetId`, an
+  `importer-fundamentals` `FileSetId.Type`), batch-scoped key, designation,
+  `isImplied`, the resource detached, `sourceUrl` and its provisional id
+  (`importer-fundamentals`' `ProvisionalId.Type`), the id Place gave it:
+  **`Derived`**, the same on every import, from the key of a record keyed by
+  identifier or from a source file's content, or **`Minted`** for a decoded
+  record with no key identifier.
+  **`fromRecordWithProvisionalId(fileSetId, keyPrefix, placed, finishedResource)`**
+  builds a record's from its `DecodedFileSet.RecordWithProvisionalId` and its resource
+  as the format's hooks linked it and Place stamped it: its batch-scoped
+  key is `keyPrefix` before the record's file-set-scoped key
+  (`FormatDecode.batchScopedKey`), and its designation, the one every
+  record is reviewed under, is read off its provisional id
+  (`designationUnder`: `<Type>/<id>` for a `Derived` one, or
+  `<Type> (<batchScopedKey>)` for a `Minted` one, whose id changes on
+  every re-decode), so no decoder designates its records.
+  **`fromSourceFile(fileSetId, pickedSourceFile)`** builds a source file's.
+  Each composes its batch-scoped key, which is unique within the batch;
+  **`provisionalLiteralOf`**, `<Type>/<id>` under its
+  provisional id. It is a class that holds an incoming resource
+  (`IncomingResource`, its own resource), is record keyed
+  (`RecordKeyed`, the key `RecordKey.make` gives its resource, `sourceUrl`
+  and batch-scoped key) and holds a designation (`RecordDesignation`,
+  its `designation`). **`fromParts(parts)`** builds one from
+  exactly the **`Parts`** given, for a test that needs a file-set record of its own
+  making.
+- **`RecordKey`** (`record-key.ts`) — what file-set records are grouped by and the plan addresses a record by: file-set records with equal keys are taken to be about one entity, and become one incoming record. So one key covers
+  every file's file-set record and survives a settings re-decode. Two kinds are
+  values the source supplies: keyed by identifier, **`ByIdentifier`**
+  `{ logicalReferenceKey }`, the `LogicalReference.Key` of a record with a
+  key identifier (its `identifier[0]` under its type), and keyed by source
+  URL, **`BySourceUrl`** `{ sourceUrl }`, for a record with no key
+  identifier that a source served at a URL, so the file-set records several file sets bring of one
+  `Binary` share a key. Any other record is keyed by a batch-scoped
+  key, **`ByBatchScopedKey`** `{ batchScopedKey }`: its file-set record's
+  `batchScopedKey`, which the importer assigns to this file-set record in this batch (the
+  batch reader numbers the picks, the format's decoder names the record
+  within its file), unique within the batch, meaningless outside it, and
+  shared by no other file-set record. Each kind is a `Data` tagged class, so it keys a
+  `HashMap`, and is record keyed (`RecordKeyed`), answering with itself.
+  The constructors are not exported: **`make({ resource, sourceUrl,
+  batchScopedKey })`** is the one way to build one;
+  **`logicalReferenceIfKeyedByIdentifier(resource)`**,
+  the logical reference a record keyed by identifier is keyed by, `None`
+  for one with no key identifier.
+- **`RecordKeyed`** (`record-keyed.ts`) — the trait of a value of exactly
+  one record of the import: a method under **`symbol`** that answers with
+  the record's key. A `RecordKey` answers with itself, an `IncomingRecord`
+  with its `key`, and a `PlanEntry` and a `PlanResolution.ResolvedRecord`
+  by asking what they hold, so the key has one home. A `FileSetRecord`
+  answers with the key it is grouped by. Each of these is a
+  class whose constructor is not exported; an object spread of one does
+  not type-check. **`keyOf(keyed)`** is
+  the key, for a map or set of keys or a caller that takes one;
+  **`sameKey(left, right)`** is whether two record-keyed values are of the
+  same record; **`isKeyedByIdentifier(keyed)`** is whether the record has
+  a key identifier (`ByIdentifier`).
+- **`IncomingResource`** (`incoming-resource.ts`) — the trait of a value
+  that holds one incoming resource: the resource the import brought,
+  detached, as Place finished it and before the reviewer or the resolver
+  changes anything. A method under **`symbol`** answers with it. A
+  `FileSetRecord` answers with its own resource, an `IncomingRecord` with
+  the one Group settled for the record, and a `PlanEntry` and a
+  `PlanResolution.ResolvedRecord` by asking what they hold. It is never
+  the resource as reviewed (`RecordReviewed.reviewedResourceOf`), resolved or
+  written. **`resourceOf(holder)`** is the resource;
+  **`resourceTypeOf(holder)`** its FHIR type; **`keyIdentifierOf(holder)`**
+  its key identifier (`DetachedResource.keyIdentifierOf`), `None` when it
+  has none; **`literalReferenceUnder(holder, id)`** is `<Type>/<id>`.
+- **`RecordDesignation`** (`record-designation.ts`) — the trait of a value
+  that holds the designation of one record: the stable handle the record
+  is called by when its content gives no name, `<Type>/<id>` under a
+  derived id, `<Type> (<batch-scoped key>)` under a minted one, and
+  the file name for a source file. A method under **`symbol`** answers
+  with it. A `FileSetRecord` answers with its own `designation`, an
+  `IncomingRecord` with that of the file-set record that prevails, and a
+  `PlanEntry` and a `PlanResolution.ResolvedRecord` by asking what they
+  hold. **`designationOf(holder)`** is the designation. It is never the
+  name a person knows the record by, which `importer-react` reads off a
+  resource at a moment (`RowText.rowTitleOf`) and which falls back to the
+  designation.
+- **`FileSetMember`** (`file-set-member.ts`) — the trait of a value
+  of a record that is a member of file sets. A record is a member of a
+  file set in one of two ways: the file set **holds** the record (one of
+  its files contains the record itself) or it **names** it (one of its
+  resources references the record and none of its files contains it, so
+  Place built an implied record).
+  A method under **`symbol`** answers with the record's **`Membership`**
+  `{ appearances, takenFrom }`: one **`Appearance`** `{ fileSetId, holds }`
+  per file-set record of the record, in plan order, and the id of the file set its
+  resource was taken from. A `FileSetRecord` answers with its one
+  appearance, an `IncomingRecord` with every file-set record's and the file set Group
+  took its resource from, and a `RecordWithCandidates`, a `PlanEntry`, a
+  `PlanResolution.LandedRecord` and `ResolvedRecord`, a `RecordReview` and
+  a row by asking what they hold. **`heldBy(holder)`** are the
+  ids of the file sets that hold it, each once; **`memberOf(holder)`** is
+  those and the ones that name it (the per-set totals); **`takenFrom(holder)`** is the file set the plan lists the
+  record under; **`isImplied(holder)`** is whether no file set holds
+  it. **`membershipOf(holder)`** is the answer whole, for a value that holds
+  `holder` to answer with.
+- **`IncomingRecord`** (`incoming-record.ts`) — what the import says of
+  one record, however many file sets it is in. It is flat, record
+  keyed (`RecordKeyed`), holds an incoming resource (`IncomingResource`)
+  and is a member of file sets (`FileSetMember`):
+  `{ key, resource, provisionalId, designation, sourceUrl,
+  membership, provisionalLiterals, batchScopedKeys }`.
+  Nothing after Group reads a file-set record of the record.
+  **`fromFileSetRecords(fileSetRecords)`** settles a record from
+  the file-set records that are it, under the key they share, and owns which one the record is taken
+  from, the one that prevails (`lastDecodedElseLast`): the last decoded
+  one in plan order (one whose file set holds the record), else the last when every one is
+  implied. It gives
+  `provisionalId`, `designation`, `sourceUrl`, `membership.takenFrom`
+  (the id of the file set the plan lists the record under) and `resource`,
+  which carries as well every qualified identifier of every decoded
+  file-set record (`fhir-r4`'s `IdentifierUnion.union`). Three
+  fields hold what they all say: `membership.appearances`, each one's file
+  set and whether it holds the record; `provisionalLiterals`,
+  `<Type>/<id>` under each one's provisional id, how each file set's
+  resources and a format's hooks name the record (a record keyed by its
+  source URL has an id minted in each set); and `batchScopedKeys`.
+  **`mergeOrder`** (an `Order`) is the order the records merging into one
+  existing record merge in: decoded records before implied records,
+  each group in plan order (a stable sort), since an implied record is written
+  only when something written names it and no other record's merge may
+  wait on it. Plan order itself does not change. This is the one place the
+  order is explained: everything else that says merge order means it.
+  It orders any member of file sets (`FileSetMember.Type`), so a value
+  that holds a record sorts as its record does.
+  **`inMergeOrder(values)`** puts such values in that order, each group
+  keeping the order the values came in, so plan order within it. It is how
+  the walk in merge order (`merging/walk-in-merge-order.ts`) and Resolve's
+  `existingWritesOf` put records in merge order. **`provisionalLiteralOf`** is `<Type>/<id>` under the record's
+  own provisional id; **`literalReferenceIfDerived`** is that literal when
+  the provisional id is `Derived`, where an identity match from an earlier
+  import sits, so a record keyed by its source URL, its ids minted, has
+  none. Readers of single fields: **`provisionalIdOf`** and
+  **`sourceUrlOf`**. Its resource is read through
+  `IncomingResource`, its `designation` through `RecordDesignation` and
+  its file sets, and whether it is implied, through `FileSetMember`.
+- **`RecordReferences`** (`record-references.ts`) — **`Type`** `{ referrers, named, external, recordKeyIndex }`:
+  `referrers`, each record another record references beside the records
+  whose resource holds a reference that names it, by its provisional
+  literal, its source URL or a logical reference
+  (`RecordKeyIndex.namedRecordKeysIn`), in plan order, each once, never
+  the record itself; `named`,
+  each logical reference by a qualified identifier a record carries that
+  names a record of the import, beside its key (**`NamedRecord`**), one per
+  identifier in the order the identifiers are first carried;
+  `external`, the distinct external references in record order: the
+  unlinked references a record's resource holds that point outside the
+  import, since no record of it carries their identifier, which the server
+  is asked about; and `recordKeyIndex`, the import's record key index
+  (`RecordKeyIndex`, below), made once per read: the one `referrers` were
+  read through, and the one Resolve reads what a reference names through.
+  **`make`**; **`isReferenced`** (it has a referrer) and **`referrersOf`**
+  (none when nothing references it). `locateReferences` computes it.
+- **`RecordKeyIndex`** (`record-key-index.ts`) — the keys of an import's
+  records by everything a resource can name one by, which records a
+  resource can reach, and which record each of its references names.
+  **`Type`** holds the key of the one record Place wrote under each
+  provisional literal, the keys by identifier and by source URL, each a
+  kitchen-sink `TextKeyedMap` of lists, the key of the record each logical reference
+  names (`byLogicalReference`, the record references' `named`), and
+  each record's key identifier by its key (`keyIdentifiers`). A caller
+  hands one an index key (a literal, an identifier, a `URL`) and never the
+  text it is held under, and an index key that names no record gives no
+  keys. **`make(records, named)`** makes one from the records in plan
+  order and the record references' `named`, and throws when two records
+  share a provisional literal: a provisional literal is derived from what
+  its record is keyed by or from a source file's bytes, or minted, and
+  `claimPicks` sets a file picked twice aside, so that is a defect. The
+  records do not change with
+  a plan's choices, so neither does the index, and an import's is made
+  once per read: `locateReferences` makes it to find each record's
+  referrers, the record references hold it (`RecordReferences.Type`'s
+  `recordKeyIndex`), and the resolution memo reads it off its plan.
+
+  Three reads give what a reference names, and both `namedRecordKeysIn`
+  below and the reference table (`ReferenceTable`) read them:
+  **`recordKeyUnderProvisionalLiteral(recordKeyIndex, provisionalLiteral)`**,
+  the record Place wrote under it; **`recordKeysUnderSourceUrl(recordKeyIndex,
+  url)`**, the records read from a literal or an `Attachment.url` as
+  their source URL, none when it is not an absolute URL; and **`recordKeyNamedByLogicalReference(recordKeyIndex,
+  unlinkedReference)`**, the one record the import names by it.
+
+  **`reachableFrom(recordKeyIndex, resource)`** is the keys of the
+  records `resource` can reach. A resource can reach a record when
+  resolving the resource can read where a reference to that record lands.
+  Its references can reach records, by their literal or their identifier,
+  and a provisional literal also reaches the records its record's key
+  identifier names, whatever their type. Its attachments' URLs can
+  (`ResourceAttachments.collectUrls`), and so can its `meta.source`. A
+  resource can reach more records than it names (`RecordReferences.Type`'s
+  `named`).
+
+  **`namedRecordKeysIn(recordKeyIndex, resource)`** is the key of the
+  record of the import each reference of `resource` names, by the
+  reference's path (**`NamedRecordKeys`**), read off the reference as the
+  record holds it, before it is resolved. By its literal, a reference
+  names the record written under that provisional literal, else the
+  first record read from that source URL; else, by its logical reference,
+  the one record the import names by it, so where several records carry
+  one identifier `locateReferences`' naming decides. It reads the index as the
+  reference table does when it lands a reference, so a reference names
+  the record it lands on. A reference that names none of them is absent. A record's
+  referrers (`RecordReferences`) and each resolved reference's
+  `namedRecordKey` (`PlanResolution`) are read by it.
+
+#### `batch/` — a batch read as file sets
+
+- **`FileSet`** (`file-set.ts`) — one file set as Place gives it: its
+  `id`, its `format`, its `pickedFiles` in pick order, each a
+  `PickedFile.WithContentHash` (`importer-fundamentals`) carrying its content hash,
+  and the settings it was read under, of its own format's settings type.
+  Reading it again mints its source files under the hashes its picks
+  carry, so the read hashes a pick only where it claims its batch. Its id is
+  a `FileSetId.Type<K>` (`importer-fundamentals`), the text `FileSetId.make` gives over its format and
+  picked files, typed as the template literal `` `${K}/${string}` ``, so
+  it is the same before and after a settings change and what is keyed by
+  it can be typed by its format. **`keyPrefixOf(pickedFiles)`** is the prefix
+  every batch-scoped key of the set starts with (`FormatDecode.keyPrefix`
+  of its first picked file); Place reads both before the file set exists.
+  `Read`
+  holds its records (the file-set records it brings, its source files first, in plan
+  order) and the notes its decode left; `Unreadable` holds why: its
+  format's decode rejected it, or Place could not finish it. An unreadable
+  file set keeps its settings because a setting may be why. **`Of<K>`** is
+  a file set of a format among `K`, one member per format; **`Type`** is
+  `Of<FormatKind>`. A function that needs a file set's format and settings
+  to agree takes `Of<K>` for a generic `K`; comparing a `Type`'s `format`
+  narrows it to one format's. **`read`** and **`unreadable`** make one from
+  its format and picked files, its id built by `FileSetId.make`, **`isRead`** tells
+  them apart, and
+  **`recordsOf`** is a file set's records, none when it could not be read.
+  `fileSetsOf` makes them (see `planning/read-files/`).
+- **`RequestedSettings`** (`requested-settings.ts`) — each file set's
+  settings as the reviewer last set them, by file set id: per format, a
+  `HashMap` from that format's `FileSetId.Type` to its settings. A file set it does
+  not hold has the settings it was read under. **`empty`**,
+  **`requestedSettingsOf`** (what the reviewer last set, else as read),
+  **`settingsAreEqual`** (two settings values are the same settings:
+  `Equal.equals`, which compares a format's settings by value because its
+  settings module builds every value as `Data`), **`hasSettingsChanged`**
+  (its requested settings are not equal to those it was read under) and
+  **`withSettingsChanged`** (a `SettingsChanged`'s settings set on the
+  file sets of its ids). The import holds one at Reviewing and Writing; the Planning
+  machine's `ReadFilesAgain` reads under one.
+
+#### `candidates/` — what the server holds of a record
+
+- **`RecordWithCandidates`** (`record-with-candidates.ts`) — **`Type`**, a
+  class that answers `RecordKeyed`, `IncomingResource` and `FileSetMember`
+  by asking its record, with the fields **`Parts`** `{ record,
+  searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }`: the incoming
+  record, what `fhir-r4`'s `ResourceMatch.search` found for it (a
+  `ResourceMatch.SearchResult`: **exact matches** by identifier, **fuzzy
+  matches** by name, best grade first, or nothing; never both kinds), the
+  server record under its derived id, read for every record whose
+  provisional id is derived, and the id its record is written under if it
+  is saved as new. Find candidates decides that id, because only it knows whether a server record sits under the provisional id.
+  **`make(mintId, { record, searchResult, serverRecordUnderDerivedId })`**
+  gives that id: the record's provisional id, unless a server record sits
+  under it (`serverRecordUnderDerivedId`). A record is never saved as new
+  under an id a server record holds; it draws a fresh id from `mintId`
+  instead, called once. `chooseExisting` holds a picked server record to
+  the same rule. **`nothingFound(record)`** is
+  the nothing-found case: nothing by search, nothing under the provisional id,
+  so the provisional id and no id drawn.
+  **`resourcesFoundExactlyByIdentifier`** is the record's exact matches.
+  It and the two below take only the fields they read, so a plan entry,
+  which holds them, is read the same way.
+  **`identityMatchesOf`** is the one answer to which server records
+  are taken to be about the same entity as the record: its exact matches and the one under its derived
+  id, each once by literal reference. **`probableFuzzyMatchesOf`** is the
+  fuzzy matches `suggestRecord` counts: those graded
+  `MatchGrade.mayNotNeedAdditionalReview`; a `possible` match is not
+  one.
+- **`ExternalReferenceExactMatches`** (`external-reference-exact-matches.ts`) —
+  **`Type`**, the server resources found exactly, by identifier, for the
+  target of each external reference of an import, in the references'
+  order; an **`Entry`** is `[externalReference,
+  resourcesFoundExactlyByIdentifier]`. A logical reference carries no
+  resource to grade, so its target is never a fuzzy match.
+  **`fromEntries(entries)`**.
+- **`ExistingRecord`** (`existing-record.ts`) — an existing record an incoming record could merge
+  into: **`Type`** `{ resource, knownBy }`, its server resource and how the
+  plan knows of it, a **`KnownBy`**: **`FoundBySearch`**
+  `{ grade }` (the grade the search gave it, `ResourceMatch.gradedMatchesOf`:
+  for an exact match, certain for one and probable for each of several; a
+  fuzzy match's own),
+  **`FoundUnderDerivedId`** (the server holds it under the id Place derived
+  for the record; no search found it) or **`ChosenByReviewer`** (nothing
+  the plan read from the server offered it).
+
+#### `differences/` — where an incoming record differs from an existing one
+
+- **`Difference`** (`difference.ts`) — one top-level field where an incoming record says
+  something other than the existing record: **`FillsGap`** `{ field }` (the
+  existing record has no value) or **`Overwrites`** `{ field }`, with **`is`**.
+  It carries no value: callers read values from the two records by field
+  name. `differencesOf` computes them.
+- **`differencesOf(incoming, existing, equivalentLiteralReferences)`** (`differences-of.ts`) —
+  the gap rule over two plain resources: the incoming record's, and the
+  existing record as it stands. It knows nothing of plan order. A
+  `Difference` fills a gap when the existing record has no value for its
+  field, and overwrites one otherwise. There is one difference per
+  top-level field that differs (`diffJson` over both sides' normalized
+  fields) and that the incoming record has a value for. They are in the
+  incoming record's field order, as `normalizedFieldsOf` writes it. An empty
+  list means no difference. `resourceType`, `id`, `meta`, `identifier` and
+  `text` are never a difference. A narrative describes the resource it was
+  written for, so a merge never takes one as a field. The identifiers a
+  merge adds are `IdentifierUnion.missingFrom`. It is a pure function: equal
+  arguments give an equal list. **`fieldsRemovedBy(incoming, existing)`**
+  is its other side: the top-level fields the existing record has a value
+  for that the incoming record has none for, those writing it whole
+  removes, in the existing record's field order. Both sides are read as
+  `normalizedFieldsOf` writes them, so a field empty on either side has no
+  value there. `identifier` is never removed, since the write keeps the
+  existing record's own; a narrative or the rest of `meta`, though never
+  a difference, is removed like any field. The page reads it for an
+  edited merge's changed fields.
+  `differencesOf` compares references by what they name, not by how they
+  are spelt: a reference with a type and a qualified identifier drops its
+  literal, and a reference by a literal alone is read under the one
+  spelling of the literals equivalent to it. A reference that names its
+  target either way compares without its `display`, FHIR's text
+  alternative. So a stub written with a display reads the same as the
+  import's reference without one. A reference that is only a display
+  compares by it.
+  Beside it, **`EquivalentLiteralReferences`**
+  (`equivalent-literal-references.ts`) holds, under each literal naming one
+  record of the import, the set of every literal naming that record. A
+  record is named by any of its file-set records' provisional literals and by a
+  identity match's literal (`RecordWithCandidates.identityMatchesOf`).
+  Records under one provisional literal share a set, and a literal two sets
+  would claim is in neither. **`make(recordsWithCandidates)`**, which reads of each
+  only its record and what identifies its identity matches
+  (**`ClaimingRecord`**), so a plan's entries serve as well;
+  **`equivalentsOf(equivalentLiteralReferences, literal)`**, the literal
+  alone when it names no one record. `EquivalentLiteralReferences` is not
+  exported from the folder.
+- **`DifferencesMemo`** (`differences-memo.ts`) —
+  **`Type`** `{ equivalentLiteralReferences, differencesFound }`: the equivalent
+  literal references of an import's records, beside the differences found under
+  them. `differencesFound` is a kitchen-sink `WeakTupleMap` from
+  `ComparedResources`, `[incoming, existing]`, to differences, each
+  resource by identity. **`make(recordsWithCandidates)`**
+  is the one place a memo is made. It makes both parts together, since
+  differences found under other equivalent literal references would be wrong.
+  **`differencesOf(memo, incoming, existing)`** reads the differences the
+  memo holds for the two resources. When it holds none, it finds them
+  (`differencesOf`) and holds them. The memo is one of the two mutable
+  values a plan holds, with `ContributionsMemo`, and that is sound. A
+  key's resources are never changed once made, and the same key always
+  gives the same differences. The index exports it for `planning/` and
+  `review/`.
+
+#### `plan/` — the import plan and the batch it plans
+
+- **`RecordChoice`** (`record-choice.ts`) — **`MergeIntoExistingRecord`** `{ existing,
+  fieldsTaken }` (the top-level fields taken from the import),
+  **`SaveAsNewRecord`** or **`DontAdd`**; **`existingIfMerge`**
+  (the existing record a choice merges into, `None` for Save as new and Don't
+  add) and an
+  **`equivalence`** (one server record by `fhir-r4`'s `sameStoredResource`,
+  the same fields). Undecided is the absence of a choice. The three merges
+  a reviewer moves between, from a record's `Difference`s with `existing`:
+  **`mergeFillingGaps(existing, differences)`** (the fields that fill a
+  gap, as `suggestRecord` suggests), **`mergeTakingEveryField(existing,
+  differences)`** (every differing field) and
+  **`mergeTakingNoField(existing)`** (none).
+- **`Suggestion`** (`suggestion.ts`) — **`Type`** `{ choice, reason }`, the choice `None`
+  when the record is left undecided; **`Reason`**, a closed tagged enum
+  with one reason per rule of `suggestRecord`, in rule order
+  (`SeveralIdentityMatches`, `OneIdentityMatch`, `NoMatch`,
+  `NameMatchReferenced`, `NameMatchNotReferenced`), with its constructors.
+  Only `OneIdentityMatch` has a payload: what the merge it suggests changes
+  of the server record, found as the record is suggested, its
+  `differences` and the `identifiersAdded` the server record lacks, each
+  against the server record with what has accumulated into it applied. A
+  choice or an edit the reviewer makes since changes neither. A server
+  record under the id Place derived for the record counts for the
+  identity-match reasons too, until #1467. **`make(choice, reason)`**; **`isAskedOfReviewer(reason)`**,
+  whether the reviewer is asked about a record suggested for the reason,
+  which lists it under Needs a decision (`NameMatchReferenced` and
+  `SeveralIdentityMatches`).
+- **`RecordReviewed`** (`record-reviewed.ts`) — the trait of a value that
+  holds one record as reviewed. Its **`Type`** extends
+  `IncomingResource.Type`, and a method under **`symbol`** answers with the
+  **`Review`** `{ suggestion, chosen, edit }`: what the plan suggested and
+  why, the choice the reviewer made over it, and the reviewer's edit of the
+  incoming resource. A `PlanEntry` holds the three as its own fields and
+  answers with itself, and a
+  `PlanResolution.ResolvedRecord` by asking its entry
+  (**`reviewOf(holder)`**, for a holder to answer with). A `FileSetRecord`
+  and an `IncomingRecord` do not answer: nothing has reviewed them. Review
+  does the same to the choice and to the resource, each with what came,
+  what the reviewer put over it, and the result:
+  - The choice: **`suggestedChoiceOf(holder)`** is the suggestion's;
+    **`effectiveChoiceOf(holder)`** the choice the import makes, the
+    reviewer's, else the suggestion's, `None` while neither chose;
+    **`effectiveChoiceIfMerge(holder)`** that choice when it merges the
+    record into an existing record; **`isUndecided(holder)`** whether
+    there is none; **`isChanged(holder)`** whether the reviewer chose
+    other than the suggestion's choice.
+  - The resource: **`editIfAny(holder)`** is the reviewer's edit;
+    **`reviewedResourceOf(holder)`** the resource as reviewed, the edit,
+    else the incoming resource; **`isEdited(holder)`** whether there is an
+    edit.
+
+  **`isAskedOfReviewer(holder)`** reads the suggestion's reason alone
+  (`Suggestion.isAskedOfReviewer`), so it stays true once the reviewer
+  chose. The trait is where review ends, never what resolving makes of it
+  (the record's id, its label, its resource as resolved, what is written).
+  Only a plan entry changes a review (`PlanEntry.withChoice`,
+  `withChoiceCleared`, `withEdit`), since a choice the edit does not stand
+  under removes it (`PlanEntry.keepsEdit`). A function that reads several
+  traits of one value takes their intersection, as `RecordEditLinks` in
+  `importer-react` takes a `RecordKeyed.Type & RecordReviewed.Type`.
+
+- **`PlanEntry`** (`plan-entry.ts`) — the plan's entry for one incoming
+  record. **`Type`** extends `RecordWithCandidates.Type` with
+  `{ suggestion, chosen, edit }`. It holds the `IncomingRecord` whole, its
+  search result, the server record under its derived id and its
+  `idIfSavedAsNew`, as Find candidates gave them, the id given again by
+  **`withIdIfSavedAsNew(entry, idIfSavedAsNew)`** when a server record
+  picked sits under it (`chooseExisting`). **`make(recordWithCandidates,
+  suggestion)`** takes the fields of one (`RecordWithCandidates.Parts`), with
+  nothing chosen or edited. It is record keyed (`RecordKeyed`), holds an incoming resource
+  (`IncomingResource`) and holds its record as reviewed (`RecordReviewed`),
+  which gives its effective choice and its resource as reviewed; how the
+  plan counts the entry is
+  `PlanResolution.Label`. **`idIfAdded(entry)`** is the id the record is
+  added under, by the effective choice
+  (`RecordReviewed.effectiveChoiceOf`): the existing
+  record's for a merge, the entry's `idIfSavedAsNew` for save as new, none
+  for don't add and for no choice. It reads the entry alone, so resolving
+  has every id before any record lands, and a resolved record written or
+  linked is written under or links to the same one. It also has
+  **`reviewedResourceIfChosen(entry, choice)`** (the
+  resource as reviewed once `choice` is made: the edit when `choice` keeps
+  it, else the record's resource; what a choice on offer reads its values
+  and differences off), **`existingRecordsOf`** and its transitions
+  **`withChoice`**, **`withChoiceCleared`** and **`withEdit`**. An edit is
+  made over where it starts, so `withChoice` and `withChoiceCleared` keep
+  it only where it still stands: **`keepsEdit(before, after)`**, when the
+  two entries' effective choices both merge into the same existing record
+  (`RecordChoice.existingIfMerge`, by `sameStoredResource`) or neither
+  merges. A move among no choice, Save as new and Don't add keeps it, and
+  so does one into the same existing record whatever fields it takes,
+  since an edited record's own fields taken are not laid over its edit
+  (`MergeSequence`). `withChoice` of a choice equal (`Equal`) to the one
+  the entry holds gives back the entry itself, so the resolution memo
+  keeps what it found for it.
+  **`existingRecordsOf(entry)`** is every `ExistingRecord` the entry's
+  record could merge into, each stored resource once (`sameStoredResource`, the
+  first one listed). First come what its search found: its exact matches in
+  the search's order, or its fuzzy matches best grade first, `possible` ones
+  included though no suggestion counts them.
+  Then comes the record under its derived id, when the search did not find it.
+  Last comes the existing record the reviewer's own choice (`chosen`)
+  merges into, when none of those is it: `ChosenByReviewer`.
+- **`Contribution`** (`contribution.ts`) — **`Type`**, what one incoming
+  record brings to `existing`, by what decides the content written:
+  **`TakenFields`** `{ existing, incomingResource, fieldsTaken }`, the
+  fields taken from `incomingResource`, its resource as reviewed or that
+  resource with its references resolved; or **`Rewrite`**
+  `{ existing, edit }`, the reviewer's edit, which replaces the existing
+  record's content whole (the fields the choice takes stay on the choice).
+  **`resourceOf`** is the resource either brings. **`fromMerge(entry,
+  merge, incomingResource)`** is what the entry's record contributes by
+  `merge`, for a caller that has read that the entry's effective choice is
+  that merge: a `Rewrite` when the entry is edited, else `TakenFields`
+  with the fields the merge takes.
+  **`fromEntryIfMerge(entry, incomingResource)`** reads the effective
+  choice itself, and gives `None` when it is not a
+  merge. **`MergeChoice`** is the choice that merges a record into an
+  existing record, which `resourceEditStartsFrom` reads too.
+- **`MergeSequence`** (`merge-sequence.ts`) — **`Type`**: the contributions
+  to one existing record, a non-empty list in merge order, one per
+  incoming record that merges into it. It is built on the first one's
+  `existing` (**`existingOf`**).
+  The contributions are applied one at a time, in merge order: an
+  **`Applied`** `{ existing, base, takenFields, identifiers,
+  isContentChanged }` is the existing record with those so far applied, not
+  yet rebuilt. **`nothingAppliedTo(existing)`** starts it: its base is the
+  existing record, nothing taken, its own identifiers.
+  **`withContributionApplied(readFields, applied, contribution)`** applies
+  the next: a `Rewrite` makes its edit the base and drops the fields taken
+  so far; `TakenFields` lays the fields it takes over them, later ones
+  winning; either adds the qualified identifiers its resource carries that
+  the identifiers so far lack (`IdentifierUnion.union`). A
+  **`FieldsReader`** reads a resource's encoded fields: **`fieldsOf`**, or
+  one that gives back what it read before (`ContributionsMemo`).
+  **`existingWithContributionsAppliedFrom(readFields, applied)`** rebuilds
+  the existing record from an `Applied`, under its own id, its base's fields
+  with the taken fields over them and the identifiers so far, when the
+  contributions change it: one is a `Rewrite`, takes a field or adds an
+  identifier. Else it is the existing record itself, the same object.
+  **`rebuiltIfChanged(mergeSequence)`** and
+  **`existingWithContributionsApplied(mergeSequence)`** apply a whole
+  sequence that way, each resource encoded afresh: the rebuilt record or
+  `None`, and the rebuilt record or the existing record itself.
+- **`ContributionsMemo`** (`contributions-memo.ts`) — **`Type`**
+  `{ contributionsFound, appliedFound,
+  existingWithContributionsAppliedFound, fieldsFound }`, kitchen-sink
+  `WeakTupleMap`s, each key's objects by identity.
+  `contributionsFound` holds, by `[entry]`, what the entry's record
+  contributes as the walk in merge order reads it: by its effective
+  choice, bringing its resource as reviewed, `None` when it merges
+  nowhere. `appliedFound` holds, by a merge sequence's contributions, the
+  `MergeSequence.Applied` of them, each made from the one held for the
+  sequence without its last contribution.
+  `existingWithContributionsAppliedFound` holds, by the same key, the
+  existing record rebuilt from it. `fieldsFound` holds each resource's
+  encoded fields (`MergeSequence.fieldsOf`) by the resource.
+  **`make()`**; **`contributionIfMergeOf(memo, entry)`** and
+  **`existingWithContributionsApplied(memo, mergeSequence)`** read what
+  the memo holds, else make it (`Contribution.fromEntryIfMerge`,
+  `MergeSequence.withContributionApplied`,
+  `MergeSequence.existingWithContributionsAppliedFrom`) and hold it. So
+  from one walk to the next, the merge sequence ahead of a record is made
+  of the same contributions while their entries are the same objects, the
+  same contributions give back the same applied record, and
+  `DifferencesMemo.differencesOf` finds the differences it holds. A
+  sequence one contribution longer than one held costs one contribution,
+  and no resource is encoded twice. Behind a changed entry, each later
+  record into the same existing record gets the record with the new
+  sequence applied: a new object, unless that sequence changes nothing and
+  it is the existing record itself. Each value is a function of its key
+  alone, so a value found once stays right for any plan. Resolve's
+  contributions bring the resource with its references resolved, and are
+  not held here. The index exports it for
+  `planning/`, `merging/` and `review/`.
+- **`ImportPlan`** (`import-plan.ts`) — **`Type`** `{ entries,
+  recordReferences, differencesMemo, contributionsMemo,
+  externalReferenceExactMatches }`.
+  `entries` are in plan order, one per incoming record. `recordReferences`
+  are the references between their records, the `RecordReferences` they
+  were suggested with. They
+  depend on the records alone, so `landReferences` and the page read them
+  off the plan. `differencesMemo` is the `DifferencesMemo` they were
+  suggested with. It depends on what Find candidates gave alone, so every difference
+  in the plan is measured by its equivalent literal references.
+  `contributionsMemo` is the `ContributionsMemo` the suggestions applied
+  what had accumulated into existing through. Every copy of a plan shares
+  both memos, and a read again makes new ones.
+  `externalReferenceExactMatches` holds each external reference beside the
+  server resources found exactly for its target, one entry per `recordReferences`'
+  external reference, as Find external reference targets gave them. **`make(plan)`** takes the whole
+  `Type`. Its caller keeps one rule: `differencesMemo` is the memo made from
+  the records with candidates the entries were suggested from (`DifferencesMemo.make`).
+  Outside tests, `suggestPlan` is where a plan is made.
+  **`withEntries(plan, entries)`** puts its entries in place, maybe
+  with other choices, and keeps the rest (`keepChoices`). **`get`** reads
+  the entry for one record key, and **`has`** whether the plan holds one. **`choose(plan, keys, choice)`**,
+  **`reset(plan, keys)`** and **`setEdit`** each make an entry's own
+  transition on the entries of the records they name. `choose` and
+  `reset` also remove the edit of every record after a changed record in
+  merge order (`IncomingRecord.inMergeOrder`) that merges into an
+  existing record the changed record merged into or now merges into
+  (`sameStoredResource`), when the changed record's contribution
+  (`ContributionsMemo.contributionIfMergeOf`) changes: that record's edit
+  started from the existing record with the changed record's contribution
+  applied (`resourceEditStartsFrom`). A choice that leaves the
+  contribution as it was, such as Don't add to Save as new, removes none.
+  `setEdit` removes no other record's edit.
+  **`keysWithEditRemoved({ before, after })`** is the key of each record
+  edited in `before` whose edit `after`, the plan after a change, no
+  longer holds: the edits a change removes, its own records' and later
+  records' alike (`ReviewMachine.editsRemovedBy`).
+- **`BatchAsRead`** (`planned-batch.ts`) — a batch as read: its file sets,
+  read or unreadable, in plan order (`fileSets`), each holding the settings
+  it was read under; the picks a format claimed that are in no file set,
+  because its `groupBy` rejected them (`unreadableFiles`); the picks no
+  format claimed, the picked files themselves (`unrecognizedFiles`); the
+  picks that are the same file as an earlier pick, none read, each a
+  **`DuplicateFile`** naming the pick it is the same file as
+  (`duplicateFiles`); and when it was first read
+  (`readAt`), in the reader's time zone then: the read takes it from
+  `DateTime.nowInCurrentZone`, so its side effects require
+  `DateTime.CurrentTimeZone`. The Planning machine's side effects take it and its reads
+  answer with it. **`fileSetRecordsOf(batch)`** is every file-set record its file sets bring,
+  file set by file set: the plan's order. **`notesOf(registry, batch,
+  fileSet)`** is every note of a file set: those its decode left, then
+  those its format's `notesAcrossFileSets` makes of it beside the batch's
+  other read file sets of the format; none for a file set that could not be
+  read. A note about several file sets is held by none of them, so a file
+  set read again cannot leave another's stale; every reader of a file set's
+  notes goes through `notesOf`. Its registry is a **`NotesRegistry`**, each
+  format's `notesAcrossFileSets`, which `ReadRegistry` and both registries
+  satisfy. **`fileSetWithId(batch, fileSetId)`** is the one lookup from a
+  file set's id to the file set of the batch, for whatever names a file set
+  by its id (`FileSetMember.takenFrom` of a record, a per-file-set count, the settings
+  status). It throws for an id that names no file set of the batch, a
+  defect: every such id is read off the batch's own file sets, and a read
+  again gives each file set back under its id.
+- **`PlannedBatch`** (`planned-batch.ts`) — a
+  `BatchAsRead` and its plan. The Planning machine hands it on. Each
+  choice of the reviewer gives a new one, under review as a `Review`
+  (`review/`), which the import holds from Reviewing to Done. `readAt` is when the files were first read, so the page names a
+  person the same way after a read again and dates an instant in the
+  same zone.
+
+### `src/merging/` — the walk in merge order
+
+Not a step, and not exported from the package. Suggest (`planning/`) and
+Resolve, keeping choices and the possible merges (`review/`) use it through
+its index, which exports `MergeSequencesByExistingRecord`,
+`decideEntriesInMergeOrder` and `accumulatedIntoExistingOfEach`. What one
+record contributes (`Contribution`) and the contributions to one existing
+record applied (`MergeSequence`) are in `domain/plan/`.
+`decideEntriesInMergeOrder` walks the plan for `suggestPlan` and
+`keepChoices`, and `accumulatedIntoExistingOfEach` for the plan's possible
+merges. It imports `domain/` alone.
+
+Merge vocabulary:
+
+- A **merge** is the choice `RecordChoice.MergeIntoExistingRecord`: an
+  incoming record going into an existing record. Identity always merges:
+  the existing record keeps its id, the incoming record's identifiers are
+  added to it, and references to the incoming record land on it. Content
+  merges only when fields are taken (`fieldsTaken`). So what the page
+  labels `LinkToExisting` and `Update` are both merges.
+- **Incoming** and **existing** are the two sides of a merge, always this
+  pair: the incoming record is the one merged in, the existing record the
+  server record it goes into. At the resource level, the incoming record's
+  resource is the `incomingResource`.
+- A **contribution** is what one incoming record brings to one existing
+  record. A merge that takes no field still contributes its identifiers.
+- A **merge sequence** is the contributions to one existing record, in
+  merge order (`IncomingRecord.mergeOrder`): one per incoming record that
+  merges into it.
+- Records merge one at a time, in merge order. What has **accumulated into
+  existing** when a record's turn comes is, for each existing record, the
+  merge sequence of the records that merged into it first
+  (`accumulatedIntoExisting`). The record's own contribution is in none of
+  them.
+- A **possible merge** is an existing record a record could merge into,
+  how the plan knows of it, the existing record with what has accumulated
+  into it applied, and the differences of the record's resource from it. A
+  search's **result** is something else: the server records Find candidates
+  found.
+- File-set records under one key are not a merge: which of them the
+  record is taken from is `IncomingRecord`'s decision.
+
+- **`MergeSequencesByExistingRecord`**
+  (`merge-sequences-by-existing-record.ts`) — **`Type`**: each existing
+  record's merge sequence, by the existing record it goes to. It is a
+  kitchen-sink `TextKeyedMap` of `MergeSequence.Type`, keyed by the
+  existing record and told apart by its stored literal
+  (`literalReferenceOf`, its `Type/id`). So a caller hands it the existing
+  record, never the literal. An existing record nothing contributes to is
+  absent.
+  **`withContribution(mergeSequencesByExistingRecord, contribution)`** adds
+  one after those already there, from **`empty`**. The walk in merge order
+  adds each entry's as it goes, made from
+  `RecordReviewed.reviewedResourceOf(entry)`.
+  **`fromContributions(contributions)`** makes the whole of contributions
+  in merge order. Resolve makes each record's contribution once, from its
+  resource with its references resolved, and makes its records' merge
+  sequences with it.
+  **`applyTo(contributionsMemo, mergeSequencesByExistingRecord, existing)`**
+  is `existing` with the contributions to it applied, the record the memo
+  holds for them (`ContributionsMemo.existingWithContributionsApplied`),
+  itself when there are none. The contributions may name it through another instance of its
+  resource. Then the result is built on the first contribution's
+  `existing`.
+- `walk-in-merge-order.ts` — the walk in merge order
+  (`IncomingRecord.inMergeOrder`) of values that each hold a plan's
+  `record`. A step of the walk (`WalkStep`) takes what has accumulated
+  into existing when a value's turn comes. It gives what the walk gives
+  for that value, beside what has accumulated once it is passed. An
+  entry's contribution is added by its effective choice, bringing its
+  resource as reviewed: the one the plan's `ContributionsMemo` holds for
+  the entry (`ContributionsMemo.contributionIfMergeOf`,
+  `MergeSequencesByExistingRecord.withContribution`). The results come back
+  in plan order. Two functions walk, each taking the memo first.
+  **`decideEntriesInMergeOrder(contributionsMemo, values, decideEntry)`** is for choices
+  decided during the walk. `decideEntry` is handed
+  `accumulatedIntoExisting` and a value holding its `record`, and gives
+  the record's plan entry, its choice decided. `suggestPlan` passes
+  records with candidates and `keepChoices` plan entries.
+  **`accumulatedIntoExistingOfEach(contributionsMemo, entries)`** is for a plan already
+  decided. It gives each entry as an
+  **`EntryWithAccumulatedMergeSequences`** `{ entry,
+  accumulatedIntoExisting }`. The plan's possible merges read it.
+
+### `src/planning/` — the Planning machine
+
+A picked batch read as file sets and planned against what the server
+holds, and the machine that waits on the files and the server's searches to
+do it. It imports `formats/`, `domain/` and `merging/`.
+
+Exports `FindCandidates`, `FindExternalReferenceTargets`, `PlanningFailure` and
+`fileSetsOf`. `PlanningMachine` is exported for
+`import-machine/`; the page names only its `Environment`, what the Planning
+machine's handlers run with, and words its notice by `PlanningFailure`. `readPickedFiles`, `readFileSetAgain`,
+`ReadRegistry` and `planImport` are exported for
+`import-with-suggestions/` and headless callers. `groupFileSetRecords`,
+`suggestPlan`, `claimPicks`, `PlacingFormat` and the other parts of Find on
+server (`CandidateAnswers`, `ExternalReferenceTargetAnswers`,
+`RecordsWithCandidates`) stay inside the folder: a test of another package
+builds a plan with `importer-core/testing`.
+
+#### `PlanningMachine` (`planning-machine.ts`)
+
+Its state is `ReadingFiles { waitingOn }` (a `ReadFiles` or a
+`ReadFilesAgain`) or `PlanningBatch { waitingOn }` (a `PlanBatch`). Its
+starts are **`startReadingFiles(picks)`**, a read, and
+**`startReadingFilesAgain(settings, plannedBatch)`**, a read again under
+`settings`, each file set's requested settings (`RequestedSettings`). The
+batch keeps the instant it was first read. Its side effects are
+`ReadFiles { picks }`: read `picks`, each file set under its format's
+`defaultSettings`; `ReadFilesAgain { batch, settings }`: read again the
+file sets of `batch` whose settings in `settings` are not the ones they
+were read under; and `PlanBatch { batch }`: match `batch`'s file-set records against
+the server and plan them. Each `batch` is a
+`BatchAsRead`. `ReadFiles` and `ReadFilesAgain` run Batch, Decode and
+Place. `PlanBatch` runs Group, Find on server and Suggest, so in `PlanningBatch`
+the machine waits on the server's searches.
+
+Its events:
+
+- `FilesWereRead { batch }`, `FilesWereReadAgain { batch }`: plan the
+  batch as read.
+- `BatchWasPlanned { plan }`: hand on the batch as read that the
+  `PlanBatch` names, and its plan.
+- `ReadingFilesFailed`: fail with the side effect that failed, the files
+  not read (`FilesNotRead`).
+- `PlanningBatchFailed { failure }`: fail with the side effect that
+  failed, and its `failure`, `MatchingFailed` or `StoredRecordUnreadable`.
+
+The machine fails with a **`FailedSideEffect`** `{ sideEffect, failure }`:
+the side effect that failed, and why, a **`PlanningFailure`**
+(`planning-failure.ts`). Its **`Type`** is `FilesNotRead` (the files could
+not be read, or read again), `MatchingFailed` (their records could not be
+matched against the server: a search or a read refused, unanswered, or
+answered with what the client cannot read, naming no stored record) or
+`StoredRecordUnreadable { storedLiteral }` (a search or a read answered
+with a stored record the client cannot read, under `storedLiteral`).
+**`OfPlanBatch`** is the two a plan fails with.
+**`ofPlanBatchCause(cause)`** reads a failed plan's cause:
+`StoredRecordUnreadable` when a finder failed with one, else
+`MatchingFailed`. A stored record the client cannot read fails the plan
+rather than drop out of the candidates: a Patient is searched by birth
+date alone, so it may be a record of the same person as an incoming
+Patient, and without it that Patient would be saved as new, a second
+record of that person.
+
+Its handlers: **`handleReadFilesSideEffect(registry, readFiles)`** reads the
+picks (`readPickedFiles`) and answers with the batch as read, at the
+clock's instant when the read starts.
+**`handleReadFilesAgainSideEffect(registry, readFilesAgain)`** reads again,
+concurrently, each file set whose settings changed (`readFileSetAgain`)
+and answers with the batch as read again: every other file set as it was,
+each in its place, and the instant the batch was first read.
+**`handlePlanBatchSideEffect(findCandidates, findExternalReferenceTargets,
+planBatch)`** finds what the server holds of the batch's records and external
+references and plans them (`planImport`); a failure is answered with why
+(`PlanningFailure.ofPlanBatchCause`).
+A read or a read again that outlasts **`READING_FILES_TIME_LIMIT`** (five
+minutes: reading runs on the device, but a DICOM study or long PDF reports
+on a slow device take a while) answers `ReadingFilesFailed`; a plan that
+outlasts **`PLANNING_BATCH_TIME_LIMIT`** (five minutes: a big batch sends
+hundreds of searches) answers `PlanningBatchFailed`.
+**`handleSideEffect(environment, sideEffect)`** runs any of them. Its **`Environment<E, R>`**
+`{ registry, findCandidates, findExternalReferenceTargets }` is the formats it
+reads with and how it finds what the server holds. `R` is what the registry's
+decodes and the two finders require between them. **`failedAnswerTo`** answers `ReadFiles` and
+`ReadFilesAgain` with `ReadingFilesFailed`, and `PlanBatch` with
+`PlanningBatchFailed` as `MatchingFailed`.
+
+#### `read-files/` — Batch, Decode and Place
+
+The read of a batch, which `ReadFiles` and `ReadFilesAgain` run. It takes
+the registry and a picked batch, and gives a `BatchAsRead` but for when it
+was read. Batch claims the picks, Decode runs each claimed format's decode,
+and Place finishes each file set.
+
+- `read-picked-files.ts` — **`readPickedFiles(registry, picks)`** reads a
+  picked batch as file sets for the import plan, planning nothing: it
+  claims the picks (`claimPicks`) and decodes each claimed format
+  concurrently under its `defaultSettings` (generic in `K`, so
+  `registry[format]` and its settings stay correlated with no per-format
+  `Match` branch), reading each decode as file sets (`fileSetsOf`). It
+  gives the file sets, format by format in registry order; the picks a
+  format's `groupBy` put in no file set (the decodes' `unreadableFiles`);
+  the picks no format claimed; and the duplicates. **`readFileSetAgain(registry, fileSet,
+  settings)`** reads one file set again under `settings`: its format's
+  `decode` on its own picked files, then Place. A format's `decode` groups
+  the files it is given, and its `groupBy` takes no settings, so given one
+  file set's picked files it gives that file set back; anything else is a
+  defect. The picked files keep the ids `claimPicks` gave them, so every
+  batch-scoped key, and every record key built on one, comes out as
+  before, and their content hashes, so their source files are minted
+  under them. Decoding a PDF's text or a study's headers is the cost, so
+  nothing else is decoded, and nothing is hashed.
+- `claim-picks.ts` — the read half's claiming, over a
+  **`ReadRegistry<R>`** (`format`, `detect`, `defaultSettings` and
+  `decode` of each format's `FileImporter`, its decodes requiring `R`, the
+  `sourceFileFormat`, `linkSourceFile` and `linkToSourceFiles` Place reads,
+  and the `notesAcrossFileSets` `notesOf` reads — deliberately not the whole
   `BoundFormat`, so a test can stand up a fake registry with just those
-  fields). `readBatch` and `redecodeFormat` require the `R` of the registry
-  they are handed: `DecodeRequirements` for `formatRegistry`, `never` for a
-  fake whose decodes read their bytes themselves. **`readBatch`** takes the picker's
-  `PickedFile.NamedBytes`, splits them by the format that claims each
-  (**`claimPicks`**, a **`ClaimedPicks`**: the picks each format `claimed`,
-  keyed by format, and the `unrecognized` ones) and decodes every format's
-  picks concurrently into a **`DecodedBatch`**: its `groups`, one
-  `ReviewGroup` per format that claimed a pick, keyed by format, each holding
-  the picks it was read from (`files`), which a re-decode reads again; and its
-  `unrecognizedFiles`, the **`UnrecognizedFile`**s, plain data for the picks
-  no `detect` claimed. A format took part exactly when it has a group. Every
-  format's decode goes through `importDecoded` in `decodeFormat`, so a batch
-  read or re-decoded is always imported. A decoded batch holds no linked
-  records and no link targets; **`redecodeFormat`** re-runs one format's picks,
-  as its group holds them, under new settings and replaces that format's
-  group, every other group passed back as it was (ids are deterministic, so
-  no id-preservation logic is needed).
+  fields). A decode requires the `R` of the registry it is handed:
+  `DecodeRequirements` for `formatRegistry`, `never` for a fake whose
+  decodes read their bytes themselves. **`claimPicks`** splits the picker's
+  `PickedFile.NamedBytes` by the format that claims each, a
+  **`ClaimedPicks`**: the picks each format `claimed`, keyed by format,
+  each a `PickedFile.WithContentHash`, the `unrecognized` ones, and the
+  `duplicates`; and **`claimedEntries`** walks the claimed formats in
+  registry order. **`claimPicks` is the one place a read hashes a pick**
+  (`PickedFile.precomputeContentHash`, the digest a source file's `Attachment.hash`
+  carries), so it is an `Effect`: a pick whose bytes are an earlier
+  pick's, whatever its name or where it was picked from, is handed to no
+  format and is a `DuplicateFile` of the first, since two copies of one
+  file would be two file sets whose records share their provisional ids.
+  A claimed pick carries its hash through its format's decode to Place,
+  which mints its source file under it, and on into its file set.
   **`claimPicks` is the one place a pick's id is minted** — its position in
   the whole batch and its file name, so two `report.pdf`s out of two folders
   stay distinct and a settings re-decode, which hands the same files back,
   yields the same ids. Nothing above or below it mints one: a picker source
   produces `NamedBytes`.
-  Its three internal steps — `identifyPick` (the first claiming detector, via
-  `FormatDetector.claiming`), `claimPicks`, and `decodeFormat` (generic in
-  `K` so `registry[kind]` and `settings[kind]` stay correlated with no
-  per-format `Match` branch, then the import stage) — are module-level exports for this package's own
-  tests and are **not** re-exported from `index.ts`: the shell drives the whole
-  read, never a leg of it.
-- `src/resolve-mentions.ts` — a batch's mentions resolved (a resolved batch
-  is one whose mentions are resolved), service-free Effects on the clock. The
-  batch goes from **decoded** (`DecodedBatch`, as `readBatch` read it) to
-  **resolved** (`ResolvedBatch`, every link followed, as it will be written)
-  against what is **stored** on the device, the identity map's three states
-  (`importer-fundamentals`' AGENTS).
-  **`ResolvedBatch`** holds its **`groups`** (each claimed format's group
-  with its rows resolved, and the **linked records'** group, the resolved
-  records no resolved row holds, written beside the formats', no format's,
-  when there are any, read as the optional `groups.linked`), its **`plan`** (the `LinkPlan` it was
-  resolved on, which the referent rows ask each referent's link target of,
-  and the review asks what its referent links leave unlinked,
-  `UnlinkedMention.leftByReferentLinks`) and **`decoded`** (the batch as
-  decoded, whose rows that question is asked of, since a resolved row also
-  carries the mention links). **`isSourceFileOf(kind,
-  resource)`** says whether a resource is a format's own source file, which
-  the review never asks a patient for.
-  Only `resolveMentions` makes one, and the diff, the preview and the confirm
-  take nothing else.
-  **`discoverReferents(batch)`** is `Referent.discover` over every claimed
-  format's decoded rows: one referent per identity across formats,
-  format-then-review order.
-  **`resolveMentions(batch, linkChoiceSet)`** (a `LinkChoiceSet`, by
-  referent and by mention) resolves every mention in every
-  claimed format's decoded rows on one plan over the batch's referents
-  (`LinkPlan.make` once, over every claimed format's decoded rows, the
-  link choice set by mention laid on it with
-  `LinkPlan.withMentionLinkChoiceSet`), resolving
-  each format once, in its own group (`resolveGroup(plan, group)`, over
-  `FileResolution.resolveRows(plan, sectionedList)`), so a mention in one format
-  links to a referent another holds, and a review key being unique across
-  the batch, a mention link choice names one mention of one format's
-  resource; it adds the linked records' group (`ReviewGroup.linked` over
-  `FileResolution.linkedRecords`) when there are any, and `plan`, so the
-  screen's hook reads each referent's link target without planning again.
-  Keys and section titles are kept, a group nothing moved in coming back as
-  it was, and a batch with no claimed format comes back with no groups, an
-  empty plan and nothing unlinked. It fails with
-  `Referent.DuplicateReferent` or `LinkChoice.InvalidLinkChoice`, as the plan
-  does; a mention link choice its mention cannot take is no choice, never a
-  failure.
-  **`resolveMentionsWithFallback(batch, defaults, chosen, byMention)`** is
-  what the screen resolves: `resolveMentions` on the link choice set built
-  from the reviewer's choices over the searched defaults
-  (`ReferentLinkChoiceSet.union`) and their link choice set by mention, as
-  `{ batch, linkChoices }`: the `ResolvedBatch` and the referent
-  choices it was resolved on. A referent choice that
-  cannot be resolved (`InvalidLinkChoice`) falls back: the reviewer's own
-  choice to its searched default, a default to
-  `ReferentLinkChoiceSet.DEFAULT_CHOICE` (`ReferentLinkChoiceSet.remove`); a failure
-  naming a referent with no choice dies. Its one failure is
-  `Referent.DuplicateReferent`.
-- `src/unlinked-mentions.ts` — what the referent links leave unlinked in a
-  format's rows. **`leftUnlinkedIn(plan, kind)`** is a **`LeftUnlinked`**:
-  `UnlinkedMention.leftByReferentLinks` on the plan, nothing for the format's
-  own source file. **`isOfPatient`** says whether an unlinked mention is of
-  the resource's patient (outside every compartment, or a dangling
-  `subject`). **`keysWithoutPatientOf(plan, kind, group, selection)`** names
-  the rows of a format's resolved group left without a patient as they will be written (each row's edit,
-  else its resolved resource): the half of the review's default exclusion
-  that is not the server diff. `importer-react`'s screen and the import
-  golden pin in `synthetic-data-core-js` both read it, so a headless import
-  with every default accepted excludes what the screen does.
-- `src/review-group.ts` — **`ReviewGroup`**, the groups a batch's reviewed
-  records fall into. A **`Key`** is a `FormatKind`, or **`LINKED`** for the
-  batch's linked records, which no format holds; **`keys`** is review order,
-  the formats in registry order, then the linked records. A group
-  (**`Type`**) is its rows in sections (`sectionedList`), its `notes`, its
-  `unreadableFiles` and the picks it was read from (`files`, empty for the
-  linked records' group); a batch's **`Groups`** hold one per key that takes
-  part, every other key absent; **`entries(groups, order)`** is the one walk,
-  the groups present in a given order, **`rows`** flattens one group, and
-  **`linked(rows)`** is the linked records' group, one section, no notes, no
-  unreadable files, no picks. A review key is unique within a group, not across
-  groups, so the server diff, the preview and the write plan each scope a
-  record by its group.
-- `src/plan-write.ts` — **`planWrite(batch, selectionFor,
-  excludedByDefaultFor, unchangedLinked)`**,
-  the pure half of the confirm: one **`WriteDecision`** per reviewed
-  resource — the `ReviewRow` as reviewed (the inline edit, resolved on
-  the batch's plan, substituted) with its `ReviewGroup` and its
-  **`Disposition`** — in submit order: the linked records first, then each
-  claimed format in registry order, rows in review order. Each row first
-  gets a `ProvisionalDecision` (internal), the row with its `ReviewGroup`
-  and a verdict, settled or a candidate, which becomes its `WriteDecision`
-  once the candidates under one `Type/id` are told apart. It
-  adds no provenance and rewrites nothing: the import stage already minted
-  the source file and stamped `meta.source`. The five dispositions, in the
-  order they are decided:
-  - **`Excluded`** — a format row that is not included: the reviewer
-    unticked it, or never ticked one `excludedByDefaultFor` leaves out.
-    Every other format row is a candidate.
-  - **`Unchanged`** — a linked record the server holds as it is (its key in
-    `unchangedLinked`, the server diff's `unchanged`). Any other linked
-    record — a resolved record no file holds, the batch's identifiers
-    assumed — is a candidate whatever the reviewer excluded, the link choice
-    being the consent to it, so a batch can write it and no format's
-    resources.
-  - **`Unreferenced`** — a format row the import implied
-    (`isImplied`) that no candidate format row
-    names by its literal `Type/<id>` (`Mention.madeIn`): written alone it
-    would be an orphan.
-  - **`Superseded`** — a candidate a later candidate shares its `Type/id`
-    with, or an implied candidate (`isImplied`) a decoded one
-    shares its `Type/id` with, whatever their order: a record a file decoded says more
-    than one a reference implied.
-  - **`Included`** — the last candidate under its `Type/id`: the transaction
-    bundle keeps one entry per `Type/id`, the last occurrence, so the
-    `Included` resources are exactly the bundle's entries and no row's edit
-    is lost silently.
+  Its internal steps — `identifyPick` (the first claiming detector, via
+  `FormatDetector.claiming`) and `claimPicks` — are module-level exports
+  for this package's own steps and tests and are **not** re-exported from
+  `index.ts`: the shell drives the whole read, never a leg of it.
+- `place-decoded.ts` — **Place**'s steps, which `fileSetsOf` runs over
+  each file set of a format's decode, reading the **`PlacingFormat`** off
+  the format's importer (`sourceFileFormat`, `linkSourceFile`,
+  `linkToSourceFiles`). **`mintSourceFiles`** mints a source file for
+  **every** picked file (`PickedFile.mintSourceFile`, under the content
+  hash the picked file carries, which the claim took; its
+  `masterIdentifier` what the picked file identified itself as).
+  **`linkAndStamp`** reads each record's resource under its
+  provisional id, the ids the hooks read, and runs `linkSourceFile` over
+  each source file with the set's resources in their sections, then
+  `linkToSourceFiles` over every record with each picked file and its
+  linked source file, then stamps every record's `meta.source`
+  (`MetaSource.stamp`) with the set's **representative**, the picked file
+  whose source file id is lexicographically smallest (a source file id is a
+  content hash, so the stamp is independent of the order the files were
+  picked in). It gives the set's file-set records, its source files
+  (`FileSetRecord.fromSourceFile`) then its records
+  (`FileSetRecord.fromRecordWithProvisionalId`, each detached again), keeping each
+  set's records as they are; file-set records with equal keys, across sets and files,
+  are grouped into one record by the plan (`planImport`).
+- `file-sets-of.ts` — **`fileSetsOf(importer, settings, decoded)`** reads
+  one format's decode of hashed picks, run under `settings`, as
+  `FileSet`s, in the order of their first picked files. Each set it decoded goes through Place's steps,
+  concurrently and each on its own: its source files minted
+  (`mintSourceFiles`), its records placed (`DecodedFileSet.recordsWithProvisionalIdsOf`:
+  provisional ids given, implied records added, dispenses filed) with their
+  references as decoded, then linked and stamped (`linkAndStamp`), under the
+  set's id (`FileSetId.make`) and key prefix (`FileSet.keyPrefixOf`), so a
+  format's hooks see the ids they read and `meta.source` is the set's
+  representative. No reference between a set's records is resolved: where
+  it lands is the reviewer's choice of the record it names. A `Read` file
+  set's records are the file-set records `linkAndStamp` gives, its source files then
+  its records, beside the notes its decode left. A set Place cannot finish (a source file that cannot be minted, an
+  implied record its schema rejects, `FileImporter.SourceFileNotFound` from a
+  hook) is `Unreadable`, and so is each set the decode rejected
+  (`unreadableFileSets`). It never fails. The picks the format's `groupBy`
+  put in no file set are in none of the file sets it gives: they are the
+  decode's `unreadableFiles`. It provides `PickedFile.Format` from the
+  importer's `sourceFileFormat`, so what it returns requires nothing.
 
-  It is the one place the rule for the linked records lives, since the review
-  shows them read-only; the preview's counts and the confirm both read it.
-  A claimed format with no `Included` decision writes nothing, and
-  **`skipReasonFor(group)`** says why, a **`SkipReason`**: `unreadable` when
-  its decode yielded no resources and some file was unreadable, else
-  `nothing`.
+#### `plan-batch/` — Group, Find on server and Suggest
+
+The plan of a batch as read, which `PlanBatch` runs. Group takes the
+batch's file-set records and gives its records and the references between
+them. Find on server is two independent finders: Find candidates gives each
+record beside what the server holds of it, and Find external reference
+targets gives each reference that points outside the import beside the
+server resources it names. Suggest gives each record its plan entry.
+
+- `plan-import.ts` — **`planImport(fileSetRecords, findCandidates,
+  findExternalReferenceTargets)`** groups the
+  file-set records into records and finds the references between them once
+  (`groupFileSetRecords`, by `RecordKey`). So two file sets bringing one
+  record by its key identifier, or one `Binary` at one source URL, plan it
+  once. It builds the records' queries (`buildCandidateQueries`) and has
+  `findCandidates` (`FindCandidates.findCandidatesOnServer` or
+  `FindCandidates.nothingFound`) answer them. It builds the external
+  references' queries (`buildExternalReferenceTargetQueries`) and has
+  `findExternalReferenceTargets`
+  (`FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` or
+  `FindExternalReferenceTargets.nothingFound`) answer them. The two are
+  independent and run at once (`Effect.all`, unbounded). Each finder's
+  answers are assigned to the records or references that asked them
+  (`assignCandidateAnswers`, with `randomResourceId` as the minter, and
+  `assignExternalReferenceTargetAnswers`), each record with its id if saved
+  as new. Then it suggests the plan from the records with candidates and
+  the external reference exact matches (`suggestPlan`).
+  Neither finder handles the records or the references, so the plan is of
+  the records it was asked about. Its tests pin that either finder giving
+  more or fewer answers than queries dies, naming that finder. They pin that
+  an entry a server record sits under the provisional id of has another id
+  if saved as new, and every other entry its provisional id. They pin that
+  a re-import is the same as existing.
+  Replaying what a first import through the plan wrote (`resolvePlan`,
+  then `ImportWrite.of`), every entry's reason is `OneIdentityMatch`,
+  and `possibleMergeIntoPicked` finds no difference from the server record it merges
+  into.
+- **`groupFileSetRecords(fileSetRecords)`** (`group-file-set-records.ts`)
+  — the step: `{ records, recordReferences }`. File-set records with equal keys
+  become one incoming record (`RecordKey`), the records in the order of their first
+  file-set records (`kitchen-sink`'s `groupInOrder`). It is the only place
+  a record is made, and the only one that sees which file-set records a
+  record was made of.
+- **`locateReferences(groupedRecords)`** (`locate-references.ts`) —
+  the `RecordReferences` of an import, in one pass, from each record
+  beside the file-set records that are it (`GroupedRecord`); only
+  `groupFileSetRecords` calls it. It decides once per
+  identifier, across every file-set record's identifiers, which record
+  carrying it the identifier names (a decoded record beats an implied
+  record; then the one left is named, and several left name none, even
+  when one of them is keyed by that identifier), which gives `named`. An
+  identifier only an implied file-set record of a record carries names
+  that record too, though the record's resource does not carry it
+  (`IncomingRecord.fromFileSetRecords` adds the decoded ones' alone);
+  Place builds an implied record with its key identifier alone, so the
+  two differ for no record Place makes, and a test pins both. It
+  reads the references off each record's own resource
+  (`IncomingResource.resourceOf`, the one that prevails among its
+  file-set records), never off a copy that did not prevail. A record's
+  referrers are the other records whose resource holds a reference that
+  names it, read through the import's record key index
+  (`RecordKeyIndex.make` of the records and `named`,
+  `namedRecordKeysIn`): by its provisional literal, its source URL or a
+  logical reference, the kinds Resolve lands on it alike. They are in
+  plan order, each once, however many of its references name it, so one
+  that only names itself is not referenced. The record references hold
+  that index (`recordKeyIndex`), so Resolve reads the same one. A logical reference is **not
+  in the import** when no record carries its identifier: it is external,
+  each distinct one once at its first-seen value (`kitchen-sink`'s
+  `groupInOrder`), and the server is asked about it. One whose identifier
+  several records carry and none is named by is **ambiguous in the
+  import**: linked to none, and the server not asked (see Known gaps).
+
+Find on server (`find-on-server/`) is two finders with one shape: each
+builds its queries, has its `Type` answer them, and assigns each answer to
+the one that asked it. Only the `Type`s send anything. The two share no
+query, answer or request: a type that both a record and an external
+reference name is searched by identifier once by each.
+
+Find candidates, for the records:
+
+- **`buildCandidateQueries(records)`** (`build-candidate-queries.ts`) —
+  takes the records; gives their **`CandidateQueries`**
+  (`candidate-queries.ts`), one **`RecordQuery`** per record: its search by
+  its resource (`MatchQuery.fromResource(IncomingResource.resourceOf(record))`)
+  and the literal reference of its derived provisional id, to be read
+  (`derivedLiteralReference`, `IncomingRecord.literalReferenceIfDerived`;
+  `None` when its id is minted). Pure. **`derivedLiteralReferencesOf`** is
+  every literal reference to read, in record order.
+- **`FindCandidates`** (`find-candidates.ts`) — how an import finds what the
+  server holds of its records: a **`Type`** takes the candidate queries and
+  gives their **`CandidateAnswers`** (`candidate-answers.ts`), one
+  **`RecordAnswer`** per record query, in their order: its `searchResult`
+  and the `serverRecordUnderDerivedId` (`None` when its id is minted or
+  nothing sits there). **`makeRecordAnswer`** and **`nothingFound(queries)`**,
+  an empty answer to every query. A `FindCandidates.Type` never sees the
+  records themselves. `planImport` and the imports with no reviewer take
+  one. There are two:
+  - **`findCandidatesOnServer(candidateQueries)`**: one
+    `ResourceMatch.search` over every record's search, every grade, and one
+    `readInBatch` of every derived literal reference
+    (`CandidateQueries.derivedLiteralReferencesOf`), sent at once
+    (`Effect.all`, unbounded), since neither needs the other's answer. The
+    server records the reads found are held by the literal reference read,
+    each answer joined to its read by position, and each record looks up
+    its own. There is one search result per search by
+    `fhir-r4`'s contract: `ResourceMatch.search` answers every query. The
+    grading, certain, probable or possible, is `ResourceMatch.search`'s own:
+    exact matches by identifier, else fuzzy matches by name for a Patient or
+    a Practitioner. Any failed search or read fails it (**`Failure`**): a
+    failed search is not "no match". A search or a read answered with a
+    stored record the client cannot read fails it naming that record
+    (**`StoredRecordUnreadable { storedLiteral }`**,
+    `stored-record-unreadable.ts`, read off the `ParseError` by
+    `namingStoredRecordUnreadable`: the outermost stored record on the way
+    to the value that failed), since it may be a match.
+  - **`nothingFound`** is Find candidates with no server: nothing found for
+    any query, and nothing is sent.
+- **`RecordsWithCandidates`** (`records-with-candidates.ts`) — **`Type`**:
+  one `RecordWithCandidates` per incoming record, in plan order, so no
+  record's search result is looked up by key. **`nothingFound(records)`**.
+
+Find external reference targets, for the references that point outside the
+import (`RecordReferences.Type`'s `external`):
+
+- **`buildExternalReferenceTargetQueries(externalReferences)`**
+  (`build-external-reference-target-queries.ts`) — gives their
+  **`ExternalReferenceTargetQueries`** (`external-reference-target-queries.ts`),
+  one **`ExternalReferenceQuery`** per external reference, in their order:
+  the search for its target (`MatchQuery.fromLogicalReference`). Pure.
+- **`FindExternalReferenceTargets`** (`find-external-reference-targets.ts`)
+  — how an import finds what the server holds of its external references'
+  targets: a **`Type`** takes the queries and gives their
+  **`ExternalReferenceTargetAnswers`** (`external-reference-target-answers.ts`),
+  one **`ExternalReferenceAnswer`** per query, in their order: the server
+  resources found exactly for it, by identifier. A logical reference
+  carries no resource to grade, so there is nothing to choose among.
+  **`ExternalReferenceTargetAnswers.nothingFound(queries)`**. There are two:
+  - **`findExternalReferenceTargetsOnServer(externalReferenceTargetQueries)`**:
+    one `ResourceMatch.searchExactly` over every query, one identifier
+    search per type, and no read. Any failed search fails it
+    (**`Failure`**, `ResourceMatch.Failure`), and a stored record the
+    client cannot read fails it naming that record
+    (`StoredRecordUnreadable`).
+  - **`nothingFound`**: nothing found for any query, and nothing is sent.
+
+Both:
+
+- **`assignCandidateAnswers(mintId, candidateQueries, answers)`** and
+  **`assignExternalReferenceTargetAnswers(externalReferenceTargetQueries,
+  answers)`** (`assign-answers.ts`) — assign each answer to the record or
+  external reference whose query it answers, by position. The first gives
+  the `RecordsWithCandidates`, each record with its id if saved as new
+  (`RecordWithCandidates.make`): one id is drawn from `mintId` for each
+  record a server record sits under the provisional id of, in plan order.
+  The second gives the `ExternalReferenceExactMatches`. A finder that gives
+  more or fewer answers than queries is a defect, not a failure: it dies
+  (`Effect.dieMessage`) naming the finder and the two counts, and never
+  pairs a shorter list.
+
+Suggest:
+
+- **`suggestRecord(facts)`** (`suggest-record.ts`) reads as the rule list.
+  Its **`SuggestionFacts`** are the record with candidates, whether it is
+  referenced, what has accumulated into existing when its turn comes
+  (`accumulatedIntoExisting`), the differences memo, and the contributions
+  memo it is applied through (`contributionsMemo`). Several identity
+  matches leave the record undecided (`SeveralIdentityMatches`). One
+  identity match is merged into, taking the fields whose difference fills a
+  gap (`RecordChoice.mergeFillingGaps`), for a `OneIdentityMatch` holding
+  the merge's differences and the identifiers it adds
+  (`IdentifierUnion.missingFrom`). With no probable fuzzy match
+  (`RecordWithCandidates.probableFuzzyMatchesOf`, so a `possible` match never
+  counts), the record is saved as new. A record another incoming record
+  references (it has a referrer, `RecordReferences.isReferenced`: by its
+  provisional literal, its source URL or a logical reference) pre-selects
+  its one fuzzy match, or is left undecided with several. A record nothing
+  references is saved as new whatever its fuzzy matches.
+- **`suggestPlan(recordsWithCandidates, externalReferenceExactMatches,
+  recordReferences)`** (`suggest-plan.ts`) is a function of data alone.
+  `recordsWithCandidates` is what Find candidates gives
+  (`RecordsWithCandidates.Type`): the records with candidates, in plan
+  order. `externalReferenceExactMatches` is what Find external reference
+  targets gives. It makes the differences memo of the records with candidates
+  (`DifferencesMemo.make`) and suggests every record in merge order with it.
+  It returns the plan (`ImportPlan.make`): its entries in plan order, the
+  record references, that same memo, the contributions memo it made, and the external reference exact matches.
+  So the plan's first possible merges read the differences Suggest found. Its
+  `suggestNext` decides each entry in merge order (`decideEntriesInMergeOrder`).
+  Each suggestion reads `accumulatedIntoExisting`. Say a record merges
+  into a server record that a record before it in merge order merges into.
+  Then it is compared with that server record with what has accumulated
+  into it applied.
+  So a gap two records could fill is suggested to the decoded one, never
+  to an implied record the write may drop.
+
+### `src/review/` — the Review machine
+
+A planned batch under review: the machine that waits on the reviewer, the
+review a page reads off a planned batch (`reviewOf`), the possible merges,
+and Resolve. It imports `domain/` and `merging/`.
+
+Exports `ReviewMachine`, `Review`, `PlanResolution`,
+`PlanTotals`, `ImportWrite`, `ReferenceTarget`, `PossibleMerge`, `possibleMergesOfRecord`,
+`possibleMergeIntoPicked`, `resourceEditStartsFrom`, `RecordReview` and
+`recordReviewOf`. A page reads its review off the Review machine's state.
+The page builds the reviewer's events with `ReviewMachine`, and asks it
+which edits one removes (`ReviewMachine.editsRemovedBy`). `resolvePlan` is
+exported for `import-with-suggestions/`. `chooseExisting`, `keepChoices`,
+`reviewOf`, `reviewWithPlan`, `writeToSendOf`, `possibleMergesOf`,
+`possibleMergeInto`, `PossibleMerges`,
+`countTotals`, `ResolutionMemo`, `resolvePlanThrough`, `ReferenceTable`,
+`ExistingWrites` and `landReferences` stay inside the folder.
+`importer-core/testing` hands out `recordReviewWithReferrers`, a record
+review counted as referenced by a given number of records, built with
+`recordReviewFromParts`.
+
+#### `ReviewMachine` (`review-machine.ts`)
+
+Its state is `{ review, choicesNotKept, editsNotKept }`. `review` is the
+`Review` of the batch under review, whose plan holds the reviewer's
+choices and edits. `choicesNotKept` are the keys of the records whose
+choice the last read again could not keep, and `editsNotKept` the keys of
+the records whose edit it did not keep: a read again keeps no edit. It has no side effect and no handler, and never
+fails. Its start is **`startReviewing(plannedBatch)`**, which reviews the
+batch as read (`reviewOf`). **`resumeReviewing(review)`** is the machine
+back at the review a write was asked from, as it was, with no choices or
+edits not kept: a write that fails goes back to it without resolving
+anything. A read again is the import's, and no
+event of the reviewer's, so the import tells the review of it through two
+applies that give the state, not an outcome:
+**`applyReadAgainStarted({ state })`**, which clears the choices and
+edits not kept, and **`applyReadAgainFinished({ state, plannedBatch })`**, which
+reviews the planned batch read again (`reviewOf`, with a new resolution
+memo) with the reviewer's choices kept on its plan (`keepChoices`). A
+choice made while the read again ran is kept too. No edit is kept: the
+key of each record edited is among the edits not kept.
+
+Its events:
+
+- `ChoiceMade { keys, choice }`, `ChoicesReset { keys }`: the plan with
+  the choice or the reset, each edit removed whose start that moves
+  (`PlanEntry.withChoice`, `withChoiceCleared`). A merge that removes an
+  edit takes the fields it was offered with, which were read off the
+  record's own resource (`PlanEntry.reviewedResourceIfChosen`).
+- `ExistingRecordPicked { key, existing }`: the plan `chooseExisting`
+  gives. Nothing changes when the plan holds no record under the key.
+- `RecordEditSet { key, edit }`: the plan with the record under the key
+  edited to `edit`, a resource that replaces the record's as decoded, or
+  with its edit removed by `None` (`ImportPlan.setEdit`). Nothing changes
+  when the plan holds no record under the key.
+- The plan each of the four changes to is the machine's own
+  `planChangedBy({ state, event })`, private to the file, `None` for an
+  event that changes no plan (Write asked, and
+  a pick or an edit for a record the plan does not hold). `apply` takes
+  that plan to `applyPlanChanged({ state, plan })`, private to the file:
+  the review of the same batch with the plan, through the same resolution
+  memo (`reviewWithPlan`), the choices and edits not kept cleared. `None`
+  changes nothing.
+- `WriteAsked`: hand on its write's resources, when the
+  write is ready and writes something (`writeToSendOf`). Else nothing
+  changes. The write is the one the review holds: nothing is resolved
+  again.
+
+**`editsRemovedBy({ state, event })`** is the keys of the records whose
+edit `event` removes: those edited in `state`'s plan whose edit the plan
+`planChangedBy` gives no longer holds (`ImportPlan.keysWithEditRemoved`),
+none when it gives `None`. It resolves nothing. The page asks it before
+delivering a choice change, so what an event does to the plan is written
+once, in `planChangedBy`, for both `apply` and the page.
+
+Beside it:
+
+- **`chooseExisting(mintId, plan, key, existing)`** (`choose-existing.ts`) — the
+  rule for a server record the reviewer picks. It is `plan` with the record
+  under `key` merged into `existing`. The merge takes the fields that fill
+  a gap in it (`RecordChoice.mergeFillingGaps` over the differences of
+  `possibleMergeIntoPicked`), read off the resource the record would
+  bring (`PlanEntry.reviewedResourceIfChosen`): its own resource, not its edit,
+  since a pick moves where an edit starts and so removes the edit
+  (`ImportPlan.choose`), unless the record already merges into `existing`;
+  then it keeps the edit. Through `ImportPlan.choose`, a pick that changes
+  what the record contributes also removes the edit of each later record
+  into the same existing record. A record whose id if saved as new `existing`
+  sits under, a server record that appeared after Find candidates, has
+  that id moved off it: a record is never
+  saved as new under an id a server record holds; it draws a fresh id
+  from `mintId` instead, so saving it as new writes beside the merge; the
+  Review machine passes `randomResourceId`. It is `None` when `plan` holds no entry for a record under
+  `key`. The Review machine's apply calls it for `ExistingRecordPicked`. Its tests pin a field that fills a gap taken, a
+  field that overwrites not taken, the gaps of an edited record read off
+  its resource with the edit removed, the edit kept on a pick of the
+  existing record the record merges into, and `None` for a key the plan does not
+  hold. `choose-existing.planned.test.ts` pins, through `planImport` and
+  `ExistingRecordPicked`, a pick under another record's derived id: that
+  record saved as new under a minted id, and both written.
+- **`keepChoices({ from, onto })`** (`keep-choices.ts`) — the reviewer's
+  choices on `from` kept on `onto`, a plan of the same batch read again
+  under other settings. It gives **`KeptChoices`** `{ plan,
+  keysOfChoicesNotKept, keysOfEditsNotKept }`. Only a reviewer's choice (`PlanEntry.chosen`)
+  is kept, by record key. A record the reviewer made no choice for in
+  `from` has `onto`'s suggestion, and so does a record only `onto` has. A
+  choice for a record only `from` has has nowhere to go: its key is in `keysOfChoicesNotKept`, in
+  `from`'s order. A setting that changes a record's key makes it another
+  record, as a health card province changing a Patient's identifier does.
+  Don't add is kept as it is, and so is Save as new, but for a record read
+  again with an identity match it lacked (`RecordWithCandidates.identityMatchesOf`):
+  a write that got no answer may have landed it, so saving it as new could
+  write a second copy. That choice is not kept, the entry has `onto`'s
+  suggestion, and its key is in `keysOfChoicesNotKept`. A kept merge can be
+  adjusted. It goes into its server record as `onto` found it, when `onto`
+  lists the same server record for the record (`sameStoredResource` over
+  `PlanEntry.existingRecordsOf`). Otherwise it goes into the reviewer's
+  own, which stays a `ChosenByReviewer` existing record. Of its fields
+  taken, it keeps only those that still differ from that server record in
+  the plan returned (`possibleMergeOf`). So a field that is the same in both
+  never turns a link into an update. A record's differences depend on what
+  has accumulated into existing when its turn comes, so the choices are
+  kept in merge order: `keepNext` decides each entry (`decideEntriesInMergeOrder`). Each
+  record's differences are then those of the plan returned, whose ids if
+  saved as new and differences memo are `onto`'s. A reviewer's edit is not
+  kept, since it was made over the record as `from` read it: the key of
+  each record edited in `from` is in `keysOfEditsNotKept`, in `from`'s
+  order. Its tests pin four properties. A plan whose merges take only their
+  differences, kept on itself, is unchanged. Every kept merge takes only
+  fields that differ. Only choices are kept, and the keys no longer in the
+  plan are named. An entry stays changed or unchanged when its suggestion
+  and choice are kept as they were. As examples, they pin a key that
+  changes, a merge into the server record as read again, a
+  hand-picked server record that the merge still goes into, a Save as new
+  not kept once the server holds its record under its derived id, and no
+  edit kept, each edited record's key named whether the plan read again
+  holds the record or not.
+- **`reviewOf(plannedBatch)`** (`review.ts`) — the **`Review`** of
+  a planned batch as read. It makes a resolution memo of the plan at
+  `readAt` (`ResolutionMemo.of`), resolves the plan through it
+  (`resolvePlanThrough`), counts the totals (`countTotals`), builds the write
+  (`ImportWrite.of`) and finds the possible merges (`possibleMergesOf`).
+  `Review` extends `PlannedBatch` with `resolution`, `totals`, `write`,
+  `possibleMerges` and `resolutionMemo`.
+  **`reviewWithPlan(review, plan)`** is the review of the same batch with
+  `plan`, the review's plan with other choices or edits. It resolves
+  `plan` through the review's resolution memo. Its value is what
+  `reviewOf` gives of the batch with `plan`. A record nothing in `plan`
+  changes for is resolved as the object it was (see `ResolutionMemo` under
+  Resolve).
+  Beside its plan's differences memo and contributions memo, the
+  resolution memo is the one mutable value a review holds. Every review
+  made from one `reviewOf` shares it, as every copy of a plan shares its
+  memos, and a read again makes a new one.
+  `writeToSendOf(review)` is the write Import sends: a ready write that
+  writes something.
+- `possible-merges.ts` — the existing records each entry could merge
+  into, and what merging into each would change. A **`PossibleMerge`**
+  `{ existing, knownBy, existingWithContributionsApplied, differences }`
+  holds the server record as the server holds it, which is what a choice
+  names, and how the plan knows of it. It holds that record with what has
+  accumulated into it when the entry's record's turn comes applied. Each
+  record before it in merge order contributes by its entry's effective
+  choice and brings that entry's reviewed resource. The record itself and
+  the records after it never contribute. Its differences are those of the resource the entry would
+  bring to that merge (`PlanEntry.reviewedResourceIfChosen`) from that record:
+  its edit only when the merge keeps it (the entry already merges into
+  that record), else the record's own resource, since the merge removes
+  the edit. So every merge offered takes the fields of what it merges. They are read
+  from the plan's differences memo, as `suggestPlan` reads them. The page
+  holds the entry, so it reads field values off its resource and
+  `existingWithContributionsApplied`. It also reads off them the
+  identifiers the merge would add (`IdentifierUnion.missingFrom`).
+  **`possibleMergeOf`** makes one from the differences memo,
+  `accumulatedIntoExisting`, a plan entry and an `ExistingRecord`. The package
+  does not export it; `keepChoices` calls it too.
+  **`possibleMergesOf(plan)`** pairs each entry with what has accumulated
+  into existing at its turn (`accumulatedIntoExistingOfEach`). It maps each entry's
+  existing records (`PlanEntry.existingRecordsOf`) through
+  `possibleMergeOf`. They are **`PossibleMerges`**, by record key, in the
+  order of the entry's existing records. An entry with none is absent. The
+  page holds them. **`possibleMergesOfRecord(possibleMerges, key)`** reads
+  a record's, none when it is absent: the same empty list on every call,
+  so a memoised card handed it sees an unchanged prop.
+  A possible merge is a `Data` value and each record's list a `Data`
+  list, so `Equal.equals` compares them by their parts: the existing
+  record, that record with what has accumulated into it applied and the
+  differences each the same object, and how the plan knows of it equal.
+  After a choice, a record the choice leaves the same accumulated into
+  existing gets equal possible merges, since the differences memo gives
+  back the same differences, and the page renders its row or card again
+  only when they change. That holds for a record merging into an existing
+  record that records ahead of it contribute to as well: the walk takes
+  each entry's contribution from the plan's `ContributionsMemo`, and the
+  existing record with a merge sequence applied from it too, so while the
+  entries ahead of it are the same objects it gets back the same applied
+  record and the same differences. Once one of them changes, its possible
+  merges are new, unless the merge sequence ahead of it still changes
+  nothing. Comparing costs one `Equal.equals` per part of each possible
+  merge a row or card holds.
+  **`possibleMergeInto(possibleMerges, key, existing)`** finds the one into a server record the plan lists for
+  the record. **`possibleMergeIntoPicked(plan, key, picked)`** makes the
+  one into a server record the reviewer picks, which need not be one the
+  plan lists. It is known by `ChosenByReviewer`, which is what the record
+  becomes once picked. It reads what has accumulated into existing at that
+  one record's turn. It is `None` when the plan holds no entry for a record under `key`. Then
+  `chooseExisting` gives `None` and the picker previews nothing.
+  **`resourceEditStartsFrom(possibleMerges, record)`**, for any record-keyed value that holds its record as
+  reviewed, is the resource an
+  edit of the record starts from, which the page's JSON editor opens on:
+  its edit, when it has one; else, when its effective choice is a merge
+  into an existing record, what that merge writes before any edit, under the existing
+  record's id: the possible merge's `existingWithContributionsApplied`
+  with the entry's own contribution, its taken fields and identifiers,
+  applied by `MergeSequence`; else the record's own resource, which has no id.
+  An edit replaces the content of what it writes whole, so an edit of a
+  merge made from there keeps every field only the existing record holds.
+  A merge into an existing record the entry has no possible merge into is
+  a defect, and throws. `resourceEditStartsFrom`'s tests pin where an edit
+  starts: a merge's at the existing record with its taken fields under its
+  id, a later record's into one existing record with the earlier one's contribution applied, a new
+  record's at its resource and an edited record's at its edit; and that an
+  edit of a merge made from there is written with the field only the
+  existing record holds.
+  Their tests pin, as a property over reviewed plans with edits, that
+  `possibleMergesOf` gives every pair what building it with no walk in
+  merge order gives. That oracle takes the entries before it from the plan
+  sorted whole and adds their contributions one after another. They pin
+  that the single-pair form gives `None` for a record not in the plan, and
+  the differences from a server record the reviewer chose that no search
+  found, which is `ChosenByReviewer`. They pin that after one entry's
+  choice, an entry it leaves the same accumulated into existing gets the
+  same objects back through the plan's differences memo. That holds for a
+  record with nothing accumulated, and for one with a contribution
+  accumulated into another existing record. They pin that such a record's
+  possible merges are equal after the choice, and that the later of two
+  records into one existing record gets unequal ones after every choice.
+  They pin the two lookups. A record
+  that needs no decision has its possible merges too, and a record with no
+  existing record has none. The possible merge into a given server record
+  is found, and for the second of two records into one it is compared with
+  the first one's contribution applied.
+- **`recordReviewOf(review, resolved)`** (`record-review.ts`) — what a
+  review says of one of its resolved records, which the page's rows,
+  cards and record sheet each read: a **`RecordReview`** `{ entry, label,
+  referrers, possibleMerges }`, its entry and label the resolved record's,
+  how many records of the import reference it
+  (`RecordReferences.referrersOf`) and its possible merges
+  (`possibleMergesOfRecord`). It is a class that answers the record traits
+  by asking its entry (`RecordKeyed`, `IncomingResource`,
+  `RecordDesignation`, `RecordReviewed`), so a reader asks the record
+  review for its record's key, type, choice and edit.
+  **`recordReviewFromParts(parts)`** builds one from parts taken as given,
+  for a test (`testing/`'s `recordReviewWithReferrers`). It is a `Data` value, so after a choice the
+  record review of a record the choice changes nothing for is equal to the
+  one before, and a memoised row or card handed it renders nothing again.
+  It costs two map lookups and a search of the record's possible merges,
+  so it is made where it is read, not held on the review. Its tests pin each
+  part for a record suggested a merge and one that matches nothing, and an
+  equal value after another record's choice and an unequal one after the
+  record's own.
+
+#### `resolve/` — Resolve
+
+Takes an `ImportPlan`; gives its `PlanResolution`, the `ImportWrite` the
+Writing machine sends and the `PlanTotals`. A review resolves through its resolution
+memo (`resolvePlanThrough`) and calls `countTotals`; the imports with no
+reviewer call `resolvePlan`, which resolves once through a memo of its
+own. `landReferences` is a step of resolving. What a reference names is
+read through the import's record key index (`RecordKeyIndex`,
+`domain/records/`).
+
+- **`ResolutionMemo`** (`resolution-memo.ts`) — what resolving a plan
+  found for each record, held by the objects it was found from. A review
+  holds it. **`of(resolvesAt, plan)`** makes one, nothing found yet. It
+  holds the instant it resolves at (`resolvesAt`). It holds `plan`'s
+  record key index (`RecordKeyIndex.Type`), the one `plan`'s record
+  references hold, made while the import was planned. Neither is part of any key. A
+  plan resolved through the memo is `plan` with other choices or edits, so
+  its records and instant are the memo's.
+
+  **`Type`** holds eight kitchen-sink `WeakTupleMap`s, each named for what
+  it holds:
+  - `reachableRecordKeysFound`: by a resource, the keys of the records it
+    can reach (**`reachableRecordKeysOf(memo, resource)`**).
+  - `namedRecordKeysFound`: by a resource, the key of the record each of
+    its references names, by its path (`namedRecordKeysOf`, read by
+    `landedRecordOf`).
+  - `canonicalTargetsByRecord`: by an incoming record, its canonical
+    targets. A record's **canonical target** is the one object the memo
+    keeps for every target of that record that says the same thing
+    (`ReferenceTarget.equivalence`). **`canonicalTargetOf(memo, entry)`**
+    builds the record's current target (`ReferenceTarget.of`, at the
+    memo's instant) and gives back the canonical target equivalent to it;
+    when there is none, the current target becomes canonical. So a
+    record's target is one object while it says the same thing, whatever
+    its entry. It is the one table whose values grow.
+  - `canonicalTargetsByEntry`: by an entry, its record's canonical target,
+    so `canonicalTargetOf` asks an entry for its target and compares it
+    once, and an entry a later plan holds again costs one lookup. A target
+    is a function of the memo's instant and the entry alone, and a
+    record's canonical targets only grow, so the one held for an entry
+    stays its canonical target.
+  - `landedRecordsFound`: by an entry, then the target of each record its
+    resource as reviewed can reach, the record landed
+    (`PlanResolution.LandedRecord`).
+  - `existingWritesFound`: by the contributions of one merge sequence,
+    then the target of each record the existing record can reach, what is
+    written for it (`ExistingWrites.Write`). A contribution is never a
+    target, so where one list ends is never in doubt. Every record has a
+    target, so this key and `landedRecordsFound`'s have one part per
+    reachable record.
+  - `resolvedRecordsFound`: by a landed record and what is written for the
+    server record it merges into, when something is, the `ResolvedRecord`.
+  - `unneededRecordsFound`: by a landed record, the record resolved as
+    unneeded. It is a table of its own: a record left out as unneeded and
+    one that links to its existing record with nothing written are both
+    held by the landed record alone, so in one table they would share a
+    key.
+
+  Resolve reads the last four through the memo for one plan,
+  **`ForPlan`**: the memo beside one plan's reference table, which reads
+  the memo's record key index. The memo is made once per read; a
+  `ForPlan` is made once per resolving, by
+  **`forPlan(memo, table)`**, for the plan with its choices and
+  edits as they now stand. Resolve lands the references
+  (`landReferences`, which reads each record's canonical target), and
+  hands the table in. **`landedRecordOf(memoForPlan,
+  entry)`**, **`writeOfMergeSequence(memoForPlan, mergeSequence)`**,
+  **`resolvedRecordOf(memoForPlan, landed, written)`** and
+  **`unneededRecordOf(memoForPlan, landed)`** each give what the memo
+  holds, found and held there when it holds none. So
+  `resolve-plan.ts` holds Resolve's rules, and never a table or its key.
+
+  What a caller may rely on: take two plans resolved through one memo. A
+  record's `ResolvedRecord` is the same object in both when its entry is
+  the same object in both, and each record its resource as reviewed can
+  reach has the same target in both: as it is, its stub, or the same
+  literal. When it merges into a server record that something is
+  written for, these must be the same too: the contributions to that
+  record, and where each record that record can reach lands. And it must
+  be left out as unneeded in both or in neither: that is read from the
+  whole plan's writes, and an unneeded record is another object than the
+  same record when something names it. So a choice that changes only what
+  a record's merge takes resolves again that record, the write of the
+  server record it merges into and the other records merging there, and
+  no other record that references it. A record's stub is made from the
+  record and the memo's instant alone (`ReferenceTarget.of`), so it says
+  one thing for one memo. A choice equal to the one an entry holds gives back
+  the entry itself (`PlanEntry.withChoice`), so it resolves nothing again.
+
+- **`ReferenceTarget`** (`reference-target.ts`) — what a reference to
+  one record becomes for that record's choice. It is all of a record's
+  choice that resolving another record reads. A **`Type`** is one of:
+  **`AsIs`**, for a record with no choice, so the reference stays as it
+  is; a name-only **`Stub`** `{ resourceType, keyIdentifier, display }`,
+  for a record not added (its `type`, `identifier` and `display`, no
+  literal; `keyIdentifier` is `None` for a record with no key identifier,
+  and `display` is `None` when there is nothing to show); or
+  **`Literal`** `{ literalReference }`, for a record its choice adds, the
+  literal to it under its id (`PlanEntry.idIfAdded`).
+  **`of(now, entry)`** is the target of `entry`'s record, a function of
+  the two alone; **`stubOf(now, record)`** is the `StubTarget` it is
+  when the record is not added, which a page reads to say what a record's
+  referrers keep once it is not added. A stub is shown by the reference's own display, else, for
+  a Patient or a Practitioner, the name the person goes by at `now`
+  (`HumanName.displayName`; which records have a name to show is this
+  module's, `stubDisplayOf`), else, for a record with no key identifier,
+  its designation, else with no display (never that of a record keyed by
+  identifier, which is the literal it would be written under). A stub
+  names the record by `IncomingResource.resourceTypeOf` and
+  `IncomingResource.keyIdentifierOf`. **`equivalence`** says when two
+  targets say the same thing: the same literal, compared by its text
+  alone, or the same case equal part for part (`Equal`).
+  **`changesReference(target)`** is false for `AsIs` alone;
+  **`literalReferenceIfLiteral(target)`** and **`displayIfStub(target)`**
+  read one case's part.
+- **`ReferenceTable`** (`reference-table.ts`) — where a reference to each
+  record lands. **`Type`** `{ recordKeyIndex, targets,
+  externalLinks }`: the plan's record key index, which says which record
+  a reference names and is the same for every plan of one read; each
+  record's target (`ReferenceTarget.Type`), by its key; and the literal of
+  the one server record found for each external reference, by
+  `LogicalReference.key`. `landReferences` builds one. Landing a reference
+  is a read of the index, then of `targets`.
+  **`literalReferenceFor(table, logicalReference)`** is the literal a
+  logical reference lands on: the literal target of the record it names,
+  else its external link; `None` for a stub or a reference left as it is.
+  **`resolve(table, resource)`**, a plain function, in four passes: a
+  reference by a provisional literal lands on the target of the last
+  record written under it whose target changes a reference, its literal, or a stub by the
+  record's type and key identifier (by its type and display alone when it
+  has none, so no literal to a record not written survives), the
+  reference's own `type`, `identifier` and `display` kept; a logical
+  reference to a stub gets the stub's display, when there is one, if it
+  has none of its own; a logical reference, an `Attachment.url` or a
+  literal that is a source URL is made literal where it lands on one
+  (`ReferenceRewrite`, `ResourceAttachments.mapUrls`; a source URL whose
+  records land on several literals stays), so a reference the first pass
+  made a stub is looked up again by its identifier; `meta.source`, read
+  and stamped through `MetaSource` (`sourceOf`, `stamp`), follows its
+  source file to a literal. Every other reference stays.
+- **`ExistingWrites`** (`existing-writes.ts`) — what is written for the
+  existing records an import contributes to. **`Type`** is the write of
+  each existing record that is written, a `TextKeyedMap` keyed by the
+  existing record as `MergeSequencesByExistingRecord.Type` is. An existing
+  record nothing is written for is absent.
+  **`writeOfOneExisting(table, mergeSequence)`** is what is written for
+  one existing record, a **`Write`** `{ written, references }`: the record
+  rebuilt with its contributions applied
+  (`MergeSequence.rebuiltIfChanged`), its unlinked references given their
+  links, beside the references it holds.
+  An unlinked reference names its target by a type and a qualified
+  identifier, with no literal. Its link is the literal the table lands it
+  on (`ReferenceTable.literalReferenceFor`). The reference keeps its
+  `type`, `identifier` and `display`. Links are always added, as
+  identifiers are, whatever fields are taken. Nothing the existing record
+  says is replaced. It is `None` when no contribution takes a field, edits
+  it or adds an identifier it lacks, and no reference gains its link. A
+  display alone writes nothing. It holds no memo: resolving asks the
+  resolution memo for each existing record's write.
+  **`fromMergeSequences(mergeSequencesByExistingRecord, writeOf)`** makes
+  a `Type` of what `writeOf` gives of each existing record's merge
+  sequence, under that existing record. One `writeOf` gives `None` for is
+  absent. **`writtenResourceFor(writes, existing)`** reads one's
+  written resource, and **`toValues(writes)`** every write.
+- **`PlanResolution`** (`plan-resolution.ts`) — **`Type`**, the resolved records, one
+  **`ResolvedRecord`** per plan entry, in plan order: its `entry`, its
+  **`outcome`**, what becomes of it, and its `resolvedReferences` (every
+  reference of the entry's resource as reviewed, once resolved, each a
+  **`ResolvedReference`**: its path and reference beside the key of the
+  record of the import it names as the record holds it,
+  `namedRecordKey`, from `RecordKeyIndex.namedRecordKeysIn`). An
+  **`Outcome`** holds only what its case has: **`Create`** `{ written }`,
+  saved as new, its resolved resource under its id; **`Update`**
+  `{ written }`, merged into a server record that something is written for
+  (a taken field, an edit, an identifier or a link it gains), that
+  record's one write, shared by every record merging into it;
+  **`LinkToExisting`** `{ existingId }`, merged into a server record that
+  nothing is written for; **`DontAdd`**; **`Open`**, no choice; and
+  **`Unneeded`**: an implied record that nothing written names, whose
+  choice would otherwise have written something (saved it as new, or added
+  a field, an edit, an identifier or a link to the server record it merges
+  into), so nothing is written for it. Three readers answer from it:
+  **`labelOf(resolved)`**, its tag, how the plan counts it
+  (**`Label`**, the type of the `as const` tuple **`labels`**, which lists
+  every tag); **`idIfWrittenOrLinked(resolved)`**, the id it is written
+  under or links to, `None` for `DontAdd`, `Open` and `Unneeded`; and
+  **`writtenOf(resolved)`**, what is written for it, `None` but for
+  `Create` and `Update`. Totals and the write map over that list; nothing
+  joins it by key. **`makeResolvedRecord(landed, written)`** makes one by
+  one exhaustive match on what its entry's choice makes of its resolved
+  resource: saved as new is `Create`, writing its new record; merged into
+  existing is `Update` when `written`, what is written for that server
+  record, holds a write, and `LinkToExisting` when it holds none; not
+  added is `DontAdd`, or `Open` with no choice.
+  **`makeUnneededRecord(landed)`** makes it `Unneeded`. Each is made from
+  a **`LandedRecord`**
+  `{ entry, references, landedChoice }` (a class that answers `RecordKeyed`,
+  `IncomingResource`, `FileSetMember` and `RecordReviewed` by asking its
+  entry), a record of the plan once its
+  references have landed, beside what its resolved resource gives: its
+  references, and what the entry's choice makes of it. That is a
+  **`LandedChoice`**: `MergedIntoExisting { contribution }`, what the
+  record contributes; `SavedAsNew { newRecord }`, the resolved resource
+  under its id if saved as new; or `NotAdded`, for don't add and for no
+  choice. **`makeLandedRecord(entry, namedRecordKeys, resolvedResource)`**
+  makes one, by one exhaustive match on the entry's effective choice, each
+  reference of the resolved resource beside the record `namedRecordKeys`
+  holds under its path.
+  **`contributionIfMerged(landed)`** and **`isSavedAsNew(landed)`** read
+  its landed choice. A resolved record's id, when it is written or
+  linked, is its entry's (`PlanEntry.idIfAdded`).
+- **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources }`, one transaction, each
+  resource once in plan order (records that merge into one server record
+  share its one write), or **`Blocked`** `{ undecided }`, the keys
+  of the records with no choice, in plan order. **`of(resolution)`** is
+  the one way to build one. It deduplicates by literal reference and
+  throws on a reference collision
+  (`deduplicateThrowingOnReferenceCollision`): two different objects
+  (`!==`) under one literal reference, not two record keys under one, which
+  is the merge it deduplicates. No record is saved as new under a server
+  record's id (`RecordWithCandidates.make`, `chooseExisting`),
+  so that is a defect; **`isNothingToWrite`**, a ready write of
+  nothing; **`match`**.
+- **`PlanTotals`** (`plan-totals.ts`) — **`Counts`** `{ byLabel, needsDecision }`: the
+  resolved records under each `PlanResolution.Label`, every label present,
+  and those listed under Needs a decision; how many records there are is
+  **`recordsOf`** (their sum) and how many are open the count under `Open`.
+  A record nothing is written for though its choice would write something
+  counts under `Unneeded`, never `Create` or `Update`. **`makeCounts`** holds
+  a count under every label, in `PlanResolution.labels` order. **`FileSetCounts`** `{ fileSetId, counts }`,
+  the counts of the file set of that id, built by **`makeFileSetCounts`**; **`Type`** `{ overall, fileSets }`,
+  built by **`make`**.
+- **`landReferences(memo, plan)`** (`land-references.ts`) —
+  where a reference lands for each choice, as a `ReferenceTable` over
+  the resolution memo's record key index; a function of the memo's instant
+  and the plan alone. It builds what a choice changes: each record's
+  canonical target (`ResolutionMemo.canonicalTargetOf`), and each
+  external reference's link. Each
+  record's target is reached by a logical reference that names it
+  (the plan's record references' `named`; an ambiguous one
+  lands nowhere), by the provisional literal of each of its file-set records, and by the
+  URL a source served it at, so a `Binary` not added goes back to its
+  source URL. An external reference lands on the one
+  server record found exactly for it by identifier, read off the plan's
+  external reference exact matches.
+- **`resolvePlanThrough(memo, plan)`** (`resolve-plan.ts`) — the plan
+  resolved through `memo`. It resolves at the memo's instant, the instant
+  a stub's name is read at. What it gives depends on that instant and the
+  plan alone: it is what a new memo gives. So one plan at one instant
+  always gives the same resolution. **`resolvePlan(now, plan)`** resolves
+  through a memo of its own, for a caller that resolves a plan once.
+  In order:
+  1. `landReferences` says where a reference to each record lands, by
+     each record's target (`ReferenceTarget.of`). A record whose choice
+     adds it lands on a literal under its id, even one later left out.
+  2. Each entry's resource as reviewed (`RecordReviewed.reviewedResourceOf`),
+     its edit or its record's resource, is resolved by that table (a
+     `PlanResolution.LandedRecord`, the one the memo holds).
+  3. The decoded records' writes are made alone. An implied record is left out
+     unless one of them names it by literal reference. No merge a decoded
+     record makes waits on an implied record (`IncomingRecord.mergeOrder`), so
+     these writes can be read before any implied record is counted in.
+  4. The writes are made again, of every record not left out, when an
+     implied record among them merges into a server record; else they are
+     step 3's, since implied records contribute after every decoded record.
+     One function makes both (`existingWritesOf`), and it puts the records
+     it is handed in merge order itself (`IncomingRecord.inMergeOrder`).
+     The write of a server record no implied record among them merges into
+     is the one step 3 made, read from the memo.
+  5. Each record is resolved, in plan order (the one the memo holds, an
+     implied record left out as unneeded included).
+
+  What each choice writes:
+  - Save as new: the resolved resource under its id.
+  - Merge into existing: its existing record's write, shared by every
+    record merging into it. Their contributions are applied in merge order,
+    as the suggestions assumed. An edit replaces its content whole. The
+    incoming records' identifiers are always added. Its unlinked
+    references are linked where the table lands them on a literal. Nothing
+    is written when no merge writes anything.
+  - Don't add, and no choice: nothing.
+
+  A record that is left out has nothing written, and its merge is not
+  made. It is `Unneeded` when its choice, made alone, would have written
+  something. Otherwise it is labelled by its choice: an implied record that
+  merges into a server record and has nothing to add stays
+  `LinkToExisting`.
+
+- **`countTotals(resolution)`** (`count-totals.ts`) — the counts
+  overall and per file set, grouping the resolved records by label; a
+  record counts in the line of each set that holds or names it
+  (`FileSetMember.memberOf`), once however many file-set records of it the set
+  has, the sets in the order a record is first in them.
+- `import-write-links.test.ts` runs two imports through `fileSetsOf`,
+  `planImport`, `resolvePlan` and `ImportWrite.of`, the second against the
+  server the first wrote: a server record's reference the first left
+  unlinked (a stub for a record not added, or a reference to a record in no
+  file) is linked when the second brings its target, and the referrer reads
+  `Update`.
+
+### `src/writing/` — the Writing machine
+
+The Writing machine sends the write as one FHIR `transaction`, with
+`fhir-r4`'s `persistTransactionBundle`. Every entry lands, or none, so a
+`2xx` answer is every entry landed, but for a `202 Accepted`, which says
+only that the server will carry it out later. The send never fails: a
+transaction never sent is an outcome of `NOT_SENT_STATUS`, and a round trip
+with no readable answer one of `NO_RESPONSE_STATUS`. `WriteFailure` reads
+the answer. It takes every entry's `BatchEntryOutcome` and gives why a
+write did not end in an import. The folder imports no other folder of the package. Exports
+`WriteFailure`, and `WritingMachine` for `import-machine/`.
+
+#### `WritingMachine` (`writing-machine.ts`)
+
+Its state is `{ waitingOn }`, the `WriteResources` it waits on. Its start
+is **`startWritingResources(resources)`**. Its side effect is
+`WriteResources { resources }`, which runs Write.
+
+Its events:
+
+- `ResourcesWereWritten`: finish.
+- `WritingResourcesFailed { failure }`: fail with why the write did not
+  end in an import.
+
+Its handler, **`handleWriteResourcesSideEffect(writeResources)`**, sends the
+resources as one transaction (`persistTransactionBundle`). It answers
+`ResourcesWereWritten` when the server accepted every entry, else
+`WritingResourcesFailed` with why (`WriteFailure.fromOutcomes`).
+**`failedAnswerTo`** answers `WritingResourcesFailed` as `Unanswered`: the
+write may have landed. A write that outlasts
+**`WRITING_RESOURCES_TIME_LIMIT`** (ten minutes) is answered so too, never
+`Refused`: the server may still commit it. The limit is the most generous
+of the flow's, since a write given up leaves the reviewer not knowing
+whether the records were imported.
+
+- **`WriteFailure`** (`write-failure.ts`) — **`Type`**, `NotSent` when
+  the transaction never left for the server (a resource that does not
+  encode), so nothing was written, `Refused { outcomes }` when the server
+  answered and refused it, so nothing was written, or `Unanswered` when no
+  answer came back that says whether it was written, so it may have been.
+  **`fromOutcomes(outcomes)`** reads a write's outcomes: `None` when every
+  one is ok, `NotSent` when any is `NOT_SENT_STATUS`, `Refused` when every
+  one that is not ok is a `4xx`, else `Unanswered`: a `5xx`, which a
+  gateway answers for a transaction it gave up waiting on, or
+  `NO_RESPONSE_STATUS`; **`match`**, **`NotSent`** and **`Unanswered`**.
+
+### `src/import-machine/` — the import
+
+The import is a machine too, the parent of the other three. It is the one
+place that knows the phases and more than one machine. It owns what is
+between and beyond the machines: each file set's requested settings,
+starting over, the read again beside a review, and the failures of the
+last read again and the last write. It holds no list of picks: they ride
+in `FilesPicked` and in the Planning machine's `ReadFiles`, and once read,
+each file set holds its picks (its `pickedFiles`).
+
+The package exports it as one namespace, **`ImportMachine`**, which names
+its parts as every machine names its own. `import-machine.ts` gathers them
+from the files below. `index.ts` exports the namespace, and beside it
+`SettingsStatus`, `settingsStatusOf` and `ReadAgainFailure`. The folder
+imports `formats/`, `domain/` and the three machines' folders.
+From Reviewing to Done it holds the Review machine's state, under
+`reviewing` at each of the three phases.
+
+- `import-state.ts` — what the import holds. **`State`** is its phase:
+  `Picking`, `Planning { planning }`, `Failed { failure }` (why, a
+  `PlanningFailure`),
+  `Reviewing { reviewing, requestedSettings, readAgain, lastReadAgainFailure, lastWriteFailure }`,
+  `Writing { reviewing, writing, requestedSettings, lastReadAgainFailure }` or
+  `Done { reviewing }`. `reviewing` is the Review machine's state, kept at
+  Writing and Done as it was when the write was asked, and
+  `requestedSettings` each file set's requested
+  settings (`RequestedSettings`), empty when the batch is first
+  reviewed. **`initial`** is a new import at Picking. A
+  **`Transition`** is what an event does to it: the state it leads to
+  and the side effects to run.
+- `apply.ts` — **`apply({ state, event })`**, the one function an event
+  changes an import through. Its transition's destination is `state`
+  itself when nothing changes. It routes by event first, exhaustively,
+  then by the phases that event acts at (`Match.tag`), every other
+  phase changing nothing (`Match.orElse`): an event acts the same at most
+  phases, so a new event must be decided but a new phase need not be.
+- `apply-import-event.ts` — the import's own events, at a phase that
+  takes them: `applyFilesPicked`, `applySettingsChangedAtReviewing`,
+  `applySettingsChangedAtWriting`, `applyReadAgainAsked` and
+  `applyStartedOver`. Each that replaces or drops a read or a plan under
+  way, at Planning or as the read again at Reviewing, gives
+  `Machine.AbortRunning` beside its own side effects
+  (`abortingReadOrPlan`); none is given at Writing. A settings change at Reviewing sets its file sets'
+  settings (`RequestedSettings.withSettingsChanged`), then starts the read
+  again an ask starts while a file set's settings are not those it was
+  read under; when every file set's are, as when a setting is put back,
+  it starts none, drops a read again under way and its failure, and the
+  settings status is `Applied`. At Writing it sets them for the review a
+  failed write goes back to.
+- `apply-machine-event.ts` — a machine's event, where the import runs
+  that machine: `applyPlanningEventAtPlanning`,
+  `applyPlanningEventAtReviewing` (to the read again under way, if any),
+  `applyReviewEventAtReviewing` and `applyWritingEventAtWriting`. Each
+  takes the import's state, its phase narrowed, and the event, and hands
+  the machine's outcome to `applyMachineOutcome`. Unchanged and
+  continuing are its own: it puts a continuing machine's state back with
+  the apply's `destinationWhenContinues`, which builds the phase through
+  its constructor, and makes the machine's side effects the import's
+  with the apply's `sideEffectWrapper`. Finishing and failing are the
+  apply's: `transitionWhenFinished` and `transitionWhenFailed` each give
+  the whole transition.
+- `import-event.ts` — **`Event`**: the import's own events,
+  `FilesPicked { picks }`, `SettingsChanged { format, fileSetIds,
+  formatSettings }` (the settings of the file sets of `fileSetIds`, each
+  of `format`: one id from a file set's picker; built by its generic
+  constructor alone, so the ids and the settings are of one format),
+  `ReadAgainAsked` and `StartedOver`, beside each machine's events as
+  they are, each case named for its machine: `PlanningMachine { event }`,
+  `ReviewMachine { event }` and `WritingMachine { event }`.
+- `import-side-effect.ts` — **`SideEffect`** (exported as a type only):
+  each machine's side effects as they are, each case named for its
+  machine: `PlanningMachine { sideEffect }` and
+  `WritingMachine { sideEffect }`.
+
+A `SettingsChanged` sets its file sets' settings at Reviewing and Writing,
+the phases that hold them; at any other phase there is no file set to set,
+and it changes nothing. The movement between phases:
+
+- `StartedOver`: Picking, from any phase, with nothing kept. A read or a
+  plan under way is aborted.
+- `FilesPicked`: Planning, from any phase, the Planning machine giving
+  its read. A read or a plan under way is aborted. No files changes
+  nothing.
+- `PlanningMachine` at Planning: to the Planning machine. When it hands on the
+  planned batch, Reviewing. When it fails, Failed, with why.
+- `SettingsChanged` at Reviewing: a read again starts while a file set's
+  settings are not those it was read under; otherwise none, and a read
+  again under way is dropped. Either way, a read again under way is
+  aborted.
+- `ReadAgainAsked` at Reviewing: a read again starts, and one under way
+  is aborted.
+- `PlanningMachine` at Reviewing: to the read again under way, if any.
+- `ReviewMachine` at Reviewing: to the Review machine. When it hands on the
+  resources of a write, Writing, keeping the Review machine's state, the
+  Writing machine giving its write.
+  `WriteAsked` while a read again is under way changes nothing.
+- `WritingMachine` at Writing: to the Writing machine. When it finishes, Done.
+  When it fails, Reviewing, at the review it left, with the failure
+  (`ReviewMachine.resumeReviewing`).
+- Any other event: nothing changes.
+
+**The read again** is the Planning machine run a second time, at
+Reviewing, beside the Review machine. The import holds it in
+`readAgain`. It starts with `PlanningMachine.startReadingFilesAgain`,
+under each file set's requested settings, and decodes again only the file
+sets whose requested settings are not those they were read under. A later
+change overtakes it. When it hands on
+its planned batch, the Review machine takes it
+(`ReviewMachine.applyReadAgainFinished`). When it fails, the review stays
+as it was, so the status reads not applied, and the import holds the
+side effect that failed.
+
+**The last read again's failure** is `lastReadAgainFailure` at Reviewing
+and Writing: the side effect of the Planning machine that failed, the
+read (`ReadFilesAgain`) or the plan (`PlanBatch`). A read again that
+fails sets it. It stays through choices, a write and a write's failure,
+until the next read again starts. It is a fact about the settings that
+read again ran under: the settings status says it only while those are
+the requested settings.
+
+**The last write's failure** is `lastWriteFailure` at Reviewing. A write
+that fails sets it. It stays through choices and reads again, until the
+next write.
+
+- **`handleSideEffect(environment, sideEffect)`**
+  (`handle-side-effect.ts`) — the event that answers a side effect, from
+  its machine's handler. `environment` is the Planning machine's. It requires the
+  decodes' and the finders' requirements, the FHIR client and
+  `DateTime.CurrentTimeZone`. It never fails.
+- **`failedAnswerTo(sideEffect)`** (`handle-side-effect.ts`) — the event
+  that answers a side effect that failed or never ran, as its machine says.
+  A page that runs side effects through a runner of its own answers with
+  it when the runner's run of one is rejected: a read ends at Failed, a
+  read again ends with the review as it was, and a write goes back to
+  Reviewing as `Unanswered`.
+- **`SettingsStatus`** (`settings-status.ts`) — `Applied`,
+  `ReadingAgain` or `NotApplied { fileSetIds, readAgainFailure }`.
+  **`settingsStatusOf({ requestedSettings, fileSets, isReadingAgain,
+  lastReadAgainFailure })`** is `ReadingAgain` while the files are read
+  again. Else it says whether each of the plan's file sets was read under
+  its requested settings; `NotApplied` names the file sets that were not, by
+  id. It says why the last
+  read again failed, as a **`ReadAgainFailure`**: `ReadingFilesFailed`
+  (the files could not be read again) or `PlanningBatchFailed` (they were
+  read again, and candidates for the batch could not be found on the
+  server, so it was not planned). It says so only when that read again ran under the requested
+  settings. It is `None` when no read again failed under them: they were
+  set while a write was sent, so none was tried under them.
+
+### `src/import-with-suggestions/` — an import with no reviewer
+
+The pipeline without the waits. It runs Planning's steps (`readPickedFiles`,
+`planImport`) and Review's Resolve (`resolvePlan`) through their folders'
+indexes, and names no machine. Exports `importWithSuggestions`,
+`importFileSetRecordsWithSuggestions`, `SuggestedImport`, `SuggestedWrite`,
+`UndecidedRecord` and `UndecidedRecords`.
+
+- `import-with-suggestions.ts` — an import with no reviewer.
+  **`importFileSetRecordsWithSuggestions(fileSetRecords, findCandidates,
+  findExternalReferenceTargets)`** imports file-set records already read: it plans them
+  with `planImport`, given candidates by `findCandidates` and external
+  reference targets by `findExternalReferenceTargets`, takes every suggestion, resolves the plan
+  (`resolvePlan`) at the clock's instant, read once, and writes it
+  (`ImportWrite.of`), giving a
+  **`SuggestedWrite`**, the resolution and the transaction's resources in
+  plan order. **`importWithSuggestions(registry, picks, findCandidates,
+  findExternalReferenceTargets)`** reads
+  the batch first (`readPickedFiles`), each file set under its format's
+  `defaultSettings` in `registry`, and imports its file-set records (`fileSetRecordsOf`)
+  through it. Neither sends anything: a **`SuggestedImport`** is the batch
+  it read (its file sets, the picks in none and the picks no format
+  claimed) beside the `SuggestedWrite`, so its file sets' records are the
+  file-set records the plan was built from, the same resources the resolution's
+  records hold; the
+  caller persists the resources. A plan with records only a reviewer can
+  decide fails either with **`UndecidedRecords`**, naming each
+  **`UndecidedRecord`** by its key and designation. A second run against a server holding the first run's writes
+  has nothing to import, but for a `Binary`, which has no key identifier
+  and is new on every import; its tests pin that the second run's every
+  record is `OneIdentityMatch` with no difference (`possibleMergeIntoPicked`)
+  from the server record it merges into. The import golden pin in
+  `synthetic-data-core-js` runs `importWithSuggestions` with the two `nothingFound` finders,
+  over a registry whose DICOM default time zone is fixed; the
+  synthetic-data generators and their round-trip tests read one format's
+  decode with `fileSetsOf` and run `importFileSetRecordsWithSuggestions` over its
+  file-set records (`fileSetRecordsOf`) with the two `nothingFound` finders.
+
+### `src/testing/` and the tests
+
+`testing/` holds the test helpers several folders' tests share, and
+production never imports it. Its index is the `importer-core/testing`
+sub-path, the builders a test of another package (importer-react's) needs:
+the one incoming record of some file-set records
+(`incomingRecordOfFileSetRecords`), a plan of file-set records as
+`planImport` suggests it (`planOf`), and a record review counted as
+referenced by a given number of records (`recordReviewWithReferrers`).
+The package's own tests import the helper files directly.
+
+- `import-plan.test-helpers.ts` — the sample wires, file-set records (each
+  under the provisional id Place gives it, `ProvisionalId.make`), server
+  records and plan, built from models alone but for a plan's record
+  references (`groupFileSetRecords`).
+- `resolve-plan.test-helpers.ts` — a plan with choices made, and its
+  resolution at one instant (`NOW`).
+- `plan-import.test-helpers.ts` — an in-memory server, which reads each
+  `POST /` bundle's type and entry methods, answers a batch of reads and a
+  write apart, can refuse a kind of request at a given status with an
+  OperationOutcome, or hold an answer, and holds stored resources or, through
+  `exitAgainstWires`, wire JSON the client may not be able to read; and
+  decoded file sets.
+- `planned-batch.test-helpers.ts` — a batch as read and a planned batch.
+- `record-review.test-helpers.ts` — a record review counted as referenced
+  by a given number of records.
+- `read-picked-files.test-helpers.ts` — fake registries for the tests of
+  reading and planning a batch: one of what a test says of the formats it
+  picks (`fakeRegistryOf`), every other format claiming nothing.
+- `claim-picks.test-helpers.ts` — generated picks and batches for the
+  properties of claiming and reading a batch (`pickArbitrary`,
+  `batchArbitrary`), and a fake registry (`fakeRegistry`, made with
+  `fakeRegistryOf`) whose formats claim picks by name prefix.
+- `plan-at-scale.test-helpers.ts` — imports as large as asked: a
+  prescribing import of one Patient, 20 Practitioners and n prescriptions,
+  imported first or again over what the first import wrote, and k records
+  merging into one server record or each into its own.
+
+Each machine's tests sit beside its file. `planning-machine.test.ts` pins its
+starts, its apply event by event, and its handlers over a fake registry
+(`testing/read-picked-files.test-helpers.ts`) and an in-memory server.
+`writing-machine.test.ts` runs the Writing machine's handler against an in-memory
+server. Each pins a failure, a defect or an interruption raised inside
+the run logged and answered as failed, a run that outlasts its time limit
+(on `TestClock`) answered so too, and `failedAnswerTo`. `review-machine.test.ts` pins
+the Review machine's starts and apply event by event, an edit put on the
+plan and removed, a merge into the existing record
+an edited record already merges into made as chosen with the edit kept,
+and a read again keeping no edit
+and giving the keys of the records edited. It pins `editsRemovedBy`
+through the machine: an edited record's key for a choice into another
+merge or out of its merge, for a reset back into its merge and for a pick
+of another existing record, and none for a merge into the same existing
+record, a move between Save as new and Don't add, a pick of the record it
+merges into, an event the machine is unchanged by and Write asked. It
+pins a later record's key, into the same existing record as an earlier
+one, for a choice, a reset and a pick of the earlier one that change what
+it contributes, and none for one that does not. It pins a record a
+choice does not touch kept as the same object, so a review after a choice
+shares its memo. It pins Import handing on the resources of the write the
+review holds, and a review resumed as it was.
+
+`review/resolve/resolution-memo.test.ts` pins resolving through one
+resolution memo. Each part of what a record is held by has a test that
+fails when that part is left out:
+
+- the record's own choice, and its edit;
+- a record it names by identifier, by provisional literal, by a literal
+  that is a source URL, by an attachment's URL and by `meta.source`;
+- a record of another type that a reference landing on a stub is linked
+  to by the stub's key identifier;
+- a later record taking a field from the server record it merges into;
+- a record the server record's unlinked reference names.
+
+Each test of a record it can reach has a twin: a change of that record's
+entry that leaves where it lands (a merge into the same server record
+taking other fields, or an edit) leaves the record the same object. The
+property's oracle states the guarantee: what a record is resolved from is
+its entry and where each record it can reach lands. It holds the
+guarantee over every two steps, not only neighbours, so a record that
+lands somewhere and back (Don't add, Save as new, Don't add) keeps its
+referrers' objects; its generated server records include one read twice
+(`p-1` as two objects), so a merge can move between them.
+
+`domain/records/record-key-index.test.ts` pins which records a resource
+can reach, one test per thing `RecordKeyIndex.reachableFrom`'s rule names:
+a provisional literal, the records its record's key identifier names, a
+source URL however it is spelt, a qualified identifier whatever type the
+reference states, an attachment's URL and `meta.source`. It pins that an
+identifier with no system and a resource naming no record of the plan
+reach nothing, and that a record reached several ways is given once. It
+pins which record each reference names (`namedRecordKeysIn`): the record
+written under a provisional literal and none its key identifier names,
+the record read from a source URL however it is spelt, by a logical
+reference the one record of its type the plan names, a literal before an
+identifier the reference also states, and nothing by an identifier no
+record of its type carries, one the plan names no record by, or a literal
+no record is under, and that `make` throws on two records written under
+one provisional literal. `review/resolve/resolve-plan.test.ts` pins each
+resolved reference carrying the key of the record it names, and none for
+one that names none, read off the record as reviewed: an edit's reference
+outside the import names none, and a reference to a record merged into an
+existing one names that record though it resolves to the existing one's
+literal.
+
+A property over reviewer steps
+(`review/resolve/generated-import.test-helpers.ts`) pins each plan
+resolved through one memo as a new memo resolves it, deeply and as JSON.
+It pins every record resolved from the same objects as before, as the
+memo's guarantee states them, as the same object it was, an implied record
+left out as unneeded included. A direct test pins that such an implied record
+is the same object after another record's choice and a new one after its
+own. The property takes up to 12 steps, the longest sequence fast-check
+makes at its default size. The package's tests run in the CPU-bound group
+(`cpuBoundTest` in `vite.config.ts`), after the rest of the workspace.
+
+The import's tests fold events through `apply` over the sample plan,
+each answer built by hand for the side effect the state waits on
+(`import-machine/import-state.test-helpers.ts`), and sit beside the file whose
+behaviour they pin. `apply-import-event.test.ts` pins the import's own
+events at each phase that takes them. `apply-machine-event.test.ts` pins
+each machine's event where the import runs it: the movement between
+phases, the side effects each gives, the read again, and an answer taken
+only for the side effect waited on. `apply.test.ts` pins an event for a
+phase the import is not at changing nothing. `apply.reads-again.test.ts`
+pins a property over choices, resets, existing records picked and reads
+again finished, in any order. Every query on the state they leave, and
+the review of its planned batch, answers what it answers on a state
+rebuilt from the last plan read with the choices in force made. A model
+follows the choices and keeps them across each read again as
+`keepChoices` does. The choices not kept are the model's.
+`handle-side-effect.test.ts` pins `ImportMachine.failedAnswerTo` as the
+import takes it. `apply.end-to-end.test.ts` runs the import in a
+`Machine` end to end with the real handlers over a fake registry and an
+in-memory server.
+
+`folder-order.test.ts`, at the root of `src/`, pins the folder rules under
+Shape: over the package's own files, and over a broken import for each
+rule.
+
+`import-plan.bench.ts`, at the root of `src/`, times the import plan's
+model at the sizes of a large import (`testing/plan-at-scale.test-helpers.ts`):
+a plan built, its review started, a choice on a prescription and on the
+Patient everything references, a plan resolved once, and the possible
+merges and a choice where k records merge into one server record or each
+into its own. Each timing prints its median, minimum and maximum over
+seven runs after two warm-up runs. A choice is timed as a reviewer's
+first such choice on a newly started review: before each run, untimed, a
+new plan is built and its review started, so no run finds what an earlier
+run left in a memo; a choice made again is the second of two on that
+review. Like a test, it may reach any file of any folder. `vp run bench`
+in this package runs it (`vp test bench`, Vitest's benchmark mode);
+`vp test` never does, as it takes only `*.test.ts`. A full run takes about fifty minutes, most of it
+the k = 200 merges into one server record; `vp run bench -t <pattern>` runs
+only the tests whose name matches.
 
 ## Layering
 
-Depends on `importer-fundamentals` (the contract, `PickedFile`, `StagedImport`,
-the identity map), the three `*-importer-core` bindings (the importers the
-registry lists), `fhir-r4` (the `FhirResource` type), and `effect`. Depended on by
+Depends on `importer-fundamentals` (the contract, `PickedFile`, a file set's
+decode and its placing), the three `*-importer-core` bindings (the importers the
+registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resources`
+`LogicalReference`, `ResourceReferences` and `literalReferenceOf`, which the
+import plan keys, walks and names records by, and `ReferenceRewrite` and
+`ResourceAttachments`, by which the reference table makes references and
+attachment URLs literal), `fhir-r4-adoption`
+(`DetachedResource`, and `randomResourceId` for Place's minted
+ids and the ids `planImport` and the Review machine's `chooseExisting` draw
+for records saved as new),
+`kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `WeakTupleMap`, `TextKeyedMap`, `Machine`, and its test helpers), and
+`effect`. The import plan reads `fhir-r4/clients` for its match and diff
+vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,
+`diffJson`) and `fhir-r4/data-types`' `HumanName` for the name its stubs show
+a person by; of the whole package, only Find on server (its
+`findCandidatesOnServer` and `findExternalReferenceTargetsOnServer`) and the Writing machine's handler (`fhir-r4/clients`'
+`persistTransactionBundle`) send a request. Depended on by
 `importer-react` and by `apps/synthetic-data`, which imports what it generates
-through the same stage. Imports no `*-importer-react` and no `web-trace-core`.
+through `importWithSuggestions` (the import golden) and
+`importFileSetRecordsWithSuggestions` (the DICOM generator and the round-trip tests). Imports no `*-importer-react` and no `web-trace-core`.
+
+Inside the package, imports go one way, in the folder order under Shape.
+`formats/`, `domain/` and `merging/` import no machine. A machine imports
+those shared values, never another machine or `import-machine/`.
+`import-machine/` imports the machines. `import-with-suggestions/` imports
+Planning's and Review's steps and names no machine.
 
 ## Guardrails
 
 - **Source files are minted here, and decided by each format.** What a source
   file is, which resources point at it, and what happens to those links when
   the reviewer excludes it are each format's decisions, stated on its importer
-  (`sourceFileFormat`, `linkSourceFile`, `linkToSourceFiles`); the import stage only runs
-  them. `planWrite` treats the source file row as any other resource. Do not
+  (`sourceFileFormat`, `linkSourceFile`, `linkToSourceFiles`); Place only runs
+  them. The import plan treats a source file as any other record. Do not
   reintroduce a shell-side mint, a side map of source files, or a "primary
   file".
-- **Ids are deterministic via `FormatDecode.makeId`.** An id is derived from
+- **Ids are deterministic via `FileSetId.make`.** An id is derived from
   the format tag and the picked files' own ids — which `claimPicks` mints
   from each file's position in the batch and its name, so two picks of the same
-  name stay distinct — and a re-decode reads the same picks back off the
-  format's group (`files`), so
-  the same ids come out and the reviewer's selection keeps applying.
-- **`decode` never fails.** A malformed file is an `unreadableFiles` entry,
-  folded by `DecodeFunction.make`; there is no `catchAll` in the read half, and a
+  name stay distinct — and a read again decodes the file set's own picked files
+  (`readFileSetAgain`), which keep the ids `claimPicks` gave them, so the same ids come out and every batch-scoped key,
+  and every record key built on one, comes out as before.
+- **`decode` never fails.** A set its decode rejects is an `unreadableFileSets` entry
+  and a pick `groupBy` puts in no set an `unreadableFiles` entry, folded by
+  `DecodeFunction.make`. A set Place cannot finish becomes an unreadable file set
+  (`finishedFileSetOf`'s `catchAll`), and a
   format that raised would be a contract bug, not a case to handle here.
+- **Nothing here is exported twice.** A symbol has one route: one
+  folder's `index.ts` exports it, a model as its namespace, and a flat
+  re-export beside it would give the same symbol a second spelling.
+  Everything else (an operation, a type beside it, the registry) exports
+  flat, once. No index re-exports another folder's names, and there is no
+  root index, so a name has one sub-path.
 - **Dispatch generically, not by `Match`.** Indexing the registry by a
   `FormatKind` union loses the per-format correlation; a generic
   `<K extends FormatKind>(kind: K)` helper keeps it. Add formats to the
   registry, never a branch to this package.
 
+## Known gaps
+
+- **A logical reference several incoming records match and none is named
+  by stays logical.** When the records left by `locateReferences`' rule are
+  several decoded records carrying the identifier, whether or not one is
+  keyed by it, the reference names none of them, links to nothing and asks
+  the server for nothing, until two incoming records can be merged (#1470).
+- **Server-record matching across imports has three gaps.** A
+  DICOM source file's `gridfsFileId` extension does not follow the source
+  file to another id; a `Binary`, which has no key identifier, is minted new
+  on every import, so its referrer reads as differing on a re-import; and a
+  reference to a source file that is not added dangles, as does a
+  `meta.source` naming it.
+
 ## References
 
+- [Pipeline Explanation](../docs/Pipeline%20Explanation.md) — the phases,
+  machines and steps these folders hold, drawn.
 - [slices/importer AGENTS.md](../../../slices/importer/AGENTS.md) — package roles and layering.
 - [importer-fundamentals AGENTS.md](../../../slices/importer/importer-fundamentals/AGENTS.md) — the
-  `FileImporter` contract, the source file seam, and `StagedImport`.
+  `FileImporter` contract and the source file seam.
 - [importer-react AGENTS.md](../importer-react/AGENTS.md) — the shell that
   runs these functions from its hooks.
 - [Adding a File-Format Importer How-To](../../../slices/importer/docs/Adding%20a%20File-Format%20Importer%20How-To.md)

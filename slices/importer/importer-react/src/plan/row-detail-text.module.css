@@ -1,0 +1,4 @@
+/* A row's detail; a Practitioner's identifier is mono. */
+.row-detail-text__identifier {
+  font-family: var(--font-mono);
+}

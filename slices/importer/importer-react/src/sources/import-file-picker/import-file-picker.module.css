@@ -1,0 +1,97 @@
+.import-file-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-9);
+}
+
+/* The drop zone, the formats line under it, and Choose a folder. */
+.import-file-picker__choose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.import-file-picker__drop-zone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 152px;
+  padding: var(--space-10) var(--space-9);
+  border: var(--element-border-width) dashed var(--element-color-border);
+  border-radius: var(--card-border-radius);
+  background: var(--color-raised);
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-3);
+  text-align: center;
+  cursor: pointer;
+}
+
+.import-file-picker__drop-zone:hover:not([aria-disabled='true']),
+.import-file-picker__drop-zone:focus-visible {
+  border-color: var(--color-neutral-9);
+}
+
+.import-file-picker__drop-zone[aria-disabled='true'] {
+  color: var(--color-neutral-5);
+  cursor: default;
+}
+
+.import-file-picker__drop-zone--active {
+  border-color: var(--color-neutral-9);
+  border-style: solid;
+}
+
+.import-file-picker__formats {
+  margin: 0;
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-3);
+}
+
+/*
+ * A study is a folder, and a browser opens a folder in a dialog of its own:
+ * the zone opens the file dialog, this button the folder dialog.
+ */
+.import-file-picker__folder {
+  align-self: flex-start;
+}
+
+/* A list of files under its heading: from this device, or on the server. */
+.import-file-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.import-file-picker__heading {
+  margin: 0;
+  font-weight: var(--font-weight-2);
+  color: var(--color-neutral-4);
+}
+
+.import-file-picker__local-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--card-color-background);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  box-shadow: var(--card-box-shadow);
+  overflow: hidden;
+}
+
+/* Continue at the end, and Cancel import before it while the batch is read. */
+.import-file-picker__actions {
+  display: flex;
+  align-self: flex-end;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.import-file-picker__continue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}

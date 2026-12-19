@@ -1,12 +1,21 @@
 import { DataElement, Part10 } from '@wildflowerhealthio/dicom'
-import { dicomImporter } from '@wildflowerhealthio/dicom-importer-core'
+import { dicomImporter, makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, withSubject } from '@wildflowerhealthio/fhir-r4/resources'
-import { importDecoded } from '@wildflowerhealthio/importer-core'
-import { type FormatDecode, SectionedList } from '@wildflowerhealthio/importer-fundamentals'
+import { fileSetRecordsOf } from '@wildflowerhealthio/importer-core/domain'
+import {
+  importFileSetRecordsWithSuggestions,
+  type UndecidedRecords,
+} from '@wildflowerhealthio/importer-core/import-with-suggestions'
+import {
+  fileSetsOf,
+  FindCandidates,
+  FindExternalReferenceTargets,
+} from '@wildflowerhealthio/importer-core/planning'
+import { type FileImporter, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import * as Seeding from '@wildflowerhealthio/synthetic-data-fundamentals/seeding'
 import { Person, StoryDay } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
-import { Data, DateTime, Effect, Either } from 'effect'
+import { Data, DateTime, Effect, Either, type ParseResult } from 'effect'
 
 /**
  * The DICOM generator: a real, already de-identified image re-identified as a
@@ -54,7 +63,7 @@ class UnencodableValue extends Data.TaggedError('UnencodableValue')<{
 
 /** A re-identification the DICOM importer could not read back. */
 class UnreadableReidentifiedFile extends Data.TaggedError('UnreadableReidentifiedFile')<{
-  readonly error: FormatDecode.UnreadableFile['error']
+  readonly error: ParseResult.ParseError | FileImporter.SourceFileNotFound
 }> {}
 
 /** Who and when a de-identified image is re-identified as. */
@@ -129,7 +138,7 @@ const ACQUISITION_HOURS = { from: 8, to: 18 } as const
  * The zone the equipment's clock is set to, which the import reads each
  * `StudyDate`/`StudyTime` in — Toronto, as the data set's other sources.
  */
-const EQUIPMENT_TIME_ZONE = 'America/Toronto'
+const EQUIPMENT_TIME_ZONE = DateTime.zoneUnsafeMakeNamed('America/Toronto')
 
 const Tag = {
   MediaStorageSOPInstanceUID: 0x0002_0003,
@@ -380,20 +389,25 @@ const reidentify = (
 
 /**
  * Read a re-identified file as an import of it does, through the DICOM
- * importer and the import stage, and file what it makes on a Patient another
- * source's import made for the person.
+ * importer and the import plan with every suggestion taken onto a server that
+ * holds nothing (`importer-core`'s `fileSetsOf`, then
+ * `importFileSetRecordsWithSuggestions` with `FindCandidates.nothingFound` and
+ * `FindExternalReferenceTargets.nothingFound`), and file what it makes on a
+ * Patient another source's import made for the person.
  *
  * @param reidentifiedFile - A file {@link reidentify} wrote
  * @param fileName - The name the file is picked under, which the source-file
  *   `DocumentReference` records
  * @param subject - A reference to the person's Patient from another source's
- *   import (`rexallPatientReferenceOf`, `shoppersPatientReferenceOf`); every
- *   resource is filed on it
- * @returns What the import makes of the file — the source-file
+ *   import; every resource is filed on it
+ * @returns What the import writes of the file — the source-file
  *   `DocumentReference` carrying its bytes, the `ImagingStudy` and, when an
- *   accession number was written, the `ServiceRequest` — adopted under
- *   the identifiers its file carries, with no `Patient` and every `subject` replaced by
- *   `subject`; an {@link UnreadableReidentifiedFile} if the importer rejects it
+ *   accession number was written, the `ServiceRequest` — under the ids the
+ *   identifiers its file carries derive, with no `Patient` and every `subject`
+ *   replaced by `subject`; an {@link UnreadableReidentifiedFile} if the
+ *   importer rejects it, or `importer-core`'s `UndecidedRecords` if the plan
+ *   leaves a record for a reviewer to decide, which no record of an import
+ *   onto a server that holds nothing is expected to
  *
  * @remarks
  * The import reads `StudyDate`/`StudyTime` in {@link EQUIPMENT_TIME_ZONE}, not
@@ -403,19 +417,29 @@ const importWithSubject = (
   reidentifiedFile: Uint8Array,
   fileName: string,
   subject: ReferenceType
-): Effect.Effect<readonly FhirResource[], UnreadableReidentifiedFile> =>
+): Effect.Effect<readonly FhirResource[], UnreadableReidentifiedFile | UndecidedRecords> =>
   Effect.gen(function* () {
-    const result = yield* dicomImporter
-      .decode([{ id: `0:${fileName}`, fileName, bytes: reidentifiedFile }], {
-        timeZone: EQUIPMENT_TIME_ZONE,
-      })
-      .pipe(Effect.flatMap((decoded) => importDecoded(dicomImporter, decoded)))
-    const [unreadable] = result.unreadableFiles
+    const settings = makeDicomSettings({ timeZone: EQUIPMENT_TIME_ZONE })
+    const pickedFile = yield* PickedFile.precomputeContentHash({
+      id: `0:${fileName}`,
+      fileName,
+      bytes: reidentifiedFile,
+    })
+    const decoded = yield* dicomImporter.decode([pickedFile], settings)
+    const fileSets = yield* fileSetsOf(dicomImporter, settings, decoded)
+    const [unreadable] = [
+      ...decoded.unreadableFiles,
+      ...fileSets.filter((fileSet) => fileSet._tag === 'Unreadable'),
+    ]
     if (unreadable !== undefined) {
       return yield* new UnreadableReidentifiedFile({ error: unreadable.error })
     }
-    return SectionedList.rows(result.sectionedList)
-      .map((row) => row.resource)
+    const { resources } = yield* importFileSetRecordsWithSuggestions(
+      fileSetRecordsOf({ fileSets }),
+      FindCandidates.nothingFound,
+      FindExternalReferenceTargets.nothingFound
+    )
+    return resources
       .filter((resource) => resource.resourceType !== 'Patient')
       .map(withSubject(subject))
   })

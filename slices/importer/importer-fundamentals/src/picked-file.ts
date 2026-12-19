@@ -7,13 +7,13 @@
  * @remarks
  * Bytes rather than text so the picker stays format-blind: a HAR decodes
  * UTF-8 JSON, a PDF decodes binary. The id is minted once, where the batch is
- * read (`importer-core`'s `readBatch`), so everything keyed by it survives a
+ * read (`importer-core`'s `claimPicks`), so everything keyed by it survives a
  * settings re-decode, which hands the same files back.
  *
  * The codec is written once here rather than per format, and the per-format
  * constants reach it as a {@link Format} service: {@link FromDocumentReference}
  * carries that requirement in its `R`, and the two places that discharge it are
- * `importer-core`'s import stage (for every source file it mints) and the
+ * `importer-core`'s Place step (for every source file it mints) and the
  * shell's read of the server's source-file list.
  *
  * @packageDocumentation
@@ -25,7 +25,7 @@ import { DocumentReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Context, Effect, Encoding, ParseResult, Schema } from 'effect'
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
-import { sha256Base64 } from './sha256.ts'
+import { type ContentHash, sha256Base64 } from './sha256.ts'
 
 /**
  * A named blob of bytes — the part of a {@link Type | picked file} that a step
@@ -33,8 +33,8 @@ import { sha256Base64 } from './sha256.ts'
  *
  * @remarks
  * Named so every picker source (the local file picker, the server list's
- * fetch), `FormatDetector.claiming` and the source file's own mint all spell one
- * shape instead of three structural copies of it.
+ * fetch), `FormatDetector.claiming` and `importer-core`'s `claimPicks` all
+ * spell one shape instead of three structural copies of it.
  */
 interface NamedBytes {
   /** The file's name, for display and for the source file's attachment title. */
@@ -48,14 +48,41 @@ interface NamedBytes {
  * it.
  *
  * @remarks
- * The id is assigned in exactly one place — `importer-core`'s `readBatch`,
- * over the whole batch in pick order — so every review key, result id and
- * unreadable row derived from it is stable across a settings re-decode.
+ * The id is assigned in exactly one place — `importer-core`'s `claimPicks`,
+ * over the whole batch in pick order — so every batch-scoped key and unreadable
+ * row derived from it is stable across a settings re-decode.
  */
 interface Type extends NamedBytes {
   /** Distinguishes this pick from every other in the batch it was read in. */
   readonly id: string
 }
+
+/**
+ * A {@link Type | picked file} with its content hash: the SHA-256 of its
+ * bytes, which its source file is minted under.
+ *
+ * @remarks
+ * `importer-core`'s `claimPicks` hashes every pick of a batch once, and the
+ * pick carries its hash through its format's decode and every settings
+ * re-read after, so nothing past the claim hashes it again.
+ */
+interface WithContentHash extends Type {
+  readonly contentHash: ContentHash
+}
+
+/**
+ * `pickedFile` with the content hash of its bytes, computed now so that
+ * nothing after the claim, the mint included, hashes it again.
+ *
+ * @remarks
+ * A runtime that cannot digest is a defect: it could mint no source file
+ * either.
+ */
+const precomputeContentHash = (pickedFile: Type): Effect.Effect<WithContentHash> =>
+  Effect.map(Effect.orDie(sha256Base64(pickedFile.bytes)), (contentHash) => ({
+    ...pickedFile,
+    contentHash,
+  }))
 
 /** A `system`/`code` pair — the axis one format's source files are tagged on. */
 interface Coding {
@@ -80,7 +107,7 @@ interface FormatValue {
  * requires.
  *
  * @remarks
- * `importer-core`'s import stage provides it around every source file it mints
+ * `importer-core`'s Place step provides it around every source file it mints
  * for one format, and the shell provides it at its read of a stored source file. No other
  * production code does — which is what keeps the constants an importer lists
  * and the constants its source files are written under the same copy.
@@ -115,7 +142,7 @@ const IdSchema = Schema.NonEmptyString.pipe(Schema.pattern(/^[A-Za-z0-9\-.]{1,64
  */
 const ValueSchema = Schema.Struct({
   // A plain string, not {@link IdSchema}: a picked file's id is the batch slot
-  // `readBatch` stamped it with (`0:report.pdf`), which the mint ignores — only
+  // `claimPicks` stamped it with (`0:report.pdf`), which the mint ignores — only
   // an id *read back off a stored source file* is a FHIR resource id.
   id: Schema.NonEmptyString,
   fileName: Schema.NonEmptyString,
@@ -134,7 +161,7 @@ const decodeStoredFields = ParseResult.decodeUnknown(StoredFieldsSchema)
 /** A source file as stored: a `DocumentReference` with the id it is stored under. */
 type SourceFile = WithMandatoryId<DocumentReference.Type>
 
-const decodeResource = ParseResult.decodeUnknown(withMandatoryId(DocumentReference.Schema))
+const decodeResource = Schema.decodeUnknown(withMandatoryId(DocumentReference.Schema))
 
 const hasCoding = (
   concept: {
@@ -192,19 +219,18 @@ const SourceFileOfFormat = DocumentReferenceAsItself.pipe(
  *
  * @remarks
  * No instant of any kind: the source file states what the file *is*, not when it
- * reached the device, and the stored resource's own `meta.lastUpdated` is what
+ * reached the server, and the stored resource's own `meta.lastUpdated` is what
  * the server list dates a row by.
  */
 const wireOf = (
-  id: string,
-  picked: NamedBytes,
-  hash: string,
+  sourceFileId: string,
+  picked: WithContentHash,
   format: FormatValue
 ): FhirR4.DocumentReference => {
   const { coding, contentType, securityLabel, descriptionPrefix } = format
   return {
     resourceType: 'DocumentReference',
-    id,
+    id: sourceFileId,
     status: 'current',
     type: { coding: [{ system: coding.system, code: coding.code }] },
     category: [{ coding: [{ system: coding.system, code: coding.code }] }],
@@ -218,7 +244,7 @@ const wireOf = (
           contentType,
           data: Encoding.encodeBase64(picked.bytes),
           size: picked.bytes.length,
-          hash,
+          hash: picked.contentHash,
           title: picked.fileName,
         },
       },
@@ -227,32 +253,27 @@ const wireOf = (
 }
 
 /**
- * Mint the source file a picked file is stored as: hash its bytes, decide its id,
- * and build the resource.
+ * Mint the source file `picked` is stored as, under its content hash: decide
+ * its id, and build the resource.
  *
  * @remarks
  * The id is a SHA-256 of the bytes plus the file name, namespaced by the
  * format's coding system, so re-importing the same file upserts rather than
- * duplicating and two formats never collide on identical bytes. The value's
- * own `id` — the batch slot the pick was read in — takes no part in it: the
- * mint decides the source file's id, and reading the source file back yields that one.
+ * duplicating and two formats never collide on identical bytes. A picked
+ * file's own `id`, the batch slot it was read in, takes no part in it: the
+ * mint decides the source file's id, and reading the source file back
+ * yields that one.
  */
-const toSourceFile = (
-  picked: NamedBytes,
-  ast: Schema.Schema.AnyNoContext['ast']
-): Effect.Effect<SourceFile, ParseResult.ParseIssue, Format> =>
-  Effect.gen(function* () {
-    const format = yield* Format
-    const bytes = new Uint8Array(picked.bytes)
-    const hash = yield* sha256Base64(bytes).pipe(
-      Effect.mapError((error) => new ParseResult.Type(ast, picked, error.reason))
-    )
-    const id = localResourceId(
+const mintSourceFile = (
+  picked: WithContentHash
+): Effect.Effect<SourceFile, ParseResult.ParseError, Format> =>
+  Effect.flatMap(Format, (format) => {
+    const sourceFileId = localResourceId(
       format.coding.system,
       'DocumentReference',
-      joinIdComponents([hash, picked.fileName])
+      joinIdComponents([picked.contentHash, picked.fileName])
     )
-    return yield* decodeResource(wireOf(id, { ...picked, bytes }, hash, format))
+    return decodeResource(wireOf(sourceFileId, picked, format))
   })
 
 /**
@@ -261,10 +282,11 @@ const toSourceFile = (
  * @remarks
  * The read leg accepts only a source file of this format carrying attachment data
  * — {@link SourceFileOfFormat} — and then projects it, so the file read back
- * carries the stored resource's own id. The write leg mints: it hashes the
- * bytes into the attachment's `hash` and derives the source file's id from them,
- * ignoring the value's own id. Decoding a source file and encoding it again is
- * therefore the identity on the id.
+ * carries the stored resource's own id. The write leg hashes the picked file
+ * ({@link precomputeContentHash}) and mints its source file ({@link mintSourceFile}),
+ * ignoring the value's own id, for a caller holding a picked file that was
+ * never hashed. Decoding a source file and encoding it again is therefore
+ * the identity on the id.
  */
 const FromDocumentReference: Schema.Schema<Type, SourceFile, Format> = Schema.transformOrFail(
   SourceFileOfFormat,
@@ -279,12 +301,23 @@ const FromDocumentReference: Schema.Schema<Type, SourceFile, Format> = Schema.tr
         bytes: attachment?.data,
       })
     },
-    encode: (picked, _options, ast) => toSourceFile(picked, ast),
+    encode: (picked) =>
+      precomputeContentHash(picked).pipe(
+        Effect.flatMap(mintSourceFile),
+        Effect.mapError(({ issue }) => issue)
+      ),
   }
 ).annotations({
   identifier: `PickedFileFromDocumentReference`,
   description: `One picked file, encoded as the FHIR R4 DocumentReference it is stored as.`,
 })
 
-export { Format, FromDocumentReference, categoryToken, isSourceFile }
-export type { Coding, FormatValue, NamedBytes, SourceFile, Type }
+export {
+  Format,
+  FromDocumentReference,
+  categoryToken,
+  isSourceFile,
+  mintSourceFile,
+  precomputeContentHash,
+}
+export type { Coding, FormatValue, NamedBytes, SourceFile, Type, WithContentHash }

@@ -1,0 +1,69 @@
+/*
+ * A record that needs a decision: a card holding its title and meta line
+ * over its options (react-tundraish's RadioCardGroup). Its edge is the
+ * warning colour while nothing is chosen. The write bar's "2 records need a decision" scrolls the first into
+ * view with room above it, below the status bar.
+ */
+.manual-inspection-record-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  background: var(--card-color-background);
+  box-shadow: var(--card-box-shadow);
+  /* Clears the status bar and a sticky page header above the column. */
+  scroll-margin-top: calc(
+    var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--space-14)
+  );
+}
+
+.manual-inspection-record-card--open {
+  border-color: var(--color-warning-border);
+}
+
+.manual-inspection-record-card__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.manual-inspection-record-card__title {
+  margin: 0;
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-3);
+  line-height: var(--line-height-4);
+  text-wrap: pretty;
+}
+
+/* Disables every control of the card while the write is in flight, and draws nothing itself. */
+.manual-inspection-record-card__options {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* "Choose another existing record…", on its own line under the options. */
+.manual-inspection-record-card__pick-existing {
+  display: block;
+  margin-top: var(--space-5);
+}
+
+.manual-inspection-record-card__meta {
+  margin: 0;
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-2);
+  color: var(--color-neutral-3);
+}
+
+.manual-inspection-record-card__meta--open {
+  color: var(--color-warning-foreground);
+}
+
+@media (min-width: 768px) {
+  .manual-inspection-record-card {
+    padding: var(--space-7);
+  }
+}

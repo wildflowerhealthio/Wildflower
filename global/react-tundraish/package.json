@@ -66,7 +66,7 @@
     "@types/react-dom": "catalog:",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
-    "fast-check": "catalog:",
+    "effect": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -79,10 +79,9 @@
     "@fontsource-variable/atkinson-hyperlegible-mono": "catalog:",
     "@fontsource-variable/atkinson-hyperlegible-next": "catalog:",
     "@tanstack/react-router": "catalog:",
-    "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
+    "effect": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:",
     "tundra-css": "catalog:"
   }
 }

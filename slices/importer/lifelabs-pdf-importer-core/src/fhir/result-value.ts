@@ -43,4 +43,4 @@ const parseResultValue = (text: string): ResultValue => {
 }
 
 export { parseResultValue }
-export type { Comparator, ResultValue }
+export type { Comparator }

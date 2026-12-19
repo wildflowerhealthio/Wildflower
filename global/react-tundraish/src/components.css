@@ -1,22 +1,15 @@
 /*
- * Component skin rules for primitives whose React component renders bare
- * class names tundra-css does not ship a definition for.
+ * Global utility and skin classes that primitives and apps use as plain
+ * class names: `.sr-only`, plus the `.checkbox-row` / `.radio-row` /
+ * `.radio-group` wrappers that `Checkbox` and `RadioGroup` render and
+ * tundra-css leaves unstyled.
  *
- * `Checkbox` and `RadioGroup` (in `global/react-tundraish/src/`) emit
- * `.checkbox-row` / `.radio-row` wrappers and a `.radio-group` fieldset
- * that tundra-css leaves unstyled — the components expected the host to
- * supply the layout. The StatusBadge primitive emits `.sr-only` for the
- * visually-hidden tone prefix. The Wildflower refresh authors them here
- * so the primitives are self-sufficient: the screen-reader prefix stays
- * hidden, and checkbox/radio rows get their gap.
- *
- * The StatusBadge skin itself (`.status-badge`, its tone variants, and
- * the `tundra-pulse-dot` keyframes) lives in its own file — see
+ * The StatusBadge skin (`.status-badge`, its tone variants, and the
+ * `tundra-pulse-dot` keyframes) lives in its own file — see
  * `status-badge.css`.
  */
 
-/* Visually-hidden text kept available to assistive tech (the StatusBadge
- * tone prefix: "Success: ", "Warning: ", "Error: "). */
+/* Visually hidden, still read by assistive tech. */
 .sr-only {
   position: absolute;
   width: 1px;

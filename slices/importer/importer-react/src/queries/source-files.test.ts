@@ -102,7 +102,7 @@ describe('sourceFilesInfiniteQueryOptions', () => {
 
   it("should date each row by the stored resource's own meta.lastUpdated", async () => {
     // The source file states no instant of its own; when the file reached the
-    // device is the server's to know.
+    // server is the server's to know.
     const uploadedAt = DateTime.unsafeFromDate(new Date('2026-08-13T10:00:00.000Z'))
     const queryClient = freshQueryClient()
     const data = await queryClient.infiniteQuery(
@@ -115,7 +115,10 @@ describe('sourceFilesInfiniteQueryOptions', () => {
         ])
       )
     )
-    expect(data.pages[0]?.sourceFiles.map((row) => row.lastUpdated)).toEqual([uploadedAt, null])
+    expect(data.pages[0]?.sourceFiles.map((row) => row.lastUpdated)).toEqual([
+      Option.some(uploadedAt),
+      Option.none(),
+    ])
   })
 
   it('should page by the bundle next link verbatim and stop when there is none', async () => {

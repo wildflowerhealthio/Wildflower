@@ -1,0 +1,325 @@
+import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  ImportPlan,
+  PlanEntry,
+  RecordChoice,
+  RecordKeyed,
+  RecordWithCandidates,
+  IncomingResource,
+  Suggestion,
+} from '@wildflowerhealthio/importer-core/domain'
+import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import { Option } from 'effect'
+import type { JSX } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+
+import { stubNativeDialogPerTest } from '../native-dialog.test-helpers.ts'
+import type { ChoiceChangeOutcome, ImportActions } from '../use-import-machine.ts'
+import { useImportActions } from './import-actions-context.ts'
+import { ImportActionsProvider } from './import-actions-provider.tsx'
+import { importActionsOf } from './plan-contexts.test-helpers.tsx'
+import {
+  batchOf,
+  exactMatches,
+  incomingRecordOf,
+  observationPlanOf,
+  planOfEntries,
+  READ_AT,
+  storedOf,
+} from './plan.test-helpers.ts'
+
+stubNativeDialogPerTest()
+
+afterEach(() => {
+  cleanup()
+})
+
+/**
+ * A plan of one new Observation and one the same as a stored one, both
+ * edited to their own resource: Don't add keeps the new one's edit, which
+ * starts from its own resource either way, and removes the stored one's,
+ * which starts from its merge.
+ */
+const editedPlan = (): {
+  readonly plan: ImportPlan.Type
+  readonly newEntry: PlanEntry.Type
+  readonly storedEntry: PlanEntry.Type
+} => {
+  const suggested = observationPlanOf(1, 1)
+  const plan = suggested.entries.reduce(
+    (planSoFar, entry) =>
+      ImportPlan.setEdit(
+        planSoFar,
+        RecordKeyed.keyOf(entry),
+        Option.some(IncomingResource.resourceOf(entry))
+      ),
+    suggested
+  )
+  const [newEntry, storedEntry] = plan.entries
+  if (newEntry === undefined || storedEntry === undefined) throw new Error('Two entries expected')
+  return { plan, newEntry, storedEntry }
+}
+
+/**
+ * A plan of two Observations from two files, each the same as one stored
+ * Observation and suggested to merge into it taking no field, the later
+ * one edited to its own resource: its edit starts from the stored one with
+ * the earlier one's contribution applied.
+ */
+const laterEditedIntoSharedPlan = (): {
+  readonly plan: ImportPlan.Type
+  readonly earlierEntry: PlanEntry.Type
+} => {
+  const wire = { resourceType: 'Observation', status: 'final', code: { text: 'Glucose' } }
+  const shared = storedOf({ ...wire, id: 's-0' })
+  const entryFrom = (fileName: string): PlanEntry.Type =>
+    PlanEntry.make(
+      RecordWithCandidates.make(() => `new-${fileName}`, {
+        record: incomingRecordOf(wire, `Observation/glucose-${fileName}`, fileName),
+        searchResult: exactMatches(shared),
+        serverRecordUnderDerivedId: Option.none(),
+      }),
+      Suggestion.make(
+        Option.some(RecordChoice.mergeTakingNoField(shared)),
+        Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
+      )
+    )
+  const earlierEntry = entryFrom('a.har')
+  const laterEntry = entryFrom('b.har')
+  const plan = ImportPlan.setEdit(
+    planOfEntries([earlierEntry, laterEntry]),
+    RecordKeyed.keyOf(laterEntry),
+    Option.some(IncomingResource.resourceOf(laterEntry))
+  )
+  return { plan, earlierEntry }
+}
+
+/** The Review machine started reviewing `plan`, read from the batch {@link batchOf} gives at {@link READ_AT}. */
+const reviewingOf = (plan: ImportPlan.Type): ReviewMachine.State =>
+  ReviewMachine.startReviewing({ ...batchOf(plan), readAt: READ_AT, plan })
+
+/**
+ * The provider over the Review machine reviewing `plan` and the screen's
+ * actions `screenActions`; the actions it provides are read through the
+ * returned getter.
+ */
+const renderHost = (
+  plan: ImportPlan.Type,
+  screenActions: ImportActions
+): {
+  readonly providedActions: () => ImportActions
+  readonly renderOver: (plan: ImportPlan.Type) => void
+} => {
+  let provided: ImportActions | undefined
+  const Probe = (): JSX.Element | null => {
+    provided = useImportActions()
+    return null
+  }
+  const ui = (over: ImportPlan.Type): JSX.Element => (
+    <ImportActionsProvider actions={screenActions} reviewMachineState={reviewingOf(over)}>
+      <Probe />
+    </ImportActionsProvider>
+  )
+  const { rerender } = render(ui(plan))
+  return {
+    providedActions: () => {
+      if (provided === undefined) throw new Error('The probe has not rendered')
+      return provided
+    },
+    renderOver: (over) => {
+      rerender(ui(over))
+    },
+  }
+}
+
+/** The screen's `changeChoices`, resolving `Changed` as the screen's does once it delivers. */
+const changeChoicesChanging = (): ReturnType<typeof vi.fn<ImportActions['changeChoices']>> =>
+  vi.fn<ImportActions['changeChoices']>(() => Promise.resolve('Changed'))
+
+describe('ImportActionsProvider', () => {
+  it('makes a change that removes no edit at once, asking nothing, and resolves Changed', async () => {
+    // Arrange
+    const { plan, newEntry } = editedPlan()
+    const changeChoices = changeChoicesChanging()
+    const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
+
+    // Act
+    const outcome = providedActions().makeChoice(
+      [RecordKeyed.keyOf(newEntry)],
+      RecordChoice.DontAdd()
+    )
+
+    // Assert
+    expect({
+      outcome: await outcome,
+      made: changeChoices.mock.calls,
+      asked: screen.queryByRole('dialog') !== null,
+    }).toEqual({
+      outcome: 'Changed',
+      made: [
+        [
+          ReviewMachine.Event.ChoiceMade({
+            keys: [RecordKeyed.keyOf(newEntry)],
+            choice: RecordChoice.DontAdd(),
+          }),
+        ],
+      ],
+      asked: false,
+    })
+  })
+
+  it('asks before a change of one record that removes its edit, resolving Cancelled and making nothing on Cancel, and Changed once made on Change and remove edits', async () => {
+    // Arrange
+    const { plan, storedEntry } = editedPlan()
+    const changeChoices = changeChoicesChanging()
+    const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
+    const confirm = (): HTMLElement =>
+      screen.getByRole('dialog', { name: 'Remove your edits to this record?' })
+    const dontAddStored = (): Promise<ChoiceChangeOutcome> => {
+      let outcome: Promise<ChoiceChangeOutcome> = Promise.resolve('Cancelled')
+      act(() => {
+        outcome = providedActions().makeChoice(
+          [RecordKeyed.keyOf(storedEntry)],
+          RecordChoice.DontAdd()
+        )
+      })
+      return outcome
+    }
+
+    // Act
+    const cancelled = dontAddStored()
+    const line = within(confirm()).getByText(/^Your edits were made/u).textContent
+    await userEvent.click(within(confirm()).getByRole('button', { name: 'Cancel' }))
+    const afterCancel = { outcome: await cancelled, made: changeChoices.mock.calls.length }
+    const confirmed = dontAddStored()
+    await userEvent.click(
+      within(confirm()).getByRole('button', { name: 'Change and remove edits' })
+    )
+
+    // Assert
+    expect({
+      line,
+      afterCancel,
+      outcome: await confirmed,
+      made: changeChoices.mock.calls,
+      stillAsked: screen.queryByRole('dialog') !== null,
+    }).toEqual({
+      line: "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost.",
+      afterCancel: { outcome: 'Cancelled', made: 0 },
+      outcome: 'Changed',
+      made: [
+        [
+          ReviewMachine.Event.ChoiceMade({
+            keys: [RecordKeyed.keyOf(storedEntry)],
+            choice: RecordChoice.DontAdd(),
+          }),
+        ],
+      ],
+      stillAsked: false,
+    })
+  })
+
+  it('words a change of several records by how many edits it removes, counting none it keeps', () => {
+    // Arrange
+    const { plan, newEntry, storedEntry } = editedPlan()
+    const { providedActions } = renderHost(plan, importActionsOf())
+
+    // Act
+    act(() => {
+      void providedActions().makeChoice(
+        [RecordKeyed.keyOf(newEntry), RecordKeyed.keyOf(storedEntry)],
+        RecordChoice.DontAdd()
+      )
+    })
+    const confirm = screen.getByRole('dialog', { name: 'Remove your edits to 1 record?' })
+
+    // Assert
+    expect(within(confirm).getByText(/^1 of these records/u).textContent).toBe(
+      '1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost.'
+    )
+  })
+
+  it('words a change that removes the edit of a later record into the same existing record as removing that record’s edit', () => {
+    // Arrange
+    const { plan, earlierEntry } = laterEditedIntoSharedPlan()
+    const { providedActions } = renderHost(plan, importActionsOf())
+
+    // Act
+    act(() => {
+      void providedActions().makeChoice([RecordKeyed.keyOf(earlierEntry)], RecordChoice.DontAdd())
+    })
+    const confirm = screen.getByRole('dialog', { name: 'Remove your edits to 1 record?' })
+
+    // Assert
+    expect(within(confirm).getByText(/^Your edits were made/u).textContent).toBe(
+      'Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. What you typed will be lost.'
+    )
+  })
+
+  it('asks before a reset or a pick that removes an edit, and on Cancel makes neither, each resolving Cancelled', async () => {
+    // Arrange — the stored one's edit made while not added, so a reset back to its merge moves where it starts; a pick of another server record moves it too
+    const { plan, storedEntry } = editedPlan()
+    const key = RecordKeyed.keyOf(storedEntry)
+    const notAddedThenEdited = ImportPlan.setEdit(
+      ImportPlan.choose(plan, [key], RecordChoice.DontAdd()),
+      key,
+      Option.some(IncomingResource.resourceOf(storedEntry.record))
+    )
+    const other: FhirResourceWithId = {
+      ...IncomingResource.resourceOf(storedEntry.record),
+      id: 'other-stored',
+    }
+    const changeChoices = vi.fn<ImportActions['changeChoices']>()
+    const { providedActions } = renderHost(notAddedThenEdited, importActionsOf({ changeChoices }))
+    const cancel = async (): Promise<void> => {
+      await userEvent.click(
+        within(screen.getByRole('dialog', { name: 'Remove your edits to this record?' })).getByRole(
+          'button',
+          { name: 'Cancel' }
+        )
+      )
+    }
+
+    // Act
+    let reset: Promise<ChoiceChangeOutcome> = Promise.resolve('Changed')
+    act(() => {
+      reset = providedActions().resetChoices([key])
+    })
+    await cancel()
+    let pick: Promise<ChoiceChangeOutcome> = Promise.resolve('Changed')
+    act(() => {
+      pick = providedActions().pickExistingRecord(key, other)
+    })
+    await cancel()
+
+    // Assert
+    expect({
+      outcomes: [await reset, await pick],
+      changes: changeChoices.mock.calls.length,
+    }).toEqual({ outcomes: ['Cancelled', 'Cancelled'], changes: 0 })
+  })
+
+  it('provides one actions object while the screen’s stay the same, reading the plan as it is when called', () => {
+    // Arrange — the plan given first has no edit, so only the plan given after can ask
+    const { plan, storedEntry } = editedPlan()
+    const unedited = ImportPlan.setEdit(plan, RecordKeyed.keyOf(storedEntry), Option.none())
+    const changeChoices = changeChoicesChanging()
+    const { providedActions, renderOver } = renderHost(unedited, importActionsOf({ changeChoices }))
+    const first = providedActions()
+
+    // Act
+    renderOver(plan)
+    act(() => {
+      void providedActions().makeChoice([RecordKeyed.keyOf(storedEntry)], RecordChoice.DontAdd())
+    })
+
+    // Assert
+    expect({
+      same: providedActions() === first,
+      asked: screen.queryByRole('dialog', { name: 'Remove your edits to this record?' }) !== null,
+      made: changeChoices.mock.calls.length,
+    }).toEqual({ same: true, asked: true, made: 0 })
+  })
+})

@@ -241,7 +241,7 @@ describe('decodeHar + runExtraction', () => {
       const extraction = extract(bytesOf(JSON.stringify(chromeHar)))
 
       // fonts, analytics, and the app bundle are the browser noise around the
-      // FHIR traffic — matched by no entity.
+      // FHIR traffic — matched by no response kind.
       expect(extraction.unmatched).toHaveLength(3)
       expect(extraction.bodyAbsent).toHaveLength(0)
       expect(extraction.parseFailures).toEqual([])
@@ -310,7 +310,7 @@ describe('decodeHar + runExtraction', () => {
     })
 
     it("should key each prescription's latest fill alike in its status XHR and in the history", () => {
-      // What `mergeSharedResources` relies on to make the two copies one.
+      // What `mergeSharedResources` relies on to make the two records one.
       const dispenseKeysFrom = (urls: readonly string[]): readonly DetachedResource.Key[] =>
         Arr.filterMap(
           extraction.batches

@@ -1,13 +1,10 @@
 export {
-  classifyAgainstServer,
-  compareWithStoredCopy,
-  type DiffStatus,
+  encodedFieldsOf,
   normalizedEncode,
-  resetFieldToServer,
+  normalizedFieldsOf,
   SERVER_MANAGED_META_FIELDS,
-  type ServerComparison,
   withoutServerManagedMeta,
-} from './classify-against-server.ts'
+} from './normalized-encode.ts'
 export {
   diffJson,
   formatPath,
@@ -35,14 +32,23 @@ export {
 } from './search-pages.ts'
 export {
   distinctByReference,
+  type ListedWhere,
   searchAllOfType,
   type SearchableResource,
   type SearchableResourceType,
   searchByIdentifiers,
   type SearchFailure,
+  type SearchPage,
+  searchPageOfType,
   searchPagesOfType,
   type SearchParamsByType,
 } from './search-by-type.ts'
+export {
+  BatchReadAnsweredAnotherResource,
+  type BatchReadFailure,
+  BatchReadRejected,
+  readInBatch,
+} from './read-in-batch.ts'
 export {
   type BatchSearch,
   type BatchSearchFailure,
@@ -59,6 +65,7 @@ export {
   type BatchEntryOutcome,
   groupByStatus,
   NO_RESPONSE_STATUS,
+  NOT_SENT_STATUS,
   persistBatchBundle,
   persistBatchBundleOrFail,
   persistTransactionBundle,
@@ -75,5 +82,6 @@ export {
 } from './persist-resources.ts'
 export { upsertResource, UnsupportedFhirResourceTypeError } from './upsert-resource.ts'
 export * as MatchGrade from './match-grade.ts'
+export * as IdentifierUnion from './identifier-union.ts'
 export * as MatchQuery from './match-query.ts'
 export * as ResourceMatch from './resource-match.ts'

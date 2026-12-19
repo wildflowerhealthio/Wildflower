@@ -104,22 +104,22 @@ and `rexall-be-well-source` alike:
   the managed **person** (the logical reference by their `patientId` key). A
   history-feed `MedicationDispense` has no `subject`: the history payload
   names only the account, not which managed person a fill was for, and no
-  Patient stands for the account. The import stage files it on the person its
+  Patient stands for the account. Place files it on the person its
   `authorizingPrescription` is for when that `MedicationRequest` is in the
   same import and its `subject` names a Patient there
-  (`importer-fundamentals`' `DecodedFileSet.adopt`). An
+  (`importer-fundamentals`' `DecodedFileSet.recordsWithProvisionalIdsOf`). An
   `authorizingPrescription` naming a prescription the import does not hold
   stays logical: a `MedicationRequest` needs a `subject` a reference cannot
-  supply, so the import stage implies none.
+  supply, so Place adds no implied record for it.
 - **Prescriber** — a status-feed `MedicationRequest.requester` is
   `fhir-r4`'s `Practitioner.tryReferenceWireFromName` of `prescriberName` in
   `ShoppersIdentifierSystem.PractitionerName`, since the portal knows the
   prescriber only by that name: a logical reference stating `type`
   Practitioner, the name identifier and its value, the name as keyed, in `display`. No
-  Practitioner is synthesized; the import stage implies one per name
-  (`DecodedFileSet.adopt`), named by that display. The system is Shoppers'
-  own, so the same name from another source is another referent until the
-  reviewer links them. A blank or absent name writes no `requester`.
+  Practitioner is synthesized; Place adds one implied record per name
+  (`DecodedFileSet.recordsWithProvisionalIdsOf`), named by that display. The system is
+  Shoppers' own, so the same name from another source is another record of
+  the import plan. A blank or absent name writes no `requester`.
 - **DIN** — one coding on `medicationCodeableConcept` under `fhir-r4`'s
   canonical `CanadianCodingSystem.Din`
   (`http://hl7.org/fhir/NamingSystem/ca-hc-din`). The portal does not namespace
@@ -149,13 +149,13 @@ and `rexall-be-well-source` alike:
 ## Traps
 
 - **A prescription's latest fill is in both feeds under one `dispenseId`,**
-  so under one key, and each copy knows something the other does not.
-  `mergeShoppersResources` makes them one: the status copy's `subject`,
+  so under one key, and each feed's dispense knows something the other's does not.
+  `mergeShoppersResources` makes them one: the status feed's `subject`,
   `status`, `authorizingPrescription` and `location.reference`, with the
-  history copy's store name as `location.display`, and its DIN coding when the
-  status copy has none. It tells the copies apart by the history copy having
+  history feed's store name as `location.display`, and its DIN coding when the
+  status feed's dispense has none. It tells them apart by the history feed's dispense having
   no `subject`, so the result is the same in either arrival order. Only a consumer that
-  holds both copies applies it (the HAR import).
+  holds both applies it (the HAR import).
 - **A history fill's link to its prescription is by the prescription's key.**
   `authorizingPrescription` is the logical reference to the
   `MedicationRequest` keyed by `prescriptionId`. The slot holds one

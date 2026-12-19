@@ -18,9 +18,10 @@ import {
 } from './source-system.ts'
 
 /**
- * The source file the import stage mints for a picked file of this format —
+ * The source file Place mints for a picked file of this format —
  * the schema driven under `dicomImporter`'s own format constants, which is
- * what `importDecoded` provides it under.
+ * what Place (`importer-core`'s `fileSetsOf`) provides it
+ * under.
  */
 const mint = (bytes: Uint8Array, fileName = 'scan.dcm'): Promise<PickedFile.SourceFile> =>
   Effect.runPromise(
@@ -86,10 +87,14 @@ describe('dicomImporter', () => {
     expect(dicomImporter.detect(json, 'capture.har')).toBe(false)
   })
 
-  it('defaultSettings carries a time zone the runtime can resolve', () => {
+  it('defaultSettings carries the runtime’s own zone', () => {
     expect(dicomImporter.defaultSettings).toEqual(defaultDicomSettings)
     expect(Object.keys(dicomImporter.defaultSettings)).toEqual(['timeZone'])
-    expect(Option.isSome(DateTime.zoneMakeNamed(defaultDicomSettings.timeZone))).toBe(true)
+    expect(defaultDicomSettings.timeZone.id).toBe(
+      DateTime.zoneMakeNamed(Intl.DateTimeFormat().resolvedOptions().timeZone).pipe(
+        Option.match({ onNone: () => 'UTC', onSome: (zone) => zone.id })
+      )
+    )
   })
 
   describe('decode', () => {

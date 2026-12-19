@@ -1,9 +1,9 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Practitioner } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, pipe } from 'effect'
+import { Array as Arr, type DateTime, pipe } from 'effect'
 
-import type * as Report from '../../entities/report.ts'
+import type * as Report from '../../models/report.ts'
 import { LifeLabsIdentifierSystem } from '../../source-system.ts'
 import { performerWire, reportStatus, timingWire, type Wire } from './shared.ts'
 
@@ -34,8 +34,8 @@ const reportKeyOf = (report: Report.Type): DetachedResource.Key => ({
  * for its display.
  *
  * @remarks
- * The report never numbers a provider, so the name is the key. The import
- * stage implies one Practitioner per name across the whole document, named by
+ * The report never numbers a provider, so the name is the key. Place adds
+ * one implied Practitioner per name across the whole document, named by
  * this display.
  */
 const resultsInterpreterWire = (
@@ -53,7 +53,7 @@ const diagnosticReportWire = (
   report: Report.Type,
   patientKey: DetachedResource.Key,
   observationKeys: readonly DetachedResource.Key[],
-  timeZone: string
+  timeZone: DateTime.TimeZone.Named
 ): Wire => {
   const sections = report.sections.map((section) => section.name).filter((name) => name !== '')
   const wire: Wire = {

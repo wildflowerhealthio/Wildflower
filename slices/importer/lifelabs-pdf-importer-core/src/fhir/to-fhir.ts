@@ -1,10 +1,10 @@
 import type { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { DiagnosticReport, Observation, Patient } from '@wildflowerhealthio/fhir-r4/resources'
-import type { FileSetRecord } from '@wildflowerhealthio/importer-fundamentals'
+import type { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, DateTime, Effect, Option, Order, type ParseResult } from 'effect'
 
-import type * as Report from '../entities/report.ts'
+import type * as Report from '../models/report.ts'
 import { parsePrintedDateTime } from './dates.ts'
 import { diagnosticReportWire, reportKeyOf } from './wire/diagnostic-report.ts'
 import { observationKeyOf, observationWire } from './wire/observation.ts'
@@ -14,7 +14,7 @@ import type { Wire } from './wire/shared.ts'
 /** The per-import inputs the synthesis needs beyond the reports themselves. */
 interface SynthesisOptions {
   /** The IANA zone the report's printed clock is in (`America/Toronto`). */
-  readonly timeZone: string
+  readonly timeZone: DateTime.TimeZone.Named
   /** The province that issued the health card the report prints as `HC #`. */
   readonly healthCardProvince: HealthCardProvince.Type
 }
@@ -25,16 +25,16 @@ interface SynthesisOptions {
  * built from.
  *
  * @remarks
- * Each resource is a record whose local key is its type and its key's value,
+ * Each resource is a record whose file-set-scoped key is its type and its key's value,
  * `<Type>/<value>`, which a settings re-decode keeps. A `Patient` several
  * reports share appears once, in the group of the first report that names it
  * (deduplicated by key across the whole document). A provider is no record:
- * each report names its providers by printed name, and the import stage
- * implies their Practitioners.
+ * each report names its providers by printed name, and Place adds
+ * their implied Practitioners.
  */
 interface ReportResources {
   readonly report: Report.Type
-  readonly records: readonly FileSetRecord.Type[]
+  readonly records: readonly DecodedRecord.Type[]
 }
 
 const decodePatient = DetachedResource.decodeUnknown(Patient.Schema)
@@ -44,12 +44,12 @@ const decodeObservation = DetachedResource.decodeUnknown(Observation.Schema)
 /** A key as one string, for telling keys apart: its system and value. */
 const keyText = ({ system, value }: DetachedResource.Key): string => `${system}|${value}`
 
-/** `resource`, minted keyed by `key`, as its record: local key `<Type>/<key value>`. */
+/** `resource`, minted keyed by `key`, as its record: file-set-scoped key `<Type>/<key value>`. */
 const recordOf = (
   key: DetachedResource.Key,
   resource: DetachedResource.Type
-): FileSetRecord.Type => ({
-  localKey: `${resource.resourceType}/${key.value}`,
+): DecodedRecord.Type => ({
+  fileSetScopedKey: `${resource.resourceType}/${key.value}`,
   resource,
   sourceUrl: Option.none(),
 })
@@ -63,7 +63,7 @@ const recordOf = (
  */
 const latestReportByPatientKey = (
   reportsWithPatientKeys: readonly (readonly [Report.Type, DetachedResource.Key])[],
-  timeZone: string
+  timeZone: DateTime.TimeZone.Named
 ): Readonly<Record<string, Report.Type>> => {
   const byReportedOn = Order.mapInput(
     Option.getOrder(DateTime.Order),
@@ -94,7 +94,7 @@ const latestReportByPatientKey = (
  * Every report is its own `DiagnosticReport`, keyed by the `Lab No` it
  * prints, and each of its rows an `Observation` keyed under that `Lab No`.
  * The reports handed in print distinct `Lab No`s — the parse reads one report
- * per `Lab No` — so every record has its own key, and so its own local key.
+ * per `Lab No` — so every record has its own key, and so its own file-set-scoped key.
  */
 const toFhirResources = (
   reports: readonly Report.Type[],
@@ -110,7 +110,7 @@ const toFhirResources = (
     const seenPatients = new Set<string>()
     const groups: ReportResources[] = []
     for (const [report, patientKey] of reportsWithPatientKeys) {
-      const records: FileSetRecord.Type[] = []
+      const records: DecodedRecord.Type[] = []
       if (!seenPatients.has(keyText(patientKey))) {
         seenPatients.add(keyText(patientKey))
         const latest = latestReportNaming[keyText(patientKey)] ?? report

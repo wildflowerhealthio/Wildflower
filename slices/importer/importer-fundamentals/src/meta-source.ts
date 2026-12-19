@@ -1,10 +1,10 @@
 /**
- * Stamping `meta.source` onto FHIR resources: the typed {@link Reference} a
- * stamp names, the single-resource {@link stamp}, and
- * {@link stampAdopted} that walks every resource in an adopted file set's sections.
+ * Stamping `meta.source` onto FHIR resources and reading it back: the typed
+ * {@link Reference} a stamp names, {@link stamp}, and {@link sourceOf}, the
+ * source file a resource names.
  *
  * @remarks
- * Both stamps take a {@link Reference} rather than a bare `string` — the
+ * {@link stamp} takes a {@link Reference} rather than a bare `string` — the
  * slice's one currency for "which source file" — so the only place it could be
  * laundered back into an unconstrained string is closed. The vocabulary lives
  * here, beside its one consumer, which keeps this module free of the codec and
@@ -14,9 +14,7 @@
  */
 
 import type { Meta } from '@wildflowerhealthio/fhir-r4/data-types'
-
-import type * as AdoptedFileSet from './adopted-file-set.ts'
-import * as SectionedList from './sectioned-list.ts'
+import { Option, pipe } from 'effect'
 
 const REFERENCE_PREFIX = 'DocumentReference/'
 
@@ -29,10 +27,14 @@ type Reference = `DocumentReference/${string}`
 /** The reference a resource stamped with this source file names. */
 const makeReference = (id: string): Reference => `${REFERENCE_PREFIX}${id}`
 
+/** Whether `literal` is a {@link Reference}: a literal reference to a `DocumentReference`. */
+const isReference = (literal: string): literal is Reference => literal.startsWith(REFERENCE_PREFIX)
+
 interface Sourceable {
   readonly meta: typeof Meta.Schema.Type | null
 }
 
+/** `resource` with its `meta.source` naming `source`, the rest of its `meta` kept. */
 const stamp = <TResource extends Sourceable>(
   resource: TResource,
   source: Reference
@@ -49,13 +51,13 @@ const stamp = <TResource extends Sourceable>(
   },
 })
 
-const stampAdopted = (adopted: AdoptedFileSet.Type, source: Reference): AdoptedFileSet.Type => ({
-  ...adopted,
-  sectionedList: SectionedList.map(adopted.sectionedList, (row) => ({
-    ...row,
-    resource: stamp(row.resource, source),
-  })),
-})
+/** The source file `resource`'s `meta.source` names; `None` when it names none. */
+const sourceOf = (resource: Sourceable): Option.Option<Reference> =>
+  pipe(
+    Option.fromNullable(resource.meta),
+    Option.flatMap((meta) => Option.fromNullable(meta.source)),
+    Option.filter(isReference)
+  )
 
-export { makeReference, stamp, stampAdopted }
-export type { Reference, Sourceable }
+export { isReference, makeReference, sourceOf, stamp }
+export type { Reference }

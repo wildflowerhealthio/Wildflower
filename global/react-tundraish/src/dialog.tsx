@@ -10,6 +10,12 @@ import {
 
 import styles from './dialog.module.css'
 
+/**
+ * How wide a {@link Dialog} is: `screen`, the viewport less a margin each
+ * side; `column`, no wider than the page column (720px, `.page`'s cap).
+ */
+type DialogWidth = 'screen' | 'column'
+
 type DialogProps = {
   readonly open: boolean
   readonly onClose: () => void
@@ -17,6 +23,8 @@ type DialogProps = {
   readonly title?: ReactNode
   readonly children: ReactNode
   readonly className?: string
+  /** How wide the dialog is (`DialogWidth`). Defaults to `screen`. */
+  readonly width?: DialogWidth
   /**
    * Whether the user may dismiss the dialog without an explicit
    * action. Defaults to `true` (regular dialog behaviour: backdrop
@@ -46,6 +54,7 @@ const Dialog = ({
   title,
   children,
   className,
+  width = 'screen',
   dismissable = true,
 }: DialogProps): JSX.Element => {
   const ref = useRef<HTMLDialogElement>(null)
@@ -68,10 +77,13 @@ const Dialog = ({
   return (
     <dialog
       ref={ref}
-      className={cn(styles['dialog'], className)}
+      className={cn(styles['dialog'], styles[`dialog--${width}`], className)}
       aria-labelledby={title === undefined ? undefined : titleId}
       closedby={dismissable ? undefined : 'none'}
-      onClose={() => {
+      onClose={(event) => {
+        // A dialog nested in this one closed: React passes its `close` up
+        // the component tree, though the DOM event does not bubble.
+        if (event.target !== event.currentTarget) return
         // A blocking dialog the browser closed on its own, while the
         // consumer still holds it open: show it again, as if nothing
         // happened. `open` here is this render's prop, so a close the
@@ -85,6 +97,8 @@ const Dialog = ({
         onClose()
       }}
       onCancel={(event) => {
+        // A dialog nested in this one was cancelled: it is not this one's.
+        if (event.target !== event.currentTarget) return
         // ESC / native cancel: blocking dialogs swallow it; regular
         // dialogs forward it to the consumer (which typically closes).
         if (!dismissable) {
@@ -121,4 +135,4 @@ const Dialog = ({
   )
 }
 
-export { Dialog, type DialogProps }
+export { Dialog, type DialogProps, type DialogWidth }

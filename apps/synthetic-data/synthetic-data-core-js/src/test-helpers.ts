@@ -1,9 +1,17 @@
-import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+// oxlint-disable import/max-dependencies -- every source's generator, through its importer and the import plan
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { type FhirResource, hasId } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
-import { importDecoded, ReviewGroup } from '@wildflowerhealthio/importer-core'
-import { sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
+import { fileSetRecordsOf } from '@wildflowerhealthio/importer-core/domain'
+import { importFileSetRecordsWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
+import {
+  fileSetsOf,
+  FindCandidates,
+  FindExternalReferenceTargets,
+} from '@wildflowerhealthio/importer-core/planning'
+import { PickedFile, sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
-import { Effect, Either, FastCheck as fc } from 'effect'
+import { Array as Arr, Effect, Either, FastCheck as fc, Option, pipe } from 'effect'
 
 import { DicomImage } from '@wildflowerhealthio/synthetic-data-dicom'
 import { deidentifiedFileArbitrary } from '@wildflowerhealthio/synthetic-data-dicom/test-helpers'
@@ -12,11 +20,7 @@ import {
   asOfArbitrary,
   storyCaseArbitrary,
 } from '@wildflowerhealthio/synthetic-data-fundamentals/test-helpers'
-import {
-  type RexallAccount,
-  RexallHar,
-  rexallPatientReferenceOf,
-} from '@wildflowerhealthio/synthetic-data-rexall-be-well'
+import { type RexallAccount, RexallHar } from '@wildflowerhealthio/synthetic-data-rexall-be-well'
 import { rexallAccountArbitrary } from '@wildflowerhealthio/synthetic-data-rexall-be-well/test-helpers'
 import {
   type ShoppersAccount,
@@ -33,13 +37,26 @@ import * as Reader from './snapshot-reader.ts'
  * snapshot's files served to a reader from memory.
  */
 
-/** Every resource `bytes` imports to through the HAR importer and the import stage, picked as `fileName`. */
+/**
+ * Every resource the one transaction writes when `bytes`, picked as
+ * `fileName`, is read through the HAR importer and imported with every
+ * suggestion taken onto a server that holds nothing (`fileSetsOf`, then
+ * `importFileSetRecordsWithSuggestions` with `FindCandidates.nothingFound`).
+ */
 const importHar = (bytes: Uint8Array, fileName: string): Promise<readonly FhirResource[]> =>
   Effect.runPromise(
-    harImporter
-      .decode([{ id: `0:${fileName}`, fileName, bytes }], null)
-      .pipe(Effect.flatMap((decoded) => importDecoded(harImporter, decoded)))
-  ).then((group) => ReviewGroup.rows(group).map((row) => row.resource))
+    PickedFile.precomputeContentHash({ id: `0:${fileName}`, fileName, bytes }).pipe(
+      Effect.flatMap((pickedFile) => harImporter.decode([pickedFile], null)),
+      Effect.flatMap((decoded) => fileSetsOf(harImporter, null, decoded)),
+      Effect.flatMap((fileSets) =>
+        importFileSetRecordsWithSuggestions(
+          fileSetRecordsOf({ fileSets }),
+          FindCandidates.nothingFound,
+          FindExternalReferenceTargets.nothingFound
+        )
+      )
+    )
+  ).then(({ resources }) => resources)
 
 /** A generated person's Rexall records, and a chest image re-identified as them. */
 interface RexallPersonCase {
@@ -71,7 +88,8 @@ const IMAGE_FILE_NAME = 'chest-x-ray.dcm'
 
 /**
  * The person's Rexall HAR through the HAR importer, then the image,
- * re-identified as them, through the DICOM importer onto their Rexall Patient.
+ * re-identified as them, through the DICOM importer onto the Patient the HAR's
+ * import made.
  */
 const importRexallPerson = async (personCase: RexallPersonCase): Promise<ImportedPerson> => {
   const { asOf, story, account } = personCase
@@ -87,10 +105,21 @@ const importRexallPerson = async (personCase: RexallPersonCase): Promise<Importe
       imageKey: 'chest-x-ray',
     })
   )
-  const imaging = await Effect.runPromise(
-    DicomImage.importWithSubject(image, IMAGE_FILE_NAME, rexallPatientReferenceOf(account))
+  const pharmacyResources = await importHar(har, HAR_FILE_NAME)
+  const patient = pipe(
+    pharmacyResources,
+    Arr.filter(hasId),
+    Arr.findFirst((resource) => resource.resourceType === 'Patient'),
+    Option.getOrThrow
   )
-  return { resources: [...(await importHar(har, HAR_FILE_NAME)), ...imaging], har, image }
+  const imaging = await Effect.runPromise(
+    DicomImage.importWithSubject(
+      image,
+      IMAGE_FILE_NAME,
+      IdentifierAndReference.referenceTo(patient)
+    )
+  )
+  return { resources: [...pharmacyResources, ...imaging], har, image }
 }
 
 /** A generated Shoppers family account. */
@@ -116,8 +145,7 @@ const importShoppersFamily = async (
 }
 
 /** FHIR's `Attachment.hash` as the importers write it: base64 SHA-256. */
-const hashOf = (bytes: Uint8Array): Promise<string> =>
-  Effect.runPromise(sha256Base64(new Uint8Array(bytes)))
+const hashOf = (bytes: Uint8Array): Promise<string> => Effect.runPromise(sha256Base64(bytes))
 
 /**
  * A snapshot's files as the `Snapshot.Reader.FileFetcher` a reader fetches them

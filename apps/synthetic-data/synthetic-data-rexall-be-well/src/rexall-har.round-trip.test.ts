@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- a round trip through the generator, its importer and the import plan, each importer-core sub-path its own module
 import {
   CanadianCodingSystem,
   CodeableConcept,
@@ -9,8 +10,15 @@ import type {
   Patient,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
-import { importDecoded } from '@wildflowerhealthio/importer-core'
-import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { fileSetRecordsOf, FileSet, notesOf } from '@wildflowerhealthio/importer-core/domain'
+import { formatRegistry, isSourceFileOf } from '@wildflowerhealthio/importer-core/formats'
+import { importFileSetRecordsWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
+import {
+  fileSetsOf,
+  FindCandidates,
+  FindExternalReferenceTargets,
+} from '@wildflowerhealthio/importer-core/planning'
+import { FileSetNote, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   dinOf,
@@ -28,10 +36,10 @@ import {
   type StoryCase,
   storyCaseArbitrary,
 } from '@wildflowerhealthio/synthetic-data-fundamentals/test-helpers'
-import { DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
+import { DateTime, Effect, FastCheck as fc, Option, Predicate, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { type RexallAccount, rexallPatientReferenceOf } from './rexall-account.ts'
+import type { RexallAccount } from './rexall-account.ts'
 import * as RexallHar from './rexall-har.ts'
 import { rexallAccountArbitrary } from './test-helpers.ts'
 
@@ -39,9 +47,10 @@ import { rexallAccountArbitrary } from './test-helpers.ts'
  * Generated stories' Rexall HARs through the real HAR importer
  * (`har-importer-core`'s `harImporter.decode`, which recognizes the traffic
  * through `rexall-be-well-source`, decodes the carebook STU3 dialect to R4,
- * promotes its extensions and detaches the resources) and the import stage
- * (`importer-core`'s `importDecoded`, which adopts them), then read the way the
- * medication views read them (`medication-core`).
+ * promotes its extensions and detaches the resources) and the import plan
+ * (`importer-core`'s `fileSetsOf` and `importFileSetRecordsWithSuggestions`, every suggestion taken
+ * onto a server that holds nothing), then read the way the medication views
+ * read them (`medication-core`).
  *
  * @remarks
  * Every expectation — name, DIN, quantity, supply, repeats, status, sig, the
@@ -58,7 +67,7 @@ const ROUND_TRIP_TIMEOUT_MILLIS = 60_000
 
 /** What one import extracted, source file excluded. */
 interface Imported {
-  readonly notes: readonly string[]
+  readonly notes: readonly FileSetNote.Type[]
   readonly unreadableFiles: readonly unknown[]
   readonly resources: readonly FhirResource[]
   readonly requests: readonly MedicationRequestWithId[]
@@ -66,24 +75,35 @@ interface Imported {
   readonly patients: readonly Patient.Type[]
 }
 
-/** `har` through the HAR importer and the import stage, as one picked file. */
+/**
+ * `har` through the HAR importer as one picked file, imported with every
+ * suggestion taken onto a server that holds nothing: what the one transaction
+ * writes, source file excluded.
+ */
 const importHar = async (har: string): Promise<Imported> => {
-  const picked: PickedFile.Type = {
-    id: '0:rexall.har',
-    fileName: 'rexall.har',
-    bytes: new TextEncoder().encode(har),
-  }
-  const result = await Effect.runPromise(
-    harImporter
-      .decode([picked], null)
-      .pipe(Effect.flatMap((decoded) => importDecoded(harImporter, decoded)))
+  const picked = await Effect.runPromise(
+    PickedFile.precomputeContentHash({
+      id: '0:rexall.har',
+      fileName: 'rexall.har',
+      bytes: new TextEncoder().encode(har),
+    })
   )
-  const resources = result.sectionedList.sections
-    .filter((section) => section.title !== 'Source file')
-    .flatMap((section) => section.rows.map((row) => row.resource))
+  const decoded = await Effect.runPromise(harImporter.decode([picked], null))
+  const fileSets = await Effect.runPromise(fileSetsOf(harImporter, null, decoded))
+  const { resources: written } = await Effect.runPromise(
+    importFileSetRecordsWithSuggestions(
+      fileSetRecordsOf({ fileSets }),
+      FindCandidates.nothingFound,
+      FindExternalReferenceTargets.nothingFound
+    )
+  )
+  const resources = written.filter((resource) => !isSourceFileOf('har', resource))
   return {
-    notes: result.notes,
-    unreadableFiles: result.unreadableFiles,
+    notes: fileSets.flatMap((fileSet) => notesOf(formatRegistry, { fileSets }, fileSet)),
+    unreadableFiles: [
+      ...decoded.unreadableFiles,
+      ...fileSets.filter(Predicate.not(FileSet.isRead)),
+    ],
     resources,
     requests: resources.flatMap((resource) =>
       resource.resourceType === 'MedicationRequest' && resource.id !== null
@@ -183,12 +203,14 @@ describe(
       await assertRoundTrip(({ storyCase }, imported) => {
         expect(imported.unreadableFiles).toEqual([])
         expect(imported.notes).toEqual([
-          'Matched no importer: https://letsbewell.ca/sign-in',
-          'Matched no importer: https://app.letsbewell.ca/health/prescriptions',
+          FileSetNote.routine('Matched no importer: https://letsbewell.ca/sign-in'),
+          FileSetNote.routine(
+            'Matched no importer: https://app.letsbewell.ca/health/prescriptions'
+          ),
         ])
         const count = storyCase.expected.length
         // carebook names each prescriber by `Practitioner/<id>` and never
-        // serves one, so the import implies one Practitioner per prescriber.
+        // serves one, so Place adds one implied Practitioner per prescriber.
         const prescriberCount = new Set(
           storyCase.story.prescriptions.map(({ prescriber }) => prescriber.key)
         ).size
@@ -222,22 +244,6 @@ describe(
         const birthDate = patient?.birthDate
         expect(birthDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
         expect(ageOn(DateTime.unsafeMake(`${birthDate}T00:00:00Z`), asOf)).toBe(story.person.age)
-      })
-    })
-
-    test('property: rexallPatientReferenceOf spells the subject every request names', async () => {
-      await assertRoundTrip(({ account }, imported) => {
-        const { reference, identifier } = rexallPatientReferenceOf(account)
-        expect(reference).toBe(`Patient/${imported.patients[0]?.id}`)
-        for (const { subject } of imported.requests) {
-          // The target is named by the reference and its identifier; the dialect's
-          // empty display is not a FHIR string, so it reads as absent.
-          expect({
-            reference: subject.reference,
-            identifier: subject.identifier,
-            display: subject.display,
-          }).toEqual({ reference, identifier, display: null })
-        }
       })
     })
 

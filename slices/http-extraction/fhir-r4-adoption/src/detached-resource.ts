@@ -1,6 +1,6 @@
 /**
  * A detached resource: a FHIR resource as it stands outside any server, which
- * is how every decoder hands a record to the import stage, and how a decoder
+ * is how every decoder hands a record to Place, and how a decoder
  * writes one.
  *
  * @packageDocumentation
@@ -10,7 +10,6 @@ import {
   type IdentifierType,
   type ReferenceType,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   type FhirResource,
   ResourceAttachments,
@@ -46,8 +45,8 @@ type Detached<TResource extends FhirResource> = TResource extends unknown
  * decoded record by a logical reference (`type` and `identifier`, no
  * literal). A `Binary` has no identifier to be named by: a reference or an
  * `Attachment.url` to one a FHIR server served is the server's absolute URL
- * for it, and its decoder gives the Binary that URL as its source URL. The
- * import stage (`adopt`) gives it the id it is stored under.
+ * for it, and its decoder gives the Binary that URL as its source URL. Place
+ * gives it its provisional id.
  */
 type Type = Detached<FhirResource>
 
@@ -147,8 +146,8 @@ const keyIdentifier = (system: URL, value: string): IdentifierType => ({
  *
  * @remarks
  * How a decoder writing its records detached names another record it decodes:
- * `adopt` resolves it to the literal reference that record is stored under
- * when the record is in its file set.
+ * a file set's literal reference map resolves it to the literal reference
+ * that record is stored under when the set holds the record.
  */
 const logicalReferenceWire = (
   resourceType: FhirResource['resourceType'],
@@ -182,14 +181,6 @@ const keyIdentifierOf = (
 /** `record`'s {@link Key}: the `system` and `value` of its {@link keyIdentifierOf}. */
 const keyOf = (record: Type): Option.Option<Key> =>
   Option.map(keyIdentifierOf(record), ({ system, value }) => ({ system: system.href, value }))
-
-/**
- * The literal reference the import stage stores the record of `resourceType`
- * keyed by `key` under, `<Type>/<localResourceId(key.system, Type, key.value)>`,
- * derived from the key alone.
- */
-const storedReferenceOf = (resourceType: string, { system, value }: Key): string =>
-  `${resourceType}/${localResourceId(system, resourceType, value)}`
 
 /**
  * FHIR R4's relative-reference grammar: a resource-type token, `/`, and a
@@ -296,7 +287,7 @@ const serverBinaryIdIn = (baseUrl: string, literal: string): Option.Option<strin
  *
  * @remarks
  * R4 gives `Binary` no `identifier` element, so nothing can name one by a key;
- * the import stage resolves this URL against the source URLs of its file
+ * Place resolves this URL against the source URLs of its file
  * set's records, and one naming a Binary the set does not hold points at the
  * server's record.
  */
@@ -468,6 +459,5 @@ export {
   keyOf,
   logicalReferenceWire,
   serverBinaryUrlIfRead,
-  storedReferenceOf,
 }
 export type { Detached, Key, Type }

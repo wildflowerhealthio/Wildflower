@@ -26,20 +26,20 @@ shell's shared `persistTransactionBundle`.
   `application/json`, and the web-trace raw `securityLabel` as its one
   `sourceFileFormat`, which `PickedFile.categoryToken` / `PickedFile.isSourceFile`
   / `PickedFile.FromDocumentReference` are read with and which
-  `importer-core`'s import stage mints the source file under.
+  `importer-core`'s Place step mints the source file under.
   A whole source file lives as one attachment under the `har-archive`
   category, disjoint from a trace on the same axis (this format's
   `isSourceFile` and `isWebTrace` never both hold).
-- **The source file is minted by the import stage.** `importer-core`'s import
-  stage mints every pick's source file `DocumentReference` under this
-  importer's `sourceFileFormat` — a deterministic id from the file's SHA-256 and name, no instant of any
-  kind, **no PUT** — prepends it as its own "Source file" section, and
-  stamps every extracted resource's `meta.source` with
-  `DocumentReference/<id>`. A file re-picked off the server mints exactly the
-  source file it came from, which the server diff then reads as `unchanged`. The
-  shell reviews the minted resource like any other and writes it in the same
-  `persistTransactionBundle` as the extracted resources; re-importing the same file
-  upserts rather than duplicating.
+- **The source file is minted by Place.** `importer-core`'s Place step mints
+  every pick's source file `DocumentReference` under this importer's
+  `sourceFileFormat` — a deterministic id from the file's SHA-256 and name, no
+  instant of any kind, **no PUT** — leads the set's file-set records with it, and stamps
+  every extracted resource's `meta.source` with `DocumentReference/<id>`. A file
+  re-picked off the server mints exactly the source file it came from, which the
+  import plan finds stored under its own id. The shell plans the minted resource
+  like any other record and writes it in the same `persistTransactionBundle` as
+  the extracted resources; re-importing the same file upserts rather than
+  duplicating.
 - `src/har-importer.ts` — **`harImporter`**, the one value the shell's
   registry lists — a `FileImporter.Type` literal whose `decode` is a
   `DecodeFunction.make` with no `groupBy` (a HAR stands alone), and which
@@ -53,42 +53,42 @@ shell's shared `persistTransactionBundle`.
   `mergeSharedResources`, folded into one `DecodedFileSet.Type` (each picked
   file `DecodedFileSet.unidentified`) — one section per response URL, a plain
   insertion-ordered map (first-seen order, only responses that parsed to at
-  least one resource), each record's local key its preview key,
+  least one resource), each record's file-set-scoped key its preview key,
   `<response id>:<index>`, and its source URL `None`, except a `Binary` a read
   served, whose source URL is the read's URL less its query,
   `<root>/Binary/<id>` (`fhir-r4-adoption`'s
   `DetachedResource.serverBinaryUrlIfRead`): the server's URL for it, which a
-  reference or an `Attachment.url` naming it is detached to, so the import
-  stage resolves one to the other. Only the first record per source URL is
-  kept (`withRepeatedRecordsAsDuplicates`, after `mergeSharedResources`), so
-  a Binary read twice is one record, and a response left with none is noted
-  as a duplicate of the one that held it —
-  plus one diagnostic note per response that yielded nothing (no kind
-  matched, parse failure, body absent, duplicate, or a `Binary` read served
-  as its raw content, which parses to no record). The import stage adopts the
-  records and puts them under the source-file section described above. Never
-  fails: a malformed source file comes back as that file's `unreadableFiles`
-  entry, leaving the batch's other files reviewable. Local keys are
-  `responseId:index`, unique **within one decode of one source file**; the
-  import stage prefixes each set's keys with its slot in the batch, so
-  two source files in one pick cannot collide on `responseId:index`.
+  reference or an `Attachment.url` naming it is detached to, so Place resolves
+  one to the other. Only the first record per source URL is kept
+  (`withRepeatedRecordsAsDuplicates`, after `mergeSharedResources`), so a Binary
+  read twice is one record, and a response left with none is noted as a
+  duplicate of the one that held it — plus one diagnostic note per response that
+  yielded nothing, each by its job for the reviewer (`FileSetNote`): no kind
+  matched and a duplicate are `Routine`; a parse failure, an absent body and
+  a `Binary` read served as its raw content, which parses to no record, are
+  `AttentionNeeded`. Place
+  places the records and puts them under the source-file section described
+  above. Never fails: a malformed source file comes back as that file's
+  `unreadableFileSets` entry, leaving the batch's other files reviewable. File-set-scoped
+  keys are `responseId:index`, unique **within one decode of one source file**;
+  Place prefixes each set's keys with its slot in the batch, so two source files
+  in one pick cannot collide on `responseId:index`.
 - `src/review.ts` — the **HAR preview pipeline**: `preview(pool, responses)`
   routes each response to its top-specificity kind (`Extraction.routeTo` —
   there are no per-response overrides) and parses through it
   (`Extraction.parseWith`). A previewed
   response keeps its response ref and the name of the kind it routed to. Every
   non-resource outcome is folded to data so one bad response cannot abort the
-  archive's decode. Consumed by the importer's `decodeFileSet`; the per-resource selection
-  (exclude/edit) lives in `importer-fundamentals`' `StagedImport`.
+  archive's decode. Consumed by the importer's `decodeFileSet`.
 - `src/merge-shared-resources.ts` — **`mergeSharedResources`**, where a
   source's `mergeResources` runs. Over the whole preview, for each source that
   gives one, the detached records sharing a key,
   `(identifier[0].system, resourceType, identifier[0].value)`, become one: the
-  merged record under the first copy's local key and in its place, the later
-  copies dropped. A keyless record never merges. A response's pick is matched
-  to its source by kind name. A source without a merge keeps every copy, and
-  the confirm writes the later one (`planWrite`'s last candidate under one
-  `Type/id`).
+  merged record under the first record's file-set-scoped key and in its place, the later
+  records dropped. A keyless record never merges. A response's pick is matched
+  to its source by kind name. A source without a merge keeps every record, and
+  the import plan writes the later one (`IncomingRecord`'s last decoded file-set record
+  is the record).
 - `src/decode-har.ts` — **`decodeHar`** (the byte-level parse step) and
   `toInput`. `HttpArchive.LogFromHarJson` (`http-archive`) decodes the
   archive into an `HttpArchive.Log`; each `HttpArchive.Entry` is restated
@@ -106,17 +106,6 @@ shell's shared `persistTransactionBundle`.
   a response's kind to its source through the same list. Every kind yields
   detached records (`SourceDescriptor<DetachedResource.Type>`). Registering
   another source is one static append to `fhirSources`.
-- `src/anonymizer/` — **the shape-preserving pseudonymizer** behind the
-  anonymized `.har` export. `shapes.ts` is `detectShape` / `generateFake`: the
-  classes (`iso8601`, `dotNetDate`, `jwt`, `uuid`, `email`, `currency`,
-  `postalCode`, `phone`, `epochMillis`, `numericId`, `alphanumericId`,
-  `freeText`) are ordered most-specific-first and disjoint by construction, and
-  every generator re-detects to its own class. A value a consumer parses with a
-  regex needs its own class — `/Date(…)/` read as free text scrambled the word
-  and broke `lifelabs-source`'s date parse — so add a leaf shape before loosening
-  `freeText`, and extend the example table in `shapes.test.ts` when you touch a
-  pattern. `redact.ts` is the policy and the derivation loop; `leaves.ts` the
-  traversal. See [Anonymization Explanation](../../../slices/anonymizer/docs/Anonymization%20Explanation.md).
 - `src/fixtures/` — the archives `decode-har.test.ts` decodes:
   `chrome-fhir-capture.har.json`, a Chrome DevTools export of FHIR traffic,
   and the two portal sessions `*.generated.har.json`
@@ -144,7 +133,7 @@ codec still shares — transitional until #578 dissolves that slice), `fhir-r4`
   shared `persistTransactionBundle`, gated on a confirmed review; no importer field
   takes a write client.
 - **Records arrive detached.** Each kind detaches or writes its own records,
-  so nothing here, the sections and the import stage included, carries a
+  so nothing here, the sections and Place included, carries a
   source base URL or system.
 - **Per-URL, not per-archive.** Recognition against `fhirPool` is per response
   (highest specificity wins), so a mixed source file extracts every recognized

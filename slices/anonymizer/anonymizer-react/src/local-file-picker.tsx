@@ -82,12 +82,14 @@ const LocalFilePicker = ({ accept, onPick }: LocalFilePickerProps): JSX.Element 
       >
         Choose a file, or drop it here
       </button>
+      {/* Visually hidden rather than `display: none`, which some upload implementations refuse, and out of the focus order: the zone opens it with a programmatic click. */}
       <input
         ref={fileInputRef}
         type="file"
         accept={accept}
         aria-label="File to anonymize"
-        className={styles.fileInput}
+        tabIndex={-1}
+        className="sr-only"
         onChange={onFileInputChange}
       />
     </>
