@@ -65,6 +65,14 @@ interface Identified {
  * conditional reference does. The identifiers of a record with no key
  * identifier name it nowhere, whether it is keyed by source URL or by an
  * batch-scoped key.
+ *
+ * Read off the file-set records, not the record's own resource. That
+ * resource carries the identifiers of the file-set record that prevails
+ * and of the decoded ones (`IncomingRecord.fromFileSetRecords`), so an
+ * identifier only an implied file-set record carries is not on it, and
+ * names the record all the same. Place builds an implied record with its
+ * key identifier alone, which every file-set record of the record carries,
+ * so the two differ for no record Place makes.
  */
 const carriedBy = ({ record, fileSetRecords }: GroupedRecord): readonly Carried[] =>
   RecordKeyed.isKeyedByIdentifier(record)
