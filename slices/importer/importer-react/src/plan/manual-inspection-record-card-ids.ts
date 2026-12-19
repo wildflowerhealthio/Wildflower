@@ -1,6 +1,6 @@
 /**
  * What a Needs a decision card is known by: its DOM id, which the write bar
- * scrolls to.
+ * scrolls to, and its React key.
  *
  * @packageDocumentation
  */
@@ -9,7 +9,7 @@ import {
   type RecordKey,
   RecordKeyed,
 } from '@wildflowerhealthio/importer-core/domain'
-import { Array as Arr, Option } from 'effect'
+import { Array as Arr, Match, Option } from 'effect'
 
 /**
  * The DOM id of the card of the entry at `index` in its plan's entries.
@@ -28,4 +28,14 @@ const manualInspectionRecordCardDomIdOf = (
     manualInspectionRecordCardDomId
   )
 
-export { manualInspectionRecordCardDomId, manualInspectionRecordCardDomIdOf }
+/** `key` as text, one text per key: its kind, then what it keys by. */
+const recordKeyText = (key: RecordKey.Type): string =>
+  Match.value(key).pipe(
+    Match.tagsExhaustive({
+      ByIdentifier: ({ logicalReferenceKey }) => `identifier:${logicalReferenceKey}`,
+      BySourceUrl: ({ sourceUrl }) => `source-url:${sourceUrl}`,
+      ByBatchScopedKey: ({ batchScopedKey }) => `importer:${batchScopedKey}`,
+    })
+  )
+
+export { manualInspectionRecordCardDomId, manualInspectionRecordCardDomIdOf, recordKeyText }

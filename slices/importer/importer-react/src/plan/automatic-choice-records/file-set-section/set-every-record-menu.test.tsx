@@ -1,9 +1,10 @@
 import { cleanup, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { RecordChoice, RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import { RecordChoice, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../../../use-import-machine.ts'
+import { recordKeyText } from '../../manual-inspection-record-card-ids.ts'
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import { observationPlanOf, observationRowsOf } from '../../plan.test-helpers.ts'
 import {
@@ -39,11 +40,11 @@ describe('SetEveryRecordMenu', () => {
 
     // Assert
     const everyKey = plan.entries
-      .map(({ record }) => RecordKey.textOf(RecordKeyed.keyOf(record)))
+      .map(({ record }) => recordKeyText(RecordKeyed.keyOf(record)))
       .toSorted()
     expect(
       makeChoice.mock.calls.map(([keys, choice]) => [
-        [...keys].map(RecordKey.textOf).toSorted(),
+        [...keys].map(recordKeyText).toSorted(),
         choice,
       ])
     ).toEqual([
@@ -51,7 +52,7 @@ describe('SetEveryRecordMenu', () => {
       [everyKey, RecordChoice.DontAdd()],
     ])
     expect(
-      resetChoices.mock.calls.map(([keys]) => [...keys].map(RecordKey.textOf).toSorted())
+      resetChoices.mock.calls.map(([keys]) => [...keys].map(recordKeyText).toSorted())
     ).toEqual([everyKey])
   })
 })

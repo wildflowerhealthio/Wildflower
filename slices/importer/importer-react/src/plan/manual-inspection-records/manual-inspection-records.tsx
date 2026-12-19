@@ -1,16 +1,14 @@
-import {
-  OnePerRecord,
-  RecordKey,
-  RecordReviewed,
-  RecordKeyed,
-} from '@wildflowerhealthio/importer-core/domain'
+import { OnePerRecord, RecordReviewed, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf, type Review } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
 import { ExistingPicker } from '../existing-picker/existing-picker.tsx'
 import { useExistingRecordPicking } from '../existing-picker/use-existing-record-picking.ts'
-import { manualInspectionRecordCardDomId } from '../manual-inspection-record-card-ids.ts'
+import {
+  manualInspectionRecordCardDomId,
+  recordKeyText,
+} from '../manual-inspection-record-card-ids.ts'
 import { NEEDS_A_DECISION_HEADING, NEEDS_A_DECISION_LINE } from '../wording/plan-text.ts'
 import * as ReasonTag from '../wording/reason-tag.ts'
 import * as RecordText from '../wording/record-text.ts'
@@ -56,7 +54,7 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
         const recordReview = recordReviewOf(review, resolved)
         return ReasonTag.isAskedRecordReview(recordReview) ? (
           <ManualInspectionRecordCard
-            key={RecordKey.textOf(RecordKeyed.keyOf(resolved))}
+            key={recordKeyText(RecordKeyed.keyOf(resolved))}
             recordReview={recordReview}
             now={review.readAt}
             fileTitle={RecordText.fileTitleOf(review, resolved)}
