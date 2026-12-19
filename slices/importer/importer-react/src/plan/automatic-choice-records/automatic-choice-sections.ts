@@ -12,6 +12,7 @@ import {
   notesOf,
   type FileSet,
   FileSetMember,
+  OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind } from '@wildflowerhealthio/importer-core/formats'
 import { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
@@ -89,7 +90,7 @@ const sectionsFromReview = (
   referencedRecords: ReferencedRecords
 ): Sections => {
   const [others, people] = Arr.partition(
-    review.resolution
+    OnePerRecord.inOrder(review.resolution)
       .filter(AutomaticChoiceRecordRows.isDecidedRecord)
       .map((decided) => PlanPageMemo.rowOf(planPageMemo, review, referencedRecords, decided)),
     AutomaticChoiceRecordRows.isPerson

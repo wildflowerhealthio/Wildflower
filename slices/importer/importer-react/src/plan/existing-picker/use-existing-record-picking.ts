@@ -12,7 +12,7 @@ import {
   type PlanEntry,
   type RecordKey,
 } from '@wildflowerhealthio/importer-core/domain'
-import { type DateTime, Option } from 'effect'
+import { Array as Arr, type DateTime, Option } from 'effect'
 import type { RefObject } from 'react'
 
 import { useImportActions } from '../import-actions-context.ts'
@@ -70,7 +70,9 @@ const useExistingRecordPicking = (
     activeRecord: pickingForEntry,
     openRecord: openExistingRecordPicker,
     close: closeExistingRecordPicker,
-  } = useRecordDialog(heading, RecordKeyed.keyOf, entries)
+  } = useRecordDialog(heading, (key) =>
+    Arr.findFirst(entries, (entry) => RecordKeyed.sameKey(entry, key))
+  )
   const existingRecordPicker = pickingForEntry.pipe(
     Option.flatMap((entry) =>
       Option.map(

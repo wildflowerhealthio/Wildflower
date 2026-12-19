@@ -7,7 +7,7 @@ import {
 import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type ImportPlan, RecordChoice, Contribution } from '../../domain/index.ts'
+import { type ImportPlan, OnePerRecord, RecordChoice, Contribution } from '../../domain/index.ts'
 import {
   fileSetRecordOf,
   detached,
@@ -37,7 +37,11 @@ const contributionTo = (
 
 /** The table `plan` lands. */
 const tableOf = (plan: ImportPlan.Type): ReferenceTable.Type =>
-  landReferences(ResolutionMemo.of(DateTime.unsafeMake('2026-01-01T00:00:00Z'), plan), plan)
+  landReferences(
+    ResolutionMemo.of(DateTime.unsafeMake('2026-01-01T00:00:00Z'), plan),
+    plan.externalReferenceExactMatches,
+    OnePerRecord.fromValues(plan.entries)
+  )
 
 /** A reference table of a plan with no records, so no reference gains a link. */
 const NO_LINKS = tableOf(planWith([]))

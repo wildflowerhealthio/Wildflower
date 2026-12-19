@@ -13,6 +13,7 @@ import {
   RecordWithCandidates,
   Suggestion,
   IncomingResource,
+  OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PlanResolution,
@@ -41,7 +42,10 @@ const asRead = (): Review => ReviewMachine.startReviewing(generatedBatchOf(8)).r
 /** The record of `review` whose file-set records are titled `title`, resolved. */
 const resolvedOf = (review: Review, title: string): PlanResolution.ResolvedRecord =>
   Option.getOrThrow(
-    Arr.findFirst(review.resolution, ({ entry }) => entry.record.designation === title)
+    Arr.findFirst(
+      OnePerRecord.inOrder(review.resolution),
+      ({ entry }) => entry.record.designation === title
+    )
   )
 
 /** The key of the record of `review` whose file-set records are titled `title`. */
