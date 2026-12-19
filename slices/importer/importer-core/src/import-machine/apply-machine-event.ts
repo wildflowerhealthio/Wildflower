@@ -91,7 +91,7 @@ const applyPlanningEventAtPlanning = ({
  * The Planning machine's event, the import being at Reviewing: it goes to
  * the read again under way, if any. Finished, its planned batch is under
  * review, with the reviewer's choices kept. Failed, the review stays as it
- * was, and the import holds the side effect that failed.
+ * was, and the import holds the side effect that failed, and why.
  */
 const applyPlanningEventAtReviewing = ({
   state,
@@ -120,11 +120,11 @@ const applyPlanningEventAtReviewing = ({
           }),
           sideEffects: [],
         }),
-        transitionWhenFailed: ({ sideEffect: failedSideEffect }) => ({
+        transitionWhenFailed: (sideEffectFailure) => ({
           destination: State.Reviewing({
             ...state,
             readAgain: Option.none(),
-            lastReadAgainFailure: Option.some(failedSideEffect),
+            lastReadAgainFailure: Option.some(sideEffectFailure),
           }),
           sideEffects: [],
         }),

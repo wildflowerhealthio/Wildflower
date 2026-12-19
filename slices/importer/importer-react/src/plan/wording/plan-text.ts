@@ -9,7 +9,7 @@ import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { EntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
 import { type ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
-import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
+import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import {
   type PlanResolution,
   PlanTotals,
@@ -943,27 +943,39 @@ const settingsNotAppliedTo = (fileSetTitles: Arr.NonEmptyReadonlyArray<FileSetTi
  * settings ({@link settingsNotAppliedTo}), then says which plan is shown
  * ({@link PLAN_READ_BEFORE_SENTENCE}).
  *
- * - The files could not be read again (`ReadingFilesFailed`): "The files
- *   could not be read again under the new settings for chest.dcm."
+ * - The files could not be read again (`FilesNotRead`): "The files could
+ *   not be read again under the new settings for chest.dcm."
+ * - Reading them again outlasted its time limit (`ReadingTimedOut`): "The
+ *   files took too long to read again on this device under the new
+ *   settings for chest.dcm."
  * - They were read again, and the batch could not be planned against the
- *   server (`PlanningBatchFailed`): "The files were read again under the
- *   new settings for chest.dcm, but their records could not be matched
- *   against the server."
+ *   server (`MatchingFailed`, `StoredRecordUnreadable`): "The files were
+ *   read again under the new settings for chest.dcm, but their records
+ *   could not be matched against the server."
+ * - They were read again, and the server did not answer the plan's
+ *   searches in time (`MatchingTimedOut`): "The files were read again under
+ *   the new settings for chest.dcm, but the server did not answer in time,
+ *   so their records could not be matched against it."
  * - No read again failed under the requested settings: "The new settings
  *   for chest.dcm were not applied."
  */
 const settingsNotAppliedMessage = (
   fileSetTitles: Arr.NonEmptyReadonlyArray<FileSetTitle>,
-  readAgainFailure: Option.Option<ReadAgainFailure>
+  readAgainFailure: Option.Option<PlanningFailure.Type>
 ): string => {
   const appliedTo = settingsNotAppliedTo(fileSetTitles)
+  const notMatched = `The files were read again under the new settings for ${appliedTo}, but their records could not be matched against the server.`
   const why = Option.match(readAgainFailure, {
     onNone: () => `The new settings for ${appliedTo} were not applied.`,
-    onSome: ReadAgainFailure.$match({
-      ReadingFilesFailed: () =>
+    onSome: PlanningFailure.match({
+      FilesNotRead: () =>
         `The files could not be read again under the new settings for ${appliedTo}.`,
-      PlanningBatchFailed: () =>
-        `The files were read again under the new settings for ${appliedTo}, but their records could not be matched against the server.`,
+      ReadingTimedOut: () =>
+        `The files took too long to read again on this device under the new settings for ${appliedTo}.`,
+      MatchingFailed: () => notMatched,
+      MatchingTimedOut: () =>
+        `The files were read again under the new settings for ${appliedTo}, but the server did not answer in time, so their records could not be matched against it.`,
+      StoredRecordUnreadable: () => notMatched,
     }),
   })
   return `${why} ${PLAN_READ_BEFORE_SENTENCE}`
