@@ -5,7 +5,8 @@ import {
   RecordChoice,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
-import { ReadAgainFailure, SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
+import { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
+import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { type PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
@@ -352,7 +353,7 @@ describe('WriteSection', () => {
 
   it('says why the write failed, the settings not applied and the choices not kept above Import, only when there are', () => {
     const failure = WriteFailure.Unanswered()
-    const readAgainFailure = Option.some(ReadAgainFailure.ReadingFilesFailed())
+    const readAgainFailure = Option.some(PlanningFailure.FilesNotRead())
     const said = [
       writeFailureMessage(failure),
       settingsNotAppliedMessage(
