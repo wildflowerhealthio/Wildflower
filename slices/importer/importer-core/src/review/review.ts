@@ -13,7 +13,7 @@ import * as ImportWrite from './resolve/import-write.ts'
 import type * as PlanResolution from './resolve/plan-resolution.ts'
 import type * as PlanTotals from './resolve/plan-totals.ts'
 import * as ResolutionMemo from './resolve/resolution-memo.ts'
-import { resolvePlanAgainThrough, resolvePlanThrough } from './resolve/resolve-plan.ts'
+import { resolvePlanThrough } from './resolve/resolve-plan.ts'
 
 /**
  * A planned batch with what the page reads off it: the plan's resolution,
@@ -44,27 +44,29 @@ interface Review extends PlannedBatch {
 }
 
 /**
- * The review of `plannedBatch` with `resolution`, its plan's resolution
- * through `resolutionMemo`. It counts the totals, builds the write
+ * The review of `plannedBatch`, its plan resolved through `resolutionMemo`
+ * (`resolvePlanThrough`). It counts the totals, builds the write
  * (`ImportWrite.of`) and finds the possible merges (`possibleMergesOf`).
  */
-const reviewWithResolution = (
+const reviewThrough = (
   resolutionMemo: ResolutionMemo.Type,
-  { fileSets, unreadableFiles, unrecognizedFiles, duplicateFiles, readAt, plan }: PlannedBatch,
-  resolution: PlanResolution.Type
-): Review => ({
-  fileSets,
-  unreadableFiles,
-  unrecognizedFiles,
-  duplicateFiles,
-  readAt,
-  plan,
-  resolution,
-  totals: countTotals(resolution),
-  write: ImportWrite.of(resolution),
-  possibleMerges: possibleMergesOf(plan),
-  resolutionMemo,
-})
+  { fileSets, unreadableFiles, unrecognizedFiles, duplicateFiles, readAt, plan }: PlannedBatch
+): Review => {
+  const resolution = resolvePlanThrough(resolutionMemo, plan)
+  return {
+    fileSets,
+    unreadableFiles,
+    unrecognizedFiles,
+    duplicateFiles,
+    readAt,
+    plan,
+    resolution,
+    totals: countTotals(resolution),
+    write: ImportWrite.of(resolution),
+    possibleMerges: possibleMergesOf(plan),
+    resolutionMemo,
+  }
+}
 
 /**
  * The review of `plannedBatch`: its plan resolved at `readAt` through a new
@@ -75,14 +77,8 @@ const reviewWithResolution = (
  * For a planned batch as read. A review of the same batch with another
  * plan is {@link reviewWithPlan}.
  */
-const reviewOf = (plannedBatch: PlannedBatch): Review => {
-  const resolutionMemo = ResolutionMemo.of(plannedBatch.readAt, plannedBatch.plan)
-  return reviewWithResolution(
-    resolutionMemo,
-    plannedBatch,
-    resolvePlanThrough(resolutionMemo, plannedBatch.plan)
-  )
-}
+const reviewOf = (plannedBatch: PlannedBatch): Review =>
+  reviewThrough(ResolutionMemo.of(plannedBatch.readAt, plannedBatch.plan), plannedBatch)
 
 /**
  * The review of `review`'s batch with `plan` in place of its plan, resolved
@@ -93,22 +89,17 @@ const reviewOf = (plannedBatch: PlannedBatch): Review => {
  *   (`ImportPlan.choose`, `reset`, `setEdit`)
  * @returns The same review as {@link reviewOf} gives of the batch with
  *   `plan`, where each record nothing in `plan` changes for is resolved as
- *   the object it was in `review`, and the resolution is `review`'s own
- *   when every record is (`resolvePlanAgainThrough`)
+ *   the object it was in `review`
  */
 const reviewWithPlan = (review: Review, plan: ImportPlan.Type): Review =>
-  reviewWithResolution(
-    review.resolutionMemo,
-    {
-      fileSets: review.fileSets,
-      unreadableFiles: review.unreadableFiles,
-      unrecognizedFiles: review.unrecognizedFiles,
-      duplicateFiles: review.duplicateFiles,
-      readAt: review.readAt,
-      plan,
-    },
-    resolvePlanAgainThrough(review.resolutionMemo, review.resolution, plan)
-  )
+  reviewThrough(review.resolutionMemo, {
+    fileSets: review.fileSets,
+    unreadableFiles: review.unreadableFiles,
+    unrecognizedFiles: review.unrecognizedFiles,
+    duplicateFiles: review.duplicateFiles,
+    readAt: review.readAt,
+    plan,
+  })
 
 /** A write ready to send: every record decided. */
 type ReadyWrite = Data.TaggedEnum.Value<ImportWrite.Type, 'Ready'>

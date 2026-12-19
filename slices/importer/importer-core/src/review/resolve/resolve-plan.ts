@@ -156,7 +156,14 @@ const writtenForExistingOf = (
  *   (`PlanEntry.idIfSavedAsNew`). So resolving one plan at one instant
  *   always gives the same resolution.
  *
+ * @throws When two entries of `plan` are of one record
+ *   (`OnePerRecord.fromValues`): a defect.
+ *
  * @remarks
+ * The plan's entries are held one per record (`OnePerRecord.fromValues`),
+ * and the landed records and the resolution are each a map of them
+ * (`OnePerRecord.map`).
+ *
  * In order:
  * 1. The plan's choices say where a reference to each record lands
  *    (`landReferences`), by each record's target (`ReferenceTarget.of`). A
@@ -206,16 +213,20 @@ const writtenForExistingOf = (
  * A target is the same object while it says the same thing
  * (`ResolutionMemo.canonicalTargetOf`).
  */
-const resolvedInPlanOrderThrough = (
+const resolvePlanThrough = (
   memo: ResolutionMemo.Type,
   plan: ImportPlan.Type
-): readonly PlanResolution.ResolvedRecord[] => {
+): PlanResolution.Type => {
+  const entries = OnePerRecord.fromValues(plan.entries)
   const referenceTable = landReferences(memo, plan)
   const memoForPlan = ResolutionMemo.forPlan(memo, referenceTable)
-  const landedRecords = plan.entries.map((entry) =>
+  const landedRecords = OnePerRecord.map(entries, (entry) =>
     ResolutionMemo.landedRecordOf(memoForPlan, entry)
   )
-  const [decoded, implied] = Arr.partition(landedRecords, FileSetMember.isImplied)
+  const [decoded, implied] = Arr.partition(
+    OnePerRecord.inOrder(landedRecords),
+    FileSetMember.isImplied
+  )
   const decodedWrites = existingWritesOf(memoForPlan, decoded)
   const impliedLiteralReferences = HashSet.fromIterable(
     Arr.filterMap(implied, literalReferenceIfAdded)
@@ -236,7 +247,7 @@ const resolvedInPlanOrderThrough = (
   const existingWrites = hasImpliedContribution
     ? existingWritesOf(memoForPlan, [...decoded, ...impliedNotLeftOut])
     : decodedWrites
-  return landedRecords.map((record) =>
+  return OnePerRecord.map(landedRecords, (record) =>
     leftOut.has(record)
       ? leftOutRecordOf(memoForPlan, record)
       : ResolutionMemo.resolvedRecordOf(
@@ -248,47 +259,10 @@ const resolvedInPlanOrderThrough = (
 }
 
 /**
- * `plan` resolved through `memo`, at the instant `memo` was made at
- * ({@link resolvedInPlanOrderThrough}): its resolution, one resolved record
- * per entry, in plan order.
- *
- * @param memo - The resolution memo of the plan `plan` is with other
- *   choices (`ResolutionMemo.of`)
- * @param plan - The plan, the reviewer's choices made
- *
- * @throws When two entries of `plan` are of one record
- *   (`OnePerRecord.fromValues`): a defect.
- */
-const resolvePlanThrough = (
-  memo: ResolutionMemo.Type,
-  plan: ImportPlan.Type
-): PlanResolution.Type => OnePerRecord.fromValues(resolvedInPlanOrderThrough(memo, plan))
-
-/**
- * `plan` resolved through `memo` as {@link resolvePlanThrough} resolves
- * it, made from `previous` (`OnePerRecord.fromValuesReusing`): only the
- * records resolved as another object than in `previous` are put in place,
- * and `previous` itself is given back when none is.
- *
- * @param memo - The resolution memo `previous` was resolved through
- * @param previous - The resolution of the plan `plan` is with other choices
- * @param plan - The plan, the reviewer's choices made
- *
- * @throws When two entries of `plan` are of one record
- *   (`OnePerRecord.fromValues`): a defect.
- */
-const resolvePlanAgainThrough = (
-  memo: ResolutionMemo.Type,
-  previous: PlanResolution.Type,
-  plan: ImportPlan.Type
-): PlanResolution.Type =>
-  OnePerRecord.fromValuesReusing(previous, resolvedInPlanOrderThrough(memo, plan))
-
-/**
  * `plan` resolved at `now`, through a memo of its own
  * ({@link resolvePlanThrough}): for a caller that resolves a plan once.
  */
 const resolvePlan = (now: DateTime.DateTime, plan: ImportPlan.Type): PlanResolution.Type =>
   resolvePlanThrough(ResolutionMemo.of(now, plan), plan)
 
-export { resolvePlan, resolvePlanAgainThrough, resolvePlanThrough }
+export { resolvePlan, resolvePlanThrough }
