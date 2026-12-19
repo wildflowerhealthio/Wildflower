@@ -3,6 +3,7 @@ import { Data, Effect, Option, Schema } from 'effect'
 
 import { IdSchema } from '../data-types/base/primitives.ts'
 import * as ResourceType from '../resources/resource-type.ts'
+import * as HttpStatus from './http-status.ts'
 import { operationOutcomeTextOf } from './operation-outcome-text.ts'
 
 /**
@@ -89,7 +90,7 @@ const decodeWrittenRecord = Schema.decodeUnknownOption(WrittenRecordSchema)
 
 /** Whether `response` has a success (2xx) status. */
 const isSuccess = ({ status }: HttpClientResponse.HttpClientResponse): boolean =>
-  status >= 200 && status < 300
+  HttpStatus.isSuccess(status)
 
 /** The record a 2xx `response` holds, or the failure saying it couldn't be read. */
 const writtenFrom = (

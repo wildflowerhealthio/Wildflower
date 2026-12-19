@@ -7,7 +7,7 @@
  */
 import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
-import type { BatchEntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
+import type { EntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
 import { type ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { ReadAgainFailure } from '@wildflowerhealthio/importer-core/import-machine'
 import {
@@ -1175,7 +1175,7 @@ const completeLine = (counts: PlanTotals.Counts): string => `${writtenCounts(cou
  * message, in the order the outcomes give them, or an outcome's status when
  * it carries no message.
  */
-const refusalMessagesOf = (outcomes: readonly BatchEntryOutcome[]): readonly string[] =>
+const refusalMessagesOf = (outcomes: readonly EntryOutcome.Type[]): readonly string[] =>
   Arr.dedupe(
     outcomes.flatMap(({ issues, status }) => {
       const messages = issues.map(({ text }) => text).filter((text) => text !== '')

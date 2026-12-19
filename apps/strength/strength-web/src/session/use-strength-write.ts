@@ -4,12 +4,7 @@ import {
   useQueryClient,
   type UseMutationResult,
 } from '@tanstack/react-query'
-import {
-  type BatchEntryOutcome,
-  NO_RESPONSE_STATUS,
-  persistTransactionBundle,
-  type WriteIssue,
-} from '@wildflowerhealthio/fhir-r4/clients'
+import { type EntryOutcome, persistBatchBundleOrFail } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Effect } from 'effect'
@@ -35,17 +30,10 @@ type StrengthWrite<Variables = readonly FhirResourceWithId[]> = UseMutationResul
  * the server no longer holds. There are no optimistic cache edits. A retry is
  * the caller's to make with the same ids.
  */
-const useStrengthWriteThrough = <Variables>({
-  session,
-  writeName,
-  write,
-  onWritten,
-}: {
-  readonly session: StrengthSession
-  readonly writeName: string
-  readonly write: (variables: Variables) => Promise<readonly BatchEntryOutcome[]>
-  readonly onWritten: (variables: Variables) => void
-}): StrengthWrite<Variables> => {
+const useStrengthWrite = (
+  session: StrengthSession,
+  writeName: string
+): UseMutationResult<readonly EntryOutcome.Type[], Error, readonly FhirResourceWithId[]> => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...strengthKeyOf(session.patientId), writeName],

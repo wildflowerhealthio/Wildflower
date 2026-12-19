@@ -7,7 +7,7 @@ import {
   BatchReadAnsweredAnotherResource,
   BatchReadRejected,
   FhirR4ResourcesHttpApiClient,
-  NO_RESPONSE_STATUS,
+  HttpStatus,
   readInBatch,
 } from './index.ts'
 
@@ -111,7 +111,10 @@ describe('readInBatch', () => {
     // Assert
     expect(exit).toEqual(
       Exit.fail(
-        new BatchReadRejected({ literalReference: 'Patient/p-2', status: NO_RESPONSE_STATUS })
+        new BatchReadRejected({
+          literalReference: 'Patient/p-2',
+          status: HttpStatus.NO_RESPONSE_STATUS,
+        })
       )
     )
   })

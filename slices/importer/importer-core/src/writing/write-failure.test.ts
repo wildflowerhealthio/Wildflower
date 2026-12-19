@@ -1,8 +1,4 @@
-import {
-  type BatchEntryOutcome,
-  NO_RESPONSE_STATUS,
-  NOT_SENT_STATUS,
-} from '@wildflowerhealthio/fhir-r4/clients'
+import { type EntryOutcome, HttpStatus } from '@wildflowerhealthio/fhir-r4/clients'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -11,7 +7,7 @@ import * as WriteFailure from './write-failure.ts'
 /** Covers reading a sent transaction's outcomes as why it did not end in an import. */
 
 /** The outcome of the entry for `Patient/p-1` under `status`. */
-const outcomeOf = (status: string, ok: boolean): BatchEntryOutcome => ({
+const outcomeOf = (status: string, ok: boolean): EntryOutcome.Type => ({
   target: { label: 'Patient/p-1', id: 'p-1' },
   status,
   ok,
@@ -27,7 +23,7 @@ describe('WriteFailure.fromOutcomes', () => {
     const failures = [
       WriteFailure.fromOutcomes([outcomeOf('200 OK', true), outcomeOf('201 Created', true)]),
       WriteFailure.fromOutcomes([refused]),
-      WriteFailure.fromOutcomes([refused, outcomeOf(NO_RESPONSE_STATUS, false)]),
+      WriteFailure.fromOutcomes([refused, outcomeOf(HttpStatus.NO_RESPONSE_STATUS, false)]),
     ]
 
     // Assert
@@ -41,8 +37,8 @@ describe('WriteFailure.fromOutcomes', () => {
   it('should say NotSent when the transaction was never sent', () => {
     // Act
     const failure = WriteFailure.fromOutcomes([
-      outcomeOf(NOT_SENT_STATUS, false),
-      outcomeOf(NOT_SENT_STATUS, false),
+      outcomeOf(HttpStatus.NOT_SENT_STATUS, false),
+      outcomeOf(HttpStatus.NOT_SENT_STATUS, false),
     ])
 
     // Assert
