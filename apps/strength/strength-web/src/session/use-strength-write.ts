@@ -4,7 +4,7 @@ import {
   useQueryClient,
   type UseMutationResult,
 } from '@tanstack/react-query'
-import { persistBatchBundleOrFail, type EntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
+import { type EntryOutcome, persistBatchBundleOrFail } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 
 import { strengthKeyOf, type StrengthSession } from './strength-session.ts'
