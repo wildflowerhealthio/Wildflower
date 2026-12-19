@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   ExternalReferenceExactMatches,
   type ImportPlan,
+  OnePerRecord,
   RecordChoice,
   FileSetRecord,
   RecordKeyed,
@@ -42,7 +43,15 @@ const NOW = DateTime.unsafeMake('2026-01-01T00:00:00Z')
 const resolvedBy = <TResource extends DetachedResource.Type>(
   plan: ImportPlan.Type,
   resource: TResource
-): TResource => ReferenceTable.resolve(landReferences(ResolutionMemo.of(NOW, plan), plan), resource)
+): TResource =>
+  ReferenceTable.resolve(
+    landReferences(
+      ResolutionMemo.of(NOW, plan),
+      plan.externalReferenceExactMatches,
+      OnePerRecord.fromValues(plan.entries)
+    ),
+    resource
+  )
 
 /** The reference `resource` holds at `path` once resolved by the table `plan` lands. */
 const landedAt = (plan: ImportPlan.Type, resource: DetachedResource.Type, path: string): unknown =>

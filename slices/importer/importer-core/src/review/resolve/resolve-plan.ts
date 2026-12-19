@@ -161,8 +161,8 @@ const writtenForExistingOf = (
  *
  * @remarks
  * The plan's entries are held one per record (`OnePerRecord.fromValues`),
- * and the landed records and the resolution are each a map of them
- * (`OnePerRecord.map`).
+ * and the targets, the landed records and the resolution are each a map
+ * of them (`OnePerRecord.map`).
  *
  * In order:
  * 1. The plan's choices say where a reference to each record lands
@@ -218,7 +218,7 @@ const resolvePlanThrough = (
   plan: ImportPlan.Type
 ): PlanResolution.Type => {
   const entries = OnePerRecord.fromValues(plan.entries)
-  const referenceTable = landReferences(memo, plan)
+  const referenceTable = landReferences(memo, plan.externalReferenceExactMatches, entries)
   const memoForPlan = ResolutionMemo.forPlan(memo, referenceTable)
   const landedRecords = OnePerRecord.map(entries, (entry) =>
     ResolutionMemo.landedRecordOf(memoForPlan, entry)
