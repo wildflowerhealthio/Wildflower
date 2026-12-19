@@ -8,7 +8,7 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Arbitrary, Effect, Either, FastCheck as fc, Layer, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { withMandatoryId } from '../data-types/index.ts'
+import { withMandatoryId } from '../../data-types/index.ts'
 import {
   FhirResourceSchema,
   Patient,
@@ -16,18 +16,16 @@ import {
   type FhirResource,
   type FhirResourceWithId,
   literalReferenceOf,
-} from '../resources/index.ts'
-import { FhirR4ResourcesHttpApiClient } from './fhir-r4-resources-http-api-client.ts'
+} from '../../resources/index.ts'
+import { FhirR4ResourcesHttpApiClient } from '../fhir-r4-resources-http-api-client.ts'
+import * as HttpStatus from '../http-status.ts'
+import type * as EntryOutcome from './entry-outcome.ts'
 import {
   BatchEntriesRejected,
-  type BatchEntryOutcome,
-  groupByStatus,
-  NO_RESPONSE_STATUS,
-  NOT_SENT_STATUS,
   persistBatchBundle,
   persistBatchBundleOrFail,
   persistTransactionBundle,
-} from './persist-batch-bundle.ts'
+} from './persist-bundle.ts'
 
 /**
  * Covers the batch-bundle write — one `POST /` submission carrying N PUT
@@ -36,7 +34,7 @@ import {
  * - **Wire shape**: the client posts a `Bundle{ type: 'batch' }` at `/` with
  *   one PUT entry per resource, addressed by `Type/id`.
  * - **Per-resource accounting**: each resource handed in gets a
- *   {@link BatchEntryOutcome} at its position — its echoed status, whether
+ *   {@link EntryOutcome.Type} at its position — its echoed status, whether
  *   that status succeeded, and any OperationOutcome diagnostics. An error
  *   answer to the whole bundle attributes every resource to that answer's
  *   status; a bundle never sent (an encode failure, a request that could not
@@ -90,7 +88,7 @@ describe('persistBatchBundle', () => {
       perEntry((_body, index) => ({ status: index === 0 ? '201 Created' : '200 OK' }))
     )
 
-    expect(captured.outcomes).toEqual<BatchEntryOutcome[]>([
+    expect(captured.outcomes).toEqual<EntryOutcome.Type[]>([
       { target: { label: 'Patient', id: 'p-1' }, status: '201 Created', ok: true, issues: [] },
       { target: { label: 'Observation', id: 'o-1' }, status: '200 OK', ok: true, issues: [] },
     ])
@@ -135,7 +133,7 @@ describe('persistBatchBundle', () => {
       [makePatient('a'), makePatient('b')],
       rawResponse(new Response('', { status: 503 }))
     )
-    expect(captured.outcomes).toEqual<BatchEntryOutcome[]>(
+    expect(captured.outcomes).toEqual<EntryOutcome.Type[]>(
       ['a', 'b'].map((id) => ({
         target: { label: 'Patient', id },
         status: '503 Service Unavailable',
@@ -155,7 +153,7 @@ describe('persistBatchBundle', () => {
         })
       )
     )
-    expect(captured.outcomes).toEqual<BatchEntryOutcome[]>(
+    expect(captured.outcomes).toEqual<EntryOutcome.Type[]>(
       ['a', 'b'].map((id) => ({
         target: { label: 'Patient', id },
         status: '502 Bad Gateway',
@@ -176,8 +174,8 @@ describe('persistBatchBundle', () => {
       )
     )
     expect(captured.outcomes.map((outcome) => [outcome.target.id, outcome.status])).toEqual([
-      ['a', NO_RESPONSE_STATUS],
-      ['b', NO_RESPONSE_STATUS],
+      ['a', HttpStatus.NO_RESPONSE_STATUS],
+      ['b', HttpStatus.NO_RESPONSE_STATUS],
     ])
     expect(captured.outcomes.every((outcome) => !outcome.ok)).toBe(true)
     expect(captured.outcomes[0]?.issues[0]?.code).toBe('exception')
@@ -196,8 +194,8 @@ describe('persistBatchBundle', () => {
       )
     )
     expect(captured.outcomes.map((outcome) => [outcome.target.id, outcome.status])).toEqual([
-      ['a', NO_RESPONSE_STATUS],
-      ['b', NO_RESPONSE_STATUS],
+      ['a', HttpStatus.NO_RESPONSE_STATUS],
+      ['b', HttpStatus.NO_RESPONSE_STATUS],
     ])
     expect(captured.outcomes.every((outcome) => !outcome.ok)).toBe(true)
   })
@@ -211,8 +209,8 @@ describe('persistBatchBundle', () => {
       )
     )
     expect(outcomes.map((outcome) => [outcome.target.id, outcome.status])).toEqual([
-      ['a', NO_RESPONSE_STATUS],
-      ['b', NO_RESPONSE_STATUS],
+      ['a', HttpStatus.NO_RESPONSE_STATUS],
+      ['b', HttpStatus.NO_RESPONSE_STATUS],
     ])
     expect(outcomes[0]?.issues[0]?.severity).toBe('error')
   })
@@ -234,8 +232,8 @@ describe('persistBatchBundle', () => {
     expect(captured.outcomes.map((outcome) => outcome.target.id)).toEqual(['p-1', 'blank-1'])
     expect(captured.outcomes.every((outcome) => !outcome.ok)).toBe(true)
     expect(captured.outcomes.map((outcome) => outcome.status)).toEqual([
-      NOT_SENT_STATUS,
-      NOT_SENT_STATUS,
+      HttpStatus.NOT_SENT_STATUS,
+      HttpStatus.NOT_SENT_STATUS,
     ])
     expect(captured.outcomes[1]?.issues[0]?.severity).toBe('error')
   })
@@ -251,8 +249,8 @@ describe('persistBatchBundle', () => {
         )
       )
       expect(outcomes.map((outcome) => [outcome.target.id, outcome.status])).toEqual([
-        ['a', NOT_SENT_STATUS],
-        ['b', NOT_SENT_STATUS],
+        ['a', HttpStatus.NOT_SENT_STATUS],
+        ['b', HttpStatus.NOT_SENT_STATUS],
       ])
     }
   )
@@ -351,7 +349,7 @@ describe('persistTransactionBundle', () => {
         rawResponse(response()),
         persistTransactionBundle
       )
-      expect(captured.outcomes).toEqual<BatchEntryOutcome[]>([
+      expect(captured.outcomes).toEqual<EntryOutcome.Type[]>([
         { target: { label: 'Patient', id: 'a' }, status, ok: true, issues: [] },
         { target: { label: 'Observation', id: 'b' }, status, ok: true, issues: [] },
       ])
@@ -365,7 +363,7 @@ describe('persistTransactionBundle', () => {
       persistTransactionBundle
     )
     expect(captured.outcomes.map(({ status, ok }) => [status, ok])).toEqual([
-      [NO_RESPONSE_STATUS, false],
+      [HttpStatus.NO_RESPONSE_STATUS, false],
     ])
   })
 
@@ -399,8 +397,8 @@ describe('persistTransactionBundle', () => {
     }).toEqual({
       requests: [],
       outcomes: [
-        [NOT_SENT_STATUS, false],
-        [NOT_SENT_STATUS, false],
+        [HttpStatus.NOT_SENT_STATUS, false],
+        [HttpStatus.NOT_SENT_STATUS, false],
       ],
     })
   })
@@ -413,7 +411,9 @@ describe('persistTransactionBundle', () => {
         )
       )
     )
-    expect(outcomes.map(({ status, ok }) => [status, ok])).toEqual([[NO_RESPONSE_STATUS, false]])
+    expect(outcomes.map(({ status, ok }) => [status, ok])).toEqual([
+      [HttpStatus.NO_RESPONSE_STATUS, false],
+    ])
   })
 
   it("gives every entry the refusal's status and the server's issues when it refuses the transaction", async () => {
@@ -458,7 +458,7 @@ describe('persistTransactionBundle', () => {
       rawResponse(new Response('', { status: 400 })),
       persistTransactionBundle
     )
-    expect(captured.outcomes).toEqual<BatchEntryOutcome[]>([
+    expect(captured.outcomes).toEqual<EntryOutcome.Type[]>([
       {
         target: { label: 'Patient', id: 'a' },
         status: '400 Bad Request',
@@ -548,8 +548,8 @@ describe('persistBatchBundleOrFail', () => {
     expect(result._tag).toBe('Left')
     if (result._tag !== 'Left') return
     expect(result.left.rejected.map((outcome) => [outcome.target.id, outcome.status])).toEqual([
-      ['p-1', NO_RESPONSE_STATUS],
-      ['o-1', NO_RESPONSE_STATUS],
+      ['p-1', HttpStatus.NO_RESPONSE_STATUS],
+      ['o-1', HttpStatus.NO_RESPONSE_STATUS],
     ])
   })
 
@@ -569,7 +569,10 @@ describe('persistBatchBundleOrFail', () => {
           maxLength: 5,
         }),
         async (statuses) => {
-          const resources = statuses.map((_, index) => ({ ...sampleObservation, id: `o-${index}` }))
+          const resources = statuses.map((_, index) => ({
+            ...sampleObservation,
+            id: `o-${index}`,
+          }))
           const result = await runOrFailWith(
             recordingHttpClientLayer(
               [],
@@ -596,60 +599,6 @@ describe('persistBatchBundleOrFail', () => {
     )
   })
 })
-
-describe('groupByStatus', () => {
-  const outcome = (id: string, status: string, ok: boolean): BatchEntryOutcome => ({
-    target: { label: 'Observation', id },
-    status,
-    ok,
-    issues: [],
-  })
-
-  it('groups outcomes by status, failures first, then by ascending code, the sentinel last in its band', () => {
-    const outcomes = [
-      outcome('a', '200 OK', true),
-      outcome('b', NO_RESPONSE_STATUS, false),
-      outcome('c', '422 Unprocessable Entity', false),
-      outcome('d', '201 Created', true),
-      outcome('e', '200 OK', true),
-      outcome('f', '404 Not Found', false),
-    ]
-
-    const groups = groupByStatus(outcomes)
-
-    expect(groups.map((group) => [group.status, group.ok])).toEqual([
-      ['404 Not Found', false],
-      ['422 Unprocessable Entity', false],
-      [NO_RESPONSE_STATUS, false],
-      ['200 OK', true],
-      ['201 Created', true],
-    ])
-    expect(groups[3]?.outcomes.map((one) => one.target.id)).toEqual(['a', 'e'])
-  })
-
-  it('keeps every outcome exactly once', () => {
-    fc.assert(
-      fc.property(
-        fc.array(
-          fc.record({
-            id: fc.string(),
-            status: fc.constantFrom('200 OK', '201 Created', '404 Not Found', NO_RESPONSE_STATUS),
-          })
-        ),
-        (rows) => {
-          const outcomes = rows.map(({ id, status }) => outcome(id, status, status.startsWith('2')))
-          const grouped = groupByStatus(outcomes).flatMap((group) => group.outcomes)
-          expect(asMultiset(grouped)).toEqual(asMultiset(outcomes))
-        }
-      ),
-      { numRuns: numRunsFor({ base: 100 }) }
-    )
-  })
-})
-
-/** `outcomes` as a sorted list of their JSON, to compare as multisets. */
-const asMultiset = (outcomes: readonly BatchEntryOutcome[]): readonly string[] =>
-  outcomes.map((outcome) => JSON.stringify(outcome)).toSorted()
 
 describe('literalReferenceOf', () => {
   it('is the resource type and logical id, joined by a slash', () => {
@@ -772,7 +721,7 @@ const failingTransportLayer: Layer.Layer<HttpClient.HttpClient> = failingRequest
 const runOrFailWith = (
   httpClientLayer: Layer.Layer<HttpClient.HttpClient>,
   resources: ReadonlyArray<FhirResourceWithId>
-): Promise<Either.Either<ReadonlyArray<BatchEntryOutcome>, BatchEntriesRejected>> =>
+): Promise<Either.Either<ReadonlyArray<EntryOutcome.Type>, BatchEntriesRejected>> =>
   Effect.runPromise(
     persistBatchBundleOrFail(resources).pipe(
       Effect.either,
@@ -786,7 +735,7 @@ const runWith = async (
   persist: typeof persistBatchBundle = persistBatchBundle
 ): Promise<{
   readonly requests: ReadonlyArray<RecordedRequest>
-  readonly outcomes: ReadonlyArray<BatchEntryOutcome>
+  readonly outcomes: ReadonlyArray<EntryOutcome.Type>
 }> => {
   const records: Array<RecordedRequest> = []
   const clientLayer = FhirR4ResourcesHttpApiClient.layer.pipe(
