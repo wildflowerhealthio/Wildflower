@@ -4,11 +4,11 @@ import { Array, Data, Effect, type Either, type ParseResult, Schema } from 'effe
 import * as Bundle from '../data-types/resources/bundle.ts'
 import { type FhirResourceWithId, StoredResourceSchema } from '../resources/index.ts'
 import { batchOfGets } from './batch-of-gets.ts'
-import * as BundleEntryStatus from './bundle-entry-status.ts'
 import {
   FhirR4ResourcesHttpApiClient,
   type FhirR4ResourcesClientShape,
 } from './fhir-r4-resources-http-api-client.ts'
+import * as HttpStatus from './http-status.ts'
 import {
   type SearchableResourceType,
   type SearchParamsByType,
@@ -47,13 +47,13 @@ type BatchSearch = {
 
 /**
  * A search of a batch the server answered with a non-2xx status, or did not
- * answer at all ({@link BundleEntryStatus.NO_RESPONSE_STATUS}, when the response bundle holds no
+ * answer at all ({@link HttpStatus.NO_RESPONSE_STATUS}, when the response bundle holds no
  * entry for it): not "no match", since nothing says what it would have found.
  */
 class BatchSearchRejected extends Data.TaggedError('BatchSearchRejected')<{
   /** The resource type the search was for. */
   readonly resourceType: SearchableResourceType
-  /** The entry's echoed status, `"NNN Text"`, or {@link BundleEntryStatus.NO_RESPONSE_STATUS}. */
+  /** The entry's echoed status, `"NNN Text"`, or {@link HttpStatus.NO_RESPONSE_STATUS}. */
   readonly status: string
   /** The OperationOutcome the server gave for the entry, when it gave one. */
   readonly outcome: Bundle.OperationOutcomeType | null
@@ -120,13 +120,13 @@ const matchesOfEntry = (
     return Effect.fail(
       new BatchSearchRejected({
         resourceType,
-        status: BundleEntryStatus.NO_RESPONSE_STATUS,
+        status: HttpStatus.NO_RESPONSE_STATUS,
         outcome: null,
       })
     )
   }
   const { status, outcome } = entry.response
-  if (!BundleEntryStatus.statusOk(status)) {
+  if (!HttpStatus.lineIsSuccess(status)) {
     return Effect.fail(new BatchSearchRejected({ resourceType, status, outcome: outcome ?? null }))
   }
   return Effect.gen(function* () {

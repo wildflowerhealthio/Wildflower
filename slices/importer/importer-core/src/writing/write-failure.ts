@@ -3,7 +3,7 @@
  *
  * @packageDocumentation
  */
-import { type EntryOutcome, BundleEntryStatus } from '@wildflowerhealthio/fhir-r4/clients'
+import { type EntryOutcome, HttpStatus } from '@wildflowerhealthio/fhir-r4/clients'
 import { Data, Option } from 'effect'
 
 /**
@@ -27,21 +27,19 @@ const { NotSent, Refused, Unanswered, $match: match } = Data.taggedEnum<Type>()
  * say whether the transaction was written, since a gateway answers one for
  * a transaction it gave up waiting on, which may still commit.
  */
-const isRefusal = (status: string): boolean => {
-  const code = BundleEntryStatus.statusCode(status)
-  return code >= 400 && code < 500
-}
+const isRefusal = (status: string): boolean =>
+  Option.exists(HttpStatus.codeOf(status), (code) => code >= 400 && code < 500)
 
 /**
  * The failure the `outcomes` of a transaction say: `None` when every one is
- * ok, `NotSent` when it was never sent (`BundleEntryStatus.NOT_SENT_STATUS`), `Refused` when
+ * ok, `NotSent` when it was never sent (`HttpStatus.NOT_SENT_STATUS`), `Refused` when
  * every one that is not ok is a `4xx`, else `Unanswered`: a `5xx`, or no
- * readable answer (`BundleEntryStatus.NO_RESPONSE_STATUS`).
+ * readable answer (`HttpStatus.NO_RESPONSE_STATUS`).
  */
 const fromOutcomes = (outcomes: readonly EntryOutcome.Type[]): Option.Option<Type> => {
   const failed = outcomes.filter(({ ok }) => !ok)
   if (failed.length === 0) return Option.none()
-  if (failed.some(({ status }) => status === BundleEntryStatus.NOT_SENT_STATUS))
+  if (failed.some(({ status }) => status === HttpStatus.NOT_SENT_STATUS))
     return Option.some(NotSent())
   return Option.some(
     failed.every(({ status }) => isRefusal(status)) ? Refused({ outcomes }) : Unanswered()

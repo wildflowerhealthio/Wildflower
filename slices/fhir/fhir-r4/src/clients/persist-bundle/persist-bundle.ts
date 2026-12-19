@@ -42,8 +42,8 @@ import * as SubmittedBundle from './submitted-bundle.ts'
  * issues: an OperationOutcome's, or one issue carrying the body as text.
  * When nothing was sent (a resource that does not encode, a request that
  * could not be made), every entry is failed under
- * `BundleEntryStatus.NOT_SENT_STATUS`. When the server said nothing
- * readable, every entry is failed under `BundleEntryStatus.NO_RESPONSE_STATUS`:
+ * `HttpStatus.NOT_SENT_STATUS`. When the server said nothing
+ * readable, every entry is failed under `HttpStatus.NO_RESPONSE_STATUS`:
  * a request that got no answer, a `2xx` to a batch whose body is not a
  * response bundle. One bad server response cannot silently drop the batch.
  *
@@ -52,7 +52,7 @@ import * as SubmittedBundle from './submitted-bundle.ts'
  * the body cannot be read, and an entry the response bundle holds no
  * response for under `200 OK`. A `202 Accepted` is not one: it says the
  * server took the bundle to carry out later, so whether it lands is
- * unknown, `BundleEntryStatus.NO_RESPONSE_STATUS`.
+ * unknown, `HttpStatus.NO_RESPONSE_STATUS`.
  *
  * Every resource handed in has an id (`FhirResourceWithId`), which its entry
  * is PUT to; the bundle carries one entry per `Type/id`, and the outcomes come
@@ -81,8 +81,8 @@ import * as SubmittedBundle from './submitted-bundle.ts'
  *   position: its echoed status, whether that status succeeded, and any server
  *   diagnostics. An error answer to the whole bundle gives every submitted
  *   resource that answer's status and its body's issues; a bundle never sent
- *   gives it `BundleEntryStatus.NOT_SENT_STATUS`, and a round trip with
- *   nothing readable `BundleEntryStatus.NO_RESPONSE_STATUS`, each with the
+ *   gives it `HttpStatus.NOT_SENT_STATUS`, and a round trip with
+ *   nothing readable `HttpStatus.NO_RESPONSE_STATUS`, each with the
  *   underlying cause as an issue; a `2xx` to a transaction gives it a
  *   success — never failing, so one bad batch cannot fail the caller's run
  *
@@ -152,9 +152,9 @@ const persistTransactionBundle = (
  * Some entries of a batch were not accepted: each one the server answered with
  * a non-2xx status (the status of its answer to the whole bundle, for every
  * entry, when it refused it), or with nothing readable
- * (`BundleEntryStatus.NO_RESPONSE_STATUS`, which every entry gets when the
+ * (`HttpStatus.NO_RESPONSE_STATUS`, which every entry gets when the
  * round trip got no readable answer), or never sent
- * (`BundleEntryStatus.NOT_SENT_STATUS`).
+ * (`HttpStatus.NOT_SENT_STATUS`).
  */
 class BatchEntriesRejected extends Data.TaggedError('BatchEntriesRejected')<{
   /** A one-line summary naming each rejected entry's target and status. */

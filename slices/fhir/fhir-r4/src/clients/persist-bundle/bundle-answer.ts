@@ -9,7 +9,7 @@ import { Array as Arr, Data, Effect, Option, Schema } from 'effect'
 
 import * as Bundle from '../../data-types/resources/bundle.ts'
 import { type FhirResourceWithId, literalReferenceOf } from '../../resources/index.ts'
-import * as BundleEntryStatus from '../bundle-entry-status.ts'
+import * as HttpStatus from '../http-status.ts'
 import type { BatchSubmitFailure } from '../search-in-batch.ts'
 import * as EntryOutcome from './entry-outcome.ts'
 import type * as SubmittedBundle from './submitted-bundle.ts'
@@ -47,7 +47,7 @@ const {
  */
 const fromResponseError = (error: HttpClientError.ResponseError): Effect.Effect<Type> => {
   const code = error.response.status
-  if (!BundleEntryStatus.successCode(code)) {
+  if (!HttpStatus.isSuccess(code)) {
     return error.response.text.pipe(
       Effect.orElseSucceed(() => ''),
       Effect.map((body) => ErrorAnswer({ code, body }))
@@ -117,8 +117,8 @@ const issuesOfErrorBody = (body: string): readonly EntryOutcome.Issue[] =>
  * An entry of a bundle of `bundleType` that the server carried out without
  * saying how the entry went. A transaction lands every entry or none, so
  * the entry landed, under `status`. A batch's entries land on their own, so
- * whether it did is unknown: {@link BundleEntryStatus.NO_RESPONSE_STATUS},
- * with `issues`, not `status`, which would read as a success to `BundleEntryStatus.statusOk`.
+ * whether it did is unknown: {@link HttpStatus.NO_RESPONSE_STATUS},
+ * with `issues`, not `status`, which would read as a success to `HttpStatus.lineIsSuccess`.
  */
 const carriedOutUnreported = (
   bundleType: SubmittedBundle.BundleWriteType,
@@ -127,12 +127,12 @@ const carriedOutUnreported = (
 ): EntryOutcome.Report =>
   bundleType === 'transaction'
     ? { status, ok: true, issues: [] }
-    : EntryOutcome.failedUnder(BundleEntryStatus.NO_RESPONSE_STATUS, issues)
+    : EntryOutcome.failedUnder(HttpStatus.NO_RESPONSE_STATUS, issues)
 
 /** The report an entry's `response` gives: its echoed status and its issues. */
 const reportOfResponse = (response: Bundle.EntryResponseType): EntryOutcome.Report => ({
   status: response.status,
-  ok: BundleEntryStatus.statusOk(response.status),
+  ok: HttpStatus.lineIsSuccess(response.status),
   issues: EntryOutcome.issuesOfOperationOutcome(response.outcome),
 })
 
@@ -165,36 +165,21 @@ const intoEntryOutcomes = (
   return match(answer, {
     NotSent: ({ cause }) =>
       everyEntry(
-        EntryOutcome.failedUnder(
-          BundleEntryStatus.NOT_SENT_STATUS,
-          EntryOutcome.issuesOfCause(cause)
-        )
+        EntryOutcome.failedUnder(HttpStatus.NOT_SENT_STATUS, EntryOutcome.issuesOfCause(cause))
       ),
     NoAnswer: ({ cause }) =>
       everyEntry(
-        EntryOutcome.failedUnder(
-          BundleEntryStatus.NO_RESPONSE_STATUS,
-          EntryOutcome.issuesOfCause(cause)
-        )
+        EntryOutcome.failedUnder(HttpStatus.NO_RESPONSE_STATUS, EntryOutcome.issuesOfCause(cause))
       ),
     ErrorAnswer: ({ code, body }) =>
-      everyEntry(
-        EntryOutcome.failedUnder(BundleEntryStatus.statusLine(code), issuesOfErrorBody(body))
-      ),
+      everyEntry(EntryOutcome.failedUnder(HttpStatus.lineOf(code), issuesOfErrorBody(body))),
     Accepted: ({ cause }) =>
       everyEntry(
-        EntryOutcome.failedUnder(
-          BundleEntryStatus.NO_RESPONSE_STATUS,
-          EntryOutcome.issuesOfCause(cause)
-        )
+        EntryOutcome.failedUnder(HttpStatus.NO_RESPONSE_STATUS, EntryOutcome.issuesOfCause(cause))
       ),
     CarriedOutUnread: ({ code, cause }) =>
       everyEntry(
-        carriedOutUnreported(
-          bundleType,
-          BundleEntryStatus.statusLine(code),
-          EntryOutcome.issuesOfCause(cause)
-        )
+        carriedOutUnreported(bundleType, HttpStatus.lineOf(code), EntryOutcome.issuesOfCause(cause))
       ),
     Responded: ({ response }) => {
       const responseByUrl = new Map(
@@ -205,9 +190,7 @@ const intoEntryOutcomes = (
       return resources.map((resource) =>
         Option.fromNullable(responseByUrl.get(literalReferenceOf(resource))).pipe(
           Option.map(reportOfResponse),
-          Option.getOrElse(() =>
-            carriedOutUnreported(bundleType, BundleEntryStatus.statusLine(200), [])
-          ),
+          Option.getOrElse(() => carriedOutUnreported(bundleType, HttpStatus.lineOf(200), [])),
           (report) => EntryOutcome.make(resource, report)
         )
       )

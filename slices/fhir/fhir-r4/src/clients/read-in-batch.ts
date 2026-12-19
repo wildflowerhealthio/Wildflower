@@ -7,8 +7,8 @@ import {
   StoredResourceSchema,
 } from '../resources/index.ts'
 import { batchOfGets } from './batch-of-gets.ts'
-import * as BundleEntryStatus from './bundle-entry-status.ts'
 import { FhirR4ResourcesHttpApiClient } from './fhir-r4-resources-http-api-client.ts'
+import * as HttpStatus from './http-status.ts'
 import type { BatchSubmitFailure } from './search-in-batch.ts'
 
 /**
@@ -20,13 +20,13 @@ import type { BatchSubmitFailure } from './search-in-batch.ts'
 
 /**
  * A read of a batch the server answered with a status other than a `2xx`, a
- * `404` or a `410`, or did not answer at all ({@link BundleEntryStatus.NO_RESPONSE_STATUS}):
+ * `404` or a `410`, or did not answer at all ({@link HttpStatus.NO_RESPONSE_STATUS}):
  * not "nothing stored", since nothing says what is.
  */
 class BatchReadRejected extends Data.TaggedError('BatchReadRejected')<{
   /** The literal reference read, `<Type>/<id>`. */
   readonly literalReference: string
-  /** The entry's echoed status, `"NNN Text"`, or {@link BundleEntryStatus.NO_RESPONSE_STATUS}. */
+  /** The entry's echoed status, `"NNN Text"`, or {@link HttpStatus.NO_RESPONSE_STATUS}. */
   readonly status: string
 }> {}
 
@@ -80,10 +80,10 @@ const storedResourceOfEntry = (
   literalReference: string,
   entry: ResponseEntry | undefined
 ): Effect.Effect<Option.Option<FhirResourceWithId>, BatchReadFailure> => {
-  const status = entry?.response?.status ?? BundleEntryStatus.NO_RESPONSE_STATUS
-  if (NOTHING_STORED_CODES.has(BundleEntryStatus.statusCode(status)))
+  const status = entry?.response?.status ?? HttpStatus.NO_RESPONSE_STATUS
+  if (Option.exists(HttpStatus.codeOf(status), (code) => NOTHING_STORED_CODES.has(code)))
     return Effect.succeed(Option.none())
-  if (!BundleEntryStatus.statusOk(status))
+  if (!HttpStatus.lineIsSuccess(status))
     return Effect.fail(new BatchReadRejected({ literalReference, status }))
   return Schema.decodeUnknown(StoredResourceSchema)(entry?.resource).pipe(
     Effect.flatMap((storedResource) => storedResourceUnder(literalReference, storedResource)),

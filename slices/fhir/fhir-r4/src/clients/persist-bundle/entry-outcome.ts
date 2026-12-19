@@ -6,10 +6,11 @@
  * @packageDocumentation
  */
 import { unknownErrorToString } from '@wildflowerhealthio/kitchen-sink'
+import { Option } from 'effect'
 
 import type * as Bundle from '../../data-types/resources/bundle.ts'
 import type { FhirResourceWithId } from '../../resources/index.ts'
-import * as BundleEntryStatus from '../bundle-entry-status.ts'
+import * as HttpStatus from '../http-status.ts'
 import { describeResource, type ResourceWriteTarget } from '../persist-resources.ts'
 
 /**
@@ -35,8 +36,8 @@ interface Issue {
  * response entry, and the HTTP status of the server's answer, as `"NNN Text"`,
  * when it answered the whole bundle with an error or a transaction with a
  * `2xx` it could not read. It is the sentinel
- * {@link BundleEntryStatus.NOT_SENT_STATUS} when nothing was sent, and
- * {@link BundleEntryStatus.NO_RESPONSE_STATUS} when the server said nothing
+ * {@link HttpStatus.NOT_SENT_STATUS} when nothing was sent, and
+ * {@link HttpStatus.NO_RESPONSE_STATUS} when the server said nothing
  * readable: the round trip got no answer, a `2xx` answer to a batch could not
  * be read, or its response bundle holds no entry for the resource. A caller
  * can always group by `status` without a special case.
@@ -84,7 +85,7 @@ const issuesOfCause = (cause: unknown): readonly Issue[] => [
  * resolved to it.
  */
 interface StatusGroup<TOutcome extends Type> {
-  /** The echoed status (`"201 Created"`, `"422 Unprocessable Entity"`, {@link BundleEntryStatus.NO_RESPONSE_STATUS}). */
+  /** The echoed status (`"201 Created"`, `"422 Unprocessable Entity"`, {@link HttpStatus.NO_RESPONSE_STATUS}). */
   readonly status: string
   /** Whether this status is a success (a 2xx). */
   readonly ok: boolean
@@ -95,8 +96,8 @@ interface StatusGroup<TOutcome extends Type> {
 /**
  * Group outcomes by their response status, for a results view: failures
  * first, then by ascending HTTP code, a status with no numeric code (the
- * {@link BundleEntryStatus.NO_RESPONSE_STATUS} and
- * {@link BundleEntryStatus.NOT_SENT_STATUS} sentinels) last within its
+ * {@link HttpStatus.NO_RESPONSE_STATUS} and
+ * {@link HttpStatus.NOT_SENT_STATUS} sentinels) last within its
  * success or failure band.
  *
  * @param outcomes - Every outcome to group, from one bundle or several
@@ -119,8 +120,8 @@ const groupByStatus = <TOutcome extends Type>(
     }))
     .toSorted((a, b) => {
       if (a.ok !== b.ok) return a.ok ? 1 : -1
-      const codeA = BundleEntryStatus.statusCode(a.status)
-      const codeB = BundleEntryStatus.statusCode(b.status)
+      const codeA = Option.getOrElse(HttpStatus.codeOf(a.status), () => Number.NaN)
+      const codeB = Option.getOrElse(HttpStatus.codeOf(b.status), () => Number.NaN)
       if (Number.isNaN(codeA)) return Number.isNaN(codeB) ? 0 : 1
       if (Number.isNaN(codeB)) return -1
       return codeA - codeB

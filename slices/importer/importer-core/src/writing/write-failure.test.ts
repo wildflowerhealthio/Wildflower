@@ -1,4 +1,4 @@
-import { type EntryOutcome, BundleEntryStatus } from '@wildflowerhealthio/fhir-r4/clients'
+import { type EntryOutcome, HttpStatus } from '@wildflowerhealthio/fhir-r4/clients'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -23,7 +23,7 @@ describe('WriteFailure.fromOutcomes', () => {
     const failures = [
       WriteFailure.fromOutcomes([outcomeOf('200 OK', true), outcomeOf('201 Created', true)]),
       WriteFailure.fromOutcomes([refused]),
-      WriteFailure.fromOutcomes([refused, outcomeOf(BundleEntryStatus.NO_RESPONSE_STATUS, false)]),
+      WriteFailure.fromOutcomes([refused, outcomeOf(HttpStatus.NO_RESPONSE_STATUS, false)]),
     ]
 
     // Assert
@@ -37,8 +37,8 @@ describe('WriteFailure.fromOutcomes', () => {
   it('should say NotSent when the transaction was never sent', () => {
     // Act
     const failure = WriteFailure.fromOutcomes([
-      outcomeOf(BundleEntryStatus.NOT_SENT_STATUS, false),
-      outcomeOf(BundleEntryStatus.NOT_SENT_STATUS, false),
+      outcomeOf(HttpStatus.NOT_SENT_STATUS, false),
+      outcomeOf(HttpStatus.NOT_SENT_STATUS, false),
     ])
 
     // Assert

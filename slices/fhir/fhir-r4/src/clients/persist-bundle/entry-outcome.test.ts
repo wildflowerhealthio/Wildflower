@@ -2,7 +2,7 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as BundleEntryStatus from '../bundle-entry-status.ts'
+import * as HttpStatus from '../http-status.ts'
 import * as EntryOutcome from './entry-outcome.ts'
 
 describe('groupByStatus', () => {
@@ -16,7 +16,7 @@ describe('groupByStatus', () => {
   it('groups outcomes by status, failures first, then by ascending code, the sentinel last in its band', () => {
     const outcomes = [
       outcome('a', '200 OK', true),
-      outcome('b', BundleEntryStatus.NO_RESPONSE_STATUS, false),
+      outcome('b', HttpStatus.NO_RESPONSE_STATUS, false),
       outcome('c', '422 Unprocessable Entity', false),
       outcome('d', '201 Created', true),
       outcome('e', '200 OK', true),
@@ -28,7 +28,7 @@ describe('groupByStatus', () => {
     expect(groups.map((group) => [group.status, group.ok])).toEqual([
       ['404 Not Found', false],
       ['422 Unprocessable Entity', false],
-      [BundleEntryStatus.NO_RESPONSE_STATUS, false],
+      [HttpStatus.NO_RESPONSE_STATUS, false],
       ['200 OK', true],
       ['201 Created', true],
     ])
@@ -45,7 +45,7 @@ describe('groupByStatus', () => {
               '200 OK',
               '201 Created',
               '404 Not Found',
-              BundleEntryStatus.NO_RESPONSE_STATUS
+              HttpStatus.NO_RESPONSE_STATUS
             ),
           })
         ),

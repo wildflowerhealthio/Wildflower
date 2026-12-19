@@ -17,8 +17,8 @@ import {
   type FhirResourceWithId,
   literalReferenceOf,
 } from '../../resources/index.ts'
-import * as BundleEntryStatus from '../bundle-entry-status.ts'
 import { FhirR4ResourcesHttpApiClient } from '../fhir-r4-resources-http-api-client.ts'
+import * as HttpStatus from '../http-status.ts'
 import type * as EntryOutcome from './entry-outcome.ts'
 import {
   BatchEntriesRejected,
@@ -174,8 +174,8 @@ describe('persistBatchBundle', () => {
       )
     )
     expect(captured.outcomes.map((outcome) => [outcome.target.id, outcome.status])).toEqual([
-      ['a', BundleEntryStatus.NO_RESPONSE_STATUS],
-      ['b', BundleEntryStatus.NO_RESPONSE_STATUS],
+      ['a', HttpStatus.NO_RESPONSE_STATUS],
+      ['b', HttpStatus.NO_RESPONSE_STATUS],
     ])
     expect(captured.outcomes.every((outcome) => !outcome.ok)).toBe(true)
     expect(captured.outcomes[0]?.issues[0]?.code).toBe('exception')
@@ -194,8 +194,8 @@ describe('persistBatchBundle', () => {
       )
     )
     expect(captured.outcomes.map((outcome) => [outcome.target.id, outcome.status])).toEqual([
-      ['a', BundleEntryStatus.NO_RESPONSE_STATUS],
-      ['b', BundleEntryStatus.NO_RESPONSE_STATUS],
+      ['a', HttpStatus.NO_RESPONSE_STATUS],
+      ['b', HttpStatus.NO_RESPONSE_STATUS],
     ])
     expect(captured.outcomes.every((outcome) => !outcome.ok)).toBe(true)
   })
@@ -209,8 +209,8 @@ describe('persistBatchBundle', () => {
       )
     )
     expect(outcomes.map((outcome) => [outcome.target.id, outcome.status])).toEqual([
-      ['a', BundleEntryStatus.NO_RESPONSE_STATUS],
-      ['b', BundleEntryStatus.NO_RESPONSE_STATUS],
+      ['a', HttpStatus.NO_RESPONSE_STATUS],
+      ['b', HttpStatus.NO_RESPONSE_STATUS],
     ])
     expect(outcomes[0]?.issues[0]?.severity).toBe('error')
   })
@@ -232,8 +232,8 @@ describe('persistBatchBundle', () => {
     expect(captured.outcomes.map((outcome) => outcome.target.id)).toEqual(['p-1', 'blank-1'])
     expect(captured.outcomes.every((outcome) => !outcome.ok)).toBe(true)
     expect(captured.outcomes.map((outcome) => outcome.status)).toEqual([
-      BundleEntryStatus.NOT_SENT_STATUS,
-      BundleEntryStatus.NOT_SENT_STATUS,
+      HttpStatus.NOT_SENT_STATUS,
+      HttpStatus.NOT_SENT_STATUS,
     ])
     expect(captured.outcomes[1]?.issues[0]?.severity).toBe('error')
   })
@@ -249,8 +249,8 @@ describe('persistBatchBundle', () => {
         )
       )
       expect(outcomes.map((outcome) => [outcome.target.id, outcome.status])).toEqual([
-        ['a', BundleEntryStatus.NOT_SENT_STATUS],
-        ['b', BundleEntryStatus.NOT_SENT_STATUS],
+        ['a', HttpStatus.NOT_SENT_STATUS],
+        ['b', HttpStatus.NOT_SENT_STATUS],
       ])
     }
   )
@@ -363,7 +363,7 @@ describe('persistTransactionBundle', () => {
       persistTransactionBundle
     )
     expect(captured.outcomes.map(({ status, ok }) => [status, ok])).toEqual([
-      [BundleEntryStatus.NO_RESPONSE_STATUS, false],
+      [HttpStatus.NO_RESPONSE_STATUS, false],
     ])
   })
 
@@ -397,8 +397,8 @@ describe('persistTransactionBundle', () => {
     }).toEqual({
       requests: [],
       outcomes: [
-        [BundleEntryStatus.NOT_SENT_STATUS, false],
-        [BundleEntryStatus.NOT_SENT_STATUS, false],
+        [HttpStatus.NOT_SENT_STATUS, false],
+        [HttpStatus.NOT_SENT_STATUS, false],
       ],
     })
   })
@@ -412,7 +412,7 @@ describe('persistTransactionBundle', () => {
       )
     )
     expect(outcomes.map(({ status, ok }) => [status, ok])).toEqual([
-      [BundleEntryStatus.NO_RESPONSE_STATUS, false],
+      [HttpStatus.NO_RESPONSE_STATUS, false],
     ])
   })
 
@@ -548,8 +548,8 @@ describe('persistBatchBundleOrFail', () => {
     expect(result._tag).toBe('Left')
     if (result._tag !== 'Left') return
     expect(result.left.rejected.map((outcome) => [outcome.target.id, outcome.status])).toEqual([
-      ['p-1', BundleEntryStatus.NO_RESPONSE_STATUS],
-      ['o-1', BundleEntryStatus.NO_RESPONSE_STATUS],
+      ['p-1', HttpStatus.NO_RESPONSE_STATUS],
+      ['o-1', HttpStatus.NO_RESPONSE_STATUS],
     ])
   })
 

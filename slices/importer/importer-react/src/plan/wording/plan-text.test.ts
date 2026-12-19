@@ -1,5 +1,5 @@
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
-import { type EntryOutcome, BundleEntryStatus } from '@wildflowerhealthio/fhir-r4/clients'
+import { type EntryOutcome, HttpStatus } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   ExistingRecord,
   type IncomingRecord,
@@ -519,7 +519,7 @@ describe('refusalMessagesOf', () => {
       refusalMessagesOf([
         refusedOutcome('400 Bad Request', ['Transaction failed at entry 0']),
         refusedOutcome('400 Bad Request', ['Transaction failed at entry 0', '']),
-        refusedOutcome(BundleEntryStatus.NO_RESPONSE_STATUS, []),
+        refusedOutcome(HttpStatus.NO_RESPONSE_STATUS, []),
       ])
     ).toEqual(['Transaction failed at entry 0', 'No response'])
   })
@@ -527,13 +527,11 @@ describe('refusalMessagesOf', () => {
 
 describe('writeFailureMessage', () => {
   it('says the records could not be sent when the transaction was never sent, nothing was written when it was refused, and that it is not known when no answer came back', () => {
-    const notSent = WriteFailure.fromOutcomes([
-      refusedOutcome(BundleEntryStatus.NOT_SENT_STATUS, []),
-    ])
+    const notSent = WriteFailure.fromOutcomes([refusedOutcome(HttpStatus.NOT_SENT_STATUS, [])])
     const refused = WriteFailure.fromOutcomes([refusedOutcome('400 Bad Request', ['Refused'])])
     const unanswered = WriteFailure.fromOutcomes([
       refusedOutcome('400 Bad Request', ['Refused']),
-      refusedOutcome(BundleEntryStatus.NO_RESPONSE_STATUS, []),
+      refusedOutcome(HttpStatus.NO_RESPONSE_STATUS, []),
     ])
 
     expect(
