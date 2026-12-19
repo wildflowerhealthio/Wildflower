@@ -84,10 +84,10 @@ const AutomaticChoiceRecords = ({
           batch={review}
           plan={review.plan}
         />
-        {sections.fileSets.map((fileSet) => (
+        {sections.fileSets.map((section) => (
           <FileSetSection
-            key={fileSet.placed.id}
-            fileSet={fileSet}
+            key={section.fileSet.id}
+            section={section}
             requestedSettings={requestedSettings}
             now={review.readAt}
             batch={review}

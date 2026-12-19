@@ -33,7 +33,7 @@ type Row = AutomaticChoiceRecordRows.Row
  */
 interface FileSetSection {
   /** The file set as Place gave it, read or not, with the settings it was read under. */
-  readonly placed: FileSet.Type
+  readonly fileSet: FileSet.Type
   readonly rowsByResourceType: readonly ResourceTypeRows.Type[]
   /**
    * The notes its section says, in order: its notes (`notesOf`) but for an
@@ -103,18 +103,18 @@ const sectionsFromReview = (
   const rowsByFileSet = HashMap.fromIterable(
     groupInOrder(others, FileSetMember.takenFrom).map(({ key, items }) => [key, items] as const)
   )
-  const fileSets = Arr.filterMap(review.fileSets, (placed) => {
-    const rows = HashMap.get(rowsByFileSet, placed.id).pipe(
+  const fileSets = Arr.filterMap(review.fileSets, (fileSet) => {
+    const rows = HashMap.get(rowsByFileSet, fileSet.id).pipe(
       Option.getOrElse((): readonly Row[] => [])
     )
-    const notesSaidInSection = notesOf(formatRegistry, review, placed).filter(
+    const notesSaidInSection = notesOf(formatRegistry, review, fileSet).filter(
       Predicate.not(FileSetNote.is('ActionRequired'))
     )
     const hasSomethingToShow =
-      rows.length > 0 || notesSaidInSection.length > 0 || hasSettings(placed.format)
+      rows.length > 0 || notesSaidInSection.length > 0 || hasSettings(fileSet.format)
     return hasSomethingToShow
       ? Option.some({
-          placed,
+          fileSet,
           rowsByResourceType: groupByResourceType(rows),
           notesSaidInSection,
         })
