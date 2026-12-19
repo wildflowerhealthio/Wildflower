@@ -17,8 +17,8 @@ import styles from './file-set-section.module.css'
 
 /** What {@link FileSetSection} shows and does. */
 interface FileSetSectionProps {
-  /** The file set it is of: the file set as placed, its rows by resource type, and the notes it says. */
-  readonly fileSet: AutomaticChoiceSections.FileSetSection
+  /** The section it shows: its file set, its rows by resource type, and the notes it says. */
+  readonly section: AutomaticChoiceSections.FileSetSection
   /** Each file set's settings as the reviewer last set them. */
   readonly requestedSettings: RequestedSettings.Type
   /** The instant a person's name in use is judged at. */
@@ -38,14 +38,14 @@ interface FileSetSectionProps {
  * folded (`RoutineNotes`).
  */
 const FileSetSection = ({
-  fileSet,
+  section,
   requestedSettings,
   now,
   batch,
   plan,
 }: FileSetSectionProps): JSX.Element => {
-  const { placed, rowsByResourceType, notesSaidInSection } = fileSet
-  const { formatTitle, fileNames } = fileSetTitleOf(placed)
+  const { fileSet, rowsByResourceType, notesSaidInSection } = section
+  const { formatTitle, fileNames } = fileSetTitleOf(fileSet)
   const lineNotes = notesSaidInSection.filter(FileSetNote.is('AttentionNeeded'))
   const foldedNotes = notesSaidInSection.filter(FileSetNote.is('Routine'))
   const headingDomId = useId()
@@ -83,7 +83,7 @@ const FileSetSection = ({
         </ul>
       )}
       <FileSettings
-        fileSet={placed}
+        fileSet={fileSet}
         batchFileSets={batch.fileSets}
         requestedSettings={requestedSettings}
       />

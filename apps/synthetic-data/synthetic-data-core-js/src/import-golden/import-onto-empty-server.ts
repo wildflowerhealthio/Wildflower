@@ -43,13 +43,13 @@ import { DateTime, Effect, Option, Order, Predicate, Schema } from 'effect'
 
 /**
  * One resolved record of the plan as a row of the golden: the
- * batch-scoped keys of its file-set records, its title, why it is suggested what
+ * batch-scoped keys of its file-set records, its designation, why it is suggested what
  * it is, its label, whether it is implied, and the resource written
  * for it (`null` when nothing is).
  */
 interface ResolvedRecordRow {
   readonly keys: readonly string[]
-  readonly title: string
+  readonly designation: string
   readonly reason: Suggestion.Reason['_tag']
   readonly label: PlanResolution.Label
   /** Whether the record is implied (`FileSetMember.isImplied`). */
@@ -138,7 +138,7 @@ const rePickedIdsOf = (
 const resolvedRecordRowsOf = (imported: SuggestedImport): readonly ResolvedRecordRow[] =>
   imported.resolution.map((resolved) => ({
     keys: resolved.entry.record.batchScopedKeys,
-    title: RecordDesignation.designationOf(resolved),
+    designation: RecordDesignation.designationOf(resolved),
     reason: resolved.entry.suggestion.reason._tag,
     label: PlanResolution.labelOf(resolved),
     isImplied: FileSetMember.isImplied(resolved),

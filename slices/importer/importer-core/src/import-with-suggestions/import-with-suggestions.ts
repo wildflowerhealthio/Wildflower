@@ -26,10 +26,10 @@ import {
 } from '../planning/index.ts'
 import { ImportWrite, type PlanResolution, resolvePlan } from '../review/index.ts'
 
-/** One record with no choice, as a failure names it: its key and its title. */
+/** One record with no choice, as a failure names it: its key and its designation. */
 interface UndecidedRecord {
   readonly key: RecordKey.Type
-  readonly title: string
+  readonly designation: string
 }
 
 /**
@@ -41,7 +41,7 @@ class UndecidedRecords extends Data.TaggedError('UndecidedRecords')<{
   readonly records: readonly UndecidedRecord[]
 }> {
   override get message(): string {
-    return `No choice for ${this.records.map(({ title }) => title).join(', ')}`
+    return `No choice for ${this.records.map(({ designation }) => designation).join(', ')}`
   }
 }
 
@@ -65,7 +65,7 @@ interface SuggestedWrite {
  */
 interface SuggestedImport extends Omit<BatchAsRead, 'readAt'>, SuggestedWrite {}
 
-/** The records of `plan` under `keys`, each named by its key and its title. */
+/** The records of `plan` under `keys`, each named by its key and its designation. */
 const undecidedRecordsOf = (
   plan: ImportPlan.Type,
   keys: readonly RecordKey.Type[]
@@ -73,7 +73,7 @@ const undecidedRecordsOf = (
   Arr.filterMap(keys, (key) =>
     Option.map(ImportPlan.get(plan, key), (entry) => ({
       key,
-      title: RecordDesignation.designationOf(entry),
+      designation: RecordDesignation.designationOf(entry),
     }))
   )
 

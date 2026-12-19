@@ -142,8 +142,8 @@ const twoNamesakes: FindCandidates.Type<never, never> = (candidateQueries) =>
     )
   )
 
-/** The title of every record `exit`'s failure names, or how else it ended. */
-const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
+/** The designation of every record `exit`'s failure names, or how else it ended. */
+const undecidedDesignationsOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
   Exit.match(exit, {
     onSuccess: () => 'written',
     onFailure: (cause) =>
@@ -151,7 +151,7 @@ const undecidedTitlesOf = <A, E>(exit: Exit.Exit<A, E>): unknown =>
         onNone: () => 'died',
         onSome: (error) =>
           error instanceof UndecidedRecords
-            ? error.records.map(({ title }) => title)
+            ? error.records.map(({ designation }) => designation)
             : 'another failure',
       }),
   })
@@ -222,7 +222,7 @@ describe('importWithSuggestions', () => {
     )
 
     // Assert
-    expect(undecidedTitlesOf(exit)).toEqual([expect.stringMatching(/^Patient\//u)])
+    expect(undecidedDesignationsOf(exit)).toEqual([expect.stringMatching(/^Patient\//u)])
   })
 
   it('should read a file set Place cannot finish as unreadable, the other sets written', async () => {

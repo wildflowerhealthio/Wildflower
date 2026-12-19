@@ -2090,7 +2090,7 @@ indexes, and names no machine. Exports `importWithSuggestions`,
   records hold; the
   caller persists the resources. A plan with records only a reviewer can
   decide fails either with **`UndecidedRecords`**, naming each
-  **`UndecidedRecord`** by its key and title. A second run against a server holding the first run's writes
+  **`UndecidedRecord`** by its key and designation. A second run against a server holding the first run's writes
   has nothing to import, but for a `Binary`, which has no key identifier
   and is new on every import; its tests pin that the second run's every
   record is `OneIdentityMatch` with no difference (`possibleMergeIntoPicked`)

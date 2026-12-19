@@ -19,7 +19,7 @@ afterEach(cleanup)
 
 /** A capture with no rows, whose decode noted a response it could not read and two pages no importer reads. */
 const NOTED_CAPTURE: AutomaticChoiceSections.FileSetSection = {
-  placed: readUnderDefaultSettings(
+  fileSet: readUnderDefaultSettings(
     { format: 'har', pickedFiles: [emptyPickedFile(0, 'a.har')] },
     []
   ),
@@ -36,10 +36,10 @@ describe('FileSetSection', () => {
     // Arrange
     renderInPlanContexts(
       <FileSetSection
-        fileSet={NOTED_CAPTURE}
+        section={NOTED_CAPTURE}
         requestedSettings={RequestedSettings.empty}
         now={READ_AT}
-        batch={{ fileSets: [NOTED_CAPTURE.placed] }}
+        batch={{ fileSets: [NOTED_CAPTURE.fileSet] }}
         plan={planOfEntries([])}
       />
     )
