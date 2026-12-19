@@ -6,6 +6,7 @@ import {
   RecordKeyed,
   RecordWithCandidates,
   Suggestion,
+  OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import { PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { HashMap, Option, Schema } from 'effect'
@@ -80,7 +81,7 @@ const order = resolvedOf(
     Option.none()
   )
 )
-const resolution: PlanResolution.Type = [tyra, brown, order]
+const resolution = OnePerRecord.fromValues([tyra, brown, order])
 const referencedRecords = PlanPageMemo.referencedRecordsOf(
   PlanPageMemo.emptyWithReadAt(READ_AT),
   resolution
@@ -354,7 +355,7 @@ describe('RowText.detailOf', () => {
     )
     const studyReferencedRecords = PlanPageMemo.referencedRecordsOf(
       PlanPageMemo.emptyWithReadAt(READ_AT),
-      [tyra, chestCtOrder, study]
+      OnePerRecord.fromValues([tyra, chestCtOrder, study])
     )
 
     // Act

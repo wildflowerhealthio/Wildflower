@@ -2,7 +2,7 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { Array as Arr, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type ImportPlan, type RecordKey, RecordKeyed } from '../domain/index.ts'
+import { type ImportPlan, OnePerRecord, type RecordKey, RecordKeyed } from '../domain/index.ts'
 import { FindCandidates, FindExternalReferenceTargets, planImport } from '../planning/index.ts'
 import {
   derivedId,
@@ -42,9 +42,7 @@ const writtenFor = (
   resolution: PlanResolution.Type,
   key: RecordKey.Type
 ): Option.Option<FhirResourceWithId> =>
-  Arr.findFirst(resolution, (resolved) => RecordKeyed.sameKey(resolved, key)).pipe(
-    Option.flatMap(PlanResolution.writtenOf)
-  )
+  OnePerRecord.get(resolution, key).pipe(Option.flatMap(PlanResolution.writtenOf))
 
 /** The key of the record of `plan` saved as new under `id`. */
 const keyUnder = (plan: ImportPlan.Type, id: string): RecordKey.Type =>

@@ -15,6 +15,7 @@ import {
   RecordChoice,
   RecordReviewed,
   RecordKeyed,
+  OnePerRecord,
 } from '../../domain/index.ts'
 import { PlanResolution, possibleMergeIntoPicked } from '../../review/index.ts'
 import { possibleMergesOf } from '../../review/possible-merges.ts'
@@ -53,7 +54,7 @@ import { suggestPlan } from './suggest-plan.ts'
 
 /** A plan's entries by what a reviewer sees of their suggestion, labelled as the plan resolves. */
 const suggestionsOf = (plan: ImportPlan.Type): unknown =>
-  resolutionOf(plan).map((resolved) => ({
+  OnePerRecord.inOrder(resolutionOf(plan)).map((resolved) => ({
     reason: resolved.entry.suggestion.reason._tag,
     needsDecision: RecordReviewed.isAskedOfReviewer(resolved),
     label: PlanResolution.labelOf(resolved),

@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook, type RenderHookResult } from '@testing-library/react'
 import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
-import { Option } from 'effect'
+import { Array as Arr, Equal, Option } from 'effect'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { incomingRecordOf, tyraWire } from './plan.test-helpers.ts'
@@ -41,7 +41,9 @@ const renderDialog = (
 ): RenderHookResult<ReturnType<typeof useRecordDialog<Item>>, { readonly list: readonly Item[] }> =>
   renderHook(
     ({ list }: { readonly list: readonly Item[] }) =>
-      useRecordDialog({ current: fallback }, ({ key }: Item) => key, list),
+      useRecordDialog({ current: fallback }, (key) =>
+        Arr.findFirst(list, (item) => Equal.equals(item.key, key))
+      ),
     { initialProps: { list: items } }
   )
 

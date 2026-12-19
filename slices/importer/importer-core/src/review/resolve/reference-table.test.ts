@@ -3,7 +3,12 @@ import { ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type ImportPlan, type FileSetRecord, RecordChoice } from '../../domain/index.ts'
+import {
+  type ImportPlan,
+  type FileSetRecord,
+  OnePerRecord,
+  RecordChoice,
+} from '../../domain/index.ts'
 import {
   fileSetRecordOf,
   detached,
@@ -57,7 +62,11 @@ const sourceFile = stagedFileSetRecordOf('file', sourceFileWire)
 
 /** The table `plan` lands. */
 const tableOf = (plan: ImportPlan.Type): ReferenceTable.Type =>
-  landReferences(ResolutionMemo.of(NOW, plan), plan)
+  landReferences(
+    ResolutionMemo.of(NOW, plan),
+    plan.externalReferenceExactMatches,
+    OnePerRecord.fromValues(plan.entries)
+  )
 
 /** `fileSetRecord`'s record merged, taking nothing, into a server record of it stored under `id`. */
 const mergedUnder = (

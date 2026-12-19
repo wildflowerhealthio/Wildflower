@@ -8,6 +8,7 @@ import {
   RecordChoice,
   RecordWithCandidates,
   Suggestion,
+  OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
 import { recordReviewWithReferrers } from '@wildflowerhealthio/importer-core/testing'
@@ -99,7 +100,10 @@ const renderEntry = (
     recordReview: Option.getOrThrow(
       Option.liftPredicate(
         recordReviewWithReferrers(
-          recordReviewOf(review, Option.getOrThrow(Arr.head(review.resolution))),
+          recordReviewOf(
+            review,
+            Option.getOrThrow(Arr.head(OnePerRecord.inOrder(review.resolution)))
+          ),
           referrers
         ),
         ReasonTag.isAskedRecordReview

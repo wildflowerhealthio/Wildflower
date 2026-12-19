@@ -6,7 +6,7 @@
  */
 import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
 import { useValueChangeEffect } from '@wildflowerhealthio/react-kitchen-sink'
-import { Array as Arr, Equal, Option } from 'effect'
+import { Option } from 'effect'
 import { type RefObject, useCallback, useRef, useState } from 'react'
 
 /** What {@link useRecordDialog} gives the list that shows the dialog. */
@@ -25,7 +25,7 @@ interface RecordDialog<Item> {
 }
 
 /**
- * Which of `items` is a dialog's active record, opened under a record's key.
+ * Which of a list's items is a dialog's active record, opened under a record's key.
  *
  * @remarks
  * The dialog has at most one active record, one of the list's own. When
@@ -33,19 +33,17 @@ interface RecordDialog<Item> {
  * that is gone from the page, focus goes to `fallbackFocus` instead of being
  * left on nothing.
  *
- * When `items` no longer holds the active record, because a read again
+ * When the list no longer holds the active record, because a read again
  * dropped it or moved it to another list, the dialog closes from that render
  * on, so a later read that brings the record back does not open it, and
  * focus goes to `fallbackFocus`, since the dialog was unmounted, not closed.
  *
  * @param fallbackFocus - Where focus goes when what opened the dialog is gone: focusable from script (`tabIndex={-1}`)
- * @param keyOf - The key of an item's record
- * @param items - The list's items, shown or not
+ * @param itemUnder - The list's item for the record under a key, shown or not; `None` when the list holds none
  */
 const useRecordDialog = <Item>(
   fallbackFocus: RefObject<HTMLElement | null>,
-  keyOf: (item: Item) => RecordKey.Type,
-  items: readonly Item[]
+  itemUnder: (key: RecordKey.Type) => Option.Option<Item>
 ): RecordDialog<Item> => {
   const [activeRecordKey, setActiveRecordKey] = useState<Option.Option<RecordKey.Type>>(
     Option.none()
@@ -59,9 +57,7 @@ const useRecordDialog = <Item>(
     opener.current ??= document.activeElement
     setActiveRecordKey(Option.some(key))
   }, [])
-  const activeRecord = Option.flatMap(activeRecordKey, (key) =>
-    Arr.findFirst(items, (item) => Equal.equals(keyOf(item), key))
-  )
+  const activeRecord = Option.flatMap(activeRecordKey, itemUnder)
   const isActiveRecordDropped = Option.isSome(activeRecordKey) && Option.isNone(activeRecord)
   // A dropped record's dialog is unmounted, not closed, so neither `close`
   // nor the `Dialog` moves focus: once it is gone, forget the record and

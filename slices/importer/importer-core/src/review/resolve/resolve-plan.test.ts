@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   ImportPlan,
   FileSetRecord,
+  OnePerRecord,
   RecordChoice,
   RecordKeyed,
   RecordWithCandidates,
@@ -43,6 +44,12 @@ import {
   resolutionOf,
   resolvedOf,
 } from '../../testing/resolve-plan.test-helpers.ts'
+import {
+  afterPlanStep,
+  generatedImportArbitrary,
+  generatedPlanOf,
+  planStepArbitrary,
+} from './generated-import.test-helpers.ts'
 import * as ImportWrite from './import-write.ts'
 import * as PlanResolution from './plan-resolution.ts'
 
@@ -152,7 +159,10 @@ describe('resolvePlan, the id each record is written under', () => {
     const [first, second] = [resolutionOf(plan), resolutionOf(plan)]
 
     // Assert
-    expect({ ids: first.map(PlanResolution.idIfWrittenOrLinked), same: second }).toEqual({
+    expect({
+      ids: OnePerRecord.inOrder(first).map(PlanResolution.idIfWrittenOrLinked),
+      same: second,
+    }).toEqual({
       ids: [Option.some('minted-1'), Option.some(prescription.provisionalId.id)],
       same: first,
     })
@@ -222,7 +232,7 @@ describe('resolvePlan, the id each record is written under', () => {
 describe('resolvePlan, each record’s label', () => {
   it('should label each suggested record by its effective choice and what is written for it, Dr. Brown Update for the identifier he adds though he takes no field', () => {
     // Arrange / Act
-    const labels = resolutionOf(samplePlan()).map(PlanResolution.labelOf)
+    const labels = OnePerRecord.inOrder(resolutionOf(samplePlan())).map(PlanResolution.labelOf)
 
     // Assert
     expect(labels).toEqual(['Update', 'Create', 'Update'])
@@ -579,7 +589,7 @@ describe('resolvePlan, what each choice writes', () => {
 
     // Act
     const resolution = resolutionOf(plan)
-    const writes = resolution.flatMap((resolved) =>
+    const writes = OnePerRecord.inOrder(resolution).flatMap((resolved) =>
       Option.toArray(PlanResolution.writtenOf(resolved))
     )
 
@@ -941,7 +951,7 @@ describe('resolvePlan properties', () => {
           const written = resources.map(literalReferenceOf)
           // What the records write, before ImportWrite.of: a write records share (one server record they merge into) counted once
           const eachWriteOnce = Arr.dedupeWith(
-            Arr.filterMap(resolution, PlanResolution.writtenOf),
+            Arr.filterMap(OnePerRecord.inOrder(resolution), PlanResolution.writtenOf),
             (left, right) => left === right
           ).map(literalReferenceOf)
           const used = choices.flatMap((choice) =>
@@ -972,6 +982,30 @@ describe('resolvePlan properties', () => {
         }
       ),
       { numRuns: numRunsFor({ base: 60 }) }
+    )
+  })
+
+  it('should resolve one record per entry of the plan, in plan order, each record key once, whatever the import and the reviewer’s steps', () => {
+    fc.assert(
+      fc.property(
+        generatedImportArbitrary,
+        fc.array(planStepArbitrary, { maxLength: 6 }),
+        (generated, steps) => {
+          // Arrange
+          const plan = steps.reduce(afterPlanStep, generatedPlanOf(generated))
+
+          // Act
+          const resolution = resolutionOf(plan)
+
+          // Assert
+          const entryKeys = plan.entries.map(RecordKeyed.keyOf)
+          expect({
+            resolvedKeys: OnePerRecord.inOrder(resolution).map(RecordKeyed.keyOf),
+            distinctEntryKeys: HashSet.size(HashSet.fromIterable(entryKeys)),
+          }).toEqual({ resolvedKeys: entryKeys, distinctEntryKeys: entryKeys.length })
+        }
+      ),
+      { numRuns: numRunsFor({ base: 40, minimum: 10 }) }
     )
   })
 })

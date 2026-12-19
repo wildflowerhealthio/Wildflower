@@ -110,7 +110,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - An edit **starts** from what its record writes (`resourceEditStartsFrom`): for a merge, the existing record with what has accumulated into it and the record's taken fields applied, under the existing record's id; with no choice, Save as new or Don't add, the record's own resource, which has no id. So an edit of a merge keeps every field only the existing record holds. An edit that decodes to where it started keeps nothing.
 - A reviewer's choice is **kept** across a read again when its record is still in the plan. A choice whose record is gone is not kept.
 - A **batch as read** is the batch's file sets, the unreadable files, the unrecognized files, and when its files were first read (`BatchAsRead`). A **planned batch** is a batch as read and its plan (`PlannedBatch`).
-- The **plan's resolution** is one resolved record per plan entry: its label, its id, its references once resolved, and what is written for it (`PlanResolution`). The **totals** count the resolved records by label, overall and per file set (`PlanTotals`).
+- The **plan's resolution** is one resolved record per plan entry, in plan order, each found by its record's key: its label, its id, its references once resolved, and what is written for it (`PlanResolution`, a `OnePerRecord`). The **totals** count the resolved records by label, overall and per file set (`PlanTotals`).
 - The **write** is what Import sends (`ImportWrite`). It is `Ready`, with the resources of one transaction, or `Blocked`, naming the records with no choice.
 - The **review** is a planned batch with its plan's resolution, its totals, its write and its possible merges (`Review`). It also holds its resolution memo (see [What resolving gives back after a choice](#what-resolving-gives-back-after-a-choice)). It is what the plan page shows.
 - A **record review** is what the review says of one record (`RecordReview`, `recordReviewOf`): its plan entry, its resolved record's label, how many records of the import reference it, its possible merges, and the differences of the merge its suggestion makes.
@@ -298,7 +298,7 @@ In an import with a reviewer, Resolve runs only in the Review machine. It runs:
 - **Folder**: `review/resolve/`, `resolvePlanThrough`. The Review machine runs it through `reviewOf` and `reviewWithPlan`. `resolvePlan` resolves a plan once, for the import with no reviewer.
 - **Rule**: Resolve is a pure function of the plan and the instant the files were first read. So one plan always resolves to the same write, and the plan the reviewer saw is the plan that is written.
 
-Resolve works in this order:
+Resolve works in this order. It first holds the plan's entries one per record (`OnePerRecord`); each record's target (step 2), landed record (step 3) and resolved record (step 6) is a map of them, so each is of the plan's records, in plan order, found by a record's key.
 
 1. Every record gets its target (`ReferenceTarget`): what a reference to it becomes for its choice. A record whose choice adds it has a literal under its id: the existing record's id for a merge, its `idIfSavedAsNew` for a record saved as new. A record later left out keeps it.
 2. The targets say where a reference to each record lands (`landReferences`, a `ReferenceTable`). The table holds what a choice changes: each record's target and each external reference's link. Which record a reference names, it reads off the record key index (below).

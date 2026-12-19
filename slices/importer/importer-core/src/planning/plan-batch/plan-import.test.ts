@@ -17,6 +17,7 @@ import {
   RecordKeyed,
   RecordReferences,
   IncomingResource,
+  OnePerRecord,
 } from '../../domain/index.ts'
 import { importFileSetRecordsWithSuggestions } from '../../import-with-suggestions/index.ts'
 import { PlanResolution, possibleMergeIntoPicked } from '../../review/index.ts'
@@ -195,7 +196,7 @@ describe('planImport', () => {
 
     // Assert
     expect({
-      labels: resolutionOf(result).map(PlanResolution.labelOf),
+      labels: OnePerRecord.inOrder(resolutionOf(result)).map(PlanResolution.labelOf),
       records: reasonsAndDifferencesOf(result),
     }).toEqual({
       labels: ['LinkToExisting', 'Update'],

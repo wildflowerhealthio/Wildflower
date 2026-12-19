@@ -10,7 +10,13 @@ import {
 import { Array as Arr, DateTime, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, RecordChoice, RecordKeyed, IncomingResource } from '../../domain/index.ts'
+import {
+  ImportPlan,
+  OnePerRecord,
+  RecordChoice,
+  RecordKeyed,
+  IncomingResource,
+} from '../../domain/index.ts'
 import { FindCandidates, FindExternalReferenceTargets, planImport } from '../../planning/index.ts'
 import {
   detached,
@@ -136,7 +142,7 @@ const labelOf = (resolution: PlanResolution.Type, resourceType: string): string 
   Option.getOrUndefined(
     Option.map(
       Arr.findFirst(
-        resolution,
+        OnePerRecord.inOrder(resolution),
         (resolved) => IncomingResource.resourceTypeOf(resolved) === resourceType
       ),
       PlanResolution.labelOf

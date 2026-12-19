@@ -8,7 +8,7 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data } from 'effect'
 
-import { type RecordKey, RecordReviewed, RecordKeyed } from '../../domain/index.ts'
+import { OnePerRecord, type RecordKey, RecordReviewed, RecordKeyed } from '../../domain/index.ts'
 import * as PlanResolution from './plan-resolution.ts'
 
 /**
@@ -57,12 +57,13 @@ const deduplicateThrowingOnReferenceCollision = (
  *   ({@link deduplicateThrowingOnReferenceCollision}): a defect.
  */
 const of = (resolution: PlanResolution.Type): Type => {
-  const undecided = resolution.filter(RecordReviewed.isUndecided).map(RecordKeyed.keyOf)
+  const resolvedInPlanOrder = OnePerRecord.inOrder(resolution)
+  const undecided = resolvedInPlanOrder.filter(RecordReviewed.isUndecided).map(RecordKeyed.keyOf)
   return Arr.isNonEmptyReadonlyArray(undecided)
     ? Blocked({ undecided })
     : Ready({
         resources: deduplicateThrowingOnReferenceCollision(
-          Arr.filterMap(resolution, PlanResolution.writtenOf)
+          Arr.filterMap(resolvedInPlanOrder, PlanResolution.writtenOf)
         ),
       })
 }

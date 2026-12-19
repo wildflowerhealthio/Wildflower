@@ -10,6 +10,7 @@ import {
   RecordDesignation,
   FileSetMember,
   type Suggestion,
+  OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   type DecodeRequirements,
@@ -136,7 +137,7 @@ const rePickedIdsOf = (
 
 /** Every resolved record of `imported`'s resolution as a {@link ResolvedRecordRow}, in plan order. */
 const resolvedRecordRowsOf = (imported: SuggestedImport): readonly ResolvedRecordRow[] =>
-  imported.resolution.map((resolved) => ({
+  OnePerRecord.inOrder(imported.resolution).map((resolved) => ({
     keys: resolved.entry.record.batchScopedKeys,
     designation: RecordDesignation.designationOf(resolved),
     reason: resolved.entry.suggestion.reason._tag,

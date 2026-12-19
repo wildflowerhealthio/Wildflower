@@ -9,6 +9,7 @@ import {
   RecordKeyed,
   type RecordKey,
   RecordReferences,
+  OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
@@ -75,7 +76,7 @@ const referrersOf = (
   const referrerKeys = HashSet.fromIterable(
     RecordReferences.referrersOf(plan.recordReferences, key)
   )
-  return Arr.filterMap(resolution, (referrer) =>
+  return Arr.filterMap(OnePerRecord.inOrder(resolution), (referrer) =>
     Option.all({
       record: HashMap.get(referencedRecords, RecordKeyed.keyOf(referrer)).pipe(
         Option.filter((referencing) => HashSet.has(referrerKeys, referencing.key))

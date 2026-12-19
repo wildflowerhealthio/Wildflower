@@ -1,8 +1,9 @@
-import { DateTime } from 'effect'
+import { DateTime, Option } from 'effect'
 
 import * as ImportPlan from '../domain/plan/import-plan.ts'
 import type * as RecordChoice from '../domain/plan/record-choice.ts'
 import type * as FileSetRecord from '../domain/records/file-set-record.ts'
+import * as OnePerRecord from '../domain/records/one-per-record.ts'
 import * as RecordKeyed from '../domain/records/record-keyed.ts'
 import * as RecordsWithCandidates from '../planning/plan-batch/find-on-server/records-with-candidates.ts'
 import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
@@ -65,12 +66,10 @@ const resolutionOf = (plan: ImportPlan.Type): PlanResolution.Type => resolvePlan
 const resolvedOf = (
   resolution: PlanResolution.Type,
   fileSetRecord: FileSetRecord.Type
-): PlanResolution.ResolvedRecord => {
-  const key = RecordKeyed.keyOf(fileSetRecord)
-  const resolved = resolution.find(({ entry }) => RecordKeyed.sameKey(entry, key))
-  if (resolved === undefined)
-    throw new Error(`No record of ${fileSetRecord.batchScopedKey} is resolved`)
-  return resolved
-}
+): PlanResolution.ResolvedRecord =>
+  Option.getOrThrowWith(
+    OnePerRecord.get(resolution, RecordKeyed.keyOf(fileSetRecord)),
+    () => new Error(`No record of ${fileSetRecord.batchScopedKey} is resolved`)
+  )
 
 export { NOW, planOf, planWith, resolutionOf, resolvedOf }
