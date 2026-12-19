@@ -944,7 +944,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     title and detail (`wording/row-text.ts`, over the records the page
     titled once), and its reason line (`reasonLineOf`): its
     reason tag, for a Patient or Practitioner (`isPerson`) also its file and
-    how many records reference it, then whether it is not needed. A row is
+    how many records reference it, then whether it is not needed; a person
+    that is not needed says so in place of the count, since none of the
+    records that reference it is written naming it. A row is
     made by `rowFromResolved`, for each record of the resolution that is
     decided (`isDecidedRecord`). Its entry is a `DecidedEntry` (`wording/reason-tag.ts`),
     one suggested for a `DecidedReason`, so the reason is read off the entry
@@ -1249,7 +1251,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     complement, so what a card counts is exhaustive over what a card can
     have: a card takes an `AskedRecordReview`, a record review whose entry
     is suggested for one. A person's last line adds its file and its
-    referrers; a record that is `Unneeded` adds that it is not written.
+    referrers; a record that is `Unneeded` adds that it is not written, for
+    a person in place of its referrers.
   - `row-detail-text.tsx` — `RowDetailText`, a row's detail as shown: its
     text, or an identifier's value in mono.
   - `wording/row-text.ts` — a record's title, which its row, its Needs a
@@ -1829,7 +1832,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   pointer's pick and an Enter pick in the opened list made at once, the
   pointer's dropping the one held;
   `automatic-choice-record-row/automatic-choice-record-rows.test.ts` pins a
-  person's reason line naming its file and another record's not;
+  person's reason line naming its file and another record's not, and a
+  person not needed counting no referrer, whether its referrer is not added
+  or written without naming it;
   `plan/existing-picker/existing-record-query.test.ts` pins what text asks for by type
   (and, as a property, exactly the words typed whatever the spacing), the
   words a text holds and the types a query can be made for;

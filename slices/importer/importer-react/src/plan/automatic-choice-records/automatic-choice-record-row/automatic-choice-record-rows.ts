@@ -51,7 +51,7 @@ interface RowParts extends DecidedRecordReview {
   /** The name the row lists the record under (`RowText.rowTitleOf`). */
   readonly title: string
   readonly detail: RowText.RowDetail
-  /** Its last line: its reason tag, and, for a person, its file and how many records reference it ({@link reasonLineOf}). */
+  /** Its last line: its reason tag, for a person its file and how many records reference it, and whether it is not needed ({@link reasonLineOf}). */
   readonly reasonLine: string
   /** The existing records it could merge into, each with the title its option names it by. */
   readonly possibleMerges: readonly RowPossibleMerge[]
@@ -123,7 +123,8 @@ const isPerson = (row: IncomingResource.Type): boolean =>
 /**
  * The last line of `decided`'s row: its reason tag (`ReasonTag.reasonTagOf`),
  * for a person also its file in `batch` and how many records reference it,
- * then whether it is not needed.
+ * then whether it is not needed, which for a person stands in place of the
+ * count (`personReasonLine`).
  */
 const reasonLineOf = (
   batch: Pick<BatchAsRead, 'fileSets'>,

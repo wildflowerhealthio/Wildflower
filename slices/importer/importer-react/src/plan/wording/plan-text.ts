@@ -547,8 +547,10 @@ const recordReasonLine = ({
 
 /**
  * A person's row's last line: "a.har · New · no match · referenced by 22
- * records", the referrers only when a record references it, then, for a
- * person that is not needed, {@link UNNEEDED_LINE}.
+ * records", the referrers only when a record references it. For a person
+ * that is not needed, {@link UNNEEDED_LINE} in place of the referrers: none
+ * of them is written naming it, so a count of them beside it would say it
+ * is referenced where nothing written does.
  */
 const personReasonLine = ({
   fileTitle,
@@ -562,7 +564,7 @@ const personReasonLine = ({
   readonly referrers: number
   readonly isUnneeded: boolean
 }): string =>
-  [fileTitle, tag, referredText(referrers), isUnneeded ? UNNEEDED_LINE : null]
+  [fileTitle, tag, isUnneeded ? UNNEEDED_LINE : referredText(referrers)]
     .filter((part) => part !== null)
     .join(' · ')
 

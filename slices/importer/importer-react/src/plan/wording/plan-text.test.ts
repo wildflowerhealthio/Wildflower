@@ -598,7 +598,7 @@ describe('a row’s text', () => {
     ])
   })
 
-  it('says a record’s tag, a person’s file and referrers, and when either is not needed', () => {
+  it('says a record’s tag, a person’s file and referrers, and when either is not needed, a person then counting no referrer', () => {
     expect([
       recordReasonLine({ tag: 'New · no match', isUnneeded: false }),
       recordReasonLine({ tag: 'New · no match', isUnneeded: true }),
@@ -614,10 +614,17 @@ describe('a row’s text', () => {
         referrers: 0,
         isUnneeded: true,
       }),
+      personReasonLine({
+        fileTitle: 'a.har',
+        tag: 'New · no match',
+        referrers: 1,
+        isUnneeded: true,
+      }),
     ]).toEqual([
       'New · no match',
       'New · no match · Not written: no record written references it',
       'a.har · New · no match · referenced by 22 records',
+      'a.har · New · no match · Not written: no record written references it',
       'a.har · New · no match · Not written: no record written references it',
     ])
   })
