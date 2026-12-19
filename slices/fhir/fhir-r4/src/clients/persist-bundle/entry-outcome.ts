@@ -6,9 +6,11 @@
  * @packageDocumentation
  */
 import { unknownErrorToString } from '@wildflowerhealthio/kitchen-sink'
+import { Option, Schema } from 'effect'
 
-import type * as Bundle from '../../data-types/resources/bundle.ts'
+import * as Bundle from '../../data-types/resources/bundle.ts'
 import type { FhirResourceWithId } from '../../resources/index.ts'
+import * as HttpStatus from '../http-status.ts'
 import { describeResource, type ResourceWriteTarget } from '../persist-resources.ts'
 
 /**
@@ -33,12 +35,11 @@ interface Issue {
  * `status` is the server's echoed `"NNN Text"` verbatim when there was a
  * response entry, and the HTTP status of the server's answer, as `"NNN Text"`,
  * when it answered the whole bundle with an error or a transaction with a
- * `2xx` it could not read. It is the sentinel
- * `HttpStatus.NOT_SENT_STATUS` when nothing was sent, and
- * `HttpStatus.NO_RESPONSE_STATUS` when the server said nothing
- * readable: the round trip got no answer, a `2xx` answer to a batch could not
- * be read, or its response bundle holds no entry for the resource. A caller
- * can always group by `status` without a special case.
+ * `2xx` it could not read. It is {@link HttpStatus.NOT_SENT_STATUS} when
+ * nothing was sent, and {@link HttpStatus.NO_RESPONSE_STATUS} when the server
+ * said nothing readable: the round trip got no answer, a `2xx` answer to a
+ * batch could not be read, or its response bundle holds no entry for the
+ * resource. A caller can always group by `status` without a special case.
  */
 interface Type {
   readonly target: ResourceWriteTarget
@@ -47,19 +48,11 @@ interface Type {
   readonly issues: readonly Issue[]
 }
 
-/** What an answer says of one entry: a {@link Type} but its target. */
-type Report = Omit<Type, 'target'>
-
-/** `resource` under `report`, as its outcome. */
-const make = (resource: FhirResourceWithId, report: Report): Type => ({
+/** `resource`'s outcome: answered with `status`, for the reasons in `issues`. */
+const make = (resource: FhirResourceWithId, status: string, issues: readonly Issue[]): Type => ({
   target: describeResource(resource),
-  ...report,
-})
-
-/** An entry failed under `status`, for the reasons in `issues`. */
-const failedUnder = (status: string, issues: readonly Issue[]): Report => ({
   status,
-  ok: false,
+  ok: HttpStatus.lineIsSuccess(status),
   issues,
 })
 
@@ -73,10 +66,30 @@ const issuesOfOperationOutcome = (
     text: issue.details?.text ?? issue.diagnostics ?? '',
   }))
 
-/** `cause` as the one issue of an entry it failed. */
-const issuesOfCause = (cause: unknown): readonly Issue[] => [
-  { severity: 'error', code: 'exception', text: unknownErrorToString(cause) },
+/** `text` as the one issue of an entry that failed with no OperationOutcome. */
+const issuesOfText = (text: string): readonly Issue[] => [
+  { severity: 'error', code: 'exception', text },
 ]
 
-export { failedUnder, issuesOfCause, issuesOfOperationOutcome, make }
-export type { Issue, Report, Type }
+/** `cause` as the one issue of an entry it failed. */
+const issuesOfCause = (cause: unknown): readonly Issue[] =>
+  issuesOfText(unknownErrorToString(cause))
+
+/** A response body read as an OperationOutcome, when it is one. */
+const decodeOperationOutcome = Schema.decodeUnknownOption(
+  Schema.parseJson(Bundle.OperationOutcomeSchema)
+)
+
+/**
+ * The issues of an error answer's `body`: its OperationOutcome's when it is
+ * one, else one issue whose text is the body (empty when there was none, or
+ * it could not be read).
+ */
+const issuesOfErrorBody = (body: string): readonly Issue[] =>
+  decodeOperationOutcome(body).pipe(
+    Option.map(issuesOfOperationOutcome),
+    Option.getOrElse(() => issuesOfText(body))
+  )
+
+export { issuesOfCause, issuesOfErrorBody, issuesOfOperationOutcome, make }
+export type { Issue, Type }

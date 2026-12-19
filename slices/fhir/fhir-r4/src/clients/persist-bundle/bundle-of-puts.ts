@@ -99,7 +99,7 @@ const makeBundle = (
  * The Bundle is encoded as the endpoint encodes it, so a `ParseError` from
  * submitting it can only be its `200` answer's body.
  */
-const encode = (
+const bundleOfPuts = (
   bundleType: BundleWriteType,
   submitted: readonly FhirResourceWithId[]
 ): Effect.Effect<Bundle.BundleValue<unknown>, ParseResult.ParseError> =>
@@ -108,5 +108,5 @@ const encode = (
     Effect.tap((payload) => Schema.encode(SubmittedBundleSchema)(payload))
   )
 
-export { encode, submittedOnce }
+export { bundleOfPuts, submittedOnce }
 export type { BundleWriteType }
