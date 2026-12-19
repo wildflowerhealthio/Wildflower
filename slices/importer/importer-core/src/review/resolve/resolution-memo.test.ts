@@ -11,6 +11,7 @@ import {
   RecordChoice,
   RecordReviewed,
   RecordKeyed,
+  OnePerRecord,
 } from '../../domain/index.ts'
 import {
   fileSetRecordOf,
@@ -52,7 +53,10 @@ const keyOf = RecordKeyed.keyOf
 /** What a resolution says, as JSON: each record's outcome and resolved references. */
 const jsonOf = (resolution: PlanResolution.Type): string =>
   JSON.stringify(
-    resolution.map(({ outcome, resolvedReferences }) => ({ outcome, resolvedReferences }))
+    OnePerRecord.inOrder(resolution).map(({ outcome, resolvedReferences }) => ({
+      outcome,
+      resolvedReferences,
+    }))
   )
 
 /** `after` resolved through a memo that resolved `before` first; `after` is `before` with other choices or edits. */
@@ -615,10 +619,10 @@ const LIST_END = {}
 const resolvedFromOf = (
   memo: ResolutionMemo.Type,
   plan: ImportPlan.Type,
-  resolution: PlanResolution.Type,
+  resolvedInPlanOrder: readonly PlanResolution.ResolvedRecord[],
   index: number
 ): readonly unknown[] => {
-  const resolved = resolution[index]
+  const resolved = resolvedInPlanOrder[index]
   const { entry } = resolved
   const isUnneeded = PlanResolution.labelOf(resolved) === 'Unneeded'
   const fromEntry = (merging: PlanEntry.Type): readonly unknown[] => [
@@ -633,7 +637,7 @@ const resolvedFromOf = (
       onSome: (storedLiteral) => [
         isUnneeded,
         ...fromEntry(entry),
-        ...resolution
+        ...resolvedInPlanOrder
           .filter(
             (other) =>
               Option.contains(mergedIntoOf(other.entry), storedLiteral) &&
@@ -682,11 +686,15 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
             resolutions: throughNew,
             json: throughNew.map(jsonOf),
           })
-          const resolvedFrom = Arr.zip(plans, resolutions).map(([plan, resolution]) =>
-            resolution.map((_, index) => resolvedFromOf(memo, plan, resolution, index))
+          const resolvedAtEachStep = resolutions.map(OnePerRecord.inOrder)
+          const resolvedFrom = Arr.zip(plans, resolvedAtEachStep).map(
+            ([plan, resolvedInPlanOrder]) =>
+              resolvedInPlanOrder.map((_, index) =>
+                resolvedFromOf(memo, plan, resolvedInPlanOrder, index)
+              )
           )
-          const changedIdentity = resolutions.flatMap((later, laterStep) =>
-            resolutions
+          const changedIdentity = resolvedAtEachStep.flatMap((later, laterStep) =>
+            resolvedAtEachStep
               .slice(0, laterStep)
               .flatMap((earlier, earlierStep) =>
                 later.filter(
@@ -743,10 +751,10 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
     // Arrange
     const plan = planWith([tyra, prescription])
     const memo = ResolutionMemo.of(NOW, plan)
-    const first = resolvePlanThrough(memo, plan)
+    const first = OnePerRecord.inOrder(resolvePlanThrough(memo, plan))
 
     // Act
-    const again = resolvePlanThrough(memo, plan)
+    const again = OnePerRecord.inOrder(resolvePlanThrough(memo, plan))
 
     // Assert
     expect(again.map((resolved, index) => resolved === first[index])).toEqual([true, true])

@@ -9,11 +9,12 @@
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, type DateTime, HashMap, Option } from 'effect'
+import { Array as Arr, type DateTime, Option } from 'effect'
 
 import {
   type ImportPlan,
   type IncomingRecord,
+  OnePerRecord,
   type PlanEntry,
   type RecordKey,
   RecordReviewed,
@@ -225,7 +226,9 @@ const reachableTargetsOf = (
   { memo, table }: ForPlan,
   resource: FhirResource
 ): readonly ReferenceTarget.Type[] =>
-  Arr.filterMap(reachableRecordKeysOf(memo, resource), (key) => HashMap.get(table.targets, key))
+  Arr.filterMap(reachableRecordKeysOf(memo, resource), (key) =>
+    OnePerRecord.get(table.targets, key)
+  )
 
 /**
  * `entry`'s record landed (`PlanResolution.makeLandedRecord`): its
