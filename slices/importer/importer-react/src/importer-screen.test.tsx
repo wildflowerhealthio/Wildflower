@@ -202,7 +202,7 @@ describe('ImporterScreen', () => {
     })
     expect(fileLinesIn(summary)).toEqual([['portal-session.har', '4 records · 4 new']])
     expect(statusLine()).toBe('4 records 4 new')
-    expect(writeButton()).toBeDefined()
+    expect(writeButton().textContent).toBe('Import')
     // The picker's source list, one identifier search per type, and one
     // batch reading the record under each id the import would write.
     expect(writes()).toHaveLength(0)
@@ -1073,9 +1073,10 @@ describe('ImporterScreen', () => {
       const decided = await screen.findByRole('region', { name: DECIDED_AUTOMATICALLY_HEADING })
       expect(within(decided).queryAllByRole('combobox')).toEqual([])
       const folds = within(decided).getAllByRole('button', { name: /^\d+ same as existing/u })
-      expect(folds).toEqual([
-        ...within(decided).getAllByRole('button', { name: sameAsExistingLine(1) + SHOW_LABEL }),
-        within(decided).getByRole('button', { name: sameAsExistingLine(2) + SHOW_LABEL }),
+      expect(folds.map((fold) => fold.textContent)).toEqual([
+        sameAsExistingLine(1) + SHOW_LABEL,
+        sameAsExistingLine(1) + SHOW_LABEL,
+        sameAsExistingLine(2) + SHOW_LABEL,
       ])
 
       // Act
@@ -1703,7 +1704,7 @@ describe('ImporterScreen', () => {
       // record; the row's choice merges into her
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(document.activeElement).toBe(useExisting)
-      expect(useExisting).toBe(screen.getByRole('button', { name: CHOOSE_ANOTHER_EXISTING_LABEL }))
+      expect(useExisting.textContent).toBe(CHOOSE_ANOTHER_EXISTING_LABEL)
       expect(tyra.selectedOptions[0]?.textContent).toBe(
         useRecordLabel({ title: 'Tyra Banks', updates: true })
       )
