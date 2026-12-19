@@ -270,18 +270,18 @@ describe('automaticChoiceSectionsOf', () => {
             )
           )
         )
-        for (const fileSet of fileSets) {
-          for (const row of fileSet.rowsByResourceType.flatMap(ResourceTypeRows.everyRowOf)) {
+        for (const section of fileSets) {
+          for (const row of section.rowsByResourceType.flatMap(ResourceTypeRows.everyRowOf)) {
             expect(['Patient', 'Practitioner']).not.toContain(IncomingResource.resourceTypeOf(row))
             const shape = Option.getOrThrow(
               Arr.get(shapes, Number(keyTextOf(row).split('stage-')[1]))
             )
-            expect(fileSet.placed.pickedFiles.map(({ fileName }) => fileName)).toEqual([
+            expect(section.fileSet.pickedFiles.map(({ fileName }) => fileName)).toEqual([
               takenFromFileOf(shape),
             ])
           }
         }
-        const fileSetIds = fileSets.map(({ placed }) => placed.id)
+        const fileSetIds = fileSets.map(({ fileSet }) => fileSet.id)
         expect(Arr.dedupe(fileSetIds)).toEqual(fileSetIds)
       }),
       { numRuns: numRunsFor({ base: 50 }) }
@@ -611,11 +611,11 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
     // Assert
     expect(people).toEqual([])
     expect(
-      fileSets.map((fileSet) => ({
-        files: fileSet.placed.pickedFiles.map(({ fileName }) => fileName),
-        format: fileSet.placed.format,
-        resourceTypes: fileSet.rowsByResourceType.map(({ resourceType }) => resourceType),
-        notesSaidInSection: fileSet.notesSaidInSection,
+      fileSets.map((section) => ({
+        files: section.fileSet.pickedFiles.map(({ fileName }) => fileName),
+        format: section.fileSet.format,
+        resourceTypes: section.rowsByResourceType.map(({ resourceType }) => resourceType),
+        notesSaidInSection: section.notesSaidInSection,
       }))
     ).toEqual([
       {
@@ -664,7 +664,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
 
     // Assert
     expect(
-      fileSets.map(({ placed }) => placed.pickedFiles.map(({ fileName }) => fileName))
+      fileSets.map(({ fileSet }) => fileSet.pickedFiles.map(({ fileName }) => fileName))
     ).toEqual([['scan-1.dcm', 'scan-2.dcm']])
   })
 
