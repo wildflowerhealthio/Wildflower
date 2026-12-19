@@ -1,8 +1,12 @@
-import { type ImportPlan, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import {
+  type ImportPlan,
+  type RecordKey,
+  RecordReviewed,
+} from '@wildflowerhealthio/importer-core/domain'
 import { prefersReducedMotion } from '@wildflowerhealthio/react-kitchen-sink'
-import { LinkButton } from '@wildflowerhealthio/react-tundraish'
-import { type Array as Arr, Option } from 'effect'
-import type { JSX } from 'react'
+import { LinkButton, WidestLabel } from '@wildflowerhealthio/react-tundraish'
+import { Array as Arr, Option } from 'effect'
+import { type JSX, useMemo } from 'react'
 
 import { manualInspectionRecordCardDomIdOf } from '../manual-inspection-record-card-ids.ts'
 import { needsADecisionLabel } from '../wording/plan-text.ts'
@@ -20,9 +24,16 @@ interface GoToRecordButtonProps {
  * "2 records need a decision", beside a waiting Import while a record has no
  * choice: why Import waits, and a way to the first such record. Scrolls its
  * card into view, smoothly unless the reader asked for reduced motion, and
- * focuses its first radio without a second scroll.
+ * focuses its first radio without a second scroll. It is as wide as it
+ * would be with every record the plan left undecided still undecided, so a
+ * decision made leaves it, and Import beside it, as wide as before.
  */
 const GoToRecordButton = ({ plan, undecided }: GoToRecordButtonProps): JSX.Element => {
+  const mostUndecided = useMemo(
+    () =>
+      Arr.countBy(plan.entries, (entry) => Option.isNone(RecordReviewed.suggestedChoiceOf(entry))),
+    [plan]
+  )
   const handleGoToRecord = (): void => {
     const card = Option.flatMapNullable(
       manualInspectionRecordCardDomIdOf(plan, undecided[0]),
@@ -39,7 +50,9 @@ const GoToRecordButton = ({ plan, undecided }: GoToRecordButtonProps): JSX.Eleme
   }
   return (
     <LinkButton className={styles['go-to-record-button']} onClick={handleGoToRecord}>
-      {needsADecisionLabel(undecided.length)}
+      <WidestLabel alternates={[needsADecisionLabel(1), needsADecisionLabel(mostUndecided)]}>
+        {needsADecisionLabel(undecided.length)}
+      </WidestLabel>
     </LinkButton>
   )
 }

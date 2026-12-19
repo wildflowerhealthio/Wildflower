@@ -158,6 +158,10 @@ const renderSheet = (initial: Review, title: string, isReadingAgain = false): Re
 /** The sheet's dialog. */
 const sheet = (): HTMLDialogElement => screen.getByRole<HTMLDialogElement>('dialog')
 
+/** The sheet's buttons named `names`, one each, in that order. */
+const buttonsNamed = (names: readonly string[]): readonly HTMLElement[] =>
+  names.map((name) => within(sheet()).getByRole('button', { name }))
+
 /** The radio of the sheet's choice named `name`. */
 const option = (name: string): HTMLInputElement =>
   within(screen.getByRole('radiogroup', { name: 'On import' })).getByRole<HTMLInputElement>(
@@ -505,9 +509,7 @@ describe('RecordSheet', () => {
     )
     const useExistingShown = (): unknown => ({
       options: optionsShown().slice(0, 2),
-      buttons: within(sheet())
-        .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+      buttons: within(sheet()).getAllByRole('button'),
     })
     const whileNew = useExistingShown()
 
@@ -531,7 +533,7 @@ describe('RecordSheet', () => {
             description: ['Suggested', 'New · not referenced', 'Written as a new record.'],
           },
         ],
-        buttons: ['Close', 'Edit JSON'],
+        buttons: buttonsNamed(['Close', 'Edit JSON']),
       },
       onceUsed: {
         options: [
@@ -548,7 +550,7 @@ describe('RecordSheet', () => {
             description: ['Suggested', 'New · not referenced', 'Written as a new record.'],
           },
         ],
-        buttons: ['Close', 'Change', 'Edit JSON'],
+        buttons: buttonsNamed(['Close', 'Change', 'Edit JSON']),
       },
     })
   })
@@ -657,13 +659,11 @@ describe('RecordSheet', () => {
     expect({
       options: optionsShown().map(({ name }) => name),
       chosen: option('Use this existing record').checked,
-      buttons: within(sheet())
-        .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+      buttons: within(sheet()).getAllByRole('button'),
     }).toEqual({
       options: ['Use this existing record', 'Save as a new record', "Don't add"],
       chosen: true,
-      buttons: ['Close', 'Edit JSON'],
+      buttons: buttonsNamed(['Close', 'Edit JSON']),
     })
   })
 
@@ -1013,14 +1013,14 @@ describe('RecordSheet edit', () => {
       edits: editsMade.map(Option.map((edit) => JSON.stringify(edit).includes('"Belle"'))),
       title: within(sheet()).getByRole('heading', { level: 3 }).textContent,
       after: editShown(),
-      focusOn: document.activeElement?.textContent,
+      focusOn: document.activeElement,
     }).toEqual({
       before: { chips: [], links: ['Edit JSON'] },
       seededWith: [true, true],
       edits: [Option.some(true)],
       title: 'Bo Belle',
       after: { chips: ['Edited'], links: ['Change edit', 'Remove edit'] },
-      focusOn: 'Change edit',
+      focusOn: screen.getByRole('button', { name: 'Change edit' }),
     })
   })
 
@@ -1040,13 +1040,13 @@ describe('RecordSheet edit', () => {
       edits: editsMade.map(Option.isSome),
       title: within(sheet()).getByRole('heading', { level: 3 }).textContent,
       shown: editShown(),
-      focusOn: document.activeElement?.textContent,
+      focusOn: document.activeElement,
     }).toEqual({
       seededAgain: true,
       edits: [true, false],
       title: 'Bo Bell',
       shown: { chips: [], links: ['Edit JSON'] },
-      focusOn: 'Edit JSON',
+      focusOn: screen.getByRole('button', { name: 'Edit JSON' }),
     })
   })
 

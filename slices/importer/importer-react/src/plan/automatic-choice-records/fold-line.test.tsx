@@ -14,26 +14,19 @@ describe('FoldLine', () => {
     const { rerender } = render(
       <FoldLine line="6 routine notes" isUnfolded={false} onToggle={toggle} />
     )
-    const folded = screen.getByRole('button')
-    const foldedLook = {
-      text: folded.textContent,
-      expanded: folded.getAttribute('aria-expanded'),
-    }
+    const folded = screen.getByRole('button', { name: `6 routine notes${SHOW_LABEL}` })
+    const foldedExpanded = folded.getAttribute('aria-expanded')
 
     // Act
     await userEvent.click(folded)
     rerender(<FoldLine line="6 routine notes" isUnfolded onToggle={toggle} />)
-    const unfolded = screen.getByRole('button')
+    const unfolded = screen.getByRole('button', { name: `6 routine notes${HIDE_LABEL}` })
 
     // Assert
     expect({
-      folded: foldedLook,
-      unfolded: { text: unfolded.textContent, expanded: unfolded.getAttribute('aria-expanded') },
+      foldedExpanded,
+      unfoldedExpanded: unfolded.getAttribute('aria-expanded'),
       toggles: toggle.mock.calls.length,
-    }).toEqual({
-      folded: { text: `6 routine notes${SHOW_LABEL}`, expanded: 'false' },
-      unfolded: { text: `6 routine notes${HIDE_LABEL}`, expanded: 'true' },
-      toggles: 1,
-    })
+    }).toEqual({ foldedExpanded: 'false', unfoldedExpanded: 'true', toggles: 1 })
   })
 })
