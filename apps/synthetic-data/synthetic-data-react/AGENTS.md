@@ -30,7 +30,7 @@ The root entry exports `SyntheticDataScreen` (`initialSnapshotAddress`).
   one reads, writes `Snapshot.WriteOrder.bundlesOf`'s bundles one after another with
   `fhir-r4/clients`' `persistBatchBundle`, through `fhir-r4-react`'s
   `useRunAuthed`. States: `idle`, `reading`, `writing`, `unreadable` (nothing
-  written), `done` (every entry's `BatchEntryOutcome`), `failed` (a defect).
+  written), `done` (every entry's `EntryOutcome.Type`), `failed` (a defect).
   A reset or a newer load makes an older load's updates stale.
 - `src/snapshot-files.ts` — `snapshotRootOf` (an `http`/`https` address
   naming the snapshot's folder or its `index.json`, as the root URL every
@@ -38,8 +38,11 @@ The root entry exports `SyntheticDataScreen` (`initialSnapshotAddress`).
   that `fetch`es each file with `credentials: 'omit'`; a network error or a
   non-2xx is an `UnreadableFile`.
 - `src/load-results.tsx` — `LoadResults`: `Wrote n of m resources.`, then
-  every resource under `fhir-r4/clients`' `groupByStatus`, failures open with
-  the server's issues, successes folded.
+  every resource under its status, failures open with the server's issues,
+  successes folded.
+- `src/status-groups.ts` — `statusGroupsOf`: the outcomes grouped by status
+  line, failures first, then by ascending HTTP code, a line with no code last
+  among the failures.
 
 ## Rules
 

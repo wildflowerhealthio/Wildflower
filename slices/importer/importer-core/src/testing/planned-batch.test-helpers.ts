@@ -1,4 +1,4 @@
-import type { BatchEntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
+import type { EntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
 import { PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { type Array as Arr, DateTime, Effect } from 'effect'
@@ -98,7 +98,7 @@ const plannedBatchOf = (plan: ImportPlan.Type): PlannedBatch => ({
 })
 
 /** The outcome of an entry the server answered with `status`. */
-const outcomeOf = (status: string, ok: boolean): BatchEntryOutcome => ({
+const outcomeOf = (status: string, ok: boolean): EntryOutcome.Type => ({
   target: { label: 'Patient/p-1', id: 'p-1' },
   status,
   ok,

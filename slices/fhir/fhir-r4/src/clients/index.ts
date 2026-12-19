@@ -60,19 +60,14 @@ export {
   FhirR4ResourcesHttpApiClient,
   type FhirR4ResourcesHttpApiClientShape,
 } from './fhir-r4-resources-http-api-client.ts'
+export * as HttpStatus from './http-status.ts'
+export * as EntryOutcome from './persist-bundle/entry-outcome.ts'
 export {
   BatchEntriesRejected,
-  type BatchEntryOutcome,
-  groupByStatus,
-  NO_RESPONSE_STATUS,
-  NOT_SENT_STATUS,
   persistBatchBundle,
   persistBatchBundleOrFail,
   persistTransactionBundle,
-  statusOk,
-  type StatusGroup,
-  type WriteIssue,
-} from './persist-batch-bundle.ts'
+} from './persist-bundle/persist-bundle.ts'
 export {
   describeResource,
   persistResources,
