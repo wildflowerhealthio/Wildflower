@@ -731,8 +731,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     reference it, its possible merges), narrowed to one that needs a
     decision (`ReasonTag.isAskedRecordReview`), its DOM id (its
     index in the plan's entries, which a choice never changes;
-    `manual-inspection-record-card-ids.ts`) and its React key, its record key
-    as text (importer-core's `RecordKey.textOf`).
+    `manual-inspection-record-card-ids.ts`, which also gives its React key, its record key
+    as text).
   - `manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.tsx` — `ManualInspectionRecordCard`,
     one record that needs a decision: "Select a
     Patient record for Tyra Banks from `b.har`", a meta line ("Not

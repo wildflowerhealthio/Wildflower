@@ -295,10 +295,10 @@ In an import with a reviewer, Resolve runs only in the Review machine. It runs:
 
 - **Takes**: a plan of one read, and the instant its files were first read.
 - **Gives**: the plan's resolution. From it come the totals (`countTotals`) and the write (`ImportWrite.of`). They are gathered, with the possible merges (`possibleMergesOf`), into the review.
-- **Folder**: `review/resolve/`, `resolvePlanThrough` and `resolvePlanAgainThrough`. The Review machine runs them through `reviewOf` and `reviewWithPlan`. `resolvePlan` resolves a plan once, for the import with no reviewer.
+- **Folder**: `review/resolve/`, `resolvePlanThrough`. The Review machine runs it through `reviewOf` and `reviewWithPlan`. `resolvePlan` resolves a plan once, for the import with no reviewer.
 - **Rule**: Resolve is a pure function of the plan and the instant the files were first read. So one plan always resolves to the same write, and the plan the reviewer saw is the plan that is written.
 
-Resolve works in this order:
+Resolve works in this order. It first holds the plan's entries one per record (`OnePerRecord`); each record's target (step 2), landed record (step 3) and resolved record (step 6) is a map of them, so each is of the plan's records, in plan order, found by a record's key.
 
 1. Every record gets its target (`ReferenceTarget`): what a reference to it becomes for its choice. A record whose choice adds it has a literal under its id: the existing record's id for a merge, its `idIfSavedAsNew` for a record saved as new. A record later left out keeps it.
 2. The targets say where a reference to each record lands (`landReferences`, a `ReferenceTable`). The table holds what a choice changes: each record's target and each external reference's link. Which record a reference names, it reads off the record key index (below).
@@ -331,7 +331,7 @@ The write is `Blocked` while any record is `Open`. Otherwise it is `Ready`, with
 
 A choice changes one entry or a few. Most records of the plan resolve as they did before it. Resolving gives those records back as the same objects.
 
-A review holds a **resolution memo** (`ResolutionMemo`). `reviewOf(plannedBatch)` makes it, for the plan and the instant the files were first read. `reviewWithPlan(review, plan)` resolves another plan of the same read through it, from the review's own resolution (`resolvePlanAgainThrough`), so only the records resolved as another object are put in place. Every review made from one `reviewOf` shares the memo. A read again makes a new one.
+A review holds a **resolution memo** (`ResolutionMemo`). `reviewOf(plannedBatch)` makes it, for the plan and the instant the files were first read. `reviewWithPlan(review, plan)` resolves another plan of the same read through it (`resolvePlanThrough`). Every review made from one `reviewOf` shares the memo. A read again makes a new one.
 
 The memo holds what resolving found, each answer by the objects it was found from. So an answer is reused only while those objects are the same. Beside its tables, the memo holds the instant it resolves at (`resolvesAt`), and the plan's **record key index** (`RecordKeyIndex`), the one the plan's record references hold. Neither changes with a choice. Resolve reads the index both for the record a reference names and for where it lands.
 
