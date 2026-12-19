@@ -824,7 +824,7 @@ describe('groupFileSetRecords, the identifiers a record’s resource carries bes
     )
   })
 
-  it('should name a record by an identifier only an implied file-set record of it carries, which its resource does not carry', () => {
+  it('should not name a record by an identifier only an implied file-set record of it carries, which its resource does not carry, and count a reference by it as external', () => {
     // Arrange
     const fromAReference = { system: 'https://implied.example/id', value: 'from-a-reference' }
     const impliedTyraWithAnotherIdentifier = fileSetRecordOf(
@@ -863,11 +863,10 @@ describe('groupFileSetRecords, the identifiers a record’s resource carries bes
       named: [
         { value: 'tyra', isTyra: true },
         { value: hcn.value, isTyra: true },
-        { value: 'from-a-reference', isTyra: true },
         { value: 'a1c-9', isTyra: false },
       ],
-      referrers: 1,
-      external: 0,
+      referrers: 0,
+      external: 1,
     })
   })
 })

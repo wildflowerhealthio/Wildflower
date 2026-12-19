@@ -200,7 +200,7 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 
 - **Takes**: the batch's file-set records, in plan order (`fileSetRecordsOf`).
 - **Gives**: the incoming records, and the record references between them.
-- **Folder**: `planning/plan-batch/`, `groupFileSetRecords`, with `locateReferences`.
+- **Folder**: `planning/plan-batch/`, `groupFileSetRecords`, with `IncomingRecord.incomingRecordsOf` and `locateReferences`.
 - **Rule**: file-set records with equal keys become one incoming record (see **record key**). Group is the only place a record is made, and nothing after it sees which file-set records a record was made of. What a record says is what its last decoded file-set record says, with the identifiers of its other decoded file-set records added. When every file-set record is implied, it is the last one. The record references are read off what each record says, so a reference only a file-set record that does not prevail holds is no record's.
 
 ### Find on server

@@ -39,7 +39,7 @@ interface Appearance {
  *
  * @remarks
  * `takenFrom` is the file set of the appearance that prevails, which Group
- * decides (`IncomingRecord.fromFileSetRecords`): it is always the file set
+ * decides (`IncomingRecord.incomingRecordsOf`): it is always the file set
  * of one of `appearances`, and of one that holds the record when any does.
  */
 interface Membership {
