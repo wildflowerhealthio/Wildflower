@@ -357,8 +357,12 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `{ key, resource, provisionalId, designation, sourceUrl,
   membership, provisionalLiterals, batchScopedKeys }`.
   Nothing after Group reads a file-set record of the record.
-  **`fromFileSetRecords(fileSetRecords)`** settles a record from
-  the file-set records that are it, under the key they share, and owns which one the record is taken
+  **`incomingRecordsOf(fileSetRecords)`** gives the import's records from
+  its file-set records, in plan order: those with equal keys are one record
+  (`RecordKey`, `kitchen-sink`'s `groupInOrder`), each record where its
+  first file-set record is. It is the only place a record is made, and
+  the only one that sees which file-set records a record was made of. It
+  settles each record from the file-set records under its key, and owns which one the record is taken
   from, the one that prevails (`lastDecodedElseLast`): the last decoded
   one in plan order (one whose file set holds the record), else the last when every one is
   implied. It gives
@@ -1158,24 +1162,22 @@ server resources it names. Suggest gives each record its plan entry.
   and `possibleMergeIntoPicked` finds no difference from the server record it merges
   into.
 - **`groupFileSetRecords(fileSetRecords)`** (`group-file-set-records.ts`)
-  — the step: `{ records, recordReferences }`. File-set records with equal keys
-  become one incoming record (`RecordKey`), the records in the order of their first
-  file-set records (`kitchen-sink`'s `groupInOrder`). It is the only place
-  a record is made, and the only one that sees which file-set records a
-  record was made of.
-- **`locateReferences(groupedRecords)`** (`locate-references.ts`) —
-  the `RecordReferences` of an import, in one pass, from each record
-  beside the file-set records that are it (`GroupedRecord`); only
-  `groupFileSetRecords` calls it. It decides once per
-  identifier, across every file-set record's identifiers, which record
-  carrying it the identifier names (a decoded record beats an implied
+  — the step: `{ records, recordReferences }`, the import's records
+  (`IncomingRecord.incomingRecordsOf`) and the references between them
+  (`locateReferences`).
+- **`locateReferences(records)`** (`locate-references.ts`) —
+  the `RecordReferences` of an import, in one pass, from its records;
+  only `groupFileSetRecords` calls it. It decides once per
+  identifier, across the identifiers each record's resource carries, which
+  record carrying it the identifier names (a decoded record beats an implied
   record; then the one left is named, and several left name none, even
-  when one of them is keyed by that identifier), which gives `named`. An
-  identifier only an implied file-set record of a record carries names
-  that record too, though the record's resource does not carry it
-  (`IncomingRecord.fromFileSetRecords` adds the decoded ones' alone);
-  Place builds an implied record with its key identifier alone, so the
-  two differ for no record Place makes, and a test pins both. It
+  when one of them is keyed by that identifier), which gives `named`. Which
+  identifiers of its file-set records a record carries is settled once,
+  where its resource is (`IncomingRecord.incomingRecordsOf`): an
+  identifier only an implied file-set record that does not prevail
+  carries is not among them, so it names no record. Place builds an
+  implied record with its key identifier alone, so no record it makes
+  loses one. It
   reads the references off each record's own resource
   (`IncomingResource.resourceOf`, the one that prevails among its
   file-set records), never off a copy that did not prevail. A record's

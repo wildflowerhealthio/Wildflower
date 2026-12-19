@@ -7,6 +7,7 @@
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
 import type { ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
+import { type Group, groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Option, Order } from 'effect'
 
 import * as FileSetMember from './file-set-member.ts'
@@ -18,7 +19,7 @@ import * as RecordKeyed from './record-keyed.ts'
 
 /**
  * One record of an import, as Group settles it from the file-set records
- * under its key ({@link fromFileSetRecords}).
+ * under its key ({@link incomingRecordsOf}).
  *
  * @remarks
  * What the record is comes from the one of them that prevails
@@ -33,7 +34,7 @@ import * as RecordKeyed from './record-keyed.ts'
  * incoming resource (`IncomingResource.Type`), a designation
  * (`RecordDesignation.Type`) and is a member of file sets
  * (`FileSetMember.Type`), and only
- * {@link fromFileSetRecords} makes one.
+ * {@link incomingRecordsOf} makes one.
  */
 class IncomingRecord
   extends Data.Class<{
@@ -145,17 +146,18 @@ const withIdentifiersAdded = ({
     : to
 
 /**
- * The record that `fileSetRecords`, the file-set records of one key in plan
- * order, are: under the key they share, what the one that prevails says of
- * it ({@link lastDecodedElseLast}), with every identifier, appearance,
+ * The record the file-set records of one key, in plan order, are: under
+ * that key, what the one that prevails says of it
+ * ({@link lastDecodedElseLast}), with every identifier, appearance,
  * provisional literal and batch-scoped key of them all.
  */
-const fromFileSetRecords = (
-  fileSetRecords: Arr.NonEmptyReadonlyArray<FileSetRecord.Type>
-): Type => {
+const fromFileSetRecordsOfOneKey = ({
+  key,
+  items: fileSetRecords,
+}: Group<RecordKey.Type, FileSetRecord.Type>): Type => {
   const prevailing = lastDecodedElseLast(fileSetRecords)
   return new IncomingRecord({
-    key: RecordKeyed.keyOf(Arr.headNonEmpty(fileSetRecords)),
+    key,
     resource: withIdentifiersAdded({ to: prevailing.resource, from: fileSetRecords }),
     provisionalId: prevailing.provisionalId,
     designation: RecordDesignation.designationOf(prevailing),
@@ -171,6 +173,21 @@ const fromFileSetRecords = (
     batchScopedKeys: Arr.map(fileSetRecords, ({ batchScopedKey }) => batchScopedKey),
   })
 }
+
+/**
+ * The incoming records `fileSetRecords` are, each where its first file-set
+ * record is: file-set records with equal keys are one record
+ * (`RecordKey.Type` says why), settled from them all
+ * ({@link fromFileSetRecordsOfOneKey}).
+ *
+ * @param fileSetRecords - Every file-set record of the import, in plan order
+ *
+ * @remarks
+ * The only place a record is made, and the only one that sees which
+ * file-set records a record was made of.
+ */
+const incomingRecordsOf = (fileSetRecords: readonly FileSetRecord.Type[]): readonly Type[] =>
+  groupInOrder(fileSetRecords, RecordKeyed.keyOf).map(fromFileSetRecordsOfOneKey)
 
 /** The id Place gave the record. */
 const provisionalIdOf = (record: Type): ProvisionalId.Type => record.provisionalId
@@ -226,7 +243,7 @@ const literalReferenceIfDerived = (record: Type): Option.Option<string> =>
   Option.liftPredicate(provisionalLiteralOf(record), () => record.provisionalId._tag === 'Derived')
 
 export {
-  fromFileSetRecords,
+  incomingRecordsOf,
   inMergeOrder,
   literalReferenceIfDerived,
   mergeOrder,
