@@ -2,6 +2,7 @@ import {
   IncomingResource,
   RecordChoice,
   RecordKeyed,
+  OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   possibleMergesOfRecord,
@@ -80,9 +81,10 @@ describe('PlanPageMemo.rowOf', () => {
 
     // Assert
     const heldAsRead = new Set(rowsAsRead)
-    const resolvedAsRead = new Set(reviewAsRead.resolution)
-    const resolvedAgain = reviewAfter.resolution.filter((resolved) => !resolvedAsRead.has(resolved))
-    const mergedIntoAgain = reviewAfter.resolution.filter((resolved) => {
+    const resolvedAsRead = new Set(OnePerRecord.inOrder(reviewAsRead.resolution))
+    const resolvedAfter = OnePerRecord.inOrder(reviewAfter.resolution)
+    const resolvedAgain = resolvedAfter.filter((resolved) => !resolvedAsRead.has(resolved))
+    const mergedIntoAgain = resolvedAfter.filter((resolved) => {
       const key = RecordKeyed.keyOf(resolved)
       const appliedAsRead = possibleMergesOfRecord(reviewAsRead.possibleMerges, key).map(
         ({ existingWithContributionsApplied }) => existingWithContributionsApplied

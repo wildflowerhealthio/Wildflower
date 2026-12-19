@@ -11,8 +11,8 @@ import { Array as Arr, HashMap, Option } from 'effect'
 
 import {
   type ExternalReferenceExactMatches,
-  type ImportPlan,
-  RecordKeyed,
+  OnePerRecord,
+  type PlanEntry,
 } from '../../domain/index.ts'
 import type * as ReferenceTable from './reference-table.ts'
 import * as ResolutionMemo from './resolution-memo.ts'
@@ -38,12 +38,13 @@ const externalLinksOf = (
   )
 
 /**
- * Where a reference to each record of `plan` lands, as a reference table
+ * Where a reference to each record of a plan lands, as a reference table
  * read through `memo`'s record key index.
  *
- * @param memo - The resolution memo of the plan `plan` is with other
- *   choices
- * @param plan - The plan, its choices made
+ * @param memo - The resolution memo of the plan with other choices
+ * @param externalReferenceExactMatches - The plan's external reference
+ *   exact matches
+ * @param entries - The plan's entries, its choices made, one per record
  *
  * @remarks
  * Each record's target is its canonical one
@@ -59,14 +60,14 @@ const externalLinksOf = (
  * An external reference (the plan's external reference exact matches) lands
  * on the one server record found for it by identifier.
  */
-const landReferences = (memo: ResolutionMemo.Type, plan: ImportPlan.Type): ReferenceTable.Type => ({
+const landReferences = (
+  memo: ResolutionMemo.Type,
+  externalReferenceExactMatches: ExternalReferenceExactMatches.Type,
+  entries: OnePerRecord.Type<PlanEntry.Type>
+): ReferenceTable.Type => ({
   recordKeyIndex: memo.recordKeyIndex,
-  targets: HashMap.fromIterable(
-    plan.entries.map(
-      (entry) => [RecordKeyed.keyOf(entry), ResolutionMemo.canonicalTargetOf(memo, entry)] as const
-    )
-  ),
-  externalLinks: externalLinksOf(plan.externalReferenceExactMatches),
+  targets: OnePerRecord.map(entries, (entry) => ResolutionMemo.canonicalTargetOf(memo, entry)),
+  externalLinks: externalLinksOf(externalReferenceExactMatches),
 })
 
 export { landReferences }

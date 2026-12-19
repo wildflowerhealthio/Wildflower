@@ -11,6 +11,7 @@ import {
   type ImportPlan,
   IncomingRecord,
   FileSetMember,
+  OnePerRecord,
   PlanEntry,
   IncomingResource,
 } from '../../domain/index.ts'
@@ -148,13 +149,21 @@ const writtenForExistingOf = (
  * @param memo - The resolution memo of the plan `plan` is with other
  *   choices (`ResolutionMemo.of`)
  * @param plan - The plan, the reviewer's choices made
- * @returns The resolution, a pure function of the memo's instant and
- *   `plan`: the same as resolving `plan` through a new memo. A record
+ * @returns Each record of `plan` resolved, one per entry, in plan order: a
+ *   pure function of the memo's instant and `plan`, the same as resolving
+ *   `plan` through a new memo. A record
  *   saved as new is written under the id the plan holds for it
  *   (`PlanEntry.idIfSavedAsNew`). So resolving one plan at one instant
  *   always gives the same resolution.
  *
+ * @throws When two entries of `plan` are of one record
+ *   (`OnePerRecord.fromValues`): a defect.
+ *
  * @remarks
+ * The plan's entries are held one per record (`OnePerRecord.fromValues`),
+ * and the targets, the landed records and the resolution are each a map
+ * of them (`OnePerRecord.map`).
+ *
  * In order:
  * 1. The plan's choices say where a reference to each record lands
  *    (`landReferences`), by each record's target (`ReferenceTarget.of`). A
@@ -208,12 +217,16 @@ const resolvePlanThrough = (
   memo: ResolutionMemo.Type,
   plan: ImportPlan.Type
 ): PlanResolution.Type => {
-  const referenceTable = landReferences(memo, plan)
+  const entries = OnePerRecord.fromValues(plan.entries)
+  const referenceTable = landReferences(memo, plan.externalReferenceExactMatches, entries)
   const memoForPlan = ResolutionMemo.forPlan(memo, referenceTable)
-  const landedRecords = plan.entries.map((entry) =>
+  const landedRecords = OnePerRecord.map(entries, (entry) =>
     ResolutionMemo.landedRecordOf(memoForPlan, entry)
   )
-  const [decoded, implied] = Arr.partition(landedRecords, FileSetMember.isImplied)
+  const [decoded, implied] = Arr.partition(
+    OnePerRecord.inOrder(landedRecords),
+    FileSetMember.isImplied
+  )
   const decodedWrites = existingWritesOf(memoForPlan, decoded)
   const impliedLiteralReferences = HashSet.fromIterable(
     Arr.filterMap(implied, literalReferenceIfAdded)
@@ -234,7 +247,7 @@ const resolvePlanThrough = (
   const existingWrites = hasImpliedContribution
     ? existingWritesOf(memoForPlan, [...decoded, ...impliedNotLeftOut])
     : decodedWrites
-  return landedRecords.map((record) =>
+  return OnePerRecord.map(landedRecords, (record) =>
     leftOut.has(record)
       ? leftOutRecordOf(memoForPlan, record)
       : ResolutionMemo.resolvedRecordOf(

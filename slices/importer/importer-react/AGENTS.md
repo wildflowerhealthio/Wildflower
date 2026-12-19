@@ -1135,7 +1135,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     the wording for one record and several, a reset and a pick, and the
     one actions object.
   - `use-record-dialog.ts` — `useRecordDialog`, which item of a list is a
-    dialog's active record (`activeRecord`), under its record's key:
+    dialog's active record (`activeRecord`), under its record's key, found
+    by the function the list hands it (`itemUnder`: the record sheet's host
+    reads the resolution by key, `OnePerRecord.get`; a picker's list finds
+    among its own entries):
     `openRecord(key)` remembers the element that has focus and opens it,
     `switchActiveRecord(key)` makes another record active in its place and
     keeps what opened it (remembering what has focus only when the dialog

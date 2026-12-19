@@ -1,5 +1,5 @@
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Option } from 'effect'
+import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -8,6 +8,7 @@ import {
   type PlannedBatch,
   RecordChoice,
   RecordKeyed,
+  OnePerRecord,
 } from '../domain/index.ts'
 import {
   countingMinter,
@@ -195,11 +196,7 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
 
     // Assert
     const tyraOf = (state: ReviewMachine.State): unknown =>
-      Option.getOrThrow(
-        Arr.findFirst(state.review.resolution, ({ entry }) =>
-          RecordKeyed.sameKey(entry, keyOf(tyraA))
-        )
-      )
+      Option.getOrThrow(OnePerRecord.get(state.review.resolution, keyOf(tyraA)))
     expect(chosen._tag === 'Continues' && tyraOf(chosen.destination) === tyraOf(before)).toBe(true)
   })
 

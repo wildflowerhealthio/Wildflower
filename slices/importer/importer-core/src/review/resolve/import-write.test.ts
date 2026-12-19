@@ -9,6 +9,7 @@ import {
   RecordChoice,
   RecordKeyed,
   Suggestion,
+  OnePerRecord,
 } from '../../domain/index.ts'
 import {
   drBrown,
@@ -37,10 +38,12 @@ const resolutionOf = (
   entries: readonly PlanEntry.Type[],
   writes: readonly (FhirResourceWithId | null)[]
 ): PlanResolution.Type =>
-  entries.map((entry, index) =>
-    PlanResolution.makeResolvedRecord(
-      PlanResolution.makeLandedRecord(entry, HashMap.empty(), IncomingResource.resourceOf(entry)),
-      Option.fromNullable(writes[index])
+  OnePerRecord.fromValues(
+    entries.map((entry, index) =>
+      PlanResolution.makeResolvedRecord(
+        PlanResolution.makeLandedRecord(entry, HashMap.empty(), IncomingResource.resourceOf(entry)),
+        Option.fromNullable(writes[index])
+      )
     )
   )
 

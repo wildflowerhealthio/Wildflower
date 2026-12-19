@@ -18,7 +18,7 @@ import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashMap, Match, Option, pipe } from 'effect'
 
-import { type RecordKey, RecordKeyIndex } from '../../domain/index.ts'
+import { OnePerRecord, type RecordKey, RecordKeyIndex } from '../../domain/index.ts'
 import * as ReferenceTarget from './reference-target.ts'
 
 /**
@@ -27,13 +27,14 @@ import * as ReferenceTarget from './reference-target.ts'
  *
  * - `recordKeyIndex`: which record a reference names, the same for every
  *   plan of one read (`ResolutionMemo.Type`'s).
- * - `targets`: each record's target (`ReferenceTarget.Type`), by its key.
+ * - `targets`: each record's target (`ReferenceTarget.Type`), one per
+ *   record of the plan, found by the record's key.
  * - `externalLinks`: the literal of the one server record found for each
  *   external reference, by `LogicalReference.key`.
  */
 interface Type {
   readonly recordKeyIndex: RecordKeyIndex.Type
-  readonly targets: HashMap.HashMap<RecordKey.Type, ReferenceTarget.Type>
+  readonly targets: OnePerRecord.Type<ReferenceTarget.Type>
   readonly externalLinks: HashMap.HashMap<LogicalReference.Key, string>
 }
 
@@ -47,13 +48,13 @@ const provisionalLiteralTargetOf = (
   provisionalLiteral: string
 ): Option.Option<ReferenceTarget.Type> =>
   RecordKeyIndex.recordKeyUnderProvisionalLiteral(table.recordKeyIndex, provisionalLiteral).pipe(
-    Option.flatMap((key) => HashMap.get(table.targets, key)),
+    Option.flatMap((key) => OnePerRecord.get(table.targets, key)),
     Option.filter(ReferenceTarget.changesReference)
   )
 
 /** The literal a reference to the record of `key` lands on; `None` when it lands on a stub or nowhere. */
 const literalReferenceOfRecord = (table: Type, key: RecordKey.Type): Option.Option<string> =>
-  Option.flatMap(HashMap.get(table.targets, key), ReferenceTarget.literalReferenceIfLiteral)
+  Option.flatMap(OnePerRecord.get(table.targets, key), ReferenceTarget.literalReferenceIfLiteral)
 
 /**
  * The literal `url` lands on as a source URL: the one literal the records
@@ -124,7 +125,7 @@ const withStubDisplays = <TResource extends FhirResource>(
       Option.flatMap((unlinkedReference) =>
         RecordKeyIndex.recordKeyNamedByLogicalReference(table.recordKeyIndex, unlinkedReference)
       ),
-      Option.flatMap((key) => HashMap.get(table.targets, key)),
+      Option.flatMap((key) => OnePerRecord.get(table.targets, key)),
       Option.flatMap(ReferenceTarget.displayIfStub),
       Option.map((display) => ({ ...heldReference, display })),
       Option.getOrElse(() => heldReference)
