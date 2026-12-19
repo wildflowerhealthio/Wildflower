@@ -1,5 +1,5 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { InlineSpinner, WidestLabel } from '@wildflowerhealthio/react-tundraish'
+import { InlineSpinner, widestLabel } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
 import { useImportActions } from '../import-actions-context.ts'
@@ -23,12 +23,6 @@ interface WriteButtonProps {
 const WriteButton = ({ disabled, descriptionId }: WriteButtonProps): JSX.Element => {
   const writeInFlight = useWriteInFlight()
   const { askToWrite } = useImportActions()
-  const importing = (
-    <>
-      <InlineSpinner />
-      {IMPORTING_LABEL}
-    </>
-  )
   return (
     <button
       type="button"
@@ -37,10 +31,16 @@ const WriteButton = ({ disabled, descriptionId }: WriteButtonProps): JSX.Element
       disabled={writeInFlight || disabled}
       aria-describedby={descriptionId}
       onClick={askToWrite}
+      {...widestLabel({ labels: [WRITE_BUTTON_LABEL], busyLabel: IMPORTING_LABEL })}
     >
-      <WidestLabel alternates={[WRITE_BUTTON_LABEL, importing]}>
-        {writeInFlight ? importing : WRITE_BUTTON_LABEL}
-      </WidestLabel>
+      {writeInFlight ? (
+        <>
+          <InlineSpinner />
+          {IMPORTING_LABEL}
+        </>
+      ) : (
+        WRITE_BUTTON_LABEL
+      )}
     </button>
   )
 }

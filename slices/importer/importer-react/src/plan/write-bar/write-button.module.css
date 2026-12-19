@@ -4,11 +4,7 @@
  * own height and width, at least 8rem. Its label is centred.
  */
 .write-button {
-  display: inline-flex;
   flex: 1 1 auto;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
   min-height: var(--tap-target);
   white-space: nowrap;
 }

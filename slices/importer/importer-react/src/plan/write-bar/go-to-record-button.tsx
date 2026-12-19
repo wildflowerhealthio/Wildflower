@@ -4,7 +4,7 @@ import {
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import { prefersReducedMotion } from '@wildflowerhealthio/react-kitchen-sink'
-import { LinkButton, WidestLabel } from '@wildflowerhealthio/react-tundraish'
+import { LinkButton, widestLabel } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Option } from 'effect'
 import { type JSX, useMemo } from 'react'
 
@@ -49,10 +49,12 @@ const GoToRecordButton = ({ plan, undecided }: GoToRecordButtonProps): JSX.Eleme
       ?.focus({ preventScroll: true })
   }
   return (
-    <LinkButton className={styles['go-to-record-button']} onClick={handleGoToRecord}>
-      <WidestLabel alternates={[needsADecisionLabel(1), needsADecisionLabel(mostUndecided)]}>
-        {needsADecisionLabel(undecided.length)}
-      </WidestLabel>
+    <LinkButton
+      className={styles['go-to-record-button']}
+      onClick={handleGoToRecord}
+      {...widestLabel({ labels: [needsADecisionLabel(1), needsADecisionLabel(mostUndecided)] })}
+    >
+      {needsADecisionLabel(undecided.length)}
     </LinkButton>
   )
 }

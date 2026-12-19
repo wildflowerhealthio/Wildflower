@@ -7,7 +7,7 @@ import {
   propsAreEffectTsEqual,
   useFallbackFocusOnUnmount,
 } from '@wildflowerhealthio/react-kitchen-sink'
-import { Chip, LinkButton, WidestLabel } from '@wildflowerhealthio/react-tundraish'
+import { Chip, LinkButton, widestLabel } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import { type JSX, memo, type RefObject, useRef } from 'react'
 
@@ -131,12 +131,13 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
               key="pick-existing"
               className={styles['automatic-choice-record-row__pick-existing']}
               onClick={handlePickExisting}
+              {...widestLabel({
+                labels: [USE_EXISTING_LINK_LABEL, CHOOSE_ANOTHER_EXISTING_LABEL],
+              })}
             >
-              <WidestLabel alternates={[USE_EXISTING_LINK_LABEL, CHOOSE_ANOTHER_EXISTING_LABEL]}>
-                {row.possibleMerges.length === 0
-                  ? USE_EXISTING_LINK_LABEL
-                  : CHOOSE_ANOTHER_EXISTING_LABEL}
-              </WidestLabel>
+              {row.possibleMerges.length === 0
+                ? USE_EXISTING_LINK_LABEL
+                : CHOOSE_ANOTHER_EXISTING_LABEL}
             </LinkButton>
           )),
           Option.getOrNull

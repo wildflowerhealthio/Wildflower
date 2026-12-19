@@ -1,4 +1,4 @@
-import { WidestLabel } from '@wildflowerhealthio/react-tundraish'
+import { widestLabel } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
 import { HIDE_LABEL, SHOW_LABEL } from '../wording/plan-text.ts'
@@ -32,9 +32,12 @@ const FoldLine = ({ line, isUnfolded, onToggle }: FoldLineProps): JSX.Element =>
     onClick={onToggle}
   >
     <span className={styles['fold-line__line']}>{line}</span>
-    <WidestLabel className={styles['fold-line__action']} alternates={[SHOW_LABEL, HIDE_LABEL]}>
+    <span
+      className={styles['fold-line__action']}
+      {...widestLabel({ labels: [SHOW_LABEL, HIDE_LABEL] })}
+    >
       {isUnfolded ? HIDE_LABEL : SHOW_LABEL}
-    </WidestLabel>
+    </span>
   </button>
 )
 
