@@ -158,7 +158,9 @@ const referralsBy = (
  * none, and the server is not asked about it. A record's referrers are the
  * holders of a reference naming it other than itself, so a record that only
  * names itself is not referenced. Only each record's own resource is read,
- * never a copy of it that did not prevail.
+ * never a copy of it that did not prevail. The record references hold the
+ * index the referrers were read through (`recordKeyIndex`), the import's
+ * one, so Resolve reads it and makes none.
  */
 const locateReferences = (records: readonly GroupedRecord[]): RecordReferences.Type => {
   const identified = groupInOrder(records.flatMap(carriedBy), ({ logicalReference }) =>
@@ -200,6 +202,7 @@ const locateReferences = (records: readonly GroupedRecord[]): RecordReferences.T
     ),
     named,
     external,
+    recordKeyIndex,
   })
 }
 

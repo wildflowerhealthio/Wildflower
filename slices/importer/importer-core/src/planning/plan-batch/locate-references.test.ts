@@ -10,6 +10,7 @@ import {
   IncomingResource,
   FileSetRecord,
   type RecordKey,
+  RecordKeyIndex,
   RecordKeyed,
   RecordReferences,
 } from '../../domain/index.ts'
@@ -115,6 +116,21 @@ describe('groupFileSetRecords, the references between records', () => {
 
     // Assert
     expect([...HashMap.keys(references.referrers)]).toEqual([RecordKeyed.keyOf(brownByLicence)])
+  })
+
+  it('should hold the record key index the referrers were read through, which names the record a reference names', () => {
+    // Arrange
+    const fileSetRecords = [prescription, drBrown]
+
+    // Act
+    const references = groupFileSetRecords(fileSetRecords).recordReferences
+
+    // Assert
+    expect([
+      ...HashMap.values(
+        RecordKeyIndex.namedRecordKeysIn(references.recordKeyIndex, prescription.resource)
+      ),
+    ]).toEqual([RecordKeyed.keyOf(drBrown)])
   })
 
   it('should name the decoded record carrying a reference’s identifier over the implied record the reference names', () => {
