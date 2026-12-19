@@ -154,7 +154,7 @@ const recordOf = (
 
 /**
  * The record of `shape`, the `index`th of its plan: one server record of
- * its type it could merge into (two for several identifier matches), the
+ * its type it could merge into (two for several identity matches), the
  * suggestion its reason makes, and the reviewer's choice.
  */
 const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
@@ -288,7 +288,7 @@ describe('automaticChoiceSectionsOf', () => {
     )
   })
 
-  it('lists changed rows first, and folds exactly the unchanged identifier matches with nothing to merge', () => {
+  it('lists changed rows first, and folds exactly the unchanged identity matches with nothing to merge', () => {
     fc.assert(
       fc.property(fc.array(arbitraryShape, { maxLength: 24 }), (shapes) => {
         const plan = planOf(shapes)
@@ -371,7 +371,7 @@ describe('automaticChoiceSectionsOf', () => {
 })
 
 describe('automaticChoiceSectionsOf, a record the reviewer edited', () => {
-  /** An identifier match the same as its existing record, and so folded. */
+  /** An identity match the same as its existing record, and so folded. */
   const sameAsExisting: RecordShape = {
     resourceType: 'Observation',
     fileName: 'a.har',

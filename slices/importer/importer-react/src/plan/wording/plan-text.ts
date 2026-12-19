@@ -185,14 +185,14 @@ const NEEDS_A_DECISION_LINE =
   'These records were matched on their contents rather than an identifier, or had an identifier that matched more than one existing record.'
 
 /**
- * Why a record needs a decision, as its card's meta line counts it: several
- * existing records carry its identifier (`IdentifierMatches`), or existing
+ * Why a record needs a decision, as its card's meta line counts it: it has
+ * several identity matches (`IdentityMatches`), or existing
  * records match it by name and other records reference it (`NameMatches`,
  * with the identity fields the incoming record states that no match
  * differs on).
  */
 type DecisionMatches = Data.TaggedEnum<{
-  IdentifierMatches: { readonly count: number }
+  IdentityMatches: { readonly count: number }
   NameMatches: { readonly count: number; readonly sameFields: readonly string[] }
 }>
 
@@ -201,8 +201,8 @@ const DecisionMatches = Data.taggedEnum<DecisionMatches>()
 /**
  * A Needs a decision card's meta line: "Not selected · 2 possible matches ·
  * referenced by 22 records · same name, birthDate". "Not selected" only
- * while nothing is chosen; "N identifier matches" for a record several
- * existing records carry the identifier of, "N possible matches" and the
+ * while nothing is chosen; "N identifier matches" for a record with several
+ * identity matches, "N possible matches" and the
  * fields they agree on, when any, for a name match; the referrers only when
  * a record references it.
  */
@@ -219,7 +219,7 @@ const decisionMetaLine = ({
   [
     isOpen ? 'Not selected' : null,
     ...DecisionMatches.$match(matches, {
-      IdentifierMatches: ({ count }) => [
+      IdentityMatches: ({ count }) => [
         countOf(count, 'identifier match', 'identifier matches'),
         referredText(referrers),
       ],
@@ -507,19 +507,20 @@ const useRecordLabel = ({
 const onImportLabel = (title: string): string => `On import: ${title}`
 
 /**
- * The tag of a record one existing record carries the identifier of:
- * "Identifier match · same as existing", else "Identifier match · 2 fields
- * differ".
+ * The tag of a record with one identity match: "Identifier match · same as
+ * existing", else "Identifier match · 2 fields differ". The page says
+ * "identifier match" for an identity match
+ * (`RecordWithCandidates.identityMatchesOf`).
  */
-const identifierMatchTag = (differing: number): string =>
+const identityMatchTag = (differing: number): string =>
   `Identifier match · ${differing === 0 ? 'same as existing' : `${countOf(differing, 'field')} ${differing === 1 ? 'differs' : 'differ'}`}`
 
 /**
- * The tag of a record one existing record carries the identifier of that
+ * The tag of a record with one identity match that
  * differs from it on no field, though merging into it adds an identifier
  * the existing record lacks.
  */
-const IDENTIFIER_MATCH_ADDS_TAG = 'Identifier match · adds an identifier'
+const IDENTITY_MATCH_ADDS_TAG = 'Identifier match · adds an identifier'
 
 /** The tag of a record no existing record matches. */
 const NO_MATCH_TAG = 'New · no match'
@@ -1243,8 +1244,8 @@ export {
   GRADED_ON_LINES,
   GRADE_LABELS,
   HIDE_LABEL,
-  IDENTIFIER_MATCH_ADDS_TAG,
-  identifierMatchTag,
+  IDENTITY_MATCH_ADDS_TAG,
+  identityMatchTag,
   IMPORT_MORE_FILES_LABEL,
   IMPORT_PLAN_KICKER,
   IMPORT_PLAN_LABEL,
