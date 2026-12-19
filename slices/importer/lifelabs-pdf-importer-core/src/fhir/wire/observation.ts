@@ -1,4 +1,4 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
 import type { DateTime } from 'effect'
 
 import type * as Report from '../../models/report.ts'

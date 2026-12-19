@@ -3,9 +3,8 @@
  *
  * @packageDocumentation
  */
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import type { DetachedResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, type Effect } from 'effect'
 
 import type * as DecodeFunction from './decode-function.ts'

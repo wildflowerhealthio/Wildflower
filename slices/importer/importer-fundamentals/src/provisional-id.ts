@@ -11,9 +11,9 @@
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Option } from 'effect'
 
 /**
@@ -60,11 +60,17 @@ const make = (resource: DetachedResource.Type, mintId: () => string): Type =>
     onNone: () => Minted({ id: mintId() }),
   })
 
+/**
+ * A fresh random id for a keyless record: a v4 UUID, a legal FHIR id. The
+ * `mintId` of {@link make} outside tests.
+ */
+const randomResourceId = (): string => crypto.randomUUID()
+
 /** The literal reference a resource of `resourceType` is written under, `<Type>/<id>`. */
 const literalReference = (
   resourceType: DetachedResource.Type['resourceType'],
   { id }: Type
 ): string => `${resourceType}/${id}`
 
-export { Derived, derived, literalReference, make, match, Minted }
+export { Derived, derived, literalReference, make, match, Minted, randomResourceId }
 export type { Type }

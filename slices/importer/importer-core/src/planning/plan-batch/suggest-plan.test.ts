@@ -1,5 +1,8 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { type FhirResourceWithId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  DetachedResource,
+  type FhirResourceWithId,
+  LogicalReference,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
 import { HashMap, HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'

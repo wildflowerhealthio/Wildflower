@@ -6,9 +6,9 @@
  * @packageDocumentation
  */
 import { DicomHeader } from '@wildflowerhealthio/dicom'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
+  DetachedResource,
   DocumentReferenceContext,
   type FhirResourceWithId,
 } from '@wildflowerhealthio/fhir-r4/resources'

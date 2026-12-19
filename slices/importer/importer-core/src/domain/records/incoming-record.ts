@@ -4,8 +4,8 @@
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
 import type { ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Data, Option, Order } from 'effect'
 

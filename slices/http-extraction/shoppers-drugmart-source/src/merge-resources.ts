@@ -1,9 +1,8 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type {
   CodeableConcept,
   IdentifierAndReference,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { MedicationDispense } from '@wildflowerhealthio/fhir-r4/resources'
+import type { DetachedResource, MedicationDispense } from '@wildflowerhealthio/fhir-r4/resources'
 import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 
 /**

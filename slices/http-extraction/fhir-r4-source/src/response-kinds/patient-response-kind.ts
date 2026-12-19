@@ -1,5 +1,4 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { Patient } from '@wildflowerhealthio/fhir-r4/resources'
+import { type DetachedResource, Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponseKind, UrlMatch } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Schema } from 'effect'
 

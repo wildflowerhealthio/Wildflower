@@ -1,8 +1,7 @@
-// oxlint-disable import/max-dependencies -- an import end to end: read, planned against a server, resolved and written, each stage with its own test helpers
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
+  type DetachedResource,
   type FhirResourceWithId,
   literalReferenceOf,
   StoredResourceSchema,

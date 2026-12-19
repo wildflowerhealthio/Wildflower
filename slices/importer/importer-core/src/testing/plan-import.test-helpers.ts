@@ -1,7 +1,10 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
-import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type DetachedResource,
+  FhirResourceSchema,
+  type FhirResourceWithId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
   type DecodedRecord,

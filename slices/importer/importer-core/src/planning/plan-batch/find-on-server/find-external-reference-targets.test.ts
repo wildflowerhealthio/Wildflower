@@ -1,6 +1,9 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
-import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  LogicalReference,
+  literalReferenceOf,
+  DetachedResource,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Cause, Effect, Exit, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 

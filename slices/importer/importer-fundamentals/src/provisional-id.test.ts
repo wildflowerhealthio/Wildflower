@@ -1,8 +1,7 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type * as Identity from '@wildflowerhealthio/fhir-r4/identity'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
-import { Binary, Patient } from '@wildflowerhealthio/fhir-r4/resources'
+import { Binary, DetachedResource, Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import { Effect } from 'effect'
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 

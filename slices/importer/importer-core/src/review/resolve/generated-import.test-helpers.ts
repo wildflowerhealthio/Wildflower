@@ -1,6 +1,6 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
+  DetachedResource,
   type FhirResource,
   type FhirResourceWithId,
   LogicalReference,

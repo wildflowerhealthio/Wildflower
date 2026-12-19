@@ -1,5 +1,5 @@
 import { HealthCardIdentifier, type HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Option, type ParseResult, Schema } from 'effect'
 
 import type * as Report from '../../models/report.ts'

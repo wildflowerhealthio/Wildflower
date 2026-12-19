@@ -1,6 +1,4 @@
-// oxlint-disable import/max-dependencies -- drives the decode from printed documents and reads back each part of what it yields
-import { DetachedResource, randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
-import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
   FileSetNote,
@@ -92,7 +90,10 @@ const recordsWithProvisionalIdsOf = (
 ): readonly DecodedFileSet.RecordWithProvisionalId[] =>
   SectionedList.rows(
     Effect.runSync(
-      DecodedFileSet.recordsWithProvisionalIdsOf(decoded.sectionedList, randomResourceId)
+      DecodedFileSet.recordsWithProvisionalIdsOf(
+        decoded.sectionedList,
+        ProvisionalId.randomResourceId
+      )
     )
   )
 

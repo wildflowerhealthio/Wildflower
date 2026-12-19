@@ -265,7 +265,7 @@ sits above `http-extraction` and below every binding.
   source's own name system for a provider known only by a printed name; with
   a `display`, Place adds an implied record for the record such a
   reference names when the set holds none). See the
-  [Source Identity Explanation](../http-extraction/fhir-r4-adoption/docs/Source%20Identity%20Explanation.md#the-import-plan)
+  [Source Identity Explanation](../fhir/fhir-r4/docs/Source%20Identity%20Explanation.md#the-import-plan)
   for the model.
 - **The picker takes bytes, and identifies against every registered
   format.** A picked file is a name + raw bytes: HAR is UTF-8 JSON, a
@@ -309,8 +309,9 @@ sits above `http-extraction` and below every binding.
   `web-trace-core` for the HAR codec and the source-file coding constants only —
   the `meta.source` stamping and the source-file mint are `importer-core`'s
   Place step — plus `http-extraction-fundamentals` (extraction + recognition),
-  `fhir-r4-source` (the pool), `fhir-r4-adoption` (`DetachedResource`),
-  `importer-fundamentals` (the contract), and `fhir-r4` (resources). It
+  `fhir-r4-source` (the pool),
+  `importer-fundamentals` (the contract), and `fhir-r4` (resources and
+  `DetachedResource`). It
   re-derives none of them.
 - **A future file format gets its own binding, not a widened HAR one.** A CSV
   or another imaging import decodes a _document_: its decode belongs in a pure dialect package

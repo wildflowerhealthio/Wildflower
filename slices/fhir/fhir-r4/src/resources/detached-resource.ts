@@ -6,17 +6,6 @@
  * @packageDocumentation
  */
 import {
-  IdentifierAndReference,
-  type IdentifierType,
-  type ReferenceType,
-} from '@wildflowerhealthio/fhir-r4/data-types'
-import {
-  type FhirResource,
-  ResourceAttachments,
-  ResourceReferences,
-  ResourceType,
-} from '@wildflowerhealthio/fhir-r4/resources'
-import {
   Array as Arr,
   type Either,
   Option,
@@ -26,6 +15,12 @@ import {
   Schema,
   type Effect,
 } from 'effect'
+
+import * as IdentifierAndReference from '../data-types/complex/identifier-and-reference.ts'
+import type { FhirResource } from './fhir-resource.ts'
+import * as ResourceAttachments from './resource-attachments.ts'
+import * as ResourceReferences from './resource-references.ts'
+import * as ResourceType from './resource-type.ts'
 
 /**
  * `TResource` with no logical id, distributed over a union so each variant
@@ -70,8 +65,10 @@ interface Key {
  */
 const hasIdentifier = <TResource extends FhirResource>(
   resource: TResource
-): resource is Extract<TResource, { readonly identifier: readonly IdentifierType[] }> =>
-  Predicate.hasProperty(resource, 'identifier')
+): resource is Extract<
+  TResource,
+  { readonly identifier: readonly IdentifierAndReference.IdentifierType[] }
+> => Predicate.hasProperty(resource, 'identifier')
 
 /** Whether `resource` is detached: its `id` is `null`. */
 const isDetached = <TResource extends FhirResource>(
@@ -129,7 +126,7 @@ const keyIdentifierWire = ({
  * Takes the system parsed, so a caller keying many records in one system
  * parses it once ({@link fromServerRecord}'s `memoisedUrlOf`).
  */
-const keyIdentifier = (system: URL, value: string): IdentifierType => ({
+const keyIdentifier = (system: URL, value: string): IdentifierAndReference.IdentifierType => ({
   id: null,
   extension: [],
   assigner: null,
@@ -352,19 +349,22 @@ const serverBinaryUrlIfRead = (readUrl: string): Option.Option<URL> =>
  */
 const detachReference =
   (baseUrl: string, urlOf: (url: string) => URL) =>
-  (reference: ReferenceType): ReferenceType =>
+  (reference: IdentifierAndReference.ReferenceType): IdentifierAndReference.ReferenceType =>
     pipe(
       Option.fromNullable(reference.reference),
       Option.flatMap((literal) =>
         Option.orElse(
-          Option.map(serverBinaryIdIn(baseUrl, literal), (id): ReferenceType => ({
-            ...reference,
-            reference: serverBinaryUrlOf(baseUrl, id),
-          })),
+          Option.map(
+            serverBinaryIdIn(baseUrl, literal),
+            (id): IdentifierAndReference.ReferenceType => ({
+              ...reference,
+              reference: serverBinaryUrlOf(baseUrl, id),
+            })
+          ),
           () =>
             Option.map(
               serverRecordNamedBy(baseUrl, literal),
-              ({ resourceType, id }): ReferenceType => ({
+              ({ resourceType, id }): IdentifierAndReference.ReferenceType => ({
                 ...reference,
                 reference: null,
                 type: resourceType,

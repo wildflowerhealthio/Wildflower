@@ -7,13 +7,12 @@
  * @packageDocumentation
  */
 import {
+  type DetachedResource,
   type FhirResource,
   type FhirResourceWithId,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, HashMap, Match, Option, pipe } from 'effect'
-
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 
 import {
   IncomingResource,

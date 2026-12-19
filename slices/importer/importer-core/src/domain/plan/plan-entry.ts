@@ -5,9 +5,12 @@
  *
  * @packageDocumentation
  */
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import { type FhirResource, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type DetachedResource,
+  type FhirResource,
+  sameStoredResource,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Data, Equal, Option } from 'effect'
 
 import * as ExistingRecord from '../candidates/existing-record.ts'

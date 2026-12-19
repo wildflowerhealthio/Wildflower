@@ -4,8 +4,7 @@
  *
  * @packageDocumentation
  */
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import type { DetachedResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type DecodedFileSet,
   type FileImporter,
