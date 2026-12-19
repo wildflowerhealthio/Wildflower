@@ -38,8 +38,11 @@ The root entry exports `SyntheticDataScreen` (`initialSnapshotAddress`).
   that `fetch`es each file with `credentials: 'omit'`; a network error or a
   non-2xx is an `UnreadableFile`.
 - `src/load-results.tsx` — `LoadResults`: `Wrote n of m resources.`, then
-  every resource under `fhir-r4/clients`' `EntryOutcome.groupByStatus`, failures open with
-  the server's issues, successes folded.
+  every resource under its status, failures open with the server's issues,
+  successes folded.
+- `src/status-groups.ts` — `statusGroupsOf`: the outcomes grouped by status
+  line, failures first, then by ascending HTTP code, a line with no code last
+  among the failures.
 
 ## Rules
 
