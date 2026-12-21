@@ -1360,7 +1360,8 @@ Exports `ReviewMachine`, `Review`, `PlanResolution`,
 `possibleMergeIntoPicked`, `resourceEditStartsFrom`, `RecordReview` and
 `recordReviewOf`. A page reads its review off the Review machine's state.
 The page builds the reviewer's events with `ReviewMachine`, and asks it
-which edits one removes (`ReviewMachine.editsRemovedBy`). `resolvePlan` is
+which edits one removes (`ReviewMachine.editsRemovedBy`) and how many
+records' references it lands elsewhere (`ReviewMachine.referrersRetargetedBy`). `resolvePlan` is
 exported for `import-with-suggestions/`. `chooseExisting`, `keepChoices`,
 `reviewOf`, `reviewWithPlan`, `writeToSendOf`, `possibleMergesOf`,
 `possibleMergeInto`, `PossibleMerges`,
@@ -1423,6 +1424,15 @@ edit `event` removes: those edited in `state`'s plan whose edit the plan
 none when it gives `None`. It resolves nothing. The page asks it before
 delivering a choice change, so what an event does to the plan is written
 once, in `planChangedBy`, for both `apply` and the page.
+
+**`referrersRetargetedBy({ state, event })`** is the keys of the records
+whose references `event` lands elsewhere: the referrers
+(`RecordReferences.referrersOf`) of each record that lands elsewhere in
+the plan `planChangedBy` gives (`ReferenceTarget.landsElsewhere`), as a
+`HashSet` of record keys, equal by value, so a record that references
+several of them is one; none when it gives `None`. It resolves nothing. Resolving that plan
+resolves each of them again, so the page reads how many there are, before
+delivering a choice change, as how long applying it takes.
 
 Beside it:
 
@@ -1723,6 +1733,13 @@ read through the import's record key index (`RecordKeyIndex`,
   `IncomingResource.keyIdentifierOf`. **`equivalence`** says when two
   targets say the same thing: the same literal, compared by its text
   alone, or the same case equal part for part (`Equal`).
+  **`landsElsewhere({ now, before, after })`** is whether a reference to
+  a record lands elsewhere once its entry changes from `before` to
+  `after`: its target after is not `equivalence`-equal to its target
+  before. A move into, out of or between Don't add, Save as new, a merge
+  and no choice lands it elsewhere, and so does a merge into another
+  existing record; the same choice again, a merge into the same existing
+  record taking other fields, and an edit do not.
   **`changesReference(target)`** is false for `AsIs` alone;
   **`literalReferenceIfLiteral(target)`** and **`displayIfStub(target)`**
   read one case's part.
@@ -2224,7 +2241,13 @@ one, for a choice, a reset and a pick of the earlier one that change what
 it contributes, and none for one that does not. It pins a record a
 choice does not touch kept as the same object, so a review after a choice
 shares its memo. It pins Import handing on the resources of the write the
-review holds, and a review resumed as it was.
+review holds, and a review resumed as it was. It pins `referrersRetargetedBy`:
+a record's referrers for Don't add, Save as new, a merge into another
+existing record and a pick of one, and for a reset back from Don't add;
+none for a merge into the same existing record taking other fields, a
+pick of the record it merges into, a reset to the suggestion it holds, an
+edit, a choice of a record no one references and Write asked; and at
+scale, each referrer once across the records a choice names.
 
 `review/resolve/resolution-memo.test.ts` pins resolving through one
 resolution memo. Each part of what a record is held by has a test that

@@ -344,6 +344,38 @@ const observationPlanOf = (listedCount: number, foldedCount: number): ImportPlan
     ...Arr.makeBy(foldedCount, (index) => storedObservationOf(listedCount + index)),
   ])
 
+/** The identifier Tyra's Patient is keyed by in {@link referencedTyraPlanOf}. */
+const TYRA_IDENTIFIER = { system: 'https://pharmacy.example/patient-id', value: 'tyra' }
+
+/**
+ * A plan of Tyra's Patient, then `referrers` new Observations, each naming
+ * her by her identifier, so each is one of her referrers. Every record is
+ * new, suggested to be saved as new.
+ */
+const referencedTyraPlanOf = (referrers: number): ImportPlan.Type =>
+  planOfEntries([
+    PlanEntry.make(
+      RecordWithCandidates.nothingFound(
+        incomingRecordOf(tyraWire({ identifier: [TYRA_IDENTIFIER] }), 'Patient/tyra')
+      ),
+      Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+    ),
+    ...Arr.makeBy(referrers, (index) =>
+      PlanEntry.make(
+        RecordWithCandidates.nothingFound(
+          incomingRecordOf(
+            {
+              ...observationWire(index),
+              subject: { type: 'Patient', identifier: TYRA_IDENTIFIER },
+            },
+            `Observation/of-tyra-${index}`
+          )
+        ),
+        Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+      )
+    ),
+  ])
+
 /** The Observation rows of `review`, a review of Observations alone. */
 const observationRowsOfReview = (review: Review): ResourceTypeRows.Type =>
   Option.getOrThrow(
@@ -383,6 +415,7 @@ export {
   recordOfFileSetRecords,
   READ_AT,
   readUnderDefaultSettings,
+  referencedTyraPlanOf,
   reviewedPlanOf,
   storedOf,
   suggestedPlanOf,
