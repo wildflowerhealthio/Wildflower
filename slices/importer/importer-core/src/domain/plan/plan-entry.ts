@@ -5,9 +5,12 @@
  *
  * @packageDocumentation
  */
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import { type FhirResource, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type FhirResource,
+  sameStoredResource,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Data, Equal, Option } from 'effect'
 
 import * as ExistingRecord from '../candidates/existing-record.ts'
@@ -62,7 +65,7 @@ class PlanEntry
   }
 
   /** The incoming resource of the entry's record: never the reviewer's edit (`RecordReviewed.reviewedResourceOf`). */
-  [IncomingResource.symbol](): DetachedResource.Type {
+  [IncomingResource.symbol](): FhirResourceWithoutId {
     return IncomingResource.resourceOf(this.record)
   }
 

@@ -11,10 +11,12 @@
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Option } from 'effect'
+
+import * as DecodedResource from './decoded-resource.ts'
 
 /**
  * A provisional id the same on every import: derived from a record's key,
@@ -43,7 +45,7 @@ const { Derived, Minted, $match: match } = Data.taggedEnum<Type>()
  * derived here, once.
  */
 const derived = (
-  resourceType: DetachedResource.Type['resourceType'],
+  resourceType: FhirResourceWithoutId['resourceType'],
   identifier: IdentifierAndReference.QualifiedIdentifierType
 ): Derived =>
   Derived({ id: localResourceId(identifier.system.href, resourceType, identifier.value) })
@@ -54,17 +56,23 @@ const derived = (
  *
  * @param mintId - Mints the id of a keyless record; random outside tests
  */
-const make = (resource: DetachedResource.Type, mintId: () => string): Type =>
-  Option.match(DetachedResource.keyIdentifierOf(resource), {
+const make = (resource: FhirResourceWithoutId, mintId: () => string): Type =>
+  Option.match(DecodedResource.keyIdentifierOf(resource), {
     onSome: (identifier) => derived(resource.resourceType, identifier),
     onNone: () => Minted({ id: mintId() }),
   })
 
+/**
+ * A fresh random id for a keyless record: a v4 UUID, a legal FHIR id. The
+ * `mintId` of {@link make} outside tests.
+ */
+const randomResourceId = (): string => crypto.randomUUID()
+
 /** The literal reference a resource of `resourceType` is written under, `<Type>/<id>`. */
 const literalReference = (
-  resourceType: DetachedResource.Type['resourceType'],
+  resourceType: FhirResourceWithoutId['resourceType'],
   { id }: Type
 ): string => `${resourceType}/${id}`
 
-export { Derived, derived, literalReference, make, match, Minted }
+export { Derived, derived, literalReference, make, match, Minted, randomResourceId }
 export type { Type }

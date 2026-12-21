@@ -1,6 +1,10 @@
 import { Array as Arr, Effect, Either, Match, Option } from 'effect'
 
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { ServerRecord } from '@wildflowerhealthio/fhir-r4-source'
+import {
+  type FhirResourceWithoutId,
+  resourceTypeCannotHoldIdentifiers,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { type Extraction, SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import {
   DecodedFileSet,
@@ -24,22 +28,25 @@ import { fhirSources } from './fhir-pool.ts'
 import { mergeSharedResources } from './merge-shared-resources.ts'
 import { preview, type PreviewedResponse } from './review.ts'
 
-type FhirPreview = PreviewedResponse<DetachedResource.Type>
+type FhirPreview = PreviewedResponse<FhirResourceWithoutId>
 
 const fhirPool = SourceDescriptor.poolOf(fhirSources)
 
 /**
  * The URL a record a response at `responseUrl` held was served at, when
- * nothing else names it: for a `Binary` a read served, the server's URL for
- * it (`DetachedResource.serverBinaryUrlIfRead`); `None` for any other record.
+ * nothing else names it: for a record of a type that cannot hold identifiers
+ * (a `Binary`, a `Provenance`) that a read served, the server's URL for it
+ * (`ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers`); `None` for any other
+ * record.
  *
  * @remarks
- * A Binary has no identifier, so this URL is what names it: a reference or an
- * `Attachment.url` naming it is detached to the same URL, and Place resolves one to the other.
+ * Such a record has no identifier, so this URL is what names it: a reference
+ * or an `Attachment.url` naming it is detached to the same URL, and Place
+ * resolves one to the other.
  */
-const sourceUrlOf = (responseUrl: string, resource: DetachedResource.Type): Option.Option<URL> =>
-  resource.resourceType === 'Binary'
-    ? DetachedResource.serverBinaryUrlIfRead(responseUrl)
+const sourceUrlOf = (responseUrl: string, resource: FhirResourceWithoutId): Option.Option<URL> =>
+  resourceTypeCannotHoldIdentifiers(resource.resourceType)
+    ? ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers(responseUrl)
     : Option.none()
 
 /**
@@ -50,8 +57,8 @@ const sourceUrlOf = (responseUrl: string, resource: DetachedResource.Type): Opti
  * @remarks
  * So a Binary served by two reads (one with a query string, one without) is
  * one record, and the second read is noted as a duplicate, as a response
- * repeated byte for byte is. Only a Binary has a source URL, so only a
- * Binary repeats.
+ * repeated byte for byte is. Only a record that cannot hold identifiers has
+ * a source URL, so only such a record repeats.
  */
 const withRepeatedRecordsAsDuplicates = (
   previews: readonly FhirPreview[]
@@ -120,9 +127,12 @@ const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<Dec
 const notesFor = (previews: readonly FhirPreview[]): readonly FileSetNote.Type[] =>
   previews.flatMap(({ ref: { url }, outcome }) =>
     Match.value(outcome).pipe(
-      // A Binary read that parsed to nothing was served as its raw content.
+      // A read of a type that cannot hold identifiers that parsed to nothing is a
+      // Binary served as its raw content: the Binary kind alone reads a body it
+      // cannot parse as no records.
       Match.tag('resources', ({ resources }) =>
-        resources.length === 0 && Option.isSome(DetachedResource.serverBinaryUrlIfRead(url))
+        resources.length === 0 &&
+        Option.isSome(ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers(url))
           ? [
               FileSetNote.attentionNeeded(
                 `A Binary served as its raw content, not as FHIR JSON — not imported: ${url}`

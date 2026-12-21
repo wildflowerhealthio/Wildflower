@@ -1,4 +1,9 @@
-export { FhirResourceSchema } from './fhir-resource.ts'
+export {
+  FhirResourceSchema,
+  hasIdentifier,
+  identifiersOf,
+  resourceTypeCannotHoldIdentifiers,
+} from './fhir-resource.ts'
 export type { FhirResource } from './fhir-resource.ts'
 export {
   type FhirResourceWithId,
@@ -7,6 +12,7 @@ export {
   sameStoredResource,
   StoredResourceSchema,
 } from './fhir-resource-with-id.ts'
+export type { FhirResourceWithoutId } from './fhir-resource-without-id.ts'
 export * as LiteralReference from './literal-reference.ts'
 export * as LogicalReference from './logical-reference.ts'
 export * as DateSearchParam from './search/date-search-param.ts'

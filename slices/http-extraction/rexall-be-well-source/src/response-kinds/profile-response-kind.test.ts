@@ -1,4 +1,4 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { IdentifierAndReference, type WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponse, Specificity } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
@@ -19,10 +19,8 @@ const makeResponse = (body: string, url = PROFILE_URL): HttpResponse.HttpRespons
 
 const runParse = (
   r: HttpResponse.HttpResponse
-): Either.Either<
-  readonly DetachedResource.Detached<typeof Patient.Schema.Type>[],
-  ParseResult.ParseError
-> => Effect.runSync(Effect.either(ProfileResponseKind.parse(r)))
+): Either.Either<readonly WithoutId<typeof Patient.Schema.Type>[], ParseResult.ParseError> =>
+  Effect.runSync(Effect.either(ProfileResponseKind.parse(r)))
 
 describe('ProfileResponseKind', () => {
   describe('tryRecognize', () => {
@@ -67,8 +65,8 @@ describe('ProfileResponseKind', () => {
       const patient = result.right[0]
       // id is the uid every medication's subject references.
       expect(patient.id).toBeNull()
-      expect(DetachedResource.keyOf(patient)).toEqual(
-        Option.some({ system: REXALL_STU3_PATIENT_SYSTEM, value: 'uid-abc-123' })
+      expect(patient.identifier[0]).toEqual(
+        IdentifierAndReference.makeIdentifier(new URL(REXALL_STU3_PATIENT_SYSTEM), 'uid-abc-123')
       )
       expect(patient.birthDate).toBe('1985-07-14')
       expect(patient.name[0]?.family).toBe('Rivera')
@@ -86,8 +84,8 @@ describe('ProfileResponseKind', () => {
       )
       if (result._tag !== 'Right') throw new Error('expected a successful parse')
       const patient = result.right[0]
-      expect(DetachedResource.keyOf(patient)).toEqual(
-        Option.some({ system: REXALL_STU3_PATIENT_SYSTEM, value: 'uid-only' })
+      expect(patient.identifier[0]).toEqual(
+        IdentifierAndReference.makeIdentifier(new URL(REXALL_STU3_PATIENT_SYSTEM), 'uid-only')
       )
       expect(patient.name).toEqual([])
       expect(patient.birthDate).toBeNull()
@@ -127,8 +125,8 @@ describe('ProfileResponseKind', () => {
       }
       const result = runParse(makeResponse(JSON.stringify(unreadFieldsOddlyShaped)))
       if (result._tag !== 'Right') throw new Error('expected a successful parse')
-      expect(result.right.map(DetachedResource.keyOf)).toEqual([
-        Option.some({ system: REXALL_STU3_PATIENT_SYSTEM, value: 'uid-1' }),
+      expect(result.right.map(({ identifier }) => identifier[0])).toEqual([
+        IdentifierAndReference.makeIdentifier(new URL(REXALL_STU3_PATIENT_SYSTEM), 'uid-1'),
       ])
     })
 

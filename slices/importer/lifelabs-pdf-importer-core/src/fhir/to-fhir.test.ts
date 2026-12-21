@@ -1,5 +1,5 @@
 import { HealthCardIdentifier } from '@wildflowerhealthio/fhir-ca-infoway'
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Effect, FastCheck as fc, Option } from 'effect'
@@ -31,7 +31,8 @@ const ONTARIO_HEALTH_CARD = HealthCardIdentifier.HealthCardNumberSystem.ON
 const patientKeyIn = (
   patient: Report.Type['patient'],
   province: SynthesisOptions['healthCardProvince']
-): DetachedResource.Key => Effect.runSync(patientKeyOf(patient, province))
+): IdentifierAndReference.QualifiedIdentifierEncoded =>
+  Effect.runSync(patientKeyOf(patient, province))
 
 /** A group's resources, in order; none for no group. */
 const resourcesOf = (group: ReportResources | undefined): readonly FhirResource[] =>
@@ -53,7 +54,8 @@ const ofType = <T extends FhirResource['resourceType']>(
   )
 
 /** `key` as `<system>|<value>`, the spelling the helpers below compare keys in. */
-const keyText = ({ system, value }: DetachedResource.Key): string => `${system}|${value}`
+const keyText = ({ system, value }: IdentifierAndReference.QualifiedIdentifierEncoded): string =>
+  `${system}|${value}`
 
 /** An identifier as `<system>|<value>`, or `null` when it has neither. */
 const identifierText = (

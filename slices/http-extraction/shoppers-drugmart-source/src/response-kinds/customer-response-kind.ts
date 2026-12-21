@@ -1,5 +1,5 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { Patient } from '@wildflowerhealthio/fhir-r4/resources'
+import { type WithoutId, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { Patient, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
   extractJson,
@@ -65,7 +65,7 @@ const CustomerPayload = Schema.Struct({
 type CustomerPayload = typeof CustomerPayload.Type
 
 const decodeCustomer = Schema.decode(Schema.parseJson(CustomerPayload))
-const decodePatient = DetachedResource.decodeUnknown(Patient.Schema)
+const decodePatient = Schema.decodeUnknown(withForbiddenId(Patient.Schema))
 
 /**
  * The R4 `HumanName[]` wire for a person's family/given pair (or a `text`-only
@@ -143,10 +143,10 @@ const patientWire = (
   const wire: Record<string, unknown> = {
     resourceType: 'Patient',
     identifier: [
-      DetachedResource.keyIdentifierWire({
+      {
         system: ShoppersIdentifierSystem.PatientId,
         value: patient.id,
-      }),
+      },
     ],
   }
   const name = nameWire(patient)
@@ -162,7 +162,7 @@ const patientWire = (
 const demographicPatientOf = (
   patient: SourcePatient,
   alsoReachedAt: readonly SourceContact[]
-): Effect.Effect<DetachedResource.Detached<typeof Patient.Schema.Type>, ParseResult.ParseError> =>
+): Effect.Effect<WithoutId<typeof Patient.Schema.Type>, ParseResult.ParseError> =>
   decodePatient(patientWire(patient, alsoReachedAt))
 
 /**
@@ -189,7 +189,7 @@ const customerUrl = new RegExp(
  * drops-and-counts via `Effect.logInfo`; a malformed optional field only drops
  * that field.
  */
-const CustomerResponseKind: HttpResponseKind.HttpResponseKind<DetachedResource.Type> =
+const CustomerResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWithoutId> =
   HttpResponseKind.make({
     name: 'CustomerResponseKind',
     tryRecognize: recognizePortal(portalGetMatcher(customerUrl)),
