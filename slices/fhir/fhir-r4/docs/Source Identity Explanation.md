@@ -2,11 +2,12 @@
 
 Why an imported resource is not stored under the id its source gave it, what
 replaces that id, and how an import decides which of the records already on
-the server each record its sources name is. The derivation is `fhir-r4`'s
-(`fhir-r4/identity`); detaching a decoded resource from its source and
-resolving its references by a file set's literal reference map are this
-package's; the
-import plan is `importer-core`'s, stated here as a model.
+the server each record its sources name is. The derivation
+(`fhir-r4/identity`) is `fhir-r4`'s; detaching a FHIR server's record
+(`ServerRecord.detach`) is `fhir-r4-source`'s; resolving a
+detached resource's references by a file set's literal reference map is
+`importer-fundamentals`'; the import plan is `importer-core`'s, stated here as
+a model.
 
 ## Why a source's id is not the store's id
 
@@ -90,7 +91,7 @@ loudly.
 ## Detached resources
 
 A decoder hands Place **detached resources**: FHIR resources as
-they stand outside any server (`DetachedResource` in this package).
+they stand outside any server (each a `fhir-r4` `FhirResourceWithoutId`).
 
 - **`id` is `null`.** FHIR's logical id only means something within the
   server that assigned it, so a record read out of a source carries none.
@@ -110,16 +111,17 @@ they stand outside any server (`DetachedResource` in this package).
   `Attachment.url` naming it is that URL, as a FHIR transaction bundle names
   an entry with no identifier by its `fullUrl`.
 
-`DetachedResource.keyOf` reads a record's key.
+`importer-fundamentals`' `DecodedRecord.keyIdentifierOf` reads a record's key.
 
 ## Writing a record detached
 
 A decoder that builds its records itself (a portal's synthesis, a file
 format's) writes them detached directly, keyed in its own system:
-`DetachedResource.keyIdentifierWire(key)` is a record's `identifier[0]`,
-`logicalReferenceWire(Type, key)` a reference to another record it decodes,
-and `DetachedResource.decodeUnknown(schema)` decodes the wire as a detached
-record, failing one that carries an `id`. Shoppers keys each type in the
+the key, a `system` and a `value`
+(`IdentifierAndReference.SystemAndValue`), is a record's
+`identifier[0]`, `LogicalReference.makeEncodedReference(Type, key)` a
+reference to another record it decodes, and decoding with `withoutId(schema)` gives the
+wire as a resource with no `id`, failing one that carries one. Shoppers keys each type in the
 portal's own namespace for it (`patient-id`, `prescription-id`,
 `dispense-id`); Rexall's profile keys its Patient by the profile `uid` in
 carebook's Patient system, `<REXALL_STU3_BASE_URL>/Patient`, the key
@@ -146,13 +148,13 @@ registry, a Wildflower-minted system for an issuer naming no URI, and the Imagin
 
 Only a record that really was a FHIR server's, with that server's ids and
 literal references, is detached, with
-`DetachedResource.fromServerRecord(baseUrl)`: the server's id becomes the key
+`fhir-r4-source`'s `ServerRecord.detach(baseUrl)`: the server's id becomes the key
 identifier in `<baseUrl>/<Type>` (`https://example.com/fhir/Patient`), since a
 FHIR server's ids are unique per type, and references to the server's own
 records become logical. The server may also spell a reference to its own
 record absolutely, `<baseUrl>/Type/id`, which reads as the relative
 `Type/id`. Carebook is such a server, rooted at its STU3 base
-`REXALL_STU3_BASE_URL`. `fromServerRecord(baseUrl)` turns one resource into a
+`REXALL_STU3_BASE_URL`. `detach(baseUrl)` turns one resource into a
 detached one of the same type:
 
 1. **Drops the `id`.**
@@ -239,13 +241,13 @@ kept beside its record.
   above, so a re-import of the same record lands on the same id. Its provisional
   id derives it once.
 - **A keyless record** is `Minted`: stored under an id minted for it, a random
-  UUID (`randomResourceId`, injected so a test can count). A re-import of it
+  UUID (`ProvisionalId.randomResourceId`, injected so a test can count). A re-import of it
   is a second record.
 
 It then adds the records the set's references name and none of its records
 is, each given its provisional id from the reference that calls for it ([Implied records](#implied-records), below).
 From those provisional ids Place (`DecodedFileSet.recordsWithProvisionalIdsOf`) builds
-the set's **literal reference map** (`LiteralReferenceMap`, here): for each
+the set's **literal reference map** (`importer-fundamentals`' `LiteralReferenceMap`): for each
 logical reference (`fhir-r4`'s `LogicalReference`, a resource type and one
 qualified identifier), the literal reference it resolves to, and for each source
 URL, the literal reference a literal reference or an `Attachment.url` spelling
@@ -360,7 +362,7 @@ batch, is the record over it (`IncomingRecord`).
 
 ### The reference walk
 
-`fromServerRecord` rewrites a resource's references with `fhir-r4`'s
+`ServerRecord.detach` rewrites a resource's references with `fhir-r4`'s
 `ResourceReferences.mapReferences`. Place reads them
 with `ResourceReferences.collect`. It is a structural walk: it finds every
 decoded `Reference` by `fhir-r4`'s own `Reference` schema, at any depth, so
@@ -374,9 +376,9 @@ array), a nested `PlanDefinition.action[].subjectReference`, an
 
 The walk rebuilds only what a rewrite changed and replaces a `Reference` only
 with what the rewrite returns for it, so a resource keeps its own shape; the
-type system cannot follow that, so `fromServerRecord` casts back to the
-resource's own type once. `adopt-resource.test.ts` diffs every field that
-holds no reference on generated resources, through `fromServerRecord`, so a
+type system cannot follow that, so `detach` casts back to the
+resource's own type once. `server-record.detaching.test.ts` diffs every field that
+holds no reference on generated resources, through `detach`, so a
 field touched outside the references and attachments
 fails, and walks each resource schema's AST so the lists of reference and
 attachment fields it diffs around stay complete.
@@ -398,7 +400,7 @@ the decoder that read it, and nothing downstream carries a source's base URL
 or systems:
 
 - **HAR sources.** The source packages' kinds are
-  `HttpResponseKind<DetachedResource.Type>`; `har-importer-core`'s preview
+  `HttpResponseKind<FhirResourceWithoutId>`; `har-importer-core`'s preview
   routes and parses, and holds what the kind yields.
   - **FHIR** — `fhir-r4-source`'s kinds are `FhirServerResponseKind.make`
     declarations, whose `parse` detaches each record under the root the
@@ -452,7 +454,7 @@ Nothing reads an id to learn which: a record's key, when it has one, is its
 `identifier[0]`. Detaching and placing each run exactly once per record, at
 one choke point each, so there is deliberately no "already detached?" or
 "already placed?" guard: such a guard has to guess, and the type says it
-instead (`DetachedResource` has no id).
+instead (a `FhirResourceWithoutId` has no id).
 
 ## The import plan
 

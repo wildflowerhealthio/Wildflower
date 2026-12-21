@@ -30,20 +30,44 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   `tryRecognize` is a `PROTOCOL`-tier claim on whatever the matcher claims;
   `parse` is one linear `Effect`: the root the same matcher yields for the
   response's URL (a `ParseError` for one it does not claim), the records off
-  `extractJson` of the body, each detached with `fhir-r4-adoption`'s
-  `DetachedResource.fromServerRecord(root)`, so there is no second root regex
+  `extractJson` of the body, each detached with
+  `ServerRecord.detach(root)`, so there is no second root regex
   to keep in step. That keys each type in `<root>/<Type>` and reads the
   server's absolute spelling of its own references as the relative one. Each
   kind is typed by the resource it reads,
-  `HttpResponseKind<DetachedResource.Detached<…>>`.
-- `src/source.ts` — `fhirR4Source`, the package's one exported surface: the
+  `HttpResponseKind<WithoutId<…>>`.
+- `src/server-record.ts` — the **`ServerRecord`** namespace, exported: how a
+  record a FHIR server served is detached from it. `detach(baseUrl)` drops the
+  `id`, prepends `{ system: <baseUrl>/<Type>, value: id }` as `identifier[0]`
+  when it had one and the type has an `identifier` element, and turns each
+  reference whose literal is a `Type/id` of an R4 resource type
+  (`ResourceType`), relative or under `<baseUrl>/`, into the logical reference
+  to its target by key, replacing any identifier the server had put on it; any
+  other reference (a non-R4 token like carebook's `PrescriptionOrder` included)
+  keeps its spelling and identifier. A `Binary/<id>` reference or
+  `Attachment.url` detaches absolute, not logical: it becomes
+  `<baseUrl>/Binary/<id>`, its `type` and `identifier` kept, because nothing
+  that reads a detached resource takes a base URL to resolve a relative one
+  against; `binaryUrlIfRead(readUrl)` is the same URL read off a `Binary` read's
+  URL, the source URL a decoder gives the Binary, so the two are built in one
+  place. The keying system is persisted wire format, since `fhir-r4/identity`
+  derives ids from a record's key: changing the system a source keys a type in
+  (a FHIR server's base URL included) re-keys every record of that type from
+  that source. The walks keep a resource's shape by construction, not by the
+  type system: `ResourceReferences.mapReferences` replaces a `Reference` only
+  with what the rewrite returns for it and `ResourceAttachments.mapUrls` only an
+  attachment's `url`, so `detach`'s one cast back to the resource's own type
+  holds only while each rewrite returns a `Reference`. `rexall-be-well-source`
+  detaches carebook's searchset with it, and `har-importer-core` reads
+  `binaryUrlIfRead`.
+- `src/source.ts` — `fhirR4Source`, the package's other export: the
   `SourceDescriptor` (`name: 'fhir-r4'`, display strings, and the
   `responseKinds`). Consumers reach the tuple through
   `fhirR4Source.responseKinds`, sharing it by reference.
 - `src/response-kinds.ts` — `fhirR4ResponseKinds` (internal, the descriptor's
   `responseKinds`): the tuple (Patient, Observation, Observation-list,
   DocumentReference, Binary, in that order), as
-  `HttpResponseKind<DetachedResource.Type>`. Each parses the
+  `HttpResponseKind<FhirResourceWithoutId>`. Each parses the
   server's resources and detaches them under the response URL's root. A module-level constant, so the array is stable by
   identity and every consumer shares the same kinds. Kinds only — no
   navigation, no provenance.
@@ -54,8 +78,8 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
 
 Pure like a `-core`: no DOM, no `fs`, no React. Depends on
 `http-extraction-fundamentals` (`HttpResponseKind`, `UrlMatch`, `Specificity`,
-`RecognizedUrlData`), `fhir-r4` (resources), `fhir-r4-adoption`
-(`DetachedResource`), `effect`, and `kitchen-sink` — nothing else. In
+`RecognizedUrlData`), `fhir-r4` (resources, and the reference and attachment
+walks `ServerRecord` detaches through), `effect`, and `kitchen-sink` — nothing else. In
 particular it must **never** import anything from `slices/importer` (whose
 `har-importer-core` consumes this package's `fhirR4Source.responseKinds`).
 This package's response-kind suites and `response-kinds.test.ts` pin only its
@@ -83,5 +107,5 @@ own surface's behaviour.
   — the vocabulary this package is written against.
 - [har-importer-core AGENTS.md](../../importer/har-importer-core/AGENTS.md)
   — the archive importer that runs these kinds.
-- [Source Identity Explanation](../fhir-r4-adoption/docs/Source%20Identity%20Explanation.md)
+- [Source Identity Explanation](../../fhir/fhir-r4/docs/Source%20Identity%20Explanation.md)
   — why a resource is detached, keyed, and stored under a derived local id.
