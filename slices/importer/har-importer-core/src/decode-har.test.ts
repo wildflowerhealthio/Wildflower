@@ -120,7 +120,7 @@ const ofType = (
 const keysOfType = (
   extraction: ExtractionResult<FhirResourceWithoutId>,
   resourceType: string
-): readonly IdentifierAndReference.SystemAndValue[] =>
+): readonly IdentifierAndReference.QualifiedIdentifierEncoded[] =>
   Arr.filterMap(ofType(extraction, resourceType), DecodedRecord.keyOf)
 
 /** How many decoded resources of each `resourceType` the extraction holds. */
@@ -315,7 +315,7 @@ describe('decodeHar + runExtraction', () => {
       // What `mergeSharedResources` relies on to make the two records one.
       const dispenseKeysFrom = (
         urls: readonly string[]
-      ): readonly IdentifierAndReference.SystemAndValue[] =>
+      ): readonly IdentifierAndReference.QualifiedIdentifierEncoded[] =>
         Arr.filterMap(
           extraction.batches
             .filter(({ url }) => urls.includes(url))

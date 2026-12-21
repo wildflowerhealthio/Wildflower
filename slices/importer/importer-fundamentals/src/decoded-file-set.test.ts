@@ -39,7 +39,10 @@ const BASE_URL = 'https://source.example/fhir'
 const sourceKey = (
   resourceType: ResourceType.Type,
   id: string
-): IdentifierAndReference.SystemAndValue => ({ system: `${BASE_URL}/${resourceType}`, value: id })
+): IdentifierAndReference.QualifiedIdentifierEncoded => ({
+  system: `${BASE_URL}/${resourceType}`,
+  value: id,
+})
 
 /**
  * A logical reference wire to the source's record `id` of `resourceType`, by

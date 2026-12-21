@@ -189,7 +189,7 @@ const patientIdentifierOf = (header: DicomHeader.Type): Option.Option<IssuedIden
 /** The key a header's `Patient` is stored under, `None` when the header names no patient. */
 const patientKeyOf = (
   header: DicomHeader.Type
-): Option.Option<IdentifierAndReference.SystemAndValue> =>
+): Option.Option<IdentifierAndReference.QualifiedIdentifierEncoded> =>
   Option.map(patientIdentifierOf(header), (identifier) => identifier.key)
 
 /**
@@ -199,7 +199,7 @@ const patientKeyOf = (
  */
 const patientReferenceWire = (
   patient: typeof Patient.Schema.Type,
-  patientKey: IdentifierAndReference.SystemAndValue
+  patientKey: IdentifierAndReference.QualifiedIdentifierEncoded
 ): ReferenceWire => {
   const reference = LogicalReference.makeEncodedReference('Patient', patientKey)
   return pipe(
@@ -358,7 +358,9 @@ const URN_OID_PREFIX = 'urn:oid:'
  * The UID alone, so two patients' files stating one UID key one
  * `ImagingStudy` (accepted); `studyKey` still decodes them as two sets.
  */
-const imagingStudyKeyOf = (header: DicomHeader.Type): IdentifierAndReference.SystemAndValue => ({
+const imagingStudyKeyOf = (
+  header: DicomHeader.Type
+): IdentifierAndReference.QualifiedIdentifierEncoded => ({
   system: DicomIdentifierSystem.Uid,
   value: `${URN_OID_PREFIX}${header.studyInstanceUid}`,
 })
@@ -370,7 +372,7 @@ const imagingStudyKeyOf = (header: DicomHeader.Type): IdentifierAndReference.Sys
 const studyInstanceUidOf = ({
   system,
   value,
-}: IdentifierAndReference.SystemAndValue): Option.Option<string> =>
+}: IdentifierAndReference.QualifiedIdentifierEncoded): Option.Option<string> =>
   system === DicomIdentifierSystem.Uid && Str.startsWith(URN_OID_PREFIX)(value)
     ? Option.some(value.slice(URN_OID_PREFIX.length))
     : Option.none()

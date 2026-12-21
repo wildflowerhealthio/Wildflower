@@ -47,12 +47,12 @@ const decodeDiagnosticReport = Schema.decodeUnknown(withoutId(DiagnosticReport.S
 const decodeObservation = Schema.decodeUnknown(withoutId(Observation.Schema))
 
 /** A key as one string, for telling keys apart: its system and value. */
-const keyText = ({ system, value }: IdentifierAndReference.SystemAndValue): string =>
+const keyText = ({ system, value }: IdentifierAndReference.QualifiedIdentifierEncoded): string =>
   `${system}|${value}`
 
 /** `resource`, minted keyed by `key`, as its record: file-set-scoped key `<Type>/<key value>`. */
 const recordOf = (
-  key: IdentifierAndReference.SystemAndValue,
+  key: IdentifierAndReference.QualifiedIdentifierEncoded,
   resource: FhirResourceWithoutId
 ): DecodedRecord.Type => ({
   fileSetScopedKey: `${resource.resourceType}/${key.value}`,
@@ -70,7 +70,7 @@ const recordOf = (
 const latestReportByPatientKey = (
   reportsWithPatientKeys: readonly (readonly [
     Report.Type,
-    IdentifierAndReference.SystemAndValue,
+    IdentifierAndReference.QualifiedIdentifierEncoded,
   ])[],
   timeZone: DateTime.TimeZone.Named
 ): Readonly<Record<string, Report.Type>> => {
@@ -78,7 +78,7 @@ const latestReportByPatientKey = (
     Option.getOrder(DateTime.Order),
     ([report]: readonly [
       Report.Type,
-      IdentifierAndReference.SystemAndValue,
+      IdentifierAndReference.QualifiedIdentifierEncoded,
     ]): Option.Option<DateTime.Utc> => parsePrintedDateTime(report.reportedOn, timeZone)
   )
   const naming = Arr.groupBy(reportsWithPatientKeys, ([, patientKey]) => keyText(patientKey))
@@ -131,7 +131,7 @@ const toFhirResources = (
       }
 
       const observations: Wire[] = []
-      const observationKeys: IdentifierAndReference.SystemAndValue[] = []
+      const observationKeys: IdentifierAndReference.QualifiedIdentifierEncoded[] = []
       let ordinal = 0
       for (const section of report.sections) {
         for (const group of section.groups) {

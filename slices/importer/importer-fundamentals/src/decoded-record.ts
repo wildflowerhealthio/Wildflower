@@ -63,7 +63,7 @@ const keyIdentifierOf = (
 /** `resource`'s key as its wire carries it: the `system` and `value` of its {@link keyIdentifierOf}. */
 const keyOf = (
   resource: FhirResourceWithoutId
-): Option.Option<IdentifierAndReference.SystemAndValue> =>
+): Option.Option<IdentifierAndReference.QualifiedIdentifierEncoded> =>
   Option.map(keyIdentifierOf(resource), ({ system, value }) => ({ system: system.href, value }))
 
 export { keyIdentifierOf, keyOf }

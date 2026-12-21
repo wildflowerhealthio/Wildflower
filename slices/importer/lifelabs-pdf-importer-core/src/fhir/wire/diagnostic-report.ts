@@ -20,7 +20,7 @@ const LABORATORY_REPORT_LOINC = { code: '11502-2', display: 'Laboratory report' 
  * export masks every lab number to the same digits, so its reports read as
  * one.
  */
-const reportKeyOf = (report: Report.Type): IdentifierAndReference.SystemAndValue => ({
+const reportKeyOf = (report: Report.Type): IdentifierAndReference.QualifiedIdentifierEncoded => ({
   system: LifeLabsIdentifierSystem.LabNumber,
   value: report.labNo,
 })
@@ -50,8 +50,8 @@ const resultsInterpreterWire = (
 
 const diagnosticReportWire = (
   report: Report.Type,
-  patientKey: IdentifierAndReference.SystemAndValue,
-  observationKeys: readonly IdentifierAndReference.SystemAndValue[],
+  patientKey: IdentifierAndReference.QualifiedIdentifierEncoded,
+  observationKeys: readonly IdentifierAndReference.QualifiedIdentifierEncoded[],
   timeZone: DateTime.TimeZone.Named
 ): Wire => {
   const sections = report.sections.map((section) => section.name).filter((name) => name !== '')

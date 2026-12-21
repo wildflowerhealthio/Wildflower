@@ -118,7 +118,7 @@ they stand outside any server (each a `fhir-r4` `FhirResourceWithoutId`).
 A decoder that builds its records itself (a portal's synthesis, a file
 format's) writes them detached directly, keyed in its own system:
 the key, a `system` and a `value`
-(`IdentifierAndReference.SystemAndValue`), is a record's
+(`IdentifierAndReference.QualifiedIdentifierEncoded`), is a record's
 `identifier[0]`, `LogicalReference.makeEncodedReference(Type, key)` a
 reference to another record it decodes, and decoding with `withoutId(schema)` gives the
 wire as a resource with no `id`, failing one that carries one. Shoppers keys each type in the

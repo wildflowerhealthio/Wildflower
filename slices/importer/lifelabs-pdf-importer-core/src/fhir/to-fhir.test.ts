@@ -31,7 +31,8 @@ const ONTARIO_HEALTH_CARD = HealthCardIdentifier.HealthCardNumberSystem.ON
 const patientKeyIn = (
   patient: Report.Type['patient'],
   province: SynthesisOptions['healthCardProvince']
-): IdentifierAndReference.SystemAndValue => Effect.runSync(patientKeyOf(patient, province))
+): IdentifierAndReference.QualifiedIdentifierEncoded =>
+  Effect.runSync(patientKeyOf(patient, province))
 
 /** A group's resources, in order; none for no group. */
 const resourcesOf = (group: ReportResources | undefined): readonly FhirResource[] =>
@@ -53,7 +54,7 @@ const ofType = <T extends FhirResource['resourceType']>(
   )
 
 /** `key` as `<system>|<value>`, the spelling the helpers below compare keys in. */
-const keyText = ({ system, value }: IdentifierAndReference.SystemAndValue): string =>
+const keyText = ({ system, value }: IdentifierAndReference.QualifiedIdentifierEncoded): string =>
   `${system}|${value}`
 
 /** An identifier as `<system>|<value>`, or `null` when it has neither. */

@@ -18,7 +18,7 @@ import { Brand, Equivalence, Option } from 'effect'
 import {
   type IdentifierType,
   isQualifiedIdentifier,
-  type SystemAndValue,
+  type QualifiedIdentifierEncoded,
   type QualifiedIdentifierType,
   type ReferenceSchema,
   type ReferenceType,
@@ -99,11 +99,8 @@ const tryFromReference = (reference: ReferenceType): Option.Option<Type> => {
  */
 const makeEncodedReference = (
   resourceType: ResourceType.Type,
-  identifier: SystemAndValue
-): typeof ReferenceSchema.Encoded => ({
-  type: resourceType,
-  identifier: { system: identifier.system, value: identifier.value },
-})
+  identifier: QualifiedIdentifierEncoded
+): typeof ReferenceSchema.Encoded => ({ type: resourceType, identifier })
 
 export { equivalence, key, make, makeEncodedReference, tryFromIdentifier, tryFromReference }
 export type { Key, Type }

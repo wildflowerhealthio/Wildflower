@@ -69,35 +69,32 @@ registerDatatypeSchema('Identifier', IdentifierSchema)
 registerDatatypeSchema('Reference', ReferenceSchema)
 
 /**
- * A decoded `Identifier` that names something in particular: one carrying
- * both a `system` and a non-empty `value`, the value qualified by the
- * namespace it is drawn from. An identifier missing either names nothing, so
- * anything that links records by identifier keeps only these.
+ * An `Identifier` that names something in particular: one carrying both a
+ * `system` and a non-empty `value`, the value qualified by the namespace it
+ * is drawn from. An identifier missing either names nothing, so anything
+ * that links records by identifier keeps only these.
  */
-const QualifiedIdentifierSchema = narrowFields(Schema.typeSchema(IdentifierSchema), {
-  system: Schema.instanceOf(URL),
+const QualifiedIdentifierSchema = narrowFields(IdentifierSchema, {
+  system: Schema.URL,
   value: Schema.NonEmptyString,
 })
 
 type QualifiedIdentifierType = typeof QualifiedIdentifierSchema.Type
 
+/**
+ * A qualified identifier as the wire carries it: an `Identifier` wire whose
+ * `system` and `value` are both present.
+ *
+ * @remarks
+ * A bare `{ system, value }` is one, and one is an `Identifier` wire as it
+ * stands, so a caller writing a resource's wire puts it in the resource's
+ * `identifier` list, or in a reference's `identifier`, with no conversion.
+ */
+type QualifiedIdentifierEncoded = typeof QualifiedIdentifierSchema.Encoded
+
 /** Whether a decoded `Identifier` is a {@link QualifiedIdentifierSchema}. */
 const isQualifiedIdentifier: (identifier: IdentifierType) => identifier is QualifiedIdentifierType =
   Schema.is(QualifiedIdentifierSchema)
-
-/**
- * An identifier's `system`, an absolute URI, and its `value`, as the wire
- * carries them and with nothing else.
- *
- * @remarks
- * Assignable to the `Identifier` wire as it stands, so a caller writing a
- * resource's wire puts one in its `identifier` list, or in a reference's
- * `identifier`, with no conversion.
- */
-interface SystemAndValue {
-  readonly system: string
-  readonly value: string
-}
 
 /** The decoded `Identifier` holding `value` in `system`, every other element empty. */
 const makeIdentifier = (system: URL, value: string): IdentifierType => ({
@@ -196,6 +193,6 @@ export {
   fragmentReferenceTo,
   type ReferenceType,
   type IdentifierType,
-  type SystemAndValue,
+  type QualifiedIdentifierEncoded,
   type QualifiedIdentifierType,
 }

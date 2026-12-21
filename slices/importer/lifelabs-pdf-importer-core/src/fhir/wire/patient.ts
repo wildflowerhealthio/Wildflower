@@ -68,7 +68,7 @@ const patientIdentifiersOf = (
 const patientKeyOf = (
   patient: Report.Type['patient'],
   healthCardProvince: HealthCardProvince.Type
-): Effect.Effect<IdentifierAndReference.SystemAndValue, ParseResult.ParseError> =>
+): Effect.Effect<IdentifierAndReference.QualifiedIdentifierEncoded, ParseResult.ParseError> =>
   Effect.map(patientIdentifiersOf(patient, healthCardProvince), (identifiers) => {
     const { system, value } = Arr.headNonEmpty(identifiers)
     return { system, value }

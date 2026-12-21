@@ -35,8 +35,9 @@ const patientIdentifiedBy = (
   Effect.runSync(decodePatient({ resourceType: 'Patient', identifier: identifiers }))
 
 /** A detached Patient keyed by `key`. */
-const patientKeyedBy = (key: IdentifierAndReference.SystemAndValue): FhirResourceWithoutId =>
-  patientIdentifiedBy(key)
+const patientKeyedBy = (
+  key: IdentifierAndReference.QualifiedIdentifierEncoded
+): FhirResourceWithoutId => patientIdentifiedBy(key)
 
 /** A detached Binary: keyless, as every Binary is. */
 const binary = (): FhirResourceWithoutId =>

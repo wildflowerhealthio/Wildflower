@@ -88,7 +88,7 @@ const unresolvedUniversalIssuerOf = (
  * ({@link unresolvedUniversalIssuerOf}).
  */
 interface IssuedIdentifier {
-  readonly key: IdentifierAndReference.SystemAndValue
+  readonly key: IdentifierAndReference.QualifiedIdentifierEncoded
   readonly assignerDisplay: Option.Option<string>
   readonly unresolvedIssuer: Option.Option<string>
 }

@@ -30,7 +30,7 @@ const observationKeyOf = (
   section: string,
   row: TestTableRow.Type,
   ordinal: number
-): IdentifierAndReference.SystemAndValue => ({
+): IdentifierAndReference.QualifiedIdentifierEncoded => ({
   system: LifeLabsIdentifierSystem.Observation,
   value: [report.labNo, section, row.name, String(ordinal)].join('/'),
 })
@@ -71,9 +71,9 @@ interface ObservationSource {
   /** The group heading the row is printed under, or `''`. */
   readonly group: string
   /** The Observation's own key, its `identifier[0]`. */
-  readonly key: IdentifierAndReference.SystemAndValue
+  readonly key: IdentifierAndReference.QualifiedIdentifierEncoded
   /** The key of the report's Patient, the Observation's subject. */
-  readonly patientKey: IdentifierAndReference.SystemAndValue
+  readonly patientKey: IdentifierAndReference.QualifiedIdentifierEncoded
   /** The IANA time zone the report's printed clock is in. */
   readonly timeZone: DateTime.TimeZone.Named
 }
