@@ -115,8 +115,12 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
 - `src/decoded-record.ts` — the **`DecodedRecord`** namespace: **`Type`**,
   one record of a file set `{ fileSetScopedKey, resource, sourceUrl }`, as its format's
   decode read it, not yet given an id. `resource` is the record **detached**
-  (`fhir-r4`'s `DetachedResource`: no id, keyed by its first
-  identifier, naming every other record of the set by a logical reference).
+  (a `fhir-r4` `FhirResourceWithoutId`, keyed by its first identifier when
+  that one is qualified, naming every other record of the set by a logical
+  reference).
+  **`keyIdentifierOf(resource)`** is that key, the qualified `identifier[0]`
+  (`None` for a keyless record, a `Binary` always), and **`keyOf(resource)`**
+  its `system` and `value` as the wire carries them.
   `fileSetScopedKey` is the decoder's stable name for the record within its set: it
   only has to be unique within the set and stable across a settings
   re-decode, and its one job is to become the record's batch-scoped key, which Place
@@ -353,8 +357,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
 Depends on `effect`, `kitchen-sink` (its test helpers alone), and `fhir-r4`
 (it depends on no importer package): for the
 `DocumentReference` schema and the `Identifier` a picked file identifies itself
-as, `fhir-r4/resources` for `DetachedResource` (a
-`DecodedRecord`'s record, `ProvisionalId`'s keys,
+as, `fhir-r4/resources` for `FhirResourceWithoutId` and `identifiersOf` (a
+`DecodedRecord`'s record and its key reader, `ProvisionalId`'s keys,
 `DecodedFileSet.recordsWithProvisionalIdsOf` and the records `ImpliedRecord` builds), for
 `LogicalReference`, which `LiteralReferenceMap` is keyed by, for
 `FhirResourceWithId`, the resource a format's hooks read and return under

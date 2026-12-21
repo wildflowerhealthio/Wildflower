@@ -212,8 +212,8 @@ carrying the one `ImagingStudy` its files make up.
 
 - **Depends on**: `dicom` (DICOM tag parsing), `importer-fundamentals`
   (`DecodeFunction.make`, the `FileImporter` contract, the `PickedFile`
-  vocabulary, `DecodedFileSet`), `fhir-r4` (resource types,
-  `DetachedResource` and identity), `effect`
+  vocabulary, `DecodedFileSet`, `DecodedRecord.keyOf`), `fhir-r4` (resource
+  types, `LogicalReference` and identity), `effect`
   (`DateTime`, the zone the settings hold); `kitchen-sink` in tests
   (`numRunsFor`).
 - **Depended on by**: `dicom-importer-react` (settings picker),

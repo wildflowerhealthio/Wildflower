@@ -317,7 +317,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   the resource as reviewed (`RecordReviewed.reviewedResourceOf`), resolved or
   written. **`resourceOf(holder)`** is the resource;
   **`resourceTypeOf(holder)`** its FHIR type; **`keyIdentifierOf(holder)`**
-  its key identifier (`DetachedResource.keyIdentifierOf`), `None` when it
+  its key identifier (`DecodedRecord.keyIdentifierOf`), `None` when it
   has none; **`literalReferenceUnder(holder, id)`** is `<Type>/<id>`.
 - **`RecordDesignation`** (`record-designation.ts`) — the trait of a value
   that holds the designation of one record: the stable handle the record
@@ -2267,7 +2267,7 @@ registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resource
 `LogicalReference`, `ResourceReferences` and `literalReferenceOf`, which the
 import plan keys, walks and names records by, and `ReferenceRewrite` and
 `ResourceAttachments`, by which the reference table makes references and
-attachment URLs literal, and `DetachedResource`),
+attachment URLs literal),
 `kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `WeakTupleMap`, `TextKeyedMap`, `Machine`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,
