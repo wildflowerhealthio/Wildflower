@@ -1,7 +1,7 @@
 import { CURSOR_PARAM, nextPageToken } from '@wildflowerhealthio/fhir-r4/clients'
 import { StringSearchParam, TokenSearchParam } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, FastCheck as fc, Order, Array as Arr } from 'effect'
+import { Effect, FastCheck as fc, Option, Order, pipe, Array as Arr } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { type StoredResource, type FhirResponse, type Server } from '../index.ts'
@@ -17,30 +17,93 @@ import {
 } from '../server.test-helpers.ts'
 
 const PATIENT_IDS = ['p1', 'p2', 'p-3'] as const
+/** The types a subject is, so a bare id names one of either. */
+const SUBJECT_TYPES = ['Patient', 'Group'] as const
 /** Systems and codes carrying the characters a search value escapes. */
 const SYSTEMS = ['http://loinc.org', 'urn:a|b,c'] as const
 const CODES = ['1234-5', 'a,b', 'x|y', 'back\\slash', '$sign'] as const
 const STATUSES = ['final', 'preliminary', 'amended'] as const
+/** Days either side of a month's end, so a year, a month and a day each split what falls on them. */
+const DAYS = ['2021-02-27', '2021-02-28', '2021-03-01', '2021-03-02'] as const
+const DATE_PREFIXES = ['eq', 'ne', 'gt', 'lt', 'ge', 'le', 'sa', 'eb', 'ap'] as const
+const MILLIS_IN_A_DAY = 86_400_000
+
+/** A span of time as the instants it starts and ends at, ISO text in UTC to the millisecond, so two compare as text. */
+interface Span {
+  readonly lowerBound: string
+  readonly upperBound: string
+}
+
+/** A date a resource holds, as written, and the span it names. */
+interface HeldDate extends Span {
+  readonly written: string
+}
+
+/** The span of `day`: its first millisecond to its last. */
+const spanOfDay = (day: string): Span => ({
+  lowerBound: `${day}T00:00:00.000Z`,
+  upperBound: `${day}T23:59:59.999Z`,
+})
+
+/** A day, or an instant in one, often its first or last millisecond. */
+const heldDateArbitrary: fc.Arbitrary<HeldDate> = fc.oneof(
+  fc.constantFrom(...DAYS).map((day) => ({ written: day, ...spanOfDay(day) })),
+  fc
+    .tuple(
+      fc.constantFrom(...DAYS),
+      fc.oneof(
+        fc.constantFrom(0, MILLIS_IN_A_DAY - 1),
+        fc.integer({ min: 0, max: MILLIS_IN_A_DAY - 1 })
+      )
+    )
+    .map(([day, millis]) => {
+      const instant = new Date(Date.parse(spanOfDay(day).lowerBound) + millis).toISOString()
+      return { written: instant, lowerBound: instant, upperBound: instant }
+    })
+)
+
+/** The `effective[x]` of an Observation: a `dateTime`, or a `Period` either end of which may be open. */
+type Effective =
+  | { readonly dateTime: HeldDate }
+  | { readonly start: HeldDate | null; readonly end: HeldDate | null }
+
+const effectiveArbitrary: fc.Arbitrary<Effective> = fc.oneof(
+  heldDateArbitrary.map((dateTime) => ({ dateTime })),
+  fc
+    .tuple(fc.option(heldDateArbitrary, { nil: null }), fc.option(heldDateArbitrary, { nil: null }))
+    .map(([first, second]) =>
+      first !== null && second !== null && first.lowerBound > second.lowerBound
+        ? { start: second, end: first }
+        : { start: first, end: second }
+    )
+)
+
+/** The span `effective` names, `null` at an open end. */
+const periodOf = (
+  effective: Effective
+): { readonly lowerBound: string | null; readonly upperBound: string | null } =>
+  'dateTime' in effective
+    ? effective.dateTime
+    : {
+        lowerBound: effective.start?.lowerBound ?? null,
+        upperBound: effective.end?.upperBound ?? null,
+      }
 
 /** The fields of an Observation a search reads, before it is written as JSON. */
 interface ObservationFields {
   readonly id: string
-  readonly patientId: string | null
+  readonly subject: { readonly type: (typeof SUBJECT_TYPES)[number]; readonly id: string } | null
   readonly codings: readonly { readonly system: string | null; readonly code: string }[]
   readonly status: string | null
-  /** An instant, as `toISOString` writes it, so two compare as text. */
-  readonly effective: string | null
+  readonly effective: Effective | null
 }
-
-const instantArbitrary = fc
-  .integer({ min: Date.UTC(2020, 0, 1), max: Date.UTC(2022, 11, 31, 23, 59, 59, 999) })
-  .map((millis) => new Date(millis).toISOString())
-
-const dayArbitrary = instantArbitrary.map((instant) => instant.slice(0, 10))
 
 const observationArbitrary: fc.Arbitrary<ObservationFields> = fc.record({
   id: fc.stringMatching(/^[a-z0-9]{1,3}$/),
-  patientId: fc.option(fc.constantFrom(...PATIENT_IDS), { nil: null }),
+  subject: fc.option(
+    fc.record({ type: fc.constantFrom(...SUBJECT_TYPES), id: fc.constantFrom(...PATIENT_IDS) }),
+    { nil: null }
+  ),
   codings: fc.array(
     fc.record({
       system: fc.option(fc.constantFrom(...SYSTEMS), { nil: null }),
@@ -49,7 +112,7 @@ const observationArbitrary: fc.Arbitrary<ObservationFields> = fc.record({
     { maxLength: 2 }
   ),
   status: fc.option(fc.constantFrom(...STATUSES), { nil: null }),
-  effective: fc.option(instantArbitrary, { nil: null }),
+  effective: fc.option(effectiveArbitrary, { nil: null }),
 })
 
 const observationsArbitrary = fc.uniqueArray(observationArbitrary, {
@@ -57,10 +120,21 @@ const observationsArbitrary = fc.uniqueArray(observationArbitrary, {
   maxLength: 16,
 })
 
+/** `effective` as the `effective[x]` element an Observation writes it in. */
+const effectiveElementOf = (effective: Effective): Record<string, unknown> =>
+  'dateTime' in effective
+    ? { effectiveDateTime: effective.dateTime.written }
+    : {
+        effectivePeriod: {
+          ...(effective.start === null ? {} : { start: effective.start.written }),
+          ...(effective.end === null ? {} : { end: effective.end.written }),
+        },
+      }
+
 /** `fields` as the Observation a client writes. */
 const observationOf = ({
   id,
-  patientId,
+  subject,
   codings,
   status,
   effective,
@@ -71,10 +145,76 @@ const observationOf = ({
     code: {
       coding: codings.map(({ system, code }) => (system === null ? { code } : { system, code })),
     },
-    ...(patientId === null ? {} : { subject: { reference: `Patient/${patientId}` } }),
+    ...(subject === null ? {} : { subject: { reference: `${subject.type}/${subject.id}` } }),
     ...(status === null ? {} : { status }),
-    ...(effective === null ? {} : { effectiveDateTime: effective }),
+    ...(effective === null ? {} : effectiveElementOf(effective)),
   })
+
+/** Whether `observation`'s subject is the patient `patientId`. */
+const isOfPatient = (observation: ObservationFields, patientId: string): boolean =>
+  observation.subject?.type === 'Patient' && observation.subject.id === patientId
+
+/** A date a query searches by: a year, a month, a day, a minute or a second, and its span. */
+const SEARCHED_DATES: readonly (Span & { readonly value: string })[] = [
+  { value: '2021', lowerBound: '2021-01-01T00:00:00.000Z', upperBound: '2021-12-31T23:59:59.999Z' },
+  { value: '2022', lowerBound: '2022-01-01T00:00:00.000Z', upperBound: '2022-12-31T23:59:59.999Z' },
+  {
+    value: '2021-02',
+    lowerBound: '2021-02-01T00:00:00.000Z',
+    upperBound: '2021-02-28T23:59:59.999Z',
+  },
+  {
+    value: '2021-03',
+    lowerBound: '2021-03-01T00:00:00.000Z',
+    upperBound: '2021-03-31T23:59:59.999Z',
+  },
+  ...DAYS.map((day) => ({ value: day, ...spanOfDay(day) })),
+  {
+    value: '2021-02-28T12:00Z',
+    lowerBound: '2021-02-28T12:00:00.000Z',
+    upperBound: '2021-02-28T12:00:59.999Z',
+  },
+  {
+    value: '2021-03-01T00:00:00Z',
+    lowerBound: '2021-03-01T00:00:00.000Z',
+    upperBound: '2021-03-01T00:00:00.999Z',
+  },
+]
+
+/** The span the resource holds, `null` at an open end. */
+type HeldSpan = ReturnType<typeof periodOf>
+
+/** Whether the searched span holds the whole of the held one. */
+const holds = (searched: Span, held: HeldSpan): boolean =>
+  held.lowerBound !== null &&
+  held.upperBound !== null &&
+  held.lowerBound >= searched.lowerBound &&
+  held.upperBound <= searched.upperBound
+
+/** Whether some of the held span lies after the searched one. */
+const reachesAfter = (searched: Span, held: HeldSpan): boolean =>
+  held.upperBound === null || held.upperBound > searched.upperBound
+
+/** Whether some of the held span lies before the searched one. */
+const reachesBefore = (searched: Span, held: HeldSpan): boolean =>
+  held.lowerBound === null || held.lowerBound < searched.lowerBound
+
+/** Which held spans each prefix accepts, in the words of R4 § search.html#prefix. */
+const DATE_PREFIX_ACCEPTS: {
+  readonly [Prefix in (typeof DATE_PREFIXES)[number]]: (searched: Span, held: HeldSpan) => boolean
+} = {
+  eq: holds,
+  ne: (searched, held) => !holds(searched, held),
+  gt: reachesAfter,
+  lt: reachesBefore,
+  ge: (searched, held) => reachesAfter(searched, held) || holds(searched, held),
+  le: (searched, held) => reachesBefore(searched, held) || holds(searched, held),
+  sa: (searched, held) => held.lowerBound !== null && held.lowerBound > searched.upperBound,
+  eb: (searched, held) => held.upperBound !== null && held.upperBound < searched.lowerBound,
+  ap: (searched, held) =>
+    (held.lowerBound === null || held.lowerBound <= searched.upperBound) &&
+    (held.upperBound === null || held.upperBound >= searched.lowerBound),
+}
 
 /** One parameter as a client writes it, and the Observations it should find. */
 interface ObservationFilter {
@@ -82,15 +222,35 @@ interface ObservationFilter {
   readonly accepts: (observation: ObservationFields) => boolean
 }
 
+/** A `date` value, prefixed or not, and the Observations it should find. */
+const dateFilterArbitrary: fc.Arbitrary<ObservationFilter> = fc
+  .tuple(
+    fc.option(fc.constantFrom(...DATE_PREFIXES), { nil: null }),
+    fc.constantFrom(...SEARCHED_DATES)
+  )
+  .map(([prefix, searched]) => ({
+    parameter: ['date', `${prefix ?? ''}${searched.value}`] as const,
+    accepts: (observation: ObservationFields) =>
+      observation.effective !== null &&
+      DATE_PREFIX_ACCEPTS[prefix ?? 'eq'](searched, periodOf(observation.effective)),
+  }))
+
 const filterArbitrary: fc.Arbitrary<ObservationFilter> = fc.oneof(
   fc.constantFrom(...PATIENT_IDS).map((patientId) => ({
     parameter: ['patient', patientId] as const,
-    accepts: (observation: ObservationFields) => observation.patientId === patientId,
+    accepts: (observation: ObservationFields) => isOfPatient(observation, patientId),
   })),
-  fc.constantFrom(...PATIENT_IDS).map((patientId) => ({
-    parameter: ['subject', `Patient/${patientId}`] as const,
-    accepts: (observation: ObservationFields) => observation.patientId === patientId,
+  fc.constantFrom(...PATIENT_IDS).map((subjectId) => ({
+    parameter: ['subject', subjectId] as const,
+    accepts: (observation: ObservationFields) => observation.subject?.id === subjectId,
   })),
+  fc
+    .record({ type: fc.constantFrom(...SUBJECT_TYPES), id: fc.constantFrom(...PATIENT_IDS) })
+    .map(({ type, id }) => ({
+      parameter: ['subject', `${type}/${id}`] as const,
+      accepts: (observation: ObservationFields) =>
+        observation.subject?.type === type && observation.subject.id === id,
+    })),
   fc
     .record({ system: fc.constantFrom(...SYSTEMS), code: fc.constantFrom(...CODES) })
     .map(({ system, code }) => ({
@@ -128,30 +288,7 @@ const filterArbitrary: fc.Arbitrary<ObservationFilter> = fc.oneof(
     parameter: ['status', status] as const,
     accepts: (observation: ObservationFields) => observation.status === status,
   })),
-  fc.constantFrom('2020', '2021', '2022').map((year) => ({
-    parameter: ['date', year] as const,
-    accepts: (observation: ObservationFields) => observation.effective?.startsWith(year) === true,
-  })),
-  dayArbitrary.map((day) => ({
-    parameter: ['date', `ge${day}`] as const,
-    accepts: (observation: ObservationFields) =>
-      observation.effective !== null && observation.effective >= `${day}T00:00:00.000Z`,
-  })),
-  dayArbitrary.map((day) => ({
-    parameter: ['date', `gt${day}`] as const,
-    accepts: (observation: ObservationFields) =>
-      observation.effective !== null && observation.effective > `${day}T23:59:59.999Z`,
-  })),
-  dayArbitrary.map((day) => ({
-    parameter: ['date', `lt${day}`] as const,
-    accepts: (observation: ObservationFields) =>
-      observation.effective !== null && observation.effective < `${day}T00:00:00.000Z`,
-  })),
-  dayArbitrary.map((day) => ({
-    parameter: ['date', `le${day}`] as const,
-    accepts: (observation: ObservationFields) =>
-      observation.effective !== null && observation.effective <= `${day}T23:59:59.999Z`,
-  })),
+  dateFilterArbitrary,
   fc.stringMatching(/^[a-z0-9]{1,3}$/).map((id) => ({
     parameter: ['_id', id] as const,
     accepts: (observation: ObservationFields) => observation.id === id,
@@ -181,20 +318,29 @@ const everyPage = (
 /** A `_sort` key the paging property sorts by. */
 type SortKeyWritten = 'date' | '-date' | 'status' | '-status'
 
-/** The order a `_sort` key puts Observations in: by its field, a missing one last, ties by id. */
+/** The value a `_sort` key sorts an Observation by: a date by where its span starts. */
+const sortValueOf = (sortKey: SortKeyWritten, observation: ObservationFields): string | null =>
+  sortKey.endsWith('date')
+    ? pipe(
+        Option.fromNullable(observation.effective),
+        Option.flatMapNullable((effective) => periodOf(effective).lowerBound),
+        Option.getOrNull
+      )
+    : observation.status
+
+/** The order a `_sort` key puts Observations in: by its value, a missing one last, ties by id. */
 const referenceOrderOf = (sortKey: SortKeyWritten | null): Order.Order<ObservationFields> => {
   const byId = Order.mapInput(Order.string, ({ id }: ObservationFields) => id)
   if (sortKey === null) return byId
-  const field = sortKey.endsWith('date') ? 'effective' : 'status'
-  const fieldOrder = sortKey.startsWith('-') ? Order.reverse(Order.string) : Order.string
+  const valueOrder = sortKey.startsWith('-') ? Order.reverse(Order.string) : Order.string
   return Order.combine(
     Order.make<ObservationFields>((left, right) => {
-      const leftValue = left[field]
-      const rightValue = right[field]
+      const leftValue = sortValueOf(sortKey, left)
+      const rightValue = sortValueOf(sortKey, right)
       if (leftValue === null || rightValue === null) {
         return Order.boolean(leftValue === null, rightValue === null)
       }
-      return fieldOrder(leftValue, rightValue)
+      return valueOrder(leftValue, rightValue)
     }),
     byId
   )
@@ -235,6 +381,28 @@ describe('search', () => {
     )
   })
 
+  it('finds exactly the resources a date value accepts, under each prefix, against dates and periods', () => {
+    return fc.assert(
+      fc.asyncProperty(observationsArbitrary, dateFilterArbitrary, async (observations, filter) => {
+        // Act
+        const answer = await runOnServer(observations.map(observationOf), (server) =>
+          server.handle(
+            getRequest(`Observation?${new URLSearchParams([[...filter.parameter]]).toString()}`)
+          )
+        )
+
+        // Assert
+        expect(matchedIdsOf(answer)).toEqual(
+          observations
+            .filter(filter.accepts)
+            .map(({ id }) => id)
+            .toSorted()
+        )
+      }),
+      { numRuns: numRunsFor({ base: 300 }) }
+    )
+  })
+
   it('answers a search page by page, the pages in order being its sorted matches each once', () => {
     return fc.assert(
       fc.asyncProperty(
@@ -262,7 +430,7 @@ describe('search', () => {
 
           // Assert
           const expected = observations
-            .filter((observation) => patientId === null || observation.patientId === patientId)
+            .filter((observation) => patientId === null || isOfPatient(observation, patientId))
             .toSorted(referenceOrderOf(sortKey))
             .map(({ id }) => id)
           expect({
@@ -460,17 +628,19 @@ describe('search', () => {
       ids: ['born'],
     },
     {
-      reason: 'the patients whose name starts with a value holding a comma, folded',
+      reason:
+        'the patients any part of whose name starts with either value, one holding a comma, folded',
       seeds: [
         identified({
           resourceType: 'Patient',
           id: 'named',
           name: [{ given: ['Ånne'], family: 'Smith, Jr' }],
         }),
+        identified({ resourceType: 'Patient', id: 'given', name: [{ given: ['Anne-Marie'] }] }),
         identified({ resourceType: 'Patient', id: 'other', name: [{ family: 'Smith' }] }),
       ],
       target: `Patient?_count=200&name=${encodeURIComponent(StringSearchParam.anyOf(['SMITH, j', 'anne']))}`,
-      ids: ['named'],
+      ids: ['given', 'named'],
     },
     {
       reason: 'a type with no row of its own, by id',
