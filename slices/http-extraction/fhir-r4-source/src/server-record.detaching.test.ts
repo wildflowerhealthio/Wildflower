@@ -1,14 +1,10 @@
-import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, Effect, FastCheck as fc, Schema, SchemaAST } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
-
 import {
   Attachment,
   IdentifierAndReference,
   type IdentifierType,
   type ReferenceType,
   withoutId,
-} from '../data-types/index.ts'
+} from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   AllergyIntolerance,
   Binary,
@@ -17,7 +13,6 @@ import {
   Condition,
   Consent,
   ConsentProvision,
-  DetachedResource,
   DiagnosticReport,
   DocumentReference,
   Endpoint,
@@ -42,7 +37,12 @@ import {
   Procedure,
   Provenance,
   ServiceRequest,
-} from './index.ts'
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { Arbitrary, Effect, FastCheck as fc, Schema, SchemaAST } from 'effect'
+import { describe, expect, test } from 'vite-plus/test'
+
+import * as ServerRecord from './server-record.ts'
 
 /**
  * Covers detaching a single resource from its source (no id, keyed by its
@@ -68,8 +68,8 @@ const BASE = 'https://source.example/baseR4'
 /** {@link BASE}'s system for `resourceType`, `<baseUrl>/<Type>`. */
 const fhirSystem = (resourceType: string): string => `${BASE}/${resourceType}`
 
-/** {@link BASE}'s `fromServerRecord`. */
-const detachFhir = DetachedResource.fromServerRecord(BASE)
+/** {@link BASE}'s `ServerRecord.detach`. */
+const detachFhir = ServerRecord.detach(BASE)
 
 const reference = (overrides: Partial<ReferenceType> = {}): ReferenceType => ({
   id: null,
@@ -858,7 +858,7 @@ const asObservation = (resource: FhirResource): typeof Observation.Schema.Type =
   return resource
 }
 
-describe('DetachedResource.fromServerRecord', () => {
+describe('ServerRecord.detach', () => {
   for (const resource of resources) {
     const { resourceType } = resource
 
@@ -936,7 +936,7 @@ describe('detaching references', () => {
   })
 
   const subjectOf = (baseUrl: string, subject: ReferenceType): ReferenceType | null =>
-    asObservation(DetachedResource.fromServerRecord(baseUrl)(observationWith(subject))).subject
+    asObservation(ServerRecord.detach(baseUrl)(observationWith(subject))).subject
 
   test('a literal reference becomes the logical reference to its target by its key', () => {
     expect(subjectOf(BASE, reference({ reference: 'Patient/pat-7', display: 'Avery' }))).toEqual(
@@ -1369,10 +1369,10 @@ describe('writing a record detached', () => {
   }
 
   // The parity a decoder that writes its records detached relies on: what it
-  // writes is what `fromServerRecord` makes of the server-shaped record it stands for,
+  // writes is what `ServerRecord.detach` makes of the server-shaped record it stands for,
   // so the records it hands Place are stored exactly as before.
   // The wire is minimal on purpose: a sampled Observation carries literal
-  // references of its own, which `fromServerRecord` rewrites and a direct write would
+  // references of its own, which `ServerRecord.detach` rewrites and a direct write would
   // have to spell too.
   test('property: a key identifier and a logical reference read as detach writes them', () => {
     fc.assert(

@@ -1,13 +1,18 @@
-import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  type IdentifierAndReference,
+  type ReferenceType,
+  withoutId,
+} from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   Binary,
-  DetachedResource,
+  LogicalReference,
   MedicationDispense,
   MedicationRequest,
   Observation,
   Patient,
   type FhirResourceWithoutId,
+  type ResourceType,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Effect, FastCheck as fc, Option, Schema } from 'effect'
@@ -27,20 +32,46 @@ import * as SectionedList from './sectioned-list.ts'
 
 const BASE_URL = 'https://source.example/fhir'
 
-const detachTest = DetachedResource.fromServerRecord(BASE_URL)
+/**
+ * The key the source at {@link BASE_URL} gives its record `id` of
+ * `resourceType`: the id, in the system of its type.
+ */
+const sourceKey = (
+  resourceType: ResourceType.Type,
+  id: string
+): IdentifierAndReference.SystemAndValue => ({ system: `${BASE_URL}/${resourceType}`, value: id })
 
-const decodePatient = Schema.decodeUnknownSync(Patient.Schema)
-const decodeObservation = Schema.decodeUnknownSync(Observation.Schema)
-const decodeBinary = Schema.decodeUnknownSync(Binary.Schema)
+/**
+ * A logical reference wire to the source's record `id` of `resourceType`, by
+ * its {@link sourceKey}; spread into a plain object, as the wires here are.
+ */
+const referenceToSourceRecord = (
+  resourceType: ResourceType.Type,
+  id: string
+): Record<string, unknown> => ({
+  ...LogicalReference.makeEncodedReference(resourceType, sourceKey(resourceType, id)),
+})
 
+const decodePatient = Schema.decodeUnknownSync(withoutId(Patient.Schema))
+const decodeObservation = Schema.decodeUnknownSync(withoutId(Observation.Schema))
+const decodeBinary = Schema.decodeUnknownSync(withoutId(Binary.Schema))
+
+/** The Patient with `id` on the source, keyed by it; keyless when the source gave it none. */
 const patient = (id: string | null): FhirResourceWithoutId =>
-  detachTest(decodePatient({ resourceType: 'Patient', ...(id === null ? {} : { id }) }))
+  decodePatient({
+    resourceType: 'Patient',
+    identifier: id === null ? [] : [sourceKey('Patient', id)],
+  })
 
 /** The Patient with `id` on the source, carrying `identifier` behind the key its id gives it. */
 const patientWith = (
   id: string,
   identifier: readonly Record<string, unknown>[]
-): FhirResourceWithoutId => detachTest(decodePatient({ resourceType: 'Patient', id, identifier }))
+): FhirResourceWithoutId =>
+  decodePatient({
+    resourceType: 'Patient',
+    identifier: [sourceKey('Patient', id), ...identifier],
+  })
 
 const HEALTH_CARD_SYSTEM = 'https://health.example/health-card-number'
 
@@ -73,15 +104,13 @@ const namingSourcePatient = (id: string): object => ({
 })
 
 const observationOn = (subject: Record<string, unknown>): FhirResourceWithoutId =>
-  detachTest(
-    decodeObservation({
-      resourceType: 'Observation',
-      id: 'obs-1',
-      status: 'final',
-      code: { text: 'Weight' },
-      subject,
-    })
-  )
+  decodeObservation({
+    resourceType: 'Observation',
+    identifier: [sourceKey('Observation', 'obs-1')],
+    status: 'final',
+    code: { text: 'Weight' },
+    subject,
+  })
 
 /** A section of `resources`, each under a file-set-scoped key that is its position. */
 const sectionOf = (
@@ -149,7 +178,7 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, provisional ids', () => {
   })
 
   it('gives each keyless record an id the injected minter mints, in review order', () => {
-    const binary = detachTest(decodeBinary({ resourceType: 'Binary', contentType: 'text/plain' }))
+    const binary = decodeBinary({ resourceType: 'Binary', contentType: 'text/plain' })
     expect(
       recordsWithProvisionalIdsIn([sectionOf('a', [patient(null)]), sectionOf('b', [binary])]).map(
         ({ provisionalId }) => provisionalId
@@ -162,8 +191,8 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, provisional ids', () => {
 })
 
 describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and its prescription's", () => {
-  const decodeRequest = Schema.decodeUnknownSync(MedicationRequest.Schema)
-  const decodeDispense = Schema.decodeUnknownSync(MedicationDispense.Schema)
+  const decodeRequest = Schema.decodeUnknownSync(withoutId(MedicationRequest.Schema))
+  const decodeDispense = Schema.decodeUnknownSync(withoutId(MedicationDispense.Schema))
 
   const RX_NUMBER_SYSTEM = 'https://pharmacy.example/rx-number'
 
@@ -176,17 +205,14 @@ describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and i
     patientId: string,
     identifier: readonly Record<string, unknown>[] = []
   ): FhirResourceWithoutId =>
-    detachTest(
-      decodeRequest({
-        resourceType: 'MedicationRequest',
-        id,
-        identifier,
-        status: 'active',
-        intent: 'order',
-        medicationCodeableConcept: { text: 'Amoxicillin' },
-        subject: { reference: `Patient/${patientId}` },
-      })
-    )
+    decodeRequest({
+      resourceType: 'MedicationRequest',
+      identifier: [sourceKey('MedicationRequest', id), ...identifier],
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Amoxicillin' },
+      subject: referenceToSourceRecord('Patient', patientId),
+    })
 
   /**
    * A fill of `prescriptions`, each a prescription's id on the source or a
@@ -196,20 +222,18 @@ describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and i
     subject: Record<string, unknown> | null,
     prescriptions: readonly (string | Record<string, unknown>)[]
   ): FhirResourceWithoutId =>
-    detachTest(
-      decodeDispense({
-        resourceType: 'MedicationDispense',
-        id: 'fill-1',
-        status: 'completed',
-        medicationCodeableConcept: { text: 'Amoxicillin' },
-        ...(subject === null ? {} : { subject }),
-        authorizingPrescription: prescriptions.map((prescription) =>
-          typeof prescription === 'string'
-            ? { reference: `MedicationRequest/${prescription}` }
-            : prescription
-        ),
-      })
-    )
+    decodeDispense({
+      resourceType: 'MedicationDispense',
+      identifier: [sourceKey('MedicationDispense', 'fill-1')],
+      status: 'completed',
+      medicationCodeableConcept: { text: 'Amoxicillin' },
+      ...(subject === null ? {} : { subject }),
+      authorizingPrescription: prescriptions.map((prescription) =>
+        typeof prescription === 'string'
+          ? referenceToSourceRecord('MedicationRequest', prescription)
+          : prescription
+      ),
+    })
 
   /** The placed dispense and the Patient its prescription `rx-7` is for, read out of `records`. */
   const placedFill = (
@@ -339,10 +363,15 @@ describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and i
         identifier: { system: 'https://portal.example/fhir/identifier/household', value: 'h-1' },
       },
     },
-    // `fromServerRecord` turns the literal into a logical reference by the
-    // source's id, which no record of the set is keyed by.
+    // A logical reference by the source's id, which no record of the set is
+    // keyed by.
     {
       name: 'a Patient of the source the set does not hold',
+      subject: referenceToSourceRecord('Patient', '123'),
+    },
+    // A decoder writing its records detached may keep a literal `Patient/<id>`.
+    {
+      name: 'a Patient the set does not hold, by a literal',
       subject: { reference: 'Patient/123' },
     },
     {
@@ -374,28 +403,12 @@ describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and i
     )
   })
 
-  // A decoder writing its records detached may keep a literal `Patient/<id>`
-  // the set does not hold: `fromServerRecord` would turn one into a logical
-  // reference.
-  it('keeps a literal subject naming a Patient the set does not hold', () => {
-    const subject = Schema.decodeUnknownSync(IdentifierAndReference.ReferenceSchema)({
-      reference: 'Patient/123',
-    })
-    const fill = dispenseOf(null, ['rx-7'])
-    const { dispense } = placedFill([
-      patient('pat-7'),
-      prescriptionFor('rx-7', 'pat-7'),
-      fill.resourceType === 'MedicationDispense' ? { ...fill, subject } : fill,
-    ])
-    expect(subjectOfDispense(dispense)).toEqual(subject)
-  })
-
   it('keeps a subject naming a Patient of the set as the source wrote it', () => {
     const { dispense } = placedFill([
       patient('pat-7'),
       patient('pat-8'),
       prescriptionFor('rx-7', 'pat-7'),
-      dispenseOf({ reference: 'Patient/pat-8' }, ['rx-7']),
+      dispenseOf(referenceToSourceRecord('Patient', 'pat-8'), ['rx-7']),
     ])
     expect(namingOf(subjectOfDispense(dispense))).toEqual(namingSourcePatient('pat-8'))
   })
@@ -434,8 +447,8 @@ describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and i
 })
 
 describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its references call for', () => {
-  const decodeRequest = Schema.decodeUnknownSync(MedicationRequest.Schema)
-  const decodeDispense = Schema.decodeUnknownSync(MedicationDispense.Schema)
+  const decodeRequest = Schema.decodeUnknownSync(withoutId(MedicationRequest.Schema))
+  const decodeDispense = Schema.decodeUnknownSync(withoutId(MedicationDispense.Schema))
 
   const NAME_SYSTEM = 'https://pharmacy.example/practitioner-name'
 
@@ -448,17 +461,15 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its re
 
   /** The prescription `id` on the source, for `pat-7`, requested by `requester`. */
   const prescriptionBy = (id: string, requester: Record<string, unknown>): FhirResourceWithoutId =>
-    detachTest(
-      decodeRequest({
-        resourceType: 'MedicationRequest',
-        id,
-        status: 'active',
-        intent: 'order',
-        medicationCodeableConcept: { text: 'Amoxicillin' },
-        subject: { reference: 'Patient/pat-7' },
-        requester,
-      })
-    )
+    decodeRequest({
+      resourceType: 'MedicationRequest',
+      identifier: [sourceKey('MedicationRequest', id)],
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Amoxicillin' },
+      subject: referenceToSourceRecord('Patient', 'pat-7'),
+      requester,
+    })
 
   /** Every record of `sections` with its provisional id, beside its section's title. */
   const rowsIn = (
@@ -517,10 +528,13 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its re
     )
   })
 
-  it('adds an implied Practitioner a server names by id and never serves, keyed in the server’s system', () => {
+  it('adds an implied Practitioner a source names by its key and never gives, keyed by that key', () => {
     const rows = rowsIn([
       sectionOf('prescriptions', [
-        prescriptionBy('rx-1', { reference: 'Practitioner/dr-9', display: 'Dr. Jonathan Brown' }),
+        prescriptionBy('rx-1', {
+          ...referenceToSourceRecord('Practitioner', 'dr-9'),
+          display: 'Dr. Jonathan Brown',
+        }),
       ]),
     ])
 
@@ -581,30 +595,28 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its re
   })
 
   it('adds no implied record for a type whose record needs more than a reference says, or one fhir-r4 does not model', () => {
-    const fill = detachTest(
-      decodeDispense({
-        resourceType: 'MedicationDispense',
-        id: 'fill-1',
-        status: 'completed',
-        medicationCodeableConcept: { text: 'Amoxicillin' },
-        authorizingPrescription: [
-          {
-            type: 'MedicationRequest',
-            identifier: { system: 'https://pharmacy.example/rx-number', value: '7000' },
-            display: 'Rx 7000',
+    const fill = decodeDispense({
+      resourceType: 'MedicationDispense',
+      identifier: [sourceKey('MedicationDispense', 'fill-1')],
+      status: 'completed',
+      medicationCodeableConcept: { text: 'Amoxicillin' },
+      authorizingPrescription: [
+        {
+          type: 'MedicationRequest',
+          identifier: { system: 'https://pharmacy.example/rx-number', value: '7000' },
+          display: 'Rx 7000',
+        },
+      ],
+      performer: [
+        {
+          actor: {
+            type: 'Organization',
+            identifier: { system: 'https://pharmacy.example/store', value: '12' },
+            display: 'Store 12',
           },
-        ],
-        performer: [
-          {
-            actor: {
-              type: 'Organization',
-              identifier: { system: 'https://pharmacy.example/store', value: '12' },
-              display: 'Store 12',
-            },
-          },
-        ],
-      })
-    )
+        },
+      ],
+    })
 
     expect(
       rowsIn([sectionOf('fills', [fill])]).map(({ resource }) => resource.resourceType)

@@ -1,11 +1,12 @@
+import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { DetachedResource, FhirResourceSchema } from './index.ts'
+import * as ServerRecord from './server-record.ts'
 
 const decodeResource = Schema.decodeUnknownSync(FhirResourceSchema)
 
-describe('DetachedResource.serverBinaryUrlIfRead', () => {
+describe('ServerRecord.binaryUrlIfRead', () => {
   test.each([
     ['https://fhir.example/R4/Binary/bin-1', 'https://fhir.example/R4/Binary/bin-1'],
     ['https://fhir.example/R4/Binary/bin-1?_format=json', 'https://fhir.example/R4/Binary/bin-1'],
@@ -16,7 +17,7 @@ describe('DetachedResource.serverBinaryUrlIfRead', () => {
       `https://fhir.example/Binary/${'e'.repeat(80)}_1`,
     ],
   ])('names the Binary read at %s by %s', (readUrl, binaryUrl) => {
-    expect(Option.map(DetachedResource.serverBinaryUrlIfRead(readUrl), ({ href }) => href)).toEqual(
+    expect(Option.map(ServerRecord.binaryUrlIfRead(readUrl), ({ href }) => href)).toEqual(
       Option.some(binaryUrl)
     )
   })
@@ -24,7 +25,7 @@ describe('DetachedResource.serverBinaryUrlIfRead', () => {
   // The URL a reference to the Binary is detached to, so the two match.
   test('spells the Binary as a reference to it detaches', () => {
     const base = 'https://fhir.example/R4'
-    const document = DetachedResource.fromServerRecord(base)(
+    const document = ServerRecord.detach(base)(
       decodeResource({
         resourceType: 'DocumentReference',
         id: 'doc-1',
@@ -34,9 +35,7 @@ describe('DetachedResource.serverBinaryUrlIfRead', () => {
     )
     expect(
       document.resourceType === 'DocumentReference' ? document.content[0]?.attachment.url : null
-    ).toEqual(
-      Option.getOrNull(DetachedResource.serverBinaryUrlIfRead(`${base}/Binary/bin-1`))?.href
-    )
+    ).toEqual(Option.getOrNull(ServerRecord.binaryUrlIfRead(`${base}/Binary/bin-1`))?.href)
   })
 
   test.each([
@@ -45,6 +44,6 @@ describe('DetachedResource.serverBinaryUrlIfRead', () => {
     'https://fhir.example/R4/Binary/bin-1/_history/2',
     'Binary/bin-1',
   ])('names nothing for %s', (readUrl) => {
-    expect(DetachedResource.serverBinaryUrlIfRead(readUrl)).toEqual(Option.none())
+    expect(ServerRecord.binaryUrlIfRead(readUrl)).toEqual(Option.none())
   })
 })

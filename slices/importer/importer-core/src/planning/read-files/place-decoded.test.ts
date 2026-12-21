@@ -1,9 +1,7 @@
-import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { IdentifierAndReference, withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
-  DetachedResource,
   DocumentReferenceContext,
-  type FhirResource,
   Observation,
   Patient,
   type FhirResourceWithoutId,
@@ -51,9 +49,10 @@ const FAKE_BASE_URL = 'https://example.test/fhir'
 
 /** A Patient its source calls `id`, detached as a decoder hands it over. */
 const fakeResource = (id: string): FhirResourceWithoutId =>
-  DetachedResource.fromServerRecord(FAKE_BASE_URL)(
-    Schema.decodeUnknownSync(Patient.Schema)({ resourceType: 'Patient', id })
-  )
+  Schema.decodeUnknownSync(withoutId(Patient.Schema))({
+    resourceType: 'Patient',
+    identifier: [{ system: `${FAKE_BASE_URL}/Patient`, value: id }],
+  })
 
 /** The id Place stores {@link fakeResource}`(id)` under. */
 const fakeResourceId = (id: string): string =>
@@ -737,11 +736,14 @@ describe('a grouped decode', () => {
 
 const SOURCE_BASE_URL = 'https://example.test/fhir/source'
 
-const sourceObservation: FhirResource = Schema.decodeUnknownSync(Observation.Schema)({
+/** An Observation its source gave no id and no identifier, naming its subject by key. */
+const keylessObservation: FhirResourceWithoutId = Schema.decodeUnknownSync(
+  withoutId(Observation.Schema)
+)({
   resourceType: 'Observation',
   status: 'final',
   code: { text: 'weight' },
-  subject: { reference: 'Patient/p1' },
+  subject: { type: 'Patient', identifier: { system: `${SOURCE_BASE_URL}/Patient`, value: 'p1' } },
 })
 
 const scan = await Effect.runPromise(
@@ -769,8 +771,7 @@ describe('the ids Place places records under', () => {
   // The source gave the Observation no id and no identifier, so nothing names
   // it: it is placed under an id of its own, a fresh one on every import.
   it('places a keyless record under a fresh random id', async () => {
-    const detached = DetachedResource.fromServerRecord(SOURCE_BASE_URL)(sourceObservation)
-    expect(DecodedRecord.keyOf(detached)).toEqual(Option.none())
+    expect(DecodedRecord.keyOf(keylessObservation)).toEqual(Option.none())
     const imported = await Promise.all(
       [1, 2].map(() =>
         Effect.runPromise(
@@ -781,7 +782,11 @@ describe('the ids Place places records under', () => {
               {
                 title: 'records',
                 rows: [
-                  { fileSetScopedKey: 'observation', resource: detached, sourceUrl: Option.none() },
+                  {
+                    fileSetScopedKey: 'observation',
+                    resource: keylessObservation,
+                    sourceUrl: Option.none(),
+                  },
                 ],
               },
             ])

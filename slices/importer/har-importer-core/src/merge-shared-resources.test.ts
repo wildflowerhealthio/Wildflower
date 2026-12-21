@@ -1,9 +1,6 @@
+import { ServerRecord } from '@wildflowerhealthio/fhir-r4-source'
 import type { WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
-import {
-  DetachedResource,
-  Patient,
-  type FhirResourceWithoutId,
-} from '@wildflowerhealthio/fhir-r4/resources'
+import { Patient, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
   SourceDescriptor,
@@ -16,7 +13,7 @@ import type { PreviewedResponse } from './review.ts'
 
 const decodePatient = Schema.decodeUnknownSync(Patient.Schema)
 
-const detachSample = DetachedResource.fromServerRecord('https://example.org/fhir')
+const detachSample = ServerRecord.detach('https://example.org/fhir')
 
 /**
  * A Patient its source calls `id`, or gave no id when `null`, detached, whose
