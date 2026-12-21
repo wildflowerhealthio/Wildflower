@@ -829,8 +829,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     updated.").
   - `write-bar/write-bar.tsx` — `WriteBar`, a card with the text that
     describes Import at its start and the Import button (`WriteButton`,
-    always "Import", tundra's `button-2 filled`, 44px tall below 768px
-    and, from 768px, wide enough for **Importing…**) at its end; when the two do not fit on one row,
+    always "Import", tundra's `button-2 filled`, 44px tall below 768px,
+    at least 8rem wide from 768px, and as wide as **Importing…** after its
+    spinner) at its end; when the two do not fit on one row,
     Import wraps below. The text is one status line, there in every state
     so each change is announced, and says, first that applies: while the files are
     read again under changed settings, "Reading the files again under the
@@ -1651,6 +1652,21 @@ The importer has no HTTP wire union to derive, so there is no separate
   `sourceFilesInfiniteQueryOptions(runSmart)` taking the runner, for a test
   that drives the query itself. The rest of the slice reads
   `useRunAuthed()`. There is no prop-threaded way in.
+- **A button whose label changes in place holds its widest label.** It
+  spreads react-tundraish's `widestLabel(...)` with every label it can
+  show, none assumed the widest, so it does not change width, nor move
+  what sits beside it: Continue ("Choose files to continue", "Continue
+  with 1 file", "Continue with N files" at the widest count of as many
+  digits as files are staged, **Reading…** as its busy label), Import
+  (**Importing…** as its busy label), `GoToRecordButton` (the label at 1
+  and at the widest count of the plan's records), the existing-record
+  picker's Use this record ("Choose a record"), a row's "Use existing…"
+  ("Choose another existing record…", its label at the end of that width
+  from 768px), Edit JSON (Change edit) and the fold line's Show (Hide).
+  A count is given at `widestCountUpTo` the most it can reach. "Show N
+  more" fills its row, and the other buttons' labels do not change while
+  they are on screen. Such a button is an inline block, not a flexbox: a
+  rule that places its label uses `text-align`.
 
 ## Testing
 

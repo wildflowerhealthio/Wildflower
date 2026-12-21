@@ -89,9 +89,3 @@
   align-items: center;
   gap: var(--space-6);
 }
-
-.import-file-picker__continue {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-4);
-}

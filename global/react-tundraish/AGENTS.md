@@ -58,6 +58,31 @@ message callout as a danger `Notice`, its **Show details** disclosure as the
 `details`, so a thrown error and a worded message cannot drift apart; its own
 module styles only the disclosure.
 
+## Labels that change in place
+
+A control whose label changes while it is on screen ("Import" and a spinner
+with "Importing…", "Show" and "Hide", a count) spreads `widestLabel(...)`
+onto itself, so it stays as wide as its widest label and what sits beside it
+does not move. `labels` is every label of words alone it can show and
+`busyLabel` the one it shows after an `InlineSpinner`; give them all, in any
+order, since which is widest is the font's and the language's to say. A
+label with a count is given once per wording, the plural at
+`widestCountUpTo(most)`: as many digits as the most it can count, each an 8.
+
+It adds no element. The props are two `data-*` attributes, and
+`components.css` lays the labels out in the control's `::before`, one to a
+line in a block of no height: unseen, clipped, and with empty alternative
+text, so the control's children, `textContent` and accessible name are its
+shown label alone. The control becomes an inline block rather than tundra's
+inline flexbox (where the `::before` would sit beside the label), so its
+label is a line of text: a boxed button centres it, a `LinkButton` starts it
+at its start, and a caller that wants it elsewhere sets `text-align` on the
+control. `inline-spinner.module.css` keeps the spinner `--space-4` before
+the words there, and indents the busy label's line by the room the two
+take. Digits are tabular, so a count holds its width while it keeps its
+number of digits. A control that already fills its container, or has a
+fixed width, does not need it.
+
 ## Time-zone field
 
 `TimeZoneField` is the one input for an IANA time zone: a `Field` over a
