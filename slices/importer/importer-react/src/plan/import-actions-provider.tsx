@@ -17,9 +17,11 @@ import {
   choiceActionsOf,
   type ImportActions,
 } from '../use-import-machine.ts'
+import { ApplyingChoiceStatusOverlay } from './applying-choice-status-overlay.tsx'
 import { ChoiceChangeConfirmDialog } from './choice-change-confirm-dialog.tsx'
 import { makeConfirmScope } from './choice-change-confirm-scope.ts'
 import { ImportActionsContext } from './import-actions-context.ts'
+import { useApplyingChoiceStatus } from './use-applying-choice-status.ts'
 import { type ChoiceChangeConfirmWording, choiceChangeConfirmWording } from './wording/plan-text.ts'
 
 /** A choice change waiting on the reviewer's answer: what the confirm says, and what each answer does. */
@@ -63,6 +65,10 @@ interface ImportActionsProviderProps {
  * and the caller can move focus once the action resolves `Changed`.
  * Cancel changes nothing, and the action resolves `Cancelled`.
  *
+ * A change that is slow to apply is delivered behind its status
+ * (`useApplyingChoiceStatus`, `ApplyingChoiceStatusOverlay`), once the reviewer
+ * has said yes, if asked. Every other change is delivered without a status.
+ *
  * The actions are one object while the screen's are: each reads the
  * Review machine as it is when called, so a memoised row or card is not
  * rendered again by a new plan, nor by the confirm opening or closing.
@@ -77,14 +83,22 @@ const ImportActionsProvider = ({
     Option.Option<ChangeAwaitingConfirm>
   >(Option.none())
   const latestReviewMachineState = useLatestAsRef(reviewMachineState)
+  const { retargetedReferrerCount, deliverBehindStatusIfSlow } = useApplyingChoiceStatus({
+    deliverChange: actions.changeChoices,
+    reviewMachineState,
+    latestReviewMachineState,
+  })
   const askingActions = useMemo((): ImportActions => {
-    /** Deliver `change` (`actions.changeChoices`), at once when it removes no edit, else on the reviewer's yes. */
+    /**
+     * Deliver `change` (`deliverBehindStatusIfSlow`), at once when it
+     * removes no edit, else on the reviewer's yes.
+     */
     const changeChoices = (change: ChoiceChangeEvent): Promise<ChoiceChangeOutcome> => {
       const editsRemoved = ReviewMachine.editsRemovedBy({
         state: latestReviewMachineState.current,
         event: change,
       })
-      if (editsRemoved.length === 0) return actions.changeChoices(change)
+      if (editsRemoved.length === 0) return deliverBehindStatusIfSlow(change)
       return new Promise((resolve) => {
         setChangeAwaitingConfirm(
           Option.some({
@@ -93,7 +107,7 @@ const ImportActionsProvider = ({
               editsRemoved.length
             ),
             confirm: () => {
-              void actions.changeChoices(change).then(resolve)
+              void deliverBehindStatusIfSlow(change).then(resolve)
             },
             cancel: () => {
               resolve('Cancelled')
@@ -103,10 +117,19 @@ const ImportActionsProvider = ({
       })
     }
     return { ...actions, ...choiceActionsOf(changeChoices), changeChoices }
-  }, [actions, latestReviewMachineState])
+  }, [actions, latestReviewMachineState, deliverBehindStatusIfSlow])
   return (
     <ImportActionsContext value={askingActions}>
       {children}
+      {retargetedReferrerCount.pipe(
+        Option.map((count) => (
+          <ApplyingChoiceStatusOverlay
+            key="applying-choice-status-overlay"
+            retargetedReferrerCount={count}
+          />
+        )),
+        Option.getOrNull
+      )}
       <ChoiceChangeConfirmDialog
         wording={Option.map(changeAwaitingConfirm, ({ wording }) => wording)}
         onConfirm={() => {

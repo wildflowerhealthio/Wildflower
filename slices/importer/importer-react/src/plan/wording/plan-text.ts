@@ -924,6 +924,13 @@ const applySettingsToAllLabel = (fileSets: number, pluralTitle: string): string 
 /** Said while the files are read again under changed settings: why Import waits. */
 const READING_AGAIN_MESSAGE = 'Reading the files again under the new settings…'
 
+/**
+ * Said while a choice that lands many records' references elsewhere is
+ * applied: "Updating the references of 10000 records…".
+ */
+const updatingReferencesMessage = (referrerCount: number): string =>
+  `Updating the references of ${countOf(referrerCount, 'record')}…`
+
 /** What every settings-not-applied message ends with: which plan is shown, and what Import writes. */
 const PLAN_READ_BEFORE_SENTENCE =
   'The import plan shown was read under the settings before, and Import writes that plan.'
@@ -1292,6 +1299,7 @@ export {
   referencesDetail,
   REFUSED_MESSAGE,
   READING_AGAIN_MESSAGE,
+  updatingReferencesMessage,
   refusalMessagesOf,
   RESET_LABEL,
   RESET_TO_SUGGESTED_LABEL,
