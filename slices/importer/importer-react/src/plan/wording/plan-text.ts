@@ -19,6 +19,7 @@ import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { Array as Arr, Data, Match, Option, String as Str, Struct } from 'effect'
 
+import type { ChoiceChangeConfirmScope } from '../choice-change-confirm-scope.ts'
 import type * as ExistingRecordQuery from '../existing-picker/existing-record-query.ts'
 import type { FileSetTitle } from '../file-set-title.ts'
 
@@ -1013,15 +1014,6 @@ interface ChoiceChangeConfirmWording {
 }
 
 /**
- * Which records a choice change removes edits of: of the one record it
- * changes (`Record`), of the several it changes (`Records`), or of records
- * after them that update the same existing record, whose edits start from
- * what the changed records bring to it, and maybe of theirs too
- * (`RecordsAndLaterRecords`).
- */
-type ChoiceChangeConfirmScope = 'Record' | 'Records' | 'RecordsAndLaterRecords'
-
-/**
  * What the confirm says before a choice change removes edits, naming the
  * loss first, and in the plural: an edit can change many fields. For one
  * record's change, "Remove your edits to this record?", "Your edits were made
@@ -1354,4 +1346,4 @@ export {
   referenceFieldLabel,
   DISPLAY_ONLY_STATE,
 }
-export type { ChoiceChangeConfirmScope, ChoiceChangeConfirmWording }
+export type { ChoiceChangeConfirmWording }
