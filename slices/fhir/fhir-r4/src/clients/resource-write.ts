@@ -186,7 +186,7 @@ const update = ({
 }): Effect.Effect<Written, Failed, HttpClient.HttpClient> =>
   send(
     HttpClientRequest.put(`${resource.resourceType}/${encodeURIComponent(resource.id)}`).pipe(
-      HttpClientRequest.setHeader('if-match', ETag.weakOf(versionId))
+      HttpClientRequest.setHeader('if-match', ETag.fromVersionId(versionId))
     ),
     resource
   )

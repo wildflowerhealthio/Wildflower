@@ -10,11 +10,11 @@ import { Option } from 'effect'
 /** A weak entity tag, `W/"3"`, or the strong form `"3"` a client may also send. */
 const ENTITY_TAG = /^(?:W\/)?"(?<versionId>[^"]+)"$/u
 
-/** `versionId` as the weak entity tag that names it: `W/"<versionId>"`. */
-const weakOf = (versionId: string): string => `W/"${versionId}"`
+/** The entity tag that names `versionId`, in the weak form FHIR uses: `W/"<versionId>"`. */
+const fromVersionId = (versionId: string): string => `W/"${versionId}"`
 
 /** The version id `entityTag` names, `None` when it is not an entity tag. */
-const versionIdOf = (entityTag: string): Option.Option<string> =>
+const intoVersionId = (entityTag: string): Option.Option<string> =>
   Option.fromNullable(ENTITY_TAG.exec(entityTag)?.groups?.['versionId'])
 
-export { versionIdOf, weakOf }
+export { fromVersionId, intoVersionId }
