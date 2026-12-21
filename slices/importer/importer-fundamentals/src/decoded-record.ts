@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { Option } from 'effect'
 
 /**
@@ -30,7 +30,7 @@ import type { Option } from 'effect'
  */
 interface Type {
   readonly fileSetScopedKey: string
-  readonly resource: DetachedResource.Type
+  readonly resource: FhirResourceWithoutId
   readonly sourceUrl: Option.Option<URL>
 }
 

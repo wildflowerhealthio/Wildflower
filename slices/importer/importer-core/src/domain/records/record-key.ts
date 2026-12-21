@@ -5,7 +5,11 @@
  *
  * @packageDocumentation
  */
-import { DetachedResource, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  DetachedResource,
+  LogicalReference,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Option } from 'effect'
 
 import * as RecordKeyed from './record-keyed.ts'
@@ -76,7 +80,7 @@ class ByBatchScopedKey
  * `None` when it has no key identifier.
  */
 const logicalReferenceIfKeyedByIdentifier = (
-  resource: DetachedResource.Type
+  resource: FhirResourceWithoutId
 ): Option.Option<LogicalReference.Type> =>
   Option.map(DetachedResource.keyIdentifierOf(resource), (identifier) =>
     LogicalReference.make(resource.resourceType, identifier)
@@ -93,7 +97,7 @@ const make = ({
   batchScopedKey,
 }: {
   /** The detached resource a file brought. */
-  readonly resource: DetachedResource.Type
+  readonly resource: FhirResourceWithoutId
   /** The URL a source served it at (`DecodedRecord.Type`'s `sourceUrl`). */
   readonly sourceUrl: Option.Option<URL>
   /** Its batch-scoped key, unique within the batch. */

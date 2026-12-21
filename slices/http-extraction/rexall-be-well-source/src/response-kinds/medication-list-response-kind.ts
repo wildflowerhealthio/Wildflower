@@ -1,4 +1,4 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Bundle,
   MedicationDispense,
@@ -95,7 +95,7 @@ const medicationListUrl = new RegExp(`^${EffectRegExp.escape(REXALL_PHARMACY_LOC
  * `<base>/Patient`. Carebook's non-R4 `PrescriptionOrder/<id>` literals pass
  * through as carebook wrote them.
  */
-const MedicationListResponseKind: HttpResponseKind.HttpResponseKind<DetachedResource.Type> =
+const MedicationListResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWithoutId> =
   HttpResponseKind.make({
     name: 'MedicationListResponseKind',
     tryRecognize: recognizePortal(tunnelGetMatcher(medicationListUrl)),

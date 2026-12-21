@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import type { WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { DetachedResource, type FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type HttpMethod,
@@ -80,9 +81,7 @@ const make = <TResource extends FhirResource>({
   name,
   url,
   readRecords,
-}: Definition<TResource>): HttpResponseKind.HttpResponseKind<
-  DetachedResource.Detached<TResource>
-> =>
+}: Definition<TResource>): HttpResponseKind.HttpResponseKind<WithoutId<TResource>> =>
   HttpResponseKind.make({
     name,
     tryRecognize: recognizeFhirRoot(url),

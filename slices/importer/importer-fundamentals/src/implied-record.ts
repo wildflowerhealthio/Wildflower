@@ -5,15 +5,19 @@
  *
  * @packageDocumentation
  */
-import { HumanName, type IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
-  DetachedResource,
+  HumanName,
+  type IdentifierAndReference,
+  withoutId,
+} from '@wildflowerhealthio/fhir-r4/data-types'
+import {
   type FhirResource,
   type LogicalReference,
   Patient,
   Practitioner,
+  type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { type Either, Option, type ParseResult, Record } from 'effect'
+import { type Either, Option, type ParseResult, Record, Schema } from 'effect'
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
@@ -25,7 +29,7 @@ import type * as FhirR4 from 'fhir/r4.d.ts'
 type ImpliedRecordMaker = (
   identifier: IdentifierAndReference.QualifiedIdentifierType,
   display: string
-) => Either.Either<DetachedResource.Type, ParseResult.ParseError>
+) => Either.Either<FhirResourceWithoutId, ParseResult.ParseError>
 
 /**
  * The wire of a record of `resourceType` keyed by `identifier`, its one name
@@ -37,7 +41,7 @@ const namedRecordWire = (
   name: FhirR4.HumanName
 ): unknown => ({
   resourceType,
-  identifier: [DetachedResource.keyIdentifierWire({ system: system.href, value })],
+  identifier: [{ system: system.href, value }],
   name: [name],
 })
 
@@ -59,8 +63,8 @@ const practitionerNameOf = (display: string): FhirR4.HumanName =>
     }),
   })
 
-const decodePatient = DetachedResource.decodeUnknownEither(Patient.Schema)
-const decodePractitioner = DetachedResource.decodeUnknownEither(Practitioner.Schema)
+const decodePatient = Schema.decodeUnknownEither(withoutId(Patient.Schema))
+const decodePractitioner = Schema.decodeUnknownEither(withoutId(Practitioner.Schema))
 
 /**
  * The maker of the implied record a reference to each type `fhir-r4` models calls for:
@@ -149,7 +153,7 @@ const impliedRecordMakersByType: Record.ReadonlyRecord<
 const tryFromLogicalReference = (
   logicalReference: LogicalReference.Type,
   display: string
-): Option.Option<Either.Either<DetachedResource.Type, ParseResult.ParseError>> =>
+): Option.Option<Either.Either<FhirResourceWithoutId, ParseResult.ParseError>> =>
   Option.map(
     Option.flatten(Record.get(impliedRecordMakersByType, logicalReference.resourceType)),
     (makeImpliedRecord) => makeImpliedRecord(logicalReference.identifier[0], display)

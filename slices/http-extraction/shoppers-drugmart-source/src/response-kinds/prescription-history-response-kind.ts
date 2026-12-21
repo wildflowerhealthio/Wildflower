@@ -1,4 +1,9 @@
-import { DetachedResource, MedicationDispense } from '@wildflowerhealthio/fhir-r4/resources'
+import { withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  MedicationDispense,
+  type FhirResourceWithoutId,
+  LogicalReference,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
   extractJson,
@@ -63,7 +68,7 @@ const HistoryPayload = Schema.Struct({
 })
 
 const decodeHistory = Schema.decode(Schema.parseJson(HistoryPayload))
-const decodeDispense = DetachedResource.decodeUnknown(MedicationDispense.Schema)
+const decodeDispense = Schema.decodeUnknown(withoutId(MedicationDispense.Schema))
 
 /**
  * The `authorizingPrescription` wire linking a dispense to its request: the
@@ -81,7 +86,7 @@ const authorizingPrescriptionWire = (
   if (dispense.prescriptionId != null) {
     return [
       {
-        ...DetachedResource.logicalReferenceWire('MedicationRequest', {
+        ...LogicalReference.makeEncodedReference('MedicationRequest', {
           system: ShoppersIdentifierSystem.PrescriptionId,
           value: dispense.prescriptionId,
         }),
@@ -91,7 +96,7 @@ const authorizingPrescriptionWire = (
   if (dispense.prescriptionNumber != null) {
     return [
       {
-        ...DetachedResource.logicalReferenceWire('MedicationRequest', {
+        ...LogicalReference.makeEncodedReference('MedicationRequest', {
           system: ShoppersIdentifierSystem.PrescriptionNumber,
           value: String(dispense.prescriptionNumber),
         }),
@@ -134,10 +139,10 @@ const dispenseWire = (dispense: SourceHistoryDispense): Record<string, unknown> 
   const wire: Record<string, unknown> = {
     resourceType: 'MedicationDispense',
     identifier: [
-      DetachedResource.keyIdentifierWire({
+      {
         system: ShoppersIdentifierSystem.DispenseId,
         value: dispense.dispenseId,
-      }),
+      },
     ],
     status: 'completed',
   }
@@ -182,7 +187,7 @@ const historyUrl = new RegExp(
  * `null`), drops-and-counts via `Effect.logInfo`; its siblings are still
  * emitted.
  */
-const PrescriptionHistoryResponseKind: HttpResponseKind.HttpResponseKind<DetachedResource.Type> =
+const PrescriptionHistoryResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWithoutId> =
   HttpResponseKind.make({
     name: 'PrescriptionHistoryResponseKind',
     tryRecognize: recognizePortal(portalGetMatcher(historyUrl)),
@@ -194,11 +199,11 @@ const PrescriptionHistoryResponseKind: HttpResponseKind.HttpResponseKind<Detache
         const dispenseWires = Arr.filterMap(decoded, (dispense) =>
           Option.fromNullable(dispenseWire(dispense))
         )
-        const withoutId = decoded.length - dispenseWires.length
+        const withoutDispenseId = decoded.length - dispenseWires.length
         const dispenses = yield* Effect.forEach(dispenseWires, (wire) => decodeDispense(wire))
-        if (undecodable + withoutId > 0) {
+        if (undecodable + withoutDispenseId > 0) {
           yield* Effect.logInfo(
-            `PrescriptionHistoryResponseKind: dropped ${undecodable + withoutId} of ${undecodable + decoded.length} dispense entries (${undecodable} undecodable, ${withoutId} with no dispenseId)`
+            `PrescriptionHistoryResponseKind: dropped ${undecodable + withoutDispenseId} of ${undecodable + decoded.length} dispense entries (${undecodable} undecodable, ${withoutDispenseId} with no dispenseId)`
           )
         }
 

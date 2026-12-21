@@ -4,7 +4,10 @@
  *
  * @packageDocumentation
  */
-import type { DetachedResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import type {
+  FhirResourceWithId,
+  FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type DecodedFileSet,
   type FileImporter,
@@ -31,7 +34,7 @@ interface Parts {
   readonly designation: string
   /** Whether the file-set record is implied, built from a reference to the record (`DecodedFileSet.RecordWithProvisionalId`'s `isImplied`): its file set names the record and does not hold it (`FileSetMember.Appearance`). */
   readonly isImplied: boolean
-  readonly resource: DetachedResource.Type
+  readonly resource: FhirResourceWithoutId
   /** The URL a source served the record at (`DecodedRecord.Type`'s `sourceUrl`). */
   readonly sourceUrl: Option.Option<URL>
   /** The id Place gave the file-set record (`ProvisionalId`). */
@@ -56,7 +59,7 @@ class FileSetRecord
   implements IncomingResource.Type, RecordKeyed.Type, RecordDesignation.Type, FileSetMember.Type
 {
   /** The file-set record's own resource. */
-  [IncomingResource.symbol](): DetachedResource.Type {
+  [IncomingResource.symbol](): FhirResourceWithoutId {
     return this.resource
   }
 
@@ -104,7 +107,7 @@ const fromParts = (parts: Parts): Type => new FileSetRecord(parts)
  * (<batchScopedKey>)`.
  */
 const designationUnder = (
-  resourceType: DetachedResource.Type['resourceType'],
+  resourceType: FhirResourceWithoutId['resourceType'],
   provisionalId: ProvisionalId.Type,
   batchScopedKey: string
 ): string =>

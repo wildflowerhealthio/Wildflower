@@ -1,5 +1,5 @@
 import { fhirR4Source } from '@wildflowerhealthio/fhir-r4-source'
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { rexallBeWellSource } from '@wildflowerhealthio/rexall-be-well-source'
 import { shoppersDrugMartSource } from '@wildflowerhealthio/shoppers-drugmart-source'
@@ -14,7 +14,7 @@ import { shoppersDrugMartSource } from '@wildflowerhealthio/shoppers-drugmart-so
  * second copy to keep in sync. Registering another source is one static append
  * here.
  */
-const fhirSources: readonly SourceDescriptor.SourceDescriptor<DetachedResource.Type>[] = [
+const fhirSources: readonly SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>[] = [
   fhirR4Source,
   rexallBeWellSource,
   shoppersDrugMartSource,

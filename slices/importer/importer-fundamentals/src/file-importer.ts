@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { DetachedResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import type {
+  FhirResourceWithId,
+  FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, type Effect } from 'effect'
 
 import type * as DecodeFunction from './decode-function.ts'
@@ -150,8 +153,8 @@ interface Type<TSettings, TFormat extends string, R = never> {
    */
   readonly notesAcrossFileSets?:
     | ((
-        fileSet: readonly DetachedResource.Type[],
-        otherFileSets: readonly (readonly DetachedResource.Type[])[]
+        fileSet: readonly FhirResourceWithoutId[],
+        otherFileSets: readonly (readonly FhirResourceWithoutId[])[]
       ) => readonly FileSetNote.Type[])
     | undefined
 }

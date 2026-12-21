@@ -1,7 +1,7 @@
 import { Option } from 'effect'
 
 import { IdentifierAndReference } from '../data-types/index.ts'
-import type { FhirResource } from '../resources/fhir-resource.ts'
+import { type FhirResource, identifiersOf } from '../resources/fhir-resource.ts'
 import type * as LogicalReference from '../resources/logical-reference.ts'
 import type * as ResourceType from '../resources/resource-type.ts'
 
@@ -41,18 +41,11 @@ interface Type<TResourceType extends ResourceType.Type = ResourceType.Type> {
 /**
  * The qualified identifiers `resource` carries; none for a type R4 gives no
  * `identifier` element (`Binary`, `Provenance`).
- *
- * @remarks
- * Read off the decoded type, not a list of names: every schema whose type has
- * the element defaults it to `[]`, so a type added to the union needs no edit
- * here.
  */
 const qualifiedIdentifiersOf = (
   resource: FhirResource
 ): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
-  'identifier' in resource && Array.isArray(resource.identifier)
-    ? resource.identifier.filter(IdentifierAndReference.isQualifiedIdentifier)
-    : []
+  identifiersOf(resource).filter(IdentifierAndReference.isQualifiedIdentifier)
 
 /** The query matching `resource`: its type, its qualified identifiers and the resource. */
 const fromResource = <TResource extends FhirResource>(

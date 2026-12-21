@@ -5,7 +5,11 @@
  * @packageDocumentation
  */
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { DetachedResource, type ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  DetachedResource,
+  type ResourceType,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import type { Option } from 'effect'
 
 /**
@@ -35,11 +39,11 @@ const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/Inco
  * (`RecordKeyed.Type` says why).
  */
 interface Type {
-  readonly [symbol]: () => DetachedResource.Type
+  readonly [symbol]: () => FhirResourceWithoutId
 }
 
 /** The incoming resource `holder` holds. */
-const resourceOf = (holder: Type): DetachedResource.Type => holder[symbol]()
+const resourceOf = (holder: Type): FhirResourceWithoutId => holder[symbol]()
 
 /** The FHIR resource type of `holder`'s incoming resource. */
 const resourceTypeOf = (holder: Type): ResourceType.Type => resourceOf(holder).resourceType

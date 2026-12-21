@@ -7,9 +7,10 @@
  */
 import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
-  DetachedResource,
   LogicalReference,
   ResourceReferences,
+  type FhirResourceWithoutId,
+  identifiersOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'effect'
 
@@ -82,18 +83,16 @@ const unidentified = <P extends PickedFile.Type>(pickedFile: P): PickedFileIdent
  */
 const literalReferenceEntriesOf = (
   provisionalId: ProvisionalId.Type,
-  resource: DetachedResource.Type
+  resource: FhirResourceWithoutId
 ): readonly LiteralReferenceMap.Entry[] =>
   ProvisionalId.match(provisionalId, {
     Derived: (derived) =>
-      DetachedResource.hasIdentifier(resource)
-        ? resource.identifier
-            .filter(IdentifierAndReference.isQualifiedIdentifier)
-            .map((identifier) => ({
-              logicalReference: LogicalReference.make(resource.resourceType, identifier),
-              literalReference: ProvisionalId.literalReference(resource.resourceType, derived),
-            }))
-        : [],
+      identifiersOf(resource)
+        .filter(IdentifierAndReference.isQualifiedIdentifier)
+        .map((identifier) => ({
+          logicalReference: LogicalReference.make(resource.resourceType, identifier),
+          literalReference: ProvisionalId.literalReference(resource.resourceType, derived),
+        })),
     Minted: () => [],
   })
 
@@ -106,7 +105,7 @@ const literalReferenceEntriesOf = (
  */
 interface RecordWithProvisionalId {
   readonly fileSetScopedKey: string
-  readonly resource: DetachedResource.Type
+  readonly resource: FhirResourceWithoutId
   readonly sourceUrl: Option.Option<URL>
   readonly provisionalId: ProvisionalId.Type
   readonly isImplied: boolean
@@ -382,8 +381,8 @@ const prescriptionSubjectIfAgreed = (
 const takeSubjectFromPrescription =
   (prescriptionSubjects: PrescriptionSubjects) =>
   (
-    record: DetachedResource.Type
-  ): Effect.Effect<DetachedResource.Type, never, LiteralReferenceMap.InForce> =>
+    record: FhirResourceWithoutId
+  ): Effect.Effect<FhirResourceWithoutId, never, LiteralReferenceMap.InForce> =>
     record.resourceType === 'MedicationDispense' && record.subject === null
       ? Effect.map(
           prescriptionSubjectIfAgreed(prescriptionSubjects, record.authorizingPrescription),

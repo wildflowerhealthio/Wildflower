@@ -7,9 +7,9 @@
  */
 import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
-  type DetachedResource,
   type FhirResourceWithId,
   literalReferenceOf,
+  type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Data, Option } from 'effect'
@@ -59,7 +59,7 @@ class RecordWithCandidates
   }
 
   /** The incoming resource of its record. */
-  [IncomingResource.symbol](): DetachedResource.Type {
+  [IncomingResource.symbol](): FhirResourceWithoutId {
     return IncomingResource.resourceOf(this.record)
   }
 

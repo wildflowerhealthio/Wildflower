@@ -1,8 +1,12 @@
 import type {
   CodeableConcept,
   IdentifierAndReference,
+  WithoutId,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { DetachedResource, MedicationDispense } from '@wildflowerhealthio/fhir-r4/resources'
+import type {
+  MedicationDispense,
+  FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 
 /**
@@ -78,9 +82,8 @@ const mergeDispenses = <TDispense extends MedicationDispense.Type>(
 
 /** Whether `resource` is a `MedicationDispense`, keeping whatever else its type says of it. */
 const isDispense = (
-  resource: DetachedResource.Type
-): resource is DetachedResource.Detached<MedicationDispense.Type> =>
-  resource.resourceType === 'MedicationDispense'
+  resource: FhirResourceWithoutId
+): resource is WithoutId<MedicationDispense.Type> => resource.resourceType === 'MedicationDispense'
 
 /**
  * Two Shoppers resources under one key, as the one to keep. One dispense
@@ -88,7 +91,7 @@ const isDispense = (
  * either order. Anything else keeps the later resource, as the store would: two
  * dispenses from one feed, and every other resource type.
  */
-const mergeShoppersResources: SourceDescriptor.ResourceMerge<DetachedResource.Type> = (
+const mergeShoppersResources: SourceDescriptor.ResourceMerge<FhirResourceWithoutId> = (
   earlier,
   later
 ) => {

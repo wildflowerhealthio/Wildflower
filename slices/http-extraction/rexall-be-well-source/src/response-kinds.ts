@@ -1,4 +1,4 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { HttpResponseKind } from '@wildflowerhealthio/http-extraction-fundamentals'
 
 import { MedicationListResponseKind } from './response-kinds/medication-list-response-kind.ts'
@@ -12,7 +12,7 @@ import { ProfileResponseKind } from './response-kinds/profile-response-kind.ts'
  * constant (stable by identity) the archive importer consumes by reference;
  * the two patterns are disjoint, so order is not load-bearing.
  */
-const rexallBeWellResponseKinds: readonly HttpResponseKind.HttpResponseKind<DetachedResource.Type>[] =
+const rexallBeWellResponseKinds: readonly HttpResponseKind.HttpResponseKind<FhirResourceWithoutId>[] =
   [ProfileResponseKind, MedicationListResponseKind]
 
 export { rexallBeWellResponseKinds }

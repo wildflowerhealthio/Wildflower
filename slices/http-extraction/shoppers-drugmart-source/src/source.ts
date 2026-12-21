@@ -1,4 +1,4 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 
 import { mergeShoppersResources } from './merge-resources.ts'
@@ -10,7 +10,7 @@ import { shoppersDrugMartResponseKinds } from './response-kinds.ts'
  * reference. See `response-kinds.ts`, and `merge-resources.ts`
  * for how a dispense seen in both prescription feeds becomes one.
  */
-const shoppersDrugMartSource: SourceDescriptor.SourceDescriptor<DetachedResource.Type> =
+const shoppersDrugMartSource: SourceDescriptor.SourceDescriptor<FhirResourceWithoutId> =
   SourceDescriptor.make({
     name: 'shoppers-drugmart',
     display: {

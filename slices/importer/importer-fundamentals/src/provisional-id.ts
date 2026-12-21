@@ -13,7 +13,7 @@
  */
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Option } from 'effect'
 
 /**
@@ -43,7 +43,7 @@ const { Derived, Minted, $match: match } = Data.taggedEnum<Type>()
  * derived here, once.
  */
 const derived = (
-  resourceType: DetachedResource.Type['resourceType'],
+  resourceType: FhirResourceWithoutId['resourceType'],
   identifier: IdentifierAndReference.QualifiedIdentifierType
 ): Derived =>
   Derived({ id: localResourceId(identifier.system.href, resourceType, identifier.value) })
@@ -54,7 +54,7 @@ const derived = (
  *
  * @param mintId - Mints the id of a keyless record; random outside tests
  */
-const make = (resource: DetachedResource.Type, mintId: () => string): Type =>
+const make = (resource: FhirResourceWithoutId, mintId: () => string): Type =>
   Option.match(DetachedResource.keyIdentifierOf(resource), {
     onSome: (identifier) => derived(resource.resourceType, identifier),
     onNone: () => Minted({ id: mintId() }),
@@ -68,7 +68,7 @@ const randomResourceId = (): string => crypto.randomUUID()
 
 /** The literal reference a resource of `resourceType` is written under, `<Type>/<id>`. */
 const literalReference = (
-  resourceType: DetachedResource.Type['resourceType'],
+  resourceType: FhirResourceWithoutId['resourceType'],
   { id }: Type
 ): string => `${resourceType}/${id}`
 

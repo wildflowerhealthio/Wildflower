@@ -11,6 +11,7 @@ import {
   DetachedResource,
   DocumentReferenceContext,
   type FhirResourceWithId,
+  type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type DecodedFileSet,
@@ -383,7 +384,7 @@ const sharedStudyNote = (studyInstanceUid: string): FileSetNote.Type =>
   )
 
 /** The Study Instance UIDs a file set's `ImagingStudy` records are keyed by: one per study, so at most one. */
-const studyInstanceUidsOf = (resources: readonly DetachedResource.Type[]): readonly string[] =>
+const studyInstanceUidsOf = (resources: readonly FhirResourceWithoutId[]): readonly string[] =>
   Arr.filterMap(resources, (resource) =>
     resource.resourceType === 'ImagingStudy'
       ? Option.flatMap(DetachedResource.keyOf(resource), studyInstanceUidOf)
@@ -403,8 +404,8 @@ const studyInstanceUidsOf = (resources: readonly DetachedResource.Type[]): reado
  * the note is made from the file sets together rather than in {@link decodeStudy}.
  */
 const sharedStudyNotesOf = (
-  fileSet: readonly DetachedResource.Type[],
-  otherFileSets: readonly (readonly DetachedResource.Type[])[]
+  fileSet: readonly FhirResourceWithoutId[],
+  otherFileSets: readonly (readonly FhirResourceWithoutId[])[]
 ): readonly FileSetNote.Type[] => {
   const otherStudyUids = new Set(otherFileSets.flatMap(studyInstanceUidsOf))
   return studyInstanceUidsOf(fileSet)

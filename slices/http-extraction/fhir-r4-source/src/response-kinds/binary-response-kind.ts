@@ -1,4 +1,5 @@
-import { Binary, type DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
+import type { WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { Binary } from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponseKind, UrlMatch } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Either, Schema } from 'effect'
 
@@ -26,20 +27,21 @@ const binaryUrl = UrlMatch.make({
  * its query, `<root>/Binary/<id>`, as its source URL, which is what a
  * reference or an `Attachment.url` naming it is detached to.
  */
-const BinaryResponseKind: HttpResponseKind.HttpResponseKind<
-  DetachedResource.Detached<typeof Binary.Schema.Type>
-> = FhirServerResponseKind.make({
-  name: 'BinaryResponseKind',
-  url: binaryUrl,
-  readRecords: (body) =>
-    Either.match(parseJson(body), {
-      onLeft: () =>
-        Effect.as(
-          Effect.logInfo('BinaryResponseKind: a Binary served as its raw content holds no record'),
-          []
-        ),
-      onRight: (json) => Effect.map(decodeBinary(json), (binary) => [binary]),
-    }),
-})
+const BinaryResponseKind: HttpResponseKind.HttpResponseKind<WithoutId<typeof Binary.Schema.Type>> =
+  FhirServerResponseKind.make({
+    name: 'BinaryResponseKind',
+    url: binaryUrl,
+    readRecords: (body) =>
+      Either.match(parseJson(body), {
+        onLeft: () =>
+          Effect.as(
+            Effect.logInfo(
+              'BinaryResponseKind: a Binary served as its raw content holds no record'
+            ),
+            []
+          ),
+        onRight: (json) => Effect.map(decodeBinary(json), (binary) => [binary]),
+      }),
+  })
 
 export { BinaryResponseKind }

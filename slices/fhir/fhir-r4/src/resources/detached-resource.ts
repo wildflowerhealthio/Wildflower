@@ -5,154 +5,15 @@
  *
  * @packageDocumentation
  */
-import {
-  Array as Arr,
-  type Either,
-  Option,
-  type ParseResult,
-  pipe,
-  Predicate,
-  Schema,
-  type Effect,
-} from 'effect'
+import { Array as Arr, Option, pipe } from 'effect'
 
 import * as IdentifierAndReference from '../data-types/complex/identifier-and-reference.ts'
-import type { FhirResource } from './fhir-resource.ts'
+import type { WithoutId } from '../data-types/without-id.ts'
+import type { FhirResourceWithoutId } from './fhir-resource-without-id.ts'
+import { type FhirResource, hasIdentifier, identifiersOf } from './fhir-resource.ts'
 import * as ResourceAttachments from './resource-attachments.ts'
 import * as ResourceReferences from './resource-references.ts'
 import * as ResourceType from './resource-type.ts'
-
-/**
- * `TResource` with no logical id, distributed over a union so each variant
- * keeps its own `resourceType`.
- */
-type Detached<TResource extends FhirResource> = TResource extends unknown
-  ? TResource & { readonly id: null }
-  : never
-
-/**
- * A {@link FhirResource} detached from any server: its `id` is `null`.
- *
- * @remarks
- * FHIR's logical id only means something within the server that assigned it,
- * so a record read out of a source carries none. It names itself by its
- * {@link Key}, its first identifier, when it has one, and it names every other
- * decoded record by a logical reference (`type` and `identifier`, no
- * literal). A `Binary` has no identifier to be named by: a reference or an
- * `Attachment.url` to one a FHIR server served is the server's absolute URL
- * for it, and its decoder gives the Binary that URL as its source URL. Place
- * gives it its provisional id.
- */
-type Type = Detached<FhirResource>
-
-/**
- * What a detached record is keyed by, less its type: its first identifier's
- * `system` (as written in `Identifier.system`, an absolute URI) and `value`.
- */
-interface Key {
-  readonly system: string
-  readonly value: string
-}
-
-/**
- * Whether `resource`'s type has an `identifier` element.
- *
- * @remarks
- * Every `fhir-r4` resource schema whose type has the element defaults it to
- * `[]`, so a decoded resource carries the property exactly when R4 gives its
- * type one: a type added to the union needs no edit here. `Binary` is one
- * without it, so a Binary is always keyless.
- */
-const hasIdentifier = <TResource extends FhirResource>(
-  resource: TResource
-): resource is Extract<
-  TResource,
-  { readonly identifier: readonly IdentifierAndReference.IdentifierType[] }
-> => Predicate.hasProperty(resource, 'identifier')
-
-/** Whether `resource` is detached: its `id` is `null`. */
-const isDetached = <TResource extends FhirResource>(
-  resource: TResource
-): resource is Detached<TResource> => resource.id === null
-
-/**
- * Decode an unknown value as a detached record of `resourceSchema`'s type:
- * the resource as the schema decodes it, failing unless it has no `id`.
- *
- * @remarks
- * How a decoder that writes its records detached, as wire with no `id`
- * (keyed by {@link keyIdentifierWire}, naming other records by
- * {@link logicalReferenceWire}), gets them typed as such: a wire that does
- * carry an `id` is a decoder that wrote a server-shaped record by mistake, and
- * fails the decode rather than being stored under a server's id.
- */
-const decodeUnknown = <TResource extends FhirResource, TEncoded>(
-  resourceSchema: Schema.Schema<TResource, TEncoded>
-): ((wire: unknown) => Effect.Effect<Detached<TResource>, ParseResult.ParseError>) =>
-  Schema.decodeUnknown(
-    resourceSchema.pipe(
-      Schema.filter(isDetached, { message: () => 'a detached record carries no id' })
-    )
-  )
-
-/**
- * {@link decodeUnknown} as an `Either`: the detached record, or the
- * `ParseError` for a wire its schema rejects or one that carries an `id`, for
- * a caller that builds records synchronously.
- */
-const decodeUnknownEither = <TResource extends FhirResource, TEncoded>(
-  resourceSchema: Schema.Schema<TResource, TEncoded>
-): ((wire: unknown) => Either.Either<Detached<TResource>, ParseResult.ParseError>) =>
-  Schema.decodeUnknownEither(
-    resourceSchema.pipe(
-      Schema.filter(isDetached, { message: () => 'a detached record carries no id' })
-    )
-  )
-
-/**
- * The `Identifier` wire a detached record is keyed by, `{ system, value }`:
- * its `identifier[0]`.
- */
-const keyIdentifierWire = ({
-  system,
-  value,
-}: Key): typeof IdentifierAndReference.IdentifierSchema.Encoded => ({ system, value })
-
-/**
- * The decoded `Identifier` a record is keyed by, `{ system, value }`, every
- * other element empty: {@link keyIdentifierWire} as its schema decodes it.
- *
- * @remarks
- * Takes the system parsed, so a caller keying many records in one system
- * parses it once ({@link fromServerRecord}'s `memoisedUrlOf`).
- */
-const keyIdentifier = (system: URL, value: string): IdentifierAndReference.IdentifierType => ({
-  id: null,
-  extension: [],
-  assigner: null,
-  period: null,
-  system,
-  type: null,
-  use: null,
-  value,
-})
-
-/**
- * The logical `Reference` wire to the record of `resourceType` keyed by `key`:
- * `type` and the key as `identifier`, no literal.
- *
- * @remarks
- * How a decoder writing its records detached names another record it decodes:
- * a file set's literal reference map resolves it to the literal reference
- * that record is stored under when the set holds the record.
- */
-const logicalReferenceWire = (
-  resourceType: FhirResource['resourceType'],
-  key: Key
-): typeof IdentifierAndReference.ReferenceSchema.Encoded => ({
-  type: resourceType,
-  identifier: keyIdentifierWire(key),
-})
 
 /**
  * The identifier `record` is keyed by: its first identifier, when that
@@ -160,23 +21,21 @@ const logicalReferenceWire = (
  *
  * @remarks
  * Only `identifier[0]` is read: a decoder that knows a record's own id
- * writes it there ({@link keyIdentifierWire}, or {@link fromServerRecord}
- * for a server's record), and a record whose source gave it no id is keyed by whatever
- * identifier the source wrote first. A record with no identifier, an
+ * writes it there ({@link fromServerRecord} does for a server's record),
+ * and a record whose source gave it no id is keyed by whatever identifier
+ * the source wrote first. A record with no identifier, an
  * unqualified first one, or no `identifier` element at all (`Binary`) is
  * keyless, and is stored under an id minted for it.
  */
 const keyIdentifierOf = (
-  record: Type
+  record: FhirResourceWithoutId
 ): Option.Option<IdentifierAndReference.QualifiedIdentifierType> =>
-  pipe(
-    Option.liftPredicate(record, hasIdentifier),
-    Option.flatMap(({ identifier }) => Arr.head(identifier)),
-    Option.filter(IdentifierAndReference.isQualifiedIdentifier)
-  )
+  pipe(Arr.head(identifiersOf(record)), Option.filter(IdentifierAndReference.isQualifiedIdentifier))
 
-/** `record`'s {@link Key}: the `system` and `value` of its {@link keyIdentifierOf}. */
-const keyOf = (record: Type): Option.Option<Key> =>
+/** `record`'s key as its wire carries it: the `system` and `value` of its {@link keyIdentifierOf}. */
+const keyOf = (
+  record: FhirResourceWithoutId
+): Option.Option<IdentifierAndReference.SystemAndValue> =>
   Option.map(keyIdentifierOf(record), ({ system, value }) => ({ system: system.href, value }))
 
 /**
@@ -368,7 +227,10 @@ const detachReference =
                 ...reference,
                 reference: null,
                 type: resourceType,
-                identifier: keyIdentifier(urlOf(serverSystemOf(baseUrl, resourceType)), id),
+                identifier: IdentifierAndReference.makeIdentifier(
+                  urlOf(serverSystemOf(baseUrl, resourceType)),
+                  id
+                ),
               })
             )
         )
@@ -403,7 +265,8 @@ const detachAttachmentUrl =
  * For a response kind whose records really were a FHIR server's (a FHIR R4
  * server's reads, carebook's STU3 searchset), as a private step of its
  * `parse`. A decoder that synthesizes its records writes them detached
- * instead ({@link keyIdentifierWire}, {@link logicalReferenceWire}).
+ * instead, keyed by the identifier it writes first and naming other records
+ * with `LogicalReference.makeEncodedReference`.
  *
  * - `id` becomes `null`. When it was set and the type has an `identifier`
  *   element, `{ system: <baseUrl>/<Type>, value: id }` is prepended as
@@ -422,42 +285,32 @@ const fromServerRecord = (baseUrl: string) => {
   const urlOf = memoisedUrlOf()
   const detachOne = detachReference(baseUrl, urlOf)
   const detachUrl = detachAttachmentUrl(baseUrl)
-  return <TResource extends FhirResource>(resource: TResource): Detached<TResource> => {
+  return <TResource extends FhirResource>(resource: TResource): WithoutId<TResource> => {
     const detached: FhirResource = ResourceAttachments.mapUrls(
       ResourceReferences.mapReferences(resource, detachOne),
       detachUrl
     )
     const { id } = resource
-    const keyed: Type =
+    const keyed: FhirResourceWithoutId =
       id !== null && hasIdentifier(detached)
         ? {
             ...detached,
             id: null,
             identifier: [
-              keyIdentifier(urlOf(serverSystemOf(baseUrl, detached.resourceType)), id),
+              IdentifierAndReference.makeIdentifier(
+                urlOf(serverSystemOf(baseUrl, detached.resourceType)),
+                id
+              ),
               ...detached.identifier,
             ],
           }
         : { ...detached, id: null }
     // Both walks keep `resource`'s shape, so `keyed`
     // is `resource`'s own type, detached; the type system cannot see that
-    // through the distributive `Detached`.
+    // through the distributive `WithoutId`.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    return keyed as Detached<TResource>
+    return keyed as WithoutId<TResource>
   }
 }
 
-export {
-  decodeUnknown,
-  decodeUnknownEither,
-  fromServerRecord,
-  hasIdentifier,
-  isDetached,
-  keyIdentifier,
-  keyIdentifierOf,
-  keyIdentifierWire,
-  keyOf,
-  logicalReferenceWire,
-  serverBinaryUrlIfRead,
-}
-export type { Detached, Key, Type }
+export { fromServerRecord, keyIdentifierOf, keyOf, serverBinaryUrlIfRead }

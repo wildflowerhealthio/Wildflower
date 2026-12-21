@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import type {
   FileImporter,
   FileSetNote,
@@ -71,7 +71,7 @@ type NotesRegistry = {
 }
 
 /** The resources of `fileSet`'s records. */
-const resourcesOf = ({ records }: FileSet.Read): readonly DetachedResource.Type[] =>
+const resourcesOf = ({ records }: FileSet.Read): readonly FhirResourceWithoutId[] =>
   records.map(({ resource }) => resource)
 
 /** The file sets of `fileSets` that were read, of `fileSet`'s format, other than `fileSet` itself. */

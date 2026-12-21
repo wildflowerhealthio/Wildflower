@@ -1,4 +1,5 @@
-import { type DetachedResource, Observation } from '@wildflowerhealthio/fhir-r4/resources'
+import type { WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponseKind, UrlMatch } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Schema } from 'effect'
 
@@ -14,7 +15,7 @@ const observationUrl = UrlMatch.make({
 
 /** A FHIR R4 `Observation` read, `…/Observation/<id>`: the one Observation. */
 const ObservationResponseKind: HttpResponseKind.HttpResponseKind<
-  DetachedResource.Detached<typeof Observation.Schema.Type>
+  WithoutId<typeof Observation.Schema.Type>
 > = FhirServerResponseKind.make({
   name: 'ObservationResponseKind',
   url: observationUrl,

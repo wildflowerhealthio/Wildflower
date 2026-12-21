@@ -1,6 +1,6 @@
 import { Array as Arr, Effect, Either, Match, Option } from 'effect'
 
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { type Extraction, SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import {
   DecodedFileSet,
@@ -24,7 +24,7 @@ import { fhirSources } from './fhir-pool.ts'
 import { mergeSharedResources } from './merge-shared-resources.ts'
 import { preview, type PreviewedResponse } from './review.ts'
 
-type FhirPreview = PreviewedResponse<DetachedResource.Type>
+type FhirPreview = PreviewedResponse<FhirResourceWithoutId>
 
 const fhirPool = SourceDescriptor.poolOf(fhirSources)
 
@@ -37,7 +37,7 @@ const fhirPool = SourceDescriptor.poolOf(fhirSources)
  * A Binary has no identifier, so this URL is what names it: a reference or an
  * `Attachment.url` naming it is detached to the same URL, and Place resolves one to the other.
  */
-const sourceUrlOf = (responseUrl: string, resource: DetachedResource.Type): Option.Option<URL> =>
+const sourceUrlOf = (responseUrl: string, resource: FhirResourceWithoutId): Option.Option<URL> =>
   resource.resourceType === 'Binary'
     ? DetachedResource.serverBinaryUrlIfRead(responseUrl)
     : Option.none()

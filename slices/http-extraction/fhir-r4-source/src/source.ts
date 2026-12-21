@@ -1,4 +1,4 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 
 import { fhirR4ResponseKinds } from './response-kinds.ts'
@@ -11,7 +11,7 @@ import { fhirR4ResponseKinds } from './response-kinds.ts'
  * reference — the archive importer's pool (`har-importer-core`) flattens it.
  * See `response-kinds.ts` for the tuple's ordering.
  */
-const fhirR4Source: SourceDescriptor.SourceDescriptor<DetachedResource.Type> =
+const fhirR4Source: SourceDescriptor.SourceDescriptor<FhirResourceWithoutId> =
   SourceDescriptor.make({
     name: 'fhir-r4',
     display: {
