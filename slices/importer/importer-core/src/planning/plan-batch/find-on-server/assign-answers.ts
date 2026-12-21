@@ -37,7 +37,7 @@ const assignInOrder = <Query, Answer, Assigned>(
  * and its id if saved as new (`RecordWithCandidates.make`).
  *
  * @param mintId - Draws the id of each record a server record sits under
- *   the provisional id of, in plan order; `randomResourceId` outside tests
+ *   the provisional id of, in plan order; `ProvisionalId.randomResourceId` outside tests
  * @param candidateQueries - What was asked about the records (`buildCandidateQueries`)
  * @param answers - What the `FindCandidates.Type` found, one answer per query, in the
  *   queries' order

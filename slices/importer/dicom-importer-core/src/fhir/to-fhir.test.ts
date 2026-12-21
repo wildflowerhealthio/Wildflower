@@ -1,12 +1,12 @@
 import { type DicomHeader, PersonName } from '@wildflowerhealthio/dicom'
 import { dicomHeaderArb } from '@wildflowerhealthio/dicom/test-helpers'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   Practitioner,
   type ImagingStudy,
   type ServiceRequest,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -102,7 +102,7 @@ describe('toFhirResources', () => {
         (header) => {
           const run1 = Effect.runSync(toFhirResources(oneFileStudy(header), SETTINGS))
           const run2 = Effect.runSync(toFhirResources(oneFileStudy(header), SETTINGS))
-          expect(run1.map(DetachedResource.keyOf)).toEqual(run2.map(DetachedResource.keyOf))
+          expect(run1.map(DecodedResource.keyOf)).toEqual(run2.map(DecodedResource.keyOf))
           expect(run1).toEqual(run2)
         }
       ),
@@ -118,9 +118,12 @@ describe('toFhirResources', () => {
         (header, [firstPatientId, secondPatientId]) => {
           const keysOf = (
             patientId: string
-          ): readonly (readonly [string, Option.Option<DetachedResource.Key>])[] =>
+          ): readonly (readonly [
+            string,
+            Option.Option<IdentifierAndReference.QualifiedIdentifierEncoded>,
+          ])[] =>
             Effect.runSync(toFhirResources(oneFileStudy({ ...header, patientId }), SETTINGS)).map(
-              (resource) => [resource.resourceType, DetachedResource.keyOf(resource)] as const
+              (resource) => [resource.resourceType, DecodedResource.keyOf(resource)] as const
             )
           const [firstPatient, ...firstRest] = keysOf(firstPatientId)
           const [secondPatient, ...secondRest] = keysOf(secondPatientId)
@@ -408,7 +411,9 @@ describe('record keys', () => {
   })
 
   it('keys a Patient named only by name under its name and birth date', () => {
-    const keyOf = (overrides: Partial<DicomHeader.Type>): Option.Option<DetachedResource.Key> =>
+    const keyOf = (
+      overrides: Partial<DicomHeader.Type>
+    ): Option.Option<IdentifierAndReference.QualifiedIdentifierEncoded> =>
       patientKeyOf(minimalHeader({ patientId: undefined, ...overrides }))
     const system = DicomIdentifierSystem.PatientNameBirthDate
     expect(keyOf({})).toEqual(Option.some({ system, value: 'Doe John, 1980-01-01' }))
@@ -477,7 +482,9 @@ describe('record keys', () => {
   })
 
   it('keys one Patient for one Patient ID under two local issuers', () => {
-    const keyOf = (issuerOfPatientId: string): Option.Option<DetachedResource.Key> =>
+    const keyOf = (
+      issuerOfPatientId: string
+    ): Option.Option<IdentifierAndReference.QualifiedIdentifierEncoded> =>
       patientKeyOf(minimalHeader({ issuerOfPatientId }))
     expect(keyOf('NORTH')).toEqual(keyOf('SOUTH'))
   })

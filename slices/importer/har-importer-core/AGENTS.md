@@ -54,10 +54,11 @@ shell's shared `persistTransactionBundle`.
   file `DecodedFileSet.unidentified`) — one section per response URL, a plain
   insertion-ordered map (first-seen order, only responses that parsed to at
   least one resource), each record's file-set-scoped key its preview key,
-  `<response id>:<index>`, and its source URL `None`, except a `Binary` a read
+  `<response id>:<index>`, and its source URL `None`, except a record of a type that
+  cannot hold identifiers (a `Binary`) that a read
   served, whose source URL is the read's URL less its query,
-  `<root>/Binary/<id>` (`fhir-r4-adoption`'s
-  `DetachedResource.serverBinaryUrlIfRead`): the server's URL for it, which a
+  `<root>/<Type>/<id>` (`fhir-r4-source`'s
+  `ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers`): the server's URL for it, which a
   reference or an `Attachment.url` naming it is detached to, so Place resolves
   one to the other. Only the first record per source URL is kept
   (`withRepeatedRecordsAsDuplicates`, after `mergeSharedResources`), so a Binary
@@ -104,7 +105,7 @@ shell's shared `persistTransactionBundle`.
   The flat pool responses are recognized and decoded through is
   `SourceDescriptor.poolOf(fhirSources)`, and `mergeSharedResources` matches
   a response's kind to its source through the same list. Every kind yields
-  detached records (`SourceDescriptor<DetachedResource.Type>`). Registering
+  detached records (`SourceDescriptor<FhirResourceWithoutId>`). Registering
   another source is one static append to `fhirSources`.
 - `src/fixtures/` — the archives `decode-har.test.ts` decodes:
   `chrome-fhir-capture.har.json`, a Chrome DevTools export of FHIR traffic,
@@ -121,7 +122,7 @@ shell's shared `persistTransactionBundle`.
 Depends on `http-archive` (the HAR format + `HttpArchive` projection it decodes
 through), `importer-fundamentals` (the contract), `http-extraction-fundamentals`
 (`Extraction.Input`), `fhir-r4-source` and the portal sources
-(the pool), `fhir-r4-adoption` (`DetachedResource`), `web-trace-core`
+(the pool), `web-trace-core`
 (`sha256Base64` from `capture`, and the trace-side codec constants the source file
 codec still shares — transitional until #578 dissolves that slice), `fhir-r4`
 (resources), and `effect`. Never imports `importer-react`.
