@@ -120,7 +120,7 @@ format's) writes them detached directly, keyed in its own system:
 the key, a `system` and a `value`
 (`IdentifierAndReference.QualifiedIdentifierEncoded`), is a record's
 `identifier[0]`, `LogicalReference.makeEncodedReference(Type, key)` a
-reference to another record it decodes, and decoding with `withoutId(schema)` gives the
+reference to another record it decodes, and decoding with `withForbiddenId(schema)` gives the
 wire as a resource with no `id`, failing one that carries one. Shoppers keys each type in the
 portal's own namespace for it (`patient-id`, `prescription-id`,
 `dispense-id`); Rexall's profile keys its Patient by the profile `uid` in

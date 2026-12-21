@@ -23,7 +23,7 @@ const hasNoId = <TResource extends { readonly id: string | null }>(
  * decoder): a wire that does carry one was written as a stored resource by
  * mistake, and fails the decode.
  */
-export const withoutId = <TResource extends { readonly id: string | null }, TEncoded>(
+export const withForbiddenId = <TResource extends { readonly id: string | null }, TEncoded>(
   schema: Schema.Schema<TResource, TEncoded>
 ): Schema.Schema<WithoutId<TResource>, TEncoded> =>
   schema.pipe(Schema.filter(hasNoId, { message: () => 'expected a resource with no id' }))

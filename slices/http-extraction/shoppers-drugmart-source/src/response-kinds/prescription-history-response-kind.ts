@@ -1,4 +1,4 @@
-import { withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   MedicationDispense,
   type FhirResourceWithoutId,
@@ -68,7 +68,7 @@ const HistoryPayload = Schema.Struct({
 })
 
 const decodeHistory = Schema.decode(Schema.parseJson(HistoryPayload))
-const decodeDispense = Schema.decodeUnknown(withoutId(MedicationDispense.Schema))
+const decodeDispense = Schema.decodeUnknown(withForbiddenId(MedicationDispense.Schema))
 
 /**
  * The `authorizingPrescription` wire linking a dispense to its request: the
@@ -199,11 +199,11 @@ const PrescriptionHistoryResponseKind: HttpResponseKind.HttpResponseKind<FhirRes
         const dispenseWires = Arr.filterMap(decoded, (dispense) =>
           Option.fromNullable(dispenseWire(dispense))
         )
-        const withoutDispenseId = decoded.length - dispenseWires.length
+        const withoutId = decoded.length - dispenseWires.length
         const dispenses = yield* Effect.forEach(dispenseWires, (wire) => decodeDispense(wire))
-        if (undecodable + withoutDispenseId > 0) {
+        if (undecodable + withoutId > 0) {
           yield* Effect.logInfo(
-            `PrescriptionHistoryResponseKind: dropped ${undecodable + withoutDispenseId} of ${undecodable + decoded.length} dispense entries (${undecodable} undecodable, ${withoutDispenseId} with no dispenseId)`
+            `PrescriptionHistoryResponseKind: dropped ${undecodable + withoutId} of ${undecodable + decoded.length} dispense entries (${undecodable} undecodable, ${withoutId} with no dispenseId)`
           )
         }
 

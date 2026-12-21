@@ -1,4 +1,7 @@
-import { type IdentifierAndReference, withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  type IdentifierAndReference,
+  withForbiddenId,
+} from '@wildflowerhealthio/fhir-r4/data-types'
 import type * as Identity from '@wildflowerhealthio/fhir-r4/identity'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import { Binary, Patient, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
@@ -23,8 +26,8 @@ beforeEach(() => {
   vi.mocked(localResourceId).mockClear()
 })
 
-const decodePatient = Schema.decodeUnknown(withoutId(Patient.Schema))
-const decodeBinary = Schema.decodeUnknown(withoutId(Binary.Schema))
+const decodePatient = Schema.decodeUnknown(withForbiddenId(Patient.Schema))
+const decodeBinary = Schema.decodeUnknown(withForbiddenId(Binary.Schema))
 
 const KEY = { system: 'https://portal.example/patient-id', value: 'pat-7' }
 

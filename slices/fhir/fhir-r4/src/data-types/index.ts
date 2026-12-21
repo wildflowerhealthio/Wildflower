@@ -5,7 +5,7 @@
 
 export { narrowFields } from './narrow-fields.ts'
 export { withMandatoryId, type WithMandatoryId } from './with-mandatory-id.ts'
-export { withoutId, type WithoutId } from './without-id.ts'
+export { withForbiddenId, type WithoutId } from './without-id.ts'
 
 // Base
 export * as BackboneElement from './base/backbone-element.ts'

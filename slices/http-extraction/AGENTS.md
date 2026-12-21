@@ -72,7 +72,7 @@ which is exactly what keeps the dependency graph acyclic.
   `ServerRecord.detach(baseUrl)`, which keys it in
   `<baseUrl>/<Type>`; a kind that synthesizes its records writes them
   detached (its key first in `identifier`, `LogicalReference.makeEncodedReference`,
-  `withoutId`).
+  `withForbiddenId`).
   See [fhir-r4-source AGENTS.md](./fhir-r4-source/AGENTS.md).
 
 ## References

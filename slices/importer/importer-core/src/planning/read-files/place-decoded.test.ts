@@ -1,4 +1,4 @@
-import { IdentifierAndReference, withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { IdentifierAndReference, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   DocumentReferenceContext,
@@ -49,7 +49,7 @@ const FAKE_BASE_URL = 'https://example.test/fhir'
 
 /** A Patient its source calls `id`, detached as a decoder hands it over. */
 const fakeResource = (id: string): FhirResourceWithoutId =>
-  Schema.decodeUnknownSync(withoutId(Patient.Schema))({
+  Schema.decodeUnknownSync(withForbiddenId(Patient.Schema))({
     resourceType: 'Patient',
     identifier: [{ system: `${FAKE_BASE_URL}/Patient`, value: id }],
   })
@@ -738,7 +738,7 @@ const SOURCE_BASE_URL = 'https://example.test/fhir/source'
 
 /** An Observation its source gave no id and no identifier, naming its subject by key. */
 const keylessObservation: FhirResourceWithoutId = Schema.decodeUnknownSync(
-  withoutId(Observation.Schema)
+  withForbiddenId(Observation.Schema)
 )({
   resourceType: 'Observation',
   status: 'final',

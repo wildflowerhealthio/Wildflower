@@ -23,7 +23,7 @@ import type { DicomHeader, PersonName } from '@wildflowerhealthio/dicom'
  * no part of a key. The same study picked twice, or from two discs, keys the same
  * records, and the order the files were picked in changes nothing (see
  * {@link compareInstances}). Each wire is validated through
- * `fhir-r4`'s `withoutId`.
+ * `fhir-r4`'s `withForbiddenId`.
  *
  * @packageDocumentation
  */
@@ -32,7 +32,7 @@ import {
   type IdentifierAndReference,
   IdentifierTypeCoding,
   type WithoutId,
-  withoutId,
+  withForbiddenId,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   ImagingStudy,
@@ -598,9 +598,9 @@ const imagingStudyWire = (
 // Orchestration
 // ---------------------------------------------------------------------------
 
-const decodePatient = Schema.decodeUnknown(withoutId(Patient.Schema))
-const decodeServiceRequest = Schema.decodeUnknown(withoutId(ServiceRequest.Schema))
-const decodeImagingStudy = Schema.decodeUnknown(withoutId(ImagingStudy.Schema))
+const decodePatient = Schema.decodeUnknown(withForbiddenId(Patient.Schema))
+const decodeServiceRequest = Schema.decodeUnknown(withForbiddenId(ServiceRequest.Schema))
+const decodeImagingStudy = Schema.decodeUnknown(withForbiddenId(ImagingStudy.Schema))
 
 type DicomFhirResources = WithoutId<
   typeof Patient.Schema.Type | typeof ServiceRequest.Schema.Type | typeof ImagingStudy.Schema.Type

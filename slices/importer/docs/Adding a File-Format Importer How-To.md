@@ -98,7 +98,7 @@ file prints none for a record that must be referenced, use a Wildflower-minted
 system with a readable value made of what it does print (LifeLabs' result rows
 and providers), never a digest (DICOM keys a Patient by its Patient ID under its
 issuer). A record nothing references may stay keyless.
-Decode each wire with `Schema.decodeUnknown(withoutId(<Type>.Schema))`, which
+Decode each wire with `Schema.decodeUnknown(withForbiddenId(<Type>.Schema))`, which
 fails a wire that carries an `id`. A section carries no source base URL or
 system: everything Place needs is on the records. A record's
 `fileSetScopedKey` is your stable name for it within the set: it only has to be unique

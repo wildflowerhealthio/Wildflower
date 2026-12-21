@@ -1,12 +1,12 @@
-import { IdentifierAndReference, withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { IdentifierAndReference, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Binary, Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as DecodedRecord from './decoded-record.ts'
 
-const decodePatient = Schema.decodeUnknownSync(withoutId(Patient.Schema))
-const decodeBinary = Schema.decodeUnknownSync(withoutId(Binary.Schema))
+const decodePatient = Schema.decodeUnknownSync(withForbiddenId(Patient.Schema))
+const decodeBinary = Schema.decodeUnknownSync(withForbiddenId(Binary.Schema))
 
 const MRN_SYSTEM = 'https://source.example/sid/mrn'
 

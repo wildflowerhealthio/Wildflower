@@ -1,7 +1,7 @@
 import {
   type IdentifierAndReference,
   type ReferenceType,
-  withoutId,
+  withForbiddenId,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
@@ -55,9 +55,9 @@ const referenceToSourceRecord = (
   ...LogicalReference.makeEncodedReference(resourceType, sourceKey(resourceType, id)),
 })
 
-const decodePatient = Schema.decodeUnknownSync(withoutId(Patient.Schema))
-const decodeObservation = Schema.decodeUnknownSync(withoutId(Observation.Schema))
-const decodeBinary = Schema.decodeUnknownSync(withoutId(Binary.Schema))
+const decodePatient = Schema.decodeUnknownSync(withForbiddenId(Patient.Schema))
+const decodeObservation = Schema.decodeUnknownSync(withForbiddenId(Observation.Schema))
+const decodeBinary = Schema.decodeUnknownSync(withForbiddenId(Binary.Schema))
 
 /** The Patient with `id` on the source, keyed by it; keyless when the source gave it none. */
 const patient = (id: string | null): FhirResourceWithoutId =>
@@ -194,8 +194,8 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, provisional ids', () => {
 })
 
 describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and its prescription's", () => {
-  const decodeRequest = Schema.decodeUnknownSync(withoutId(MedicationRequest.Schema))
-  const decodeDispense = Schema.decodeUnknownSync(withoutId(MedicationDispense.Schema))
+  const decodeRequest = Schema.decodeUnknownSync(withForbiddenId(MedicationRequest.Schema))
+  const decodeDispense = Schema.decodeUnknownSync(withForbiddenId(MedicationDispense.Schema))
 
   const RX_NUMBER_SYSTEM = 'https://pharmacy.example/rx-number'
 
@@ -450,8 +450,8 @@ describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and i
 })
 
 describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its references call for', () => {
-  const decodeRequest = Schema.decodeUnknownSync(withoutId(MedicationRequest.Schema))
-  const decodeDispense = Schema.decodeUnknownSync(withoutId(MedicationDispense.Schema))
+  const decodeRequest = Schema.decodeUnknownSync(withForbiddenId(MedicationRequest.Schema))
+  const decodeDispense = Schema.decodeUnknownSync(withForbiddenId(MedicationDispense.Schema))
 
   const NAME_SYSTEM = 'https://pharmacy.example/practitioner-name'
 

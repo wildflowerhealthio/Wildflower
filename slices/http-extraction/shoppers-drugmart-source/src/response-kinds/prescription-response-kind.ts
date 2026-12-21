@@ -1,5 +1,5 @@
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { FhirString, withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { FhirString, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   MedicationDispense,
   MedicationRequest,
@@ -121,8 +121,8 @@ const SourcePrescription = Schema.Struct({
 type SourcePrescription = typeof SourcePrescription.Type
 
 const decodePrescription = Schema.decode(Schema.parseJson(SourcePrescription))
-const decodeRequest = Schema.decodeUnknown(withoutId(MedicationRequest.Schema))
-const decodeDispense = Schema.decodeUnknown(withoutId(MedicationDispense.Schema))
+const decodeRequest = Schema.decodeUnknown(withForbiddenId(MedicationRequest.Schema))
+const decodeDispense = Schema.decodeUnknown(withForbiddenId(MedicationDispense.Schema))
 
 /** Map the portal dispense status onto the FHIR R4 `MedicationDispense.status` value set. */
 const dispenseStatus = (status: string | undefined): string => {
@@ -401,11 +401,11 @@ const PrescriptionResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWi
         const dispenseWires = Arr.filterMap(decoded, (dispense) =>
           Option.fromNullable(dispenseWire(dispense, rx, medication))
         )
-        const withoutDispenseId = decoded.length - dispenseWires.length
+        const withoutId = decoded.length - dispenseWires.length
         const dispenses = yield* Effect.forEach(dispenseWires, (wire) => decodeDispense(wire))
-        if (undecodable + withoutDispenseId > 0) {
+        if (undecodable + withoutId > 0) {
           yield* Effect.logInfo(
-            `PrescriptionResponseKind: dropped ${undecodable + withoutDispenseId} of ${undecodable + decoded.length} dispense entries (${undecodable} undecodable, ${withoutDispenseId} with no dispenseId)`
+            `PrescriptionResponseKind: dropped ${undecodable + withoutId} of ${undecodable + decoded.length} dispense entries (${undecodable} undecodable, ${withoutId} with no dispenseId)`
           )
         }
 

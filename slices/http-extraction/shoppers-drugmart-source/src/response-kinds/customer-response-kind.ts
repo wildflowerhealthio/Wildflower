@@ -1,4 +1,4 @@
-import { type WithoutId, withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { type WithoutId, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Patient, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
@@ -65,7 +65,7 @@ const CustomerPayload = Schema.Struct({
 type CustomerPayload = typeof CustomerPayload.Type
 
 const decodeCustomer = Schema.decode(Schema.parseJson(CustomerPayload))
-const decodePatient = Schema.decodeUnknown(withoutId(Patient.Schema))
+const decodePatient = Schema.decodeUnknown(withForbiddenId(Patient.Schema))
 
 /**
  * The R4 `HumanName[]` wire for a person's family/given pair (or a `text`-only

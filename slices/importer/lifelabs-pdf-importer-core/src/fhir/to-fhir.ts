@@ -1,5 +1,8 @@
 import type { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
-import { withoutId, type IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  withForbiddenId,
+  type IdentifierAndReference,
+} from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   DiagnosticReport,
   Observation,
@@ -42,9 +45,9 @@ interface ReportResources {
   readonly records: readonly DecodedRecord.Type[]
 }
 
-const decodePatient = Schema.decodeUnknown(withoutId(Patient.Schema))
-const decodeDiagnosticReport = Schema.decodeUnknown(withoutId(DiagnosticReport.Schema))
-const decodeObservation = Schema.decodeUnknown(withoutId(Observation.Schema))
+const decodePatient = Schema.decodeUnknown(withForbiddenId(Patient.Schema))
+const decodeDiagnosticReport = Schema.decodeUnknown(withForbiddenId(DiagnosticReport.Schema))
+const decodeObservation = Schema.decodeUnknown(withForbiddenId(Observation.Schema))
 
 /** A key as one string, for telling keys apart: its system and value. */
 const keyText = ({ system, value }: IdentifierAndReference.QualifiedIdentifierEncoded): string =>

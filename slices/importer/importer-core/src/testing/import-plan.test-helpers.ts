@@ -1,5 +1,5 @@
 import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import { withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   FhirResourceSchema,
@@ -50,7 +50,7 @@ const derivedId = (resourceType: string, value: string): string =>
 
 /** A detached resource of the wire `fields`, decoded. */
 const detached = (fields: object): FhirResourceWithoutId =>
-  Either.getOrThrow(Schema.decodeUnknownEither(withoutId(FhirResourceSchema))(fields))
+  Either.getOrThrow(Schema.decodeUnknownEither(withForbiddenId(FhirResourceSchema))(fields))
 
 /** A stored resource of the wire `fields`, decoded. */
 const stored = (fields: object): FhirResourceWithId =>

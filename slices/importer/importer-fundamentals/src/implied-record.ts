@@ -8,7 +8,7 @@
 import {
   HumanName,
   type IdentifierAndReference,
-  withoutId,
+  withForbiddenId,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
@@ -63,8 +63,8 @@ const practitionerNameOf = (display: string): FhirR4.HumanName =>
     }),
   })
 
-const decodePatient = Schema.decodeUnknownEither(withoutId(Patient.Schema))
-const decodePractitioner = Schema.decodeUnknownEither(withoutId(Practitioner.Schema))
+const decodePatient = Schema.decodeUnknownEither(withForbiddenId(Patient.Schema))
+const decodePractitioner = Schema.decodeUnknownEither(withForbiddenId(Practitioner.Schema))
 
 /**
  * The maker of the implied record a reference to each type `fhir-r4` models calls for:

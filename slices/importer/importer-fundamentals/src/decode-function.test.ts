@@ -1,4 +1,4 @@
-import { IdentifierAndReference, withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { IdentifierAndReference, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Patient, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -18,7 +18,7 @@ const BASE_URL = 'https://source.example/fhir'
 
 /** A Patient its source calls `id`, detached: keyed by that id in the source's Patient system. */
 const fakeResource = (id: string): FhirResourceWithoutId =>
-  Schema.decodeUnknownSync(withoutId(Patient.Schema))({
+  Schema.decodeUnknownSync(withForbiddenId(Patient.Schema))({
     resourceType: 'Patient',
     identifier: [{ system: `${BASE_URL}/Patient`, value: id }],
   })

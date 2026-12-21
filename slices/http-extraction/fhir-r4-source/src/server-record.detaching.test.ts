@@ -3,7 +3,7 @@ import {
   IdentifierAndReference,
   type IdentifierType,
   type ReferenceType,
-  withoutId,
+  withForbiddenId,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   AllergyIntolerance,
@@ -1357,7 +1357,7 @@ describe('detaching nested references', () => {
 describe('writing a record detached', () => {
   const encodeObservation = Schema.encodeSync(Observation.Schema)
   const decodeObservation = Schema.decodeUnknownSync(Observation.Schema)
-  const decodeDetachedObservation = Schema.decodeUnknown(withoutId(Observation.Schema))
+  const decodeDetachedObservation = Schema.decodeUnknown(withForbiddenId(Observation.Schema))
 
   /** `observation`'s wire, with `id` and `subject` as given and its own identifiers kept. */
   const observationWire = (

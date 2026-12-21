@@ -1,4 +1,4 @@
-import { type WithoutId, withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { type WithoutId, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
@@ -25,7 +25,7 @@ const PatientProfile = Schema.Struct({
 type Profile = typeof PatientProfile.Type
 
 const decodeProfile = Schema.decode(Schema.parseJson(PatientProfile))
-const decodePatient = Schema.decodeUnknown(withoutId(Patient.Schema))
+const decodePatient = Schema.decodeUnknown(withForbiddenId(Patient.Schema))
 
 /** A profile name's part, when the profile carries a non-blank one. */
 const namePartOf = (

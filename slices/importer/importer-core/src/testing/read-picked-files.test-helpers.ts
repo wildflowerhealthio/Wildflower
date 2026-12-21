@@ -1,4 +1,4 @@
-import { IdentifierAndReference, withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { IdentifierAndReference, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   FhirResourceSchema,
   type FhirResourceWithoutId,
@@ -94,7 +94,7 @@ const linkFailingOnLostHar: ReadRegistry<never>['har']['linkToSourceFiles'] = (
 /** A Patient keyed by `value`. */
 const patientKeyedBy = (value: string): FhirResourceWithoutId =>
   Either.getOrThrow(
-    Schema.decodeUnknownEither(withoutId(FhirResourceSchema))({
+    Schema.decodeUnknownEither(withForbiddenId(FhirResourceSchema))({
       resourceType: 'Patient',
       identifier: [{ system: SOURCE, value }],
     })
@@ -103,7 +103,7 @@ const patientKeyedBy = (value: string): FhirResourceWithoutId =>
 /** A Practitioner keyed by `value`: a record no setting changes. */
 const practitionerKeyedBy = (value: string): FhirResourceWithoutId =>
   Either.getOrThrow(
-    Schema.decodeUnknownEither(withoutId(FhirResourceSchema))({
+    Schema.decodeUnknownEither(withForbiddenId(FhirResourceSchema))({
       resourceType: 'Practitioner',
       identifier: [{ system: SOURCE, value }],
     })

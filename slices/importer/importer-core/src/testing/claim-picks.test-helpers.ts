@@ -1,4 +1,4 @@
-import { withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Patient, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
@@ -65,7 +65,7 @@ const kindOf = (fileName: string): FormatKind | undefined => {
 
 /** A Patient its source calls `id`, detached as a decoder hands it over: keyed by that id. */
 const fakeResource = (id: string): FhirResourceWithoutId =>
-  Schema.decodeUnknownSync(withoutId(Patient.Schema))({
+  Schema.decodeUnknownSync(withForbiddenId(Patient.Schema))({
     resourceType: 'Patient',
     identifier: [{ system: 'https://example.test/fhir/Patient', value: id }],
   })
