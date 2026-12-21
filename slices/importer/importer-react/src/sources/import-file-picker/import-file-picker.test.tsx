@@ -569,6 +569,30 @@ describe('ImportFilePicker', () => {
     )
   })
 
+  it('should hold Continue at the width of every label it can show, its count at the widest of as many digits', async () => {
+    // Arrange
+    serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
+    renderPicker()
+
+    // Act
+    await userEvent.upload(screen.getByLabelText('Import file'), [
+      harFile('one.har'),
+      harFile('two.har'),
+    ])
+    const continueButton = await screen.findByRole('button', { name: continueLabel(2) })
+
+    // Assert
+    expect({
+      shown: continueButton.textContent,
+      labels: continueButton.dataset['widestLabels']?.split('\n'),
+      busyLabel: continueButton.dataset['widestBusyLabel'],
+    }).toEqual({
+      shown: continueLabel(2),
+      labels: [NOTHING_TO_CONTINUE_LABEL, continueLabel(1), continueLabel(8)],
+      busyLabel: READING_LABEL,
+    })
+  })
+
   it('should keep focus on Continue, busy and sending nothing, while the batch is read, then keep the batch and say so when the read fails', async () => {
     // Arrange
     serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })

@@ -3,7 +3,13 @@ import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { cn, useValueChangeEffect } from '@wildflowerhealthio/react-kitchen-sink'
-import { InlineSpinner, LinkButton, Notice } from '@wildflowerhealthio/react-tundraish'
+import {
+  InlineSpinner,
+  LinkButton,
+  Notice,
+  widestCountUpTo,
+  widestLabel,
+} from '@wildflowerhealthio/react-tundraish'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { Data, Effect, Match, Option } from 'effect'
 import {
@@ -340,13 +346,21 @@ const ImportFilePicker = ({
         <button
           ref={continueButton}
           type="button"
-          className={cn('button-3 filled', styles['import-file-picker__continue'])}
+          className="button-3 filled"
           aria-busy={isBusy}
           // aria-disabled, not disabled, while busy: a disabled button drops
           // focus, and the reader who pressed it is left on nothing.
           aria-disabled={isBusy}
           disabled={countToRead === 0}
           onClick={handleContinue}
+          {...widestLabel({
+            labels: [
+              NOTHING_TO_CONTINUE_LABEL,
+              continueLabel(1),
+              continueLabel(widestCountUpTo(countToRead)),
+            ],
+            busyLabel: READING_LABEL,
+          })}
         >
           {Match.value({ isBusy, countToRead }).pipe(
             Match.when({ isBusy: true }, () => (

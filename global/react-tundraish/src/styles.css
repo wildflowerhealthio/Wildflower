@@ -32,7 +32,8 @@
  *                              these but a future surface might
  *   6. status-badge.css      — `.status-badge` skin + tones + pulse keyframes
  *   7. components.css        — `.sr-only` / `.checkbox-row` / `.radio-row` /
- *                              `.radio-group` skins
+ *                              `.radio-group` skins, and the
+ *                              `[data-widest-labels]` rules
  *
  * `@import` rules must be the first declarations in the file, so any
  * future top-level rule must go in one of the topic files (not here).

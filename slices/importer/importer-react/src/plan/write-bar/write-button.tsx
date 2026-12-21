@@ -1,5 +1,5 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { InlineSpinner } from '@wildflowerhealthio/react-tundraish'
+import { InlineSpinner, widestLabel } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
 import { useImportActions } from '../import-actions-context.ts'
@@ -18,7 +18,7 @@ interface WriteButtonProps {
 /**
  * The write bar's Import button: asks to write the plan. While the write is
  * in flight it is busy, and shows a spinner and "Importing…" in place of
- * "Import".
+ * "Import", at the same width.
  */
 const WriteButton = ({ disabled, descriptionId }: WriteButtonProps): JSX.Element => {
   const writeInFlight = useWriteInFlight()
@@ -31,6 +31,7 @@ const WriteButton = ({ disabled, descriptionId }: WriteButtonProps): JSX.Element
       disabled={writeInFlight || disabled}
       aria-describedby={descriptionId}
       onClick={askToWrite}
+      {...widestLabel({ labels: [WRITE_BUTTON_LABEL], busyLabel: IMPORTING_LABEL })}
     >
       {writeInFlight ? (
         <>
