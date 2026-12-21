@@ -9,7 +9,7 @@ import { Arbitrary, Effect, Either, FastCheck as fc, Layer, Schema } from 'effec
 import { describe, expect, it } from 'vite-plus/test'
 
 import { withMandatoryId } from '../../data-types/index.ts'
-import * as HttpStatus from '../../http/http-status.ts'
+import { HttpStatus } from '../../http/index.ts'
 import {
   FhirResourceSchema,
   Patient,

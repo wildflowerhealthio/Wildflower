@@ -2,7 +2,7 @@ import { UrlParams } from '@effect/platform'
 import { Array, Data, Effect, type Either, type ParseResult, Schema } from 'effect'
 
 import * as Bundle from '../data-types/resources/bundle.ts'
-import * as HttpStatus from '../http/http-status.ts'
+import { HttpStatus } from '../http/index.ts'
 import { type FhirResourceWithId, StoredResourceSchema } from '../resources/index.ts'
 import { batchOfGets } from './batch-of-gets.ts'
 import {

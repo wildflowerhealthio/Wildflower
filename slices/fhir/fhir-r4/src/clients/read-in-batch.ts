@@ -1,7 +1,7 @@
 import { Array, Data, Effect, Option, type ParseResult, Schema } from 'effect'
 
 import type * as Bundle from '../data-types/resources/bundle.ts'
-import * as HttpStatus from '../http/http-status.ts'
+import { HttpStatus } from '../http/index.ts'
 import {
   type FhirResourceWithId,
   literalReferenceOf,

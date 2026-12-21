@@ -2,8 +2,7 @@ import { HttpClient, HttpClientRequest, type HttpClientResponse } from '@effect/
 import { Data, Effect, Option, Schema } from 'effect'
 
 import { IdSchema } from '../data-types/base/primitives.ts'
-import * as ETag from '../http/e-tag.ts'
-import * as HttpStatus from '../http/http-status.ts'
+import { ETag, HttpStatus } from '../http/index.ts'
 import * as ResourceType from '../resources/resource-type.ts'
 import { operationOutcomeTextOf } from './operation-outcome-text.ts'
 

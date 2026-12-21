@@ -2,7 +2,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platf
 import { Effect, Exit, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as HttpStatus from '../http/http-status.ts'
+import { HttpStatus } from '../http/index.ts'
 import { literalReferenceOf } from '../resources/index.ts'
 import {
   BatchReadAnsweredAnotherResource,

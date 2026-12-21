@@ -2,7 +2,7 @@ import type { HttpClientError } from '@effect/platform'
 import { Array as Arr, Data, Effect, Option } from 'effect'
 
 import type * as Bundle from '../../data-types/resources/bundle.ts'
-import * as HttpStatus from '../../http/http-status.ts'
+import { HttpStatus } from '../../http/index.ts'
 import { type FhirResourceWithId, literalReferenceOf } from '../../resources/index.ts'
 import * as Telemetry from '../../telemetry/index.ts'
 import { FhirR4ResourcesHttpApiClient } from '../fhir-r4-resources-http-api-client.ts'
