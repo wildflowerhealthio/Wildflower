@@ -2,7 +2,7 @@ import { Option } from 'effect'
 
 import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
-import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
+import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 
 import type { PreviewedResource, PreviewedResponse } from './review.ts'
 
@@ -22,7 +22,7 @@ import type { PreviewedResource, PreviewedResponse } from './review.ts'
  */
 const identityOf = (sourceName: string, record: FhirResourceWithoutId): Option.Option<string> =>
   Option.map(
-    DecodedRecord.keyOf(record),
+    DecodedResource.keyOf(record),
     ({ system, value }) => `${sourceName} ${record.resourceType} ${system}|${value}`
   )
 

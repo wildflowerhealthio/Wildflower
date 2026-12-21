@@ -111,7 +111,7 @@ they stand outside any server (each a `fhir-r4` `FhirResourceWithoutId`).
   `Attachment.url` naming it is that URL, as a FHIR transaction bundle names
   an entry with no identifier by its `fullUrl`.
 
-`importer-fundamentals`' `DecodedRecord.keyIdentifierOf` reads a record's key.
+`importer-fundamentals`' `DecodedResource.keyIdentifierOf` reads a record's key.
 
 ## Writing a record detached
 

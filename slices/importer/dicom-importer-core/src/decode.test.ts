@@ -24,7 +24,7 @@ import {
   ProvisionalId,
   type Section,
   SectionedList,
-  DecodedRecord,
+  DecodedResource,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { Array as Arr } from 'effect'
@@ -145,13 +145,13 @@ const logicalKeyOfHeld = (heldReference: ReferenceType | null | undefined): stri
 
 /**
  * The key of the logical reference naming `resource` by its key identifier
- * (`DecodedRecord.keyIdentifierOf`); throws for no resource or a keyless
+ * (`DecodedResource.keyIdentifierOf`); throws for no resource or a keyless
  * one, so a comparison with {@link logicalKeyOfHeld} cannot pass empty.
  */
 const logicalKeyOfResource = (resource: FhirResource | undefined): string => {
   if (resource === undefined) throw new Error('expected a resource')
   const keyIdentifier = Option.getOrThrowWith(
-    DecodedRecord.keyIdentifierOf({ ...resource, id: null }),
+    DecodedResource.keyIdentifierOf({ ...resource, id: null }),
     () => new Error(`expected a ${resource.resourceType} keyed by identifier`)
   )
   return LogicalReference.key(LogicalReference.make(resource.resourceType, keyIdentifier))
@@ -211,7 +211,7 @@ describe('decodeStudy', () => {
     const [section] = result.sectionedList.sections
     if (section === undefined) throw expect.fail('expected a section')
     expect(section.rows.map(({ resource }) => resource.id)).toEqual([null, null, null])
-    expect(section.rows.map(({ resource }) => DecodedRecord.keyOf(resource))).toEqual([
+    expect(section.rows.map(({ resource }) => DecodedResource.keyOf(resource))).toEqual([
       Option.some({ system: DicomIdentifierSystem.PatientId, value: 'P001' }),
       Option.some({ system: DicomIdentifierSystem.AccessionNumber, value: 'ACC001' }),
       Option.some({ system: 'urn:dicom:uid', value: 'urn:oid:1.2.3.4.5' }),
@@ -246,7 +246,7 @@ describe('decodeStudy', () => {
     ])
     expect(
       result.sectionedList.sections[0]?.rows.map(({ resource }) =>
-        Option.map(DecodedRecord.keyOf(resource), ({ system }) => system)
+        Option.map(DecodedResource.keyOf(resource), ({ system }) => system)
       )
     ).toEqual([
       Option.some(DicomIdentifierSystem.PatientId),
@@ -272,7 +272,7 @@ describe('decodeStudy', () => {
       ({ resource }) => resource.resourceType === 'ServiceRequest'
     )?.resource
     if (request?.resourceType !== 'ServiceRequest') throw expect.fail('expected a ServiceRequest')
-    expect(DecodedRecord.keyOf(request)).toEqual(
+    expect(DecodedResource.keyOf(request)).toEqual(
       Option.some({ system: 'urn:oid:2.16.840.1.113883.3.42', value: 'ACC001' })
     )
     expect(request.identifier[0]?.assigner?.display).toBe('RADIOLOGY')

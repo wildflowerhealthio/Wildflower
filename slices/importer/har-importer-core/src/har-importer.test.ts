@@ -7,7 +7,7 @@ import {
   PickedFile,
   ProvisionalId,
   SectionedList,
-  DecodedRecord,
+  DecodedResource,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
@@ -181,7 +181,7 @@ describe('harImporter.decode', () => {
     const records = SectionedList.rows(fileSet.sectionedList)
 
     expect(records.map(({ resource }) => resource.id)).toEqual([null, null, null])
-    expect(records.map(({ resource }) => DecodedRecord.keyOf(resource))).toEqual([
+    expect(records.map(({ resource }) => DecodedResource.keyOf(resource))).toEqual([
       Option.some({ system: `${ROOT}/Patient`, value: 'pat-7' }),
       Option.some({ system: `${ROOT}/Observation`, value: 'obs-1' }),
       Option.some({ system: `${ROOT}/Observation`, value: 'obs-2' }),
@@ -405,13 +405,13 @@ const logicalKeyOfHeld = (heldReference: ReferenceType | null | undefined): stri
 
 /**
  * The key of the logical reference naming `resource` by its key identifier
- * (`DecodedRecord.keyIdentifierOf`); throws for no resource or a keyless
+ * (`DecodedResource.keyIdentifierOf`); throws for no resource or a keyless
  * one, so a comparison with {@link logicalKeyOfHeld} cannot pass empty.
  */
 const logicalKeyOfResource = (resource: FhirResource | undefined): string => {
   if (resource === undefined) throw new Error('expected a resource')
   const keyIdentifier = Option.getOrThrowWith(
-    DecodedRecord.keyIdentifierOf({ ...resource, id: null }),
+    DecodedResource.keyIdentifierOf({ ...resource, id: null }),
     () => new Error(`expected a ${resource.resourceType} keyed by identifier`)
   )
   return LogicalReference.key(LogicalReference.make(resource.resourceType, keyIdentifier))

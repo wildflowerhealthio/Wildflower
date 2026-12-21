@@ -15,10 +15,11 @@ import {
 import {
   type DecodedFileSet,
   FileSetNote,
-  DecodedRecord,
+  type DecodedRecord,
   type PickedFile,
   Section,
   SectionedList,
+  DecodedResource,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effect'
 
@@ -386,7 +387,7 @@ const sharedStudyNote = (studyInstanceUid: string): FileSetNote.Type =>
 const studyInstanceUidsOf = (resources: readonly FhirResourceWithoutId[]): readonly string[] =>
   Arr.filterMap(resources, (resource) =>
     resource.resourceType === 'ImagingStudy'
-      ? Option.flatMap(DecodedRecord.keyOf(resource), studyInstanceUidOf)
+      ? Option.flatMap(DecodedResource.keyOf(resource), studyInstanceUidOf)
       : Option.none()
   )
 

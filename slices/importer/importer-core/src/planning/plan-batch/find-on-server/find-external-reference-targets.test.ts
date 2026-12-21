@@ -1,6 +1,6 @@
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
+import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { Cause, Effect, Exit, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -57,7 +57,7 @@ const referenceTo = (
 ): LogicalReference.Type =>
   LogicalReference.make(
     resourceType,
-    Option.getOrThrow(DecodedRecord.keyIdentifierOf(detached(wire)))
+    Option.getOrThrow(DecodedResource.keyIdentifierOf(detached(wire)))
   )
 
 const BROWN_WIRE = {

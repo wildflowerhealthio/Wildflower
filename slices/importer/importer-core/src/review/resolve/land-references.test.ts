@@ -3,7 +3,7 @@ import {
   ResourceReferences,
   type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
+import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -262,7 +262,7 @@ describe('landReferences, a logical reference naming no record of the import', (
     // Arrange
     const tyraReference = LogicalReference.make(
       'Patient',
-      Option.getOrThrow(DecodedRecord.keyIdentifierOf(tyra.resource))
+      Option.getOrThrow(DecodedResource.keyIdentifierOf(tyra.resource))
     )
     const resourcesFoundExactlyByIdentifier = [storedTyra, { ...storedTyra, id: 'p-2' }].slice(
       0,

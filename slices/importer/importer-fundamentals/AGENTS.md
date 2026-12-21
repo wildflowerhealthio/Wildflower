@@ -114,13 +114,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   group of rows `{ title, rows }`, and **`make(title, rows)`**.
 - `src/decoded-record.ts` — the **`DecodedRecord`** namespace: **`Type`**,
   one record of a file set `{ fileSetScopedKey, resource, sourceUrl }`, as its format's
-  decode read it, not yet given an id. `resource` is the record **detached**
-  (a `fhir-r4` `FhirResourceWithoutId`, keyed by its first identifier when
-  that one is qualified, naming every other record of the set by a logical
-  reference).
-  **`keyIdentifierOf(resource)`** is that key, the qualified `identifier[0]`
-  (`None` for a keyless record, a `Binary` always), and **`keyOf(resource)`**
-  its `system` and `value` as the wire carries them.
+  decode read it, not yet given an id. `resource` is its decoded resource,
+  detached (`DecodedResource`).
   `fileSetScopedKey` is the decoder's stable name for the record within its set: it
   only has to be unique within the set and stable across a settings
   re-decode, and its one job is to become the record's batch-scoped key, which Place
@@ -129,6 +124,15 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   source served the record at, for a record nothing else names: a FHIR server's `Binary`, at the server's URL for it,
   which a reference or an `Attachment.url` naming it is detached to; `None` for
   every other record.
+- `src/decoded-resource.ts` — the **`DecodedResource`** namespace: what
+  **detached** means for the resource a decoded record holds, and the key it
+  names itself by. A detached resource is a `fhir-r4` `FhirResourceWithoutId`,
+  keyed by its first identifier when that one is qualified, naming every
+  other record of its file set by a logical reference.
+  **`keyIdentifierOf(resource)`** is that key, the qualified `identifier[0]`
+  (`None` for a keyless resource, a `Binary` always), and
+  **`keyOf(resource)`** the same as a `QualifiedIdentifierEncoded`, its
+  `system` a string.
 - `src/file-set-note.ts` — the **`FileSetNote`** namespace: one thing a
   format's decode says about a file set beside its records, as its `text`
   and the job it does for the reviewer, a `Data.TaggedEnum`:
@@ -358,7 +362,7 @@ Depends on `effect`, `kitchen-sink` (its test helpers alone), and `fhir-r4`
 (it depends on no importer package): for the
 `DocumentReference` schema and the `Identifier` a picked file identifies itself
 as, `fhir-r4/resources` for `FhirResourceWithoutId` and `identifiersOf` (a
-`DecodedRecord`'s record and its key reader, `ProvisionalId`'s keys,
+`DecodedRecord`'s resource, `DecodedResource`'s key readers, `ProvisionalId`'s keys,
 `DecodedFileSet.recordsWithProvisionalIdsOf` and the records `ImpliedRecord` builds), for
 `LogicalReference`, which `LiteralReferenceMap` is keyed by, for
 `FhirResourceWithId`, the resource a format's hooks read and return under

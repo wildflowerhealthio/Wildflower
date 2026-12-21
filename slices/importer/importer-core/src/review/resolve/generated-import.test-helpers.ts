@@ -4,7 +4,7 @@ import {
   type FhirResourceWithId,
   LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
+import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, FastCheck as fc, HashSet, Option, type Record } from 'effect'
 
 import {
@@ -317,7 +317,7 @@ const searchResultFor = (
 const elsewhereKey = LogicalReference.key(
   LogicalReference.make(
     'Patient',
-    Option.getOrThrow(DecodedRecord.keyIdentifierOf(detached(elsewhereWire)))
+    Option.getOrThrow(DecodedResource.keyIdentifierOf(detached(elsewhereWire)))
   )
 )
 

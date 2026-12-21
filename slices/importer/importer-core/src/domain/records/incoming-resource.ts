@@ -9,7 +9,7 @@ import {
   type ResourceType,
   type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
+import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import type { Option } from 'effect'
 
 /**
@@ -50,12 +50,12 @@ const resourceTypeOf = (holder: Type): ResourceType.Type => resourceOf(holder).r
 
 /**
  * The key identifier of `holder`'s incoming resource
- * (`DecodedRecord.keyIdentifierOf`); `None` when it has none.
+ * (`DecodedResource.keyIdentifierOf`); `None` when it has none.
  */
 const keyIdentifierOf = (
   holder: Type
 ): Option.Option<IdentifierAndReference.QualifiedIdentifierType> =>
-  DecodedRecord.keyIdentifierOf(resourceOf(holder))
+  DecodedResource.keyIdentifierOf(resourceOf(holder))
 
 /** The literal reference to `holder`'s incoming resource under `id`: `<Type>/<id>`. */
 const literalReferenceUnder = (holder: Type, id: string): string =>

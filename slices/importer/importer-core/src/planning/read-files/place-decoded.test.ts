@@ -11,13 +11,14 @@ import {
   DecodeFunction,
   FileImporter,
   FileSetNote,
-  DecodedRecord,
+  type DecodedRecord,
   FormatDecode,
   MetaSource,
   PickedFile,
   Section,
   SectionedList,
   FileSetId,
+  DecodedResource,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
@@ -771,7 +772,7 @@ describe('the ids Place places records under', () => {
   // The source gave the Observation no id and no identifier, so nothing names
   // it: it is placed under an id of its own, a fresh one on every import.
   it('places a keyless record under a fresh random id', async () => {
-    expect(DecodedRecord.keyOf(keylessObservation)).toEqual(Option.none())
+    expect(DecodedResource.keyOf(keylessObservation)).toEqual(Option.none())
     const imported = await Promise.all(
       [1, 2].map(() =>
         Effect.runPromise(

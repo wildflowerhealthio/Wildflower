@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import { LogicalReference, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
-import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
+import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { Data, Option } from 'effect'
 
 import * as RecordKeyed from './record-keyed.ts'
@@ -73,13 +73,13 @@ class ByBatchScopedKey
 
 /**
  * The logical reference the record `resource` is of is keyed by:
- * its key identifier (`DecodedRecord.keyIdentifierOf`) under its type;
+ * its key identifier (`DecodedResource.keyIdentifierOf`) under its type;
  * `None` when it has no key identifier.
  */
 const logicalReferenceIfKeyedByIdentifier = (
   resource: FhirResourceWithoutId
 ): Option.Option<LogicalReference.Type> =>
-  Option.map(DecodedRecord.keyIdentifierOf(resource), (identifier) =>
+  Option.map(DecodedResource.keyIdentifierOf(resource), (identifier) =>
     LogicalReference.make(resource.resourceType, identifier)
   )
 

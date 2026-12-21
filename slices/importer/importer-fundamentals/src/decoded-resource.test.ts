@@ -3,14 +3,14 @@ import { Binary, Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as DecodedRecord from './decoded-record.ts'
+import * as DecodedResource from './decoded-resource.ts'
 
 const decodePatient = Schema.decodeUnknownSync(withForbiddenId(Patient.Schema))
 const decodeBinary = Schema.decodeUnknownSync(withForbiddenId(Binary.Schema))
 
 const MRN_SYSTEM = 'https://source.example/sid/mrn'
 
-describe('DecodedRecord.keyIdentifierOf', () => {
+describe('DecodedResource.keyIdentifierOf', () => {
   it('is the first identifier, whatever follows it', () => {
     const patient = decodePatient({
       resourceType: 'Patient',
@@ -20,7 +20,7 @@ describe('DecodedRecord.keyIdentifierOf', () => {
       ],
     })
 
-    expect(DecodedRecord.keyIdentifierOf(patient)).toEqual(
+    expect(DecodedResource.keyIdentifierOf(patient)).toEqual(
       Option.some(IdentifierAndReference.makeIdentifier(new URL(MRN_SYSTEM), 'mrn-9'))
     )
   })
@@ -36,30 +36,30 @@ describe('DecodedRecord.keyIdentifierOf', () => {
         identifier: [first, { system: MRN_SYSTEM, value: 'mrn-9' }],
       })
 
-      expect(DecodedRecord.keyIdentifierOf(patient)).toEqual(Option.none())
+      expect(DecodedResource.keyIdentifierOf(patient)).toEqual(Option.none())
     }
   )
 
   it('is none for a record with no identifier, and for a Binary, which has no identifier element', () => {
-    expect(DecodedRecord.keyIdentifierOf(decodePatient({ resourceType: 'Patient' }))).toEqual(
+    expect(DecodedResource.keyIdentifierOf(decodePatient({ resourceType: 'Patient' }))).toEqual(
       Option.none()
     )
     expect(
-      DecodedRecord.keyIdentifierOf(
+      DecodedResource.keyIdentifierOf(
         decodeBinary({ resourceType: 'Binary', contentType: 'text/plain' })
       )
     ).toEqual(Option.none())
   })
 })
 
-describe('DecodedRecord.keyOf', () => {
+describe('DecodedResource.keyOf', () => {
   it('is the key identifier as its wire carries it, the system as a string', () => {
     const patient = decodePatient({
       resourceType: 'Patient',
       identifier: [{ system: MRN_SYSTEM, value: 'mrn-9' }],
     })
 
-    expect(DecodedRecord.keyOf(patient)).toEqual(
+    expect(DecodedResource.keyOf(patient)).toEqual(
       Option.some({ system: MRN_SYSTEM, value: 'mrn-9' })
     )
   })
