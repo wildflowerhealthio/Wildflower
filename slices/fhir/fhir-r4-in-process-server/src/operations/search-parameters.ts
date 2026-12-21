@@ -86,7 +86,14 @@ const BY_RESOURCE_TYPE: Readonly<Record<string, readonly SearchParameter.Type[]>
   ],
   Endpoint: [IDENTIFIER, SearchParameter.string('name', ['name']), STATUS],
   Goal: [CATEGORY, IDENTIFIER, PATIENT_AS_SUBJECT, SUBJECT],
-  ImagingStudy: [BASED_ON, IDENTIFIER, PATIENT_AS_SUBJECT, STATUS, SUBJECT],
+  ImagingStudy: [
+    // R4 names ImagingStudy's `basedOn` parameter without the hyphen the other types have.
+    SearchParameter.reference('basedon', ['basedOn'], null),
+    IDENTIFIER,
+    PATIENT_AS_SUBJECT,
+    STATUS,
+    SUBJECT,
+  ],
   Immunization: [SearchParameter.date('date', ['occurrenceDateTime']), IDENTIFIER, PATIENT, STATUS],
   List: [
     CODE,
