@@ -1,11 +1,11 @@
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
-  DetachedResource,
   type MedicationDispense,
   type FhirResourceWithoutId,
+  identifiersOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
-import { Effect, Option, Schema } from 'effect'
+import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { mergeShoppersResources } from './merge-resources.ts'
@@ -27,6 +27,11 @@ const STORE_ID = 9000
 const STORE_NAME = 'SDM Pharmacy #9000'
 
 const decodeReference = Schema.decodeUnknownSync(IdentifierAndReference.ReferenceSchema)
+
+/** The identifier `resource` lists first, which is what keys it. */
+const firstIdentifierOf = (
+  resource: FhirResourceWithoutId
+): Option.Option<IdentifierAndReference.IdentifierType> => Arr.head(identifiersOf(resource))
 
 /** What the source's kinds make of `payload` served at `url`. */
 const extract = (url: string, payload: unknown): readonly FhirResourceWithoutId[] => {
@@ -111,14 +116,29 @@ describe('shoppersDrugMartSource', () => {
       (resource) => resource.resourceType === 'MedicationRequest'
     )
 
-    expect(Option.flatMap(Option.fromNullable(person), DetachedResource.keyOf)).toStrictEqual(
-      Option.some({ system: ShoppersIdentifierSystem.PatientId, value: PERSON_ID })
+    expect(Option.flatMap(Option.fromNullable(person), firstIdentifierOf)).toStrictEqual(
+      Option.some(
+        IdentifierAndReference.makeIdentifier(
+          new URL(ShoppersIdentifierSystem.PatientId),
+          PERSON_ID
+        )
+      )
     )
-    expect(Option.flatMap(Option.fromNullable(request), DetachedResource.keyOf)).toStrictEqual(
-      Option.some({ system: ShoppersIdentifierSystem.PrescriptionId, value: PRESCRIPTION_ID })
+    expect(Option.flatMap(Option.fromNullable(request), firstIdentifierOf)).toStrictEqual(
+      Option.some(
+        IdentifierAndReference.makeIdentifier(
+          new URL(ShoppersIdentifierSystem.PrescriptionId),
+          PRESCRIPTION_ID
+        )
+      )
     )
-    expect(DetachedResource.keyOf(statusFeedDispense())).toStrictEqual(
-      Option.some({ system: ShoppersIdentifierSystem.DispenseId, value: DISPENSE_ID })
+    expect(firstIdentifierOf(statusFeedDispense())).toStrictEqual(
+      Option.some(
+        IdentifierAndReference.makeIdentifier(
+          new URL(ShoppersIdentifierSystem.DispenseId),
+          DISPENSE_ID
+        )
+      )
     )
   })
 
@@ -164,8 +184,8 @@ describe('shoppersDrugMartSource', () => {
   })
 
   it("should give both feeds' dispenses for one fill the same key", () => {
-    expect(DetachedResource.keyOf(historyFeedDispense())).toStrictEqual(
-      DetachedResource.keyOf(statusFeedDispense())
+    expect(firstIdentifierOf(historyFeedDispense())).toStrictEqual(
+      firstIdentifierOf(statusFeedDispense())
     )
   })
 })

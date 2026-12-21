@@ -1,4 +1,5 @@
-import { DetachedResource, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
 import { Equal, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -29,7 +30,7 @@ describe('RecordKey.make', () => {
     expect(key).toEqual({
       _tag: 'ByIdentifier',
       logicalReferenceKey: LogicalReference.key(
-        LogicalReference.make('Patient', Option.getOrThrow(DetachedResource.keyIdentifierOf(tyra)))
+        LogicalReference.make('Patient', Option.getOrThrow(DecodedRecord.keyIdentifierOf(tyra)))
       ),
     })
   })
@@ -185,7 +186,7 @@ describe('RecordKey.logicalReferenceIfKeyedByIdentifier', () => {
     // Assert
     expect(logicalReferences).toEqual([
       Option.some(
-        LogicalReference.make('Patient', Option.getOrThrow(DetachedResource.keyIdentifierOf(tyra)))
+        LogicalReference.make('Patient', Option.getOrThrow(DecodedRecord.keyIdentifierOf(tyra)))
       ),
       Option.none(),
     ])

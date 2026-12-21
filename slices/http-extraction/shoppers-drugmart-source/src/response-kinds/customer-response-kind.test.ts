@@ -1,7 +1,7 @@
 import {
-  DetachedResource,
   Patient,
   type FhirResourceWithoutId,
+  identifiersOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponse, Specificity } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
@@ -259,11 +259,9 @@ describe('CustomerResponseKind', () => {
       const result = parse(payload)
 
       // Assert
-      expect(
-        result.map((resource) =>
-          Option.getOrNull(Option.map(DetachedResource.keyOf(resource), ({ value }) => value))
-        )
-      ).toStrictEqual(['pt-uuid-1'])
+      expect(result.map((resource) => identifiersOf(resource)[0]?.value ?? null)).toStrictEqual([
+        'pt-uuid-1',
+      ])
     })
 
     it('emits nothing for a null or absent patients list', () => {

@@ -1,8 +1,8 @@
-import { DetachedResource, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
   FileSetNote,
-  type DecodedRecord,
+  DecodedRecord,
   ProvisionalId,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
@@ -133,7 +133,7 @@ describe('decodeLifeLabsPdfDocument', () => {
         expect(records.map(({ fileSetScopedKey }) => Option.some(fileSetScopedKey))).toEqual(
           records.map(({ resource }) =>
             Option.map(
-              DetachedResource.keyOf(resource),
+              DecodedRecord.keyOf(resource),
               ({ value }) => `${resource.resourceType}/${value}`
             )
           )
@@ -152,7 +152,7 @@ describe('decodeLifeLabsPdfDocument', () => {
 
         for (const { resource } of recordsOf(decoded)) {
           expect(resource.id).toBeNull()
-          const keySystem = Option.map(DetachedResource.keyOf(resource), ({ system }) => system)
+          const keySystem = Option.map(DecodedRecord.keyOf(resource), ({ system }) => system)
           expect(Option.isSome(keySystem) && KEY_SYSTEMS.includes(keySystem.value)).toBe(true)
         }
       }),
@@ -168,7 +168,7 @@ describe('decodeLifeLabsPdfDocument', () => {
         const decoded = Effect.runSync(decodeLifeLabsPdfDocument(document, SETTINGS))
         const keyedReferences = recordsOf(decoded).flatMap(({ resource }) =>
           Option.toArray(
-            Option.map(DetachedResource.keyIdentifierOf(resource), (identifier) =>
+            Option.map(DecodedRecord.keyIdentifierOf(resource), (identifier) =>
               ProvisionalId.literalReference(
                 resource.resourceType,
                 ProvisionalId.derived(resource.resourceType, identifier)
@@ -227,7 +227,7 @@ describe('decodeLifeLabsPdfDocument', () => {
             const named = Option.getOrThrow(LogicalReference.tryFromReference(interpreter))
             const practitioner = practitioners.find((candidate) =>
               Option.exists(
-                DetachedResource.keyIdentifierOf({ ...candidate, id: null }),
+                DecodedRecord.keyIdentifierOf({ ...candidate, id: null }),
                 (keyIdentifier) =>
                   LogicalReference.equivalence(
                     LogicalReference.make('Practitioner', keyIdentifier),

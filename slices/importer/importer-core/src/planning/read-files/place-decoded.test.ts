@@ -13,7 +13,7 @@ import {
   DecodeFunction,
   FileImporter,
   FileSetNote,
-  type DecodedRecord,
+  DecodedRecord,
   FormatDecode,
   MetaSource,
   PickedFile,
@@ -770,7 +770,7 @@ describe('the ids Place places records under', () => {
   // it: it is placed under an id of its own, a fresh one on every import.
   it('places a keyless record under a fresh random id', async () => {
     const detached = DetachedResource.fromServerRecord(SOURCE_BASE_URL)(sourceObservation)
-    expect(DetachedResource.keyOf(detached)).toEqual(Option.none())
+    expect(DecodedRecord.keyOf(detached)).toEqual(Option.none())
     const imported = await Promise.all(
       [1, 2].map(() =>
         Effect.runPromise(

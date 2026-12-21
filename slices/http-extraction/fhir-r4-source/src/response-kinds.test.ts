@@ -1,4 +1,5 @@
-import { DetachedResource, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { type FhirResourceWithoutId, identifiersOf } from '@wildflowerhealthio/fhir-r4/resources'
 import type { HttpResponseKind } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
 import { Effect, Either, Option } from 'effect'
@@ -123,8 +124,8 @@ describe('fhirR4ResponseKinds', () => {
       resourceType: 'Patient',
       id: 'pat-7',
     })
-    expect(Option.flatMap(Option.fromNullable(patient), DetachedResource.keyOf)).toEqual(
-      Option.some({ system: `${root}/Patient`, value: 'pat-7' })
+    expect(Option.map(Option.fromNullable(patient), identifiersOf)).toEqual(
+      Option.some([IdentifierAndReference.makeIdentifier(new URL(`${root}/Patient`), 'pat-7')])
     )
   })
 
@@ -141,11 +142,11 @@ describe('fhirR4ResponseKinds', () => {
       status: 'final',
       code: { text: 'Weight' },
     })
-    expect(Option.flatMap(Option.fromNullable(fromA), DetachedResource.keyOf)).toEqual(
-      Option.some({ system: `${rootA}/Patient`, value: '1' })
+    expect(Option.map(Option.fromNullable(fromA), identifiersOf)).toEqual(
+      Option.some([IdentifierAndReference.makeIdentifier(new URL(`${rootA}/Patient`), '1')])
     )
-    expect(Option.flatMap(Option.fromNullable(fromB), DetachedResource.keyOf)).toEqual(
-      Option.some({ system: `${rootB}/Observation`, value: '2' })
+    expect(Option.map(Option.fromNullable(fromB), identifiersOf)).toEqual(
+      Option.some([IdentifierAndReference.makeIdentifier(new URL(`${rootB}/Observation`), '2')])
     )
   })
 
@@ -199,8 +200,6 @@ describe('fhirR4ResponseKinds', () => {
       }
     )
     expect(observation?.id).toBeNull()
-    expect(Option.flatMap(Option.fromNullable(observation), DetachedResource.keyOf)).toEqual(
-      Option.none()
-    )
+    expect(Option.map(Option.fromNullable(observation), identifiersOf)).toEqual(Option.some([]))
   })
 })

@@ -1,5 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, Effect, FastCheck as fc, Option, Schema, SchemaAST } from 'effect'
+import { Arbitrary, Effect, FastCheck as fc, Schema, SchemaAST } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import {
@@ -23,6 +23,7 @@ import {
   Endpoint,
   type FhirResource,
   Goal,
+  identifiersOf,
   ImagingStudy,
   Immunization,
   List,
@@ -887,8 +888,8 @@ describe('DetachedResource.fromServerRecord', () => {
   test('keys every type with an identifier element by its id, in the system its server gives the type', () => {
     for (const resource of resources) {
       if (resource.resourceType === 'Binary' || resource.resourceType === 'Provenance') continue
-      expect(DetachedResource.keyOf(detachFhir(resource))).toEqual(
-        Option.some({ system: fhirSystem(resource.resourceType), value: 'src-1' })
+      expect(identifiersOf(detachFhir(resource))[0]).toEqual(
+        identifier({ value: 'src-1', system: new URL(fhirSystem(resource.resourceType)) })
       )
     }
   })
@@ -911,32 +912,19 @@ describe('DetachedResource.fromServerRecord', () => {
     expect(detached.identifier.slice(1)).toEqual(existing)
   })
 
-  test('a Binary is keyless — R4 gives it no identifier element', () => {
+  test('a Binary gains no identifier — R4 gives it no identifier element', () => {
     const detached = detachFhir<typeof Binary.Schema.Type>({
       ...sample(Binary.Schema, 12),
       id: 'src-1',
     })
     expect(detached.id).toBeNull()
     expect('identifier' in detached).toBe(false)
-    expect(DetachedResource.keyOf(detached)).toEqual(Option.none())
   })
 
-  test('a record the source gave no id keeps only its own identifiers, the first its key', () => {
+  test('a record the source gave no id keeps only its own identifiers', () => {
     const own = identifier({ value: 'mrn-9', system: new URL('https://source.example/sid/mrn') })
     const detached = detachFhir({ ...sample(Patient.Schema, 29), id: null, identifier: [own] })
     expect(asPatient(detached).identifier).toEqual([own])
-    expect(DetachedResource.keyOf(detached)).toEqual(
-      Option.some({ system: 'https://source.example/sid/mrn', value: 'mrn-9' })
-    )
-  })
-
-  test('a record with no id and no qualified identifier is keyless', () => {
-    const detached = detachFhir({
-      ...sample(Patient.Schema, 29),
-      id: null,
-      identifier: [identifier({ value: 'no-system' })],
-    })
-    expect(DetachedResource.keyOf(detached)).toEqual(Option.none())
   })
 })
 
@@ -963,14 +951,11 @@ describe('detaching references', () => {
   test("the logical reference names the target by exactly the key the target's own detach gives it", () => {
     const patient = detachFhir({ ...sample(Patient.Schema, 29), id: 'pat-7' })
     const subject = subjectOf(BASE, reference({ reference: 'Patient/pat-7' }))
-    expect(
-      Option.map(DetachedResource.keyOf(patient), (key) => ({
-        system: new URL(key.system),
-        value: key.value,
-      }))
-    ).toEqual(
-      Option.some({ system: subject?.identifier?.system, value: subject?.identifier?.value })
+    const [patientKey] = identifiersOf(patient)
+    expect(patientKey).toEqual(
+      identifier({ value: 'pat-7', system: new URL(fhirSystem('Patient')) })
     )
+    expect(subject?.identifier).toEqual(patientKey)
   })
 
   // `Reference.identifier` is 0..1, and the logical reference needs it for the

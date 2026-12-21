@@ -1,12 +1,13 @@
 // oxlint-disable import/max-dependencies -- a committed fixture per source the FHIR pool registers, and that source's constants
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { DetachedResource, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { HarFromJson, emitHar } from '@wildflowerhealthio/http-archive'
 import { type Extraction, SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import {
   type ExtractionResult,
   runExtraction,
 } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
+import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { REXALL_STU3_PATIENT_SYSTEM } from '@wildflowerhealthio/rexall-be-well-source'
 import { ShoppersIdentifierSystem } from '@wildflowerhealthio/shoppers-drugmart-source'
@@ -120,7 +121,7 @@ const keysOfType = (
   extraction: ExtractionResult<FhirResourceWithoutId>,
   resourceType: string
 ): readonly IdentifierAndReference.SystemAndValue[] =>
-  Arr.filterMap(ofType(extraction, resourceType), DetachedResource.keyOf)
+  Arr.filterMap(ofType(extraction, resourceType), DecodedRecord.keyOf)
 
 /** How many decoded resources of each `resourceType` the extraction holds. */
 const countsByType = (
@@ -320,7 +321,7 @@ describe('decodeHar + runExtraction', () => {
             .filter(({ url }) => urls.includes(url))
             .flatMap(({ resources }) => resources)
             .filter(({ resourceType }) => resourceType === 'MedicationDispense'),
-          DetachedResource.keyOf
+          DecodedRecord.keyOf
         )
       const statusKeys = dispenseKeysFrom(
         xhrUrls.filter((url) => url.endsWith('/prescription-status'))

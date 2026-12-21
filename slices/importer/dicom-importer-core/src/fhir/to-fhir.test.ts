@@ -5,8 +5,8 @@ import {
   Practitioner,
   type ImagingStudy,
   type ServiceRequest,
-  DetachedResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -102,7 +102,7 @@ describe('toFhirResources', () => {
         (header) => {
           const run1 = Effect.runSync(toFhirResources(oneFileStudy(header), SETTINGS))
           const run2 = Effect.runSync(toFhirResources(oneFileStudy(header), SETTINGS))
-          expect(run1.map(DetachedResource.keyOf)).toEqual(run2.map(DetachedResource.keyOf))
+          expect(run1.map(DecodedRecord.keyOf)).toEqual(run2.map(DecodedRecord.keyOf))
           expect(run1).toEqual(run2)
         }
       ),
@@ -120,7 +120,7 @@ describe('toFhirResources', () => {
             patientId: string
           ): readonly (readonly [string, Option.Option<IdentifierAndReference.SystemAndValue>])[] =>
             Effect.runSync(toFhirResources(oneFileStudy({ ...header, patientId }), SETTINGS)).map(
-              (resource) => [resource.resourceType, DetachedResource.keyOf(resource)] as const
+              (resource) => [resource.resourceType, DecodedRecord.keyOf(resource)] as const
             )
           const [firstPatient, ...firstRest] = keysOf(firstPatientId)
           const [secondPatient, ...secondRest] = keysOf(secondPatientId)
