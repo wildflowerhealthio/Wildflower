@@ -891,6 +891,38 @@ describe('ImporterScreen', () => {
     }).toEqual({ busy: 'true', unavailable: 'true', focused: true })
   })
 
+  it('shows Continue busy from the moment it is pressed until the plan page shows, so the plan is built and its review started under it', async () => {
+    // Arrange — every change to the page from the press on, read as what it shows
+    currentRunAuthed = routingServer({})
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await userEvent.upload(screen.getByLabelText('Import file'), [harFile('portal-session.har')])
+    const continueButton = await screen.findByRole('button', { name: continueLabel(1) })
+    const shownOf = (): string => {
+      if (screen.queryByRole('region', { name: 'Summary' }) !== null) return 'the plan'
+      const reading = screen.queryByRole('button', { name: READING_LABEL })
+      return reading?.getAttribute('aria-busy') === 'true' ? 'Continue busy' : 'neither'
+    }
+    const shown: string[] = []
+    const observer = new MutationObserver(() => {
+      const now = shownOf()
+      if (shown.at(-1) !== now) shown.push(now)
+    })
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    })
+
+    // Act
+    await userEvent.click(continueButton)
+    await screen.findByRole('region', { name: 'Summary' })
+    observer.disconnect()
+
+    // Assert
+    expect(shown).toEqual(['Continue busy', 'the plan'])
+  })
+
   it('goes back to Choose files with the files still there, focus on Continue, and the read aborted, when the import is cancelled while the files are read', async () => {
     // Arrange — the plan's runner never answers, so the read stays in flight
     currentRunAuthed = routingServer({})
@@ -901,10 +933,9 @@ describe('ImporterScreen', () => {
     }
     render(<ImporterScreen />, { wrapper: withQueryClient })
     await readFiles(harFile('portal-session.har'))
-    await screen.findByRole('button', { name: READING_LABEL })
 
     // Act
-    await userEvent.click(screen.getByRole('button', { name: CANCEL_IMPORT_LABEL }))
+    await userEvent.click(await screen.findByRole('button', { name: CANCEL_IMPORT_LABEL }))
 
     // Assert — the batch is there to send again, Continue has focus in place of Cancel import, and the read's signal is aborted
     const again = await screen.findByRole('button', { name: continueLabel(1) })
@@ -1020,9 +1051,10 @@ describe('ImporterScreen', () => {
       await screen.findByRole('checkbox', { name: 'Select server-session.har' })
     )
     await userEvent.click(screen.getByRole('button', { name: continueLabel(2) }))
+    await screen.findByRole('region', { name: 'Summary' })
 
     // Act
-    await userEvent.click(await screen.findByRole('button', { name: CANCEL_IMPORT_LABEL }))
+    await userEvent.click(screen.getByRole('button', { name: CANCEL_IMPORT_LABEL }))
 
     // Assert — the machine takes the event after the click returns, so wait for Choose files
     expect(await screen.findByRole('region', { name: 'File source' })).toBeDefined()
