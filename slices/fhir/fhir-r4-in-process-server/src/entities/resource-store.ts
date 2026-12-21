@@ -1,6 +1,6 @@
-import type { DateTime, Option } from 'effect'
+import { Array as Arr, type DateTime, HashMap, Option } from 'effect'
 
-import type * as StoredResource from './stored-resource.ts'
+import * as StoredResource from './stored-resource.ts'
 
 /**
  * Every resource the server holds, keyed by its literal reference.
@@ -10,14 +10,15 @@ import type * as StoredResource from './stored-resource.ts'
  * was given alone. A transaction is therefore a fold over a store that is
  * kept only if every entry succeeds, and a store that outlives a reload is a
  * question of where the current value is kept (a ref today, IndexedDB later),
- * not of this type.
+ * not of this type. The map is Effect's `HashMap`, so a write shares every
+ * entry it leaves alone rather than copying it.
  *
  * @packageDocumentation
  */
 
 /** Opaque outside this file: only the functions here read or build one. */
 interface ResourceStore {
-  readonly resourceByLiteralReference: ReadonlyMap<
+  readonly resourceByLiteralReference: HashMap.HashMap<
     StoredResource.LiteralReference,
     StoredResource.Type
   >
@@ -31,28 +32,56 @@ interface Written {
   readonly wasCreated: boolean
 }
 
-declare const empty: ResourceStore
+const empty: ResourceStore = { resourceByLiteralReference: HashMap.empty() }
 
 /** The resource stored at `literalReference`, if one is. */
-declare const get: (
+const get = (
   store: ResourceStore,
   literalReference: StoredResource.LiteralReference
-) => Option.Option<StoredResource.Type>
-
-/** Every stored resource of `resourceType`, in no promised order. */
-declare const ofType: (store: ResourceStore, resourceType: string) => readonly StoredResource.Type[]
+): Option.Option<StoredResource.Type> =>
+  HashMap.get(store.resourceByLiteralReference, literalReference)
 
 /** Every stored resource. */
-declare const all: (store: ResourceStore) => readonly StoredResource.Type[]
+const all = (store: ResourceStore): readonly StoredResource.Type[] =>
+  Arr.fromIterable(HashMap.values(store.resourceByLiteralReference))
+
+/** Every stored resource of `resourceType`, in no promised order. */
+const ofType = (store: ResourceStore, resourceType: string): readonly StoredResource.Type[] =>
+  all(store).filter((resource) => resource.resourceType === resourceType)
 
 /**
  * `store` with `resource` written at `writtenAt`: created at version 1 when
  * nothing is stored at its address, otherwise the stored one's next version.
  */
-declare const written: (
+const written = (
   store: ResourceStore,
   resource: StoredResource.IdentifiedResource,
   writtenAt: DateTime.Utc
-) => Written
+): Written => {
+  const literalReference = StoredResource.literalReferenceOf(resource)
+  const replaced = get(store, literalReference)
+  const stored = Option.match(replaced, {
+    onNone: () => StoredResource.created(resource, writtenAt),
+    onSome: (previous) => StoredResource.updated(previous, resource, writtenAt),
+  })
+  return {
+    store: {
+      resourceByLiteralReference: HashMap.set(
+        store.resourceByLiteralReference,
+        literalReference,
+        stored
+      ),
+    },
+    stored,
+    wasCreated: Option.isNone(replaced),
+  }
+}
 
-export { all, empty, get, ofType, type ResourceStore as Type, type Written, written }
+/** The store holding `resources`, each written in order at `writtenAt`. */
+const make = (
+  resources: readonly StoredResource.IdentifiedResource[],
+  writtenAt: DateTime.Utc
+): ResourceStore =>
+  Arr.reduce(resources, empty, (store, resource) => written(store, resource, writtenAt).store)
+
+export { all, empty, get, make, ofType, type ResourceStore as Type, type Written, written }

@@ -1,4 +1,4 @@
-import type { Data, Option } from 'effect'
+import { Data, type Option } from 'effect'
 
 import type { FhirRequest } from './fhir-exchange.ts'
 import type * as SearchQuery from './search-query.ts'
@@ -30,6 +30,14 @@ type Interaction = Data.TaggedEnum<{
   Transaction: { readonly entries: readonly FhirRequest[] }
 }>
 
-declare const Interaction: Data.TaggedEnum.Constructor<Interaction>
+const {
+  Read,
+  Create,
+  Update,
+  Search,
+  Batch,
+  Transaction,
+  $match: match,
+} = Data.taggedEnum<Interaction>()
 
-export { Interaction, type Interaction as Type }
+export { Batch, Create, match, Read, Search, Transaction, type Interaction as Type, Update }

@@ -1,4 +1,5 @@
-import type { Data, Option } from 'effect'
+import { stripTrailingSlash } from '@wildflowerhealthio/kitchen-sink'
+import { Data, type DateTime, Option } from 'effect'
 
 /**
  * One HTTP exchange with a FHIR server, with the transport taken out: what a
@@ -22,7 +23,7 @@ type RequestBody = Data.TaggedEnum<{
 interface FhirRequest {
   /** As sent: `GET`, `POST`, `PUT`, or one the server refuses. */
   readonly method: string
-  /** The path and query under the FHIR base, with no leading slash: `Patient/p-1`, `Observation?patient=p-1`, `` for the base. */
+  /** The path and query under the FHIR base, with no leading slash: `Patient/p-1`, `Observation?patient=p-1`, the empty string for the base. */
   readonly target: string
   /** The `If-Match` header: the entity tag of the version an update expects to replace. */
   readonly ifMatch: Option.Option<string>
@@ -36,10 +37,25 @@ interface FhirResponse {
   readonly body: unknown
   /** The stored resource's weak entity tag, on a read and a write. */
   readonly eTag: Option.Option<string>
+  /** The stored resource's `meta.lastUpdated`, on a read and a write: the `Last-Modified` header. */
+  readonly lastModified: Option.Option<DateTime.Utc>
   /** Where a created resource now lives, as an absolute URL. */
   readonly location: Option.Option<URL>
 }
 
-declare const RequestBody: Data.TaggedEnum.Constructor<RequestBody>
+const RequestBody = Data.taggedEnum<RequestBody>()
 
-export { type FhirRequest, type FhirResponse, RequestBody }
+/** An answer naming no stored resource: a search's, a Bundle's, a refusal's. */
+const bodyOnlyResponse = (status: number, body: unknown): FhirResponse => ({
+  status,
+  body,
+  eTag: Option.none(),
+  lastModified: Option.none(),
+  location: Option.none(),
+})
+
+/** `target`, a path and query under the FHIR base, as the absolute URL an answer names it by. */
+const urlUnderBase = (baseUrl: URL, target: string): URL =>
+  new URL(`${stripTrailingSlash(baseUrl.href)}/${target}`)
+
+export { bodyOnlyResponse, type FhirRequest, type FhirResponse, RequestBody, urlUnderBase }

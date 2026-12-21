@@ -15,7 +15,7 @@ import type { Array } from 'effect'
  * How a parameter's values are written and compared (R4 § search.html#ptypes):
  *
  * - `token`: a `code`, `Coding`, `CodeableConcept` or `Identifier`, as `system|code` or a bare `code`.
- * - `reference`: a `Reference`, as `Type/id` or a bare `id`.
+ * - `reference`: a `Reference`, as `Type/id` or a bare `id`, or a `canonical`, as its URL.
  * - `string`: a string, a `HumanName` or an `Address`, by a case- and accent-folded prefix.
  * - `date`: a `date`, `dateTime`, `instant` or `Period`, by the period a prefixed date value names.
  */
@@ -35,4 +35,38 @@ interface SearchParameter {
   readonly targetType: string | null
 }
 
-export type { Kind, SearchParameter as Type }
+/** A `token` parameter named `name`, reading `elements`. */
+const token = (name: string, elements: Array.NonEmptyReadonlyArray<string>): SearchParameter => ({
+  name,
+  kind: 'token',
+  elements,
+  targetType: null,
+})
+
+/**
+ * A `reference` parameter named `name`, reading `elements`, where a bare id
+ * means a resource of `targetType` (or of any type, for `null`).
+ */
+const reference = (
+  name: string,
+  elements: Array.NonEmptyReadonlyArray<string>,
+  targetType: string | null
+): SearchParameter => ({ name, kind: 'reference', elements, targetType })
+
+/** A `string` parameter named `name`, reading `elements`. */
+const string = (name: string, elements: Array.NonEmptyReadonlyArray<string>): SearchParameter => ({
+  name,
+  kind: 'string',
+  elements,
+  targetType: null,
+})
+
+/** A `date` parameter named `name`, reading `elements`. */
+const date = (name: string, elements: Array.NonEmptyReadonlyArray<string>): SearchParameter => ({
+  name,
+  kind: 'date',
+  elements,
+  targetType: null,
+})
+
+export { date, type Kind, reference, string, type SearchParameter as Type, token }

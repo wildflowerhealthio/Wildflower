@@ -1,3 +1,4 @@
+import { ResourceWrite } from '@wildflowerhealthio/fhir-r4/clients'
 import { type DateTime, Schema } from 'effect'
 
 /**
@@ -18,16 +19,23 @@ type Id = typeof Id.Type
 const VersionId = Schema.NumberFromString.pipe(Schema.int(), Schema.positive())
 type VersionId = typeof VersionId.Type
 
+/** A submitted `meta`: its fields as the client sent them, which a write keeps beside the version it stamps. */
+const SubmittedMeta = Schema.Record({ key: Schema.String, value: Schema.Unknown })
+
 /** Any FHIR resource as JSON: its type, and every other field as the client sent it. */
 const SubmittedResource = Schema.Struct(
-  { resourceType: Schema.NonEmptyString, id: Schema.optional(Id) },
+  {
+    resourceType: Schema.NonEmptyString,
+    id: Schema.optional(Id),
+    meta: Schema.optional(SubmittedMeta),
+  },
   { key: Schema.String, value: Schema.Unknown }
 )
 type SubmittedResource = typeof SubmittedResource.Type
 
 /** A submitted resource that names its own id: what an update and a seed carry. */
 const IdentifiedResource = Schema.Struct(
-  { resourceType: Schema.NonEmptyString, id: Id },
+  { resourceType: Schema.NonEmptyString, id: Id, meta: Schema.optional(SubmittedMeta) },
   { key: Schema.String, value: Schema.Unknown }
 )
 type IdentifiedResource = typeof IdentifiedResource.Type
@@ -45,28 +53,47 @@ const StoredResource = Schema.Struct(
 )
 type StoredResource = typeof StoredResource.Type
 
+/** A stored resource as the JSON a client reads: `meta.versionId` a string, `meta.lastUpdated` an instant. */
+type Json = typeof StoredResource.Encoded
+
 /** The address `resource` is stored and read at. */
-declare const literalReferenceOf: (
-  resource: IdentifiedResource | StoredResource
-) => LiteralReference
+const literalReferenceOf = (resource: IdentifiedResource | StoredResource): LiteralReference =>
+  `${resource.resourceType}/${resource.id}`
+
+/** `resource` as the write at `writtenAt` that makes it version `versionId` stores it, the rest of its `meta` kept. */
+const stamped = (
+  resource: IdentifiedResource,
+  versionId: VersionId,
+  writtenAt: DateTime.Utc
+): StoredResource => ({
+  ...resource,
+  meta: { ...resource.meta, versionId, lastUpdated: writtenAt },
+})
 
 /** `resource` as a first write at `writtenAt` stores it: version 1. */
-declare const created: (resource: IdentifiedResource, writtenAt: DateTime.Utc) => StoredResource
+const created = (resource: IdentifiedResource, writtenAt: DateTime.Utc): StoredResource =>
+  stamped(resource, 1, writtenAt)
 
 /** `resource` as a write at `writtenAt` over `previous` stores it: one version on. */
-declare const updated: (
+const updated = (
   previous: StoredResource,
   resource: IdentifiedResource,
   writtenAt: DateTime.Utc
-) => StoredResource
+): StoredResource => stamped(resource, previous.meta.versionId + 1, writtenAt)
 
 /** `resource`'s version as the weak entity tag an `ETag` and an `If-Match` name it by: `W/"3"`. */
-declare const weakETagOf: (resource: StoredResource) => string
+const weakETagOf = (resource: StoredResource): string =>
+  ResourceWrite.weakETagOf(String(resource.meta.versionId))
+
+/** `resource` as the JSON a client reads. */
+const jsonOf: (resource: StoredResource) => Json = Schema.encodeSync(StoredResource)
 
 export {
   created,
   Id,
   IdentifiedResource,
+  type Json,
+  jsonOf,
   type LiteralReference,
   literalReferenceOf,
   StoredResource as Schema,
