@@ -60,7 +60,6 @@ export {
   FhirR4ResourcesHttpApiClient,
   type FhirR4ResourcesHttpApiClientShape,
 } from './fhir-r4-resources-http-api-client.ts'
-export * as HttpStatus from './http-status.ts'
 export * as EntryOutcome from './persist-bundle/entry-outcome.ts'
 export {
   BatchEntriesRejected,

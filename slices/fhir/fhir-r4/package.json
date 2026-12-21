@@ -18,6 +18,10 @@
       "source": "./src/identity/index.ts",
       "default": "./dist/identity/index.js"
     },
+    "./http": {
+      "source": "./src/http/index.ts",
+      "default": "./dist/http/index.js"
+    },
     "./http-api-definition": {
       "source": "./src/http-api-definition/index.ts",
       "default": "./dist/http-api-definition/index.js"
