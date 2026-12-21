@@ -1,10 +1,11 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   ImportPlan,
   PlanEntry,
   RecordChoice,
+  type RecordKey,
   RecordKeyed,
   RecordWithCandidates,
   IncomingResource,
@@ -13,12 +14,13 @@ import {
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import type { JSX } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { stubNativeDialogPerTest } from '../native-dialog.test-helpers.ts'
 import type { ChoiceChangeOutcome, ImportActions } from '../use-import-machine.ts'
 import { useImportActions } from './import-actions-context.ts'
 import { ImportActionsProvider } from './import-actions-provider.tsx'
+import { MANY_REFERRERS_RETARGETED } from './many-referrers-retargeted.ts'
 import { importActionsOf } from './plan-contexts.test-helpers.tsx'
 import {
   batchOf,
@@ -27,7 +29,9 @@ import {
   observationPlanOf,
   planOfEntries,
   READ_AT,
+  referencedTyraPlanOf,
   storedOf,
+  tyraWire,
 } from './plan.test-helpers.ts'
 
 stubNativeDialogPerTest()
@@ -321,5 +325,174 @@ describe('ImportActionsProvider', () => {
       asked: screen.queryByRole('dialog', { name: 'Remove your edits to this record?' }) !== null,
       made: changeChoices.mock.calls.length,
     }).toEqual({ same: true, asked: true, made: 0 })
+  })
+})
+
+describe('ImportActionsProvider: a change that lands many records’ references elsewhere', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'setTimeout'] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** What the status says while a change of Tyra's, referenced by the threshold, is applied. */
+  const UPDATING_MESSAGE = `Updating the references of ${MANY_REFERRERS_RETARGETED} records…`
+
+  /** Tyra's key in `plan`, a plan {@link referencedTyraPlanOf} made. */
+  const tyraKeyOf = (plan: ImportPlan.Type): RecordKey.Type => {
+    const [tyra] = plan.entries
+    if (tyra === undefined) throw new Error('Tyra expected')
+    return RecordKeyed.keyOf(tyra)
+  }
+
+  /** The status line's text, or `null` when it is not shown. */
+  const statusShown = (): string | null => screen.queryByRole('status')?.textContent ?? null
+
+  /** Let the next frame paint, and the task after it run. */
+  const paint = async (): Promise<void> => {
+    await act(async () => {
+      vi.advanceTimersToNextFrame()
+      vi.runOnlyPendingTimers()
+    })
+  }
+
+  it('shows its status before the change is delivered, delivers it once painted, and keeps the status and the action unresolved until the review on screen is another', async () => {
+    // Arrange — Tyra referenced by as many records as make a change slow
+    const plan = referencedTyraPlanOf(MANY_REFERRERS_RETARGETED)
+    const tyra = tyraKeyOf(plan)
+    const changeChoices = changeChoicesChanging()
+    const { providedActions, renderOver } = renderHost(plan, importActionsOf({ changeChoices }))
+
+    // Act
+    let resolved = false
+    let outcome: Promise<ChoiceChangeOutcome> = Promise.resolve('Cancelled')
+    act(() => {
+      outcome = providedActions().makeChoice([tyra], RecordChoice.DontAdd())
+    })
+    void outcome.then(() => {
+      resolved = true
+    })
+    const beforePaint = { status: statusShown(), made: changeChoices.mock.calls.length }
+    await paint()
+    const delivered = { status: statusShown(), made: changeChoices.mock.calls.length, resolved }
+    renderOver(ImportPlan.choose(plan, [tyra], RecordChoice.DontAdd()))
+
+    // Assert
+    expect({ beforePaint, delivered, outcome: await outcome, applied: statusShown() }).toEqual({
+      beforePaint: { status: UPDATING_MESSAGE, made: 0 },
+      delivered: { status: UPDATING_MESSAGE, made: 1, resolved: false },
+      outcome: 'Changed',
+      applied: null,
+    })
+  })
+
+  it('delivers a change that lands fewer records’ references elsewhere at once, showing no status', () => {
+    // Arrange — Tyra referenced by one record fewer
+    const plan = referencedTyraPlanOf(MANY_REFERRERS_RETARGETED - 1)
+    const changeChoices = changeChoicesChanging()
+    const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
+
+    // Act
+    act(() => {
+      void providedActions().makeChoice([tyraKeyOf(plan)], RecordChoice.DontAdd())
+    })
+
+    // Assert
+    expect({ status: statusShown(), made: changeChoices.mock.calls.length }).toEqual({
+      status: null,
+      made: 1,
+    })
+  })
+
+  it('shows no status for a change the reviewer cancels in the confirm, and shows it once they say yes, before delivering it', async () => {
+    // Arrange — Tyra, saved as new, edited: a merge moves where her edit starts and where she lands
+    const referenced = referencedTyraPlanOf(MANY_REFERRERS_RETARGETED)
+    const tyra = tyraKeyOf(referenced)
+    const plan = ImportPlan.setEdit(
+      referenced,
+      tyra,
+      Option.some(storedOf({ ...tyraWire(), id: 'edited' }))
+    )
+    const merge = RecordChoice.mergeTakingNoField(storedOf({ ...tyraWire(), id: 'p-1' }))
+    const changeChoices = changeChoicesChanging()
+    const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
+    const confirmButton = (name: string): HTMLElement =>
+      within(screen.getByRole('dialog', { name: 'Remove your edits to this record?' })).getByRole(
+        'button',
+        { name }
+      )
+
+    // Act
+    act(() => {
+      void providedActions().makeChoice([tyra], merge)
+    })
+    fireEvent.click(confirmButton('Cancel'))
+    await paint()
+    const afterCancel = { status: statusShown(), made: changeChoices.mock.calls.length }
+    act(() => {
+      void providedActions().makeChoice([tyra], merge)
+    })
+    const whileAsked = statusShown()
+    fireEvent.click(confirmButton('Change and remove edits'))
+    const beforePaint = { status: statusShown(), made: changeChoices.mock.calls.length }
+    await paint()
+
+    // Assert
+    expect({
+      afterCancel,
+      whileAsked,
+      beforePaint,
+      made: changeChoices.mock.calls.length,
+    }).toEqual({
+      afterCancel: { status: null, made: 0 },
+      whileAsked: null,
+      beforePaint: { status: UPDATING_MESSAGE, made: 0 },
+      made: 1,
+    })
+  })
+
+  it('shows its status as a modal dialog, the page inert, and closes it before the action resolves, so its caller can move focus', async () => {
+    // Arrange — a control of the page, as one a caller moves focus to on Changed
+    const plan = referencedTyraPlanOf(MANY_REFERRERS_RETARGETED)
+    const tyra = tyraKeyOf(plan)
+    const { providedActions, renderOver } = renderHost(
+      plan,
+      importActionsOf({ changeChoices: changeChoicesChanging() })
+    )
+    const control = document.body.appendChild(document.createElement('button'))
+    const isControlFocusedOnFocus = (): boolean => {
+      control.blur()
+      control.focus()
+      return document.activeElement === control
+    }
+    const isStatusInOpenDialog = (): boolean =>
+      screen.queryByRole('status')?.closest('dialog')?.open ?? false
+
+    // Act
+    let outcome: Promise<ChoiceChangeOutcome> = Promise.resolve('Cancelled')
+    act(() => {
+      outcome = providedActions().makeChoice([tyra], RecordChoice.DontAdd())
+    })
+    const whileShown = {
+      isStatusInOpenDialog: isStatusInOpenDialog(),
+      isControlFocusedOnFocus: isControlFocusedOnFocus(),
+    }
+    // Read as the action resolves, where its caller's continuation runs.
+    const asResolved = outcome.then(() => ({
+      isStatusInOpenDialog: isStatusInOpenDialog(),
+      isControlFocusedOnFocus: isControlFocusedOnFocus(),
+    }))
+    await paint()
+    renderOver(ImportPlan.choose(plan, [tyra], RecordChoice.DontAdd()))
+    const atResolve = await asResolved
+    control.remove()
+
+    // Assert
+    expect({ whileShown, atResolve }).toEqual({
+      whileShown: { isStatusInOpenDialog: true, isControlFocusedOnFocus: false },
+      atResolve: { isStatusInOpenDialog: false, isControlFocusedOnFocus: true },
+    })
   })
 })

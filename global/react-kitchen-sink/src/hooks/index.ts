@@ -8,6 +8,7 @@ export {
   useFallbackFocusOnUnmount,
   type FallbackFocusOnUnmount,
 } from './use-fallback-focus-on-unmount.ts'
+export { useLatestAsRef } from './use-latest-as-ref.ts'
 export { useIsTopAboveViewport } from './use-is-top-above-viewport.ts'
 export { useFunctionSafeState } from './use-function-safe-state.ts'
 export { usePreviousDistinctValue } from './use-previous-distinct-value.ts'

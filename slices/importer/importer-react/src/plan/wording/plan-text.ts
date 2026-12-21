@@ -19,6 +19,7 @@ import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { Array as Arr, Data, Match, Option, String as Str, Struct } from 'effect'
 
+import type { ChoiceChangeConfirmScope } from '../choice-change-confirm-scope.ts'
 import type * as ExistingRecordQuery from '../existing-picker/existing-record-query.ts'
 import type { FileSetTitle } from '../file-set-title.ts'
 
@@ -923,6 +924,13 @@ const applySettingsToAllLabel = (fileSets: number, pluralTitle: string): string 
 /** Said while the files are read again under changed settings: why Import waits. */
 const READING_AGAIN_MESSAGE = 'Reading the files again under the new settings…'
 
+/**
+ * Said while a choice that lands many records' references elsewhere is
+ * applied: "Updating the references of 10000 records…".
+ */
+const updatingReferencesMessage = (referrerCount: number): string =>
+  `Updating the references of ${countOf(referrerCount, 'record')}…`
+
 /** What every settings-not-applied message ends with: which plan is shown, and what Import writes. */
 const PLAN_READ_BEFORE_SENTENCE =
   'The import plan shown was read under the settings before, and Import writes that plan.'
@@ -1011,15 +1019,6 @@ interface ChoiceChangeConfirmWording {
   readonly line: string
   readonly confirmLabel: string
 }
-
-/**
- * Which records a choice change removes edits of: of the one record it
- * changes (`Record`), of the several it changes (`Records`), or of records
- * after them that update the same existing record, whose edits start from
- * what the changed records bring to it, and maybe of theirs too
- * (`RecordsAndLaterRecords`).
- */
-type ChoiceChangeConfirmScope = 'Record' | 'Records' | 'RecordsAndLaterRecords'
 
 /**
  * What the confirm says before a choice change removes edits, naming the
@@ -1300,6 +1299,7 @@ export {
   referencesDetail,
   REFUSED_MESSAGE,
   READING_AGAIN_MESSAGE,
+  updatingReferencesMessage,
   refusalMessagesOf,
   RESET_LABEL,
   RESET_TO_SUGGESTED_LABEL,
@@ -1354,4 +1354,4 @@ export {
   referenceFieldLabel,
   DISPLAY_ONLY_STATE,
 }
-export type { ChoiceChangeConfirmScope, ChoiceChangeConfirmWording }
+export type { ChoiceChangeConfirmWording }

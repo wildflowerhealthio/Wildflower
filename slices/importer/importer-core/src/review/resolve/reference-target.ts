@@ -147,6 +147,29 @@ const equivalence: Equivalence.Equivalence<Type> = (left, right) =>
     ? left.literalReference === right.literalReference
     : Equal.equals(left, right)
 
+/**
+ * Whether a reference to a record lands elsewhere once its entry changes
+ * from `before` to `after`: the record's target after is another than
+ * before ({@link equivalence}).
+ *
+ * @param now - The instant the name a stub shows a person by is judged at
+ *
+ * @remarks
+ * A choice into, out of or between Don't add, Save as new, a merge and no
+ * choice lands it elsewhere, and so does a merge into another existing
+ * record. The same choice again, a merge into the same existing record
+ * taking other fields, and an edit leave it where it lands.
+ */
+const landsElsewhere = ({
+  now,
+  before,
+  after,
+}: {
+  readonly now: DateTime.DateTime
+  readonly before: PlanEntry.Type
+  readonly after: PlanEntry.Type
+}): boolean => before !== after && !equivalence(of(now, before), of(now, after))
+
 /** Whether a reference landing on `target` is changed: every case but `AsIs`. */
 const changesReference = (target: Type): boolean => target._tag !== 'AsIs'
 
@@ -163,6 +186,7 @@ export {
   changesReference,
   displayIfStub,
   equivalence,
+  landsElsewhere,
   Literal,
   literalReferenceIfLiteral,
   of,

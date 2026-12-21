@@ -2,7 +2,7 @@
 import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { cn, useValueChangeEffect } from '@wildflowerhealthio/react-kitchen-sink'
+import { afterNextPaint, cn, useValueChangeEffect } from '@wildflowerhealthio/react-kitchen-sink'
 import {
   InlineSpinner,
   LinkButton,
@@ -143,8 +143,9 @@ const useDirectoryInput = (): RefObject<HTMLInputElement | null> => {
  * and Continue, with Cancel import before it while the batch is read.
  *
  * @remarks
- * Continue fetches the ticked source files, then sends them with the
- * recognised files from this device as one batch (`onContinue`). It is busy
+ * Continue fetches the ticked source files, then, once it is painted busy
+ * (`afterNextPaint`), sends them with the recognised files from this device
+ * as one batch (`onContinue`): the read's first stretch holds the page. It is busy
  * while it fetches and while the batch is read, and does nothing then,
  * marked unavailable (`aria-disabled`) rather than disabled so it keeps
  * focus through a fetch or read that fails; it is disabled while the batch
@@ -244,7 +245,11 @@ const ImportFilePicker = ({
       .then(
         (serverFiles) => {
           setSelectionFetchFailed(false)
-          onContinue([...StagedBatch.localFilesToRead(batch), ...serverFiles])
+          // The read starts with seconds of work that hold the page: send the
+          // batch once the busy Continue is on screen.
+          return afterNextPaint().then(() => {
+            onContinue([...StagedBatch.localFilesToRead(batch), ...serverFiles])
+          })
         },
         () => {
           setSelectionFetchFailed(true)

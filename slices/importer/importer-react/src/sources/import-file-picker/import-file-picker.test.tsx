@@ -174,6 +174,37 @@ describe('ImportFilePicker', () => {
     ])
   })
 
+  it('should send the batch only once Continue is painted busy, in a task after the next frame', async () => {
+    // Arrange — frames held until the test runs them
+    serveArchives({ pages: [{ sourceFiles: [] }], harTextById: {} })
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback): number => {
+      frames.push(frame)
+      return frames.length
+    })
+    const sent = renderPicker()
+    await userEvent.upload(screen.getByLabelText('Import file'), harFile('chosen.har'))
+
+    // Act
+    await userEvent.click(await screen.findByRole('button', { name: continueLabel(1) }))
+    const beforeFrame = {
+      busy: screen.getByRole('button', { name: READING_LABEL }).getAttribute('aria-busy'),
+      sent: sent.length,
+    }
+    await waitFor(() => {
+      expect(frames).toHaveLength(1)
+    })
+    act(() => {
+      for (const frame of frames) frame(performance.now())
+    })
+
+    // Assert
+    await waitFor(() => {
+      expect(sent).toHaveLength(1)
+    })
+    expect(beforeFrame).toEqual({ busy: 'true', sent: 0 })
+  })
+
   it('should list server source files by title and date, and fetch the ticked one over an authed search', async () => {
     // Arrange
     const uploadedAt = '2026-08-13'
