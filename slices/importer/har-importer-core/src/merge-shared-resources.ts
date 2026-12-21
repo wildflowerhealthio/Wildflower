@@ -1,7 +1,8 @@
 import { Option } from 'effect'
 
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
+import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
 
 import type { PreviewedResource, PreviewedResponse } from './review.ts'
 
@@ -19,24 +20,24 @@ import type { PreviewedResource, PreviewedResponse } from './review.ts'
  * keyless record, which is one of its own and never merges. The source is part
  * of it so one source's merge never sees another's record.
  */
-const identityOf = (sourceName: string, record: DetachedResource.Type): Option.Option<string> =>
+const identityOf = (sourceName: string, record: FhirResourceWithoutId): Option.Option<string> =>
   Option.map(
-    DetachedResource.keyOf(record),
+    DecodedRecord.keyOf(record),
     ({ system, value }) => `${sourceName} ${record.resourceType} ${system}|${value}`
   )
 
 /** A source that gives a `mergeResources`. */
-type MergingSource = SourceDescriptor.SourceDescriptor<DetachedResource.Type> &
-  Required<Pick<SourceDescriptor.SourceDescriptor<DetachedResource.Type>, 'mergeResources'>>
+type MergingSource = SourceDescriptor.SourceDescriptor<FhirResourceWithoutId> &
+  Required<Pick<SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>, 'mergeResources'>>
 
 const givesMerge = (
-  source: SourceDescriptor.SourceDescriptor<DetachedResource.Type>
+  source: SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>
 ): source is MergingSource => source.mergeResources !== undefined
 
 /** One identity's records merged so far, and the batch-scoped key of the first to arrive. */
 interface MergedIdentity {
   readonly firstKey: string
-  readonly resource: DetachedResource.Type
+  readonly resource: FhirResourceWithoutId
 }
 
 /**
@@ -52,16 +53,16 @@ interface MergedIdentity {
  *   does every keyless record.
  */
 const mergeSharedResources = (
-  sources: readonly SourceDescriptor.SourceDescriptor<DetachedResource.Type>[],
-  previews: readonly PreviewedResponse<DetachedResource.Type>[]
-): readonly PreviewedResponse<DetachedResource.Type>[] => {
+  sources: readonly SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>[],
+  previews: readonly PreviewedResponse<FhirResourceWithoutId>[]
+): readonly PreviewedResponse<FhirResourceWithoutId>[] => {
   const mergingSourceByKindName = new Map(
     sources
       .filter(givesMerge)
       .flatMap((source) => source.responseKinds.map((kind) => [kind.name, source] as const))
   )
   const mergingSourceOf = (
-    preview: PreviewedResponse<DetachedResource.Type>
+    preview: PreviewedResponse<FhirResourceWithoutId>
   ): Option.Option<MergingSource> =>
     Option.flatMap(preview.pickKindName, (kindName) =>
       Option.fromNullable(mergingSourceByKindName.get(kindName))
@@ -90,8 +91,8 @@ const mergeSharedResources = (
   const heldRecordOf =
     (sourceName: string) =>
     (
-      previewed: PreviewedResource<DetachedResource.Type>
-    ): readonly PreviewedResource<DetachedResource.Type>[] =>
+      previewed: PreviewedResource<FhirResourceWithoutId>
+    ): readonly PreviewedResource<FhirResourceWithoutId>[] =>
       Option.match(
         Option.flatMapNullable(identityOf(sourceName, previewed.resource), (identity) =>
           mergedByIdentity.get(identity)

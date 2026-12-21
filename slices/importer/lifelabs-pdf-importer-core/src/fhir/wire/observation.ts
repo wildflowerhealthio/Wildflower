@@ -1,4 +1,5 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import type { DateTime } from 'effect'
 
 import type * as Report from '../../models/report.ts'
@@ -29,7 +30,7 @@ const observationKeyOf = (
   section: string,
   row: TestTableRow.Type,
   ordinal: number
-): DetachedResource.Key => ({
+): IdentifierAndReference.SystemAndValue => ({
   system: LifeLabsIdentifierSystem.Observation,
   value: [report.labNo, section, row.name, String(ordinal)].join('/'),
 })
@@ -70,9 +71,9 @@ interface ObservationSource {
   /** The group heading the row is printed under, or `''`. */
   readonly group: string
   /** The Observation's own key, its `identifier[0]`. */
-  readonly key: DetachedResource.Key
+  readonly key: IdentifierAndReference.SystemAndValue
   /** The key of the report's Patient, the Observation's subject. */
-  readonly patientKey: DetachedResource.Key
+  readonly patientKey: IdentifierAndReference.SystemAndValue
   /** The IANA time zone the report's printed clock is in. */
   readonly timeZone: DateTime.TimeZone.Named
 }
@@ -91,7 +92,7 @@ const observationWire = ({
   const categoryText = [section, group].filter((part) => part.length > 0).join(' · ')
   const wire: Wire = {
     resourceType: 'Observation',
-    identifier: [DetachedResource.keyIdentifierWire(key)],
+    identifier: [key],
     status: reportStatus(report),
     category: [
       {
@@ -102,7 +103,7 @@ const observationWire = ({
       },
     ],
     code: { text: row.name },
-    subject: DetachedResource.logicalReferenceWire('Patient', patientKey),
+    subject: LogicalReference.makeEncodedReference('Patient', patientKey),
     ...timingWire(report, timeZone),
     ...valueWire(row),
   }

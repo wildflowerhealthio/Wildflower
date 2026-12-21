@@ -23,21 +23,23 @@ import type { DicomHeader, PersonName } from '@wildflowerhealthio/dicom'
  * no part of a key. The same study picked twice, or from two discs, keys the same
  * records, and the order the files were picked in changes nothing (see
  * {@link compareInstances}). Each wire is validated through
- * `fhir-r4-adoption`'s `DetachedResource.decodeUnknown`.
+ * `fhir-r4`'s `withoutId`.
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import {
   HumanName,
   type IdentifierAndReference,
   IdentifierTypeCoding,
+  type WithoutId,
+  withoutId,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   ImagingStudy,
   Patient,
   Practitioner,
   ServiceRequest,
+  LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Array as Arr,
@@ -48,6 +50,7 @@ import {
   type ParseResult,
   pipe,
   String as Str,
+  Schema,
 } from 'effect'
 
 import type { DicomSettings } from '../settings.ts'
@@ -184,7 +187,9 @@ const patientIdentifierOf = (header: DicomHeader.Type): Option.Option<IssuedIden
 }
 
 /** The key a header's `Patient` is stored under, `None` when the header names no patient. */
-const patientKeyOf = (header: DicomHeader.Type): Option.Option<DetachedResource.Key> =>
+const patientKeyOf = (
+  header: DicomHeader.Type
+): Option.Option<IdentifierAndReference.SystemAndValue> =>
   Option.map(patientIdentifierOf(header), (identifier) => identifier.key)
 
 /**
@@ -194,9 +199,9 @@ const patientKeyOf = (header: DicomHeader.Type): Option.Option<DetachedResource.
  */
 const patientReferenceWire = (
   patient: typeof Patient.Schema.Type,
-  patientKey: DetachedResource.Key
+  patientKey: IdentifierAndReference.SystemAndValue
 ): ReferenceWire => {
-  const reference = DetachedResource.logicalReferenceWire('Patient', patientKey)
+  const reference = LogicalReference.makeEncodedReference('Patient', patientKey)
   return pipe(
     Option.fromNullable(HumanName.displayName(patient.name)),
     Option.map((display) => ({ ...reference, display })),
@@ -277,7 +282,7 @@ const serviceRequestReferenceWire = (
   header: DicomHeader.Type,
   accession: IssuedIdentifier
 ): ReferenceWire => ({
-  ...DetachedResource.logicalReferenceWire('ServiceRequest', accession.key),
+  ...LogicalReference.makeEncodedReference('ServiceRequest', accession.key),
   display: Option.getOrElse(
     procedureDescriptionOf(header),
     () => `Accession ${accession.key.value}`
@@ -353,7 +358,7 @@ const URN_OID_PREFIX = 'urn:oid:'
  * The UID alone, so two patients' files stating one UID key one
  * `ImagingStudy` (accepted); `studyKey` still decodes them as two sets.
  */
-const imagingStudyKeyOf = (header: DicomHeader.Type): DetachedResource.Key => ({
+const imagingStudyKeyOf = (header: DicomHeader.Type): IdentifierAndReference.SystemAndValue => ({
   system: DicomIdentifierSystem.Uid,
   value: `${URN_OID_PREFIX}${header.studyInstanceUid}`,
 })
@@ -362,7 +367,10 @@ const imagingStudyKeyOf = (header: DicomHeader.Type): DetachedResource.Key => ({
  * The Study Instance UID an `ImagingStudy` key states ({@link imagingStudyKeyOf}),
  * or none for a key it does not spell.
  */
-const studyInstanceUidOf = ({ system, value }: DetachedResource.Key): Option.Option<string> =>
+const studyInstanceUidOf = ({
+  system,
+  value,
+}: IdentifierAndReference.SystemAndValue): Option.Option<string> =>
   system === DicomIdentifierSystem.Uid && Str.startsWith(URN_OID_PREFIX)(value)
     ? Option.some(value.slice(URN_OID_PREFIX.length))
     : Option.none()
@@ -557,7 +565,7 @@ const imagingStudyWire = (
     resourceType: 'ImagingStudy',
     status: 'available',
     subject: patientReference,
-    identifier: [DetachedResource.keyIdentifierWire(imagingStudyKeyOf(head))],
+    identifier: [imagingStudyKeyOf(head)],
     numberOfSeries: series.length,
     numberOfInstances: instances.length,
     series: series.map(seriesWire),
@@ -588,11 +596,11 @@ const imagingStudyWire = (
 // Orchestration
 // ---------------------------------------------------------------------------
 
-const decodePatient = DetachedResource.decodeUnknown(Patient.Schema)
-const decodeServiceRequest = DetachedResource.decodeUnknown(ServiceRequest.Schema)
-const decodeImagingStudy = DetachedResource.decodeUnknown(ImagingStudy.Schema)
+const decodePatient = Schema.decodeUnknown(withoutId(Patient.Schema))
+const decodeServiceRequest = Schema.decodeUnknown(withoutId(ServiceRequest.Schema))
+const decodeImagingStudy = Schema.decodeUnknown(withoutId(ImagingStudy.Schema))
 
-type DicomFhirResources = DetachedResource.Detached<
+type DicomFhirResources = WithoutId<
   typeof Patient.Schema.Type | typeof ServiceRequest.Schema.Type | typeof ImagingStudy.Schema.Type
 >
 

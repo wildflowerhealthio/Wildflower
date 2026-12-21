@@ -1,8 +1,13 @@
 import type { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { DiagnosticReport, Observation, Patient } from '@wildflowerhealthio/fhir-r4/resources'
+import { withoutId, type IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  DiagnosticReport,
+  Observation,
+  Patient,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import type { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, DateTime, Effect, Option, Order, type ParseResult } from 'effect'
+import { Array as Arr, DateTime, Effect, Option, Order, type ParseResult, Schema } from 'effect'
 
 import type * as Report from '../models/report.ts'
 import { parsePrintedDateTime } from './dates.ts'
@@ -37,17 +42,18 @@ interface ReportResources {
   readonly records: readonly DecodedRecord.Type[]
 }
 
-const decodePatient = DetachedResource.decodeUnknown(Patient.Schema)
-const decodeDiagnosticReport = DetachedResource.decodeUnknown(DiagnosticReport.Schema)
-const decodeObservation = DetachedResource.decodeUnknown(Observation.Schema)
+const decodePatient = Schema.decodeUnknown(withoutId(Patient.Schema))
+const decodeDiagnosticReport = Schema.decodeUnknown(withoutId(DiagnosticReport.Schema))
+const decodeObservation = Schema.decodeUnknown(withoutId(Observation.Schema))
 
 /** A key as one string, for telling keys apart: its system and value. */
-const keyText = ({ system, value }: DetachedResource.Key): string => `${system}|${value}`
+const keyText = ({ system, value }: IdentifierAndReference.SystemAndValue): string =>
+  `${system}|${value}`
 
 /** `resource`, minted keyed by `key`, as its record: file-set-scoped key `<Type>/<key value>`. */
 const recordOf = (
-  key: DetachedResource.Key,
-  resource: DetachedResource.Type
+  key: IdentifierAndReference.SystemAndValue,
+  resource: FhirResourceWithoutId
 ): DecodedRecord.Type => ({
   fileSetScopedKey: `${resource.resourceType}/${key.value}`,
   resource,
@@ -62,13 +68,18 @@ const recordOf = (
  * the document wins.
  */
 const latestReportByPatientKey = (
-  reportsWithPatientKeys: readonly (readonly [Report.Type, DetachedResource.Key])[],
+  reportsWithPatientKeys: readonly (readonly [
+    Report.Type,
+    IdentifierAndReference.SystemAndValue,
+  ])[],
   timeZone: DateTime.TimeZone.Named
 ): Readonly<Record<string, Report.Type>> => {
   const byReportedOn = Order.mapInput(
     Option.getOrder(DateTime.Order),
-    ([report]: readonly [Report.Type, DetachedResource.Key]): Option.Option<DateTime.Utc> =>
-      parsePrintedDateTime(report.reportedOn, timeZone)
+    ([report]: readonly [
+      Report.Type,
+      IdentifierAndReference.SystemAndValue,
+    ]): Option.Option<DateTime.Utc> => parsePrintedDateTime(report.reportedOn, timeZone)
   )
   const naming = Arr.groupBy(reportsWithPatientKeys, ([, patientKey]) => keyText(patientKey))
   return Object.fromEntries(
@@ -120,7 +131,7 @@ const toFhirResources = (
       }
 
       const observations: Wire[] = []
-      const observationKeys: DetachedResource.Key[] = []
+      const observationKeys: IdentifierAndReference.SystemAndValue[] = []
       let ordinal = 0
       for (const section of report.sections) {
         for (const group of section.groups) {

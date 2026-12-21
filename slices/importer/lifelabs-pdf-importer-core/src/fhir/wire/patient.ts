@@ -1,5 +1,5 @@
 import { HealthCardIdentifier, type HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Array as Arr, Effect, Option, type ParseResult, Schema } from 'effect'
 
 import type * as Report from '../../models/report.ts'
@@ -68,7 +68,7 @@ const patientIdentifiersOf = (
 const patientKeyOf = (
   patient: Report.Type['patient'],
   healthCardProvince: HealthCardProvince.Type
-): Effect.Effect<DetachedResource.Key, ParseResult.ParseError> =>
+): Effect.Effect<IdentifierAndReference.SystemAndValue, ParseResult.ParseError> =>
   Effect.map(patientIdentifiersOf(patient, healthCardProvince), (identifiers) => {
     const { system, value } = Arr.headNonEmpty(identifiers)
     return { system, value }

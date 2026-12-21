@@ -1,10 +1,11 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { FhirString } from '@wildflowerhealthio/fhir-r4/data-types'
+import { FhirString, withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   MedicationDispense,
   MedicationRequest,
   Practitioner,
+  type FhirResourceWithoutId,
+  LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
@@ -120,8 +121,8 @@ const SourcePrescription = Schema.Struct({
 type SourcePrescription = typeof SourcePrescription.Type
 
 const decodePrescription = Schema.decode(Schema.parseJson(SourcePrescription))
-const decodeRequest = DetachedResource.decodeUnknown(MedicationRequest.Schema)
-const decodeDispense = DetachedResource.decodeUnknown(MedicationDispense.Schema)
+const decodeRequest = Schema.decodeUnknown(withoutId(MedicationRequest.Schema))
+const decodeDispense = Schema.decodeUnknown(withoutId(MedicationDispense.Schema))
 
 /** Map the portal dispense status onto the FHIR R4 `MedicationDispense.status` value set. */
 const dispenseStatus = (status: string | undefined): string => {
@@ -142,7 +143,7 @@ const dispenseStatus = (status: string | undefined): string => {
 
 /** The logical reference wire to the managed person keyed by `patientId`. */
 const patientReference = (patientId: string): Record<string, unknown> => ({
-  ...DetachedResource.logicalReferenceWire('Patient', {
+  ...LogicalReference.makeEncodedReference('Patient', {
     system: ShoppersIdentifierSystem.PatientId,
     value: patientId,
   }),
@@ -271,10 +272,10 @@ const requestWire = (
   const wire: Record<string, unknown> = {
     resourceType: 'MedicationRequest',
     identifier: [
-      DetachedResource.keyIdentifierWire({
+      {
         system: ShoppersIdentifierSystem.PrescriptionId,
         value: rx.id,
-      }),
+      },
       ...(rx.prescriptionNumber == null
         ? []
         : [
@@ -338,15 +339,15 @@ const dispenseWire = (
   const wire: Record<string, unknown> = {
     resourceType: 'MedicationDispense',
     identifier: [
-      DetachedResource.keyIdentifierWire({
+      {
         system: ShoppersIdentifierSystem.DispenseId,
         value: dispense.dispenseId,
-      }),
+      },
     ],
     status: dispenseStatus(dispense.status),
     subject: patientReference(rx.patientId),
     authorizingPrescription: [
-      DetachedResource.logicalReferenceWire('MedicationRequest', {
+      LogicalReference.makeEncodedReference('MedicationRequest', {
         system: ShoppersIdentifierSystem.PrescriptionId,
         value: rx.id,
       }),
@@ -385,7 +386,7 @@ const prescriptionStatusUrl = new RegExp(
  * run where that XHR fails leaves these `subject` references dangling (tolerated;
  * not FK-enforced).
  */
-const PrescriptionResponseKind: HttpResponseKind.HttpResponseKind<DetachedResource.Type> =
+const PrescriptionResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWithoutId> =
   HttpResponseKind.make({
     name: 'PrescriptionResponseKind',
     tryRecognize: recognizePortal(portalGetMatcher(prescriptionStatusUrl)),
@@ -400,11 +401,11 @@ const PrescriptionResponseKind: HttpResponseKind.HttpResponseKind<DetachedResour
         const dispenseWires = Arr.filterMap(decoded, (dispense) =>
           Option.fromNullable(dispenseWire(dispense, rx, medication))
         )
-        const withoutId = decoded.length - dispenseWires.length
+        const withoutDispenseId = decoded.length - dispenseWires.length
         const dispenses = yield* Effect.forEach(dispenseWires, (wire) => decodeDispense(wire))
-        if (undecodable + withoutId > 0) {
+        if (undecodable + withoutDispenseId > 0) {
           yield* Effect.logInfo(
-            `PrescriptionResponseKind: dropped ${undecodable + withoutId} of ${undecodable + decoded.length} dispense entries (${undecodable} undecodable, ${withoutId} with no dispenseId)`
+            `PrescriptionResponseKind: dropped ${undecodable + withoutDispenseId} of ${undecodable + decoded.length} dispense entries (${undecodable} undecodable, ${withoutDispenseId} with no dispenseId)`
           )
         }
 
