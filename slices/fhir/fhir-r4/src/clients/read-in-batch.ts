@@ -1,6 +1,7 @@
 import { Array, Data, Effect, Option, type ParseResult, Schema } from 'effect'
 
 import type * as Bundle from '../data-types/resources/bundle.ts'
+import { HttpStatus } from '../http/index.ts'
 import {
   type FhirResourceWithId,
   literalReferenceOf,
@@ -8,7 +9,6 @@ import {
 } from '../resources/index.ts'
 import { batchOfGets } from './batch-of-gets.ts'
 import { FhirR4ResourcesHttpApiClient } from './fhir-r4-resources-http-api-client.ts'
-import * as HttpStatus from './http-status.ts'
 import type { BatchSubmitFailure } from './search-in-batch.ts'
 
 /**

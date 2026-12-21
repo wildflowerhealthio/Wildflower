@@ -18,6 +18,13 @@ export default defineConfig({
       dts: tsgoDts,
       exports: false,
       platform: 'neutral',
+      entry: { 'http/index': 'src/http/index.ts' },
+    },
+    {
+      deps: { resolveDepSubpath: true },
+      dts: tsgoDts,
+      exports: false,
+      platform: 'neutral',
       entry: { 'http-api-definition/index': 'src/http-api-definition/index.ts' },
     },
     {
