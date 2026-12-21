@@ -22,7 +22,7 @@ import {
  * logical id.
  *
  * @remarks
- * The only literal {@link detach} reads a target's id from, and only when the
+ * The only literal {@link withServerIdsAsKeys} reads a target's id from, and only when the
  * token is an R4 resource type (`ResourceType.is`). Everything else is left
  * verbatim — a `#fragment` contained reference, a `urn:uuid:`, a foreign
  * absolute URL, a versioned `Type/id/_history/v`, any id carrying a character
@@ -32,7 +32,7 @@ import {
 const RELATIVE_REFERENCE = /^([A-Za-z]+)\/([A-Za-z0-9\-.]{1,64})$/
 
 /**
- * `new URL`, memoised for one {@link detach}.
+ * `new URL`, memoised for one {@link withServerIdsAsKeys}.
  *
  * @remarks
  * `new URL` is the most expensive thing in this file, and a page of 250
@@ -66,7 +66,7 @@ const serverSystemOf = (baseUrl: string, resourceType: string): string =>
   `${baseUrl}/${resourceType}`
 
 /**
- * A reference literal as the relative `Type/id` {@link detach} reads a
+ * A reference literal as the relative `Type/id` {@link withServerIdsAsKeys} reads a
  * target's id from: a FHIR server at `baseUrl` may spell a reference to its own
  * record absolutely, `<baseUrl>/Type/id`, which is the same target as
  * `Type/id`, so that prefix is read back off. Any other literal as it is.
@@ -117,7 +117,7 @@ const serverBinaryIdIn = (baseUrl: string, literal: string): Option.Option<strin
 /**
  * The server's absolute URL for its `Binary` `id`, `<baseUrl>/Binary/<id>`:
  * what a reference or an `Attachment.url` naming the Binary is detached to,
- * and, through {@link binaryUrlIfRead}, the source URL of the Binary a
+ * and, through {@link sourceUrlIfTypeCannotHoldIdentifiers}, the source URL of the Binary a
  * read served.
  *
  * @remarks
@@ -141,7 +141,7 @@ const serverBinaryUrlOf = (baseUrl: string, id: string): string =>
  * carries neither its id nor its server's base, so the read's URL is what
  * names it.
  */
-const binaryUrlIfRead = (readUrl: string): Option.Option<URL> =>
+const sourceUrlIfTypeCannotHoldIdentifiers = (readUrl: string): Option.Option<URL> =>
   pipe(
     Option.fromNullable(URL.parse(readUrl)),
     Option.flatMap(({ origin, pathname }) =>
@@ -260,7 +260,7 @@ const detachAttachmentUrl =
  * There is deliberately no "already keyed?" guard: a server that publishes
  * its own id as an identifier in the same system yields a benign duplicate.
  */
-const detach = (baseUrl: string) => {
+const withServerIdsAsKeys = (baseUrl: string) => {
   const urlOf = memoisedUrlOf()
   const detachOne = detachReference(baseUrl, urlOf)
   const detachUrl = detachAttachmentUrl(baseUrl)
@@ -292,4 +292,4 @@ const detach = (baseUrl: string) => {
   }
 }
 
-export { detach, binaryUrlIfRead }
+export { sourceUrlIfTypeCannotHoldIdentifiers, withServerIdsAsKeys }

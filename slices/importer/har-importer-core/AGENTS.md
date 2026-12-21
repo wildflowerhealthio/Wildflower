@@ -57,7 +57,7 @@ shell's shared `persistTransactionBundle`.
   `<response id>:<index>`, and its source URL `None`, except a `Binary` a read
   served, whose source URL is the read's URL less its query,
   `<root>/Binary/<id>` (`fhir-r4-source`'s
-  `ServerRecord.binaryUrlIfRead`): the server's URL for it, which a
+  `ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers`): the server's URL for it, which a
   reference or an `Attachment.url` naming it is detached to, so Place resolves
   one to the other. Only the first record per source URL is kept
   (`withRepeatedRecordsAsDuplicates`, after `mergeSharedResources`), so a Binary

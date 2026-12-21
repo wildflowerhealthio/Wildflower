@@ -68,8 +68,8 @@ const BASE = 'https://source.example/baseR4'
 /** {@link BASE}'s system for `resourceType`, `<baseUrl>/<Type>`. */
 const fhirSystem = (resourceType: string): string => `${BASE}/${resourceType}`
 
-/** {@link BASE}'s `ServerRecord.detach`. */
-const detachFhir = ServerRecord.detach(BASE)
+/** {@link BASE}'s `ServerRecord.withServerIdsAsKeys`. */
+const detachFhir = ServerRecord.withServerIdsAsKeys(BASE)
 
 const reference = (overrides: Partial<ReferenceType> = {}): ReferenceType => ({
   id: null,
@@ -858,7 +858,7 @@ const asObservation = (resource: FhirResource): typeof Observation.Schema.Type =
   return resource
 }
 
-describe('ServerRecord.detach', () => {
+describe('ServerRecord.withServerIdsAsKeys', () => {
   for (const resource of resources) {
     const { resourceType } = resource
 
@@ -936,7 +936,7 @@ describe('detaching references', () => {
   })
 
   const subjectOf = (baseUrl: string, subject: ReferenceType): ReferenceType | null =>
-    asObservation(ServerRecord.detach(baseUrl)(observationWith(subject))).subject
+    asObservation(ServerRecord.withServerIdsAsKeys(baseUrl)(observationWith(subject))).subject
 
   test('a literal reference becomes the logical reference to its target by its key', () => {
     expect(subjectOf(BASE, reference({ reference: 'Patient/pat-7', display: 'Avery' }))).toEqual(
@@ -1369,10 +1369,10 @@ describe('writing a record detached', () => {
   }
 
   // The parity a decoder that writes its records detached relies on: what it
-  // writes is what `ServerRecord.detach` makes of the server-shaped record it stands for,
+  // writes is what `ServerRecord.withServerIdsAsKeys` makes of the server-shaped record it stands for,
   // so the records it hands Place are stored exactly as before.
   // The wire is minimal on purpose: a sampled Observation carries literal
-  // references of its own, which `ServerRecord.detach` rewrites and a direct write would
+  // references of its own, which `ServerRecord.withServerIdsAsKeys` rewrites and a direct write would
   // have to spell too.
   test('property: a key identifier and a logical reference read as detach writes them', () => {
     fc.assert(

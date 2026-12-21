@@ -13,7 +13,7 @@ import type { PreviewedResponse } from './review.ts'
 
 const decodePatient = Schema.decodeUnknownSync(Patient.Schema)
 
-const detachSample = ServerRecord.detach('https://example.org/fhir')
+const detachSample = ServerRecord.withServerIdsAsKeys('https://example.org/fhir')
 
 /**
  * A Patient its source calls `id`, or gave no id when `null`, detached, whose

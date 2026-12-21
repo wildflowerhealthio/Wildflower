@@ -22,7 +22,7 @@ import type { Option } from 'effect'
  *
  * `sourceUrl` is the URL a source served the record at, for a record that
  * nothing else names: a `Binary` a FHIR server served by a read, at
- * `<base>/Binary/<id>` (`fhir-r4-source`'s `ServerRecord.binaryUrlIfRead`), which is
+ * `<base>/Binary/<id>` (`fhir-r4-source`'s `ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers`), which is
  * the URL a reference or an `Attachment.url` to it is detached to. The
  * import plan resolves those to the record by it, as a FHIR server resolves a
  * transaction bundle's literal references by `Bundle.entry.fullUrl`. `None`

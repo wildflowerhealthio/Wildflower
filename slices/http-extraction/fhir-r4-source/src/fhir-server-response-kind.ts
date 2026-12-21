@@ -93,7 +93,7 @@ const make = <TResource extends FhirResource>({
         // What it served: the body's records, as the server wrote them.
         const served = yield* readRecords(extractJson(response.text()))
         // Each record detached under that root.
-        return served.map(ServerRecord.detach(root))
+        return served.map(ServerRecord.withServerIdsAsKeys(root))
       }),
   })
 

@@ -31,13 +31,13 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   `parse` is one linear `Effect`: the root the same matcher yields for the
   response's URL (a `ParseError` for one it does not claim), the records off
   `extractJson` of the body, each detached with
-  `ServerRecord.detach(root)`, so there is no second root regex
+  `ServerRecord.withServerIdsAsKeys(root)`, so there is no second root regex
   to keep in step. That keys each type in `<root>/<Type>` and reads the
   server's absolute spelling of its own references as the relative one. Each
   kind is typed by the resource it reads,
   `HttpResponseKind<WithoutId<…>>`.
 - `src/server-record.ts` — the **`ServerRecord`** namespace, exported: how a
-  record a FHIR server served is detached from it. `detach(baseUrl)` drops the
+  record a FHIR server served is detached from it. `withServerIdsAsKeys(baseUrl)` drops the
   `id`, prepends `{ system: <baseUrl>/<Type>, value: id }` as `identifier[0]`
   when it had one and the type has an `identifier` element, and turns each
   reference whose literal is a `Type/id` of an R4 resource type
@@ -48,7 +48,7 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   `Attachment.url` detaches absolute, not logical: it becomes
   `<baseUrl>/Binary/<id>`, its `type` and `identifier` kept, because nothing
   that reads a detached resource takes a base URL to resolve a relative one
-  against; `binaryUrlIfRead(readUrl)` is the same URL read off a `Binary` read's
+  against; `sourceUrlIfTypeCannotHoldIdentifiers(readUrl)` is the same URL read off a `Binary` read's
   URL, the source URL a decoder gives the Binary, so the two are built in one
   place. The keying system is persisted wire format, since `fhir-r4/identity`
   derives ids from a record's key: changing the system a source keys a type in
@@ -56,10 +56,10 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   that source. The walks keep a resource's shape by construction, not by the
   type system: `ResourceReferences.mapReferences` replaces a `Reference` only
   with what the rewrite returns for it and `ResourceAttachments.mapUrls` only an
-  attachment's `url`, so `detach`'s one cast back to the resource's own type
+  attachment's `url`, so `withServerIdsAsKeys`'s one cast back to the resource's own type
   holds only while each rewrite returns a `Reference`. `rexall-be-well-source`
   detaches carebook's searchset with it, and `har-importer-core` reads
-  `binaryUrlIfRead`.
+  `sourceUrlIfTypeCannotHoldIdentifiers`.
 - `src/source.ts` — `fhirR4Source`, the package's other export: the
   `SourceDescriptor` (`name: 'fhir-r4'`, display strings, and the
   `responseKinds`). Consumers reach the tuple through

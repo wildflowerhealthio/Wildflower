@@ -69,7 +69,7 @@ which is exactly what keeps the dependency graph acyclic.
   `FhirResourceWithoutId`** (`fhir-r4/resources`): no id, keyed by its first
   identifier, its references logical. A kind whose response is a FHIR
   server's detaches each record with `fhir-r4-source`'s
-  `ServerRecord.detach(baseUrl)`, which keys it in
+  `ServerRecord.withServerIdsAsKeys(baseUrl)`, which keys it in
   `<baseUrl>/<Type>`; a kind that synthesizes its records writes them
   detached (its key first in `identifier`, `LogicalReference.makeEncodedReference`,
   `withForbiddenId`).

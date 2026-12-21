@@ -108,7 +108,7 @@ const MedicationListResponseKind: HttpResponseKind.HttpResponseKind<FhirResource
           .map(({ resource }) => resource)
           .filter((resource) => isMedication(resource))
           .map(promote)
-          .map(ServerRecord.detach(REXALL_STU3_BASE_URL))
+          .map(ServerRecord.withServerIdsAsKeys(REXALL_STU3_BASE_URL))
         const droppedCount = allEntries.length - resources.length
         if (droppedCount > 0) {
           yield* Effect.logInfo(
