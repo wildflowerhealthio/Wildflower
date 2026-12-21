@@ -1,4 +1,4 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { DocumentReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponseKind, UrlMatch } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Schema } from 'effect'
@@ -19,7 +19,7 @@ const documentReferenceUrl = UrlMatch.make({
  * server's absolute URLs for them.
  */
 const DocumentReferenceResponseKind: HttpResponseKind.HttpResponseKind<
-  DetachedResource.Detached<typeof DocumentReference.Schema.Type>
+  WithoutId<typeof DocumentReference.Schema.Type>
 > = FhirServerResponseKind.make({
   name: 'DocumentReferenceResponseKind',
   url: documentReferenceUrl,

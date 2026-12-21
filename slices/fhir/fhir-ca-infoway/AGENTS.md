@@ -69,5 +69,5 @@ it.
 ## References
 
 - [slices/fhir AGENTS.md](../AGENTS.md) — the fhir slice and its packages.
-- [Source Identity Explanation](../../http-extraction/fhir-r4-adoption/docs/Source%20Identity%20Explanation.md)
+- [Source Identity Explanation](../fhir-r4/docs/Source%20Identity%20Explanation.md)
   — how a record's key identifier becomes the id it is stored under.

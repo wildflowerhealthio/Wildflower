@@ -1,9 +1,9 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { LogicalReference, ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
 import { Either, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as DecodedResource from './decoded-resource.ts'
 import * as ImpliedRecord from './implied-record.ts'
 import * as ProvisionalId from './provisional-id.ts'
 
@@ -140,7 +140,7 @@ describe('ImpliedRecord.tryFromLogicalReference, over every type a reference cal
   it.each(implied.map(({ resourceType, record }) => [resourceType, record] as const))(
     'keys the implied %s by the identifier of the reference that calls for it',
     (resourceType, record) => {
-      const key = DetachedResource.keyIdentifierOf(record)
+      const key = DecodedResource.keyIdentifierOf(record)
       expect(record.resourceType).toBe(resourceType)
       expect(Option.map(key, ({ system, value }) => [system.href, value])).toEqual(
         Option.some([SMITH.system.href, SMITH.value])

@@ -1,5 +1,3 @@
-// oxlint-disable import/max-dependencies -- drives the decode from printed documents and reads back each part of what it yields
-import { DetachedResource, randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
 import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
@@ -7,6 +5,7 @@ import {
   type DecodedRecord,
   ProvisionalId,
   SectionedList,
+  DecodedResource,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { PositionedTextExtractor, UnreadablePdf } from '@wildflowerhealthio/positioned-text'
@@ -92,7 +91,10 @@ const recordsWithProvisionalIdsOf = (
 ): readonly DecodedFileSet.RecordWithProvisionalId[] =>
   SectionedList.rows(
     Effect.runSync(
-      DecodedFileSet.recordsWithProvisionalIdsOf(decoded.sectionedList, randomResourceId)
+      DecodedFileSet.recordsWithProvisionalIdsOf(
+        decoded.sectionedList,
+        ProvisionalId.randomResourceId
+      )
     )
   )
 
@@ -132,7 +134,7 @@ describe('decodeLifeLabsPdfDocument', () => {
         expect(records.map(({ fileSetScopedKey }) => Option.some(fileSetScopedKey))).toEqual(
           records.map(({ resource }) =>
             Option.map(
-              DetachedResource.keyOf(resource),
+              DecodedResource.keyOf(resource),
               ({ value }) => `${resource.resourceType}/${value}`
             )
           )
@@ -151,7 +153,7 @@ describe('decodeLifeLabsPdfDocument', () => {
 
         for (const { resource } of recordsOf(decoded)) {
           expect(resource.id).toBeNull()
-          const keySystem = Option.map(DetachedResource.keyOf(resource), ({ system }) => system)
+          const keySystem = Option.map(DecodedResource.keyOf(resource), ({ system }) => system)
           expect(Option.isSome(keySystem) && KEY_SYSTEMS.includes(keySystem.value)).toBe(true)
         }
       }),
@@ -167,7 +169,7 @@ describe('decodeLifeLabsPdfDocument', () => {
         const decoded = Effect.runSync(decodeLifeLabsPdfDocument(document, SETTINGS))
         const keyedReferences = recordsOf(decoded).flatMap(({ resource }) =>
           Option.toArray(
-            Option.map(DetachedResource.keyIdentifierOf(resource), (identifier) =>
+            Option.map(DecodedResource.keyIdentifierOf(resource), (identifier) =>
               ProvisionalId.literalReference(
                 resource.resourceType,
                 ProvisionalId.derived(resource.resourceType, identifier)
@@ -226,7 +228,7 @@ describe('decodeLifeLabsPdfDocument', () => {
             const named = Option.getOrThrow(LogicalReference.tryFromReference(interpreter))
             const practitioner = practitioners.find((candidate) =>
               Option.exists(
-                DetachedResource.keyIdentifierOf({ ...candidate, id: null }),
+                DecodedResource.keyIdentifierOf({ ...candidate, id: null }),
                 (keyIdentifier) =>
                   LogicalReference.equivalence(
                     LogicalReference.make('Practitioner', keyIdentifier),

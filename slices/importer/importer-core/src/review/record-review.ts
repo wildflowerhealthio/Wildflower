@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data } from 'effect'
 
 import {
@@ -65,7 +65,7 @@ class RecordReview
   }
 
   /** The incoming resource of the record reviewed. */
-  [IncomingResource.symbol](): DetachedResource.Type {
+  [IncomingResource.symbol](): FhirResourceWithoutId {
     return IncomingResource.resourceOf(this.entry)
   }
 

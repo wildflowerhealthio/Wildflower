@@ -1,5 +1,5 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { type FhirResourceWithId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
 import { HashMap, HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -308,7 +308,7 @@ describe('suggestPlan', () => {
     // Arrange — the implied Dr. Brown resolves the prescription's requester; nothing resolves its subject, Tyra
     const tyraReference = LogicalReference.make(
       'Patient',
-      Option.getOrThrow(DetachedResource.keyIdentifierOf(tyraA.resource))
+      Option.getOrThrow(DecodedResource.keyIdentifierOf(tyraA.resource))
     )
 
     // Act

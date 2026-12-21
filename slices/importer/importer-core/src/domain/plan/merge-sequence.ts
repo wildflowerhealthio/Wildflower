@@ -9,13 +9,14 @@
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { encodedFieldsOf, IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
   type FhirResourceWithId,
   StoredResourceSchema,
+  hasIdentifier,
+  identifiersOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashSet, Option, Record, Schema } from 'effect'
 
@@ -75,18 +76,12 @@ const fieldsOf = (resource: FhirResource): Record.ReadonlyRecord<string, unknown
 const existingOf = (mergeSequence: Type): FhirResourceWithId =>
   Arr.headNonEmpty(mergeSequence).existing
 
-/** `existing`'s own identifiers; none for a type with no `identifier` element. */
-const ownIdentifiersOf = (
-  existing: FhirResourceWithId
-): readonly IdentifierAndReference.IdentifierType[] =>
-  DetachedResource.hasIdentifier(existing) ? existing.identifier : []
-
 /** `existing` with no contribution applied yet. */
 const nothingAppliedTo = (existing: FhirResourceWithId): Applied => ({
   existing,
   base: existing,
   takenFields: {},
-  identifiers: ownIdentifiersOf(existing),
+  identifiers: identifiersOf(existing),
   isContentChanged: false,
 })
 
@@ -156,12 +151,12 @@ const rebuiltIfChangedFrom = (
   readFields: FieldsReader,
   { existing, base, takenFields, identifiers, isContentChanged }: Applied
 ): Option.Option<FhirResourceWithId> =>
-  isContentChanged || identifiers.length > ownIdentifiersOf(existing).length
+  isContentChanged || identifiers.length > identifiersOf(existing).length
     ? Option.some(
         decodeStored({
           ...readFields(base),
           ...takenFields,
-          ...(DetachedResource.hasIdentifier(existing)
+          ...(hasIdentifier(existing)
             ? { identifier: identifiers.map((identifier) => encodeIdentifier(identifier)) }
             : {}),
           id: existing.id,

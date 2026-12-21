@@ -4,9 +4,12 @@
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type ResourceType,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import type { Option } from 'effect'
 
 /**
@@ -36,23 +39,23 @@ const symbol: unique symbol = Symbol.for('@wildflowerhealthio/importer-core/Inco
  * (`RecordKeyed.Type` says why).
  */
 interface Type {
-  readonly [symbol]: () => DetachedResource.Type
+  readonly [symbol]: () => FhirResourceWithoutId
 }
 
 /** The incoming resource `holder` holds. */
-const resourceOf = (holder: Type): DetachedResource.Type => holder[symbol]()
+const resourceOf = (holder: Type): FhirResourceWithoutId => holder[symbol]()
 
 /** The FHIR resource type of `holder`'s incoming resource. */
 const resourceTypeOf = (holder: Type): ResourceType.Type => resourceOf(holder).resourceType
 
 /**
  * The key identifier of `holder`'s incoming resource
- * (`DetachedResource.keyIdentifierOf`); `None` when it has none.
+ * (`DecodedResource.keyIdentifierOf`); `None` when it has none.
  */
 const keyIdentifierOf = (
   holder: Type
 ): Option.Option<IdentifierAndReference.QualifiedIdentifierType> =>
-  DetachedResource.keyIdentifierOf(resourceOf(holder))
+  DecodedResource.keyIdentifierOf(resourceOf(holder))
 
 /** The literal reference to `holder`'s incoming resource under `id`: `<Type>/<id>`. */
 const literalReferenceUnder = (holder: Type, id: string): string =>

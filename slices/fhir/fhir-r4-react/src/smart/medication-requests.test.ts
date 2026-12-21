@@ -125,11 +125,11 @@ describe('fetchMedicationRequestPage', () => {
   })
 
   test('drops an entry without an id, counting it', async () => {
-    const withoutId = Schema.encodeSync(MedicationRequest.Schema)({
+    const withForbiddenId = Schema.encodeSync(MedicationRequest.Schema)({
       ...sampleMedicationRequest,
       id: null,
     })
-    const { runtime } = smartRuntimeAnswering(bundle([sampleWire, withoutId]))
+    const { runtime } = smartRuntimeAnswering(bundle([sampleWire, withForbiddenId]))
 
     const page = await Effect.runPromise(
       fetchMedicationRequestPage({ patientId: null }).pipe(Effect.provide(runtime.runtimeLayer))

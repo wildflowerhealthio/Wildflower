@@ -1,4 +1,4 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { type WithoutId, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
@@ -25,7 +25,7 @@ const PatientProfile = Schema.Struct({
 type Profile = typeof PatientProfile.Type
 
 const decodeProfile = Schema.decode(Schema.parseJson(PatientProfile))
-const decodePatient = DetachedResource.decodeUnknown(Patient.Schema)
+const decodePatient = Schema.decodeUnknown(withForbiddenId(Patient.Schema))
 
 /** A profile name's part, when the profile carries a non-blank one. */
 const namePartOf = (
@@ -48,10 +48,10 @@ const patientWire = (profile: Profile): Record<string, unknown> => {
   const wire: Record<string, unknown> = {
     resourceType: 'Patient',
     identifier: [
-      DetachedResource.keyIdentifierWire({
+      {
         system: REXALL_STU3_PATIENT_SYSTEM,
         value: profile.data.identifiers.uid,
-      }),
+      },
     ],
   }
   const family = namePartOf(profile.data.names, 'lastName')
@@ -85,7 +85,7 @@ const profileUrl = new RegExp(`^${EffectRegExp.escape(REXALL_PROFILE_URL)}(?:\\?
  * name/DOB/address/email when present).
  */
 const ProfileResponseKind: HttpResponseKind.HttpResponseKind<
-  DetachedResource.Detached<typeof Patient.Schema.Type>
+  WithoutId<typeof Patient.Schema.Type>
 > = HttpResponseKind.make({
   name: 'ProfileResponseKind',
   tryRecognize: recognizePortal(tunnelGetMatcher(profileUrl)),

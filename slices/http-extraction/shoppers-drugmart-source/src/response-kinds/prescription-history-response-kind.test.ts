@@ -1,9 +1,8 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import {
   CanadianCodingSystem,
   IdentifierAndReference,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import { MedicationDispense } from '@wildflowerhealthio/fhir-r4/resources'
+import { MedicationDispense, identifiersOf } from '@wildflowerhealthio/fhir-r4/resources'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponse, Specificity } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
@@ -250,11 +249,9 @@ describe('PrescriptionHistoryResponseKind', () => {
 
       // Assert — only the decodable entry with a dispenseId survives, and the
       // four others are counted.
-      expect(
-        result.map((resource) =>
-          Option.getOrNull(Option.map(DetachedResource.keyOf(resource), ({ value }) => value))
-        )
-      ).toStrictEqual(['disp-9'])
+      expect(result.map((resource) => identifiersOf(resource)[0]?.value ?? null)).toStrictEqual([
+        'disp-9',
+      ])
       expect(logged).toStrictEqual([
         [
           'PrescriptionHistoryResponseKind: dropped 4 of 5 dispense entries (3 undecodable, 1 with no dispenseId)',

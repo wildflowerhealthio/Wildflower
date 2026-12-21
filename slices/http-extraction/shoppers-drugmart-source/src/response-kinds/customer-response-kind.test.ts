@@ -1,5 +1,8 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { Patient } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  Patient,
+  type FhirResourceWithoutId,
+  identifiersOf,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponse, Specificity } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
 import { numRunsFor, utilityExpectations } from '@wildflowerhealthio/kitchen-sink/test'
@@ -22,12 +25,12 @@ const makeResponse = (body: string): HttpResponse.HttpResponse =>
     body,
   })
 
-const parse = (payload: unknown): readonly DetachedResource.Type[] =>
+const parse = (payload: unknown): readonly FhirResourceWithoutId[] =>
   Effect.runSync(CustomerResponseKind.parse(makeResponse(JSON.stringify(payload))))
 
 const runParse = (
   r: HttpResponse.HttpResponse
-): Either.Either<readonly DetachedResource.Type[], ParseResult.ParseError> =>
+): Either.Either<readonly FhirResourceWithoutId[], ParseResult.ParseError> =>
   Effect.runSync(Effect.either(CustomerResponseKind.parse(r)))
 
 /**
@@ -256,11 +259,9 @@ describe('CustomerResponseKind', () => {
       const result = parse(payload)
 
       // Assert
-      expect(
-        result.map((resource) =>
-          Option.getOrNull(Option.map(DetachedResource.keyOf(resource), ({ value }) => value))
-        )
-      ).toStrictEqual(['pt-uuid-1'])
+      expect(result.map((resource) => identifiersOf(resource)[0]?.value ?? null)).toStrictEqual([
+        'pt-uuid-1',
+      ])
     })
 
     it('emits nothing for a null or absent patients list', () => {

@@ -57,7 +57,7 @@ const withoutServerManagedMeta = (encoded: unknown): unknown => {
 }
 
 /** A wire-form resource without its `id`: anything else is returned as it is. */
-const withoutId = (encoded: unknown): unknown => {
+const withForbiddenId = (encoded: unknown): unknown => {
   if (!isRecord(encoded)) return encoded
   const { id: _id, ...rest } = encoded
   return rest
@@ -75,7 +75,7 @@ const encodeResource = Schema.encodeUnknownEither(FhirResourceSchema)
 const normalizedEncode = (resource: unknown): Option.Option<unknown> => {
   const encoded = encodeResource(resource)
   if (encoded._tag !== 'Right') return Option.none()
-  return Option.some(withoutId(withoutServerManagedMeta(encoded.right)))
+  return Option.some(withForbiddenId(withoutServerManagedMeta(encoded.right)))
 }
 
 /**

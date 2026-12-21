@@ -1,5 +1,6 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { Patient } from '@wildflowerhealthio/fhir-r4/resources'
+import { ServerRecord } from '@wildflowerhealthio/fhir-r4-source'
+import type { WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { Patient, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
   SourceDescriptor,
@@ -12,13 +13,13 @@ import type { PreviewedResponse } from './review.ts'
 
 const decodePatient = Schema.decodeUnknownSync(Patient.Schema)
 
-const detachSample = DetachedResource.fromServerRecord('https://example.org/fhir')
+const detachSample = ServerRecord.withServerIdsAsKeys('https://example.org/fhir')
 
 /**
  * A Patient its source calls `id`, or gave no id when `null`, detached, whose
  * one given name says which record it is.
  */
-const patientNamed = (id: string | null, given: string): DetachedResource.Type =>
+const patientNamed = (id: string | null, given: string): FhirResourceWithoutId =>
   detachSample(
     decodePatient({
       resourceType: 'Patient',
@@ -28,7 +29,7 @@ const patientNamed = (id: string | null, given: string): DetachedResource.Type =
   )
 
 /** A kind that only its name matters for: the fold matches a pick to its source by it. */
-const kindNamed = (name: string): HttpResponseKind.HttpResponseKind<DetachedResource.Type> =>
+const kindNamed = (name: string): HttpResponseKind.HttpResponseKind<FhirResourceWithoutId> =>
   HttpResponseKind.make({
     name,
     tryRecognize: () => Option.none(),
@@ -36,26 +37,25 @@ const kindNamed = (name: string): HttpResponseKind.HttpResponseKind<DetachedReso
   })
 
 /** Whether `resource` is a Patient, keeping whatever else its type says of it. */
-const isPatient = (
-  resource: DetachedResource.Type
-): resource is DetachedResource.Detached<Patient.Type> => resource.resourceType === 'Patient'
+const isPatient = (resource: FhirResourceWithoutId): resource is WithoutId<Patient.Type> =>
+  resource.resourceType === 'Patient'
 
 /** Joins the two records' names, earlier first, so the result shows what merged. */
-const joinNames: SourceDescriptor.ResourceMerge<DetachedResource.Type> = (earlier, later) =>
+const joinNames: SourceDescriptor.ResourceMerge<FhirResourceWithoutId> = (earlier, later) =>
   isPatient(earlier) && isPatient(later)
     ? { ...later, name: [...earlier.name, ...later.name] }
     : later
 
 const display = { title: 'Sample', description: 'A sample source.' }
 
-const mergingSource = SourceDescriptor.make<DetachedResource.Type>({
+const mergingSource = SourceDescriptor.make<FhirResourceWithoutId>({
   name: 'merging',
   display,
   responseKinds: [kindNamed('MergingKind')],
   mergeResources: joinNames,
 })
 
-const plainSource = SourceDescriptor.make<DetachedResource.Type>({
+const plainSource = SourceDescriptor.make<FhirResourceWithoutId>({
   name: 'plain',
   display,
   responseKinds: [kindNamed('PlainKind')],
@@ -65,8 +65,8 @@ const plainSource = SourceDescriptor.make<DetachedResource.Type>({
 const previewOf = (
   responseId: string,
   kindName: string,
-  resources: readonly DetachedResource.Type[]
-): PreviewedResponse<DetachedResource.Type> => {
+  resources: readonly FhirResourceWithoutId[]
+): PreviewedResponse<FhirResourceWithoutId> => {
   return {
     ref: { id: responseId, url: `https://example.org/${responseId}` },
     pickKindName: Option.some(kindName),
@@ -79,7 +79,7 @@ const previewOf = (
 
 /** Each response's resources as `key given…` lines, to read a result at a glance. */
 const heldBy = (
-  previews: readonly PreviewedResponse<DetachedResource.Type>[]
+  previews: readonly PreviewedResponse<FhirResourceWithoutId>[]
 ): readonly (readonly string[])[] =>
   previews.map((preview) =>
     preview.outcome._tag === 'resources'

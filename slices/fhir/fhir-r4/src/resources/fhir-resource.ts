@@ -1,6 +1,7 @@
 // oxlint-disable import/max-dependencies -- the union names each resource type's schema, each its own module
-import { Schema } from 'effect'
+import { Predicate, Schema } from 'effect'
 
+import type { IdentifierType } from '../data-types/complex/identifier-and-reference.ts'
 import * as AllergyIntolerance from './allergy-intolerance/allergy-intolerance.ts'
 import * as Binary from './binary/binary.ts'
 import * as CarePlan from './care-plan/care-plan.ts'
@@ -84,5 +85,45 @@ const FhirResourceSchema = Schema.Union(
  */
 type FhirResource = Schema.Schema.Type<typeof FhirResourceSchema>
 
-export { FhirResourceSchema }
+/**
+ * Whether `resource`'s type has an `identifier` element.
+ *
+ * @remarks
+ * Every resource schema whose type has the element defaults it to `[]`, so a
+ * decoded resource carries the property exactly when R4 gives its type one: a
+ * type added to the union needs no edit here. `Binary` is one without it.
+ */
+const hasIdentifier = <TResource extends FhirResource>(
+  resource: TResource
+): resource is Extract<TResource, { readonly identifier: readonly IdentifierType[] }> =>
+  Predicate.hasProperty(resource, 'identifier')
+
+/**
+ * The identifiers `resource` carries; none for a type R4 gives no
+ * `identifier` element ({@link hasIdentifier}).
+ */
+const identifiersOf = (resource: FhirResource): readonly IdentifierType[] =>
+  hasIdentifier(resource) ? resource.identifier : []
+
+/**
+ * The resource types of the union R4 gives no `identifier` element, so a
+ * resource of one cannot hold identifiers.
+ */
+const RESOURCE_TYPES_WITHOUT_IDENTIFIER_ELEMENT: ReadonlySet<string> = new Set<
+  FhirResource['resourceType']
+>(['Binary', 'Provenance'])
+
+/**
+ * Whether `resourceType` is a type of the union that cannot hold identifiers:
+ * R4 gives it no `identifier` element ({@link hasIdentifier}, asked of a type
+ * with no resource in hand, as a reference names one).
+ *
+ * @remarks
+ * `false` for a type outside the union, which this package cannot answer
+ * for: a caller treats such a type as one that may hold identifiers.
+ */
+const resourceTypeCannotHoldIdentifiers = (resourceType: string): boolean =>
+  RESOURCE_TYPES_WITHOUT_IDENTIFIER_ELEMENT.has(resourceType)
+
+export { FhirResourceSchema, hasIdentifier, identifiersOf, resourceTypeCannotHoldIdentifiers }
 export type { FhirResource }

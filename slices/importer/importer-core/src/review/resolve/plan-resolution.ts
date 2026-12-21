@@ -10,10 +10,9 @@ import {
   type FhirResource,
   type FhirResourceWithId,
   ResourceReferences,
+  type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, HashMap, Match, Option, pipe } from 'effect'
-
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 
 import {
   IncomingResource,
@@ -119,7 +118,7 @@ class ResolvedRecord
   }
 
   /** The incoming resource of its entry's record: the record as it came, not as resolved or written. */
-  [IncomingResource.symbol](): DetachedResource.Type {
+  [IncomingResource.symbol](): FhirResourceWithoutId {
     return IncomingResource.resourceOf(this.entry)
   }
 
@@ -225,7 +224,7 @@ class LandedRecord
   }
 
   /** The incoming resource of its entry's record: the record as it came, not as landed. */
-  [IncomingResource.symbol](): DetachedResource.Type {
+  [IncomingResource.symbol](): FhirResourceWithoutId {
     return IncomingResource.resourceOf(this.entry)
   }
 

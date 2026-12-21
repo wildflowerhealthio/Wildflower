@@ -1,7 +1,10 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
-import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  FhirResourceSchema,
+  type FhirResourceWithId,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
   type DecodedRecord,
@@ -290,7 +293,7 @@ const decodedOfRecords = (
 
 /** A one-set decode of the test format holding `records` under their file-set-scoped keys, from {@link PICKED_FILE}. */
 const decodedOf = (
-  records: readonly (readonly [string, DetachedResource.Type])[]
+  records: readonly (readonly [string, FhirResourceWithoutId])[]
 ): FormatDecode.Decoded<'har', PickedFile.WithContentHash> =>
   decodedOfRecords(
     records.map(([fileSetScopedKey, resource]) => ({

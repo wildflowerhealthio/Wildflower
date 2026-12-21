@@ -21,7 +21,7 @@ import { possibleMergeIntoPicked } from './possible-merges.ts'
  * `existing` (`RecordChoice.mergeFillingGaps`).
  *
  * @param mintId - Draws an id for each record `existing` sits under the id
- *   if saved as new of; `randomResourceId` outside tests
+ *   if saved as new of; `ProvisionalId.randomResourceId` outside tests
  *
  * @remarks
  * The differences are those of the possible merge into `existing`

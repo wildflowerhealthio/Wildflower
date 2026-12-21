@@ -2,11 +2,12 @@
 
 Why an imported resource is not stored under the id its source gave it, what
 replaces that id, and how an import decides which of the records already on
-the server each record its sources name is. The derivation is `fhir-r4`'s
-(`fhir-r4/identity`); detaching a decoded resource from its source and
-resolving its references by a file set's literal reference map are this
-package's; the
-import plan is `importer-core`'s, stated here as a model.
+the server each record its sources name is. The derivation
+(`fhir-r4/identity`) is `fhir-r4`'s; detaching a FHIR server's record
+(`ServerRecord.withServerIdsAsKeys`) is `fhir-r4-source`'s; resolving a
+detached resource's references by a file set's literal reference map is
+`importer-fundamentals`'; the import plan is `importer-core`'s, stated here as
+a model.
 
 ## Why a source's id is not the store's id
 
@@ -90,7 +91,7 @@ loudly.
 ## Detached resources
 
 A decoder hands Place **detached resources**: FHIR resources as
-they stand outside any server (`DetachedResource` in this package).
+they stand outside any server (each a `fhir-r4` `FhirResourceWithoutId`).
 
 - **`id` is `null`.** FHIR's logical id only means something within the
   server that assigned it, so a record read out of a source carries none.
@@ -103,23 +104,25 @@ they stand outside any server (`DetachedResource` in this package).
 - **Every reference to another decoded record is a logical reference**:
   `{ reference: null, type: '<TargetType>', identifier: { system, value } }`,
   the target named by its key.
-- **Except a `Binary`, which has no identifier to be named by.** A FHIR
-  server's `Binary` is named by the server's absolute URL for it,
-  `<baseUrl>/Binary/<id>`: its decoder gives its record that URL as its
+- **Except a record of a type that cannot hold identifiers (`Binary`,
+  `Provenance`), which has no identifier to be named by.** A FHIR server's
+  record of such a type is named by the server's absolute URL for it,
+  `<baseUrl>/<Type>/<id>`: its decoder gives its record that URL as its
   source URL (`DecodedRecord.sourceUrl`), and a reference or an
   `Attachment.url` naming it is that URL, as a FHIR transaction bundle names
   an entry with no identifier by its `fullUrl`.
 
-`DetachedResource.keyOf` reads a record's key.
+`importer-fundamentals`' `DecodedResource.keyIdentifierOf` reads a record's key.
 
 ## Writing a record detached
 
 A decoder that builds its records itself (a portal's synthesis, a file
 format's) writes them detached directly, keyed in its own system:
-`DetachedResource.keyIdentifierWire(key)` is a record's `identifier[0]`,
-`logicalReferenceWire(Type, key)` a reference to another record it decodes,
-and `DetachedResource.decodeUnknown(schema)` decodes the wire as a detached
-record, failing one that carries an `id`. Shoppers keys each type in the
+the key, a `system` and a `value`
+(`IdentifierAndReference.QualifiedIdentifierEncoded`), is a record's
+`identifier[0]`, `LogicalReference.makeEncodedReference(Type, key)` a
+reference to another record it decodes, and decoding with `withForbiddenId(schema)` gives the
+wire as a resource with no `id`, failing one that carries one. Shoppers keys each type in the
 portal's own namespace for it (`patient-id`, `prescription-id`,
 `dispense-id`); Rexall's profile keys its Patient by the profile `uid` in
 carebook's Patient system, `<REXALL_STU3_BASE_URL>/Patient`, the key
@@ -146,13 +149,13 @@ registry, a Wildflower-minted system for an issuer naming no URI, and the Imagin
 
 Only a record that really was a FHIR server's, with that server's ids and
 literal references, is detached, with
-`DetachedResource.fromServerRecord(baseUrl)`: the server's id becomes the key
+`fhir-r4-source`'s `ServerRecord.withServerIdsAsKeys(baseUrl)`: the server's id becomes the key
 identifier in `<baseUrl>/<Type>` (`https://example.com/fhir/Patient`), since a
 FHIR server's ids are unique per type, and references to the server's own
 records become logical. The server may also spell a reference to its own
 record absolutely, `<baseUrl>/Type/id`, which reads as the relative
 `Type/id`. Carebook is such a server, rooted at its STU3 base
-`REXALL_STU3_BASE_URL`. `fromServerRecord(baseUrl)` turns one resource into a
+`REXALL_STU3_BASE_URL`. `withServerIdsAsKeys(baseUrl)` turns one resource into a
 detached one of the same type:
 
 1. **Drops the `id`.**
@@ -166,10 +169,11 @@ detached one of the same type:
    they had, so they are keyless unless the source's own first identifier
    names them.
 3. **Turns each literal reference logical**, at any depth
-   ([the reference walk](#the-reference-walk), below), except a
-   `Binary/<id>` one, which becomes the server's absolute URL for the Binary.
-4. **Makes each `Attachment.url` naming a `Binary/<id>` absolute**, the same
-   URL, at any depth.
+   ([the reference walk](#the-reference-walk), below), except one to a type
+   that cannot hold identifiers (`Binary/<id>`, `Provenance/<id>`), which
+   becomes the server's absolute URL for the record.
+4. **Makes each `Attachment.url` naming such a record (a `Binary/<id>`)
+   absolute**, the same URL, at any depth.
 
 ### The detach reference rule
 
@@ -190,11 +194,12 @@ otherwise → reference  := null
             identifier := { system: <baseUrl>/<Type>, value: id }
 ```
 
-A `Binary` is the one R4 type with no `identifier` element, so nothing could
+`Binary` and `Provenance` have no `identifier` element
+(`fhir-r4`'s `resourceTypeCannotHoldIdentifiers`), so nothing could
 resolve a logical reference to one: the server's absolute URL names it
 instead. It is absolute, not relative, because nothing on the import side
 takes a base URL to resolve a relative literal against. Its id is any one URL path segment, not
-R4's id grammar: a Binary is named by its URL and stored under a minted id,
+R4's id grammar: such a record is named by its URL and stored under a minted id,
 so an id past 64 characters still names it, as the read kinds claim a
 `Binary/<id>` URL by any segment. An `Attachment.url` follows the same rule:
 `Binary/<id>`, relative or under the base, becomes `<baseUrl>/Binary/<id>`,
@@ -239,13 +244,13 @@ kept beside its record.
   above, so a re-import of the same record lands on the same id. Its provisional
   id derives it once.
 - **A keyless record** is `Minted`: stored under an id minted for it, a random
-  UUID (`randomResourceId`, injected so a test can count). A re-import of it
+  UUID (`ProvisionalId.randomResourceId`, injected so a test can count). A re-import of it
   is a second record.
 
 It then adds the records the set's references name and none of its records
 is, each given its provisional id from the reference that calls for it ([Implied records](#implied-records), below).
 From those provisional ids Place (`DecodedFileSet.recordsWithProvisionalIdsOf`) builds
-the set's **literal reference map** (`LiteralReferenceMap`, here): for each
+the set's **literal reference map** (`importer-fundamentals`' `LiteralReferenceMap`): for each
 logical reference (`fhir-r4`'s `LogicalReference`, a resource type and one
 qualified identifier), the literal reference it resolves to, and for each source
 URL, the literal reference a literal reference or an `Attachment.url` spelling
@@ -256,7 +261,7 @@ keyed record, its key and every other, each resolving to its record's
 provisional literal, as a FHIR conditional reference matches a record by any
 of its identifiers. A keyless record's id is minted at import, so it puts no identifier
 in for one, whatever identifiers it carries; a keyless record a source served at
-a URL (a FHIR server's `Binary`) gets a source URL entry instead, resolving to
+a URL (a FHIR server's `Binary` or `Provenance`) gets a source URL entry instead, resolving to
 its provisional literal. A keyed record is named by its identifiers alone.
 
 `DecodedFileSet.recordsWithProvisionalIdsOf` puts that literal reference map in force
@@ -360,7 +365,7 @@ batch, is the record over it (`IncomingRecord`).
 
 ### The reference walk
 
-`fromServerRecord` rewrites a resource's references with `fhir-r4`'s
+`ServerRecord.withServerIdsAsKeys` rewrites a resource's references with `fhir-r4`'s
 `ResourceReferences.mapReferences`. Place reads them
 with `ResourceReferences.collect`. It is a structural walk: it finds every
 decoded `Reference` by `fhir-r4`'s own `Reference` schema, at any depth, so
@@ -374,9 +379,9 @@ array), a nested `PlanDefinition.action[].subjectReference`, an
 
 The walk rebuilds only what a rewrite changed and replaces a `Reference` only
 with what the rewrite returns for it, so a resource keeps its own shape; the
-type system cannot follow that, so `fromServerRecord` casts back to the
-resource's own type once. `adopt-resource.test.ts` diffs every field that
-holds no reference on generated resources, through `fromServerRecord`, so a
+type system cannot follow that, so `withServerIdsAsKeys` casts back to the
+resource's own type once. `server-record.detaching.test.ts` diffs every field that
+holds no reference on generated resources, through `withServerIdsAsKeys`, so a
 field touched outside the references and attachments
 fails, and walks each resource schema's AST so the lists of reference and
 attachment fields it diffs around stay complete.
@@ -398,7 +403,7 @@ the decoder that read it, and nothing downstream carries a source's base URL
 or systems:
 
 - **HAR sources.** The source packages' kinds are
-  `HttpResponseKind<DetachedResource.Type>`; `har-importer-core`'s preview
+  `HttpResponseKind<FhirResourceWithoutId>`; `har-importer-core`'s preview
   routes and parses, and holds what the kind yields.
   - **FHIR** — `fhir-r4-source`'s kinds are `FhirServerResponseKind.make`
     declarations, whose `parse` detaches each record under the root the
@@ -452,7 +457,7 @@ Nothing reads an id to learn which: a record's key, when it has one, is its
 `identifier[0]`. Detaching and placing each run exactly once per record, at
 one choke point each, so there is deliberately no "already detached?" or
 "already placed?" guard: such a guard has to guess, and the type says it
-instead (`DetachedResource` has no id).
+instead (a `FhirResourceWithoutId` has no id).
 
 ## The import plan
 

@@ -1,4 +1,4 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 
 import { rexallBeWellResponseKinds } from './response-kinds.ts'
@@ -8,7 +8,7 @@ import { rexallBeWellResponseKinds } from './response-kinds.ts'
  * The archive importer reaches the `responseKinds` tuple through it by
  * reference. See `response-kinds.ts`.
  */
-const rexallBeWellSource: SourceDescriptor.SourceDescriptor<DetachedResource.Type> =
+const rexallBeWellSource: SourceDescriptor.SourceDescriptor<FhirResourceWithoutId> =
   SourceDescriptor.make({
     name: 'rexall-be-well',
     display: {

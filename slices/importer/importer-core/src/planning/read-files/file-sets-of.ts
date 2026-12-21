@@ -6,13 +6,13 @@
  *
  * @packageDocumentation
  */
-import { randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
 import {
   DecodedFileSet,
   type FileImporter,
   type FormatDecode,
   PickedFile,
   FileSetId,
+  ProvisionalId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Order, type ParseResult } from 'effect'
 
@@ -48,7 +48,7 @@ const placeFileSet = <K extends FormatKind>(
     const sourceFiles = yield* mintSourceFiles(fileSet)
     const recordsWithProvisionalIds = yield* DecodedFileSet.recordsWithProvisionalIdsOf(
       fileSet.sectionedList,
-      randomResourceId
+      ProvisionalId.randomResourceId
     )
     const records = yield* linkAndStamp(
       importer,

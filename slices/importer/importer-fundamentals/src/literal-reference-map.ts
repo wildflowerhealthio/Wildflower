@@ -182,7 +182,7 @@ const literalReferenceIfResolved = (
  * the set, then read, never changed, by every step of its placing that asks
  * what a reference names.
  */
-class InForce extends Context.Tag('fhir-r4-adoption/LiteralReferenceMap.InForce')<
+class InForce extends Context.Tag('importer-fundamentals/LiteralReferenceMap.InForce')<
   InForce,
   Type
 >() {}

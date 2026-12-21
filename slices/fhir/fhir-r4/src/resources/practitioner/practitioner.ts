@@ -170,16 +170,7 @@ const nameIdentifier = (
   const value = name.trim().replaceAll(/\s+/g, ' ')
   return value.length === 0
     ? Option.none()
-    : Option.some({
-        id: null,
-        extension: [],
-        assigner: null,
-        period: null,
-        system: new URL(system),
-        type: null,
-        use: null,
-        value,
-      })
+    : Option.some(IdentifierAndReference.makeIdentifier(new URL(system), value))
 }
 
 /**

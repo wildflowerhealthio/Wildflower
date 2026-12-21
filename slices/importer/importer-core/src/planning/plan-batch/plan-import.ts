@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
+import { ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect } from 'effect'
 
 import type { ImportPlan, FileSetRecord } from '../../domain/index.ts'
@@ -27,7 +27,7 @@ import { suggestPlan } from './suggest-plan.ts'
  * once. Each answer is assigned to the record or the external reference that
  * asked it (`assignCandidateAnswers`,
  * `assignExternalReferenceTargetAnswers`), each record with its id if
- * saved as new, a random one (`randomResourceId`) when a server record sits
+ * saved as new, a random one (`ProvisionalId.randomResourceId`) when a server record sits
  * under its provisional id. The records are then suggested from what was found
  * ({@link suggestPlan}).
  *
@@ -56,7 +56,7 @@ const planImport = <E, R>(
     {
       recordsWithCandidates: findCandidates(candidateQueries).pipe(
         Effect.flatMap((answers) =>
-          assignCandidateAnswers(randomResourceId, candidateQueries, answers)
+          assignCandidateAnswers(ProvisionalId.randomResourceId, candidateQueries, answers)
         )
       ),
       externalReferenceExactMatches: findExternalReferenceTargets(
