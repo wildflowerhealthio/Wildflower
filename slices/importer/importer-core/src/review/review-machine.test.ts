@@ -1,5 +1,5 @@
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Option } from 'effect'
+import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -7,6 +7,7 @@ import {
   ImportPlan,
   type PlannedBatch,
   RecordChoice,
+  type RecordKey,
   RecordKeyed,
   OnePerRecord,
 } from '../domain/index.ts'
@@ -28,6 +29,7 @@ import {
   tyraA,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
+import { prescribingImportOf } from '../testing/plan-at-scale.test-helpers.ts'
 import { BATCH_READ_AGAIN, plannedBatchOf, READ_AT } from '../testing/planned-batch.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
 import { chooseExisting } from './choose-existing.ts'
@@ -476,5 +478,87 @@ describe('ReviewMachine.editsRemovedBy', () => {
 
     // Assert
     expect(removed).toEqual([[], []])
+  })
+})
+
+describe('ReviewMachine.referrersRetargetedBy', () => {
+  it('should give the referrers of a record a choice or a pick lands elsewhere, and none of one it leaves where it lands', () => {
+    // Arrange — Tyra, whom the prescription references, suggested a merge into her stored record
+    const state = ReviewMachine.startReviewing(plannedBatchOf(samplePlan()))
+    const tyra = keyOf(tyraA)
+    const events = [
+      Event.ChoiceMade({ keys: [tyra], choice: RecordChoice.DontAdd() }),
+      Event.ChoiceMade({ keys: [tyra], choice: RecordChoice.SaveAsNewRecord() }),
+      Event.ChoiceMade({
+        keys: [tyra],
+        choice: RecordChoice.mergeTakingNoField(storedTyraUnder('p-9')),
+      }),
+      Event.ExistingRecordPicked({ key: tyra, existing: storedTyraUnder('p-9') }),
+      Event.ChoiceMade({ keys: [tyra], choice: RecordChoice.mergeTakingNoField(storedTyra) }),
+      Event.ExistingRecordPicked({ key: tyra, existing: storedTyra }),
+      Event.ChoicesReset({ keys: [tyra] }),
+      Event.RecordEditSet({ key: tyra, edit: Option.some(tyraEdited) }),
+      Event.ChoiceMade({ keys: [keyOf(prescription)], choice: RecordChoice.DontAdd() }),
+      Event.WriteAsked(),
+    ]
+
+    // Act
+    const retargeted = events.map((event) =>
+      HashSet.toValues(ReviewMachine.referrersRetargetedBy({ state, event }))
+    )
+
+    // Assert
+    expect(retargeted).toEqual([
+      [keyOf(prescription)],
+      [keyOf(prescription)],
+      [keyOf(prescription)],
+      [keyOf(prescription)],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+    ])
+  })
+
+  it('should give the referrers of a record a reset lands back where its suggestion lands it', () => {
+    // Arrange — Tyra not added
+    const state = ReviewMachine.startReviewing(
+      plannedBatchOf(ImportPlan.choose(samplePlan(), [keyOf(tyraA)], RecordChoice.DontAdd()))
+    )
+
+    // Act
+    const retargeted = [
+      ReviewMachine.referrersRetargetedBy({
+        state,
+        event: Event.ChoicesReset({ keys: [keyOf(tyraA)] }),
+      }),
+      ReviewMachine.referrersRetargetedBy({
+        state,
+        event: Event.ChoiceMade({ keys: [keyOf(tyraA)], choice: RecordChoice.DontAdd() }),
+      }),
+    ].map(HashSet.toValues)
+
+    // Assert
+    expect(retargeted).toEqual([[keyOf(prescription)], []])
+  })
+
+  it('should count every record that references the records a choice lands elsewhere, each once', () => {
+    // Arrange — Tyra, 20 Practitioners and 200 prescriptions, each naming Tyra and one Practitioner
+    const plan = planOf(prescribingImportOf(200))
+    const state = ReviewMachine.startReviewing(plannedBatchOf(plan))
+    const [tyra, practitioner] = plan.entries.map(keyOf)
+    if (tyra === undefined || practitioner === undefined) throw new Error('no entries')
+    const dontAdd = (keys: readonly RecordKey.Type[]): ReviewMachine.Event =>
+      Event.ChoiceMade({ keys, choice: RecordChoice.DontAdd() })
+
+    // Act
+    const counts = [[tyra], [practitioner], [tyra, practitioner]].map((keys) =>
+      HashSet.size(ReviewMachine.referrersRetargetedBy({ state, event: dontAdd(keys) }))
+    )
+
+    // Assert — every prescription names Tyra, and one in 20 names the Practitioner
+    expect(counts).toEqual([200, 10, 200])
   })
 })
