@@ -24,6 +24,7 @@ import {
   type StatusTone,
   StatusBadge,
   TextField,
+  widestLabel,
 } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, type DateTime, Match, Option } from 'effect'
 import { type JSX, useCallback, useId, useLayoutEffect, useMemo, useState } from 'react'
@@ -568,6 +569,7 @@ const ExistingPicker = ({
             className="button-3 filled"
             disabled={Option.isNone(selectedListed)}
             onClick={handleUse}
+            {...widestLabel({ labels: [USE_THIS_RECORD_LABEL, CHOOSE_A_RECORD_LABEL] })}
           >
             {Option.isSome(selectedListed) ? USE_THIS_RECORD_LABEL : CHOOSE_A_RECORD_LABEL}
           </button>

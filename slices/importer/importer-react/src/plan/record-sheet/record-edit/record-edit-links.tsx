@@ -1,5 +1,5 @@
 import { RecordKeyed, RecordReviewed } from '@wildflowerhealthio/importer-core/domain'
-import { LinkButton } from '@wildflowerhealthio/react-tundraish'
+import { LinkButton, widestLabel } from '@wildflowerhealthio/react-tundraish'
 import { type JSX, useRef } from 'react'
 
 import { CHANGE_EDIT_LABEL, EDIT_JSON_LABEL } from '../../wording/plan-text.ts'
@@ -43,7 +43,12 @@ const RecordEditLinks = ({
   const isEdited = RecordReviewed.isEdited(record)
   return (
     <fieldset disabled={writeInFlight} className={styles['record-edit-links']}>
-      <LinkButton ref={editLinkRef} onClick={openResourceEditor} disabled={isReadingAgain}>
+      <LinkButton
+        ref={editLinkRef}
+        onClick={openResourceEditor}
+        disabled={isReadingAgain}
+        {...widestLabel({ labels: [EDIT_JSON_LABEL, CHANGE_EDIT_LABEL] })}
+      >
         {isEdited ? CHANGE_EDIT_LABEL : EDIT_JSON_LABEL}
       </LinkButton>
       {isEdited ? (

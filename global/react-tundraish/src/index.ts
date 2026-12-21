@@ -83,3 +83,9 @@ export {
   type TimeZoneFieldProps,
 } from './time-zone-field.tsx'
 export { ToggleSwitch, type ToggleSwitchProps } from './toggle-switch.tsx'
+export {
+  widestCountUpTo,
+  widestLabel,
+  type WidestLabelArgs,
+  type WidestLabelProps,
+} from './widest-label.ts'
