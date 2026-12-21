@@ -1,11 +1,13 @@
 // oxlint-disable import/max-dependencies -- a committed fixture per source the FHIR pool registers, and that source's constants
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { HarFromJson, emitHar } from '@wildflowerhealthio/http-archive'
 import { type Extraction, SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import {
   type ExtractionResult,
   runExtraction,
 } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
+import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { REXALL_STU3_PATIENT_SYSTEM } from '@wildflowerhealthio/rexall-be-well-source'
 import { ShoppersIdentifierSystem } from '@wildflowerhealthio/shoppers-drugmart-source'
@@ -100,30 +102,30 @@ const harBytesOf = (exchanges: readonly TraceExchange[]): Uint8Array =>
 const fhirPool = SourceDescriptor.poolOf(fhirSources)
 
 /** The five-way extraction of running the FHIR pool over a decoded HAR. */
-const extract = (harBytes: Uint8Array): ExtractionResult<DetachedResource.Type> =>
+const extract = (harBytes: Uint8Array): ExtractionResult<FhirResourceWithoutId> =>
   Effect.runSync(
     decodeHar(harBytes).pipe(Effect.flatMap((inputs) => runExtraction(fhirPool, inputs)))
   )
 
 /** Every decoded resource of one `resourceType`, in the extraction's order. */
 const ofType = (
-  extraction: ExtractionResult<DetachedResource.Type>,
+  extraction: ExtractionResult<FhirResourceWithoutId>,
   resourceType: string
-): readonly DetachedResource.Type[] =>
+): readonly FhirResourceWithoutId[] =>
   extraction.batches
     .flatMap((batch) => batch.resources)
     .filter((resource) => resource.resourceType === resourceType)
 
 /** The key of every decoded resource of one `resourceType`, in the extraction's order. */
 const keysOfType = (
-  extraction: ExtractionResult<DetachedResource.Type>,
+  extraction: ExtractionResult<FhirResourceWithoutId>,
   resourceType: string
-): readonly DetachedResource.Key[] =>
-  Arr.filterMap(ofType(extraction, resourceType), DetachedResource.keyOf)
+): readonly IdentifierAndReference.SystemAndValue[] =>
+  Arr.filterMap(ofType(extraction, resourceType), DecodedRecord.keyOf)
 
 /** How many decoded resources of each `resourceType` the extraction holds. */
 const countsByType = (
-  extraction: ExtractionResult<DetachedResource.Type>
+  extraction: ExtractionResult<FhirResourceWithoutId>
 ): Readonly<Record<string, number>> =>
   Rec.map(
     Arr.groupBy(
@@ -135,7 +137,7 @@ const countsByType = (
 
 /** Which response each batch came from, and the kind that claimed it, in order. */
 const claimsOf = (
-  extraction: ExtractionResult<DetachedResource.Type>
+  extraction: ExtractionResult<FhirResourceWithoutId>
 ): readonly { readonly url: string; readonly responseKindName: string }[] =>
   extraction.batches.map(({ url, responseKindName }) => ({ url, responseKindName }))
 
@@ -311,13 +313,15 @@ describe('decodeHar + runExtraction', () => {
 
     it("should key each prescription's latest fill alike in its status XHR and in the history", () => {
       // What `mergeSharedResources` relies on to make the two records one.
-      const dispenseKeysFrom = (urls: readonly string[]): readonly DetachedResource.Key[] =>
+      const dispenseKeysFrom = (
+        urls: readonly string[]
+      ): readonly IdentifierAndReference.SystemAndValue[] =>
         Arr.filterMap(
           extraction.batches
             .filter(({ url }) => urls.includes(url))
             .flatMap(({ resources }) => resources)
             .filter(({ resourceType }) => resourceType === 'MedicationDispense'),
-          DetachedResource.keyOf
+          DecodedRecord.keyOf
         )
       const statusKeys = dispenseKeysFrom(
         xhrUrls.filter((url) => url.endsWith('/prescription-status'))

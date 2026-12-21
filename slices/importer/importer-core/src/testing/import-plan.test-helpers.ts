@@ -1,11 +1,12 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   FhirResourceSchema,
   type FhirResourceWithId,
   type LogicalReference,
   StoredResourceSchema,
+  type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type PickedFile,
@@ -48,8 +49,8 @@ const derivedId = (resourceType: string, value: string): string =>
   localResourceId(SOURCE, resourceType, value)
 
 /** A detached resource of the wire `fields`, decoded. */
-const detached = (fields: object): DetachedResource.Type =>
-  Either.getOrThrow(DetachedResource.decodeUnknownEither(FhirResourceSchema)(fields))
+const detached = (fields: object): FhirResourceWithoutId =>
+  Either.getOrThrow(Schema.decodeUnknownEither(withoutId(FhirResourceSchema))(fields))
 
 /** A stored resource of the wire `fields`, decoded. */
 const stored = (fields: object): FhirResourceWithId =>
@@ -73,7 +74,7 @@ const fileSetIdOf = (fileName: string): FileSetId.Type<'har'> =>
  * one's minted as `minted-<fileName>-<batchScopedKey>`.
  */
 const fileSetRecordOf = (
-  resource: DetachedResource.Type,
+  resource: FhirResourceWithoutId,
   batchScopedKey: string,
   fileName = 'a.har',
   overrides: Partial<FileSetRecord.Parts> = {}

@@ -1,4 +1,3 @@
-import { DetachedResource, randomResourceId } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { HarFromJson, HttpArchive, emitHar } from '@wildflowerhealthio/http-archive'
@@ -6,7 +5,9 @@ import {
   DecodedFileSet,
   FileSetNote,
   PickedFile,
+  ProvisionalId,
   SectionedList,
+  DecodedRecord,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
@@ -154,7 +155,7 @@ const readOne = async (file: PickedFile.Type): Promise<PlacedFileSet> => {
   const { sectionedList, notes } = await decodeOne(file)
   return {
     sectionedList: Effect.runSync(
-      DecodedFileSet.recordsWithProvisionalIdsOf(sectionedList, randomResourceId)
+      DecodedFileSet.recordsWithProvisionalIdsOf(sectionedList, ProvisionalId.randomResourceId)
     ),
     notes,
   }
@@ -180,7 +181,7 @@ describe('harImporter.decode', () => {
     const records = SectionedList.rows(fileSet.sectionedList)
 
     expect(records.map(({ resource }) => resource.id)).toEqual([null, null, null])
-    expect(records.map(({ resource }) => DetachedResource.keyOf(resource))).toEqual([
+    expect(records.map(({ resource }) => DecodedRecord.keyOf(resource))).toEqual([
       Option.some({ system: `${ROOT}/Patient`, value: 'pat-7' }),
       Option.some({ system: `${ROOT}/Observation`, value: 'obs-1' }),
       Option.some({ system: `${ROOT}/Observation`, value: 'obs-2' }),
@@ -404,13 +405,13 @@ const logicalKeyOfHeld = (heldReference: ReferenceType | null | undefined): stri
 
 /**
  * The key of the logical reference naming `resource` by its key identifier
- * (`DetachedResource.keyIdentifierOf`); throws for no resource or a keyless
+ * (`DecodedRecord.keyIdentifierOf`); throws for no resource or a keyless
  * one, so a comparison with {@link logicalKeyOfHeld} cannot pass empty.
  */
 const logicalKeyOfResource = (resource: FhirResource | undefined): string => {
   if (resource === undefined) throw new Error('expected a resource')
   const keyIdentifier = Option.getOrThrowWith(
-    DetachedResource.keyIdentifierOf({ ...resource, id: null }),
+    DecodedRecord.keyIdentifierOf({ ...resource, id: null }),
     () => new Error(`expected a ${resource.resourceType} keyed by identifier`)
   )
   return LogicalReference.key(LogicalReference.make(resource.resourceType, keyIdentifier))

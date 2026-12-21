@@ -1,9 +1,8 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { type IdentifierAndReference, withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
 import type * as Identity from '@wildflowerhealthio/fhir-r4/identity'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
-import { Binary, Patient } from '@wildflowerhealthio/fhir-r4/resources'
-import { Effect } from 'effect'
+import { Binary, Patient, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
+import { Effect, Schema } from 'effect'
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import * as ProvisionalId from './provisional-id.ts'
@@ -24,23 +23,23 @@ beforeEach(() => {
   vi.mocked(localResourceId).mockClear()
 })
 
-const decodePatient = DetachedResource.decodeUnknown(Patient.Schema)
-const decodeBinary = DetachedResource.decodeUnknown(Binary.Schema)
+const decodePatient = Schema.decodeUnknown(withoutId(Patient.Schema))
+const decodeBinary = Schema.decodeUnknown(withoutId(Binary.Schema))
 
 const KEY = { system: 'https://portal.example/patient-id', value: 'pat-7' }
 
 /** A detached Patient whose identifiers are `identifiers`, the first its key when qualified. */
 const patientIdentifiedBy = (
   ...identifiers: readonly (typeof IdentifierAndReference.IdentifierSchema.Encoded)[]
-): DetachedResource.Type =>
+): FhirResourceWithoutId =>
   Effect.runSync(decodePatient({ resourceType: 'Patient', identifier: identifiers }))
 
 /** A detached Patient keyed by `key`. */
-const patientKeyedBy = (key: DetachedResource.Key): DetachedResource.Type =>
-  patientIdentifiedBy(DetachedResource.keyIdentifierWire(key))
+const patientKeyedBy = (key: IdentifierAndReference.SystemAndValue): FhirResourceWithoutId =>
+  patientIdentifiedBy(key)
 
 /** A detached Binary: keyless, as every Binary is. */
-const binary = (): DetachedResource.Type =>
+const binary = (): FhirResourceWithoutId =>
   Effect.runSync(decodeBinary({ resourceType: 'Binary', contentType: 'text/plain' }))
 
 /** A minter that counts: `minted-1`, `minted-2`, …. */
@@ -75,7 +74,7 @@ describe('ProvisionalId.make', () => {
     const provisionalIds = [
       binary(),
       patientKeyedBy(KEY),
-      patientIdentifiedBy({ value: 'unqualified' }, DetachedResource.keyIdentifierWire(KEY)),
+      patientIdentifiedBy({ value: 'unqualified' }, KEY),
     ].map((resource) => ProvisionalId.make(resource, mintId))
 
     expect([provisionalIds[0], provisionalIds[2]]).toEqual([

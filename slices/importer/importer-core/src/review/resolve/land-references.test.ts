@@ -1,5 +1,9 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  LogicalReference,
+  ResourceReferences,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -40,7 +44,7 @@ import * as ResolutionMemo from './resolution-memo.ts'
 const NOW = DateTime.unsafeMake('2026-01-01T00:00:00Z')
 
 /** `resource` resolved by the reference table `plan` lands. */
-const resolvedBy = <TResource extends DetachedResource.Type>(
+const resolvedBy = <TResource extends FhirResourceWithoutId>(
   plan: ImportPlan.Type,
   resource: TResource
 ): TResource =>
@@ -54,7 +58,7 @@ const resolvedBy = <TResource extends DetachedResource.Type>(
   )
 
 /** The reference `resource` holds at `path` once resolved by the table `plan` lands. */
-const landedAt = (plan: ImportPlan.Type, resource: DetachedResource.Type, path: string): unknown =>
+const landedAt = (plan: ImportPlan.Type, resource: FhirResourceWithoutId, path: string): unknown =>
   ResourceReferences.collect(resolvedBy(plan, resource)).find((at) => at.path === path)?.reference
 
 /** A merge of `fileSetRecord`'s record, taking nothing, into a server record of it stored under `id`. */
@@ -258,7 +262,7 @@ describe('landReferences, a logical reference naming no record of the import', (
     // Arrange
     const tyraReference = LogicalReference.make(
       'Patient',
-      Option.getOrThrow(DetachedResource.keyIdentifierOf(tyra.resource))
+      Option.getOrThrow(DecodedRecord.keyIdentifierOf(tyra.resource))
     )
     const resourcesFoundExactlyByIdentifier = [storedTyra, { ...storedTyra, id: 'p-2' }].slice(
       0,

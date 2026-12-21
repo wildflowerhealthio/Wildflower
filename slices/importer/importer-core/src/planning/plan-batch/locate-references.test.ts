@@ -1,6 +1,10 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
-import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  LogicalReference,
+  ResourceReferences,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Equal, FastCheck as fc, HashMap, Option, Order } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -81,7 +85,7 @@ describe('groupFileSetRecords, the references between records', () => {
     const fileSetRecords = [prescription, drBrown]
     const tyraReference = LogicalReference.make(
       'Patient',
-      Option.getOrThrow(DetachedResource.keyIdentifierOf(detached(tyraWire('tyra'))))
+      Option.getOrThrow(DecodedRecord.keyIdentifierOf(detached(tyraWire('tyra'))))
     )
 
     // Act
@@ -524,7 +528,7 @@ const selfNamingTyra = fileSetRecordOf(
 const resourcesOf = (
   fileSetRecords: readonly FileSetRecord.Type[],
   record: IncomingRecord.Type
-): readonly DetachedResource.Type[] =>
+): readonly FhirResourceWithoutId[] =>
   fileSetRecords
     .filter((fileSetRecord) =>
       Equal.equals(RecordKeyed.keyOf(fileSetRecord), RecordKeyed.keyOf(record))
