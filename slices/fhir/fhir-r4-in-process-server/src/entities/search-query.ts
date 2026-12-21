@@ -1,5 +1,5 @@
 import { DateSearchParam } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Data, Either, Match, type Option, Schema, String as Str } from 'effect'
+import { Array as Arr, Data, Either, Match, Option, Schema, String as Str } from 'effect'
 
 import * as Refusal from './refusal.ts'
 import type * as SearchParameter from './search-parameter.ts'
@@ -70,62 +70,46 @@ const UNESCAPED_BAR = /(?<=(?:^|[^\\])(?:\\\\)*)\|/u
 /** `escaped` with each backslash escape read as the character it escapes. */
 const unescaped = (escaped: string): string => escaped.replaceAll(/\\(.)/gu, '$1')
 
-/** Why an alternative names no value: the parameter's kind cannot read it. */
-type Unreadable = 'unreadable'
-
-const UNREADABLE: Either.Either<never, Unreadable> = Either.left('unreadable')
-
 /** `written`, unescaped, when it holds something to compare with. */
-const nonEmptyUnescaped = (written: string): Either.Either<string, Unreadable> =>
-  Either.liftPredicate(unescaped(written), Str.isNonEmpty, () => 'unreadable' as const)
+const nonEmptyUnescaped = (written: string): Option.Option<string> =>
+  Option.liftPredicate(unescaped(written), Str.isNonEmpty)
 
 /** A token written with a `|`, read by which of its sides are empty. */
-const tokenValueFromSides = (
-  system: string,
-  code: string
-): Either.Either<FilterValue, Unreadable> =>
+const tokenValueFromSides = (system: string, code: string): Option.Option<FilterValue> =>
   Match.value({ system, code }).pipe(
-    Match.when({ system: '', code: '' }, () => UNREADABLE),
-    Match.when({ system: '' }, () => Either.right(FilterValue.CodeWithoutSystem({ code }))),
-    Match.when({ code: '' }, () => Either.right(FilterValue.AnyCodeInSystem({ system }))),
-    Match.orElse(() => Either.right(FilterValue.CodeInSystem({ system, code })))
+    Match.when({ system: '', code: '' }, () => Option.none()),
+    Match.when({ system: '' }, () => Option.some(FilterValue.CodeWithoutSystem({ code }))),
+    Match.when({ code: '' }, () => Option.some(FilterValue.AnyCodeInSystem({ system }))),
+    Match.orElse(() => Option.some(FilterValue.CodeInSystem({ system, code })))
   )
 
 /** A token alternative as written, read by whether it has an unescaped `|`; more than one names nothing. */
-const tokenValueOf = (written: string): Either.Either<FilterValue, Unreadable> => {
+const tokenValueOf = (written: string): Option.Option<FilterValue> => {
   const [systemOrCode, ...afterBar] = Str.split(written, UNESCAPED_BAR)
   return Arr.match(afterBar, {
     onEmpty: () =>
-      Either.map(nonEmptyUnescaped(systemOrCode), (code) => FilterValue.CodeInAnySystem({ code })),
+      Option.map(nonEmptyUnescaped(systemOrCode), (code) => FilterValue.CodeInAnySystem({ code })),
     onNonEmpty: ([code, ...pastSecondBar]) =>
       Arr.isEmptyReadonlyArray(pastSecondBar)
         ? tokenValueFromSides(unescaped(systemOrCode), unescaped(code))
-        : UNREADABLE,
+        : Option.none(),
   })
 }
 
-const decodeDateSearchValue = Schema.decodeEither(DateSearchParam.Schema)
+const decodeDateSearchValue = Schema.decodeOption(DateSearchParam.Schema)
 
-/** One alternative as written, read by `kind`. */
-const readFilterValue = (
-  kind: SearchParameter.Kind,
-  written: string
-): Either.Either<FilterValue, Unreadable> =>
+/** One alternative as written, read by `kind`, or `None` when the kind cannot read it. */
+const readFilterValue = (kind: SearchParameter.Kind, written: string): Option.Option<FilterValue> =>
   Match.value(kind).pipe(
     Match.when('token', () => tokenValueOf(written)),
     Match.when('reference', () =>
-      Either.map(nonEmptyUnescaped(written), (reference) => FilterValue.Reference({ reference }))
+      Option.map(nonEmptyUnescaped(written), (reference) => FilterValue.Reference({ reference }))
     ),
     Match.when('string', () =>
-      Either.map(nonEmptyUnescaped(written), (start) => FilterValue.StringStart({ start }))
+      Option.map(nonEmptyUnescaped(written), (start) => FilterValue.StringStart({ start }))
     ),
     Match.when('date', () =>
-      decodeDateSearchValue(written).pipe(
-        Either.mapBoth({
-          onLeft: (): Unreadable => 'unreadable',
-          onRight: (date) => FilterValue.Date({ date }),
-        })
-      )
+      Option.map(decodeDateSearchValue(written), (date) => FilterValue.Date({ date }))
     ),
     Match.exhaustive
   )
@@ -139,15 +123,13 @@ const readFilter = (
   parameter: SearchParameter.Type,
   written: string
 ): Either.Either<Filter, Refusal.Type> =>
-  Either.all(
+  Option.all(
     Arr.map(Str.split(written, UNESCAPED_COMMA), (alternative) =>
       readFilterValue(parameter.kind, alternative)
     )
   ).pipe(
-    Either.mapBoth({
-      onLeft: () => Refusal.MalformedSearchValue({ name: parameter.name, value: written }),
-      onRight: (anyOf) => ({ parameter, written, anyOf }),
-    })
+    Either.fromOption(() => Refusal.MalformedSearchValue({ name: parameter.name, value: written })),
+    Either.map((anyOf) => ({ parameter, written, anyOf }))
   )
 
 export { type Filter, readFilter, FilterValue, type SortKey, type SearchQuery as Type }
