@@ -1,0 +1,50 @@
+# AGENTS.md — fhir-r4-in-process-server
+
+A FHIR R4 server that runs in the caller's process, with no network. It answers a `FhirRequest` with a `FhirResponse`, both plain values, over a `ResourceStore` it holds. It is what a demo, a dev entry or a test runs an app against in place of HFS.
+
+## Model
+
+- **`StoredResource`** is a resource as the server holds it: FHIR JSON of any type, carrying its `id` and the `meta.versionId` and `meta.lastUpdated` its last write gave it. `jsonOf` is the JSON a client reads.
+- **`ResourceStore`** is every stored resource, keyed by its literal reference (`Patient/p-1`). It is an immutable value over Effect's `HashMap`: a write gives a new store, so a transaction that fails keeps the store it started from.
+- **`FhirRequest`** and **`FhirResponse`** are the HTTP exchange with the transport taken out: a method, a target under the FHIR base, an `If-Match`, a body; a status, a body, an `ETag`, a `Last-Modified` and a `Location`.
+- **`Interaction`** is what a request asks for: `Read`, `Create`, `Update`, `Search`, `Batch` or `Transaction`. `interaction-of-request.ts` is the routing table.
+- **`Refusal`** is why the server did not do it. Every refusal is answered as an `OperationOutcome` with one `error` issue under its HTTP status; a transaction refused at an entry is answered under that entry's status.
+- **`SearchParameter`** is one parameter a type can be searched and sorted by: its name, its kind (`token`, `reference`, `string` or `date`) and the elements it reads. **`SearchQuery`** is one search: filters, each value read by its parameter's kind into a `FilterValue`, sort keys and a page.
+- **`Server`** holds the current store and answers requests one at a time.
+
+## What always holds
+
+- A stored resource's key is its own `resourceType` and `id`.
+- Every stored resource has a `meta.versionId`, `1` when created and one more with each update, and the `meta.lastUpdated` of that write. The rest of a submitted `meta` is kept.
+- A batch applies each entry on its own, in order, as if each were sent alone. A transaction applies every entry or none.
+- A search parameter, modifier or sort key the type's table does not name is refused, never ignored. So is a value its kind cannot read.
+- A search's pages, in order, are its matches in sort order, each once. Ties, and an unsorted search, go by id.
+
+## How a search compares
+
+Each kind's comparison is one rule in `operations/matches-filter.ts`, over the values `operations/parameter-values.ts` reads from a resource:
+
+- **token**: `system|code`, `|code` (no system), a bare `code` (any system) or `system|` (any code), against a `code`, `Coding`, `CodeableConcept` or `Identifier`.
+- **reference**: `Type/id`, or a bare id of the parameter's target type (any type when it has none), against a `Reference`; a canonical URL against a `canonical`, at any version when the query names none.
+- **string**: the start of any part of a string, `HumanName` (family, given, text) or `Address`, case and accents folded.
+- **date**: a prefixed date's period against the period of a `date`, `dateTime`, `instant` or `Period` (R4 § search.html#prefix); `ap` is read as the two periods overlapping.
+
+A `_sort` key sorts by the first value its parameter reads (a date by where its period starts), a resource with none last in either direction.
+
+## Not served
+
+- `DELETE`, `PATCH`, `_history`, conditional writes, `$` operations.
+- `_include`, `_revinclude`, `_summary`, `_elements`, `_total` and every modifier (`:exact`, `:missing`, `:not`).
+- A transaction's entries are applied in entry order, and a `urn:uuid:` reference between them is not resolved.
+
+## Rules
+
+- **Pure.** No DOM, no `HttpClient`, no storage binding, and nothing from `fhir-r4/clients`, which is built on `@effect/platform`; status lines and entity tags come from `fhir-r4/http`, and its `resources` and `data-types` entries are pure too. Time comes from Effect's `Clock` and new ids from its `Random`, so a test fixes both.
+- **No test hooks.** A request log, failing writes and held responses wrap `Server.handle` in the test that wants them.
+- **No seeding from synthetic data.** `Server.make` takes resources; who supplies them is the caller's business.
+- **A search parameter is a row in `search-parameters.ts`**, sorted by resource type. An app that needs one adds its row.
+
+## References
+
+- [Packages Explanation](../docs/Packages%20Explanation.md)
+- [Style Guide Reference](../../../docs/Style/Style%20Guide%20Reference.md)
