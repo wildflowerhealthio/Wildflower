@@ -8,7 +8,6 @@
 import { DicomHeader } from '@wildflowerhealthio/dicom'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
-  DetachedResource,
   DocumentReferenceContext,
   type FhirResourceWithId,
   type FhirResourceWithoutId,
@@ -16,7 +15,7 @@ import {
 import {
   type DecodedFileSet,
   FileSetNote,
-  type DecodedRecord,
+  DecodedRecord,
   type PickedFile,
   Section,
   SectionedList,
@@ -387,7 +386,7 @@ const sharedStudyNote = (studyInstanceUid: string): FileSetNote.Type =>
 const studyInstanceUidsOf = (resources: readonly FhirResourceWithoutId[]): readonly string[] =>
   Arr.filterMap(resources, (resource) =>
     resource.resourceType === 'ImagingStudy'
-      ? Option.flatMap(DetachedResource.keyOf(resource), studyInstanceUidOf)
+      ? Option.flatMap(DecodedRecord.keyOf(resource), studyInstanceUidOf)
       : Option.none()
   )
 

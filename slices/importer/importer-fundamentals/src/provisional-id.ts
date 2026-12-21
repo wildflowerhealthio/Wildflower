@@ -13,8 +13,10 @@
  */
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
-import { DetachedResource, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Option } from 'effect'
+
+import * as DecodedRecord from './decoded-record.ts'
 
 /**
  * A provisional id the same on every import: derived from a record's key,
@@ -55,7 +57,7 @@ const derived = (
  * @param mintId - Mints the id of a keyless record; random outside tests
  */
 const make = (resource: FhirResourceWithoutId, mintId: () => string): Type =>
-  Option.match(DetachedResource.keyIdentifierOf(resource), {
+  Option.match(DecodedRecord.keyIdentifierOf(resource), {
     onSome: (identifier) => derived(resource.resourceType, identifier),
     onNone: () => Minted({ id: mintId() }),
   })

@@ -1,42 +1,19 @@
 /**
- * A detached resource: a FHIR resource as it stands outside any server, which
- * is how every decoder hands a record to Place, and how a decoder
- * writes one.
+ * Detaching a record a FHIR server served: the record with no `id`, named by
+ * an identifier in the server's own system, and naming the server's other
+ * records by logical reference.
  *
  * @packageDocumentation
  */
-import { Array as Arr, Option, pipe } from 'effect'
+import { Option, pipe } from 'effect'
 
 import * as IdentifierAndReference from '../data-types/complex/identifier-and-reference.ts'
 import type { WithoutId } from '../data-types/without-id.ts'
 import type { FhirResourceWithoutId } from './fhir-resource-without-id.ts'
-import { type FhirResource, hasIdentifier, identifiersOf } from './fhir-resource.ts'
+import { type FhirResource, hasIdentifier } from './fhir-resource.ts'
 import * as ResourceAttachments from './resource-attachments.ts'
 import * as ResourceReferences from './resource-references.ts'
 import * as ResourceType from './resource-type.ts'
-
-/**
- * The identifier `record` is keyed by: its first identifier, when that
- * identifier has both a `system` and a `value`; `None` for a keyless record.
- *
- * @remarks
- * Only `identifier[0]` is read: a decoder that knows a record's own id
- * writes it there ({@link fromServerRecord} does for a server's record),
- * and a record whose source gave it no id is keyed by whatever identifier
- * the source wrote first. A record with no identifier, an
- * unqualified first one, or no `identifier` element at all (`Binary`) is
- * keyless, and is stored under an id minted for it.
- */
-const keyIdentifierOf = (
-  record: FhirResourceWithoutId
-): Option.Option<IdentifierAndReference.QualifiedIdentifierType> =>
-  pipe(Arr.head(identifiersOf(record)), Option.filter(IdentifierAndReference.isQualifiedIdentifier))
-
-/** `record`'s key as its wire carries it: the `system` and `value` of its {@link keyIdentifierOf}. */
-const keyOf = (
-  record: FhirResourceWithoutId
-): Option.Option<IdentifierAndReference.SystemAndValue> =>
-  Option.map(keyIdentifierOf(record), ({ system, value }) => ({ system: system.href, value }))
 
 /**
  * FHIR R4's relative-reference grammar: a resource-type token, `/`, and a
@@ -313,4 +290,4 @@ const fromServerRecord = (baseUrl: string) => {
   }
 }
 
-export { fromServerRecord, keyIdentifierOf, keyOf, serverBinaryUrlIfRead }
+export { fromServerRecord, serverBinaryUrlIfRead }
