@@ -56,8 +56,8 @@ shell's shared `persistTransactionBundle`.
   least one resource), each record's file-set-scoped key its preview key,
   `<response id>:<index>`, and its source URL `None`, except a `Binary` a read
   served, whose source URL is the read's URL less its query,
-  `<root>/Binary/<id>` (`fhir-r4`'s
-  `DetachedResource.serverBinaryUrlIfRead`): the server's URL for it, which a
+  `<root>/Binary/<id>` (`fhir-r4-source`'s
+  `ServerRecord.binaryUrlIfRead`): the server's URL for it, which a
   reference or an `Attachment.url` naming it is detached to, so Place resolves
   one to the other. Only the first record per source URL is kept
   (`withRepeatedRecordsAsDuplicates`, after `mergeSharedResources`), so a Binary
@@ -135,7 +135,7 @@ through), `importer-fundamentals` (the contract), `http-extraction-fundamentals`
 (the pool), `web-trace-core`
 (`sha256Base64` from `capture`, and the trace-side codec constants the source file
 codec still shares — transitional until #578 dissolves that slice), `fhir-r4`
-(resources and `DetachedResource`), and `effect`. Never imports `importer-react`.
+(resources), and `effect`. Never imports `importer-react`.
 
 ## Guardrails
 

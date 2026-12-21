@@ -307,8 +307,7 @@ sits above `http-extraction` and below every binding.
   the `meta.source` stamping and the source-file mint are `importer-core`'s
   Place step — plus `http-extraction-fundamentals` (extraction + recognition),
   `fhir-r4-source` (the pool),
-  `importer-fundamentals` (the contract), and `fhir-r4` (resources and
-  `DetachedResource`). It
+  `importer-fundamentals` (the contract), and `fhir-r4` (resources). It
   re-derives none of them.
 - **A future file format gets its own binding, not a widened HAR one.** A CSV
   or another imaging import decodes a _document_: its decode belongs in a pure dialect package

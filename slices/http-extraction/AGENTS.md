@@ -63,16 +63,17 @@ which is exactly what keeps the dependency graph acyclic.
   decodes with.** `http-extraction-fundamentals` depends only on `effect` and
   `kitchen-sink`, and a source package adds
   the resource/dialect packages it decodes with (`fhir-r4-source` →
-  `fhir-r4`). Never `importer-*`.
+  `fhir-r4`), and `fhir-r4-source` itself when its response is a FHIR
+  server's (`rexall-be-well-source`). Never `importer-*`.
 - **Every response kind of a source package yields a detached resource, `fhir-r4`'s
   `FhirResourceWithoutId`** (`fhir-r4/resources`): no id, keyed by its first
   identifier, its references logical. A kind whose response is a FHIR
-  server's detaches each record with
-  `DetachedResource.fromServerRecord(baseUrl)`, which keys it in
+  server's detaches each record with `fhir-r4-source`'s
+  `ServerRecord.detach(baseUrl)`, which keys it in
   `<baseUrl>/<Type>`; a kind that synthesizes its records writes them
   detached (its key first in `identifier`, `LogicalReference.makeEncodedReference`,
   `withoutId`).
-  See [slices/fhir/AGENTS.md](../fhir/AGENTS.md).
+  See [fhir-r4-source AGENTS.md](./fhir-r4-source/AGENTS.md).
 
 ## References
 

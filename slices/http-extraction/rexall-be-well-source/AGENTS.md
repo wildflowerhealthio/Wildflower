@@ -53,8 +53,8 @@ rather than a copy, and what it writes is what the response kinds read.
   profile kind writes its Patient detached, keyed by its `uid` in
   `REXALL_STU3_PATIENT_SYSTEM`; the medication-list kind's searchset is
   carebook's own server response, so it detaches each promoted medication
-  with `fhir-r4`'s
-  `DetachedResource.fromServerRecord(REXALL_STU3_BASE_URL)`: a
+  with `fhir-r4-source`'s
+  `ServerRecord.detach(REXALL_STU3_BASE_URL)`: a
   `MedicationRequest` keyed in `<base>/MedicationRequest`, its
   `Patient/<uid>` subject naming the profile's Patient by key. Carebook's own
   `medicationrequest-external-id` identifiers stay behind the key.
@@ -66,7 +66,8 @@ rather than a copy, and what it writes is what the response kinds read.
 ## Layering
 
 Pure like a `-core`: no DOM, no `fs`, no React. Depends on
-`http-extraction-fundamentals`, `fhir-r4` (resources and `DetachedResource`),
+`http-extraction-fundamentals`, `fhir-r4` (resources), `fhir-r4-source`
+(`ServerRecord.detach`, for carebook's own server responses),
 `fhir-stu3-as-r4` (the STU3⇄R4 schemas the bundles decode with), `effect`, and
 `kitchen-sink`. Never imports from
 `slices/importer` or `apps/synthetic-data` — those consume this package, never

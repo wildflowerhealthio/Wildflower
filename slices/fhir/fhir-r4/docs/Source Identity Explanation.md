@@ -3,8 +3,8 @@
 Why an imported resource is not stored under the id its source gave it, what
 replaces that id, and how an import decides which of the records already on
 the server each record its sources name is. The derivation
-(`fhir-r4/identity`) and detaching a decoded resource from its source
-(`fhir-r4/resources`' `DetachedResource`) are `fhir-r4`'s; resolving a
+(`fhir-r4/identity`) is `fhir-r4`'s; detaching a FHIR server's record
+(`ServerRecord.detach`) is `fhir-r4-source`'s; resolving a
 detached resource's references by a file set's literal reference map is
 `importer-fundamentals`'; the import plan is `importer-core`'s, stated here as
 a model.
@@ -91,7 +91,7 @@ loudly.
 ## Detached resources
 
 A decoder hands Place **detached resources**: FHIR resources as
-they stand outside any server (`fhir-r4/resources`' `DetachedResource`).
+they stand outside any server (each a `fhir-r4` `FhirResourceWithoutId`).
 
 - **`id` is `null`.** FHIR's logical id only means something within the
   server that assigned it, so a record read out of a source carries none.
@@ -148,13 +148,13 @@ registry, a Wildflower-minted system for an issuer naming no URI, and the Imagin
 
 Only a record that really was a FHIR server's, with that server's ids and
 literal references, is detached, with
-`DetachedResource.fromServerRecord(baseUrl)`: the server's id becomes the key
+`fhir-r4-source`'s `ServerRecord.detach(baseUrl)`: the server's id becomes the key
 identifier in `<baseUrl>/<Type>` (`https://example.com/fhir/Patient`), since a
 FHIR server's ids are unique per type, and references to the server's own
 records become logical. The server may also spell a reference to its own
 record absolutely, `<baseUrl>/Type/id`, which reads as the relative
 `Type/id`. Carebook is such a server, rooted at its STU3 base
-`REXALL_STU3_BASE_URL`. `fromServerRecord(baseUrl)` turns one resource into a
+`REXALL_STU3_BASE_URL`. `detach(baseUrl)` turns one resource into a
 detached one of the same type:
 
 1. **Drops the `id`.**
@@ -362,7 +362,7 @@ batch, is the record over it (`IncomingRecord`).
 
 ### The reference walk
 
-`fromServerRecord` rewrites a resource's references with `fhir-r4`'s
+`ServerRecord.detach` rewrites a resource's references with `fhir-r4`'s
 `ResourceReferences.mapReferences`. Place reads them
 with `ResourceReferences.collect`. It is a structural walk: it finds every
 decoded `Reference` by `fhir-r4`'s own `Reference` schema, at any depth, so
@@ -376,9 +376,9 @@ array), a nested `PlanDefinition.action[].subjectReference`, an
 
 The walk rebuilds only what a rewrite changed and replaces a `Reference` only
 with what the rewrite returns for it, so a resource keeps its own shape; the
-type system cannot follow that, so `fromServerRecord` casts back to the
-resource's own type once. `detached-resource.detaching.test.ts` diffs every field that
-holds no reference on generated resources, through `fromServerRecord`, so a
+type system cannot follow that, so `detach` casts back to the
+resource's own type once. `server-record.detaching.test.ts` diffs every field that
+holds no reference on generated resources, through `detach`, so a
 field touched outside the references and attachments
 fails, and walks each resource schema's AST so the lists of reference and
 attachment fields it diffs around stay complete.
@@ -454,7 +454,7 @@ Nothing reads an id to learn which: a record's key, when it has one, is its
 `identifier[0]`. Detaching and placing each run exactly once per record, at
 one choke point each, so there is deliberately no "already detached?" or
 "already placed?" guard: such a guard has to guess, and the type says it
-instead (`DetachedResource` has no id).
+instead (a `FhirResourceWithoutId` has no id).
 
 ## The import plan
 
