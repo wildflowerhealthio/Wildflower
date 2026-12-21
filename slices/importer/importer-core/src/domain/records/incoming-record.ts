@@ -4,8 +4,8 @@
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
+import { type FhirResourceWithoutId, hasIdentifier } from '@wildflowerhealthio/fhir-r4/resources'
 import type { ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { type Group, groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Option, Order } from 'effect'
@@ -45,7 +45,7 @@ class IncomingRecord
      * that prevails, carrying as well every qualified identifier another
      * decoded one carries and it lacks, after its own.
      */
-    readonly resource: DetachedResource.Type
+    readonly resource: FhirResourceWithoutId
     /** The id Place gave the record: that of the file-set record that prevails. */
     readonly provisionalId: ProvisionalId.Type
     /** The record's designation (`RecordDesignation.Type`): that of the file-set record that prevails. */
@@ -75,7 +75,7 @@ class IncomingRecord
   }
 
   /** The resource Group settled for the record: `resource`. */
-  [IncomingResource.symbol](): DetachedResource.Type {
+  [IncomingResource.symbol](): FhirResourceWithoutId {
     return this.resource
   }
 
@@ -131,11 +131,11 @@ const withIdentifiersAdded = ({
   from,
 }: {
   /** The resource that gains the identifiers, keeping its own first. */
-  readonly to: DetachedResource.Type
+  readonly to: FhirResourceWithoutId
   /** The file-set records of the same incoming record; an implied one among them gives none. */
   readonly from: Arr.NonEmptyReadonlyArray<FileSetRecord.Type>
-}): DetachedResource.Type =>
-  DetachedResource.hasIdentifier(to)
+}): FhirResourceWithoutId =>
+  hasIdentifier(to)
     ? {
         ...to,
         identifier: IdentifierUnion.union(

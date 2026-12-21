@@ -1,4 +1,4 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { HttpResponseKind } from '@wildflowerhealthio/http-extraction-fundamentals'
 
 import { CustomerResponseKind } from './response-kinds/customer-response-kind.ts'
@@ -14,7 +14,7 @@ import { PrescriptionResponseKind } from './response-kinds/prescription-response
  * are disjoint by construction (different path segments), so order is not
  * load-bearing.
  */
-const shoppersDrugMartResponseKinds: readonly HttpResponseKind.HttpResponseKind<DetachedResource.Type>[] =
+const shoppersDrugMartResponseKinds: readonly HttpResponseKind.HttpResponseKind<FhirResourceWithoutId>[] =
   [CustomerResponseKind, PrescriptionResponseKind, PrescriptionHistoryResponseKind]
 
 export { shoppersDrugMartResponseKinds }

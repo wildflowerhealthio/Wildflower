@@ -1,4 +1,4 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponseKind, UrlMatch } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Schema } from 'effect'
@@ -18,7 +18,7 @@ const patientUrl = UrlMatch.make({
  * the server sent it with no id.
  */
 const PatientResponseKind: HttpResponseKind.HttpResponseKind<
-  DetachedResource.Detached<typeof Patient.Schema.Type>
+  WithoutId<typeof Patient.Schema.Type>
 > = FhirServerResponseKind.make({
   name: 'PatientResponseKind',
   url: patientUrl,

@@ -114,9 +114,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   group of rows `{ title, rows }`, and **`make(title, rows)`**.
 - `src/decoded-record.ts` — the **`DecodedRecord`** namespace: **`Type`**,
   one record of a file set `{ fileSetScopedKey, resource, sourceUrl }`, as its format's
-  decode read it, not yet given an id. `resource` is the record **detached**
-  (`fhir-r4-adoption`'s `DetachedResource`: no id, keyed by its first
-  identifier, naming every other record of the set by a logical reference).
+  decode read it, not yet given an id. `resource` is its decoded resource,
+  detached (`DecodedResource`).
   `fileSetScopedKey` is the decoder's stable name for the record within its set: it
   only has to be unique within the set and stable across a settings
   re-decode, and its one job is to become the record's batch-scoped key, which Place
@@ -125,6 +124,15 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   source served the record at, for a record nothing else names: a FHIR server's `Binary`, at the server's URL for it,
   which a reference or an `Attachment.url` naming it is detached to; `None` for
   every other record.
+- `src/decoded-resource.ts` — the **`DecodedResource`** namespace: what
+  **detached** means for the resource a decoded record holds, and the key it
+  names itself by. A detached resource is a `fhir-r4` `FhirResourceWithoutId`,
+  keyed by its first identifier when that one is qualified, naming every
+  other record of its file set by a logical reference.
+  **`keyIdentifierOf(resource)`** is that key, the qualified `identifier[0]`
+  (`None` for a keyless resource, a `Binary` always), and
+  **`keyOf(resource)`** the same as a `QualifiedIdentifierEncoded`, its
+  `system` a string.
 - `src/file-set-note.ts` — the **`FileSetNote`** namespace: one thing a
   format's decode says about a file set beside its records, as its `text`
   and the job it does for the reviewer, a `Data.TaggedEnum`:
@@ -182,7 +190,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   source names only by a printed name, or a Rexall prescriber carebook names
   as `Practitioner/<id>` and never serves, is a row of its own. It builds the
   set's
-  `fhir-r4-adoption` `LiteralReferenceMap` from the `Derived` provisional ids
+  `LiteralReferenceMap` from the `Derived` provisional ids
   (`literalReferenceMapOf`; one entry for each qualified identifier of a keyed
   record, its key and every other, each resolving to its provisional literal;
   a keyless record's identifiers stay out) and from the `Minted` provisional
@@ -203,6 +211,36 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   fill. No reference is resolved: where each lands is the import plan's
   Resolve. The format decode tests read a decode through it, each record
   detached beside its provisional id, its references as decoded.
+- `src/literal-reference-map.ts` — the **`LiteralReferenceMap`** namespace, a plain data
+  structure `DecodedFileSet` alone reads (the index does not export it): for each logical reference (`fhir-r4`'s **`LogicalReference`**,
+  a resource type and one qualified identifier), the literal reference it
+  resolves to, and for each source URL, the literal reference a literal
+  reference or an `Attachment.url` spelling it resolves to.
+  **`of(entries, sourceUrlEntries)`** holds each
+  `{ logicalReference, literalReference }` and each **`SourceUrlEntry`**
+  `{ sourceUrl, literalReference }` it is given and decides nothing about
+  which go in; its builder does.
+  **`literalReferenceFor(literalReferenceMap, logicalReference)`** matches on the type and
+  the identifier's `system` and `value` alone (`LogicalReference.key`), and
+  is `None` for one the map does not hold or holds with two different
+  literal references: as a FHIR conditional reference matching several
+  records, it is ambiguous, so the reference stays logical (the same entry
+  given twice is no clash). **`literalReferenceForSourceUrl(literalReferenceMap, url)`**
+  matches an absolute URL on its `href`, so two spellings of one URL are one
+  source URL, and is `None` for a relative URL, one the map does not hold, or
+  one it holds with two different literal references; a map with no source
+  URL entries parses nothing. **`holds(literalReferenceMap, logicalReference)`** is whether
+  the map has any entry for it, one or several that disagree: a record the
+  set holds, which Place adds no implied record for.
+  **`literalReferenceIfResolved(literalReferenceMap, reference)`** is what a reference
+  resolves to: for a literal reference, what `literalReferenceForSourceUrl`
+  resolves its literal to; otherwise `None` unless it is a logical reference
+  (`LogicalReference.tryFromReference`) `literalReferenceFor` resolves; Place
+  reads it to ask whether a reference names a record of the set.
+  Its literal references are keyed by
+  `LogicalReference.Key`. **`InForce`** is the `Context.Tag` of the map of
+  the file set being placed: Place builds the map once and provides it, and
+  its implied-record and dispense steps read it from the environment.
 - `src/implied-record.ts` — the **`ImpliedRecord`** namespace: the record a
   reference names when no record of its file set is that record, built from
   what the reference says of it.
@@ -214,7 +252,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `suffix` the display reads as (`HumanName.partsOfText`, casing as printed:
   "DR J BROWN MD" is family `BROWN`, given `J`, prefix `DR`, suffix `MD`), so a `name` search for its family
   finds it, and stays text-only when no family name can be read; each is
-  decoded detached (`DetachedResource.decodeUnknownEither`), so it gives the
+  decoded with no `id` (`withForbiddenId`), so it gives the
   record or the `ParseError` its schema rejects it with; every other type
   has none, its row stating the R4-required elements a reference cannot
   carry (a `MedicationRequest`'s `subject` among them, so a Shoppers
@@ -238,7 +276,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `identifier`, its id derived there, once; **`make(resource, mintId)`** gives
   one record its own, `derived` from its key or minting a keyless one's id; an
   implied record's provisional id is `derived` from the identifier of the reference that
-  calls for it. **`literalReference(resourceType, provisionalId)`** is
+  calls for it. **`randomResourceId`** is a fresh UUID, the `mintId` every
+  caller passes outside tests. **`literalReference(resourceType, provisionalId)`** is
   `<Type>/<id>`. Every `FileSetRecord` of `importer-core` holds one, a source file's
   included.
 - `src/decode-function.ts` — the **`DecodeFunction`** namespace: a format's
@@ -319,13 +358,13 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
 
 ## Layering
 
-Depends on `effect`, `kitchen-sink` (its test helpers alone), `fhir-r4-adoption` for
-`DetachedResource` and `LiteralReferenceMap` alone (a
-`DecodedRecord`'s record, `ProvisionalId`'s keys,
-`DecodedFileSet.recordsWithProvisionalIdsOf` and the records `ImpliedRecord` builds; it
-depends on no importer package), plus `fhir-r4` for the
+Depends on `effect`, `kitchen-sink` (its test helpers alone), and `fhir-r4`
+(it depends on no importer package): for the
 `DocumentReference` schema and the `Identifier` a picked file identifies itself
-as, `fhir-r4/resources` for
+as, `fhir-r4/resources` for `FhirResourceWithoutId` and `identifiersOf` (a
+`DecodedRecord`'s resource, `DecodedResource`'s key readers, `ProvisionalId`'s keys,
+`DecodedFileSet.recordsWithProvisionalIdsOf` and the records `ImpliedRecord` builds), for
+`LogicalReference`, which `LiteralReferenceMap` is keyed by, for
 `FhirResourceWithId`, the resource a format's hooks read and return under
 its provisional id (concrete, not generic — every format binds it, so there
 is no `TParsed` left to abstract over), for the `Patient` and `Practitioner` schemas an implied record decodes through, and for
@@ -344,8 +383,7 @@ web-trace direction. A HAR binding passes web-trace's coding constants in as
 data. Names no source file _format_ (each binding supplies its `decodeFileSet` and
 its coding), no HTTP vocabulary (the HAR binding's recognition machinery lives in
 `har-importer-core`), and no UI framework. Never imports a `*-importer-core`,
-an `importer-core`, a `*-importer-react`, or anything of `slices/http-extraction`
-but `fhir-r4-adoption`.
+an `importer-core`, a `*-importer-react`, or anything of `slices/http-extraction`.
 
 ## Guardrails
 

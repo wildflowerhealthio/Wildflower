@@ -30,7 +30,6 @@
     "@types/fhir": "catalog:",
     "@types/node": "catalog:",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
-    "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "effect": "catalog:",
     "typescript": "catalog:",
@@ -40,7 +39,6 @@
   },
   "peerDependencies": {
     "@wildflowerhealthio/fhir-r4": "workspace:*",
-    "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
     "effect": "catalog:"
   }
 }

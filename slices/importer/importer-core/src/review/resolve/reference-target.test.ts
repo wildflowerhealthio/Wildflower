@@ -1,4 +1,4 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -67,7 +67,7 @@ describe('ReferenceTarget.of', () => {
     expect(target).toEqual(
       ReferenceTarget.Stub({
         resourceType: 'Patient',
-        keyIdentifier: DetachedResource.keyIdentifierOf(tyra.resource),
+        keyIdentifier: DecodedResource.keyIdentifierOf(tyra.resource),
         display: Option.some('Tyra Ashford'),
       })
     )
@@ -111,7 +111,7 @@ describe('ReferenceTarget.stubOf', () => {
 describe('ReferenceTarget.equivalence', () => {
   it('should hold two targets one when they say the same thing: a literal by its text, a stub by every part, as it is by its case', () => {
     // Arrange
-    const keyIdentifier = DetachedResource.keyIdentifierOf(tyra.resource)
+    const keyIdentifier = DecodedResource.keyIdentifierOf(tyra.resource)
     const tyraStub = (display: string): ReferenceTarget.Type =>
       ReferenceTarget.Stub({
         resourceType: 'Patient',

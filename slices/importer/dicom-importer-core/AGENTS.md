@@ -103,7 +103,7 @@ carrying the one `ImagingStudy` its files make up.
   `assigner.display` — read off the first file in study order stating an
   accession; the `ImagingStudy` its Study Instance UID
   (**`imagingStudyKeyOf`**). `subject` and `basedOn` name the others by those
-  keys (`DetachedResource.logicalReferenceWire`), each with a `display`: a
+  keys (`LogicalReference.makeEncodedReference`), each with a `display`: a
   `subject` the name the synthesized `Patient` goes by
   (`HumanName.displayName`, its PN `text`; none when the file states no
   name), `basedOn` the order's procedure, its `code` text, else
@@ -143,7 +143,7 @@ carrying the one `ImagingStudy` its files make up.
   again; that double parse is the deliberate price of a decode constructor with
   no parsed-value passthrough. It yields one `DecodedFileSet.Type`: one section
   of FHIR records, each written detached and keyed by the identifier its files
-  carry (`fhir-r4-adoption`'s `DetachedResource`), each record's file-set-scoped key fixed by its
+  carry (`fhir-r4`'s `FhirResourceWithoutId`), each record's file-set-scoped key fixed by its
   type (`patient`, `service-request`, `imaging-study`), for Place to place
   before it runs
   `linkToPatientAndStudy` and `addGridfsFileIds`, and its `pickedFiles`, each picked file paired with its SOP Instance UID
@@ -212,8 +212,8 @@ carrying the one `ImagingStudy` its files make up.
 
 - **Depends on**: `dicom` (DICOM tag parsing), `importer-fundamentals`
   (`DecodeFunction.make`, the `FileImporter` contract, the `PickedFile`
-  vocabulary, `DecodedFileSet`), `fhir-r4` (resource types
-  and identity), `fhir-r4-adoption` (`DetachedResource`), `effect`
+  vocabulary, `DecodedFileSet`, `DecodedResource.keyOf`), `fhir-r4` (resource
+  types, `LogicalReference` and identity), `effect`
   (`DateTime`, the zone the settings hold); `kitchen-sink` in tests
   (`numRunsFor`).
 - **Depended on by**: `dicom-importer-react` (settings picker),

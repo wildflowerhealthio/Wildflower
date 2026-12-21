@@ -337,7 +337,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   the resource as reviewed (`RecordReviewed.reviewedResourceOf`), resolved or
   written. **`resourceOf(holder)`** is the resource;
   **`resourceTypeOf(holder)`** its FHIR type; **`keyIdentifierOf(holder)`**
-  its key identifier (`DetachedResource.keyIdentifierOf`), `None` when it
+  its key identifier (`DecodedResource.keyIdentifierOf`), `None` when it
   has none; **`literalReferenceUnder(holder, id)`** is `<Type>/<id>`.
 - **`RecordDesignation`** (`record-designation.ts`) — the trait of a value
   that holds the designation of one record: the stable handle the record
@@ -1178,7 +1178,7 @@ server resources it names. Suggest gives each record its plan entry.
   `FindExternalReferenceTargets.nothingFound`) answer them. The two are
   independent and run at once (`Effect.all`, unbounded). Each finder's
   answers are assigned to the records or references that asked them
-  (`assignCandidateAnswers`, with `randomResourceId` as the minter, and
+  (`assignCandidateAnswers`, with `ProvisionalId.randomResourceId` as the minter, and
   `assignExternalReferenceTargetAnswers`), each record with its id if saved
   as new. Then it suggests the plan from the records with candidates and
   the external reference exact matches (`suggestPlan`).
@@ -1441,7 +1441,7 @@ Beside it:
   that id moved off it: a record is never
   saved as new under an id a server record holds; it draws a fresh id
   from `mintId` instead, so saving it as new writes beside the merge; the
-  Review machine passes `randomResourceId`. It is `None` when `plan` holds no entry for a record under
+  Review machine passes `ProvisionalId.randomResourceId`. It is `None` when `plan` holds no entry for a record under
   `key`. The Review machine's apply calls it for `ExistingRecordPicked`. Its tests pin a field that fills a gap taken, a
   field that overwrites not taken, the gaps of an edited record read off
   its resource with the edit removed, the edit kept on a pick of the
@@ -2333,15 +2333,14 @@ only the tests whose name matches.
 ## Layering
 
 Depends on `importer-fundamentals` (the contract, `PickedFile`, a file set's
-decode and its placing), the three `*-importer-core` bindings (the importers the
+decode and its placing, and `ProvisionalId.randomResourceId` for Place's minted
+ids and the ids `planImport` and the Review machine's `chooseExisting` draw
+for records saved as new), the three `*-importer-core` bindings (the importers the
 registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resources`
 `LogicalReference`, `ResourceReferences` and `literalReferenceOf`, which the
 import plan keys, walks and names records by, and `ReferenceRewrite` and
 `ResourceAttachments`, by which the reference table makes references and
-attachment URLs literal), `fhir-r4-adoption`
-(`DetachedResource`, and `randomResourceId` for Place's minted
-ids and the ids `planImport` and the Review machine's `chooseExisting` draw
-for records saved as new),
+attachment URLs literal),
 `kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `WeakTupleMap`, `TextKeyedMap`, `Machine`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,
