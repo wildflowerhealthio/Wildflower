@@ -1,4 +1,4 @@
-import { HttpStatus } from '@wildflowerhealthio/fhir-r4/clients'
+import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'

@@ -39,7 +39,7 @@ A `_sort` key sorts by the first value its parameter reads (a date by where its 
 
 ## Rules
 
-- **Pure.** No DOM, no `HttpClient`, no storage binding. Time comes from Effect's `Clock` and new ids from its `Random`, so a test fixes both.
+- **Pure.** No DOM, no `HttpClient`, no storage binding, and nothing from `fhir-r4/clients`, which is built on `@effect/platform`; status lines and entity tags come from `fhir-r4/http`, and its `resources` and `data-types` entries are pure too. Time comes from Effect's `Clock` and new ids from its `Random`, so a test fixes both.
 - **No test hooks.** A request log, failing writes and held responses wrap `Server.handle` in the test that wants them.
 - **No seeding from synthetic data.** `Server.make` takes resources; who supplies them is the caller's business.
 - **A search parameter is a row in `search-parameters.ts`**, sorted by resource type. An app that needs one adds its row.

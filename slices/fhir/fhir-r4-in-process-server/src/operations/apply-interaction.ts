@@ -1,4 +1,4 @@
-import { HttpStatus } from '@wildflowerhealthio/fhir-r4/clients'
+import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
 import { DateTime, Effect, Option, Random, Record as Rec } from 'effect'
 
 import {

@@ -1,5 +1,5 @@
-import { ResourceWrite } from '@wildflowerhealthio/fhir-r4/clients'
-import { type DateTime, Schema } from 'effect'
+import { ETag } from '@wildflowerhealthio/fhir-r4/http'
+import { type DateTime, Option, Schema } from 'effect'
 
 /**
  * A resource as the server holds it: FHIR JSON of any type, carrying its id
@@ -81,9 +81,15 @@ const updated = (
   writtenAt: DateTime.Utc
 ): StoredResource => stamped(resource, previous.meta.versionId + 1, writtenAt)
 
-/** `resource`'s version as the weak entity tag an `ETag` and an `If-Match` name it by: `W/"3"`. */
+/** `resource`'s version as the weak entity tag an `ETag` names it by: `W/"3"` (R4 § http.html#versioning). */
 const weakETagOf = (resource: StoredResource): string =>
-  ResourceWrite.weakETagOf(String(resource.meta.versionId))
+  ETag.fromVersionId(`${resource.meta.versionId}`)
+
+const decodeVersionId = Schema.decodeOption(VersionId)
+
+/** The version `entityTag` names, as an `If-Match` carries one, if it is the entity tag of a version. */
+const versionIdOfEntityTag = (entityTag: string): Option.Option<VersionId> =>
+  Option.flatMap(ETag.intoVersionId(entityTag), decodeVersionId)
 
 /** `resource` as the JSON a client reads. */
 const jsonOf: (resource: StoredResource) => Json = Schema.encodeSync(StoredResource)
@@ -101,5 +107,6 @@ export {
   type StoredResource as Type,
   updated,
   VersionId,
+  versionIdOfEntityTag,
   weakETagOf,
 }

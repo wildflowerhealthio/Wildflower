@@ -121,17 +121,10 @@ const createInteraction = (
     Either.map((resource) => Interaction.Create({ resource }))
   )
 
-/** An entity tag as `If-Match` names a version: `W/"3"`, or `"3"`. */
-const ENTITY_TAG = /^(?:W\/)?"(?<versionId>[^"]*)"$/u
-
-const decodeVersionId = Schema.decodeOption(StoredResource.VersionId)
-
 /** The version `ifMatch` names, or the refusal saying it names none. */
 const versionOfIfMatch = (ifMatch: string): Either.Either<StoredResource.VersionId, Refusal.Type> =>
-  pipe(
-    Option.fromNullable(ENTITY_TAG.exec(ifMatch)?.groups?.['versionId']),
-    Option.flatMap(decodeVersionId),
-    Either.fromOption(() => Refusal.MalformedIfMatch({ ifMatch }))
+  Either.fromOption(StoredResource.versionIdOfEntityTag(ifMatch), () =>
+    Refusal.MalformedIfMatch({ ifMatch })
   )
 
 /** `PUT <resourceType>/<id>`: its body, that resource; `If-Match`, the version it replaces. */
