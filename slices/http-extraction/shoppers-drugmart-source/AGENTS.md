@@ -73,10 +73,10 @@ rather than a copy, and what it writes is what the response kinds read.
   shared across entities.
 - `src/response-kinds.ts` — `shoppersDrugMartResponseKinds` (internal, the
   descriptor's `responseKinds`): the three kinds as
-  `HttpResponseKind<DetachedResource.Type>`, each writing its records detached:
-  no `id`, keyed by the portal's id (`DetachedResource.keyIdentifierWire`),
+  `HttpResponseKind<FhirResourceWithoutId>`, each writing its records detached:
+  no `id`, keyed by the portal's id (its `identifier[0]`),
   linking one another by logical reference by key
-  (`DetachedResource.logicalReferenceWire`). A module-level
+  (`LogicalReference.makeEncodedReference`). A module-level
   constant, stable by identity.
 - `src/merge-resources.ts` — `mergeShoppersResources`, the source's
   `mergeResources`: a fill seen in both prescription feeds, as one

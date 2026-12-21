@@ -244,7 +244,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `suffix` the display reads as (`HumanName.partsOfText`, casing as printed:
   "DR J BROWN MD" is family `BROWN`, given `J`, prefix `DR`, suffix `MD`), so a `name` search for its family
   finds it, and stays text-only when no family name can be read; each is
-  decoded detached (`DetachedResource.decodeUnknownEither`), so it gives the
+  decoded with no `id` (`withoutId`), so it gives the
   record or the `ParseError` its schema rejects it with; every other type
   has none, its row stating the R4-required elements a reference cannot
   carry (a `MedicationRequest`'s `subject` among them, so a Shoppers

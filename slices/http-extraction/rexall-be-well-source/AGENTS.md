@@ -48,7 +48,7 @@ rather than a copy, and what it writes is what the response kinds read.
   and `MedicationResource` are exported, for a producer to type its searchset as
   `typeof MedicationBundle.Encoded`.
 - `src/response-kinds.ts` — `rexallBeWellResponseKinds` (internal): the kinds,
-  as `HttpResponseKind<DetachedResource.Type>`, stable by identity at module
+  as `HttpResponseKind<FhirResourceWithoutId>`, stable by identity at module
   scope. Carebook is a FHIR server rooted at `REXALL_STU3_BASE_URL`. The
   profile kind writes its Patient detached, keyed by its `uid` in
   `REXALL_STU3_PATIENT_SYSTEM`; the medication-list kind's searchset is

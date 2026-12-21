@@ -103,7 +103,7 @@ carrying the one `ImagingStudy` its files make up.
   `assigner.display` — read off the first file in study order stating an
   accession; the `ImagingStudy` its Study Instance UID
   (**`imagingStudyKeyOf`**). `subject` and `basedOn` name the others by those
-  keys (`DetachedResource.logicalReferenceWire`), each with a `display`: a
+  keys (`LogicalReference.makeEncodedReference`), each with a `display`: a
   `subject` the name the synthesized `Patient` goes by
   (`HumanName.displayName`, its PN `text`; none when the file states no
   name), `basedOn` the order's procedure, its `code` text, else

@@ -104,7 +104,7 @@ shell's shared `persistTransactionBundle`.
   The flat pool responses are recognized and decoded through is
   `SourceDescriptor.poolOf(fhirSources)`, and `mergeSharedResources` matches
   a response's kind to its source through the same list. Every kind yields
-  detached records (`SourceDescriptor<DetachedResource.Type>`). Registering
+  detached records (`SourceDescriptor<FhirResourceWithoutId>`). Registering
   another source is one static append to `fhirSources`.
 - `src/anonymizer/` — **the shape-preserving pseudonymizer** behind the
   anonymized `.har` export. `shapes.ts` is `detectShape` / `generateFake`: the

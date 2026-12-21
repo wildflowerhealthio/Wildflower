@@ -117,10 +117,11 @@ they stand outside any server (`fhir-r4/resources`' `DetachedResource`).
 
 A decoder that builds its records itself (a portal's synthesis, a file
 format's) writes them detached directly, keyed in its own system:
-`DetachedResource.keyIdentifierWire(key)` is a record's `identifier[0]`,
-`logicalReferenceWire(Type, key)` a reference to another record it decodes,
-and `DetachedResource.decodeUnknown(schema)` decodes the wire as a detached
-record, failing one that carries an `id`. Shoppers keys each type in the
+the key, a `system` and a `value`
+(`IdentifierAndReference.SystemAndValue`), is a record's
+`identifier[0]`, `LogicalReference.makeEncodedReference(Type, key)` a
+reference to another record it decodes, and decoding with `withoutId(schema)` gives the
+wire as a resource with no `id`, failing one that carries one. Shoppers keys each type in the
 portal's own namespace for it (`patient-id`, `prescription-id`,
 `dispense-id`); Rexall's profile keys its Patient by the profile `uid` in
 carebook's Patient system, `<REXALL_STU3_BASE_URL>/Patient`, the key
@@ -399,7 +400,7 @@ the decoder that read it, and nothing downstream carries a source's base URL
 or systems:
 
 - **HAR sources.** The source packages' kinds are
-  `HttpResponseKind<DetachedResource.Type>`; `har-importer-core`'s preview
+  `HttpResponseKind<FhirResourceWithoutId>`; `har-importer-core`'s preview
   routes and parses, and holds what the kind yields.
   - **FHIR** — `fhir-r4-source`'s kinds are `FhirServerResponseKind.make`
     declarations, whose `parse` detaches each record under the root the

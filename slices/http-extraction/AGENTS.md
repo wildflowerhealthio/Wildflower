@@ -64,13 +64,14 @@ which is exactly what keeps the dependency graph acyclic.
   `kitchen-sink`, and a source package adds
   the resource/dialect packages it decodes with (`fhir-r4-source` →
   `fhir-r4`). Never `importer-*`.
-- **Every response kind of a source package yields `fhir-r4`'s
-  `DetachedResource`** (`fhir-r4/resources`): no id, keyed by its first
+- **Every response kind of a source package yields a detached resource, `fhir-r4`'s
+  `FhirResourceWithoutId`** (`fhir-r4/resources`): no id, keyed by its first
   identifier, its references logical. A kind whose response is a FHIR
   server's detaches each record with
   `DetachedResource.fromServerRecord(baseUrl)`, which keys it in
   `<baseUrl>/<Type>`; a kind that synthesizes its records writes them
-  detached (`keyIdentifierWire`, `logicalReferenceWire`, `decodeUnknown`).
+  detached (its key first in `identifier`, `LogicalReference.makeEncodedReference`,
+  `withoutId`).
   See [slices/fhir/AGENTS.md](../fhir/AGENTS.md).
 
 ## References

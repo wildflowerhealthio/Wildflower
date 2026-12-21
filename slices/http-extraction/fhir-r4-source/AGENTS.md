@@ -35,7 +35,7 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   to keep in step. That keys each type in `<root>/<Type>` and reads the
   server's absolute spelling of its own references as the relative one. Each
   kind is typed by the resource it reads,
-  `HttpResponseKind<DetachedResource.Detached<…>>`.
+  `HttpResponseKind<WithoutId<…>>`.
 - `src/source.ts` — `fhirR4Source`, the package's one exported surface: the
   `SourceDescriptor` (`name: 'fhir-r4'`, display strings, and the
   `responseKinds`). Consumers reach the tuple through
@@ -43,7 +43,7 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
 - `src/response-kinds.ts` — `fhirR4ResponseKinds` (internal, the descriptor's
   `responseKinds`): the tuple (Patient, Observation, Observation-list,
   DocumentReference, Binary, in that order), as
-  `HttpResponseKind<DetachedResource.Type>`. Each parses the
+  `HttpResponseKind<FhirResourceWithoutId>`. Each parses the
   server's resources and detaches them under the response URL's root. A module-level constant, so the array is stable by
   identity and every consumer shares the same kinds. Kinds only — no
   navigation, no provenance.
