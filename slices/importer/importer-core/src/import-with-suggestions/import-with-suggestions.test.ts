@@ -1,10 +1,10 @@
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
-  type DetachedResource,
   type FhirResourceWithId,
   literalReferenceOf,
   StoredResourceSchema,
+  type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
@@ -70,7 +70,7 @@ const tyra = detached({
 })
 
 /** A result for Tyra keyed by `value`. */
-const resultFor = (value: string): DetachedResource.Type =>
+const resultFor = (value: string): FhirResourceWithoutId =>
   detached({
     resourceType: 'Observation',
     identifier: [{ system: SOURCE, value }],

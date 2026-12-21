@@ -1,5 +1,8 @@
-import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { DetachedResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
+import { IdentifierAndReference, withoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  FhirResourceSchema,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
   DecodeFunction,
@@ -89,18 +92,18 @@ const linkFailingOnLostHar: ReadRegistry<never>['har']['linkToSourceFiles'] = (
     : Effect.succeed(resource)
 
 /** A Patient keyed by `value`. */
-const patientKeyedBy = (value: string): DetachedResource.Type =>
+const patientKeyedBy = (value: string): FhirResourceWithoutId =>
   Either.getOrThrow(
-    DetachedResource.decodeUnknownEither(FhirResourceSchema)({
+    Schema.decodeUnknownEither(withoutId(FhirResourceSchema))({
       resourceType: 'Patient',
       identifier: [{ system: SOURCE, value }],
     })
   )
 
 /** A Practitioner keyed by `value`: a record no setting changes. */
-const practitionerKeyedBy = (value: string): DetachedResource.Type =>
+const practitionerKeyedBy = (value: string): FhirResourceWithoutId =>
   Either.getOrThrow(
-    DetachedResource.decodeUnknownEither(FhirResourceSchema)({
+    Schema.decodeUnknownEither(withoutId(FhirResourceSchema))({
       resourceType: 'Practitioner',
       identifier: [{ system: SOURCE, value }],
     })

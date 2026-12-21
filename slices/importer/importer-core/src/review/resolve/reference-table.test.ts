@@ -1,4 +1,7 @@
-import { type DetachedResource, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  ResourceReferences,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -156,7 +159,7 @@ describe('ReferenceTable.resolve', () => {
   it('should give a logical reference to a stub the stub’s display only when it has none of its own', () => {
     // Arrange
     const table = tableOf(notAdding([tyra]))
-    const named = (display: string | null): DetachedResource.Type =>
+    const named = (display: string | null): FhirResourceWithoutId =>
       detached({
         resourceType: 'Observation',
         status: 'final',
@@ -180,7 +183,7 @@ describe('ReferenceTable.resolve', () => {
     const table = tableOf(
       notAdding([stagedFileSetRecordOf('tyra', tyraWire('tyra', { name: [] }))])
     )
-    const naming = (subject: object): DetachedResource.Type =>
+    const naming = (subject: object): FhirResourceWithoutId =>
       detached({ resourceType: 'Observation', status: 'final', code: { text: 'A1c' }, subject })
 
     // Act

@@ -7,6 +7,7 @@ import {
   MedicationRequest,
   Observation,
   Patient,
+  type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Effect, FastCheck as fc, Option, Schema } from 'effect'
@@ -32,14 +33,14 @@ const decodePatient = Schema.decodeUnknownSync(Patient.Schema)
 const decodeObservation = Schema.decodeUnknownSync(Observation.Schema)
 const decodeBinary = Schema.decodeUnknownSync(Binary.Schema)
 
-const patient = (id: string | null): DetachedResource.Type =>
+const patient = (id: string | null): FhirResourceWithoutId =>
   detachTest(decodePatient({ resourceType: 'Patient', ...(id === null ? {} : { id }) }))
 
 /** The Patient with `id` on the source, carrying `identifier` behind the key its id gives it. */
 const patientWith = (
   id: string,
   identifier: readonly Record<string, unknown>[]
-): DetachedResource.Type => detachTest(decodePatient({ resourceType: 'Patient', id, identifier }))
+): FhirResourceWithoutId => detachTest(decodePatient({ resourceType: 'Patient', id, identifier }))
 
 const HEALTH_CARD_SYSTEM = 'https://health.example/health-card-number'
 
@@ -71,7 +72,7 @@ const namingSourcePatient = (id: string): object => ({
   value: id,
 })
 
-const observationOn = (subject: Record<string, unknown>): DetachedResource.Type =>
+const observationOn = (subject: Record<string, unknown>): FhirResourceWithoutId =>
   detachTest(
     decodeObservation({
       resourceType: 'Observation',
@@ -85,7 +86,7 @@ const observationOn = (subject: Record<string, unknown>): DetachedResource.Type 
 /** A section of `resources`, each under a file-set-scoped key that is its position. */
 const sectionOf = (
   title: string,
-  resources: readonly DetachedResource.Type[]
+  resources: readonly FhirResourceWithoutId[]
 ): Section.Type<DecodedRecord.Type> =>
   Section.make(
     title,
@@ -135,7 +136,7 @@ const recordsWithProvisionalIdsIn = (
 /** The resources of the records of the set of `sections`, detached, in order. */
 const resourcesIn = (
   sections: readonly Section.Type<DecodedRecord.Type>[]
-): readonly DetachedResource.Type[] =>
+): readonly FhirResourceWithoutId[] =>
   recordsWithProvisionalIdsIn(sections).map(({ resource }) => resource)
 
 describe('DecodedFileSet.recordsWithProvisionalIdsOf, provisional ids', () => {
@@ -174,7 +175,7 @@ describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and i
     id: string,
     patientId: string,
     identifier: readonly Record<string, unknown>[] = []
-  ): DetachedResource.Type =>
+  ): FhirResourceWithoutId =>
     detachTest(
       decodeRequest({
         resourceType: 'MedicationRequest',
@@ -194,7 +195,7 @@ describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and i
   const dispenseOf = (
     subject: Record<string, unknown> | null,
     prescriptions: readonly (string | Record<string, unknown>)[]
-  ): DetachedResource.Type =>
+  ): FhirResourceWithoutId =>
     detachTest(
       decodeDispense({
         resourceType: 'MedicationDispense',
@@ -212,9 +213,9 @@ describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and i
 
   /** The placed dispense and the Patient its prescription `rx-7` is for, read out of `records`. */
   const placedFill = (
-    records: readonly DetachedResource.Type[]
+    records: readonly FhirResourceWithoutId[]
   ): {
-    readonly dispense: DetachedResource.Type | undefined
+    readonly dispense: FhirResourceWithoutId | undefined
     readonly onPrescription: ReferenceType | null | undefined
   } => {
     const placed = resourcesIn([sectionOf('records', records)])
@@ -226,7 +227,7 @@ describe("DecodedFileSet.recordsWithProvisionalIdsOf, a dispense's subject and i
   }
 
   const subjectOfDispense = (
-    dispense: DetachedResource.Type | undefined
+    dispense: FhirResourceWithoutId | undefined
   ): ReferenceType | null | undefined =>
     dispense?.resourceType === 'MedicationDispense' ? dispense.subject : undefined
 
@@ -446,7 +447,7 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its re
   })
 
   /** The prescription `id` on the source, for `pat-7`, requested by `requester`. */
-  const prescriptionBy = (id: string, requester: Record<string, unknown>): DetachedResource.Type =>
+  const prescriptionBy = (id: string, requester: Record<string, unknown>): FhirResourceWithoutId =>
     detachTest(
       decodeRequest({
         resourceType: 'MedicationRequest',
@@ -468,13 +469,13 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its re
     )
 
   const requesterOf = (
-    resource: DetachedResource.Type | undefined
+    resource: FhirResourceWithoutId | undefined
   ): ReferenceType | null | undefined =>
     resource?.resourceType === 'MedicationRequest' ? resource.requester : undefined
 
   const practitionersIn = (
-    rows: readonly { readonly resource: DetachedResource.Type }[]
-  ): readonly Extract<DetachedResource.Type, { readonly resourceType: 'Practitioner' }>[] =>
+    rows: readonly { readonly resource: FhirResourceWithoutId }[]
+  ): readonly Extract<FhirResourceWithoutId, { readonly resourceType: 'Practitioner' }>[] =>
     rows.flatMap(({ resource }) => (resource.resourceType === 'Practitioner' ? [resource] : []))
 
   it('adds one implied Practitioner for three prescriptions naming one provider, named by the display, each naming it by its key', () => {

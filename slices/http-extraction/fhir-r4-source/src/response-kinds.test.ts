@@ -1,4 +1,4 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { HttpResponseKind } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
 import { Effect, Either, Option } from 'effect'
@@ -6,13 +6,13 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { fhirR4ResponseKinds } from './response-kinds.ts'
 
-const kindNamed = (name: string): HttpResponseKind.HttpResponseKind<DetachedResource.Type> => {
+const kindNamed = (name: string): HttpResponseKind.HttpResponseKind<FhirResourceWithoutId> => {
   const found = fhirR4ResponseKinds.find((kind) => kind.name === name)
   if (found === undefined) throw new Error(`no kind named ${name}`)
   return found
 }
 
-const detachedFrom = (name: string, url: string, body: unknown): readonly DetachedResource.Type[] =>
+const detachedFrom = (name: string, url: string, body: unknown): readonly FhirResourceWithoutId[] =>
   Effect.runSync(
     kindNamed(name).parse(
       makeHttpResponse({

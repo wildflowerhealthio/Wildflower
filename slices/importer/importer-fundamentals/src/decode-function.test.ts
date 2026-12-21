@@ -1,5 +1,9 @@
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { DetachedResource, Patient } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  DetachedResource,
+  Patient,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -17,7 +21,7 @@ import * as SectionedList from './sectioned-list.ts'
 const BASE_URL = 'https://source.example/fhir'
 
 /** A Patient its source calls `id`, detached from {@link BASE_URL}. */
-const fakeResource = (id: string): DetachedResource.Type =>
+const fakeResource = (id: string): FhirResourceWithoutId =>
   DetachedResource.fromServerRecord(BASE_URL)(
     Schema.decodeUnknownSync(Patient.Schema)({ resourceType: 'Patient', id })
   )

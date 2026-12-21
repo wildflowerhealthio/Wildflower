@@ -3,6 +3,7 @@ import {
   DetachedResource,
   LogicalReference,
   ResourceReferences,
+  type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Equal, FastCheck as fc, HashMap, Option, Order } from 'effect'
@@ -511,7 +512,7 @@ const selfNamingTyra = fileSetRecordOf(
 const resourcesOf = (
   fileSetRecords: readonly FileSetRecord.Type[],
   record: IncomingRecord.Type
-): readonly DetachedResource.Type[] =>
+): readonly FhirResourceWithoutId[] =>
   fileSetRecords
     .filter((fileSetRecord) =>
       Equal.equals(RecordKeyed.keyOf(fileSetRecord), RecordKeyed.keyOf(record))

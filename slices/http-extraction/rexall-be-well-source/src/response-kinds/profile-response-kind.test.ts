@@ -1,3 +1,4 @@
+import type { WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { DetachedResource, type Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponse, Specificity } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
@@ -18,10 +19,8 @@ const makeResponse = (body: string, url = PROFILE_URL): HttpResponse.HttpRespons
 
 const runParse = (
   r: HttpResponse.HttpResponse
-): Either.Either<
-  readonly DetachedResource.Detached<typeof Patient.Schema.Type>[],
-  ParseResult.ParseError
-> => Effect.runSync(Effect.either(ProfileResponseKind.parse(r)))
+): Either.Either<readonly WithoutId<typeof Patient.Schema.Type>[], ParseResult.ParseError> =>
+  Effect.runSync(Effect.either(ProfileResponseKind.parse(r)))
 
 describe('ProfileResponseKind', () => {
   describe('tryRecognize', () => {

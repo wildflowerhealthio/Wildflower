@@ -6,6 +6,7 @@ import {
   type FhirResource,
   Observation,
   Patient,
+  type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
@@ -49,7 +50,7 @@ const SYSTEM = 'https://example.test/fhir/CodeSystem/source-file'
 const FAKE_BASE_URL = 'https://example.test/fhir'
 
 /** A Patient its source calls `id`, detached as a decoder hands it over. */
-const fakeResource = (id: string): DetachedResource.Type =>
+const fakeResource = (id: string): FhirResourceWithoutId =>
   DetachedResource.fromServerRecord(FAKE_BASE_URL)(
     Schema.decodeUnknownSync(Patient.Schema)({ resourceType: 'Patient', id })
   )

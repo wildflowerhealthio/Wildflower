@@ -1,5 +1,9 @@
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { DetachedResource, type MedicationDispense } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  DetachedResource,
+  type MedicationDispense,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
 import { Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -25,7 +29,7 @@ const STORE_NAME = 'SDM Pharmacy #9000'
 const decodeReference = Schema.decodeUnknownSync(IdentifierAndReference.ReferenceSchema)
 
 /** What the source's kinds make of `payload` served at `url`. */
-const extract = (url: string, payload: unknown): readonly DetachedResource.Type[] => {
+const extract = (url: string, payload: unknown): readonly FhirResourceWithoutId[] => {
   const kind = shoppersDrugMartSource.responseKinds.find((candidate) =>
     Option.isSome(candidate.tryRecognize(url, Option.some('GET')))
   )
@@ -37,16 +41,16 @@ const extract = (url: string, payload: unknown): readonly DetachedResource.Type[
 type DetachedDispense = MedicationDispense.Type & { readonly id: null }
 
 /** Whether `resource` is a dispense, keeping whatever else its type says of it. */
-const isDispense = <TResource extends DetachedResource.Type>(
+const isDispense = <TResource extends FhirResourceWithoutId>(
   resource: TResource
 ): resource is TResource & MedicationDispense.Type => resource.resourceType === 'MedicationDispense'
 
-const dispensesOf = <TResource extends DetachedResource.Type>(
+const dispensesOf = <TResource extends FhirResourceWithoutId>(
   resources: readonly TResource[]
 ): readonly (TResource & MedicationDispense.Type)[] => resources.filter(isDispense)
 
 /** The one dispense `resources` holds. */
-const onlyDispenseOf = <TResource extends DetachedResource.Type>(
+const onlyDispenseOf = <TResource extends FhirResourceWithoutId>(
   resources: readonly TResource[]
 ): TResource & MedicationDispense.Type => {
   const [dispense, ...rest] = dispensesOf(resources)
@@ -56,7 +60,7 @@ const onlyDispenseOf = <TResource extends DetachedResource.Type>(
 
 const CUSTOMERS_PAYLOAD = { customer: { patients: [{ id: PERSON_ID, firstName: 'Ada' }] } }
 
-const customers = (): readonly DetachedResource.Type[] =>
+const customers = (): readonly FhirResourceWithoutId[] =>
   extract(customerUrlOf(ACCOUNT_ID), CUSTOMERS_PAYLOAD)
 
 /** The status feed's payload; `din` is the prescription's, when it states one. */

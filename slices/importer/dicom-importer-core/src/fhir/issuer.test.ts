@@ -1,5 +1,4 @@
 import type { HierarchicDesignator } from '@wildflowerhealthio/dicom'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -103,7 +102,6 @@ describe('issuedIdentifierOf', () => {
           )
           expect(key.value).toBe(value)
           expect(() => new URL(key.system)).not.toThrow()
-          expect(DetachedResource.keyIdentifierWire(key).system).toBe(key.system)
         }
       ),
       { numRuns: numRunsFor({ base: 100 }) }

@@ -1,4 +1,8 @@
-import { DetachedResource, Patient } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  DetachedResource,
+  Patient,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponse, Specificity } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
 import { numRunsFor, utilityExpectations } from '@wildflowerhealthio/kitchen-sink/test'
@@ -21,12 +25,12 @@ const makeResponse = (body: string): HttpResponse.HttpResponse =>
     body,
   })
 
-const parse = (payload: unknown): readonly DetachedResource.Type[] =>
+const parse = (payload: unknown): readonly FhirResourceWithoutId[] =>
   Effect.runSync(CustomerResponseKind.parse(makeResponse(JSON.stringify(payload))))
 
 const runParse = (
   r: HttpResponse.HttpResponse
-): Either.Either<readonly DetachedResource.Type[], ParseResult.ParseError> =>
+): Either.Either<readonly FhirResourceWithoutId[], ParseResult.ParseError> =>
   Effect.runSync(Effect.either(CustomerResponseKind.parse(r)))
 
 /**

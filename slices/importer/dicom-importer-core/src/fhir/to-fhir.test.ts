@@ -118,7 +118,7 @@ describe('toFhirResources', () => {
         (header, [firstPatientId, secondPatientId]) => {
           const keysOf = (
             patientId: string
-          ): readonly (readonly [string, Option.Option<DetachedResource.Key>])[] =>
+          ): readonly (readonly [string, Option.Option<IdentifierAndReference.SystemAndValue>])[] =>
             Effect.runSync(toFhirResources(oneFileStudy({ ...header, patientId }), SETTINGS)).map(
               (resource) => [resource.resourceType, DetachedResource.keyOf(resource)] as const
             )
@@ -408,7 +408,9 @@ describe('record keys', () => {
   })
 
   it('keys a Patient named only by name under its name and birth date', () => {
-    const keyOf = (overrides: Partial<DicomHeader.Type>): Option.Option<DetachedResource.Key> =>
+    const keyOf = (
+      overrides: Partial<DicomHeader.Type>
+    ): Option.Option<IdentifierAndReference.SystemAndValue> =>
       patientKeyOf(minimalHeader({ patientId: undefined, ...overrides }))
     const system = DicomIdentifierSystem.PatientNameBirthDate
     expect(keyOf({})).toEqual(Option.some({ system, value: 'Doe John, 1980-01-01' }))
@@ -477,7 +479,9 @@ describe('record keys', () => {
   })
 
   it('keys one Patient for one Patient ID under two local issuers', () => {
-    const keyOf = (issuerOfPatientId: string): Option.Option<DetachedResource.Key> =>
+    const keyOf = (
+      issuerOfPatientId: string
+    ): Option.Option<IdentifierAndReference.SystemAndValue> =>
       patientKeyOf(minimalHeader({ issuerOfPatientId }))
     expect(keyOf('NORTH')).toEqual(keyOf('SOUTH'))
   })

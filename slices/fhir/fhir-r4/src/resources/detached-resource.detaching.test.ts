@@ -7,6 +7,7 @@ import {
   IdentifierAndReference,
   type IdentifierType,
   type ReferenceType,
+  withoutId,
 } from '../data-types/index.ts'
 import {
   AllergyIntolerance,
@@ -26,6 +27,7 @@ import {
   Immunization,
   List,
   Location,
+  LogicalReference,
   MedicationAdministration,
   MedicationDispense,
   MedicationRequest,
@@ -1370,7 +1372,7 @@ describe('detaching nested references', () => {
 describe('writing a record detached', () => {
   const encodeObservation = Schema.encodeSync(Observation.Schema)
   const decodeObservation = Schema.decodeUnknownSync(Observation.Schema)
-  const decodeDetachedObservation = DetachedResource.decodeUnknown(Observation.Schema)
+  const decodeDetachedObservation = Schema.decodeUnknown(withoutId(Observation.Schema))
 
   /** `observation`'s wire, with `id` and `subject` as given and its own identifiers kept. */
   const observationWire = (
@@ -1403,13 +1405,13 @@ describe('writing a record detached', () => {
             decodeDetachedObservation({
               ...base,
               identifier: [
-                DetachedResource.keyIdentifierWire({
+                {
                   system: fhirSystem('Observation'),
                   value: observationId,
-                }),
+                },
               ],
               subject: {
-                ...DetachedResource.logicalReferenceWire('Patient', {
+                ...LogicalReference.makeEncodedReference('Patient', {
                   system: fhirSystem('Patient'),
                   value: patientId,
                 }),

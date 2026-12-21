@@ -1,4 +1,8 @@
-import { DetachedResource, Patient } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  DetachedResource,
+  Patient,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
   DecodeFunction,
@@ -63,7 +67,7 @@ const kindOf = (fileName: string): FormatKind | undefined => {
 }
 
 /** A Patient its source calls `id`, detached as a decoder hands it over. */
-const fakeResource = (id: string): DetachedResource.Type =>
+const fakeResource = (id: string): FhirResourceWithoutId =>
   DetachedResource.fromServerRecord('https://example.test/fhir')(
     Schema.decodeUnknownSync(Patient.Schema)({ resourceType: 'Patient', id })
   )

@@ -2,6 +2,7 @@ import {
   DetachedResource,
   LogicalReference,
   ResourceReferences,
+  type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -42,13 +43,13 @@ import * as ResolutionMemo from './resolution-memo.ts'
 const NOW = DateTime.unsafeMake('2026-01-01T00:00:00Z')
 
 /** `resource` resolved by the reference table `plan` lands. */
-const resolvedBy = <TResource extends DetachedResource.Type>(
+const resolvedBy = <TResource extends FhirResourceWithoutId>(
   plan: ImportPlan.Type,
   resource: TResource
 ): TResource => ReferenceTable.resolve(landReferences(ResolutionMemo.of(NOW, plan), plan), resource)
 
 /** The reference `resource` holds at `path` once resolved by the table `plan` lands. */
-const landedAt = (plan: ImportPlan.Type, resource: DetachedResource.Type, path: string): unknown =>
+const landedAt = (plan: ImportPlan.Type, resource: FhirResourceWithoutId, path: string): unknown =>
   ResourceReferences.collect(resolvedBy(plan, resource)).find((at) => at.path === path)?.reference
 
 /** A merge of `fileSetRecord`'s record, taking nothing, into a server record of it stored under `id`. */

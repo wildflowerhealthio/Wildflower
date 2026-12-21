@@ -3,7 +3,7 @@ import {
   CodeableConcept,
   WildflowerExtension,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponse, Specificity } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
 import { numRunsFor, utilityExpectations } from '@wildflowerhealthio/kitchen-sink/test'
@@ -18,7 +18,7 @@ import { MedicationListResponseKind } from './medication-list-response-kind.ts'
 const { expectLeftToEqual, expectRightToEqual } = utilityExpectations(expect)
 
 /** The carebook id `record` is keyed by, `null` for a keyless record. */
-const carebookIdOf = (record: DetachedResource.Type): string | null =>
+const carebookIdOf = (record: FhirResourceWithoutId): string | null =>
   Option.getOrNull(Option.map(DetachedResource.keyOf(record), ({ value }) => value))
 
 /** `medication[x]` is loosely typed on the decoded resource; read it as a concept. */
@@ -33,7 +33,7 @@ const makeResponse = (body: string, url = LIST_URL): HttpResponse.HttpResponse =
 
 const runParse = (
   r: HttpResponse.HttpResponse
-): Either.Either<readonly DetachedResource.Type[], ParseResult.ParseError> =>
+): Either.Either<readonly FhirResourceWithoutId[], ParseResult.ParseError> =>
   Effect.runSync(Effect.either(MedicationListResponseKind.parse(r)))
 
 describe('MedicationListResponseKind', () => {
