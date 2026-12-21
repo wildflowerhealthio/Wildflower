@@ -15,6 +15,7 @@ Guardrails, traps and links, loaded into every run; keep it short. How to mainta
 ## Read before you work
 
 - [Style Guide](./docs/Style/Style%20Guide%20Reference.md) — **MUST read before designing or writing code**: structure, types, names, Effect code, UI and PRs, from the maintainer's reviews.
+- [Purpose](./docs/Purpose/Explanation.md) — what Wildflower is for and what breaks a person's trust in it; read before weighing what matters in a ticket, a design or a review.
 - [Review Standards](./docs/Agents/Review%20Standards%20Reference.md) — **MUST read before opening a PR**.
 - [Testing](./docs/Testing/Testing%20Reference.md) before writing tests; the `/javascript-testing-expert` command enforces its standards.
 - [Doc Comments](./docs/Documentation/Doc%20Comments%20Reference.md) before writing doc comments.
