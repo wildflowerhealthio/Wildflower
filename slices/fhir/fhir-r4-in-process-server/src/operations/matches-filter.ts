@@ -16,12 +16,12 @@ import {
 
 /**
  * How each kind of search parameter compares a query's value with a
- * resource's, as HFS answers the same search.
+ * resource's (R4 § search.html#ptypes).
  *
  * @packageDocumentation
  */
 
-/** `text` as a string search compares it: lower-cased, without diacritics, as HFS indexes a name part. */
+/** `text` as a string search compares it: lower-cased, without diacritics (R4 § search.html#string). */
 const foldedText = (text: string): string =>
   text.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase()
 
