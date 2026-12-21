@@ -1,4 +1,5 @@
-import { DetachedResource, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
+import { ServerRecord } from '@wildflowerhealthio/fhir-r4-source'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Bundle,
   MedicationDispense,
@@ -107,7 +108,7 @@ const MedicationListResponseKind: HttpResponseKind.HttpResponseKind<FhirResource
           .map(({ resource }) => resource)
           .filter((resource) => isMedication(resource))
           .map(promote)
-          .map(DetachedResource.fromServerRecord(REXALL_STU3_BASE_URL))
+          .map(ServerRecord.detach(REXALL_STU3_BASE_URL))
         const droppedCount = allEntries.length - resources.length
         if (droppedCount > 0) {
           yield* Effect.logInfo(

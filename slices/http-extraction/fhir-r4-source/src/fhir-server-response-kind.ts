@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import type { WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
-import { DetachedResource, type FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type HttpMethod,
   type HttpResponse,
@@ -18,6 +18,7 @@ import {
 import { Effect, Option, ParseResult, pipe, Schema } from 'effect'
 
 import { extractJson } from './extract-json.ts'
+import * as ServerRecord from './server-record.ts'
 
 /** What a FHIR server's response kind declares. */
 interface Definition<TResource extends FhirResource> {
@@ -92,7 +93,7 @@ const make = <TResource extends FhirResource>({
         // What it served: the body's records, as the server wrote them.
         const served = yield* readRecords(extractJson(response.text()))
         // Each record detached under that root.
-        return served.map(DetachedResource.fromServerRecord(root))
+        return served.map(ServerRecord.detach(root))
       }),
   })
 

@@ -1,26 +1,28 @@
 /**
- * Detaching a record a FHIR server served: the record with no `id`, named by
- * an identifier in the server's own system, and naming the server's other
- * records by logical reference.
+ * A record a FHIR server served, and how it is detached from that server:
+ * left with no `id`, named by an identifier in the server's own system, and
+ * naming the server's other records by logical reference.
  *
  * @packageDocumentation
  */
 import { Option, pipe } from 'effect'
 
-import * as IdentifierAndReference from '../data-types/complex/identifier-and-reference.ts'
-import type { WithoutId } from '../data-types/without-id.ts'
-import type { FhirResourceWithoutId } from './fhir-resource-without-id.ts'
-import { type FhirResource, hasIdentifier } from './fhir-resource.ts'
-import * as ResourceAttachments from './resource-attachments.ts'
-import * as ResourceReferences from './resource-references.ts'
-import * as ResourceType from './resource-type.ts'
+import { IdentifierAndReference, type WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  type FhirResource,
+  type FhirResourceWithoutId,
+  hasIdentifier,
+  ResourceAttachments,
+  ResourceReferences,
+  ResourceType,
+} from '@wildflowerhealthio/fhir-r4/resources'
 
 /**
  * FHIR R4's relative-reference grammar: a resource-type token, `/`, and a
  * logical id.
  *
  * @remarks
- * The only literal {@link fromServerRecord} reads a target's id from, and only when the
+ * The only literal {@link detach} reads a target's id from, and only when the
  * token is an R4 resource type (`ResourceType.is`). Everything else is left
  * verbatim — a `#fragment` contained reference, a `urn:uuid:`, a foreign
  * absolute URL, a versioned `Type/id/_history/v`, any id carrying a character
@@ -30,7 +32,7 @@ import * as ResourceType from './resource-type.ts'
 const RELATIVE_REFERENCE = /^([A-Za-z]+)\/([A-Za-z0-9\-.]{1,64})$/
 
 /**
- * `new URL`, memoised for one {@link fromServerRecord}.
+ * `new URL`, memoised for one {@link detach}.
  *
  * @remarks
  * `new URL` is the most expensive thing in this file, and a page of 250
@@ -64,7 +66,7 @@ const serverSystemOf = (baseUrl: string, resourceType: string): string =>
   `${baseUrl}/${resourceType}`
 
 /**
- * A reference literal as the relative `Type/id` {@link fromServerRecord} reads a
+ * A reference literal as the relative `Type/id` {@link detach} reads a
  * target's id from: a FHIR server at `baseUrl` may spell a reference to its own
  * record absolutely, `<baseUrl>/Type/id`, which is the same target as
  * `Type/id`, so that prefix is read back off. Any other literal as it is.
@@ -115,7 +117,7 @@ const serverBinaryIdIn = (baseUrl: string, literal: string): Option.Option<strin
 /**
  * The server's absolute URL for its `Binary` `id`, `<baseUrl>/Binary/<id>`:
  * what a reference or an `Attachment.url` naming the Binary is detached to,
- * and, through {@link serverBinaryUrlIfRead}, the source URL of the Binary a
+ * and, through {@link binaryUrlIfRead}, the source URL of the Binary a
  * read served.
  *
  * @remarks
@@ -139,7 +141,7 @@ const serverBinaryUrlOf = (baseUrl: string, id: string): string =>
  * carries neither its id nor its server's base, so the read's URL is what
  * names it.
  */
-const serverBinaryUrlIfRead = (readUrl: string): Option.Option<URL> =>
+const binaryUrlIfRead = (readUrl: string): Option.Option<URL> =>
   pipe(
     Option.fromNullable(URL.parse(readUrl)),
     Option.flatMap(({ origin, pathname }) =>
@@ -258,7 +260,7 @@ const detachAttachmentUrl =
  * There is deliberately no "already keyed?" guard: a server that publishes
  * its own id as an identifier in the same system yields a benign duplicate.
  */
-const fromServerRecord = (baseUrl: string) => {
+const detach = (baseUrl: string) => {
   const urlOf = memoisedUrlOf()
   const detachOne = detachReference(baseUrl, urlOf)
   const detachUrl = detachAttachmentUrl(baseUrl)
@@ -290,4 +292,4 @@ const fromServerRecord = (baseUrl: string) => {
   }
 }
 
-export { fromServerRecord, serverBinaryUrlIfRead }
+export { detach, binaryUrlIfRead }

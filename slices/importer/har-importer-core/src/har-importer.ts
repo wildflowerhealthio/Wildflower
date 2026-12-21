@@ -1,6 +1,7 @@
 import { Array as Arr, Effect, Either, Match, Option } from 'effect'
 
-import { DetachedResource, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
+import { ServerRecord } from '@wildflowerhealthio/fhir-r4-source'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { type Extraction, SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import {
   DecodedFileSet,
@@ -31,16 +32,14 @@ const fhirPool = SourceDescriptor.poolOf(fhirSources)
 /**
  * The URL a record a response at `responseUrl` held was served at, when
  * nothing else names it: for a `Binary` a read served, the server's URL for
- * it (`DetachedResource.serverBinaryUrlIfRead`); `None` for any other record.
+ * it (`ServerRecord.binaryUrlIfRead`); `None` for any other record.
  *
  * @remarks
  * A Binary has no identifier, so this URL is what names it: a reference or an
  * `Attachment.url` naming it is detached to the same URL, and Place resolves one to the other.
  */
 const sourceUrlOf = (responseUrl: string, resource: FhirResourceWithoutId): Option.Option<URL> =>
-  resource.resourceType === 'Binary'
-    ? DetachedResource.serverBinaryUrlIfRead(responseUrl)
-    : Option.none()
+  resource.resourceType === 'Binary' ? ServerRecord.binaryUrlIfRead(responseUrl) : Option.none()
 
 /**
  * The previews with every record whose source URL ({@link sourceUrlOf}) an
@@ -122,7 +121,7 @@ const notesFor = (previews: readonly FhirPreview[]): readonly FileSetNote.Type[]
     Match.value(outcome).pipe(
       // A Binary read that parsed to nothing was served as its raw content.
       Match.tag('resources', ({ resources }) =>
-        resources.length === 0 && Option.isSome(DetachedResource.serverBinaryUrlIfRead(url))
+        resources.length === 0 && Option.isSome(ServerRecord.binaryUrlIfRead(url))
           ? [
               FileSetNote.attentionNeeded(
                 `A Binary served as its raw content, not as FHIR JSON — not imported: ${url}`
