@@ -1222,6 +1222,26 @@ describe('naming a Binary by its server URL', () => {
   })
 })
 
+// A `Provenance` cannot hold identifiers either, so the same rule names it:
+// a logical reference by a key no Provenance could carry would never resolve.
+describe('naming a Provenance by its server URL', () => {
+  test.each([
+    ['relative', 'Provenance/prov-1'],
+    ['absolute', `${BASE}/Provenance/prov-1`],
+  ])('detaches a %s Provenance reference to the server URL', (_, spelled) => {
+    expect(binaryLinksOf(detachFhir(documentNaming('Binary/bin-1', spelled))).target).toEqual(
+      reference({ reference: `${BASE}/Provenance/prov-1` })
+    )
+  })
+
+  test("leaves another server's Provenance as it is", () => {
+    const foreign = 'https://elsewhere.example/Provenance/prov-1'
+    expect(binaryLinksOf(detachFhir(documentNaming('Binary/bin-1', foreign))).target).toEqual(
+      reference({ reference: foreign })
+    )
+  })
+})
+
 describe('detaching nested references', () => {
   /** The logical reference to the `resourceType` record {@link BASE} calls `id`. */
   const logicalTo = (resourceType: string, id: string): ReferenceType =>

@@ -54,9 +54,10 @@ shell's shared `persistTransactionBundle`.
   file `DecodedFileSet.unidentified`) — one section per response URL, a plain
   insertion-ordered map (first-seen order, only responses that parsed to at
   least one resource), each record's file-set-scoped key its preview key,
-  `<response id>:<index>`, and its source URL `None`, except a `Binary` a read
+  `<response id>:<index>`, and its source URL `None`, except a record of a type that
+  cannot hold identifiers (a `Binary`) that a read
   served, whose source URL is the read's URL less its query,
-  `<root>/Binary/<id>` (`fhir-r4-source`'s
+  `<root>/<Type>/<id>` (`fhir-r4-source`'s
   `ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers`): the server's URL for it, which a
   reference or an `Attachment.url` naming it is detached to, so Place resolves
   one to the other. Only the first record per source URL is kept

@@ -104,9 +104,10 @@ they stand outside any server (each a `fhir-r4` `FhirResourceWithoutId`).
 - **Every reference to another decoded record is a logical reference**:
   `{ reference: null, type: '<TargetType>', identifier: { system, value } }`,
   the target named by its key.
-- **Except a `Binary`, which has no identifier to be named by.** A FHIR
-  server's `Binary` is named by the server's absolute URL for it,
-  `<baseUrl>/Binary/<id>`: its decoder gives its record that URL as its
+- **Except a record of a type that cannot hold identifiers (`Binary`,
+  `Provenance`), which has no identifier to be named by.** A FHIR server's
+  record of such a type is named by the server's absolute URL for it,
+  `<baseUrl>/<Type>/<id>`: its decoder gives its record that URL as its
   source URL (`DecodedRecord.sourceUrl`), and a reference or an
   `Attachment.url` naming it is that URL, as a FHIR transaction bundle names
   an entry with no identifier by its `fullUrl`.
@@ -168,10 +169,11 @@ detached one of the same type:
    they had, so they are keyless unless the source's own first identifier
    names them.
 3. **Turns each literal reference logical**, at any depth
-   ([the reference walk](#the-reference-walk), below), except a
-   `Binary/<id>` one, which becomes the server's absolute URL for the Binary.
-4. **Makes each `Attachment.url` naming a `Binary/<id>` absolute**, the same
-   URL, at any depth.
+   ([the reference walk](#the-reference-walk), below), except one to a type
+   that cannot hold identifiers (`Binary/<id>`, `Provenance/<id>`), which
+   becomes the server's absolute URL for the record.
+4. **Makes each `Attachment.url` naming such a record (a `Binary/<id>`)
+   absolute**, the same URL, at any depth.
 
 ### The detach reference rule
 
@@ -192,11 +194,12 @@ otherwise → reference  := null
             identifier := { system: <baseUrl>/<Type>, value: id }
 ```
 
-A `Binary` is the one R4 type with no `identifier` element, so nothing could
+`Binary` and `Provenance` have no `identifier` element
+(`fhir-r4`'s `resourceTypeCannotHoldIdentifiers`), so nothing could
 resolve a logical reference to one: the server's absolute URL names it
 instead. It is absolute, not relative, because nothing on the import side
 takes a base URL to resolve a relative literal against. Its id is any one URL path segment, not
-R4's id grammar: a Binary is named by its URL and stored under a minted id,
+R4's id grammar: such a record is named by its URL and stored under a minted id,
 so an id past 64 characters still names it, as the read kinds claim a
 `Binary/<id>` URL by any segment. An `Attachment.url` follows the same rule:
 `Binary/<id>`, relative or under the base, becomes `<baseUrl>/Binary/<id>`,
@@ -258,7 +261,7 @@ keyed record, its key and every other, each resolving to its record's
 provisional literal, as a FHIR conditional reference matches a record by any
 of its identifiers. A keyless record's id is minted at import, so it puts no identifier
 in for one, whatever identifiers it carries; a keyless record a source served at
-a URL (a FHIR server's `Binary`) gets a source URL entry instead, resolving to
+a URL (a FHIR server's `Binary` or `Provenance`) gets a source URL entry instead, resolving to
 its provisional literal. A keyed record is named by its identifiers alone.
 
 `DecodedFileSet.recordsWithProvisionalIdsOf` puts that literal reference map in force

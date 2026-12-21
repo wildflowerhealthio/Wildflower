@@ -44,12 +44,15 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   (`ResourceType`), relative or under `<baseUrl>/`, into the logical reference
   to its target by key, replacing any identifier the server had put on it; any
   other reference (a non-R4 token like carebook's `PrescriptionOrder` included)
-  keeps its spelling and identifier. A `Binary/<id>` reference or
-  `Attachment.url` detaches absolute, not logical: it becomes
-  `<baseUrl>/Binary/<id>`, its `type` and `identifier` kept, because nothing
+  keeps its spelling and identifier. A reference or `Attachment.url` naming a
+  record of a type that cannot hold identifiers (`Binary/<id>`,
+  `Provenance/<id>`; `fhir-r4`'s `resourceTypeCannotHoldIdentifiers`) detaches
+  absolute, not logical: it becomes `<baseUrl>/<Type>/<id>`, its `type` and
+  `identifier` kept, because no key could name such a record and nothing
   that reads a detached resource takes a base URL to resolve a relative one
-  against; `sourceUrlIfTypeCannotHoldIdentifiers(readUrl)` is the same URL read off a `Binary` read's
-  URL, the source URL a decoder gives the Binary, so the two are built in one
+  against; `sourceUrlIfTypeCannotHoldIdentifiers(readUrl)` is the same URL
+  read off the URL of a read of such a type, the source URL a decoder gives
+  the record, so the two are built in one
   place. The keying system is persisted wire format, since `fhir-r4/identity`
   derives ids from a record's key: changing the system a source keys a type in
   (a FHIR server's base URL included) re-keys every record of that type from

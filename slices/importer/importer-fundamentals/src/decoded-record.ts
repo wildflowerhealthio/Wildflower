@@ -21,8 +21,9 @@ import type { Option } from 'effect'
  * which a detached record has none of.
  *
  * `sourceUrl` is the URL a source served the record at, for a record that
- * nothing else names: a `Binary` a FHIR server served by a read, at
- * `<base>/Binary/<id>` (`fhir-r4-source`'s `ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers`), which is
+ * nothing else names: one of a type that cannot hold identifiers (a `Binary`)
+ * that a FHIR server served by a read, at `<base>/<Type>/<id>`
+ * (`fhir-r4-source`'s `ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers`), which is
  * the URL a reference or an `Attachment.url` to it is detached to. The
  * import plan resolves those to the record by it, as a FHIR server resolves a
  * transaction bundle's literal references by `Bundle.entry.fullUrl`. `None`

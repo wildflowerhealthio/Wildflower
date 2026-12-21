@@ -13,6 +13,7 @@ import {
   type FhirResourceWithoutId,
   hasIdentifier,
   ResourceAttachments,
+  resourceTypeCannotHoldIdentifiers,
   ResourceReferences,
   ResourceType,
 } from '@wildflowerhealthio/fhir-r4/resources'
@@ -96,62 +97,86 @@ const serverRecordNamedBy = (baseUrl: string, literal: string): Option.Option<Se
   )
 
 /**
- * A relative `Binary` literal: `Binary/` and one URL path segment, its id.
+ * A relative literal read loosely: a resource-type token, `/`, and one URL
+ * path segment, its id.
  *
  * @remarks
- * Looser than {@link RELATIVE_REFERENCE}'s id grammar on purpose. A Binary is
- * named by its server's URL and stored under a minted id, never one derived
- * from the server's, so any id the server serves a read at (one past 64
- * characters, one with a `_`) names it: the same segment the read kinds claim
- * a `Binary/<id>` URL by (`UrlMatch.id`, anything but `/`, `?` and `#`).
+ * Looser than {@link RELATIVE_REFERENCE}'s id grammar on purpose, and read
+ * only for a type that cannot hold identifiers
+ * (`resourceTypeCannotHoldIdentifiers`). A record of such a type is named by
+ * its server's URL and stored under a minted id, never one derived from the
+ * server's, so any id the server serves a read at (one past 64 characters,
+ * one with a `_`) names it: the same segment the read kinds claim a
+ * `Binary/<id>` URL by (`UrlMatch.id`, anything but `/`, `?` and `#`).
  */
-const BINARY_REFERENCE = /^Binary\/([^/?#]+)$/
+const LOOSE_RELATIVE_REFERENCE = /^([A-Za-z]+)\/([^/?#]+)$/
+
+/** The server's own record a literal names, of a type that cannot hold identifiers. */
+interface ServerRecordNamedByUrl {
+  readonly resourceType: string
+  readonly id: string
+}
 
 /**
- * The id of the server's own `Binary` that `literal`, {@link relativise}d
- * against `baseUrl`, names: `None` for any other literal.
+ * The server's own record of a type that cannot hold identifiers that
+ * `literal`, {@link relativise}d against `baseUrl`, names: `None` for any
+ * other literal.
  */
-const serverBinaryIdIn = (baseUrl: string, literal: string): Option.Option<string> =>
-  Option.fromNullable(BINARY_REFERENCE.exec(relativise(baseUrl, literal))?.[1])
+const serverRecordNamedByUrlIn = (
+  baseUrl: string,
+  literal: string
+): Option.Option<ServerRecordNamedByUrl> =>
+  pipe(
+    Option.fromNullable(LOOSE_RELATIVE_REFERENCE.exec(relativise(baseUrl, literal))),
+    Option.flatMap(([, resourceType, id]) =>
+      resourceType !== undefined &&
+      id !== undefined &&
+      resourceTypeCannotHoldIdentifiers(resourceType)
+        ? Option.some({ resourceType, id })
+        : Option.none()
+    )
+  )
 
 /**
- * The server's absolute URL for its `Binary` `id`, `<baseUrl>/Binary/<id>`:
- * what a reference or an `Attachment.url` naming the Binary is detached to,
- * and, through {@link sourceUrlIfTypeCannotHoldIdentifiers}, the source URL of the Binary a
- * read served.
+ * The server's absolute URL for its record `id` of `resourceType`,
+ * `<baseUrl>/<Type>/<id>`: what a reference or an `Attachment.url` naming a
+ * record that cannot hold identifiers is detached to, and, through
+ * {@link sourceUrlIfTypeCannotHoldIdentifiers}, the source URL of such a
+ * record a read served.
  *
  * @remarks
- * R4 gives `Binary` no `identifier` element, so nothing can name one by a key;
- * Place resolves this URL against the source URLs of its file
- * set's records, and one naming a Binary the set does not hold points at the
- * server's record.
+ * R4 gives such a type (`Binary`, `Provenance`) no `identifier` element, so
+ * nothing can name a record of it by a key; Place resolves this URL against
+ * the source URLs of its file set's records, and one naming a record the set
+ * does not hold points at the server's record.
  */
-const serverBinaryUrlOf = (baseUrl: string, id: string): string =>
-  `${serverSystemOf(baseUrl, 'Binary')}/${id}`
+const serverUrlOf = (baseUrl: string, { resourceType, id }: ServerRecordNamedByUrl): string =>
+  `${serverSystemOf(baseUrl, resourceType)}/${id}`
 
 /**
- * The server's URL for the `Binary` a read at `readUrl` served: the read's
- * URL less its query and fragment, `<base>/Binary/<id>`, built by
- * {@link serverBinaryUrlOf} under the rule a reference to it is detached by
- * ({@link serverBinaryIdIn}), so the two spell it alike. `None` for a URL that
- * is no `Binary` read.
+ * The server's URL for the record a read at `readUrl` served, when its type
+ * cannot hold identifiers: the read's URL less its query and fragment,
+ * `<base>/<Type>/<id>`, built by {@link serverUrlOf} under the rule a
+ * reference to it is detached by ({@link serverRecordNamedByUrlIn}), so the
+ * two spell it alike. `None` for a URL that is no read of such a type.
  *
  * @remarks
- * The source URL a decoder gives a Binary a read served: a detached Binary
- * carries neither its id nor its server's base, so the read's URL is what
- * names it.
+ * The source URL a decoder gives such a record: detached, it carries neither
+ * its id nor its server's base, and it has no identifier, so the read's URL
+ * is what names it.
  */
 const sourceUrlIfTypeCannotHoldIdentifiers = (readUrl: string): Option.Option<URL> =>
   pipe(
     Option.fromNullable(URL.parse(readUrl)),
     Option.flatMap(({ origin, pathname }) =>
       pipe(
-        Option.liftPredicate(pathname.lastIndexOf('/Binary/'), (at) => at >= 0),
-        Option.map((at) => `${origin}${pathname.slice(0, at)}`),
+        // The read's last two path segments are `<Type>/<id>`; what is before them is the base.
+        Option.fromNullable(/^(.*)\/[A-Za-z]+\/[^/]+$/.exec(pathname)?.[1]),
+        Option.map((basePath) => `${origin}${basePath}`),
         Option.flatMap((baseUrl) =>
           Option.map(
-            serverBinaryIdIn(baseUrl, `${origin}${pathname}`),
-            (id) => new URL(serverBinaryUrlOf(baseUrl, id))
+            serverRecordNamedByUrlIn(baseUrl, `${origin}${pathname}`),
+            (named) => new URL(serverUrlOf(baseUrl, named))
           )
         )
       )
@@ -162,8 +187,9 @@ const sourceUrlIfTypeCannotHoldIdentifiers = (readUrl: string): Option.Option<UR
  * A reference whose literal, relativised against `baseUrl`, is a relative
  * `Type/id`, as the logical reference to its target: no literal, `type` the
  * target's type, and `identifier` the target's key, `<baseUrl>/<Type>` and
- * the id as its value. A `Binary/<id>` instead keeps a literal, the server's
- * absolute URL for the Binary ({@link serverBinaryUrlOf}), its `type` and
+ * the id as its value. A reference to a record of a type that cannot hold
+ * identifiers (`Binary/<id>`, `Provenance/<id>`) instead keeps a literal, the
+ * server's absolute URL for the record ({@link serverUrlOf}), its `type` and
  * `identifier` as they were. Every other reference exactly as it is.
  *
  * @remarks
@@ -193,10 +219,10 @@ const detachReference =
       Option.flatMap((literal) =>
         Option.orElse(
           Option.map(
-            serverBinaryIdIn(baseUrl, literal),
-            (id): IdentifierAndReference.ReferenceType => ({
+            serverRecordNamedByUrlIn(baseUrl, literal),
+            (named): IdentifierAndReference.ReferenceType => ({
               ...reference,
-              reference: serverBinaryUrlOf(baseUrl, id),
+              reference: serverUrlOf(baseUrl, named),
             })
           ),
           () =>
@@ -218,22 +244,24 @@ const detachReference =
     )
 
 /**
- * An `Attachment.url` naming the server's own `Binary`, relative or under
- * `baseUrl`, as the server's absolute URL for it ({@link serverBinaryUrlOf});
- * every other URL exactly as it is.
+ * An `Attachment.url` naming the server's own record of a type that cannot
+ * hold identifiers (a `Binary`, as a rule), relative or under `baseUrl`, as
+ * the server's absolute URL for it ({@link serverUrlOf}); every other URL
+ * exactly as it is.
  */
 const detachAttachmentUrl =
   (baseUrl: string) =>
   (url: string): string =>
-    Option.match(serverBinaryIdIn(baseUrl, url), {
+    Option.match(serverRecordNamedByUrlIn(baseUrl, url), {
       onNone: () => url,
-      onSome: (id) => serverBinaryUrlOf(baseUrl, id),
+      onSome: (named) => serverUrlOf(baseUrl, named),
     })
 
 /**
  * A record a FHIR server served, detached: the server's id becomes the key
  * identifier in `<base>/<Type>`, and references to the server's own records
- * become logical, or, to a `Binary`, its absolute URL.
+ * become logical, or, to a record of a type that cannot hold identifiers, its
+ * absolute URL.
  *
  * @param baseUrl - The server's base URL, the `[base]` of its
  *   `[base]/[type]/[id]`
@@ -250,9 +278,9 @@ const detachAttachmentUrl =
  * - `id` becomes `null`. When it was set and the type has an `identifier`
  *   element, `{ system: <baseUrl>/<Type>, value: id }` is prepended as
  *   `identifier[0]`, the record's key; every identifier the server wrote is
- *   kept behind it. A `Binary` (no `identifier` element) and a record with no
- *   `id` keep only what they had, so they are keyless unless the server's own
- *   first identifier names them.
+ *   kept behind it. A record of a type that cannot hold identifiers and a
+ *   record with no `id` keep only what they had, so they are keyless unless
+ *   the server's own first identifier names them.
  * - Every reference it carries, at any depth (`ResourceReferences.mapReferences`),
  *   is run through {@link detachReference}, and every `Attachment.url`
  *   (`ResourceAttachments.mapUrls`) through {@link detachAttachmentUrl}.

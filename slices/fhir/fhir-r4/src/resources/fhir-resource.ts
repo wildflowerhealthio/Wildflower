@@ -105,5 +105,25 @@ const hasIdentifier = <TResource extends FhirResource>(
 const identifiersOf = (resource: FhirResource): readonly IdentifierType[] =>
   hasIdentifier(resource) ? resource.identifier : []
 
-export { FhirResourceSchema, hasIdentifier, identifiersOf }
+/**
+ * The resource types of the union R4 gives no `identifier` element, so a
+ * resource of one cannot hold identifiers.
+ */
+const RESOURCE_TYPES_WITHOUT_IDENTIFIER_ELEMENT: ReadonlySet<string> = new Set<
+  FhirResource['resourceType']
+>(['Binary', 'Provenance'])
+
+/**
+ * Whether `resourceType` is a type of the union that cannot hold identifiers:
+ * R4 gives it no `identifier` element ({@link hasIdentifier}, asked of a type
+ * with no resource in hand, as a reference names one).
+ *
+ * @remarks
+ * `false` for a type outside the union, which this package cannot answer
+ * for: a caller treats such a type as one that may hold identifiers.
+ */
+const resourceTypeCannotHoldIdentifiers = (resourceType: string): boolean =>
+  RESOURCE_TYPES_WITHOUT_IDENTIFIER_ELEMENT.has(resourceType)
+
+export { FhirResourceSchema, hasIdentifier, identifiersOf, resourceTypeCannotHoldIdentifiers }
 export type { FhirResource }

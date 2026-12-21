@@ -1,4 +1,9 @@
-export { FhirResourceSchema, hasIdentifier, identifiersOf } from './fhir-resource.ts'
+export {
+  FhirResourceSchema,
+  hasIdentifier,
+  identifiersOf,
+  resourceTypeCannotHoldIdentifiers,
+} from './fhir-resource.ts'
 export type { FhirResource } from './fhir-resource.ts'
 export {
   type FhirResourceWithId,

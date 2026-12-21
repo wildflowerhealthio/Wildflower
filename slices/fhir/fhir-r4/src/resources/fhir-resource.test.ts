@@ -2,7 +2,13 @@ import { Arbitrary, Array as Arr, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { IdentifierAndReference } from '../data-types/index.ts'
-import { type FhirResource, FhirResourceSchema, hasIdentifier, identifiersOf } from './index.ts'
+import {
+  type FhirResource,
+  FhirResourceSchema,
+  hasIdentifier,
+  identifiersOf,
+  resourceTypeCannotHoldIdentifiers,
+} from './index.ts'
 
 /**
  * The resource types of the union FHIR R4 defines no `identifier` element
@@ -48,6 +54,7 @@ describe('hasIdentifier', () => {
 
     test(`${resourceType}: ${hasElement ? 'has' : 'lacks'} the element, as R4 defines it`, () => {
       expect(hasIdentifier(resource)).toBe(hasElement)
+      expect(resourceTypeCannotHoldIdentifiers(resourceType)).toBe(!hasElement)
     })
 
     if (hasElement) {
@@ -59,6 +66,13 @@ describe('hasIdentifier', () => {
       })
     }
   }
+})
+
+describe('resourceTypeCannotHoldIdentifiers', () => {
+  test('is false for a type outside the union, which may hold identifiers', () => {
+    expect(resourceTypeCannotHoldIdentifiers('Encounter')).toBe(false)
+    expect(resourceTypeCannotHoldIdentifiers('PrescriptionOrder')).toBe(false)
+  })
 })
 
 describe('identifiersOf', () => {
