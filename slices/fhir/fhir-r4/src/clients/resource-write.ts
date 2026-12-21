@@ -2,8 +2,9 @@ import { HttpClient, HttpClientRequest, type HttpClientResponse } from '@effect/
 import { Data, Effect, Option, Schema } from 'effect'
 
 import { IdSchema } from '../data-types/base/primitives.ts'
+import * as ETag from '../http/e-tag.ts'
+import * as HttpStatus from '../http/http-status.ts'
 import * as ResourceType from '../resources/resource-type.ts'
-import * as HttpStatus from './http-status.ts'
 import { operationOutcomeTextOf } from './operation-outcome-text.ts'
 
 /**
@@ -14,7 +15,7 @@ import { operationOutcomeTextOf } from './operation-outcome-text.ts'
  * @remarks
  * A namespace module: `ResourceWrite.ResourceJson`, `ResourceWrite.Written`,
  * `ResourceWrite.Failure`, `ResourceWrite.Failed`, `ResourceWrite.create`,
- * `ResourceWrite.update`, `ResourceWrite.weakETagOf`.
+ * `ResourceWrite.update`.
  *
  * Type-agnostic where `upsertResource` and the typed `FhirR4ResourcesHttpApiClient`
  * are per type: the resource is sent as the JSON it is, so a caller can
@@ -79,9 +80,6 @@ type Failure =
 
 /** A write that failed, and why. */
 class Failed extends Data.TaggedError('ResourceWriteFailed')<{ readonly failure: Failure }> {}
-
-/** `versionId` as the weak entity tag `If-Match` names it by: `W/"<versionId>"` (FHIR R4 §3.1.0.5.1). */
-const weakETagOf = (versionId: string): string => `W/"${versionId}"`
 
 const fail = (failure: Failure): Effect.Effect<never, Failed> =>
   Effect.fail(new Failed({ failure }))
@@ -189,10 +187,10 @@ const update = ({
 }): Effect.Effect<Written, Failed, HttpClient.HttpClient> =>
   send(
     HttpClientRequest.put(`${resource.resourceType}/${encodeURIComponent(resource.id)}`).pipe(
-      HttpClientRequest.setHeader('if-match', weakETagOf(versionId))
+      HttpClientRequest.setHeader('if-match', ETag.weakOf(versionId))
     ),
     resource
   )
 
-export { create, Failed, update, weakETagOf }
+export { create, Failed, update }
 export type { Failure, ResourceJson, Written }

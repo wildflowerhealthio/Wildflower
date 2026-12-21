@@ -9,6 +9,7 @@ import { Arbitrary, Effect, Either, FastCheck as fc, Layer, Schema } from 'effec
 import { describe, expect, it } from 'vite-plus/test'
 
 import { withMandatoryId } from '../../data-types/index.ts'
+import * as HttpStatus from '../../http/http-status.ts'
 import {
   FhirResourceSchema,
   Patient,
@@ -18,7 +19,6 @@ import {
   literalReferenceOf,
 } from '../../resources/index.ts'
 import { FhirR4ResourcesHttpApiClient } from '../fhir-r4-resources-http-api-client.ts'
-import * as HttpStatus from '../http-status.ts'
 import type * as EntryOutcome from './entry-outcome.ts'
 import {
   BatchEntriesRejected,

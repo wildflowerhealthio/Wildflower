@@ -2,12 +2,12 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platf
 import { Effect, Exit, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as HttpStatus from '../http/http-status.ts'
 import { literalReferenceOf } from '../resources/index.ts'
 import {
   BatchReadAnsweredAnotherResource,
   BatchReadRejected,
   FhirR4ResourcesHttpApiClient,
-  HttpStatus,
   readInBatch,
 } from './index.ts'
 

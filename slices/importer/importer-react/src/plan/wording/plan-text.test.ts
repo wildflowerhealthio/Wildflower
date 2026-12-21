@@ -1,5 +1,6 @@
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
-import { type EntryOutcome, HttpStatus } from '@wildflowerhealthio/fhir-r4/clients'
+import type { EntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
+import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
 import {
   ExistingRecord,
   type IncomingRecord,

@@ -9,8 +9,8 @@ import { unknownErrorToString } from '@wildflowerhealthio/kitchen-sink'
 import { Option, Schema } from 'effect'
 
 import * as Bundle from '../../data-types/resources/bundle.ts'
+import * as HttpStatus from '../../http/http-status.ts'
 import type { FhirResourceWithId } from '../../resources/index.ts'
-import * as HttpStatus from '../http-status.ts'
 import { describeResource, type ResourceWriteTarget } from '../persist-resources.ts'
 
 /**
