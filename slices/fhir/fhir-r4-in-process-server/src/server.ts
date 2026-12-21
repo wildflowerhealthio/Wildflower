@@ -1,7 +1,10 @@
-import type { Effect } from 'effect'
+import { DateTime, Effect, SynchronizedRef } from 'effect'
 
 import type { FhirRequest, FhirResponse } from './entities/fhir-exchange.ts'
+import * as Refusal from './entities/refusal.ts'
+import * as ResourceStore from './entities/resource-store.ts'
 import type * as StoredResource from './entities/stored-resource.ts'
+import { applyRequest } from './operations/apply-interaction.ts'
 
 /**
  * A FHIR R4 server in the caller's process: the current store, and the one
@@ -26,9 +29,26 @@ interface Server {
  * version. `baseUrl` is only written into answers (`fullUrl`, `next`,
  * `Location`); nothing is fetched from it.
  */
-declare const make: (args: {
+const make = ({
+  baseUrl,
+  seedResources,
+}: {
   readonly baseUrl: URL
   readonly seedResources: readonly StoredResource.IdentifiedResource[]
-}) => Effect.Effect<Server>
+}): Effect.Effect<Server> =>
+  Effect.gen(function* () {
+    const seededAt = yield* DateTime.now
+    const currentStore = yield* SynchronizedRef.make(ResourceStore.make(seedResources, seededAt))
+    return {
+      handle: (request) =>
+        SynchronizedRef.modifyEffect(currentStore, (store) =>
+          Effect.map(
+            applyRequest(baseUrl, store, request),
+            ({ response, store: storeAfter }) => [response, storeAfter] as const
+          )
+        ).pipe(Effect.catchAll((refusal) => Effect.succeed(Refusal.responseOf(refusal)))),
+      storedResources: Effect.map(SynchronizedRef.get(currentStore), ResourceStore.all),
+    }
+  })
 
 export { make, type Server as Type }
