@@ -93,7 +93,7 @@ interface SubmittedEntry {
   readonly resource?: unknown
 }
 
-/** A `type` Bundle of `entries` `POST`ed to the base, as `persistBatchBundle`, `readInBatch` and `searchInBatch` send one. */
+/** A `type` Bundle of `entries` `POST`ed to the base, as `persistBatchBundle` and `readInBatch` send one. */
 const bundleRequest = (
   type: 'batch' | 'transaction',
   entries: readonly SubmittedEntry[]

@@ -389,7 +389,7 @@ describe('applyInteraction', () => {
     ])
   })
 
-  it('answers a batch of searches as searchInBatch reads it: a searchset per entry, its next link saying it was cut off', async () => {
+  it('answers a batch of searches with a searchset per entry, its next link saying it was cut off', async () => {
     // Act
     const answer = await runOnServer(
       [
