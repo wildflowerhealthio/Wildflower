@@ -53,12 +53,6 @@ const smartRegistration: SmartRegistration = {
 }
 
 /**
- * Where the snapshot the page starts with is published: the data repo
- * (`wildflowerhealthio/synthetic-data`) deploys it to GitHub Pages.
- */
-const PUBLISHED_SNAPSHOT_ADDRESS = 'https://wildflowerhealthio.github.io/synthetic-data/'
-
-/**
  * Where this app's telemetry goes once the visitor consents to it: its own
  * Sentry project, whose DSN is the `VITE_SENTRY_DSN_SYNTHETIC_DATA_WEB` build
  * variable, with `synthetic-data-web` as the `app` tag. A build that sets no
@@ -69,4 +63,4 @@ const smartAppTelemetry: SmartAppTelemetry = {
   app: 'synthetic-data-web',
 }
 
-export { PUBLISHED_SNAPSHOT_ADDRESS, smartAppTelemetry, smartRegistration, SYNTHETIC_DATA_SCOPE }
+export { smartAppTelemetry, smartRegistration, SYNTHETIC_DATA_SCOPE }
