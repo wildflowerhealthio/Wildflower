@@ -633,7 +633,8 @@ describe('ImportFilePicker', () => {
     }
     const { rerender } = renderPickerAt(ReadStatus.NotAsked())
     await userEvent.upload(screen.getByLabelText('Import file'), harFile('one.har'))
-    screen.getByRole('button', { name: continueLabel(1) }).focus()
+    const continueButton = await screen.findByRole('button', { name: continueLabel(1) })
+    continueButton.focus()
     await userEvent.keyboard('{Enter}')
 
     // Act — the batch is being read, and Continue is pressed again
