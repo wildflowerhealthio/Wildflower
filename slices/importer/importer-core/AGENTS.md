@@ -1334,15 +1334,8 @@ Suggest:
   its one fuzzy match, or is left undecided with several. A record nothing
   references is saved as new whatever its fuzzy matches.
 - **`namesNoPatient(resource)`** (`names-no-patient.ts`) — whether a
-  resource is one patient's record that does not say whose. It states, for
-  every type of `FhirResource`, where the type names its patient: `patient`
-  for an AllergyIntolerance, a Consent and an Immunization, `subject` for
-  the other clinical types, and nowhere for the rest (a Patient, a
-  Practitioner, a `List`, whose `subject` R4 gives only when everything it lists
-  shares one). A literal names someone, and so does a logical reference
-  (`LogicalReference.tryFromReference`), whether or not a record answers to it; a
-  `display` alone, or an identifier with no type, system or value, names no
-  one. A source file of any format (`isSourceFileOf`) is never asked about.
+  resource is missing its patient (`fhir-r4`'s `isMissingPatient`) and is
+  not a source file of any format (`isSourceFileOf`).
 - **`suggestPlan(recordsWithCandidates, externalReferenceExactMatches,
   recordReferences)`** (`suggest-plan.ts`) is a function of data alone.
   `recordsWithCandidates` is what Find candidates gives
