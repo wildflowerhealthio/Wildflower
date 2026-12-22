@@ -491,8 +491,7 @@ The contract a format implements, and the placing of one file set, are in `impor
 
 ## Known gaps
 
-- **Minted ids are drawn again on every read.** A read again of its file set gives a resource with no key identifier a new provisional id. A record that only sits under its derived provisional id counts as an identity match (#1467).
-- **A card's tray takes fields three ways** (fill gaps, every, none); a record's sheet takes them one by one. A per-field list in the card is #1469.
+- **Minted ids are drawn again on every read.** A read again of its file set gives a resource with no key identifier a new provisional id.
 - **Two incoming records that are the same thing cannot be merged.** A reference by an identifier several of them carry names none, even when one of them is keyed by it, stays as it is, and the server is not asked about it (#1470).
 - **The server is read at Find on server and not checked again at Write.** A server that changes during the review is not noticed.
 

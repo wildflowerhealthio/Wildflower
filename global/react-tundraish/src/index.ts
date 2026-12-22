@@ -33,11 +33,6 @@ export {
   type FieldGroupProps,
   type FieldProps,
 } from './field.tsx'
-export {
-  FieldChecklist,
-  type FieldChecklistField,
-  type FieldChecklistProps,
-} from './field-checklist.tsx'
 export { GateCard, type GateCardProps } from './gate-card.tsx'
 export { InlineSpinner, type InlineSpinnerProps } from './inline-spinner.tsx'
 export { ItemList, type ItemListItem, type ItemListProps } from './item-list.tsx'
