@@ -134,7 +134,7 @@ catalog:
   # The walkthroughs' popovers (slices/walkthrough/walkthrough-react), which
   # highlight the page control each step points at.
   driver.js: ^1.14.0
-  fast-check: 3.23.2
+  fast-check: 5.0.1
   har-schema: ^2.0.0
   # RFC 9421 HTTP message signatures for the relay admin UI's requests
   # (relay-core-js), and the structured-field codec it is built on, which
