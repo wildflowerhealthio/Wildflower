@@ -4,17 +4,14 @@
  *
  * @packageDocumentation
  */
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type FhirResourceWithId,
+  literalReferenceOf,
+  type ResourceReferences,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, type DateTime, HashSet, Match, Option } from 'effect'
 
-import {
-  type ImportPlan,
-  IncomingRecord,
-  FileSetMember,
-  OnePerRecord,
-  PlanEntry,
-  IncomingResource,
-} from '../../domain/index.ts'
+import { type ImportPlan, IncomingRecord, FileSetMember, OnePerRecord } from '../../domain/index.ts'
 import { MergeSequencesByRecordMergedInto } from '../../merging/index.ts'
 import { landReferences } from './land-references.ts'
 import * as MergeWrites from './merge-writes.ts'
@@ -45,33 +42,30 @@ const mergeWritesOf = (
 }
 
 /**
- * The literal reference `landed`'s record is written under when its choice
- * adds it under an id; `None` when its choice does not add it.
- */
-const literalReferenceIfAdded = (landed: PlanResolution.LandedRecord): Option.Option<string> =>
-  Option.map(PlanEntry.idIfAdded(landed.entry), (recordId) =>
-    IncomingResource.literalReferenceUnder(landed, recordId)
-  )
-
-/**
  * The records of a plan kept so far, the ones that are not left out,
- * beside what they write for the server records they merge into
+ * beside what they write for the records they merge into
  * ({@link mergeWritesOf} of `records`).
  */
 interface KeptRecords {
   readonly records: readonly PlanResolution.LandedRecord[]
   readonly mergeWrites: MergeWrites.Type
+  /** The new records they merge into, each the object its own record landed as. */
+  readonly newRecordsMergedInto: ReadonlySet<FhirResourceWithId>
 }
 
 /** `records` kept, with the writes they make. */
 const keptRecordsOf = (
   memoForPlan: ResolutionMemo.ForPlan,
   records: readonly PlanResolution.LandedRecord[]
-): KeptRecords => ({ records, mergeWrites: mergeWritesOf(memoForPlan, records) })
+): KeptRecords => ({
+  records,
+  mergeWrites: mergeWritesOf(memoForPlan, records),
+  newRecordsMergedInto: new Set(Arr.filterMap(records, PlanResolution.newRecordIfMergedInto)),
+})
 
 /**
  * `kept` with `newlyKept` kept too. The writes are made again only when one
- * of `newlyKept` merges into a server record: with no new contribution,
+ * of `newlyKept` merges into another: with no new contribution,
  * every merge sequence is as it was.
  */
 const withAlsoKept = (
@@ -82,43 +76,73 @@ const withAlsoKept = (
   const records = [...kept.records, ...newlyKept]
   return newlyKept.some((record) => Option.isSome(PlanResolution.contributionIfMerged(record)))
     ? keptRecordsOf(memoForPlan, records)
-    : { records, mergeWrites: kept.mergeWrites }
+    : { ...kept, records }
 }
 
 /**
- * Of `literalReferences`, those `kept` write: held by what its records
- * write when saved as new, and by its writes for server records.
+ * What the merges `kept` hold write for `newRecord`, the new record of one
+ * of its records, when others merge into it and change it; `None` otherwise.
+ *
+ * @remarks
+ * Whether any does is asked first, by the object itself: an import of
+ * thousands of new records asks for each on every choice, and a merge
+ * contributes to the very object its record landed as.
  */
-const literalReferencesWrittenAmong = (
+const writtenForNewRecord = (
+  { newRecordsMergedInto, mergeWrites }: KeptRecords,
+  newRecord: FhirResourceWithId
+): Option.Option<FhirResourceWithId> =>
+  newRecordsMergedInto.has(newRecord)
+    ? MergeWrites.writtenResourceFor(mergeWrites, newRecord)
+    : Option.none()
+
+/**
+ * Every reference `kept` writes: those of each record merged into, as the
+ * merges write it, and those of each record saved as new that they do not.
+ */
+const referencesWrittenBy = (kept: KeptRecords): readonly ResourceReferences.ReferenceAt[] =>
+  [
+    ...kept.records.filter((record) =>
+      Option.exists(PlanResolution.newRecordIfSavedAsNew(record), (newRecord) =>
+        Option.isNone(writtenForNewRecord(kept, newRecord))
+      )
+    ),
+    ...MergeWrites.toValues(kept.mergeWrites),
+  ].flatMap(({ references }): readonly ResourceReferences.ReferenceAt[] => references)
+
+/**
+ * Of `literalReferences`, those `kept` need written: each a reference it
+ * writes names ({@link referencesWrittenBy}), and that of each new record one
+ * of its records merges into.
+ */
+const literalReferencesNeededAmong = (
   literalReferences: HashSet.HashSet<string>,
-  { records, mergeWrites }: KeptRecords
+  kept: KeptRecords
 ): HashSet.HashSet<string> =>
   HashSet.fromIterable(
-    [...records.filter(PlanResolution.isSavedAsNew), ...MergeWrites.toValues(mergeWrites)].flatMap(
-      ({ references }) =>
-        Arr.filterMap(references, ({ reference: heldReference }) =>
-          Option.filter(Option.fromNullable(heldReference.reference), (literalReference) =>
-            HashSet.has(literalReferences, literalReference)
-          )
-        )
-    )
+    [
+      ...Arr.filterMap(referencesWrittenBy(kept), ({ reference: heldReference }) =>
+        Option.fromNullable(heldReference.reference)
+      ),
+      ...Arr.fromIterable(kept.newRecordsMergedInto).map(literalReferenceOf),
+    ].filter((literalReference) => HashSet.has(literalReferences, literalReference))
   )
 
 /**
  * Whether `landed`, among the records not yet kept, is left out: an implied
  * record (`FileSetMember.isImplied`) whose choice adds it under an id
- * ({@link literalReferenceIfAdded}), that no kept record's write names by
- * literal reference among `namedByKeptWrites`. Nothing is written for it
+ * (`PlanResolution.literalReferenceIfAdded`), that no kept record needs
+ * ({@link literalReferencesNeededAmong}). Nothing is written for it
  * and its merge is not made. A decoded record is never left out.
  */
 const isLeftOut = (
-  namedByKeptWrites: HashSet.HashSet<string>,
+  neededByKept: HashSet.HashSet<string>,
   landed: PlanResolution.LandedRecord
 ): boolean =>
   FileSetMember.isImplied(landed) &&
   Option.exists(
-    literalReferenceIfAdded(landed),
-    (literalReference) => !HashSet.has(namedByKeptWrites, literalReference)
+    PlanResolution.literalReferenceIfAdded(landed),
+    (literalReference) => !HashSet.has(neededByKept, literalReference)
   )
 
 /**
@@ -127,7 +151,7 @@ const isLeftOut = (
  * read next, until no kept record's write names a record not yet kept. So
  * every implied record a kept record's write names is kept: by what a
  * record saves as new, its edit included, or by a server record it is
- * linked into. The rest of `undecided` are left out ({@link isLeftOut}).
+ * linked into. So is one a kept record merges into. The rest of `undecided` are left out ({@link isLeftOut}).
  *
  * @param kept - The records kept so far: the decoded ones first, which
  *   are never left out
@@ -140,12 +164,12 @@ const withNamedKept = (
   undecided: readonly PlanResolution.LandedRecord[]
 ): KeptRecords => {
   if (!Arr.isNonEmptyReadonlyArray(undecided)) return kept
-  const namedByKeptWrites = literalReferencesWrittenAmong(
-    HashSet.fromIterable(Arr.filterMap(undecided, literalReferenceIfAdded)),
+  const neededByKept = literalReferencesNeededAmong(
+    HashSet.fromIterable(Arr.filterMap(undecided, PlanResolution.literalReferenceIfAdded)),
     kept
   )
   const [newlyKept, stillUndecided] = Arr.partition(undecided, (record) =>
-    isLeftOut(namedByKeptWrites, record)
+    isLeftOut(neededByKept, record)
   )
   return Arr.isNonEmptyReadonlyArray(newlyKept)
     ? withNamedKept(memoForPlan, withAlsoKept(memoForPlan, kept, newlyKept), stillUndecided)
@@ -154,7 +178,7 @@ const withNamedKept = (
 
 /**
  * Whether `record`'s choice, made alone, writes something: it is saved as
- * new, or it merges into a server record and has a field, an edit, an
+ * new, or it merges into another record and has a field, an edit, an
  * identifier or a link to add to it (`ResolutionMemo.writeOfMergeSequence`
  * of the merge sequence that is its contribution alone).
  */
@@ -167,7 +191,10 @@ const writesSomethingAlone = (
       SavedAsNew: () => true,
       MergedIntoExisting: ({ contribution }) =>
         Option.isSome(ResolutionMemo.writeOfMergeSequence(memoForPlan, Arr.of(contribution))),
+      MergedIntoNew: ({ contribution }) =>
+        Option.isSome(ResolutionMemo.writeOfMergeSequence(memoForPlan, Arr.of(contribution))),
       NotAdded: () => false,
+      Undecided: () => false,
     })
   )
 
@@ -187,17 +214,25 @@ const leftOutRecordOf = (
     : ResolutionMemo.resolvedRecordOf(memoForPlan, record, Option.none())
 
 /**
- * What is written for the server record `record` merges into: what
- * `mergeWrites` holds for it, the one write every record merging into it
- * shares. `None` when its choice is no merge, or nothing is written for
- * that server record.
+ * What the merges `kept` hold write for the record `record` is written as: the
+ * server record it merges into, the one write every record merging into it
+ * shares, or its own new record when others merge into it. `None` when
+ * nothing is written there by a merge, and for a record merged into another
+ * incoming one, whose write is that one's.
  */
-const writtenForRecordMergedInto = (
-  mergeWrites: MergeWrites.Type,
+const writtenByMergesFor = (
+  kept: KeptRecords,
   record: PlanResolution.LandedRecord
 ): Option.Option<FhirResourceWithId> =>
-  Option.flatMap(PlanResolution.contributionIfMerged(record), ({ into }) =>
-    MergeWrites.writtenResourceFor(mergeWrites, into)
+  Match.value(record.landedChoice).pipe(
+    Match.tagsExhaustive({
+      SavedAsNew: ({ newRecord }) => writtenForNewRecord(kept, newRecord),
+      MergedIntoExisting: ({ contribution }) =>
+        MergeWrites.writtenResourceFor(kept.mergeWrites, contribution.into),
+      MergedIntoNew: () => Option.none(),
+      NotAdded: () => Option.none(),
+      Undecided: () => Option.none(),
+    })
   )
 
 /**
@@ -225,15 +260,18 @@ const writtenForRecordMergedInto = (
  * 1. The plan's choices say where a reference to each record lands
  *    (`landReferences`), by each record's target (`ReferenceTarget.of`). A
  *    record whose choice adds it lands on a literal under its id, even one
- *    later left out ({@link isLeftOut}).
+ *    later left out ({@link isLeftOut}). One merged into another incoming
+ *    record lands where that one does.
  * 2. Each record as reviewed, its edit or its resource, has its references
- *    resolved by that table (`ResolutionMemo.landedRecordOf`).
+ *    resolved by that table (`ResolutionMemo.landedRecordOf`), a new record
+ *    before those that merge into it.
  * 3. The decoded records are kept, and their writes made alone: what is
- *    written for each server record they merge into
+ *    written for each record they merge into
  *    ({@link keptRecordsOf}). No merge a decoded record makes waits on an
  *    implied record (`IncomingRecord.mergeOrder`), so these writes can be
  *    read before any implied record is counted in.
- * 4. An implied record is kept while a kept record's write names it, the
+ * 4. An implied record is kept while a kept record merges into it or a kept
+ *    record's write names it, the
  *    decoded records' first ({@link withNamedKept}): what it saves as
  *    new, its edit included, and the server record it merges into, linked
  *    by the table, can name another, which is then kept too. The writes
@@ -242,11 +280,13 @@ const writtenForRecordMergedInto = (
  *    write is read from the memo, so a server record's is the object step
  *    3 made while no kept implied record merges into it. An implied record
  *    no kept record's write names is left out ({@link isLeftOut}).
- * 5. Each record is resolved, in plan order ({@link writtenForRecordMergedInto},
+ * 5. Each record is resolved, in plan order ({@link writtenByMergesFor},
  *    {@link leftOutRecordOf}).
  *
  * What is written for a record:
- * - save as new: the resolved resource under its id;
+ * - save as new: the resolved resource under its id, with the fields and
+ *   identifiers of every record that merges into it applied as below;
+ * - merge into an incoming record: nothing of its own;
  * - merge into existing: the server record with the taken fields of every
  *   record that merges into it laid over it in merge order
  *   (`IncomingRecord.mergeOrder`), later winning, an edit replacing its
@@ -276,8 +316,8 @@ const resolvePlanThrough = (
   plan: ImportPlan.Type
 ): PlanResolution.Type => {
   const entries = OnePerRecord.fromValues(plan.entries)
-  const referenceTable = landReferences(memo, plan.externalReferenceExactMatches, entries)
-  const memoForPlan = ResolutionMemo.forPlan(memo, referenceTable)
+  const referenceTable = landReferences(memo, plan, entries)
+  const memoForPlan = ResolutionMemo.forPlan(memo, plan, referenceTable)
   const landedRecords = OnePerRecord.map(entries, (entry) =>
     ResolutionMemo.landedRecordOf(memoForPlan, entry)
   )
@@ -289,11 +329,7 @@ const resolvePlanThrough = (
   const keptRecords = new Set(kept.records)
   return OnePerRecord.map(landedRecords, (record) =>
     keptRecords.has(record)
-      ? ResolutionMemo.resolvedRecordOf(
-          memoForPlan,
-          record,
-          writtenForRecordMergedInto(kept.mergeWrites, record)
-        )
+      ? ResolutionMemo.resolvedRecordOf(memoForPlan, record, writtenByMergesFor(kept, record))
       : leftOutRecordOf(memoForPlan, record)
   )
 }

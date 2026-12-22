@@ -14,9 +14,17 @@ import * as PlanResolution from './plan-resolution.ts'
 import * as PlanTotals from './plan-totals.ts'
 
 /**
+ * Whether `resolved` needs a decision: the reviewer is asked about it
+ * (`RecordReviewed.isAskedOfReviewer`), decided or not, or it is `Open`, as
+ * one merged into an incoming record no longer saved as new is.
+ */
+const needsDecision = (resolved: PlanResolution.ResolvedRecord): boolean =>
+  RecordReviewed.isAskedOfReviewer(resolved) || PlanResolution.labelOf(resolved) === 'Open'
+
+/**
  * The counts of `records`: grouped by their resolution's label, a label no
- * record has counting zero, and those the reviewer is asked about
- * (`RecordReviewed.isAskedOfReviewer`).
+ * record has counting zero, and those that need a decision
+ * ({@link needsDecision}).
  */
 const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals.Counts => {
   const byLabel = Arr.groupBy(records, PlanResolution.labelOf)
@@ -25,7 +33,7 @@ const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals
       Record.get(byLabel, label).pipe(
         Option.match({ onNone: () => 0, onSome: (labelled) => labelled.length })
       ),
-    Arr.filter(records, RecordReviewed.isAskedOfReviewer).length
+    Arr.filter(records, needsDecision).length
   )
 }
 

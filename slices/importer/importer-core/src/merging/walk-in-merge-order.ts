@@ -11,10 +11,14 @@
 import { Array as Arr, Option, Order, pipe } from 'effect'
 
 import {
+  type Contribution,
   ContributionsMemo,
   type FileSetMember,
+  ImportPlan,
   IncomingRecord,
   type PlanEntry,
+  RecordChoice,
+  RecordReviewed,
 } from '../domain/index.ts'
 import * as MergeSequencesByRecordMergedInto from './merge-sequences-by-record-merged-into.ts'
 
@@ -41,19 +45,15 @@ type WalkStep<A, B> = (
 ) => readonly [nextAccumulatedIntoRecords: MergeSequencesByRecordMergedInto.Type, result: B]
 
 /**
- * `accumulatedIntoRecords` with what `entry`'s record contributes added,
- * the contribution `contributionsMemo` holds for the entry
- * (`ContributionsMemo.contributionIfMergeOf`): by the entry's effective
- * choice, bringing its resource as reviewed. It is unchanged when the
- * record contributes nothing.
+ * `accumulatedIntoRecords` with `contributionIfMerge` added, what the record
+ * whose turn it is contributes; unchanged when it contributes nothing.
  */
-const withContributionOf = (
-  contributionsMemo: ContributionsMemo.Type,
+const withContributionIfMerge = (
   accumulatedIntoRecords: MergeSequencesByRecordMergedInto.Type,
-  entry: PlanEntry.Type
+  contributionIfMerge: Option.Option<Contribution.Type>
 ): MergeSequencesByRecordMergedInto.Type =>
   pipe(
-    ContributionsMemo.contributionIfMergeOf(contributionsMemo, entry),
+    contributionIfMerge,
     Option.map((contribution) =>
       MergeSequencesByRecordMergedInto.withContribution(accumulatedIntoRecords, contribution)
     ),
@@ -110,7 +110,9 @@ const walkInMergeOrder = <A extends FileSetMember.Type, B>(
  * For choices decided during the walk (`suggestPlan`, `keepChoices`). A
  * record's contribution, by the choice `decideEntry` gives its entry, has
  * accumulated into records for every record after it, and never for
- * itself.
+ * itself. That is so of a merge into an existing record alone: which other
+ * incoming records are saved as new is not known while they are decided, so
+ * a merge into one adds nothing here.
  */
 const decideEntriesInMergeOrder = <A extends FileSetMember.Type>(
   contributionsMemo: ContributionsMemo.Type,
@@ -123,37 +125,46 @@ const decideEntriesInMergeOrder = <A extends FileSetMember.Type>(
   /** The entry decided for `value` from what has accumulated into records, which then gains its contribution. */
   const decideNext: WalkStep<A, PlanEntry.Type> = (accumulatedIntoRecords, value) => {
     const entry = decideEntry(accumulatedIntoRecords, value)
-    return [withContributionOf(contributionsMemo, accumulatedIntoRecords, entry), entry]
+    const existing = Option.flatMap(
+      RecordReviewed.effectiveChoiceOf(entry),
+      RecordChoice.existingIfMerge
+    )
+    return [
+      withContributionIfMerge(
+        accumulatedIntoRecords,
+        ContributionsMemo.contributionIfMergeOf(contributionsMemo, entry, existing)
+      ),
+      entry,
+    ]
   }
   return walkInMergeOrder(values, decideNext)
 }
 
 /**
- * Each of `entries` beside what has accumulated into records when its
- * record's turn comes. `entries` are the entries of a plan, in plan order,
- * and the result is in that order too. Each record contributes by its
- * entry's effective choice, the contribution `contributionsMemo`, the
- * plan's, holds for it. So from one walk to the next, the merge sequences
- * ahead of a record are made of the same contributions while their entries
- * are the same objects.
+ * Each entry of `plan` beside what has accumulated into records when its
+ * record's turn comes, in plan order. Each record contributes by its
+ * entry's effective choice, the contribution `plan`'s contributions memo
+ * holds for it (`ImportPlan.contributionIfMergeOf`). So from one walk to the
+ * next, the merge sequences ahead of a record are made of the same
+ * contributions while their entries, and the incoming records they merge
+ * into, are the same.
  *
  * @remarks
  * For a plan whose choices are decided (`possibleMergesOf`,
  * `possibleMergeIntoPicked`).
  */
 const accumulatedIntoRecordsOfEach = (
-  contributionsMemo: ContributionsMemo.Type,
-  entries: readonly PlanEntry.Type[]
+  plan: ImportPlan.Type
 ): readonly EntryWithAccumulatedMergeSequences[] => {
   /** `entry` beside what has accumulated into records at its turn, which then gains its contribution. */
   const pairWithAccumulatedIntoRecords: WalkStep<
     PlanEntry.Type,
     EntryWithAccumulatedMergeSequences
   > = (accumulatedIntoRecords, entry) => [
-    withContributionOf(contributionsMemo, accumulatedIntoRecords, entry),
+    withContributionIfMerge(accumulatedIntoRecords, ImportPlan.contributionIfMergeOf(plan, entry)),
     { entry, accumulatedIntoRecords },
   ]
-  return walkInMergeOrder(entries, pairWithAccumulatedIntoRecords)
+  return walkInMergeOrder(plan.entries, pairWithAccumulatedIntoRecords)
 }
 
 export { accumulatedIntoRecordsOfEach, decideEntriesInMergeOrder }

@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { type Data, Option } from 'effect'
+import { Option } from 'effect'
 
 import * as IncomingResource from '../records/incoming-resource.ts'
 import * as RecordChoice from './record-choice.ts'
@@ -53,7 +53,7 @@ interface Review {
  * them.
  *
  * This is where review ends, never what resolving makes of it: the id the
- * record is written under (`PlanEntry.idIfAdded`), how the plan counts it
+ * record is written under (`ImportPlan.idIfAdded`), how the plan counts it
  * (`PlanResolution.Label`), its resource as resolved and what is written
  * for it are read from the entry and its resolved record. And nothing here
  * changes a review: only an entry does (`PlanEntry.withChoice`,
@@ -82,21 +82,23 @@ const suggestedChoiceOf = (holder: Type): Option.Option<RecordChoice.Type> =>
  * The choice the import makes for `holder`'s record: the reviewer's, else
  * the suggestion's; `None` while neither chose.
  */
-const effectiveChoiceOf = (holder: Type): Option.Option<RecordChoice.Type> =>
-  Option.orElse(reviewOf(holder).chosen, () => suggestedChoiceOf(holder))
+const effectiveChoiceOf = (holder: Type): Option.Option<RecordChoice.Type> => {
+  const { chosen, suggestion } = reviewOf(holder)
+  return Option.isSome(chosen) ? chosen : suggestion.choice
+}
 
 /**
  * The effective choice of `holder`'s record ({@link effectiveChoiceOf}) when
- * it merges the record into an existing record; `None` for any other choice
- * and for no choice.
+ * it merges the record into another; `None` for any other choice and for no
+ * choice. Whether a merge into an incoming record is in force is the plan's
+ * to say (`ImportPlan.choiceInForceOf`).
  */
-const effectiveChoiceIfMerge = (
-  holder: Type
-): Option.Option<Data.TaggedEnum.Value<RecordChoice.Type, 'MergeIntoExistingRecord'>> =>
-  Option.filter(effectiveChoiceOf(holder), RecordChoice.is('MergeIntoExistingRecord'))
+const effectiveChoiceIfMerge = (holder: Type): Option.Option<RecordChoice.Merge> =>
+  Option.filter(effectiveChoiceOf(holder), RecordChoice.isMerge)
 
-/** Whether `holder`'s record has no effective choice ({@link effectiveChoiceOf}), which blocks the write. */
-const isUndecided = (holder: Type): boolean => Option.isNone(effectiveChoiceOf(holder))
+/** Whether the effective choice of `holder`'s record saves it as new. */
+const isSavedAsNew = (holder: Type): boolean =>
+  Option.exists(effectiveChoiceOf(holder), RecordChoice.is('SaveAsNewRecord'))
 
 /** Whether the reviewer chose something other than the suggestion's choice for `holder`'s record. */
 const isChanged = (holder: Type): boolean =>
@@ -136,7 +138,7 @@ export {
   isAskedOfReviewer,
   isChanged,
   isEdited,
-  isUndecided,
+  isSavedAsNew,
   reviewedResourceOf,
   reviewOf,
   suggestedChoiceOf,

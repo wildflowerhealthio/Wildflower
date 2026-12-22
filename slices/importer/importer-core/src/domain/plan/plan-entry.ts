@@ -129,25 +129,26 @@ const withIdIfSavedAsNew = (entry: Type, idIfSavedAsNew: string): Type =>
  * Whether an edit made under `before`'s effective choice
  * (`RecordReviewed.effectiveChoiceOf`) still stands under
  * `after`'s, one entry under two choices: it does when both merge into the
- * same existing record (`sameStoredResource`), whatever fields each takes,
- * or neither merges.
+ * same record (`RecordChoice.mergesIntoSameRecord`), whatever fields each
+ * takes, or neither merges.
  */
 const keepsEdit = (before: Type, after: Type): boolean =>
-  Option.getEquivalence(sameStoredResource)(
-    Option.flatMap(RecordReviewed.effectiveChoiceOf(before), RecordChoice.existingIfMerge),
-    Option.flatMap(RecordReviewed.effectiveChoiceOf(after), RecordChoice.existingIfMerge)
+  Option.getEquivalence(RecordChoice.mergesIntoSameRecord)(
+    RecordReviewed.effectiveChoiceIfMerge(before),
+    RecordReviewed.effectiveChoiceIfMerge(after)
   )
 
 /**
  * `entry` with the reviewer's `choice`: `entry` itself when the choice it
  * holds already equals `choice` (`Equal`: a merge equals only a merge into
- * the same existing record object, taking the same fields).
+ * the same record, one existing record object or one key, taking the same
+ * fields).
  *
  * @remarks
  * An edit only means something over the resource it was made from, so a
  * choice it does not stand under ({@link keepsEdit} false) removes the
- * edit. The edits of later records into the same existing record, which
- * the choice can move too, are the plan's to remove (`ImportPlan.choose`).
+ * edit. The edits of other records, whose start the choice can move too,
+ * are the plan's to remove (`ImportPlan.choose`).
  *
  * Giving back `entry` itself keeps what resolving found for it, and for
  * every record that can reach it, the objects they were.
@@ -185,28 +186,6 @@ const withEdit = (entry: Type, edit: Option.Option<FhirResource>): Type =>
  */
 const reviewedResourceIfChosen = (entry: Type, choice: RecordChoice.Type): FhirResource =>
   RecordReviewed.reviewedResourceOf(withChoice(entry, choice))
-
-/**
- * The id `entry`'s effective choice (`RecordReviewed.effectiveChoiceOf`)
- * adds its record under: the existing record's for merge into existing,
- * its `idIfSavedAsNew` for save as new. `None` for don't add, and for no
- * choice.
- *
- * @remarks
- * Read off the entry alone, so every record's id is known before any
- * record lands, and a landed record's choice writes or links under the
- * same id. A record left out as unneeded keeps this id, though it is
- * neither written nor linked.
- */
-const idIfAdded = (entry: Type): Option.Option<string> =>
-  Option.flatMap(
-    RecordReviewed.effectiveChoiceOf(entry),
-    RecordChoice.match({
-      MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
-      SaveAsNewRecord: () => Option.some(entry.idIfSavedAsNew),
-      DontAdd: () => Option.none(),
-    })
-  )
 
 /**
  * The existing records `searchResult` found, each at the grade the search
@@ -252,7 +231,6 @@ const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
 
 export {
   existingRecordsOf,
-  idIfAdded,
   keepsEdit,
   make,
   reviewedResourceIfChosen,

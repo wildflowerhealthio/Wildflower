@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { Data, type HashSet, Option } from 'effect'
+import { Data, type HashSet } from 'effect'
 
 import type * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
@@ -47,43 +47,23 @@ const resourceOf = (contribution: Type): FhirResource =>
     Rewrite: ({ edit }) => edit,
   })
 
-/** A choice that merges a record into an existing record. */
-type MergeChoice = Data.TaggedEnum.Value<RecordChoice.Type, 'MergeIntoExistingRecord'>
-
 /**
- * What `entry`'s record contributes by `merge`, bringing
+ * What `entry`'s record contributes to `into` by `merge`, bringing
  * `incomingResource`: for a caller that has already read that the entry's
- * effective choice is `merge`. The contribution goes to the existing record
- * `merge` names. When `entry` is edited it is a `Rewrite` by
- * `incomingResource`, the edit; else it takes the fields `merge` takes.
+ * effective choice is `merge`, and which record it goes into
+ * (`ImportPlan.recordMergedIntoOf`). When `entry` is edited it is a
+ * `Rewrite` by `incomingResource`, the edit; else it takes the fields
+ * `merge` takes.
  */
 const fromMerge = (
   entry: RecordReviewed.Type,
-  merge: MergeChoice,
+  merge: RecordChoice.Merge,
+  into: FhirResourceWithId,
   incomingResource: FhirResource
 ): Type =>
   RecordReviewed.isEdited(entry)
-    ? Rewrite({ into: merge.existing, edit: incomingResource })
-    : TakenFields({
-        into: merge.existing,
-        incomingResource,
-        fieldsTaken: merge.fieldsTaken,
-      })
+    ? Rewrite({ into, edit: incomingResource })
+    : TakenFields({ into, incomingResource, fieldsTaken: merge.fieldsTaken })
 
-/**
- * What `entry`'s record contributes, bringing `incomingResource`
- * ({@link fromMerge}). It contributes only when the entry's effective
- * choice merges it into an existing record
- * (`RecordReviewed.effectiveChoiceIfMerge`). `None` when the choice is not a
- * merge, or there is no choice.
- */
-const fromEntryIfMerge = (
-  entry: RecordReviewed.Type,
-  incomingResource: FhirResource
-): Option.Option<Type> =>
-  Option.map(RecordReviewed.effectiveChoiceIfMerge(entry), (merge) =>
-    fromMerge(entry, merge, incomingResource)
-  )
-
-export { fromEntryIfMerge, fromMerge, is, match, resourceOf, Rewrite, TakenFields }
-export type { MergeChoice, Type }
+export { fromMerge, is, match, resourceOf, Rewrite, TakenFields }
+export type { Type }

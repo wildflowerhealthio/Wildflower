@@ -7,6 +7,7 @@
 import { type Data, Option } from 'effect'
 
 import type { ImportPlan, PlannedBatch } from '../domain/index.ts'
+import * as IncomingMerges from './incoming-merges.ts'
 import { type PossibleMerges, possibleMergesOf } from './possible-merges.ts'
 import { countTotals } from './resolve/count-totals.ts'
 import * as ImportWrite from './resolve/import-write.ts'
@@ -23,7 +24,8 @@ import { resolvePlanThrough } from './resolve/resolve-plan.ts'
  *
  * @remarks
  * {@link reviewOf} builds one from a planned batch, and its resolution,
- * totals, write and possible merges are those of that batch's plan.
+ * totals, write, possible merges and incoming merges are those of that
+ * batch's plan.
  *
  * The resolution memo is made with the review of a planned batch as read
  * ({@link reviewOf}), and every review made from that one with another
@@ -38,8 +40,10 @@ interface Review extends PlannedBatch {
   readonly resolution: PlanResolution.Type
   readonly totals: PlanTotals.Type
   readonly write: ImportWrite.Type
-  /** The possible merges of each entry of the plan that has an existing record. */
+  /** The possible merges of each entry of the plan that has a record it could merge into. */
   readonly possibleMerges: PossibleMerges
+  /** Which records the plan's choices merge into each incoming record. */
+  readonly incomingMerges: IncomingMerges.Type
   readonly resolutionMemo: ResolutionMemo.Type
 }
 
@@ -53,6 +57,7 @@ const reviewThrough = (
   { fileSets, unreadableFiles, unrecognizedFiles, duplicateFiles, readAt, plan }: PlannedBatch
 ): Review => {
   const resolution = resolvePlanThrough(resolutionMemo, plan)
+  const incomingMerges = IncomingMerges.of(plan)
   return {
     fileSets,
     unreadableFiles,
@@ -63,7 +68,8 @@ const reviewThrough = (
     resolution,
     totals: countTotals(resolution),
     write: ImportWrite.of(resolution),
-    possibleMerges: possibleMergesOf(plan),
+    possibleMerges: possibleMergesOf(plan, incomingMerges),
+    incomingMerges,
     resolutionMemo,
   }
 }

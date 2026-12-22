@@ -12,7 +12,7 @@ import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type DateTime, Option } from 'effect'
 
 import {
-  type ImportPlan,
+  ImportPlan,
   type IncomingRecord,
   OnePerRecord,
   type PlanEntry,
@@ -35,17 +35,19 @@ import * as ReferenceTarget from './reference-target.ts'
  * - `canonicalTargetsByRecord`: by a record, its canonical targets: the
  *   one object kept for every target of the record that says the same
  *   thing ({@link canonicalTargetOf}).
- * - `canonicalTargetsByEntry`: by an entry, its record's canonical target
- *   ({@link canonicalTargetOf}).
- * - `landedRecordsFound`: by an entry, then the target of each record its
- *   resource as reviewed can reach, the record landed.
+ * - `canonicalTargetsByEntry`: by an entry, then the entry it merges into
+ *   when it merges into an incoming record in force, its record's canonical
+ *   target ({@link canonicalTargetOf}).
+ * - `landedRecordsFound`: by an entry, then the new record it merges into
+ *   when it merges into one, then the target of each record its resource as
+ *   reviewed can reach, the record landed.
  * - `mergeWritesFound`: by the contributions to one record in merge
  *   order, then the target of each record the record merged into can
  *   reach, what is written for it. A contribution is never a target, so
  *   where the one list ends and the other starts is never in doubt.
  * - `resolvedRecordsFound`: each record resolved, by its landed record and
- *   what is written for the server record it merges into, when something
- *   is.
+ *   what the merges write for it: for the server record it merges into, or,
+ *   for a record saved as new, for itself with others merged into it.
  * - `unneededRecordsFound`: each record resolved as unneeded, by its landed
  *   record. It is a table of its own: a record left out as unneeded and one
  *   that links to its existing record with nothing written are both held
@@ -80,11 +82,11 @@ interface Type {
     ReferenceTarget.Type[]
   >
   readonly canonicalTargetsByEntry: WeakTupleMap.Type<
-    readonly [PlanEntry.Type],
+    readonly [PlanEntry.Type, ...PlanEntry.Type[]],
     ReferenceTarget.Type
   >
   readonly landedRecordsFound: WeakTupleMap.Type<
-    readonly [PlanEntry.Type, ...ReferenceTarget.Type[]],
+    readonly [PlanEntry.Type, ...(FhirResourceWithId | ReferenceTarget.Type)[]],
     PlanResolution.LandedRecord
   >
   readonly mergeWritesFound: WeakTupleMap.Type<
@@ -150,7 +152,8 @@ const namedRecordKeysOf = (memo: Type, resource: FhirResource): RecordKeyIndex.N
  * instant (`ReferenceTarget.of`), as the one object the memo keeps for
  * every target of the record that says the same thing
  * (`ReferenceTarget.equivalence`). It is the one the memo holds for the
- * entry (`canonicalTargetsByEntry`), so an entry a plan holds again is
+ * entry and the one it merges into in `plan`
+ * (`canonicalTargetsByEntry`), so an entry a plan holds again is
  * neither asked its target nor compared.
  *
  * @remarks
@@ -164,33 +167,43 @@ const namedRecordKeysOf = (memo: Type, resource: FhirResource): RecordKeyIndex.N
  * same.
  *
  * Holding it by the entry gives back what the record's canonical targets
- * would: a target is a function of the memo's instant and the entry
- * alone, and a record's canonical targets only grow, so the one found for
- * an entry stays its canonical target.
+ * would: a target is a function of the memo's instant, the entry and the
+ * one it merges into, and a record's canonical targets only grow, so the one
+ * found for an entry stays its canonical target.
  */
-const canonicalTargetOf = (memo: Type, entry: PlanEntry.Type): ReferenceTarget.Type =>
-  WeakTupleMap.getOrInsertComputed(memo.canonicalTargetsByEntry, [entry], () => {
-    const recordsCurrentTarget = ReferenceTarget.of(memo.resolvesAt, entry)
-    const recordsCanonicalTargets = WeakTupleMap.getOrInsertComputed(
-      memo.canonicalTargetsByRecord,
-      [entry.record],
-      () => []
-    )
+const canonicalTargetOf = (
+  memo: Type,
+  plan: ImportPlan.Type,
+  entry: PlanEntry.Type
+): ReferenceTarget.Type => {
+  const mergedInto = Option.toArray(ImportPlan.entryMergedIntoOf(plan, entry))
+  return WeakTupleMap.getOrInsertComputed(
+    memo.canonicalTargetsByEntry,
+    [entry, ...mergedInto],
+    () => {
+      const recordsCurrentTarget = ReferenceTarget.of(memo.resolvesAt, plan, entry)
+      const recordsCanonicalTargets = WeakTupleMap.getOrInsertComputed(
+        memo.canonicalTargetsByRecord,
+        [entry.record],
+        () => []
+      )
 
-    const equivalentCanonicalTarget = Arr.findFirst(recordsCanonicalTargets, (canonicalTarget) =>
-      ReferenceTarget.equivalence(canonicalTarget, recordsCurrentTarget)
-    )
-    const hasCanonicalTarget = Option.isSome(equivalentCanonicalTarget)
-    if (hasCanonicalTarget) {
-      return equivalentCanonicalTarget.value
+      const equivalentCanonicalTarget = Arr.findFirst(recordsCanonicalTargets, (canonicalTarget) =>
+        ReferenceTarget.equivalence(canonicalTarget, recordsCurrentTarget)
+      )
+      const hasCanonicalTarget = Option.isSome(equivalentCanonicalTarget)
+      if (hasCanonicalTarget) {
+        return equivalentCanonicalTarget.value
+      }
+
+      recordsCanonicalTargets.push(recordsCurrentTarget)
+      return recordsCurrentTarget
     }
-
-    recordsCanonicalTargets.push(recordsCurrentTarget)
-    return recordsCurrentTarget
-  })
+  )
+}
 
 /**
- * The memo for one plan: a memo pointed at one plan as it now stands, with
+ * The memo for one plan: a memo pointed at `plan` as it now stands, with
  * that plan's reference table (`landReferences`). It is what the memo's
  * tables are read through ({@link landedRecordOf},
  * {@link writeOfMergeSequence}, {@link resolvedRecordOf},
@@ -204,6 +217,7 @@ const canonicalTargetOf = (memo: Type, entry: PlanEntry.Type): ReferenceTarget.T
  */
 interface ForPlan {
   readonly memo: Type
+  readonly plan: ImportPlan.Type
   readonly table: ReferenceTable.Type
 }
 
@@ -211,11 +225,16 @@ interface ForPlan {
  * `memo` for one plan ({@link ForPlan}).
  *
  * @param memo - The memo `table` was landed through
+ * @param plan - The plan
  * @param table - Where a reference to each record of the plan lands
  *   (`landReferences`), which Resolve decides, each target its record's
  *   canonical one ({@link canonicalTargetOf})
  */
-const forPlan = (memo: Type, table: ReferenceTable.Type): ForPlan => ({ memo, table })
+const forPlan = (memo: Type, plan: ImportPlan.Type, table: ReferenceTable.Type): ForPlan => ({
+  memo,
+  plan,
+  table,
+})
 
 /**
  * The target of each record `resource` can reach
@@ -236,18 +255,28 @@ const reachableTargetsOf = (
  * reference beside the record it names ({@link namedRecordKeysOf}). It is
  * the one the memo holds for it (`landedRecordsFound`), the same object
  * while what it is held by stays the same.
+ *
+ * @remarks
+ * A record that merges into another incoming one contributes to that one's
+ * new record as landed, its references resolved, so that one lands first.
+ * It is saved as new, so it merges into none and lands no other.
  */
 const landedRecordOf = (
   memoForPlan: ForPlan,
   entry: PlanEntry.Type
 ): PlanResolution.LandedRecord => {
   const reviewed = RecordReviewed.reviewedResourceOf(entry)
+  const newRecordMergedInto = Option.flatMap(
+    ImportPlan.entryMergedIntoOf(memoForPlan.plan, entry),
+    (mergedInto) => PlanResolution.newRecordIfSavedAsNew(landedRecordOf(memoForPlan, mergedInto))
+  )
   return WeakTupleMap.getOrInsertComputed(
     memoForPlan.memo.landedRecordsFound,
-    [entry, ...reachableTargetsOf(memoForPlan, reviewed)],
+    [entry, ...Option.toArray(newRecordMergedInto), ...reachableTargetsOf(memoForPlan, reviewed)],
     () =>
       PlanResolution.makeLandedRecord(
         entry,
+        newRecordMergedInto,
         namedRecordKeysOf(memoForPlan.memo, reviewed),
         ReferenceTable.resolve(memoForPlan.table, reviewed)
       )
@@ -271,8 +300,8 @@ const writeOfMergeSequence = (
   )
 
 /**
- * The record of `landed` resolved, `written` written for the server record
- * it merges into (`PlanResolution.makeResolvedRecord`). It is the one the
+ * The record of `landed` resolved, `written` what the merges write for it
+ * (`PlanResolution.makeResolvedRecord`). It is the one the
  * memo holds for them (`resolvedRecordsFound`), the same object while
  * neither changes.
  *
