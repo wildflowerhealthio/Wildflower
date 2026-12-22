@@ -170,16 +170,16 @@ const UnmemoisedManualInspectionRecordCard = ({
           />
           {possibleMerges.map((possibleMerge) => (
             <MergeIntoThisExistingOptionCard
-              key={literalReferenceOf(possibleMerge.existing)}
+              key={literalReferenceOf(possibleMerge.into)}
               name={radioName}
               now={now}
               incoming={PlanEntry.reviewedResourceIfChosen(
                 entry,
-                RecordChoice.mergeTakingNoField(possibleMerge.existing)
+                RecordChoice.mergeTakingNoField(possibleMerge.into)
               )}
               possibleMerge={possibleMerge}
               fields={fields}
-              fieldsTaken={MergeDifferences.fieldsTakenInto(choice, possibleMerge.existing)}
+              fieldsTaken={MergeDifferences.fieldsTakenInto(choice, possibleMerge.into)}
               referrers={referrers}
               onChoose={handleChoose}
             />

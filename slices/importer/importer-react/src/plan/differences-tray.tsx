@@ -45,7 +45,7 @@ const DifferenceLine = ({
   const shownValues = FieldValueText.differenceValuesOf(
     now,
     field,
-    possibleMerge.existingWithContributionsApplied,
+    possibleMerge.intoWithContributionsApplied,
     incoming
   )
   const valueClassName = FieldValueText.isMonospaced(field)
@@ -100,13 +100,13 @@ const UpdateWithImportCheckbox = ({
   readonly fieldsTaken: HashSet.HashSet<string>
   readonly onChoose: (choice: RecordChoice.Type) => void
 }): JSX.Element => {
-  const { existing, differences } = possibleMerge
+  const { into, differences } = possibleMerge
   const takenShare = MergeDifferences.takenShareOf(differences, fieldsTaken)
   const handleChange = (): void => {
     onChoose(
       takenShare.share === 'Every'
-        ? RecordChoice.mergeTakingNoField(existing)
-        : RecordChoice.mergeTakingEveryField(existing, differences)
+        ? RecordChoice.mergeTakingNoField(into)
+        : RecordChoice.mergeTakingEveryField(into, differences)
     )
   }
   return (

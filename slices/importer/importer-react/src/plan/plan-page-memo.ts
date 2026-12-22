@@ -80,21 +80,17 @@ const makeRowDependenciesKey = (
  * first in a row's dependencies key, holds that already.
  */
 type CanonicalPossibleMergeKey = readonly [
-  PossibleMerge['existing'],
-  PossibleMerge['existingWithContributionsApplied'],
+  PossibleMerge['into'],
+  PossibleMerge['intoWithContributionsApplied'],
   PossibleMerge['differences'],
 ]
 
 /** The key `possibleMerge`'s canonical possible merge is looked up by ({@link CanonicalPossibleMergeKey}). */
 const canonicalPossibleMergeKeyOf = ({
-  existing,
-  existingWithContributionsApplied,
+  into,
+  intoWithContributionsApplied,
   differences,
-}: PossibleMerge): CanonicalPossibleMergeKey => [
-  existing,
-  existingWithContributionsApplied,
-  differences,
-]
+}: PossibleMerge): CanonicalPossibleMergeKey => [into, intoWithContributionsApplied, differences]
 
 /**
  * The memo of what the plan page made of one batch, titled at `readAt`.

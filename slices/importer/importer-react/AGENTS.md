@@ -374,10 +374,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     reading of each entry's **possible merges**. The review holds them
     (`Review.possibleMerges`), read once per
     plan value: every choice makes a new plan and reads them again. A
-    possible merge is a `PossibleMerge`: the stored resource a choice names
-    (`existing`), how the plan knows of it (`knownBy`, an
+    possible merge is a `PossibleMerge`: the resource merged into
+    (`into`), how the plan knows of it (`knownBy`, an
     `ExistingRecord.KnownBy`), that record with what has accumulated into
-    it applied (`existingWithContributionsApplied`), and the `differences` of
+    it applied (`intoWithContributionsApplied`), and the `differences` of
     the resource the entry brings to that merge from it: its edit when the
     merge keeps it, else its record's resource. The page holds the entry,
     so whatever reads a choice's values is also handed that resource

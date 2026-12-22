@@ -311,8 +311,8 @@ const makeResolvedRecord = (
         SavedAsNew: ({ newRecord }) => Outcome.Create({ written: newRecord }),
         MergedIntoExisting: ({ contribution }) =>
           Option.match(written, {
-            onNone: () => Outcome.LinkToExisting({ existingId: contribution.existing.id }),
-            onSome: (writtenForExisting) => Outcome.Update({ written: writtenForExisting }),
+            onNone: () => Outcome.LinkToExisting({ existingId: contribution.into.id }),
+            onSome: (writtenForInto) => Outcome.Update({ written: writtenForInto }),
           }),
         NotAdded: () =>
           Option.isSome(RecordReviewed.effectiveChoiceOf(landed))

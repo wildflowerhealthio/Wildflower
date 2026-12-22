@@ -82,7 +82,7 @@ const possibleMergeChosenBy = (
   possibleMerges: readonly PossibleMerge[],
   choice: Option.Option<RecordChoice.Type>
 ): Option.Option<PossibleMerge> =>
-  Arr.findFirst(possibleMerges, ({ existing }) => Option.isSome(fieldsTakenInto(choice, existing)))
+  Arr.findFirst(possibleMerges, ({ into }) => Option.isSome(fieldsTakenInto(choice, into)))
 
 /** A merge a record's choice makes into one of its possible merges, the fields it takes, and what that possible merge differs on: at least one field. */
 interface ChosenMerge {
@@ -103,7 +103,7 @@ const chosenMergeWithDifferencesOf = (
 ): Option.Option<ChosenMerge> =>
   Option.flatMap(possibleMergeChosenBy(possibleMerges, choice), (possibleMerge) =>
     Option.all({
-      fieldsTaken: fieldsTakenInto(choice, possibleMerge.existing),
+      fieldsTaken: fieldsTakenInto(choice, possibleMerge.into),
       differences: Option.liftPredicate(possibleMerge.differences, Arr.isNonEmptyReadonlyArray),
     }).pipe(Option.map((chosen): ChosenMerge => ({ possibleMerge, ...chosen })))
   )
@@ -114,12 +114,12 @@ const chosenMergeWithDifferencesOf = (
  * and left when it was. Every other field stays as it is.
  */
 const mergeReversingTake = (
-  { existing }: PossibleMerge,
+  { into }: PossibleMerge,
   fieldsTaken: HashSet.HashSet<string>,
   field: string
 ): RecordChoice.Type =>
   RecordChoice.MergeIntoExistingRecord({
-    existing,
+    existing: into,
     fieldsTaken: HashSet.toggle(fieldsTaken, field),
   })
 
@@ -133,7 +133,7 @@ const identifiersAddedBy = (
   possibleMerge: PossibleMerge
 ): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
   IdentifierUnion.missingFrom(
-    MatchQuery.qualifiedIdentifiersOf(possibleMerge.existingWithContributionsApplied),
+    MatchQuery.qualifiedIdentifiersOf(possibleMerge.intoWithContributionsApplied),
     incoming
   )
 

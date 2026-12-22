@@ -15,31 +15,31 @@ import {
   PlanEntry,
   IncomingResource,
 } from '../../domain/index.ts'
-import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
-import * as ExistingWrites from './existing-writes.ts'
+import { MergeSequencesByRecordMergedInto } from '../../merging/index.ts'
 import { landReferences } from './land-references.ts'
+import * as MergeWrites from './merge-writes.ts'
 import * as PlanResolution from './plan-resolution.ts'
 import * as ResolutionMemo from './resolution-memo.ts'
 
 /**
- * What is written for each existing record `records` merge into, with the
+ * What is written for each record `records` merge into, with the
  * contribution of each of them that merges into it applied
- * (`ResolutionMemo.writeOfMergeSequence`). An existing record nothing is
+ * (`ResolutionMemo.writeOfMergeSequence`). One nothing is
  * written for is absent.
  *
  * @param records - The records, in any order: they contribute in merge
  *   order (`IncomingRecord.inMergeOrder`). Each brings its resolved
  *   resource (`PlanResolution.contributionIfMerged`).
  */
-const existingWritesOf = (
+const mergeWritesOf = (
   memoForPlan: ResolutionMemo.ForPlan,
   records: readonly PlanResolution.LandedRecord[]
-): ExistingWrites.Type => {
+): MergeWrites.Type => {
   const recordsInMergeOrder = IncomingRecord.inMergeOrder(records)
   const contributions = Arr.filterMap(recordsInMergeOrder, PlanResolution.contributionIfMerged)
-  const mergeSequencesByExistingRecord =
-    MergeSequencesByExistingRecord.fromContributions(contributions)
-  return ExistingWrites.fromMergeSequences(mergeSequencesByExistingRecord, (mergeSequence) =>
+  const mergeSequencesByRecordMergedInto =
+    MergeSequencesByRecordMergedInto.fromContributions(contributions)
+  return MergeWrites.fromMergeSequences(mergeSequencesByRecordMergedInto, (mergeSequence) =>
     ResolutionMemo.writeOfMergeSequence(memoForPlan, mergeSequence)
   )
 }
@@ -56,18 +56,18 @@ const literalReferenceIfAdded = (landed: PlanResolution.LandedRecord): Option.Op
 /**
  * The records of a plan kept so far, the ones that are not left out,
  * beside what they write for the server records they merge into
- * ({@link existingWritesOf} of `records`).
+ * ({@link mergeWritesOf} of `records`).
  */
 interface KeptRecords {
   readonly records: readonly PlanResolution.LandedRecord[]
-  readonly existingWrites: ExistingWrites.Type
+  readonly mergeWrites: MergeWrites.Type
 }
 
 /** `records` kept, with the writes they make. */
 const keptRecordsOf = (
   memoForPlan: ResolutionMemo.ForPlan,
   records: readonly PlanResolution.LandedRecord[]
-): KeptRecords => ({ records, existingWrites: existingWritesOf(memoForPlan, records) })
+): KeptRecords => ({ records, mergeWrites: mergeWritesOf(memoForPlan, records) })
 
 /**
  * `kept` with `newlyKept` kept too. The writes are made again only when one
@@ -82,7 +82,7 @@ const withAlsoKept = (
   const records = [...kept.records, ...newlyKept]
   return newlyKept.some((record) => Option.isSome(PlanResolution.contributionIfMerged(record)))
     ? keptRecordsOf(memoForPlan, records)
-    : { records, existingWrites: kept.existingWrites }
+    : { records, mergeWrites: kept.mergeWrites }
 }
 
 /**
@@ -91,18 +91,16 @@ const withAlsoKept = (
  */
 const literalReferencesWrittenAmong = (
   literalReferences: HashSet.HashSet<string>,
-  { records, existingWrites }: KeptRecords
+  { records, mergeWrites }: KeptRecords
 ): HashSet.HashSet<string> =>
   HashSet.fromIterable(
-    [
-      ...records.filter(PlanResolution.isSavedAsNew),
-      ...ExistingWrites.toValues(existingWrites),
-    ].flatMap(({ references }) =>
-      Arr.filterMap(references, ({ reference: heldReference }) =>
-        Option.filter(Option.fromNullable(heldReference.reference), (literalReference) =>
-          HashSet.has(literalReferences, literalReference)
+    [...records.filter(PlanResolution.isSavedAsNew), ...MergeWrites.toValues(mergeWrites)].flatMap(
+      ({ references }) =>
+        Arr.filterMap(references, ({ reference: heldReference }) =>
+          Option.filter(Option.fromNullable(heldReference.reference), (literalReference) =>
+            HashSet.has(literalReferences, literalReference)
+          )
         )
-      )
     )
   )
 
@@ -190,16 +188,16 @@ const leftOutRecordOf = (
 
 /**
  * What is written for the server record `record` merges into: what
- * `existingWrites` holds for it, the one write every record merging into it
+ * `mergeWrites` holds for it, the one write every record merging into it
  * shares. `None` when its choice is no merge, or nothing is written for
  * that server record.
  */
-const writtenForExistingOf = (
-  existingWrites: ExistingWrites.Type,
+const writtenForRecordMergedInto = (
+  mergeWrites: MergeWrites.Type,
   record: PlanResolution.LandedRecord
 ): Option.Option<FhirResourceWithId> =>
-  Option.flatMap(PlanResolution.contributionIfMerged(record), ({ existing }) =>
-    ExistingWrites.writtenResourceFor(existingWrites, existing)
+  Option.flatMap(PlanResolution.contributionIfMerged(record), ({ into }) =>
+    MergeWrites.writtenResourceFor(mergeWrites, into)
   )
 
 /**
@@ -244,7 +242,7 @@ const writtenForExistingOf = (
  *    write is read from the memo, so a server record's is the object step
  *    3 made while no kept implied record merges into it. An implied record
  *    no kept record's write names is left out ({@link isLeftOut}).
- * 5. Each record is resolved, in plan order ({@link writtenForExistingOf},
+ * 5. Each record is resolved, in plan order ({@link writtenForRecordMergedInto},
  *    {@link leftOutRecordOf}).
  *
  * What is written for a record:
@@ -255,7 +253,7 @@ const writtenForExistingOf = (
  *   content whole, every identifier they carry added, and each
  *   of its unlinked references linked where the table lands it on a literal;
  *   nothing when none of them takes a field, edits it or adds an identifier
- *   and no reference gains its link (`ExistingWrites.writeOfOneExisting`);
+ *   and no reference gains its link (`MergeWrites.writeOfRecordMergedInto`);
  * - don't add, and no choice: nothing.
  *
  * A record that is left out has nothing written and its merge is not made.
@@ -294,7 +292,7 @@ const resolvePlanThrough = (
       ? ResolutionMemo.resolvedRecordOf(
           memoForPlan,
           record,
-          writtenForExistingOf(kept.existingWrites, record)
+          writtenForRecordMergedInto(kept.mergeWrites, record)
         )
       : leftOutRecordOf(memoForPlan, record)
   )

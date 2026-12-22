@@ -41,7 +41,7 @@ describe('PlanResolution.makeLandedRecord', () => {
     expect(landedChoice).toEqual({
       _tag: 'MergedIntoExisting',
       contribution: Contribution.TakenFields({
-        existing: storedTyra,
+        into: storedTyra,
         incomingResource: resolved,
         fieldsTaken: HashSet.make('gender'),
       }),
@@ -97,7 +97,7 @@ describe('PlanResolution.contributionIfMerged', () => {
 
     // Act
     const contributesTo = landed.map((record) =>
-      Option.map(PlanResolution.contributionIfMerged(record), ({ existing }) => existing.id)
+      Option.map(PlanResolution.contributionIfMerged(record), ({ into: existing }) => existing.id)
     )
 
     // Assert

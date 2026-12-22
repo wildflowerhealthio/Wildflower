@@ -64,14 +64,14 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Incoming / existing**: the two sides of a merge, always this pair. The
   incoming record is the one merged in; the existing record is the server
   record it goes into.
-- **Contribution**: what one incoming record brings to the existing record
-  it merges into (`Contribution`). A merge that takes no field still
+- **Contribution**: what one incoming record brings to the record it
+  merges into (`Contribution`). A merge that takes no field still
   contributes the record's identifiers.
-- **Accumulated into existing**: records merge one at a time, in merge
-  order (`IncomingRecord.mergeOrder`). What has accumulated into existing
-  when a record's turn comes is, for each existing record, the merge
+- **Accumulated into records**: records merge one at a time, in merge
+  order (`IncomingRecord.mergeOrder`). What has accumulated into records
+  when a record's turn comes is, for each record merged into, the merge
   sequence of the records that merged into it first
-  (`accumulatedIntoExisting`). The record's own contribution is in none of
+  (`accumulatedIntoRecords`). The record's own contribution is in none of
   them.
 - **Possible merge**: an existing record an entry's record could merge into,
   how the plan knows of it, the existing record with what has accumulated

@@ -90,7 +90,7 @@ describe('MergeDifferences.possibleMergeChosenBy', () => {
       Option.getOrNull(
         Option.map(
           MergeDifferences.possibleMergeChosenBy(possibleMerges, choice),
-          ({ existing }) => existing.id
+          ({ into: existing }) => existing.id
         )
       )
 
@@ -122,7 +122,7 @@ describe('MergeDifferences.chosenMergeWithDifferencesOf', () => {
         Option.map(
           MergeDifferences.chosenMergeWithDifferencesOf(possibleMerges, choice),
           ({ possibleMerge, fieldsTaken, differences }) => ({
-            existing: possibleMerge.existing.id,
+            existing: possibleMerge.into.id,
             fieldsTaken: [...fieldsTaken],
             differences: differences.map(({ field }) => field),
           })

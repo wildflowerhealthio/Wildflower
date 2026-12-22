@@ -16,12 +16,12 @@ import {
   storedTyra,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
-import * as MergeSequencesByExistingRecord from './merge-sequences-by-existing-record.ts'
-import { accumulatedIntoExistingOfEach, decideEntriesInMergeOrder } from './walk-in-merge-order.ts'
+import * as MergeSequencesByRecordMergedInto from './merge-sequences-by-record-merged-into.ts'
+import { accumulatedIntoRecordsOfEach, decideEntriesInMergeOrder } from './walk-in-merge-order.ts'
 
 /**
  * Covers the walk of a plan in merge order: each entry is handed what has
- * accumulated into existing when its record's turn comes, whether its
+ * accumulated into records when its record's turn comes, whether its
  * choice is decided during the walk or already, and the entries come back
  * in plan order.
  */
@@ -45,11 +45,11 @@ const intoTyraTaking = (...fieldsTaken: readonly string[]): RecordChoice.Type =>
     fieldsTaken: HashSet.make(...fieldsTaken),
   })
 
-/** The gender Tyra's server record has with `accumulatedIntoExisting` applied, `null` when none. */
-const genderWith = (accumulatedIntoExisting: MergeSequencesByExistingRecord.Type): unknown => {
-  const applied = MergeSequencesByExistingRecord.applyTo(
+/** The gender Tyra's server record has with `accumulatedIntoRecords` applied, `null` when none. */
+const genderWith = (accumulatedIntoRecords: MergeSequencesByRecordMergedInto.Type): unknown => {
+  const applied = MergeSequencesByRecordMergedInto.applyTo(
     ContributionsMemo.make(),
-    accumulatedIntoExisting,
+    accumulatedIntoRecords,
     storedTyra
   )
   return applied.resourceType === 'Patient' ? (applied.gender ?? null) : null
@@ -69,15 +69,15 @@ const threeTyras = (choice: Option.Option<RecordChoice.Type>): readonly PlanEntr
 ]
 
 describe('decideEntriesInMergeOrder', () => {
-  it('should hand each decision what the decisions before it in merge order have accumulated into existing, the entries in plan order', () => {
+  it('should hand each decision what the decisions before it in merge order have accumulated into records, the entries in plan order', () => {
     // Arrange — each entry takes Tyra's gender only while no record before it in merge order has given her one
     const takingGenderWhileUnset = (
-      accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
+      accumulatedIntoRecords: MergeSequencesByRecordMergedInto.Type,
       entry: PlanEntry.Type
     ): PlanEntry.Type =>
       PlanEntry.withChoice(
         entry,
-        genderWith(accumulatedIntoExisting) === null ? intoTyraTaking('gender') : intoTyraTaking()
+        genderWith(accumulatedIntoRecords) === null ? intoTyraTaking('gender') : intoTyraTaking()
       )
 
     // Act
@@ -103,19 +103,19 @@ describe('decideEntriesInMergeOrder', () => {
   })
 })
 
-describe('accumulatedIntoExistingOfEach', () => {
-  it('should give each entry what has accumulated into existing when its record’s turn comes, the entries in plan order', () => {
+describe('accumulatedIntoRecordsOfEach', () => {
+  it('should give each entry what has accumulated into records when its record’s turn comes, the entries in plan order', () => {
     // Arrange
     const entries = threeTyras(Option.some(intoTyraTaking('gender')))
 
     // Act
-    const withAccumulated = accumulatedIntoExistingOfEach(ContributionsMemo.make(), entries)
+    const withAccumulated = accumulatedIntoRecordsOfEach(ContributionsMemo.make(), entries)
 
     // Assert
     expect(
-      withAccumulated.map(({ entry, accumulatedIntoExisting }) => ({
+      withAccumulated.map(({ entry, accumulatedIntoRecords }) => ({
         isSameEntry: entries.includes(entry),
-        gender: genderWith(accumulatedIntoExisting),
+        gender: genderWith(accumulatedIntoRecords),
       }))
     ).toEqual([
       { isSameEntry: true, gender: 'female' },

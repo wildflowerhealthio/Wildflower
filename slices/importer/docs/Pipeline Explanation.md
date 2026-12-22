@@ -103,9 +103,9 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - A **merge** is the choice to put an **incoming** record into an **existing** one. The existing record keeps its id and gains the incoming record's identifiers. References to the incoming record land on it.
 - A **difference** is one top-level field where the incoming record says something other than the existing record (`Difference`). It **fills a gap** when the existing record has no value, and **overwrites** one otherwise. `resourceType`, `id`, `meta`, `identifier` and `text` are never a difference. A merge's **fields taken** are the fields it takes from the incoming record.
 - The plan's **differences memo** holds how references compare, and the differences found so far (`DifferencesMemo`). Two references that name one record compare equal, whatever literal each carries. The same two resources give back the same differences without being compared again.
-- A **contribution** is what one incoming record brings to the existing record it merges into (`Contribution`): its resource, the fields taken from it, and whether that resource is an edit. A merge that takes no field still contributes the record's identifiers.
-- A **merge sequence** is the contributions to one existing record, in merge order (`MergeSequence`). A later contribution's taken fields win over an earlier one's. An edit replaces the existing record's content whole.
-- Records merge one at a time, in merge order. What has **accumulated into existing** when a record's turn comes is, for each existing record, the merge sequence of the records that merged into it first (`accumulatedIntoExisting`). The record's own contribution is in none of them.
+- A **contribution** is what one incoming record brings to the record it merges into (`Contribution`): its resource, the fields taken from it, and whether that resource is an edit. A merge that takes no field still contributes the record's identifiers.
+- A **merge sequence** is the contributions to one record merged into, in merge order (`MergeSequence`). A later contribution's taken fields win over an earlier one's. An edit replaces the content of the record merged into whole.
+- Records merge one at a time, in merge order. What has **accumulated into records** when a record's turn comes is, for each record merged into, the merge sequence of the records that merged into it first (`accumulatedIntoRecords`). The record's own contribution is in none of them.
 - A **possible merge** is an existing record an entry could merge into, how the plan knows of it, that record with what has accumulated into it applied, and the differences from it of the resource the entry brings to that merge: its edit when the merge keeps it, else its record's resource, since merging anywhere else removes the edit (`PossibleMerge`, `PlanEntry.reviewedResourceIfChosen`).
 - An edit **starts** from what its record writes (`resourceEditStartsFrom`): for a merge, the existing record with what has accumulated into it and the record's taken fields applied, under the existing record's id; with no choice, Save as new or Don't add, the record's own resource, which has no id. So an edit of a merge keeps every field only the existing record holds. An edit that decodes to where it started keeps nothing.
 - A reviewer's choice is **kept** across a read again when its record is still in the plan. A choice whose record is gone is not kept.
@@ -340,16 +340,16 @@ A resource **can reach** a record when resolving the resource reads where a refe
 
 The memo holds eight tables:
 
-| Table                      | Holds                                                | By                                                                               |
-| -------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `reachableRecordKeysFound` | the keys of the records a resource can reach         | the resource                                                                     |
-| `namedRecordKeysFound`     | the key of the record each of its references names   | the resource                                                                     |
-| `canonicalTargetsByRecord` | a record's canonical targets                         | the incoming record                                                              |
-| `canonicalTargetsByEntry`  | a record's canonical target                          | its entry                                                                        |
-| `landedRecordsFound`       | a record with its references landed (`LandedRecord`) | its entry, then the target of each record its resource as reviewed can reach     |
-| `existingWritesFound`      | what is written for one existing record              | its merge sequence, then the target of each record the existing record can reach |
-| `resolvedRecordsFound`     | a record resolved (`ResolvedRecord`)                 | its landed record, then the write of the existing record it merges into          |
-| `unneededRecordsFound`     | a record resolved as `Unneeded`                      | its landed record                                                                |
+| Table                      | Holds                                                | By                                                                           |
+| -------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `reachableRecordKeysFound` | the keys of the records a resource can reach         | the resource                                                                 |
+| `namedRecordKeysFound`     | the key of the record each of its references names   | the resource                                                                 |
+| `canonicalTargetsByRecord` | a record's canonical targets                         | the incoming record                                                          |
+| `canonicalTargetsByEntry`  | a record's canonical target                          | its entry                                                                    |
+| `landedRecordsFound`       | a record with its references landed (`LandedRecord`) | its entry, then the target of each record its resource as reviewed can reach |
+| `mergeWritesFound`         | what is written for one record merged into           | its merge sequence, then the target of each record it can reach              |
+| `resolvedRecordsFound`     | a record resolved (`ResolvedRecord`)                 | its landed record, then the write of the existing record it merges into      |
+| `unneededRecordsFound`     | a record resolved as `Unneeded`                      | its landed record                                                            |
 
 A record's **canonical target** is the one object the memo keeps for every target of that record that says the same thing. Landing the references reads each record's canonical target (`ResolutionMemo.canonicalTargetOf`), held by the entry, so an entry a choice leaves as it was is not asked its target again. So a record's target is one object while it says the same thing, whatever its entry. A record's stub is made from the record and the memo's instant alone, so it says one thing for one memo.
 

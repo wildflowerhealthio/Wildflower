@@ -1,6 +1,6 @@
 /**
- * A contribution: what one incoming record brings to the existing record it
- * merges into.
+ * A contribution: what one incoming record brings to the record it merges
+ * into.
  *
  * @packageDocumentation
  */
@@ -11,29 +11,29 @@ import type * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
 
 /**
- * What one incoming record brings to `existing`, the existing record it
- * merges into, by what decides the content written:
+ * What one incoming record brings to `into`, the record merged into, by what
+ * decides the content written:
  *
  * - `TakenFields`: the merge takes `fieldsTaken`, top-level fields of
- *   `incomingResource`, the record's resource, over the existing record's.
+ *   `incomingResource`, the record's resource, over those of `into`.
  * - `Rewrite`: `edit`, the reviewer's edit of the record, replaces the
- *   existing record's content whole. The fields the choice takes are kept
+ *   content of `into` whole. The fields the choice takes are kept
  *   on the choice, and take nothing while the edit stands.
  *
  * @remarks
- * The existing record keeps its id and gains the identifiers of the
+ * `into` keeps its id and gains the identifiers of the
  * resource brought ({@link resourceOf}) whatever is taken, so a merge that
  * takes no field still contributes. Its content changes only by the fields
  * taken, or by a rewrite.
  */
 type Type = Data.TaggedEnum<{
   TakenFields: {
-    readonly existing: FhirResourceWithId
+    readonly into: FhirResourceWithId
     readonly incomingResource: FhirResource
     readonly fieldsTaken: HashSet.HashSet<string>
   }
   Rewrite: {
-    readonly existing: FhirResourceWithId
+    readonly into: FhirResourceWithId
     readonly edit: FhirResource
   }
 }>
@@ -63,9 +63,9 @@ const fromMerge = (
   incomingResource: FhirResource
 ): Type =>
   RecordReviewed.isEdited(entry)
-    ? Rewrite({ existing: merge.existing, edit: incomingResource })
+    ? Rewrite({ into: merge.existing, edit: incomingResource })
     : TakenFields({
-        existing: merge.existing,
+        into: merge.existing,
         incomingResource,
         fieldsTaken: merge.fieldsTaken,
       })

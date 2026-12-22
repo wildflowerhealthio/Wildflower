@@ -26,12 +26,7 @@ const importedRowsFromIncoming = (
     shown: possibleMerges.some(
       (possibleMerge) =>
         MergeDifferences.differsOn(possibleMerge, field) &&
-        FieldValueText.readAlike(
-          now,
-          field,
-          possibleMerge.existingWithContributionsApplied,
-          incoming
-        )
+        FieldValueText.readAlike(now, field, possibleMerge.intoWithContributionsApplied, incoming)
     )
       ? FieldValueText.shownAsJsonOf(incoming, field)
       : FieldValueText.shownValueOf(now, incoming, field),

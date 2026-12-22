@@ -57,8 +57,8 @@ const MergeIntoThisExistingOption = ({
   readonly onOpenExistingRecordPicker: () => void
 }): JSX.Element => {
   const existingLabelDomId = useId()
-  const { existing, differences } = possibleMerge
-  const fieldsTaken = MergeDifferences.fieldsTakenInto(choice, existing)
+  const { into, differences } = possibleMerge
+  const fieldsTaken = MergeDifferences.fieldsTakenInto(choice, into)
   const isChosen = Option.isSome(fieldsTaken)
   return (
     <ChoiceOption
@@ -70,7 +70,7 @@ const MergeIntoThisExistingOption = ({
       suggestionReason={suggestionReason}
       describingChildDomId={existingLabelDomId}
       onSelect={() => {
-        onChoose(RecordChoice.mergeFillingGaps(existing, differences))
+        onChoose(RecordChoice.mergeFillingGaps(into, differences))
       }}
     >
       <span className={styles['merge-into-this-existing-option__existing']}>
@@ -78,7 +78,7 @@ const MergeIntoThisExistingOption = ({
           id={existingLabelDomId}
           className={styles['merge-into-this-existing-option__existing-label']}
         >
-          {existingRecordLabel(existingRecordTitleOf(now, existing))}
+          {existingRecordLabel(existingRecordTitleOf(now, into))}
         </span>
         {isQueriable && isChosen ? (
           <LinkButton onClick={onOpenExistingRecordPicker}>{CHANGE_EXISTING_LABEL}</LinkButton>

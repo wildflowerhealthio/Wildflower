@@ -139,7 +139,7 @@ const afterStep = (review: Review, step: Step): Review => {
       ...Option.toArray(
         Option.map(
           Arr.head(possibleMergesOfRecord(review.possibleMerges, RecordKeyed.keyOf(entry))),
-          ({ existing, differences }) => RecordChoice.mergeFillingGaps(existing, differences)
+          ({ into: existing, differences }) => RecordChoice.mergeFillingGaps(existing, differences)
         )
       ),
     ]

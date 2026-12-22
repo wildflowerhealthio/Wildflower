@@ -87,11 +87,11 @@ describe('PlanPageMemo.rowOf', () => {
     const mergedIntoAgain = resolvedAfter.filter((resolved) => {
       const key = RecordKeyed.keyOf(resolved)
       const appliedAsRead = possibleMergesOfRecord(reviewAsRead.possibleMerges, key).map(
-        ({ existingWithContributionsApplied }) => existingWithContributionsApplied
+        ({ intoWithContributionsApplied }) => intoWithContributionsApplied
       )
       return possibleMergesOfRecord(reviewAfter.possibleMerges, key).some(
-        ({ existingWithContributionsApplied }, index) =>
-          existingWithContributionsApplied !== appliedAsRead[index]
+        ({ intoWithContributionsApplied }, index) =>
+          intoWithContributionsApplied !== appliedAsRead[index]
       )
     })
     const rowsMadeAnew = rowsOf(PlanPageMemo.emptyWithReadAt(reviewAfter.readAt), reviewAfter)
@@ -117,7 +117,7 @@ describe('PlanPageMemo.rowOf', () => {
     const tyraRow = Option.getOrThrow(
       Arr.findFirst(rowsAsRead, (row) => IncomingResource.resourceTypeOf(row) === 'Patient')
     )
-    const { existing } = Option.getOrThrow(Arr.head(tyraRow.possibleMerges)).possibleMerge
+    const { into: existing } = Option.getOrThrow(Arr.head(tyraRow.possibleMerges)).possibleMerge
     const reviewAfter = afterEvent(
       reviewAsRead,
       ReviewMachine.Event.ChoiceMade({

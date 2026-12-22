@@ -29,7 +29,7 @@ import {
   IncomingResource,
   MergeSequence,
 } from '../domain/index.ts'
-import { MergeSequencesByExistingRecord, accumulatedIntoExistingOfEach } from '../merging/index.ts'
+import { MergeSequencesByRecordMergedInto, accumulatedIntoRecordsOfEach } from '../merging/index.ts'
 
 /**
  * An existing record an entry of the plan could merge into, how the plan
@@ -37,7 +37,7 @@ import { MergeSequencesByExistingRecord, accumulatedIntoExistingOfEach } from '.
  * (`PlanEntry.reviewedResourceIfChosen`) would change.
  *
  * @remarks
- * `existingWithContributionsApplied` is the resource the differences were
+ * `intoWithContributionsApplied` is the resource the differences were
  * found against, not the form its references were compared in. So a
  * caller reads field values off it and the incoming resource by a
  * difference's field. It reads the identifiers the merge would add as
@@ -58,20 +58,20 @@ import { MergeSequencesByExistingRecord, accumulatedIntoExistingOfEach } from '.
  */
 interface PossibleMerge {
   /** The existing record as the server holds it: what a choice names. */
-  readonly existing: FhirResourceWithId
+  readonly into: FhirResourceWithId
   readonly knownBy: ExistingRecord.KnownBy
-  /** `existing` with what has accumulated into it when the entry's record's turn comes applied. */
-  readonly existingWithContributionsApplied: FhirResourceWithId
-  /** The differences of the resource the entry would bring (`PlanEntry.reviewedResourceIfChosen`) from `existingWithContributionsApplied`. */
+  /** `into` with what has accumulated into it when the entry's record's turn comes applied. */
+  readonly intoWithContributionsApplied: FhirResourceWithId
+  /** The differences of the resource the entry would bring (`PlanEntry.reviewedResourceIfChosen`) from `intoWithContributionsApplied`. */
   readonly differences: readonly Difference.Type[]
 }
 
 /**
  * The possible merge of `entry` into `existingRecord`.
- * `accumulatedIntoExisting` is what has accumulated into existing when
+ * `accumulatedIntoRecords` is what has accumulated into records when
  * `entry`'s record's turn comes. The merge sequence it holds for the
  * existing record is applied to it first, through `contributionsMemo`
- * (`MergeSequencesByExistingRecord.applyTo`). The differences are read from
+ * (`MergeSequencesByRecordMergedInto.applyTo`). The differences are read from
  * `differencesMemo` (`DifferencesMemo.differencesOf`), of the resource
  * `entry` would bring to the merge (`PlanEntry.reviewedResourceIfChosen`): its
  * edit only when the merge keeps it, so a choice offered from them takes
@@ -80,23 +80,23 @@ interface PossibleMerge {
 const possibleMergeOf = (
   differencesMemo: DifferencesMemo.Type,
   contributionsMemo: ContributionsMemo.Type,
-  accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
+  accumulatedIntoRecords: MergeSequencesByRecordMergedInto.Type,
   entry: PlanEntry.Type,
-  { resource: existing, knownBy }: ExistingRecord.Type
+  { resource: into, knownBy }: ExistingRecord.Type
 ): PossibleMerge => {
-  const existingWithContributionsApplied = MergeSequencesByExistingRecord.applyTo(
+  const intoWithContributionsApplied = MergeSequencesByRecordMergedInto.applyTo(
     contributionsMemo,
-    accumulatedIntoExisting,
-    existing
+    accumulatedIntoRecords,
+    into
   )
   return Data.struct({
-    existing,
+    into,
     knownBy,
-    existingWithContributionsApplied,
+    intoWithContributionsApplied,
     differences: DifferencesMemo.differencesOf(
       differencesMemo,
-      PlanEntry.reviewedResourceIfChosen(entry, RecordChoice.mergeTakingNoField(existing)),
-      existingWithContributionsApplied
+      PlanEntry.reviewedResourceIfChosen(entry, RecordChoice.mergeTakingNoField(into)),
+      intoWithContributionsApplied
     ),
   })
 }
@@ -113,19 +113,19 @@ type PossibleMerges = HashMap.HashMap<RecordKey.Type, readonly PossibleMerge[]>
  * it could merge into (`PlanEntry.existingRecordsOf`). There is one for
  * each such existing record, in that order. Each has what has accumulated
  * into it when the entry's record's turn comes applied
- * (`accumulatedIntoExistingOfEach`). An entry with no existing record is
+ * (`accumulatedIntoRecordsOfEach`). An entry with no existing record is
  * absent.
  */
 const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges =>
   HashMap.fromIterable(
     Arr.filterMap(
-      accumulatedIntoExistingOfEach(plan.contributionsMemo, plan.entries),
-      ({ entry, accumulatedIntoExisting }) => {
+      accumulatedIntoRecordsOfEach(plan.contributionsMemo, plan.entries),
+      ({ entry, accumulatedIntoRecords }) => {
         const possibleMerges = PlanEntry.existingRecordsOf(entry).map((existingRecord) =>
           possibleMergeOf(
             plan.differencesMemo,
             plan.contributionsMemo,
-            accumulatedIntoExisting,
+            accumulatedIntoRecords,
             entry,
             existingRecord
           )
@@ -166,7 +166,7 @@ const possibleMergeInto = (
   existing: FhirResourceWithId
 ): Option.Option<PossibleMerge> =>
   Arr.findFirst(possibleMergesOfRecord(possibleMerges, key), (possibleMerge) =>
-    sameStoredResource(possibleMerge.existing, existing)
+    sameStoredResource(possibleMerge.into, existing)
   )
 
 /**
@@ -184,7 +184,7 @@ const possibleMergeInto = (
  *
  * @remarks
  * `picked` has what has accumulated into it when the record's turn comes
- * applied (`accumulatedIntoExistingOfEach`): each record before it in merge
+ * applied (`accumulatedIntoRecordsOfEach`): each record before it in merge
  * order (`IncomingRecord.mergeOrder`) contributes to `picked` by its
  * entry's effective choice, the reviewer's, else the suggestion's, bringing
  * its entry's reviewed resource. The record itself and the records after
@@ -197,29 +197,22 @@ const possibleMergeIntoPicked = (
   picked: FhirResourceWithId
 ): Option.Option<PossibleMerge> =>
   Option.map(
-    Arr.findFirst(
-      accumulatedIntoExistingOfEach(plan.contributionsMemo, plan.entries),
-      ({ entry }) => RecordKeyed.sameKey(entry, key)
+    Arr.findFirst(accumulatedIntoRecordsOfEach(plan.contributionsMemo, plan.entries), ({ entry }) =>
+      RecordKeyed.sameKey(entry, key)
     ),
-    ({ entry, accumulatedIntoExisting }) =>
-      possibleMergeOf(
-        plan.differencesMemo,
-        plan.contributionsMemo,
-        accumulatedIntoExisting,
-        entry,
-        {
-          resource: picked,
-          knownBy: ExistingRecord.ChosenByReviewer(),
-        }
-      )
+    ({ entry, accumulatedIntoRecords }) =>
+      possibleMergeOf(plan.differencesMemo, plan.contributionsMemo, accumulatedIntoRecords, entry, {
+        resource: picked,
+        knownBy: ExistingRecord.ChosenByReviewer(),
+      })
   )
 
 /**
  * What `merge`, `record`'s choice, writes before any edit: the existing
  * record with what has accumulated into it applied (its possible merge's
- * `existingWithContributionsApplied`), then the fields `merge` takes from
+ * `intoWithContributionsApplied`), then the fields `merge` takes from
  * the record's resource laid over it and the record's identifiers added
- * (`MergeSequence.existingWithContributionsApplied`), under the existing
+ * (`MergeSequence.intoWithContributionsApplied`), under the existing
  * record's id.
  *
  * @throws When `record` has no possible merge into `merge`'s existing
@@ -231,14 +224,14 @@ const mergedResourceOf = (
   record: RecordKeyed.Type & IncomingResource.Type,
   merge: Contribution.MergeChoice
 ): FhirResourceWithId => {
-  const { existingWithContributionsApplied } = Option.getOrThrowWith(
+  const { intoWithContributionsApplied } = Option.getOrThrowWith(
     possibleMergeInto(possibleMerges, RecordKeyed.keyOf(record), merge.existing),
     () => new Error('A merge into an existing record the record has no possible merge into')
   )
-  return MergeSequence.existingWithContributionsApplied(
+  return MergeSequence.intoWithContributionsApplied(
     Arr.of(
       Contribution.TakenFields({
-        existing: existingWithContributionsApplied,
+        into: intoWithContributionsApplied,
         incomingResource: IncomingResource.resourceOf(record),
         fieldsTaken: merge.fieldsTaken,
       })

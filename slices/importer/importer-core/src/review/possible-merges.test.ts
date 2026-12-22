@@ -20,7 +20,7 @@ import {
   RecordReviewed,
   RecordKeyed,
 } from '../domain/index.ts'
-import { MergeSequencesByExistingRecord } from '../merging/index.ts'
+import { MergeSequencesByRecordMergedInto } from '../merging/index.ts'
 import {
   exactMatches,
   fuzzyMatches,
@@ -109,9 +109,9 @@ describe('possibleMergeIntoPicked', () => {
 
     // Assert
     expect(possibleMerge).toEqual({
-      existing: storedTyra,
+      into: storedTyra,
       knownBy: ExistingRecord.ChosenByReviewer(),
-      existingWithContributionsApplied: storedTyra,
+      intoWithContributionsApplied: storedTyra,
       differences: [
         Difference.Overwrites({ field: 'birthDate' }),
         Difference.FillsGap({ field: 'gender' }),
@@ -220,15 +220,15 @@ describe('possibleMergeIntoPicked', () => {
     )
 
     // Act
-    const { existingWithContributionsApplied, differences } = possibleMergeOfFileSetRecord(
+    const { intoWithContributionsApplied, differences } = possibleMergeOfFileSetRecord(
       plan,
       first,
       sharedStored
     )
 
     // Assert
-    expect({ existingWithContributionsApplied, differences }).toEqual({
-      existingWithContributionsApplied: sharedStored,
+    expect({ intoWithContributionsApplied, differences }).toEqual({
+      intoWithContributionsApplied: sharedStored,
       differences: [Difference.FillsGap({ field: 'gender' })],
     })
   })
@@ -318,15 +318,18 @@ const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
     }, suggested)
   })
 
-/** `mergeSequencesByExistingRecord` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
+/** `mergeSequencesByRecordMergedInto` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
 const withContributionOfReviewed = (
-  mergeSequencesByExistingRecord: MergeSequencesByExistingRecord.Type,
+  mergeSequencesByRecordMergedInto: MergeSequencesByRecordMergedInto.Type,
   entry: PlanEntry.Type
-): MergeSequencesByExistingRecord.Type =>
+): MergeSequencesByRecordMergedInto.Type =>
   Option.match(Contribution.fromEntryIfMerge(entry, RecordReviewed.reviewedResourceOf(entry)), {
-    onNone: () => mergeSequencesByExistingRecord,
+    onNone: () => mergeSequencesByRecordMergedInto,
     onSome: (contribution) =>
-      MergeSequencesByExistingRecord.withContribution(mergeSequencesByExistingRecord, contribution),
+      MergeSequencesByRecordMergedInto.withContribution(
+        mergeSequencesByRecordMergedInto,
+        contribution
+      ),
   })
 
 /**
@@ -334,8 +337,8 @@ const withContributionOfReviewed = (
  * merge order: the entries before it in merge order taken from the plan sorted
  * whole (`IncomingRecord.inMergeOrder`, `Arr.takeWhile`), their
  * contributions added one after another as reviewed
- * (`MergeSequencesByExistingRecord.withContribution`) and applied whole,
- * through no memo (`MergeSequence.existingWithContributionsApplied`), and
+ * (`MergeSequencesByRecordMergedInto.withContribution`) and applied whole,
+ * through no memo (`MergeSequence.intoWithContributionsApplied`), and
  * the equivalent literal references made of the entries again. The entry brings its edit only to the merge it
  * already makes.
  */
@@ -359,21 +362,21 @@ const possibleMergeBuiltWhole = (
   const incoming = mergesIntoExisting
     ? RecordReviewed.reviewedResourceOf(entry)
     : IncomingResource.resourceOf(entry)
-  const existingWithContributionsApplied = pipe(
+  const intoWithContributionsApplied = pipe(
     TextKeyedMap.get(
-      Arr.reduce(entriesBefore, MergeSequencesByExistingRecord.empty, withContributionOfReviewed),
+      Arr.reduce(entriesBefore, MergeSequencesByRecordMergedInto.empty, withContributionOfReviewed),
       existing
     ),
-    Option.map(MergeSequence.existingWithContributionsApplied),
+    Option.map(MergeSequence.intoWithContributionsApplied),
     Option.getOrElse(() => existing)
   )
   return {
-    existing,
+    into: existing,
     knownBy,
-    existingWithContributionsApplied,
+    intoWithContributionsApplied,
     differences: differencesOf(
       incoming,
-      existingWithContributionsApplied,
+      intoWithContributionsApplied,
       EquivalentLiteralReferences.make(plan.entries)
     ),
   }
@@ -458,7 +461,7 @@ describe('possibleMergesOf', () => {
     )
   })
 
-  it('should give an entry the same possible merge, the same objects, after a choice that leaves what has accumulated into existing at its turn as it was', () => {
+  it('should give an entry the same possible merge, the same objects, after a choice that leaves what has accumulated into records at its turn as it was', () => {
     // Arrange — `first` merges into another stored Tyra, so what has accumulated at `second`’s turn goes to another record
     const otherStored = stored({ ...tyraWire('other'), id: 'p-9' })
     const firstKey = RecordKeyed.keyOf(first)
@@ -486,31 +489,31 @@ describe('possibleMergesOf', () => {
     const intoSharedOf = (possibleMerges: typeof before): readonly PossibleMerge[] =>
       [firstKey, secondKey].flatMap((key) =>
         Option.getOrThrow(HashMap.get(possibleMerges, key)).filter(
-          ({ existing }) => existing === sharedStored
+          ({ into: existing }) => existing === sharedStored
         )
       )
     expect(
       Arr.zipWith(intoSharedOf(before), intoSharedOf(after), (earlier, later) => ({
-        existingWithContributionsApplied:
-          earlier.existingWithContributionsApplied === later.existingWithContributionsApplied,
+        intoWithContributionsApplied:
+          earlier.intoWithContributionsApplied === later.intoWithContributionsApplied,
         differences: earlier.differences === later.differences,
         differing: later.differences.length,
       }))
     ).toEqual([
       {
-        existingWithContributionsApplied: true,
+        intoWithContributionsApplied: true,
         differences: true,
         differing: 1,
       },
       {
-        existingWithContributionsApplied: true,
+        intoWithContributionsApplied: true,
         differences: true,
         differing: 1,
       },
     ])
   })
 
-  it('should give equal possible merges after a choice to the later of two records into one existing record, as to one with nothing accumulated into existing, and new ones once the earlier record’s choice changes', () => {
+  it('should give equal possible merges after a choice to the later of two records into one existing record, as to one with nothing accumulated into records, and new ones once the earlier record’s choice changes', () => {
     // Arrange — `first` and `second` both merge into shared Tyra, `first` ahead
     const plan = fourRecords()
     const firstKey = RecordKeyed.keyOf(first)
@@ -646,7 +649,7 @@ describe('possibleMergeInto', () => {
 
     // Assert
     expect({
-      intoWithPhone: Option.map(intoWithPhone, ({ existing }) => existing),
+      intoWithPhone: Option.map(intoWithPhone, ({ into: existing }) => existing),
       intoBare,
     }).toEqual({ intoWithPhone: Option.some(storedWithPhone), intoBare: Option.none() })
   })

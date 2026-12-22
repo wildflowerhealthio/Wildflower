@@ -26,7 +26,10 @@ import {
   RecordReviewed,
   RecordWithCandidates,
 } from '../domain/index.ts'
-import { type MergeSequencesByExistingRecord, decideEntriesInMergeOrder } from '../merging/index.ts'
+import {
+  type MergeSequencesByRecordMergedInto,
+  decideEntriesInMergeOrder,
+} from '../merging/index.ts'
 import { possibleMergeOf } from './possible-merges.ts'
 
 /**
@@ -86,7 +89,7 @@ const existingRecordAsReadAgain = (
 /**
  * `reviewerChoice`, made on `earlierEntry`, as it is kept on
  * `entryReadAgain`, the entry of the plan read again for the same record.
- * `mergeSequencesBeforeEntry` is what has accumulated into existing when
+ * `mergeSequencesBeforeEntry` is what has accumulated into records when
  * the record's turn comes.
  *
  * - A merge is kept, adjusted. It goes into its server record as the plan
@@ -103,7 +106,7 @@ const existingRecordAsReadAgain = (
 const keptChoiceOf = (
   differencesMemo: DifferencesMemo.Type,
   contributionsMemo: ContributionsMemo.Type,
-  mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
+  mergeSequencesBeforeEntry: MergeSequencesByRecordMergedInto.Type,
   earlierEntry: PlanEntry.Type,
   entryReadAgain: PlanEntry.Type,
   reviewerChoice: RecordChoice.Type
@@ -203,7 +206,7 @@ const onlyEditNamesPatient = ({
  * server record in the plan returned. So a field that is the same in both
  * never turns a link into an update.
  *
- * A record's differences depend on what has accumulated into existing when
+ * A record's differences depend on what has accumulated into records when
  * its turn comes (`possibleMergeOf`). So the choices are kept in merge order
  * (`decideEntriesInMergeOrder`). When an entry's choice is kept, every entry
  * before it in merge order holds its final choice, and the entries after it
@@ -224,7 +227,7 @@ const keepChoices = ({
   const reviewerChoices = reviewerChoicesOf(from)
   /** `entryReadAgain` with the reviewer's choice for its record, when they made one and it is kept. */
   const keepNext = (
-    mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
+    mergeSequencesBeforeEntry: MergeSequencesByRecordMergedInto.Type,
     entryReadAgain: PlanEntry.Type
   ): PlanEntry.Type =>
     pipe(

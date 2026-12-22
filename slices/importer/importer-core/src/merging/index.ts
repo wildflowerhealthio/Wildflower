@@ -4,5 +4,5 @@
  *
  * @packageDocumentation
  */
-export * as MergeSequencesByExistingRecord from './merge-sequences-by-existing-record.ts'
-export { accumulatedIntoExistingOfEach, decideEntriesInMergeOrder } from './walk-in-merge-order.ts'
+export * as MergeSequencesByRecordMergedInto from './merge-sequences-by-record-merged-into.ts'
+export { accumulatedIntoRecordsOfEach, decideEntriesInMergeOrder } from './walk-in-merge-order.ts'

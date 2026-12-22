@@ -33,14 +33,14 @@ const existingRowsFromPossibleMerge = (
   possibleMerge: PossibleMerge
 ): readonly FieldRow[] =>
   fields.map((field) => {
-    const { existingWithContributionsApplied } = possibleMerge
+    const { intoWithContributionsApplied } = possibleMerge
     const differs = MergeDifferences.differsOn(possibleMerge, field)
     return {
       field,
       shown: differs
-        ? FieldValueText.differenceValuesOf(now, field, existingWithContributionsApplied, incoming)
+        ? FieldValueText.differenceValuesOf(now, field, intoWithContributionsApplied, incoming)
             .existing
-        : FieldValueText.shownValueOf(now, existingWithContributionsApplied, field),
+        : FieldValueText.shownValueOf(now, intoWithContributionsApplied, field),
       differs,
     }
   })
@@ -67,17 +67,17 @@ const MergeIntoThisExistingOptionCard = ({
   readonly referrers: number
   readonly onChoose: (choice: RecordChoice.Type) => void
 }): JSX.Element => {
-  const { existing, knownBy, existingWithContributionsApplied, differences } = possibleMerge
+  const { into, knownBy, intoWithContributionsApplied, differences } = possibleMerge
   const taken = Option.map(fieldsTaken, (fieldsTakenNow) =>
     MergeDifferences.takenAmong(differences, fieldsTakenNow)
   )
   const handleSelect = (): void => {
-    onChoose(RecordChoice.mergeFillingGaps(existing, differences))
+    onChoose(RecordChoice.mergeFillingGaps(into, differences))
   }
   return (
     <RadioCard
       name={name}
-      value={literalReferenceOf(existing)}
+      value={literalReferenceOf(into)}
       checked={Option.isSome(fieldsTaken)}
       onSelect={handleSelect}
       label={USE_EXISTING_LABEL}
@@ -100,8 +100,8 @@ const MergeIntoThisExistingOptionCard = ({
       trayTone={Option.exists(taken, (count) => count > 0) ? 'success' : 'neutral'}
     >
       <OptionBody
-        kicker={existingKicker({ updatedOn: RecordText.updatedOnOf(existing), knownBy })}
-        title={RowText.existingRecordTitleOf(now, existingWithContributionsApplied)}
+        kicker={existingKicker({ updatedOn: RecordText.updatedOnOf(into), knownBy })}
+        title={RowText.existingRecordTitleOf(now, intoWithContributionsApplied)}
         rows={existingRowsFromPossibleMerge(now, fields, incoming, possibleMerge)}
         notes={MergeDifferences.identifiersAddedBy(incoming, possibleMerge).map(
           ({ system, value }) => (

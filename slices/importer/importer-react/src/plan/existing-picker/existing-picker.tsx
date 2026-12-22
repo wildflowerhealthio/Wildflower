@@ -545,7 +545,7 @@ const ExistingPicker = ({
               now={now}
               incoming={PlanEntry.reviewedResourceIfChosen(
                 entry,
-                RecordChoice.mergeTakingNoField(possibleMerge.existing)
+                RecordChoice.mergeTakingNoField(possibleMerge.into)
               )}
               possibleMerge={possibleMerge}
             />

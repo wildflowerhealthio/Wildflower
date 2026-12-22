@@ -190,7 +190,7 @@ const rowFromResolved = (
       possibleMerges.map((possibleMerge) =>
         Data.struct({
           possibleMerge,
-          title: RowText.existingRecordTitleOf(review.readAt, possibleMerge.existing),
+          title: RowText.existingRecordTitleOf(review.readAt, possibleMerge.into),
         })
       )
     ),

@@ -407,7 +407,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   **`inMergeOrder(values)`** puts such values in that order, each group
   keeping the order the values came in, so plan order within it. It is how
   the walk in merge order (`merging/walk-in-merge-order.ts`) and Resolve's
-  `existingWritesOf` put records in merge order. **`provisionalLiteralOf`** is `<Type>/<id>` under the record's
+  `mergeWritesOf` put records in merge order. **`provisionalLiteralOf`** is `<Type>/<id>` under the record's
   own provisional id; **`literalReferenceIfDerived`** is that literal when
   the provisional id is `Derived`, where an identity match from an earlier
   import sits, so a record keyed by its source URL, its ids minted, has
@@ -740,12 +740,12 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   Last comes the existing record the reviewer's own choice (`chosen`)
   merges into, when none of those is it: `ChosenByReviewer`.
 - **`Contribution`** (`contribution.ts`) — **`Type`**, what one incoming
-  record brings to `existing`, by what decides the content written:
-  **`TakenFields`** `{ existing, incomingResource, fieldsTaken }`, the
+  record brings to `into`, the record merged into, by what decides the content written:
+  **`TakenFields`** `{ into, incomingResource, fieldsTaken }`, the
   fields taken from `incomingResource`, its resource as reviewed or that
   resource with its references resolved; or **`Rewrite`**
-  `{ existing, edit }`, the reviewer's edit, which replaces the existing
-  record's content whole (the fields the choice takes stay on the choice).
+  `{ into, edit }`, the reviewer's edit, which replaces its
+  content whole (the fields the choice takes stay on the choice).
   **`resourceOf`** is the resource either brings. **`fromMerge(entry,
   merge, incomingResource)`** is what the entry's record contributes by
   `merge`, for a caller that has read that the entry's effective choice is
@@ -758,12 +758,12 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
 - **`MergeSequence`** (`merge-sequence.ts`) — **`Type`**: the contributions
   to one existing record, a non-empty list in merge order, one per
   incoming record that merges into it. It is built on the first one's
-  `existing` (**`existingOf`**).
+  `into` (**`intoOf`**).
   The contributions are applied one at a time, in merge order: an
-  **`Applied`** `{ existing, base, takenFields, identifiers,
-  isContentChanged }` is the existing record with those so far applied, not
-  yet rebuilt. **`nothingAppliedTo(existing)`** starts it: its base is the
-  existing record, nothing taken, its own identifiers.
+  **`Applied`** `{ into, base, takenFields, identifiers,
+  isContentChanged }` is the record merged into with those so far applied, not
+  yet rebuilt. **`nothingAppliedTo(into)`** starts it: its base is that
+  record, nothing taken, its own identifiers.
   **`withContributionApplied(readFields, applied, contribution)`** applies
   the next: a `Rewrite` makes its edit the base and drops the fields taken
   so far; `TakenFields` lays the fields it takes over them, later ones
@@ -771,18 +771,18 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   the identifiers so far lack (`IdentifierUnion.union`). A
   **`FieldsReader`** reads a resource's encoded fields: **`fieldsOf`**, or
   one that gives back what it read before (`ContributionsMemo`).
-  **`existingWithContributionsAppliedFrom(readFields, applied)`** rebuilds
+  **`intoWithContributionsAppliedFrom(readFields, applied)`** rebuilds
   the existing record from an `Applied`, under its own id, its base's fields
   with the taken fields over them and the identifiers so far, when the
   contributions change it: one is a `Rewrite`, takes a field or adds an
   identifier. Else it is the existing record itself, the same object.
   **`rebuiltIfChanged(mergeSequence)`** and
-  **`existingWithContributionsApplied(mergeSequence)`** apply a whole
+  **`intoWithContributionsApplied(mergeSequence)`** apply a whole
   sequence that way, each resource encoded afresh: the rebuilt record or
   `None`, and the rebuilt record or the existing record itself.
 - **`ContributionsMemo`** (`contributions-memo.ts`) — **`Type`**
   `{ contributionsFound, appliedFound,
-  existingWithContributionsAppliedFound, fieldsFound }`, kitchen-sink
+  intoWithContributionsAppliedFound, fieldsFound }`, kitchen-sink
   `WeakTupleMap`s, each key's objects by identity.
   `contributionsFound` holds, by `[entry]`, what the entry's record
   contributes as the walk in merge order reads it: by its effective
@@ -790,14 +790,14 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   nowhere. `appliedFound` holds, by a merge sequence's contributions, the
   `MergeSequence.Applied` of them, each made from the one held for the
   sequence without its last contribution.
-  `existingWithContributionsAppliedFound` holds, by the same key, the
+  `intoWithContributionsAppliedFound` holds, by the same key, the
   existing record rebuilt from it. `fieldsFound` holds each resource's
   encoded fields (`MergeSequence.fieldsOf`) by the resource.
   **`make()`**; **`contributionIfMergeOf(memo, entry)`** and
-  **`existingWithContributionsApplied(memo, mergeSequence)`** read what
+  **`intoWithContributionsApplied(memo, mergeSequence)`** read what
   the memo holds, else make it (`Contribution.fromEntryIfMerge`,
   `MergeSequence.withContributionApplied`,
-  `MergeSequence.existingWithContributionsAppliedFrom`) and hold it. So
+  `MergeSequence.intoWithContributionsAppliedFrom`) and hold it. So
   from one walk to the next, the merge sequence ahead of a record is made
   of the same contributions while their entries are the same objects, the
   same contributions give back the same applied record, and
@@ -822,7 +822,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   suggested with. It depends on what Find candidates gave alone, so every difference
   in the plan is measured by its equivalent literal references.
   `contributionsMemo` is the `ContributionsMemo` the suggestions applied
-  what had accumulated into existing through. Every copy of a plan shares
+  what had accumulated into records through. Every copy of a plan shares
   both memos, and a read again makes new ones.
   `externalReferenceExactMatches` holds each external reference beside the
   server resources found exactly for its target, one entry per `recordReferences`'
@@ -885,12 +885,12 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
 
 Not a step, and not exported from the package. Suggest (`planning/`) and
 Resolve, keeping choices and the possible merges (`review/`) use it through
-its index, which exports `MergeSequencesByExistingRecord`,
-`decideEntriesInMergeOrder` and `accumulatedIntoExistingOfEach`. What one
+its index, which exports `MergeSequencesByRecordMergedInto`,
+`decideEntriesInMergeOrder` and `accumulatedIntoRecordsOfEach`. What one
 record contributes (`Contribution`) and the contributions to one existing
 record applied (`MergeSequence`) are in `domain/plan/`.
 `decideEntriesInMergeOrder` walks the plan for `suggestPlan` and
-`keepChoices`, and `accumulatedIntoExistingOfEach` for the plan's possible
+`keepChoices`, and `accumulatedIntoRecordsOfEach` for the plan's possible
 merges. It imports `domain/` alone.
 
 Merge vocabulary:
@@ -905,15 +905,15 @@ Merge vocabulary:
   pair: the incoming record is the one merged in, the existing record the
   server record it goes into. At the resource level, the incoming record's
   resource is the `incomingResource`.
-- A **contribution** is what one incoming record brings to one existing
-  record. A merge that takes no field still contributes its identifiers.
-- A **merge sequence** is the contributions to one existing record, in
+- A **contribution** is what one incoming record brings to the record it
+  merges into. A merge that takes no field still contributes its identifiers.
+- A **merge sequence** is the contributions to one record merged into, in
   merge order (`IncomingRecord.mergeOrder`): one per incoming record that
   merges into it.
 - Records merge one at a time, in merge order. What has **accumulated into
-  existing** when a record's turn comes is, for each existing record, the
+  records** when a record's turn comes is, for each record merged into, the
   merge sequence of the records that merged into it first
-  (`accumulatedIntoExisting`). The record's own contribution is in none of
+  (`accumulatedIntoRecords`). The record's own contribution is in none of
   them.
 - A **possible merge** is an existing record a record could merge into,
   how the plan knows of it, the existing record with what has accumulated
@@ -923,15 +923,15 @@ Merge vocabulary:
 - File-set records under one key are not a merge: which of them the
   record is taken from is `IncomingRecord`'s decision.
 
-- **`MergeSequencesByExistingRecord`**
-  (`merge-sequences-by-existing-record.ts`) — **`Type`**: each existing
-  record's merge sequence, by the existing record it goes to. It is a
+- **`MergeSequencesByRecordMergedInto`**
+  (`merge-sequences-by-record-merged-into.ts`) — **`Type`**: the merge
+  sequence of each record merged into, by that record. It is a
   kitchen-sink `TextKeyedMap` of `MergeSequence.Type`, keyed by the
-  existing record and told apart by its stored literal
-  (`literalReferenceOf`, its `Type/id`). So a caller hands it the existing
-  record, never the literal. An existing record nothing contributes to is
+  record merged into and told apart by its literal
+  (`literalReferenceOf`, its `Type/id`). So a caller hands it the
+  record, never the literal. A record nothing contributes to is
   absent.
-  **`withContribution(mergeSequencesByExistingRecord, contribution)`** adds
+  **`withContribution(mergeSequencesByRecordMergedInto, contribution)`** adds
   one after those already there, from **`empty`**. The walk in merge order
   adds each entry's as it goes, made from
   `RecordReviewed.reviewedResourceOf(entry)`.
@@ -939,31 +939,31 @@ Merge vocabulary:
   in merge order. Resolve makes each record's contribution once, from its
   resource with its references resolved, and makes its records' merge
   sequences with it.
-  **`applyTo(contributionsMemo, mergeSequencesByExistingRecord, existing)`**
-  is `existing` with the contributions to it applied, the record the memo
-  holds for them (`ContributionsMemo.existingWithContributionsApplied`),
+  **`applyTo(contributionsMemo, mergeSequencesByRecordMergedInto, into)`**
+  is `into` with the contributions to it applied, the record the memo
+  holds for them (`ContributionsMemo.intoWithContributionsApplied`),
   itself when there are none. The contributions may name it through another instance of its
   resource. Then the result is built on the first contribution's
-  `existing`.
+  `into`.
 - `walk-in-merge-order.ts` — the walk in merge order
   (`IncomingRecord.inMergeOrder`) of values that each hold a plan's
   `record`. A step of the walk (`WalkStep`) takes what has accumulated
-  into existing when a value's turn comes. It gives what the walk gives
+  into records when a value's turn comes. It gives what the walk gives
   for that value, beside what has accumulated once it is passed. An
   entry's contribution is added by its effective choice, bringing its
   resource as reviewed: the one the plan's `ContributionsMemo` holds for
   the entry (`ContributionsMemo.contributionIfMergeOf`,
-  `MergeSequencesByExistingRecord.withContribution`). The results come back
+  `MergeSequencesByRecordMergedInto.withContribution`). The results come back
   in plan order. Two functions walk, each taking the memo first.
   **`decideEntriesInMergeOrder(contributionsMemo, values, decideEntry)`** is for choices
   decided during the walk. `decideEntry` is handed
-  `accumulatedIntoExisting` and a value holding its `record`, and gives
+  `accumulatedIntoRecords` and a value holding its `record`, and gives
   the record's plan entry, its choice decided. `suggestPlan` passes
   records with candidates and `keepChoices` plan entries.
-  **`accumulatedIntoExistingOfEach(contributionsMemo, entries)`** is for a plan already
+  **`accumulatedIntoRecordsOfEach(contributionsMemo, entries)`** is for a plan already
   decided. It gives each entry as an
   **`EntryWithAccumulatedMergeSequences`** `{ entry,
-  accumulatedIntoExisting }`. The plan's possible merges read it.
+  accumulatedIntoRecords }`. The plan's possible merges read it.
 
 ### `src/planning/` — the Planning machine
 
@@ -1318,8 +1318,8 @@ Suggest:
 
 - **`suggestRecord(facts)`** (`suggest-record.ts`) reads as the rule list.
   Its **`SuggestionFacts`** are the record with candidates, whether it is
-  referenced, what has accumulated into existing when its turn comes
-  (`accumulatedIntoExisting`), the differences memo, and the contributions
+  referenced, what has accumulated into records when its turn comes
+  (`accumulatedIntoRecords`), the differences memo, and the contributions
   memo it is applied through (`contributionsMemo`). Several identity
   matches leave the record undecided (`SeveralIdentityMatches`). One
   identity match is merged into, taking the fields whose difference fills a
@@ -1350,7 +1350,7 @@ Suggest:
   record references, that same memo, the contributions memo it made, and the external reference exact matches.
   So the plan's first possible merges read the differences Suggest found. Its
   `suggestNext` decides each entry in merge order (`decideEntriesInMergeOrder`).
-  Each suggestion reads `accumulatedIntoExisting`. Say a record merges
+  Each suggestion reads `accumulatedIntoRecords`. Say a record merges
   into a server record that a record before it in merge order merges into.
   Then it is compared with that server record with what has accumulated
   into it applied.
@@ -1374,7 +1374,7 @@ exported for `import-with-suggestions/`. `chooseExisting`, `keepChoices`,
 `reviewOf`, `reviewWithPlan`, `writeToSendOf`, `possibleMergesOf`,
 `possibleMergeInto`, `PossibleMerges`,
 `countTotals`, `ResolutionMemo`, `resolvePlanThrough`, `ReferenceTable`,
-`ExistingWrites` and `landReferences` stay inside the folder.
+`MergeWrites` and `landReferences` stay inside the folder.
 `importer-core/testing` hands out `recordReviewWithReferrers`, a record
 review counted as referenced by a given number of records, built with
 `recordReviewFromParts`.
@@ -1490,7 +1490,7 @@ Beside it:
   taken, it keeps only those that still differ from that server record in
   the plan returned (`possibleMergeOf`). So a field that is the same in both
   never turns a link into an update. A record's differences depend on what
-  has accumulated into existing when its turn comes, so the choices are
+  has accumulated into records when its turn comes, so the choices are
   kept in merge order: `keepNext` decides each entry (`decideEntriesInMergeOrder`). Each
   record's differences are then those of the plan returned, whose ids if
   saved as new and differences memo are `onto`'s. A reviewer's edit is not
@@ -1528,7 +1528,7 @@ Beside it:
   writes something.
 - `possible-merges.ts` — the existing records each entry could merge
   into, and what merging into each would change. A **`PossibleMerge`**
-  `{ existing, knownBy, existingWithContributionsApplied, differences }`
+  `{ into, knownBy, intoWithContributionsApplied, differences }`
   holds the server record as the server holds it, which is what a choice
   names, and how the plan knows of it. It holds that record with what has
   accumulated into it when the entry's record's turn comes applied. Each
@@ -1541,13 +1541,13 @@ Beside it:
   the edit. So every merge offered takes the fields of what it merges. They are read
   from the plan's differences memo, as `suggestPlan` reads them. The page
   holds the entry, so it reads field values off its resource and
-  `existingWithContributionsApplied`. It also reads off them the
+  `intoWithContributionsApplied`. It also reads off them the
   identifiers the merge would add (`IdentifierUnion.missingFrom`).
   **`possibleMergeOf`** makes one from the differences memo,
-  `accumulatedIntoExisting`, a plan entry and an `ExistingRecord`. The package
+  `accumulatedIntoRecords`, a plan entry and an `ExistingRecord`. The package
   does not export it; `keepChoices` calls it too.
   **`possibleMergesOf(plan)`** pairs each entry with what has accumulated
-  into existing at its turn (`accumulatedIntoExistingOfEach`). It maps each entry's
+  into records at its turn (`accumulatedIntoRecordsOfEach`). It maps each entry's
   existing records (`PlanEntry.existingRecordsOf`) through
   `possibleMergeOf`. They are **`PossibleMerges`**, by record key, in the
   order of the entry's existing records. An entry with none is absent. The
@@ -1559,7 +1559,7 @@ Beside it:
   record, that record with what has accumulated into it applied and the
   differences each the same object, and how the plan knows of it equal.
   After a choice, a record the choice leaves the same accumulated into
-  existing gets equal possible merges, since the differences memo gives
+  records gets equal possible merges, since the differences memo gives
   back the same differences, and the page renders its row or card again
   only when they change. That holds for a record merging into an existing
   record that records ahead of it contribute to as well: the walk takes
@@ -1574,7 +1574,7 @@ Beside it:
   the record. **`possibleMergeIntoPicked(plan, key, picked)`** makes the
   one into a server record the reviewer picks, which need not be one the
   plan lists. It is known by `ChosenByReviewer`, which is what the record
-  becomes once picked. It reads what has accumulated into existing at that
+  becomes once picked. It reads what has accumulated into records at that
   one record's turn. It is `None` when the plan holds no entry for a record under `key`. Then
   `chooseExisting` gives `None` and the picker previews nothing.
   **`resourceEditStartsFrom(possibleMerges, record)`**, for any record-keyed value that holds its record as
@@ -1582,7 +1582,7 @@ Beside it:
   edit of the record starts from, which the page's JSON editor opens on:
   its edit, when it has one; else, when its effective choice is a merge
   into an existing record, what that merge writes before any edit, under the existing
-  record's id: the possible merge's `existingWithContributionsApplied`
+  record's id: the possible merge's `intoWithContributionsApplied`
   with the entry's own contribution, its taken fields and identifiers,
   applied by `MergeSequence`; else the record's own resource, which has no id.
   An edit replaces the content of what it writes whole, so an edit of a
@@ -1601,7 +1601,7 @@ Beside it:
   that the single-pair form gives `None` for a record not in the plan, and
   the differences from a server record the reviewer chose that no search
   found, which is `ChosenByReviewer`. They pin that after one entry's
-  choice, an entry it leaves the same accumulated into existing gets the
+  choice, an entry it leaves the same accumulated into records gets the
   same objects back through the plan's differences memo. That holds for a
   record with nothing accumulated, and for one with a contribution
   accumulated into another existing record. They pin that such a record's
@@ -1676,9 +1676,9 @@ read through the import's record key index (`RecordKeyIndex`,
   - `landedRecordsFound`: by an entry, then the target of each record its
     resource as reviewed can reach, the record landed
     (`PlanResolution.LandedRecord`).
-  - `existingWritesFound`: by the contributions of one merge sequence,
+  - `mergeWritesFound`: by the contributions of one merge sequence,
     then the target of each record the existing record can reach, what is
-    written for it (`ExistingWrites.Write`). A contribution is never a
+    written for it (`MergeWrites.Write`). A contribution is never a
     target, so where one list ends is never in doubt. Every record has a
     target, so this key and `landedRecordsFound`'s have one part per
     reachable record.
@@ -1780,13 +1780,13 @@ read through the import's record key index (`RecordKeyIndex`,
   made a stub is looked up again by its identifier; `meta.source`, read
   and stamped through `MetaSource` (`sourceOf`, `stamp`), follows its
   source file to a literal. Every other reference stays.
-- **`ExistingWrites`** (`existing-writes.ts`) — what is written for the
-  existing records an import contributes to. **`Type`** is the write of
-  each existing record that is written, a `TextKeyedMap` keyed by the
-  existing record as `MergeSequencesByExistingRecord.Type` is. An existing
-  record nothing is written for is absent.
-  **`writeOfOneExisting(table, mergeSequence)`** is what is written for
-  one existing record, a **`Write`** `{ written, references }`: the record
+- **`MergeWrites`** (`merge-writes.ts`) — what is written for the
+  records an import's records merge into. **`Type`** is the write of
+  each of them that is written, a `TextKeyedMap` keyed by the
+  record merged into as `MergeSequencesByRecordMergedInto.Type` is. One
+  nothing is written for is absent.
+  **`writeOfRecordMergedInto(table, mergeSequence)`** is what is written for
+  one record merged into, a **`Write`** `{ written, references }`: the record
   rebuilt with its contributions applied
   (`MergeSequence.rebuiltIfChanged`), its unlinked references given their
   links, beside the references it holds.
@@ -1798,11 +1798,11 @@ read through the import's record key index (`RecordKeyIndex`,
   says is replaced. It is `None` when no contribution takes a field, edits
   it or adds an identifier it lacks, and no reference gains its link. A
   display alone writes nothing. It holds no memo: resolving asks the
-  resolution memo for each existing record's write.
-  **`fromMergeSequences(mergeSequencesByExistingRecord, writeOf)`** makes
-  a `Type` of what `writeOf` gives of each existing record's merge
-  sequence, under that existing record. One `writeOf` gives `None` for is
-  absent. **`writtenResourceFor(writes, existing)`** reads one's
+  resolution memo for each one's write.
+  **`fromMergeSequences(mergeSequencesByRecordMergedInto, writeOf)`** makes
+  a `Type` of what `writeOf` gives of each merge
+  sequence, under the record it goes to. One `writeOf` gives `None` for is
+  absent. **`writtenResourceFor(writes, into)`** reads one's
   written resource, and **`toValues(writes)`** every write.
 - **`PlanResolution`** (`plan-resolution.ts`) — **`Type`**, the resolved records, one
   **`ResolvedRecord`** per plan entry, in plan order, each found by its
@@ -1921,7 +1921,7 @@ read through the import's record key index (`RecordKeyIndex`,
      (`KeptRecords`), and `withAlsoKept` makes the writes again, of every
      kept record, only when a newly kept implied record merges into a
      server record: with no new contribution every merge sequence is as it
-     was. One function makes them (`existingWritesOf`), and it puts the
+     was. One function makes them (`mergeWritesOf`), and it puts the
      records it is handed in merge order itself
      (`IncomingRecord.inMergeOrder`). The write of a server record no kept
      implied record merges into is the one step 3 made, read from the memo.

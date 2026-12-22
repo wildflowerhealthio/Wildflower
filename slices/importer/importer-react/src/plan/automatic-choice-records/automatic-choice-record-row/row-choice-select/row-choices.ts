@@ -33,7 +33,7 @@ type Merge = Extract<RecordChoice.Type, { readonly _tag: 'MergeIntoExistingRecor
 
 /** Whether `merge` merges into `possibleMerge`'s existing record. */
 const mergesInto = (merge: Merge, possibleMerge: PossibleMerge): boolean =>
-  sameStoredResource(possibleMerge.existing, merge.existing)
+  sameStoredResource(possibleMerge.into, merge.existing)
 
 /**
  * Whether `choice` updates `possibleMerge`: it merges into it and takes at
@@ -41,7 +41,7 @@ const mergesInto = (merge: Merge, possibleMerge: PossibleMerge): boolean =>
  */
 const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boolean =>
   Option.exists(
-    MergeDifferences.fieldsTakenInto(Option.some(choice), possibleMerge.existing),
+    MergeDifferences.fieldsTakenInto(Option.some(choice), possibleMerge.into),
     (fieldsTaken) => MergeDifferences.takenAmong(possibleMerge.differences, fieldsTaken) > 0
   )
 
@@ -60,10 +60,7 @@ const choicesOf = (row: AutomaticChoiceRecordRows.Row): readonly RowChoice[] => 
   const ownMerge = RecordReviewed.effectiveChoiceIfMerge(row)
   return [
     ...row.possibleMerges.map(({ possibleMerge, title }): RowChoice => {
-      const choice = RecordChoice.mergeFillingGaps(
-        possibleMerge.existing,
-        possibleMerge.differences
-      )
+      const choice = RecordChoice.mergeFillingGaps(possibleMerge.into, possibleMerge.differences)
       const standsFor = Option.getOrElse(
         Option.filter(ownMerge, (own) => mergesInto(own, possibleMerge)),
         (): RecordChoice.Type => choice

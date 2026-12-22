@@ -19,7 +19,7 @@ import {
   Suggestion,
 } from '../../domain/index.ts'
 import { formatKinds, formatRegistry } from '../../formats/index.ts'
-import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
+import { MergeSequencesByRecordMergedInto } from '../../merging/index.ts'
 import {
   exactMatches,
   fuzzyMatches,
@@ -55,7 +55,7 @@ const factsFor = (
       serverRecordUnderDerivedId,
     }),
     isReferenced: false,
-    accumulatedIntoExisting: MergeSequencesByExistingRecord.empty,
+    accumulatedIntoRecords: MergeSequencesByRecordMergedInto.empty,
     differencesMemo: DifferencesMemo.make([]),
     contributionsMemo: ContributionsMemo.make(),
     ...overrides,
@@ -298,10 +298,10 @@ describe('suggestRecord', () => {
   it('should leave the fields an earlier record takes out of the gaps it fills', () => {
     // Arrange
     const earlier = detached(tyraWire('tyra-copy', { gender: 'female' }))
-    const accumulatedIntoExisting = MergeSequencesByExistingRecord.withContribution(
-      MergeSequencesByExistingRecord.empty,
+    const accumulatedIntoRecords = MergeSequencesByRecordMergedInto.withContribution(
+      MergeSequencesByRecordMergedInto.empty,
       Contribution.TakenFields({
-        existing: storedTyra,
+        into: storedTyra,
         incomingResource: earlier,
         fieldsTaken: HashSet.make('gender'),
       })
@@ -309,7 +309,7 @@ describe('suggestRecord', () => {
 
     // Act
     const suggestion = suggestRecord(
-      factsFor(tyra, exactMatches(storedTyra), { accumulatedIntoExisting })
+      factsFor(tyra, exactMatches(storedTyra), { accumulatedIntoRecords })
     )
 
     // Assert
@@ -462,10 +462,10 @@ describe('suggestRecord, one reason per rule', () => {
         { system: SOURCE, value: 'tyra-chart' },
       ],
     })
-    const accumulatedIntoExisting = MergeSequencesByExistingRecord.withContribution(
-      MergeSequencesByExistingRecord.empty,
+    const accumulatedIntoRecords = MergeSequencesByRecordMergedInto.withContribution(
+      MergeSequencesByRecordMergedInto.empty,
       Contribution.TakenFields({
-        existing: storedTyra,
+        into: storedTyra,
         incomingResource: charted,
         fieldsTaken: HashSet.make('gender'),
       })
@@ -473,7 +473,7 @@ describe('suggestRecord, one reason per rule', () => {
 
     // Act
     const { reason } = suggestRecord(
-      factsFor(charted, exactMatches(storedTyra), { accumulatedIntoExisting })
+      factsFor(charted, exactMatches(storedTyra), { accumulatedIntoRecords })
     )
 
     // Assert

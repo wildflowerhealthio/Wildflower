@@ -22,7 +22,7 @@ import {
   MergeSequence,
   RecordKeyIndex,
 } from '../../domain/index.ts'
-import * as ExistingWrites from './existing-writes.ts'
+import * as MergeWrites from './merge-writes.ts'
 import * as PlanResolution from './plan-resolution.ts'
 import * as ReferenceTable from './reference-table.ts'
 import * as ReferenceTarget from './reference-target.ts'
@@ -39,8 +39,8 @@ import * as ReferenceTarget from './reference-target.ts'
  *   ({@link canonicalTargetOf}).
  * - `landedRecordsFound`: by an entry, then the target of each record its
  *   resource as reviewed can reach, the record landed.
- * - `existingWritesFound`: by the contributions to one existing record in
- *   merge order, then the target of each record the existing record can
+ * - `mergeWritesFound`: by the contributions to one record in merge
+ *   order, then the target of each record the record merged into can
  *   reach, what is written for it. A contribution is never a target, so
  *   where the one list ends and the other starts is never in doubt.
  * - `resolvedRecordsFound`: each record resolved, by its landed record and
@@ -87,9 +87,9 @@ interface Type {
     readonly [PlanEntry.Type, ...ReferenceTarget.Type[]],
     PlanResolution.LandedRecord
   >
-  readonly existingWritesFound: WeakTupleMap.Type<
+  readonly mergeWritesFound: WeakTupleMap.Type<
     readonly [Contribution.Type, ...(Contribution.Type | ReferenceTarget.Type)[]],
-    Option.Option<ExistingWrites.Write>
+    Option.Option<MergeWrites.Write>
   >
   readonly resolvedRecordsFound: WeakTupleMap.Type<
     readonly [PlanResolution.LandedRecord, ...FhirResourceWithId[]],
@@ -120,7 +120,7 @@ const of = (resolvesAt: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
   canonicalTargetsByRecord: WeakTupleMap.make(),
   canonicalTargetsByEntry: WeakTupleMap.make(),
   landedRecordsFound: WeakTupleMap.make(),
-  existingWritesFound: WeakTupleMap.make(),
+  mergeWritesFound: WeakTupleMap.make(),
   resolvedRecordsFound: WeakTupleMap.make(),
   unneededRecordsFound: WeakTupleMap.make(),
 })
@@ -255,19 +255,19 @@ const landedRecordOf = (
 }
 
 /**
- * What is written for the existing record `mergeSequence` goes to, its
+ * What is written for the record `mergeSequence` goes to, its
  * links landed by the plan's reference table
- * (`ExistingWrites.writeOfOneExisting`). It is the one the memo holds for
- * it (`existingWritesFound`).
+ * (`MergeWrites.writeOfRecordMergedInto`). It is the one the memo holds for
+ * it (`mergeWritesFound`).
  */
 const writeOfMergeSequence = (
   memoForPlan: ForPlan,
   mergeSequence: MergeSequence.Type
-): Option.Option<ExistingWrites.Write> =>
+): Option.Option<MergeWrites.Write> =>
   WeakTupleMap.getOrInsertComputed(
-    memoForPlan.memo.existingWritesFound,
-    [...mergeSequence, ...reachableTargetsOf(memoForPlan, MergeSequence.existingOf(mergeSequence))],
-    () => ExistingWrites.writeOfOneExisting(memoForPlan.table, mergeSequence)
+    memoForPlan.memo.mergeWritesFound,
+    [...mergeSequence, ...reachableTargetsOf(memoForPlan, MergeSequence.intoOf(mergeSequence))],
+    () => MergeWrites.writeOfRecordMergedInto(memoForPlan.table, mergeSequence)
   )
 
 /**

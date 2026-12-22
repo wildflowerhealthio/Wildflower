@@ -109,7 +109,7 @@ const changedFieldOf = (
     ...FieldValueText.differenceValuesOf(
       readAt,
       field,
-      possibleMerge.existingWithContributionsApplied,
+      possibleMerge.intoWithContributionsApplied,
       incoming
     ),
     isMonospaced: FieldValueText.isMonospaced(field),
@@ -162,16 +162,16 @@ const rewriteOf = (
   edit: FhirResource,
   possibleMerge: PossibleMerge
 ): Option.Option<ChosenContribution> => {
-  const { existingWithContributionsApplied } = possibleMerge
+  const { intoWithContributionsApplied } = possibleMerge
   const editedFields: readonly EditedField[] = [
     ...possibleMerge.differences.map((difference) =>
       EditedField.Written(changedFieldOf(readAt, possibleMerge, edit, true, difference))
     ),
-    ...fieldsRemovedBy(edit, existingWithContributionsApplied).map((field) =>
+    ...fieldsRemovedBy(edit, intoWithContributionsApplied).map((field) =>
       EditedField.Removed({
         field,
         existing: Option.getOrThrowWith(
-          FieldValueText.shownValueOf(readAt, existingWithContributionsApplied, field),
+          FieldValueText.shownValueOf(readAt, intoWithContributionsApplied, field),
           () => new Error(`A field an edit removes, ${field}, has no value in the existing record`)
         ),
         isMonospaced: FieldValueText.isMonospaced(field),
