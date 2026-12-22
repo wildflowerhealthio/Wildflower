@@ -36,7 +36,9 @@ reads on mount which arrival the URL is:
   absolute URLs back to `wildflowerhealth.io`. Its "Demo in this browser"
   (`openDemo`) opens `<App />` with no sign-in, on a FHIR server in the page
   holding the published synthetic patients
-  (`synthetic-data-published-snapshot/open-demo`, loaded when it is pressed).
+  (`synthetic-data-published-snapshot/open-demo`, loaded when it is pressed:
+  `src/demo-loads-when-opened.test.ts` walks what the page imports as it boots
+  and fails if any of it is the demo's).
 
 The app and the connect menu share the root's single
 `QueryClientProvider`.
