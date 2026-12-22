@@ -2,7 +2,7 @@
   "name": "@wildflowerhealthio/synthetic-data-published-snapshot",
   "version": "0.0.0",
   "private": true,
-  "description": "The published synthetic data snapshot, fetched: where the data repo publishes it, a Snapshot.Reader.FileFetcher over fetch for the snapshot at an address, and (./demo-seed) some of its people as the resources an in-browser demo's FHIR server is seeded with, and (./open-demo) that demo's SMART runtime. Uses the web's fetch; no React.",
+  "description": "The published synthetic data snapshot, fetched: where the data repo publishes it and a Snapshot.Reader.FileFetcher over the web's fetch for the snapshot at an address; ./demo-seed, some of its people as the resources an in-browser demo's FHIR server is seeded with; ./open-demo, the SMART runtime of a demo over them.",
   "license": "MIT",
   "repository": {
     "type": "git",

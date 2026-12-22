@@ -4,7 +4,8 @@ The **published snapshot, fetched**. The data repo
 ([`wildflowerhealthio/synthetic-data`](https://github.com/wildflowerhealthio/synthetic-data))
 publishes its snapshot as static files; this package says where, fetches them
 for `synthetic-data-core-js`'s `Snapshot.Reader`, and hands some of its people
-to an in-browser demo. It uses the web's `fetch`, and no React.
+to an in-browser demo. It uses the web's `fetch`; only `./open-demo` reaches the
+React-side SMART packages.
 
 - `src/snapshot-files.ts`, the root entry — `PUBLISHED_SNAPSHOT_ADDRESS`;
   `snapshotRootOf` (an `http`/`https` address naming the snapshot's directory
