@@ -109,6 +109,49 @@ const decodeFile = Schema.decodeUnknownEither(Header.FileSchema)
 const decodeJson = (json: unknown): Either.Either<Header.Header, unknown> =>
   decodeFile({ _tag: 'Text', path: Header.PATH, text: JSON.stringify(json) })
 
+/**
+ * `index.json` as a version 1 reader that knows no member bundle decodes it,
+ * written out apart from {@link Header.Schema} so a change there that such a
+ * reader would refuse fails here.
+ */
+const BundlelessHeaderSchema = Schema.parseJson(
+  Schema.Struct({
+    schemaVersion: Schema.Literal(1),
+    asOf: Schema.DateTimeUtc,
+    generator: Schema.Struct({
+      name: Schema.Literal('synthetic-data-core-js'),
+      wildflowerCommit: Schema.NonEmptyString,
+    }),
+    people: Schema.Array(
+      Schema.Struct({
+        key: Schema.String.pipe(Schema.pattern(/^[a-z0-9][a-z0-9-]*$/)),
+        displayName: Schema.NonEmptyString,
+        summary: Schema.String,
+        patientIds: Schema.Array(Schema.String.pipe(Schema.pattern(/^[A-Za-z0-9\-.]{1,64}$/))),
+        resources: Schema.Array(
+          Schema.String.pipe(Schema.pattern(/^fhir\/[A-Z][A-Za-z]*\/[A-Za-z0-9\-.]{1,64}\.json$/))
+        ),
+        staticFiles: Schema.Array(
+          Schema.String.pipe(Schema.pattern(/^(?:har|dicom)\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/))
+        ),
+      })
+    ),
+    totals: Schema.Struct({
+      people: Schema.NonNegativeInt,
+      resources: Schema.NonNegativeInt,
+      staticFiles: Schema.NonNegativeInt,
+    }),
+  }).pipe(
+    Schema.filter(
+      ({ people, totals }) =>
+        new Set(people.map(({ key }) => key)).size === people.length &&
+        totals.people === people.length &&
+        totals.resources === new Set(people.flatMap(({ resources }) => resources)).size &&
+        totals.staticFiles === new Set(people.flatMap(({ staticFiles }) => staticFiles)).size
+    )
+  )
+)
+
 const sorted = (values: readonly string[]): readonly string[] =>
   Arr.sort(Arr.dedupe(values), Order.string)
 
@@ -141,6 +184,7 @@ describe('Snapshot.Header.make', () => {
                 resource.resourceType === 'Patient' ? [resource.id] : []
               )
             ),
+            bundle: `people/${member.key}.json`,
             resources: sorted(
               resources.map((resource) => `fhir/${resource.resourceType}/${resource.id}.json`)
             ),
@@ -223,6 +267,7 @@ describe('Snapshot.Header.FileSchema', () => {
           displayName: 'Sam Okoye',
           summary: 'A story.',
           patientIds: ['p-1'],
+          bundle: 'people/person-1.json',
           resources: ['fhir/DocumentReference/d-1.json', 'fhir/Patient/p-1.json'],
           staticFiles: ['har/pharmacy.har'],
         },
@@ -252,6 +297,7 @@ describe('Snapshot.Header.FileSchema', () => {
     ['an as-of that is not an instant', { ...example(), asOf: 'yesterday' }],
     ['totals that miscount', { ...example(), totals: { people: 1, resources: 3, staticFiles: 1 } }],
     ['a resource path outside fhir/', withMember({ resources: ['fhir/../index.json'] })],
+    ['a bundle outside people/', withMember({ bundle: 'people/../index.json' })],
     ['an attachment outside a format directory', withMember({ staticFiles: ['pdf/report.pdf'] })],
     ['an attachment climbing out', withMember({ staticFiles: ['har/../../etc/passwd'] })],
     ['a Patient id outside FHIR’s grammar', withMember({ patientIds: ['a/b'] })],
@@ -259,6 +305,23 @@ describe('Snapshot.Header.FileSchema', () => {
     ['a key with upper case', withMember({ key: 'Person-1' })],
   ])('rejects a header with %s', (_, header) => {
     expect(Either.isLeft(decodeJson(header))).toBe(true)
+  })
+
+  test('reads a header whose members have no bundle', () => {
+    expect(Either.isRight(decodeJson(withMember({ bundle: undefined })))).toBe(true)
+  })
+
+  test('property: a version 1 reader that knows no bundle reads the header, and everything else in it', () => {
+    fc.assert(
+      fc.property(asOfArbitrary, commitArbitrary, membersArbitrary, (asOf, commit, members) => {
+        const header = Header.make(asOf, commit, members)
+        expect(Schema.decodeUnknownSync(BundlelessHeaderSchema)(encodeFile(header).text)).toEqual({
+          ...header,
+          people: header.people.map(({ bundle: _bundle, ...listing }) => listing),
+        })
+      }),
+      { numRuns: RUNS }
+    )
   })
 
   test('rejects two members under one key', () => {
