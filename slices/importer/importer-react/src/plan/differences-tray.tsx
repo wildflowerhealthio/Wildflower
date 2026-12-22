@@ -88,8 +88,9 @@ const DifferenceLine = ({
  * record's sheet under the existing record its choice uses.
  *
  * @remarks
- * It reads as the parent of a per-field list: a record's sheet has one,
- * its Changed fields; a card's tray has none (#1469).
+ * A card's tray lists the differences to read, and this checkbox takes them
+ * together; a record's sheet also takes them one by one, in its Changed
+ * fields.
  */
 const UpdateWithImportCheckbox = ({
   possibleMerge,

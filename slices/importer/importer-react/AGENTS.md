@@ -778,8 +778,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     · K of N" checkbox over the same list (the count only when more than one
     field differs), checked when every differing field is taken, empty when
     none is, partly checked otherwise. A click
-    takes none when every one is taken (a link), else every one. The card has no
-    per-field list (#1469); the sheet's Changed fields has one.
+    takes none when every one is taken (a link), else every one. The card takes
+    every differing field or none; the sheet's Changed fields takes them one by
+    one.
   - `write-bar/write-section.tsx` — `WriteSection`, the **Import these
     records** section, over the review, the write's failure, the settings'
     status and the choices and edits not kept. Its heading, then, while there is an Import, its line ("The
