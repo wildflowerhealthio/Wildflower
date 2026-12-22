@@ -5,7 +5,7 @@ import {
   LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, FastCheck as fc, HashSet, Option, type Record } from 'effect'
+import { Array as Arr, FastCheck as fc, HashSet, Option, pipe, type Record } from 'effect'
 
 import {
   ExternalReferenceExactMatches,
@@ -35,6 +35,8 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import { planOf } from '../../testing/resolve-plan.test-helpers.ts'
+import { chooseIncoming } from '../choose-existing.ts'
+import * as IncomingMerges from '../incoming-merges.ts'
 
 /**
  * A generated import for the properties of resolving a plan again and
@@ -376,20 +378,30 @@ const generatedPlanOf = ({ fileSetRecords, server }: GeneratedImport): ImportPla
 
 /**
  * One reviewer's step over a generated plan: a choice for the record at
- * `index` (by `option` among the choices its type has), a reset of its
- * choice, an edit (by `option` among its type's edits), an edit to the
+ * `index` (by `option` among the choices its type has), the incoming record
+ * at `option` picked for it to merge into, a reset of its choice, an edit (by `option` among its type's edits), an edit to the
  * record's own resource, or its edit cleared.
  */
 interface PlanStep {
   readonly index: number
-  readonly change: 'choose' | 'reset' | 'edit' | 'editAsItIs' | 'clearEdit'
+  readonly change: 'choose' | 'pickIncoming' | 'reset' | 'edit' | 'editAsItIs' | 'clearEdit'
   readonly option: number
 }
 
 const planStepArbitrary: fc.Arbitrary<PlanStep> = fc.record({
   index: fc.nat({ max: GENERATED_FILE_SET_RECORDS.length - 1 }),
-  change: fc.constantFrom('choose', 'choose', 'choose', 'reset', 'edit', 'editAsItIs', 'clearEdit'),
-  option: fc.nat({ max: 10 }),
+  change: fc.constantFrom(
+    'choose',
+    'choose',
+    'choose',
+    'pickIncoming',
+    'pickIncoming',
+    'reset',
+    'edit',
+    'editAsItIs',
+    'clearEdit'
+  ),
+  option: fc.nat({ max: GENERATED_FILE_SET_RECORDS.length - 1 }),
 })
 
 /** Every choice a reviewer can make for a record of `resourceType`. */
@@ -417,9 +429,18 @@ const afterPlanStep = (
 ): ImportPlan.Type =>
   Option.match(Arr.get(plan.entries, index % plan.entries.length), {
     onNone: () => plan,
-    onSome: ({ record }) => {
+    onSome: (entry) => {
+      const { record } = entry
       const resourceType = IncomingResource.resourceTypeOf(record)
       if (change === 'reset') return ImportPlan.reset(plan, [RecordKeyed.keyOf(record)])
+      if (change === 'pickIncoming')
+        return pipe(
+          pickOf(IncomingMerges.entriesToMergeInto(plan, entry), option),
+          Option.flatMap((into) =>
+            chooseIncoming(plan, RecordKeyed.keyOf(entry), RecordKeyed.keyOf(into))
+          ),
+          Option.getOrElse(() => plan)
+        )
       if (change === 'clearEdit')
         return ImportPlan.setEdit(plan, RecordKeyed.keyOf(record), Option.none())
       if (change === 'editAsItIs')
@@ -442,3 +463,4 @@ const afterPlanStep = (
   })
 
 export { afterPlanStep, BINARY_URL, generatedImportArbitrary, generatedPlanOf, planStepArbitrary }
+export type { GeneratedImport, PlanStep }

@@ -1,4 +1,4 @@
-import { type FhirResource, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, FastCheck as fc, HashSet, Option, pipe } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -286,11 +286,11 @@ describe('ResolutionMemo.canonicalTargetOf', () => {
     const tyraEntry = Option.getOrThrow(ImportPlan.get(plan, keyOf(tyra)))
     const notAdded = PlanEntry.withChoice(tyraEntry, RecordChoice.DontAdd())
     const savedAgain = PlanEntry.withChoice(notAdded, RecordChoice.SaveAsNewRecord())
-    const first = ResolutionMemo.canonicalTargetOf(memo, tyraEntry)
+    const first = ResolutionMemo.canonicalTargetOf(memo, plan, tyraEntry)
 
     // Act
     const [askedAgain, ofNotAdded, ofSavedAgain] = [tyraEntry, notAdded, savedAgain].map((entry) =>
-      ResolutionMemo.canonicalTargetOf(memo, entry)
+      ResolutionMemo.canonicalTargetOf(memo, plan, entry)
     )
 
     // Assert
@@ -560,21 +560,21 @@ describe('resolvePlanThrough, what a record is held by', () => {
 })
 
 /**
- * Where a reference to `entry`'s record lands, as text: the literal it
+ * Where a reference to `entry`'s record lands in `plan`, as text: the literal it
  * lands on when its choice adds it, `stub` when it is not added, and
  * `as it is` when it has no choice. A record's stub is made from the
  * record and the read's instant alone, so within one read it says one
  * thing.
  */
-const targetTextOf = (entry: PlanEntry.Type): string =>
+const targetTextOf = (plan: ImportPlan.Type, entry: PlanEntry.Type): string =>
   pipe(
-    RecordReviewed.effectiveChoiceOf(entry),
+    ImportPlan.choiceInForceOf(plan, entry),
     Option.map((choice) =>
       choice._tag === 'DontAdd'
         ? 'stub'
         : IncomingResource.literalReferenceUnder(
             entry,
-            Option.getOrThrow(PlanEntry.idIfAdded(entry))
+            Option.getOrThrow(ImportPlan.idIfAdded(plan, entry))
           )
     ),
     Option.getOrElse(() => 'as it is')
@@ -590,15 +590,13 @@ const reachableTargetsIn = (
   resource: FhirResource
 ): readonly string[] =>
   ResolutionMemo.reachableRecordKeysOf(memo, resource).map((key) =>
-    targetTextOf(Option.getOrThrow(ImportPlan.get(plan, key)))
+    targetTextOf(plan, Option.getOrThrow(ImportPlan.get(plan, key)))
   )
 
-/** The stored literal of the server record `entry`'s effective choice merges it into; `None` for any other choice. */
-const mergedIntoOf = (entry: PlanEntry.Type): Option.Option<string> =>
-  Option.flatMap(RecordReviewed.effectiveChoiceOf(entry), (choice) =>
-    choice._tag === 'MergeIntoExistingRecord'
-      ? Option.some(literalReferenceOf(choice.existing))
-      : Option.none()
+/** The literal the write that `entry`'s record is part of goes under, for a record merged into another or saved as new; `None` for any other choice. */
+const writeLiteralOf = (plan: ImportPlan.Type, entry: PlanEntry.Type): Option.Option<string> =>
+  Option.map(ImportPlan.idIfAdded(plan, entry), (id) =>
+    IncomingResource.literalReferenceUnder(entry, id)
   )
 
 /** Where one list of a record's inputs ends and the next starts. */
@@ -608,10 +606,10 @@ const LIST_END = {}
  * What the record at `index` of `resolution`, `plan` resolved, is resolved
  * from, as the guarantee of resolving through one memo states it: its
  * entry, and where each record its resource as reviewed can reach lands.
- * When it merges into a server record that something is written for,
- * beside them: each record merging there with something written for it,
- * by its entry and where each record its resource can reach lands, and
- * where each record the server record can reach lands. First of
+ * When it merges into another incoming record, beside them the same of that
+ * record. When something is written for it, the same of each other record
+ * that is part of the write, and, for a merge into a server record, where
+ * each record that one can reach lands. First of
  * all, whether it is left out as unneeded: that is read from the whole
  * plan's writes, and an unneeded record is never the object the same
  * record is when something names it.
@@ -631,17 +629,23 @@ const resolvedFromOf = (
     LIST_END,
   ]
   return Option.match(
-    Option.filter(mergedIntoOf(entry), () => Option.isSome(PlanResolution.writtenOf(resolved))),
+    Option.filter(writeLiteralOf(plan, entry), () =>
+      Option.isSome(PlanResolution.writtenOf(resolved))
+    ),
     {
-      onNone: () => [isUnneeded, ...fromEntry(entry)],
-      onSome: (storedLiteral) => [
+      onNone: () => [
+        isUnneeded,
+        ...fromEntry(entry),
+        ...Option.toArray(ImportPlan.entryMergedIntoOf(plan, entry)).flatMap(fromEntry),
+      ],
+      onSome: (writeLiteral) => [
         isUnneeded,
         ...fromEntry(entry),
         ...resolvedInPlanOrder
           .filter(
             (other) =>
-              Option.contains(mergedIntoOf(other.entry), storedLiteral) &&
-              Option.isSome(PlanResolution.writtenOf(other))
+              Option.contains(writeLiteralOf(plan, other.entry), writeLiteral) &&
+              PlanResolution.labelOf(other) !== 'Unneeded'
           )
           .flatMap(({ entry: merging }) => fromEntry(merging)),
         ...Option.match(RecordReviewed.effectiveChoiceOf(entry), {

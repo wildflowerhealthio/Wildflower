@@ -92,6 +92,7 @@ const renderPicker = (
       paging={SHORT_PAGING}
       now={READ_AT}
       plan={planOfEntries([entry])}
+      fileSets={batchOf(planOfEntries([entry])).fileSets}
       entry={entry}
       fileTitle={RecordText.fileTitleOf(batchOf(planOfEntries([entry])), entry)}
       resourceType={resourceType}

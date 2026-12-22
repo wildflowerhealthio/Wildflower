@@ -5,6 +5,7 @@ import { Array as Arr, FastCheck as fc, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  mergeTakingNoField,
   exactMatches,
   fuzzyMatches,
   storedTyraUnder,
@@ -64,7 +65,7 @@ const summaryOf = ({ resource, knownBy }: ExistingRecord.Type): unknown => ({
 
 /** Merge into `existing`, taking no field. */
 const mergeInto = (existing: FhirResourceWithId): Option.Option<RecordChoice.Type> =>
-  Option.some(RecordChoice.mergeTakingNoField(existing))
+  Option.some(mergeTakingNoField(existing))
 
 describe('PlanEntry.existingRecordsOf', () => {
   it.each([

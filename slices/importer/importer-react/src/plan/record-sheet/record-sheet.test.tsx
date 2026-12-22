@@ -17,6 +17,10 @@ import {
   OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import {
+  mergeTakingEveryField,
+  mergeTakingNoField,
+} from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -448,11 +452,11 @@ describe('RecordSheet', () => {
         indeterminate: false,
       },
       choicesMade: [
-        RecordChoice.mergeTakingEveryField(storedTyra, [
+        mergeTakingEveryField(storedTyra, [
           Difference.FillsGap({ field: 'gender' }),
           Difference.Overwrites({ field: 'birthDate' }),
         ]),
-        RecordChoice.mergeTakingNoField(storedTyra),
+        mergeTakingNoField(storedTyra),
       ],
       details: 'DetailsPatient/s-1',
     })
@@ -571,10 +575,7 @@ describe('RecordSheet', () => {
   })
 
   it('does not mark an existing record Suggested when the suggestion merges into another', () => {
-    renderSheet(
-      reviewOfTyraUnderDerivedId(Option.some(RecordChoice.mergeTakingNoField(fuzzyMatchTyra))),
-      'Tyra'
-    )
+    renderSheet(reviewOfTyraUnderDerivedId(Option.some(mergeTakingNoField(fuzzyMatchTyra))), 'Tyra')
 
     expect(optionsShown().map(({ checked, description }) => [checked, description[0]])).toEqual([
       [true, 'Linked to it.'],
@@ -646,7 +647,7 @@ describe('RecordSheet', () => {
         weight,
         storedWeight,
         Suggestion.make(
-          Option.some(RecordChoice.mergeTakingNoField(storedWeight)),
+          Option.some(mergeTakingNoField(storedWeight)),
           Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
         )
       ),
@@ -1265,7 +1266,7 @@ describe('RecordSheet edit', () => {
         tyra,
         storedAsRead,
         Suggestion.make(
-          Option.some(RecordChoice.mergeTakingNoField(storedAsRead)),
+          Option.some(mergeTakingNoField(storedAsRead)),
           Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
         )
       ),

@@ -18,10 +18,13 @@ import {
   PlanEntry,
   RecordChoice,
   RecordReviewed,
+  type RecordKey,
   RecordKeyed,
 } from '../domain/index.ts'
 import { MergeSequencesByRecordMergedInto } from '../merging/index.ts'
 import {
+  mergeTakingEveryField,
+  mergeTakingNoField,
   exactMatches,
   fuzzyMatches,
   fileSetRecordOf,
@@ -36,7 +39,7 @@ import {
 import { planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
 import {
   type PossibleMerge,
-  possibleMergeInto,
+  type PossibleMerges,
   possibleMergeIntoPicked,
   possibleMergesOf,
   possibleMergesOfRecord,
@@ -111,6 +114,7 @@ describe('possibleMergeIntoPicked', () => {
     expect(possibleMerge).toEqual({
       into: storedTyra,
       knownBy: ExistingRecord.ChosenByReviewer(),
+      insteadOf: Option.none(),
       intoWithContributionsApplied: storedTyra,
       differences: [
         Difference.Overwrites({ field: 'birthDate' }),
@@ -318,12 +322,23 @@ const reviewedPlanArbitrary: fc.Arbitrary<ImportPlan.Type> = fc
     }, suggested)
   })
 
+/** What `entry`'s record contributes to the existing record it merges into, bringing the entry's resource as reviewed; `None` when it merges into none. */
+const contributionOfReviewed = (entry: PlanEntry.Type): Option.Option<Contribution.Type> =>
+  Option.map(
+    Option.filter(
+      RecordReviewed.effectiveChoiceOf(entry),
+      RecordChoice.is('MergeIntoExistingRecord')
+    ),
+    (merge) =>
+      Contribution.fromMerge(entry, merge, merge.existing, RecordReviewed.reviewedResourceOf(entry))
+  )
+
 /** `mergeSequencesByRecordMergedInto` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
 const withContributionOfReviewed = (
   mergeSequencesByRecordMergedInto: MergeSequencesByRecordMergedInto.Type,
   entry: PlanEntry.Type
 ): MergeSequencesByRecordMergedInto.Type =>
-  Option.match(Contribution.fromEntryIfMerge(entry, RecordReviewed.reviewedResourceOf(entry)), {
+  Option.match(contributionOfReviewed(entry), {
     onNone: () => mergeSequencesByRecordMergedInto,
     onSome: (contribution) =>
       MergeSequencesByRecordMergedInto.withContribution(
@@ -373,6 +388,7 @@ const possibleMergeBuiltWhole = (
   return {
     into: existing,
     knownBy,
+    insteadOf: Option.none(),
     intoWithContributionsApplied,
     differences: differencesOf(
       incoming,
@@ -637,7 +653,17 @@ describe('possibleMergesOfRecord', () => {
   })
 })
 
-describe('possibleMergeInto', () => {
+/** The possible merge of the record under `key` into `existing` among `possibleMerges`; `None` when it has none. */
+const possibleMergeInto = (
+  possibleMerges: PossibleMerges,
+  key: RecordKey.Type,
+  existing: FhirResourceWithId
+): Option.Option<PossibleMerge> =>
+  Arr.findFirst(possibleMergesOfRecord(possibleMerges, key), ({ into }) =>
+    sameStoredResource(into, existing)
+  )
+
+describe('possibleMergesOfRecord', () => {
   it('should find the possible merge into a server record, and none for a server record that is not one', () => {
     // Arrange
     const possibleMerges = possibleMergesOf(planOfTyraFuzzyMatched(storedWithPhone))
@@ -685,8 +711,8 @@ describe('possibleMergeInto', () => {
 
     // Act
     const [afterLink, afterTakingGender] = [
-      RecordChoice.mergeTakingNoField(storedBare),
-      RecordChoice.mergeTakingEveryField(storedBare, [Difference.FillsGap({ field: 'gender' })]),
+      mergeTakingNoField(storedBare),
+      mergeTakingEveryField(storedBare, [Difference.FillsGap({ field: 'gender' })]),
     ].map(secondDifferencesAfter)
 
     // Assert
@@ -704,7 +730,7 @@ describe('possibleMergeIntoPicked, a server record the reviewer chose', () => {
     const plan = ImportPlan.choose(
       planOf([tyraWithPhone], serverHolding([[key, exactMatches(storedWithPhone, storedBare)]])),
       [key],
-      RecordChoice.mergeTakingNoField(storedPicked)
+      mergeTakingNoField(storedPicked)
     )
 
     // Act

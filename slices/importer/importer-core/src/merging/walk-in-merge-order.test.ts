@@ -2,6 +2,7 @@ import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  ImportPlan,
   ContributionsMemo,
   PlanEntry,
   RecordChoice,
@@ -10,6 +11,7 @@ import {
   type FileSetRecord,
 } from '../domain/index.ts'
 import {
+  samplePlan,
   fileSetRecordOf,
   detached,
   entryOf,
@@ -107,9 +109,10 @@ describe('accumulatedIntoRecordsOfEach', () => {
   it('should give each entry what has accumulated into records when its record’s turn comes, the entries in plan order', () => {
     // Arrange
     const entries = threeTyras(Option.some(intoTyraTaking('gender')))
+    const plan = ImportPlan.withEntries(samplePlan(), entries)
 
     // Act
-    const withAccumulated = accumulatedIntoRecordsOfEach(ContributionsMemo.make(), entries)
+    const withAccumulated = accumulatedIntoRecordsOfEach(plan)
 
     // Assert
     expect(

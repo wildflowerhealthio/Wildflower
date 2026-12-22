@@ -16,6 +16,7 @@ import {
   type Review,
   ReviewMachine,
 } from '@wildflowerhealthio/importer-core/review'
+import { mergeTakingNoField } from '@wildflowerhealthio/importer-core/testing'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, FastCheck as fc, Option, Schema } from 'effect'
 import type { JSX } from 'react'
@@ -133,7 +134,7 @@ const afterStep = (review: Review, step: Step): Review => {
       RecordChoice.DontAdd(),
       ...Option.toArray(
         Option.map(Arr.head(resourcesFoundBy(entry.searchResult)), (resource) =>
-          RecordChoice.mergeTakingNoField(resource)
+          mergeTakingNoField(resource)
         )
       ),
       ...Option.toArray(

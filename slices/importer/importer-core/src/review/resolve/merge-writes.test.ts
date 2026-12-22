@@ -39,7 +39,7 @@ const contributionTo = (
 const tableOf = (plan: ImportPlan.Type): ReferenceTable.Type =>
   landReferences(
     ResolutionMemo.of(DateTime.unsafeMake('2026-01-01T00:00:00Z'), plan),
-    plan.externalReferenceExactMatches,
+    plan,
     OnePerRecord.fromValues(plan.entries)
   )
 

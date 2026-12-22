@@ -1,11 +1,16 @@
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import {
+  ImportPlan,
+  RecordChoice,
+  type RecordKey,
+  RecordKeyed,
+} from '@wildflowerhealthio/importer-core/domain'
+import { HashSet } from 'effect'
 import type { JSX } from 'react'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { manualInspectionRecordCardDomId } from '../manual-inspection-record-card-ids.ts'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   incomingRecordOf,
@@ -17,14 +22,18 @@ import {
   storedOf,
   tyraWire,
 } from '../plan.test-helpers.ts'
+import { recordDomId } from '../record-dom-id.ts'
 import { rendersOf } from '../render-counts.test-helpers.ts'
+import { MERGE_INTO_IMPORTED_LABEL } from '../wording/plan-text.ts'
 import { ManualInspectionRecordCard } from './manual-inspection-record-card/manual-inspection-record-card.tsx'
 import { ManualInspectionRecords } from './manual-inspection-records.tsx'
 
 /**
  * Covers `ManualInspectionRecords` handing its cards nothing new when nothing
  * changed: rendered again with the same review, under the same actions, it
- * renders no card again; and a card's title opening its record's sheet.
+ * renders no card again; a card's title opening its
+ * record's sheet; and what two cards say when one's record is merged into the
+ * other's.
  */
 
 vi.mock('react', async (importOriginal) => {
@@ -63,17 +72,18 @@ describe('ManualInspectionRecords', () => {
     })
   })
 
-  it('lists a card for each record that needs a decision, under the DOM id of its place in the plan', () => {
+  it('lists a card for each record that needs a decision, under its record’s DOM id', () => {
     const tyra = needingDecision(incomingRecordOf(tyraWire(), 'Tyra'), [
       probableMatch(storedOf({ ...tyraWire(), id: 's-1' })),
     ])
-    const review = reviewedPlanOf(planOfEntries([newObservationOf(0), tyra]))
+    const observation = newObservationOf(0)
+    const review = reviewedPlanOf(planOfEntries([observation, tyra]))
 
     renderInPlanContexts(<ManualInspectionRecords review={review} />)
 
     expect(
-      [0, 1].map(
-        (index) => document.getElementById(manualInspectionRecordCardDomId(index)) !== null
+      [observation, tyra].map(
+        (entry) => document.getElementById(recordDomId(RecordKeyed.keyOf(entry))) !== null
       )
     ).toEqual([false, true])
   })
@@ -105,6 +115,96 @@ describe('ManualInspectionRecords', () => {
     expect({ openedWhileWriting, opened: openRecord.mock.calls }).toEqual({
       openedWhileWriting: 0,
       opened: [[RecordKeyed.keyOf(tyra)]],
+    })
+  })
+
+  describe('with one of its records merged into another', () => {
+    /** Tyra from the lab and from the pharmacy, each asked about for one stored Tyra. */
+    const stored = storedOf({ ...tyraWire(), id: 's-1' })
+    const lab = needingDecision(
+      incomingRecordOf(tyraWire({ gender: 'female' }), 'Lab', 'lab.pdf'),
+      [probableMatch(stored)]
+    )
+    const pharmacy = needingDecision(
+      incomingRecordOf(
+        tyraWire({ telecom: [{ system: 'phone', value: '555-0100' }] }),
+        'Pharmacy',
+        'pharmacy.har'
+      ),
+      [probableMatch(stored)]
+    )
+    const labKey = RecordKeyed.keyOf(lab)
+    const pharmacyKey = RecordKeyed.keyOf(pharmacy)
+
+    /** The pharmacy's merged into the lab's, which is saved as new. */
+    const pharmacyIntoLab = (): ImportPlan.Type =>
+      ImportPlan.choose(
+        ImportPlan.choose(planOfEntries([lab, pharmacy]), [labKey], RecordChoice.SaveAsNewRecord()),
+        [pharmacyKey],
+        RecordChoice.MergeIntoIncomingRecord({
+          into: labKey,
+          fieldsTaken: HashSet.make('telecom'),
+        })
+      )
+
+    /** The card of the record from `fileName`. */
+    const cardFrom = (fileName: string): HTMLElement =>
+      screen.getByRole('region', {
+        name: `Select a Patient record for Tyra Banks from ${fileName}`,
+      })
+
+    it('offers the imported record on the merged one’s card, selected, with its file, and lists the merged one on the other’s, a link to its card', async () => {
+      // Arrange
+      const scrollIntoView = vi.fn()
+      Element.prototype.scrollIntoView = scrollIntoView
+      renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(pharmacyIntoLab())} />)
+
+      // Assert
+      const merged = cardFrom('pharmacy.har')
+      expect(
+        within(merged).getByRole<HTMLInputElement>('radio', { name: MERGE_INTO_IMPORTED_LABEL })
+          .checked
+      ).toBe(true)
+      expect(within(merged).getByText('lab.pdf')).toBeDefined()
+      const mergedInto = cardFrom('lab.pdf')
+      expect(within(mergedInto).getByText('Merged into this record')).toBeDefined()
+
+      // Act
+      await userEvent.click(
+        within(mergedInto).getByRole('button', { name: 'Tyra Banks from pharmacy.har' })
+      )
+
+      // Assert
+      expect(scrollIntoView.mock.contexts).toEqual([merged])
+      expect(merged.contains(document.activeElement)).toBe(true)
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    })
+
+    it('offers the server record the other went into first, saying so and nothing selected, and says on the other’s card that one needs a decision', () => {
+      // Arrange
+      const plan = ImportPlan.choose(
+        pharmacyIntoLab(),
+        [labKey],
+        RecordChoice.MergeIntoExistingRecord({ existing: stored, fieldsTaken: HashSet.empty() })
+      )
+
+      // Act
+      renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(plan)} />)
+
+      // Assert
+      const merged = cardFrom('pharmacy.har')
+      expect(
+        within(merged)
+          .getAllByRole<HTMLInputElement>('radio')
+          .map((radio) => radio.checked)
+      ).toEqual([false, false, false])
+      expect(within(merged).getByText(/^Not selected/u)).toBeDefined()
+      expect(within(merged).getByText('Tyra Banks from lab.pdf was merged into this')).toBeDefined()
+      expect(
+        within(cardFrom('lab.pdf')).getByText(
+          '1 record that was merged into this one needs a decision'
+        )
+      ).toBeDefined()
     })
   })
 })

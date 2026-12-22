@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the test builds a plan of importer-core values, each sub-path its own module, to render the provider
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
@@ -12,6 +13,7 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import { mergeTakingNoField } from '@wildflowerhealthio/importer-core/testing'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -86,7 +88,7 @@ const laterEditedIntoSharedPlan = (): {
         serverRecordUnderDerivedId: Option.none(),
       }),
       Suggestion.make(
-        Option.some(RecordChoice.mergeTakingNoField(shared)),
+        Option.some(mergeTakingNoField(shared)),
         Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
       )
     )
@@ -258,7 +260,7 @@ describe('ImportActionsProvider', () => {
 
     // Assert
     expect(within(confirm).getByText(/^Your edits were made/u).textContent).toBe(
-      'Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. What you typed will be lost.'
+      'Your edits were made for the current choices of their records and of the records merged with them, so this change removes them. What you typed will be lost.'
     )
   })
 
@@ -415,7 +417,7 @@ describe('ImportActionsProvider: a change that lands many records’ references 
       tyra,
       Option.some(storedOf({ ...tyraWire(), id: 'edited' }))
     )
-    const merge = RecordChoice.mergeTakingNoField(storedOf({ ...tyraWire(), id: 'p-1' }))
+    const merge = mergeTakingNoField(storedOf({ ...tyraWire(), id: 'p-1' }))
     const changeChoices = changeChoicesChanging()
     const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
     const confirmButton = (name: string): HTMLElement =>

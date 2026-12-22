@@ -45,6 +45,8 @@ import {
   DONT_ADD_LABEL,
   EXISTING_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
+  MERGE_INTO_IMPORTED_LABEL,
+  mergingRecordsHeading,
   needsADecisionLabel,
   identityMatchTag,
   IMPORT_MORE_FILES_LABEL,
@@ -60,6 +62,7 @@ import {
   noRecordsMatch,
   onImportLabel,
   OTHER_EXISTING_RECORDS_HEADING,
+  OTHER_IMPORTED_RECORDS_HEADING,
   REFUSED_MESSAGE,
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
@@ -70,6 +73,7 @@ import {
   SAVE_AS_NEW_LABEL,
   SEARCH_LABEL,
   SEARCHING_EXISTING_MESSAGE,
+  SELECT_PLACEHOLDER,
   setEveryLabel,
   SETTINGS_LABEL,
   SHOW_LABEL,
@@ -89,6 +93,7 @@ import {
   RECOGNIZED_HAR,
   SERVER_A,
   SERVER_B,
+  SERVER_C,
   storedSourceFile,
   storedSourceFileWithNoHash,
   tyraBanksHar,
@@ -2217,6 +2222,204 @@ describe('ImporterScreen', () => {
         DONT_ADD_LABEL,
       ])
       expect(pickerLink(tyra, USE_EXISTING_LINK_LABEL)).toBeDefined()
+    })
+  })
+
+  describe('merging one imported record into another', () => {
+    stubNativeDialogPerTest()
+
+    /** The one person as three sources hold her: server A states her gender, server B her phone number, server C neither. */
+    const LAB = harOf(tyraBanksHar(SERVER_A, { gender: 'female' }), 'lab.har')
+    const PHARMACY = harOf(
+      tyraBanksHar(SERVER_B, {
+        name: [{ family: 'Ashford', given: ['Tyra'] }],
+        telecom: [{ system: 'phone', value: '555-0100' }],
+      }),
+      'pharmacy.har'
+    )
+    const CLINIC = harOf(
+      tyraBanksHar(SERVER_C, { name: [{ family: 'Banks-Ashford', given: ['Tyra'] }] }),
+      'clinic.har'
+    )
+
+    beforeEach(() => {
+      currentRunAuthed = routingServer({})
+    })
+
+    /** The picker opened from the row titled `title`, once the server's records are read. */
+    const openPickerOf = async (title: string): Promise<HTMLDialogElement> => {
+      await userEvent.click(pickerLink(await findRowChoice(title), USE_EXISTING_LINK_LABEL))
+      const picker = pickerDialog()
+      await within(picker).findByRole('radiogroup', { name: OTHER_IMPORTED_RECORDS_HEADING })
+      return picker
+    }
+
+    /** What each radio of `picker`'s Other imported records reads. */
+    const importedRecordsIn = (picker: HTMLElement): readonly (string | undefined)[] =>
+      within(within(picker).getByRole('radiogroup', { name: OTHER_IMPORTED_RECORDS_HEADING }))
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.textContent)
+
+    /** The record of the row titled `title` merged into the one of `picker`'s imported records named by `into`. */
+    const mergeIntoImported = async (title: string, into: RegExp): Promise<void> => {
+      const picker = await openPickerOf(title)
+      await userEvent.click(within(picker).getByRole('radio', { name: into }))
+      await userEvent.click(within(picker).getByRole('button', { name: USE_THIS_RECORD_LABEL }))
+    }
+
+    it('writes one Patient holding both identifiers with every record on it, and finds everything already there when both files are imported again', async () => {
+      // Arrange
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await readFiles([LAB, PHARMACY])
+
+      // Act
+      await mergeIntoImported('Tyra Ashford', /Tyra Banks/u)
+
+      // Assert — the row merged, counted as such, and focus back on the link that opened the picker
+      const pharmacyTyra = await findRowChoice('Tyra Ashford')
+      expect(selectedLabelOf(pharmacyTyra)).toBe('Merge into Tyra Banks')
+      expect(document.activeElement).toBe(pickerLink(pharmacyTyra, CHOOSE_ANOTHER_EXISTING_LABEL))
+      expect(statusLine()).toBe('8 records 7 new · 1 merged')
+
+      // Act
+      await userEvent.click(writeButton())
+      await screen.findByRole('heading', { name: COMPLETE_HEADING })
+
+      // Assert
+      const written = writes().filter(isResourceWrite)
+      const patients = written.filter((write) => write.url.includes('/Patient/'))
+      expect(patients).toHaveLength(1)
+      const patient = Schema.decodeUnknownSync(MergedPatientWire)(
+        JSON.parse(patients[0]?.body ?? '')
+      )
+      expect(patient).toMatchObject({
+        name: [{ family: 'Banks', given: ['Tyra'] }],
+        identifier: [
+          { system: `${SERVER_A.baseUrl}/Patient`, value: SERVER_A.patientId },
+          { system: `${SERVER_B.baseUrl}/Patient`, value: SERVER_B.patientId },
+        ],
+        gender: 'female',
+        telecom: [{ system: 'phone', value: '555-0100' }],
+      })
+      expect(subjectsOf(written).map(({ reference }) => reference)).toEqual(
+        Array.from({ length: 4 }, () => `Patient/${patient.id}`)
+      )
+
+      // Act
+      const writesOfFirstImport = writes().length
+      await userEvent.click(screen.getByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+      await readFiles([LAB, PHARMACY])
+
+      // Assert
+      expect(await screen.findByText(ALL_SAME_AS_EXISTING_SENTENCE)).toBeDefined()
+      expect(screen.queryByRole('button', { name: 'Import' })).toBeNull()
+      expect(writes()).toHaveLength(writesOfFirstImport)
+    })
+
+    it('offers a third record the one the second went into, with both files, found by the second’s name and identifier', async () => {
+      // Arrange
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await readFiles([LAB, PHARMACY, CLINIC])
+      const beforeMerging = importedRecordsIn(await openPickerOf('Tyra Banks-Ashford'))
+      await userEvent.click(within(pickerDialog()).getByRole('button', { name: CANCEL_LABEL }))
+      await mergeIntoImported('Tyra Ashford', /Tyra Banks(?!-)/u)
+
+      // Act
+      const picker = await openPickerOf('Tyra Banks-Ashford')
+      const afterMerging = importedRecordsIn(picker)
+      const search = within(picker).getByLabelText(SEARCH_LABEL)
+      await userEvent.type(search, 'Ashford')
+      await waitFor(() => {
+        expect(within(picker).queryByText(SEARCHING_EXISTING_MESSAGE)).toBeNull()
+      })
+      const foundByName = importedRecordsIn(picker)
+      await userEvent.clear(search)
+      await userEvent.type(search, SERVER_B.patientId)
+      const foundByIdentifier = importedRecordsIn(picker)
+      await userEvent.clear(search)
+      await userEvent.type(search, 'Okafor')
+
+      // Assert
+      const merged = `Tyra Banks1990-01-02 · female${SERVER_A.patientId}${SERVER_B.patientId}imported from lab.har and pharmacy.har`
+      expect({ beforeMerging, afterMerging, foundByName, foundByIdentifier }).toEqual({
+        beforeMerging: [
+          `Tyra Banks1990-01-02 · female${SERVER_A.patientId}imported from lab.har`,
+          `Tyra Ashford1990-01-02${SERVER_B.patientId}imported from pharmacy.har`,
+        ],
+        afterMerging: [merged],
+        foundByName: [merged],
+        foundByIdentifier: [merged],
+      })
+      expect(await within(picker).findByText(noRecordsMatch('Okafor'))).toBeDefined()
+      expect(within(picker).queryByRole('radio')).toBeNull()
+    })
+
+    it('blocks the import once the record merged into is not added, goes to the row to decide with the keyboard, and puts the merge back once that one is reset', async () => {
+      // Arrange
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await readFiles([LAB, PHARMACY])
+      await mergeIntoImported('Tyra Ashford', /Tyra Banks/u)
+      const labTyra = await findRowChoice('Tyra Banks')
+      const pharmacyTyra = await findRowChoice('Tyra Ashford')
+
+      // Act
+      await userEvent.selectOptions(labTyra, DONT_ADD_LABEL)
+      const whileNotAdded = {
+        choice: selectedLabelOf(pharmacyTyra),
+        options: [...pharmacyTyra.options].map((option) => option.textContent),
+        isImportDisabled: writeButton().disabled,
+      }
+      const goToRecord = screen.getByRole('button', { name: needsADecisionLabel(1) })
+      goToRecord.focus()
+      await userEvent.keyboard('{Enter}')
+
+      // Assert
+      expect(whileNotAdded).toEqual({
+        choice: SELECT_PLACEHOLDER,
+        options: [SELECT_PLACEHOLDER, SAVE_AS_NEW_LABEL, DONT_ADD_LABEL],
+        isImportDisabled: true,
+      })
+      expect(document.activeElement).toBe(pharmacyTyra)
+      expect(scrollIntoView.mock.contexts).toEqual([pharmacyTyra.closest('[id]')])
+
+      // Act
+      await userEvent.click(within(rowOf(labTyra)).getByRole('button', { name: 'Reset' }))
+
+      // Assert
+      expect(selectedLabelOf(pharmacyTyra)).toBe('Merge into Tyra Banks')
+      expect(writeButton().disabled).toBe(false)
+    })
+
+    it('lists the record merged in on the sheet of the one it went into, and follows it to its own, which names both files', async () => {
+      // Arrange
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await readFiles([LAB, PHARMACY])
+      await mergeIntoImported('Tyra Ashford', /Tyra Banks/u)
+      const labTyra = await findRowChoice('Tyra Banks')
+
+      // Act
+      await userEvent.click(within(rowOf(labTyra)).getByRole('button', { name: /Tyra Banks/u }))
+      const merged = within(screen.getByRole('dialog')).getByRole('region', {
+        name: mergingRecordsHeading({ isInForce: true, records: 1 }),
+      })
+      await userEvent.click(
+        within(merged).getByRole('button', { name: 'Tyra Ashford from pharmacy.har' })
+      )
+
+      // Assert
+      const sheet = screen.getByRole('dialog')
+      expect(document.activeElement?.textContent).toBe('Tyra Ashford')
+      const mergeOption = within(sheet).getByRole<HTMLInputElement>('radio', {
+        name: MERGE_INTO_IMPORTED_LABEL,
+      })
+      expect(mergeOption.checked).toBe(true)
+      expect(within(sheet).getByText('Tyra Banks · imported from lab.har')).toBeDefined()
+
+      // Act — taking the name, which overwrites, in its changed fields
+      await userEvent.click(within(sheet).getByRole('checkbox', { name: 'Take name' }))
+
+      // Assert
+      expect(within(sheet).getByText('Takes 2 of 2 fields from this record.')).toBeDefined()
     })
   })
 

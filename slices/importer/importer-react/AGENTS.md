@@ -279,7 +279,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   `existing-picker/` (the existing-record picker, its search, its query and
   the hook three parts open it with) and `wording/` (the words shared across
   them). Logic or a component more than one folder reads sits in the nearest
-  folder over them, so `merge-differences.ts`, `manual-inspection-record-card-ids.ts`,
+  folder over them, so `merge-differences.ts`, `record-dom-id.ts`,
   `file-set-lines.ts`, `file-set-title.ts`,
   `plan-page-memo.ts`, `use-plan-page-memo.ts`, `use-referenced-records.ts`,
   `differences-tray.tsx`, `field-value.tsx`
@@ -550,7 +550,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       it uses is the one the record's choice merges into, else the one its
       suggestion merges into, else the first of its possible merges, and it
       carries the Suggested chip only while that record is the suggestion's.
-      `MergeIntoThisExistingOption` (`merge-into-this-existing-option.tsx`) is that
+      `MergeIntoThisRecordOption` (`merge-into-this-record-option.tsx`) is that
       option with the record: choosing it
       merges into that record taking the
       fields that fill a gap (`RecordChoice.mergeFillingGaps`). Chosen or
@@ -735,7 +735,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     reference it, its possible merges), narrowed to one that needs a
     decision (`ReasonTag.isAskedRecordReview`), its DOM id (its
     index in the plan's entries, which a choice never changes;
-    `manual-inspection-record-card-ids.ts`, which also gives its React key, its record key
+    `record-dom-id.ts`, which also gives its React key, its record key
     as text).
   - `manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.tsx` — `ManualInspectionRecordCard`,
     one record that needs a decision: "Select a
@@ -750,12 +750,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     and one
     react-tundraish `RadioCardGroup` named by the title: the incoming
     record's dashed option (`SaveAsNewOptionCard`, Save as a new record), one
-    raised option per possible merge (`MergeIntoThisExistingOptionCard`, Use this existing
+    raised option per possible merge (`MergeIntoThisRecordOptionCard`, Use this existing
     record: its kicker's parts, each kept whole, its last-updated date and
     grade, each identifier the merge adds, and a `DifferencesTray` when it
     has differences), then a full-width Don't add line (`DontAddOptionRow`).
     Each option is its own file beside the card (`save-as-new-option-card.tsx`,
-    `merge-into-this-existing-option-card.tsx`, `dont-add-option-row.tsx`, each with its own CSS
+    `merge-into-this-record-option-card.tsx`, `dont-add-option-row.tsx`, each with its own CSS
     module) and reads what it shows from its own props; the first two show
     an `OptionBody` (`option-body.tsx`: the kicker, the title and a row per
     field), and the card and its options set file titles and identifiers in

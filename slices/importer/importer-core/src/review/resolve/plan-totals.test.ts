@@ -16,7 +16,15 @@ const countsByLabelArbitrary = fc.record(
 describe('PlanTotals.makeCounts', () => {
   it('should hold every label’s count, in label order, beside how many need a decision', () => {
     // Arrange
-    const created = { Create: 3, Update: 2, LinkToExisting: 0, DontAdd: 1, Open: 4, Unneeded: 1 }
+    const created = {
+      Create: 3,
+      Update: 2,
+      MergedIntoNewRecord: 1,
+      LinkToExisting: 0,
+      DontAdd: 1,
+      Open: 4,
+      Unneeded: 1,
+    }
 
     // Act
     const counts = PlanTotals.makeCounts((label) => created[label], 5)

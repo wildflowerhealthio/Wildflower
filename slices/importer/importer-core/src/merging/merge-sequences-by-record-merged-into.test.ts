@@ -34,12 +34,23 @@ const entrySuggesting = (
   choice: Option.Option<RecordChoice.Type>
 ): PlanEntry.Type => entryOf([fileSetRecord], Suggestion.make(choice, Suggestion.NoMatch()))
 
+/** What `entry`'s record contributes to the existing record it merges into, bringing the entry's resource as reviewed; `None` when it merges into none. */
+const contributionOfReviewed = (entry: PlanEntry.Type): Option.Option<Contribution.Type> =>
+  Option.map(
+    Option.filter(
+      RecordReviewed.effectiveChoiceOf(entry),
+      RecordChoice.is('MergeIntoExistingRecord')
+    ),
+    (merge) =>
+      Contribution.fromMerge(entry, merge, merge.existing, RecordReviewed.reviewedResourceOf(entry))
+  )
+
 /** `mergeSequencesByRecordMergedInto` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
 const withContributionOfReviewed = (
   mergeSequencesByRecordMergedInto: MergeSequencesByRecordMergedInto.Type,
   entry: PlanEntry.Type
 ): MergeSequencesByRecordMergedInto.Type =>
-  Option.match(Contribution.fromEntryIfMerge(entry, RecordReviewed.reviewedResourceOf(entry)), {
+  Option.match(contributionOfReviewed(entry), {
     onNone: () => mergeSequencesByRecordMergedInto,
     onSome: (contribution) =>
       MergeSequencesByRecordMergedInto.withContribution(
@@ -248,7 +259,7 @@ describe('MergeSequencesByRecordMergedInto.fromContributions', () => {
         entrySuggesting(tyraStating('tyra-other', 'other'), intoOtherTyra),
         entrySuggesting(tyraStating('tyra-again', 'female'), takingGender),
       ],
-      (entry) => Contribution.fromEntryIfMerge(entry, RecordReviewed.reviewedResourceOf(entry))
+      contributionOfReviewed
     )
     const addedOneByOne = Arr.reduce(
       contributions,

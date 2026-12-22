@@ -12,6 +12,7 @@ import {
   PlanTotals,
   ReferenceTarget,
 } from '@wildflowerhealthio/importer-core/review'
+import { mergeTakingNoField } from '@wildflowerhealthio/importer-core/testing'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
@@ -117,6 +118,7 @@ const countsOf = (
 const WORDS: readonly (readonly [PlanResolution.Label, string])[] = [
   ['Create', 'new'],
   ['Update', 'updated'],
+  ['MergedIntoNewRecord', 'merged'],
   ['LinkToExisting', 'linked'],
   ['DontAdd', 'not added'],
   ['Unneeded', 'not needed'],
@@ -478,9 +480,7 @@ describe('editConsequenceOf', () => {
   it('says what an edit is written over, for each choice and for none', () => {
     expect([
       editConsequenceOf(
-        Option.some(
-          RecordChoice.mergeTakingNoField(storedOf({ resourceType: 'Patient', id: 's-1' }))
-        )
+        Option.some(mergeTakingNoField(storedOf({ resourceType: 'Patient', id: 's-1' })))
       ),
       editConsequenceOf(Option.some(RecordChoice.SaveAsNewRecord())),
       editConsequenceOf(Option.some(RecordChoice.DontAdd())),
@@ -503,13 +503,15 @@ describe('existingRecordLabel', () => {
 describe('updateWithImportLabel', () => {
   it('counts the fields taken of those that differ, when more than one differs', () => {
     expect([
-      updateWithImportLabel({ taken: 1, differing: 2 }),
-      updateWithImportLabel({ taken: 0, differing: 3 }),
-      updateWithImportLabel({ taken: 1, differing: 1 }),
+      updateWithImportLabel({ taken: 1, differing: 2, isIntoImported: false }),
+      updateWithImportLabel({ taken: 0, differing: 3, isIntoImported: false }),
+      updateWithImportLabel({ taken: 1, differing: 1, isIntoImported: false }),
+      updateWithImportLabel({ taken: 1, differing: 2, isIntoImported: true }),
     ]).toEqual([
       'Update with import details · 1 of 2',
       'Update with import details · 0 of 3',
       'Update with import details',
+      'Take the details of this record · 1 of 2',
     ])
   })
 })
@@ -818,7 +820,7 @@ describe('the confirm before a choice change removes edits', () => {
       },
       {
         title: 'Remove your edits to 1 record?',
-        line: 'Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. What you typed will be lost.',
+        line: 'Your edits were made for the current choices of their records and of the records merged with them, so this change removes them. What you typed will be lost.',
         confirmLabel: 'Change and remove edits',
       },
     ])
@@ -876,17 +878,19 @@ describe('the existing-record picker’s text', () => {
 describe('changedFieldsHeadline', () => {
   it('says how many of the differing fields are taken, the one field when one differs, and that none is', () => {
     expect([
-      changedFieldsHeadline({ taken: 1, differing: 2 }),
-      changedFieldsHeadline({ taken: 2, differing: 2 }),
-      changedFieldsHeadline({ taken: 1, differing: 1 }),
-      changedFieldsHeadline({ taken: 0, differing: 1 }),
-      changedFieldsHeadline({ taken: 0, differing: 2 }),
+      changedFieldsHeadline({ taken: 1, differing: 2, isIntoImported: false }),
+      changedFieldsHeadline({ taken: 2, differing: 2, isIntoImported: false }),
+      changedFieldsHeadline({ taken: 1, differing: 1, isIntoImported: false }),
+      changedFieldsHeadline({ taken: 0, differing: 1, isIntoImported: false }),
+      changedFieldsHeadline({ taken: 0, differing: 2, isIntoImported: false }),
+      changedFieldsHeadline({ taken: 1, differing: 2, isIntoImported: true }),
     ]).toEqual([
       'Takes 1 of 2 fields from the import.',
       'Takes 2 of 2 fields from the import.',
       'Takes 1 field from the import.',
       'No fields taken from the import.',
       'No fields taken from the import.',
+      'Takes 1 of 2 fields from this record.',
     ])
   })
 })
@@ -935,6 +939,7 @@ describe('a record’s sheet on the references it makes', () => {
     }).toEqual({
       Create: 'New',
       Update: 'Updated',
+      MergedIntoNewRecord: 'Merged',
       LinkToExisting: 'Linked',
       DontAdd: 'Not added',
       Unneeded: 'Not needed',

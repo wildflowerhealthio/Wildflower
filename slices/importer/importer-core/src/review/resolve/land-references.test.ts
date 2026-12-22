@@ -49,11 +49,7 @@ const resolvedBy = <TResource extends FhirResourceWithoutId>(
   resource: TResource
 ): TResource =>
   ReferenceTable.resolve(
-    landReferences(
-      ResolutionMemo.of(NOW, plan),
-      plan.externalReferenceExactMatches,
-      OnePerRecord.fromValues(plan.entries)
-    ),
+    landReferences(ResolutionMemo.of(NOW, plan), plan, OnePerRecord.fromValues(plan.entries)),
     resource
   )
 

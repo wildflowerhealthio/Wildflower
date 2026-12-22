@@ -3,17 +3,20 @@ import { FastCheck as fc, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  drBrown,
   stored,
   storedBrown,
   storedTyra,
+  tyraA,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as Difference from '../differences/difference.ts'
+import * as RecordKeyed from '../records/record-keyed.ts'
 import * as RecordChoice from './record-choice.ts'
 
 /**
  * Covers what a record choice says of itself: the existing record it merges
- * into, and when two are one; and the three merges a reviewer moves between.
+ * or the incoming one it merges into, and when two are one; and the merge that fills gaps.
  */
 
 /** Merge into `existing`, taking `fields`. */
@@ -94,8 +97,8 @@ const mergeSummaryOf = (choice: RecordChoice.Type): unknown =>
 const sortedFieldsOf = (differences: readonly Difference.Type[]): readonly string[] =>
   differences.map(({ field }) => field).toSorted()
 
-describe('RecordChoice.mergeFillingGaps, mergeTakingEveryField and mergeTakingNoField', () => {
-  it('should merge into the existing record taking exactly the gap-filling fields, every differing field, or none', () => {
+describe('RecordChoice.mergeFillingGaps and fieldsOf', () => {
+  it('should merge into the existing record taking exactly the gap-filling fields, and give every differing field', () => {
     fc.assert(
       fc.property(
         fc.uniqueArray(differenceArbitrary, { selector: ({ field }) => field }),
@@ -104,35 +107,81 @@ describe('RecordChoice.mergeFillingGaps, mergeTakingEveryField and mergeTakingNo
           const gapFilling = differences.filter(Difference.is('FillsGap'))
 
           // Act
-          const merges = [
-            RecordChoice.mergeFillingGaps(storedTyra, differences),
-            RecordChoice.mergeTakingEveryField(storedTyra, differences),
-            RecordChoice.mergeTakingNoField(storedTyra),
-          ].map(mergeSummaryOf)
+          const merge = RecordChoice.mergeFillingGaps(storedTyra, differences)
+          const fields = RecordChoice.fieldsOf(differences)
 
           // Assert
-          expect(merges).toEqual([
-            { existing: storedTyra, fieldsTaken: sortedFieldsOf(gapFilling) },
-            { existing: storedTyra, fieldsTaken: sortedFieldsOf(differences) },
-            { existing: storedTyra, fieldsTaken: [] },
-          ])
+          expect({
+            merge: mergeSummaryOf(merge),
+            fields: HashSet.toValues(fields).toSorted(),
+          }).toEqual({
+            merge: { existing: storedTyra, fieldsTaken: sortedFieldsOf(gapFilling) },
+            fields: sortedFieldsOf(differences),
+          })
         }
       ),
       { numRuns: numRunsFor({ base: 50 }) }
     )
   })
+})
 
-  it('should take no field from no gap-filling difference, no difference, or by itself', () => {
-    // Arrange / Act
-    const merges = [
-      RecordChoice.mergeFillingGaps(storedTyra, [Difference.Overwrites({ field: 'gender' })]),
-      RecordChoice.mergeTakingEveryField(storedTyra, []),
-      RecordChoice.mergeTakingNoField(storedTyra),
-    ].map(mergeSummaryOf)
+describe('RecordChoice, a merge into an incoming record', () => {
+  const intoTyra = RecordChoice.MergeIntoIncomingRecord({
+    into: RecordKeyed.keyOf(tyraA),
+    fieldsTaken: HashSet.make('gender'),
+  })
+
+  it('should name the incoming record’s key and no existing record', () => {
+    // Act
+    const named = {
+      isMerge: RecordChoice.isMerge(intoTyra),
+      existing: RecordChoice.existingIfMerge(intoTyra),
+      incomingKey: RecordChoice.incomingKeyIfMerge(intoTyra),
+      incomingKeyOfMergeIntoExisting: RecordChoice.incomingKeyIfMerge(mergeInto(storedTyra)),
+    }
 
     // Assert
-    expect(merges).toEqual(
-      Array.from({ length: 3 }, () => ({ existing: storedTyra, fieldsTaken: [] }))
-    )
+    expect(named).toEqual({
+      isMerge: true,
+      existing: Option.none(),
+      incomingKey: Option.some(RecordKeyed.keyOf(tyraA)),
+      incomingKeyOfMergeIntoExisting: Option.none(),
+    })
+  })
+
+  it('should go into the same record as one under an equal key alone, and be one with it when it takes the same fields too', () => {
+    // Arrange
+    const intoTyraTakingNothing = RecordChoice.MergeIntoIncomingRecord({
+      into: RecordKeyed.keyOf(tyraA),
+      fieldsTaken: HashSet.empty(),
+    })
+    const intoDrBrown = RecordChoice.MergeIntoIncomingRecord({
+      into: RecordKeyed.keyOf(drBrown),
+      fieldsTaken: HashSet.make('gender'),
+    })
+    const others = [
+      RecordChoice.MergeIntoIncomingRecord({
+        into: RecordKeyed.keyOf(tyraA),
+        fieldsTaken: HashSet.make('gender'),
+      }),
+      intoTyraTakingNothing,
+      intoDrBrown,
+      mergeInto(storedTyra, 'gender'),
+    ]
+
+    // Act
+    const compared = others.map((other) => ({
+      isSameRecord:
+        RecordChoice.isMerge(other) && RecordChoice.mergesIntoSameRecord(intoTyra, other),
+      isOne: RecordChoice.equivalence(intoTyra, other),
+    }))
+
+    // Assert
+    expect(compared).toEqual([
+      { isSameRecord: true, isOne: true },
+      { isSameRecord: true, isOne: false },
+      { isSameRecord: false, isOne: false },
+      { isSameRecord: false, isOne: false },
+    ])
   })
 })

@@ -9,6 +9,7 @@ import {
   type Review,
   ReviewMachine,
 } from '@wildflowerhealthio/importer-core/review'
+import { mergeTakingNoField } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Equal, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -122,7 +123,7 @@ describe('PlanPageMemo.rowOf', () => {
       reviewAsRead,
       ReviewMachine.Event.ChoiceMade({
         keys: [RecordKeyed.keyOf(tyraRow)],
-        choice: RecordChoice.mergeTakingNoField(existing),
+        choice: mergeTakingNoField(existing),
       })
     )
 

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { PlanResolution } from '../../review/index.ts'
 import {
+  mergeTakingNoField,
   afterSteps,
   drBrown,
   earlierIntoSharedTyra,
@@ -166,7 +167,7 @@ const laterEditAfter = (
 describe('ImportPlan.choose and reset, an edit of a later record into the same existing record', () => {
   it('should remove the later record’s edit when the earlier record’s contribution changes, both ways', () => {
     // Arrange — the earlier record merges taking no field, or is not added
-    const merged = laterEditedAfter(RecordChoice.mergeTakingNoField(sharedTyra))
+    const merged = laterEditedAfter(mergeTakingNoField(sharedTyra))
     const notAdded = laterEditedAfter(RecordChoice.DontAdd())
 
     // Act
@@ -205,7 +206,7 @@ describe('ImportPlan.choose and reset, an edit of a later record into the same e
         ImportPlan.choose(plan, [earlierKey], RecordChoice.SaveAsNewRecord())
       ),
       laterEditAfter(notAdded, (plan) =>
-        ImportPlan.choose(plan, [laterKey], RecordChoice.mergeTakingNoField(sharedTyra))
+        ImportPlan.choose(plan, [laterKey], mergeTakingNoField(sharedTyra))
       ),
     ]
 
@@ -219,7 +220,7 @@ describe('ImportPlan.choose and reset, an edit of a later record into the same e
   it('should keep an earlier record’s edit when a later record’s contribution changes, and a later record’s edit when an edited earlier record takes other fields', () => {
     // Arrange — both records merge into shared Tyra taking no field, both edited
     const bothEdited = ImportPlan.setEdit(
-      laterEditedAfter(RecordChoice.mergeTakingNoField(sharedTyra)),
+      laterEditedAfter(mergeTakingNoField(sharedTyra)),
       earlierKey,
       Option.some(stored({ ...tyraWire('tyra', { gender: 'male' }), id: 'p-1' }))
     )

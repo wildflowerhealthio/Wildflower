@@ -5,6 +5,7 @@ import { userEvent } from '@testing-library/user-event'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
+  ExistingRecord,
   type PlanEntry,
   RecordChoice,
   RecordKeyed,
@@ -364,7 +365,8 @@ describe('useExistingRecordPicking, the picker it gives', () => {
     const patient = entryOfType('Patient')
     const observation = entryOfType('Observation')
     const pickExistingRecord = vi.fn()
-    const actions = importActionsOf({ pickExistingRecord })
+    const pickIncomingRecord = vi.fn()
+    const actions = importActionsOf({ pickExistingRecord, pickIncomingRecord })
     const { result } = renderHook(
       () => useExistingRecordPicking(createRef(), readAt, review, plan, [patient, observation]),
       {
@@ -384,19 +386,31 @@ describe('useExistingRecordPicking, the picker it gives', () => {
       result.current.openExistingRecordPicker(RecordKeyed.keyOf(patient))
     })
     const forPatient = Option.getOrThrow(result.current.existingRecordPicker)
-    void forPatient.onPick({ ...IncomingResource.resourceOf(patient.record), id: 's-1' })
+    const existing = { ...IncomingResource.resourceOf(patient.record), id: 's-1' }
+    void forPatient.onPick({
+      into: existing,
+      knownBy: ExistingRecord.ChosenByReviewer(),
+      insteadOf: Option.none(),
+    })
+    void forPatient.onPick({
+      into: existing,
+      knownBy: { _tag: 'SavedAsNewByThisImport', savedAsNew: observation, alsoMergedInto: [] },
+      insteadOf: Option.none(),
+    })
 
     // Assert
     expect({
       whenClosed: Option.isSome(whenClosed),
       forObservation: Option.isSome(forObservation),
       forPatient: { entry: forPatient.entry, resourceType: forPatient.resourceType },
-      picked: pickExistingRecord.mock.calls.map(([key]) => key),
+      pickedExisting: pickExistingRecord.mock.calls,
+      pickedIncoming: pickIncomingRecord.mock.calls,
     }).toEqual({
       whenClosed: false,
       forObservation: false,
       forPatient: { entry: patient, resourceType: 'Patient' },
-      picked: [RecordKeyed.keyOf(patient)],
+      pickedExisting: [[RecordKeyed.keyOf(patient), existing]],
+      pickedIncoming: [[RecordKeyed.keyOf(patient), RecordKeyed.keyOf(observation)]],
     })
   })
 })
