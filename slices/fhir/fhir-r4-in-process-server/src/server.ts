@@ -31,7 +31,8 @@ interface Server {
 
 /**
  * A server at `baseUrl` holding `seedResources`, each stored as its first
- * version.
+ * version, last updated when its own `meta.lastUpdated` says, or now when it
+ * has none.
  */
 const make = ({
   baseUrl,

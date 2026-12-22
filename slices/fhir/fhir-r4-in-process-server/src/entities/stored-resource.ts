@@ -60,6 +60,17 @@ type Json = typeof StoredResource.Encoded
 const literalReferenceOf = (resource: IdentifiedResource | StoredResource): LiteralReference =>
   `${resource.resourceType}/${resource.id}`
 
+const decodeLastUpdated = Schema.decodeUnknownSync(Schema.DateTimeUtc)
+
+/**
+ * When `resource` says it was last updated, if it does. Throws on a
+ * `meta.lastUpdated` that is not an instant: the seed naming it is wrong.
+ */
+const submittedLastUpdatedOf = (resource: IdentifiedResource): Option.Option<DateTime.Utc> =>
+  Option.map(Option.fromNullable(resource.meta?.['lastUpdated']), (lastUpdated) =>
+    decodeLastUpdated(lastUpdated)
+  )
+
 /** `resource` as the write at `writtenAt` that makes it version `versionId` stores it, the rest of its `meta` kept. */
 const stamped = (
   resource: IdentifiedResource,
@@ -103,6 +114,7 @@ export {
   type LiteralReference,
   literalReferenceOf,
   StoredResource as Schema,
+  submittedLastUpdatedOf,
   SubmittedResource,
   type StoredResource as Type,
   updated,
