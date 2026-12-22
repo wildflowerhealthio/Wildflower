@@ -1,17 +1,20 @@
 import { sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
-import { Data, Effect, ParseResult, Schema } from 'effect'
+import { Array as Arr, Data, Effect, ParseResult, Schema } from 'effect'
 
 import * as Entry from './snapshot-entry.ts'
 import * as Header from './snapshot-header.ts'
+import * as Layout from './snapshot-layout.ts'
+import * as MemberBundle from './snapshot-member-bundle.ts'
 
 /**
- * Reading a published snapshot back: its header, and each resource entry as
- * the import wrote it, fetched through a {@link FileFetcher} the caller
- * supplies.
+ * Reading a published snapshot back: its header, and its resources as the
+ * import wrote them, one by one or every one of some members', fetched through
+ * a {@link FileFetcher} the caller supplies.
  *
  * @remarks
- * A reader decodes each file with its entry's codec, so a resource file must
- * hold the resource its path names, and checks what the codec cannot: that a
+ * A reader decodes each file with its codec, so a resource file must hold the
+ * resource its path names, and a member's bundle the resources the header
+ * lists as theirs, and checks what the codec cannot: that a
  * source-file `DocumentReference` links its file where the snapshot puts it
  * (and no other resource links one), and that the linked file is the one its
  * attachment describes (its `size` and `hash`, base64 SHA-256). Only then is
@@ -33,8 +36,8 @@ class UnreadableFile extends Data.TaggedError('UnreadableFile')<{
 
 /**
  * Where a reader fetches a snapshot's files: each by its path relative to the
- * snapshot's root, as text (`index.json`, a resource's file) or as bytes (an
- * attachment's file). A file that cannot be fetched fails as an
+ * snapshot's root, as text (`index.json`, a resource's file, a member's bundle)
+ * or as bytes (an attachment's file). A file that cannot be fetched fails as an
  * {@link UnreadableFile}.
  */
 interface FileFetcher {
@@ -108,9 +111,24 @@ const linksItsSourceFile = ({ resource, attachmentPath }: Entry.Resource): true 
  */
 const PublishedResourceFileSchema = Entry.ResourceFileSchema.pipe(Schema.filter(linksItsSourceFile))
 
+/** A member's file ⇄ their bundle, every source file in it linking its file where the layout put it. */
+const PublishedMemberBundleFileSchema = MemberBundle.FileSchema.pipe(
+  Schema.filter(({ resources }) =>
+    resources.map((entry) => {
+      const linked = linksItsSourceFile(entry)
+      return linked === true || `${Entry.pathOf(entry)}: ${linked}`
+    })
+  )
+)
+
 const decodeResourcePath = Schema.decodeUnknown(Entry.ResourcePathSchema)
 
 const decodeResourceFile = Schema.decodeUnknown(PublishedResourceFileSchema)
+
+const decodeMemberBundleFile = Schema.decodeUnknown(PublishedMemberBundleFileSchema)
+
+/** How many files are fetched at once. */
+const FETCH_CONCURRENCY = 8
 
 /**
  * `bytes`, once checked to be the file `entry`'s attachment describes: its
@@ -152,6 +170,19 @@ const checkedAttachmentBytes = (
     return bytes
   })
 
+/** An entry's resource as the import wrote it: a linked file fetched, checked and carried inline again. */
+const importedResourceOf =
+  (fetcher: FileFetcher) =>
+  (entry: Entry.Resource): Effect.Effect<Entry.StoredResource, UnreadableFile> => {
+    const { attachmentPath } = entry
+    return attachmentPath === undefined
+      ? Effect.succeed(entry.resource)
+      : fetcher.bytes(attachmentPath).pipe(
+          Effect.flatMap((bytes) => checkedAttachmentBytes(entry, attachmentPath, bytes)),
+          Effect.map((bytes) => Entry.withAttachmentData(entry, bytes))
+        )
+  }
+
 /**
  * The resource a snapshot's resource file holds, as the import wrote it: a
  * source file's linked file is fetched, checked and carried inline again.
@@ -175,15 +206,101 @@ const readResource = (
     const entry = yield* decodeResourceFile({ _tag: 'Text', path, text }).pipe(
       Effect.mapError(unreadableAt(path))
     )
-    const { attachmentPath } = entry
-    if (attachmentPath === undefined) return entry.resource
-    const bytes = yield* checkedAttachmentBytes(
-      entry,
-      attachmentPath,
-      yield* fetcher.bytes(attachmentPath)
-    )
-    return Entry.withAttachmentData(entry, bytes)
+    return yield* importedResourceOf(fetcher)(entry)
   })
 
-export { readHeader, readResource, UnreadableFile }
+/** Why a member's bundle is not the resources `member` lists, or `undefined` when it is. */
+const listingMismatchOf = (
+  member: Header.MemberListing,
+  resources: readonly Entry.Resource[]
+): string | undefined => {
+  const listedPaths = new Set(member.resources)
+  const heldPaths = new Set(resources.map(Entry.pathOf))
+  const missingPath = member.resources.find((path) => !heldPaths.has(path))
+  if (missingPath !== undefined) {
+    return `It lacks ${missingPath}, which ${Header.PATH} lists as ${member.key}'s.`
+  }
+  const unlistedPath = [...heldPaths].find((path) => !listedPaths.has(path))
+  return unlistedPath === undefined
+    ? undefined
+    : `It holds ${unlistedPath}, which ${Header.PATH} does not list as ${member.key}'s.`
+}
+
+/** The entries of a member's bundle, once checked to be exactly the resources the header lists as theirs. */
+const readMemberBundle =
+  (fetcher: FileFetcher) =>
+  (member: Header.MemberListing): Effect.Effect<readonly Entry.Resource[], UnreadableFile> =>
+    Effect.gen(function* () {
+      const path = member.bundle
+      if (path === undefined) {
+        return yield* new UnreadableFile({
+          path: Header.PATH,
+          reason: `It lists no one file of ${member.key}'s resources.`,
+        })
+      }
+      const text = yield* fetcher.text(path)
+      const { resources } = yield* decodeMemberBundleFile({ _tag: 'Text', path, text }).pipe(
+        Effect.mapError(unreadableAt(path))
+      )
+      const reason = listingMismatchOf(member, resources)
+      return reason === undefined ? resources : yield* new UnreadableFile({ path, reason })
+    })
+
+/** Members' entries as one list, each once: two members' bundles must hold one copy of what they share. */
+const mergedAcrossMembers = (
+  memberEntries: readonly (readonly Entry.Resource[])[]
+): Effect.Effect<readonly Entry.Resource[], UnreadableFile> =>
+  Layout.merge(memberEntries).pipe(
+    Effect.catchTags({
+      ConflictingFiles: ({ path }) =>
+        Effect.fail(
+          new UnreadableFile({
+            path,
+            reason: 'The files of the people it belongs to disagree on it.',
+          })
+        ),
+      // Every entry was just decoded, so it encodes.
+      ParseError: Effect.die,
+    })
+  )
+
+/**
+ * Every resource of `members`, as the import wrote it, each once in path
+ * order: one file fetched per member, and one per file their records were
+ * imported from, which its source file carries inline again.
+ *
+ * @param fetcher - Where the snapshot's files are fetched from
+ * @param members - Members as the snapshot's header lists them
+ * @returns The resources; or every {@link UnreadableFile} found: a member's
+ *   bundle that the header does not list, that cannot be fetched or decoded,
+ *   that is not exactly the resources the header lists as theirs, or whose
+ *   source files do not link their files where the snapshot puts them; a
+ *   resource two bundles hold differently; or a linked file that is not the
+ *   one its attachment describes
+ */
+const readMemberResources = (
+  fetcher: FileFetcher,
+  members: readonly Header.MemberListing[]
+): Effect.Effect<readonly Entry.StoredResource[], Arr.NonEmptyReadonlyArray<UnreadableFile>> =>
+  Effect.gen(function* () {
+    const [unreadableBundles, memberEntries] = yield* Effect.partition(
+      members,
+      readMemberBundle(fetcher),
+      { concurrency: FETCH_CONCURRENCY }
+    )
+    const entries = yield* mergedAcrossMembers(memberEntries).pipe(
+      Effect.mapError((conflict) => Arr.append(unreadableBundles, conflict))
+    )
+    const [unreadableAttachments, resources] = yield* Effect.partition(
+      entries,
+      importedResourceOf(fetcher),
+      { concurrency: FETCH_CONCURRENCY }
+    )
+    const unreadableFiles = [...unreadableBundles, ...unreadableAttachments]
+    return Arr.isNonEmptyReadonlyArray(unreadableFiles)
+      ? yield* Effect.fail(unreadableFiles)
+      : resources
+  })
+
+export { readHeader, readMemberResources, readResource, UnreadableFile }
 export type { FileFetcher }
