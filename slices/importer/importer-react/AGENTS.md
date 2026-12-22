@@ -2137,7 +2137,7 @@ lints and type-checks it. From `perf-harness/`:
 
 ```sh
 HARNESS_MODE=timing vp build -c vite.config.ts  # dist-timing/; HARNESS_MODE=count builds dist-count/
-node run.ts timing first:500 again:500          # writes results-timing.json
+node run.ts timing first:500 again:500          # writes results/timing.json
 node summarise.ts                               # prints results/*.json as table rows
 ```
 
