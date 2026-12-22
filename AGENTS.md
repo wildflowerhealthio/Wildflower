@@ -39,10 +39,10 @@ The cues that come up on nearly every PR, in short: names carry their context an
 
 ## Code owners
 
-[`.github/CODEOWNERS`](./.github/CODEOWNERS) names the folders `ruths-machine` manages. In one of them:
+[`.github/CODEOWNERS`](./.github/CODEOWNERS) gives `ruths-machine` the source and docs of the folders it manages; everything else is `ruthmarks151`'s. In a folder it manages:
 
 - **The machine decides** internals, names and priorities, and merges its own PR once CI is green and a reviewer agent that did not write it has read it.
-- **`ruthmarks151` decides** anything another package can see, the folder's config files, and changes to CODEOWNERS or this section. A PR touching any of these is assigned to her.
+- **`ruthmarks151` decides** anything another package can see, every file there that isn't source or docs, and changes to CODEOWNERS or this section. A PR touching any of these is assigned to her.
 - **Branch protection still applies.** `main` takes an approval on every PR, and the machine can't approve its own.
 
 ## Parallel Worktrees (devcontainer)
