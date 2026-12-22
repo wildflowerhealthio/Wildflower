@@ -176,7 +176,10 @@ const SyntheticDataScreen = ({ initialSnapshotAddress }: SyntheticDataScreenProp
 
   const startLoad = (): void => {
     if (root === undefined || header.data === undefined) return
-    load(root, Snapshot.Header.pathsOf(header.data, chosenKeys).resources)
+    load(
+      root,
+      header.data.people.filter(({ key }) => chosenKeys.has(key))
+    )
   }
 
   return (

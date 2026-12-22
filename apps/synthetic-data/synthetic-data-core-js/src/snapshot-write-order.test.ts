@@ -123,11 +123,9 @@ const readBack = async (personCase: RexallPersonCase): Promise<readonly Entry.St
   )
   const fetcher = fetcherOf(files)
   return Effect.runPromise(
-    Effect.gen(function* () {
-      const header = yield* Snapshot.Reader.readHeader(fetcher)
-      const paths = Snapshot.Header.pathsOf(header, new Set(['rexall-person'])).resources
-      return yield* Effect.forEach(paths, (path) => Snapshot.Reader.readResource(fetcher, path))
-    })
+    Snapshot.Reader.readHeader(fetcher).pipe(
+      Effect.flatMap(({ people }) => Snapshot.Reader.readMemberResources(fetcher, people))
+    )
   )
 }
 

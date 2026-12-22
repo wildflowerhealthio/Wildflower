@@ -20,9 +20,6 @@ import { Effect, Either } from 'effect'
  */
 const PUBLISHED_SNAPSHOT_ADDRESS = 'https://wildflowerhealthio.github.io/synthetic-data/'
 
-/** How many of a snapshot's files are fetched at once. */
-const READ_CONCURRENCY = 8
-
 /** The header file at the root of a snapshot, which a pasted address may end in. */
 const HEADER_SUFFIX = `/${Snapshot.Header.PATH}`
 
@@ -104,4 +101,4 @@ const fetcherAt = (root: URL): Snapshot.Reader.FileFetcher => ({
     ),
 })
 
-export { fetcherAt, PUBLISHED_SNAPSHOT_ADDRESS, READ_CONCURRENCY, snapshotRootOf }
+export { fetcherAt, PUBLISHED_SNAPSHOT_ADDRESS, snapshotRootOf }
