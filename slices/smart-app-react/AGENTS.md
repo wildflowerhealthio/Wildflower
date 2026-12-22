@@ -14,7 +14,7 @@ it names none, the menu's copy), is
 `smart-app-core`'s, so a page that is not React (the server-docs console)
 offers the same choices; this package re-exports its preset groups.
 
-- `SmartAppRoot({ app, registration, telemetry, basepath?, search?, replaceLocation?, children })`
+- `SmartAppRoot({ app, registration, telemetry, basepath?, search?, replaceLocation?, openDemo?, children })`
   — the app root, and the app's one page: it starts a SMART launch its URL
   carries, completes a sign-in that came back, and shows the landing on a
   plain visit. `registration` is the app's `SmartRegistration` (`clientId`
@@ -28,6 +28,8 @@ offers the same choices; this package re-exports its preset groups.
   visitor consents: its own Sentry project's DSN and the id its events are
   tagged with. `replaceLocation` replaces the page in the session history
   when it leaves for the app root, and defaults to `window.location.replace`.
+  `openDemo` gives the app an in-browser demo; see
+  [The in-browser demo](#the-in-browser-demo).
 - `ConnectMenu({ target, … })` and its `DEFAULT_SERVER_PRESET_GROUPS` — the
   standalone connect flow. `target: 'fhir-r4'` signs a SMART app in to a FHIR R4
   base with `redirectToSignIn`; `target: 'wildflower'` hands the Wildflower
@@ -335,6 +337,27 @@ package, in an order that is load-bearing:
   where it started, at the top for the chosen server and at the bottom for a
   pick. A page keeps only the policy (which server, whether to sign in on
   arrival, what `connect` means) and holds no sign-in state of its own.
+
+## The in-browser demo
+
+An app that passes `SmartAppRoot` an `openDemo` gets a "Demo in this browser"
+group on its connect menu, in every build. `openDemo` resolves to a
+`SmartRuntime` over a FHIR server in the page
+(`fhir-r4-react/smart/in-process`'s `inProcessSmartRuntime`), which the app
+seeds and gives its launch patient, if any: this package knows nothing about
+either. Import both inside `openDemo`, so they load only when a demo is opened.
+
+- **The app can't tell.** `SmartHandshakeGate` renders `children` over the
+  demo's runtime (`DemoRuntimeContext`) in place of the one a handshake
+  builds, so an app wires nothing but `openDemo`.
+- **The demo starts at the app root.** The menu can be open at a deep route or
+  at `?launchError`, so the root replaces the URL with the app root before the
+  app, and its router, mount.
+- **A demo lasts as long as the page.** `DemoLine` says so above the app the
+  whole time. "Leave the demo" loads the app root afresh, as a refresh does,
+  which is what discards the server and everything written to it.
+- **A demo that does not open is shown in its group**, above its button, as the
+  rejection's message.
 
 ## The patient choice
 
