@@ -3,7 +3,7 @@ name: CI
 # The single pre-merge gate. Every pull request starts this workflow; a
 # `changes` job decides which areas the PR touches, only those areas' reusable
 # workflows run, and the `Required` job at the end sums them up. `Required` is
-# the one status check the `main` ruleset requires, so a PR merges (by hand or
+# the one check of these the `main` ruleset requires, so a PR merges (by hand or
 # by auto-merge) only once every check that applies to it has passed, and a PR
 # that touches no area still gets a green `Required` instead of waiting on
 # checks that never start. Why it is shaped this way:

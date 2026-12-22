@@ -6,10 +6,12 @@ see the [Adding a Check Area How-To](./Adding%20a%20Check%20Area%20How-To.md).
 
 ## What `Required` guarantees
 
-The `main` ruleset requires one status check, `Required`, which `ci.yml` reports
+The `main` ruleset requires the status check `Required`, which `ci.yml` reports
 on every pull request. It passes only when every CI job that applies to the pull
-request has passed. With an approving review, that is enough to merge. Turning
-on auto-merge merges a pull request as soon as both hold. Nothing lands on
+request has passed. A pull request also needs
+[`Claude Review`](./Claude%20Review%20Explanation.md) to pass, and the approvals the
+branch rules ask for. Turning
+on auto-merge merges a pull request as soon as all of these hold. Nothing lands on
 `main` with a failing TypeScript, Rust, Pebble, Markdown, API Sync, Actions Lint, Shell Lint or Android check.
 
 ## The gates
@@ -60,7 +62,7 @@ workflow's checks.
    any job failed or was cancelled and passes otherwise, so a skipped area counts
    as passing.
 
-The ruleset names only `Required`, so adding, renaming or splitting jobs inside
+Of CI's jobs, the ruleset names only `Required`, so adding, renaming or splitting jobs inside
 an area never touches the ruleset. The per-job checks still show in the pull
 request, prefixed with the area, such as `CI / Rust / Lint` or
 `CI / TypeScript / Test (3/4: apps/strength, apps/synthetic-data, …)`. An area's job in `ci.yml` takes the

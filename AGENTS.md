@@ -41,7 +41,7 @@ The cues that come up on nearly every PR, in short: names carry their context an
 
 [`.github/CODEOWNERS`](./.github/CODEOWNERS) makes everything `ruthmarks151`'s except the source and docs of the folders `ruths-machine` manages, which it lists with no owner. In a folder the machine manages:
 
-- **The machine decides** internals, names and priorities, and merges its own PR once CI is green and a reviewer agent that did not write it has read it.
+- **The machine decides** internals, names and priorities, and merges its own PR once `Required` and [`Claude Review`](./docs/CI/Claude%20Review%20Explanation.md) pass.
 - **`ruthmarks151` decides** anything another package can see, every file there that isn't source or docs, and changes to CODEOWNERS or this section. A PR touching any of these is assigned to her.
 - **A PR touching any file of `ruthmarks151`'s waits for her approval,** on `main` and on `epic/*`. The machine merges nobody else's PR.
 
@@ -84,7 +84,7 @@ vp run dev           # EVERY package's dev server in parallel
 - **Commits run real work.** The pre-commit hook runs `vp run pack; vp staged` (`vp check --fix`, `lint:docs`, `rust.sh pre-commit`); don't kill one that looks hung. There is no pre-push hook: run `vp run test:changed`, and `rust.sh pre-push` when Rust changed, before pushing. A PreToolUse hook asks once per session.
 - **Rust:** `rust-toolchain.toml` downloads the toolchain on the first `cargo` command (minutes; don't kill it). `unsafe_code = "forbid"`; cargo-deny gates new dependencies and licenses.
 - **OpenAPI drift:** regenerate a stale snapshot with `UPDATE_OPENAPI=1 cargo test -p wildflowerhealthio-<slice> openapi_spec_snapshot_is_up_to_date`.
-- **CI** runs only the areas a PR touches and sums them into the one required `Required` check; every gate and its local equivalent: [Required Check Explanation](./docs/CI/Required%20Check%20Explanation.md).
+- **CI** runs only the areas a PR touches and sums them into the `Required` check, required beside `Claude Review`; every gate and its local equivalent: [Required Check Explanation](./docs/CI/Required%20Check%20Explanation.md).
 
 <!-- markdownlint-disable no-bare-urls -->
 <!--VITE PLUS START-->
