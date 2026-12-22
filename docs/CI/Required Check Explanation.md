@@ -8,7 +8,8 @@ see the [Adding a Check Area How-To](./Adding%20a%20Check%20Area%20How-To.md).
 
 The `main` ruleset requires one status check, `Required`, which `ci.yml` reports
 on every pull request. It passes only when every CI job that applies to the pull
-request has passed. With an approving review, that is enough to merge. Turning
+request has passed. A pull request also needs
+[`Claude Review`](./Claude%20Review%20Explanation.md) to pass. Turning
 on auto-merge merges a pull request as soon as both hold. Nothing lands on
 `main` with a failing TypeScript, Rust, Pebble, Markdown, API Sync, Actions Lint, Shell Lint or Android check.
 
