@@ -43,7 +43,7 @@ The cues that come up on nearly every PR, in short: names carry their context an
 
 - **The machine decides** internals, names and priorities, and merges its own PR once CI is green and a reviewer agent that did not write it has read it.
 - **`ruthmarks151` decides** anything another package can see, every file there that isn't source or docs, and changes to CODEOWNERS or this section. A PR touching any of these is assigned to her.
-- **Branch protection still applies.** `main` takes an approval on every PR, and the machine can't approve its own.
+- **A PR touching any file of `ruthmarks151`'s waits for her approval,** on `main` and on `epic/*`. The machine merges nobody else's PR.
 
 ## Parallel Worktrees (devcontainer)
 

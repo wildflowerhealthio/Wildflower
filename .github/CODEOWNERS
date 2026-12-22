@@ -9,6 +9,9 @@
 # takes no approval from a PR's own author, so naming the machine would block
 # every PR it opens. Every other file in them (manifests, build and test
 # config) stays the maintainer's.
+#
+# Anyone with write access can merge a change to a path with no owner, so
+# review these lines before giving another collaborator write access.
 
 # The FHIR server that runs in the caller's process, and what tests and
 # development-only pages drive it with.
