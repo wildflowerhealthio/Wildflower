@@ -3096,6 +3096,9 @@ importers:
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../../slices/fhir/fhir-r4
+      '@wildflowerhealthio/fhir-r4-in-process-server':
+        specifier: workspace:*
+        version: link:../../../slices/fhir/fhir-r4-in-process-server
       '@wildflowerhealthio/fhir-r4-react':
         specifier: workspace:*
         version: link:../../../slices/fhir/fhir-r4-react
