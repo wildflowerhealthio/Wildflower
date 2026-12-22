@@ -14,7 +14,7 @@ nothing blocking in it.
 | -------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | Passes                     | Claude found nothing blocking, or `ruthmarks151` approved the head commit                                 | Nothing                                           |
 | Fails, "Blocking findings" | Claude named a bug, a weakened test, or a change in a machine-managed folder that another package can see | Fix it and push, or ask `ruthmarks151` to approve |
-| Fails, "No verdict"        | The review stopped early: no token, a usage limit, a timeout                                              | Re-run the job                                    |
+| Fails, "No verdict"        | The review stopped early: no API key, the spending limit, a timeout                                       | Re-run the job                                    |
 | Pending, "Needs approval"  | The pull request is from a fork or Dependabot                                                             | `ruthmarks151` reviews it                         |
 
 The findings are posted as a comment on the pull request. Notes never block.
@@ -31,9 +31,9 @@ The findings are posted as a comment on the pull request. Notes never block.
 - **It is a commit status, not the job's own check.** Two events start the
   workflow, and each run would report a check of its own. A status has one
   value per commit, and the latest wins.
-- **Drafts are not read.** Every push to a ready pull request is a new review
-  and uses the subscription behind `CLAUDE_CODE_OAUTH_TOKEN`, so keep one a
-  draft until it is finished.
+- **Drafts are not read.** Every push to a ready pull request is a new, billed
+  review, so keep one a draft until it is finished. Each run's summary says what
+  its review cost.
 - **Claude can read and not write.** Its tools are file reads and `git diff`,
   `git log` and `git show`. The workflow's own steps post the comment and the
   status.
@@ -42,6 +42,7 @@ The findings are posted as a comment on the pull request. Notes never block.
 
 ## Setup
 
-`CLAUDE_CODE_OAUTH_TOKEN` is a repository secret holding the token
-`claude setup-token` prints. Reviews count against the usage of the account
-that made it.
+`ANTHROPIC_API_KEY` is a repository secret holding a Claude Console API key. The
+key belongs to a workspace of its own with a monthly spending limit, so reviews
+can't use up credit meant for anything else. Past the limit, reviews end in "No
+verdict" and pull requests wait for `ruthmarks151`.
