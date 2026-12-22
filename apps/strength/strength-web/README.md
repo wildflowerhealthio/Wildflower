@@ -41,7 +41,7 @@ beside `ConnectMenu` for a refusal or a bare visit.
 ## The page
 
 `src/app.tsx`'s `App` completes the handshake under `SmartHandshakeGate`, and
-builds the page's router once, over the runtime the gate builds
+builds the page's router once, over the runtime the gate hands it
 (`buildSmartRouterContext`), which every read and write runs on. Whose record the
 page shows is the path:
 

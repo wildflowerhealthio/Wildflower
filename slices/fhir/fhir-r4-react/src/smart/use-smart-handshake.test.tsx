@@ -5,38 +5,19 @@ import { Effect } from 'effect'
 import { StrictMode, type JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { RootArrival } from './root-arrival.ts'
-import type { SignInAfterRedirectError, SignInLanding } from './sign-in-after-redirect.ts'
-import type { SmartConnection } from './smart-connection.ts'
+import { smartRuntimeFor, type SmartRuntime } from './smart-runtime.ts'
 import { stubConnection } from './test-helpers.ts'
+import { isSmartHandshakeQuery, useSmartHandshake } from './use-smart-handshake.ts'
 
-// The exchange is the one thing worth stubbing: it is the single-use POST this
-// hook exists to fire exactly once. `vi.hoisted` so the spy exists before the
-// module mock that closes over it is applied.
-const { completeMock } = vi.hoisted(() => ({
-  completeMock:
-    vi.fn<
-      (
-        landing: Pick<SignInLanding, 'arrival' | 'registration' | 'appRootRedirectUri'>
-      ) => Effect.Effect<SmartConnection, SignInAfterRedirectError>
-    >(),
-}))
-vi.mock('./sign-in-after-redirect.ts', () => ({ completeSignInAfterRedirectHere: completeMock }))
+// The completion is the one thing worth counting: for a sign-in it is the
+// single-use POST this hook exists to fire exactly once.
+const completeMock = vi.fn<() => Effect.Effect<SmartRuntime, { readonly reason: string }>>()
 
-const { isSmartHandshakeQuery, useSmartHandshake } = await import('./use-smart-handshake.ts')
+// The hook only ever hands the runtime back, so any runtime will do.
+const runtime = smartRuntimeFor(stubConnection())
 
-// The hook only ever hands the connection back, so any connection will do.
-const connection = stubConnection()
-
-/** The sign-in the page landed on: a return to the app served from `/app/`. */
-const LANDING = {
-  arrival: RootArrival.SignInReturn({ code: 'code-1', state: 'state-1' }),
-  registration: { clientId: 'medication-app', scope: 'launch openid' },
-  appRootRedirectUri: 'https://apps.example/app/',
-}
-
-/** Runs the handshake for {@link LANDING}, rendering its `_tag`. */
-const Probe = (): JSX.Element => <span>{useSmartHandshake(LANDING)._tag}</span>
+/** Runs the handshake over {@link completeMock}, rendering its `_tag`. */
+const Probe = (): JSX.Element => <span>{useSmartHandshake(Effect.suspend(completeMock))._tag}</span>
 
 /**
  * Mount `Probe` under `StrictMode` — whose dev double-mount is exactly what
@@ -61,7 +42,7 @@ afterEach(() => {
 describe('useSmartHandshake', () => {
   it('should exchange the code exactly once despite StrictMode double-mount', async () => {
     // Arrange
-    completeMock.mockReturnValue(Effect.succeed(connection))
+    completeMock.mockReturnValue(Effect.succeed(runtime))
 
     // Act
     mountUnderStrictMode()
@@ -71,20 +52,6 @@ describe('useSmartHandshake', () => {
       expect(screen.getByText('Ready')).toBeDefined()
     })
     expect(completeMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('should complete the landing it was handed', async () => {
-    // Arrange
-    completeMock.mockReturnValue(Effect.succeed(connection))
-
-    // Act
-    mountUnderStrictMode()
-
-    // Assert
-    await waitFor(() => {
-      expect(screen.getByText('Ready')).toBeDefined()
-    })
-    expect(completeMock).toHaveBeenCalledExactlyOnceWith(LANDING)
   })
 
   it('should surface a failed exchange without re-POSTing the consumed code', async () => {
@@ -109,7 +76,7 @@ describe('useSmartHandshake', () => {
 describe('isSmartHandshakeQuery', () => {
   it('should pick out the handshake query from the app’s own reads', async () => {
     // Arrange — the handshake and one of the app's reads on one client
-    completeMock.mockReturnValue(Effect.succeed(connection))
+    completeMock.mockReturnValue(Effect.succeed(runtime))
     const queryClient = new QueryClient()
     mountUnderStrictMode(queryClient)
     await queryClient.query({

@@ -1,40 +1,35 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import {
-  APP_DESCRIPTIONS,
-  TELEMETRY_CONSENT_COPY,
-  type AppSectionId,
-} from '@wildflowerhealthio/branding-core'
-import { AppLandingPage, BrandBar } from '@wildflowerhealthio/branding-react'
+import { TELEMETRY_CONSENT_COPY, type AppSectionId } from '@wildflowerhealthio/branding-core'
 import {
   CrashReportingBoundary,
   TelemetryConsentGate,
-  TelemetryStatusControl,
   useConsentedTelemetryStart,
-  useTelemetryConsentControls,
 } from '@wildflowerhealthio/telemetry-react'
-import { redactServerHost, Sentry, setFhirServerHost } from '@wildflowerhealthio/telemetry-web'
-import { type Data, Effect, Match, Option } from 'effect'
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
+import { Sentry, setLaunchTag } from '@wildflowerhealthio/telemetry-web'
+import { Effect, Match, Option } from 'effect'
+import { useCallback, useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
 
 import {
   appRootRedirectUri,
   buildSmartQueryClient,
   discardRefusedSignInAfterRedirectHere,
+  isInProcessBaseUrl,
   isSmartHandshakeQuery,
   launchError,
   type RootArrival,
   rootArrivalFrom,
   smartSignInLayer,
-  type SignInLanding,
   type SmartConnection,
   type SmartRegistration,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 
-import { ConnectMenu } from './connect-menu.tsx'
-import { LaunchPage } from './launch-page.tsx'
-import { redirectForLaunchRequest } from './redirect-for-launch-request.ts'
+import { ConnectMenuPage } from './connect-menu-page.tsx'
+import { DemoLine } from './demo-line.tsx'
+import { LaunchedApp } from './launched-app.tsx'
+import { LaunchingApp } from './launching-app.tsx'
+import { type OpenDemo, type PendingConnection, pendingSignIn } from './pending-connection.ts'
 import { clearReturnRoute } from './return-route.ts'
-import { SignInLandingContext } from './sign-in-landing.ts'
+import { tagFhirServerHost } from './tag-fhir-server-host.ts'
 
 /**
  * Where a SMART app's telemetry goes, once the visitor consents to it: the
@@ -54,7 +49,7 @@ interface SmartAppTelemetry {
   readonly app: string
 }
 
-/** The `launch` tag telemetry carries for each {@link RootArrival}. */
+/** The `launch` tag telemetry carries for each {@link RootArrival}, until the app turns out to be its demo. */
 const LAUNCH_TAGS = {
   LaunchRequest: 'launching',
   SignInReturn: 'launched',
@@ -114,153 +109,19 @@ interface SmartAppRootProps {
    * a spy, since jsdom's `location` cannot be spied on.
    */
   readonly replaceLocation?: (url: string) => void
-  /** The app itself, rendered under `BrandBar` on the launched branch. */
+  /**
+   * Build the runtime of the app's in-browser demo: a FHIR server in the page,
+   * holding what the app chose to seed it with
+   * (`fhir-r4-react/smart/in-process`'s `inProcessSmartRuntime`). An app that
+   * gives one has "Demo in this browser" on its connect menu, and opens as its
+   * demo when launched with `?iss=` the server inside the page
+   * (`IN_PROCESS_BASE_URL`). It is first called once a sign-in to that server
+   * comes back, so import the server and the seed inside it
+   * (`await import(…)`), and nothing of a demo loads before then.
+   */
+  readonly openDemo?: OpenDemo
+  /** The app itself, rendered under `BrandBar` once signed in, or in the demo. */
   readonly children: ReactNode
-}
-
-/**
- * The telemetry status control, reading the answer out of the surrounding
- * `TelemetryConsentGate` and reopening its dialog when pressed.
- */
-function ConsentStatusControl(): JSX.Element {
-  const { consent, reopen } = useTelemetryConsentControls()
-  return <TelemetryStatusControl consent={consent} copy={TELEMETRY_CONSENT_COPY} onPress={reopen} />
-}
-
-/**
- * The launch page, and the sign-in for the launch the page arrived with,
- * once: mounted only under the consent gate, so the sign-in starts once the
- * visitor has answered. The ref holds under StrictMode's second effect run,
- * and the launch works only once. A launch that fails before it leaves
- * replaces the page with the app root carrying `?launchError`.
- *
- * A page restored from the back-forward cache after leaving for the
- * authorization server holds a launch that is already spent, so it replaces
- * itself with the bare app root: a plain visit, with the connect menu.
- */
-function LaunchingApp({
-  app,
-  registration,
-  launchRequest,
-  basepath,
-  replaceLocation,
-}: Pick<SmartAppRootProps, 'app' | 'registration' | 'basepath'> & {
-  readonly launchRequest: Data.TaggedEnum.Value<RootArrival, 'LaunchRequest'>
-  readonly replaceLocation: (url: string) => void
-}): JSX.Element {
-  const launchAuthorized = useRef(false)
-  useEffect(() => {
-    if (launchAuthorized.current) return
-    launchAuthorized.current = true
-    void redirectForLaunchRequest(registration, launchRequest, window.location.href, basepath).then(
-      Option.map(replaceLocation)
-    )
-  }, [registration, launchRequest, basepath, replaceLocation])
-
-  useEffect(() => {
-    const onPageShow = (event: PageTransitionEvent): void => {
-      if (event.persisted) {
-        replaceLocation(appRootRedirectUri(window.location.href, basepath))
-      }
-    }
-    window.addEventListener('pageshow', onPageShow)
-    return (): void => {
-      window.removeEventListener('pageshow', onPageShow)
-    }
-  }, [basepath, replaceLocation])
-
-  return <LaunchPage message={`Launching ${APP_DESCRIPTIONS[app].name}…`} />
-}
-
-/**
- * `children`, under the {@link SignInLanding} for `arrival`, which their
- * `SmartHandshakeGate` completes.
- */
-function SignInLandingProvider({
-  arrival,
-  registration,
-  appRootRedirectUri: redirectUri,
-  onSignedIn,
-  children,
-}: SignInLanding & { readonly children: ReactNode }): JSX.Element {
-  // Memoised, so the gate's effects keyed on the landing run once.
-  const landing = useMemo(
-    (): SignInLanding => ({ arrival, registration, appRootRedirectUri: redirectUri, onSignedIn }),
-    [arrival, registration, redirectUri, onSignedIn]
-  )
-  return <SignInLandingContext value={landing}>{children}</SignInLandingContext>
-}
-
-/**
- * The app a sign-in came back to: `BrandBar`, with the telemetry status
- * control at its end, over `children` in an error boundary that reports what
- * it catches, under the {@link SignInLanding} their `SmartHandshakeGate`
- * completes.
- */
-function LaunchedApp({
-  telemetry,
-  children,
-  ...landing
-}: SignInLanding & Pick<SmartAppRootProps, 'telemetry' | 'children'>): JSX.Element {
-  return (
-    <SignInLandingProvider {...landing}>
-      <BrandBar trailing={<ConsentStatusControl />} />
-      <CrashReportingBoundary extraContext={{ app: telemetry.app }}>
-        {children}
-      </CrashReportingBoundary>
-    </SignInLandingProvider>
-  )
-}
-
-/**
- * The standalone page, `branding-react`'s `AppLandingPage`: the app's
- * introduction beside the `ConnectMenu`, in an error boundary that reports
- * what it catches, showing `launchFailure` as its `arrivalProblem`, and the
- * telemetry status control above the footer.
- */
-function ConnectMenuPage({
-  app,
-  registration,
-  telemetry,
-  redirectUri,
-  launchFailure,
-}: Pick<SmartAppRootProps, 'app' | 'registration' | 'telemetry'> & {
-  /** The app root, which the connect menu's sign-in comes back to. */
-  readonly redirectUri: string
-  /** The launch failure the page arrived with, if it arrived with one. */
-  readonly launchFailure: Option.Option<Error>
-}): JSX.Element {
-  return (
-    <AppLandingPage app={app} aboveFooter={<ConsentStatusControl />}>
-      <CrashReportingBoundary extraContext={{ app: telemetry.app }} headingLevel={2}>
-        <ConnectMenu
-          target="fhir-r4"
-          clientId={registration.clientId}
-          scope={registration.scope}
-          redirectUri={redirectUri}
-          arrivalProblem={Option.getOrUndefined(launchFailure)}
-        />
-      </CrashReportingBoundary>
-    </AppLandingPage>
-  )
-}
-
-/**
- * Tag Sentry's events with the host of the FHIR server `connection` names. A
- * server URL that does not parse is reported, and tagged as having no host.
- * The report leaves the URL out, and the URL is redacted as written: it can
- * name the server in a shape no URL scrubbing recognizes, such as a bare
- * hostname.
- */
-const tagFhirServerHost = (connection: SmartConnection): void => {
-  const fhirServerUrl = URL.parse(connection.fhirBaseUrl)
-  if (fhirServerUrl === null) {
-    redactServerHost(connection.fhirBaseUrl)
-    Sentry.captureException(new Error("The SMART handshake's FHIR server is not a URL"), {
-      tags: { source: 'fhir-server-host' },
-    })
-  }
-  setFhirServerHost(fhirServerUrl === null ? null : fhirServerUrl.host)
 }
 
 /** Replaces the page with `url` in the session history. */
@@ -286,6 +147,13 @@ const replaceWindowLocation = (url: string): void => {
  *   bare visit): {@link ConnectMenuPage}, showing the refusal, or a launch
  *   that failed and landed back here.
  *
+ * The app's in-browser demo (`openDemo`) is none of its own: it is a sign-in
+ * to the server inside the page (`IN_PROCESS_BASE_URL`), which the menu offers
+ * as a server to pick and a `?iss=` can name. It comes back as any open
+ * server's does, and the runtime that reaches that one server is the demo's.
+ * {@link DemoLine} shows above the app once it is connected to it, and leaving
+ * the demo loads the app root afresh.
+ *
  * @remarks
  * **Nothing starts before the visitor answers the consent dialog.** Every
  * branch renders inside `TelemetryConsentGate`, so until an answer is stored
@@ -301,8 +169,8 @@ const replaceWindowLocation = (url: string): void => {
  * `telemetry-react`'s `useConsentedTelemetryStart` with `telemetry`'s DSN and
  * the tags `app` and `launch` (`launching`, `launched` or `standalone`), and
  * the SDK starts only if a switch is on. Once it runs, the root tags events
- * with the FHIR server's host once the gate tells it the app signed in
- * (`onSignedIn`), reports every failed read on its client, and reports the
+ * with the FHIR server's host once the gate tells it the app is connected
+ * (`onConnected`), reports every failed read on its client, and reports the
  * launch failure the page arrived with (a failed handshake among them), once.
  *
  * The arrival is parsed once, on mount: every sign-in arrival has its retained
@@ -319,6 +187,7 @@ function SmartAppRoot({
   basepath,
   search,
   replaceLocation = replaceWindowLocation,
+  openDemo,
   children,
 }: SmartAppRootProps): JSX.Element {
   const [arrival] = useState(() => rootArrivalFrom(search ?? window.location.search))
@@ -327,9 +196,31 @@ function SmartAppRoot({
   // load, so importing this module never reads `window`.
   const [redirectUri] = useState(() => appRootRedirectUri(window.location.href, basepath))
   const [connection, setConnection] = useState<Option.Option<SmartConnection>>(Option.none())
-  const onSignedIn = useCallback((signedIn: SmartConnection) => {
-    setConnection(Option.some(signedIn))
+  const onConnected = useCallback((connected: SmartConnection) => {
+    setConnection(Option.some(connected))
   }, [])
+
+  const demoIsOpen = Option.exists(connection, ({ fhirBaseUrl }) => isInProcessBaseUrl(fhirBaseUrl))
+  const leaveDemo = (): void => {
+    replaceLocation(redirectUri)
+  }
+
+  // Memoised, so the gate's effects keyed on its pending connection run once.
+  const pendingConnection = useMemo(
+    (): Option.Option<PendingConnection> =>
+      Match.value(arrival).pipe(
+        Match.tag('SignInReturn', 'SelfAddressedSignInReturn', (signInArrival) =>
+          Option.some(
+            pendingSignIn(
+              { arrival: signInArrival, registration, appRootRedirectUri: redirectUri },
+              { openDemo: Option.fromNullable(openDemo), onConnected }
+            )
+          )
+        ),
+        Match.orElse(() => Option.none())
+      ),
+    [arrival, registration, redirectUri, onConnected, openDemo]
+  )
 
   // A plain visit (a fresh one, a failed launch sent back here, a page back
   // from the back-forward cache) or a refused sign-in completes no launch, so
@@ -386,7 +277,10 @@ function SmartAppRoot({
   // answer starts Sentry.
   const { telemetryStarted, startTelemetry } = useConsentedTelemetryStart({
     dsn: telemetry.dsn,
-    tags: { app: telemetry.app, launch: LAUNCH_TAGS[arrival._tag] },
+    tags: {
+      app: telemetry.app,
+      launch: LAUNCH_TAGS[arrival._tag],
+    },
     onFirstStart: () => {
       Option.map(launchFailure, (failure) =>
         Sentry.captureException(failure, { tags: { source: 'launch-error' } })
@@ -394,11 +288,17 @@ function SmartAppRoot({
     },
   })
 
-  // Once Sentry runs and the app has signed in, tag its events with the FHIR
-  // server the sign-in connected to.
+  // Once Sentry runs and the app is connected, tag its events with the FHIR
+  // server it is connected to.
   useEffect(() => {
     if (telemetryStarted) Option.map(connection, tagFhirServerHost)
   }, [telemetryStarted, connection])
+
+  // A demo comes back as a sign-in does, `launched`, and is known for a demo
+  // once it is connected.
+  useEffect(() => {
+    if (telemetryStarted && demoIsOpen) setLaunchTag('demo')
+  }, [telemetryStarted, demoIsOpen])
 
   return (
     <TelemetryConsentGate copy={TELEMETRY_CONSENT_COPY} onDecided={startTelemetry}>
@@ -414,28 +314,30 @@ function SmartAppRoot({
             />
           </CrashReportingBoundary>
         )),
-        Match.tag('SignInReturn', 'SelfAddressedSignInReturn', (signInArrival) => (
+        Match.tag('SignInReturn', 'SelfAddressedSignInReturn', 'SignInRefused', 'Visit', () => (
           <QueryClientProvider client={queryClient}>
-            <LaunchedApp
-              arrival={signInArrival}
-              registration={registration}
-              appRootRedirectUri={redirectUri}
-              onSignedIn={onSignedIn}
-              telemetry={telemetry}
-            >
-              {children}
-            </LaunchedApp>
-          </QueryClientProvider>
-        )),
-        Match.tag('SignInRefused', 'Visit', () => (
-          <QueryClientProvider client={queryClient}>
-            <ConnectMenuPage
-              app={app}
-              registration={registration}
-              telemetry={telemetry}
-              redirectUri={redirectUri}
-              launchFailure={launchFailure}
-            />
+            {pendingConnection.pipe(
+              Option.map((pending) => (
+                <LaunchedApp
+                  key="launched"
+                  pendingConnection={pending}
+                  belowBrandBar={demoIsOpen ? <DemoLine leaveDemo={leaveDemo} /> : null}
+                  telemetryApp={telemetry.app}
+                >
+                  {children}
+                </LaunchedApp>
+              )),
+              Option.getOrElse(() => (
+                <ConnectMenuPage
+                  app={app}
+                  registration={registration}
+                  telemetryApp={telemetry.app}
+                  redirectUri={redirectUri}
+                  launchFailure={launchFailure}
+                  hasDemo={openDemo !== undefined}
+                />
+              ))
+            )}
           </QueryClientProvider>
         )),
         Match.exhaustive

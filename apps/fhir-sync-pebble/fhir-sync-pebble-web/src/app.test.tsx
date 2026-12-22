@@ -15,7 +15,8 @@ import {
 } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
 import type { PebbleSettings } from '@wildflowerhealthio/fhir-sync-pebble-core'
 import { ReturnTarget, type ReturnTargetStore } from '@wildflowerhealthio/pebble-configuration'
-import { Either, Option } from 'effect'
+import type { PendingConnection } from '@wildflowerhealthio/smart-app-react'
+import { Effect, Either, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 /**
@@ -27,8 +28,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
  * one layer down can see it.
  */
 
-// The handshake is driven per test, and the runtime the gate builds goes out
-// over a stub server that answers nothing.
+// The handshake is driven per test, and its runtime goes out over a stub
+// server that answers nothing.
 const { handshakeMock } = vi.hoisted(() => ({
   handshakeMock: vi.fn<() => SmartHandshake>(),
 }))
@@ -38,22 +39,17 @@ vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
     ...actual,
     useSmartHandshake: () => handshakeMock(),
     useRedirectToRootOnFailure: (): void => undefined,
-    smartRuntimeFor: (
-      connection: SmartModule.SmartConnection,
-      transport = stubFhirServer({}).transport
-    ) => actual.smartRuntimeFor(connection, transport),
   }
 })
 
 const {
   buildSmartRouterContext,
   decodeFhirBaseUrl,
-  RootArrival,
   SmartConnection,
   SmartHandshake: SmartHandshakeOf,
   smartRuntimeFor,
 } = await import('@wildflowerhealthio/fhir-r4-react/smart')
-const { SignInLandingContext } = await import('@wildflowerhealthio/smart-app-react')
+const { PendingConnectionContext } = await import('@wildflowerhealthio/smart-app-react')
 const { App, SettingsApp } = await import('./app.tsx')
 
 const SERVER_URL = 'https://fhir.example/r4'
@@ -99,7 +95,12 @@ describe('App', () => {
   it("should take the settings page's refusal from what the grant lacked", async () => {
     // Arrange — the server completed the handshake without an access token
     handshakeMock.mockReturnValue(
-      SmartHandshakeOf.Ready({ connection: grantedConnection({ accessToken: Option.none() }) })
+      SmartHandshakeOf.Ready({
+        runtime: smartRuntimeFor(
+          grantedConnection({ accessToken: Option.none() }),
+          stubFhirServer({}).transport
+        ),
+      })
     )
 
     // Act
@@ -332,22 +333,25 @@ const mount = ({
   )
 }
 
+/**
+ * The connection the app root hands the app: a sign-in back at the app root.
+ * The handshake is mocked, so `completing` never runs.
+ */
+const PENDING_SIGN_IN: PendingConnection = {
+  completing: Effect.never,
+  appRootRedirectUri: `${window.location.origin}/`,
+  onConnected: () => undefined,
+}
+
 /** Renders `App` under a retry-free query client. */
 const renderApp = (): void => {
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <SignInLandingContext
-        value={{
-          arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz' }),
-          registration: { clientId: 'fhir-sync-pebble', scope: 'launch' },
-          appRootRedirectUri: `${window.location.origin}/`,
-          onSignedIn: () => undefined,
-        }}
-      >
+      <PendingConnectionContext value={PENDING_SIGN_IN}>
         <App />
-      </SignInLandingContext>
+      </PendingConnectionContext>
     </QueryClientProvider>
   )
 }
