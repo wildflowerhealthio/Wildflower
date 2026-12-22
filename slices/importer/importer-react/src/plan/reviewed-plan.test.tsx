@@ -1,4 +1,4 @@
-// oxlint-disable import/max-dependencies -- the test renders the review under the import's own machine and its actions, against a stub server, and counts the memoised renders
+// oxlint-disable import/max-dependencies -- the test renders the review under the import's own machine and its actions, against a test server, and counts the memoised renders
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'

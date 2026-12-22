@@ -1,7 +1,8 @@
 /**
- * The stub FHIR server the screen tests drive the importer over: it records
- * every request in one ordered log and holds what it is seeded with and what
- * is written to it.
+ * The FHIR server the screen tests drive the importer over:
+ * `fhir-r4-in-process-server`, behind a wrapper that records every request
+ * in one ordered log and can refuse a write, fail a search or hold a
+ * transaction.
  *
  * @remarks
  * The log is this module's, cleared by {@link clearRecorded} before each
@@ -9,18 +10,23 @@
  *
  * @packageDocumentation
  */
-import { HttpClient, HttpClientResponse, type HttpClientRequest } from '@effect/platform'
 import {
-  decodeFhirBaseUrl,
-  type RunSmart,
-  SmartConnection,
-  smartRuntimeFor,
-} from '@wildflowerhealthio/fhir-r4-react/smart'
-import { Effect, Layer, Option, Schema } from 'effect'
+  type FhirRequest,
+  type FhirResponse,
+  RequestBody,
+  Server,
+  StoredResource,
+} from '@wildflowerhealthio/fhir-r4-in-process-server'
+import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
+import {
+  IN_PROCESS_BASE_URL,
+  inProcessSmartRuntime,
+} from '@wildflowerhealthio/fhir-r4-react/smart/in-process'
+import { Effect, Option, Schema } from 'effect'
 
 import type { StoredSourceFile } from './screen-fixtures.ts'
 
-/** Every request the stub server has seen since {@link clearRecorded}, in order. */
+/** Every request the server was sent since {@link clearRecorded}, in order. */
 const recorded: RecordedRequest[] = []
 
 /** The `type` of every Bundle `POST`ed to the base since {@link clearRecorded}, in order. */
@@ -35,16 +41,7 @@ const clearRecorded = (): void => {
 /** The `type` of every Bundle submitted so far, in order: `batch` for a read, `transaction` for a write. */
 const bundleTypes = (): readonly string[] => [...submittedBundles]
 
-const jsonResponse = (body: unknown, status = 200): Response =>
-  new Response(body === null ? '' : JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  })
-
-const decodeBody = (body: HttpClientRequest.HttpClientRequest['body']): string =>
-  body._tag === 'Uint8Array' ? new TextDecoder().decode(body.body) : ''
-
-/** One request the stub server saw: method, url, and decoded body. */
+/** One request the server was sent, or one entry of a Bundle it was sent: method, url, and body as JSON text. */
 interface RecordedRequest {
   readonly method: string
   readonly url: string
@@ -86,333 +83,163 @@ const idFromUrl = (url: string): string => {
   return segments[segments.length - 1] ?? ''
 }
 
-/** Just enough of a held resource to key it and search it by identifier, birth date and name. */
-const HeldWire = Schema.Struct({
+/** Just enough of a written resource for a test to tell which one it is. */
+const WrittenResource = Schema.Struct({
   resourceType: Schema.String,
   id: Schema.String,
   identifier: Schema.optionalWith(
     Schema.Array(Schema.Struct({ system: Schema.String, value: Schema.String })),
     { default: () => [] }
   ),
-  birthDate: Schema.optional(Schema.String),
   name: Schema.optionalWith(
-    Schema.Array(
-      Schema.Struct({
-        family: Schema.optional(Schema.String),
-        given: Schema.optionalWith(Schema.Array(Schema.String), { default: () => [] }),
-        text: Schema.optional(Schema.String),
-      })
-    ),
+    Schema.Array(Schema.Struct({ family: Schema.optional(Schema.String) })),
     { default: () => [] }
   ),
 })
-const heldWireOf = Schema.decodeUnknownSync(HeldWire)
+const writtenResourceOf = Schema.decodeUnknownSync(WrittenResource)
 
-/** `text` as HFS indexes a name part: lower-cased, without diacritics. */
-const folded = (text: string): string =>
-  text.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase()
+const decodeSeed = Schema.decodeUnknownSync(Schema.Array(StoredResource.IdentifiedResource))
 
-/**
- * Whether `wire` passes a typed search's `form` as HFS answers it: carrying
- * any of its `identifier` tokens (`system|value`, or a bare value of any
- * system), born on any of its `birthdate` dates (within a year or a month
- * for a partial one, as the period its precision implies), and
- * with a name part (family, a given name or text) starting with any of its
- * `name` values, case and accents folded; a parameter the form leaves out
- * filters nothing.
- */
-const passesSearch = (wire: unknown, form: URLSearchParams): boolean => {
-  const { identifier, birthDate, name } = heldWireOf(wire)
-  const tokens = form.get('identifier')?.split(',')
-  const birthDates = form.get('birthdate')?.split(',')
-  const names = form.get('name')?.split(',')
-  return (
-    (tokens === undefined ||
-      identifier.some(
-        ({ system, value }) => tokens.includes(`${system}|${value}`) || tokens.includes(value)
-      )) &&
-    (birthDates === undefined ||
-      (birthDate !== undefined && birthDates.some((date) => birthDate.startsWith(date)))) &&
-    (names === undefined ||
-      name
-        .flatMap(({ family, given, text }) => [family, ...given, text])
-        .filter((part) => part !== undefined)
-        .some((part) => names.some((value) => folded(part).startsWith(folded(value)))))
-  )
-}
+/** What the log reads off a Bundle `POST`ed to the base: its `type`, and each entry's request and resource. */
+const SubmittedBundle = Schema.Struct({
+  type: Schema.String,
+  entry: Schema.Array(
+    Schema.Struct({
+      request: Schema.Struct({ method: Schema.String, url: Schema.String }),
+      resource: Schema.optional(Schema.Unknown),
+    })
+  ),
+})
+const decodeSubmittedBundle = Schema.decodeUnknownSync(SubmittedBundle)
 
-/** A request URL with its search parameters, as the log records it. */
-const urlWithParams = (request: HttpClientRequest.HttpClientRequest): string => {
-  const params = new URLSearchParams(
-    request.urlParams.map(([key, value]) => [key, value])
-  ).toString()
-  if (params === '') return request.url
-  return `${request.url}${request.url.includes('?') ? '&' : '?'}${params}`
-}
+/** `json` as the log keeps a body: its text, or the empty string when there is none. */
+const bodyText = (json: unknown): string => (json === undefined ? '' : JSON.stringify(json))
 
-/** Whether `request` submits a `transaction` Bundle. */
-const isTransaction = (request: HttpClientRequest.HttpClientRequest): boolean =>
-  request.method === 'POST' &&
-  tryParseBundle(decodeBody(request.body)).pipe(
-    Option.exists((bundle) => bundle.type === 'transaction')
-  )
+/** The JSON body `request` carries, if it carries one. */
+const jsonOf = (request: FhirRequest): unknown =>
+  Option.getOrUndefined(request.body.pipe(Option.filter(RequestBody.$is('Json'))))?.json
 
-/**
- * A stub server that records every request and holds what it is given and
- * what is written to it: a `category` search answers with the configured
- * source files, a typed `POST <Type>/_search` with the held resources of its
- * type it finds as HFS would (`passesSearch`: by `identifier`, `birthdate` or
- * `name`; one with none of them, every held resource of its type), `_count`
- * to a page, each later page by the `_cursor` the last one's `next` link
- * carries, a `GET`
- * `identifier` search with the held resources of its type carrying any of
- * its `system|value` tokens, a `GET` `_count`-only search with every held
- * resource of its type, a read with the held resource, and a PUT
- * stores and echoes its body (or a 503 when `failWrite` says so). A
- * `transaction` bundle one of whose entries `failWrite` rejects is refused
- * as a whole, as HFS refuses one: a 400 with an OperationOutcome, nothing
- * stored and no entry recorded as written. With `failSearches`, every typed
- * search answers 500, and with `failSearch`, each typed search it says so of; with `transactionsHeldUntil`, a transaction is answered
- * once that promise settles. Enough to drive the whole flow twice over and read the
- * log back.
- */
-const routingServer = (config: {
+/** An answer of the error status `status`, saying `diagnostics`. */
+const refusal = (status: number, diagnostics: string): FhirResponse => ({
+  status,
+  body: {
+    resourceType: 'OperationOutcome',
+    issue: [{ severity: 'error', code: 'processing', diagnostics }],
+  },
+  eTag: Option.none(),
+  lastModified: Option.none(),
+  location: Option.none(),
+})
+
+/** What the server under test holds, and which requests it is made to refuse or hold. */
+interface RoutingServerConfig {
+  /** Source files the server holds, listed by Choose files. */
   readonly sourceFiles?: readonly StoredSourceFile[]
+  /** Every other resource it holds, as FHIR JSON. */
   readonly stored?: readonly unknown[]
-  readonly failWrite?: (request: { readonly method: string; readonly url: string }) => boolean
+  /** Whether a transaction holding the PUT to `url` is refused, whole, as HFS refuses it. No other write is refused. */
+  readonly failWrite?: (write: { readonly url: string }) => boolean
+  /** Whether every search by form answers 500. */
   readonly failSearches?: boolean
+  /** Whether this search by form answers 500. */
   readonly failSearch?: (search: {
     readonly resourceType: string
     readonly form: URLSearchParams
   }) => boolean
+  /** A transaction is answered once this settles. */
   readonly transactionsHeldUntil?: Promise<void>
-}): RunSmart => {
-  const sourceFiles = config.sourceFiles ?? []
-  const held = new Map<string, unknown>([
-    ...sourceFiles.map((one): [string, unknown] => [`DocumentReference/${one.id}`, one.wire]),
-    ...(config.stored ?? []).map((wire): [string, unknown] => {
-      const { resourceType, id } = heldWireOf(wire)
-      return [`${resourceType}/${id}`, wire]
-    }),
-  ])
-  const heldOfType = (resourceType: string): readonly unknown[] =>
-    [...held.values()].filter((wire) => heldWireOf(wire).resourceType === resourceType)
-  const respond = (
-    request: HttpClientRequest.HttpClientRequest
-  ): Effect.Effect<HttpClientResponse.HttpClientResponse> => {
-    const body = decodeBody(request.body)
-    // The SMART reader's source list carries its search in the URL; the
-    // typed client's requests carry theirs as `urlParams`.
-    const [path = '', query = ''] = request.url.split('?')
-    const params = {
-      ...Object.fromEntries(new URLSearchParams(query)),
-      ...Object.fromEntries(request.urlParams),
-    }
-
-    // A `POST /` at the FHIR base with a Bundle body is `fhir-r4`'s
-    // bundle-submit — a batch of PUT entries (persistBatchBundle) or GET
-    // entries (readInBatch, searchInBatch). Unwrap it: record each entry as its
-    // own request (method + url from `entry.request`), and mirror the
-    // batch-response bundle. That keeps `writes()` / `isResourceWrite`
-    // seeing one recorded request per resource operation.
-    if (request.method === 'POST' && (request.url === '/' || request.url.endsWith('/'))) {
-      const bundle = tryParseBundle(body)
-      if (Option.isSome(bundle)) {
-        const { type = '', entry: entries = [] } = bundle.value
-        submittedBundles.push(type)
-        const refusedEntry = entries.find(
-          (entry) =>
-            entry.request?.method === 'PUT' &&
-            config.failWrite?.({ method: 'PUT', url: `/${entry.request.url}` }) === true
-        )
-        if (type === 'transaction' && refusedEntry !== undefined) {
-          recorded.push({ method: request.method, url: request.url, body })
-          return Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              jsonResponse(
-                {
-                  resourceType: 'OperationOutcome',
-                  issue: [
-                    {
-                      severity: 'error',
-                      code: 'processing',
-                      diagnostics: `Transaction failed at entry ${entries.indexOf(refusedEntry)}`,
-                    },
-                  ],
-                },
-                400
-              )
-            )
-          )
-        }
-        const responseEntries: unknown[] = []
-        for (const entry of entries) {
-          const entryReq = entry.request
-          if (entryReq === undefined) {
-            responseEntries.push({ response: { status: '400 Bad Request' } })
-            continue
-          }
-          const entryUrl = `/${entryReq.url}`
-          const entryBody = entry.resource === undefined ? '' : JSON.stringify(entry.resource)
-          recorded.push({ method: entryReq.method, url: entryUrl, body: entryBody })
-          if (
-            entryReq.method === 'PUT' &&
-            config.failWrite?.({ method: entryReq.method, url: entryUrl }) === true
-          ) {
-            responseEntries.push({ response: { status: '503 Service Unavailable' } })
-            continue
-          }
-          if (entryReq.method === 'GET') {
-            const stored = held.get(entryReq.url)
-            responseEntries.push(
-              stored === undefined
-                ? { response: { status: '404 Not Found' } }
-                : { response: { status: '200 OK' }, resource: stored }
-            )
-            continue
-          }
-          if (entry.resource !== undefined) held.set(entryReq.url, entry.resource)
-          responseEntries.push({
-            response: { status: '200 OK' },
-            ...(entry.resource !== undefined ? { resource: entry.resource } : {}),
-          })
-        }
-        return Effect.succeed(
-          HttpClientResponse.fromWeb(
-            request,
-            jsonResponse({
-              resourceType: 'Bundle',
-              type: 'batch-response',
-              entry: responseEntries,
-            })
-          )
-        )
-      }
-    }
-
-    const segments = path.split('/').filter((segment) => segment !== '')
-    // A `POST <Type>/_search` is the typed client's search, its parameters
-    // a form body: `FindCandidates.findCandidatesOnServer`'s identifier and
-    // name-stage searches, and the existing-record picker's lists and
-    // searches. Recorded as a read, its parameters in its URL.
-    if (request.method === 'POST' && segments.at(-1) === '_search') {
-      const form = new URLSearchParams(body)
-      recorded.push({ method: 'SEARCH', url: `${path}?${form.toString()}`, body: '' })
-      if (
-        config.failSearches === true ||
-        config.failSearch?.({ resourceType: segments.at(-2) ?? '', form }) === true
-      ) {
-        return Effect.succeed(HttpClientResponse.fromWeb(request, jsonResponse(null, 500)))
-      }
-      const hits = heldOfType(segments.at(-2) ?? '').filter((wire) => passesSearch(wire, form))
-      const count = Number(form.get('_count') ?? hits.length)
-      const offset = Number(form.get('_cursor') ?? 0)
-      const next = offset + count
-      return Effect.succeed(
-        HttpClientResponse.fromWeb(
-          request,
-          jsonResponse(
-            searchset(
-              hits.slice(offset, next),
-              next < hits.length ? [{ relation: 'next', url: `${path}?_cursor=${next}` }] : []
-            )
-          )
-        )
-      )
-    }
-    recorded.push({ method: request.method, url: urlWithParams(request), body })
-    if (request.method === 'GET' && params['category'] !== undefined) {
-      const wires = sourceFiles.map((one) => one.wire)
-      return Effect.succeed(HttpClientResponse.fromWeb(request, jsonResponse(searchset(wires))))
-    }
-    if (request.method === 'GET' && params['_count'] !== undefined) {
-      const tokens = params['identifier']?.split(',')
-      const hits = heldOfType(segments.at(-1) ?? '').filter(
-        (wire) =>
-          tokens === undefined ||
-          heldWireOf(wire).identifier.some(({ system, value }) =>
-            tokens.includes(`${system}|${value}`)
-          )
-      )
-      return Effect.succeed(HttpClientResponse.fromWeb(request, jsonResponse(searchset(hits))))
-    }
-    if (request.method === 'GET') {
-      const stored = held.get(segments.slice(-2).join('/'))
-      return Effect.succeed(
-        HttpClientResponse.fromWeb(request, jsonResponse(stored ?? null, stored ? 200 : 404))
-      )
-    }
-    if (config.failWrite?.({ method: request.method, url: request.url }) === true) {
-      return Effect.succeed(HttpClientResponse.fromWeb(request, jsonResponse(null, 503)))
-    }
-    // Echo the written wire back as a 200 so the client decodes it and succeeds.
-    const written: unknown = body === '' ? {} : JSON.parse(body)
-    return Effect.succeed(HttpClientResponse.fromWeb(request, jsonResponse(written)))
-  }
-  const httpLayer = Layer.succeed(
-    HttpClient.HttpClient,
-    HttpClient.make((request) =>
-      Effect.zipRight(
-        isTransaction(request) && config.transactionsHeldUntil !== undefined
-          ? Effect.promise(() => config.transactionsHeldUntil ?? Promise.resolve())
-          : Effect.void,
-        Effect.suspend(() => respond(request))
-      )
-    )
-  )
-  // An empty FHIR base leaves every request the path it was made with, as the
-  // log records it.
-  return smartRuntimeFor(
-    new SmartConnection({
-      fhirBaseUrl: decodeFhirBaseUrl(''),
-      accessToken: Option.none(),
-      launchPatientId: Option.none(),
-      grantedScopes: [],
-    }),
-    httpLayer
-  ).runSmart
 }
 
-const searchset = (
-  resources: readonly unknown[],
-  link: readonly { readonly relation: string; readonly url: string }[] = []
-): unknown => ({
-  resourceType: 'Bundle',
-  type: 'searchset',
-  entry: resources.map((resource) => ({ resource })),
-  link,
-})
-
-/** What the stub server reads off a `POST`ed Bundle: its `type` and each entry's request and resource. */
-const RecordedBundleShape = Schema.Struct({
-  resourceType: Schema.Literal('Bundle'),
-  type: Schema.optional(Schema.String),
-  entry: Schema.optional(
-    Schema.Array(
-      Schema.Struct({
-        request: Schema.optional(Schema.Struct({ method: Schema.String, url: Schema.String })),
-        resource: Schema.optional(Schema.Unknown),
+/** Record the Bundle `POST`ed to the base an entry at a time, and answer it, or refuse the transaction `failWrite` rejects a write of. */
+const answerBundle = (
+  server: Server.Type,
+  request: FhirRequest,
+  { failWrite, transactionsHeldUntil }: RoutingServerConfig
+): Effect.Effect<FhirResponse> =>
+  Effect.gen(function* () {
+    const { type, entry: entries } = decodeSubmittedBundle(jsonOf(request))
+    if (type === 'transaction' && transactionsHeldUntil !== undefined) {
+      yield* Effect.promise(() => transactionsHeldUntil)
+    }
+    submittedBundles.push(type)
+    const refusedIndex =
+      type === 'transaction'
+        ? entries.findIndex(({ request: { url } }) => failWrite?.({ url: `/${url}` }) === true)
+        : -1
+    if (refusedIndex !== -1) {
+      recorded.push({ method: 'POST', url: '/', body: bodyText(jsonOf(request)) })
+      return refusal(400, `Transaction failed at entry ${refusedIndex}`)
+    }
+    for (const { request: entryRequest, resource } of entries) {
+      recorded.push({
+        method: entryRequest.method,
+        url: `/${entryRequest.url}`,
+        body: bodyText(resource),
       })
-    )
-  ),
-})
+    }
+    return yield* server.handle(request)
+  })
+
+/** Record the search `form` makes of `resourceType` as a `SEARCH`, its parameters in its url, and answer it, or fail it. */
+const answerFormSearch = (
+  server: Server.Type,
+  request: FhirRequest,
+  form: URLSearchParams,
+  { failSearches, failSearch }: RoutingServerConfig
+): Effect.Effect<FhirResponse> =>
+  Effect.suspend(() => {
+    recorded.push({ method: 'SEARCH', url: `/${request.target}?${form.toString()}`, body: '' })
+    const [resourceType = ''] = request.target.split('/')
+    return failSearches === true || failSearch?.({ resourceType, form }) === true
+      ? Effect.succeed(refusal(500, 'The search failed'))
+      : server.handle(request)
+  })
 
 /**
- * A request body read as a Bundle, or `None` when it is not one: empty, not
- * JSON, or JSON that is not a Bundle — so a non-bundle `POST /` falls through.
+ * A runner over a server that holds `config`'s resources and records every
+ * request: each entry of a Bundle as a request of its own, so `writes()` and
+ * `reads()` see one per resource, and a search by form as a read.
  */
-const tryParseBundle = Schema.decodeOption(Schema.parseJson(RecordedBundleShape))
+const routingServer = (config: RoutingServerConfig): RunSmart => {
+  const server = Effect.runSync(
+    Server.make({
+      baseUrl: IN_PROCESS_BASE_URL,
+      seedResources: decodeSeed([
+        ...(config.sourceFiles ?? []).map(({ wire }) => wire),
+        ...(config.stored ?? []),
+      ]),
+    })
+  )
+  const handle = (request: FhirRequest): Effect.Effect<FhirResponse> => {
+    if (request.method === 'POST' && request.target === '') {
+      return answerBundle(server, request, config)
+    }
+    const form = Option.filter(request.body, RequestBody.$is('Form'))
+    if (Option.isSome(form)) {
+      return answerFormSearch(server, request, form.value.parameters, config)
+    }
+    return Effect.suspend(() => {
+      recorded.push({
+        method: request.method,
+        url: `/${request.target}`,
+        body: bodyText(jsonOf(request)),
+      })
+      return server.handle(request)
+    })
+  }
+  return inProcessSmartRuntime({ server: { ...server, handle }, launchPatientId: Option.none() })
+    .runSmart
+}
 
 export {
   bundleTypes,
   clearRecorded,
-  heldWireOf,
   idFromUrl,
   isResourceWrite,
   metaSourceOf,
   reads,
   routingServer,
   writes,
+  writtenResourceOf,
 }
 export type { RecordedRequest }

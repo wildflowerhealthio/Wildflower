@@ -1770,8 +1770,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   under each cap and in the server's listed order; and
   `import-file-picker/local-file.test.ts` how a local file is identified.
 - `importer-screen.test.tsx` is the end-to-end one: it replaces only the router
-  seam and drives the whole flow over the recording stub FHIR server in
-  `screen-server.test-helpers.ts`, reading one ordered request log back. It
+  seam and drives the whole flow over `fhir-r4-in-process-server`, wrapped by
+  `screen-server.test-helpers.ts` to record one ordered request log the tests
+  read back, and to refuse a write, fail a search or hold a transaction. It
   pins the opt-in seam (no writes to reach the plan, and only searches and
   reads), the summary of a capture, Import as one transaction holding every
   record and its source file (each record's `meta.source` naming it), the
@@ -1863,18 +1864,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   several files with a DICOM study among them. It
   re-wraps `TextEncoder` output through the ambient `Uint8Array` (a jsdom
   single-realm workaround; the production encode stays `new
-  TextEncoder().encode(text)`). The stub server holds what it is seeded with
-  and what is written to it, and answers identifier searches, the name
-  stage's `birthdate` and `name` searches (as HFS does: any of the dates; a
-  name part starting with any of the words, case and accents folded), paged
-  lists and batch reads from that; it refuses a `transaction` one of whose
-  entries fails as a whole, as HFS does, fails every typed search, or each
-  one a predicate names, when told to, finds an identifier by a bare value
-  of any system, a partial birth date as the year or month it names, pages
-  a typed search `_count` to a page by `_cursor`, and holds a transaction's answer until a promise it is given settles.
-  It reads a `POST`ed body with `tryParseBundle`, a Schema decode that is
-  `None` for a body that is not a Bundle, so a non-bundle `POST /` falls
-  through to the other routes.
+  TextEncoder().encode(text)`). A transaction holding a write
+  `failWrite` picks is refused whole, as HFS refuses it.
 - `importer-screen.settings-keys.test.tsx` replaces the DICOM decode with
   one that keys each file's Patient by the equipment time zone (no format a
   jsdom test can read changes a key with a setting), and pins that a time

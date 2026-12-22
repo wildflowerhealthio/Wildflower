@@ -303,8 +303,8 @@ describe('ExistingPicker', () => {
     // Arrange — every read after the first held until released
     const server = routingServer({
       stored: [
-        { resourceType: 'Patient', id: 's-banks', name: [{ family: 'Banks', given: ['Tyra'] }] },
-        { resourceType: 'Patient', id: 's-ash', name: [{ family: 'Ashford', given: ['Tyra'] }] },
+        { resourceType: 'Patient', id: 's-1', name: [{ family: 'Banks', given: ['Tyra'] }] },
+        { resourceType: 'Patient', id: 's-2', name: [{ family: 'Ashford', given: ['Tyra'] }] },
       ],
     })
     let release = (): void => {}
