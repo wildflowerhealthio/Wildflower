@@ -5,7 +5,9 @@
  * @packageDocumentation
  */
 import {
+  type FhirResource,
   type FhirResourceWithId,
+  isMissingPatient,
   literalReferenceOf,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
@@ -16,6 +18,7 @@ import {
   type DifferencesMemo,
   ExistingRecord,
   ImportPlan,
+  IncomingResource,
   PlanEntry,
   RecordChoice,
   type RecordKey,
@@ -93,8 +96,8 @@ const existingRecordAsReadAgain = (
  * - Save as new is kept as it is, unless the record read again has an
  *   identity match it lacked ({@link hasNewIdentityMatch}): saved as new, it
  *   would be a second copy of that server record, so the reviewer decides
- *   again and it is `None`. It is `None` too for a record that names no
- *   patient without the edit it was saved with ({@link namesNoPatientUnedited}).
+ *   again and it is `None`. It is `None` too for a record only its edit,
+ *   which is not kept, names a patient of ({@link onlyEditNamesPatient}).
  * - Don't add is kept as it is.
  */
 const keptChoiceOf = (
@@ -125,9 +128,13 @@ const keptChoiceOf = (
     }),
     Match.tag('SaveAsNewRecord', () => {
       const mayAlreadyBeOnServer = hasNewIdentityMatch(earlierEntry, entryReadAgain)
-      return mayAlreadyBeOnServer || namesNoPatientUnedited(earlierEntry, entryReadAgain)
-        ? Option.none()
-        : Option.some(reviewerChoice)
+      const wouldLosePatient = Option.exists(RecordReviewed.editIfAny(earlierEntry), (edit) =>
+        onlyEditNamesPatient({
+          edit,
+          resourceReadAgain: IncomingResource.resourceOf(entryReadAgain),
+        })
+      )
+      return mayAlreadyBeOnServer || wouldLosePatient ? Option.none() : Option.some(reviewerChoice)
     }),
     Match.tag('DontAdd', () => Option.some(reviewerChoice)),
     Match.exhaustive
@@ -152,17 +159,17 @@ const hasNewIdentityMatch = (
 }
 
 /**
- * Whether the reviewer edited `earlierEntry`'s record, and the record read
- * again, which has no edit, names no patient (`Suggestion.NamesNoPatient`).
- * The edit may be what named its patient, so saving the record as new
- * without it could write a record on no patient.
+ * Whether `edit` names a patient and `resourceReadAgain`, the same record
+ * read again without it, does not (`isMissingPatient`): saved as new without
+ * the edit, the record would be on no patient.
  */
-const namesNoPatientUnedited = (
-  earlierEntry: PlanEntry.Type,
-  entryReadAgain: PlanEntry.Type
-): boolean =>
-  RecordReviewed.isEdited(earlierEntry) &&
-  entryReadAgain.suggestion.reason._tag === 'NamesNoPatient'
+const onlyEditNamesPatient = ({
+  edit,
+  resourceReadAgain,
+}: {
+  readonly edit: FhirResource
+  readonly resourceReadAgain: FhirResource
+}): boolean => !isMissingPatient(edit) && isMissingPatient(resourceReadAgain)
 
 /**
  * The reviewer's choices on `from` kept on `onto`, a plan of the same batch
@@ -186,8 +193,8 @@ const namesNoPatientUnedited = (
  * Don't add is kept as it is, and so is Save as new, but for two records.
  * One is read again with an identity match it lacked: a write that got no
  * answer may have landed it, so saving it as new could write a second copy.
- * The other the reviewer edited, and it names no patient without the edit:
- * saving it as new could write it on no patient. That choice is not kept,
+ * The other names a patient only in the reviewer's edit, which is not kept:
+ * saving it as new would write it on no patient. That choice is not kept,
  * the entry has `onto`'s suggestion, and its key is in
  * `keysOfChoicesNotKept`. A kept merge can be
  * adjusted. It goes into the server record as `onto` found it, when `onto`

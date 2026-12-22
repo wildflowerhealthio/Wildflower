@@ -1479,10 +1479,9 @@ Beside it:
   Don't add is kept as it is, and so is Save as new, but for a record read
   again with an identity match it lacked (`RecordWithCandidates.identityMatchesOf`):
   a write that got no answer may have landed it, so saving it as new could
-  write a second copy. The other exception is a record the reviewer edited that is
-  read again naming no patient (`Suggestion.NamesNoPatient`): the edit may be
-  what named its patient, so saving it as new without the edit could write
-  it on no patient. In either case the choice is not kept, the entry has `onto`'s
+  write a second copy. The other exception is a record only the reviewer's
+  edit names a patient of (`onlyEditNamesPatient`): saving it as new without
+  the edit, which is not kept, would write it on no patient. In either case the choice is not kept, the entry has `onto`'s
   suggestion, and its key is in `keysOfChoicesNotKept`. A kept merge can be
   adjusted. It goes into its server record as `onto` found it, when `onto`
   lists the same server record for the record (`sameStoredResource` over
