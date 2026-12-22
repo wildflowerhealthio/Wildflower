@@ -79,6 +79,13 @@ describe('Snapshot.MemberBundle.FileSchema', () => {
     })
   })
 
+  test('writes a member with no resources as a Bundle with no entry, and reads it back', () => {
+    const empty = { memberKey: 'person-1', resources: [] }
+    const file = encodeFile(empty)
+    expect(JSON.parse(file.text)).toEqual({ resourceType: 'Bundle', type: 'collection' })
+    expect(decodeFile(file)).toEqual(Either.right(empty))
+  })
+
   test('reads a Bundle holding only what a member’s needs', () => {
     expect(
       Either.isRight(
@@ -90,6 +97,7 @@ describe('Snapshot.MemberBundle.FileSchema', () => {
   test.each<[string, unknown, string?]>([
     ['another type of Bundle', { resourceType: 'Bundle', type: 'batch', entry: [patientEntry] }],
     ['a resource that is not a Bundle', patientEntry.resource],
+    ['an empty entry array', { resourceType: 'Bundle', type: 'collection', entry: [] }],
     [
       'an entry with no resource',
       { resourceType: 'Bundle', type: 'collection', entry: [{ fullUrl: 'urn:uuid:1' }] },

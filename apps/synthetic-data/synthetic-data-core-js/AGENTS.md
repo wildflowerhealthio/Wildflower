@@ -76,7 +76,8 @@ namespace's name, a union of cases is `Any`, and a value's file codec is a
 - `src/snapshot-member-bundle.ts` — **`Snapshot.MemberBundle`**: a member's
   resources as one file, a FHIR `Bundle` of type `collection` at
   `people/<member key>.json`, each entry's `resource` the JSON the resource's
-  own file holds. A resource two members share is in both bundles, and source
+  own file holds; a member with no resources has no `entry`, since FHIR JSON
+  has no empty arrays. A resource two members share is in both bundles, and source
   files' attachments stay files of their own. `FileSchema` is its codec,
   `PathSchema` its path grammar, `MemberKeySchema` the keys that can name one.
 - `src/snapshot-reader.ts` — **`Snapshot.Reader`**: reading a published

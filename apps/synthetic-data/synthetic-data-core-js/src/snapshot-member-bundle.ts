@@ -1,4 +1,4 @@
-import { Either, ParseResult, Schema } from 'effect'
+import { Array as Arr, Either, ParseResult, Schema } from 'effect'
 
 import * as Entry from './snapshot-entry.ts'
 import * as SnapshotFile from './snapshot-file.ts'
@@ -49,11 +49,15 @@ type MemberBundle = typeof MemberBundleSchema.Type
 /** `people/<memberKey>.json`, for a key {@link MemberKeySchema} accepts. */
 const pathOf = (memberKey: string): string => `${PEOPLE_DIRECTORY}/${memberKey}.json`
 
-/** The FHIR `Bundle` a member's file holds: the parts of one a list of resources needs. */
+/**
+ * The FHIR `Bundle` a member's file holds: the parts of one a list of resources
+ * needs. FHIR JSON has no empty arrays, so a member with no resources has no
+ * `entry`.
+ */
 const CollectionSchema = Schema.Struct({
   resourceType: Schema.Literal('Bundle'),
   type: Schema.Literal('collection'),
-  entry: Schema.Array(Schema.Struct({ resource: Schema.Unknown })),
+  entry: Schema.optional(Schema.NonEmptyArray(Schema.Struct({ resource: Schema.Unknown }))),
 })
 
 const MemberBundleTextSchema = Schema.TaggedStruct('Text', {
@@ -70,7 +74,7 @@ const FileSchema: Schema.Schema<MemberBundle, SnapshotFile.Text> = Schema.transf
   Schema.typeSchema(MemberBundleSchema),
   {
     strict: true,
-    decode: ({ path: [, memberKey], text: { entry } }) =>
+    decode: ({ path: [, memberKey], text: { entry = [] } }) =>
       Either.all(
         entry.map(({ resource }, index) =>
           Entry.decodeResourceJson(resource).pipe(
@@ -90,7 +94,9 @@ const FileSchema: Schema.Schema<MemberBundle, SnapshotFile.Text> = Schema.transf
               text: {
                 resourceType: 'Bundle',
                 type: 'collection',
-                entry: resourceJsons.map((resource) => ({ resource })),
+                ...(Arr.isNonEmptyReadonlyArray(resourceJsons) && {
+                  entry: Arr.map(resourceJsons, (resource) => ({ resource })),
+                }),
               },
             }) as const
         )
