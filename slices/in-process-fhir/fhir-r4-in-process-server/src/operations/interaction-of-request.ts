@@ -1,10 +1,11 @@
 import { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Data, Either, Match, Option, pipe, Schema } from 'effect'
 
-import { type FhirRequest, RequestBody } from '../entities/fhir-exchange.ts'
+import { type FhirRequest, pathSegmentsOf, RequestBody } from '../entities/fhir-exchange.ts'
 import * as Interaction from '../entities/interaction.ts'
 import * as Refusal from '../entities/refusal.ts'
 import * as StoredResource from '../entities/stored-resource.ts'
+import * as SubmittedBundle from '../entities/submitted-bundle.ts'
 import { searchQueryOf } from './search.ts'
 
 /**
@@ -35,7 +36,7 @@ const decodeId = Schema.decodeOption(StoredResource.Id)
 
 /** What `path` names, or `None` for a type R4 lacks or a path no interaction has. */
 const addressOf = (path: string): Option.Option<Address> => {
-  const [resourceType, second, ...rest] = path.split('/').filter((segment) => segment !== '')
+  const [resourceType, second, ...rest] = pathSegmentsOf(path)
   if (resourceType === undefined) return Option.some(Address.Base())
   if (!ResourceType.is(resourceType) || Arr.isNonEmptyReadonlyArray(rest)) return Option.none()
   if (second === undefined) return Option.some(Address.Type({ resourceType }))
@@ -63,43 +64,15 @@ const decodedBody = <A, I>(
     Refusal.MalformedBody({ diagnostics: error.message })
   )
 
-/** A `batch` or `transaction` Bundle, as far as the server reads it: each entry's request and resource. */
-const SubmittedBundle = Schema.Struct({
-  resourceType: Schema.Literal('Bundle'),
-  type: Schema.Literal('batch', 'transaction'),
-  entry: Schema.optionalWith(
-    Schema.Array(
-      Schema.Struct({
-        request: Schema.Struct({
-          method: Schema.String,
-          url: Schema.String,
-          ifMatch: Schema.optional(Schema.NullOr(Schema.String)),
-        }),
-        resource: Schema.optional(Schema.Unknown),
-      })
-    ),
-    { default: () => [] }
-  ),
-})
-
-/** Each entry of `bundle` as the request it makes. */
-const entryRequestsOf = (bundle: typeof SubmittedBundle.Type): readonly FhirRequest[] =>
-  bundle.entry.map(({ request, resource }) => ({
-    method: request.method,
-    target: request.url,
-    ifMatch: Option.fromNullable(request.ifMatch),
-    body: Option.map(Option.fromNullable(resource), (json) => RequestBody.Json({ json })),
-  }))
-
 /** The Bundle `POST`ed to the base: a batch or a transaction of its entries' requests. */
 const bundleInteractionOf = (
   body: Option.Option<RequestBody>
 ): Either.Either<Interaction.Type, Refusal.Type> =>
-  Either.flatMap(jsonBodyOf(body), (json) => decodedBody(SubmittedBundle, json)).pipe(
+  Either.flatMap(jsonBodyOf(body), (json) => decodedBody(SubmittedBundle.Schema, json)).pipe(
     Either.map((bundle) =>
       bundle.type === 'batch'
-        ? Interaction.Batch({ entries: entryRequestsOf(bundle) })
-        : Interaction.Transaction({ entries: entryRequestsOf(bundle) })
+        ? Interaction.Batch({ entries: SubmittedBundle.entryRequestsOf(bundle) })
+        : Interaction.Transaction({ entries: SubmittedBundle.entryRequestsOf(bundle) })
     )
   )
 
