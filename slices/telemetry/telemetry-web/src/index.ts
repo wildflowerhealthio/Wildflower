@@ -24,6 +24,7 @@ export {
   initConsentedTelemetry,
   redactServerHost,
   setFhirServerHost,
+  setLaunchTag,
 } from './consented.ts'
 export type { InitSentryWebOptions } from './sentry.ts'
 export { initSentryWeb, Sentry } from './sentry.ts'

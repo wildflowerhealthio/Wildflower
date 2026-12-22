@@ -22,13 +22,13 @@ import { type InitSentryWebOptions, Sentry } from './sentry.ts'
  * separates apps that share one); `launch` is where in a SMART app the visitor
  * is: `launching` on the launch page that authorizes a launch the URL
  * carries, `standalone` on the connect page, `launched` in the app a completed
- * SMART launch opened. An EHR launch and a standalone one return to the same
+ * SMART launch opened, `demo` in the app open as an in-browser demo. An EHR launch and a standalone one return to the same
  * redirect target with the same callback, so the tag does not tell them apart.
  * Further string tags ride along under their own names.
  */
 interface TelemetryTags {
   readonly app: string
-  readonly launch?: 'launching' | 'standalone' | 'launched'
+  readonly launch?: 'launching' | 'standalone' | 'launched' | 'demo'
   readonly [tag: string]: string | undefined
 }
 
@@ -366,5 +366,20 @@ const setFhirServerHost = (fhirServerHost: string | null | undefined): void => {
   Sentry.getGlobalScope().setTag(FHIR_SERVER_HOST_TAG, fhirServerHostTagValue(fhirServerHost))
 }
 
+/**
+ * Move the `launch` tag to `launch` on every later event, for a page the
+ * visitor takes from one to another without loading it again: the connect page
+ * opening a demo.
+ */
+const setLaunchTag = (launch: NonNullable<TelemetryTags['launch']>): void => {
+  Sentry.getGlobalScope().setTag('launch', launch)
+}
+
 export type { InitConsentedTelemetryOptions, TelemetryTags }
-export { consentedTelemetryLayer, initConsentedTelemetry, redactServerHost, setFhirServerHost }
+export {
+  consentedTelemetryLayer,
+  initConsentedTelemetry,
+  redactServerHost,
+  setFhirServerHost,
+  setLaunchTag,
+}

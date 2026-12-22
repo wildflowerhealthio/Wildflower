@@ -91,7 +91,7 @@ type RunSmart = BaseRouterContext.RunAuthedWith<SmartServices>
 
 /**
  * The one runtime a completed SMART handshake hands the app:
- * `SmartHandshakeGate` builds it from the connection, provides it to the
+ * `SmartHandshakeGate` provides it to the
  * tree (`useRunSmart`), and hands it to the app, whose router context
  * carries the same runtime ({@link buildSmartRouterContext}). Its services
  * are built once, on the first run, and live until it is released.
