@@ -2847,6 +2847,12 @@ importers:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 6.3.1(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1))(babel-plugin-react-compiler@1.0.0)
+      '@wildflowerhealthio/fhir-r4-in-process-server':
+        specifier: workspace:*
+        version: link:../../../slices/in-process-fhir/fhir-r4-in-process-server
+      '@wildflowerhealthio/fhir-r4-in-process-server-test-helpers':
+        specifier: workspace:*
+        version: link:../../../slices/in-process-fhir/fhir-r4-in-process-server-test-helpers
       jsdom:
         specifier: 'catalog:'
         version: 31.3.0(@napi-rs/canvas@1.1.0)
