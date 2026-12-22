@@ -181,7 +181,15 @@ describe('SyntheticDataScreen', () => {
           sourceFile.resourceType === 'DocumentReference' ? sourceFile.content[0]?.attachment : null
         expect(entry?.attachment).toEqual({ data: attachment?.data, url: undefined })
       }
-      // The files came from the snapshot's own host, without credentials.
+      // A file per person and one per source file, from the snapshot's own host, without credentials.
+      expect(fetched.map(({ url }) => url.slice(ROOT.length)).toSorted()).toEqual([
+        'dicom/chest-x-ray.dcm',
+        'har/family.har',
+        'har/rexall.har',
+        'index.json',
+        'people/person-1.json',
+        'people/person-2.json',
+      ])
       expect(fetched.every(({ url }) => url.startsWith(ROOT))).toBe(true)
       expect(new Set(fetched.map(({ credentials }) => credentials))).toEqual(new Set(['omit']))
     },
@@ -226,6 +234,40 @@ describe('SyntheticDataScreen', () => {
       expect(alert.textContent).toContain('Nothing was written: 1 file could not be read.')
       expect(alert.textContent).toContain('har/family.har')
       expect(alert.textContent).toContain('SHA-256')
+      expect(bundles).toHaveLength(0)
+    },
+    TEST_TIMEOUT_MILLIS
+  )
+
+  it(
+    'counts the files read, and lists every one that could not be, writing nothing',
+    async () => {
+      const servedRest = files.filter(
+        ({ path }) => path !== 'har/rexall.har' && path !== 'people/person-2.json'
+      )
+      serve(servedRest)
+      const serveRest = globalThis.fetch
+      const image = Promise.withResolvers<undefined>()
+      vi.stubGlobal('fetch', async (input: URL, init?: RequestInit): Promise<Response> => {
+        if (input.href.endsWith('.dcm')) await image.promise
+        return serveRest(input, init)
+      })
+      render(<SyntheticDataScreen initialSnapshotAddress={ROOT} />, { wrapper: withQueryClient })
+      await userEvent.click(await screen.findByRole('button', { name: 'Load 2 people' }))
+
+      // Two people and the first one's HAR; the X-ray is still on its way.
+      await screen.findByText('Reading files… 3 of 5', {}, { timeout: LOAD_TIMEOUT_MILLIS })
+      image.resolve(undefined)
+
+      const alert = await screen.findByRole('alert', {}, { timeout: LOAD_TIMEOUT_MILLIS })
+      expect(
+        within(alert)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent)
+      ).toEqual([
+        'people/person-2.json The server answered 404 Not Found.',
+        'har/rexall.har The server answered 404 Not Found.',
+      ])
       expect(bundles).toHaveLength(0)
     },
     TEST_TIMEOUT_MILLIS

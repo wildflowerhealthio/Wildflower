@@ -23,14 +23,15 @@ it holds no React, so an app can load it only when a demo is opened.
     static host answers the same twice; submitting the same address again
     refetches it), then a line with the as-of day, the totals and the
     generating commit, and a checkbox per member, all checked to begin with;
-  - **Load n people**: the chosen members' resource paths
-    (`Snapshot.Header.pathsOf`) handed to `useSnapshotLoad`;
+  - **Load n people**: the chosen members, as the header lists them, handed to
+    `useSnapshotLoad`;
   - the load's **progress** (`Reading files… n of m`,
     `Writing resources… n of m`), the files that did not read, a defect's
     `ErrorBanner`, or the results.
-- `src/use-snapshot-load.ts` — `useSnapshotLoad`: reads every chosen file
-  with `Snapshot.Reader.readResource` (eight at a time), and only when every
-  one reads, writes `Snapshot.WriteOrder.bundlesOf`'s bundles one after another with
+- `src/use-snapshot-load.ts` — `useSnapshotLoad`: reads the chosen members
+  with `Snapshot.Reader.readMemberResources`, one file each and one per source
+  file, counting each as it is fetched, and only when every one reads, writes
+  `Snapshot.WriteOrder.bundlesOf`'s bundles one after another with
   `fhir-r4/clients`' `persistBatchBundle`, through `fhir-r4-react`'s
   `useRunAuthed`. States: `idle`, `reading`, `writing`, `unreadable` (nothing
   written), `done` (every entry's `EntryOutcome.Type`), `failed` (a defect).
@@ -42,10 +43,11 @@ it holds no React, so an app can load it only when a demo is opened.
   non-2xx is an `UnreadableFile`.
 - `src/demo-seed.ts` — `fetchDemoSeed`: some of a snapshot's people
   (`SnapshotPeople`), fetched live, as the resources
-  `fhir-r4-in-process-server`'s `Server.make` takes. A record that says no
+  `fhir-r4-in-process-server`'s `Server.make` takes, read with
+  `Snapshot.Reader.readMemberResources`. A record that says no
   `meta.lastUpdated` is given the snapshot's as-of. `PUBLISHED_DEMO_PEOPLE` is
-  who a demo starts with. It needs no `Snapshot.WriteOrder`: a server is
-  seeded with every resource at once.
+  who a demo starts with: everyone the data repo publishes. It needs no
+  `Snapshot.WriteOrder`: a server is seeded with every resource at once.
 - `src/load-results.tsx` — `LoadResults`: `Wrote n of m resources.`, then
   every resource under its status, failures open with the server's issues,
   successes folded.
@@ -55,9 +57,9 @@ it holds no React, so an app can load it only when a demo is opened.
 
 ## Rules
 
-- **Read everything, then write.** A file that cannot be fetched, holds
-  another resource than its path names, or whose source file is not the
-  bytes its attachment describes stops the load before the first bundle; the
+- **Read everything, then write.** A file that cannot be fetched, a member's
+  file that is not exactly the resources the header lists as theirs, or a
+  source file that is not the bytes its attachment describes stops the load before the first bundle; the
   alert lists every such file and says nothing was written.
 - **Write in reference order.** Bundles come from
   `Snapshot.WriteOrder.bundlesOf`,
