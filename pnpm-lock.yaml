@@ -4574,6 +4574,9 @@ importers:
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../fhir-r4
+      '@wildflowerhealthio/fhir-r4-in-process-server':
+        specifier: workspace:*
+        version: link:../fhir-r4-in-process-server
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink
