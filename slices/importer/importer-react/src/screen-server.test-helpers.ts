@@ -1,45 +1,50 @@
 /**
  * The FHIR server the screen tests drive the importer over:
- * `fhir-r4-in-process-server`, behind a wrapper that records every request
- * in one ordered log and can refuse a write, fail a search or hold a
- * transaction.
+ * `fhir-r4-in-process-server`, instrumented by its test helpers to log every
+ * request and to refuse a write, fail a search or hold a transaction, and the
+ * importer's own views of that log.
  *
  * @remarks
- * The log is this module's, cleared by {@link clearRecorded} before each
- * test; each test file loads its own copy of the module.
+ * The views read every server made since {@link clearRecorded}, which each
+ * test calls first; each test file loads its own copy of the module.
  *
  * @packageDocumentation
  */
 import {
   type FhirRequest,
-  type FhirResponse,
   RequestBody,
   Server,
   StoredResource,
+  SubmittedBundle,
 } from '@wildflowerhealthio/fhir-r4-in-process-server'
+import { InstrumentedServer } from '@wildflowerhealthio/fhir-r4-in-process-server-test-helpers'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
   IN_PROCESS_BASE_URL,
   inProcessSmartRuntime,
 } from '@wildflowerhealthio/fhir-r4-react/smart/in-process'
-import { Effect, Option, Schema } from 'effect'
+import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
+import { Array as Arr, Effect, Option, Schema } from 'effect'
 
 import type { StoredSourceFile } from './screen-fixtures.ts'
 
-/** Every request the server was sent since {@link clearRecorded}, in order. */
-const recorded: RecordedRequest[] = []
+/** Every server made since {@link clearRecorded}, in order. */
+const servers: InstrumentedServer.Type[] = []
 
-/** The `type` of every Bundle `POST`ed to the base since {@link clearRecorded}, in order. */
-const submittedBundles: string[] = []
-
-/** Empty the request log and the submitted bundles. */
+/** Forget every server made so far, and what each was sent. */
 const clearRecorded = (): void => {
-  recorded.length = 0
-  submittedBundles.length = 0
+  servers.length = 0
 }
 
-/** The `type` of every Bundle submitted so far, in order: `batch` for a read, `transaction` for a write. */
-const bundleTypes = (): readonly string[] => [...submittedBundles]
+/** Every request the servers were sent, each server's in the order they arrived. */
+const loggedRequests = (): readonly InstrumentedServer.LoggedRequest[] =>
+  servers.flatMap((server) => Effect.runSync(server.loggedRequests))
+
+/** The `type` of every Bundle submitted so far, held ones included, in order: `batch` for a read, `transaction` for a write. */
+const bundleTypes = (): readonly string[] =>
+  Arr.filterMap(loggedRequests(), ({ request }) =>
+    Option.map(SubmittedBundle.ofRequest(request), ({ type }) => type)
+  )
 
 /** One request the server was sent, or one entry of a Bundle it was sent: method, url, and body as JSON text. */
 interface RecordedRequest {
@@ -48,9 +53,57 @@ interface RecordedRequest {
   readonly body: string
 }
 
+/** The JSON body `request` carries, if it carries one. */
+const jsonOf = (request: FhirRequest): Option.Option<unknown> =>
+  request.body.pipe(
+    Option.filter(RequestBody.$is('Json')),
+    Option.map(({ json }) => json)
+  )
+
+/** `request` as the views read one: a search by form as a `SEARCH`, its parameters in its url. */
+const recordedRequestOf = (request: FhirRequest): RecordedRequest =>
+  Option.match(Option.filter(request.body, RequestBody.$is('Form')), {
+    onNone: () => ({
+      method: request.method,
+      url: `/${request.target}`,
+      body: Option.match(jsonOf(request), {
+        onNone: () => '',
+        onSome: (json) => JSON.stringify(json),
+      }),
+    }),
+    onSome: ({ parameters }) => ({
+      method: 'SEARCH',
+      url: `/${request.target}?${parameters.toString()}`,
+      body: '',
+    }),
+  })
+
+/**
+ * The requests a logged one made: a Bundle's entries once the server has
+ * carried it out, none while it is unanswered, or the Bundle itself when it
+ * was refused whole.
+ */
+const requestsMadeBy = ({
+  request,
+  response,
+}: InstrumentedServer.LoggedRequest): readonly FhirRequest[] =>
+  Option.match(SubmittedBundle.ofRequest(request), {
+    onNone: () => [request],
+    onSome: (bundle) =>
+      Option.match(response, {
+        onNone: () => [],
+        onSome: ({ status }) =>
+          HttpStatus.isSuccess(status) ? SubmittedBundle.entryRequestsOf(bundle) : [request],
+      }),
+  })
+
+/** Every request made so far, each entry of a Bundle as a request of its own. */
+const recorded = (): readonly RecordedRequest[] =>
+  loggedRequests().flatMap(requestsMadeBy).map(recordedRequestOf)
+
 /** The write requests recorded so far, in order. */
 const writes = (): readonly RecordedRequest[] =>
-  recorded.filter((request) => request.method === 'PUT' || request.method === 'POST')
+  recorded().filter((request) => request.method === 'PUT' || request.method === 'POST')
 
 /** Whether a write is a FHIR resource write (a Patient or Observation), not the source file. */
 const isResourceWrite = (write: RecordedRequest): boolean =>
@@ -61,7 +114,7 @@ const isResourceWrite = (write: RecordedRequest): boolean =>
  * `search <Type>?<sorted parameter names>`.
  */
 const reads = (): readonly string[] =>
-  recorded
+  recorded()
     .filter((request) => request.method === 'GET' || request.method === 'SEARCH')
     .map((request) => {
       const [path = '', query] = request.url.split('?')
@@ -100,44 +153,13 @@ const writtenResourceOf = Schema.decodeUnknownSync(WrittenResource)
 
 const decodeSeed = Schema.decodeUnknownSync(Schema.Array(StoredResource.IdentifiedResource))
 
-/** What the log reads off a Bundle `POST`ed to the base: its `type`, and each entry's request and resource. */
-const SubmittedBundle = Schema.Struct({
-  type: Schema.String,
-  entry: Schema.Array(
-    Schema.Struct({
-      request: Schema.Struct({ method: Schema.String, url: Schema.String }),
-      resource: Schema.optional(Schema.Unknown),
-    })
-  ),
-})
-const decodeSubmittedBundle = Schema.decodeUnknownSync(SubmittedBundle)
-
-/** `json` as the log keeps a body: its text, or the empty string when there is none. */
-const bodyText = (json: unknown): string => (json === undefined ? '' : JSON.stringify(json))
-
-/** The JSON body `request` carries, if it carries one. */
-const jsonOf = (request: FhirRequest): unknown =>
-  Option.getOrUndefined(request.body.pipe(Option.filter(RequestBody.$is('Json'))))?.json
-
-/** An answer of the error status `status`, saying `diagnostics`. */
-const refusal = (status: number, diagnostics: string): FhirResponse => ({
-  status,
-  body: {
-    resourceType: 'OperationOutcome',
-    issue: [{ severity: 'error', code: 'processing', diagnostics }],
-  },
-  eTag: Option.none(),
-  lastModified: Option.none(),
-  location: Option.none(),
-})
-
 /** What the server under test holds, and which requests it is made to refuse or hold. */
 interface RoutingServerConfig {
   /** Source files the server holds, listed by Choose files. */
   readonly sourceFiles?: readonly StoredSourceFile[]
   /** Every other resource it holds, as FHIR JSON. */
   readonly stored?: readonly unknown[]
-  /** Whether a transaction holding the PUT to `url` is refused, whole, as HFS refuses it. No other write is refused. */
+  /** Whether the write to `url` is refused: alone, or in a batch, by itself; in a transaction, with the whole of it, as HFS refuses one. */
   readonly failWrite?: (write: { readonly url: string }) => boolean
   /** Whether every search by form answers 500. */
   readonly failSearches?: boolean
@@ -150,85 +172,48 @@ interface RoutingServerConfig {
   readonly transactionsHeldUntil?: Promise<void>
 }
 
-/** Record the Bundle `POST`ed to the base an entry at a time, and answer it, or refuse the transaction `failWrite` rejects a write of. */
-const answerBundle = (
-  server: Server.Type,
-  request: FhirRequest,
-  { failWrite, transactionsHeldUntil }: RoutingServerConfig
-): Effect.Effect<FhirResponse> =>
-  Effect.gen(function* () {
-    const { type, entry: entries } = decodeSubmittedBundle(jsonOf(request))
-    if (type === 'transaction' && transactionsHeldUntil !== undefined) {
-      yield* Effect.promise(() => transactionsHeldUntil)
-    }
-    submittedBundles.push(type)
-    const refusedIndex =
-      type === 'transaction'
-        ? entries.findIndex(({ request: { url } }) => failWrite?.({ url: `/${url}` }) === true)
-        : -1
-    if (refusedIndex !== -1) {
-      recorded.push({ method: 'POST', url: '/', body: bodyText(jsonOf(request)) })
-      return refusal(400, `Transaction failed at entry ${refusedIndex}`)
-    }
-    for (const { request: entryRequest, resource } of entries) {
-      recorded.push({
-        method: entryRequest.method,
-        url: `/${entryRequest.url}`,
-        body: bodyText(resource),
-      })
-    }
-    return yield* server.handle(request)
-  })
-
-/** Record the search `form` makes of `resourceType` as a `SEARCH`, its parameters in its url, and answer it, or fail it. */
-const answerFormSearch = (
-  server: Server.Type,
-  request: FhirRequest,
-  form: URLSearchParams,
-  { failSearches, failSearch }: RoutingServerConfig
-): Effect.Effect<FhirResponse> =>
-  Effect.suspend(() => {
-    recorded.push({ method: 'SEARCH', url: `/${request.target}?${form.toString()}`, body: '' })
-    const [resourceType = ''] = request.target.split('/')
-    return failSearches === true || failSearch?.({ resourceType, form }) === true
-      ? Effect.succeed(refusal(500, 'The search failed'))
-      : server.handle(request)
-  })
-
-/**
- * A runner over a server that holds `config`'s resources and records every
- * request: each entry of a Bundle as a request of its own, so `writes()` and
- * `reads()` see one per resource, and a search by form as a read.
- */
-const routingServer = (config: RoutingServerConfig): RunSmart => {
-  const server = Effect.runSync(
-    Server.make({
-      baseUrl: IN_PROCESS_BASE_URL,
-      seedResources: decodeSeed([
-        ...(config.sourceFiles ?? []).map(({ wire }) => wire),
-        ...(config.stored ?? []),
-      ]),
+/** How `config` refuses `request`: a write `failWrite` picks, or a search by form it fails. */
+const refusalOf = (
+  { failWrite, failSearches, failSearch }: RoutingServerConfig,
+  request: FhirRequest
+): Option.Option<InstrumentedServer.RefusalAnswer> => {
+  const [resourceType = ''] = request.target.split('/')
+  return Option.flatMap(
+    request.body,
+    RequestBody.$match({
+      Json: () =>
+        failWrite?.({ url: `/${request.target}` }) === true
+          ? Option.some({ status: 400, diagnostics: Option.none() })
+          : Option.none(),
+      Form: ({ parameters: form }) =>
+        failSearches === true || failSearch?.({ resourceType, form }) === true
+          ? Option.some({ status: 500, diagnostics: Option.some('The search failed') })
+          : Option.none(),
     })
   )
-  const handle = (request: FhirRequest): Effect.Effect<FhirResponse> => {
-    if (request.method === 'POST' && request.target === '') {
-      return answerBundle(server, request, config)
-    }
-    const form = Option.filter(request.body, RequestBody.$is('Form'))
-    if (Option.isSome(form)) {
-      return answerFormSearch(server, request, form.value.parameters, config)
-    }
-    return Effect.suspend(() => {
-      recorded.push({
-        method: request.method,
-        url: `/${request.target}`,
-        body: bodyText(jsonOf(request)),
+}
+
+const isTransaction = (request: FhirRequest): boolean =>
+  Option.exists(SubmittedBundle.ofRequest(request), ({ type }) => type === 'transaction')
+
+/** A runner over a server that holds `config`'s resources, and refuses and holds what it says. */
+const routingServer = (config: RoutingServerConfig): RunSmart => {
+  const { sourceFiles = [], stored = [], transactionsHeldUntil = Promise.resolve() } = config
+  const server = Server.make({
+    baseUrl: IN_PROCESS_BASE_URL,
+    seedResources: decodeSeed([...sourceFiles.map(({ wire }) => wire), ...stored]),
+  }).pipe(
+    Effect.flatMap((plainServer) =>
+      InstrumentedServer.make(plainServer, {
+        refusalOf: (request) => refusalOf(config, request),
+        holdUntil: (request) =>
+          isTransaction(request) ? Effect.promise(() => transactionsHeldUntil) : Effect.void,
       })
-      return server.handle(request)
-    })
-  }
-  return inProcessSmartRuntime({ server: { ...server, handle }, launchPatientId: Option.none() })
-    .runSmart
+    ),
+    Effect.runSync
+  )
+  servers.push(server)
+  return inProcessSmartRuntime({ server, launchPatientId: Option.none() }).runSmart
 }
 
 export {
