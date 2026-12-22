@@ -83,6 +83,12 @@ ignore = [
   # structs. Accepted until helios relaxes its pin (#1072); drop then.
   "RUSTSEC-2026-0649",
   "RUSTSEC-2026-0650",
+  # serde_json < 1.0.156 — parsing JSON text straight into a map with `bool`
+  # keys can build an error message that is not valid UTF-8 (undefined
+  # behaviour). Held back by the same helios pin as the two above. No
+  # Wildflower crate declares a `bool`-keyed map, and the only ones in our
+  # dependencies' sources are in their own tests. Drop with 0649 and 0650.
+  "RUSTSEC-2026-0659",
 ]
 # Only fail on "unmaintained" advisories for crates we depend on directly; deep
 # transitive ones (e.g. the gtk3/atk chain pulled in by Tauri, or unic-* and
