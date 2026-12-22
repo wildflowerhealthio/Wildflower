@@ -64,17 +64,42 @@ afterEach(() => {
   cleanup()
   window.history.replaceState(null, '', '/')
   window.localStorage.clear()
+  window.sessionStorage.clear()
   vi.unstubAllGlobals()
 })
 
-it('should open a published person’s medications as a demo, with no FHIR server', async () => {
+/** The app root on the page as it stands, over a history of its own. */
+const renderAppRoot = (): void => {
   const history = createBrowserHistory()
   onTestFinished(() => {
     history.destroy()
   })
   render(<AppRoot page={{ basepath: '/', history }} />)
+}
 
+/**
+ * Press "Open the demo" on the connect menu, and load the page it sends the
+ * browser to: jsdom cannot go there, so the navigation is recorded and
+ * followed by hand.
+ */
+const openTheDemoFromTheMenu = async (): Promise<void> => {
+  const realLocation = window.location
+  const assign = vi.fn<(url: string) => void>()
+  vi.stubGlobal('location', Object.assign(new URL(realLocation.href), { assign }))
+  renderAppRoot()
   await userEvent.click(screen.getByRole('button', { name: 'Open the demo' }))
+  await vi.waitFor(() => {
+    expect(assign).toHaveBeenCalledTimes(1)
+  })
+  cleanup()
+  vi.stubGlobal('location', realLocation)
+  window.history.replaceState(null, '', assign.mock.calls[0]?.[0])
+  renderAppRoot()
+}
+
+it('should open a published person’s medications as a demo, with no FHIR server', async () => {
+  await openTheDemoFromTheMenu()
+
   await userEvent.click(await screen.findByText('tyra', {}, { timeout: 10_000 }))
 
   expect(await screen.findByText('tyra’s tablets')).not.toBeNull()
