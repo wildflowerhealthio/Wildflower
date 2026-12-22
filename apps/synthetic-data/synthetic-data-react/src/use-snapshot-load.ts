@@ -4,7 +4,7 @@ import { Snapshot } from '@wildflowerhealthio/synthetic-data-core-js'
 import { Effect } from 'effect'
 import { useCallback, useRef, useState } from 'react'
 
-import { fetcherAt } from './snapshot-files.ts'
+import { fetcherAt, READ_CONCURRENCY } from './snapshot-files.ts'
 
 /**
  * The load: read every chosen file back into the resource the import wrote,
@@ -23,9 +23,6 @@ import { fetcherAt } from './snapshot-files.ts'
  *
  * @packageDocumentation
  */
-
-/** How many files are fetched at once. */
-const READ_CONCURRENCY = 8
 
 /** Where a load is. */
 type LoadState =

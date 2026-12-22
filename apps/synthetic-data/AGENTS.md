@@ -99,7 +99,8 @@ importer output, and the browser layer that loads a published snapshot.
   snapshot from its address, lists its members to choose from, reads the
   chosen members' files back through `Snapshot.Reader` and, only when every
   file reads, writes them to the connected FHIR server in reference order,
-  showing each resource's outcome. See its
+  showing each resource's outcome. Its `./demo-seed` subpath fetches some of a
+  snapshot's people as the seed of an in-browser demo's FHIR server. See its
   [AGENTS.md](./synthetic-data-react/AGENTS.md).
 - **[`synthetic-data-web`](./synthetic-data-web/AGENTS.md)** — the Synthetic
   Data Loader, the SMART app that mounts `SyntheticDataScreen`, published at
@@ -133,7 +134,9 @@ that source package's constants.
   generated inputs say.
 - **No narrative here.** Tests generate their stories (fast-check); a
   hand-written example inside a test is fine, a named person or a chosen
-  product catalogue is not — those belong in the data repo.
+  product catalogue is not — those belong in the data repo. The one exception
+  is `PUBLISHED_DEMO_PEOPLE`, the keys of the published people a demo starts
+  with.
 
 ## References
 
