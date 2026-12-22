@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+import type { MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResource,
   type FhirResourceWithId,
@@ -59,7 +60,19 @@ import { MergeSequencesByExistingRecord, accumulatedIntoExistingOfEach } from '.
 interface PossibleMerge {
   /** The existing record as the server holds it: what a choice names. */
   readonly existing: FhirResourceWithId
-  readonly knownBy: ExistingRecord.KnownBy
+  /**
+   * SKETCH (#1470). Two ways more, for a person of this import
+   * (`Suggest a record`):
+   * - `SavedAsNewByThisImport`: the record is `record`, saved as new.
+   * - `MatchesIncoming`: it is the server record `record` merges into.
+   */
+  readonly knownBy:
+    | ExistingRecord.KnownBy
+    | {
+        readonly _tag: 'SavedAsNewByThisImport' | 'MatchesIncoming'
+        readonly record: RecordKey.Type
+        readonly grade: MatchGrade.Type
+      }
   /** `existing` with what has accumulated into it when the entry's record's turn comes applied. */
   readonly existingWithContributionsApplied: FhirResourceWithId
   /** The differences of the resource the entry would bring (`PlanEntry.reviewedResourceIfChosen`) from `existingWithContributionsApplied`. */

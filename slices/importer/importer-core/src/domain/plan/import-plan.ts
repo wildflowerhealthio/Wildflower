@@ -234,6 +234,31 @@ const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type => {
   })
 }
 
+/**
+ * SKETCH (#1470). The record `entry`'s effective choice merges it into:
+ *
+ * - the server record, for a merge into an existing record;
+ * - the new record of the entry under `into`, its resource as reviewed under
+ *   its id if saved as new, for a merge into an incoming record whose own
+ *   effective choice is save as new.
+ *
+ * `None` for every other choice, and for a merge into an incoming record
+ * that is no longer saved as new. That last is the one definition of
+ * disconnected: {@link isUndecided} reads such a record as undecided, so it
+ * is listed as open and Import waits.
+ *
+ * @remarks
+ * Derived, never stored. So saving the other record as new again puts the
+ * merge back as it was, and no order of choices leaves a stale merge.
+ */
+declare const recordMergedIntoOf: (
+  plan: Type,
+  entry: PlanEntry.Type
+) => Option.Option<FhirResourceWithId>
+
+/** SKETCH (#1470). Whether `entry` has no choice in force: none made or suggested, or a merge into a record no longer saved as new. Replaces `RecordReviewed.isUndecided`, which can't see the other entry. */
+declare const isUndecided: (plan: Type, entry: PlanEntry.Type) => boolean
+
 /** `plan` with the entry of the record under `key` edited to `edit`, or its edit cleared by `None`. */
 const setEdit = (plan: Type, key: RecordKey.Type, edit: Option.Option<FhirResource>): Type =>
   modifyEntries({ plan, keys: [key], modify: (entry) => PlanEntry.withEdit(entry, edit) })
@@ -260,5 +285,16 @@ const keysWithEditRemoved = ({
       : Option.none()
   })
 
-export { choose, get, has, keysWithEditRemoved, make, reset, setEdit, withEntries }
+export {
+  choose,
+  get,
+  has,
+  isUndecided,
+  keysWithEditRemoved,
+  make,
+  recordMergedIntoOf,
+  reset,
+  setEdit,
+  withEntries,
+}
 export type { Type }

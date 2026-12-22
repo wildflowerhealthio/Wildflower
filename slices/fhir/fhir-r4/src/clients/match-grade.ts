@@ -172,6 +172,12 @@ const canGradePractitioner = (query: Practitioner.Type): boolean =>
   Array.isNonEmptyReadonlyArray(comparableNamesOf(query.name))
 
 /**
+ * SKETCH (#1567). When either states no birth date: `possible` when the
+ * family names are equal and one name has every given name the other has (at
+ * least one), else `None`. Never `probable`: a parent and a child can share
+ * a name. Two stated birth dates that differ stay no match, and every grade
+ * with equal birth dates stays as it is.
+ *
  * The grade the stored Patient `stored` takes as a match of `query`:
  * `probable` or `possible` by name ({@link patientNameGrade}) when both state
  * the same birth date, else `None`.

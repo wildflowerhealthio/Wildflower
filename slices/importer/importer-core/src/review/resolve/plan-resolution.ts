@@ -65,6 +65,8 @@ type Outcome = Data.TaggedEnum<{
   Create: { readonly written: FhirResourceWithId }
   Update: { readonly written: FhirResourceWithId }
   LinkToExisting: { readonly existingId: string }
+  /** SKETCH (#1470). Merged into a record this import saves as new; `id` is that record's id, and its `Create` holds the one write. */
+  MergedIntoNewRecord: { readonly id: string }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   DontAdd: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant

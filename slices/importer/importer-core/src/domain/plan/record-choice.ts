@@ -7,6 +7,7 @@ import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio
 import { Data, Equal, type Equivalence, HashSet, Option } from 'effect'
 
 import * as Difference from '../differences/difference.ts'
+import type * as RecordKey from '../records/record-key.ts'
 
 /**
  * Merge the record into an existing record, taking `fieldsTaken` from the
@@ -18,6 +19,12 @@ import * as Difference from '../differences/difference.ts'
  * and references to the incoming record land on it. Identity always merges;
  * content merges only by the fields taken. `fieldsTaken` holds top-level
  * FHIR field names, so `identifier` is never one.
+ *
+ * SKETCH (#1470). `MergeIntoIncomingRecord` is the same merge into a record
+ * this import saves as new, the one under `into`. It is in force only while
+ * that record's own choice is save as new (`ImportPlan.recordMergedIntoOf`);
+ * otherwise the record is undecided. It holds a key, not the resource: an
+ * edit of the other record, or a new id for it, leaves nothing here to update.
  */
 type Type = Data.TaggedEnum<{
   MergeIntoExistingRecord: {
@@ -26,12 +33,18 @@ type Type = Data.TaggedEnum<{
   }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   SaveAsNewRecord: Record<never, never>
+  /** SKETCH (#1470) */
+  MergeIntoIncomingRecord: {
+    readonly into: RecordKey.Type
+    readonly fieldsTaken: HashSet.HashSet<string>
+  }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   DontAdd: Record<never, never>
 }>
 
 const {
   MergeIntoExistingRecord,
+  MergeIntoIncomingRecord,
   SaveAsNewRecord,
   DontAdd,
   $is: is,
@@ -85,6 +98,7 @@ export {
   is,
   match,
   MergeIntoExistingRecord,
+  MergeIntoIncomingRecord,
   mergeFillingGaps,
   mergeTakingEveryField,
   mergeTakingNoField,

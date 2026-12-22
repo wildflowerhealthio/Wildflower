@@ -124,6 +124,23 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  *    decision, the one match pre-selected, undecided when there are several.
  * 5. Fuzzy matches, and nothing references it: save as new (fuzzy match not
  *    referenced).
+ *
+ * SKETCH (#1470, #1567, #1614). For a Patient or a Practitioner the fuzzy
+ * matches also count people of this import, graded by the server matcher's
+ * own rule (`ResourceMatch.nameGradeOf`), each way round, the better grade
+ * kept. The people counted are those already passed in the walk
+ * (`decideEntriesInMergeOrder`), and every one with one identity match on
+ * the server, wherever it is. Each is offered as what it goes into: its new
+ * record, or its server record. So a person that matches the server draws
+ * the others there.
+ *
+ * Rules 3 to 5 become, for the two:
+ * 3. No fuzzy match, `possible` ones included: save as new.
+ * 4. Any fuzzy match, referenced or not: Needs a decision. The merge is
+ *    pre-selected when exactly one match is `probable`; otherwise undecided.
+ *
+ * Another person of this import that shares an identifier is an identity
+ * match, and rule 2 merges into it.
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
   const identityMatches = RecordWithCandidates.identityMatchesOf(facts.recordWithCandidates)

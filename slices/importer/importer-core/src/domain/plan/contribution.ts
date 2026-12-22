@@ -11,6 +11,15 @@ import type * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
 
 /**
+ * SKETCH (#1470). `existing` is renamed `into`, "the record merged into": a
+ * server record, or a record this import saves as new, as its resource under
+ * its id if saved as new (`PlanEntry.idIfSavedAsNew`). Both are a
+ * `FhirResourceWithId`, which is all a merge sequence reads. The same rename
+ * runs through `MergeSequence`, `MergeSequencesByExistingRecord`,
+ * `ExistingWrites` and `PossibleMerge`. {@link fromMerge} is handed the
+ * record merged into (`ImportPlan.recordMergedIntoOf`), since a choice that
+ * holds a key can't say it.
+ *
  * What one incoming record brings to `existing`, the existing record it
  * merges into, by what decides the content written:
  *

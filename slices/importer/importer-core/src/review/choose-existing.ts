@@ -61,4 +61,20 @@ const chooseExisting = (
     )
   })
 
-export { chooseExisting }
+/**
+ * SKETCH (#1470). `plan` with the record under `key` merged into the
+ * incoming record under `into`, taking the fields that fill a gap: the rule
+ * for a person of this import the reviewer picks, as {@link chooseExisting}
+ * is for a server record.
+ *
+ * @returns `None` when the merge is not one to offer: the two are one record
+ *   or of two types, `into` is not saved as new, or the record under `key`
+ *   has an identity match on the server, which is where it goes instead
+ */
+declare const chooseIncoming: (
+  plan: ImportPlan.Type,
+  key: RecordKey.Type,
+  into: RecordKey.Type
+) => Option.Option<ImportPlan.Type>
+
+export { chooseExisting, chooseIncoming }
