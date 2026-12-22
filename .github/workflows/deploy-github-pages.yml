@@ -179,7 +179,7 @@ jobs:
         run: vp install
 
       - name: Install mdbook
-        uses: taiki-e/install-action@v2.91.4
+        uses: taiki-e/install-action@v2.91.5
         with:
           tool: mdbook@0.5.4
 
