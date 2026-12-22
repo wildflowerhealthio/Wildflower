@@ -157,6 +157,7 @@ const GOLDEN_INDEX = `{
       "patientIds": [
         "p-1"
       ],
+      "bundle": "people/person-1.json",
       "resources": [
         "fhir/DocumentReference/source-1.json",
         "fhir/Patient/p-1.json"
@@ -174,6 +175,21 @@ const GOLDEN_INDEX = `{
 }
 `
 
+/** `GOLDEN_SOURCE_FILE`'s resource and the Patient's, in the one file of the person they belong to. */
+const goldenMemberBundleOf = (patientFile: string): string => {
+  const entryOf = (resourceFile: string): string =>
+    `    {\n      "resource": ${resourceFile.trimEnd().replaceAll('\n', '\n      ')}\n    }`
+  return `{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [
+${entryOf(GOLDEN_SOURCE_FILE)},
+${entryOf(patientFile)}
+  ]
+}
+`
+}
+
 const labelOf = (resource: FhirResource): string => `${resource.resourceType}/${resource.id}`
 
 describe('Snapshot.assemble', () => {
@@ -187,11 +203,12 @@ describe('Snapshot.assemble', () => {
           const files = filesOf(snapshot)
           const paths = files.map((file) => file.path)
 
-          // The snapshot holds every entry once, in path order, and its files are its entries
-          // and index.json.
+          // The snapshot holds every entry once, in path order, and its files are its entries,
+          // each member's bundle and index.json.
           const entryPaths = snapshot.entries.map(Snapshot.Entry.pathOf)
           expect(entryPaths).toEqual(entryPaths.toSorted())
-          expect(paths).toEqual([...entryPaths, Snapshot.Header.PATH].toSorted())
+          const bundlePaths = members.map(({ member }) => `people/${member.key}.json`)
+          expect(paths).toEqual([...entryPaths, ...bundlePaths, Snapshot.Header.PATH].toSorted())
 
           // Paths are unique and in order.
           expect(new Set(paths).size).toBe(paths.length)
@@ -273,6 +290,18 @@ describe('Snapshot.assemble', () => {
             people: 3,
             resources: resourcePaths.length,
             staticFiles: attachmentPaths.length,
+          })
+
+          // Each member's bundle holds the JSON of every resource file listed as theirs.
+          const jsonAt = (path: string | undefined): unknown =>
+            JSON.parse(textOf(files.find((file) => file.path === path)))
+          header.people.forEach((listing) => {
+            expect(listing.bundle).toBe(`people/${listing.key}.json`)
+            expect(jsonAt(listing.bundle)).toEqual({
+              resourceType: 'Bundle',
+              type: 'collection',
+              entry: listing.resources.map((path) => ({ resource: jsonAt(path) })),
+            })
           })
 
           // Each member lists their own Patients; the family's HAR is listed under both its members.
@@ -386,17 +415,22 @@ describe('Snapshot.assemble', () => {
       'fhir/Patient/p-1.json',
       'har/pharmacy.har',
       'index.json',
+      'people/person-1.json',
     ])
     expect(textOf(files[0])).toBe(GOLDEN_SOURCE_FILE)
     expect(contentsOf(files[2])).toEqual(Buffer.from('hi'))
     expect(textOf(files[3])).toBe(GOLDEN_INDEX)
+    expect(textOf(files[4])).toBe(goldenMemberBundleOf(textOf(files[1])))
   })
 
-  test('writes only index.json for members with no records', () => {
+  test('writes only index.json and an empty bundle for a member with no records', () => {
     const snapshot = assemble([
       { member: { key: 'person-1', displayName: 'One', summary: '' }, resources: [] },
     ])
     expect(snapshot.entries).toEqual([])
-    expect(filesOf(snapshot).map((file) => file.path)).toEqual(['index.json'])
+    expect(filesOf(snapshot).map((file) => file.path)).toEqual([
+      'index.json',
+      'people/person-1.json',
+    ])
   })
 })

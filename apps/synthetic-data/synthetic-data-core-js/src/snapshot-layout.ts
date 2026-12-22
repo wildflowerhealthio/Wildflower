@@ -167,11 +167,11 @@ const sameEntry = (
  * kept once, and two entries at one path that are not written as the same
  * file are a {@link ConflictingFiles}.
  */
-const merge = (
-  entryLists: readonly (readonly Entry.Any[])[]
-): Either.Either<readonly Entry.Any[], ConflictingFiles | ParseResult.ParseError> =>
+const merge = <TEntry extends Entry.Any>(
+  entryLists: readonly (readonly TEntry[])[]
+): Either.Either<readonly TEntry[], ConflictingFiles | ParseResult.ParseError> =>
   Either.gen(function* () {
-    const entriesByPath = new Map<string, Entry.Any>()
+    const entriesByPath = new Map<string, TEntry>()
     for (const entry of entryLists.flat()) {
       const path = Entry.pathOf(entry)
       const existing = entriesByPath.get(path)

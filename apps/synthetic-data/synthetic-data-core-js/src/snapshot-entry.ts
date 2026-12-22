@@ -215,7 +215,7 @@ type ResourceJson = Schema.Schema.Encoded<typeof FhirResourceSchema>
 
 type DocumentReferenceJson = Extract<ResourceJson, { readonly resourceType: 'DocumentReference' }>
 
-/** A resource file's JSON, checked for shape but not read into `fhir-r4`'s decoded values. */
+/** A resource's JSON, checked for shape but not read into `fhir-r4`'s decoded values. */
 const ResourceJsonSchema: Schema.Schema<ResourceJson> = Schema.encodedSchema(FhirResourceSchema)
 
 const isAttachmentPath = Schema.is(AttachmentPathSchema)
@@ -258,17 +258,56 @@ const withoutAttachmentUrl = (json: DocumentReferenceJson): DocumentReferenceJso
   })),
 })
 
-/** A resource's file: FHIR R4 JSON at a {@link ResourcePathSchema} path. */
+/**
+ * The {@link Resource} a snapshot's file holds as `json`: `fhir-r4`'s decoded
+ * resource, a linked source file's `url` read as its `attachmentPath`.
+ *
+ * @remarks
+ * With {@link encodeResourceJson}, the one reading of a resource's JSON that a
+ * resource's own file and a member's bundle share. They are functions, not a
+ * schema, because each file's codec already validates the entries it gives:
+ * a schema nested in one validates every resource again at each layer.
+ */
+const decodeResourceJson = (json: unknown): Either.Either<Resource, ParseResult.ParseIssue> =>
+  Either.gen(function* () {
+    const resourceJson = yield* ParseResult.decodeUnknownEither(ResourceJsonSchema)(json)
+    const attachmentPath = attachmentPathLinkedBy(resourceJson)
+    const resource = yield* ParseResult.decodeUnknownEither(StoredResourceSchema)(
+      attachmentPath !== undefined && resourceJson.resourceType === 'DocumentReference'
+        ? withoutAttachmentUrl(resourceJson)
+        : resourceJson
+    )
+    const entry = { _tag: 'Resource', resource } as const
+    return attachmentPath === undefined ? entry : { ...entry, attachmentPath }
+  })
+
+/**
+ * The JSON a snapshot's file holds a {@link Resource} as: what
+ * `FhirResourceSchema` encodes the resource to, a linked source file's
+ * attachment carrying its `attachmentPath` as `url`.
+ */
+const encodeResourceJson = ({
+  resource,
+  attachmentPath,
+}: Resource): Either.Either<ResourceJson, ParseResult.ParseIssue> =>
+  ParseResult.encodeEither(FhirResourceSchema)(resource).pipe(
+    Either.map((json) =>
+      attachmentPath !== undefined && json.resourceType === 'DocumentReference'
+        ? withAttachmentUrl(json, attachmentPath)
+        : json
+    )
+  )
+
+/** A resource's file: its JSON at a {@link ResourcePathSchema} path. */
 const ResourceTextSchema = Schema.TaggedStruct('Text', {
   path: ResourcePathSchema,
   text: SnapshotFile.JsonTextSchema,
 })
 
 /**
- * A {@link Resource} ⇄ its file: the JSON `FhirResourceSchema` encodes the
- * resource to, two-space indented with a trailing newline, a linked source
- * file's attachment carrying its `attachmentPath` as `url`. Decoding checks
- * that the file's path is the resource's own.
+ * A {@link Resource} ⇄ its file: its JSON ({@link encodeResourceJson}),
+ * two-space indented with a trailing newline. Decoding checks that the file's
+ * path is the resource's own.
  */
 const ResourceFileSchema: Schema.Schema<Resource, SnapshotFile.Text> = Schema.transformOrFail(
   ResourceTextSchema,
@@ -276,40 +315,20 @@ const ResourceFileSchema: Schema.Schema<Resource, SnapshotFile.Text> = Schema.tr
   {
     strict: true,
     decode: (file, _, ast) =>
-      Either.gen(function* () {
-        const json = yield* ParseResult.decodeUnknownEither(ResourceJsonSchema)(file.text)
-        const attachmentPath = attachmentPathLinkedBy(json)
-        const resource = yield* ParseResult.decodeUnknownEither(FhirResourceSchema)(
-          attachmentPath !== undefined && json.resourceType === 'DocumentReference'
-            ? withoutAttachmentUrl(json)
-            : json
-        )
-        const { id } = resource
-        if (id === null || file.path !== resourcePathOf(resource.resourceType, id)) {
-          return yield* Either.left(
+      decodeResourceJson(file.text).pipe(
+        Either.filterOrLeft(
+          (entry) => file.path === pathOf(entry),
+          ({ resource }) =>
             new ParseResult.Type(
               ast,
               file,
-              `${file.path} holds ${resource.resourceType}/${id ?? '<no id>'}.`
+              `${file.path} holds ${resource.resourceType}/${resource.id}.`
             )
-          )
-        }
-        const entry = { _tag: 'Resource', resource: { ...resource, id } } as const
-        return attachmentPath === undefined ? entry : { ...entry, attachmentPath }
-      }),
-    encode: ({ resource, attachmentPath }) =>
-      ParseResult.encodeEither(FhirResourceSchema)(resource).pipe(
-        Either.map(
-          (json) =>
-            ({
-              _tag: 'Text',
-              path: resourcePathOf(resource.resourceType, resource.id),
-              text:
-                attachmentPath !== undefined && json.resourceType === 'DocumentReference'
-                  ? withAttachmentUrl(json, attachmentPath)
-                  : json,
-            }) as const
         )
+      ),
+    encode: (entry) =>
+      encodeResourceJson(entry).pipe(
+        Either.map((text) => ({ _tag: 'Text', path: pathOf(entry), text }) as const)
       ),
   }
 )
@@ -378,6 +397,8 @@ export {
   attachmentPathOf,
   AttachmentPathSchema,
   AttachmentSchema,
+  decodeResourceJson,
+  encodeResourceJson,
   FileNameSchema,
   FileSchema,
   formatOf,

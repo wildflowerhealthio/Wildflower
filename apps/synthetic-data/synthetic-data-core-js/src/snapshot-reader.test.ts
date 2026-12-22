@@ -384,3 +384,222 @@ describe('Snapshot.Reader.readHeader and Snapshot.Reader.readResource', () => {
     })
   })
 })
+
+/** What reading every member's resources through `fetcher` fails with; empty when they read. */
+const memberFailuresOf = async (
+  fetcher: Snapshot.Reader.FileFetcher
+): Promise<readonly Snapshot.Reader.UnreadableFile[]> =>
+  Effect.runPromise(
+    Snapshot.Reader.readHeader(fetcher).pipe(
+      Effect.mapError((failure) => [failure]),
+      Effect.flatMap(({ people }) => Snapshot.Reader.readMemberResources(fetcher, people)),
+      Effect.flip,
+      Effect.orElseSucceed(() => [])
+    )
+  )
+
+const BundleJsonSchema = Schema.parseJson(
+  Schema.Struct({ entry: Schema.Array(Schema.Unknown) }, JsonObjectSchema)
+)
+
+/** A member's bundle with its entries edited. */
+const withEditedEntries = (
+  bundle: SnapshotFile.Text,
+  edit: (entries: readonly unknown[]) => readonly unknown[]
+): SnapshotFile.Text => {
+  const json = Schema.decodeSync(BundleJsonSchema)(bundle.text)
+  return { ...bundle, text: JSON.stringify({ ...json, entry: edit(json.entry) }) }
+}
+
+const bundleAt = (files: readonly SnapshotFile.Any[], path: string): SnapshotFile.Text => {
+  const bundle = files.find((file) => file.path === path)
+  if (bundle?._tag !== 'Text') throw new Error(`expected a bundle at ${path}`)
+  return bundle
+}
+
+const sharedResource = Schema.decodeUnknownSync(FhirResourceSchema)({
+  resourceType: 'Practitioner',
+  id: 'shared',
+})
+
+const patientOf = (id: string): FhirResource =>
+  Schema.decodeUnknownSync(FhirResourceSchema)({ resourceType: 'Patient', id })
+
+/** Two people with a Patient each, who share a Practitioner. */
+const twoPeopleSharing = (): readonly SnapshotFile.Any[] =>
+  filesOf([
+    {
+      member: { key: 'one', displayName: 'One', summary: '' },
+      resources: [patientOf('p-1'), sharedResource],
+    },
+    {
+      member: { key: 'two', displayName: 'Two', summary: '' },
+      resources: [patientOf('p-2'), sharedResource],
+    },
+  ])
+
+describe('Snapshot.Reader.readMemberResources', () => {
+  test(
+    'property: chosen members’ resources read back as readResource reads them, from a file each and their source files',
+    async () => {
+      await fc.assert(
+        fc.asyncProperty(
+          caseArbitrary,
+          fc.subarray(['rexall-person', 'account-holder', 'family-member']),
+          async (generated, chosenKeys) => {
+            const files = fetcherOf(filesOf(await membersOf(generated)))
+            const header = await Effect.runPromise(Snapshot.Reader.readHeader(files))
+            const chosen = header.people.filter(({ key }) => chosenKeys.includes(key))
+            const fetched: string[] = []
+            const recording: Snapshot.Reader.FileFetcher = {
+              text: (path) => {
+                fetched.push(path)
+                return files.text(path)
+              },
+              bytes: (path) => {
+                fetched.push(path)
+                return files.bytes(path)
+              },
+            }
+
+            const read = await Effect.runPromise(
+              Snapshot.Reader.readMemberResources(recording, chosen)
+            )
+
+            const { resources, staticFiles } = Snapshot.Header.pathsOf(header, new Set(chosenKeys))
+            expect(fetched.toSorted()).toEqual(
+              [...chosenKeys.map((key) => `people/${key}.json`), ...staticFiles].toSorted()
+            )
+            expect(read).toEqual(
+              await Effect.runPromise(
+                Effect.forEach(resources, (path) => Snapshot.Reader.readResource(files, path))
+              )
+            )
+          }
+        ),
+        { numRuns: RUNS }
+      )
+    },
+    IMPORT_TIMEOUT_MILLIS
+  )
+
+  test(
+    'fails every file at fault: a missing bundle, and another person’s changed source file',
+    async () => {
+      const { files: rexallFiles, image } = await rexallSnapshot()
+      expect(await memberFailuresOf(fetcherOf(rexallFiles))).toEqual([])
+
+      const flipped = new Uint8Array(image.bytes)
+      flipped[flipped.length - 1] = (flipped[flipped.length - 1] ?? 0) ^ 0xff
+      const har = rexallFiles.find((file) => file.path.startsWith('har/'))
+      expect(
+        await memberFailuresOf(
+          fetcherOf(
+            replacing(rexallFiles, { ...image, bytes: flipped }).filter((file) => file !== har)
+          )
+        )
+      ).toMatchObject([
+        { path: har?.path, reason: 'Not found.' },
+        { path: image.path, reason: /SHA-256/ },
+      ])
+
+      const listed = await Effect.runPromise(Snapshot.Reader.readHeader(fetcherOf(rexallFiles)))
+      expect(
+        await Effect.runPromise(
+          Snapshot.Reader.readMemberResources(
+            fetcherOf(rexallFiles.filter((file) => file.path !== image.path)),
+            [
+              ...listed.people,
+              ...listed.people.map((person) => ({ ...person, bundle: 'people/gone.json' })),
+            ]
+          ).pipe(Effect.flip)
+        )
+      ).toMatchObject([{ path: 'people/gone.json' }, { path: image.path }])
+    },
+    IMPORT_TIMEOUT_MILLIS
+  )
+
+  test(
+    'fails a bundle whose source file does not link its file where the snapshot puts it',
+    async () => {
+      const { files, imageSourceFile, image } = await rexallSnapshot()
+      const bundle = bundleAt(files, 'people/person-1.json')
+      const elsewhere = image.path.replace(/^dicom\//, 'har/')
+      const failures = await memberFailuresOf(
+        fetcherOf(
+          replacing(files, { ...bundle, text: bundle.text.replaceAll(image.path, elsewhere) })
+        )
+      )
+      expect(failures).toMatchObject([{ path: bundle.path }])
+      expect(failures[0]?.reason).toContain(
+        `${imageSourceFile.path}: It is a dicom source file, and links ${elsewhere}, not ${image.path}.`
+      )
+    },
+    IMPORT_TIMEOUT_MILLIS
+  )
+
+  test('fails a bundle that is not exactly the resources the header lists as its member’s', async () => {
+    const files = twoPeopleSharing()
+    const bundle = bundleAt(files, 'people/one.json')
+    const failuresWith = (
+      edit: (entries: readonly unknown[]) => readonly unknown[]
+    ): Promise<readonly Snapshot.Reader.UnreadableFile[]> =>
+      memberFailuresOf(fetcherOf(replacing(files, withEditedEntries(bundle, edit))))
+
+    expect(await failuresWith((entries) => entries)).toEqual([])
+    expect(await failuresWith((entries) => entries.slice(1))).toMatchObject([
+      {
+        path: 'people/one.json',
+        reason: "It lacks fhir/Patient/p-1.json, which index.json lists as one's.",
+      },
+    ])
+    expect(
+      await failuresWith((entries) => [
+        ...entries,
+        { resource: { resourceType: 'Patient', id: 'p-2' } },
+      ])
+    ).toMatchObject([
+      {
+        path: 'people/one.json',
+        reason: "It holds fhir/Patient/p-2.json, which index.json does not list as one's.",
+      },
+    ])
+  })
+
+  test('fails a resource two people’s bundles hold differently', async () => {
+    const files = twoPeopleSharing()
+    const bundle = bundleAt(files, 'people/one.json')
+    expect(
+      await memberFailuresOf(
+        fetcherOf(
+          replacing(files, {
+            ...bundle,
+            text: bundle.text.replace('"id": "shared"', '"id": "shared", "active": true'),
+          })
+        )
+      )
+    ).toMatchObject([{ path: 'fhir/Practitioner/shared.json', reason: /disagree/ }])
+  })
+
+  test('fails a bundle that is not one, naming the file', async () => {
+    const files = twoPeopleSharing()
+    expect(
+      await memberFailuresOf(
+        fetcherOf(replacing(files, { _tag: 'Text', path: 'people/one.json', text: '{}' }))
+      )
+    ).toMatchObject([{ _tag: 'UnreadableFile', path: 'people/one.json' }])
+  })
+
+  test('fails a member the header lists no bundle for, fetching nothing', async () => {
+    const fetcher = fetcherOf(twoPeopleSharing())
+    const { people } = await Effect.runPromise(Snapshot.Reader.readHeader(fetcher))
+    expect(
+      await Effect.runPromise(
+        Snapshot.Reader.readMemberResources(
+          fetcherOf([]),
+          people.map(({ bundle: _bundle, ...listing }) => listing)
+        ).pipe(Effect.flip)
+      )
+    ).toMatchObject(['one', 'two'].map((key) => ({ path: 'index.json', reason: new RegExp(key) })))
+  })
+})
