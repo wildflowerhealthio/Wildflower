@@ -53,18 +53,18 @@ interface RefusedEntry {
   readonly request: FhirRequest
   readonly status: number
   readonly code: string
-  /** What the diagnostics start with, naming the entry at `entryIndex`. */
-  readonly diagnosticsStart: (entryIndex: number) => string
+  /** What the issue's text starts with, naming the entry at `entryIndex`. */
+  readonly textStart: (entryIndex: number) => string
 }
 
 const refusedAsApplied = {
   status: 400,
   code: 'processing',
-  diagnosticsStart: (entryIndex: number) => `Transaction failed at entry ${entryIndex}: `,
+  textStart: (entryIndex: number) => `Transaction failed at entry ${entryIndex}: `,
 }
 const refusedAsRead = {
   code: 'not-supported',
-  diagnosticsStart: (entryIndex: number) => `Entry ${entryIndex}: `,
+  textStart: (entryIndex: number) => `Entry ${entryIndex}: `,
 }
 
 const refusedEntryArbitrary: fc.Arbitrary<RefusedEntry> = fc.constantFrom(
@@ -287,13 +287,13 @@ describe('applyInteraction', () => {
             })
           )
 
-          // Assert — what the diagnostics say past the entry's index is the
+          // Assert — what the text says past the entry's index is the
           // server's own wording.
-          const { code, diagnostics } = issueOf(answer)
+          const { code, text } = issueOf(answer)
           expect({
             status: answer.status,
             code,
-            namesEntry: diagnostics?.startsWith(refused.diagnosticsStart(refusedIndex)),
+            namesEntry: text?.startsWith(refused.textStart(refusedIndex)),
             after,
           }).toEqual({
             status: refused.status,

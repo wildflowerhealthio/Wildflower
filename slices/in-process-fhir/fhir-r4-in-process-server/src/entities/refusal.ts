@@ -40,6 +40,9 @@ type Refusal = Data.TaggedEnum<{
   UnsupportedSearchParameter: { readonly resourceType: string; readonly name: string }
   /** A search parameter's value is not one its kind can read. `400`. */
   MalformedSearchValue: { readonly name: string; readonly value: string }
+  /** A Bundle's entry names no address, as one submitting another Bundle does not. `400`. */
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  UnaddressedEntry: Record<never, never>
   /** A transaction writes one resource twice. Its second write is refused, and so the transaction. */
   WrittenTwice: { readonly literalReference: StoredResource.LiteralReference }
   /** A transaction's entry asks nothing the server has, so none of its entries were applied. The entry's own status and code. */
@@ -58,6 +61,7 @@ const {
   VersionConflict,
   UnsupportedSearchParameter,
   MalformedSearchValue,
+  UnaddressedEntry,
   WrittenTwice,
   TransactionEntryUnreadable,
   TransactionEntryRefused,
@@ -132,6 +136,11 @@ const answerOf = (refusal: Refusal): Answer =>
       code: 'invalid',
       diagnostics: `${value} is not a value ${name} is searched by`,
     }),
+    UnaddressedEntry: () => ({
+      status: 400,
+      code: 'value',
+      diagnostics: 'The entry has an empty request.url',
+    }),
     WrittenTwice: ({ literalReference }) => ({
       status: 400,
       code: 'processing',
@@ -151,10 +160,13 @@ const answerOf = (refusal: Refusal): Answer =>
 /** The HTTP status `refusal` is answered under. */
 const statusOf = (refusal: Refusal): number => answerOf(refusal).status
 
-/** `refusal` as the `OperationOutcome` the client reads: one `error` issue, its code and diagnostics. */
+/** `refusal` as the `OperationOutcome` the client reads: one `error` issue, its code, and why in `details`, where HFS says it. */
 const operationOutcomeOf = (refusal: Refusal): OperationOutcome => {
   const { code, diagnostics } = answerOf(refusal)
-  return { resourceType: 'OperationOutcome', issue: [{ severity: 'error', code, diagnostics }] }
+  return {
+    resourceType: 'OperationOutcome',
+    issue: [{ severity: 'error', code, details: { text: diagnostics } }],
+  }
 }
 
 /** `refusal` as the server answers it: its `OperationOutcome` under its status. */
@@ -176,6 +188,7 @@ export {
   TransactionEntryRefused,
   TransactionEntryUnreadable,
   type Refusal as Type,
+  UnaddressedEntry,
   UnknownTarget,
   UnsupportedMethod,
   UnsupportedSearchParameter,

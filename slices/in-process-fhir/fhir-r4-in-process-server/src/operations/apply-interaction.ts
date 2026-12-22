@@ -1,28 +1,18 @@
 import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
-import {
-  Array as Arr,
-  DateTime,
-  Effect,
-  Option,
-  Order,
-  Random,
-  Record as Rec,
-  Schema,
-} from 'effect'
+import { Array as Arr, DateTime, Effect, Option, Order, Random, Record as Rec } from 'effect'
 
 import {
   bodyOnlyResponse,
   type FhirRequest,
   type FhirResponse,
-  RequestBody,
   urlUnderBase,
 } from '../entities/fhir-exchange.ts'
 import * as Interaction from '../entities/interaction.ts'
 import * as Refusal from '../entities/refusal.ts'
 import * as ResourceStore from '../entities/resource-store.ts'
 import * as StoredResource from '../entities/stored-resource.ts'
-import { interactionOfRequest } from './interaction-of-request.ts'
-import { plannedTransaction } from './planned-transaction.ts'
+import { interactionOfBundleEntry, interactionOfRequest } from './interaction-of-request.ts'
+import { type PlannedEntry, plannedTransaction } from './planned-transaction.ts'
 import { search, searchsetOf } from './search.ts'
 
 /**
@@ -188,33 +178,6 @@ const answeringBundle = (
 ): Applied =>
   appliedWithoutWrite(store, bodyOnlyResponse(200, { resourceType: 'Bundle', type, entry }))
 
-const decodeSubmittedResource = Schema.decodeUnknownOption(StoredResource.SubmittedResource)
-
-/**
- * `request`, a Bundle's entry, with an update's address deciding the id: HFS
- * writes a Bundle's `PUT` at its url whatever id its resource has, where it
- * refuses one sent alone.
- */
-const withIdFromAddress = (request: FhirRequest): FhirRequest =>
-  request.method === 'PUT'
-    ? {
-        ...request,
-        body: Option.map(
-          request.body,
-          RequestBody.$match({
-            Form: (form): RequestBody => form,
-            Json: ({ json }) =>
-              RequestBody.Json({
-                json: Option.match(decodeSubmittedResource(json), {
-                  onNone: () => json,
-                  onSome: ({ id: _id, ...resource }) => resource,
-                }),
-              }),
-          })
-        ),
-      }
-    : request
-
 /**
  * `interaction` applied to `store`. A read and a search answer from it and
  * give it back unchanged; a create, an update and each write in a Bundle
@@ -282,7 +245,9 @@ const appliedBatch = (
     { answers, store: storeBefore }: EntriesApplied,
     entry: FhirRequest
   ): Effect.Effect<EntriesApplied> =>
-    applyRequest(baseUrl, storeBefore, withIdFromAddress(entry)).pipe(
+    Effect.flatMap(interactionOfBundleEntry(entry), (interaction) =>
+      applyInteraction(baseUrl, storeBefore, interaction)
+    ).pipe(
       Effect.catchAll((refusal) =>
         Effect.succeed(appliedWithoutWrite(storeBefore, Refusal.responseOf(refusal)))
       ),
@@ -298,40 +263,49 @@ const appliedBatch = (
   )
 }
 
-/** A transaction's entries, applied in the order `plannedTransaction` puts them in and answered in their own. */
+/** A transaction's entries applied so far: each one's answer with where it stands in the Bundle, and the store after the last. */
+interface PlannedEntriesApplied {
+  readonly answers: readonly { readonly entryIndex: number; readonly answer: unknown }[]
+  readonly store: ResourceStore.Type
+}
+
+/** `entries` of a transaction, applied in the order `plannedTransaction` puts them in and answered in their own. */
 const appliedTransaction = (
   baseUrl: URL,
   store: ResourceStore.Type,
   entries: readonly Interaction.TransactionEntry[]
-): Effect.Effect<Applied, Refusal.Type> =>
-  Effect.gen(function* () {
-    const plannedEntries = yield* plannedTransaction(
-      entries.map((entry) => ({ ...entry, request: withIdFromAddress(entry.request) })),
-      (resourceType) => unusedIdIn(store, resourceType)
+): Effect.Effect<Applied, Refusal.Type> => {
+  const withEntryApplied = (
+    { answers, store: storeBefore }: PlannedEntriesApplied,
+    { entryIndex, interaction }: PlannedEntry
+  ): Effect.Effect<PlannedEntriesApplied, Refusal.Type> =>
+    applyInteraction(baseUrl, storeBefore, interaction).pipe(
+      Effect.mapBoth({
+        onFailure: (refusal) => Refusal.TransactionEntryRefused({ entryIndex, refusal }),
+        onSuccess: (applied) => ({
+          answers: [
+            ...answers,
+            { entryIndex, answer: bundleEntryOf(baseUrl, 'transaction-response', applied) },
+          ],
+          store: applied.store,
+        }),
+      })
     )
-    const [storeAfter, answers] = yield* Effect.reduce(
-      plannedEntries,
-      [store, []] as readonly [ResourceStore.Type, readonly (readonly [number, unknown])[]],
-      ([storeBefore, answersBefore], { entryIndex, interaction }) =>
-        applyInteraction(baseUrl, storeBefore, interaction).pipe(
-          Effect.mapBoth({
-            onFailure: (refusal) => Refusal.TransactionEntryRefused({ entryIndex, refusal }),
-            onSuccess: (applied) =>
-              [
-                applied.store,
-                [
-                  ...answersBefore,
-                  [entryIndex, bundleEntryOf(baseUrl, 'transaction-response', applied)] as const,
-                ],
-              ] as const,
-          })
+  const noneApplied: PlannedEntriesApplied = { answers: [], store }
+  return plannedTransaction(entries, (resourceType) => unusedIdIn(store, resourceType)).pipe(
+    Effect.flatMap((plannedEntries) =>
+      Effect.reduce(plannedEntries, noneApplied, withEntryApplied)
+    ),
+    Effect.map(({ answers, store: storeAfter }) =>
+      answeringBundle(
+        'transaction-response',
+        storeAfter,
+        Arr.sortWith(answers, ({ entryIndex }) => entryIndex, Order.number).map(
+          ({ answer }) => answer
         )
+      )
     )
-    return answeringBundle(
-      'transaction-response',
-      storeAfter,
-      Arr.sortWith(answers, ([entryIndex]) => entryIndex, Order.number).map(([, answer]) => answer)
-    )
-  })
+  )
+}
 
 export { type Applied, applyInteraction, applyRequest }

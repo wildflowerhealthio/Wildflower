@@ -21,6 +21,7 @@ A FHIR R4 server that runs in the caller's process, with no network. It answers 
 - A Bundle's `PUT` is written at its url, whatever id its resource has. One sent alone is refused when its body has another id.
 - A search parameter, modifier or sort key the type's table does not name is refused, never ignored. So is a value its kind cannot read.
 - A search's pages, in order, are its matches in sort order, each once. Ties go by id, and a search with no `_sort` is answered the last updated first.
+- A search sorted by several keys names its pages by `_offset`, and any other by `_cursor`, as HFS does.
 - A page holds 20 matches unless `_count` says otherwise, and never more than 1000: how HFS is configured.
 
 ## How a search compares
@@ -37,13 +38,14 @@ A `_sort` key sorts by the least value its parameter reads, or the greatest when
 ## Not served
 
 - `DELETE`, `PATCH`, `_history`, conditional writes, `$` operations.
+- An `If-Match` of several entity tags, a Bundle entry whose url is absolute, and a Bundle inside another.
 - `_include`, `_revinclude`, `_summary`, `_elements`, `_total` and every modifier (`:exact`, `:missing`, `:not`).
 
 ## Recordings of HFS
 
 Each file in `src/test/snapshots/hfs/` is a list of requests sent in order to a server that starts empty, each with what HFS answered.
 
-- **`src/hfs-recordings.test.ts` replays every recording** on this server and compares the answers whole, but for how a refusal is worded. A difference is a fault here, unless `DELIBERATE_DIFFERENCES` names it and says why.
+- **`src/hfs-recordings.test.ts` replays every recording** on this server and compares the answers whole, but for the text of an issue. A difference is a fault here, unless `DELIBERATE_DIFFERENCES` names it and says why.
 - **Never write an answer by hand.** It says what HFS did.
 - **Placeholders** stand for what differs on every run: `<time>`, `<id 1>`, `<cursor>`. The target `<next page>` follows the `next` link of the answer before it.
 

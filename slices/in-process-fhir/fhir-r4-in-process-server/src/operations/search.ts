@@ -1,4 +1,4 @@
-import { Array as Arr, DateTime, Either, Match, Option, Order, Schema } from 'effect'
+import { Array as Arr, DateTime, Either, Match, Option, Order, pipe, Schema } from 'effect'
 
 import { urlUnderBase } from '../entities/fhir-exchange.ts'
 import * as Refusal from '../entities/refusal.ts'
@@ -38,6 +38,7 @@ const MAX_PAGE_SIZE = 1000
 /** The parameters that shape the answer rather than filter it. */
 const COUNT = '_count'
 const CURSOR = '_cursor'
+const OFFSET = '_offset'
 const SORT = '_sort'
 
 /** What a `_sort` key starts with to sort descending: `-date`. */
@@ -45,7 +46,7 @@ const DESCENDING_MARK = '-'
 
 /** `_count`: `0` asks for no matches at all, and so for no further page. */
 const PageSize = Schema.NumberFromString.pipe(Schema.int(), Schema.nonNegative())
-/** `_cursor`: the matches the earlier pages carried. */
+/** `_cursor` and `_offset` alike: how many matches the earlier pages carried. */
 const PageOffset = Schema.NumberFromString.pipe(Schema.int(), Schema.nonNegative())
 
 /** The parameter `resourceType` is searched or sorted by as `name`, or the refusal naming it. */
@@ -80,8 +81,8 @@ const readControlValue = <A>(
   )
 
 /**
- * The search `parameters` ask of `resourceType`: `_count`, `_cursor` and
- * `_sort` read as the page and the order, every other name as a filter.
+ * The search `parameters` ask of `resourceType`: `_count`, `_cursor`,
+ * `_offset` and `_sort` read as the page and the order, every other name as a filter.
  * Refused on a name the type's table lacks, and on a value its kind cannot
  * read.
  */
@@ -92,7 +93,7 @@ const searchQueryOf = (
   Either.all({
     filters: Either.all(
       Arr.filterMap(Arr.fromIterable(parameters), ([name, written]) =>
-        [COUNT, CURSOR, SORT].includes(name)
+        [COUNT, CURSOR, OFFSET, SORT].includes(name)
           ? Option.none()
           : Option.some(
               Either.flatMap(parameterNamed(resourceType, name), (parameter) =>
@@ -110,9 +111,13 @@ const searchQueryOf = (
     pageSize: Either.transposeMapOption(Option.fromNullable(parameters.get(COUNT)), (written) =>
       readControlValue(PageSize, COUNT, written)
     ),
-    pageOffset: Either.transposeMapOption(Option.fromNullable(parameters.get(CURSOR)), (written) =>
-      readControlValue(PageOffset, CURSOR, written)
-    ).pipe(Either.map(Option.getOrElse(() => 0))),
+    pageOffset: pipe(
+      Arr.findFirst([CURSOR, OFFSET], (name) => parameters.has(name)),
+      Either.transposeMapOption((name) =>
+        readControlValue(PageOffset, name, parameters.get(name) ?? '')
+      ),
+      Either.map(Option.getOrElse(() => 0))
+    ),
   }).pipe(Either.map((query) => ({ resourceType, ...query })))
 
 /** Missing values after every present one, whichever way the present ones are ordered. */
@@ -242,6 +247,14 @@ const writtenSortOf = (sortKeys: Arr.NonEmptyReadonlyArray<SearchQuery.SortKey>)
     )
     .join(',')
 
+/**
+ * The parameter `query`'s links name a page by. HFS keeps no cursor for a
+ * search sorted by several keys, and counts matches instead, so a client that
+ * follows cursors alone stops at that search's first page.
+ */
+const pageParameterOf = ({ sortKeys }: SearchQuery.Type): string =>
+  sortKeys.length > 1 ? OFFSET : CURSOR
+
 /** `query` as the target of a `GET` that repeats it, at `pageOffset` when it names one. */
 const targetOf = (query: SearchQuery.Type, pageOffset: Option.Option<number>): string => {
   const parameters = new URLSearchParams([
@@ -253,7 +266,7 @@ const targetOf = (query: SearchQuery.Type, pageOffset: Option.Option<number>): s
       ])
     ),
     ...Option.toArray(Option.map(query.pageSize, (pageSize) => [COUNT, String(pageSize)])),
-    ...Option.toArray(Option.map(pageOffset, (offset) => [CURSOR, String(offset)])),
+    ...Option.toArray(Option.map(pageOffset, (offset) => [pageParameterOf(query), String(offset)])),
   ])
   return parameters.size === 0
     ? query.resourceType

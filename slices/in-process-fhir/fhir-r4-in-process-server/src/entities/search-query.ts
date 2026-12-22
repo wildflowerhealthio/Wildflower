@@ -59,7 +59,7 @@ interface SearchQuery {
   readonly sortKeys: readonly SortKey[]
   /** `_count` as the query gave it: the most matches a page carries, up to the server's own limit. */
   readonly pageSize: Option.Option<number>
-  /** `_cursor`: how many matches the earlier pages carried. */
+  /** `_cursor`, or `_offset`: how many matches the earlier pages carried. */
   readonly pageOffset: number
 }
 

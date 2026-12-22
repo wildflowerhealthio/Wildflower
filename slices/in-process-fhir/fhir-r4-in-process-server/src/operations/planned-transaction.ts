@@ -14,7 +14,7 @@ import {
 import * as Interaction from '../entities/interaction.ts'
 import * as Refusal from '../entities/refusal.ts'
 import * as StoredResource from '../entities/stored-resource.ts'
-import { interactionOfRequest } from './interaction-of-request.ts'
+import { interactionOfBundleEntry } from './interaction-of-request.ts'
 
 /**
  * What a transaction's entries do, settled before any is applied (R4 §
@@ -57,7 +57,7 @@ const interactionOfEntry = (
   { request }: Interaction.TransactionEntry,
   entryIndex: number
 ): Either.Either<Interaction.Type, Refusal.Type> =>
-  Either.mapLeft(interactionOfRequest(request), (refusal) =>
+  Either.mapLeft(interactionOfBundleEntry(request), (refusal) =>
     Refusal.is('MalformedIfMatch')(refusal)
       ? Refusal.TransactionEntryRefused({ entryIndex, refusal })
       : Refusal.TransactionEntryUnreadable({ entryIndex, refusal })
@@ -125,30 +125,41 @@ const withEntryReferencesLinked = (
       })
     : interaction
 
+/** `writtenBefore` with what `plannedEntry` writes, and the transaction's refusal when that was in it already. */
+const withWrittenReference = (
+  writtenBefore: HashSet.HashSet<StoredResource.LiteralReference>,
+  { entryIndex, interaction }: PlannedEntry
+): readonly [
+  written: HashSet.HashSet<StoredResource.LiteralReference>,
+  refusal: Option.Option<Refusal.Type>,
+] =>
+  Option.match(writtenReferenceOf(interaction), {
+    onNone: () => [writtenBefore, Option.none()],
+    onSome: (literalReference) => [
+      HashSet.add(writtenBefore, literalReference),
+      Option.map(
+        Option.liftPredicate(literalReference, (reference) =>
+          HashSet.has(writtenBefore, reference)
+        ),
+        (writtenTwice) =>
+          Refusal.TransactionEntryRefused({
+            entryIndex,
+            refusal: Refusal.WrittenTwice({ literalReference: writtenTwice }),
+          })
+      ),
+    ],
+  })
+
 /** `plannedEntries`, or the refusal of the first that writes what one before it writes. */
 const requireEachWrittenOnce = (
   plannedEntries: readonly PlannedEntry[]
 ): Either.Either<readonly PlannedEntry[], Refusal.Type> => {
-  const [, firstRepeat] = Arr.mapAccum(
+  const [, refusals] = Arr.mapAccum(
     plannedEntries,
     HashSet.empty<StoredResource.LiteralReference>(),
-    (writtenBefore, { entryIndex, interaction }) =>
-      Option.match(writtenReferenceOf(interaction), {
-        onNone: () => [writtenBefore, Option.none<Refusal.Type>()],
-        onSome: (literalReference) => [
-          HashSet.add(writtenBefore, literalReference),
-          HashSet.has(writtenBefore, literalReference)
-            ? Option.some(
-                Refusal.TransactionEntryRefused({
-                  entryIndex,
-                  refusal: Refusal.WrittenTwice({ literalReference }),
-                })
-              )
-            : Option.none<Refusal.Type>(),
-        ],
-      })
+    withWrittenReference
   )
-  return Option.match(Option.firstSomeOf(firstRepeat), {
+  return Option.match(Option.firstSomeOf(refusals), {
     onNone: () => Either.right(plannedEntries),
     onSome: Either.left,
   })

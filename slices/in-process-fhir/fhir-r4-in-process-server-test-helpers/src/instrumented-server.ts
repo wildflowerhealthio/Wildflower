@@ -65,7 +65,13 @@ const outcomeResponse = ({ status, diagnostics }: RefusalAnswer): FhirResponse =
   status,
   body: {
     resourceType: 'OperationOutcome',
-    issue: [{ severity: 'error', code: 'processing', ...Rec.getSomes({ diagnostics }) }],
+    issue: [
+      {
+        severity: 'error',
+        code: 'processing',
+        ...Rec.getSomes({ details: Option.map(diagnostics, (text) => ({ text })) }),
+      },
+    ],
   },
   eTag: Option.none(),
   lastModified: Option.none(),

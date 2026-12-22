@@ -1,5 +1,5 @@
 import { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Data, Either, Match, Option, pipe, Schema } from 'effect'
+import { Array as Arr, Data, Either, Match, Option, pipe, Predicate, Schema, Struct } from 'effect'
 
 import { type FhirRequest, pathSegmentsOf, RequestBody } from '../entities/fhir-exchange.ts'
 import * as Interaction from '../entities/interaction.ts'
@@ -231,4 +231,26 @@ const interactionOfRequest = (
   })
 }
 
-export { interactionOfRequest }
+/**
+ * `body`, an update's, with no id of its own: HFS writes a Bundle's `PUT` at
+ * its url whatever id its resource has, where it refuses one sent alone.
+ */
+const withoutId: (body: RequestBody) => RequestBody = RequestBody.$match({
+  Form: (form): RequestBody => form,
+  Json: ({ json }) =>
+    RequestBody.Json({ json: Predicate.isRecord(json) ? Struct.omit(json, 'id') : json }),
+})
+
+/** The interaction a Bundle's entry makes with `request`, or why it makes none. */
+const interactionOfBundleEntry = (
+  request: FhirRequest
+): Either.Either<Interaction.Type, Refusal.Type> => {
+  if (Arr.isEmptyReadonlyArray(pathSegmentsOf(request.target))) {
+    return Either.left(Refusal.UnaddressedEntry())
+  }
+  return interactionOfRequest(
+    request.method === 'PUT' ? { ...request, body: Option.map(request.body, withoutId) } : request
+  )
+}
+
+export { interactionOfBundleEntry, interactionOfRequest }

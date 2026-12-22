@@ -330,7 +330,125 @@
       }
     },
     {
-      "name": "refusals",
+      "name": "a refusal between two writes",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "batch",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "before"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/before"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Observation",
+                "id": "refused",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                }
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/refused"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "after"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/after"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "batch-response",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "before",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/before",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/before/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "response": {
+                "status": "400 Bad Request",
+                "outcome": {
+                  "resourceType": "OperationOutcome",
+                  "issue": [
+                    {
+                      "severity": "error",
+                      "code": "invalid",
+                      "details": {
+                        "text": "Resource type in body (Observation) does not match URL (Patient)"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "after",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/after",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/after/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a version conflict",
       "request": {
         "method": "POST",
         "target": "",
@@ -364,16 +482,6 @@
                 "url": "Patient/ana",
                 "ifMatch": "W/\"7\""
               }
-            },
-            {
-              "resource": {
-                "resourceType": "Patient",
-                "id": "after"
-              },
-              "request": {
-                "method": "PUT",
-                "url": "Patient/after"
-              }
             }
           ]
         }
@@ -401,22 +509,94 @@
                   ]
                 }
               }
-            },
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a Bundle inside it",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "batch",
+          "entry": [
             {
               "resource": {
-                "resourceType": "Patient",
-                "id": "after",
-                "meta": {
-                  "versionId": "1",
-                  "lastUpdated": "<time>"
-                }
+                "resourceType": "Bundle",
+                "type": "batch",
+                "entry": [
+                  {
+                    "resource": {
+                      "resourceType": "Patient",
+                      "id": "inner"
+                    },
+                    "request": {
+                      "method": "PUT",
+                      "url": "Patient/inner"
+                    }
+                  }
+                ]
               },
-              "fullUrl": "https://fhir.example/Patient/after",
+              "request": {
+                "method": "POST",
+                "url": ""
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "batch-response",
+          "entry": [
+            {
               "response": {
-                "status": "201 Created",
-                "location": "Patient/after/_history/1",
-                "etag": "W/\"1\"",
-                "lastModified": "<time>"
+                "status": "400 Bad Request",
+                "outcome": {
+                  "resourceType": "OperationOutcome",
+                  "issue": [
+                    {
+                      "severity": "error",
+                      "code": "value",
+                      "details": {
+                        "text": "Entry request.url is empty"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the inner Bundle was not applied",
+      "request": {
+        "method": "GET",
+        "target": "Patient/inner"
+      },
+      "answer": {
+        "status": 404,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "not-found",
+              "details": {
+                "text": "Could not find the resource 'Patient/inner'."
               }
             }
           ]
@@ -545,6 +725,58 @@
       }
     },
     {
+      "name": "a body with an id R4 does not allow",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "batch",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "not_an_id"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/addressed"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "batch-response",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "addressed",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/addressed",
+              "response": {
+                "status": "200 OK",
+                "location": "Patient/addressed/_history/2",
+                "etag": "W/\"2\"",
+                "lastModified": "<time>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "a body with no id",
       "request": {
         "method": "POST",
@@ -581,15 +813,15 @@
                 "active": true,
                 "id": "addressed",
                 "meta": {
-                  "versionId": "2",
+                  "versionId": "3",
                   "lastUpdated": "<time>"
                 }
               },
               "fullUrl": "https://fhir.example/Patient/addressed",
               "response": {
                 "status": "200 OK",
-                "location": "Patient/addressed/_history/2",
-                "etag": "W/\"2\"",
+                "location": "Patient/addressed/_history/3",
+                "etag": "W/\"3\"",
                 "lastModified": "<time>"
               }
             }

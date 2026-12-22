@@ -89,20 +89,24 @@ const recordedShapeOf = ({ status, eTag, lastModified, location, body }: FhirRes
   body,
 })
 
-/**
- * `json` with the issues of every OperationOutcome in it cut to their
- * severity and code: a server words its refusals its own way.
- */
+/** Stands for what a server says of an issue, which is its own to word. */
+const WORDING = '<wording>'
+
+/** `issue` with its wording taken out, but not where it says it. */
+const withoutWordingOf = (issue: Readonly<Record<string, unknown>>): unknown => ({
+  ...issue,
+  ...('diagnostics' in issue ? { diagnostics: WORDING } : {}),
+  ...(Predicate.isRecord(issue['details']) && 'text' in issue['details']
+    ? { details: { ...issue['details'], text: WORDING } }
+    : {}),
+})
+
+/** `json` with the wording of every OperationOutcome in it taken out. */
 const withoutWording = (json: unknown): unknown => {
   if (Array.isArray(json)) return json.map(withoutWording)
   if (!Predicate.isRecord(json)) return json
   if (json['resourceType'] === 'OperationOutcome' && Array.isArray(json['issue'])) {
-    return {
-      ...json,
-      issue: json['issue']
-        .filter(Predicate.isRecord)
-        .map(({ severity, code }) => ({ severity, code })),
-    }
+    return { ...json, issue: json['issue'].filter(Predicate.isRecord).map(withoutWordingOf) }
   }
   return Rec.map(json, withoutWording)
 }
@@ -110,16 +114,20 @@ const withoutWording = (json: unknown): unknown => {
 /** A literal's characters that a pattern reads as its own. */
 const PATTERN_CHARACTERS = /[.*+?^${}()|[\]\\]/g
 
+/** The day a replay's clock starts at the beginning of, and never leaves. */
+const REPLAY_DAY = '1970-01-01'
+
 /**
  * Puts HFS's placeholders into own answers, so that the two can be compared
  * whole. One belongs to one replay: an id made up once is the same
- * placeholder from then on, and a different id in its place stays as it is.
+ * placeholder from then on and no other, and a different id in its place stays
+ * as it is.
  */
 const makePlaceholders = (): ((recorded: unknown, own: unknown) => unknown) => {
   const madeUpIds = new Map<string, string>()
 
   const inText = (recorded: string, own: string): string => {
-    if (recorded === TIME) return Option.isSome(DateTime.make(own)) ? TIME : own
+    if (recorded === TIME) return own.startsWith(REPLAY_DAY) ? TIME : own
     const [idPlaceholder] = MADE_UP_ID.exec(recorded) ?? []
     const pattern = recorded
       .replace(PATTERN_CHARACTERS, String.raw`\$&`)
@@ -128,7 +136,9 @@ const makePlaceholders = (): ((recorded: unknown, own: unknown) => unknown) => {
     const [matched, id] = new RegExp(`^${pattern}$`).exec(own) ?? []
     if (matched === undefined) return own
     if (idPlaceholder === undefined || id === undefined) return recorded
-    if (!madeUpIds.has(idPlaceholder)) madeUpIds.set(idPlaceholder, id)
+    if (!madeUpIds.has(idPlaceholder) && ![...madeUpIds.values()].includes(id)) {
+      madeUpIds.set(idPlaceholder, id)
+    }
     return madeUpIds.get(idPlaceholder) === id ? recorded : own
   }
 

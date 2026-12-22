@@ -482,6 +482,141 @@
       }
     },
     {
+      "name": "a Bundle inside it",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "transaction",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "r7"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/r7"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Bundle",
+                "type": "batch",
+                "entry": [
+                  {
+                    "resource": {
+                      "resourceType": "Patient",
+                      "id": "inner"
+                    },
+                    "request": {
+                      "method": "PUT",
+                      "url": "Patient/inner"
+                    }
+                  }
+                ]
+              },
+              "request": {
+                "method": "POST",
+                "url": ""
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 400,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "value",
+              "details": {
+                "text": "Entry 1: Entry request.url is empty"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a Bundle inside it: nothing was applied",
+      "request": {
+        "method": "GET",
+        "target": "Patient/r7"
+      },
+      "answer": {
+        "status": 404,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "not-found",
+              "details": {
+                "text": "Could not find the resource 'Patient/r7'."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a refused read listed first",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "transaction",
+          "entry": [
+            {
+              "request": {
+                "method": "GET",
+                "url": "Patient/nobody"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "r8"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/r8"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 400,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "processing",
+              "details": {
+                "text": "Transaction failed at entry 0: Entry failed with status 404"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "a type R4 lacks",
       "request": {
         "method": "POST",
