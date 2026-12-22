@@ -9,7 +9,8 @@ The branch rules require `Claude Review` beside
 [`Required`](./Required%20Check%20Explanation.md). `Required` says the checks
 passed; `Claude Review` says a reader that did not write the change has passed it:
 `ruthmarks151` where any file is hers, and Claude where
-[CODEOWNERS](../../.github/CODEOWNERS) gives every changed file no owner.
+[CODEOWNERS](../../.github/CODEOWNERS) gives every changed file no owner. Claude
+also reads `ruthmarks151`'s own pull requests, which GitHub won't let her approve.
 
 | Status                                 | When                                                                                                           | What to do                                        |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -22,7 +23,8 @@ passed; `Claude Review` says a reader that did not write the change has passed i
 
 Adding the `claude-review` label has Claude read any pull request once, a draft
 or one of `ruthmarks151`'s included. The label comes off by itself, so adding it
-again asks for another review.
+again asks for another review. It does nothing once she has approved or rejected
+the head commit.
 
 The findings are posted as a review: inline where the diff shows the line, and
 otherwise in the review's summary, which also says what it cost and how long it

@@ -3,13 +3,14 @@ name: Claude Review
 # Reports a `Claude Review` commit status, which the branch rules require on
 # every pull request. One that touches only files with no code owner is read by
 # Claude, and passes when Claude finds nothing blocking. Any other passes when
-# the maintainer approves it, as she has to anyway. Adding the `claude-review`
+# the maintainer approves it, as she has to anyway; her own, which GitHub won't
+# let her approve, Claude reads too. Adding the `claude-review`
 # label has Claude read a pull request once, whoever owns its files.
 # Why it is shaped this way: docs/CI/Claude Review Explanation.md.
 
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review, synchronize, labeled]
+    types: [opened, reopened, ready_for_review, synchronize, labeled, edited]
   # The maintainer's approval stands in for the review, until she withdraws it.
   pull_request_review:
     types: [submitted, dismissed]
@@ -41,7 +42,8 @@ jobs:
       ((github.event_name == 'pull_request' &&
         contains(fromJSON('["ruthmarks151", "ruths-machine"]'), github.actor) &&
         (github.event.label.name == 'claude-review' ||
-         (github.event.action != 'labeled' && !github.event.pull_request.draft))) ||
+         (github.event.action != 'labeled' && !github.event.pull_request.draft &&
+          (github.event.action != 'edited' || github.event.changes.base)))) ||
        (github.event_name == 'pull_request_review' &&
         github.event.review.user.login == 'ruthmarks151' &&
         github.event.review.state != 'commented' &&
@@ -57,6 +59,7 @@ jobs:
         id: decide
         env:
           ASKED_BY_LABEL: ${{ github.event.action == 'labeled' }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           set -euo pipefail
           status() {
@@ -76,17 +79,20 @@ jobs:
             --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files.txt"
           git init --quiet "$RUNNER_TEMP/match"
           awk 'NF == 1 && !/^#/' "$RUNNER_TEMP/CODEOWNERS" > "$RUNNER_TEMP/match/.git/info/exclude"
-          owned="$(git -C "$RUNNER_TEMP/match" check-ignore --no-index --verbose --non-matching --stdin \
-            < "$RUNNER_TEMP/files.txt" | grep -c '^::' || true)"
-          approved="$(gh api "repos/$REPO/pulls/$PR/reviews" --paginate | jq -s '
+          # Exit 1 is "none ignored"; anything above it is an error.
+          git -C "$RUNNER_TEMP/match" check-ignore --no-index --verbose --non-matching --stdin \
+            < "$RUNNER_TEMP/files.txt" > "$RUNNER_TEMP/matches.txt" || [[ $? -eq 1 ]]
+          owned="$(awk '/^::/' "$RUNNER_TEMP/matches.txt" | wc -l)"
+          # What the maintainer last said of this very commit, whatever started the run.
+          said="$(gh api "repos/$REPO/pulls/$PR/reviews" --paginate | jq -rs '
             add | map(select(.user.login == env.MAINTAINER and .state != "COMMENTED")) | last
-            | .state == "APPROVED" and .commit_id == env.HEAD_SHA')"
+            | select(.commit_id == env.HEAD_SHA) | .state')"
           review=false
-          if [[ "$approved" == true ]]; then
+          if [[ "$said" == APPROVED ]]; then
             status success "Approved by $MAINTAINER"
-          elif [[ "$GITHUB_EVENT_NAME" == pull_request_review ]]; then
+          elif [[ -n "$said" ]]; then
             status failure "$MAINTAINER asked for changes or withdrew an approval"
-          elif [[ "$owned" -gt 0 && "$ASKED_BY_LABEL" != true ]]; then
+          elif [[ "$owned" -gt 0 && "$ASKED_BY_LABEL" != true && "$AUTHOR" != "$MAINTAINER" ]]; then
             status pending "Needs $MAINTAINER's approval: $owned of the files are hers"
           else
             status pending 'Claude is reading the change'
