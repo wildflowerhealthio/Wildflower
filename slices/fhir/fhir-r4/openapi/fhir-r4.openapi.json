@@ -12741,7 +12741,7 @@
             "required": false
           },
           {
-            "name": "basedOn",
+            "name": "basedon",
             "in": "query",
             "schema": {
               "type": "string"
@@ -14201,7 +14201,7 @@
                   "modality": {
                     "type": "string"
                   },
-                  "basedOn": {
+                  "basedon": {
                     "type": "string"
                   }
                 },

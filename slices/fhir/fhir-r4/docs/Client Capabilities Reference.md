@@ -377,9 +377,9 @@ SMART apps read ServiceRequests around the typed client: `fhir-r4-react/smart`'s
 
 ## ImagingStudy search parameters (subset declared)
 
-Per FHIR R4 § ImagingStudy.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `status`, `subject`, `patient`, `encounter`, `started`, `modality`, `bodysite`, `dicom-class`, `instance`, `performer`, `reason`, `series`, `endpoint`, `basedon`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `subject`, `started`, `modality`, `basedOn`.
+Per FHIR R4 § ImagingStudy.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `status`, `subject`, `patient`, `encounter`, `started`, `modality`, `bodysite`, `dicom-class`, `instance`, `performer`, `reason`, `series`, `endpoint`, `basedon`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `subject`, `started`, `modality`, `basedon`.
 
-`status` is narrowed to the `ImagingStudy.status` value set (`registered | available | cancelled | entered-in-error | unknown`). `started` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above). `modality` and `basedOn` are plain strings — `modality` carries the DICOM modality code (e.g. `CT`, `MR`), and `basedOn` a literal reference string.
+`status` is narrowed to the `ImagingStudy.status` value set (`registered | available | cancelled | entered-in-error | unknown`). `started` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above). `modality` and `basedon` are plain strings — `modality` carries the DICOM modality code (e.g. `CT`, `MR`), and `basedon` a literal reference string, the `ServiceRequest/<id>` a study was ordered by. R4 spells this parameter without the hyphen that `Observation`'s `based-on` has.
 
 Notably absent: `patient`, `encounter`, `bodysite`, `dicom-class`, `instance`, `performer`, `reason`, `series`, `endpoint`. Every parameter is single-valued.
 

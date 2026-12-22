@@ -14,7 +14,7 @@ const SearchParams = Schema.Struct({
   subject: Schema.optional(Schema.String),
   started: Schema.optional(DateSearchParam.Schema),
   modality: Schema.optional(Schema.String),
-  basedOn: Schema.optional(Schema.String),
+  basedon: Schema.optional(Schema.String),
 })
 
 type SearchParamsType = Schema.Schema.Type<typeof SearchParams>
