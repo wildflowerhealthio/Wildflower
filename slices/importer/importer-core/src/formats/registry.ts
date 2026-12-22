@@ -109,5 +109,9 @@ const isSourceFileOf = (kind: FormatKind, resource: FhirResource): boolean =>
   resource.resourceType === 'DocumentReference' &&
   PickedFile.isSourceFile(formatRegistry[kind].sourceFileFormat)(resource)
 
-export { formatKinds, formatRegistry, isSourceFileOf }
+/** Whether `resource` is a source file of any registered format ({@link isSourceFileOf}). */
+const isSourceFile = (resource: FhirResource): boolean =>
+  formatKinds.some((kind) => isSourceFileOf(kind, resource))
+
+export { formatKinds, formatRegistry, isSourceFile, isSourceFileOf }
 export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings }

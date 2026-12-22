@@ -24,8 +24,8 @@ import type * as RecordChoice from './record-choice.ts'
  *   and it lacks (`IdentifierUnion.missingFrom`), each with what has
  *   accumulated into it by then applied. A choice or an edit the reviewer
  *   makes since changes neither.
- * - `NamesNoPatient`: the record has no identity match, and is a clinical
- *   record that names no patient (`namesNoPatient`).
+ * - `NamesNoPatient`: the record has no identity match, is missing its
+ *   patient (`isMissingPatient`), and is not a source file.
  * - `NoMatch`: the record has no identity match, and no fuzzy match but
  *   `possible` ones.
  * - `NameMatchReferenced`: server records match it by name, and other

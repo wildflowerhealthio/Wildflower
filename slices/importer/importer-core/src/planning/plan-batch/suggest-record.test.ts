@@ -1,6 +1,7 @@
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResourceWithId,
+  type FhirResourceWithoutId,
   literalReferenceOf,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
@@ -17,6 +18,7 @@ import {
   RecordChoice,
   Suggestion,
 } from '../../domain/index.ts'
+import { formatKinds, formatRegistry } from '../../formats/index.ts'
 import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import {
   exactMatches,
@@ -347,6 +349,41 @@ describe('suggestRecord, a clinical record that names no patient', () => {
       reason: 'OneIdentityMatch',
       needsDecision: false,
       choice: Option.some({ use: 'Observation/o-1', fieldsTaken: [] }),
+    })
+  })
+
+  it.each([
+    { resourceType: 'Binary', contentType: 'application/pdf' },
+    { resourceType: 'Location', name: 'Corner Pharmacy' },
+    { resourceType: 'Organization', name: 'Corner Clinic' },
+    { resourceType: 'Provenance', target: [], recorded: '2026-01-02T00:00:00Z', agent: [] },
+  ])('should save a $resourceType as new, its type never one patient’s record', (wire) => {
+    // Act
+    const { reason } = suggestRecord(factsFor(detached(wire), ResourceMatch.NothingFound()))
+
+    // Assert
+    expect(reason).toEqual(Suggestion.NoMatch())
+  })
+
+  it('should ask about a DocumentReference with no subject, but not about a source file of any format', () => {
+    // Arrange
+    const documentIn = (category: readonly object[]): FhirResourceWithoutId =>
+      detached({ resourceType: 'DocumentReference', status: 'current', category, content: [] })
+    const reasonFor = (document: FhirResourceWithoutId): Suggestion.Reason =>
+      suggestRecord(factsFor(document, ResourceMatch.NothingFound())).reason
+
+    // Act
+    const reasons = {
+      visitNote: reasonFor(documentIn([{ text: 'Visit note' }])),
+      sourceFiles: formatKinds.map((kind) =>
+        reasonFor(documentIn([{ coding: [formatRegistry[kind].sourceFileFormat.coding] }]))
+      ),
+    }
+
+    // Assert
+    expect(reasons).toEqual({
+      visitNote: Suggestion.NamesNoPatient(),
+      sourceFiles: formatKinds.map(() => Suggestion.NoMatch()),
     })
   })
 

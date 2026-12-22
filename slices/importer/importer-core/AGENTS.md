@@ -134,16 +134,16 @@ person to pick files or start over.
 A step's operations are in the folder of the machine that runs them. The
 values it hands on are in `domain/` when another machine knows them:
 
-| Step           | Its operations                                                                    | The values it hands on                                                                           |
-| -------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Batch          | `planning/read-files/claim-picks.ts`                                              | none of its own                                                                                  |
-| Decode         | `planning/read-files/read-picked-files.ts`                                        | none of its own                                                                                  |
-| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`                         | `FileSetRecord` (`domain/records/`), `FileSet` (`domain/batch/`)                                 |
-| Group          | `planning/plan-batch/group-file-set-records.ts`, `locate-references.ts`           | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                            |
-| Find on server | `planning/plan-batch/find-on-server/`                                             | `RecordWithCandidates`, `ExternalReferenceExactMatches`, `ExistingRecord` (`domain/candidates/`) |
-| Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`, `names-no-patient.ts` | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                         |
-| Resolve        | `review/resolve/`                                                                 | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                                |
-| Write          | the Writing machine's handler (`writing/writing-machine.ts`)                      | `WriteFailure` (`writing/`)                                                                      |
+| Step           | Its operations                                                          | The values it hands on                                                                           |
+| -------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Batch          | `planning/read-files/claim-picks.ts`                                    | none of its own                                                                                  |
+| Decode         | `planning/read-files/read-picked-files.ts`                              | none of its own                                                                                  |
+| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`               | `FileSetRecord` (`domain/records/`), `FileSet` (`domain/batch/`)                                 |
+| Group          | `planning/plan-batch/group-file-set-records.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                            |
+| Find on server | `planning/plan-batch/find-on-server/`                                   | `RecordWithCandidates`, `ExternalReferenceExactMatches`, `ExistingRecord` (`domain/candidates/`) |
+| Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`              | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                         |
+| Resolve        | `review/resolve/`                                                       | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                                |
+| Write          | the Writing machine's handler (`writing/writing-machine.ts`)            | `WriteFailure` (`writing/`)                                                                      |
 
 `planning/read-files/read-picked-files.ts` composes Batch, Decode and Place
 into the read of a batch (`BatchAsRead`, `domain/plan/`), and
@@ -207,7 +207,7 @@ it and import no machine.
 
 Which formats exist, and each format's settings type. It imports no other
 folder of the package. Exports `formatRegistry`, `formatKinds`,
-`isSourceFileOf`, `BoundFormat`, `DecodeRequirements`, `FormatKind` and
+`isSourceFile`, `isSourceFileOf`, `BoundFormat`, `DecodeRequirements`, `FormatKind` and
 `FormatSettings`.
 
 - `registry.ts` — the closed, compile-time **`formatRegistry`**:
@@ -220,7 +220,8 @@ folder of the package. Exports `formatRegistry`, `formatKinds`,
   settings, tag and requirement. **`isSourceFileOf(kind, resource)`** says
   whether a resource is a format's own source file, the `DocumentReference`
   Place minted for a picked file (`PickedFile.isSourceFile` under
-  the format's constants).
+  the format's constants), and **`isSourceFile(resource)`** whether it is any
+  format's.
   **`FormatSettings`** is each format's settings type by tag, `null` for a
   format with no settings (HAR) — **`FormatKind`** is its key union, and
   **`formatKinds`** the typed registry-order walk, _derived_ from
@@ -1324,18 +1325,20 @@ Suggest:
   identity match is merged into, taking the fields whose difference fills a
   gap (`RecordChoice.mergeFillingGaps`), for a `OneIdentityMatch` holding
   the merge's differences and the identifiers it adds
-  (`IdentifierUnion.missingFrom`). A record with no identity match that is a
-  clinical record naming no patient (`namesNoPatient`) is suggested not to
-  be added (`NamesNoPatient`), and the reviewer is asked. With no probable fuzzy match
+  (`IdentifierUnion.missingFrom`). A record with no identity match that is
+  missing its patient (`fhir-r4`'s `isMissingPatient`) is suggested not to
+  be added (`NamesNoPatient`), and the reviewer is asked. Two kinds of
+  record that name no patient are not asked about: one whose type is never
+  one patient's record (a `Binary`, an `Organization`), which
+  `isMissingPatient` answers, and a source file (`isSourceFile`), the
+  `DocumentReference` holding the import's own copy of a picked file, which
+  is no one's health record though its type can be. With no probable fuzzy match
   (`RecordWithCandidates.probableFuzzyMatchesOf`, so a `possible` match never
   counts), the record is saved as new. A record another incoming record
   references (it has a referrer, `RecordReferences.isReferenced`: by its
   provisional literal, its source URL or a logical reference) pre-selects
   its one fuzzy match, or is left undecided with several. A record nothing
   references is saved as new whatever its fuzzy matches.
-- **`namesNoPatient(resource)`** (`names-no-patient.ts`) — whether a
-  resource is missing its patient (`fhir-r4`'s `isMissingPatient`) and is
-  not a source file of any format (`isSourceFileOf`).
 - **`suggestPlan(recordsWithCandidates, externalReferenceExactMatches,
   recordReferences)`** (`suggest-plan.ts`) is a function of data alone.
   `recordsWithCandidates` is what Find candidates gives

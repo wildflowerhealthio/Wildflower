@@ -6,7 +6,7 @@
  */
 import { IdentifierUnion, MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResourceWithId, isMissingPatient } from '@wildflowerhealthio/fhir-r4/resources'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
 
@@ -19,8 +19,8 @@ import {
   Suggestion,
   IncomingResource,
 } from '../../domain/index.ts'
+import { isSourceFile } from '../../formats/index.ts'
 import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
-import { namesNoPatient } from './names-no-patient.ts'
 
 /** The facts a record's suggestion is read from. */
 interface SuggestionFacts {
@@ -127,8 +127,10 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  *    identifier, or one found by identifier and another under the id Place derived for it.
  * 2. One identity match: merge into it, taking the fields that fill a gap (none
  *    when no difference fills one), the reason holding what the merge changes.
- * 3. A clinical record that names no patient (`namesNoPatient`): Needs a
- *    decision, Don't add pre-selected.
+ * 3. A record missing its patient (`isMissingPatient`): Needs a decision,
+ *    Don't add pre-selected. A type that is never one patient's record
+ *    is never missing one, and a source file (`isSourceFile`) is not asked
+ *    about.
  * 4. No fuzzy match that may not need more review: save as new (no match).
  *    Only `possible` matches count as none.
  * 5. Fuzzy matches, and another incoming record references it: Needs a
@@ -143,9 +145,10 @@ const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
   }
   const identityMatch = onlyElement(identityMatches)
   if (Option.isSome(identityMatch)) return suggestIdentityMatch(facts, identityMatch.value)
-  if (namesNoPatient(IncomingResource.resourceOf(facts.recordWithCandidates.record))) {
-    return suggestNamesNoPatient()
-  }
+  const resource = IncomingResource.resourceOf(facts.recordWithCandidates.record)
+  // A source file is a DocumentReference holding the import's own copy of a
+  // picked file: its type can be a patient's record, but it is no one's.
+  if (isMissingPatient(resource) && !isSourceFile(resource)) return suggestNamesNoPatient()
   const probableFuzzyMatches = RecordWithCandidates.probableFuzzyMatchesOf(
     facts.recordWithCandidates
   )

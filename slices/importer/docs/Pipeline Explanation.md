@@ -231,7 +231,7 @@ Two independent finders, one for the records and one for the references that poi
 - **Rule**: `suggestRecord` is the rule list, one reason each.
   1. Several identity matches: undecided (`SeveralIdentityMatches`).
   2. One identity match: merge into it, taking the fields that fill a gap (`OneIdentityMatch`).
-  3. A clinical record that names no patient (`namesNoPatient`): don't add (`NamesNoPatient`).
+  3. A record missing its patient (`isMissingPatient`), but for a source file: don't add (`NamesNoPatient`).
   4. No probable fuzzy match: save as new (`NoMatch`).
   5. Fuzzy matches, and another record references this one (it has a referrer): merge into the one fuzzy match, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
   6. Fuzzy matches, and no other record references this one: save as new (`NameMatchNotReferenced`).
