@@ -81,6 +81,14 @@ const summaryOf = (suggestion: Suggestion.Type): unknown => ({
 const tyra = detached(tyraWire('tyra', { gender: 'female' }))
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
+const weightWire = {
+  resourceType: 'Observation',
+  identifier: [{ system: SOURCE, value: 'weight' }],
+  status: 'final',
+  code: { text: 'Weight' },
+}
+const weightNamingNoPatient = detached(weightWire)
+
 describe('suggestRecord', () => {
   it('should merge into the one server record found by identifier, taking no field, when nothing differs', () => {
     // Arrange
@@ -311,6 +319,56 @@ describe('suggestRecord', () => {
   })
 })
 
+describe('suggestRecord, a clinical record that names no patient', () => {
+  it('should put it in Needs a decision with Don’t add suggested when the server holds none of it', () => {
+    // Arrange / Act
+    const suggestion = suggestRecord(factsFor(weightNamingNoPatient, ResourceMatch.NothingFound()))
+
+    // Assert
+    expect(summaryOf(suggestion)).toEqual({
+      reason: 'NamesNoPatient',
+      needsDecision: true,
+      choice: Option.some("don't add"),
+    })
+  })
+
+  it.each([
+    ['names a patient', { subject: { reference: 'Patient/p-1' } }],
+    ['names none either', {}],
+  ])('should merge it into its one identity match, asking nothing, when that %s', (_, fields) => {
+    // Arrange
+    const storedWeight = stored({ ...weightWire, ...fields, id: 'o-1' })
+
+    // Act
+    const suggestion = suggestRecord(factsFor(weightNamingNoPatient, exactMatches(storedWeight)))
+
+    // Assert
+    expect(summaryOf(suggestion)).toEqual({
+      reason: 'OneIdentityMatch',
+      needsDecision: false,
+      choice: Option.some({ use: 'Observation/o-1', fieldsTaken: [] }),
+    })
+  })
+
+  it('should leave it undecided when several server records carry its identifiers', () => {
+    // Arrange
+    const searchResult = exactMatches(
+      stored({ ...weightWire, id: 'o-1' }),
+      stored({ ...weightWire, id: 'o-2' })
+    )
+
+    // Act
+    const suggestion = suggestRecord(factsFor(weightNamingNoPatient, searchResult))
+
+    // Assert
+    expect(summaryOf(suggestion)).toEqual({
+      reason: 'SeveralIdentityMatches',
+      needsDecision: true,
+      choice: Option.none(),
+    })
+  })
+})
+
 /** A reason's tag, and for one identity match the differences and the values of the identifiers its merge adds. */
 const changesOf = (reason: Suggestion.Reason): unknown =>
   reason._tag === 'OneIdentityMatch'
@@ -389,7 +447,18 @@ describe('suggestRecord, one reason per rule', () => {
     })
   })
 
-  it('should give rule 3, no fuzzy match that counts, the reason NoMatch', () => {
+  it('should give rule 3, a clinical record that names no patient, the reason NamesNoPatient', () => {
+    // Arrange
+    const facts = factsFor(weightNamingNoPatient, ResourceMatch.NothingFound())
+
+    // Act
+    const { reason } = suggestRecord(facts)
+
+    // Assert
+    expect(reason).toEqual(Suggestion.NamesNoPatient())
+  })
+
+  it('should give rule 4, no fuzzy match that counts, the reason NoMatch', () => {
     // Arrange
     const facts = factsFor(tyra, fuzzyMatches([storedTyra, 'possible']), {
       isReferenced: true,
@@ -402,7 +471,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NoMatch())
   })
 
-  it('should give rule 4, a fuzzy match of a referenced record, the reason NameMatchReferenced', () => {
+  it('should give rule 5, a fuzzy match of a referenced record, the reason NameMatchReferenced', () => {
     // Arrange
     const facts = factsFor(tyra, probableFuzzyMatch, { isReferenced: true })
 
@@ -413,7 +482,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NameMatchReferenced())
   })
 
-  it('should give rule 5, a fuzzy match of a record nothing references, the reason NameMatchNotReferenced', () => {
+  it('should give rule 6, a fuzzy match of a record nothing references, the reason NameMatchNotReferenced', () => {
     // Arrange
     const facts = factsFor(tyra, probableFuzzyMatch, { isReferenced: false })
 

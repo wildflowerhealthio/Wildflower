@@ -101,6 +101,7 @@ const arbitraryShape: fc.Arbitrary<RecordShape> = fc
     reason: fc.constantFrom<RecordShape['reason']>(
       'SeveralIdentityMatches',
       'OneIdentityMatch',
+      'NamesNoPatient',
       'NoMatch',
       'NameMatchReferenced',
       'NameMatchNotReferenced'
@@ -188,6 +189,10 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
         Option.some(RecordChoice.mergeFillingGaps(existing, differences)),
         Suggestion.OneIdentityMatch({ differences, identifiersAdded: [] })
       ),
+    },
+    NamesNoPatient: {
+      searchResult: ResourceMatch.NothingFound(),
+      suggestion: Suggestion.make(Option.some(RecordChoice.DontAdd()), Suggestion.NamesNoPatient()),
     },
     NoMatch: {
       searchResult: ResourceMatch.NothingFound(),

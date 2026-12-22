@@ -541,6 +541,9 @@ record. Each record's suggestion comes from what the server holds of it:
 
 - several identity matches: it needs a decision, with nothing chosen;
 - one identity match: merge into it, taking the fields that fill a gap;
+- no identity match, for a clinical record that names no patient (no
+  `subject` or `patient`, or one no record could be found by): it needs a
+  decision, don't add chosen;
 - no fuzzy match: save as new;
 - fuzzy matches, and another incoming record references it: it needs a
   decision, the one fuzzy match chosen, nothing when there are several;

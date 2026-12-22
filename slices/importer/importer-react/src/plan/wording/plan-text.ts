@@ -183,47 +183,54 @@ const needsADecisionLabel = (undecided: number): string =>
 
 /** The line under the Needs a decision heading: why these records are asked about. */
 const NEEDS_A_DECISION_LINE =
-  'These records were matched on their contents rather than an identifier, or had an identifier that matched more than one existing record.'
+  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, or named no Patient record.'
+
+/** Why a clinical record that names no patient needs a decision, on its card and in its sheet. */
+const NAMES_NO_PATIENT = 'names no Patient record'
 
 /**
- * Why a record needs a decision, as its card's meta line counts it: it has
- * several identity matches (`IdentityMatches`), or existing
+ * Why a record needs a decision, as its card's meta line says it: it has
+ * several identity matches (`IdentityMatches`), it is a clinical record that
+ * names no patient (`NoPatientNamed`), or existing
  * records match it by name and other records reference it (`NameMatches`,
  * with the identity fields the incoming record states that no match
  * differs on).
  */
-type DecisionMatches = Data.TaggedEnum<{
+type DecisionCause = Data.TaggedEnum<{
   IdentityMatches: { readonly count: number }
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  NoPatientNamed: Record<never, never>
   NameMatches: { readonly count: number; readonly sameFields: readonly string[] }
 }>
 
-const DecisionMatches = Data.taggedEnum<DecisionMatches>()
+const DecisionCause = Data.taggedEnum<DecisionCause>()
 
 /**
  * A Needs a decision card's meta line: "Not selected · 2 possible matches ·
  * referenced by 22 records · same name, birthDate". "Not selected" only
  * while nothing is chosen; "N identifier matches" for a record with several
- * identity matches, "N possible matches" and the
- * fields they agree on, when any, for a name match; the referrers only when
- * a record references it.
+ * identity matches, "names no Patient record" for one that names no patient,
+ * "N possible matches" and the fields they agree on, when any, for a name
+ * match; the referrers only when a record references it.
  */
 const decisionMetaLine = ({
   isOpen,
-  matches,
+  cause,
   referrers,
 }: {
   /** Whether nothing is chosen for the record. */
   readonly isOpen: boolean
-  readonly matches: DecisionMatches
+  readonly cause: DecisionCause
   readonly referrers: number
 }): string =>
   [
     isOpen ? 'Not selected' : null,
-    ...DecisionMatches.$match(matches, {
+    ...DecisionCause.$match(cause, {
       IdentityMatches: ({ count }) => [
         countOf(count, 'identifier match', 'identifier matches'),
         referredText(referrers),
       ],
+      NoPatientNamed: () => [NAMES_NO_PATIENT, referredText(referrers)],
       NameMatches: ({ count, sameFields }) => [
         countOf(count, 'possible match', 'possible matches'),
         referredText(referrers),
@@ -1234,7 +1241,7 @@ export {
   DECIDED_AUTOMATICALLY_HEADING,
   DECIDED_AUTOMATICALLY_KICKER,
   decidedAutomaticallyLine,
-  DecisionMatches,
+  DecisionCause,
   decisionMetaLine,
   DETAILS_LABEL,
   DIFFERENCES_HEADING,

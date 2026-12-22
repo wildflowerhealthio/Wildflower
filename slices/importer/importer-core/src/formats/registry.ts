@@ -1,5 +1,5 @@
 import { type DicomSettings, dicomImporter } from '@wildflowerhealthio/dicom-importer-core'
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import { type FileImporter, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import {
@@ -105,7 +105,7 @@ const formatKinds: readonly FormatKind[] = Object.keys(formatRegistry).filter(is
  * minted for a picked file (`PickedFile.isSourceFile` under the format's
  * constants).
  */
-const isSourceFileOf = (kind: FormatKind, resource: FhirResourceWithId): boolean =>
+const isSourceFileOf = (kind: FormatKind, resource: FhirResource): boolean =>
   resource.resourceType === 'DocumentReference' &&
   PickedFile.isSourceFile(formatRegistry[kind].sourceFileFormat)(resource)
 

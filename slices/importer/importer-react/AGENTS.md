@@ -540,7 +540,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       no record written references it.", as its row does. The option the record's suggestion chose
       carries a Suggested `Chip` and why it was suggested
       (`ReasonTag.suggestionReasonOf`: a row's reason tag, or what a card's
-      meta line counts for a record that needs a decision). Use this existing
+      meta line says for a record that needs a decision). Use this existing
       record is offered when the record has an existing record, or is of a
       type an existing-record query can be made for
       (`ExistingRecordQuery.queriableResourceTypeOf`, the only thing that
@@ -739,7 +739,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     one record that needs a decision: "Select a
     Patient record for Tyra Banks from `b.har`", a meta line ("Not
     selected" while nothing is chosen; "N identifier matches" for a record
-    with several identity matches, else "N possible
+    with several identity matches, "names no Patient record" for a clinical
+    record that names no patient, else "N possible
     matches" and the identity fields no match differs on; the referrers),
     and one
     react-tundraish `RadioCardGroup` named by the title: the incoming
@@ -1291,7 +1292,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `QueriableResourceType`, and the picker's text by type (`SEARCH_PLACEHOLDERS`,
     `GRADED_ON_LINES`) is keyed by it.
   - `wording/reason-tag.ts` — why a record is suggested what it is: what a card's
-    meta line counts (`decisionMatchesOf`), either kind of record's reason in
+    meta line says (`decisionCauseOf`), either kind of record's reason in
     one line, as its sheet says it (`suggestionReasonOf`, from the record's
     `RecordReview`), and a row's tag,
     the suggestion's whatever the reviewer
@@ -1304,7 +1305,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     "New · not referenced". `DecidedReason` is a suggestion's reason that
     `Suggestion.isAskedOfReviewer` does not list under Needs a decision, so a
     row's tag is exhaustive over what a row can have; `AskedReason` is its
-    complement, so what a card counts is exhaustive over what a card can
+    complement, so what a card says is exhaustive over what a card can
     have: a card takes an `AskedRecordReview`, a record review whose entry
     is suggested for one. A person's last line adds its file and its
     referrers; a record that is `Unneeded` adds that it is not written, for
@@ -1396,7 +1397,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     identity match (`RecordWithCandidates.identityMatchesOf`): the tag
     "Identifier match · …" (`identityMatchTag`, `IDENTITY_MATCH_ADDS_TAG`) of
     a record with one, and the count "N identifier matches"
-    (`DecisionMatches.IdentityMatches`) of a record with several. An
+    (`DecisionCause.IdentityMatches`) of a record with several. An
     identifier is what the page already says a record is matched by
     ("Matched by identifier", "adds an identifier"), and a record's identity
     match is found through its identifier: by a search for it, or under the
@@ -1791,7 +1792,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   record and Don't add written as chosen; the update checkbox partly
   checked, then taking every field, then none; every control of a card
   disabled while a held transaction is in flight; a refused write still
-  said after a choice, and gone once Import lands), the Decided
+  said after a choice, and gone once Import lands; each Observation that
+  names no patient on a card saying so, Don't add selected and Import not
+  waiting, and only the one saved as new written), the Decided
   automatically rows (a re-import with every row folded behind "N same as
   existing", each tagged the same as existing once shown, nothing written;
   a person changed to Don't add, its Changed chip, the counts moving, its

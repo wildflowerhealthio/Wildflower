@@ -422,11 +422,12 @@ const literalOfWritten = (
 
 const BINARY_URL = 'https://source.example/fhir/Binary/bin-1'
 
-/** A DocumentReference whose attachment `url` and `context.related` both spell `literal`. */
+/** A DocumentReference of Tyra's whose attachment `url` and `context.related` both spell `literal`. */
 const documentNaming = (literal: string): object => ({
   resourceType: 'DocumentReference',
   identifier: [{ system: SOURCE, value: 'doc-1' }],
   status: 'current',
+  subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
   content: [{ attachment: { contentType: 'application/pdf', url: literal } }],
   context: { related: [{ reference: literal }] },
 })

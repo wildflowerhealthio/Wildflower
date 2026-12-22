@@ -452,6 +452,54 @@ describe('ImporterScreen', () => {
     expect(writeButton().disabled).toBe(true)
   })
 
+  it('asks about each Observation that names no patient, not added unless the reviewer saves it as new', async () => {
+    // Arrange
+    currentRunAuthed = routingServer({})
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act
+    await readFiles(harOf(tyraBanksHar(SERVER_A, {}, { subject: undefined }), 'a.har'))
+
+    // Assert — both under Needs a decision, Import waiting on neither
+    const weight = await findManualInspectionRecordCard(
+      'Select an Observation record for Weight from a.har'
+    )
+    const height = await findManualInspectionRecordCard(
+      'Select an Observation record for Height from a.har'
+    )
+    const summary = screen.getByRole('region', { name: SUMMARY_LABEL })
+    expect({
+      needsADecision: countsIn(summary)['Needs a decision'],
+      fileLines: fileLinesIn(summary),
+      cards: [weight, height].map((card) => ({
+        reason: within(card).queryByText('names no Patient record') !== null,
+        checked: within(card)
+          .getAllByRole<HTMLInputElement>('radio')
+          .filter(({ checked }) => checked)
+          .map((radio) => radio.getAttribute('aria-label') ?? radio.labels?.[0]?.textContent),
+      })),
+      importWaits: writeButton().disabled,
+    }).toEqual({
+      needsADecision: ['2'],
+      fileLines: [['a.har', '4 records · 2 new · 2 not added']],
+      cards: [
+        { reason: true, checked: [DONT_ADD_LABEL] },
+        { reason: true, checked: [DONT_ADD_LABEL] },
+      ],
+      importWaits: false,
+    })
+
+    // Act — the first saved as new, the second left as suggested
+    await userEvent.click(within(weight).getByRole('radio', { name: SAVE_AS_NEW_LABEL }))
+    await userEvent.click(writeButton())
+    await screen.findByRole('heading', { name: COMPLETE_HEADING })
+
+    // Assert
+    expect(resourceWrites('Observation').map(({ identifier }) => identifier)).toEqual([
+      [{ system: `${SERVER_A.baseUrl}/Observation`, value: 'obs-1' }],
+    ])
+  })
+
   it('offers the stored Patient a capture off another server names, already selected, and writes one Patient', async () => {
     // Arrange — Tyra Banks imported off server A
     currentRunAuthed = routingServer({})

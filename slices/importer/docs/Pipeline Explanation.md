@@ -231,13 +231,14 @@ Two independent finders, one for the records and one for the references that poi
 - **Rule**: `suggestRecord` is the rule list, one reason each.
   1. Several identity matches: undecided (`SeveralIdentityMatches`).
   2. One identity match: merge into it, taking the fields that fill a gap (`OneIdentityMatch`).
-  3. No probable fuzzy match: save as new (`NoMatch`).
-  4. Fuzzy matches, and another record references this one (it has a referrer): merge into the one fuzzy match, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
-  5. Fuzzy matches, and no other record references this one: save as new (`NameMatchNotReferenced`).
+  3. A clinical record that names no patient (`namesNoPatient`): don't add (`NamesNoPatient`).
+  4. No probable fuzzy match: save as new (`NoMatch`).
+  5. Fuzzy matches, and another record references this one (it has a referrer): merge into the one fuzzy match, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
+  6. Fuzzy matches, and no other record references this one: save as new (`NameMatchNotReferenced`).
 
 Suggest takes the records in merge order (`decideEntriesInMergeOrder`). Each record is compared with its existing record with what has accumulated into it applied. So two suggestions never take one field twice. Whether fields differ changes which fields a merge takes, never the reason.
 
-A record suggested for `SeveralIdentityMatches` or `NameMatchReferenced` is listed under Needs a decision, whatever the reviewer chooses for it since.
+A record suggested for `SeveralIdentityMatches`, `NamesNoPatient` or `NameMatchReferenced` is listed under Needs a decision, whatever the reviewer chooses for it since.
 
 ## Review
 
@@ -465,7 +466,7 @@ The [importer-react AGENTS.md](../importer-react/AGENTS.md#module-layout) lists 
 
 ## With no reviewer
 
-`importWithSuggestions` runs every step but Write, with no machine and no waits. It reads a batch, plans it, takes every suggestion, and resolves the plan at the clock's instant. It gives back the batch as read, the plan's resolution and the resources of one transaction, and sends nothing. `importFileSetRecordsWithSuggestions` does the same for file-set records placed already. Both fail, naming the records, when a record has no choice (`UndecidedRecords`).
+`importWithSuggestions` runs every step but Write, with no machine and no waits. It reads a batch, plans it, takes every suggestion, and resolves the plan at the clock's instant. It gives back the batch as read, the plan's resolution and the resources of one transaction, and sends nothing. `importFileSetRecordsWithSuggestions` does the same for file-set records placed already. Both fail, naming the records, when a record has no choice (`UndecidedRecords`). A record suggested not to be added (`NamesNoPatient`) has a choice, so neither fails for it: the resolution lists it as `DontAdd`, and it is not among the resources.
 
 ## Where the code lives
 

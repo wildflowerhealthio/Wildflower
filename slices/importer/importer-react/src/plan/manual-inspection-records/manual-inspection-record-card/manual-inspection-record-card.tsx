@@ -123,7 +123,7 @@ const UnmemoisedManualInspectionRecordCard = ({
         >
           {decisionMetaLine({
             isOpen,
-            matches: ReasonTag.decisionMatchesOf(entry, possibleMerges),
+            cause: ReasonTag.decisionCauseOf(entry, possibleMerges),
             referrers,
           })}
         </p>

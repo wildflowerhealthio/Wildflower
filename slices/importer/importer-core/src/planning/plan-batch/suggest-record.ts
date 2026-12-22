@@ -1,5 +1,5 @@
 /**
- * Suggest a record: the five rules that choose the suggestion one record of
+ * Suggest a record: the six rules that choose the suggestion one record of
  * an import plan defaults to.
  *
  * @packageDocumentation
@@ -20,6 +20,7 @@ import {
   IncomingResource,
 } from '../../domain/index.ts'
 import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
+import { namesNoPatient } from './names-no-patient.ts'
 
 /** The facts a record's suggestion is read from. */
 interface SuggestionFacts {
@@ -93,6 +94,14 @@ const suggestIdentityMatch = (
   )
 }
 
+/**
+ * Needs a decision: Don't add pre-selected, so a record no patient's view
+ * would show is written only when the reviewer says so, and a capture full
+ * of them does not hold up the import.
+ */
+const suggestNamesNoPatient = (): Suggestion.Type =>
+  Suggestion.make(Option.some(RecordChoice.DontAdd()), Suggestion.NamesNoPatient())
+
 /** Needs a decision: the one fuzzy match pre-selected, taking only gap-filling fields; several leave it undecided. */
 const suggestNameMatchReferenced = (
   facts: SuggestionFacts,
@@ -118,11 +127,13 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  *    identifier, or one found by identifier and another under the id Place derived for it.
  * 2. One identity match: merge into it, taking the fields that fill a gap (none
  *    when no difference fills one), the reason holding what the merge changes.
- * 3. No fuzzy match that may not need more review: save as new (no match).
+ * 3. A clinical record that names no patient (`namesNoPatient`): Needs a
+ *    decision, Don't add pre-selected.
+ * 4. No fuzzy match that may not need more review: save as new (no match).
  *    Only `possible` matches count as none.
- * 4. Fuzzy matches, and another incoming record references it: Needs a
+ * 5. Fuzzy matches, and another incoming record references it: Needs a
  *    decision, the one match pre-selected, undecided when there are several.
- * 5. Fuzzy matches, and nothing references it: save as new (fuzzy match not
+ * 6. Fuzzy matches, and nothing references it: save as new (fuzzy match not
  *    referenced).
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
@@ -132,6 +143,9 @@ const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
   }
   const identityMatch = onlyElement(identityMatches)
   if (Option.isSome(identityMatch)) return suggestIdentityMatch(facts, identityMatch.value)
+  if (namesNoPatient(IncomingResource.resourceOf(facts.recordWithCandidates.record))) {
+    return suggestNamesNoPatient()
+  }
   const probableFuzzyMatches = RecordWithCandidates.probableFuzzyMatchesOf(
     facts.recordWithCandidates
   )
