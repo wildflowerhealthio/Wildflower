@@ -13,6 +13,10 @@
       "source": "./src/smart/index.ts",
       "default": "./dist/smart/index.js"
     },
+    "./smart/in-process": {
+      "source": "./src/smart/in-process.ts",
+      "default": "./dist/smart/in-process.js"
+    },
     "./smart/test-helpers": {
       "source": "./src/smart/test-helpers.ts",
       "default": "./dist/smart/test-helpers.js"
@@ -36,6 +40,7 @@
     "@types/react-dom": "catalog:",
     "@wildflowerhealthio/authorization-core": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
+    "@wildflowerhealthio/fhir-r4-in-process-server": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/scopes-core": "workspace:*",
@@ -54,6 +59,7 @@
     "@tanstack/react-router": "catalog:",
     "@wildflowerhealthio/authorization-core": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
+    "@wildflowerhealthio/fhir-r4-in-process-server": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/scopes-core": "workspace:*",

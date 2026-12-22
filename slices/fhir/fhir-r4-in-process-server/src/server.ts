@@ -15,6 +15,11 @@ import { applyRequest } from './operations/apply-interaction.ts'
 
 interface Server {
   /**
+   * The FHIR base the server answers as, written into its answers (`fullUrl`,
+   * `next`, `Location`); nothing is fetched from it.
+   */
+  readonly baseUrl: URL
+  /**
    * Answer `request`. Never fails: a refusal is answered as its
    * `OperationOutcome`. Requests are applied one at a time, so two writes
    * never interleave.
@@ -26,8 +31,7 @@ interface Server {
 
 /**
  * A server at `baseUrl` holding `seedResources`, each stored as its first
- * version. `baseUrl` is only written into answers (`fullUrl`, `next`,
- * `Location`); nothing is fetched from it.
+ * version.
  */
 const make = ({
   baseUrl,
@@ -40,6 +44,7 @@ const make = ({
     const seededAt = yield* DateTime.now
     const currentStore = yield* SynchronizedRef.make(ResourceStore.make(seedResources, seededAt))
     return {
+      baseUrl,
       handle: (request) =>
         SynchronizedRef.modifyEffect(currentStore, (store) =>
           Effect.map(

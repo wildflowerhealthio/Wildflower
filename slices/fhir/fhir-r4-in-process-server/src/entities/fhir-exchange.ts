@@ -7,7 +7,7 @@ import { Data, type DateTime, Option } from 'effect'
  *
  * @remarks
  * The adapter that puts a server behind an `HttpClient` (in
- * `fhir-r4-react/smart`) is the only thing that turns these to and from HTTP.
+ * `fhir-r4-react/smart/in-process`) is the only thing that turns these to and from HTTP.
  *
  * @packageDocumentation
  */

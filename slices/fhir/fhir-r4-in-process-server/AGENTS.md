@@ -10,7 +10,7 @@ A FHIR R4 server that runs in the caller's process, with no network. It answers 
 - **`Interaction`** is what a request asks for: `Read`, `Create`, `Update`, `Search`, `Batch` or `Transaction`. `interaction-of-request.ts` is the routing table.
 - **`Refusal`** is why the server did not do it. Every refusal is answered as an `OperationOutcome` with one `error` issue under its HTTP status; a transaction refused at an entry is answered under that entry's status.
 - **`SearchParameter`** is one parameter a type can be searched and sorted by: its name, its kind (`token`, `reference`, `string` or `date`) and the elements it reads. **`SearchQuery`** is one search: filters, each value read by its parameter's kind into a `FilterValue`, sort keys and a page.
-- **`Server`** holds the current store and answers requests one at a time.
+- **`Server`** holds the current store and answers requests one at a time. `fhir-r4-react/smart/in-process` puts one behind an `HttpClient`, as the `SmartRuntime` an app runs on.
 
 ## What always holds
 
