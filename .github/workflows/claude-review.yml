@@ -32,9 +32,15 @@ env:
 jobs:
   review:
     name: Review
+    # Claude can sign in only from runs these two accounts start, so nobody
+    # else's pull request is read: it waits for the maintainer's approval. A
+    # fork's runs can't write a status at all.
     if: >-
       !github.event.pull_request.draft &&
-      (github.event_name == 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.event_name == 'pull_request' &&
+        contains(fromJSON('["ruthmarks151", "ruths-machine"]'), github.actor) &&
+        contains(fromJSON('["ruthmarks151", "ruths-machine"]'), github.event.pull_request.user.login)) ||
        (github.event.review.state == 'approved' && github.event.review.user.login == 'ruthmarks151'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -45,9 +51,6 @@ jobs:
     steps:
       - name: Decide whether Claude reads this commit
         id: decide
-        env:
-          FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           set -euo pipefail
           status() {
@@ -59,11 +62,6 @@ jobs:
             | .state == "APPROVED" and .commit_id == env.HEAD_SHA')"
           if [[ "$approved" == true ]]; then
             status success "Approved by $MAINTAINER"
-            echo 'review=false' >> "$GITHUB_OUTPUT"
-          elif [[ "$FROM_FORK" == true || "$AUTHOR" == 'dependabot[bot]' ]]; then
-            # The federation rule accepts only runs the maintainer or the machine
-            # started, so Claude can't sign in.
-            status pending "Needs $MAINTAINER's approval"
             echo 'review=false' >> "$GITHUB_OUTPUT"
           else
             status pending 'Claude is reading the change'
@@ -133,9 +131,12 @@ jobs:
           while sleep 200; do write_identity_token || true; done &
           refresher=$!
           # Settings from the change under review, hooks included, are not loaded.
-          claude -p "$PROMPT" --setting-sources user --max-budget-usd 5 --output-format json \
+          # What Claude writes is posted publicly, so it doesn't hold the means to
+          # mint more tokens. The time limit leaves the next step time to report.
+          env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL \
+            timeout 25m claude -p "$PROMPT" --setting-sources user --max-budget-usd 5 --output-format json \
             --json-schema "$VERDICT_SCHEMA" \
-            --allowedTools 'Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)' \
+            --allowedTools 'Bash(git diff:*),Bash(git log:*),Bash(git show:*)' \
             > "$RUNNER_TEMP/result.json" || true
           kill "$refresher"
           jq -r '"Claude Review cost $\(.total_cost_usd) over \(.num_turns) turns"' \
@@ -162,6 +163,7 @@ jobs:
             "**Claude Review** of \(env.HEAD_SHA[0:9])\n\n\(.summary)\n",
             (.findings | sort_by(.severity)[]
               | "- **\(.severity)** `\(.file):\(.line)` \(.problem)")
+            | gsub("@"; "@\u200b") # notifies nobody
           ' <<< "$VERDICT" > "$RUNNER_TEMP/review.md"
           gh pr comment "$PR" --repo "$REPO" --body-file "$RUNNER_TEMP/review.md"
           blocking="$(jq '[.findings[] | select(.severity != "note")] | length' <<< "$VERDICT")"

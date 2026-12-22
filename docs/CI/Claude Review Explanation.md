@@ -15,7 +15,7 @@ nothing blocking in it.
 | Passes                     | Claude found nothing blocking, or `ruthmarks151` approved the head commit                                 | Nothing                                           |
 | Fails, "Blocking findings" | Claude named a bug, a weakened test, or a change in a machine-managed folder that another package can see | Fix it and push, or ask `ruthmarks151` to approve |
 | Fails, "No verdict"        | The review stopped early: a refused sign-in, the spending limit, a timeout                                | Re-run the job                                    |
-| Pending, "Needs approval"  | The pull request is from a fork or Dependabot                                                             | `ruthmarks151` reviews it                         |
+| Missing                    | The pull request is a draft, or neither `ruthmarks151` nor `ruths-machine` opened it                      | Mark it ready; or `ruthmarks151` approves it      |
 
 The findings are posted as a comment on the pull request. Notes never block.
 
@@ -36,11 +36,15 @@ The findings are posted as a comment on the pull request. Notes never block.
 - **Drafts are not read.** Every push to a ready pull request is a new, billed
   review, so keep one a draft until it is finished. Each run's summary says what
   its review cost, and one that reaches $5 stops with no verdict.
-- **Claude can read and not write.** Its tools are file reads and `git diff`,
+- **Claude can read and not write.** It reads files in the checkout and runs `git diff`,
   `git log` and `git show`. The workflow's own steps post the comment and the
   status.
-- **Forks and Dependabot get no review.** Claude can't sign in from their runs.
-  Their pull requests need `ruthmarks151`'s approval in any case.
+- **Only the two accounts' pull requests are read.** Claude can't sign in from
+  anyone else's runs, Dependabot's included. `ruthmarks151`'s approval passes the
+  check on those.
+- **A fork's pull request can't pass.** GitHub gives its runs a read-only token,
+  so nothing can set the status, not even after an approval. An admin merges it
+  with a bypass.
 
 ## How it signs in
 
