@@ -38,7 +38,7 @@ reads on mount which arrival the URL is:
   holding the published synthetic patients
   (`synthetic-data-published-snapshot/open-demo`, loaded once the sign-in the
   button starts, to the server inside the page, comes back:
-  `src/demo-loads-when-opened.test.ts` walks what the page imports as it boots
+  `scripts/demo-loads-when-opened.test.ts` walks what the page imports as it boots
   and fails if any of it is the demo's).
 
 The app and the connect menu share the root's single

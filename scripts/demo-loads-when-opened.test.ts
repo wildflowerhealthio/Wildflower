@@ -1,20 +1,19 @@
 import { describe, expect, test } from 'vite-plus/test'
 
 /**
- * The page loads nothing of the demo until its reader opens one: the FHIR
+ * An app's page loads nothing of its demo until its reader opens one: the FHIR
  * server a demo runs in the page, the entry that runs an app over it and the
  * made-up records that seed it are reached only through `openDemo`'s
  * `import()`. A fault in any of them can then only reach a reader who opens
  * the demo.
  *
- * Read off the source: every module `main.tsx` loads as the page boots, through
- * this app and every workspace package it imports, each at the `source` its
- * `package.json` exports.
+ * Read off the source of every app whose root is given a demo: each module its
+ * `main.tsx` loads as the page boots, through the app and every workspace
+ * package it imports, each at the `source` its `package.json` exports.
  */
 
 /** This folder, from the repository root: every path below is from there. */
-const APP_SOURCE = 'apps/medications/medications-web/src/'
-const APP_ROOT = `${APP_SOURCE}app-root.tsx`
+const THIS_FOLDER = 'scripts/'
 
 /** `relative`, resolved against the file or folder at `base`. */
 const resolvedFrom = (base: string, relative: string): string =>
@@ -24,12 +23,14 @@ const resolvedFrom = (base: string, relative: string): string =>
 const fromRepositoryRoot = <Loaded>(
   globbed: Readonly<Record<string, Loaded>>
 ): ReadonlyMap<string, Loaded> =>
-  new Map(Object.entries(globbed).map(([path, loaded]) => [resolvedFrom(APP_SOURCE, path), loaded]))
+  new Map(
+    Object.entries(globbed).map(([path, loaded]) => [resolvedFrom(THIS_FOLDER, path), loaded])
+  )
 
 /** Reads each workspace source file, by its path. */
 const readSource = fromRepositoryRoot(
   import.meta.glob<string>(
-    ['../../../../{apps,global,slices}/**/src/**/*.{ts,tsx}', '!**/*.test.*', '!**/dist/**'],
+    ['../{apps,global,slices}/**/src/**/*.{ts,tsx}', '!**/*.test.*', '!**/dist/**'],
     { query: '?raw', import: 'default' }
   )
 )
@@ -44,7 +45,7 @@ const workspacePackages = new Map(
   [
     ...fromRepositoryRoot(
       import.meta.glob<PackageManifest>(
-        ['../../../../{apps,global,slices}/**/package.json', '!**/dist/**'],
+        ['../{apps,global,slices}/**/package.json', '!**/dist/**'],
         { eager: true, import: 'default' }
       )
     ),
@@ -103,22 +104,33 @@ const modulesLoadedWith = async (
 const isTheDemos = (path: string): boolean =>
   /\/fhir-r4-in-process-server\/|\/smart\/in-process|\/synthetic-data\//u.test(path)
 
-describe('the page, before a demo is opened', () => {
-  test('loads the app root and the shared SMART wiring, across packages', async () => {
-    const loadedAtBoot = await modulesLoadedWith(`${APP_SOURCE}main.tsx`)
+/** The root of every app that gives `SmartAppRoot` a demo to open. */
+const appRootsWithADemo = (
+  await Promise.all(
+    [...readSource]
+      .filter(([path]) => path.endsWith('/src/app-root.tsx'))
+      .map(async ([path, read]) => ((await read()).includes('openDemo={') ? [path] : []))
+  )
+).flat()
 
-    expect(loadedAtBoot).toContain(APP_ROOT)
-    expect(loadedAtBoot).toContain('slices/fhir/fhir-r4-react/src/smart/index.ts')
+test('finds the apps that have a demo', () => {
+  expect(appRootsWithADemo).toContain('apps/medications/medications-web/src/app-root.tsx')
+})
+
+describe.each(appRootsWithADemo)('the page of %s, before its demo is opened', (appRoot) => {
+  const loadedAtBoot = modulesLoadedWith(resolvedFrom(appRoot, 'main.tsx'))
+
+  test('loads the app root and the shared SMART wiring, across packages', async () => {
+    expect(await loadedAtBoot).toContain(appRoot)
+    expect(await loadedAtBoot).toContain('slices/fhir/fhir-r4-react/src/smart/index.ts')
   })
 
   test('loads nothing of the demo', async () => {
-    const loadedAtBoot = await modulesLoadedWith(`${APP_SOURCE}main.tsx`)
-
-    expect([...loadedAtBoot].filter(isTheDemos)).toEqual([])
+    expect([...(await loadedAtBoot)].filter(isTheDemos)).toEqual([])
   })
 
   test('reaches the demo, and the server it runs on, only when the app root opens it', async () => {
-    const openedOnRequest = await specifiersIn(APP_ROOT, LOADED_ON_REQUEST)
+    const openedOnRequest = await specifiersIn(appRoot, LOADED_ON_REQUEST)
     expect(openedOnRequest).toEqual([
       '@wildflowerhealthio/synthetic-data-published-snapshot/open-demo',
     ])
