@@ -12,17 +12,17 @@ passed; `Claude Review` says a reader that did not write the change has passed i
 [CODEOWNERS](../../.github/CODEOWNERS) gives every changed file no owner. Claude
 also reads `ruthmarks151`'s own pull requests, which GitHub won't let her approve.
 
-| Status                                 | When                                                                                                             | What to do                                                                                                  |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Passes                                 | Claude found nothing blocking, or `ruthmarks151` approved the head commit                                        | Nothing                                                                                                     |
-| Pending, "Needs approval"              | A changed file is `ruthmarks151`'s, even if a labelled review found nothing blocking                             | She reviews it                                                                                              |
-| Pending, "Claude is reading"           | A review is running, or was cancelled                                                                            | Wait, or re-run the job if none is running                                                                  |
-| Fails, "Blocking findings"             | Claude named a bug, a weakened test, or a change in a machine-managed folder that another package can see        | Fix it and push, or ask `ruthmarks151` to approve; asking again on the same commit and base changes nothing |
-| Fails, "No verdict"                    | The review stopped early: a refused sign-in, the spending limit, a timeout, or a source file git reads as binary | Re-run the job, or fix the file its log names                                                               |
-| Fails, "Another open pull request"     | Another open pull request has the same head commit, and a pass would count for both                              | Close one, then re-run the job                                                                              |
-| Fails, "The base is no longer"         | The pull request was retargeted, and the run read it against the old base                                        | Re-run the latest run, not an older one                                                                     |
-| Fails, "asked for changes or withdrew" | `ruthmarks151` requested changes on the head commit, or dismissed a review of it                                 | Push the change, or she approves                                                                            |
-| Missing                                | The pull request is a draft, or someone other than `ruthmarks151` or `ruths-machine` opened it or pushed to it   | Mark it ready; or `ruthmarks151` approves it                                                                |
+| Status                                 | When                                                                                                                                                                                | What to do                                                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Passes                                 | Claude found nothing blocking, or `ruthmarks151` approved the head commit                                                                                                           | Nothing                                                                                                     |
+| Pending, "Needs approval"              | A changed file is `ruthmarks151`'s, even if a labelled review found nothing blocking; or someone other than her or `ruths-machine` opened, pushed to or retargeted the pull request | She reviews it; where no file is hers, the `claude-review` label from either account also works             |
+| Pending, "Claude is reading"           | A review is running, or was cancelled                                                                                                                                               | Wait, or re-run the job if none is running                                                                  |
+| Fails, "Blocking findings"             | Claude named a bug, a weakened test, or a change in a machine-managed folder that another package can see                                                                           | Fix it and push, or ask `ruthmarks151` to approve; asking again on the same commit and base changes nothing |
+| Fails, "No verdict"                    | The review stopped early: a refused sign-in, the spending limit, a timeout, or a source file git reads as binary                                                                    | Re-run the job, or fix the file its log names                                                               |
+| Fails, "Another open pull request"     | Another open pull request has the same head commit, and a pass would count for both                                                                                                 | Close one, then re-run the job                                                                              |
+| Fails, "The base is no longer"         | The pull request was retargeted, and the run read it against the old base                                                                                                           | Re-run the latest run, not an older one                                                                     |
+| Fails, "asked for changes or withdrew" | `ruthmarks151` requested changes on the head commit, or dismissed a review of it                                                                                                    | Push the change, or she approves                                                                            |
+| Missing                                | The pull request is a draft, from a fork, or Dependabot's                                                                                                                           | Mark it ready; or `ruthmarks151` approves it, unless it is from a fork                                      |
 
 Adding the `claude-review` label has Claude read any pull request once, a draft
 or one of `ruthmarks151`'s included. The label comes off by itself, so adding it
@@ -60,10 +60,13 @@ took and which model read it. Notes never block.
 - **The branch rules name GitHub Actions as the status's source,** so an
   account's own token can't report a pass. A workflow can, from any branch and for
   any commit, so the check relies on everyone who can push workflow files acting
-  in good faith.
+  in good faith. The same goes for a workflow that retargets a pull request with
+  its `GITHUB_TOKEN`: GitHub starts no run for that, so an earlier pass stays.
 - **Only the two accounts can start a review.** Claude can't sign in from anyone
-  else's runs, Dependabot's included. `ruthmarks151`'s approval passes the check
-  on those.
+  else's runs, Dependabot's included. Their runs still set the status to pending,
+  Dependabot's aside, so a commit's earlier pass doesn't carry over to a pull
+  request they open or retarget. `ruthmarks151`'s approval passes the check on
+  those.
 - **A fork's pull request can't pass.** GitHub gives its runs a read-only token,
   so nothing can set the status, not even after an approval. An admin merges it
   with a bypass.

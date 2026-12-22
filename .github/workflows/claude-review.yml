@@ -35,14 +35,15 @@ env:
 jobs:
   review:
     name: Review
-    # Claude can sign in only from runs these two accounts start, and a fork's
-    # runs can't write a status at all. (`env`, and so MAINTAINER, can't be read
-    # here.)
+    # Runs that other accounts start don't ask Claude, but still set the status:
+    # the commit may hold a pass from another base or pull request. A fork's runs
+    # and Dependabot's can't write one. (`env` can't be read here.)
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       ((github.event_name == 'pull_request' &&
-        contains(fromJSON('["ruthmarks151", "ruths-machine"]'), github.actor) &&
-        (github.event.label.name == 'claude-review' ||
+        github.actor != 'dependabot[bot]' &&
+        ((github.event.label.name == 'claude-review' &&
+          contains(fromJSON('["ruthmarks151", "ruths-machine"]'), github.actor)) ||
          (github.event.action != 'labeled' && !github.event.pull_request.draft &&
           (github.event.action != 'edited' || github.event.changes.base)))) ||
        (github.event_name == 'pull_request_review' &&
@@ -123,6 +124,9 @@ jobs:
             status failure "$MAINTAINER asked for changes or withdrew an approval"
           elif [[ -n "$blocked" ]]; then
             status failure "$blocked"
+          elif [[ "$GITHUB_ACTOR" != "$MAINTAINER" && "$GITHUB_ACTOR" != ruths-machine ]]; then
+            # Claude can sign in only from runs those two accounts start.
+            status pending "Needs $MAINTAINER's approval: Claude can't read for $GITHUB_ACTOR"
           elif [[ "$owned" -gt 0 && "$ASKED_BY_LABEL" != true && "$AUTHOR" != "$MAINTAINER" ]]; then
             status pending "Needs $MAINTAINER's approval: $owned of the files are hers"
           else
