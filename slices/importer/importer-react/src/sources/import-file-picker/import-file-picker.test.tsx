@@ -663,7 +663,8 @@ describe('ImportFilePicker', () => {
       readFailedMessage(PlanningFailure.FilesNotRead())
     )
     expect(stagedNames()).toEqual(['one.har'])
-    const again = screen.getByRole('button', { name: continueLabel(1) })
+    // Continue stays busy until the batch it sent goes out, after the next paint.
+    const again = await screen.findByRole('button', { name: continueLabel(1) })
     expect({
       busy: again.getAttribute('aria-busy'),
       unavailable: again.getAttribute('aria-disabled'),
