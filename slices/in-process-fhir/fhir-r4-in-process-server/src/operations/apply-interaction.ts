@@ -1,10 +1,20 @@
 import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
-import { DateTime, Effect, Option, Random, Record as Rec } from 'effect'
+import {
+  Array as Arr,
+  DateTime,
+  Effect,
+  Option,
+  Order,
+  Random,
+  Record as Rec,
+  Schema,
+} from 'effect'
 
 import {
   bodyOnlyResponse,
   type FhirRequest,
   type FhirResponse,
+  RequestBody,
   urlUnderBase,
 } from '../entities/fhir-exchange.ts'
 import * as Interaction from '../entities/interaction.ts'
@@ -12,6 +22,7 @@ import * as Refusal from '../entities/refusal.ts'
 import * as ResourceStore from '../entities/resource-store.ts'
 import * as StoredResource from '../entities/stored-resource.ts'
 import { interactionOfRequest } from './interaction-of-request.ts'
+import { plannedTransaction } from './planned-transaction.ts'
 import { search, searchsetOf } from './search.ts'
 
 /**
@@ -24,11 +35,14 @@ import { search, searchsetOf } from './search.ts'
 interface Applied {
   readonly response: FhirResponse
   readonly store: ResourceStore.Type
+  /** The one resource read or written, if the interaction was on one. */
+  readonly resource: Option.Option<StoredResource.Type>
+  readonly isWrite: boolean
 }
 
-/** What the entries of a Bundle came to so far: each one's answer, in order, and the store after the last. */
+/** What the entries of a batch came to so far: each one's answer as a Bundle entry, in order, and the store after the last. */
 interface EntriesApplied {
-  readonly responses: readonly FhirResponse[]
+  readonly answers: readonly unknown[]
   readonly store: ResourceStore.Type
 }
 
@@ -74,12 +88,7 @@ const responseToWrite = (
     ? resourceResponse(
         201,
         stored,
-        Option.some(
-          urlUnderBase(
-            baseUrl,
-            `${StoredResource.literalReferenceOf(stored)}/_history/${stored.meta.versionId}`
-          )
-        )
+        Option.some(urlUnderBase(baseUrl, StoredResource.versionedReferenceOf(stored)))
       )
     : resourceResponse(200, stored, Option.none())
 
@@ -91,23 +100,40 @@ const appliedWrite = (
 ): Effect.Effect<Applied> =>
   Effect.map(DateTime.now, (writtenAt) => {
     const written = ResourceStore.written(store, resource, writtenAt)
-    return { response: responseToWrite(baseUrl, written), store: written.store }
+    return {
+      response: responseToWrite(baseUrl, written),
+      store: written.store,
+      resource: Option.some(written.stored),
+      isWrite: true,
+    }
   })
 
-/** Refused unless what is stored at `literalReference` is at the version `expectedVersion` names, when it names one. */
+/** `response`, about no one resource and with nothing written to `store`. */
+const appliedWithoutWrite = (store: ResourceStore.Type, response: FhirResponse): Applied => ({
+  response,
+  store,
+  resource: Option.none(),
+  isWrite: false,
+})
+
+/** Refused unless what is stored at `literalReference` is a version `expectedVersion` lets an update replace, when it names one. */
 const requireExpectedVersion = (
   store: ResourceStore.Type,
   literalReference: StoredResource.LiteralReference,
-  expectedVersion: Option.Option<StoredResource.VersionId>
+  expectedVersion: Option.Option<Interaction.ExpectedVersion>
 ): Effect.Effect<void, Refusal.Type> => {
   const storedVersion = Option.map(
     ResourceStore.get(store, literalReference),
     ({ meta }) => meta.versionId
   )
+  const isExpected = Interaction.ExpectedVersion.$match({
+    AnyStored: () => Option.isSome(storedVersion),
+    Exactly: ({ versionId }) => Option.contains(storedVersion, versionId),
+  })
   return Option.match(expectedVersion, {
     onNone: () => Effect.void,
     onSome: (expected) =>
-      Option.contains(storedVersion, expected)
+      isExpected(expected)
         ? Effect.void
         : Effect.fail(
             Refusal.VersionConflict({ literalReference, expected, stored: storedVersion })
@@ -115,15 +141,37 @@ const requireExpectedVersion = (
   })
 }
 
-/** `response` as a Bundle entry answering the request it was for: its status line, and its resource or its outcome. */
-const bundleEntryOf = (response: FhirResponse): unknown => {
+/** The Bundle a set of entries is answered in. */
+type AnsweringBundleType = 'batch-response' | 'transaction-response'
+
+/**
+ * `applied` as an entry of a `type` Bundle: its status line, and its resource
+ * or its outcome. A `location` is relative to the base, as HFS writes it: on
+ * every write of a batch, and on a transaction's creates alone.
+ */
+const bundleEntryOf = (
+  baseUrl: URL,
+  type: AnsweringBundleType,
+  { response, resource, isWrite }: Applied
+): unknown => {
   const succeeded = HttpStatus.isSuccess(response.status)
   return {
+    ...Rec.getSomes({
+      fullUrl: Option.map(
+        resource,
+        (answered) => urlUnderBase(baseUrl, StoredResource.literalReferenceOf(answered)).href
+      ),
+    }),
     ...(succeeded ? { resource: response.body } : {}),
     response: {
       status: HttpStatus.lineOf(response.status),
       ...Rec.getSomes({
-        location: Option.map(response.location, (location) => location.href),
+        location: resource.pipe(
+          Option.filter(
+            () => isWrite && (type === 'batch-response' || Option.isSome(response.location))
+          ),
+          Option.map(StoredResource.versionedReferenceOf)
+        ),
         etag: response.eTag,
         lastModified: Option.map(response.lastModified, DateTime.formatIso),
       }),
@@ -132,21 +180,40 @@ const bundleEntryOf = (response: FhirResponse): unknown => {
   }
 }
 
-/** The `type` Bundle answering a batch or a transaction with `responses`, one entry each, in order. */
-const bundleResponse = (
-  type: 'batch-response' | 'transaction-response',
-  { responses, store }: EntriesApplied
-): Applied => ({
-  response: bodyOnlyResponse(200, {
-    resourceType: 'Bundle',
-    type,
-    entry: responses.map(bundleEntryOf),
-  }),
-  store,
-})
+/** The `type` Bundle of `entry`, answered with `store` as the store after it. */
+const answeringBundle = (
+  type: AnsweringBundleType,
+  store: ResourceStore.Type,
+  entry: readonly unknown[]
+): Applied =>
+  appliedWithoutWrite(store, bodyOnlyResponse(200, { resourceType: 'Bundle', type, entry }))
 
-/** A Bundle's entries before any is applied to `store`. */
-const noEntryApplied = (store: ResourceStore.Type): EntriesApplied => ({ responses: [], store })
+const decodeSubmittedResource = Schema.decodeUnknownOption(StoredResource.SubmittedResource)
+
+/**
+ * `request`, a Bundle's entry, with an update's address deciding the id: HFS
+ * writes a Bundle's `PUT` at its url whatever id its resource has, where it
+ * refuses one sent alone.
+ */
+const withIdFromAddress = (request: FhirRequest): FhirRequest =>
+  request.method === 'PUT'
+    ? {
+        ...request,
+        body: Option.map(
+          request.body,
+          RequestBody.$match({
+            Form: (form): RequestBody => form,
+            Json: ({ json }) =>
+              RequestBody.Json({
+                json: Option.match(decodeSubmittedResource(json), {
+                  onNone: () => json,
+                  onSome: ({ id: _id, ...resource }) => resource,
+                }),
+              }),
+          })
+        ),
+      }
+    : request
 
 /**
  * `interaction` applied to `store`. A read and a search answer from it and
@@ -155,8 +222,8 @@ const noEntryApplied = (store: ResourceStore.Type): EntriesApplied => ({ respons
  * `Random`.
  *
  * A batch never fails as a whole: each entry's refusal is that entry's
- * `response`. A transaction fails with `TransactionEntryRefused` at its first
- * refused entry, and the caller keeps the store it passed in.
+ * `response`. A transaction fails at its first refused entry, and the caller
+ * keeps the store it passed in.
  */
 const applyInteraction = (
   baseUrl: URL,
@@ -168,7 +235,12 @@ const applyInteraction = (
       Option.match(ResourceStore.get(store, literalReference), {
         onNone: () => Effect.fail(Refusal.NotFound({ literalReference })),
         onSome: (stored) =>
-          Effect.succeed({ response: resourceResponse(200, stored, Option.none()), store }),
+          Effect.succeed({
+            response: resourceResponse(200, stored, Option.none()),
+            store,
+            resource: Option.some(stored),
+            isWrite: false,
+          }),
       }),
     Create: ({ resource }) =>
       Effect.flatMap(unusedIdIn(store, resource.resourceType), (id) =>
@@ -180,24 +252,14 @@ const applyInteraction = (
         appliedWrite(baseUrl, store, resource)
       ),
     Search: ({ query }) =>
-      Effect.succeed({
-        response: bodyOnlyResponse(200, searchsetOf(baseUrl, query, search(store, query))),
-        store,
-      }),
-    Batch: ({ entries }) =>
-      Effect.map(
-        Effect.reduce(entries, noEntryApplied(store), (applied, entry) =>
-          withBatchEntryApplied(baseUrl, applied, entry)
-        ),
-        (applied) => bundleResponse('batch-response', applied)
+      Effect.succeed(
+        appliedWithoutWrite(
+          store,
+          bodyOnlyResponse(200, searchsetOf(baseUrl, query, search(store, query)))
+        )
       ),
-    Transaction: ({ entries }) =>
-      Effect.map(
-        Effect.reduce(entries, noEntryApplied(store), (applied, entry, entryIndex) =>
-          withTransactionEntryApplied(baseUrl, applied, entry, entryIndex)
-        ),
-        (applied) => bundleResponse('transaction-response', applied)
-      ),
+    Batch: ({ entries }) => appliedBatch(baseUrl, store, entries),
+    Transaction: ({ entries }) => appliedTransaction(baseUrl, store, entries),
   })
 
 /** What `request` asks, applied to `store`: refused when it asks nothing the server has. */
@@ -210,33 +272,66 @@ const applyRequest = (
     applyInteraction(baseUrl, store, interaction)
   )
 
-/** `applied` with a batch's next `entry` applied, its refusal answered as its response. */
-const withBatchEntryApplied = (
+/** `entries` of a batch, each applied to the store the ones before it left, its refusal answered as its response. */
+const appliedBatch = (
   baseUrl: URL,
-  { responses, store }: EntriesApplied,
-  entry: FhirRequest
-): Effect.Effect<EntriesApplied> =>
-  applyRequest(baseUrl, store, entry).pipe(
-    Effect.catchAll((refusal) => Effect.succeed({ response: Refusal.responseOf(refusal), store })),
-    Effect.map((entryApplied) => ({
-      responses: [...responses, entryApplied.response],
-      store: entryApplied.store,
-    }))
+  store: ResourceStore.Type,
+  entries: readonly FhirRequest[]
+): Effect.Effect<Applied> => {
+  const withEntryApplied = (
+    { answers, store: storeBefore }: EntriesApplied,
+    entry: FhirRequest
+  ): Effect.Effect<EntriesApplied> =>
+    applyRequest(baseUrl, storeBefore, withIdFromAddress(entry)).pipe(
+      Effect.catchAll((refusal) =>
+        Effect.succeed(appliedWithoutWrite(storeBefore, Refusal.responseOf(refusal)))
+      ),
+      Effect.map((applied) => ({
+        answers: [...answers, bundleEntryOf(baseUrl, 'batch-response', applied)],
+        store: applied.store,
+      }))
+    )
+  const noneApplied: EntriesApplied = { answers: [], store }
+  return Effect.map(
+    Effect.reduce(entries, noneApplied, withEntryApplied),
+    ({ answers, store: storeAfter }) => answeringBundle('batch-response', storeAfter, answers)
   )
+}
 
-/** `applied` with a transaction's next `entry` applied; its refusal refuses the transaction. */
-const withTransactionEntryApplied = (
+/** A transaction's entries, applied in the order `plannedTransaction` puts them in and answered in their own. */
+const appliedTransaction = (
   baseUrl: URL,
-  { responses, store }: EntriesApplied,
-  entry: FhirRequest,
-  entryIndex: number
-): Effect.Effect<EntriesApplied, Refusal.Type> =>
-  applyRequest(baseUrl, store, entry).pipe(
-    Effect.mapError((refusal) => Refusal.TransactionEntryRefused({ entryIndex, refusal })),
-    Effect.map((entryApplied) => ({
-      responses: [...responses, entryApplied.response],
-      store: entryApplied.store,
-    }))
-  )
+  store: ResourceStore.Type,
+  entries: readonly Interaction.TransactionEntry[]
+): Effect.Effect<Applied, Refusal.Type> =>
+  Effect.gen(function* () {
+    const plannedEntries = yield* plannedTransaction(
+      entries.map((entry) => ({ ...entry, request: withIdFromAddress(entry.request) })),
+      (resourceType) => unusedIdIn(store, resourceType)
+    )
+    const [storeAfter, answers] = yield* Effect.reduce(
+      plannedEntries,
+      [store, []] as readonly [ResourceStore.Type, readonly (readonly [number, unknown])[]],
+      ([storeBefore, answersBefore], { entryIndex, interaction }) =>
+        applyInteraction(baseUrl, storeBefore, interaction).pipe(
+          Effect.mapBoth({
+            onFailure: (refusal) => Refusal.TransactionEntryRefused({ entryIndex, refusal }),
+            onSuccess: (applied) =>
+              [
+                applied.store,
+                [
+                  ...answersBefore,
+                  [entryIndex, bundleEntryOf(baseUrl, 'transaction-response', applied)] as const,
+                ],
+              ] as const,
+          })
+        )
+    )
+    return answeringBundle(
+      'transaction-response',
+      storeAfter,
+      Arr.sortWith(answers, ([entryIndex]) => entryIndex, Order.number).map(([, answer]) => answer)
+    )
+  })
 
 export { type Applied, applyInteraction, applyRequest }

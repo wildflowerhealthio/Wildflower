@@ -72,7 +72,16 @@ const bundleInteractionOf = (
     Either.map((bundle) =>
       bundle.type === 'batch'
         ? Interaction.Batch({ entries: SubmittedBundle.entryRequestsOf(bundle) })
-        : Interaction.Transaction({ entries: SubmittedBundle.entryRequestsOf(bundle) })
+        : Interaction.Transaction({
+            entries: Arr.zipWith(
+              SubmittedBundle.entryRequestsOf(bundle),
+              bundle.entry,
+              (entryRequest, { fullUrl }) => ({
+                request: entryRequest,
+                fullUrl: Option.fromNullable(fullUrl),
+              })
+            ),
+          })
     )
   )
 
@@ -94,13 +103,24 @@ const createInteraction = (
     Either.map((resource) => Interaction.Create({ resource }))
   )
 
-/** The version `ifMatch` names, or the refusal saying it names none. */
-const versionOfIfMatch = (ifMatch: string): Either.Either<StoredResource.VersionId, Refusal.Type> =>
-  Either.fromOption(StoredResource.versionIdOfEntityTag(ifMatch), () =>
-    Refusal.MalformedIfMatch({ ifMatch })
-  )
+/** The entity tag that any stored version matches (RFC 9110 § 13.1.1). */
+const ANY_ENTITY_TAG = '*'
 
-/** `PUT <resourceType>/<id>`: its body, that resource; `If-Match`, the version it replaces. */
+/** Which stored version `ifMatch` names, or the refusal saying it names none. */
+const expectedVersionOf = (
+  ifMatch: string
+): Either.Either<Interaction.ExpectedVersion, Refusal.Type> =>
+  ifMatch === ANY_ENTITY_TAG
+    ? Either.right(Interaction.ExpectedVersion.AnyStored())
+    : Option.match(StoredResource.versionIdOfEntityTag(ifMatch), {
+        onNone: () => Either.left(Refusal.MalformedIfMatch({ ifMatch })),
+        onSome: (versionId) => Either.right(Interaction.ExpectedVersion.Exactly({ versionId })),
+      })
+
+/**
+ * `PUT <resourceType>/<id>`: its body, that resource, which may leave its id
+ * to the address; `If-Match`, the version it replaces.
+ */
 const updateInteraction = (
   resourceType: ResourceType.Type,
   id: StoredResource.Id,
@@ -110,19 +130,20 @@ const updateInteraction = (
     resource: Either.flatMap(jsonBodyOf(request.body), (json) =>
       decodedBody(StoredResource.SubmittedResource, json)
     ).pipe(
-      Either.flatMap((resource): Either.Either<StoredResource.IdentifiedResource, Refusal.Type> =>
-        resource.resourceType === resourceType && resource.id === id
+      Either.flatMap((resource): Either.Either<StoredResource.IdentifiedResource, Refusal.Type> => {
+        const { id: bodyId = id } = resource
+        return resource.resourceType === resourceType && bodyId === id
           ? Either.right({ ...resource, id })
           : Either.left(
               Refusal.AddressMismatch({
                 literalReference: `${resourceType}/${id}`,
                 resourceType: resource.resourceType,
-                id: resource.id ?? null,
+                id: bodyId,
               })
             )
-      )
+      })
     ),
-    expectedVersion: Either.transposeMapOption(request.ifMatch, versionOfIfMatch),
+    expectedVersion: Either.transposeMapOption(request.ifMatch, expectedVersionOf),
   }).pipe(Either.map(Interaction.Update))
 
 /** A search of `resourceType` by `parameters`. */
@@ -132,16 +153,27 @@ const searchInteraction = (
 ): Either.Either<Interaction.Type, Refusal.Type> =>
   Either.map(searchQueryOf(resourceType, parameters), (query) => Interaction.Search({ query }))
 
-/** A `POST <Type>/_search`'s parameters: the query's, then its form's. */
-const searchParametersWithForm = (
+/**
+ * A `POST <Type>/_search`'s parameters: its form's. One whose address has
+ * parameters too is refused, because HFS drops those and answers the form
+ * alone, so that a search kept to one patient in its address finds everyone's
+ * resources.
+ */
+const formSearchParametersOf = (
   queryParameters: URLSearchParams,
   body: Option.Option<RequestBody>
-): Either.Either<URLSearchParams, Refusal.Type> =>
-  Option.match(body, {
-    onNone: () => Either.right(queryParameters),
+): Either.Either<URLSearchParams, Refusal.Type> => {
+  if (queryParameters.size > 0) {
+    return Either.left(
+      Refusal.MalformedBody({
+        diagnostics: 'A search by form takes every parameter in the form, and none in its address',
+      })
+    )
+  }
+  return Option.match(body, {
+    onNone: () => Either.right(new URLSearchParams()),
     onSome: RequestBody.$match({
-      Form: ({ parameters }) =>
-        Either.right(new URLSearchParams([...queryParameters, ...parameters])),
+      Form: ({ parameters }) => Either.right(parameters),
       Json: () =>
         Either.left(
           Refusal.MalformedBody({
@@ -150,6 +182,7 @@ const searchParametersWithForm = (
         ),
     }),
   })
+}
 
 /** `target` split at its first `?`: the path, and the query's parameters. */
 const pathAndQueryOf = (
@@ -182,7 +215,7 @@ const interactionOfRequest = (
         ),
       TypeSearch: ({ resourceType }) =>
         method === 'POST'
-          ? Either.flatMap(searchParametersWithForm(queryParameters, body), (parameters) =>
+          ? Either.flatMap(formSearchParametersOf(queryParameters, body), (parameters) =>
               searchInteraction(resourceType, parameters)
             )
           : unsupportedMethod,

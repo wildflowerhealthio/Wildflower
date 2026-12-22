@@ -1,0 +1,746 @@
+{
+  "about": "A batch, each entry on its own.",
+  "exchanges": [
+    {
+      "name": "store Patient/ana",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/ana",
+        "json": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Patient/ana/_history/1",
+        "body": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store Observation/w1",
+      "request": {
+        "method": "PUT",
+        "target": "Observation/w1",
+        "json": {
+          "resourceType": "Observation",
+          "id": "w1",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectiveDateTime": "2024-01-02"
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Observation/w1/_history/1",
+        "body": {
+          "resourceType": "Observation",
+          "id": "w1",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectiveDateTime": "2024-01-02",
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "reads and writes",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "batch",
+          "entry": [
+            {
+              "request": {
+                "method": "GET",
+                "url": "Patient/ana"
+              }
+            },
+            {
+              "request": {
+                "method": "GET",
+                "url": "Patient/nobody"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "new"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/new"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "new",
+                "active": true
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/new"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "gender": "male"
+              },
+              "request": {
+                "method": "POST",
+                "url": "Patient"
+              }
+            },
+            {
+              "request": {
+                "method": "GET",
+                "url": "Observation?patient=ana"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "batch-response",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ana",
+                "name": [
+                  {
+                    "family": "Björnsson",
+                    "given": [
+                      "Ana",
+                      "Lu"
+                    ]
+                  }
+                ],
+                "birthDate": "1980-02-03",
+                "identifier": [
+                  {
+                    "system": "urn:example:mrn",
+                    "value": "V1"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/ana",
+              "response": {
+                "status": "200 OK",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "response": {
+                "status": "404 Not Found",
+                "outcome": {
+                  "resourceType": "OperationOutcome",
+                  "issue": [
+                    {
+                      "severity": "error",
+                      "code": "not-found",
+                      "details": {
+                        "text": "Could not find the resource 'Patient/nobody'."
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "new",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/new",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/new/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "new",
+                "active": true,
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/new",
+              "response": {
+                "status": "200 OK",
+                "location": "Patient/new/_history/2",
+                "etag": "W/\"2\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "gender": "male",
+                "id": "<id 1>",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/<id 1>",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/<id 1>/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Bundle",
+                "type": "searchset",
+                "link": [
+                  {
+                    "relation": "self",
+                    "url": "https://fhir.example/Observation?patient=ana"
+                  }
+                ],
+                "entry": [
+                  {
+                    "fullUrl": "https://fhir.example/Observation/w1",
+                    "resource": {
+                      "resourceType": "Observation",
+                      "id": "w1",
+                      "status": "final",
+                      "code": {
+                        "coding": [
+                          {
+                            "system": "http://loinc.org",
+                            "code": "weight"
+                          }
+                        ]
+                      },
+                      "subject": {
+                        "reference": "Patient/ana"
+                      },
+                      "effectiveDateTime": "2024-01-02",
+                      "meta": {
+                        "versionId": "1",
+                        "lastUpdated": "<time>"
+                      }
+                    },
+                    "search": {
+                      "mode": "match"
+                    }
+                  }
+                ]
+              },
+              "response": {
+                "status": "200 OK"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "refusals",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "batch",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ana",
+                "name": [
+                  {
+                    "family": "Björnsson",
+                    "given": [
+                      "Ana",
+                      "Lu"
+                    ]
+                  }
+                ],
+                "birthDate": "1980-02-03",
+                "identifier": [
+                  {
+                    "system": "urn:example:mrn",
+                    "value": "V1"
+                  }
+                ]
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/ana",
+                "ifMatch": "W/\"7\""
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "after"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/after"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "batch-response",
+          "entry": [
+            {
+              "response": {
+                "status": "412 Precondition Failed",
+                "outcome": {
+                  "resourceType": "OperationOutcome",
+                  "issue": [
+                    {
+                      "severity": "error",
+                      "code": "conflict",
+                      "diagnostics": "If-Match precondition failed: supplied W/\"7\", current version 1"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "after",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/after",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/after/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "an entry after a refused one was applied",
+      "request": {
+        "method": "GET",
+        "target": "Patient/after"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": null,
+        "body": {
+          "resourceType": "Patient",
+          "id": "after",
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "a read of a type R4 lacks",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "batch",
+          "entry": [
+            {
+              "request": {
+                "method": "GET",
+                "url": "Foo/1"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "batch-response",
+          "entry": [
+            {
+              "response": {
+                "status": "404 Not Found",
+                "outcome": {
+                  "resourceType": "OperationOutcome",
+                  "issue": [
+                    {
+                      "severity": "error",
+                      "code": "not-found",
+                      "details": {
+                        "text": "Could not find the resource 'Foo/1'."
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a body with another id than its url",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "batch",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "another"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/addressed"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "batch-response",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "addressed",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/addressed",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/addressed/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a body with no id",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "batch",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "active": true
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/addressed"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "batch-response",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "active": true,
+                "id": "addressed",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/addressed",
+              "response": {
+                "status": "200 OK",
+                "location": "Patient/addressed/_history/2",
+                "etag": "W/\"2\"",
+                "lastModified": "<time>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a search by a parameter the type lacks",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "batch",
+          "entry": [
+            {
+              "request": {
+                "method": "GET",
+                "url": "Observation?patient=ana&colour=red"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "batch-response",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Bundle",
+                "type": "searchset",
+                "link": [
+                  {
+                    "relation": "self",
+                    "url": "https://fhir.example/Observation?patient=ana"
+                  }
+                ],
+                "entry": [
+                  {
+                    "fullUrl": "https://fhir.example/Observation/w1",
+                    "resource": {
+                      "resourceType": "Observation",
+                      "id": "w1",
+                      "status": "final",
+                      "code": {
+                        "coding": [
+                          {
+                            "system": "http://loinc.org",
+                            "code": "weight"
+                          }
+                        ]
+                      },
+                      "subject": {
+                        "reference": "Patient/ana"
+                      },
+                      "effectiveDateTime": "2024-01-02",
+                      "meta": {
+                        "versionId": "1",
+                        "lastUpdated": "<time>"
+                      }
+                    },
+                    "search": {
+                      "mode": "match"
+                    }
+                  },
+                  {
+                    "search": {
+                      "mode": "outcome"
+                    },
+                    "resource": {
+                      "resourceType": "OperationOutcome",
+                      "issue": [
+                        {
+                          "severity": "warning",
+                          "code": "not-supported",
+                          "details": {
+                            "text": "search parameter(s) not supported by this server and ignored: colour"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "response": {
+                "status": "200 OK"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "no entries",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "batch",
+          "entry": []
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "batch-response",
+          "entry": []
+        }
+      }
+    },
+    {
+      "name": "neither a batch nor a transaction",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "collection",
+          "entry": []
+        }
+      },
+      "answer": {
+        "status": 400,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "invalid",
+              "details": {
+                "text": "Bundle type must be 'batch' or 'transaction', got 'collection'"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

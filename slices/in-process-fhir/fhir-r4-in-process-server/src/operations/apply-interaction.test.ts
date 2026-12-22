@@ -1,6 +1,6 @@
 import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
+import { Array as Arr, DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -48,20 +48,58 @@ const appliedRequestArbitrary: fc.Arbitrary<FhirRequest> = fc.oneof(
   fc.constantFrom('Observation?status=final', 'Patient?_id=a,b&_count=1').map(getRequest)
 )
 
-/** A request the server refuses, whatever it holds. */
-const refusedRequestArbitrary: fc.Arbitrary<FhirRequest> = fc.constantFrom(
-  { ...putRequest(identified({ resourceType: 'Patient', id: 'b' })), target: 'Patient/a' },
-  putRequest(identified({ resourceType: 'Patient', id: 'a' }), Option.some('W/"9"')),
-  getRequest('Patient/missing'),
-  getRequest('Observation?nickname=x'),
-  { ...getRequest('Patient/a'), method: 'DELETE' }
+/** What a transaction is answered when `request`, which the server refuses whatever it holds, is one of its entries. */
+interface RefusedEntry {
+  readonly request: FhirRequest
+  readonly status: number
+  readonly code: string
+  /** What the diagnostics start with, naming the entry at `entryIndex`. */
+  readonly diagnosticsStart: (entryIndex: number) => string
+}
+
+const refusedAsApplied = {
+  status: 400,
+  code: 'processing',
+  diagnosticsStart: (entryIndex: number) => `Transaction failed at entry ${entryIndex}: `,
+}
+const refusedAsRead = {
+  code: 'not-supported',
+  diagnosticsStart: (entryIndex: number) => `Entry ${entryIndex}: `,
+}
+
+const refusedEntryArbitrary: fc.Arbitrary<RefusedEntry> = fc.constantFrom(
+  {
+    ...refusedAsApplied,
+    request: putRequest(
+      identified({ resourceType: 'Patient', id: 'missing' }),
+      Option.some('W/"9"')
+    ),
+  },
+  { ...refusedAsApplied, request: getRequest('Patient/missing') },
+  { ...refusedAsRead, status: 400, request: getRequest('Observation?nickname=x') },
+  { ...refusedAsRead, status: 405, request: { ...getRequest('Patient/a'), method: 'DELETE' } }
 )
+
+/** Requests the server carries out, no two of them updates of one resource. */
+const appliedOnceRequestsArbitrary: fc.Arbitrary<readonly FhirRequest[]> = fc
+  .array(appliedRequestArbitrary, { maxLength: 8 })
+  .map((requests) =>
+    requests.filter(
+      ({ method, target }, index) =>
+        method !== 'PUT' ||
+        requests.findIndex((other) => other.method === 'PUT' && other.target === target) === index
+    )
+  )
+
+/** The methods of a transaction's entries, in the order it applies them. */
+const TRANSACTION_ORDER = ['POST', 'PUT', 'GET']
 
 /** A batch-response or transaction-response entry, as far as a client reads it. */
 const ResponseBundle = Schema.Struct({
   type: Schema.String,
   entry: Schema.Array(
     Schema.Struct({
+      fullUrl: Schema.optional(Schema.String),
       resource: Schema.optional(Schema.Unknown),
       response: Schema.Struct({
         status: Schema.String,
@@ -74,18 +112,33 @@ const ResponseBundle = Schema.Struct({
   ),
 })
 
-/** `response` as the Bundle entry a batch would answer it with. */
-const asEntry = (response: FhirResponse): (typeof ResponseBundle.Type)['entry'][number] => {
+type ResponseEntry = (typeof ResponseBundle.Type)['entry'][number]
+
+const decodeStoredResource = Schema.decodeUnknownOption(StoredResource.Schema)
+
+/** `response`, which `request` sent alone is answered with, as the entry a batch answers it with. */
+const asBatchEntry = (request: FhirRequest, response: FhirResponse): ResponseEntry => {
   const succeeded = HttpStatus.isSuccess(response.status)
+  // Only a read and a write are answered with an entity tag, and with one resource.
+  const resource = Option.zipRight(response.eTag, decodeStoredResource(response.body))
   return {
+    ...Option.match(resource, {
+      onNone: () => ({}),
+      onSome: ({ resourceType, id }) => ({ fullUrl: `${BASE_URL.href}/${resourceType}/${id}` }),
+    }),
     ...(succeeded ? { resource: response.body } : {}),
     response: {
       status: HttpStatus.lineOf(response.status),
       ...Option.match(response.eTag, { onNone: () => ({}), onSome: (etag) => ({ etag }) }),
-      ...Option.match(response.location, {
-        onNone: () => ({}),
-        onSome: (location) => ({ location: location.href }),
-      }),
+      ...Option.match(
+        Option.filter(resource, () => request.method !== 'GET'),
+        {
+          onNone: () => ({}),
+          onSome: ({ resourceType, id, meta }) => ({
+            location: `${resourceType}/${id}/_history/${meta.versionId}`,
+          }),
+        }
+      ),
       ...Option.match(response.lastModified, {
         onNone: () => ({}),
         onSome: (lastModified) => ({ lastModified: DateTime.formatIso(lastModified) }),
@@ -93,6 +146,13 @@ const asEntry = (response: FhirResponse): (typeof ResponseBundle.Type)['entry'][
       ...(succeeded ? {} : { outcome: response.body }),
     },
   }
+}
+
+/** A batch's `entry` as a transaction answers it: only a create has a location. */
+const asTransactionEntry = (entry: ResponseEntry): ResponseEntry => {
+  if (entry.response.status === HttpStatus.lineOf(201)) return entry
+  const { location: _location, ...response } = entry.response
+  return { ...entry, response }
 }
 
 /** Every resource `server` holds, as JSON, in address order. */
@@ -113,7 +173,13 @@ describe('applyInteraction', () => {
   it("answers each batch entry as the entry's request is answered on its own, in order", () => {
     return fc.assert(
       fc.asyncProperty(
-        fc.array(fc.oneof(appliedRequestArbitrary, refusedRequestArbitrary), { maxLength: 8 }),
+        fc.array(
+          fc.oneof(
+            appliedRequestArbitrary,
+            refusedEntryArbitrary.map(({ request }) => request)
+          ),
+          { maxLength: 8 }
+        ),
         fc.integer(),
         async (requests, seed) => {
           // Act
@@ -143,7 +209,10 @@ describe('applyInteraction', () => {
             stored: inBatch.stored,
           }).toEqual({
             status: 200,
-            bundle: { type: 'batch-response', entry: oneByOne.answers.map(asEntry) },
+            bundle: {
+              type: 'batch-response',
+              entry: Arr.zipWith(requests, oneByOne.answers, asBatchEntry),
+            },
             stored: oneByOne.stored,
           })
         }
@@ -152,44 +221,50 @@ describe('applyInteraction', () => {
     )
   })
 
-  it('applies a transaction of entries the server carries out as the same batch applies them', () => {
+  it('applies a transaction as a batch of its creates, then its updates, then its reads, answered in its own order', () => {
     return fc.assert(
-      fc.asyncProperty(
-        fc.array(appliedRequestArbitrary, { maxLength: 8 }),
-        fc.integer(),
-        async (requests, seed) => {
-          // Act
-          const inTransaction = await runOnServer(
-            SEEDS,
-            (server) =>
-              Effect.all({
-                answer: server.handle(bundleRequest('transaction', requests.map(submittedEntryOf))),
-                stored: storedJson(server),
-              }),
-            seed
-          )
-          const inBatch = await runOnServer(
-            SEEDS,
-            (server) =>
-              Effect.all({
-                answer: server.handle(bundleRequest('batch', requests.map(submittedEntryOf))),
-                stored: storedJson(server),
-              }),
-            seed
-          )
+      fc.asyncProperty(appliedOnceRequestsArbitrary, fc.integer(), async (requests, seed) => {
+        // Act
+        const inTransaction = await runOnServer(
+          SEEDS,
+          (server) =>
+            Effect.all({
+              answer: server.handle(bundleRequest('transaction', requests.map(submittedEntryOf))),
+              stored: storedJson(server),
+            }),
+          seed
+        )
+        const inApplicationOrder = TRANSACTION_ORDER.flatMap((method) =>
+          requests.filter((request) => request.method === method)
+        )
+        const inBatch = await runOnServer(
+          SEEDS,
+          (server) =>
+            Effect.all({
+              answer: server.handle(
+                bundleRequest('batch', inApplicationOrder.map(submittedEntryOf))
+              ),
+              stored: storedJson(server),
+            }),
+          seed
+        )
 
-          // Assert
-          expect({
-            status: inTransaction.answer.status,
-            entries: decodeResponseBundle(inTransaction.answer.body).entry,
-            stored: inTransaction.stored,
-          }).toEqual({
-            status: 200,
-            entries: decodeResponseBundle(inBatch.answer.body).entry,
-            stored: inBatch.stored,
-          })
-        }
-      ),
+        // Assert
+        const batchEntries = decodeResponseBundle(inBatch.answer.body).entry
+        const batchEntryOf = new Map(Arr.zip(inApplicationOrder, batchEntries))
+        expect({
+          status: inTransaction.answer.status,
+          entries: decodeResponseBundle(inTransaction.answer.body).entry,
+          stored: inTransaction.stored,
+        }).toEqual({
+          status: 200,
+          entries: requests.flatMap((request) => {
+            const entry = batchEntryOf.get(request)
+            return entry === undefined ? [] : [asTransactionEntry(entry)]
+          }),
+          stored: inBatch.stored,
+        })
+      }),
       { numRuns: numRunsFor({ base: 100 }) }
     )
   })
@@ -197,13 +272,13 @@ describe('applyInteraction', () => {
   it('refuses a transaction with a refused entry whole, leaving the store exactly as it was', () => {
     return fc.assert(
       fc.asyncProperty(
-        fc.array(appliedRequestArbitrary, { maxLength: 6 }),
-        refusedRequestArbitrary,
+        appliedOnceRequestsArbitrary,
+        refusedEntryArbitrary,
         fc.nat(),
         async (requests, refused, position) => {
           // Act
           const refusedIndex = position % (requests.length + 1)
-          const entries = requests.toSpliced(refusedIndex, 0, refused)
+          const entries = requests.toSpliced(refusedIndex, 0, refused.request)
           const { before, answer, after } = await runOnServer(SEEDS, (server) =>
             Effect.all({
               before: storedJson(server),
@@ -211,20 +286,18 @@ describe('applyInteraction', () => {
               after: storedJson(server),
             })
           )
-          const refusedAlone = await runOnServer(SEEDS, (server) => server.handle(refused))
 
-          // Assert — the refusal is the refused entry's, under its own status;
-          // what its diagnostics say past the entry's index depends on the
-          // entries before it.
+          // Assert — what the diagnostics say past the entry's index is the
+          // server's own wording.
           const { code, diagnostics } = issueOf(answer)
           expect({
             status: answer.status,
             code,
-            namesEntry: diagnostics?.startsWith(`Entry ${refusedIndex}: `),
+            namesEntry: diagnostics?.startsWith(refused.diagnosticsStart(refusedIndex)),
             after,
           }).toEqual({
-            status: refusedAlone.status,
-            code: issueOf(refusedAlone).code,
+            status: refused.status,
+            code: refused.code,
             namesEntry: true,
             after: before,
           })
@@ -262,6 +335,7 @@ describe('applyInteraction', () => {
         type: 'transaction-response',
         entry: [
           {
+            fullUrl: `${BASE_URL.href}/Patient/a`,
             resource: {
               resourceType: 'Patient',
               id: 'a',
@@ -270,6 +344,7 @@ describe('applyInteraction', () => {
             response: { status: '200 OK', etag: 'W/"2"', lastModified: '1970-01-01T00:00:00.000Z' },
           },
           {
+            fullUrl: `${BASE_URL.href}/Patient/new`,
             resource: {
               resourceType: 'Patient',
               id: 'new',
@@ -278,7 +353,7 @@ describe('applyInteraction', () => {
             response: {
               status: '201 Created',
               etag: 'W/"1"',
-              location: `${BASE_URL.href}/Patient/new/_history/1`,
+              location: 'Patient/new/_history/1',
               lastModified: '1970-01-01T00:00:00.000Z',
             },
           },
@@ -380,7 +455,7 @@ describe('applyInteraction', () => {
     // Assert
     expect({ status: answer.status, code: issueCodeOf(answer) }).toEqual({
       status: 400,
-      code: 'structure',
+      code: 'invalid',
     })
   })
 })

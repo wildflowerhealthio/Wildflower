@@ -1,0 +1,561 @@
+{
+  "about": "A transaction with an entry the server refuses.",
+  "exchanges": [
+    {
+      "name": "store Patient/ana",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/ana",
+        "json": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Patient/ana/_history/1",
+        "body": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "a version conflict",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "transaction",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "r1"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/r1"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ana",
+                "name": [
+                  {
+                    "family": "Björnsson",
+                    "given": [
+                      "Ana",
+                      "Lu"
+                    ]
+                  }
+                ],
+                "birthDate": "1980-02-03",
+                "identifier": [
+                  {
+                    "system": "urn:example:mrn",
+                    "value": "V1"
+                  }
+                ]
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/ana",
+                "ifMatch": "W/\"7\""
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 400,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "processing",
+              "details": {
+                "text": "Transaction failed at entry 1: Entry failed with status 412"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a version conflict: nothing was applied",
+      "request": {
+        "method": "GET",
+        "target": "Patient/r1"
+      },
+      "answer": {
+        "status": 404,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "not-found",
+              "details": {
+                "text": "Could not find the resource 'Patient/r1'."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a read of what is not stored",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "transaction",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "r2"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/r2"
+              }
+            },
+            {
+              "request": {
+                "method": "GET",
+                "url": "Patient/nobody"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 400,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "processing",
+              "details": {
+                "text": "Transaction failed at entry 1: Entry failed with status 404"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a read of what is not stored: nothing was applied",
+      "request": {
+        "method": "GET",
+        "target": "Patient/r2"
+      },
+      "answer": {
+        "status": 404,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "not-found",
+              "details": {
+                "text": "Could not find the resource 'Patient/r2'."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a body of another type than its url",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "transaction",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "r3"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/r3"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Observation",
+                "id": "addressed",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                }
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/addressed"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 400,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "invalid",
+              "details": {
+                "text": "Entry 1: Resource type in body (Observation) does not match URL (Patient)"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a body of another type than its url: nothing was applied",
+      "request": {
+        "method": "GET",
+        "target": "Patient/r3"
+      },
+      "answer": {
+        "status": 404,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "not-found",
+              "details": {
+                "text": "Could not find the resource 'Patient/r3'."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "one resource written twice",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "transaction",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "r4"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/r4"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "r4",
+                "active": true
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/r4"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 400,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "processing",
+              "details": {
+                "text": "Transaction failed at entry 1: Transaction entries overlap on resource Patient/r4"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "one resource written twice: nothing was applied",
+      "request": {
+        "method": "GET",
+        "target": "Patient/r4"
+      },
+      "answer": {
+        "status": 404,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "not-found",
+              "details": {
+                "text": "Could not find the resource 'Patient/r4'."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "an If-Match that is not an entity tag",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "transaction",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "r6"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/r6"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ana",
+                "name": [
+                  {
+                    "family": "Björnsson",
+                    "given": [
+                      "Ana",
+                      "Lu"
+                    ]
+                  }
+                ],
+                "birthDate": "1980-02-03",
+                "identifier": [
+                  {
+                    "system": "urn:example:mrn",
+                    "value": "V1"
+                  }
+                ]
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/ana",
+                "ifMatch": "3"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 400,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "processing",
+              "details": {
+                "text": "Transaction failed at entry 1: Entry failed with status 412"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "an If-Match that is not an entity tag: nothing was applied",
+      "request": {
+        "method": "GET",
+        "target": "Patient/r6"
+      },
+      "answer": {
+        "status": 404,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "not-found",
+              "details": {
+                "text": "Could not find the resource 'Patient/r6'."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a type R4 lacks",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "transaction",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "r5"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/r5"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Foo",
+                "id": "1"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Foo/1"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 404,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "not-supported",
+              "details": {
+                "text": "'Foo' is not a resource type this server supports for FHIR R4. Resource type names are case-sensitive; see the CapabilityStatement at [base]/metadata for the supported types."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a type R4 lacks: nothing was applied",
+      "request": {
+        "method": "GET",
+        "target": "Patient/r5"
+      },
+      "answer": {
+        "status": 404,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "not-found",
+              "details": {
+                "text": "Could not find the resource 'Patient/r5'."
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
