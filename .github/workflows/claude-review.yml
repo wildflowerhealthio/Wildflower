@@ -37,7 +37,9 @@ jobs:
     name: Review
     # Runs that other accounts start don't ask Claude, but still set the status:
     # the commit may hold a pass from another base or pull request. A fork's runs
-    # and Dependabot's can't write one. (`env` can't be read here.)
+    # and Dependabot's can't write one. A draft's approval waits for the run that
+    # marking it ready starts, which would cancel this one, and GitHub shows a
+    # cancelled run as failed. (`env` can't be read here.)
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       ((github.event_name == 'pull_request' &&
@@ -49,6 +51,7 @@ jobs:
        (github.event_name == 'pull_request_review' &&
         github.event.review.user.login == 'ruthmarks151' &&
         github.event.review.state != 'commented' &&
+        (github.event.review.state != 'approved' || !github.event.pull_request.draft) &&
         github.event.review.commit_id == github.event.pull_request.head.sha))
     runs-on: ubuntu-latest
     timeout-minutes: 30
