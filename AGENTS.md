@@ -84,7 +84,7 @@ vp run dev           # EVERY package's dev server in parallel
 - **Commits run real work.** The pre-commit hook runs `vp run pack; vp staged` (`vp check --fix`, `lint:docs`, `rust.sh pre-commit`); don't kill one that looks hung. There is no pre-push hook: run `vp run test:changed`, and `rust.sh pre-push` when Rust changed, before pushing. A PreToolUse hook asks once per session.
 - **Rust:** `rust-toolchain.toml` downloads the toolchain on the first `cargo` command (minutes; don't kill it). `unsafe_code = "forbid"`; cargo-deny gates new dependencies and licenses.
 - **OpenAPI drift:** regenerate a stale snapshot with `UPDATE_OPENAPI=1 cargo test -p wildflowerhealthio-<slice> openapi_spec_snapshot_is_up_to_date`.
-- **CI** runs only the areas a PR touches and sums them into the one required `Required` check; every gate and its local equivalent: [Required Check Explanation](./docs/CI/Required%20Check%20Explanation.md).
+- **CI** runs only the areas a PR touches and sums them into the `Required` check, required beside `Claude Review`; every gate and its local equivalent: [Required Check Explanation](./docs/CI/Required%20Check%20Explanation.md).
 
 <!-- markdownlint-disable no-bare-urls -->
 <!--VITE PLUS START-->

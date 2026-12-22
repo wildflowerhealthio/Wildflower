@@ -7,20 +7,26 @@ every pull request, and what each result means.
 
 The branch rules require `Claude Review` beside
 [`Required`](./Required%20Check%20Explanation.md). `Required` says the checks
-passed; `Claude Review` says a reader that did not write the change found
-nothing blocking in it.
+passed; `Claude Review` says a reader that did not write the change has passed it:
+`ruthmarks151` where any file is hers, and Claude where
+[CODEOWNERS](../../.github/CODEOWNERS) gives every changed file no owner.
 
-| Status                                 | When                                                                                                           | What to do                                                                           |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Passes                                 | Claude found nothing blocking, or `ruthmarks151` approved the head commit                                      | Nothing                                                                              |
-| Fails, "Blocking findings"             | Claude named a bug, a weakened test, or a change in a machine-managed folder that another package can see      | Fix it and push, or ask `ruthmarks151` to approve                                    |
-| Fails, "No verdict"                    | The review stopped early: a refused sign-in, the spending limit, a timeout                                     | Re-run the job                                                                       |
-| Fails, "asked for changes or withdrew" | `ruthmarks151` requested changes on the head commit, or dismissed her approval of it                           | Make the change and push; to have Claude read the same commit, re-run its review job |
-| Missing                                | The pull request is a draft, or someone other than `ruthmarks151` or `ruths-machine` opened it or pushed to it | Mark it ready; or `ruthmarks151` approves it                                         |
+| Status                                 | When                                                                                                           | What to do                                        |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Passes                                 | Claude found nothing blocking, or `ruthmarks151` approved the head commit                                      | Nothing                                           |
+| Pending, "Needs approval"              | A changed file is `ruthmarks151`'s                                                                             | She reviews it                                    |
+| Fails, "Blocking findings"             | Claude named a bug, a weakened test, or a change in a machine-managed folder that another package can see      | Fix it and push, or ask `ruthmarks151` to approve |
+| Fails, "No verdict"                    | The review stopped early: a refused sign-in, the spending limit, a timeout                                     | Re-run the job                                    |
+| Fails, "asked for changes or withdrew" | `ruthmarks151` requested changes on the head commit, or dismissed a review of it                               | Push the change, or she approves                  |
+| Missing                                | The pull request is a draft, or someone other than `ruthmarks151` or `ruths-machine` opened it or pushed to it | Mark it ready; or `ruthmarks151` approves it      |
+
+Adding the `claude-review` label has Claude read any pull request once, a draft
+or one of `ruthmarks151`'s included. The label comes off by itself, so adding it
+again asks for another review.
 
 The findings are posted as a review: inline where the diff shows the line, and
 otherwise in the review's summary, which also says what it cost and how long it
-took. Notes never block.
+took and which model read it. Notes never block.
 
 ## Why it is shaped this way
 
@@ -36,17 +42,20 @@ took. Notes never block.
 - **It is a commit status, not the job's own check.** Two events start the
   workflow, and each run would report a check of its own. A status has one
   value per commit, and the latest wins.
-- **Drafts are not read.** Every push to a ready pull request is a new, billed
-  review, so keep one a draft until it is finished. Each run's summary says what
-  its review cost, and one that reaches $5 stops with no verdict.
+- **Claude reads only what nobody else has to.** A review costs about $0.40, and
+  a pull request with a file of `ruthmarks151`'s waits for her in any case.
+- **Every push to a ready pull request is a new review,** so keep one a draft
+  until it is finished, and answer blocking findings in one push. A review that
+  reaches $5 stops with no verdict.
 - **Claude can read the checkout and nothing else.** What it writes is posted
   publicly, so it has no commands and no way to reach other files. It gets the change
   as a file, and the workflow's own steps post the review and the status.
 - **The branch rules name GitHub Actions as the status's source,** so an
-  account's own token can't report a pass.
-- **Only the two accounts' pull requests are read.** Claude can't sign in from
-  anyone else's runs, Dependabot's included. `ruthmarks151`'s approval passes the
-  check on those.
+  account's own token can't report a pass. A workflow edited in a pull request
+  could; `.github/` is `ruthmarks151`'s, so that needs her approval to merge.
+- **Only the two accounts can start a review.** Claude can't sign in from anyone
+  else's runs, Dependabot's included. `ruthmarks151`'s approval passes the check
+  on those.
 - **A fork's pull request can't pass.** GitHub gives its runs a read-only token,
   so nothing can set the status, not even after an approval. An admin merges it
   with a bypass.

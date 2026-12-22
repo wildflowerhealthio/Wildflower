@@ -1,14 +1,15 @@
 name: Claude Review
 
-# Claude reads every ready pull request and reports a `Claude Review` commit
-# status, which the branch rules require. It passes when Claude finds nothing
-# blocking, or when the maintainer has approved the head commit herself. Any
-# other ending, a review that never ran included, does not pass.
+# Reports a `Claude Review` commit status, which the branch rules require on
+# every pull request. One that touches only files with no code owner is read by
+# Claude, and passes when Claude finds nothing blocking. Any other passes when
+# the maintainer approves it, as she has to anyway. Adding the `claude-review`
+# label has Claude read a pull request once, whoever owns its files.
 # Why it is shaped this way: docs/CI/Claude Review Explanation.md.
 
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review, synchronize]
+    types: [opened, reopened, ready_for_review, synchronize, labeled]
   # The maintainer's approval stands in for the review, until she withdraws it.
   pull_request_review:
     types: [submitted, dismissed]
@@ -32,16 +33,15 @@ env:
 jobs:
   review:
     name: Review
-    # Claude can sign in only from runs these two accounts start, so nobody
-    # else's pull request is read: it waits for the maintainer's approval. A
-    # fork's runs can't write a status at all. (`env`, and so MAINTAINER, can't
-    # be read here.)
+    # Claude can sign in only from runs these two accounts start, and a fork's
+    # runs can't write a status at all. (`env`, and so MAINTAINER, can't be read
+    # here.)
     if: >-
-      !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       ((github.event_name == 'pull_request' &&
         contains(fromJSON('["ruthmarks151", "ruths-machine"]'), github.actor) &&
-        contains(fromJSON('["ruthmarks151", "ruths-machine"]'), github.event.pull_request.user.login)) ||
+        (github.event.label.name == 'claude-review' ||
+         (github.event.action != 'labeled' && !github.event.pull_request.draft))) ||
        (github.event_name == 'pull_request_review' &&
         github.event.review.user.login == 'ruthmarks151' &&
         github.event.review.state != 'commented' &&
@@ -55,25 +55,44 @@ jobs:
     steps:
       - name: Decide whether Claude reads this commit
         id: decide
+        env:
+          ASKED_BY_LABEL: ${{ github.event.action == 'labeled' }}
         run: |
           set -euo pipefail
           status() {
             gh api "repos/$REPO/statuses/$HEAD_SHA" -f context='Claude Review' \
               -f state="$1" -f description="$2" -f target_url="$RUN_URL" --silent
           }
+          if [[ "$ASKED_BY_LABEL" == true ]]; then
+            # Taken off again, so that adding it asks for another review.
+            gh api -X DELETE "repos/$REPO/issues/$PR/labels/claude-review" --silent || true
+          fi
+          # How many of the changed files have a code owner: git matches them
+          # against CODEOWNERS' patterns that name none, which it writes as
+          # gitignore does. This decides who reads, not who must approve.
+          gh api "repos/$REPO/contents/.github/CODEOWNERS?ref=$BASE_SHA" \
+            -H 'Accept: application/vnd.github.raw' > "$RUNNER_TEMP/CODEOWNERS"
+          gh api "repos/$REPO/pulls/$PR/files" --paginate \
+            --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files.txt"
+          git init --quiet "$RUNNER_TEMP/match"
+          awk 'NF == 1 && !/^#/' "$RUNNER_TEMP/CODEOWNERS" > "$RUNNER_TEMP/match/.git/info/exclude"
+          owned="$(git -C "$RUNNER_TEMP/match" check-ignore --no-index --verbose --non-matching --stdin \
+            < "$RUNNER_TEMP/files.txt" | grep -c '^::' || true)"
           approved="$(gh api "repos/$REPO/pulls/$PR/reviews" --paginate | jq -s '
             add | map(select(.user.login == env.MAINTAINER and .state != "COMMENTED")) | last
             | .state == "APPROVED" and .commit_id == env.HEAD_SHA')"
+          review=false
           if [[ "$approved" == true ]]; then
             status success "Approved by $MAINTAINER"
-            echo 'review=false' >> "$GITHUB_OUTPUT"
           elif [[ "$GITHUB_EVENT_NAME" == pull_request_review ]]; then
             status failure "$MAINTAINER asked for changes or withdrew an approval"
-            echo 'review=false' >> "$GITHUB_OUTPUT"
+          elif [[ "$owned" -gt 0 && "$ASKED_BY_LABEL" != true ]]; then
+            status pending "Needs $MAINTAINER's approval: $owned of the files are hers"
           else
             status pending 'Claude is reading the change'
-            echo 'review=true' >> "$GITHUB_OUTPUT"
+            review=true
           fi
+          echo "review=$review" >> "$GITHUB_OUTPUT"
 
       - name: Checkout the change
         if: steps.decide.outputs.review == 'true'
@@ -97,7 +116,7 @@ jobs:
       - name: Install Claude Code
         if: steps.decide.outputs.review == 'true'
         env:
-          CLAUDE_CODE_VERSION: 2.1.345
+          CLAUDE_CODE_VERSION: 2.1.355
         # Not in the checkout, whose npm settings are part of the change.
         working-directory: ${{ runner.temp }}
         run: npm install --global "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
@@ -157,7 +176,7 @@ jobs:
           # checkout, and doesn't hold the means to mint tokens. The time limit leaves
           # the next step time to report.
           env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL \
-            timeout 25m claude -p "$PROMPT" --restricted --strict-mcp-config --max-budget-usd 5 --output-format json \
+            timeout 25m claude -p "$PROMPT" --model opus --restricted --strict-mcp-config --max-budget-usd 5 --output-format json \
             --json-schema "$VERDICT_SCHEMA" \
             --tools 'Read,Grep,Glob' \
             > "$RUNNER_TEMP/result.json" || true
@@ -212,7 +231,7 @@ jobs:
                   "**Claude Review** of \(env.HEAD_SHA[0:9]): \($findings | count("blocking"; "blocking")), \($findings | count("note"; "note"))",
                   ($summary | quiet),
                   ($findings | map(select(shown | not) | "- **\(.severity)** `\(.file):\(.line)` \(.problem | quiet)") | join("\n")),
-                  "<sub>\($cost) · \($seconds / 60 | floor)m \($seconds % 60)s</sub>"
+                  "<sub>\($cost) · \($seconds / 60 | floor)m \($seconds % 60)s · \(.modelUsage // {} | keys | join(", "))</sub>"
                 ] | map(select(. != "")) | join("\n\n") | .[0:60000]),
                 comments: ($findings | map(select(shown)
                   | {path: .file, line, side: "RIGHT", body: "**\(.severity)** \(.problem | quiet)"}))
