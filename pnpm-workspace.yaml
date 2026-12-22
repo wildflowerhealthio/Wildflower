@@ -78,7 +78,6 @@ catalog:
   '@opentelemetry/resources': 2.12.2
   '@opentelemetry/sdk-trace-base': ^2.12.0
   '@opentelemetry/sdk-trace-web': ^2.12.0
-  '@opentelemetry/semantic-conventions': ^1.45.0
   # Keep the `@sentry/*` packages aligned on a single version so only one
   # copy of `@sentry/core` is installed. Divergent majors install two
   # side-by-side, and the mismatched `Client` types break
