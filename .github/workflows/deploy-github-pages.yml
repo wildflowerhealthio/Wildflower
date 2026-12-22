@@ -60,7 +60,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.22.1
+        uses: voidzero-dev/setup-vp@v1.23.1
         with:
           cache: true
           cache-save: false
@@ -125,7 +125,7 @@ jobs:
           cache-save-if: 'false'
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.22.1
+        uses: voidzero-dev/setup-vp@v1.23.1
         with:
           cache: true
           cache-save: false
@@ -170,7 +170,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.22.1
+        uses: voidzero-dev/setup-vp@v1.23.1
         with:
           cache: true
           cache-save: false
@@ -179,7 +179,7 @@ jobs:
         run: vp install
 
       - name: Install mdbook
-        uses: taiki-e/install-action@v2.91.1
+        uses: taiki-e/install-action@v2.91.4
         with:
           tool: mdbook@0.5.4
 
@@ -216,7 +216,7 @@ jobs:
         uses: actions/configure-pages@v6
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.22.1
+        uses: voidzero-dev/setup-vp@v1.23.1
         with:
           cache: true
           cache-save: false
