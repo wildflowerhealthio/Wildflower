@@ -4,7 +4,7 @@ import type * as Bundle from '../data-types/resources/bundle.ts'
  * A `batch` Bundle reading each of `urls`, in order, with a `GET` entry.
  *
  * @param urls - Each entry's `request.url`, relative to the FHIR base
- *   (`Patient/123`, `Patient?family=Smith`)
+ *   (`Patient/123`)
  */
 const batchOfGets = (urls: readonly string[]): Bundle.BundleValue<unknown> => ({
   resourceType: 'Bundle' as const,

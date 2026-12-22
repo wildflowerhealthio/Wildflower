@@ -19,7 +19,6 @@ export * as ResourceWrite from './resource-write.ts'
 export {
   matchesIn,
   MatchWithoutResource,
-  NEXT_RELATION,
   nextPageToken,
   CURSOR_PARAM,
   type PageLink,
@@ -41,21 +40,14 @@ export {
   type SearchPage,
   searchPageOfType,
   searchPagesOfType,
-  type SearchParamsByType,
 } from './search-by-type.ts'
 export {
   BatchReadAnsweredAnotherResource,
   type BatchReadFailure,
   BatchReadRejected,
+  type BatchSubmitFailure,
   readInBatch,
 } from './read-in-batch.ts'
-export {
-  type BatchSearch,
-  type BatchSearchFailure,
-  BatchSearchRejected,
-  type BatchSubmitFailure,
-  searchInBatch,
-} from './search-in-batch.ts'
 export {
   FhirR4ResourcesHttpApiClient,
   type FhirR4ResourcesHttpApiClientShape,
