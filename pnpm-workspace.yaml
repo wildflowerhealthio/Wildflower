@@ -37,8 +37,7 @@ packages:
   # The relay's admin UI and the packages it is built from. Their sibling
   # apps/relay/relay-server is the Rust crate.
   - apps/relay/*
-  # The Synthetic Data Loader: the app, and the story model and per-source
-  # generators its snapshot is built from.
+  # The Synthetic Data Loader: the app and its screen.
   - apps/synthetic-data/*
   - apps/watch-lifts/watch-lifts-watchapp/pkjs
   - apps/watch-lifts/watch-lifts-watchapp/test

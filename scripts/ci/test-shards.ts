@@ -72,12 +72,12 @@ const AREA_TEST_SECONDS: ReadonlyMap<string, number> = new Map([
   ['apps/relay', 5],
   ['apps/server-docs-web', 2],
   ['apps/strength', 49],
-  ['apps/synthetic-data', 43],
+  ['apps/synthetic-data', 8],
   ['apps/watch-lifts', 6],
   ['apps/wildflower-site', 9],
   ['global', 42],
   ['scripts', 48],
-  ['slices', 165],
+  ['slices', 200],
 ])
 
 /** The weight of an area missing from {@link AREA_TEST_SECONDS}: about the median area's. */

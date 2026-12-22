@@ -1,10 +1,9 @@
 import { useRunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import { type EntryOutcome, persistBatchBundle } from '@wildflowerhealthio/fhir-r4/clients'
 import { Snapshot } from '@wildflowerhealthio/synthetic-data-core-js'
+import { fetcherAt } from '@wildflowerhealthio/synthetic-data-published-snapshot'
 import { Effect, Either } from 'effect'
 import { useCallback, useRef, useState } from 'react'
-
-import { fetcherAt } from './snapshot-files.ts'
 
 /**
  * The load: read the chosen members' files back into the resources the import

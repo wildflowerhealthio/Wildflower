@@ -32,7 +32,7 @@ its authed runner from route context. Like the Importer, **this app writes.**
   `FetchHttpClient.layer` and the shell's `QueryClient`. `SyntheticDataApp`
   renders the title and the server it loads into, and mounts
   `synthetic-data-react`'s `SyntheticDataScreen` at
-  its `PUBLISHED_SNAPSHOT_ADDRESS` under a memory router.
+  `synthetic-data-published-snapshot`'s `PUBLISHED_SNAPSHOT_ADDRESS` under a memory router.
 - `src/config.ts` — the scope string, the client id and the telemetry
   target.
 
@@ -101,7 +101,7 @@ enter that address.
 
 - [synthetic-data-react AGENTS.md](../synthetic-data-react/AGENTS.md)
   — the screen this app mounts.
-- [synthetic-data-core-js AGENTS.md](../synthetic-data-core-js/AGENTS.md)
+- [synthetic-data-core-js AGENTS.md](../../../slices/synthetic-data/synthetic-data-core-js/AGENTS.md)
   — the snapshot's files, and reading them back.
 - [slices/smart-app-react/AGENTS.md](../../../slices/smart-app-react/AGENTS.md) — the shell
   and the consent gate.
