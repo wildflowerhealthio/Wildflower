@@ -15,7 +15,7 @@ A FHIR R4 server that runs in the caller's process, with no network. It answers 
 ## What always holds
 
 - A stored resource's key is its own `resourceType` and `id`.
-- Every stored resource has a `meta.versionId`, `1` when created and one more with each update, and the `meta.lastUpdated` of that write. The rest of a submitted `meta` is kept.
+- Every stored resource has a `meta.versionId`, `1` when created and one more with each update, and the `meta.lastUpdated` of that write. A seeded resource keeps the `meta.lastUpdated` it came with, and gets the time of seeding when it has none; one a client writes is stamped whatever it carries. The rest of a submitted `meta` is kept.
 - A batch applies each entry on its own, in order, as if each were sent alone. A transaction applies every entry or none.
 - A search parameter, modifier or sort key the type's table does not name is refused, never ignored. So is a value its kind cannot read.
 - A search's pages, in order, are its matches in sort order, each once. Ties, and an unsorted search, go by id.
