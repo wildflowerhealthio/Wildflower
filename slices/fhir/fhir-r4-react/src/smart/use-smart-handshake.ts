@@ -3,23 +3,26 @@ import { Data, Effect, Either, Match } from 'effect'
 import { useEffect, useMemo } from 'react'
 
 import { launchErrorBodyFor, launchErrorRedirect } from './launch-error.ts'
-import { smartSignInLayer } from './retained-sign-in-requests.ts'
-import {
-  completeSignInAfterRedirectHere,
-  type SignInAfterRedirectError,
-  type SignInLanding,
-} from './sign-in-after-redirect.ts'
-import type { SmartConnection } from './smart-connection.ts'
+import type { SmartRuntime } from './smart-runtime.ts'
 
 /**
- * The state of completing the SMART handshake on the redirect page: still
- * exchanging, failed, or resolved to the {@link SmartConnection} it made.
+ * Why the page's connection did not complete, in words for its reader: a
+ * `SignInAfterRedirectError`, or any other failure that says its `reason`.
+ */
+interface ConnectionFailure {
+  readonly reason: string
+}
+
+/**
+ * The state of completing the page's connection to its FHIR server: still
+ * connecting, failed, or resolved to the {@link SmartRuntime} the app runs
+ * over.
  */
 type SmartHandshake = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   readonly Connecting: Record<never, never>
-  readonly Failed: { readonly error: SignInAfterRedirectError }
-  readonly Ready: { readonly connection: SmartConnection }
+  readonly Failed: { readonly error: ConnectionFailure }
+  readonly Ready: { readonly runtime: SmartRuntime }
 }>
 const SmartHandshake = Data.taggedEnum<SmartHandshake>()
 const {
@@ -30,13 +33,14 @@ const {
 
 /**
  * The key the handshake query runs under. App-independent and constant so that
- * every mount of {@link useSmartHandshake} on the page shares the one exchange.
+ * every mount of {@link useSmartHandshake} on the page shares the one
+ * completion: a page has one connection to complete.
  */
 const SMART_HANDSHAKE_QUERY_KEY = ['fhir-r4-react', 'smart-handshake'] as const
 
 /**
  * The handshake query's settings: the key, typed so a read of its data is the
- * handshake's outcome, the {@link SmartConnection} it made or why it failed.
+ * handshake's outcome, the {@link SmartRuntime} it made or why it failed.
  *
  * @remarks
  * The failure is the query's data rather than its error, so it keeps its
@@ -47,9 +51,7 @@ const SMART_HANDSHAKE_QUERY_KEY = ['fhir-r4-react', 'smart-handshake'] as const
  * and `gcTime` are `Infinity` because there is nothing to refetch — the
  * handshake is a one-shot whose result lives for the page.
  */
-const smartHandshakeQueryBase = queryOptions<
-  Either.Either<SmartConnection, SignInAfterRedirectError>
->({
+const smartHandshakeQueryBase = queryOptions<Either.Either<SmartRuntime, ConnectionFailure>>({
   queryKey: SMART_HANDSHAKE_QUERY_KEY,
   retry: false,
   staleTime: Infinity,
@@ -59,36 +61,34 @@ const smartHandshakeQueryBase = queryOptions<
 })
 
 /**
- * Complete the SMART handshake exactly once, as a TanStack Query, and report its
- * state.
+ * Complete the page's connection exactly once, as a TanStack Query, and report
+ * its state.
  *
- * @param landing - The sign-in the page landed on, the registration it
- *   redeems as, and the redirect URI the token request names
+ * @param completing - What completes the connection into the runtime the app
+ *   runs over: the sign-in the page landed on
+ *   (`completeSignInAfterRedirectHere`, then `smartRuntimeFor`), or whatever
+ *   else connects the page, such as opening a server inside it
  *
  * @remarks
- * This is the one hook that runs the exchange. The authorization code in the
- * redirect URL is single-use: the token exchange (`completeSignInAfterRedirectHere` →
- * `authorization-core`'s `completeSignIn`, the POST to the token endpoint)
- * may run **once, ever**. Routing it through a keyed query is what makes that
- * hold under `React.StrictMode`, whose dev-only mount → unmount → mount would
- * fire a bare `useEffect` twice — the second run finding the single-use
- * retained sign-in request already taken and failing the handshake. Query-level dedup
- * means both mounts attach to the one in-flight exchange instead.
+ * This is the one hook that runs `completing`. For a sign-in that matters: the
+ * authorization code in the redirect URL is single-use, so the token exchange
+ * (`completeSignInAfterRedirectHere` → `authorization-core`'s
+ * `completeSignIn`, the POST to the token endpoint) may run **once, ever**.
+ * Routing it through a keyed query is what makes that hold under
+ * `React.StrictMode`, whose dev-only mount → unmount → mount would fire a bare
+ * `useEffect` twice — the second run finding the single-use retained sign-in
+ * request already taken and failing the handshake. Query-level dedup means
+ * both mounts attach to the one in-flight completion instead.
  *
  * Requires a `QueryClientProvider` above it; {@link buildSmartQueryClient}
  * builds the client the app provides.
  */
 const useSmartHandshake = (
-  landing: Pick<SignInLanding, 'arrival' | 'registration' | 'appRootRedirectUri'>
+  completing: Effect.Effect<SmartRuntime, ConnectionFailure>
 ): SmartHandshake => {
   const { data } = useQuery({
     ...smartHandshakeQueryBase,
-    queryFn: () =>
-      completeSignInAfterRedirectHere(landing).pipe(
-        Effect.either,
-        Effect.provide(smartSignInLayer(window)),
-        Effect.runPromise
-      ),
+    queryFn: () => completing.pipe(Effect.either, Effect.runPromise),
   })
   // Memoised on the outcome, so an effect keyed on the handshake runs once it settles.
   return useMemo(
@@ -97,7 +97,7 @@ const useSmartHandshake = (
         ? connectingHandshake()
         : Either.match(data, {
             onLeft: (error) => failedHandshake({ error }),
-            onRight: (connection) => readyHandshake({ connection }),
+            onRight: (runtime) => readyHandshake({ runtime }),
           }),
     [data]
   )
@@ -122,6 +122,9 @@ const isSmartHandshakeQuery = (query: Pick<Query, 'queryKey'>): boolean =>
  * carrying its reason as `?launchError` for the root's `ErrorBanner` to
  * render.
  *
+ * @param launchErrorTag - Which of `LAUNCH_ERROR_MESSAGES`' sentences opens
+ *   the banner: `'HandshakeFailed'` for a sign-in
+ *
  * @remarks
  * A token exchange that fails leaves the user on the launched branch with a
  * consumed authorization code — there is nothing to retry *there*, because the
@@ -137,21 +140,23 @@ const isSmartHandshakeQuery = (query: Pick<Query, 'queryKey'>): boolean =>
  */
 const useRedirectToRootOnFailure = (
   handshake: SmartHandshake,
-  appRootRedirectUri: string
+  appRootRedirectUri: string,
+  launchErrorTag: string
 ): void => {
   useEffect(() => {
     Match.value(handshake).pipe(
       Match.tag('Failed', ({ error }) => {
         window.location.replace(
-          launchErrorRedirect(appRootRedirectUri, launchErrorBodyFor('HandshakeFailed', error))
+          launchErrorRedirect(appRootRedirectUri, launchErrorBodyFor(launchErrorTag, error))
         )
       }),
       Match.orElse(() => undefined)
     )
-  }, [handshake, appRootRedirectUri])
+  }, [handshake, appRootRedirectUri, launchErrorTag])
 }
 
 export {
+  type ConnectionFailure,
   isSmartHandshakeQuery,
   SMART_HANDSHAKE_QUERY_KEY,
   useRedirectToRootOnFailure,

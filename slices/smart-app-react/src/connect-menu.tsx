@@ -1,4 +1,3 @@
-import { unknownErrorToString } from '@wildflowerhealthio/kitchen-sink'
 import { ErrorBanner, TextField } from '@wildflowerhealthio/react-tundraish'
 import { Effect, Either } from 'effect'
 import { useEffect, useRef, useState, type JSX, type SubmitEvent } from 'react'
@@ -12,8 +11,8 @@ import {
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
   DEFAULT_SERVER_PRESET_GROUPS,
-  DEMO_DESCRIPTION,
   DEMO_GROUP_NAME,
+  DEMO_GROUP_NOTICE,
   MENU_COPY,
   RELAY_GROUP_NAME,
   RELAY_NAME_DESCRIPTION,
@@ -48,10 +47,10 @@ interface FhirR4ConnectMenuProps {
   readonly presetGroups?: readonly ServerPresetGroup[]
   /**
    * Open the app as an in-browser demo, for an app that has one: the menu
-   * offers it only when this is given. Resolves once the demo has replaced the
-   * menu; a rejection is shown as its message.
+   * offers it only when this is given, and the demo takes the menu's place
+   * as soon as it is called.
    */
-  readonly openDemo?: () => Promise<void>
+  readonly startDemo?: () => void
   /**
    * Why the last launch failed, when the page was reached by failing one —
    * the failure the app root's `RootArrival` carries. Shown at the top of the
@@ -107,13 +106,12 @@ type ConnectMenuProps = FhirR4ConnectMenuProps | WildflowerConnectMenuProps
 
 /**
  * Which control a connect started from: the chosen server's row at the top
- * (its "Sign in to …" button, or `autoConnect`), the demo's button, or a pick
- * of a server further down.
+ * (its "Sign in to …" button, or `autoConnect`), or a pick further down.
  */
-type ConnectOrigin = 'chosen-server' | 'demo' | 'pick'
+type ConnectOrigin = 'chosen-server' | 'pick'
 
 /**
- * Where the connect flow is: idle, redirecting to a picked server or opening the demo, or showing an
+ * Where the connect flow is: idle, redirecting to a picked server, or showing an
  * error the user can retry from.
  *
  * @remarks
@@ -123,8 +121,8 @@ type ConnectOrigin = 'chosen-server' | 'demo' | 'pick'
  * reports; all stay retryable because the menu is still rendered underneath
  * the banner. A rejected entry is not a connect state: it is the entry's own,
  * shown beside its form. `from` places the error beside the control it came
- * from, and names that control's button ("Taking you to sign in…", "Opening the
- * demo…") while its own connect is in flight.
+ * from, and names the button "Taking you to sign in…" while its own connect
+ * is in flight.
  */
 type ConnectState =
   | { readonly kind: 'idle' }
@@ -134,7 +132,7 @@ type ConnectState =
 /**
  * The standalone connect menu: first a relay name entry for a server reached
  * through the official Wildflower relay, then the app's in-browser demo when
- * it has one (`openDemo`), then buttons grouped under each known
+ * it has one (`startDemo`), then buttons grouped under each known
  * server's name and address, then, last, a free-entry URL for any other
  * server. What picking one does is the `target`'s: a Standalone SMART
  * App Launch against a FHIR base for `fhir-r4`, the caller's sign-in to the
@@ -157,19 +155,22 @@ type ConnectState =
  * since Chrome's prompt for it looks like any other network failure.
  *
  * A connect that settles with nothing to show leaves the menu `launching`,
- * its controls disabled: the demo is about to replace the menu, or the page is
- * on its way to the authorization server,
+ * its controls disabled: the page is on its way to the authorization server,
  * and a second click in the meantime would start a second sign-in over the
  * first. A page the browser restores from its back-forward cache (the reader
  * pressed Back at the authorization server) comes back `idle`, so the menu
  * is usable again rather than frozen mid-launch.
  *
- * Every connect goes through that one state: a pick, the demo, the
- * `wildflower` chosen server's "Sign in to …" row, and its `autoConnect` on mount. So there is one
+ * Every connect goes through that one state: a pick, the `wildflower` chosen
+ * server's "Sign in to …" row, and its `autoConnect` on mount. So there is one
  * busy flag, one reset on Back, and no second sign-in started over a first.
  * The `arrivalProblem` shows at the top until any connect starts; a connect's
- * own problem shows beside where it started: at the top for the chosen server,
- * above the demo's button for the demo, and at the bottom for a pick.
+ * own problem shows beside where it started, at the top for the chosen server
+ * and at the bottom for a pick.
+ *
+ * The demo is not one of those connects: the menu has nothing to wait for,
+ * since the demo takes its place at once and opens, or fails, as a sign-in
+ * that came back does. A demo that failed is the `arrivalProblem`.
  *
  * Each entry's validation message sits in its own form, beside the field it
  * is about; what happens once a connect starts shows in a banner beside
@@ -202,7 +203,7 @@ const ConnectMenu = (props: ConnectMenuProps): JSX.Element => {
 
   const launching = state.kind === 'launching'
   const chosenServer = props.target === 'wildflower' ? props.chosenServer : undefined
-  const openDemo = props.target === 'fhir-r4' ? props.openDemo : undefined
+  const startDemo = props.target === 'fhir-r4' ? props.startDemo : undefined
   const copy = MENU_COPY[props.target]
   const presetGroups =
     props.target === 'fhir-r4'
@@ -233,23 +234,10 @@ const ConnectMenu = (props: ConnectMenuProps): JSX.Element => {
         )
       : props.connect(serverUrl)
 
-  /** Drop every problem shown so far, as a connect starts. */
-  const clearProblems = (): void => {
+  const connectTo = (serverUrl: string, from: ConnectOrigin = 'pick'): void => {
     setArrivalProblemShown(false)
     setRelayProblem(undefined)
     setFreeEntryProblem(undefined)
-  }
-
-  const onDemoClick = (open: () => Promise<void>): void => {
-    clearProblems()
-    setState({ kind: 'launching', from: 'demo' })
-    open().catch((error: unknown) => {
-      setState({ kind: 'error', message: unknownErrorToString(error), from: 'demo' })
-    })
-  }
-
-  const connectTo = (serverUrl: string, from: ConnectOrigin = 'pick'): void => {
-    clearProblems()
     // Read when the pick is made, not at import: whether this page is the
     // published (https) one decides whether a plain-http server is reachable
     // at all, and whether a loopback failure needs the Local Network Access
@@ -390,23 +378,13 @@ const ConnectMenu = (props: ConnectMenuProps): JSX.Element => {
         </div>
       </form>
 
-      {openDemo === undefined ? null : (
+      {startDemo === undefined ? null : (
         <section className={styles['group']} aria-label={DEMO_GROUP_NAME}>
           <h3 className={styles['group__name']}>{DEMO_GROUP_NAME}</h3>
-          <p className={styles['group__notice']}>{DEMO_DESCRIPTION}</p>
-          <ErrorBanner error={problemFrom('demo')} />
+          <p className={styles['group__notice']}>{DEMO_GROUP_NOTICE}</p>
           <div className={styles['group__presets']}>
-            <button
-              type="button"
-              className="button-2"
-              disabled={launching}
-              onClick={(): void => {
-                onDemoClick(openDemo)
-              }}
-            >
-              {state.kind === 'launching' && state.from === 'demo'
-                ? 'Opening the demo…'
-                : 'Open the demo'}
+            <button type="button" className="button-2" disabled={launching} onClick={startDemo}>
+              Open the demo
             </button>
           </div>
         </section>

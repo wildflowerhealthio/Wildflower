@@ -37,17 +37,17 @@ const RELAY_NAME_PROBLEM =
 /** The heading of the group that opens the app's in-browser demo. */
 const DEMO_GROUP_NAME = 'Demo in this browser'
 
-/** The line under the demo group's heading, saying what the demo is. */
-const DEMO_DESCRIPTION = 'Try this app with made-up records, with no server to sign in to.'
+/** The demo group's notice, under its heading: what the demo is. */
+const DEMO_GROUP_NOTICE = 'Try this app with made-up records, with no server to sign in to.'
 
-/** How long what a reader does in a demo lasts, said for as long as one is open. */
-const DEMO_NOTICE =
+/** What `DemoLine` says above the app for as long as a demo runs: that it is one, and how long changes last. */
+const DEMO_LINE_TEXT =
   'This is a demo with made-up records. Changes are kept until this tab closes or refreshes.'
 
 export {
-  DEMO_DESCRIPTION,
   DEMO_GROUP_NAME,
-  DEMO_NOTICE,
+  DEMO_GROUP_NOTICE,
+  DEMO_LINE_TEXT,
   MENU_COPY,
   RELAY_GROUP_NAME,
   RELAY_NAME_DESCRIPTION,

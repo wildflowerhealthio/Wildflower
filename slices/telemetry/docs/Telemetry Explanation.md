@@ -92,7 +92,7 @@ The site deploys (`deploy-github-pages.yml` for `production`, one job per app th
 
 Every event carries tags set on the SDK's global scope: `app` (the app's id); in the SMART apps `launch` (`launching` on the launch page that authorizes a launch the URL carries, `standalone` on the connect page, `launched` in the app a completed SMART launch opened, `demo` in the app open as an in-browser demo; an EHR launch and a standalone one return to the same page with the same callback, so the tag does not tell them apart) and `fhir_server_host`, set with `setFhirServerHost` once the app knows which FHIR server it is connected to; in the launcher `entry` (`main-web`).
 
-`fhir_server_host` carries the host reduced by `anonymizeHost`, so it says what kind of server the app reached without naming it: `localhost:8080` for a kept host, `{host}` for any other, `{empty}` for an empty host (Sentry drops a tag whose value is empty), and `{null}` when the FHIR server URL has no host to read. An event from before the handshake completes, or from a demo, whose server is in the page, has no `fhir_server_host` tag at all.
+`fhir_server_host` carries the host reduced by `anonymizeHost`, so it says what kind of server the app reached without naming it: `localhost:8080` for a kept host, `{host}` for any other, `{empty}` for an empty host (Sentry drops a tag whose value is empty), and `{null}` when the FHIR server URL has no host to read. An event from before the connection completes has no `fhir_server_host` tag at all. A demo's server is in the page, at a made-up host, so its events read `{host}` under `launch: demo`.
 
 ## The SMART apps
 

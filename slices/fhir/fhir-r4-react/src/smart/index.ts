@@ -140,6 +140,7 @@ export { SmartRuntimeContext, useRunSmart } from './use-run-smart.ts'
 export { decodeFhirBaseUrl, FhirBaseUrl, SmartConnection } from './smart-connection.ts'
 
 export {
+  type ConnectionFailure,
   isSmartHandshakeQuery,
   useRedirectToRootOnFailure,
   useSmartHandshake,

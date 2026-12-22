@@ -144,7 +144,7 @@ const scrubbingAuthorizationResponse = <A, E, R>(
 
 /**
  * The sign-in a page landed on after its redirect, and what the page needs
- * to finish it: the app root hands it to `SmartHandshakeGate`.
+ * to finish it.
  */
 interface SignInLanding {
   /** The sign-in the page's query string carries. */
@@ -157,8 +157,6 @@ interface SignInLanding {
    * URI the launch sent.
    */
   readonly appRootRedirectUri: string
-  /** Called once with the connection the completed sign-in made. */
-  readonly onSignedIn: (connection: SmartConnection) => void
 }
 
 /** The registration of the app at `landing`, redirected back to its root. */
@@ -183,7 +181,7 @@ const landingRegistration = (
  * (`smartSignInLayer`); the handshake query does.
  */
 const completeSignInAfterRedirectHere = (
-  landing: Pick<SignInLanding, 'arrival' | 'registration' | 'appRootRedirectUri'>
+  landing: SignInLanding
 ): Effect.Effect<
   SmartConnection,
   SignInAfterRedirectError,

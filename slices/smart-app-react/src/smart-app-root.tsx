@@ -30,7 +30,6 @@ import {
   type RootArrival,
   rootArrivalFrom,
   smartSignInLayer,
-  type SignInLanding,
   type SmartConnection,
   type SmartRegistration,
   type SmartRuntime,
@@ -38,11 +37,15 @@ import {
 
 import { ConnectMenu } from './connect-menu.tsx'
 import { DemoLine } from './demo-line.tsx'
-import { DemoRuntimeContext } from './demo-runtime.ts'
 import { LaunchPage } from './launch-page.tsx'
+import {
+  pendingDemo,
+  pendingSignIn,
+  type PendingConnection,
+  PendingConnectionContext,
+} from './pending-connection.ts'
 import { redirectForLaunchRequest } from './redirect-for-launch-request.ts'
 import { clearReturnRoute } from './return-route.ts'
-import { SignInLandingContext } from './sign-in-landing.ts'
 
 /**
  * Where a SMART app's telemetry goes, once the visitor consents to it: the
@@ -126,8 +129,9 @@ interface SmartAppRootProps {
    * Build the runtime of the app's in-browser demo: a FHIR server in the page,
    * holding what the app chose to seed it with
    * (`fhir-r4-react/smart/in-process`'s `inProcessSmartRuntime`). The connect
-   * menu offers the demo only when this is given, and shows a rejection as its
-   * message. Load the server and the seed here, not when the app boots.
+   * menu offers the demo only when this is given. It is first called once the
+   * reader opens the demo, so import the server and the seed inside it
+   * (`await import(…)`), and nothing of a demo loads before then.
    */
   readonly openDemo?: () => Promise<SmartRuntime>
   /** The app itself, rendered under `BrandBar` once signed in, or in the demo. */
@@ -189,67 +193,29 @@ function LaunchingApp({
 }
 
 /**
- * `children`, under the {@link SignInLanding} for `arrival`, which their
+ * The app with a connection under way: `BrandBar`, with the telemetry status
+ * control at its end, then `belowBrandBar`, over `children` in an error boundary
+ * that reports what it catches, under the {@link PendingConnection} their
  * `SmartHandshakeGate` completes.
  */
-function SignInLandingProvider({
-  arrival,
-  registration,
-  appRootRedirectUri: redirectUri,
-  onSignedIn,
-  children,
-}: SignInLanding & { readonly children: ReactNode }): JSX.Element {
-  // Memoised, so the gate's effects keyed on the landing run once.
-  const landing = useMemo(
-    (): SignInLanding => ({ arrival, registration, appRootRedirectUri: redirectUri, onSignedIn }),
-    [arrival, registration, redirectUri, onSignedIn]
-  )
-  return <SignInLandingContext value={landing}>{children}</SignInLandingContext>
-}
-
-/**
- * The app a sign-in came back to: `BrandBar`, with the telemetry status
- * control at its end, over `children` in an error boundary that reports what
- * it catches, under the {@link SignInLanding} their `SmartHandshakeGate`
- * completes.
- */
 function LaunchedApp({
-  telemetry,
-  children,
-  ...landing
-}: SignInLanding & Pick<SmartAppRootProps, 'telemetry' | 'children'>): JSX.Element {
-  return (
-    <SignInLandingProvider {...landing}>
-      <BrandBar trailing={<ConsentStatusControl />} />
-      <CrashReportingBoundary extraContext={{ app: telemetry.app }}>
-        {children}
-      </CrashReportingBoundary>
-    </SignInLandingProvider>
-  )
-}
-
-/**
- * The app open as its in-browser demo: {@link LaunchedApp}'s chrome, with a
- * {@link DemoLine} for as long as it runs, over `children`, whose
- * `SmartHandshakeGate` renders them over `runtime`.
- */
-function DemoApp({
-  runtime,
-  onLeave,
+  pendingConnection,
+  belowBrandBar,
   telemetry,
   children,
 }: Pick<SmartAppRootProps, 'telemetry' | 'children'> & {
-  readonly runtime: SmartRuntime
-  readonly onLeave: () => void
+  readonly pendingConnection: PendingConnection
+  /** A line that stays under the brand bar: what tells a demo from a sign-in. */
+  readonly belowBrandBar?: ReactNode
 }): JSX.Element {
   return (
-    <DemoRuntimeContext value={runtime}>
+    <PendingConnectionContext value={pendingConnection}>
       <BrandBar trailing={<ConsentStatusControl />} />
-      <DemoLine onLeave={onLeave} />
+      {belowBrandBar}
       <CrashReportingBoundary extraContext={{ app: telemetry.app }}>
         {children}
       </CrashReportingBoundary>
-    </DemoRuntimeContext>
+    </PendingConnectionContext>
   )
 }
 
@@ -265,14 +231,14 @@ function ConnectMenuPage({
   telemetry,
   redirectUri,
   launchFailure,
-  openDemo,
+  startDemo,
 }: Pick<SmartAppRootProps, 'app' | 'registration' | 'telemetry'> & {
   /** The app root, which the connect menu's sign-in comes back to. */
   readonly redirectUri: string
   /** The launch failure the page arrived with, if it arrived with one. */
   readonly launchFailure: Option.Option<Error>
   /** Replace this page with the app's demo, for an app that has one. */
-  readonly openDemo: (() => Promise<void>) | undefined
+  readonly startDemo: (() => void) | undefined
 }): JSX.Element {
   return (
     <AppLandingPage app={app} aboveFooter={<ConsentStatusControl />}>
@@ -283,7 +249,7 @@ function ConnectMenuPage({
           scope={registration.scope}
           redirectUri={redirectUri}
           arrivalProblem={Option.getOrUndefined(launchFailure)}
-          openDemo={openDemo}
+          startDemo={startDemo}
         />
       </CrashReportingBoundary>
     </AppLandingPage>
@@ -330,8 +296,9 @@ const replaceWindowLocation = (url: string): void => {
  * - **SignInRefused** or **Visit** (the authorization server's refusal, or a
  *   bare visit): {@link ConnectMenuPage}, showing the refusal, or a launch
  *   that failed and landed back here. Once the reader opens the app's demo
- *   (`openDemo`), {@link DemoApp} takes its place, at the app root, until they
- *   leave it, which loads the app root afresh.
+ *   (`openDemo`), {@link LaunchedApp} takes its place at the app root, under a
+ *   {@link DemoLine}, and the same gate completes the demo as it does a
+ *   sign-in. Leaving the demo loads the app root afresh.
  *
  * @remarks
  * **Nothing starts before the visitor answers the consent dialog.** Every
@@ -348,8 +315,8 @@ const replaceWindowLocation = (url: string): void => {
  * `telemetry-react`'s `useConsentedTelemetryStart` with `telemetry`'s DSN and
  * the tags `app` and `launch` (`launching`, `launched` or `standalone`), and
  * the SDK starts only if a switch is on. Once it runs, the root tags events
- * with the FHIR server's host once the gate tells it the app signed in
- * (`onSignedIn`), reports every failed read on its client, and reports the
+ * with the FHIR server's host once the gate tells it the app is connected
+ * (`onConnected`), reports every failed read on its client, and reports the
  * launch failure the page arrived with (a failed handshake among them), once.
  *
  * The arrival is parsed once, on mount: every sign-in arrival has its retained
@@ -375,21 +342,46 @@ function SmartAppRoot({
   // load, so importing this module never reads `window`.
   const [redirectUri] = useState(() => appRootRedirectUri(window.location.href, basepath))
   const [connection, setConnection] = useState<Option.Option<SmartConnection>>(Option.none())
-  const onSignedIn = useCallback((signedIn: SmartConnection) => {
-    setConnection(Option.some(signedIn))
+  const onConnected = useCallback((connected: SmartConnection) => {
+    setConnection(Option.some(connected))
   }, [])
 
-  const [demoRuntime, setDemoRuntime] = useState<Option.Option<SmartRuntime>>(Option.none())
+  const [demoStarted, setDemoStarted] = useState(false)
   // The menu can be open at any of the app's routes, or at a failed launch's
   // `?launchError`; the demo starts at the app root, before a router reads the URL.
-  const showDemo = async (open: () => Promise<SmartRuntime>): Promise<void> => {
-    const opened = await open()
+  const startDemo = (): void => {
     window.history.replaceState(window.history.state, '', redirectUri)
-    setDemoRuntime(Option.some(opened))
+    setDemoStarted(true)
   }
   const leaveDemo = (): void => {
     replaceLocation(redirectUri)
   }
+
+  // Memoised, so the gate's effects keyed on its pending connection run once.
+  const pendingConnection = useMemo(
+    (): Option.Option<PendingConnection> =>
+      Match.value(arrival).pipe(
+        Match.tag('SignInReturn', 'SelfAddressedSignInReturn', (signInArrival) =>
+          Option.some(
+            pendingSignIn(
+              { arrival: signInArrival, registration, appRootRedirectUri: redirectUri },
+              onConnected
+            )
+          )
+        ),
+        Match.tag('SignInRefused', 'Visit', () =>
+          Option.fromNullable(openDemo).pipe(
+            Option.filter(() => demoStarted),
+            Option.map((open) =>
+              pendingDemo(open, { appRootRedirectUri: redirectUri, onConnected })
+            )
+          )
+        ),
+        Match.tag('LaunchRequest', () => Option.none()),
+        Match.exhaustive
+      ),
+    [arrival, registration, redirectUri, onConnected, openDemo, demoStarted]
+  )
 
   // A plain visit (a fresh one, a failed launch sent back here, a page back
   // from the back-forward cache) or a refused sign-in completes no launch, so
@@ -448,7 +440,7 @@ function SmartAppRoot({
     dsn: telemetry.dsn,
     tags: {
       app: telemetry.app,
-      launch: Option.isSome(demoRuntime) ? 'demo' : LAUNCH_TAGS[arrival._tag],
+      launch: demoStarted ? 'demo' : LAUNCH_TAGS[arrival._tag],
     },
     onFirstStart: () => {
       Option.map(launchFailure, (failure) =>
@@ -457,16 +449,16 @@ function SmartAppRoot({
     },
   })
 
-  // Once Sentry runs and the app has signed in, tag its events with the FHIR
-  // server the sign-in connected to.
+  // Once Sentry runs and the app is connected, tag its events with the FHIR
+  // server it is connected to.
   useEffect(() => {
     if (telemetryStarted) Option.map(connection, tagFhirServerHost)
   }, [telemetryStarted, connection])
 
   // The demo opens on the page the menu was on, whose events are `standalone`.
   useEffect(() => {
-    if (telemetryStarted && Option.isSome(demoRuntime)) setLaunchTag('demo')
-  }, [telemetryStarted, demoRuntime])
+    if (telemetryStarted && demoStarted) setLaunchTag('demo')
+  }, [telemetryStarted, demoStarted])
 
   return (
     <TelemetryConsentGate copy={TELEMETRY_CONSENT_COPY} onDecided={startTelemetry}>
@@ -482,26 +474,18 @@ function SmartAppRoot({
             />
           </CrashReportingBoundary>
         )),
-        Match.tag('SignInReturn', 'SelfAddressedSignInReturn', (signInArrival) => (
+        Match.tag('SignInReturn', 'SelfAddressedSignInReturn', 'SignInRefused', 'Visit', () => (
           <QueryClientProvider client={queryClient}>
-            <LaunchedApp
-              arrival={signInArrival}
-              registration={registration}
-              appRootRedirectUri={redirectUri}
-              onSignedIn={onSignedIn}
-              telemetry={telemetry}
-            >
-              {children}
-            </LaunchedApp>
-          </QueryClientProvider>
-        )),
-        Match.tag('SignInRefused', 'Visit', () => (
-          <QueryClientProvider client={queryClient}>
-            {demoRuntime.pipe(
-              Option.map((runtime) => (
-                <DemoApp key="demo" runtime={runtime} onLeave={leaveDemo} telemetry={telemetry}>
+            {pendingConnection.pipe(
+              Option.map((pending) => (
+                <LaunchedApp
+                  key="launched"
+                  pendingConnection={pending}
+                  belowBrandBar={demoStarted ? <DemoLine leaveDemo={leaveDemo} /> : null}
+                  telemetry={telemetry}
+                >
                   {children}
-                </DemoApp>
+                </LaunchedApp>
               )),
               Option.getOrElse(() => (
                 <ConnectMenuPage
@@ -510,7 +494,7 @@ function SmartAppRoot({
                   telemetry={telemetry}
                   redirectUri={redirectUri}
                   launchFailure={launchFailure}
-                  openDemo={openDemo === undefined ? undefined : () => showDemo(openDemo)}
+                  startDemo={openDemo === undefined ? undefined : startDemo}
                 />
               ))
             )}

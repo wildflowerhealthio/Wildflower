@@ -1,6 +1,6 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
-import { DEMO_NOTICE } from '@wildflowerhealthio/smart-app-core'
+import { DEMO_LINE_TEXT } from '@wildflowerhealthio/smart-app-core'
 import { type ComponentProps, type JSX, useEffect, useRef } from 'react'
 
 import styles from './demo-line.module.css'
@@ -10,24 +10,25 @@ import styles from './demo-line.module.css'
  * the root `<div>`.
  */
 interface DemoLineProps extends Omit<ComponentProps<'div'>, 'children' | 'ref'> {
-  /** Called when the reader leaves the demo: back to the connect menu. */
-  readonly onLeave: () => void
+  /** Leave the demo for the connect menu. */
+  readonly leaveDemo: () => void
 }
 
 /**
- * Says the app is open as a demo, above it for as long as it is, with the way
- * back out. It takes the focus as it appears: the button that opened the demo
- * is gone with the menu, and no page load says that anything changed.
+ * Says the app is a demo, above it from the moment the demo is started for
+ * as long as it runs, with the way back out. It takes the focus as it
+ * appears: the button that started the demo is gone with the menu, and no
+ * page load says that anything changed.
  */
-const DemoLine = ({ onLeave, className, ...rootProps }: DemoLineProps): JSX.Element => {
+const DemoLine = ({ leaveDemo, className, ...rootProps }: DemoLineProps): JSX.Element => {
   const rootRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     rootRef.current?.focus()
   }, [])
   return (
     <div {...rootProps} ref={rootRef} tabIndex={-1} className={cn(styles['demo-line'], className)}>
-      <span>{DEMO_NOTICE}</span>
-      <LinkButton onClick={onLeave}>Leave the demo</LinkButton>
+      <span>{DEMO_LINE_TEXT}</span>
+      <LinkButton onClick={leaveDemo}>Leave the demo</LinkButton>
     </div>
   )
 }
