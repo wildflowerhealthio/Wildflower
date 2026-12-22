@@ -70,7 +70,7 @@ Pure like a `-core`: no DOM, no `fs`, no React. Depends on
 (`ServerRecord.withServerIdsAsKeys`, for carebook's own server responses),
 `fhir-stu3-as-r4` (the STU3⇄R4 schemas the bundles decode with), `effect`, and
 `kitchen-sink`. Never imports from
-`slices/importer` or `apps/synthetic-data` — those consume this package, never
+`slices/importer` or `slices/synthetic-data` — those consume this package, never
 the reverse.
 
 ## Extension Promotion

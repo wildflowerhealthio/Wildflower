@@ -10,7 +10,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import { Snapshot, type SnapshotFile } from '@wildflowerhealthio/synthetic-data-core-js'
-import { PUBLISHED_SNAPSHOT_ADDRESS } from '@wildflowerhealthio/synthetic-data-react'
+import { PUBLISHED_SNAPSHOT_ADDRESS } from '@wildflowerhealthio/synthetic-data-published-snapshot'
 import { DateTime, Effect, Either, Layer, Option, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 

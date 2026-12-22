@@ -3,11 +3,11 @@ import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { Checkbox, ErrorBanner, FieldGroup, TextField } from '@wildflowerhealthio/react-tundraish'
 import { LoadingLine, ReadFailureLine } from '@wildflowerhealthio/smart-app-react'
 import { Snapshot } from '@wildflowerhealthio/synthetic-data-core-js'
+import { fetcherAt, snapshotRootOf } from '@wildflowerhealthio/synthetic-data-published-snapshot'
 import { DateTime, Effect, Either, Match } from 'effect'
 import { type SubmitEvent, type JSX, useState } from 'react'
 
 import { LoadResults } from './load-results.tsx'
-import { fetcherAt, snapshotRootOf } from './snapshot-files.ts'
 import { isLoadRunning, type LoadState, useSnapshotLoad } from './use-snapshot-load.ts'
 import styles from './synthetic-data-screen.module.css'
 

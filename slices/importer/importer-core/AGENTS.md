@@ -2371,7 +2371,7 @@ vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,
 a person by; of the whole package, only Find on server (its
 `findCandidatesOnServer` and `findExternalReferenceTargetsOnServer`) and the Writing machine's handler (`fhir-r4/clients`'
 `persistTransactionBundle`) send a request. Depended on by
-`importer-react` and by `apps/synthetic-data`, which imports what it generates
+`importer-react` and by `slices/synthetic-data`, which imports what it generates
 through `importWithSuggestions` (the import golden) and
 `importFileSetRecordsWithSuggestions` (the DICOM generator and the round-trip tests). Imports no `*-importer-react` and no `web-trace-core`.
 
