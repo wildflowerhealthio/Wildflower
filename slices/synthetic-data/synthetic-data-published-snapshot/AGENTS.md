@@ -19,13 +19,18 @@ to an in-browser demo. It uses the web's `fetch`, and no React.
   who a demo starts with: everyone the data repo publishes. It needs no
   `Snapshot.WriteOrder`: a server is seeded with every resource at once.
 
+- `src/open-demo.ts`, the `./open-demo` entry — `openPublishedDemo`: the
+  `SmartRuntime` of a demo over `PUBLISHED_DEMO_PEOPLE`, for an app to pass
+  `smart-app-react`'s `SmartAppRoot` as `openDemo`. Each call makes a new
+  server.
+
 ## Rules
 
 - **The snapshot's host gets no credentials.** A snapshot is public; files are
   never fetched through a SMART client, whose bearer token is for the FHIR
   server alone.
-- **Load `./demo-seed` when a demo is opened**, with a dynamic `import()`: it
-  brings the snapshot's importers with it.
+- **Load `./open-demo` and `./demo-seed` when a demo is opened**, with a dynamic
+  `import()`: they bring the FHIR server and the snapshot's importers with them.
 
 ## Tests
 
@@ -33,6 +38,8 @@ to an in-browser demo. It uses the web's `fetch`, and no React.
   generated records and reads every one back through `fhir-r4-react`'s
   `inProcessSmartRuntime`. It runs in Node: jsdom's `TextEncoder` is from
   another realm, and the HAR codec rejects its output.
+- `open-demo.test.ts` opens the demo over a snapshot of the published people's
+  keys.
 - `snapshot-files.test.ts` — the addresses `snapshotRootOf` reads and refuses.
 
 ## References
