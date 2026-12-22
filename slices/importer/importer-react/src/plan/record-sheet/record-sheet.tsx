@@ -1,4 +1,4 @@
-// oxlint-disable import/max-dependencies -- the sheet lays out its heading, its six sections, its edit links, the picker and the editor, each a file of its own
+// oxlint-disable import/max-dependencies -- the sheet lays out its heading, its seven sections, its edit links, the picker and the editor, each a file of its own
 import { type RecordKey, IncomingResource } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { Dialog } from '@wildflowerhealthio/react-tundraish'
@@ -11,6 +11,7 @@ import type { ReferencedRecords } from '../wording/row-text.ts'
 import { ChangedFieldsSection } from './changed-fields/changed-fields-section.tsx'
 import { WrittenReferenceDetails } from './details/written-reference-details.tsx'
 import { IncomingReferenceCountsSection } from './incoming-reference-counts/incoming-reference-counts-section.tsx'
+import { MergingRecordsSection } from './merging-records/merging-records-section.tsx'
 import { OutgoingReferencesSection } from './outgoing-references/outgoing-references-section.tsx'
 import { RecordChoiceSection } from './record-choice/record-choice-section.tsx'
 import { RecordEditLinks } from './record-edit/record-edit-links.tsx'
@@ -44,7 +45,8 @@ interface RecordSheetProps {
  * The record sheet: everything about one record of the plan and its
  * choice, in a `Dialog` titled by the record's FHIR resource type. Top to
  * bottom: its heading (`RecordSheetHeading`); **On import**, its choice
- * (`RecordChoiceSection`); **Changed fields**, **Referencing records**,
+ * (`RecordChoiceSection`); the records merged into it
+ * (`MergingRecordsSection`); **Changed fields**, **Referencing records**,
  * **Referenced by** and **References**; the links into its JSON editor
  * (`RecordEditLinks`); and its Details (`WrittenReferenceDetails`). Each
  * section reads what it shows, and whether it shows, in a hook of its own.
@@ -89,6 +91,11 @@ const RecordSheet = ({
             review={review}
             resolved={resolved}
             openExistingRecordPicker={openExistingRecordPicker}
+          />
+          <MergingRecordsSection
+            review={review}
+            resolved={resolved}
+            switchActiveRecord={handleFollowReference}
           />
           <ChangedFieldsSection
             review={review}

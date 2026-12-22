@@ -2,20 +2,25 @@
 import { type MatchGrade, MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResource,
-  type FhirResourceWithId,
   literalReferenceOf,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type ExistingRecord,
+  type BatchAsRead,
+  ExistingRecord,
   type ImportPlan,
   PlanEntry,
-  RecordChoice,
+  RecordReviewed,
   RecordKeyed,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
+  existingToMergeInto,
+  mergeTakingNoField,
+  newRecordsToMergeInto,
   type PossibleMerge,
   possibleMergeIntoPicked,
+  possibleMergeIntoPickedIncoming,
+  type RecordToMergeInto,
 } from '@wildflowerhealthio/importer-core/review'
 import { cn, useElementEntersViewListener } from '@wildflowerhealthio/react-kitchen-sink'
 import {
@@ -45,10 +50,12 @@ import {
   existingRecordsCutOffLine,
   GRADE_LABELS,
   GRADED_ON_LINES,
+  importedFromText,
   NO_FIELDS_DIFFER,
   noExistingRecords,
   noRecordsMatch,
   OTHER_EXISTING_RECORDS_HEADING,
+  OTHER_IMPORTED_RECORDS_HEADING,
   SEARCH_LABEL,
   SEARCHING_EXISTING_MESSAGE,
   SEARCH_PLACEHOLDERS,
@@ -60,8 +67,9 @@ import {
 import * as RecordText from '../wording/record-text.ts'
 import {
   existingRecordSubtitleIfAny,
-  existingRecordTitleOf,
+  nameIfAny,
   rowTitleOf,
+  titleOfRecordToMergeInto,
 } from '../wording/row-text.ts'
 import * as ExistingRecordQuery from './existing-record-query.ts'
 import {
@@ -84,14 +92,16 @@ interface ExistingPickerProps {
   readonly now: DateTime.Zoned
   /** The plan under review, in which a merge's differences are measured. */
   readonly plan: ImportPlan.Type
-  /** The entry an existing record is picked for, one of `plan`'s. */
+  /** The file sets of the batch, whose titles say which files a record of the import is from. */
+  readonly fileSets: BatchAsRead['fileSets']
+  /** The entry a record is picked for, one of `plan`'s. */
   readonly entry: PlanEntry.Type
   /** The title of the file its record is listed under (`RecordText.fileTitleOf`). */
   readonly fileTitle: string
   /** Its type, one an existing-record query can be made for. */
   readonly resourceType: ExistingRecordQuery.QueriableResourceType
-  /** Merge the record into `existing`, the record picked; `Cancelled` when the reviewer cancelled the page's confirm. */
-  readonly onPick: (existing: FhirResourceWithId) => Promise<ChoiceChangeOutcome>
+  /** Merge the record into the one picked, a server record or another of the import; `Cancelled` when the reviewer cancelled the page's confirm. */
+  readonly onPick: (picked: RecordToMergeInto) => Promise<ChoiceChangeOutcome>
   /**
    * The dialog has closed, by a pick, Cancel, Escape or its ×, and focus is
    * back on what opened it when that is still on the page: the opener
@@ -113,62 +123,84 @@ const GRADE_TONES: Readonly<Record<MatchGrade.Type, StatusTone>> = {
   'certainly-not': 'neutral',
 }
 
-/** One existing record as the picker lists it: the stored resource, and its grade when a search matched it. */
-interface ListedRecord {
-  readonly resource: FhirResourceWithId
-  readonly grade: Option.Option<MatchGrade.Type>
-}
-
-/** `existing` as the picker lists it, graded when a search matched it. */
-const listedOf = ({ resource, knownBy }: ExistingRecord.Type): ListedRecord => ({
-  resource,
-  grade: Match.value(knownBy).pipe(
+/** The grade `record` was matched at, when a search matched it. */
+const gradeIfMatched = ({ knownBy }: RecordToMergeInto): Option.Option<MatchGrade.Type> =>
+  Match.value(knownBy).pipe(
     Match.tag('FoundBySearch', ({ grade }) => Option.some(grade)),
     Match.orElse(() => Option.none())
-  ),
-})
+  )
 
-/** The values of the qualified identifiers `resource` carries. */
-const identifierValuesOf = (resource: FhirResourceWithId): readonly string[] =>
-  MatchQuery.qualifiedIdentifiersOf(resource).map(({ value }) => value)
+/** Every resource a listed record comes from: a server record's own, or that of a record of the import and of each one merged into it. */
+const resourcesOf = ({ into, knownBy }: RecordToMergeInto): readonly FhirResource[] =>
+  knownBy._tag === 'SavedAsNewByThisImport'
+    ? [into, ...knownBy.alsoMergedInto.map(RecordReviewed.reviewedResourceOf)]
+    : [into]
 
-/** The text a listed record is searched in: its title, its subtitle if any and its identifiers' values. */
-const searchedTextOf = (now: DateTime.Zoned, resource: FhirResourceWithId): string =>
+/** The values of the qualified identifiers `record` carries, those of the records merged into it too, each once. */
+const identifierValuesOf = (record: RecordToMergeInto): readonly string[] =>
+  Arr.dedupe(
+    resourcesOf(record).flatMap((resource) =>
+      MatchQuery.qualifiedIdentifiersOf(resource).map(({ value }) => value)
+    )
+  )
+
+/** The text `resource` is searched in: its name, its subtitle if any and its identifiers' values. */
+const searchedTextOf = (now: DateTime.Zoned, resource: FhirResource): string =>
   [
-    existingRecordTitleOf(now, resource),
+    ...Option.toArray(nameIfAny(now, resource)),
     ...Option.toArray(existingRecordSubtitleIfAny(now, resource)),
-    ...identifierValuesOf(resource),
+    ...MatchQuery.qualifiedIdentifiersOf(resource).map(({ value }) => value),
   ].join(' ')
 
-/** One existing record's radio: its title, its grade, its subtitle if any, its identifiers and when it was updated. */
+/**
+ * Those of `records` that `query` finds: one a resource of which holds every
+ * word. So a record of the import is found by any record merged into it.
+ */
+const foundBy = (
+  now: DateTime.Zoned,
+  query: ExistingRecordQuery.Type,
+  records: readonly RecordToMergeInto[]
+): readonly RecordToMergeInto[] => {
+  const words = ExistingRecordQuery.wordsOf(query)
+  return records.filter((record) =>
+    resourcesOf(record).some((resource) =>
+      ExistingRecordQuery.holdsEveryWord(words, searchedTextOf(now, resource))
+    )
+  )
+}
+
+/** One record's radio: its title, its grade, its subtitle if any, its identifiers, and when it was updated or, for a record of the import, the files it is from. */
 const RecordOption = ({
   now,
+  fileSets,
   name,
-  listed,
+  record,
   checked,
   onSelect,
 }: {
   readonly now: DateTime.Zoned
+  readonly fileSets: BatchAsRead['fileSets']
   readonly name: string
-  readonly listed: ListedRecord
+  readonly record: RecordToMergeInto
   readonly checked: boolean
   readonly onSelect: () => void
 }): JSX.Element => {
-  const identifiers = identifierValuesOf(listed.resource)
+  const { into, knownBy } = record
+  const identifiers = identifierValuesOf(record)
   return (
     <label className={styles['existing-picker__record']}>
       <input
         type="radio"
         className="radio-3"
         name={name}
-        value={literalReferenceOf(listed.resource)}
+        value={literalReferenceOf(into)}
         checked={checked}
         onChange={onSelect}
       />
       <span className={styles['existing-picker__record-text']}>
         <span className={styles['existing-picker__record-title']}>
-          {existingRecordTitleOf(now, listed.resource)}
-          {listed.grade.pipe(
+          {titleOfRecordToMergeInto(now, record)}
+          {gradeIfMatched(record).pipe(
             Option.map((grade) => (
               <StatusBadge key="grade" tone={GRADE_TONES[grade]}>
                 {GRADE_LABELS[grade]}
@@ -177,7 +209,7 @@ const RecordOption = ({
             Option.getOrNull
           )}
         </span>
-        {existingRecordSubtitleIfAny(now, listed.resource).pipe(
+        {existingRecordSubtitleIfAny(now, into).pipe(
           Option.map((subtitle) => (
             <span key="subtitle" className={styles['existing-picker__record-subtitle']}>
               {subtitle}
@@ -194,10 +226,20 @@ const RecordOption = ({
             ))}
           </span>
         )}
-        {RecordText.updatedOnOf(listed.resource).pipe(
-          Option.map((date) => (
-            <span key="updated" className={styles['existing-picker__record-updated']}>
-              {updatedOnText(date)}
+        {(knownBy._tag === 'SavedAsNewByThisImport'
+          ? Option.some(
+              importedFromText(
+                RecordText.fileTitlesOf({ fileSets }, [
+                  knownBy.savedAsNew,
+                  ...knownBy.alsoMergedInto,
+                ])
+              )
+            )
+          : Option.map(RecordText.updatedOnOf(into), updatedOnText)
+        ).pipe(
+          Option.map((origin) => (
+            <span key="origin" className={styles['existing-picker__record-origin']}>
+              {origin}
             </span>
           )),
           Option.getOrNull
@@ -212,16 +254,18 @@ const RecordGroup = ({
   heading,
   records,
   now,
+  fileSets,
   name,
   selected,
   onSelect,
 }: {
   readonly heading: string
-  readonly records: readonly ListedRecord[]
+  readonly records: readonly RecordToMergeInto[]
   readonly now: DateTime.Zoned
+  readonly fileSets: BatchAsRead['fileSets']
   readonly name: string
-  readonly selected: Option.Option<FhirResourceWithId>
-  readonly onSelect: (resource: FhirResourceWithId) => void
+  readonly selected: Option.Option<RecordToMergeInto>
+  readonly onSelect: (record: RecordToMergeInto) => void
 }): JSX.Element | null => {
   const headingDomId = useId()
   if (records.length === 0) return null
@@ -235,17 +279,16 @@ const RecordGroup = ({
         aria-labelledby={headingDomId}
         className={styles['existing-picker__records']}
       >
-        {records.map((listed) => (
+        {records.map((record) => (
           <RecordOption
-            key={literalReferenceOf(listed.resource)}
+            key={literalReferenceOf(record.into)}
             now={now}
+            fileSets={fileSets}
             name={name}
-            listed={listed}
-            checked={Option.exists(selected, (resource) =>
-              sameStoredResource(resource, listed.resource)
-            )}
+            record={record}
+            checked={Option.exists(selected, ({ into }) => sameStoredResource(into, record.into))}
             onSelect={() => {
-              onSelect(listed.resource)
+              onSelect(record)
             }}
           />
         ))}
@@ -375,9 +418,11 @@ const statusTextOf = (search: ExistingRecordSearch, listsNone: boolean): string 
   )
 
 /**
- * Pick an existing record for one incoming record, in a `Dialog`: a search
+ * Pick a record for one incoming record to merge into, in a `Dialog`: a search
  * field, the records the plan already knows of for it under Similar records
- * (each search match with its grade), then the other server records of its
+ * (each search match with its grade), then the other records of the import
+ * that are saved as new under Other imported records, each once, with every
+ * file it now comes from, then the other server records of its
  * type the search finds under Other existing records, one radio each, what
  * merging into the record selected would change, and Use this record,
  * disabled while none is selected.
@@ -400,6 +445,7 @@ const ExistingPicker = ({
   paging = LIST_PAGING,
   now,
   plan,
+  fileSets,
   entry,
   fileTitle,
   resourceType,
@@ -407,7 +453,7 @@ const ExistingPicker = ({
   onClosed,
 }: ExistingPickerProps): JSX.Element => {
   const [open, setOpen] = useState(true)
-  const [selected, setSelected] = useState<Option.Option<FhirResourceWithId>>(Option.none())
+  const [selected, setSelected] = useState<Option.Option<RecordToMergeInto>>(Option.none())
   const searchDomId = useId()
   const statusLineDomId = useId()
   const radioName = useId()
@@ -420,47 +466,53 @@ const ExistingPicker = ({
     document.getElementById(searchDomId)?.focus()
   }, [searchDomId])
 
-  const known = useMemo(() => PlanEntry.existingRecordsOf(entry), [entry])
-  const similar = useMemo((): readonly ListedRecord[] => {
-    const words = ExistingRecordQuery.wordsOf(searchQuery)
-    return known
-      .map(listedOf)
-      .filter(({ resource }) =>
-        ExistingRecordQuery.holdsEveryWord(words, searchedTextOf(now, resource))
-      )
-  }, [known, searchQuery, now])
+  const known = useMemo(() => PlanEntry.existingRecordsOf(entry).map(existingToMergeInto), [entry])
+  const similar = useMemo(() => foundBy(now, searchQuery, known), [now, searchQuery, known])
+  const ofTheImport = useMemo(() => newRecordsToMergeInto(plan, entry), [plan, entry])
+  const otherImported = useMemo(
+    () => foundBy(now, searchQuery, ofTheImport),
+    [now, searchQuery, ofTheImport]
+  )
   const found = serverSearch._tag === 'Found' ? serverSearch.resources : null
   const others = useMemo(
-    (): readonly ListedRecord[] =>
+    () =>
       (found ?? [])
-        .filter(
-          (resource) => !known.some((existing) => sameStoredResource(existing.resource, resource))
-        )
-        .map((resource) => ({ resource, grade: Option.none() })),
+        .filter((resource) => !known.some(({ into }) => sameStoredResource(into, resource)))
+        .map((resource) =>
+          existingToMergeInto({ resource, knownBy: ExistingRecord.ChosenByReviewer() })
+        ),
     [found, known]
   )
-  const selectedListed = Option.filter(selected, (resource) =>
-    [...similar, ...others].some((listed) => sameStoredResource(listed.resource, resource))
+  const selectedListed = Option.filter(selected, (picked) =>
+    [...similar, ...otherImported, ...others].some(({ into }) =>
+      sameStoredResource(into, picked.into)
+    )
   )
   const isLanded = serverSearch._tag === 'Found' && !serverSearch.isUpdating
   if (isLanded && Option.isSome(selected) && Option.isNone(selectedListed))
     setSelected(Option.none())
-  const selectedResource = Option.getOrNull(selectedListed)
+  const selectedRecord = Option.getOrNull(selectedListed)
   const selectedPossibleMerge = useMemo(
     () =>
-      Option.flatMap(Option.fromNullable(selectedResource), (picked) =>
-        possibleMergeIntoPicked(plan, RecordKeyed.keyOf(entry), picked)
+      Option.flatMap(Option.fromNullable(selectedRecord), ({ into, knownBy }) =>
+        knownBy._tag === 'SavedAsNewByThisImport'
+          ? possibleMergeIntoPickedIncoming(
+              plan,
+              RecordKeyed.keyOf(entry),
+              RecordKeyed.keyOf(knownBy.savedAsNew)
+            )
+          : possibleMergeIntoPicked(plan, RecordKeyed.keyOf(entry), into)
       ),
-    [plan, entry, selectedResource]
+    [plan, entry, selectedRecord]
   )
-  const listsNone = similar.length === 0 && others.length === 0
+  const listsNone = similar.length + otherImported.length + others.length === 0
   const isReadToEnd =
     serverSearch._tag === 'Found' &&
     !serverSearch.isUpdating &&
     serverSearch.listEnd._tag === 'Complete'
 
-  const handleSelect = (resource: FhirResourceWithId): void => {
-    setSelected(Option.some(resource))
+  const handleSelect = (record: RecordToMergeInto): void => {
+    setSelected(Option.some(record))
   }
   const handleUse = (): void => {
     if (Option.isNone(selectedListed)) {
@@ -499,6 +551,16 @@ const ExistingPicker = ({
           heading={SIMILAR_RECORDS_HEADING}
           records={similar}
           now={now}
+          fileSets={fileSets}
+          name={radioName}
+          selected={selectedListed}
+          onSelect={handleSelect}
+        />
+        <RecordGroup
+          heading={OTHER_IMPORTED_RECORDS_HEADING}
+          records={otherImported}
+          now={now}
+          fileSets={fileSets}
           name={radioName}
           selected={selectedListed}
           onSelect={handleSelect}
@@ -507,6 +569,7 @@ const ExistingPicker = ({
           heading={OTHER_EXISTING_RECORDS_HEADING}
           records={others}
           now={now}
+          fileSets={fileSets}
           name={radioName}
           selected={selectedListed}
           onSelect={handleSelect}
@@ -545,14 +608,14 @@ const ExistingPicker = ({
               now={now}
               incoming={PlanEntry.reviewedResourceIfChosen(
                 entry,
-                RecordChoice.mergeTakingNoField(possibleMerge.into)
+                mergeTakingNoField(possibleMerge)
               )}
               possibleMerge={possibleMerge}
             />
           )),
           Option.getOrNull
         )}
-        {Arr.findFirst(similar, ({ grade }) => Option.isSome(grade)).pipe(
+        {Arr.findFirst(similar, (record) => Option.isSome(gradeIfMatched(record))).pipe(
           Option.map(() => (
             <p key="graded-on" className={styles['existing-picker__footnote']}>
               {GRADED_ON_LINES[resourceType]}

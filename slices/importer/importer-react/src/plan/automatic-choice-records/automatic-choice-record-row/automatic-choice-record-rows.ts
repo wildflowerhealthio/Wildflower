@@ -29,18 +29,16 @@ import * as RowText from '../../wording/row-text.ts'
 /**
  * What of a record review (`recordReviewOf`) the row of a record decided
  * automatically holds: its entry, suggested for a reason a row shows; its
- * label, which is never `Open`; and its referrers.
+ * label, `Open` for one merged into an incoming record no longer saved as
+ * new; and its referrers.
  * Its possible merges the row holds titled ({@link RowPossibleMerge}).
  */
 interface DecidedRecordReview extends Pick<RecordReview, 'referrers'> {
   readonly entry: ReasonTag.DecidedEntry
-  readonly label: RowLabel
+  readonly label: PlanResolution.Label
 }
 
-/** How the plan counts a record decided automatically: any label but `Open`. */
-type RowLabel = Exclude<PlanResolution.Label, 'Open'>
-
-/** An existing record a row's record could merge into, and its title (`RowText.existingRecordTitleOf`), as a `Data` value. */
+/** A record a row's record could merge into, and its title (`RowText.titleOfRecordToMergeInto`), as a `Data` value. */
 interface RowPossibleMerge {
   readonly possibleMerge: PossibleMerge
   readonly title: string
@@ -53,7 +51,7 @@ interface RowParts extends DecidedRecordReview {
   readonly detail: RowText.RowDetail
   /** Its last line: its reason tag, for a person its file and how many records reference it, and whether it is not needed ({@link reasonLineOf}). */
   readonly reasonLine: string
-  /** The existing records it could merge into, each with the title its option names it by. */
+  /** The records it could merge into, each with the title its option names it by. */
   readonly possibleMerges: readonly RowPossibleMerge[]
 }
 
@@ -143,19 +141,11 @@ const reasonLineOf = (
     : recordReasonLine({ tag, isUnneeded })
 }
 
-/** What the rows are read from: a review's file sets, plan, resolution and possible merges, and when it was read. */
-type ReviewForRows = Pick<Review, 'fileSets' | 'plan' | 'resolution' | 'possibleMerges' | 'readAt'>
-
-/**
- * `label` as a row's.
- *
- * @throws When it is `Open`, a defect: a record decided automatically is
- *   suggested a choice for each of its reasons.
- */
-const rowLabelOf = (label: PlanResolution.Label): RowLabel => {
-  if (label === 'Open') throw new Error('A record decided automatically has no choice')
-  return label
-}
+/** What the rows are read from: a review's file sets, plan, resolution, possible merges and incoming merges, and when it was read. */
+type ReviewForRows = Pick<
+  Review,
+  'fileSets' | 'plan' | 'resolution' | 'possibleMerges' | 'incomingMerges' | 'readAt'
+>
 
 /** A record of the resolution decided automatically: its entry is suggested for a reason a row shows. */
 type DecidedRecord = PlanResolution.ResolvedRecord & { readonly entry: ReasonTag.DecidedEntry }
@@ -167,7 +157,7 @@ const isDecidedRecord = (resolved: PlanResolution.ResolvedRecord): resolved is D
 /**
  * The row of `decided`, a record of `review` decided automatically: what
  * `review` says of it (`recordReviewOf`), titled as `referencedRecords`
- * titles it, each existing record it could merge into titled once.
+ * titles it, each record it could merge into titled once.
  */
 const rowFromResolved = (
   review: ReviewForRows,
@@ -177,7 +167,7 @@ const rowFromResolved = (
   const { label, referrers, possibleMerges } = recordReviewOf(review, decided)
   const decidedReview: DecidedRecordReview = {
     entry: decided.entry,
-    label: rowLabelOf(label),
+    label,
     referrers,
   }
   const key = RecordKeyed.keyOf(decided)
@@ -190,7 +180,7 @@ const rowFromResolved = (
       possibleMerges.map((possibleMerge) =>
         Data.struct({
           possibleMerge,
-          title: RowText.existingRecordTitleOf(review.readAt, possibleMerge.into),
+          title: RowText.titleOfRecordToMergeInto(review.readAt, possibleMerge),
         })
       )
     ),
@@ -198,4 +188,4 @@ const rowFromResolved = (
 }
 
 export { isDecidedRecord, isPerson, PEOPLE_TYPES, reasonOf, rowFromParts, rowFromResolved }
-export type { DecidedRecord, ReviewForRows, Row, RowLabel }
+export type { DecidedRecord, ReviewForRows, Row }

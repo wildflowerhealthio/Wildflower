@@ -19,7 +19,7 @@ const ChosenContributionHeadline = ({
 }): JSX.Element =>
   Match.value(contribution).pipe(
     Match.tagsExhaustive({
-      TakenFields: ({ takenShare }) => (
+      TakenFields: ({ takenShare, isIntoImported }) => (
         <p
           className={cn(
             styles['chosen-contribution-headline'],
@@ -27,7 +27,7 @@ const ChosenContributionHeadline = ({
             takenShare.share === 'None' ? styles['chosen-contribution-headline--none-taken'] : null
           )}
         >
-          {changedFieldsHeadline(takenShare)}
+          {changedFieldsHeadline({ ...takenShare, isIntoImported })}
         </p>
       ),
       Rewrite: () => <p className={styles['chosen-contribution-headline']}>{EDIT_DECIDES_LINE}</p>,

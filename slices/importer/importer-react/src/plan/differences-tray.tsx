@@ -1,6 +1,10 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { type Difference, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
-import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
+import type { Difference, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import {
+  mergeTakingEveryField,
+  mergeTakingNoField,
+  type PossibleMerge,
+} from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Checkbox } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, type HashSet, Match, Option } from 'effect'
@@ -81,8 +85,8 @@ const DifferenceLine = ({
 }
 
 /**
- * The checkbox that takes the import's differing fields into the existing
- * record: checked when every one is taken, empty when none is, partly
+ * The checkbox that takes the import's differing fields into the record
+ * merged into: checked when every one is taken, empty when none is, partly
  * checked otherwise. A click takes none when every one is taken (a link),
  * else every one. A card's tray shows it over the differences, and a
  * record's sheet under the existing record its choice uses.
@@ -100,13 +104,12 @@ const UpdateWithImportCheckbox = ({
   readonly fieldsTaken: HashSet.HashSet<string>
   readonly onChoose: (choice: RecordChoice.Type) => void
 }): JSX.Element => {
-  const { into, differences } = possibleMerge
-  const takenShare = MergeDifferences.takenShareOf(differences, fieldsTaken)
+  const takenShare = MergeDifferences.takenShareOf(possibleMerge.differences, fieldsTaken)
   const handleChange = (): void => {
     onChoose(
       takenShare.share === 'Every'
-        ? RecordChoice.mergeTakingNoField(into)
-        : RecordChoice.mergeTakingEveryField(into, differences)
+        ? mergeTakingNoField(possibleMerge)
+        : mergeTakingEveryField(possibleMerge)
     )
   }
   return (
@@ -114,7 +117,10 @@ const UpdateWithImportCheckbox = ({
       className={styles['differences-tray__update']}
       checked={takenShare.share === 'Every'}
       indeterminate={takenShare.share === 'Some'}
-      label={updateWithImportLabel(takenShare)}
+      label={updateWithImportLabel({
+        ...takenShare,
+        isIntoImported: MergeDifferences.isIntoImported(possibleMerge),
+      })}
       onChange={handleChange}
     />
   )

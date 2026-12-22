@@ -1,5 +1,5 @@
-import { RecordChoice } from '@wildflowerhealthio/importer-core/domain'
-import type { PossibleMerge } from '@wildflowerhealthio/importer-core/review'
+import type { BatchAsRead, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import { mergeFillingGaps, type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, Option } from 'effect'
 import { type JSX, useId } from 'react'
@@ -10,24 +10,31 @@ import {
   CHANGE_EXISTING_LABEL,
   existingRecordConsequence,
   existingRecordLabel,
+  importedRecordLabel,
+  MERGE_INTO_IMPORTED_LABEL,
+  mergeIntoImportedConsequence,
+  mergedIntoThisLine,
   USE_EXISTING_LABEL,
 } from '../../wording/plan-text.ts'
-import { existingRecordTitleOf } from '../../wording/row-text.ts'
+import * as RecordText from '../../wording/record-text.ts'
+import { rowTitleOf, titleOfRecordToMergeInto } from '../../wording/row-text.ts'
 import { ChoiceOption } from './choice-option.tsx'
-import styles from './merge-into-this-existing-option.module.css'
+import styles from './merge-into-this-record-option.module.css'
 
 /**
- * "Use this existing record" naming the existing record it uses, which
+ * "Use this existing record", or "Merge into this imported record" for one
+ * this import saves as new, naming the record it uses, which
  * describes its radio after its consequence. Selecting it merges into that
  * record, taking the fields that fill a gap
- * (`RecordChoice.mergeFillingGaps`). Once chosen it links to the
+ * (`mergeFillingGaps`). Once chosen it links to the
  * existing-record picker to change it, for a type an existing-record query
  * can be made for, and, when the import differs from it, offers to update it
  * with the import's details.
  */
-const MergeIntoThisExistingOption = ({
+const MergeIntoThisRecordOption = ({
   name,
   now,
+  fileSets,
   possibleMerge,
   choice,
   referrers,
@@ -41,7 +48,9 @@ const MergeIntoThisExistingOption = ({
   readonly name: string
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.Zoned
-  /** The existing record it uses, with what merging into it would change. */
+  /** The file sets of the batch, whose titles say which files a record of the import is from. */
+  readonly fileSets: BatchAsRead['fileSets']
+  /** The record it uses, with what merging into it would change. */
   readonly possibleMerge: PossibleMerge
   /** The record's choice as it stands (`RecordReviewed.effectiveChoiceOf`). */
   readonly choice: Option.Option<RecordChoice.Type>
@@ -57,33 +66,58 @@ const MergeIntoThisExistingOption = ({
   readonly onOpenExistingRecordPicker: () => void
 }): JSX.Element => {
   const existingLabelDomId = useId()
-  const { into, differences } = possibleMerge
-  const fieldsTaken = MergeDifferences.fieldsTakenInto(choice, into)
+  const { knownBy, differences, insteadOf } = possibleMerge
+  const isIntoImported = MergeDifferences.isIntoImported(possibleMerge)
+  const title = titleOfRecordToMergeInto(now, possibleMerge)
+  const fieldsTaken = MergeDifferences.fieldsTakenInto(choice, possibleMerge)
   const isChosen = Option.isSome(fieldsTaken)
   return (
     <ChoiceOption
       name={name}
-      value="MergeIntoExistingRecord"
-      label={USE_EXISTING_LABEL}
-      consequence={existingRecordConsequence({ hasExisting: true, referrers, isUnneeded })}
+      value={isIntoImported ? 'MergeIntoIncomingRecord' : 'MergeIntoExistingRecord'}
+      label={isIntoImported ? MERGE_INTO_IMPORTED_LABEL : USE_EXISTING_LABEL}
+      consequence={
+        isIntoImported
+          ? mergeIntoImportedConsequence({ referrers, isUnneeded })
+          : existingRecordConsequence({ hasExisting: true, referrers, isUnneeded })
+      }
       checked={isChosen}
       suggestionReason={suggestionReason}
       describingChildDomId={existingLabelDomId}
       onSelect={() => {
-        onChoose(RecordChoice.mergeFillingGaps(into, differences))
+        onChoose(mergeFillingGaps(possibleMerge))
       }}
     >
-      <span className={styles['merge-into-this-existing-option__existing']}>
+      <span className={styles['merge-into-this-record-option__existing']}>
         <span
           id={existingLabelDomId}
-          className={styles['merge-into-this-existing-option__existing-label']}
+          className={styles['merge-into-this-record-option__existing-label']}
         >
-          {existingRecordLabel(existingRecordTitleOf(now, into))}
+          {knownBy._tag === 'SavedAsNewByThisImport'
+            ? importedRecordLabel(
+                title,
+                RecordText.fileTitlesOf({ fileSets }, [
+                  knownBy.savedAsNew,
+                  ...knownBy.alsoMergedInto,
+                ])
+              )
+            : existingRecordLabel(title)}
         </span>
         {isQueriable && isChosen ? (
           <LinkButton onClick={onOpenExistingRecordPicker}>{CHANGE_EXISTING_LABEL}</LinkButton>
         ) : null}
       </span>
+      {insteadOf.pipe(
+        Option.map((chosenInto) => (
+          <p key="instead-of" className={styles['merge-into-this-record-option__note']}>
+            {mergedIntoThisLine({
+              title: rowTitleOf(now, chosenInto),
+              fileTitle: RecordText.fileTitleOf({ fileSets }, chosenInto),
+            })}
+          </p>
+        )),
+        Option.getOrNull
+      )}
       {(differences.length > 0 ? fieldsTaken : Option.none()).pipe(
         Option.map((fieldsTakenNow) => (
           <UpdateWithImportCheckbox
@@ -99,4 +133,4 @@ const MergeIntoThisExistingOption = ({
   )
 }
 
-export { MergeIntoThisExistingOption }
+export { MergeIntoThisRecordOption }

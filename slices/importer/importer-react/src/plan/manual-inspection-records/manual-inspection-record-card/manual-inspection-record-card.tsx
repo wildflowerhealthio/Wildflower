@@ -1,6 +1,7 @@
 // oxlint-disable import/max-dependencies -- the card shows a record's choice over the plan's values and the review's possible merges, each importer-core sub-path its own module, and each of its options is its own part
 import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import {
+  type BatchAsRead,
   PlanEntry,
   RecordChoice,
   RecordReviewed,
@@ -8,21 +9,25 @@ import {
   RecordKeyed,
   IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
-import { ReferenceTarget } from '@wildflowerhealthio/importer-core/review'
+import { mergeTakingNoField, ReferenceTarget } from '@wildflowerhealthio/importer-core/review'
 import { cn, propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
 import { Chip, LinkButton, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, Option } from 'effect'
 import { type JSX, memo, useId } from 'react'
 
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
+import { goToRecord } from '../../go-to-record.ts'
 import { useImportActions } from '../../import-actions-context.ts'
 import * as MergeDifferences from '../../merge-differences.ts'
+import { MergingRecordsList } from '../../merging-records-list.tsx'
 import { useOpenRecordAction } from '../../open-record-action-context.ts'
 import { OpenRecordChevron } from '../../open-record-chevron.tsx'
+import { recordDomId } from '../../record-dom-id.ts'
 import {
   CHOOSE_ANOTHER_EXISTING_LABEL,
   decisionMetaLine,
   EDITED_CHIP,
+  mergingRecordsHeading,
   selectRecordLead,
   selectRecordTitle,
 } from '../../wording/plan-text.ts'
@@ -31,7 +36,7 @@ import * as RowText from '../../wording/row-text.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
 import { Code } from './code.tsx'
 import { DontAddOptionRow } from './dont-add-option-row.tsx'
-import { MergeIntoThisExistingOptionCard } from './merge-into-this-existing-option-card.tsx'
+import { MergeIntoThisRecordOptionCard } from './merge-into-this-record-option-card.tsx'
 import { SaveAsNewOptionCard } from './save-as-new-option-card.tsx'
 import styles from './manual-inspection-record-card.module.css'
 
@@ -46,8 +51,8 @@ interface ManualInspectionRecordCardProps {
   readonly now: DateTime.Zoned
   /** The title of the file the record is listed under (`RecordText.fileTitleOf`). */
   readonly fileTitle: string
-  /** The card's DOM id, which the write bar scrolls to. */
-  readonly domId: string
+  /** The file sets of the batch, whose titles say which file each other record the card names is from: the same object for as long as the plan is up. */
+  readonly fileSets: BatchAsRead['fileSets']
   /** Called with the card's own record's key: opens the existing-record picker its list shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
@@ -68,7 +73,8 @@ interface ManualInspectionRecordCardProps {
  * Each option shows the fields the options differ on, an existing record's
  * value bold where the field is one of its differences, and as JSON where
  * it would read alike with the incoming record's though it differs; `name`
- * is the option's title and never a row. While the write is in flight every
+ * is the option's title and never a row. Under them it lists the records
+ * merged into this one, each a link to its own card or row. While the write is in flight every
  * control is disabled: the title's button, and the rest by one `<fieldset disabled>`. Using an existing record takes the fields that fill a gap
  * in it and none that overwrite one.
  *
@@ -86,17 +92,17 @@ const UnmemoisedManualInspectionRecordCard = ({
   recordReview,
   now,
   fileTitle,
-  domId,
+  fileSets,
   openExistingRecordPicker,
 }: ManualInspectionRecordCardProps): JSX.Element => {
-  const { entry, referrers, possibleMerges } = recordReview
+  const { entry, label, referrers, possibleMerges, entriesMergingIntoIt } = recordReview
   const writeInFlight = useWriteInFlight()
   const { makeChoice } = useImportActions()
   const openRecord = useOpenRecordAction()
   const radioName = useId()
   const titleDomId = useId()
   const choice = RecordReviewed.effectiveChoiceOf(recordReview)
-  const isOpen = Option.isNone(choice)
+  const isOpen = label === 'Open'
   const title = RowText.rowTitleOf(now, recordReview)
   const resourceType = IncomingResource.resourceTypeOf(recordReview)
   const fields = MergeDifferences.differingFieldsOf(possibleMerges).filter(
@@ -114,7 +120,7 @@ const UnmemoisedManualInspectionRecordCard = ({
   const queriableType = ExistingRecordQuery.queriableResourceTypeOf(recordReview)
   return (
     <section
-      id={domId}
+      id={recordDomId(RecordKeyed.keyOf(recordReview))}
       aria-labelledby={titleDomId}
       className={cn(
         styles['manual-inspection-record-card'],
@@ -169,17 +175,18 @@ const UnmemoisedManualInspectionRecordCard = ({
             onChoose={handleChoose}
           />
           {possibleMerges.map((possibleMerge) => (
-            <MergeIntoThisExistingOptionCard
+            <MergeIntoThisRecordOptionCard
               key={literalReferenceOf(possibleMerge.into)}
               name={radioName}
               now={now}
+              fileSets={fileSets}
               incoming={PlanEntry.reviewedResourceIfChosen(
                 entry,
-                RecordChoice.mergeTakingNoField(possibleMerge.into)
+                mergeTakingNoField(possibleMerge)
               )}
               possibleMerge={possibleMerge}
               fields={fields}
-              fieldsTaken={MergeDifferences.fieldsTakenInto(choice, possibleMerge.into)}
+              fieldsTaken={MergeDifferences.fieldsTakenInto(choice, possibleMerge)}
               referrers={referrers}
               onChoose={handleChoose}
             />
@@ -205,6 +212,24 @@ const UnmemoisedManualInspectionRecordCard = ({
           Option.getOrNull
         )}
       </fieldset>
+      {entriesMergingIntoIt.length === 0 ? null : (
+        <div className={styles['manual-inspection-record-card__merging-records']}>
+          <h4
+            className={cn('text-label-2', styles['manual-inspection-record-card__merging-title'])}
+          >
+            {mergingRecordsHeading({
+              isInForce: RecordReviewed.isSavedAsNew(recordReview),
+              records: entriesMergingIntoIt.length,
+            })}
+          </h4>
+          <MergingRecordsList
+            now={now}
+            fileSets={fileSets}
+            entries={entriesMergingIntoIt}
+            onFollow={goToRecord}
+          />
+        </div>
+      )}
     </section>
   )
 }

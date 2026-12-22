@@ -15,6 +15,7 @@ import * as ExistingRecordQuery from '../../existing-picker/existing-record-quer
 import { useImportActions } from '../../import-actions-context.ts'
 import { useOpenRecordAction } from '../../open-record-action-context.ts'
 import { OpenRecordChevron } from '../../open-record-chevron.tsx'
+import { recordDomId } from '../../record-dom-id.ts'
 import { RowDetailText } from '../../row-detail-text.tsx'
 import {
   CHANGED_CHIP,
@@ -92,7 +93,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
     openRecord(key)
   }
   return (
-    <div ref={rowRef} className={styles['automatic-choice-record-row']}>
+    <div ref={rowRef} id={recordDomId(key)} className={styles['automatic-choice-record-row']}>
       <button
         type="button"
         className={styles['automatic-choice-record-row__text']}

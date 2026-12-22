@@ -43,7 +43,8 @@ interface ExistingRecordPicking {
  * (`entries`). The list renders it, not the record's row or card, so it
  * stays until its dialog closes, by a pick or not, though the pick folds
  * the row away or sorts it off the shown page. Picking a record merges the
- * record into it (the import's `pickExistingRecord`, `useImportActions`).
+ * record into it (the import's `pickExistingRecord` for a server record,
+ * `pickIncomingRecord` for another of the import, `useImportActions`).
  *
  * Its active record, and where focus goes when it closes, are a record
  * dialog's (`useRecordDialog`): when the link that opened it is gone,
@@ -65,7 +66,7 @@ const useExistingRecordPicking = (
   plan: ImportPlan.Type,
   entries: readonly PlanEntry.Type[]
 ): ExistingRecordPicking => {
-  const { pickExistingRecord } = useImportActions()
+  const { pickExistingRecord, pickIncomingRecord } = useImportActions()
   const {
     activeRecord: pickingForEntry,
     openRecord: openExistingRecordPicker,
@@ -80,10 +81,14 @@ const useExistingRecordPicking = (
         (resourceType): ExistingPickerProps => ({
           now,
           plan,
+          fileSets: batch.fileSets,
           entry,
           fileTitle: RecordText.fileTitleOf(batch, entry),
           resourceType,
-          onPick: (existing) => pickExistingRecord(RecordKeyed.keyOf(entry), existing),
+          onPick: ({ into, knownBy }) =>
+            knownBy._tag === 'SavedAsNewByThisImport'
+              ? pickIncomingRecord(RecordKeyed.keyOf(entry), RecordKeyed.keyOf(knownBy.savedAsNew))
+              : pickExistingRecord(RecordKeyed.keyOf(entry), into),
           onClosed: closeExistingRecordPicker,
         })
       )

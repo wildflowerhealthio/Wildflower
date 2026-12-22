@@ -2,7 +2,7 @@ import { type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/d
 import { type JSX, type RefObject, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
-import { recordKeyText } from '../../../manual-inspection-record-card-ids.ts'
+import { recordKeyText } from '../../../record-dom-id.ts'
 import { sameAsExistingLine, showMoreLabel } from '../../../wording/plan-text.ts'
 import { AutomaticChoiceRecordRow } from '../../automatic-choice-record-row/automatic-choice-record-row.tsx'
 import type * as AutomaticChoiceRecordRows from '../../automatic-choice-record-row/automatic-choice-record-rows.ts'

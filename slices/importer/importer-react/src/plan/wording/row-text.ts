@@ -17,7 +17,7 @@ import {
   IncomingResource,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
-import { PlanResolution } from '@wildflowerhealthio/importer-core/review'
+import { PlanResolution, type RecordToMergeInto } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Data, type DateTime, HashMap, Match, Option, pipe } from 'effect'
 
 import { summaryIfDescribed } from './describe-resource.ts'
@@ -68,6 +68,19 @@ const rowTitleOf = (
  */
 const existingRecordTitleOf = (now: DateTime.Zoned, existing: FhirResourceWithId): string =>
   nameIfAny(now, existing).pipe(Option.getOrElse(() => literalReferenceOf(existing)))
+
+/**
+ * The name an option names the record of `recordToMergeInto` by: a record of
+ * the import as its row is titled ({@link rowTitleOf}), an existing one by
+ * {@link existingRecordTitleOf}.
+ */
+const titleOfRecordToMergeInto = (
+  now: DateTime.Zoned,
+  { into, knownBy }: RecordToMergeInto
+): string =>
+  knownBy._tag === 'SavedAsNewByThisImport'
+    ? rowTitleOf(now, knownBy.savedAsNew)
+    : existingRecordTitleOf(now, into)
 
 /**
  * A record of the plan a reference can name: its key, its FHIR resource
@@ -274,7 +287,7 @@ const detailOf = (
  */
 const existingRecordSubtitleIfAny = (
   now: DateTime.DateTime,
-  existing: FhirResourceWithId
+  existing: FhirResource
 ): Option.Option<string> =>
   existing.resourceType === 'Patient'
     ? Option.some(
@@ -296,12 +309,14 @@ export {
   displayOfRecord,
   existingRecordSubtitleIfAny,
   existingRecordTitleOf,
+  nameIfAny,
   namedRecordOf,
   referenceDisplayOf,
   RowDetail,
   referencedRecordOf,
   rowTitleOf,
   titleOf,
+  titleOfRecordToMergeInto,
   topLevelFieldOf,
 }
 export type { ReferenceDisplay, ReferencedRecord, ReferencedRecords }

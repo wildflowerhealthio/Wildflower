@@ -11,9 +11,11 @@ import {
   CHANGED_FIELDS_HEADING,
   EXISTING_VALUE_LABEL,
   IMPORTED_VALUE_LABEL,
+  MERGED_INTO_VALUE_LABEL,
   REMOVED_VALUE_LABEL,
   TAKE_LABEL,
   takeFieldLabel,
+  THIS_RECORD_VALUE_LABEL,
 } from '../../wording/plan-text.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
 import { RemoveEditButton } from '../record-edit/remove-edit-button.tsx'
@@ -37,16 +39,19 @@ interface ChangedFieldsSectionProps {
 }
 
 /**
- * One changed field: its name over its value in the existing record and in
+ * One changed field: its name over its value in the record merged into and in
  * the import, with the checkbox that takes it when it can be taken
  * (`onToggle`). Once taken, the import's value reads as the one written,
  * and an existing value it overwrites is struck through.
  */
 const ChangedFieldItem = ({
   changedField: { field, existing, incoming, isMonospaced, isTaken, isOverwritten },
+  isIntoImported,
   onToggle,
 }: {
   readonly changedField: ChangedField
+  /** Whether the record merged into is another of the import, which its values are labelled by. */
+  readonly isIntoImported: boolean
   readonly onToggle: Option.Option<() => void>
 }): JSX.Element => {
   const valueClassName = isMonospaced ? styles['changed-fields-section__value--mono'] : null
@@ -70,7 +75,7 @@ const ChangedFieldItem = ({
       <div className={styles['changed-fields-section__values']}>
         <span className={styles['changed-fields-section__side']}>
           <span className={styles['changed-fields-section__side-label']}>
-            {EXISTING_VALUE_LABEL}
+            {isIntoImported ? MERGED_INTO_VALUE_LABEL : EXISTING_VALUE_LABEL}
           </span>
           <span
             className={cn(
@@ -84,7 +89,7 @@ const ChangedFieldItem = ({
         </span>
         <span className={styles['changed-fields-section__side']}>
           <span className={styles['changed-fields-section__side-label']}>
-            {IMPORTED_VALUE_LABEL}
+            {isIntoImported ? THIS_RECORD_VALUE_LABEL : IMPORTED_VALUE_LABEL}
           </span>
           <span
             className={cn(
@@ -136,9 +141,9 @@ const RemovedFieldItem = ({
 
 /**
  * The **Changed fields** of a record's sheet: every field the import
- * differs on from the existing record its choice merges into, each with its
+ * differs on from the record its choice merges into, each with its
  * two values and a checkbox that takes it, under a line saying how many are
- * taken. Nothing unless its choice merges into an existing record that
+ * taken. Nothing unless its choice merges into a record that
  * differs on something (`chosenContributionOf`).
  *
  * Once the record is edited, its contribution is a rewrite, and the edit
@@ -189,12 +194,13 @@ const ChangedFieldsSection = ({
         >
           {Match.value(contribution).pipe(
             Match.tagsExhaustive({
-              TakenFields: ({ fields }) => (
+              TakenFields: ({ fields, isIntoImported }) => (
                 <ul className={styles['changed-fields-section__fields']}>
                   {fields.map((takeableField) => (
                     <ChangedFieldItem
                       key={takeableField.field}
                       changedField={takeableField}
+                      isIntoImported={isIntoImported}
                       onToggle={Option.some(() => {
                         void makeChoice([recordKey], takeableField.choiceReversingTake)
                       })}
@@ -202,7 +208,7 @@ const ChangedFieldsSection = ({
                   ))}
                 </ul>
               ),
-              Rewrite: ({ fields }) => (
+              Rewrite: ({ fields, isIntoImported }) => (
                 <>
                   <RemoveEditButton
                     recordKey={recordKey}
@@ -217,6 +223,7 @@ const ChangedFieldsSection = ({
                           <ChangedFieldItem
                             key={changedField.field}
                             changedField={changedField}
+                            isIntoImported={isIntoImported}
                             onToggle={Option.none()}
                           />
                         )),

@@ -5,18 +5,26 @@
  *
  * @packageDocumentation
  */
-import { sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { RecordChoice, RecordReviewed } from '@wildflowerhealthio/importer-core/domain'
-import type { PossibleMerge } from '@wildflowerhealthio/importer-core/review'
+import {
+  isMergeInto,
+  mergeFillingGaps,
+  type PossibleMerge,
+} from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option } from 'effect'
 
 import * as MergeDifferences from '../../../merge-differences.ts'
-import { DONT_ADD_LABEL, SAVE_AS_NEW_LABEL, useRecordLabel } from '../../../wording/plan-text.ts'
+import {
+  DONT_ADD_LABEL,
+  mergeIntoImportedOptionLabel,
+  SAVE_AS_NEW_LABEL,
+  useRecordLabel,
+} from '../../../wording/plan-text.ts'
 import type * as AutomaticChoiceRecordRows from '../automatic-choice-record-rows.ts'
 
 /**
  * The colour a row's choice wears while it is picked: `success` for a merge
- * that updates an existing record, `neutral` for one that only links to it,
+ * that updates a record, `neutral` for one that only links to it,
  * `accent` for save as new, `muted` for don't add.
  */
 type Tone = 'accent' | 'success' | 'neutral' | 'muted'
@@ -28,46 +36,42 @@ interface RowChoice {
   readonly choice: RecordChoice.Type
 }
 
-/** A choice that merges into an existing record. */
-type Merge = Extract<RecordChoice.Type, { readonly _tag: 'MergeIntoExistingRecord' }>
-
-/** Whether `merge` merges into `possibleMerge`'s existing record. */
-const mergesInto = (merge: Merge, possibleMerge: PossibleMerge): boolean =>
-  sameStoredResource(possibleMerge.into, merge.existing)
-
 /**
  * Whether `choice` updates `possibleMerge`: it merges into it and takes at
  * least one of its current differences (`MergeDifferences.takenAmong`).
  */
 const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boolean =>
   Option.exists(
-    MergeDifferences.fieldsTakenInto(Option.some(choice), possibleMerge.into),
+    MergeDifferences.fieldsTakenInto(Option.some(choice), possibleMerge),
     (fieldsTaken) => MergeDifferences.takenAmong(possibleMerge.differences, fieldsTaken) > 0
   )
 
 /**
  * The choices `row` offers, in order. First comes one per possible merge,
  * "Use Tyra Banks", with ", updated" when the merge it stands for
- * {@link updates} the existing record. Then save as new, then don't add.
+ * {@link updates} the existing record, or "Merge into Tyra Banks" for
+ * another record of the import. Then save as new, then don't add.
  *
  * @remarks
  * A possible merge's choice stands for the record's own merge when that
  * merges into it. Otherwise it stands for the merge picking it makes, which
  * takes the fields that fill a gap among its current differences
- * (`RecordChoice.mergeFillingGaps`).
+ * (`mergeFillingGaps`).
  */
 const choicesOf = (row: AutomaticChoiceRecordRows.Row): readonly RowChoice[] => {
   const ownMerge = RecordReviewed.effectiveChoiceIfMerge(row)
   return [
     ...row.possibleMerges.map(({ possibleMerge, title }): RowChoice => {
-      const choice = RecordChoice.mergeFillingGaps(possibleMerge.into, possibleMerge.differences)
+      const choice = mergeFillingGaps(possibleMerge)
       const standsFor = Option.getOrElse(
-        Option.filter(ownMerge, (own) => mergesInto(own, possibleMerge)),
+        Option.filter(ownMerge, (own) => isMergeInto(own, possibleMerge)),
         (): RecordChoice.Type => choice
       )
       const isUpdate = updates(standsFor, possibleMerge)
       return {
-        label: useRecordLabel({ title, updates: isUpdate }),
+        label: MergeDifferences.isIntoImported(possibleMerge)
+          ? mergeIntoImportedOptionLabel(title)
+          : useRecordLabel({ title, updates: isUpdate }),
         tone: isUpdate ? 'success' : 'neutral',
         choice,
       }
@@ -79,19 +83,18 @@ const choicesOf = (row: AutomaticChoiceRecordRows.Row): readonly RowChoice[] => 
 
 /**
  * Whether `effectiveChoice` is `rowChoice`: a merge is the choice that
- * merges into the same existing record, save as new and don't add are their
+ * merges into the same record, save as new and don't add are their
  * own.
  */
 const isRowChoice = (effectiveChoice: RecordChoice.Type, rowChoice: RowChoice): boolean =>
-  RecordChoice.is('MergeIntoExistingRecord')(effectiveChoice) &&
-  RecordChoice.is('MergeIntoExistingRecord')(rowChoice.choice)
-    ? sameStoredResource(effectiveChoice.existing, rowChoice.choice.existing)
+  RecordChoice.isMerge(effectiveChoice) && RecordChoice.isMerge(rowChoice.choice)
+    ? RecordChoice.mergesIntoSameRecord(effectiveChoice, rowChoice.choice)
     : effectiveChoice._tag === rowChoice.choice._tag
 
 /**
  * Where among `choices` the effective choice of `record` is. `None` when it
- * has no choice, or merges into an existing record none of `choices` merges
- * into.
+ * has no choice, or merges into a record none of `choices` merges into: an
+ * incoming record no longer saved as new is one.
  */
 const selectedIndexOf = (
   record: RecordReviewed.Type,

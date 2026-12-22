@@ -1,20 +1,24 @@
 /**
  * Merge differences: the page's reading of what merging each record of an
- * import plan into each existing record it could merge into would change,
+ * import plan into each record it could merge into would change,
  * off the review's possible merges (`Review.possibleMerges`).
  *
  * @packageDocumentation
  */
 import { IdentifierUnion, MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import {
-  type FhirResource,
-  type FhirResourceWithId,
-  sameStoredResource,
-} from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { type Difference, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
-import { type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
+import {
+  isMergeInto,
+  mergeTaking,
+  type PossibleMerge,
+} from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, HashSet, Match, Option } from 'effect'
+
+/** Whether `possibleMerge` is into another record of the import, one this import saves as new. */
+const isIntoImported = ({ knownBy }: PossibleMerge): boolean =>
+  knownBy._tag === 'SavedAsNewByThisImport'
 
 /** Whether `field` is one of `possibleMerge`'s differences. */
 const differsOn = (possibleMerge: PossibleMerge, field: string): boolean =>
@@ -61,16 +65,16 @@ const takenShareOf = (
 }
 
 /**
- * The fields `choice` takes into `existing`, when it merges into it; `None`
- * for any other choice, or none.
+ * The fields `choice` takes into `possibleMerge`'s record, when it merges
+ * into it (`isMergeInto`); `None` for any other choice, or none.
  */
 const fieldsTakenInto = (
   choice: Option.Option<RecordChoice.Type>,
-  existing: FhirResourceWithId
+  possibleMerge: PossibleMerge
 ): Option.Option<HashSet.HashSet<string>> =>
   choice.pipe(
-    Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
-    Option.filter((merge) => sameStoredResource(merge.existing, existing)),
+    Option.filter(RecordChoice.isMerge),
+    Option.filter((merge) => isMergeInto(merge, possibleMerge)),
     Option.map(({ fieldsTaken }) => fieldsTaken)
   )
 
@@ -82,7 +86,9 @@ const possibleMergeChosenBy = (
   possibleMerges: readonly PossibleMerge[],
   choice: Option.Option<RecordChoice.Type>
 ): Option.Option<PossibleMerge> =>
-  Arr.findFirst(possibleMerges, ({ into }) => Option.isSome(fieldsTakenInto(choice, into)))
+  Arr.findFirst(possibleMerges, (possibleMerge) =>
+    Option.isSome(fieldsTakenInto(choice, possibleMerge))
+  )
 
 /** A merge a record's choice makes into one of its possible merges, the fields it takes, and what that possible merge differs on: at least one field. */
 interface ChosenMerge {
@@ -103,25 +109,21 @@ const chosenMergeWithDifferencesOf = (
 ): Option.Option<ChosenMerge> =>
   Option.flatMap(possibleMergeChosenBy(possibleMerges, choice), (possibleMerge) =>
     Option.all({
-      fieldsTaken: fieldsTakenInto(choice, possibleMerge.into),
+      fieldsTaken: fieldsTakenInto(choice, possibleMerge),
       differences: Option.liftPredicate(possibleMerge.differences, Arr.isNonEmptyReadonlyArray),
     }).pipe(Option.map((chosen): ChosenMerge => ({ possibleMerge, ...chosen })))
   )
 
 /**
- * The merge into `possibleMerge`'s existing record that reverses whether it
+ * The merge into `possibleMerge`'s record that reverses whether it
  * takes `field`: it takes `fieldsTaken` with `field` taken when it was not,
  * and left when it was. Every other field stays as it is.
  */
 const mergeReversingTake = (
-  { into }: PossibleMerge,
+  possibleMerge: PossibleMerge,
   fieldsTaken: HashSet.HashSet<string>,
   field: string
-): RecordChoice.Type =>
-  RecordChoice.MergeIntoExistingRecord({
-    existing: into,
-    fieldsTaken: HashSet.toggle(fieldsTaken, field),
-  })
+): RecordChoice.Type => mergeTaking(possibleMerge, HashSet.toggle(fieldsTaken, field))
 
 /**
  * The qualified identifiers merging `incoming`, the incoming record's
@@ -157,6 +159,7 @@ export {
   differsOn,
   fieldsTakenInto,
   identifiersAddedBy,
+  isIntoImported,
   mergeReversingTake,
   possibleMergeChosenBy,
   sameIdentityFieldsOf,

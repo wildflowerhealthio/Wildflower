@@ -8,7 +8,7 @@
  *
  * @packageDocumentation
  */
-import { OnePerRecord, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import { OnePerRecord, type PlanEntry, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PlanResolution,
   type PossibleMerge,
@@ -65,9 +65,11 @@ const makeRowDependenciesKey = (
 
 /**
  * What a canonical possible merge is looked up by: a possible merge's own
- * content, as objects compared one by one by identity. They are its
- * existing record, that record with what has accumulated into it applied,
- * and its differences. Two possible merges with the same key say the same
+ * content, as objects compared one by one by identity. They are the record
+ * merged into, that record with what has accumulated into it applied,
+ * its differences, and the entry of each incoming record it says something
+ * of: the one merged into, those merged there too, and the one it stands in
+ * for. Two possible merges with the same key say the same
  * thing, and the memo keeps one object for both.
  *
  * @remarks
@@ -75,7 +77,7 @@ const makeRowDependenciesKey = (
  * the one found is a possible merge the memo was handed. The table lets a
  * canonical possible merge go when its content does.
  *
- * How the plan knows of the existing record (`knownBy`) is no part of the
+ * How the plan knows of an existing record (`knownBy`) is no part of the
  * key: it is read off the record's entry, and the record as resolved,
  * first in a row's dependencies key, holds that already.
  */
@@ -83,14 +85,25 @@ type CanonicalPossibleMergeKey = readonly [
   PossibleMerge['into'],
   PossibleMerge['intoWithContributionsApplied'],
   PossibleMerge['differences'],
+  ...PlanEntry.Type[],
 ]
 
 /** The key `possibleMerge`'s canonical possible merge is looked up by ({@link CanonicalPossibleMergeKey}). */
 const canonicalPossibleMergeKeyOf = ({
   into,
+  knownBy,
   intoWithContributionsApplied,
   differences,
-}: PossibleMerge): CanonicalPossibleMergeKey => [into, intoWithContributionsApplied, differences]
+  insteadOf,
+}: PossibleMerge): CanonicalPossibleMergeKey => [
+  into,
+  intoWithContributionsApplied,
+  differences,
+  ...(knownBy._tag === 'SavedAsNewByThisImport'
+    ? [knownBy.savedAsNew, ...knownBy.alsoMergedInto]
+    : []),
+  ...Option.toArray(insteadOf),
+]
 
 /**
  * The memo of what the plan page made of one batch, titled at `readAt`.

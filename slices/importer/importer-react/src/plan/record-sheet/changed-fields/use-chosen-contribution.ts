@@ -1,6 +1,6 @@
 /**
  * Use chosen contribution: what the record's chosen merge brings to the
- * existing record, as its sheet shows it under **Changed fields**: the
+ * record merged into, as its sheet shows it under **Changed fields**: the
  * fields it takes, each field that differs with its two values and what
  * reversing its take does; or, once the record is edited, the rewrite, with
  * each field the edit writes or removes.
@@ -30,7 +30,7 @@ import * as FieldValueText from '../../wording/field-value-text.ts'
 /** One field **Changed fields** lists: its two values, and whether what is written takes it. */
 interface ChangedField {
   readonly field: string
-  /** Its value in the existing record (`FieldValueText.differenceValuesOf`). */
+  /** Its value in the record merged into (`FieldValueText.differenceValuesOf`). */
   readonly existing: Option.Option<FieldValueText.ShownValue>
   /** Its value in the import, or in the reviewer's edit (`FieldValueText.differenceValuesOf`). */
   readonly incoming: Option.Option<FieldValueText.ShownValue>
@@ -70,7 +70,7 @@ type EditedField = Data.TaggedEnum<{
 const EditedField = Data.taggedEnum<EditedField>()
 
 /**
- * The contribution the record's chosen merge makes to the existing record
+ * The contribution the record's chosen merge makes to the record merged into
  * (core's `Contribution`), as **Changed fields** shows it, by what decides
  * the content written.
  *
@@ -83,10 +83,16 @@ const EditedField = Data.taggedEnum<EditedField>()
  */
 type ChosenContribution = Data.TaggedEnum<{
   TakenFields: {
+    /** Whether the record merged into is another of the import, saved as new. */
+    readonly isIntoImported: boolean
     readonly takenShare: MergeDifferences.TakenShare
     readonly fields: Arr.NonEmptyReadonlyArray<TakeableField>
   }
-  Rewrite: { readonly fields: Arr.NonEmptyReadonlyArray<EditedField> }
+  Rewrite: {
+    /** Whether the record merged into is another of the import, saved as new. */
+    readonly isIntoImported: boolean
+    readonly fields: Arr.NonEmptyReadonlyArray<EditedField>
+  }
 }>
 
 const ChosenContribution = Data.taggedEnum<ChosenContribution>()
@@ -129,6 +135,7 @@ const takenFieldsOf = (
   { possibleMerge, fieldsTaken, differences }: MergeDifferences.ChosenMerge
 ): ChosenContribution =>
   ChosenContribution.TakenFields({
+    isIntoImported: MergeDifferences.isIntoImported(possibleMerge),
     takenShare: MergeDifferences.takenShareOf(differences, fieldsTaken),
     fields: Arr.map(differences, (difference): TakeableField => ({
       ...changedFieldOf(
@@ -179,7 +186,10 @@ const rewriteOf = (
     ),
   ]
   return Option.map(Option.liftPredicate(editedFields, Arr.isNonEmptyReadonlyArray), (fields) =>
-    ChosenContribution.Rewrite({ fields })
+    ChosenContribution.Rewrite({
+      isIntoImported: MergeDifferences.isIntoImported(possibleMerge),
+      fields,
+    })
   )
 }
 
