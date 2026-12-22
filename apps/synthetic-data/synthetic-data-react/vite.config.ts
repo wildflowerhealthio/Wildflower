@@ -11,7 +11,6 @@ export default defineConfig({
     exports: false,
     entry: {
       index: 'src/index.ts',
-      'demo-seed': 'src/demo-seed.ts',
     },
   },
   test: {

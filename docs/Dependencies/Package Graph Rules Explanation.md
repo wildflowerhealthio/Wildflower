@@ -93,8 +93,8 @@ to add an exception:
   a core and drops the suffix.
 - A package outside an app that needs something inside it means that
   something is shared: move it to `slices/` (or `global/`), as
-  `fhir-sync-pebble-core` moved so the Synthetic Data Loader's generator could
-  write through it.
+  `fhir-sync-pebble-core` moved so the synthetic data tooling's Pebble
+  generator could write through it.
 - A cycle means one of the two packages holds what both need: split it out
   below them.
 
