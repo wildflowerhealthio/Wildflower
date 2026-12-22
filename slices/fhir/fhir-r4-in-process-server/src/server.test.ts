@@ -123,6 +123,38 @@ describe('Server', () => {
     )
   })
 
+  it('keeps the last-updated time a seeded resource came with until a client writes it, and gives one without the time of seeding', async () => {
+    // Arrange
+    const dated = identified({
+      resourceType: 'Patient',
+      id: 'dated',
+      meta: { lastUpdated: '2025-02-11T09:30:00.000Z' },
+    })
+    const undated = identified({ resourceType: 'Patient', id: 'undated' })
+    const lastUpdatedOf = (response: FhirResponse): string =>
+      DateTime.formatIso(decodeStored(response.body).meta.lastUpdated)
+
+    // Act
+    const answers = await runOnServer([dated, undated], (server) =>
+      Effect.all({
+        dated: server.handle(getRequest('Patient/dated')),
+        undated: server.handle(getRequest('Patient/undated')),
+        rewritten: server.handle(putRequest(dated)),
+      })
+    )
+
+    // Assert
+    expect({
+      dated: lastUpdatedOf(answers.dated),
+      undated: lastUpdatedOf(answers.undated),
+      rewritten: lastUpdatedOf(answers.rewritten),
+    }).toEqual({
+      dated: '2025-02-11T09:30:00.000Z',
+      undated: '1970-01-01T00:00:00.000Z',
+      rewritten: '1970-01-01T00:00:00.000Z',
+    })
+  })
+
   it('creates each POSTed resource under a new id, at version 1, where its Location says', () => {
     return fc.assert(
       fc.asyncProperty(fc.integer({ min: 1, max: 8 }), fc.integer(), async (createCount, seed) => {
