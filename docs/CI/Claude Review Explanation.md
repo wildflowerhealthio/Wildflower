@@ -22,7 +22,7 @@ also reads `ruthmarks151`'s own pull requests, which GitHub won't let her approv
 | Fails, "Another open pull request"     | Another open pull request has the same head commit, and a pass would count for both                                                                                                 | Close one, then re-run the job                                                                              |
 | Fails, "The base is no longer"         | The pull request was retargeted, and the run read it against the old base                                                                                                           | Re-run the latest run, not an older one                                                                     |
 | Fails, "asked for changes or withdrew" | `ruthmarks151` requested changes on the head commit, or dismissed a review of it                                                                                                    | Push the change, or she approves                                                                            |
-| Missing                                | The pull request is a draft, from a fork, or Dependabot's                                                                                                                           | Mark it ready; or `ruthmarks151` approves it, unless it is from a fork                                      |
+| Missing                                | The pull request is a draft, from a fork, or Dependabot's                                                                                                                           | Mark a draft ready; `ruthmarks151` approves Dependabot's; a fork's can't pass                               |
 
 Adding the `claude-review` label has Claude read any pull request once, a draft
 or one of `ruthmarks151`'s included. The label comes off by itself, so adding it
@@ -46,6 +46,14 @@ took and which model read it. Notes never block.
   herself doesn't wait for Claude, and a finding she disagrees with doesn't
   block. Only an approval of the head commit counts, given since the base was last
   changed by hand, so a later push or a new base is read again.
+- **An approval of a draft counts once it is marked ready.** The run that marking
+  it ready starts finds the approval and passes without Claude. The approval starts
+  no job of its own, because the ready run would cancel it.
+- **A cancelled `Review` job is not a verdict.** A new event cancels the run before
+  it, so that a review nobody needs stops and can't report late. GitHub lists the
+  cancelled job as failed, beside the newer run's, when both are for the same
+  commit: an approval that arrives while a run is waiting or reading does this. The
+  branch rules don't require the job, only the `Claude Review` status.
 - **It is a commit status, not the job's own check.** Two events start the
   workflow, and each run would report a check of its own. A status has one
   value per commit, and the latest wins.
