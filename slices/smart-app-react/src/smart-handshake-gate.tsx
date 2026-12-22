@@ -9,8 +9,9 @@ import {
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import { Match } from 'effect'
-import { type JSX, useEffect, useMemo } from 'react'
+import { type JSX, useContext, useEffect, useMemo } from 'react'
 
+import { DemoRuntimeContext } from './demo-runtime.ts'
 import { useSignInLanding } from './sign-in-landing.ts'
 
 /** Props for {@link SmartHandshakeGate}. */
@@ -46,6 +47,24 @@ function SignedIn({
   return <SmartRuntimeContext value={runtime}>{children(runtime)}</SmartRuntimeContext>
 }
 
+/** The app over the runtime of the handshake this completes: {@link SmartHandshakeGate} with no demo open. */
+function HandshakeCompleted({ connecting, children }: SmartHandshakeGateProps): JSX.Element {
+  const landing = useSignInLanding()
+  const handshake = useSmartHandshake(landing)
+  useRedirectToRootOnFailure(handshake, landing.appRootRedirectUri)
+  const { onSignedIn } = landing
+  useEffect(() => {
+    if (SmartHandshake.$is('Ready')(handshake)) onSignedIn(handshake.connection)
+  }, [handshake, onSignedIn])
+  return Match.value(handshake).pipe(
+    Match.tagsExhaustive({
+      Failed: ({ error }) => <ErrorBanner error={error.reason} />,
+      Connecting: () => connecting,
+      Ready: ({ connection }) => <SignedIn connection={connection}>{children}</SignedIn>,
+    })
+  )
+}
+
 /**
  * Completes the SMART handshake, and only then renders the app over the one
  * runtime built from the connection it made: `SmartClient` and the typed
@@ -62,21 +81,16 @@ function SignedIn({
  * here and goes back to the app root (`useRedirectToRootOnFailure`), which can
  * offer the connect menu; the code is single-use, so there is nothing to
  * retry.
+ *
+ * An open in-browser demo (`SmartAppRoot`'s `openDemo`) has no handshake to
+ * complete: the app renders over the demo's runtime at once.
  */
 function SmartHandshakeGate({ connecting, children }: SmartHandshakeGateProps): JSX.Element {
-  const landing = useSignInLanding()
-  const handshake = useSmartHandshake(landing)
-  useRedirectToRootOnFailure(handshake, landing.appRootRedirectUri)
-  const { onSignedIn } = landing
-  useEffect(() => {
-    if (SmartHandshake.$is('Ready')(handshake)) onSignedIn(handshake.connection)
-  }, [handshake, onSignedIn])
-  return Match.value(handshake).pipe(
-    Match.tagsExhaustive({
-      Failed: ({ error }) => <ErrorBanner error={error.reason} />,
-      Connecting: () => connecting,
-      Ready: ({ connection }) => <SignedIn connection={connection}>{children}</SignedIn>,
-    })
+  const demoRuntime = useContext(DemoRuntimeContext)
+  return demoRuntime === null ? (
+    <HandshakeCompleted connecting={connecting}>{children}</HandshakeCompleted>
+  ) : (
+    <SmartRuntimeContext value={demoRuntime}>{children(demoRuntime)}</SmartRuntimeContext>
   )
 }
 

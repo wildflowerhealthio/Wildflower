@@ -28,9 +28,12 @@ import {
   type SignInLanding,
   type SmartConnection,
   type SmartRegistration,
+  type SmartRuntime,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 
 import { ConnectMenu } from './connect-menu.tsx'
+import { DemoLine } from './demo-line.tsx'
+import { DemoRuntimeContext } from './demo-runtime.ts'
 import { LaunchPage } from './launch-page.tsx'
 import { redirectForLaunchRequest } from './redirect-for-launch-request.ts'
 import { clearReturnRoute } from './return-route.ts'
@@ -114,7 +117,15 @@ interface SmartAppRootProps {
    * a spy, since jsdom's `location` cannot be spied on.
    */
   readonly replaceLocation?: (url: string) => void
-  /** The app itself, rendered under `BrandBar` on the launched branch. */
+  /**
+   * Build the runtime of the app's in-browser demo: a FHIR server in the page,
+   * holding what the app chose to seed it with
+   * (`fhir-r4-react/smart/in-process`'s `inProcessSmartRuntime`). The connect
+   * menu offers the demo only when this is given, and shows a rejection as its
+   * message. Load the server and the seed here, not when the app boots.
+   */
+  readonly openDemo?: () => Promise<SmartRuntime>
+  /** The app itself, rendered under `BrandBar` once signed in, or in the demo. */
   readonly children: ReactNode
 }
 
@@ -213,6 +224,31 @@ function LaunchedApp({
 }
 
 /**
+ * The app open as its in-browser demo: {@link LaunchedApp}'s chrome, with a
+ * {@link DemoLine} for as long as it runs, over `children`, whose
+ * `SmartHandshakeGate` renders them over `runtime`.
+ */
+function DemoApp({
+  runtime,
+  onLeave,
+  telemetry,
+  children,
+}: Pick<SmartAppRootProps, 'telemetry' | 'children'> & {
+  readonly runtime: SmartRuntime
+  readonly onLeave: () => void
+}): JSX.Element {
+  return (
+    <DemoRuntimeContext value={runtime}>
+      <BrandBar trailing={<ConsentStatusControl />} />
+      <DemoLine onLeave={onLeave} />
+      <CrashReportingBoundary extraContext={{ app: telemetry.app }}>
+        {children}
+      </CrashReportingBoundary>
+    </DemoRuntimeContext>
+  )
+}
+
+/**
  * The standalone page, `branding-react`'s `AppLandingPage`: the app's
  * introduction beside the `ConnectMenu`, in an error boundary that reports
  * what it catches, showing `launchFailure` as its `arrivalProblem`, and the
@@ -224,11 +260,14 @@ function ConnectMenuPage({
   telemetry,
   redirectUri,
   launchFailure,
+  openDemo,
 }: Pick<SmartAppRootProps, 'app' | 'registration' | 'telemetry'> & {
   /** The app root, which the connect menu's sign-in comes back to. */
   readonly redirectUri: string
   /** The launch failure the page arrived with, if it arrived with one. */
   readonly launchFailure: Option.Option<Error>
+  /** Replace this page with the app's demo, for an app that has one. */
+  readonly openDemo: (() => Promise<void>) | undefined
 }): JSX.Element {
   return (
     <AppLandingPage app={app} aboveFooter={<ConsentStatusControl />}>
@@ -239,6 +278,7 @@ function ConnectMenuPage({
           scope={registration.scope}
           redirectUri={redirectUri}
           arrivalProblem={Option.getOrUndefined(launchFailure)}
+          openDemo={openDemo}
         />
       </CrashReportingBoundary>
     </AppLandingPage>
@@ -284,7 +324,9 @@ const replaceWindowLocation = (url: string): void => {
  *   query on the shared client.
  * - **SignInRefused** or **Visit** (the authorization server's refusal, or a
  *   bare visit): {@link ConnectMenuPage}, showing the refusal, or a launch
- *   that failed and landed back here.
+ *   that failed and landed back here. Once the reader opens the app's demo
+ *   (`openDemo`), {@link DemoApp} takes its place, at the app root, until they
+ *   leave it, which loads the app root afresh.
  *
  * @remarks
  * **Nothing starts before the visitor answers the consent dialog.** Every
@@ -319,6 +361,7 @@ function SmartAppRoot({
   basepath,
   search,
   replaceLocation = replaceWindowLocation,
+  openDemo,
   children,
 }: SmartAppRootProps): JSX.Element {
   const [arrival] = useState(() => rootArrivalFrom(search ?? window.location.search))
@@ -330,6 +373,18 @@ function SmartAppRoot({
   const onSignedIn = useCallback((signedIn: SmartConnection) => {
     setConnection(Option.some(signedIn))
   }, [])
+
+  const [demoRuntime, setDemoRuntime] = useState<Option.Option<SmartRuntime>>(Option.none())
+  // The menu can be open at any of the app's routes, or at a failed launch's
+  // `?launchError`; the demo starts at the app root, before a router reads the URL.
+  const showDemo = async (open: () => Promise<SmartRuntime>): Promise<void> => {
+    const opened = await open()
+    window.history.replaceState(window.history.state, '', redirectUri)
+    setDemoRuntime(Option.some(opened))
+  }
+  const leaveDemo = (): void => {
+    replaceLocation(redirectUri)
+  }
 
   // A plain visit (a fresh one, a failed launch sent back here, a page back
   // from the back-forward cache) or a refused sign-in completes no launch, so
@@ -429,13 +484,23 @@ function SmartAppRoot({
         )),
         Match.tag('SignInRefused', 'Visit', () => (
           <QueryClientProvider client={queryClient}>
-            <ConnectMenuPage
-              app={app}
-              registration={registration}
-              telemetry={telemetry}
-              redirectUri={redirectUri}
-              launchFailure={launchFailure}
-            />
+            {demoRuntime.pipe(
+              Option.map((runtime) => (
+                <DemoApp key="demo" runtime={runtime} onLeave={leaveDemo} telemetry={telemetry}>
+                  {children}
+                </DemoApp>
+              )),
+              Option.getOrElse(() => (
+                <ConnectMenuPage
+                  app={app}
+                  registration={registration}
+                  telemetry={telemetry}
+                  redirectUri={redirectUri}
+                  launchFailure={launchFailure}
+                  openDemo={openDemo === undefined ? undefined : () => showDemo(openDemo)}
+                />
+              ))
+            )}
           </QueryClientProvider>
         )),
         Match.exhaustive
