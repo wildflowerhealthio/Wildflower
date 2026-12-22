@@ -14,7 +14,7 @@ pharmacy or importer: it lays out importer output. No DOM, no `fs`, no React
 The root entry exports two namespaces:
 `import { Snapshot, SnapshotFile } from '@wildflowerhealthio/synthetic-data-core-js'`. `Snapshot`
 nests `Snapshot.Entry`, `Snapshot.Header`, `Snapshot.Layout`,
-`Snapshot.Reader` and `Snapshot.WriteOrder`. Each module is a namespace in the
+`Snapshot.MemberBundle`, `Snapshot.Reader` and `Snapshot.WriteOrder`. Each module is a namespace in the
 `effect` style: the file is the noun, the principal type shares the
 namespace's name, a union of cases is `Any`, and a value's file codec is a
 `Schema` transform (decoded value ⇄ encoded file).
@@ -27,8 +27,8 @@ namespace's name, a union of cases is `Any`, and a value's file codec is a
   and builds the header; it fails as `Layout.layOut` does, with
   `ConflictingFiles` for two members' different entries at one path, or with
   a `ParseError` for a header that is not valid (two members under one key).
-  `filesOf(snapshot)` encodes the header and every entry: the
-  `SnapshotFile.Any`s to write, in path order.
+  `filesOf(snapshot)` encodes the header, every entry and each member's
+  bundle: the `SnapshotFile.Any`s to write, in path order.
 - `src/snapshot-entry.ts` — **`Snapshot.Entry`**: `Any` is `Resource` (a
   stored resource, as `fhir-r4` decodes it, with an id) or `Attachment` (a
   file an importer read: its `format`, `'har' | 'dicom'` from
@@ -38,18 +38,21 @@ namespace's name, a union of cases is `Any`, and a value's file codec is a
   its one attachment then carries neither `data` nor `url`. `pathOf` places
   an entry: `fhir/<ResourceType>/<id>.json` or `<format>/<file name>`.
   `FileSchema` (`ResourceFileSchema`, `AttachmentFileSchema`) is each entry's
-  codec to its file: a resource is the JSON `FhirResourceSchema` encodes it
-  to, a linked source file's attachment carrying `attachmentPath`, relative
-  to the snapshot's root, as `url`, and decoding checks the path is the
-  resource's own; an attachment is its bytes.
+  codec to its file: a resource is its JSON, and decoding checks the path is
+  the resource's own; an attachment is its bytes. `encodeResourceJson` and
+  `decodeResourceJson` are a resource to and from the JSON its own file and a
+  member's bundle both hold: what `FhirResourceSchema` encodes it to, a linked
+  source file's attachment carrying `attachmentPath`, relative to the
+  snapshot's root, as `url`.
   `ResourcePathSchema` and `AttachmentPathSchema` are the path grammars
   (allowlists: no separators, no parent directories). `withAttachmentData`
   carries a linked attachment's bytes inline again, as the import wrote them.
 - `src/snapshot-header.ts` — **`Snapshot.Header`**: `index.json`. `Schema` is
   its one definition: `schemaVersion` (`1`), `asOf`, `generator` (`name`, the
   caller's `wildflowerCommit`), `people` (each a `MemberListing`: the
-  `Member`'s `key`, `displayName` and `summary`, their `patientIds`, and the
-  paths of their `resources` and `staticFiles`, the attachments) and `totals`
+  `Member`'s `key`, `displayName` and `summary`, their `patientIds`, the path
+  of their `bundle`, always written and optional to a reader, and the paths of
+  their `resources` and `staticFiles`, the attachments) and `totals`
   (members and distinct entries), checked against the members and for unique
   keys. `FileSchema` is its codec to its file at `PATH`. `make(asOf,
   wildflowerCommit, members)` builds it from each member's laid-out entries:
@@ -70,6 +73,13 @@ namespace's name, a union of cases is `Any`, and a value's file codec is a
   with it (`MetaSource.makeReference`), and with `ConflictingFiles` for two
   entries at one path that are not written as the same file, also across the
   lists `merge` joins.
+- `src/snapshot-member-bundle.ts` — **`Snapshot.MemberBundle`**: a member's
+  resources as one file, a FHIR `Bundle` of type `collection` at
+  `people/<member key>.json`, each entry's `resource` the JSON the resource's
+  own file holds; a member with no resources has no `entry`, since FHIR JSON
+  has no empty arrays. A resource two members share is in both bundles, and source
+  files' attachments stay files of their own. `FileSchema` is its codec,
+  `PathSchema` its path grammar, `MemberKeySchema` the keys that can name one.
 - `src/snapshot-reader.ts` — **`Snapshot.Reader`**: reading a published
   snapshot back. `FileFetcher` is where a reader fetches files (`text(path)`,
   `bytes(path)`, each failing as `UnreadableFile`), supplied by the caller.
@@ -81,8 +91,13 @@ namespace's name, a union of cases is `Any`, and a value's file codec is a
   `<format>/<title>` (and no other resource to link one), fetches that file,
   checks it against the attachment's `size` and `hash` (base64 SHA-256), and
   carries it inline again (`withAttachmentData`): the resource as the import
-  wrote it. Every failure is an `UnreadableFile` (`path`, `reason`) naming
-  the file at fault.
+  wrote it. `readMemberResources(fetcher, members)` reads every resource of
+  some `MemberListing`s, each once in path order, from one file per member and
+  one per source file: a bundle must hold exactly the resources its listing
+  names, each passing the checks a resource's own file gets, and two bundles
+  must agree on a resource they share. Every failure is an `UnreadableFile`
+  (`path`, `reason`) naming the file at fault; `readMemberResources` fails with
+  every one it finds.
 - `src/snapshot-write-order.ts` — **`Snapshot.WriteOrder`**: the order a
   reader writes what it read to a FHIR server in. `bundlesOf(resources,
   maxEntries)` orders `StoredResource`s, as `Reader.readResource` gives them,
@@ -145,7 +160,9 @@ package.
 - **The published files are a wire format.** The live site and the data repo
   read them: paths, `index.json`'s field names and `schemaVersion`, and every
   file's exact text or bytes. A change to what `filesOf` writes for the same
-  inputs is a format change, not a refactor.
+  inputs is a format change, not a refactor. `index.json` may gain a field at
+  `schemaVersion` 1, which a reader that does not know it ignores;
+  `snapshot-header.test.ts` pins that such a reader still decodes it.
 - **The layout is lossless.** Every entry's file decodes back to the entry,
   and a linked source file with its attachment's bytes inline again
   (`withAttachmentData`) encodes as the import wrote it;
@@ -155,12 +172,15 @@ package.
   whose resource is not the one its path names, a source file that does not
   link its file where the snapshot puts it, another resource that links a
   file, and a linked file that is not the
-  bytes its attachment describes.
-- **Paths are allowlisted.** Every path an entry sits at and the header lists
-  matches `ResourcePathSchema` or `AttachmentPathSchema`, so a reader that
+  bytes its attachment describes. `readMemberResources` checks the same of
+  every resource in a member's bundle, and that the bundle is exactly what the
+  header lists.
+- **Paths are allowlisted.** Every path a file sits at and the header lists
+  matches `ResourcePathSchema`, `AttachmentPathSchema` or
+  `MemberBundle.PathSchema`, so a reader that
   decodes the header never fetches outside the snapshot.
 - **The header is the listing.** A static host cannot list a directory, so
-  `index.json` names every entry; its totals are checked against its members.
+  `index.json` names every entry and bundle; its totals are checked against its members.
 
 ## Traps
 

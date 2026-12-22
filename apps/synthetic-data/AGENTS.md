@@ -87,7 +87,9 @@ importer output, and the browser layer that loads a published snapshot.
   totals) and its `Snapshot.Entry`s, a resource each under
   `fhir/<ResourceType>/<id>.json` and each source file an importer read under
   `har/` or `dicom/`, linked from its `DocumentReference` — and
-  `Snapshot.filesOf` gives the `SnapshotFile`s to write, in path order.
+  `Snapshot.filesOf` gives the `SnapshotFile`s to write, in path order: those,
+  and each member's resources again as one `people/<member key>.json`
+  (`Snapshot.MemberBundle`).
   `Snapshot.Reader` reads them back, checked, through a caller's
   `FileFetcher`, and `Snapshot.WriteOrder` orders the resources read into the
   batch bundles to write to a FHIR server, each after every resource it
