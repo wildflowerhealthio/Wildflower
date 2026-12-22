@@ -53,15 +53,15 @@ The record that comes first is the one the others are offered.
 | Search | Finds the option by any linked record's name, birth date or identifier, so searching for the one already merged finds where it went |
 | Differences | Measured against the person with the linked records' fields taken, so a gap another record already fills is not offered again (`PossibleMerge.existingWithContributionsApplied`) |
 
-**The record others went into says so.** Its card and sheet list "Merged into this record": each record's name and file, with "Go to record".
+**The record others went into says so.** Its card and sheet list "Merged into this record": each record's name and file, a link to its card or row.
 
 **Changing that record.** Its choice changes at once, with no dialog. Each record that was merged into it:
 
 - stays where it is on the page and reads "Select…", so nothing moves under the reviewer's hand;
 - is offered where the other went first: when A became server record C, C is the first option, marked "Tyra Ashford from `lifelabs.pdf` was merged into this". Nothing is pre-selected;
-- is named on the changed record: "1 record that was merged into this one needs a decision", with "Go to record".
+- is named on the changed record: "1 record that was merged into this one needs a decision", a link to it.
 
-Import waits, and the write bar's "Go to record" goes to each in turn.
+Import waits. The write bar's "1 record needs a decision" button goes to the first undecided card. A record picked by hand can be a row under Decided automatically, so the button has to reach rows too, opening their section when it is folded.
 
 **No control to swap which is kept.** The record merged into decides only whose fields stand unless ticked. Ticking a field in the differences does the same, one field at a time.
 
