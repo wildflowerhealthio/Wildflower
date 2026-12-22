@@ -42,6 +42,29 @@ Phone numbers and addresses are not counted. A look-alike is asked about whether
 
 The record that comes first is the one the others are offered.
 
+## Picking when some records are already linked
+
+**Linked records are one option.** A card and the picker list a person once, as the record saved as new, with every file it now comes from. A record already merged into it is not an option of its own.
+
+| Where | What it shows |
+| --- | --- |
+| Card option | Kicker "Imported · `lifelabs.pdf` and `rexall.har` · possible match", label "Merge into this imported record" |
+| Picker | A group "Other imported records" after "Similar records", before "Other existing records" |
+| Search | Finds the option by any linked record's name, birth date or identifier, so searching for the one already merged finds where it went |
+| Differences | Measured against the person with the linked records' fields taken, so a gap another record already fills is not offered again (`PossibleMerge.existingWithContributionsApplied`) |
+
+**The record others went into says so.** Its card and sheet list "Merged into this record": each record's name and file, with "Go to record".
+
+**Changing that record.** Its choice changes at once, with no dialog. Each record that was merged into it:
+
+- stays where it is on the page and reads "Select…", so nothing moves under the reviewer's hand;
+- is offered where the other went first: when A became server record C, C is the first option, marked "Tyra Ashford from `lifelabs.pdf` was merged into this". Nothing is pre-selected;
+- is named on the changed record: "1 record that was merged into this one needs a decision", with "Go to record".
+
+Import waits, and the write bar's "Go to record" goes to each in turn.
+
+**No control to swap which is kept.** The record merged into decides only whose fields stand unless ticked. Ticking a field in the differences does the same, one field at a time.
+
 ## What has to change
 
 Six places assume that the record merged into is on the server:
@@ -61,12 +84,11 @@ Six places assume that the record merged into is on the server:
 
 1. The rename. No behaviour changes.
 2. The choice, through Resolve, with no suggestion and no screen.
-3. The option on the page, picked by hand.
+3. The option on the page, picked by hand, and what a change to the record merged into shows.
 4. Suggestions among the import's people, with #1567's grade and shared identifiers.
 5. The same rules for people on the server: #1614, `possible` matches asked, and finding a Patient with no birth date.
 
 ## Open questions
 
-1. No chains, as above, or chains read to their end?
-2. When A is put back as new, does B's merge come back, or does B still wait for a choice?
-3. The first record is the one kept, so its name is the one written unless another is ticked. Should the record that says more come first instead?
+1. When A is put back as new, does B's merge come back, or does B still wait for a choice?
+2. The first record is the one kept, so its name is the one written unless another is ticked. Should the record that says more come first instead?
