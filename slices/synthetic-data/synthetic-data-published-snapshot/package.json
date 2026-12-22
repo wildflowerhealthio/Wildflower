@@ -2,7 +2,7 @@
   "name": "@wildflowerhealthio/synthetic-data-published-snapshot",
   "version": "0.0.0",
   "private": true,
-  "description": "The published synthetic data snapshot, fetched: where the data repo publishes it, a Snapshot.Reader.FileFetcher over fetch for the snapshot at an address, and (./demo-seed) some of its people as the resources an in-browser demo's FHIR server is seeded with. Uses the web's fetch; no React.",
+  "description": "The published synthetic data snapshot, fetched: where the data repo publishes it and a Snapshot.Reader.FileFetcher over the web's fetch for the snapshot at an address; ./demo-seed, some of its people as the resources an in-browser demo's FHIR server is seeded with; ./open-demo, the SMART runtime of a demo over them.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -21,6 +21,10 @@
     "./demo-seed": {
       "source": "./src/demo-seed.ts",
       "default": "./dist/demo-seed.js"
+    },
+    "./open-demo": {
+      "source": "./src/open-demo.ts",
+      "default": "./dist/open-demo.js"
     },
     "./package.json": "./package.json"
   },
@@ -49,6 +53,7 @@
   "peerDependencies": {
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/fhir-r4-in-process-server": "workspace:*",
+    "@wildflowerhealthio/fhir-r4-react": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/synthetic-data-core-js": "workspace:*",
     "effect": "catalog:"
