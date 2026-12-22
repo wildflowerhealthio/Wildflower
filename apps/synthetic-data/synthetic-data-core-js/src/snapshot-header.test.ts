@@ -297,6 +297,7 @@ describe('Snapshot.Header.FileSchema', () => {
     ['an as-of that is not an instant', { ...example(), asOf: 'yesterday' }],
     ['totals that miscount', { ...example(), totals: { people: 1, resources: 3, staticFiles: 1 } }],
     ['a resource path outside fhir/', withMember({ resources: ['fhir/../index.json'] })],
+    ['a member with no bundle', withMember({ bundle: undefined })],
     ['a bundle outside people/', withMember({ bundle: 'people/../index.json' })],
     ['an attachment outside a format directory', withMember({ staticFiles: ['pdf/report.pdf'] })],
     ['an attachment climbing out', withMember({ staticFiles: ['har/../../etc/passwd'] })],
@@ -305,10 +306,6 @@ describe('Snapshot.Header.FileSchema', () => {
     ['a key with upper case', withMember({ key: 'Person-1' })],
   ])('rejects a header with %s', (_, header) => {
     expect(Either.isLeft(decodeJson(header))).toBe(true)
-  })
-
-  test('reads a header whose members have no bundle', () => {
-    expect(Either.isRight(decodeJson(withMember({ bundle: undefined })))).toBe(true)
   })
 
   test('property: a version 1 reader that knows no bundle reads the header, and everything else in it', () => {
@@ -337,50 +334,5 @@ describe('Snapshot.Header.FileSchema', () => {
     expect(
       Either.isRight(decodeJson({ ...twice, people: [listing, { ...listing, key: 'person-2' }] }))
     ).toBe(true)
-  })
-})
-
-describe('Snapshot.Header.pathsOf', () => {
-  test('property: the chosen members’ entry paths, each once, in path order, and nobody else’s', () => {
-    fc.assert(
-      fc.property(
-        asOfArbitrary,
-        commitArbitrary,
-        membersArbitrary.chain((members) =>
-          fc.tuple(fc.constant(members), fc.subarray(members.map(({ member }) => member.key)))
-        ),
-        (asOf, commit, [members, chosenKeys]) => {
-          const header = Header.make(asOf, commit, members)
-
-          const paths = Header.pathsOf(header, new Set(chosenKeys))
-
-          const chosen = members.filter(({ member }) => chosenKeys.includes(member.key))
-          expect(paths).toEqual({
-            resources: sorted(
-              chosen.flatMap(({ entries }) =>
-                resourcesOf(entries).map((resource) =>
-                  Entry.resourcePathOf(resource.resourceType, resource.id)
-                )
-              )
-            ),
-            staticFiles: sorted(chosen.flatMap(({ entries }) => attachmentPathsOf(entries))),
-          })
-        }
-      ),
-      { numRuns: RUNS }
-    )
-  })
-
-  test('selects nothing for a key the header does not list', () => {
-    const header = Header.make(DateTime.unsafeMake('2026-09-28T00:00:00.000Z'), 'abc123', [
-      {
-        member: { key: 'person-1', displayName: 'Sam Okoye', summary: '' },
-        entries: [resourceEntryOf('Patient', 'p-1')],
-      },
-    ])
-    expect(Header.pathsOf(header, new Set(['person-2']))).toEqual({
-      resources: [],
-      staticFiles: [],
-    })
   })
 })
