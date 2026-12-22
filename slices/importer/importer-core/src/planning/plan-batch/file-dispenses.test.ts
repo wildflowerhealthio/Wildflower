@@ -1,16 +1,25 @@
-import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type FileSetRecord, RecordReferences } from '../../domain/index.ts'
+import {
+  ExternalReferenceExactMatches,
+  type FileSetRecord,
+  RecordReferences,
+} from '../../domain/index.ts'
+import * as PlanResolution from '../../review/resolve/plan-resolution.ts'
 import {
   derivedId,
   detached,
   fileSetRecordOf,
   SOURCE,
+  stored,
+  tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
+import { planOf, resolutionOf, resolvedOf } from '../../testing/resolve-plan.test-helpers.ts'
+import * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
 
 /**
@@ -43,14 +52,19 @@ const patient = (
     fileName
   )
 
-/** The prescription keyed by `value`, for `subject`, in the file `fileName`. */
-const prescription = (value: string, subject: object, fileName: string): FileSetRecord.Type =>
+/** The prescription keyed by `value`, for `subject`, in the file `fileName`, under the prescription number `number`. */
+const prescription = (
+  value: string,
+  subject: object,
+  fileName: string,
+  number = `number-${value}`
+): FileSetRecord.Type =>
   fileSetRecordOf(
     detached({
       resourceType: 'MedicationRequest',
       identifier: [
         { system: SOURCE, value },
-        { system: RX_NUMBER, value: `number-${value}` },
+        { system: RX_NUMBER, value: number },
       ],
       status: 'active',
       intent: 'order',
@@ -84,7 +98,7 @@ const fill = (
 const rx = (value: string): object => named('MedicationRequest', value)
 
 /** What `resource`'s `subject` names, as it spells it: its literal, else its identifier's value, else its display; `null` with no `subject`. */
-const subjectNameOf = (resource: FhirResourceWithoutId): string | null =>
+const subjectNameOf = (resource: FhirResource): string | null =>
   resource.resourceType === 'MedicationDispense' && resource.subject !== null
     ? (resource.subject.reference ??
       resource.subject.identifier?.value ??
@@ -243,6 +257,50 @@ describe('groupFileSetRecords, who a fill is for', () => {
         ],
       },
       {
+        name: 'one copy of its prescription names her and another a Patient by a literal with no type',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'a.har'),
+          prescription('rx-1', { reference: 'https://other.example/Patient/1' }, 'b.har'),
+          fill('fill-1', null, [rx('rx-1')], 'history.har'),
+        ],
+      },
+      {
+        name: 'one copy of its prescription names her and another a Group',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'a.har'),
+          prescription('rx-1', named('Group', 'household'), 'b.har'),
+          fill('fill-1', null, [rx('rx-1')], 'history.har'),
+        ],
+      },
+      {
+        name: 'its one prescription names a Group',
+        fileSetRecords: [
+          prescription('rx-1', named('Group', 'household'), 'a.har'),
+          fill('fill-1', null, [rx('rx-1')], 'history.har'),
+        ],
+      },
+      {
+        name: 'it names its prescription by a number two prescriptions carry',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'a.har', 'shared'),
+          prescription('rx-2', AVERY, 'b.har', 'shared'),
+          fill(
+            'fill-1',
+            null,
+            [{ type: 'MedicationRequest', identifier: { system: RX_NUMBER, value: 'shared' } }],
+            'history.har'
+          ),
+        ],
+      },
+      {
+        name: 'one of its prescriptions names only a display',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'a.har'),
+          prescription('rx-2', { type: 'Patient', display: 'Avery' }, 'a.har'),
+          fill('fill-1', null, [rx('rx-1'), rx('rx-2')], 'history.har'),
+        ],
+      },
+      {
         name: 'one of its prescriptions names no Patient',
         fileSetRecords: [
           prescription('rx-1', TYRA, 'a.har'),
@@ -326,6 +384,27 @@ describe('groupFileSetRecords, who a fill is for', () => {
     ])
 
     expect(records.at(-1)?.resource).toEqual(stated.resource)
+  })
+
+  it('should link the fill to its patient on the server when no file holds her', () => {
+    const history = fill('fill-1', null, [rx('rx-1')], 'history.har')
+    const plan = planOf(
+      [prescription('rx-1', TYRA, 'status.har'), history],
+      RecordsWithCandidates.nothingFound,
+      (externalReferences) =>
+        ExternalReferenceExactMatches.fromEntries(
+          externalReferences.map((externalReference) => [
+            externalReference,
+            externalReference.resourceType === 'Patient'
+              ? [stored({ ...tyraWire('tyra'), id: 'p-1' })]
+              : [],
+          ])
+        )
+    )
+
+    expect(
+      Option.map(PlanResolution.writtenOf(resolvedOf(resolutionOf(plan), history)), subjectNameOf)
+    ).toEqual(Option.some('Patient/p-1'))
   })
 
   it('should count the fill among the referrers of the Patient it is filed on', () => {

@@ -1213,8 +1213,8 @@ server resources it names. Suggest gives each record its plan entry.
   different ones. A fill none of them states a `subject` for takes the one
   its prescriptions agree on, as the prescription spells it: every
   `authorizingPrescription` that names a `MedicationRequest` of the import
-  has a file-set record naming a Patient, and all that name one name the
-  same; else it has none. Two references name the same person when
+  has a file-set record naming someone, and all that do name the same
+  Patient; else it has none. Two references name the same person when
   `RecordKeyIndex.recordKeyNamedBy` gives one record for both, else when
   their logical reference keys or their literals are equal; a `display`
   alone and a contained reference name no one, and are never a

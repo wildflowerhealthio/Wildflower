@@ -177,10 +177,10 @@ const historyUrl = new RegExp(
  * names only the account, not the managed person the fill was for, and no
  * Patient stands for the account. The import files the fill on the person
  * another copy of it names, else on the one its prescription is for
- * (`importer-core`'s `fileDispenses`). A prescription's latest fill also appears in the status feed under the same
- * `dispenseId`, which names the person; the source's `mergeResources`
- * combines the two dispenses wherever one extraction holds both
- * (`merge-resources.ts`). A dispense entry that does not decode as a
+ * (`importer-core`'s `fileDispenses`). A prescription's latest fill also
+ * appears in the status feed under the same `dispenseId`, which names the
+ * person; the source's `mergeResources` combines the two dispenses wherever
+ * one extraction holds both (`merge-resources.ts`). A dispense entry that does not decode as a
  * {@link SourceHistoryDispense} (a `quantityDispensed` sent as a string, say,
  * or an entry that is not an object), and one with no `dispenseId` (absent or
  * `null`), drops-and-counts via `Effect.logInfo`; its siblings are still

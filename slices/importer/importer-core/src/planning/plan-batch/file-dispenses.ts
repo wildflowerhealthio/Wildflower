@@ -97,8 +97,8 @@ const namingSomeone = (statedSubjects: readonly StatedSubject[]): readonly State
 /**
  * The `subject` the prescriptions a fill names agree it is for: `None`
  * unless every one of `authorizingPrescriptions` that names a
- * `MedicationRequest` of the import has a file-set record naming a Patient,
- * at least one does, and every file-set record that names one names the same.
+ * `MedicationRequest` of the import has a file-set record naming someone, at
+ * least one does, and every file-set record that does names the same Patient.
  */
 const prescriptionSubjectIfAgreed = (
   recordKeyIndex: RecordKeyIndex.Type,
@@ -111,13 +111,13 @@ const prescriptionSubjectIfAgreed = (
       pipe(
         RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, prescription),
         Option.flatMap((key) => HashMap.get(prescriptionSubjects, key)),
-        Option.map((statedSubjects) =>
-          namingSomeone(statedSubjects).filter(({ subject }) => subject.type === 'Patient')
-        )
+        Option.map(namingSomeone)
       )
     ),
     Option.liftPredicate(Arr.every(Arr.isNonEmptyReadonlyArray)),
-    Option.flatMap((patientsOfEach) => subjectIfAgreed(patientsOfEach.flat()))
+    Option.map(Arr.flatten),
+    Option.filter(Arr.some(({ subject }) => subject.type === 'Patient')),
+    Option.flatMap(subjectIfAgreed)
   )
 
 /**

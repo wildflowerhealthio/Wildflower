@@ -278,8 +278,8 @@ reading every file set of the batch:
    name from it. A fill's own statement comes before its prescription's.
 2. When no copy states a `subject`, the one its prescriptions agree on, as the
    prescription spells it: every `authorizingPrescription` naming a
-   `MedicationRequest` of the import has a copy naming a Patient, and all of
-   those name the same one. A prescription the import does not hold is left
+   `MedicationRequest` of the import has a copy naming someone, and all of
+   those name the same Patient. A prescription the import does not hold is left
    out, and so is a copy that names no one.
 
 Copies that name different people give the fill no `subject`, and so do
