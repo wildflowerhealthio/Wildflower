@@ -10,12 +10,13 @@ The branch rules require `Claude Review` beside
 passed; `Claude Review` says a reader that did not write the change found
 nothing blocking in it.
 
-| Status                     | When                                                                                                           | What to do                                        |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Passes                     | Claude found nothing blocking, or `ruthmarks151` approved the head commit                                      | Nothing                                           |
-| Fails, "Blocking findings" | Claude named a bug, a weakened test, or a change in a machine-managed folder that another package can see      | Fix it and push, or ask `ruthmarks151` to approve |
-| Fails, "No verdict"        | The review stopped early: a refused sign-in, the spending limit, a timeout                                     | Re-run the job                                    |
-| Missing                    | The pull request is a draft, or someone other than `ruthmarks151` or `ruths-machine` opened it or pushed to it | Mark it ready; or `ruthmarks151` approves it      |
+| Status                                 | When                                                                                                           | What to do                                                                           |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Passes                                 | Claude found nothing blocking, or `ruthmarks151` approved the head commit                                      | Nothing                                                                              |
+| Fails, "Blocking findings"             | Claude named a bug, a weakened test, or a change in a machine-managed folder that another package can see      | Fix it and push, or ask `ruthmarks151` to approve                                    |
+| Fails, "No verdict"                    | The review stopped early: a refused sign-in, the spending limit, a timeout                                     | Re-run the job                                                                       |
+| Fails, "asked for changes or withdrew" | `ruthmarks151` requested changes on the head commit, or dismissed her approval of it                           | Make the change and push; to have Claude read the same commit, re-run its review job |
+| Missing                                | The pull request is a draft, or someone other than `ruthmarks151` or `ruths-machine` opened it or pushed to it | Mark it ready; or `ruthmarks151` approves it                                         |
 
 The findings are posted as a review: inline where the diff shows the line, and
 otherwise in the review's summary, which also says what it cost and how long it
@@ -39,7 +40,7 @@ took. Notes never block.
   review, so keep one a draft until it is finished. Each run's summary says what
   its review cost, and one that reaches $5 stops with no verdict.
 - **Claude can read the checkout and nothing else.** What it writes is posted
-  publicly, so it has no commands and no way to other files. It gets the change
+  publicly, so it has no commands and no way to reach other files. It gets the change
   as a file, and the workflow's own steps post the review and the status.
 - **The branch rules name GitHub Actions as the status's source,** so an
   account's own token can't report a pass.
