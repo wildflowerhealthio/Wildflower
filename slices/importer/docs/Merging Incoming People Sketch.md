@@ -40,7 +40,7 @@ A person is compared with the people already passed in the merge-order walk, and
 
 Phone numbers and addresses are not counted. A look-alike is asked about whether or not anything references it (#1614).
 
-The record that comes first is the one the others are offered.
+The record that comes first in the import is the one the others are offered. Its fields stand unless another's are ticked.
 
 ## Picking when some records are already linked
 
@@ -82,13 +82,5 @@ Six places assume that the record merged into is on the server:
 
 ## PRs
 
-1. The rename. No behaviour changes.
-2. The choice, through Resolve, with no suggestion and no screen.
-3. The option on the page, picked by hand, and what a change to the record merged into shows.
-4. Suggestions among the import's people, with #1567's grade and shared identifiers.
-5. The same rules for people on the server: #1614, `possible` matches asked, and finding a Patient with no birth date.
-
-## Open questions
-
-1. When A is put back as new, does B's merge come back, or does B still wait for a choice?
-2. The first record is the one kept, so its name is the one written unless another is ticked. Should the record that says more come first instead?
+1. **Merging by hand, from the choice to the write.** The rename as its first commit, then the choice through Resolve, then the page. It is the one that can write wrong data.
+2. **Who is suggested.** The import's own people, shared identifiers, and the same rules for people on the server (#1567, #1614). It changes only what is offered and pre-selected.
