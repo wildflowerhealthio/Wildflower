@@ -113,7 +113,7 @@ type ConnectMenuProps = FhirR4ConnectMenuProps | WildflowerConnectMenuProps
 type ConnectOrigin = 'chosen-server' | 'demo' | 'pick'
 
 /**
- * Where the connect flow is: idle, redirecting to a picked server, or showing an
+ * Where the connect flow is: idle, redirecting to a picked server or opening the demo, or showing an
  * error the user can retry from.
  *
  * @remarks
@@ -123,8 +123,8 @@ type ConnectOrigin = 'chosen-server' | 'demo' | 'pick'
  * reports; all stay retryable because the menu is still rendered underneath
  * the banner. A rejected entry is not a connect state: it is the entry's own,
  * shown beside its form. `from` places the error beside the control it came
- * from, and names the button "Taking you to sign in…" while its own connect
- * is in flight.
+ * from, and names that control's button ("Taking you to sign in…", "Opening the
+ * demo…") while its own connect is in flight.
  */
 type ConnectState =
   | { readonly kind: 'idle' }
@@ -157,7 +157,8 @@ type ConnectState =
  * since Chrome's prompt for it looks like any other network failure.
  *
  * A connect that settles with nothing to show leaves the menu `launching`,
- * its controls disabled: the page is on its way to the authorization server,
+ * its controls disabled: the demo is about to replace the menu, or the page is
+ * on its way to the authorization server,
  * and a second click in the meantime would start a second sign-in over the
  * first. A page the browser restores from its back-forward cache (the reader
  * pressed Back at the authorization server) comes back `idle`, so the menu

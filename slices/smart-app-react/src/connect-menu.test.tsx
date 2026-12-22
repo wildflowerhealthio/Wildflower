@@ -745,60 +745,60 @@ describe('ConnectMenu, a plain-http server from an https page', () => {
       undefined
     )
   })
+})
 
-  describe('the in-browser demo', () => {
-    const demoGroup = (): HTMLElement =>
-      screen.getByRole('region', { name: IN_BROWSER_DEMO_GROUP_NAME })
+describe('ConnectMenu, the in-browser demo', () => {
+  const demoGroup = (): HTMLElement =>
+    screen.getByRole('region', { name: IN_BROWSER_DEMO_GROUP_NAME })
 
-    it('is offered only to an app that has one, before the servers to sign in to', () => {
-      const { rerender } = render(<ConnectMenu {...PROPS} />)
-      const groupsWithoutDemo = groupNames()
-      expect(groupsWithoutDemo).toContain(RELAY_GROUP_NAME)
-      expect(groupsWithoutDemo).not.toContain(IN_BROWSER_DEMO_GROUP_NAME)
+  it('is offered only to an app that has one, before the servers to sign in to', () => {
+    const { rerender } = render(<ConnectMenu {...PROPS} />)
+    const groupsWithoutDemo = groupNames()
+    expect(groupsWithoutDemo).toContain(RELAY_GROUP_NAME)
+    expect(groupsWithoutDemo).not.toContain(IN_BROWSER_DEMO_GROUP_NAME)
 
-      rerender(<ConnectMenu {...PROPS} openDemo={() => Promise.resolve()} />)
-      expect(groupNames()).toEqual([
-        RELAY_GROUP_NAME,
-        IN_BROWSER_DEMO_GROUP_NAME,
-        ...groupsWithoutDemo.filter((name) => name !== RELAY_GROUP_NAME),
-      ])
+    rerender(<ConnectMenu {...PROPS} openDemo={() => Promise.resolve()} />)
+    expect(groupNames()).toEqual([
+      RELAY_GROUP_NAME,
+      IN_BROWSER_DEMO_GROUP_NAME,
+      ...groupsWithoutDemo.filter((name) => name !== RELAY_GROUP_NAME),
+    ])
+  })
+
+  it('opens once, with every other connect disabled meanwhile and no sign-in started', async () => {
+    const user = userEvent.setup()
+    const openDemo = vi.fn(() => new Promise<void>(() => {}))
+    render(<ConnectMenu {...PROPS} openDemo={openDemo} arrivalProblem="The launch failed." />)
+    expect(screen.queryByText('The launch failed.')).not.toBeNull()
+
+    await user.click(within(demoGroup()).getByRole('button', { name: 'Open the demo' }))
+
+    const opening = within(demoGroup()).getByRole<HTMLButtonElement>('button', {
+      name: 'Opening the demo…',
     })
+    expect(opening.disabled).toBe(true)
+    expect(demoPresetButton().hasAttribute('disabled')).toBe(true)
+    expect(screen.queryByText('The launch failed.')).toBeNull()
+    expect(openDemo).toHaveBeenCalledTimes(1)
+    expect(redirectToSignInMock).not.toHaveBeenCalled()
+  })
 
-    it('opens once, with every other connect disabled meanwhile and no sign-in started', async () => {
-      const user = userEvent.setup()
-      const openDemo = vi.fn(() => new Promise<void>(() => {}))
-      render(<ConnectMenu {...PROPS} openDemo={openDemo} arrivalProblem="The launch failed." />)
-      expect(screen.queryByText('The launch failed.')).not.toBeNull()
+  it('shows why it did not open above its button, which opens it again', async () => {
+    const user = userEvent.setup()
+    const openDemo = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error('index.json: Failed to fetch'))
+      .mockResolvedValue(undefined)
+    render(<ConnectMenu {...PROPS} openDemo={openDemo} />)
 
-      await user.click(within(demoGroup()).getByRole('button', { name: 'Open the demo' }))
+    await user.click(within(demoGroup()).getByRole('button', { name: 'Open the demo' }))
 
-      const opening = within(demoGroup()).getByRole<HTMLButtonElement>('button', {
-        name: 'Opening the demo…',
-      })
-      expect(opening.disabled).toBe(true)
-      expect(demoPresetButton().hasAttribute('disabled')).toBe(true)
-      expect(screen.queryByText('The launch failed.')).toBeNull()
-      expect(openDemo).toHaveBeenCalledTimes(1)
-      expect(redirectToSignInMock).not.toHaveBeenCalled()
-    })
+    const problem = await within(demoGroup()).findByText(/index\.json: Failed to fetch/)
+    const button = within(demoGroup()).getByRole('button', { name: 'Open the demo' })
+    expect(problem.compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 
-    it('shows why it did not open above its button, which opens it again', async () => {
-      const user = userEvent.setup()
-      const openDemo = vi
-        .fn<() => Promise<void>>()
-        .mockRejectedValueOnce(new Error('index.json: Failed to fetch'))
-        .mockResolvedValue(undefined)
-      render(<ConnectMenu {...PROPS} openDemo={openDemo} />)
-
-      await user.click(within(demoGroup()).getByRole('button', { name: 'Open the demo' }))
-
-      const problem = await within(demoGroup()).findByText(/index\.json: Failed to fetch/)
-      const button = within(demoGroup()).getByRole('button', { name: 'Open the demo' })
-      expect(problem.compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-
-      await user.click(button)
-      expect(openDemo).toHaveBeenCalledTimes(2)
-      expect(within(demoGroup()).queryByText(/Failed to fetch/)).toBeNull()
-    })
+    await user.click(button)
+    expect(openDemo).toHaveBeenCalledTimes(2)
+    expect(within(demoGroup()).queryByText(/Failed to fetch/)).toBeNull()
   })
 })

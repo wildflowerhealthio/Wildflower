@@ -11,11 +11,22 @@ import {
 import { stubConnection } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
 import { DEMO_GROUP_NAME, DEMO_NOTICE } from '@wildflowerhealthio/smart-app-core'
 import { writeConsent } from '@wildflowerhealthio/telemetry-core'
+import type * as TelemetryWeb from '@wildflowerhealthio/telemetry-web'
 import { StrictMode, type JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { SmartAppRoot } from './smart-app-root.tsx'
 import { SmartHandshakeGate } from './smart-handshake-gate.tsx'
+
+// Starting telemetry is stubbed at the module boundary, as if it always starts.
+const { setLaunchTagMock } = vi.hoisted(() => ({
+  setLaunchTagMock: vi.fn<typeof TelemetryWeb.setLaunchTag>(),
+}))
+vi.mock('@wildflowerhealthio/telemetry-web', async (importOriginal) => ({
+  ...(await importOriginal<typeof TelemetryWeb>()),
+  initConsentedTelemetry: () => true,
+  setLaunchTag: setLaunchTagMock,
+}))
 
 /** The in-browser demo, from the real connect menu to the app and back out. */
 
@@ -43,6 +54,7 @@ afterEach(() => {
   window.localStorage.clear()
   vi.unstubAllGlobals()
   fetchMock.mockClear()
+  setLaunchTagMock.mockClear()
 })
 
 /** Says which server the app is over, and whether the tree provides the runtime the gate gave it. */
@@ -107,12 +119,22 @@ describe('SmartAppRoot’s in-browser demo', () => {
     await openTheDemo()
 
     expect(await screen.findByText(`App over ${DEMO_SERVER}, one runtime`)).not.toBeNull()
-    expect(screen.queryByText(DEMO_NOTICE)).not.toBeNull()
+    expect(document.activeElement?.textContent).toContain(DEMO_NOTICE)
     expect(screen.queryByRole('region', { name: DEMO_GROUP_NAME })).toBeNull()
     expect(window.location.href).toBe(`${window.location.origin}/strength/`)
     expect(window.history.state).toEqual({ __TSR_index: 3 })
     expect(openDemo).toHaveBeenCalledTimes(1)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('tags what the demo reports as the demo’s, not the connect page’s', async () => {
+    renderApp({ openDemo: () => Promise.resolve(demoRuntime()) })
+    expect(setLaunchTagMock).not.toHaveBeenCalled()
+
+    await openTheDemo()
+    await screen.findByText(DEMO_NOTICE)
+
+    expect(setLaunchTagMock).toHaveBeenCalledWith('demo')
   })
 
   it('leaves for a fresh app root', async () => {

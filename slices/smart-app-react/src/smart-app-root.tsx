@@ -12,7 +12,12 @@ import {
   useConsentedTelemetryStart,
   useTelemetryConsentControls,
 } from '@wildflowerhealthio/telemetry-react'
-import { redactServerHost, Sentry, setFhirServerHost } from '@wildflowerhealthio/telemetry-web'
+import {
+  redactServerHost,
+  Sentry,
+  setFhirServerHost,
+  setLaunchTag,
+} from '@wildflowerhealthio/telemetry-web'
 import { type Data, Effect, Match, Option } from 'effect'
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
 
@@ -57,7 +62,7 @@ interface SmartAppTelemetry {
   readonly app: string
 }
 
-/** The `launch` tag telemetry carries for each {@link RootArrival}. */
+/** The `launch` tag telemetry carries for each {@link RootArrival}, until a demo is opened. */
 const LAUNCH_TAGS = {
   LaunchRequest: 'launching',
   SignInReturn: 'launched',
@@ -441,7 +446,10 @@ function SmartAppRoot({
   // answer starts Sentry.
   const { telemetryStarted, startTelemetry } = useConsentedTelemetryStart({
     dsn: telemetry.dsn,
-    tags: { app: telemetry.app, launch: LAUNCH_TAGS[arrival._tag] },
+    tags: {
+      app: telemetry.app,
+      launch: Option.isSome(demoRuntime) ? 'demo' : LAUNCH_TAGS[arrival._tag],
+    },
     onFirstStart: () => {
       Option.map(launchFailure, (failure) =>
         Sentry.captureException(failure, { tags: { source: 'launch-error' } })
@@ -454,6 +462,11 @@ function SmartAppRoot({
   useEffect(() => {
     if (telemetryStarted) Option.map(connection, tagFhirServerHost)
   }, [telemetryStarted, connection])
+
+  // The demo opens on the page the menu was on, whose events are `standalone`.
+  useEffect(() => {
+    if (telemetryStarted && Option.isSome(demoRuntime)) setLaunchTag('demo')
+  }, [telemetryStarted, demoRuntime])
 
   return (
     <TelemetryConsentGate copy={TELEMETRY_CONSENT_COPY} onDecided={startTelemetry}>
