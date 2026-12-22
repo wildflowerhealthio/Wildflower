@@ -52,8 +52,8 @@ record, it lives in `apps/assistant` — see
 FHIR Sync for Pebble's watchapp and settings page live in
 `apps/fhir-sync-pebble` — see
 [apps/fhir-sync-pebble/AGENTS.md](../apps/fhir-sync-pebble/AGENTS.md). Their
-pure core, `fhir-sync-pebble-core`, is a slice here, because the Synthetic
-Data Loader's Pebble generator writes through it too: the patients the page
+pure core, `fhir-sync-pebble-core`, is a slice here, because the
+`synthetic-data` slice's Pebble generator writes through it too: the patients the page
 lists, the settings the watch receives, and the phone's decoding of the
 watch's data, as pure functions.
 
