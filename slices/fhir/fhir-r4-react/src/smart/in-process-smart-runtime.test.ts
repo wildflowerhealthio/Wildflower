@@ -1,8 +1,7 @@
 import { Server, StoredResource } from '@wildflowerhealthio/fhir-r4-in-process-server'
 import { persistTransactionBundle } from '@wildflowerhealthio/fhir-r4/clients'
 import { Observation, Patient } from '@wildflowerhealthio/fhir-r4/resources'
-import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, FastCheck as fc, Option, Schema } from 'effect'
+import { Effect, Option, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { IN_PROCESS_BASE_URL, inProcessSmartRuntime } from './in-process.ts'
@@ -46,6 +45,23 @@ const seededRuntime = (
     launchPatientId: Option.none(),
   })
 
+/** `count` ids, in the order the server answers resources that tie in its sort: by id. */
+const observationIds = (count: number): readonly string[] =>
+  Array.from({ length: count }, (_, index) => `o-${String(index).padStart(3, '0')}`)
+
+/** Every page of `p-1`'s Observations, as the ids read, in order, and the entries dropped. */
+const readObservationIds = async (
+  runtime: SmartRuntime
+): Promise<{
+  readonly ids: readonly (string | null)[]
+  readonly droppedEntryCount: number
+}> => {
+  const { items, droppedEntryCount } = await runtime.runSmart(
+    fetchAllResourcePages(fetchObservationPage, 'p-1')
+  )
+  return { ids: items.map(({ id }) => id), droppedEntryCount }
+}
+
 describe('inProcessSmartRuntime', () => {
   test('connects to the server at its base, with no token, the patient given and every FHIR scope', () => {
     const { connection } = inProcessSmartRuntime({
@@ -66,37 +82,36 @@ describe('inProcessSmartRuntime', () => {
     })
   })
 
-  test('reads every page of a search, each of the patient’s resources once, wherever the server’s base is', async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.integer({ min: 0, max: RESOURCE_PAGE_SIZE * 2 + 1 }),
-        fc.constantFrom(
-          'https://in-process.invalid',
-          'https://in-process.invalid/fhir',
-          'https://in-process.invalid/a/b/'
-        ),
-        async (count, base) => {
-          const ids = Array.from({ length: count }, (_, index) => `o-${index}`)
-          const runtime = seededRuntime(
-            [
-              PATIENT,
-              observationJson('of-another', 'p-2'),
-              ...ids.map((id) => observationJson(id)),
-            ],
-            new URL(base)
-          )
+  test.each([
+    0,
+    1,
+    RESOURCE_PAGE_SIZE,
+    RESOURCE_PAGE_SIZE + 1,
+    RESOURCE_PAGE_SIZE * 2,
+    RESOURCE_PAGE_SIZE * 2 + 1,
+  ])('reads every page of a search, each of the patient’s %i resources once', async (count) => {
+    const ids = observationIds(count)
+    const runtime = seededRuntime([
+      PATIENT,
+      observationJson('of-another', 'p-2'),
+      ...ids.map((id) => observationJson(id)),
+    ])
 
-          const { items, droppedEntryCount } = await runtime.runSmart(
-            fetchAllResourcePages(fetchObservationPage, 'p-1')
-          )
+    expect(await readObservationIds(runtime)).toEqual({ ids, droppedEntryCount: 0 })
+  })
 
-          expect(items).toHaveLength(count)
-          expect(new Set(items.map(({ id }) => id))).toEqual(new Set(ids))
-          expect(droppedEntryCount).toBe(0)
-        }
-      ),
-      { numRuns: numRunsFor({ base: 15 }) }
+  test.each([
+    'https://in-process.invalid',
+    'https://in-process.invalid/fhir',
+    'https://in-process.invalid/a/b/',
+  ])('reads the pages after the first from a server based at %s', async (baseUrl) => {
+    const ids = observationIds(RESOURCE_PAGE_SIZE + 1)
+    const runtime = seededRuntime(
+      ids.map((id) => observationJson(id)),
+      new URL(baseUrl)
     )
+
+    expect(await readObservationIds(runtime)).toEqual({ ids, droppedEntryCount: 0 })
   })
 
   test('writes a transaction the readers then read', async () => {
