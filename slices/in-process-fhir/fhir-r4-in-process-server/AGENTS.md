@@ -7,6 +7,7 @@ A FHIR R4 server that runs in the caller's process, with no network. It answers 
 - **`StoredResource`** is a resource as the server holds it: FHIR JSON of any type, carrying its `id` and the `meta.versionId` and `meta.lastUpdated` its last write gave it. `jsonOf` is the JSON a client reads.
 - **`ResourceStore`** is every stored resource, keyed by its literal reference (`Patient/p-1`). It is an immutable value over Effect's `HashMap`: a write gives a new store, so a transaction that fails keeps the store it started from.
 - **`FhirRequest`** and **`FhirResponse`** are the HTTP exchange with the transport taken out: a method, a target under the FHIR base, an `If-Match`, a body; a status, a body, an `ETag`, a `Last-Modified` and a `Location`.
+- **`SubmittedBundle`** is a `batch` or `transaction` Bundle as a client sends it. `entryRequestsOf` reads each entry as the `FhirRequest` it makes.
 - **`Interaction`** is what a request asks for: `Read`, `Create`, `Update`, `Search`, `Batch` or `Transaction`. `interaction-of-request.ts` is the routing table.
 - **`Refusal`** is why the server did not do it. Every refusal is answered as an `OperationOutcome` with one `error` issue under its HTTP status; a transaction refused at an entry is answered under that entry's status.
 - **`SearchParameter`** is one parameter a type can be searched and sorted by: its name, its kind (`token`, `reference`, `string` or `date`) and the elements it reads. **`SearchQuery`** is one search: filters, each value read by its parameter's kind into a `FilterValue`, sort keys and a page.
@@ -40,11 +41,12 @@ A `_sort` key sorts by the first value its parameter reads (a date by where its 
 ## Rules
 
 - **Pure.** No DOM, no `HttpClient`, no storage binding, and nothing from `fhir-r4/clients`, which is built on `@effect/platform`; status lines and entity tags come from `fhir-r4/http`, and its `resources` and `data-types` entries are pure too. Time comes from Effect's `Clock` and new ids from its `Random`, so a test fixes both.
-- **No test hooks.** A request log, failing writes and held responses wrap `Server.handle` in the test that wants them.
+- **No test hooks.** A request log, refused requests and held answers are [`fhir-r4-in-process-server-test-helpers`](../fhir-r4-in-process-server-test-helpers/AGENTS.md)'s, which wraps a `Server`.
 - **No seeding from synthetic data.** `Server.make` takes resources; who supplies them is the caller's business.
 - **A search parameter is a row in `search-parameters.ts`**, sorted by resource type. An app that needs one adds its row.
 
 ## References
 
-- [Packages Explanation](../docs/Packages%20Explanation.md)
+- [The slice](../AGENTS.md)
+- [FHIR Packages Explanation](../../fhir/docs/Packages%20Explanation.md)
 - [Style Guide Reference](../../../docs/Style/Style%20Guide%20Reference.md)

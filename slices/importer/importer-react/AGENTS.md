@@ -1770,9 +1770,11 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   under each cap and in the server's listed order; and
   `import-file-picker/local-file.test.ts` how a local file is identified.
 - `importer-screen.test.tsx` is the end-to-end one: it replaces only the router
-  seam and drives the whole flow over `fhir-r4-in-process-server`, wrapped by
-  `screen-server.test-helpers.ts` to record one ordered request log the tests
-  read back, and to refuse a write, fail a search or hold a transaction. It
+  seam and drives the whole flow over `fhir-r4-in-process-server`, which
+  `screen-server.test-helpers.ts` wraps with
+  `fhir-r4-in-process-server-test-helpers` to log every request, which the
+  tests read back through the importer's own views, and to refuse a write,
+  fail a search or hold a transaction. It
   pins the opt-in seam (no writes to reach the plan, and only searches and
   reads), the summary of a capture, Import as one transaction holding every
   record and its source file (each record's `meta.source` naming it), the
