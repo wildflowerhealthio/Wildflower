@@ -1,5 +1,4 @@
 import type { DateSearchParam } from '@wildflowerhealthio/fhir-r4/resources'
-import { LiteralReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { DateTime, Option, String as Str } from 'effect'
 
 import type * as SearchParameter from '../entities/search-parameter.ts'
@@ -31,8 +30,8 @@ const canonicalWithoutVersion = (url: string): string => Str.split(url, '|')[0]
 /**
  * Whether `reference`, as a query writes it, names `value`: a bare id names
  * a resource of that id of the parameter's target type (any type, when it
- * has none); `Type/id`, or an absolute URL ending in one, names that
- * resource; a canonical URL names a canonical of that URL, at any version
+ * has none); `Type/id` names that resource, and an absolute URL ending in
+ * one doesn't; a canonical URL names a canonical of that URL, at any version
  * when the query names none.
  */
 const referenceNames = (
@@ -43,11 +42,7 @@ const referenceNames = (
   ReferenceValue.$match(value, {
     Literal: ({ literalReference }) =>
       reference.includes('/')
-        ? Option.exists(
-            LiteralReference.parse(reference),
-            ({ resourceType, id }) =>
-              resourceType === literalReference.resourceType && id === literalReference.id
-          )
+        ? reference === `${literalReference.resourceType}/${literalReference.id}`
         : reference === literalReference.id &&
           (targetType === null || targetType === literalReference.resourceType),
     Canonical: ({ url }) => url === reference || canonicalWithoutVersion(url) === reference,
@@ -137,4 +132,4 @@ const matchesValue = (
 const matchesFilter = (filter: Filter, resource: StoredResource.Type): boolean =>
   filter.anyOf.some((value) => matchesValue(filter.parameter, value, resource))
 
-export { foldedText, matchesFilter }
+export { matchesFilter }

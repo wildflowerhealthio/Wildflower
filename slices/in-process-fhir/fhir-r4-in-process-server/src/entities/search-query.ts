@@ -55,11 +55,11 @@ interface SearchQuery {
   readonly resourceType: string
   /** Every filter must pass. The same parameter given twice is two filters. */
   readonly filters: readonly Filter[]
-  /** In priority order. Ties, and an unsorted search, fall back to id order so pages are stable. */
+  /** In priority order, ties by id so pages are stable. A search with none is answered the last updated first. */
   readonly sortKeys: readonly SortKey[]
-  /** `_count`: the most matches a page carries, or `None` for every match on one page. */
+  /** `_count` as the query gave it: the most matches a page carries, up to the server's own limit. */
   readonly pageSize: Option.Option<number>
-  /** `_cursor`: how many matches the earlier pages carried. */
+  /** `_cursor`, or `_offset`: how many matches the earlier pages carried. */
   readonly pageOffset: number
 }
 
