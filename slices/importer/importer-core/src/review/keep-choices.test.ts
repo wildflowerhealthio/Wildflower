@@ -26,6 +26,7 @@ import {
   prescription,
   prescriptionWire,
   NAMES,
+  observationWire,
   SOURCE,
   stored,
   storedBrown,
@@ -613,6 +614,48 @@ describe('keepChoices, the plan read again', () => {
         ['a.har/rx-1', null],
       ],
       keysOfChoicesNotKept: [prescriptionKey],
+    })
+  })
+
+  it('should not keep a Save as new whose record names no patient without its edit, and keep one made with no edit', () => {
+    // Arrange — two results that name no patient saved as new, the first given Tyra by an edit
+    const resultKeyed = (value: string): FileSetRecord.Type =>
+      fileSetRecordOf(
+        detached({ ...observationWire, identifier: [{ system: SOURCE, value }] }),
+        value
+      )
+    const [edited, unedited] = [resultKeyed('edited'), resultKeyed('unedited')]
+    const editedKey = RecordKeyed.keyOf(edited)
+    const onTyra = stored({
+      ...observationWire,
+      id: 'o-1',
+      subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
+    })
+    const from = ImportPlan.choose(
+      ImportPlan.setEdit(planOf([edited, unedited]), editedKey, Option.some(onTyra)),
+      [editedKey, RecordKeyed.keyOf(unedited)],
+      RecordChoice.SaveAsNewRecord()
+    )
+
+    // Act
+    const {
+      plan: withChoicesKept,
+      keysOfChoicesNotKept,
+      keysOfEditsNotKept,
+    } = keepChoices({ from, onto: planOf([edited, unedited]) })
+
+    // Assert
+    expect({
+      choices: reviewerChoicesOf(withChoicesKept),
+      keysOfChoicesNotKept,
+      keysOfEditsNotKept,
+    }).toEqual({
+      choices: [
+        ['a.har/edited', null],
+        ['a.har/unedited', 'SaveAsNewRecord'],
+      ],
+      keysOfChoicesNotKept: [editedKey],
+      keysOfEditsNotKept: [editedKey],
     })
   })
 })

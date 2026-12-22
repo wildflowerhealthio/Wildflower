@@ -1483,7 +1483,10 @@ Beside it:
   Don't add is kept as it is, and so is Save as new, but for a record read
   again with an identity match it lacked (`RecordWithCandidates.identityMatchesOf`):
   a write that got no answer may have landed it, so saving it as new could
-  write a second copy. That choice is not kept, the entry has `onto`'s
+  write a second copy. The other exception is a record the reviewer edited that is
+  read again naming no patient (`Suggestion.NamesNoPatient`): the edit may be
+  what named its patient, so saving it as new without the edit could write
+  it on no patient. In either case the choice is not kept, the entry has `onto`'s
   suggestion, and its key is in `keysOfChoicesNotKept`. A kept merge can be
   adjusted. It goes into its server record as `onto` found it, when `onto`
   lists the same server record for the record (`sameStoredResource` over
@@ -1505,7 +1508,8 @@ Beside it:
   and choice are kept as they were. As examples, they pin a key that
   changes, a merge into the server record as read again, a
   hand-picked server record that the merge still goes into, a Save as new
-  not kept once the server holds its record under its derived id, and no
+  not kept once the server holds its record under its derived id, nor once
+  the edit that named its record's patient is gone, and no
   edit kept, each edited record's key named whether the plan read again
   holds the record or not.
 - **`reviewOf(plannedBatch)`** (`review.ts`) — the **`Review`** of

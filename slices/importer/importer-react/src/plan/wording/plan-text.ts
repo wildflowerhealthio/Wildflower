@@ -1178,8 +1178,9 @@ const editsNotKeptLine = (edits: number): string =>
 
 /**
  * Said, above the write bar, of the reviewer's choices a read again could
- * not keep, whether a record's key changed or the server now holds a
- * record the reviewer chose to save as new: "2 choices were not kept when
+ * not keep: a record's key changed, the server now holds a record the
+ * reviewer chose to save as new, or such a record names no patient without
+ * its edit. "2 choices were not kept when
  * the files were read again under the new settings."
  */
 const choicesNotKeptLine = (choices: number): string =>

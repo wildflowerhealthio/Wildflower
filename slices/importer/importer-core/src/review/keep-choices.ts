@@ -20,6 +20,7 @@ import {
   RecordChoice,
   type RecordKey,
   RecordKeyed,
+  RecordReviewed,
   RecordWithCandidates,
 } from '../domain/index.ts'
 import { type MergeSequencesByExistingRecord, decideEntriesInMergeOrder } from '../merging/index.ts'
@@ -92,7 +93,8 @@ const existingRecordAsReadAgain = (
  * - Save as new is kept as it is, unless the record read again has an
  *   identity match it lacked ({@link hasNewIdentityMatch}): saved as new, it
  *   would be a second copy of that server record, so the reviewer decides
- *   again and it is `None`.
+ *   again and it is `None`. It is `None` too for a record that names no
+ *   patient without the edit it was saved with ({@link namesNoPatientUnedited}).
  * - Don't add is kept as it is.
  */
 const keptChoiceOf = (
@@ -123,7 +125,9 @@ const keptChoiceOf = (
     }),
     Match.tag('SaveAsNewRecord', () => {
       const mayAlreadyBeOnServer = hasNewIdentityMatch(earlierEntry, entryReadAgain)
-      return mayAlreadyBeOnServer ? Option.none() : Option.some(reviewerChoice)
+      return mayAlreadyBeOnServer || namesNoPatientUnedited(earlierEntry, entryReadAgain)
+        ? Option.none()
+        : Option.some(reviewerChoice)
     }),
     Match.tag('DontAdd', () => Option.some(reviewerChoice)),
     Match.exhaustive
@@ -148,6 +152,19 @@ const hasNewIdentityMatch = (
 }
 
 /**
+ * Whether the reviewer edited `earlierEntry`'s record, and the record read
+ * again, which has no edit, names no patient (`Suggestion.NamesNoPatient`).
+ * The edit may be what named its patient, so saving the record as new
+ * without it could write a record on no patient.
+ */
+const namesNoPatientUnedited = (
+  earlierEntry: PlanEntry.Type,
+  entryReadAgain: PlanEntry.Type
+): boolean =>
+  RecordReviewed.isEdited(earlierEntry) &&
+  entryReadAgain.suggestion.reason._tag === 'NamesNoPatient'
+
+/**
  * The reviewer's choices on `from` kept on `onto`, a plan of the same batch
  * read again under other settings.
  *
@@ -166,10 +183,12 @@ const hasNewIdentityMatch = (
  * another record: a health card province changing a Patient's identifier,
  * for example.
  *
- * Don't add is kept as it is, and so is Save as new, but for a record
- * read again with an identity match it lacked: a write that got no answer
- * may have landed it, so saving it as new could write a second copy. That
- * choice is not kept, the entry has `onto`'s suggestion, and its key is in
+ * Don't add is kept as it is, and so is Save as new, but for two records.
+ * One is read again with an identity match it lacked: a write that got no
+ * answer may have landed it, so saving it as new could write a second copy.
+ * The other the reviewer edited, and it names no patient without the edit:
+ * saving it as new could write it on no patient. That choice is not kept,
+ * the entry has `onto`'s suggestion, and its key is in
  * `keysOfChoicesNotKept`. A kept merge can be
  * adjusted. It goes into the server record as `onto` found it, when `onto`
  * lists that server record for the record; else into the server record the
