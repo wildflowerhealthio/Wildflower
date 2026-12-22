@@ -97,17 +97,17 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 ### The plan
 
 - The **import plan** is one **plan entry** per incoming record, in plan order (`ImportPlan`, `PlanEntry`). It also holds the record references, the external reference exact matches, and the plan's differences and contributions memos.
-- A **choice** is what the import does with one entry's record (`RecordChoice`): merge it into an existing record, save it as a new record, or don't add it. An entry with no choice is undecided.
+- A **choice** is what the import does with one entry's record (`RecordChoice`): merge it into an existing record or into another incoming record, save it as a new record, or don't add it. A merge into another incoming record is in force while that record is saved as new (`ImportPlan.entryMergedIntoOf`). An entry with no choice in force is undecided.
 - A **suggestion** is the import's own choice for a record, or none, and the reason for it (`Suggestion`). The reviewer's choice, else the suggestion's, is the entry's **effective choice**.
 - An **edit** is the reviewer's own resource for an entry, in place of the record's. The entry's **resource as reviewed** is its edit, else its record's resource.
-- A **merge** is the choice to put an **incoming** record into an **existing** one. The existing record keeps its id and gains the incoming record's identifiers. References to the incoming record land on it.
+- A **merge** is the choice to put an **incoming** record into another: an **existing** one, on the server, or another incoming one that this import saves as new. The record merged into keeps its id and gains the incoming record's identifiers. References to the incoming record land on it.
 - A **difference** is one top-level field where the incoming record says something other than the existing record (`Difference`). It **fills a gap** when the existing record has no value, and **overwrites** one otherwise. `resourceType`, `id`, `meta`, `identifier` and `text` are never a difference. A merge's **fields taken** are the fields it takes from the incoming record.
 - The plan's **differences memo** holds how references compare, and the differences found so far (`DifferencesMemo`). Two references that name one record compare equal, whatever literal each carries. The same two resources give back the same differences without being compared again.
 - A **contribution** is what one incoming record brings to the record it merges into (`Contribution`): its resource, the fields taken from it, and whether that resource is an edit. A merge that takes no field still contributes the record's identifiers.
 - A **merge sequence** is the contributions to one record merged into, in merge order (`MergeSequence`). A later contribution's taken fields win over an earlier one's. An edit replaces the content of the record merged into whole.
 - Records merge one at a time, in merge order. What has **accumulated into records** when a record's turn comes is, for each record merged into, the merge sequence of the records that merged into it first (`accumulatedIntoRecords`). The record's own contribution is in none of them.
-- A **possible merge** is an existing record an entry could merge into, how the plan knows of it, that record with what has accumulated into it applied, and the differences from it of the resource the entry brings to that merge: its edit when the merge keeps it, else its record's resource, since merging anywhere else removes the edit (`PossibleMerge`, `PlanEntry.reviewedResourceIfChosen`).
-- An edit **starts** from what its record writes (`resourceEditStartsFrom`): for a merge, the existing record with what has accumulated into it and the record's taken fields applied, under the existing record's id; with no choice, Save as new or Don't add, the record's own resource, which has no id. So an edit of a merge keeps every field only the existing record holds. An edit that decodes to where it started keeps nothing.
+- A **possible merge** is a record an entry could merge into, an existing one or a new one of this import, how the plan knows of it, that record with what has accumulated into it applied, and the differences from it of the resource the entry brings to that merge: its edit when the merge keeps it, else its record's resource, since merging anywhere else removes the edit (`PossibleMerge`, `PlanEntry.reviewedResourceIfChosen`).
+- An edit **starts** from what its record writes (`resourceEditStartsFrom`): for a merge, the record merged into with what has accumulated into it and the record's taken fields applied, under that record's id; with no choice, Save as new or Don't add, the record's own resource, which has no id. So an edit of a merge keeps every field only the record merged into holds. An edit that decodes to where it started keeps nothing.
 - A reviewer's choice is **kept** across a read again when its record is still in the plan. A choice whose record is gone is not kept.
 - A **batch as read** is the batch's file sets, the unreadable files, the unrecognized files, and when its files were first read (`BatchAsRead`). A **planned batch** is a batch as read and its plan (`PlannedBatch`).
 - The **plan's resolution** is one resolved record per plan entry, in plan order, each found by its record's key: its label, its id, its references once resolved, and what is written for it (`PlanResolution`, a `OnePerRecord`). The **totals** count the resolved records by label, overall and per file set (`PlanTotals`).
@@ -264,7 +264,7 @@ flowchart TB
 
     planned -- "startReviewing" --> resolve
     theReview -- "shown" --> reviewer
-    reviewer -- "ChoiceMade, ChoicesReset, ExistingRecordPicked, RecordEditSet:<br/>the plan with the choice or the edit" --> resolve
+    reviewer -- "ChoiceMade, ChoicesReset, ExistingRecordPicked,<br/>IncomingRecordPicked, RecordEditSet:<br/>the plan with the choice or the edit" --> resolve
     reviewer -- "WriteAsked, the review's write Ready<br/>and not empty" --> handedOn
     handedOn --> write
     write -- "one transaction" --> server
@@ -277,10 +277,11 @@ The reviewer's events:
 - `ChoiceMade`: a choice made for the records under some keys (`ImportPlan.choose`).
 - `ChoicesReset`: the records under some keys back to their suggestions (`ImportPlan.reset`).
 - `ExistingRecordPicked`: a server record picked for one record to merge into (`chooseExisting`). The merge takes the fields that fill a gap in the picked record, with what has accumulated into it applied, read off the resource the record brings to it. It changes nothing when the plan holds no entry for the record.
+- `IncomingRecordPicked`: another record of the import picked for one record to merge into (`chooseIncoming`), taking the fields that fill a gap in it. It must be of the same type and saved as new, so a merge never goes into a record that is itself merged. It changes nothing for a record with an identity match on the server, which is where that record goes.
 - `RecordEditSet`: one record edited to the reviewer's own resource, or its edit removed (`ImportPlan.setEdit`). It changes nothing when the plan holds no entry for the record.
 - `WriteAsked`: Write asked.
 
-A choice, a reset or a pick that moves where a record's edit starts removes its edit: the edit was made over where it started (`PlanEntry.withChoice`, `PlanEntry.keepsEdit`). An edit with no choice, Save as new or Don't add starts from the record's own resource, so a move among those keeps it; one of a merge starts from that merge's result, so a move into, out of or between merges into different existing records removes it. An edit of a merge starts from the existing record with what the records ahead of it in merge order contribute applied, so a choice, a reset or a pick that changes what a record contributes to an existing record also removes the edit of every record after it that merges into that record (`ImportPlan.choose`); one that leaves its contribution as it was, such as Don't add to Save as new, removes none. The page asks the reviewer before any choice that removes an edit. It learns which edits an event removes from the machine itself (`editsRemovedBy`), which compares the plan before with the plan the event changes it to (`planChangedBy`, the one `apply` reviews; `ImportPlan.keysWithEditRemoved`) without resolving it, and then delivers that same event.
+A choice, a reset or a pick that moves where a record's edit starts removes its edit: the edit was made over where it started (`PlanEntry.withChoice`, `PlanEntry.keepsEdit`). An edit with no choice, Save as new or Don't add starts from the record's own resource, so a move among those keeps it; one of a merge starts from that merge's result, so a move into, out of or between merges into different existing records removes it. An edit of a merge starts from the existing record with what the records ahead of it in merge order contribute applied, so a choice, a reset or a pick that changes what a record contributes to an existing record also removes the edit of every record after it that merges into that record (`ImportPlan.choose`); one that leaves its contribution as it was, such as Don't add to Save as new, removes none. An edit of a merge into another incoming record starts from that record as reviewed, so a change to that record's choice or edit removes it too; the merge itself stays (`ImportPlan.setEdit`). The page asks the reviewer before any choice that removes an edit. It learns which edits an event removes from the machine itself (`editsRemovedBy`), which compares the plan before with the plan the event changes it to (`planChangedBy`, the one `apply` reviews; `ImportPlan.keysWithEditRemoved`) without resolving it, and then delivers that same event.
 
 The first four each give a plan. The machine continues with the review of the same batch with that plan (`reviewWithPlan`), and clears the choices and edits not kept.
 
@@ -301,11 +302,11 @@ In an import with a reviewer, Resolve runs only in the Review machine. It runs:
 
 Resolve works in this order. It first holds the plan's entries one per record (`OnePerRecord`); each record's target (step 2), landed record (step 3) and resolved record (step 6) is a map of them, so each is of the plan's records, in plan order, found by a record's key.
 
-1. Every record gets its target (`ReferenceTarget`): what a reference to it becomes for its choice. A record whose choice adds it has a literal under its id: the existing record's id for a merge, its `idIfSavedAsNew` for a record saved as new. A record later left out keeps it.
+1. Every record gets its target (`ReferenceTarget`): what a reference to it becomes for its choice. A record whose choice adds it has a literal under its id: the id of the record merged into for a merge, its `idIfSavedAsNew` for a record saved as new. A record later left out keeps it.
 2. The targets say where a reference to each record lands (`landReferences`, a `ReferenceTable`). The table holds what a choice changes: each record's target and each external reference's link. Which record a reference names, it reads off the record key index (below).
-3. Each record's resource as reviewed has its references resolved by that table. That is the record landed (`LandedRecord`).
+3. Each record's resource as reviewed has its references resolved by that table. That is the record landed (`LandedRecord`). A record that merges into another incoming one contributes to that one's landed record, so that one lands first.
 4. The decoded records' writes are made alone.
-5. An implied record is kept while a kept record's write names it, the decoded records' first: what a kept record saves as new, its edit included, and the existing record it merges into can name another implied record, which is then kept too. The writes are made again, of every kept record, each time a newly kept implied record merges into an existing record; implied records contribute after every decoded record, so otherwise they stay as they were. An implied record no kept record's write names is left out.
+5. An implied record is kept while a kept record's write names it, the decoded records' first: what a kept record saves as new, its edit included, and the existing record it merges into can name another implied record, which is then kept too. So is an implied record that a kept record merges into. The writes are made again, of every kept record, each time a newly kept implied record merges into another record; implied records contribute after every decoded record, so otherwise they stay as they were. An implied record no kept record's write names is left out.
 6. Each record is resolved, in plan order.
 
 Where a reference lands, by the target of the record it names:
@@ -320,11 +321,12 @@ An external reference names no record of the import, so it has no target. It lan
 
 What is written for a record:
 
-- Saved as new: its resolved resource, under its id.
+- Saved as new: its resolved resource, under its id, with the merge sequence of the records merged into it applied.
+- Merged into another incoming record: nothing of its own. That record's write holds it.
 - Merged into existing: the existing record with its merge sequence applied, and each of its own unlinked references linked where the table lands it. Every record that merges into one existing record shares that one write. Nothing is written when no contribution takes a field, edits it or adds an identifier, and no reference gains its link.
 - Not added, or undecided: nothing.
 
-A resolved record holds what becomes of it (`PlanResolution.Outcome`), and its label, how the plan counts it (`PlanResolution.Label`), is that outcome's tag: `Create`, `Update`, `LinkToExisting`, `DontAdd`, `Open` or `Unneeded`. Each outcome holds only what it has: `Create` and `Update` what is written, `LinkToExisting` the id of the server record it links to, the rest nothing. So a record has an id exactly when it is written or linked, and something written exactly when it is `Create` or `Update`. The outcome is read off the record's choice and what is written for it: save as new is `Create`; a merge is `Update` when something is written for its existing record, and `LinkToExisting` when nothing is; don't add is `DontAdd`; a record with no choice is `Open`. An implied record that is left out is `Unneeded` when its choice, made alone, would have written something.
+A resolved record holds what becomes of it (`PlanResolution.Outcome`), and its label, how the plan counts it (`PlanResolution.Label`), is that outcome's tag: `Create`, `Update`, `MergedIntoNewRecord`, `LinkToExisting`, `DontAdd`, `Open` or `Unneeded`. Each outcome holds only what it has: `Create` and `Update` what is written, `MergedIntoNewRecord` the id of the new record it is part of, `LinkToExisting` the id of the server record it links to, the rest nothing. So a record has an id exactly when it is written or linked, and something written exactly when it is `Create` or `Update`. The outcome is read off the record's choice and what is written for it: save as new is `Create`; a merge into another incoming record is `MergedIntoNewRecord`; a merge into an existing one is `Update` when something is written for its existing record, and `LinkToExisting` when nothing is; don't add is `DontAdd`; a record with no choice in force is `Open`. An implied record that is left out is `Unneeded` when its choice, made alone, would have written something.
 
 The write is `Blocked` while any record is `Open`. Otherwise it is `Ready`, with each written resource once, in plan order.
 
@@ -340,25 +342,27 @@ A resource **can reach** a record when resolving the resource reads where a refe
 
 The memo holds eight tables:
 
-| Table                      | Holds                                                | By                                                                           |
-| -------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `reachableRecordKeysFound` | the keys of the records a resource can reach         | the resource                                                                 |
-| `namedRecordKeysFound`     | the key of the record each of its references names   | the resource                                                                 |
-| `canonicalTargetsByRecord` | a record's canonical targets                         | the incoming record                                                          |
-| `canonicalTargetsByEntry`  | a record's canonical target                          | its entry                                                                    |
-| `landedRecordsFound`       | a record with its references landed (`LandedRecord`) | its entry, then the target of each record its resource as reviewed can reach |
-| `mergeWritesFound`         | what is written for one record merged into           | its merge sequence, then the target of each record it can reach              |
-| `resolvedRecordsFound`     | a record resolved (`ResolvedRecord`)                 | its landed record, then the write of the existing record it merges into      |
-| `unneededRecordsFound`     | a record resolved as `Unneeded`                      | its landed record                                                            |
+| Table                      | Holds                                                | By                                                                                                                      |
+| -------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `reachableRecordKeysFound` | the keys of the records a resource can reach         | the resource                                                                                                            |
+| `namedRecordKeysFound`     | the key of the record each of its references names   | the resource                                                                                                            |
+| `canonicalTargetsByRecord` | a record's canonical targets                         | the incoming record                                                                                                     |
+| `canonicalTargetsByEntry`  | a record's canonical target                          | its entry, then the entry of the incoming record it merges into                                                         |
+| `landedRecordsFound`       | a record with its references landed (`LandedRecord`) | its entry, then the landed new record it merges into, then the target of each record its resource as reviewed can reach |
+| `mergeWritesFound`         | what is written for one record merged into           | its merge sequence, then the target of each record it can reach                                                         |
+| `resolvedRecordsFound`     | a record resolved (`ResolvedRecord`)                 | its landed record, then what the merges write for it                                                                    |
+| `unneededRecordsFound`     | a record resolved as `Unneeded`                      | its landed record                                                                                                       |
 
 A record's **canonical target** is the one object the memo keeps for every target of that record that says the same thing. Landing the references reads each record's canonical target (`ResolutionMemo.canonicalTargetOf`), held by the entry, so an entry a choice leaves as it was is not asked its target again. So a record's target is one object while it says the same thing, whatever its entry. A record's stub is made from the record and the memo's instant alone, so it says one thing for one memo.
 
-Resolve reads the tables through the memo for one plan (`ResolutionMemo.ForPlan`): the memo and that plan's reference table (each record's target and each external reference's link, over the memo's record key index). One is made on each resolving.
+Resolve reads the tables through the memo for one plan (`ResolutionMemo.ForPlan`): the memo, the plan and that plan's reference table (each record's target and each external reference's link, over the memo's record key index). One is made on each resolving.
 
 A caller may rely on this. Take two plans resolved through one memo. A record's `ResolvedRecord` is the same object in both when these are the same in both:
 
 - its entry, the same object;
 - where each record its resource as reviewed can reach lands;
+- when it merges into another incoming record, the same two of that record;
+- when it is saved as new, the contributions of the records merged into it, the same objects;
 - when it merges into an existing record that something is written for, the contributions to that existing record, the same objects, and where each record that existing record can reach lands.
 
 And it is left out as `Unneeded` in both, or in neither.
@@ -369,10 +373,11 @@ One case is worth knowing. A choice that moves where a record every other record
 
 The possible merges follow the same idea, through the plan's differences memo and contributions memo:
 
-- A possible merge is a value (`Data`). It is equal to another of the same existing record, known the same way, when the existing record with what has accumulated into it applied, and the differences, are the same objects.
+- A possible merge is a value (`Data`). It is equal to another into the same record, known the same way, when that record with what has accumulated into it applied, and the differences, are the same objects.
 - A merge sequence that changes nothing gives the existing record back as the same object. So the possible merges of a record no choice touches are equal after the choice.
 - A record with no existing record gets the same empty list each time (`possibleMergesOfRecord`).
-- A record merging into an existing record that records before it in merge order contribute to gets back the same record with their merge sequence applied while their entries are the same objects (`ContributionsMemo`). So its possible merges are equal to the ones before until one of those records' entries changes.
+- A record merging into one that records before it in merge order contribute to gets back the same record with their merge sequence applied while their entries are the same objects (`ContributionsMemo`). So its possible merges are equal to the ones before until one of those records' entries changes.
+- A server record never changes during a review, and an incoming one can be edited. So a contribution to an incoming record is held by the entry and that record as reviewed (`ContributionsMemo.newRecordOf`): an edit of the record merged into gives the records merged into it new contributions.
 
 ## Writing
 

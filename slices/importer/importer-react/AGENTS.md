@@ -152,9 +152,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     `ImportMachine.Event.ReviewMachine`, and are taken only at Reviewing:
     `makeChoice(keys, choice)` `ChoiceMade`, `resetChoices(keys)`
     `ChoicesReset`, `pickExistingRecord(key, existing)`
-    `ExistingRecordPicked`, `setRecordEdit(key, edit)` `RecordEditSet` (an
+    `ExistingRecordPicked`, `pickIncomingRecord(key, into)`
+    `IncomingRecordPicked`, `setRecordEdit(key, edit)` `RecordEditSet` (an
     edit, or `None` to take the record's edit away) and `askToWrite()`
-    `WriteAsked`. The three choice actions are `choiceActionsOf`'s, the
+    `WriteAsked`. The four choice actions are `choiceActionsOf`'s, the
     one place their arguments become an event (`ChoiceChangeEvent`): each
     builds its event and delivers it through `changeChoices(change)`,
     which the actions also expose so the provider can deliver the event it
@@ -279,7 +280,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   `existing-picker/` (the existing-record picker, its search, its query and
   the hook three parts open it with) and `wording/` (the words shared across
   them). Logic or a component more than one folder reads sits in the nearest
-  folder over them, so `merge-differences.ts`, `record-dom-id.ts`,
+  folder over them, so `merge-differences.ts`, `record-dom-id.ts`, `go-to-record.ts`,
+  `merging-records-list.tsx`,
   `file-set-lines.ts`, `file-set-title.ts`,
   `plan-page-memo.ts`, `use-plan-page-memo.ts`, `use-referenced-records.ts`,
   `differences-tray.tsx`, `field-value.tsx`
@@ -307,8 +309,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     says the same thing: a reference display is the one kept for every
     display that shows the same (`wording/row-text.ts`' `displayOfRecord`,
     a `Data` value); a possible merge is the one kept for its own content
-    (`CanonicalPossibleMergeKey`: its existing record, that record
-    with what has accumulated into it applied, and its differences). So an edit or a choice on a record that leaves its title
+    (`CanonicalPossibleMergeKey`: the record merged into, that record
+    with what has accumulated into it applied, its differences, and the
+    entries of the import it says something of). So an edit or a choice on a record that leaves its title
     and what a reference to it lands on as they were, a merge taking other fields or
     none, makes again its own row and no row that references it.
     `referencedRecordsOf(memo, resolution)` is every record of the
@@ -546,14 +549,18 @@ The importer has no HTTP wire union to derive, so there is no separate
       record is offered when the record has an existing record, or is of a
       type an existing-record query can be made for
       (`ExistingRecordQuery.queriableResourceTypeOf`, the only thing that
-      decides whether the sheet links into the picker). The existing record
-      it uses is the one the record's choice merges into, else the one its
-      suggestion merges into, else the first of its possible merges, and it
+      decides whether the sheet links into the picker). The record
+      it uses is the one the record's choice merges into, else the one that
+      took in the imported record it was to merge into (`insteadOf`, said under
+      it), else the one its
+      suggestion merges into, else the first of its possible merges. For
+      another record of the import it reads "Merge into this imported record",
+      naming the files that one comes from, and it
       carries the Suggested chip only while that record is the suggestion's.
       `MergeIntoThisRecordOption` (`merge-into-this-record-option.tsx`) is that
       option with the record: choosing it
       merges into that record taking the
-      fields that fill a gap (`RecordChoice.mergeFillingGaps`). Chosen or
+      fields that fill a gap (importer-core's `mergeFillingGaps`). Chosen or
       not, it names that record ("Tyra Banks · existing record"), which
       describes its radio after what choosing it does. Once chosen it has, for a
       queriable type, a **Change** link into the existing-record picker, and,
@@ -733,10 +740,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     order, rendered inline, each given what the review says of its record
     (importer-core's `recordReviewOf`: its entry, how many records
     reference it, its possible merges), narrowed to one that needs a
-    decision (`ReasonTag.isAskedRecordReview`), its DOM id (its
-    index in the plan's entries, which a choice never changes;
-    `record-dom-id.ts`, which also gives its React key, its record key
-    as text).
+    decision (`ReasonTag.isAskedRecordReview`), the batch's file sets. A card's or a row's DOM
+    id is its record key's (`recordDomId` in `record-dom-id.ts`, which also
+    gives its React key), and `goToRecord` (`go-to-record.ts`) scrolls to it
+    and focuses its choice.
   - `manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.tsx` — `ManualInspectionRecordCard`,
     one record that needs a decision: "Select a
     Patient record for Tyra Banks from `b.har`", with an Edited `Chip` once
@@ -751,9 +758,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     react-tundraish `RadioCardGroup` named by the title: the incoming
     record's dashed option (`SaveAsNewOptionCard`, Save as a new record), one
     raised option per possible merge (`MergeIntoThisRecordOptionCard`, Use this existing
-    record: its kicker's parts, each kept whole, its last-updated date and
+    record, or Merge into this imported record with the files it comes from: its kicker's parts, each kept whole, its last-updated date and
     grade, each identifier the merge adds, and a `DifferencesTray` when it
     has differences), then a full-width Don't add line (`DontAddOptionRow`).
+    Under the options, while other records merge into this one, their list
+    (`MergingRecordsList`, `merging-records-list.tsx`, which the sheet's
+    `MergingRecordsSection` shows too) under "Merged into this record", or, once
+    this one is no longer saved as new, "1 record that was merged into this one
+    needs a decision", each a link to its card or row.
     Each option is its own file beside the card (`save-as-new-option-card.tsx`,
     `merge-into-this-record-option-card.tsx`, `dont-add-option-row.tsx`, each with its own CSS
     module) and reads what it shows from its own props; the first two show
@@ -766,7 +778,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     read alike with the incoming record's though it differs; the selected
     option says what the choice does. Using an existing record takes the
     fields that fill a gap and none that overwrite one
-    (`RecordChoice.mergeFillingGaps`). Its edge is the warning colour while
+    (importer-core's `mergeFillingGaps`). Its edge is the warning colour while
     nothing is chosen. A card says why its record was asked about whatever
     the reviewer does since, so a record that named no patient still says so
     once an edit gives it one, beside its Edited chip; the edit is written
@@ -847,9 +859,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     read again under changed settings, "Reading the files again under the
     new settings…", and Import waits; while a record has no choice, how
     many need a decision ("2 records need a decision", visually hidden,
-    since `GoToRecordButton` beside it says the same and scrolls the first
-    one's card into view, smoothly unless the reader asked for reduced
-    motion, and focuses its first radio), and Import waits; else what the write holds, over the plan's counts, on two
+    since `GoToRecordButton` beside it says the same and goes to the first
+    one, a card or a row: `goToRecord`), and Import waits; else what the write holds, over the plan's counts, on two
     lines: how many records (`recordCountLine`: "62 records"), then,
     quieter, what becomes of them (`recordGroupLine`: "11 new · 2 updated ·
     49 linked"). Import is described by the status line through the id
@@ -957,8 +968,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     `automatic-choice-record-row/automatic-choice-record-rows.ts`, the
     `AutomaticChoiceRecordRows` namespace: a `Row` holds what the review says
     of the record (the fields of importer-core's `RecordReview`, from `recordReviewOf`:
-    its plan entry, its label and how many records reference it), its label a `RowLabel`,
-    never `Open`, since a record decided automatically always has a choice,
+    its plan entry, its label and how many records reference it), its label, `Open` for one merged into an
+    imported record no longer saved as new, whose select then reads "Select…",
     its possible merges each with the title its option names it by, its
     title and detail (`wording/row-text.ts`, over the records the page
     titled once), and its reason line (`reasonLineOf`): its
@@ -996,7 +1007,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     of rows (`pageOf`), by a `Paging` per kind of row: the listed rows
     `LISTED_PAGING`, the first 6, then 20 more per "Show more"; the folded
     rows `FOLDED_PAGING`, 750 at a time, so unfolding a group of
-    thousands mounts one page of them. Long
+    thousands mounts one page of them. An `Open` row is on every page, since
+    Import waits for it. Long
     groups page with "Show N more" where the style guide prefers infinite
     scroll: the design chose it for these groups.
   - `automatic-choice-records/resource-type-group/resource-type-group.tsx` — `ResourceTypeGroup`, one type's rows, no landmark of its own:
@@ -1109,10 +1121,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     one into, out of, or between merges into different existing records.
     One among no choice, Save as new and Don't add, which each start from
     the record's own resource, keeps it. One that changes what a record
-    contributes to an existing record also removes the edit of every record
-    after it into that record (importer-core's `ImportPlan.choose`). The provider provides the import's
-    actions (`ImportActionsContext`), its `makeChoice`, `resetChoices`
-    and `pickExistingRecord` each built, when called, by `choiceActionsOf`
+    contributes to a record also removes the edit of every record
+    after it into that record, and one that changes a record others are merged
+    into removes theirs (importer-core's `ImportPlan.choose`). The provider provides the import's
+    actions (`ImportActionsContext`), its `makeChoice`, `resetChoices`,
+    `pickExistingRecord` and `pickIncomingRecord` each built, when called, by `choiceActionsOf`
     over its own `changeChoices` (built during render, they would hand the
     ref's reader to `choiceActionsOf` there). That builds no event: it takes the one the action
     built, asks the Review machine which edits it removes
@@ -1213,18 +1226,22 @@ The importer has no HTTP wire union to derive, so there is no separate
     `Dialog`, titled "Existing records", and opens over the record sheet
     when the sheet opens it. It heads "Choose an existing Patient record", "For Tyra
     Banks from a.har" (the file the hook that opens it names, `fileTitle`), then a search field ("Search", its placeholder what
-    a search of the type looks at), then the records as radio rows in two
+    a search of the type looks at), then the records as radio rows in three
     groups: **Similar records**, the record's existing records
     (`PlanEntry.existingRecordsOf`: the search's matches, each with its
     grade as a badge in a tone no screen reader announces as a success or a
     warning, Certain and Probable info, Possible neutral, then
     the record under its derived id and the one the reviewer chose, with no
     grade), filtered by the search's words over their title, subtitle and
-    identifiers; and **Other existing records**, the server records of the
+    identifiers; **Other imported records**, the other records of the import
+    that are saved as new (importer-core's `newRecordsToMergeInto`), each once
+    with every file it now comes from, found by the text of any record merged
+    into it too; and **Other existing records**, the server records of the
     type the search finds, those already listed left out. A row shows the
     record's title (`existingRecordTitleOf`), a Patient's birthDate and
     gender (`existingRecordSubtitleIfAny`), its qualified identifiers' values in
-    mono, and "updated YYYY-MM-DD" when it says. Under the groups, never inside one, so it is
+    mono, and "updated YYYY-MM-DD" when it says, or "imported from a.pdf and
+    b.har". Under the groups, never inside one, so it is
     there when a group lists none: the list's end, which reads the next
     page as it scrolls into view (infinite scroll), says with Try again that
     a next page could not be read (the records before it still listed, the
@@ -1239,13 +1256,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     match “q”." or, with no text, "There are no existing Patient records.".
     A selected record the search no longer lists once it lands is not
     selected, nor is it once a later search lists it again. Once one is, what merging into it would change in the plan
-    under review (`possibleMergeIntoPicked`, once per selection): the
+    under review (`possibleMergeIntoPicked` or
+    `possibleMergeIntoPickedIncoming`, once per selection): the
     card tray's list of differences (`DifferenceList`), or "No fields
     differ", and each identifier the merge adds. Last, a footnote saying
     what a grade is read off, while a record listed has one, over Cancel
     and Use this record, which reads "Choose a record" and is disabled until
     a record listed is selected. Using it calls the hook's
-    `pickExistingRecord` and closes the dialog; Cancel, Escape and the × close it
+    `pickExistingRecord` or `pickIncomingRecord` and closes the dialog; Cancel, Escape and the × close it
     leaving the choice as it was. The search field takes focus once the
     dialog opens, and the `Dialog` puts focus back on what opened it (the
     row's link, the card's link) when it closes. The list that holds the
