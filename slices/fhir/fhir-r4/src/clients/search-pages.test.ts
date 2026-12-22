@@ -15,18 +15,33 @@ import {
 const RUNS = numRunsFor({ base: 100 })
 
 describe('nextPageToken', () => {
-  it('should read the _cursor off the next link, relative or absolute', () => {
-    expect(nextPageToken([nextLink('/Patient?_count=50&_cursor=cursor-2')])).toBe('cursor-2')
-    expect(
-      nextPageToken([nextLink('https://fhir.example/Patient?_count=50&_cursor=cursor-2')])
-    ).toBe('cursor-2')
+  it.each([
+    { form: 'a relative', url: '/Patient?_count=50&_cursor=cursor-2' },
+    { form: 'an absolute', url: 'https://fhir.example/Patient?_count=50&_cursor=cursor-2' },
+  ])('should read the _cursor off $form next link', ({ url }) => {
+    expect(nextPageToken([nextLink(url)])).toEqual(Either.right(Option.some('cursor-2')))
   })
 
-  it('should read no token when there is no next link, or it carries none', () => {
-    expect(nextPageToken([])).toBeUndefined()
-    expect(nextPageToken([{ relation: 'self', url: '/Patient?_cursor=x' }])).toBeUndefined()
-    expect(nextPageToken([nextLink('/Patient?_count=50')])).toBeUndefined()
-    expect(nextPageToken([nextLink('/Patient?_cursor=')])).toBeUndefined()
+  it.each([
+    { reason: 'no links', links: [] },
+    { reason: 'no next link', links: [{ relation: 'self', url: '/Patient?_cursor=x' }] },
+  ])('should read $reason as the last page', ({ links }) => {
+    expect(nextPageToken(links)).toEqual(Either.right(Option.none()))
+  })
+
+  it.each([
+    { reason: 'names no page', url: '/Patient?_count=50' },
+    { reason: 'has an empty _cursor', url: '/Patient?_cursor=' },
+    {
+      reason: 'names its page by _offset',
+      url: '/Observation?_sort=code%2C-date&_count=4&_offset=4',
+    },
+    { reason: 'is no URL', url: 'https://' },
+  ])('should fail on a next link that $reason, rather than read it as the last page', ({ url }) => {
+    expect(nextPageToken([nextLink(url)])).toMatchObject({
+      _tag: 'Left',
+      left: { _tag: 'NextLinkWithoutCursor', url },
+    })
   })
 })
 
@@ -228,6 +243,21 @@ describe('searchEveryPage', () => {
     expect(outcome).toMatchObject({
       _tag: 'Left',
       left: { _tag: 'PageTokenRepeated', pageToken: 'p-2' },
+    })
+  })
+
+  it('should fail the read when a next link carries no cursor, rather than giving the first page as every match', async () => {
+    const outcome = await Effect.runPromise(
+      Effect.either(
+        searchEveryPage('Observation', () =>
+          Effect.succeed({ entry: [match('a')], link: [nextLink('/Observation?_offset=1')] })
+        )
+      )
+    )
+
+    expect(outcome).toMatchObject({
+      _tag: 'Left',
+      left: { _tag: 'NextLinkWithoutCursor', url: '/Observation?_offset=1' },
     })
   })
 })

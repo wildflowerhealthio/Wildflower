@@ -321,7 +321,7 @@ Names compare as `HumanName.partsOf` reads them, then decomposed to NFD with com
 
 ## Cursors are opaque server state
 
-`_cursor` is declared as a plain string in every resource's `SearchParams`; the server (HFS) mints and interprets it, writing it into a searchset's `next` link. The client treats it as opaque and never constructs one.
+`_cursor` is declared as a plain string in every resource's `SearchParams`; the server (HFS) mints and interprets it, writing it into a searchset's `next` link. The client treats it as opaque and never constructs one. A `next` link with no `_cursor` fails the search (`NextLinkWithoutCursor`): there are more matches and no way to ask for them. HFS sends one for a search sorted by several keys, whose pages it names by `_offset`; no `SearchParams` declares `_sort`, so the typed client never asks for that search.
 
 ## Binary inherits DomainResource (TODO)
 

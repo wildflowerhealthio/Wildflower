@@ -10,8 +10,7 @@ import {
   distinctByReference,
   type FhirR4ResourcesHttpApiClient,
   type ListedWhere,
-  type MatchWithoutResource,
-  type PageTokenRepeated,
+  type PagingFailure,
   type SearchFailure,
   searchPageOfType,
   type SearchPages,
@@ -99,7 +98,7 @@ interface ReadPage {
 }
 
 /** A search's failures: the typed client's and its pager's. */
-type ReadFailure = SearchFailure | MatchWithoutResource | PageTokenRepeated
+type ReadFailure = SearchFailure | PagingFailure
 
 /** A server search read whole, as the one page of its list. */
 const wholeSearch = ({ matches, truncated }: SearchPages<FhirResourceWithId>): ReadPage => ({

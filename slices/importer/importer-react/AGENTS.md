@@ -1553,9 +1553,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   fetch-and-decode through `PickedFile.FromDocumentReference` under that
   format's constants, which a selection's fetch (`fetchSourceFiles`, every
   row of one) and the preview modal read through.
-  The continuation cursor comes out of a bundle's `next` link through
-  `fhir-r4/clients`' `nextPageToken` (see the trap); `keys.ts` holds the
-  query-key roots.
+  A later page is the previous bundle's `next` link, followed verbatim;
+  `keys.ts` holds the query-key roots.
 - **The source file is a record of the plan Place minted.**
   Every pick's source file `DocumentReference` is minted by `importer-core`'s
   Place step, which `readPickedFiles` runs over every format's `decode`, under
@@ -1630,9 +1629,6 @@ The importer has no HTTP wire union to derive, so there is no separate
   full parse still runs in that format's `decode` one step downstream, so a
   file staged as recognised whose bytes are malformed lands in the import
   plan as an unreadable file set of its own rather than a batch-wide error.
-- **`fhir-r4/clients`' `nextPageToken` reads a present-but-empty
-  `_cursor=` as token-less.** `''` is not `null`, so TanStack Query would
-  take it for a real cursor and re-request page one forever.
 - **The list carries rows, not source files.** A source file's bytes are the whole
   file, potentially megabytes (a multi-MB HAR, a PDF); `SourceFileRow` holds
   only the id, its classified format, and, each as an `Option`, the title,
