@@ -10,10 +10,12 @@ import { type FhirR4ResourcesRouterContext } from '@wildflowerhealthio/fhir-r4-r
 import { buildSmartRouterContext, type SmartRuntime } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { PageLoading } from '@wildflowerhealthio/react-tundraish'
 import { SmartHandshakeGate } from '@wildflowerhealthio/smart-app-react'
-import { SyntheticDataScreen } from '@wildflowerhealthio/synthetic-data-react'
+import {
+  PUBLISHED_SNAPSHOT_ADDRESS,
+  SyntheticDataScreen,
+} from '@wildflowerhealthio/synthetic-data-react'
 import { type JSX, useMemo } from 'react'
 
-import { PUBLISHED_SNAPSHOT_ADDRESS } from './config.ts'
 import styles from './app.module.css'
 
 /**
