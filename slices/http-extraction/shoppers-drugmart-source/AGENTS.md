@@ -103,10 +103,10 @@ and `rexall-be-well-source` alike:
   the managed **person** (the logical reference by their `patientId` key). A
   history-feed `MedicationDispense` has no `subject`: the history payload
   names only the account, not which managed person a fill was for, and no
-  Patient stands for the account. Place files it on the person its
-  `authorizingPrescription` is for when that `MedicationRequest` is in the
-  same import and its `subject` names a Patient there
-  (`importer-fundamentals`' `DecodedFileSet.recordsWithProvisionalIdsOf`). An
+  Patient stands for the account. The import files it on the person another copy
+  of the fill names, else on the one its `authorizingPrescription` is for,
+  when any file of the import holds that `MedicationRequest`
+  (`importer-core`'s `fileDispenses`). An
   `authorizingPrescription` naming a prescription the import does not hold
   stays logical: a `MedicationRequest` needs a `subject` a reference cannot
   supply, so Place adds no implied record for it.

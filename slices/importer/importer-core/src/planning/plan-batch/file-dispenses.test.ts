@@ -1,0 +1,394 @@
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
+import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { FastCheck as fc, Option } from 'effect'
+import { describe, expect, it } from 'vite-plus/test'
+
+import { type FileSetRecord, RecordReferences } from '../../domain/index.ts'
+import {
+  derivedId,
+  detached,
+  fileSetRecordOf,
+  SOURCE,
+} from '../../testing/import-plan.test-helpers.ts'
+import { groupFileSetRecords } from './group-file-set-records.ts'
+
+/**
+ * Covers who Group says each fill of an import is for: the subject its
+ * copies state, else the one its prescriptions agree on, whichever file
+ * holds which record and in whatever order the files are picked.
+ */
+
+const RX_NUMBER = 'https://pharmacy.example/rx-number'
+const HEALTH_CARD = 'https://health-card.example/hcn'
+
+/** A logical reference to the record of `type` keyed by `value` in {@link SOURCE}. */
+const named = (type: string, value: string): object => ({
+  type,
+  identifier: { system: SOURCE, value },
+})
+
+/** The Patient keyed by `value`, in the file `fileName`, carrying `identifiers` after its key. */
+const patient = (
+  value: string,
+  fileName: string,
+  identifiers: readonly object[] = []
+): FileSetRecord.Type =>
+  fileSetRecordOf(
+    detached({
+      resourceType: 'Patient',
+      identifier: [{ system: SOURCE, value }, ...identifiers],
+    }),
+    value,
+    fileName
+  )
+
+/** The prescription keyed by `value`, for `subject`, in the file `fileName`. */
+const prescription = (value: string, subject: object, fileName: string): FileSetRecord.Type =>
+  fileSetRecordOf(
+    detached({
+      resourceType: 'MedicationRequest',
+      identifier: [
+        { system: SOURCE, value },
+        { system: RX_NUMBER, value: `number-${value}` },
+      ],
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Amoxicillin' },
+      subject,
+    }),
+    value,
+    fileName
+  )
+
+/** The fill keyed by `value`, on `subject` when it has one, of `prescriptions`, in the file `fileName`. */
+const fill = (
+  value: string,
+  subject: object | null,
+  prescriptions: readonly object[],
+  fileName: string
+): FileSetRecord.Type =>
+  fileSetRecordOf(
+    detached({
+      resourceType: 'MedicationDispense',
+      identifier: [{ system: SOURCE, value }],
+      status: 'completed',
+      medicationCodeableConcept: { text: 'Amoxicillin' },
+      ...(subject === null ? {} : { subject }),
+      authorizingPrescription: prescriptions,
+    }),
+    value,
+    fileName
+  )
+
+const rx = (value: string): object => named('MedicationRequest', value)
+
+/** What `resource`'s `subject` names, as it spells it: its literal, else its identifier's value, else its display; `null` with no `subject`. */
+const subjectNameOf = (resource: FhirResourceWithoutId): string | null =>
+  resource.resourceType === 'MedicationDispense' && resource.subject !== null
+    ? (resource.subject.reference ??
+      resource.subject.identifier?.value ??
+      resource.subject.display ??
+      'an empty reference')
+    : null
+
+/** Who each fill of an import of `fileSetRecords` is for, by the fill's key identifier's value. */
+const fillSubjectsOf = (
+  fileSetRecords: readonly FileSetRecord.Type[]
+): Readonly<Record<string, string | null>> =>
+  Object.fromEntries(
+    groupFileSetRecords(fileSetRecords)
+      .records.map(({ resource }) => resource)
+      .flatMap((resource) =>
+        resource.resourceType === 'MedicationDispense'
+          ? [[resource.identifier[0]?.value, subjectNameOf(resource)]]
+          : []
+      )
+  )
+
+const TYRA = named('Patient', 'tyra')
+const AVERY = named('Patient', 'avery')
+
+/** The literal reference Place gives Tyra's Patient. */
+const TYRA_LITERAL = `Patient/${derivedId('Patient', 'tyra')}`
+
+/** An import, by what its fill `fill-1` is for, in either order. */
+interface FillCase {
+  readonly name: string
+  readonly fileSetRecords: readonly FileSetRecord.Type[]
+}
+
+/** Each of `cases` as it stands, and with its file-set records reversed. */
+const inBothOrders = (
+  cases: readonly FillCase[]
+): readonly (FillCase & { readonly order: string })[] =>
+  cases.flatMap((each) => [
+    { ...each, order: 'as listed' },
+    { ...each, order: 'reversed', fileSetRecords: each.fileSetRecords.toReversed() },
+  ])
+
+describe('groupFileSetRecords, who a fill is for', () => {
+  it.each(
+    inBothOrders([
+      {
+        name: 'its prescription, in another file, names her',
+        fileSetRecords: [
+          patient('tyra', 'status.har'),
+          prescription('rx-1', TYRA, 'status.har'),
+          fill('fill-1', null, [rx('rx-1')], 'history.har'),
+        ],
+      },
+      {
+        name: 'its prescription names her and no file holds her',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'status.har'),
+          fill('fill-1', null, [rx('rx-1')], 'status.har'),
+        ],
+      },
+      {
+        name: 'another copy of it names her, with no prescription in the import',
+        fileSetRecords: [
+          fill('fill-1', TYRA, [rx('rx-1')], 'status.har'),
+          fill('fill-1', null, [rx('rx-1')], 'history.har'),
+        ],
+      },
+      {
+        name: 'it names its prescription by an identifier other than its key',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'status.har'),
+          fill(
+            'fill-1',
+            null,
+            [
+              {
+                type: 'MedicationRequest',
+                identifier: { system: RX_NUMBER, value: 'number-rx-1' },
+              },
+            ],
+            'history.har'
+          ),
+        ],
+      },
+      {
+        name: 'its prescriptions agree on her',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'a.har'),
+          prescription('rx-2', TYRA, 'b.har'),
+          fill('fill-1', null, [rx('rx-1'), rx('rx-2')], 'history.har'),
+        ],
+      },
+      {
+        name: 'one of its prescriptions is not in the import',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'a.har'),
+          fill('fill-1', null, [rx('rx-1'), rx('rx-9')], 'history.har'),
+        ],
+      },
+      {
+        name: 'one copy of its prescription names only a display',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'a.har'),
+          prescription('rx-1', { type: 'Patient', display: 'Tyra' }, 'b.har'),
+          fill('fill-1', null, [rx('rx-1')], 'history.har'),
+        ],
+      },
+      {
+        name: 'a copy of it names her and its prescription someone else',
+        fileSetRecords: [
+          prescription('rx-1', AVERY, 'status.har'),
+          fill('fill-1', TYRA, [rx('rx-1')], 'status.har'),
+          fill('fill-1', null, [rx('rx-1')], 'history.har'),
+        ],
+      },
+      {
+        name: 'one copy of it names her and another gives only a display',
+        fileSetRecords: [
+          fill('fill-1', TYRA, [], 'a.har'),
+          fill('fill-1', { display: 'Someone' }, [], 'b.har'),
+        ],
+      },
+    ])
+  )('should be Tyra when $name ($order)', ({ fileSetRecords }) => {
+    expect(fillSubjectsOf(fileSetRecords)).toEqual({ 'fill-1': 'tyra' })
+  })
+
+  it.each(
+    inBothOrders([
+      {
+        name: 'two copies of it name different people',
+        fileSetRecords: [fill('fill-1', TYRA, [], 'a.har'), fill('fill-1', AVERY, [], 'b.har')],
+      },
+      {
+        name: 'two copies of it name different people and its prescription one of them',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'a.har'),
+          fill('fill-1', TYRA, [rx('rx-1')], 'a.har'),
+          fill('fill-1', AVERY, [rx('rx-1')], 'b.har'),
+        ],
+      },
+      {
+        name: 'its prescriptions name different people',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'a.har'),
+          prescription('rx-2', AVERY, 'b.har'),
+          fill('fill-1', null, [rx('rx-1'), rx('rx-2')], 'history.har'),
+        ],
+      },
+      {
+        name: 'two copies of its prescription name different people',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'a.har'),
+          prescription('rx-1', AVERY, 'b.har'),
+          fill('fill-1', null, [rx('rx-1')], 'history.har'),
+        ],
+      },
+      {
+        name: 'one of its prescriptions names no Patient',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'a.har'),
+          prescription('rx-2', named('Group', 'household'), 'a.har'),
+          fill('fill-1', null, [rx('rx-1'), rx('rx-2')], 'history.har'),
+        ],
+      },
+      {
+        name: 'its prescription is not in the import, though a Patient is',
+        fileSetRecords: [
+          patient('tyra', 'status.har'),
+          fill('fill-1', null, [rx('rx-1')], 'history.har'),
+        ],
+      },
+      {
+        name: 'it names its prescription with no type',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'status.har'),
+          fill('fill-1', null, [{ identifier: { system: SOURCE, value: 'rx-1' } }], 'history.har'),
+        ],
+      },
+      {
+        name: 'its prescription names a contained Patient',
+        fileSetRecords: [
+          prescription('rx-1', { type: 'Patient', reference: '#patient' }, 'status.har'),
+          fill('fill-1', null, [rx('rx-1')], 'history.har'),
+        ],
+      },
+    ])
+  )('should be no one when $name ($order)', ({ fileSetRecords }) => {
+    expect(fillSubjectsOf(fileSetRecords)).toEqual({ 'fill-1': null })
+  })
+
+  it.each(
+    inBothOrders([
+      {
+        name: 'a literal and a logical reference',
+        fileSetRecords: [
+          fill('fill-1', TYRA, [], 'a.har'),
+          fill('fill-1', { reference: TYRA_LITERAL }, [], 'b.har'),
+          patient('tyra', 'a.har'),
+        ],
+      },
+      {
+        name: 'two of her identifiers',
+        fileSetRecords: [
+          fill('fill-1', TYRA, [], 'a.har'),
+          fill(
+            'fill-1',
+            { type: 'Patient', identifier: { system: HEALTH_CARD, value: '1234' } },
+            [],
+            'b.har'
+          ),
+          patient('tyra', 'a.har', [{ system: HEALTH_CARD, value: '1234' }]),
+        ],
+      },
+    ])
+  )('should keep the subject two copies of it spell as $name ($order)', ({ fileSetRecords }) => {
+    const lastStated = fileSetRecords.findLast(
+      ({ resource }) => resource.resourceType === 'MedicationDispense'
+    )
+
+    expect(fillSubjectsOf(fileSetRecords)).toEqual({
+      'fill-1': lastStated === undefined ? undefined : subjectNameOf(lastStated.resource),
+    })
+  })
+
+  it.each([
+    { name: 'a contained Patient', subject: { reference: '#recipient' } },
+    { name: 'another server’s Patient', subject: { reference: 'https://other.example/Patient/1' } },
+    { name: 'a Group', subject: named('Group', 'household') },
+    { name: 'a Patient the import does not hold', subject: named('Patient', 'unknown') },
+    { name: 'a display alone', subject: { display: 'Someone' } },
+  ])('should keep a subject the fill states itself: $name', ({ subject }) => {
+    const stated = fill('fill-1', subject, [rx('rx-1')], 'a.har')
+
+    const { records } = groupFileSetRecords([
+      patient('tyra', 'a.har'),
+      prescription('rx-1', TYRA, 'a.har'),
+      stated,
+    ])
+
+    expect(records.at(-1)?.resource).toEqual(stated.resource)
+  })
+
+  it('should count the fill among the referrers of the Patient it is filed on', () => {
+    const { records, recordReferences } = groupFileSetRecords([
+      patient('tyra', 'status.har'),
+      prescription('rx-1', TYRA, 'status.har'),
+      fill('fill-1', null, [rx('rx-1')], 'history.har'),
+    ])
+    const [tyra, request, dispense] = records
+
+    expect(
+      Option.map(Option.fromNullable(tyra), ({ key }) =>
+        RecordReferences.referrersOf(recordReferences, key)
+      )
+    ).toEqual(Option.some([request?.key, dispense?.key]))
+  })
+
+  it('property: whatever files are picked in whatever order, a fill is on its own person or no one, and the order never decides', () => {
+    const tyrasPrescription = prescription('rx-tyra', TYRA, 'status.har')
+    const averysPrescription = prescription('rx-avery', AVERY, 'status.har')
+    const tyrasFillNamingHer = fill('fill-tyra', TYRA, [rx('rx-tyra')], 'status.har')
+    const contestedFillOnTyra = fill('fill-contested', TYRA, [], 'a.har')
+    const contestedFillOnAvery = fill('fill-contested', AVERY, [], 'b.har')
+    const pool = [
+      patient('tyra', 'status.har'),
+      patient('avery', 'status.har'),
+      tyrasPrescription,
+      averysPrescription,
+      tyrasFillNamingHer,
+      fill('fill-tyra', null, [rx('rx-tyra')], 'history.har'),
+      fill('fill-avery', null, [rx('rx-avery')], 'history.har'),
+      contestedFillOnTyra,
+      contestedFillOnAvery,
+    ]
+    fc.assert(
+      fc.property(
+        fc
+          .subarray(pool)
+          .chain((picked) =>
+            fc.tuple(fc.constant(picked), fc.shuffledSubarray(picked, { minLength: picked.length }))
+          ),
+        ([picked, shuffled]) => {
+          const isPicked = (fileSetRecord: FileSetRecord.Type): boolean =>
+            picked.includes(fileSetRecord)
+          const contestedNames = [
+            ...(isPicked(contestedFillOnTyra) ? ['tyra'] : []),
+            ...(isPicked(contestedFillOnAvery) ? ['avery'] : []),
+          ]
+          const namedWhenPicked = {
+            'fill-tyra':
+              isPicked(tyrasPrescription) || isPicked(tyrasFillNamingHer) ? 'tyra' : null,
+            'fill-avery': isPicked(averysPrescription) ? 'avery' : null,
+            'fill-contested': Option.getOrNull(onlyElement(contestedNames)),
+          }
+          const subjects = fillSubjectsOf(picked)
+
+          expect(fillSubjectsOf(shuffled)).toEqual(subjects)
+          expect(subjects).toEqual(
+            Object.fromEntries(Object.entries(namedWhenPicked).filter(([key]) => key in subjects))
+          )
+        }
+      ),
+      { numRuns: numRunsFor({ base: 200 }) }
+    )
+  })
+})

@@ -321,6 +321,7 @@ export {
   make,
   namedRecordKeysIn,
   reachableFrom,
+  recordKeyNamedBy,
   recordKeyNamedByLogicalReference,
   recordKeyUnderProvisionalLiteral,
   recordKeysUnderSourceUrl,

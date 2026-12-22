@@ -34,7 +34,7 @@ import * as RecordKeyed from './record-keyed.ts'
  * incoming resource (`IncomingResource.Type`), a designation
  * (`RecordDesignation.Type`) and is a member of file sets
  * (`FileSetMember.Type`), and only
- * {@link incomingRecordsOf} makes one.
+ * {@link incomingRecordsOf} and {@link withResource} make one.
  */
 class IncomingRecord
   extends Data.Class<{
@@ -43,7 +43,9 @@ class IncomingRecord
     /**
      * What the import says of the record: the resource of the file-set record
      * that prevails, carrying as well every qualified identifier another
-     * decoded one carries and it lacks, after its own.
+     * decoded one carries and it lacks, after its own; for a
+     * `MedicationDispense`, on the person the import says it is for
+     * (`fileDispenses`).
      */
     readonly resource: FhirResourceWithoutId
     /** The id Place gave the record: that of the file-set record that prevails. */
@@ -102,8 +104,9 @@ type Type = IncomingRecord
  * @remarks
  * A decoded resource says more than an implied one does. Among decoded ones
  * the last wins, as a transaction bundle keeps the last entry under one id.
- * Their content is never compared, and what the others say is dropped but
- * for their identifiers ({@link withIdentifiersAdded}).
+ * What the others say is dropped but for their identifiers
+ * ({@link withIdentifiersAdded}) and, for a `MedicationDispense`, who they say
+ * it is for (`fileDispenses`).
  */
 const lastDecodedElseLast = (
   fileSetRecords: Arr.NonEmptyReadonlyArray<FileSetRecord.Type>
@@ -183,11 +186,27 @@ const fromFileSetRecordsOfOneKey = ({
  * @param fileSetRecords - Every file-set record of the import, in plan order
  *
  * @remarks
- * The only place a record is made, and the only one that sees which
- * file-set records a record was made of.
+ * The only place a record is made of file-set records.
  */
 const incomingRecordsOf = (fileSetRecords: readonly FileSetRecord.Type[]): readonly Type[] =>
   groupInOrder(fileSetRecords, RecordKeyed.keyOf).map(fromFileSetRecordsOfOneKey)
+
+/**
+ * `record` with `resource`, one of the same type and identifiers, in place of
+ * its own: for Group alone, which settles in it what no one key's file-set
+ * records say (`fileDispenses`).
+ */
+const withResource = (record: Type, resource: FhirResourceWithoutId): Type =>
+  new IncomingRecord({
+    key: record.key,
+    resource,
+    provisionalId: record.provisionalId,
+    designation: record.designation,
+    sourceUrl: record.sourceUrl,
+    membership: record.membership,
+    provisionalLiterals: record.provisionalLiterals,
+    batchScopedKeys: record.batchScopedKeys,
+  })
 
 /** The id Place gave the record. */
 const provisionalIdOf = (record: Type): ProvisionalId.Type => record.provisionalId
@@ -250,5 +269,6 @@ export {
   sourceUrlOf,
   provisionalIdOf,
   provisionalLiteralOf,
+  withResource,
 }
 export type { Type }

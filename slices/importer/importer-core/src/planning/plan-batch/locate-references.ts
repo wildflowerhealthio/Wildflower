@@ -8,7 +8,7 @@
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy, groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, HashMap, identity, Option } from 'effect'
+import { Array as Arr, Data, HashMap, HashSet, identity, Option } from 'effect'
 
 import {
   type IncomingRecord,
@@ -129,19 +129,37 @@ const referralsBy = (
   )
 
 /**
+ * Each identifier `records` carry and the record it names, in the order the
+ * identifiers are first carried: which record an identifier names is decided
+ * here, once ({@link namedRecordKeyOf}).
+ */
+const identifiedIn = (records: readonly IncomingRecord.Type[]): readonly Identified[] =>
+  groupInOrder(records.flatMap(carriedBy), ({ logicalReference }) =>
+    LogicalReference.key(logicalReference)
+  ).map(({ items: carrying }) => ({
+    logicalReference: Arr.headNonEmpty(carrying).logicalReference,
+    named: namedRecordKeyOf(carrying),
+  }))
+
+/** Those of `identified` that name a record, each beside its key. */
+const namedAmong = (identified: readonly Identified[]): readonly RecordReferences.NamedRecord[] =>
+  Arr.filterMap(identified, ({ logicalReference, named }) =>
+    Option.map(named, (key) => ({ logicalReference, key }))
+  )
+
+/**
  * Which records of the import each record references and which logical
  * references point outside the import, for the server to be asked about.
  *
+ * @param identified - The identifiers the records carry ({@link identifiedIn})
+ * @param recordKeyIndex - The import's record key index, of the records and
+ *   the identified that name one ({@link namedAmong})
  * @param records - The import's records, in plan order
  *
  * @remarks
- * One pass, in three steps, each grouping in the order its items first come
- * (`groupInOrder`): decide once per identifier which record it names
- * ({@link namedRecordKeyOf}), which gives `named`, each identifier that
- * names a record by its first-seen logical reference, in the order the
- * identifiers are first carried; read the records each record's resource
- * names through the import's record key index (`RecordKeyIndex.make` of
- * the records and `named`), by provisional literal, source URL or logical
+ * One pass, in two steps, each grouping in the order its items first come
+ * (`groupInOrder`): read the records each record's resource
+ * names through the record key index, by provisional literal, source URL or logical
  * reference, each holder and the record it names once (a
  * {@link Referral}), which gives `referrers`, each record's holders in plan
  * order, each once; and group the logical references the records hold that
@@ -155,30 +173,20 @@ const referralsBy = (
  * index the referrers were read through (`recordKeyIndex`), the import's
  * one, so Resolve reads it and makes none.
  */
-const locateReferences = (records: readonly IncomingRecord.Type[]): RecordReferences.Type => {
-  const identified = groupInOrder(records.flatMap(carriedBy), ({ logicalReference }) =>
-    LogicalReference.key(logicalReference)
-  ).map(
-    ({ key, items: carrying }) =>
-      [
-        key,
-        {
-          logicalReference: Arr.headNonEmpty(carrying).logicalReference,
-          named: namedRecordKeyOf(carrying),
-        } satisfies Identified,
-      ] as const
+const locateReferences = (
+  identified: readonly Identified[],
+  recordKeyIndex: RecordKeyIndex.Type,
+  records: readonly IncomingRecord.Type[]
+): RecordReferences.Type => {
+  const carriedKeys = HashSet.fromIterable(
+    identified.map(({ logicalReference }) => LogicalReference.key(logicalReference))
   )
-  const byIdentifier = HashMap.fromIterable(identified)
-  const named = Arr.filterMap(identified, ([, { logicalReference, named: namedKey }]) =>
-    Option.map(namedKey, (key): RecordReferences.NamedRecord => ({ logicalReference, key }))
-  )
-  const recordKeyIndex = RecordKeyIndex.make(records, named)
   const distinctReferrals = dedupeInOrderBy(
     records.flatMap((record) => referralsBy(recordKeyIndex, record)),
     identity
   )
   const external = groupInOrder(records.flatMap(unlinkedReferencesOf), LogicalReference.key)
-    .filter(({ key }) => !HashMap.has(byIdentifier, key))
+    .filter(({ key }) => !HashSet.has(carriedKeys, key))
     .map(({ items }) => Arr.headNonEmpty(items))
   return RecordReferences.make({
     referrers: HashMap.fromIterable(
@@ -187,10 +195,10 @@ const locateReferences = (records: readonly IncomingRecord.Type[]): RecordRefere
           [key, Arr.map(referrals, ({ referrer }) => referrer)] as const
       )
     ),
-    named,
+    named: namedAmong(identified),
     external,
     recordKeyIndex,
   })
 }
 
-export { locateReferences }
+export { identifiedIn, locateReferences, namedAmong }

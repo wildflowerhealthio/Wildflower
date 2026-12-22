@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   LogicalReference,
   ResourceReferences,
@@ -17,7 +17,6 @@ import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'ef
 import type * as DecodedRecord from './decoded-record.ts'
 import type * as FileSetNote from './file-set-note.ts'
 import * as ImpliedRecord from './implied-record.ts'
-import * as LiteralReferenceMap from './literal-reference-map.ts'
 import type * as PickedFile from './picked-file.ts'
 import * as ProvisionalId from './provisional-id.ts'
 import * as Section from './section.ts'
@@ -67,36 +66,6 @@ const unidentified = <P extends PickedFile.Type>(pickedFile: P): PickedFileIdent
 })
 
 /**
- * The entries a record with its provisional id gives its set's literal reference map: one for each
- * qualified identifier of a keyed record, its key and every other, each
- * resolving to the record's provisional literal (`<Type>/<provisional id>`);
- * none for a keyless record, which no identifier names.
- *
- * @remarks
- * A FHIR conditional reference matches a record by any of its identifiers,
- * so a reference resolves whichever of them it names. The same identifier
- * listed twice gives the same entry twice, which `LiteralReferenceMap.of` holds as
- * one; an identifier two records share is the clash it holds as ambiguous.
- *
- * @param provisionalId - The provisional id of `resource`
- * @param resource - The detached record `provisionalId` was made from
- */
-const literalReferenceEntriesOf = (
-  provisionalId: ProvisionalId.Type,
-  resource: FhirResourceWithoutId
-): readonly LiteralReferenceMap.Entry[] =>
-  ProvisionalId.match(provisionalId, {
-    Derived: (derived) =>
-      identifiersOf(resource)
-        .filter(IdentifierAndReference.isQualifiedIdentifier)
-        .map((identifier) => ({
-          logicalReference: LogicalReference.make(resource.resourceType, identifier),
-          literalReference: ProvisionalId.literalReference(resource.resourceType, derived),
-        })),
-    Minted: () => [],
-  })
-
-/**
  * One record of a set with its provisional id, decided before anything is
  * chosen for it: a decoded record's file-set-scoped key, resource and source URL
  * (`DecodedRecord.Type` says what each is), or those of an implied record,
@@ -112,40 +81,32 @@ interface RecordWithProvisionalId {
 }
 
 /**
- * The source URL entry a record with its provisional id gives its set's literal reference map: one
- * for a keyless record a source served at a URL (`DecodedRecord.sourceUrl`),
- * resolving to its provisional literal; none for a keyed record, which its
- * identifiers name, or one with no source URL.
+ * The logical references that name a record of a set, by
+ * `LogicalReference.key`: one for each qualified identifier of each keyed
+ * record, its key and every other; none for a keyless record, which no
+ * identifier names.
+ *
+ * @remarks
+ * A FHIR conditional reference matches a record by any of its identifiers,
+ * so a reference names a record of the set whichever of them it carries. An
+ * identifier two records of the set share calls for no implied record either:
+ * the set holds what it names, twice.
  */
-const sourceUrlEntryOf = ({
-  resource,
-  sourceUrl,
-  provisionalId,
-}: RecordWithProvisionalId): Option.Option<LiteralReferenceMap.SourceUrlEntry> =>
-  ProvisionalId.match(provisionalId, {
-    Derived: () => Option.none(),
-    Minted: (minted) =>
-      Option.map(sourceUrl, (url) => ({
-        sourceUrl: url,
-        literalReference: ProvisionalId.literalReference(resource.resourceType, minted),
-      })),
-  })
-
-/**
- * The literal reference map of a set's records with their provisional ids: each record's entries by
- * identifier ({@link literalReferenceEntriesOf}) and by source URL
- * ({@link sourceUrlEntryOf}). It says which records a reference names no
- * record of the set for ({@link implyingReferencesOf}), and which Patient a
- * dispense's prescriptions name ({@link fileDispenses}).
- */
-const literalReferenceMapOf = (
+const heldLogicalReferencesOf = (
   recordsWithProvisionalIds: readonly RecordWithProvisionalId[]
-): LiteralReferenceMap.Type =>
-  LiteralReferenceMap.of(
+): ReadonlySet<LogicalReference.Key> =>
+  new Set(
     recordsWithProvisionalIds.flatMap(({ resource, provisionalId }) =>
-      literalReferenceEntriesOf(provisionalId, resource)
-    ),
-    Arr.filterMap(recordsWithProvisionalIds, sourceUrlEntryOf)
+      ProvisionalId.match(provisionalId, {
+        Derived: () =>
+          identifiersOf(resource)
+            .filter(IdentifierAndReference.isQualifiedIdentifier)
+            .map((identifier) =>
+              LogicalReference.key(LogicalReference.make(resource.resourceType, identifier))
+            ),
+        Minted: () => [],
+      })
+    )
   )
 
 /** The title of the section a set's implied records are reviewed in, the last of its sections. */
@@ -190,11 +151,11 @@ interface ImplyingReference {
  * Every reference of `recordsWithProvisionalIds`, at any depth, in record order, that
  * names a record the set does not hold: a logical reference
  * (`LogicalReference.tryFromReference`) with a `display` that no record of the
- * set holds by any identifier (`LiteralReferenceMap.holds` of `heldLiteralReferenceMap`).
+ * set holds by any identifier (`heldLogicalReferences`, {@link heldLogicalReferencesOf}).
  */
 const implyingReferencesOf = (
   recordsWithProvisionalIds: readonly RecordWithProvisionalId[],
-  heldLiteralReferenceMap: LiteralReferenceMap.Type
+  heldLogicalReferences: ReadonlySet<LogicalReference.Key>
 ): readonly ImplyingReference[] =>
   pipe(
     recordsWithProvisionalIds,
@@ -208,8 +169,7 @@ const implyingReferencesOf = (
       )
     ),
     Arr.filter(
-      ({ logicalReference }) =>
-        !LiteralReferenceMap.holds(heldLiteralReferenceMap, logicalReference)
+      ({ logicalReference }) => !heldLogicalReferences.has(LogicalReference.key(logicalReference))
     )
   )
 
@@ -243,7 +203,7 @@ const impliedSectionOf = (
   decodedWithIds: readonly RecordWithProvisionalId[]
 ): Either.Either<Option.Option<Section.Type<RecordWithProvisionalId>>, ParseResult.ParseError> =>
   pipe(
-    implyingReferencesOf(decodedWithIds, literalReferenceMapOf(decodedWithIds)),
+    implyingReferencesOf(decodedWithIds, heldLogicalReferencesOf(decodedWithIds)),
     Arr.dedupeWith((left, right) =>
       LogicalReference.equivalence(left.logicalReference, right.logicalReference)
     ),
@@ -274,144 +234,9 @@ const impliedSectionOf = (
   )
 
 /**
- * The literal reference of the Patient of the set `reference` names, by the
- * literal reference map in force: `None` for no reference, one to another type, or
- * one that does not resolve in the set.
- */
-const patientReferenceIfInSet = (
-  reference: ReferenceType | null
-): Effect.Effect<Option.Option<string>, never, LiteralReferenceMap.InForce> =>
-  Effect.map(LiteralReferenceMap.InForce, (literalReferenceMap) =>
-    pipe(
-      Option.fromNullable(reference),
-      Option.filter(({ type }) => type === 'Patient'),
-      Option.flatMap((patient) =>
-        LiteralReferenceMap.literalReferenceIfResolved(literalReferenceMap, patient)
-      )
-    )
-  )
-
-/** A prescription's `subject`, as it spells it, beside the literal reference of the Patient of the set it names. */
-interface PrescriptionSubject {
-  readonly subject: ReferenceType
-  readonly patient: string
-}
-
-/**
- * For each keyed `MedicationRequest` of a set, by the literal reference it is
- * written under, the `subject` of each record of it that names a Patient of
- * the set ({@link patientReferenceIfInSet}): empty for a request no record
- * of which does.
- *
- * @remarks
- * Only a keyed request is one a reference resolves to; a keyless one's
- * minted reference never is. A request has several records when the set holds
- * it more than once under one key.
- */
-type PrescriptionSubjects = ReadonlyMap<string, readonly PrescriptionSubject[]>
-
-/** The {@link PrescriptionSubjects} of a set's records with their provisional ids. */
-const prescriptionSubjectsOf = (
-  recordsWithProvisionalIds: readonly RecordWithProvisionalId[]
-): Effect.Effect<PrescriptionSubjects, never, LiteralReferenceMap.InForce> =>
-  Effect.reduce(
-    recordsWithProvisionalIds,
-    new Map<string, readonly PrescriptionSubject[]>(),
-    (prescriptionSubjects, { resource, provisionalId }) => {
-      if (resource.resourceType !== 'MedicationRequest' || provisionalId._tag !== 'Derived') {
-        return Effect.succeed(prescriptionSubjects)
-      }
-      const literalReference = ProvisionalId.literalReference(resource.resourceType, provisionalId)
-      const { subject } = resource
-      return Effect.map(patientReferenceIfInSet(subject), (patient) =>
-        prescriptionSubjects.set(literalReference, [
-          ...(prescriptionSubjects.get(literalReference) ?? []),
-          ...Option.toArray(Option.map(patient, (literal) => ({ subject, patient: literal }))),
-        ])
-      )
-    }
-  )
-
-/**
- * The `subject` the prescriptions a dispense names agree it is for: `None`
- * unless every `authorizingPrescription` that resolves to a
- * `MedicationRequest` of the set has a record naming a Patient of the set, at
- * least one does, and every record that names one names the same Patient.
- *
- * @returns The first such `subject`, as its prescription spells it
- */
-const prescriptionSubjectIfAgreed = (
-  prescriptionSubjects: PrescriptionSubjects,
-  authorizingPrescriptions: readonly ReferenceType[]
-): Effect.Effect<Option.Option<ReferenceType>, never, LiteralReferenceMap.InForce> =>
-  Effect.map(LiteralReferenceMap.InForce, (literalReferenceMap) =>
-    pipe(
-      authorizingPrescriptions,
-      Arr.filterMap((prescription) =>
-        Option.flatMapNullable(
-          LiteralReferenceMap.literalReferenceIfResolved(literalReferenceMap, prescription),
-          (literalReference) => prescriptionSubjects.get(literalReference)
-        )
-      ),
-      Option.liftPredicate(Arr.every(Arr.isNonEmptyReadonlyArray)),
-      Option.map(Arr.flatten),
-      Option.flatMap(
-        Arr.match({
-          onEmpty: Option.none,
-          onNonEmpty: ([first, ...rest]) =>
-            Arr.every(rest, ({ patient }) => patient === first.patient)
-              ? Option.some(first.subject)
-              : Option.none(),
-        })
-      )
-    )
-  )
-
-/**
- * A detached record, a `MedicationDispense` with no `subject` filed on the
- * person its prescriptions agree it is for
- * ({@link prescriptionSubjectIfAgreed}), and any other record as it is.
- *
- * @remarks
- * A source may know who a prescription is for but not who one of its fills
- * was for (Shoppers' history feed names only the account, so its fills name
- * no one). Any `subject` a dispense has is the source's own statement of who
- * received the fill, so it is kept.
- */
-const takeSubjectFromPrescription =
-  (prescriptionSubjects: PrescriptionSubjects) =>
-  (
-    record: FhirResourceWithoutId
-  ): Effect.Effect<FhirResourceWithoutId, never, LiteralReferenceMap.InForce> =>
-    record.resourceType === 'MedicationDispense' && record.subject === null
-      ? Effect.map(
-          prescriptionSubjectIfAgreed(prescriptionSubjects, record.authorizingPrescription),
-          Option.match({ onNone: () => record, onSome: (subject) => ({ ...record, subject }) })
-        )
-      : Effect.succeed(record)
-
-/**
- * File each `MedicationDispense` of `allWithIds` with no `subject` on the person
- * its prescriptions agree it is for ({@link takeSubjectFromPrescription}),
- * by the literal reference map in force.
- */
-const fileDispenses = (
-  allWithIds: SectionedList.Type<RecordWithProvisionalId>
-): Effect.Effect<SectionedList.Type<RecordWithProvisionalId>, never, LiteralReferenceMap.InForce> =>
-  Effect.flatMap(prescriptionSubjectsOf(SectionedList.rows(allWithIds)), (prescriptionSubjects) =>
-    SectionedList.forEach(allWithIds, (recordWithId) =>
-      Effect.map(
-        takeSubjectFromPrescription(prescriptionSubjects)(recordWithId.resource),
-        (resource): RecordWithProvisionalId => ({ ...recordWithId, resource })
-      )
-    )
-  )
-
-/**
  * Every record of a set as Place holds it before anything is chosen for
  * it: each decoded record beside its provisional id, then the records the set's
- * references call for, with each `MedicationDispense` with no `subject` filed
- * on its prescriptions' Patient.
+ * references call for.
  *
  * @param sectionedList - The set's records, as its format decoded them
  * @param mintId - Mints the id of a keyless record; random outside tests
@@ -419,11 +244,9 @@ const fileDispenses = (
  *   schema rejects it with
  *
  * @remarks
- * Three steps: give every record its provisional id ({@link assignProvisionalIds}); add the
+ * Two steps: give every record its provisional id ({@link assignProvisionalIds}); and add the
  * records the set's references name and no record of the set is, in a
- * section of their own, last ({@link impliedSectionOf}); and, with the
- * literal reference map over every record in force ({@link literalReferenceMapOf}), file
- * each dispense with no `subject` ({@link fileDispenses}). No reference is
+ * section of their own, last ({@link impliedSectionOf}). No reference is
  * resolved: where one lands is the import plan's to decide. The import plan's
  * file sets (`importer-core`'s `fileSetsOf`) read a set's records through it.
  */
@@ -434,16 +257,10 @@ const recordsWithProvisionalIdsOf = (
   Effect.gen(function* () {
     const decodedWithIds = assignProvisionalIds(sectionedList, mintId)
     const impliedWithIds = yield* impliedSectionOf(SectionedList.rows(decodedWithIds))
-    const allWithIds = Option.match(impliedWithIds, {
+    return Option.match(impliedWithIds, {
       onNone: () => decodedWithIds,
       onSome: (section) => SectionedList.append(decodedWithIds, section),
     })
-    return yield* fileDispenses(allWithIds).pipe(
-      Effect.provideService(
-        LiteralReferenceMap.InForce,
-        literalReferenceMapOf(SectionedList.rows(allWithIds))
-      )
-    )
   })
 
 export { recordsWithProvisionalIdsOf, unidentified }
