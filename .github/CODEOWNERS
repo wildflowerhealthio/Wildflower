@@ -12,6 +12,9 @@
 #
 # Anyone with write access can merge a change to a path with no owner, so
 # review these lines before giving another collaborator write access.
+#
+# claude-review.yml reads only the patterns with no owner: a later line that
+# gives part of such a folder an owner again needs a change there too.
 
 # The FHIR server that runs in the caller's process, and what tests and
 # development-only pages drive it with.
