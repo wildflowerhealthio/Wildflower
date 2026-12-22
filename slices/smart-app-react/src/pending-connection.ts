@@ -1,6 +1,7 @@
 import {
   completeSignInAfterRedirectHere,
   type ConnectionFailure,
+  isInProcessBaseUrl,
   type SignInLanding,
   type SmartConnection,
   type SmartRuntime,
@@ -9,23 +10,17 @@ import {
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { unknownErrorToString } from '@wildflowerhealthio/kitchen-sink'
 import { useContextOrThrow } from '@wildflowerhealthio/react-kitchen-sink'
-import { Effect } from 'effect'
+import { Effect, Option } from 'effect'
 import { createContext } from 'react'
 
 /**
  * The connection the app root has under way, which `SmartHandshakeGate`
- * completes and renders the app over: a sign-in that came back to the page
- * ({@link pendingSignIn}), or the demo the reader opened
- * ({@link pendingDemo}). The gate treats both alike.
+ * completes and renders the app over: the sign-in that came back to the page
+ * ({@link pendingSignIn}).
  */
 interface PendingConnection {
   /** Completes the connection into the runtime the app runs over. The gate runs it once. */
   readonly completing: Effect.Effect<SmartRuntime, ConnectionFailure>
-  /**
-   * Which of `fhir-r4-react/smart`'s `LAUNCH_ERROR_MESSAGES` opens the
-   * banner when `completing` fails and the page goes back to the app root.
-   */
-  readonly launchErrorTag: 'HandshakeFailed' | 'DemoFailed'
   /** The app root, where a connection that fails goes, as `?launchError`. */
   readonly appRootRedirectUri: string
   /** Called once with the server the app is connected to. */
@@ -33,38 +28,61 @@ interface PendingConnection {
 }
 
 /**
- * The sign-in the page landed on, completing into a runtime over the
- * network: the code is redeemed (or the self-addressed return accepted) as
- * `landing` says.
+ * Builds the runtime of the app's in-browser demo: `SmartAppRoot`'s
+ * `openDemo`. Its server is the one inside the page, at `IN_PROCESS_BASE_URL`.
+ */
+type OpenDemo = () => Promise<SmartRuntime>
+
+/**
+ * The runtime that reaches the server `connection` names: over the network
+ * for any server but the one inside the page (`IN_PROCESS_BASE_URL`), which
+ * is the app's demo, and is opened here, the first time anything of it loads.
+ */
+const runtimeReaching = (
+  connection: SmartConnection,
+  openDemo: Option.Option<OpenDemo>
+): Effect.Effect<SmartRuntime, ConnectionFailure> =>
+  isInProcessBaseUrl(connection.fhirBaseUrl)
+    ? Option.match(openDemo, {
+        onNone: () => Effect.fail({ reason: 'This app has no demo to open.' }),
+        onSome: (open) =>
+          Effect.tryPromise({
+            try: open,
+            catch: (cause): ConnectionFailure => ({
+              reason: `The demo did not open: ${unknownErrorToString(cause)}`,
+            }),
+          }).pipe(
+            // The page says it is a demo by the server it is connected to.
+            Effect.filterOrFail(
+              (runtime) => isInProcessBaseUrl(runtime.connection.fhirBaseUrl),
+              (): ConnectionFailure => ({
+                reason: 'The demo did not open: its server is not the one inside the page.',
+              })
+            )
+          ),
+      })
+    : Effect.succeed(smartRuntimeFor(connection))
+
+/**
+ * The sign-in the page landed on, completing into the runtime that reaches
+ * the server it signed in to: the code is redeemed (or the self-addressed
+ * return accepted) as `landing` says, then {@link runtimeReaching}.
  */
 const pendingSignIn = (
   landing: SignInLanding,
-  onConnected: PendingConnection['onConnected']
+  {
+    openDemo,
+    onConnected,
+  }: Pick<PendingConnection, 'onConnected'> & {
+    readonly openDemo: Option.Option<OpenDemo>
+  }
 ): PendingConnection => ({
   appRootRedirectUri: landing.appRootRedirectUri,
   onConnected,
-  launchErrorTag: 'HandshakeFailed',
   completing: completeSignInAfterRedirectHere(landing).pipe(
-    Effect.map((connection) => smartRuntimeFor(connection)),
-    Effect.provide(smartSignInLayer(window))
+    Effect.provide(smartSignInLayer(window)),
+    Effect.flatMap((connection) => runtimeReaching(connection, openDemo))
   ),
-})
-
-/**
- * The app's in-browser demo, completing into the runtime `openDemo` resolves
- * to. `openDemo` is first called when the gate runs `completing`, so nothing
- * of a demo loads on a page whose reader has not opened it.
- */
-const pendingDemo = (
-  openDemo: () => Promise<SmartRuntime>,
-  root: Pick<PendingConnection, 'appRootRedirectUri' | 'onConnected'>
-): PendingConnection => ({
-  ...root,
-  launchErrorTag: 'DemoFailed',
-  completing: Effect.tryPromise({
-    try: openDemo,
-    catch: (cause): ConnectionFailure => ({ reason: unknownErrorToString(cause) }),
-  }),
 })
 
 /** The {@link PendingConnection} `SmartAppRoot` provides for `SmartHandshakeGate`. */
@@ -75,9 +93,9 @@ PendingConnectionContext.displayName = 'PendingConnectionContext'
 const usePendingConnection = (): PendingConnection => useContextOrThrow(PendingConnectionContext)
 
 export {
-  pendingDemo,
   pendingSignIn,
   PendingConnectionContext,
   usePendingConnection,
+  type OpenDemo,
   type PendingConnection,
 }

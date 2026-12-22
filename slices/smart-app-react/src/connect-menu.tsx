@@ -11,8 +11,6 @@ import {
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
   DEFAULT_SERVER_PRESET_GROUPS,
-  DEMO_GROUP_NAME,
-  DEMO_GROUP_NOTICE,
   MENU_COPY,
   RELAY_GROUP_NAME,
   RELAY_NAME_DESCRIPTION,
@@ -45,12 +43,6 @@ interface FhirR4ConnectMenuProps {
   readonly redirectUri: string
   /** The one-click choices, grouped by server; defaults to {@link DEFAULT_SERVER_PRESET_GROUPS}. */
   readonly presetGroups?: readonly ServerPresetGroup[]
-  /**
-   * Open the app as an in-browser demo, for an app that has one: the menu
-   * offers it only when this is given, and the demo takes the menu's place
-   * as soon as it is called.
-   */
-  readonly startDemo?: () => void
   /**
    * Why the last launch failed, when the page was reached by failing one —
    * the failure the app root's `RootArrival` carries. Shown at the top of the
@@ -131,8 +123,7 @@ type ConnectState =
 
 /**
  * The standalone connect menu: first a relay name entry for a server reached
- * through the official Wildflower relay, then the app's in-browser demo when
- * it has one (`startDemo`), then buttons grouped under each known
+ * through the official Wildflower relay, then buttons grouped under each known
  * server's name and address, then, last, a free-entry URL for any other
  * server. What picking one does is the `target`'s: a Standalone SMART
  * App Launch against a FHIR base for `fhir-r4`, the caller's sign-in to the
@@ -168,10 +159,6 @@ type ConnectState =
  * own problem shows beside where it started, at the top for the chosen server
  * and at the bottom for a pick.
  *
- * The demo is not one of those connects: the menu has nothing to wait for,
- * since the demo takes its place at once and opens, or fails, as a sign-in
- * that came back does. A demo that failed is the `arrivalProblem`.
- *
  * Each entry's validation message sits in its own form, beside the field it
  * is about; what happens once a connect starts shows in a banner beside
  * where it started, as above.
@@ -203,7 +190,6 @@ const ConnectMenu = (props: ConnectMenuProps): JSX.Element => {
 
   const launching = state.kind === 'launching'
   const chosenServer = props.target === 'wildflower' ? props.chosenServer : undefined
-  const startDemo = props.target === 'fhir-r4' ? props.startDemo : undefined
   const copy = MENU_COPY[props.target]
   const presetGroups =
     props.target === 'fhir-r4'
@@ -377,18 +363,6 @@ const ConnectMenu = (props: ConnectMenuProps): JSX.Element => {
           </button>
         </div>
       </form>
-
-      {startDemo === undefined ? null : (
-        <section className={styles['group']} aria-label={DEMO_GROUP_NAME}>
-          <h3 className={styles['group__name']}>{DEMO_GROUP_NAME}</h3>
-          <p className={styles['group__notice']}>{DEMO_GROUP_NOTICE}</p>
-          <div className={styles['group__presets']}>
-            <button type="button" className="button-2" disabled={launching} onClick={startDemo}>
-              Open the demo
-            </button>
-          </div>
-        </section>
-      )}
 
       {presetGroups.map(presetGroup)}
 

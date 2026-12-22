@@ -137,7 +137,13 @@ export {
 
 export { SmartRuntimeContext, useRunSmart } from './use-run-smart.ts'
 
-export { decodeFhirBaseUrl, FhirBaseUrl, SmartConnection } from './smart-connection.ts'
+export {
+  decodeFhirBaseUrl,
+  FhirBaseUrl,
+  IN_PROCESS_BASE_URL,
+  isInProcessBaseUrl,
+  SmartConnection,
+} from './smart-connection.ts'
 
 export {
   type ConnectionFailure,

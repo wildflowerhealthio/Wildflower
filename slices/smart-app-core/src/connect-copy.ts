@@ -34,11 +34,14 @@ const RELAY_NAME_PLACEHOLDER = 'my-server'
 const RELAY_NAME_PROBLEM =
   "Enter your server's relay name: letters, digits and hyphens, e.g. my-server."
 
-/** The heading of the group that opens the app's in-browser demo. */
+/** The name of the server inside the page, which an app's in-browser demo runs on: its group's heading. */
 const DEMO_GROUP_NAME = 'Demo in this browser'
 
-/** The demo group's notice, under its heading: what the demo is. */
+/** The demo group's notice, under its heading and address: what the demo is. */
 const DEMO_GROUP_NOTICE = 'Try this app with made-up records, with no server to sign in to.'
+
+/** The label of the demo group's one pick. */
+const DEMO_PRESET_LABEL = 'Open the demo'
 
 /** What `DemoLine` says above the app for as long as a demo runs: that it is one, and how long changes last. */
 const DEMO_LINE_TEXT =
@@ -48,6 +51,7 @@ export {
   DEMO_GROUP_NAME,
   DEMO_GROUP_NOTICE,
   DEMO_LINE_TEXT,
+  DEMO_PRESET_LABEL,
   MENU_COPY,
   RELAY_GROUP_NAME,
   RELAY_NAME_DESCRIPTION,

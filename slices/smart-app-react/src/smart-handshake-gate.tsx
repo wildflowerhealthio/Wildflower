@@ -44,7 +44,7 @@ function AppOverRuntime({
 
 /**
  * Completes the connection the app root has under way (its
- * `PendingConnection`: a sign-in that came back, or the app's demo), and only
+ * `PendingConnection`: the sign-in that came back), and only
  * then renders the app over the one runtime it made, provided to the tree
  * (`useRunSmart`) and handed to `children`, whose router context carries the
  * same runtime. It is the one place a connection completes
@@ -61,9 +61,9 @@ function AppOverRuntime({
  * is nothing to retry here.
  */
 function SmartHandshakeGate({ connecting, children }: SmartHandshakeGateProps): JSX.Element {
-  const { completing, launchErrorTag, appRootRedirectUri, onConnected } = usePendingConnection()
+  const { completing, appRootRedirectUri, onConnected } = usePendingConnection()
   const handshake = useSmartHandshake(completing)
-  useRedirectToRootOnFailure(handshake, appRootRedirectUri, launchErrorTag)
+  useRedirectToRootOnFailure(handshake, appRootRedirectUri)
   useEffect(() => {
     if (SmartHandshake.$is('Ready')(handshake)) onConnected(handshake.runtime.connection)
   }, [handshake, onConnected])

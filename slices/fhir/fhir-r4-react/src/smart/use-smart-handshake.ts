@@ -122,9 +122,6 @@ const isSmartHandshakeQuery = (query: Pick<Query, 'queryKey'>): boolean =>
  * carrying its reason as `?launchError` for the root's `ErrorBanner` to
  * render.
  *
- * @param launchErrorTag - Which of `LAUNCH_ERROR_MESSAGES`' sentences opens
- *   the banner: `'HandshakeFailed'` for a sign-in
- *
  * @remarks
  * A token exchange that fails leaves the user on the launched branch with a
  * consumed authorization code — there is nothing to retry *there*, because the
@@ -140,19 +137,18 @@ const isSmartHandshakeQuery = (query: Pick<Query, 'queryKey'>): boolean =>
  */
 const useRedirectToRootOnFailure = (
   handshake: SmartHandshake,
-  appRootRedirectUri: string,
-  launchErrorTag: string
+  appRootRedirectUri: string
 ): void => {
   useEffect(() => {
     Match.value(handshake).pipe(
       Match.tag('Failed', ({ error }) => {
         window.location.replace(
-          launchErrorRedirect(appRootRedirectUri, launchErrorBodyFor(launchErrorTag, error))
+          launchErrorRedirect(appRootRedirectUri, launchErrorBodyFor('HandshakeFailed', error))
         )
       }),
       Match.orElse(() => undefined)
     )
-  }, [handshake, appRootRedirectUri, launchErrorTag])
+  }, [handshake, appRootRedirectUri])
 }
 
 export {

@@ -62,7 +62,6 @@ const LAUNCH_ERROR_MESSAGES: Record<string, string> = {
   AuthorizeFailed: 'Could not start the SMART launch.',
   AuthorizationDenied: 'The authorization server refused the launch.',
   HandshakeFailed: 'Could not complete the SMART sign-in.',
-  DemoFailed: 'Could not open the demo.',
 }
 
 /** Shown when the tag is absent or unrecognised — still better than nothing. */

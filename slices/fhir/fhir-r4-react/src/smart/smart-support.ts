@@ -17,7 +17,7 @@ import {
   redirectToSignInAt,
   type SmartLaunchConfig,
 } from './sign-in-redirect.ts'
-import type { FhirBaseUrl } from './smart-connection.ts'
+import { type FhirBaseUrl, isInProcessBaseUrl } from './smart-connection.ts'
 
 /**
  * What probing a FHIR server's `.well-known/smart-configuration` told us about
@@ -78,6 +78,10 @@ const detectSmartSupport = (
   fhirBaseUrl: FhirBaseUrl
 ): Effect.Effect<SmartSupport, never, HttpClient.HttpClient | PageSecurity> =>
   Effect.gen(function* () {
+    // The server inside the page has no authorization server, and nothing on
+    // the network to ask: it is open, as a server that answers the probe with
+    // no SMART configuration is.
+    if (isInProcessBaseUrl(fhirBaseUrl)) return SmartSupport.Open()
     const fetched = yield* fetchSmartConfiguration(fhirBaseUrl)
     const pageSecurity = yield* PageSecurity
     return Match.value(fetched).pipe(
