@@ -85,7 +85,7 @@ const refusalResponse = (status: number, diagnostics?: string): FhirResponse => 
       {
         severity: 'error',
         code: 'processing',
-        ...(diagnostics === undefined ? {} : { diagnostics }),
+        ...(diagnostics === undefined ? {} : { details: { text: diagnostics } }),
       },
     ],
   },
@@ -181,7 +181,7 @@ describe('InstrumentedServer', () => {
         status: '404 Not Found',
         outcome: {
           resourceType: 'OperationOutcome',
-          issue: [{ severity: 'error', code, diagnostics }],
+          issue: [{ severity: 'error', code, details: { text: diagnostics } }],
         },
       },
     })

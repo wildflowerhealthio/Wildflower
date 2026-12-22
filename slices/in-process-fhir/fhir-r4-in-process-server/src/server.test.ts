@@ -267,8 +267,8 @@ describe('Server', () => {
     {
       reason: 'an If-Match that is no entity tag',
       request: putRequest(identified({ resourceType: 'Patient', id: 'p-1' }), Option.some('1')),
-      status: 400,
-      code: 'invalid',
+      status: 412,
+      code: 'conflict',
     },
     {
       reason: 'an update whose body names another id',
@@ -283,13 +283,13 @@ describe('Server', () => {
       reason: 'a create whose body is another type',
       request: { ...postRequest({ resourceType: 'Patient' }), target: 'Observation' },
       status: 400,
-      code: 'structure',
+      code: 'invalid',
     },
     {
       reason: 'a create with no body',
       request: { ...getRequest('Patient'), method: 'POST' },
       status: 400,
-      code: 'structure',
+      code: 'invalid',
     },
     {
       reason: 'a create whose body is a form',
@@ -299,7 +299,7 @@ describe('Server', () => {
         body: Option.some(RequestBody.Form({ parameters: new URLSearchParams() })),
       },
       status: 400,
-      code: 'structure',
+      code: 'invalid',
     },
     {
       reason: 'a read of nothing stored',
@@ -311,19 +311,19 @@ describe('Server', () => {
       reason: 'a type R4 lacks',
       request: getRequest('Prescription/p-1'),
       status: 404,
-      code: 'not-found',
+      code: 'not-supported',
     },
     {
       reason: 'a path past an instance',
       request: getRequest('Patient/p-1/_history/1'),
       status: 404,
-      code: 'not-found',
+      code: 'not-supported',
     },
     {
       reason: 'an id R4 does not allow',
       request: getRequest('Patient/p_1'),
       status: 404,
-      code: 'not-found',
+      code: 'not-supported',
     },
     {
       reason: 'a method an instance lacks',

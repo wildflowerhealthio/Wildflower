@@ -1,4 +1,4 @@
-import { Array as Arr, DateTime, Either, Match, Option, Order, Schema } from 'effect'
+import { Array as Arr, DateTime, Either, Match, Option, Order, pipe, Schema } from 'effect'
 
 import { urlUnderBase } from '../entities/fhir-exchange.ts'
 import * as Refusal from '../entities/refusal.ts'
@@ -6,7 +6,7 @@ import * as ResourceStore from '../entities/resource-store.ts'
 import type * as SearchParameter from '../entities/search-parameter.ts'
 import * as SearchQuery from '../entities/search-query.ts'
 import * as StoredResource from '../entities/stored-resource.ts'
-import { foldedText, matchesFilter } from './matches-filter.ts'
+import { matchesFilter } from './matches-filter.ts'
 import {
   readCodings,
   readPeriods,
@@ -23,23 +23,30 @@ import { searchParameterNamed } from './search-parameters.ts'
  * @packageDocumentation
  */
 
-/** One page of a search's matches, and where the next page starts if there is one. */
+/** One page of a search's matches, and where the pages beside it start. */
 interface SearchPage {
   readonly matches: readonly StoredResource.Type[]
   readonly nextPageOffset: Option.Option<number>
+  readonly previousPageOffset: Option.Option<number>
 }
+
+/** How many matches a page holds when the search doesn't say, as HFS is configured. */
+const DEFAULT_PAGE_SIZE = 20
+/** The most matches a page holds, whatever the search says, as HFS is configured. */
+const MAX_PAGE_SIZE = 1000
 
 /** The parameters that shape the answer rather than filter it. */
 const COUNT = '_count'
 const CURSOR = '_cursor'
+const OFFSET = '_offset'
 const SORT = '_sort'
 
 /** What a `_sort` key starts with to sort descending: `-date`. */
 const DESCENDING_MARK = '-'
 
-/** `_count`: a page holds at least one match, so paging always moves on. */
-const PageSize = Schema.NumberFromString.pipe(Schema.int(), Schema.positive())
-/** `_cursor`: the matches the earlier pages carried. */
+/** `_count`: `0` asks for no matches at all, and so for no further page. */
+const PageSize = Schema.NumberFromString.pipe(Schema.int(), Schema.nonNegative())
+/** `_cursor` and `_offset` alike: how many matches the earlier pages carried. */
 const PageOffset = Schema.NumberFromString.pipe(Schema.int(), Schema.nonNegative())
 
 /** The parameter `resourceType` is searched or sorted by as `name`, or the refusal naming it. */
@@ -74,8 +81,8 @@ const readControlValue = <A>(
   )
 
 /**
- * The search `parameters` ask of `resourceType`: `_count`, `_cursor` and
- * `_sort` read as the page and the order, every other name as a filter.
+ * The search `parameters` ask of `resourceType`: `_count`, `_cursor`,
+ * `_offset` and `_sort` read as the page and the order, every other name as a filter.
  * Refused on a name the type's table lacks, and on a value its kind cannot
  * read.
  */
@@ -86,7 +93,7 @@ const searchQueryOf = (
   Either.all({
     filters: Either.all(
       Arr.filterMap(Arr.fromIterable(parameters), ([name, written]) =>
-        [COUNT, CURSOR, SORT].includes(name)
+        [COUNT, CURSOR, OFFSET, SORT].includes(name)
           ? Option.none()
           : Option.some(
               Either.flatMap(parameterNamed(resourceType, name), (parameter) =>
@@ -104,9 +111,13 @@ const searchQueryOf = (
     pageSize: Either.transposeMapOption(Option.fromNullable(parameters.get(COUNT)), (written) =>
       readControlValue(PageSize, COUNT, written)
     ),
-    pageOffset: Either.transposeMapOption(Option.fromNullable(parameters.get(CURSOR)), (written) =>
-      readControlValue(PageOffset, CURSOR, written)
-    ).pipe(Either.map(Option.getOrElse(() => 0))),
+    pageOffset: pipe(
+      Arr.findFirst([CURSOR, OFFSET], (name) => parameters.has(name)),
+      Either.transposeMapOption((name) =>
+        readControlValue(PageOffset, name, parameters.get(name) ?? '')
+      ),
+      Either.map(Option.getOrElse(() => 0))
+    ),
   }).pipe(Either.map((query) => ({ resourceType, ...query })))
 
 /** Missing values after every present one, whichever way the present ones are ordered. */
@@ -120,11 +131,17 @@ const sortTextOfReference = (value: ReferenceValue): string =>
     Canonical: ({ url }) => url,
   })
 
+/** A bound of a period as it sorts, one left open before or after every instant. */
+const sortInstantOf = (bound: Option.Option<DateTime.Utc>, whenOpen: number): number =>
+  Option.match(bound, { onNone: () => whenOpen, onSome: DateTime.toEpochMillis })
+
 /**
- * `resources` sorted by `sortKey`: by the first value its parameter reads on
- * each (a date by where its period starts, a string folded), a resource with
- * no value last in either direction. Resources whose values tie keep the
- * order they came in.
+ * `resources` sorted by `sortKey`, a resource with no value last in either
+ * direction. Of several values, the least decides an ascending sort and the
+ * greatest a descending one; a date counts from where its period starts
+ * ascending, and from where it ends descending. Text sorts by its characters'
+ * codes, so every capital comes before `a`. Resources whose values tie keep
+ * the order they came in.
  *
  * @remarks
  * `Arr.sortWith` reads each resource's value once. An `Order` over resources
@@ -134,54 +151,69 @@ const sortedBySortKey = (
   resources: readonly StoredResource.Type[],
   { parameter, direction }: SearchQuery.SortKey
 ): readonly StoredResource.Type[] => {
-  const sortedByValue = <A>(
-    valueOrder: Order.Order<A>,
-    sortValueOf: (resource: StoredResource.Type) => Option.Option<A>
-  ): readonly StoredResource.Type[] =>
-    Arr.sortWith(
+  const isAscending = direction === 'ascending'
+  const sortedByValues = <A>(
+    ascendingOrder: Order.Order<A>,
+    sortValuesOf: (resource: StoredResource.Type) => readonly A[]
+  ): readonly StoredResource.Type[] => {
+    const valueOrder = isAscending ? ascendingOrder : Order.reverse(ascendingOrder)
+    return Arr.sortWith(
       resources,
-      sortValueOf,
-      missingLast(direction === 'ascending' ? valueOrder : Order.reverse(valueOrder))
+      (resource) =>
+        Option.map(
+          Option.liftPredicate(sortValuesOf(resource), Arr.isNonEmptyReadonlyArray),
+          Arr.min(valueOrder)
+        ),
+      missingLast(valueOrder)
     )
+  }
   return Match.value(parameter.kind).pipe(
     Match.when('token', () =>
-      sortedByValue(Order.string, (resource) =>
-        Option.map(Arr.head(readCodings(parameter, resource)), ({ code }) => code)
+      sortedByValues(Order.string, (resource) =>
+        readCodings(parameter, resource).map(({ code }) => code)
       )
     ),
     Match.when('reference', () =>
-      sortedByValue(Order.string, (resource) =>
-        Option.map(Arr.head(readReferences(parameter, resource)), sortTextOfReference)
+      sortedByValues(Order.string, (resource) =>
+        readReferences(parameter, resource).map(sortTextOfReference)
       )
     ),
     Match.when('string', () =>
-      sortedByValue(Order.string, (resource) =>
-        Option.map(Arr.head(readStrings(parameter, resource)), foldedText)
-      )
+      sortedByValues(Order.string, (resource) => readStrings(parameter, resource))
     ),
     Match.when('date', () =>
-      sortedByValue(DateTime.Order, (resource) =>
-        Option.flatMap(Arr.head(readPeriods(parameter, resource)), ({ lowerBound }) => lowerBound)
+      sortedByValues(Order.number, (resource) =>
+        readPeriods(parameter, resource).map(({ lowerBound, upperBound }) =>
+          isAscending
+            ? sortInstantOf(lowerBound, Number.NEGATIVE_INFINITY)
+            : sortInstantOf(upperBound, Number.POSITIVE_INFINITY)
+        )
       )
     ),
     Match.exhaustive
   )
 }
 
+/** `resources`, the last updated first: the order of a search that names none. */
+const lastUpdatedFirst = (
+  resources: readonly StoredResource.Type[]
+): readonly StoredResource.Type[] =>
+  Arr.sortWith(resources, ({ meta }) => meta.lastUpdated, Order.reverse(DateTime.Order))
+
 /**
- * `resources` in the order of `sortKeys`, ties broken by id. Each sort keeps
- * the order of what ties in it, so the first key, which decides most, sorts
- * last.
+ * `resources` in the order of `sortKeys`, or the last updated first when
+ * there are none, ties broken by id. Each sort keeps the order of what ties
+ * in it, so the first key, which decides most, sorts last.
  */
 const sortedBySortKeys = (
   resources: readonly StoredResource.Type[],
   sortKeys: readonly SearchQuery.SortKey[]
-): readonly StoredResource.Type[] =>
-  Arr.reduceRight(
-    sortKeys,
-    Arr.sortWith(resources, ({ id }) => id, Order.string),
-    sortedBySortKey
-  )
+): readonly StoredResource.Type[] => {
+  const byId = Arr.sortWith(resources, ({ id }) => id, Order.string)
+  return Arr.isEmptyReadonlyArray(sortKeys)
+    ? lastUpdatedFirst(byId)
+    : Arr.reduceRight(sortKeys, byId, sortedBySortKey)
+}
 
 /** The page of `store` that `query` asks for. */
 const search = (store: ResourceStore.Type, query: SearchQuery.Type): SearchPage => {
@@ -191,13 +223,19 @@ const search = (store: ResourceStore.Type, query: SearchQuery.Type): SearchPage 
     ),
     query.sortKeys
   )
-  const pageEnd = Option.match(query.pageSize, {
-    onNone: () => matches.length,
-    onSome: (pageSize) => query.pageOffset + pageSize,
-  })
+  const { pageOffset } = query
+  const pageSize = Math.min(
+    Option.getOrElse(query.pageSize, () => DEFAULT_PAGE_SIZE),
+    MAX_PAGE_SIZE
+  )
+  const pageEnd = pageOffset + pageSize
   return {
-    matches: matches.slice(query.pageOffset, pageEnd),
-    nextPageOffset: Option.liftPredicate(pageEnd, (end) => end < matches.length),
+    matches: matches.slice(pageOffset, pageEnd),
+    nextPageOffset: Option.liftPredicate(pageEnd, (end) => pageSize > 0 && end < matches.length),
+    previousPageOffset: Option.liftPredicate(
+      Math.max(0, pageOffset - pageSize),
+      () => pageOffset > 0
+    ),
   }
 }
 
@@ -209,8 +247,16 @@ const writtenSortOf = (sortKeys: Arr.NonEmptyReadonlyArray<SearchQuery.SortKey>)
     )
     .join(',')
 
-/** `query` at `pageOffset`, as the target of a `GET` that repeats it. */
-const targetAtOffset = (query: SearchQuery.Type, pageOffset: number): string => {
+/**
+ * The parameter `query`'s links name a page by. HFS keeps no cursor for a
+ * search sorted by several keys, and counts matches instead, so a client that
+ * follows cursors alone stops at that search's first page.
+ */
+const pageParameterOf = ({ sortKeys }: SearchQuery.Type): string =>
+  sortKeys.length > 1 ? OFFSET : CURSOR
+
+/** `query` as the target of a `GET` that repeats it, at `pageOffset` when it names one. */
+const targetOf = (query: SearchQuery.Type, pageOffset: Option.Option<number>): string => {
   const parameters = new URLSearchParams([
     ...query.filters.map(({ parameter, written }) => [parameter.name, written]),
     ...Option.toArray(
@@ -220,25 +266,53 @@ const targetAtOffset = (query: SearchQuery.Type, pageOffset: number): string => 
       ])
     ),
     ...Option.toArray(Option.map(query.pageSize, (pageSize) => [COUNT, String(pageSize)])),
-    [CURSOR, String(pageOffset)],
+    ...Option.toArray(Option.map(pageOffset, (offset) => [pageParameterOf(query), String(offset)])),
   ])
-  return `${query.resourceType}?${parameters.toString()}`
+  return parameters.size === 0
+    ? query.resourceType
+    : `${query.resourceType}?${parameters.toString()}`
 }
+
+/** A searchset's link to `query`, absolute under `baseUrl`. */
+const linkOf = (
+  baseUrl: URL,
+  query: SearchQuery.Type,
+  relation: 'self' | 'next' | 'previous' | 'first',
+  pageOffset: Option.Option<number>
+): { readonly relation: string; readonly url: string } => ({
+  relation,
+  url: urlUnderBase(baseUrl, targetOf(query, pageOffset)).href,
+})
+
+/** `page`'s links: itself, then the pages after and before it and the first, where there are others. */
+const linksOf = (
+  baseUrl: URL,
+  query: SearchQuery.Type,
+  { nextPageOffset, previousPageOffset }: SearchPage
+): readonly { readonly relation: string; readonly url: string }[] => [
+  linkOf(
+    baseUrl,
+    query,
+    'self',
+    Option.liftPredicate(query.pageOffset, (offset) => offset > 0)
+  ),
+  ...(Option.isSome(nextPageOffset) ? [linkOf(baseUrl, query, 'next', nextPageOffset)] : []),
+  ...(Option.isSome(previousPageOffset)
+    ? [linkOf(baseUrl, query, 'previous', previousPageOffset)]
+    : []),
+  ...(Option.isSome(nextPageOffset) || Option.isSome(previousPageOffset)
+    ? [linkOf(baseUrl, query, 'first', Option.none())]
+    : []),
+]
 
 /**
  * `page` as the `searchset` Bundle answered: one `match` entry per resource
- * with its `fullUrl`, and a `next` link (the same search at the next
- * `_cursor`, absolute under `baseUrl`) when another page follows.
+ * with its `fullUrl`, and the page's links.
  */
 const searchsetOf = (baseUrl: URL, query: SearchQuery.Type, page: SearchPage): unknown => ({
   resourceType: 'Bundle',
   type: 'searchset',
-  link: Option.toArray(
-    Option.map(page.nextPageOffset, (pageOffset) => ({
-      relation: 'next',
-      url: urlUnderBase(baseUrl, targetAtOffset(query, pageOffset)).href,
-    }))
-  ),
+  link: linksOf(baseUrl, query, page),
   entry: page.matches.map((resource) => ({
     fullUrl: urlUnderBase(baseUrl, StoredResource.literalReferenceOf(resource)).href,
     resource: StoredResource.jsonOf(resource),

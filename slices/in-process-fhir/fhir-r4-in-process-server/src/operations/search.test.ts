@@ -1,7 +1,7 @@
 import { CURSOR_PARAM, nextPageToken } from '@wildflowerhealthio/fhir-r4/clients'
 import { StringSearchParam, TokenSearchParam } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, FastCheck as fc, Option, Order, pipe, Array as Arr } from 'effect'
+import { Effect, FastCheck as fc, Order, Array as Arr } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { type StoredResource, type FhirResponse, type Server } from '../index.ts'
@@ -318,15 +318,20 @@ const everyPage = (
 /** A `_sort` key the paging property sorts by. */
 type SortKeyWritten = 'date' | '-date' | 'status' | '-status'
 
-/** The value a `_sort` key sorts an Observation by: a date by where its span starts. */
-const sortValueOf = (sortKey: SortKeyWritten, observation: ObservationFields): string | null =>
-  sortKey.endsWith('date')
-    ? pipe(
-        Option.fromNullable(observation.effective),
-        Option.flatMapNullable((effective) => periodOf(effective).lowerBound),
-        Option.getOrNull
-      )
-    : observation.status
+/** `effective`'s bound that `sortKey` sorts by, one left open before or after every date. */
+const sortBoundOf = (sortKey: SortKeyWritten, effective: Effective): string => {
+  const { lowerBound, upperBound } = periodOf(effective)
+  return sortKey === '-date' ? (upperBound ?? '9999') : (lowerBound ?? '0000')
+}
+
+/** The value a `_sort` key sorts an Observation by: a date by where its span starts, or ends when descending. */
+const sortValueOf = (
+  sortKey: SortKeyWritten,
+  { effective, status }: ObservationFields
+): string | null => {
+  if (!sortKey.endsWith('date')) return status
+  return effective === null ? null : sortBoundOf(sortKey, effective)
+}
 
 /** The order one `_sort` key puts Observations in: by its value, a missing one last. */
 const referenceOrderOfKey = (sortKey: SortKeyWritten): Order.Order<ObservationFields> => {
@@ -539,7 +544,7 @@ describe('search', () => {
         identified({ resourceType: 'Patient', id: 'd', name: [{ family: 'Adams' }] }),
       ],
       target: 'Patient?_sort=family&_count=200',
-      ids: ['d', 'b', 'a', 'c'],
+      ids: ['d', 'a', 'b', 'c'],
     },
     {
       reason: "an exercise plan's active requests of one definition",
@@ -709,9 +714,9 @@ describe('search', () => {
         fullUrl: fullUrl?.href,
         mode: search?.mode,
       })),
-      next: firstBundle.link.map(({ relation, url }) => ({ relation, url })),
+      next: firstBundle.link.filter(({ relation }) => relation === 'next').map(({ url }) => url),
       secondIds: matchedIdsOf(second),
-      secondLinks: bundleOf(second).link,
+      secondLinks: bundleOf(second).link.map(({ relation }) => relation),
     }).toEqual({
       type: 'searchset',
       entries: [
@@ -719,13 +724,10 @@ describe('search', () => {
         { fullUrl: `${BASE_URL.href}/Patient/p2`, mode: 'match' },
       ],
       next: [
-        {
-          relation: 'next',
-          url: `${BASE_URL.href}/Patient?identifier=urn%3Amrn%7C1%2Curn%3Amrn%7C3%2C2&_count=2&_cursor=2`,
-        },
+        `${BASE_URL.href}/Patient?identifier=urn%3Amrn%7C1%2Curn%3Amrn%7C3%2C2&_count=2&_cursor=2`,
       ],
       secondIds: ['p3'],
-      secondLinks: [],
+      secondLinks: ['self', 'previous', 'first'],
     })
   })
 
@@ -733,12 +735,18 @@ describe('search', () => {
     { reason: 'a date that is no date', target: 'Observation?date=yesterday' },
     { reason: 'an empty value', target: 'Observation?status=' },
     { reason: 'a token of two bars', target: 'Observation?code=a|b|c' },
-    { reason: 'a page of no matches', target: 'Observation?_count=0' },
+    {
+      reason: 'a form sent to an address with parameters',
+      target: 'Observation/_search?patient=p1',
+      method: 'POST',
+    },
     { reason: 'a page size that is no number', target: 'Observation?_count=ten' },
     { reason: 'a cursor that is no offset', target: 'Observation?_cursor=-1' },
-  ])('refuses $reason as an invalid value', async ({ target }) => {
+  ])('refuses $reason as an invalid value', async ({ target, method = 'GET' }) => {
     // Act
-    const answer = await runOnServer([], (server) => server.handle(getRequest(target)))
+    const answer = await runOnServer([], (server) =>
+      server.handle({ ...getRequest(target), method })
+    )
 
     // Assert
     expect({ status: answer.status, code: issueCodeOf(answer) }).toEqual({

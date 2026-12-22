@@ -1,0 +1,957 @@
+{
+  "about": "How many matches a page carries when a search doesn't say.",
+  "exchanges": [
+    {
+      "name": "store 21 patients",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "batch",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p01"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p01"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p02"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p02"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p03"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p03"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p04"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p04"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p05"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p05"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p06"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p06"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p07"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p07"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p08"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p08"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p09"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p09"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p10"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p10"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p11"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p11"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p12"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p12"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p13"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p13"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p14"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p14"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p15"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p15"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p16"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p16"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p17"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p17"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p18"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p18"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p19"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p19"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p20"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p20"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p21"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/p21"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "batch-response",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p01",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p01",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p01/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p02",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p02/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p03",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p03",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p03/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p04",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p04",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p04/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p05",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p05",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p05/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p06",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p06",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p06/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p07",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p07",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p07/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p08",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p08",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p08/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p09",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p09",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p09/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p10",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p10",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p10/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p11",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p11",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p11/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p12",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p12",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p12/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p13",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p13",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p13/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p14",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p14",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p14/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p15",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p15",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p15/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p16",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p16",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p16/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p17",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p17",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p17/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p18",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p18",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p18/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p19",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p19",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p19/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p20",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p20",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p20/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p21",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/p21",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/p21/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a search with no count",
+      "request": {
+        "method": "GET",
+        "target": "Patient?_sort=_id"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Patient?_sort=_id"
+            },
+            {
+              "relation": "next",
+              "url": "https://fhir.example/Patient?_sort=_id&_cursor=<cursor>"
+            },
+            {
+              "relation": "first",
+              "url": "https://fhir.example/Patient?_sort=_id"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Patient/p01",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p01",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p02",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p03",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p03",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p04",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p04",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p05",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p05",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p06",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p06",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p07",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p07",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p08",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p08",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p09",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p09",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p10",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p10",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p11",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p11",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p12",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p12",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p13",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p13",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p14",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p14",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p15",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p15",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p16",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p16",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p17",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p17",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p18",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p18",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p19",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p19",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/p20",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p20",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the rest",
+      "request": {
+        "method": "GET",
+        "target": "<next page>"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Patient?_sort=_id&_cursor=<cursor>"
+            },
+            {
+              "relation": "previous",
+              "url": "https://fhir.example/Patient?_sort=_id&_cursor=<cursor>"
+            },
+            {
+              "relation": "first",
+              "url": "https://fhir.example/Patient?_sort=_id"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Patient/p21",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "p21",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

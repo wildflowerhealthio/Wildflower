@@ -1,0 +1,670 @@
+{
+  "about": "A transaction: every entry applied, or none.",
+  "exchanges": [
+    {
+      "name": "store Patient/ana",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/ana",
+        "json": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Patient/ana/_history/1",
+        "body": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "creates and an update",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "transaction",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "t1"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/t1"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t1-weight",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/t1"
+                },
+                "effectiveDateTime": "2024"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Observation/t1-weight"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ana",
+                "name": [
+                  {
+                    "family": "Björnsson",
+                    "given": [
+                      "Ana",
+                      "Lu"
+                    ]
+                  }
+                ],
+                "birthDate": "1980-02-03",
+                "identifier": [
+                  {
+                    "system": "urn:example:mrn",
+                    "value": "V1"
+                  }
+                ],
+                "active": true
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/ana"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "transaction-response",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "t1",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/t1",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/t1/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t1-weight",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/t1"
+                },
+                "effectiveDateTime": "2024",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Observation/t1-weight",
+              "response": {
+                "status": "201 Created",
+                "location": "Observation/t1-weight/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ana",
+                "name": [
+                  {
+                    "family": "Björnsson",
+                    "given": [
+                      "Ana",
+                      "Lu"
+                    ]
+                  }
+                ],
+                "birthDate": "1980-02-03",
+                "identifier": [
+                  {
+                    "system": "urn:example:mrn",
+                    "value": "V1"
+                  }
+                ],
+                "active": true,
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/ana",
+              "response": {
+                "status": "200 OK",
+                "etag": "W/\"2\"",
+                "lastModified": "<time>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a create under a new id",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "transaction",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "t2"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/t2"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "gender": "male"
+              },
+              "request": {
+                "method": "POST",
+                "url": "Patient"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "transaction-response",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "t2",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/t2",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/t2/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "gender": "male",
+                "id": "<id 1>",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/<id 1>",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/<id 1>/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a read listed before the write it reads",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "transaction",
+          "entry": [
+            {
+              "request": {
+                "method": "GET",
+                "url": "Patient/t3"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "t3"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/t3"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "transaction-response",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "t3",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/t3",
+              "response": {
+                "status": "200 OK",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "t3",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/t3",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/t3/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a reference to an entry by its fullUrl",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "transaction",
+          "entry": [
+            {
+              "fullUrl": "urn:uuid:11111111-1111-4111-8111-111111111111",
+              "resource": {
+                "resourceType": "Patient",
+                "gender": "female"
+              },
+              "request": {
+                "method": "POST",
+                "url": "Patient"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t4-weight",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
+                }
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Observation/t4-weight"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "transaction-response",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "gender": "female",
+                "id": "<id 2>",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/<id 2>",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/<id 2>/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t4-weight",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/<id 2>"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Observation/t4-weight",
+              "response": {
+                "status": "201 Created",
+                "location": "Observation/t4-weight/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the reference as stored",
+      "request": {
+        "method": "GET",
+        "target": "Observation/t4-weight"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": null,
+        "body": {
+          "resourceType": "Observation",
+          "id": "t4-weight",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/<id 2>"
+          },
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "a reference to nothing stored",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "transaction",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t5-weight",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/nobody"
+                }
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Observation/t5-weight"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "transaction-response",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t5-weight",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/nobody"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Observation/t5-weight",
+              "response": {
+                "status": "201 Created",
+                "location": "Observation/t5-weight/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a body with another id than its url",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "transaction",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "another"
+              },
+              "request": {
+                "method": "PUT",
+                "url": "Patient/addressed"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "transaction-response",
+          "entry": [
+            {
+              "resource": {
+                "resourceType": "Patient",
+                "id": "addressed",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "fullUrl": "https://fhir.example/Patient/addressed",
+              "response": {
+                "status": "201 Created",
+                "location": "Patient/addressed/_history/1",
+                "etag": "W/\"1\"",
+                "lastModified": "<time>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "no entries",
+      "request": {
+        "method": "POST",
+        "target": "",
+        "json": {
+          "resourceType": "Bundle",
+          "type": "transaction",
+          "entry": []
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "transaction-response",
+          "entry": []
+        }
+      }
+    }
+  ]
+}
