@@ -2,9 +2,8 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { AuthorizationRejected } from '@wildflowerhealthio/authorization-core/smart-client'
 import type * as FhirSmart from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
-  RootArrival,
   SmartHandshake,
-  type SignInLanding,
+  smartRuntimeFor,
   type SmartRuntime,
   useRunSmart,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
@@ -13,16 +12,17 @@ import { StrictMode, useEffect, useState, type JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { stubConnection } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
-import { SignInLandingContext } from './sign-in-landing.ts'
+import { type PendingConnection, PendingConnectionContext } from './pending-connection.ts'
 import { SmartHandshakeGate } from './smart-handshake-gate.tsx'
 
 // The handshake is the gate's one input: each test hands it a state, and reads
-// back what the gate renders and what it carries to the app root. Every
-// runtime the gate builds is the real one, recorded.
-const { handshakeMock, redirectToRootMock, builtRuntimes } = vi.hoisted(() => ({
-  handshakeMock: vi.fn<(landing: SignInLanding) => SmartHandshake>(),
-  redirectToRootMock: vi.fn<(handshake: SmartHandshake, appRootRedirectUri: string) => void>(),
-  builtRuntimes: [] as SmartRuntime[],
+// back what the gate renders and what it carries to the app root.
+const { handshakeMock, redirectToRootMock } = vi.hoisted(() => ({
+  handshakeMock: vi.fn<(completing: PendingConnection['completing']) => SmartHandshake>(),
+  redirectToRootMock:
+    vi.fn<
+      (handshake: SmartHandshake, appRootRedirectUri: string, launchErrorTag: string) => void
+    >(),
 }))
 vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
   const actual = await importOriginal<typeof FhirSmart>()
@@ -30,11 +30,6 @@ vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
     ...actual,
     useSmartHandshake: handshakeMock,
     useRedirectToRootOnFailure: redirectToRootMock,
-    smartRuntimeFor: (...args: Parameters<typeof actual.smartRuntimeFor>) => {
-      const runtime = actual.smartRuntimeFor(...args)
-      builtRuntimes.push(runtime)
-      return runtime
-    },
   }
 })
 
@@ -42,18 +37,22 @@ afterEach(() => {
   cleanup()
   handshakeMock.mockReset()
   redirectToRootMock.mockReset()
-  builtRuntimes.length = 0
 })
 
-/** A connection the gate builds the app's runtime from. */
+/** The server a completed connection connects the app to. */
 const connection = stubConnection()
 
-/** The sign-in the app root landed on, and what it is told of the connection. */
-const landingWith = (onSignedIn: SignInLanding['onSignedIn'] = vi.fn()): SignInLanding => ({
-  arrival: RootArrival.SignInReturn({ code: 'code-1', state: 'state-1' }),
-  registration: { clientId: 'medication-app', scope: 'launch openid' },
+/** The runtime a completed connection made, real, so a run over it answers. */
+const runtimeOver = (): SmartRuntime => smartRuntimeFor(connection)
+
+/** The connection the app root has under way, and what it is told once it completes. */
+const pendingWith = (
+  onConnected: PendingConnection['onConnected'] = vi.fn()
+): PendingConnection => ({
+  completing: Effect.never,
+  launchErrorTag: 'DemoFailed',
   appRootRedirectUri: 'https://apps.example/app/',
-  onSignedIn,
+  onConnected,
 })
 
 /** A child that runs one Effect over the runtime the gate provides, and shows its answer. */
@@ -66,10 +65,10 @@ function RunsOverTheRuntime(): JSX.Element {
   return <p>{answer}</p>
 }
 
-/** The gate under `landing`, its children naming the server of the runtime they were handed. */
-const renderGate = (landing: SignInLanding = landingWith(), strict = false): void => {
+/** The gate under `pending`, its children naming the server of the runtime they were handed. */
+const renderGate = (pending: PendingConnection = pendingWith(), strict = false): void => {
   render(
-    <SignInLandingContext value={landing}>
+    <PendingConnectionContext value={pending}>
       <SmartHandshakeGate connecting={<p>Connecting…</p>}>
         {(runtime) => (
           <>
@@ -78,13 +77,13 @@ const renderGate = (landing: SignInLanding = landingWith(), strict = false): voi
           </>
         )}
       </SmartHandshakeGate>
-    </SignInLandingContext>,
+    </PendingConnectionContext>,
     { wrapper: strict ? StrictMode : undefined }
   )
 }
 
 describe('SmartHandshakeGate', () => {
-  it('should show the connecting element, not the app, while the exchange runs', () => {
+  it('should show the connecting element, not the app, while the connection completes', () => {
     handshakeMock.mockReturnValue(SmartHandshake.Connecting())
 
     renderGate()
@@ -93,8 +92,8 @@ describe('SmartHandshakeGate', () => {
     expect(screen.queryByText(/App over/)).toBeNull()
   })
 
-  it('should render the app over the runtime it built, provided to the tree, once ready', async () => {
-    handshakeMock.mockReturnValue(SmartHandshake.Ready({ connection }))
+  it('should render the app over the runtime the connection made, provided to the tree, once ready', async () => {
+    handshakeMock.mockReturnValue(SmartHandshake.Ready({ runtime: runtimeOver() }))
 
     renderGate()
 
@@ -103,44 +102,45 @@ describe('SmartHandshakeGate', () => {
   })
 
   it('should run the app over a live runtime under StrictMode’s remount', async () => {
-    handshakeMock.mockReturnValue(SmartHandshake.Ready({ connection }))
+    handshakeMock.mockReturnValue(SmartHandshake.Ready({ runtime: runtimeOver() }))
 
-    renderGate(landingWith(), true)
+    renderGate(pendingWith(), true)
 
     expect(await screen.findByText('ran over the runtime')).toBeDefined()
   })
 
-  it('should release the runtime it built, once, when it unmounts', async () => {
-    handshakeMock.mockReturnValue(SmartHandshake.Ready({ connection }))
+  it('should release the runtime, once, when it unmounts', async () => {
+    const runtime = runtimeOver()
+    const release = vi.spyOn(runtime, 'release')
+    handshakeMock.mockReturnValue(SmartHandshake.Ready({ runtime }))
     renderGate()
     await screen.findByText('ran over the runtime')
-    const releases = builtRuntimes.map((runtime) => vi.spyOn(runtime, 'release'))
+    expect(release).not.toHaveBeenCalled()
 
     cleanup()
 
-    expect(releases).toHaveLength(1)
-    expect(releases[0]).toHaveBeenCalledOnce()
+    expect(release).toHaveBeenCalledOnce()
   })
 
-  it('should tell the landing the connection once ready', () => {
-    const onSignedIn = vi.fn<(signedIn: typeof connection) => void>()
-    handshakeMock.mockReturnValue(SmartHandshake.Ready({ connection }))
+  it('should tell the root the server it connected to once ready', () => {
+    const onConnected = vi.fn<PendingConnection['onConnected']>()
+    handshakeMock.mockReturnValue(SmartHandshake.Ready({ runtime: runtimeOver() }))
 
-    renderGate(landingWith(onSignedIn))
+    renderGate(pendingWith(onConnected))
 
-    expect(onSignedIn).toHaveBeenCalledExactlyOnceWith(connection)
+    expect(onConnected).toHaveBeenCalledExactlyOnceWith(connection)
   })
 
-  it('should run the handshake for the landing the root provides', () => {
-    const landing = landingWith()
+  it('should complete the connection the root has under way', () => {
+    const pending = pendingWith()
     handshakeMock.mockReturnValue(SmartHandshake.Connecting())
 
-    renderGate(landing)
+    renderGate(pending)
 
-    expect(handshakeMock).toHaveBeenCalledWith(landing)
+    expect(handshakeMock).toHaveBeenCalledWith(pending.completing)
   })
 
-  it('should show a failed exchange and carry it to the landing’s app root, without the app', () => {
+  it('should show a failed connection and carry it to the app root under its own tag, without the app', () => {
     const handshake = SmartHandshake.Failed({
       error: new AuthorizationRejected({ reason: 'code already redeemed' }),
     })
@@ -150,6 +150,10 @@ describe('SmartHandshakeGate', () => {
 
     expect(screen.getByText('code already redeemed')).toBeDefined()
     expect(screen.queryByText(/App over/)).toBeNull()
-    expect(redirectToRootMock).toHaveBeenCalledWith(handshake, 'https://apps.example/app/')
+    expect(redirectToRootMock).toHaveBeenCalledWith(
+      handshake,
+      'https://apps.example/app/',
+      'DemoFailed'
+    )
   })
 })

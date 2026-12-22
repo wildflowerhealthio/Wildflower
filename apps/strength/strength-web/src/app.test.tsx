@@ -1,14 +1,12 @@
-import type { HttpClient } from '@effect/platform'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type * as FhirR4ReactSmart from '@wildflowerhealthio/fhir-r4-react/smart'
+import { SmartHandshake } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
-  RootArrival,
-  SmartHandshake,
-  type SignInLanding,
-} from '@wildflowerhealthio/fhir-r4-react/smart'
-import { SignInLandingContext } from '@wildflowerhealthio/smart-app-react'
-import type { Layer } from 'effect'
+  type PendingConnection,
+  PendingConnectionContext,
+} from '@wildflowerhealthio/smart-app-react'
+import { Effect } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { type FakeFhirServer, resourceTypeOfQuery } from './fake-fhir-server.test-helpers.ts'
@@ -25,11 +23,10 @@ import {
   startStrengthTest,
 } from './strength-app.test-helpers.ts'
 
-// The handshake is driven per test, and the runtime the gate builds goes out
-// over the test's in-memory server rather than `fetch`.
-const { handshakeMock, serverTransport } = vi.hoisted(() => ({
+// The handshake is driven per test, and its runtime goes out over the test's
+// in-memory server rather than `fetch`.
+const { handshakeMock } = vi.hoisted(() => ({
   handshakeMock: vi.fn<() => SmartHandshake>(),
-  serverTransport: { current: undefined as Layer.Layer<HttpClient.HttpClient> | undefined },
 }))
 vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
   const actual = await importOriginal<typeof FhirR4ReactSmart>()
@@ -37,10 +34,6 @@ vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
     ...actual,
     useSmartHandshake: () => handshakeMock(),
     useRedirectToRootOnFailure: (): void => undefined,
-    smartRuntimeFor: (
-      connection: FhirR4ReactSmart.SmartConnection,
-      transport = serverTransport.current
-    ) => actual.smartRuntimeFor(connection, transport),
   }
 })
 
@@ -64,26 +57,28 @@ const { buildRouter } = await import('./router.ts')
 
 let server: FakeFhirServer
 
-/** The sign-in the app root hands the app: a return to {@link BASEPATH}. */
-const SIGN_IN_LANDING: SignInLanding = {
-  arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz' }),
-  registration: { clientId: 'strength', scope: 'launch' },
+/**
+ * The connection the app root hands the app: a sign-in back at
+ * {@link BASEPATH}. The handshake is mocked, so `completing` never runs.
+ */
+const PENDING_SIGN_IN: PendingConnection = {
+  completing: Effect.never,
+  launchErrorTag: 'HandshakeFailed',
   appRootRedirectUri: `${window.location.origin}${BASEPATH}`,
-  onSignedIn: () => undefined,
+  onConnected: () => undefined,
 }
 
-/** Render `App` on the sign-in landing the app root would hand it. */
+/** Render `App` on the pending sign-in the app root would hand it. */
 const renderApp = (): void => {
   renderWithQueryClient(
-    <SignInLandingContext value={SIGN_IN_LANDING}>
+    <PendingConnectionContext value={PENDING_SIGN_IN}>
       <App page={openTestPage()} />
-    </SignInLandingContext>
+    </PendingConnectionContext>
   )
 }
 
 beforeEach(() => {
   server = startStrengthTest()
-  serverTransport.current = server.transport
   window.history.replaceState(null, '', BASEPATH)
 })
 
@@ -96,7 +91,7 @@ afterEach(() => {
 describe('App', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
   it('should open the patient picker when the launch names no patient, reading no record', async () => {
     // Arrange
-    handshakeMock.mockReturnValue(SmartHandshake.Ready({ connection: server.connectionFor(null) }))
+    handshakeMock.mockReturnValue(SmartHandshake.Ready({ runtime: server.runtimeFor(null) }))
 
     // Act
     renderApp()
@@ -113,7 +108,7 @@ describe('App', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     // Arrange
     const user = userEvent.setup()
     seedStartedLifter(server)
-    handshakeMock.mockReturnValue(SmartHandshake.Ready({ connection: server.connectionFor(null) }))
+    handshakeMock.mockReturnValue(SmartHandshake.Ready({ runtime: server.runtimeFor(null) }))
     renderApp()
 
     // Act
@@ -127,9 +122,7 @@ describe('App', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
   it('should open the launch’s patient on their Today, in the app root’s place', async () => {
     // Arrange
     seedStartedLifter(server)
-    handshakeMock.mockReturnValue(
-      SmartHandshake.Ready({ connection: server.connectionFor(PATIENT_ID) })
-    )
+    handshakeMock.mockReturnValue(SmartHandshake.Ready({ runtime: server.runtimeFor(PATIENT_ID) }))
     const historyLength = window.history.length
 
     // Act
@@ -146,9 +139,7 @@ describe('App', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     // Arrange
     const user = userEvent.setup()
     seedStartedLifter(server)
-    handshakeMock.mockReturnValue(
-      SmartHandshake.Ready({ connection: server.connectionFor(PATIENT_ID) })
-    )
+    handshakeMock.mockReturnValue(SmartHandshake.Ready({ runtime: server.runtimeFor(PATIENT_ID) }))
     renderApp()
     await screen.findByRole('heading', { name: 'Workout A' })
 
@@ -172,9 +163,7 @@ describe('App', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     // Arrange
     const user = userEvent.setup()
     seedStartedLifter(server)
-    handshakeMock.mockReturnValue(
-      SmartHandshake.Ready({ connection: server.connectionFor(PATIENT_ID) })
-    )
+    handshakeMock.mockReturnValue(SmartHandshake.Ready({ runtime: server.runtimeFor(PATIENT_ID) }))
     renderApp()
     await screen.findByRole('heading', { name: 'Workout A' })
     const routersBuilt = vi.mocked(buildRouter).mock.calls.length

@@ -40,8 +40,8 @@ offers the same choices; this package re-exports its preset groups.
   (`arrivalProblem`).
 - `openSmartAppPage(import.meta.url)`, its `SmartAppPage` (`history`,
   `basepath`), `SmartHandshakeGate({ connecting, children })`,
-  `SignInLandingContext` (what the root provides the gate, for a test that
-  mounts an app without the root) and
+  `PendingConnectionContext` (the `PendingConnection` the root provides the
+  gate, for a test that mounts an app without the root) and
   `appRootRedirect(startRoute)` — what a routed app's router runs over, the
   gate it is built under, and what its `/` redirects to; see
   [Routing a SMART app](#routing-a-smart-app).
@@ -135,14 +135,15 @@ package, in an order that is load-bearing:
   the OAuth redirect target, so its URL carries `?code=…&state=…` until
   the handshake takes them out with the retained sign-in requests. A router
   matches the URL and rewrites it (`/` redirects, below), so it must not
-  exist while the exchange still reads that URL. The gate runs
-  `useSmartHandshake` on the `SignInLanding` the root provides — it is the
-  one place the exchange runs — shows the app's `connecting` element
-  meanwhile, shows a failed exchange and carries it to the landing's app
-  root (`useRedirectToRootOnFailure`), and once ready tells the root the
-  connection (`onSignedIn`), builds the one `SmartRuntime` from it (released
-  when the connection changes or the gate unmounts), provides it
-  (`useRunSmart`) and renders `children(runtime)`; the app builds its
+  exist while the exchange still reads that URL. The gate completes the
+  `PendingConnection` the root provides (`useSmartHandshake` on its
+  `completing`: a sign-in's exchange, then `smartRuntimeFor`, or the demo's
+  `openDemo`) — it is the one place a connection completes — shows the
+  app's `connecting` element meanwhile, shows a failed connection and
+  carries it to the app root (`useRedirectToRootOnFailure`), and once ready
+  tells the root the connection (`onConnected`), provides the one
+  `SmartRuntime` the connection made (`useRunSmart`, released when the gate
+  unmounts) and renders `children(runtime)`; the app builds its
   router there, once (`useState` or a memo on its context), with
   `buildSmartRouterContext(runtime, queryClient)`, so a tab change is a
   navigation inside it, never a rebuild. A launch URL never reaches the router at all:
@@ -251,9 +252,11 @@ package, in an order that is load-bearing:
 - **The arrival is parsed once, on mount.** `SmartAppRoot` reads its
   `RootArrival` (`fhir-r4-react/smart`'s `rootArrivalFrom` over `search`)
   in a `useState` initializer, and `Match`es on it: `SignInReturn` and
-  `SelfAddressedSignInReturn` render the app under the `SignInLanding`
-  their gate completes, `SignInRefused` and `Visit` the connect menu with the
-  failure either carries, `LaunchRequest` the launch page. Every sign-in
+  `SelfAddressedSignInReturn` render the app under the `PendingConnection`
+  their gate completes (`pendingSignIn`), `SignInRefused` and `Visit` the
+  connect menu with the failure either carries, or the app under the demo's
+  `PendingConnection` once the reader opens it (`pendingDemo`),
+  `LaunchRequest` the launch page. Every sign-in
   arrival has its retained sign-in requests taken and the callback scrubbed
   from the URL before anything is redeemed: by
   `completeSignInAfterRedirectHere` for a return, and by
@@ -262,19 +265,20 @@ package, in an order that is load-bearing:
   later render would flip a sign-in back to the connect menu under the
   authenticated app — and drop the failure banner a launch landed with. The
   telemetry `launch` tag is the arrival's: `launching`, `launched` for
-  either return, `standalone` for a refusal or a visit.
+  either return, `standalone` for a refusal or a visit, and `demo` from the
+  moment the reader opens the demo.
 - **One `QueryClient` per page, built by the shell.** `SmartAppRoot` builds it
   with `buildSmartQueryClient({ onQueryError })` and provides it at the root,
   where the app's `SmartHandshakeGate` runs the handshake; the app hands that
   same instance to `buildSmartRouterContext`. The shell learns the connection
-  from the gate (`onSignedIn`), holds it, and tags Sentry with its host once
+  from the gate (`onConnected`), holds it, and tags Sentry with its host once
   telemetry runs, rather than running the exchange itself. See the `useSmartHandshake` guardrail in
   [slices/fhir/AGENTS.md](../fhir/AGENTS.md) for why the exchange must run once.
 - **Redirect targets are derived from the page URL, on mount.** The shell's
   `ConnectMenu` redirect, a launch the URL carries, the sign-in's return and
   a failed handshake's way back are all `fhir-r4-react/smart`'s
   `appRootRedirectUri(href, basepath)`, which the root computes once and
-  hands the gate in its `SignInLanding`, so the bundle works at whatever
+  hands the gate in its `PendingConnection`, so the bundle works at whatever
   origin and path it is served from, and no module reads `window` as a side
   effect of being imported.
 - **A launch probes its `iss` as the menu probes a pick.** The launch page's
@@ -345,19 +349,30 @@ group on its connect menu, in every build. `openDemo` resolves to a
 `SmartRuntime` over a FHIR server in the page
 (`fhir-r4-react/smart/in-process`'s `inProcessSmartRuntime`), which the app
 seeds and gives its launch patient, if any: this package knows nothing about
-either. Import both inside `openDemo`, so they load only when a demo is opened.
+either.
 
-- **The app can't tell.** `SmartHandshakeGate` renders `children` over the
-  demo's runtime (`DemoRuntimeContext`) in place of the one a handshake
-  builds, so an app wires nothing but `openDemo`.
+- **A demo is a connection like a sign-in's.** Pressing "Open the demo" puts
+  the app in the menu's place at once, under a `PendingConnection` whose
+  `completing` is `openDemo` (`pendingDemo`). The same `SmartHandshakeGate`
+  completes it: the app's `connecting` element while it opens, then the app
+  over its runtime. An app wires nothing but `openDemo`, and nothing below
+  the root asks which kind of connection it has.
+- **Nothing of a demo loads until it is opened.** `openDemo` is first called
+  when the gate completes the connection, and this package imports nothing
+  of the server or its seed
+  (`src/no-demo-before-it-is-opened.test.ts` walks its imports). So an app
+  imports both inside `openDemo` (`await import(…)`), never at the top of a
+  module.
 - **The demo starts at the app root.** The menu can be open at a deep route or
   at `?launchError`, so the root replaces the URL with the app root before the
   app, and its router, mount.
 - **A demo lasts as long as the page.** `DemoLine` says so above the app the
-  whole time. "Leave the demo" loads the app root afresh, as a refresh does,
-  which is what discards the server and everything written to it.
-- **A demo that does not open is shown in its group**, above its button, as the
-  rejection's message.
+  whole time, from the press on. "Leave the demo" loads the app root afresh,
+  as a refresh does, which is what discards the server and everything written
+  to it.
+- **A demo that does not open goes back to the menu as a failed sign-in
+  does**: to the app root with `?launchError` (tag `DemoFailed`), where the
+  menu shows it at the top and the root reports it once.
 
 ## The patient choice
 

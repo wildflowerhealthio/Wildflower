@@ -1,15 +1,18 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { TELEMETRY_CONSENT_COPY } from '@wildflowerhealthio/branding-core'
+import type * as FhirSmart from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
   decodeFhirBaseUrl,
   encodeLaunchError,
+  LAUNCH_ERROR_PARAM,
+  SmartHandshake,
   smartRuntimeFor,
   type SmartRuntime,
   useRunSmart,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { stubConnection } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
-import { DEMO_GROUP_NAME, DEMO_NOTICE } from '@wildflowerhealthio/smart-app-core'
+import { DEMO_GROUP_NAME, DEMO_LINE_TEXT } from '@wildflowerhealthio/smart-app-core'
 import { writeConsent } from '@wildflowerhealthio/telemetry-core'
 import type * as TelemetryWeb from '@wildflowerhealthio/telemetry-web'
 import { StrictMode, type JSX } from 'react'
@@ -19,13 +22,25 @@ import { SmartAppRoot } from './smart-app-root.tsx'
 import { SmartHandshakeGate } from './smart-handshake-gate.tsx'
 
 // Starting telemetry is stubbed at the module boundary, as if it always starts.
-const { setLaunchTagMock } = vi.hoisted(() => ({
+const { setLaunchTagMock, setFhirServerHostMock } = vi.hoisted(() => ({
   setLaunchTagMock: vi.fn<typeof TelemetryWeb.setLaunchTag>(),
+  setFhirServerHostMock: vi.fn<typeof TelemetryWeb.setFhirServerHost>(),
 }))
 vi.mock('@wildflowerhealthio/telemetry-web', async (importOriginal) => ({
   ...(await importOriginal<typeof TelemetryWeb>()),
   initConsentedTelemetry: () => true,
   setLaunchTag: setLaunchTagMock,
+  setFhirServerHost: setFhirServerHostMock,
+}))
+
+// jsdom cannot leave the page, so what a failed demo is sent back to the app
+// root with is read off a spy.
+const { redirectToRootMock } = vi.hoisted(() => ({
+  redirectToRootMock: vi.fn<typeof FhirSmart.useRedirectToRootOnFailure>(),
+}))
+vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => ({
+  ...(await importOriginal<typeof FhirSmart>()),
+  useRedirectToRootOnFailure: redirectToRootMock,
 }))
 
 /** The in-browser demo, from the real connect menu to the app and back out. */
@@ -54,7 +69,9 @@ afterEach(() => {
   window.localStorage.clear()
   vi.unstubAllGlobals()
   fetchMock.mockClear()
+  redirectToRootMock.mockClear()
   setLaunchTagMock.mockClear()
+  setFhirServerHostMock.mockClear()
 })
 
 /** Says which server the app is over, and whether the tree provides the runtime the gate gave it. */
@@ -111,7 +128,11 @@ describe('SmartAppRoot’s in-browser demo', () => {
       message: 'Failed to fetch',
       iss: 'https://ruth.wildflowerhealth.io',
     })
-    window.history.replaceState({ __TSR_index: 3 }, '', `/strength/patients/123${failure}`)
+    window.history.replaceState(
+      { __TSR_index: 3 },
+      '',
+      `/strength/patients/123?${LAUNCH_ERROR_PARAM}=${failure}`
+    )
     const openDemo = vi.fn(() => Promise.resolve(demoRuntime()))
     renderApp({ openDemo })
     expect(openDemo).not.toHaveBeenCalled()
@@ -119,7 +140,7 @@ describe('SmartAppRoot’s in-browser demo', () => {
     await openTheDemo()
 
     expect(await screen.findByText(`App over ${DEMO_SERVER}, one runtime`)).not.toBeNull()
-    expect(document.activeElement?.textContent).toContain(DEMO_NOTICE)
+    expect(screen.queryByText(DEMO_LINE_TEXT)).not.toBeNull()
     expect(screen.queryByRole('region', { name: DEMO_GROUP_NAME })).toBeNull()
     expect(window.location.href).toBe(`${window.location.origin}/strength/`)
     expect(window.history.state).toEqual({ __TSR_index: 3 })
@@ -127,14 +148,25 @@ describe('SmartAppRoot’s in-browser demo', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('tags what the demo reports as the demo’s, not the connect page’s', async () => {
+  it('takes the menu’s place at once, saying it is a demo while the demo loads', async () => {
+    renderApp({ openDemo: () => new Promise<SmartRuntime>(() => {}) })
+
+    await openTheDemo()
+
+    expect(screen.queryByRole('region', { name: DEMO_GROUP_NAME })).toBeNull()
+    expect(document.activeElement?.textContent).toContain(DEMO_LINE_TEXT)
+    expect(screen.queryByText('Connecting…')).not.toBeNull()
+  })
+
+  it('tags what the demo reports as the demo’s, on a server it does not name', async () => {
     renderApp({ openDemo: () => Promise.resolve(demoRuntime()) })
     expect(setLaunchTagMock).not.toHaveBeenCalled()
 
     await openTheDemo()
-    await screen.findByText(DEMO_NOTICE)
+    await screen.findByText(/App over/)
 
     expect(setLaunchTagMock).toHaveBeenCalledWith('demo')
+    expect(setFhirServerHostMock).toHaveBeenCalledWith('demo.invalid')
   })
 
   it('leaves for a fresh app root', async () => {
@@ -147,11 +179,15 @@ describe('SmartAppRoot’s in-browser demo', () => {
     expect(replaceLocation.mock.calls).toEqual([[`${window.location.origin}/strength/`]])
   })
 
-  it('stays on the menu when the demo does not open', async () => {
+  it('goes back to the app root with why, as a failed sign-in does, when the demo does not open', async () => {
     renderApp({ openDemo: () => Promise.reject(new Error('index.json: Failed to fetch')) })
     await openTheDemo()
 
     expect(await screen.findByText(/index\.json: Failed to fetch/)).not.toBeNull()
-    expect(screen.queryByText(DEMO_NOTICE)).toBeNull()
+    expect(redirectToRootMock).toHaveBeenLastCalledWith(
+      SmartHandshake.Failed({ error: { reason: 'index.json: Failed to fetch' } }),
+      `${window.location.origin}/strength/`,
+      'DemoFailed'
+    )
   })
 })
