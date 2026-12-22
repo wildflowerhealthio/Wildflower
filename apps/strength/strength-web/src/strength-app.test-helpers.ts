@@ -35,7 +35,7 @@ import {
 } from './fake-fhir-server.test-helpers.ts'
 
 /**
- * The app's own wiring, end to end, over an in-memory FHIR server
+ * The app's own wiring, end to end, over an in-process FHIR server
  * (`fake-fhir-server.test-helpers.ts`): reads go through the real
  * `fhir-r4-react/smart` page readers and writes through the real
  * `persistBatchBundleOrFail`, both on the real `smartRuntimeFor`, and every decision
