@@ -22,7 +22,8 @@ its authed runner from route context. Like the Importer, **this app writes.**
   `smartRegistration` and `smartAppTelemetry`) around `<App />`. The shell's
   telemetry consent dialog comes first: until the visitor answers, no launch
   starts, neither the connect menu nor the app mounts, and nothing loads. A
-  launch the URL carries then starts under a loading line. `smartAppTelemetry` names the app's own Sentry project through the
+  launch the URL carries then starts under a loading line. `smartAppTelemetry`
+  names the app's own Sentry project through the
   `VITE_SENTRY_DSN_SYNTHETIC_DATA_WEB` build variable (see `.env.example`), with
   `synthetic-data-web` as its `app` tag. A bare visit shows
   `APP_DESCRIPTIONS.syntheticData`'s landing beside the `ConnectMenu`.
