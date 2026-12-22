@@ -1,0 +1,30 @@
+# Whose approval a change needs. The last matching pattern wins, and a pattern
+# with no owner after it needs no code owner's approval.
+
+# Everything is the maintainer's unless a line below says otherwise.
+* @ruthmarks151
+
+# The folders `ruths-machine` manages: it decides their source and docs, on the
+# terms in AGENTS.md's "Code owners". Those lines name no owner because GitHub
+# takes no approval from a PR's own author, so naming the machine would block
+# every PR it opens. Every other file in them (manifests, build and test
+# config) stays the maintainer's.
+#
+# Anyone with write access can merge a change to a path with no owner, so
+# review these lines before giving another collaborator write access.
+
+# The FHIR server that runs in the caller's process, and what tests and
+# development-only pages drive it with.
+/slices/in-process-fhir/**/src/
+/slices/in-process-fhir/**/docs/
+/slices/in-process-fhir/**/AGENTS.md
+
+# The synthetic data generators, and the snapshot built from them.
+/slices/synthetic-data/**/src/
+/slices/synthetic-data/**/docs/
+/slices/synthetic-data/**/AGENTS.md
+
+# The Synthetic Data Loader.
+/apps/synthetic-data/**/src/
+/apps/synthetic-data/**/docs/
+/apps/synthetic-data/**/AGENTS.md

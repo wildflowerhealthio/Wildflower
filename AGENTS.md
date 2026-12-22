@@ -37,6 +37,14 @@ The cues that come up on nearly every PR, in short: names carry their context an
 - **An assignment to `ruths-machine` is a request for the machine to act.** If `ruthmarks151` has reviewed since the last push, address that review; otherwise review with `/code-review high --comment`. Then swap the assignment back to `ruthmarks151`.
 - **`/priorities`** lists the machine's assignments, stacked PRs ready to flip, and backlog suggestions from the epics.
 
+## Code owners
+
+[`.github/CODEOWNERS`](./.github/CODEOWNERS) makes everything `ruthmarks151`'s except the source and docs of the folders `ruths-machine` manages, which it lists with no owner. In a folder the machine manages:
+
+- **The machine decides** internals, names and priorities, and merges its own PR once CI is green and a reviewer agent that did not write it has read it.
+- **`ruthmarks151` decides** anything another package can see, every file there that isn't source or docs, and changes to CODEOWNERS or this section. A PR touching any of these is assigned to her.
+- **A PR touching any file of `ruthmarks151`'s waits for her approval,** on `main` and on `epic/*`. The machine merges nobody else's PR.
+
 ## Parallel Worktrees (devcontainer)
 
 In the devcontainer, create worktrees with the helper, **never `git worktree add` directly**: it keeps `node_modules` and cargo's `target/` off the slow bind mount and needs git 2.48+ on container and host. Why and how: [Parallel Worktrees Explanation](./docs/Agents/Parallel%20Worktrees%20Explanation.md).
