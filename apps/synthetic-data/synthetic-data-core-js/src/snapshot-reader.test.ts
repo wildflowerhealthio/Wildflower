@@ -68,6 +68,10 @@ const filesOf = (members: readonly Snapshot.MemberRecords[]): readonly SnapshotF
     )
   )
 
+/** Each path once, in path order. */
+const distinctSorted = (paths: readonly string[]): readonly string[] =>
+  [...new Set(paths)].toSorted()
+
 const labelOf = (resource: FhirResource): string => `${resource.resourceType}/${resource.id}`
 
 const encodeResource = Schema.encodeSync(FhirResourceSchema)
@@ -162,10 +166,7 @@ describe('Snapshot.Reader.readHeader and Snapshot.Reader.readResource', () => {
           expect(header.people.map((member) => member.key)).toEqual(
             members.map(({ member }) => member.key)
           )
-          const { resources: paths } = Snapshot.Header.pathsOf(
-            header,
-            new Set(header.people.map((member) => member.key))
-          )
+          const paths = distinctSorted(header.people.flatMap(({ resources }) => resources))
 
           // The last copy of each resource, as the layout keeps it.
           const importedByLabel = new Map(
@@ -466,7 +467,8 @@ describe('Snapshot.Reader.readMemberResources', () => {
               Snapshot.Reader.readMemberResources(recording, chosen)
             )
 
-            const { resources, staticFiles } = Snapshot.Header.pathsOf(header, new Set(chosenKeys))
+            const resources = distinctSorted(chosen.flatMap((member) => member.resources))
+            const staticFiles = distinctSorted(chosen.flatMap((member) => member.staticFiles))
             expect(fetched.toSorted()).toEqual(
               [...chosenKeys.map((key) => `people/${key}.json`), ...staticFiles].toSorted()
             )
@@ -588,18 +590,5 @@ describe('Snapshot.Reader.readMemberResources', () => {
         fetcherOf(replacing(files, { _tag: 'Text', path: 'people/one.json', text: '{}' }))
       )
     ).toMatchObject([{ _tag: 'UnreadableFile', path: 'people/one.json' }])
-  })
-
-  test('fails a member the header lists no bundle for, fetching nothing', async () => {
-    const fetcher = fetcherOf(twoPeopleSharing())
-    const { people } = await Effect.runPromise(Snapshot.Reader.readHeader(fetcher))
-    expect(
-      await Effect.runPromise(
-        Snapshot.Reader.readMemberResources(
-          fetcherOf([]),
-          people.map(({ bundle: _bundle, ...listing }) => listing)
-        ).pipe(Effect.flip)
-      )
-    ).toMatchObject(['one', 'two'].map((key) => ({ path: 'index.json', reason: new RegExp(key) })))
   })
 })

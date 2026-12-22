@@ -90,8 +90,73 @@ describe('fetchDemoSeed', () => {
     expect(seed.map(({ resourceType, id }) => `${resourceType}/${id}`).toSorted()).toEqual(
       references.toSorted()
     )
-    expect(fetchedUrls.filter((url) => url.includes('/fhir/'))).toHaveLength(references.length)
+    expect(fetchedPaths()).toEqual([
+      'dicom/chest-x-ray.dcm',
+      'har/rexall.har',
+      'index.json',
+      'people/person-1.json',
+    ])
   })
+
+  it(
+    'seeds four people, one with a watch history, in ten requests',
+    async () => {
+      const watchHistory = Array.from({ length: WATCH_READINGS }, (_, index) =>
+        decodeResource({
+          resourceType: 'Observation',
+          id: `watch-${index}`,
+          status: 'final',
+          code: { text: 'Heart rate' },
+          valueQuantity: { value: 60 + (index % 40), unit: '/min' },
+        })
+      )
+      const sharedPrescriber = decodeResource({ resourceType: 'Practitioner', id: 'prescriber' })
+      const [wornWatch, spouse, child] = await Promise.all(
+        fc
+          .sample(shoppersFamilyCaseArbitrary, { numRuns: 3, seed: 47 })
+          .map(async (account, index) => {
+            const { resources } = await importShoppersFamily(account, `account-${index}.har`)
+            // Accounts that name one prescriber share the record of them, so it names no one HAR.
+            return resources.map((resource) =>
+              resource.resourceType === 'Practitioner' ? { ...resource, meta: null } : resource
+            )
+          })
+      )
+      if (wornWatch === undefined || spouse === undefined || child === undefined) {
+        throw new Error('expected three accounts')
+      }
+      const members = [
+        { key: 'parent', resources: pharmacyPersonResources },
+        { key: 'watch-wearer', resources: [...wornWatch, ...watchHistory, sharedPrescriber] },
+        { key: 'spouse', resources: [...spouse, sharedPrescriber] },
+        { key: 'child', resources: child },
+      ]
+      serve(
+        snapshotFilesOf(
+          members.map(({ key, resources }) => ({
+            member: { key, displayName: key, summary: '' },
+            resources,
+          }))
+        )
+      )
+
+      const seed = await seedOf(members.map(({ key }) => key))
+
+      // index.json, a file per person, four HARs and an X-ray.
+      expect(fetchedUrls).toHaveLength(1 + 4 + 5)
+      const expected = byLiteralReference(members.flatMap(({ resources }) => resources))
+      expect(Object.keys(expected).length).toBeGreaterThan(WATCH_READINGS)
+      expect(seed.map(({ resourceType, id }) => `${resourceType}/${id}`).toSorted()).toEqual(
+        Object.keys(expected).toSorted()
+      )
+      const watchReferences = watchHistory.filter(hasId).map(literalReferenceOf)
+      const answered = await readThroughApp(seed, watchReferences)
+      expect(withoutWriteStamps(answered)).toEqual(
+        withoutWriteStamps(byLiteralReference(watchHistory))
+      )
+    },
+    SETUP_TIMEOUT_MILLIS
+  )
 
   it('dates a record that says no lastUpdated at the snapshot’s as-of, and keeps one that does', async () => {
     const saidLastUpdated = '2026-03-04T05:06:07.000Z'
@@ -129,11 +194,9 @@ describe('fetchDemoSeed', () => {
   })
 
   it('fails naming a file the snapshot’s host does not serve', async () => {
-    const missing = files.find(({ path }) => path.startsWith('fhir/Patient/'))
-    if (missing === undefined) throw new Error('expected a Patient')
     const serveRest = globalThis.fetch
     vi.stubGlobal('fetch', (url: URL) =>
-      url.href.endsWith(missing.path)
+      url.href.endsWith('people/person-2.json')
         ? Promise.resolve(new Response('', { status: 429, statusText: 'Too Many Requests' }))
         : serveRest(url)
     )
@@ -144,11 +207,18 @@ describe('fetchDemoSeed', () => {
       )
     )
 
-    expect(failure.message).toBe(`${missing.path}: The server answered 429 Too Many Requests.`)
+    expect(failure.message).toBe('people/person-2.json: The server answered 429 Too Many Requests.')
   })
 })
 
 // Helpers
+
+/** How long a watch history the four people's demo holds: the published one's order of size. */
+const WATCH_READINGS = 2_100
+
+/** The path of every file fetched, in path order. */
+const fetchedPaths = (): readonly string[] =>
+  fetchedUrls.map((url) => url.slice(ROOT.href.length)).toSorted()
 
 const seedOf = (
   memberKeys: readonly string[]

@@ -1,20 +1,22 @@
 import { useRunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import { type EntryOutcome, persistBatchBundle } from '@wildflowerhealthio/fhir-r4/clients'
 import { Snapshot } from '@wildflowerhealthio/synthetic-data-core-js'
-import { Effect } from 'effect'
+import { Effect, Either } from 'effect'
 import { useCallback, useRef, useState } from 'react'
 
-import { fetcherAt, READ_CONCURRENCY } from './snapshot-files.ts'
+import { fetcherAt } from './snapshot-files.ts'
 
 /**
- * The load: read every chosen file back into the resource the import wrote,
- * and only when every one reads, write them to the connected FHIR server.
+ * The load: read the chosen members' files back into the resources the import
+ * wrote, and only when every one reads, write them to the connected FHIR
+ * server.
  *
  * @remarks
- * Reading comes first and finishes whole. A file that cannot be fetched, that
- * holds another resource than its path names, or whose source file is not the
- * bytes its attachment describes stops the load before anything is written,
- * so a load never leaves half a record set on the server over a bad file.
+ * Reading comes first and finishes whole. A file that cannot be fetched, a
+ * member's file that does not hold exactly the resources the header lists as
+ * theirs, or a source file that is not the bytes its attachment describes
+ * stops the load before anything is written, so a load never leaves half a
+ * record set on the server over a bad file.
  *
  * The write is `Snapshot.WriteOrder.bundlesOf`'s bundles, one `persistBatchBundle`
  * after another, so every resource is stored after the resources it
@@ -39,8 +41,8 @@ type LoadState =
 /** What the screen drives a load through. */
 interface SnapshotLoad {
   readonly state: LoadState
-  /** Load the resource files at `resourcePaths` of the snapshot at `root`. */
-  readonly load: (root: URL, resourcePaths: readonly string[]) => void
+  /** Load every resource of `members`, whom the snapshot at `root` lists. */
+  readonly load: (root: URL, members: readonly Snapshot.Header.MemberListing[]) => void
   /** Back to `idle`, dropping a load still running. */
   readonly reset: () => void
 }
@@ -48,6 +50,19 @@ interface SnapshotLoad {
 /** Whether a load is running, so the form that starts one is locked. */
 const isLoadRunning = (state: LoadState): boolean =>
   state._tag === 'reading' || state._tag === 'writing'
+
+/** How many files reading `members` fetches: one each, and each file their records came from. */
+const fileCountOf = (members: readonly Snapshot.Header.MemberListing[]): number =>
+  new Set(members.flatMap(({ bundle, staticFiles }) => [bundle, ...staticFiles])).size
+
+/** `fetcher`, running `onFetched` as each fetch ends, whether or not the file arrived. */
+const reportingEachFetch = (
+  fetcher: Snapshot.Reader.FileFetcher,
+  onFetched: () => void
+): Snapshot.Reader.FileFetcher => ({
+  text: (path) => fetcher.text(path).pipe(Effect.ensuring(Effect.sync(onFetched))),
+  bytes: (path) => fetcher.bytes(path).pipe(Effect.ensuring(Effect.sync(onFetched))),
+})
 
 /**
  * Drive loads of a snapshot into the FHIR server the route context's authed
@@ -62,33 +77,23 @@ const useSnapshotLoad = (): SnapshotLoad => {
   const latest = useRef(0)
 
   const load = useCallback(
-    (root: URL, resourcePaths: readonly string[]): void => {
+    (root: URL, members: readonly Snapshot.Header.MemberListing[]): void => {
       latest.current += 1
       const ticket = latest.current
       const update = (next: LoadState): void => {
         if (latest.current === ticket) setState(next)
       }
-      const fetcher = fetcherAt(root)
-      const total = resourcePaths.length
+      const fileCount = fileCountOf(members)
       let read = 0
-      update({ _tag: 'reading', read, total })
-
-      const readEvery = Effect.partition(
-        resourcePaths,
-        (path) =>
-          Snapshot.Reader.readResource(fetcher, path).pipe(
-            Effect.ensuring(
-              Effect.sync(() => {
-                read += 1
-                update({ _tag: 'reading', read, total })
-              })
-            )
-          ),
-        { concurrency: READ_CONCURRENCY }
-      )
+      update({ _tag: 'reading', read, total: fileCount })
+      const fetcher = reportingEachFetch(fetcherAt(root), () => {
+        read += 1
+        update({ _tag: 'reading', read, total: fileCount })
+      })
 
       const writeEvery = (resources: readonly Snapshot.Entry.StoredResource[]): Promise<void> => {
         const outcomes: EntryOutcome.Type[] = []
+        const total = resources.length
         update({ _tag: 'writing', written: 0, total })
         const writeBundles = Effect.forEach(
           Snapshot.WriteOrder.bundlesOf(resources),
@@ -108,13 +113,13 @@ const useSnapshotLoad = (): SnapshotLoad => {
         })
       }
 
-      void Effect.runPromise(readEvery)
-        .then(([failures, resources]) => {
-          if (failures.length > 0) {
-            update({ _tag: 'unreadable', failures })
+      void Effect.runPromise(Effect.either(Snapshot.Reader.readMemberResources(fetcher, members)))
+        .then((readResult) => {
+          if (Either.isLeft(readResult)) {
+            update({ _tag: 'unreadable', failures: readResult.left })
             return undefined
           }
-          return latest.current === ticket ? writeEvery(resources) : undefined
+          return latest.current === ticket ? writeEvery(readResult.right) : undefined
         })
         .catch((error: unknown) => {
           update({ _tag: 'failed', error })

@@ -51,15 +51,12 @@ namespace's name, a union of cases is `Any`, and a value's file codec is a
   its one definition: `schemaVersion` (`1`), `asOf`, `generator` (`name`, the
   caller's `wildflowerCommit`), `people` (each a `MemberListing`: the
   `Member`'s `key`, `displayName` and `summary`, their `patientIds`, the path
-  of their `bundle`, always written and optional to a reader, and the paths of
-  their `resources` and `staticFiles`, the attachments) and `totals`
-  (members and distinct entries), checked against the members and for unique
+  of their `bundle`, and the paths of their `resources` and `staticFiles`, the
+  attachments) and `totals` (members and distinct entries), checked against the members and for unique
   keys. `FileSchema` is its codec to its file at `PATH`. `make(asOf,
   wildflowerCommit, members)` builds it from each member's laid-out entries:
   members in the order given, every list sorted and distinct, Patient ids
-  read off the member's Patient resources. `pathsOf(header, memberKeys)` is
-  the reader's side: a `MemberPaths` of the chosen members' resource and
-  attachment paths, each once, in path order.
+  read off the member's Patient resources.
 - `src/snapshot-layout.ts` — **`Snapshot.Layout`**: `layOut(resources)`
   turns importer output (source-file `DocumentReference`s included) into
   entries, in path order: one `Resource` per `<ResourceType>/<id>` (a repeated
@@ -100,8 +97,8 @@ namespace's name, a union of cases is `Any`, and a value's file codec is a
   every one it finds.
 - `src/snapshot-write-order.ts` — **`Snapshot.WriteOrder`**: the order a
   reader writes what it read to a FHIR server in. `bundlesOf(resources,
-  maxEntries)` orders `StoredResource`s, as `Reader.readResource` gives them,
-  into the batch bundles to write, each resource in a later bundle than
+  maxEntries)` orders `StoredResource`s, as `Reader.readMemberResources` gives
+  them, into the batch bundles to write, each resource in a later bundle than
   every resource among them it references (`referencesOf`: the relative
   `<ResourceType>/<id>` references in it, the id in FHIR's id grammar, a
   versioned `…/_history/<vid>` naming its resource, itself excluded), and no

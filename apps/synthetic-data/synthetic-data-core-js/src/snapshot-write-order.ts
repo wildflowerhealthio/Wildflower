@@ -149,7 +149,7 @@ const roundsOf = (
  * bundles; and no bundle over `maxEntries`.
  *
  * @param resources - The resources to write, each `<ResourceType>/<id>`
- *   once, as `Reader.readResource` gives them
+ *   once, as `Reader.readMemberResources` gives them
  * @param maxEntries - The most resources one bundle carries: a whole number,
  *   at least one
  * @returns The bundles, each keeping `resources`' order; none is empty

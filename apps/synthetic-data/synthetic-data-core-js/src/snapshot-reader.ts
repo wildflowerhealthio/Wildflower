@@ -232,12 +232,6 @@ const readMemberBundle =
   (member: Header.MemberListing): Effect.Effect<readonly Entry.Resource[], UnreadableFile> =>
     Effect.gen(function* () {
       const path = member.bundle
-      if (path === undefined) {
-        return yield* new UnreadableFile({
-          path: Header.PATH,
-          reason: `It lists no one file of ${member.key}'s resources.`,
-        })
-      }
       const text = yield* fetcher.text(path)
       const { resources } = yield* decodeMemberBundleFile({ _tag: 'Text', path, text }).pipe(
         Effect.mapError(unreadableAt(path))
@@ -272,8 +266,7 @@ const mergedAcrossMembers = (
  * @param fetcher - Where the snapshot's files are fetched from
  * @param members - Members as the snapshot's header lists them
  * @returns The resources; or every {@link UnreadableFile} found: a member's
- *   bundle that the header does not list, that cannot be fetched or decoded,
- *   that is not exactly the resources the header lists as theirs, or whose
+ *   bundle that cannot be fetched or decoded, that is not exactly the resources the header lists as theirs, or whose
  *   source files do not link their files where the snapshot puts them; a
  *   resource two bundles hold differently; or a linked file that is not the
  *   one its attachment describes
