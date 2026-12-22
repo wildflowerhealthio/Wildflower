@@ -196,14 +196,14 @@ const NAMES_NO_PATIENT = 'names no Patient record'
  * with the identity fields the incoming record states that no match
  * differs on).
  */
-type DecisionCause = Data.TaggedEnum<{
+type DecisionReason = Data.TaggedEnum<{
   IdentityMatches: { readonly count: number }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoPatientNamed: Record<never, never>
   NameMatches: { readonly count: number; readonly sameFields: readonly string[] }
 }>
 
-const DecisionCause = Data.taggedEnum<DecisionCause>()
+const DecisionReason = Data.taggedEnum<DecisionReason>()
 
 /**
  * A Needs a decision card's meta line: "Not selected · 2 possible matches ·
@@ -215,17 +215,17 @@ const DecisionCause = Data.taggedEnum<DecisionCause>()
  */
 const decisionMetaLine = ({
   isOpen,
-  cause,
+  reason,
   referrers,
 }: {
   /** Whether nothing is chosen for the record. */
   readonly isOpen: boolean
-  readonly cause: DecisionCause
+  readonly reason: DecisionReason
   readonly referrers: number
 }): string =>
   [
     isOpen ? 'Not selected' : null,
-    ...DecisionCause.$match(cause, {
+    ...DecisionReason.$match(reason, {
       IdentityMatches: ({ count }) => [
         countOf(count, 'identifier match', 'identifier matches'),
         referredText(referrers),
@@ -1242,7 +1242,7 @@ export {
   DECIDED_AUTOMATICALLY_HEADING,
   DECIDED_AUTOMATICALLY_KICKER,
   decidedAutomaticallyLine,
-  DecisionCause,
+  DecisionReason,
   decisionMetaLine,
   DETAILS_LABEL,
   DIFFERENCES_HEADING,

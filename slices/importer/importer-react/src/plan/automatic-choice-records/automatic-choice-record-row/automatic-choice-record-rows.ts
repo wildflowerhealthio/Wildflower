@@ -111,7 +111,8 @@ class Row
 const rowFromParts = (parts: RowParts): Row => new Row(parts)
 
 /** Why the record a row shows was suggested what it was: its entry's suggestion's reason. */
-const reasonOf = (row: Pick<Row, 'entry'>): ReasonTag.DecidedReason => row.entry.suggestion.reason
+const reasonOf = (row: Pick<Row, 'entry'>): ReasonTag.DecidedAutomaticallyReason =>
+  row.entry.suggestion.reason
 
 /** The types of the people, in the order the people's section lists them. */
 const PEOPLE_TYPES: readonly string[] = ['Patient', 'Practitioner']

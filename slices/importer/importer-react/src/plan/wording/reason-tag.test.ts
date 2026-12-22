@@ -88,7 +88,8 @@ describe('ReasonTag.reasonTagOf', () => {
     const identityMatch = (
       differences: readonly Difference.Type[],
       identifiersAdded: readonly (typeof chart)[]
-    ): ReasonTag.DecidedReason => Suggestion.OneIdentityMatch({ differences, identifiersAdded })
+    ): ReasonTag.DecidedAutomaticallyReason =>
+      Suggestion.OneIdentityMatch({ differences, identifiersAdded })
     expect(
       [
         identityMatch([], []),

@@ -968,7 +968,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     records that reference it is written naming it. A row is
     made by `rowFromResolved`, for each record of the resolution that is
     decided (`isDecidedRecord`). Its entry is a `DecidedEntry` (`wording/reason-tag.ts`),
-    one suggested for a `DecidedReason`, so the reason is read off the entry
+    one suggested for a `DecidedAutomaticallyReason`, so the reason is read off the entry
     and held nowhere else. A row is a class (`Row`) that is record keyed
     (`RecordKeyed`) and holds its record as reviewed (`RecordReviewed`),
     each by asking its entry, so its key, its resource type, whether it is
@@ -1301,7 +1301,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `QueriableResourceType`, and the picker's text by type (`SEARCH_PLACEHOLDERS`,
     `GRADED_ON_LINES`) is keyed by it.
   - `wording/reason-tag.ts` — why a record is suggested what it is: what a card's
-    meta line says (`decisionCauseOf`), either kind of record's reason in
+    meta line says (`decisionReasonOf`), either kind of record's reason in
     one line, as its sheet says it (`suggestionReasonOf`, from the record's
     `RecordReview`), and a row's tag,
     the suggestion's whatever the reviewer
@@ -1311,7 +1311,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     too), "Identifier match · N field(s) differ", or, with no field
     differing but an identifier the existing record lacks,
     "Identifier match · adds an identifier"; "New · no match",
-    "New · not referenced". `DecidedReason` is a suggestion's reason that
+    "New · not referenced". `DecidedAutomaticallyReason` is a suggestion's reason that
     `Suggestion.isAskedOfReviewer` does not list under Needs a decision, so a
     row's tag is exhaustive over what a row can have; `AskedReason` is its
     complement, so what a card says is exhaustive over what a card can
@@ -1409,7 +1409,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     identity match (`RecordWithCandidates.identityMatchesOf`): the tag
     "Identifier match · …" (`identityMatchTag`, `IDENTITY_MATCH_ADDS_TAG`) of
     a record with one, and the count "N identifier matches"
-    (`DecisionCause.IdentityMatches`) of a record with several. An
+    (`DecisionReason.IdentityMatches`) of a record with several. An
     identifier is what the page already says a record is matched by
     ("Matched by identifier", "adds an identifier"), and a record's identity
     match is found through its identifier: by a search for it, or under the

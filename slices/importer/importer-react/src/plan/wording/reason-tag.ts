@@ -18,7 +18,7 @@ import { Match } from 'effect'
 
 import * as MergeDifferences from '../merge-differences.ts'
 import {
-  DecisionCause,
+  DecisionReason,
   decisionMetaLine,
   IDENTITY_MATCH_ADDS_TAG,
   identityMatchTag,
@@ -32,7 +32,7 @@ import * as RecordText from './record-text.ts'
  * those a record is listed under Needs a decision for
  * (`Suggestion.isAskedOfReviewer`), which get a card, never a row.
  */
-type DecidedReason = Exclude<
+type DecidedAutomaticallyReason = Exclude<
   Suggestion.Reason,
   { readonly _tag: 'SeveralIdentityMatches' | 'NamesNoPatient' | 'NameMatchReferenced' }
 >
@@ -41,15 +41,15 @@ type DecidedReason = Exclude<
  * Whether `reason` is one a record decided automatically has: not listed
  * under Needs a decision, as `Suggestion.isAskedOfReviewer` alone decides.
  */
-const isDecided = (reason: Suggestion.Reason): reason is DecidedReason =>
+const isDecided = (reason: Suggestion.Reason): reason is DecidedAutomaticallyReason =>
   !Suggestion.isAskedOfReviewer(reason)
 
 /**
  * The plan entry of a record decided automatically: one suggested for a
- * {@link DecidedReason}, which a row reads off it.
+ * {@link DecidedAutomaticallyReason}, which a row reads off it.
  */
 type DecidedEntry = PlanEntry.Type & {
-  readonly suggestion: { readonly reason: DecidedReason }
+  readonly suggestion: { readonly reason: DecidedAutomaticallyReason }
 }
 
 /** Whether `entry` is of a record decided automatically ({@link isDecided} of its suggestion's reason). */
@@ -68,9 +68,9 @@ const isSameAsExisting = (reason: Suggestion.Reason): boolean =>
 
 /**
  * The reason of a record that needs a decision: one of those a record is
- * listed under Needs a decision for, the complement of {@link DecidedReason}.
+ * listed under Needs a decision for, the complement of {@link DecidedAutomaticallyReason}.
  */
-type AskedReason = Exclude<Suggestion.Reason, DecidedReason>
+type AskedReason = Exclude<Suggestion.Reason, DecidedAutomaticallyReason>
 
 /**
  * The plan entry of a record that needs a decision: one suggested for an
@@ -102,7 +102,7 @@ const isAskedRecordReview = (recordReview: RecordReview): recordReview is AskedR
  * the reason holds it, found as the plan was made, so a choice or an edit
  * the reviewer makes does not change it. The row's Changed chip says that.
  */
-const reasonTagOf = (reason: DecidedReason): string =>
+const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
   Match.value(reason).pipe(
     Match.tagsExhaustive({
       OneIdentityMatch: ({ differences, identifiersAdded }) =>
@@ -121,19 +121,19 @@ const reasonTagOf = (reason: DecidedReason): string =>
  * fuzzy matches it has and the identity fields none of `possibleMerges`
  * differs on.
  */
-const decisionCauseOf = (
+const decisionReasonOf = (
   entry: AskedEntry,
   possibleMerges: readonly PossibleMerge[]
-): DecisionCause =>
+): DecisionReason =>
   Match.value(entry.suggestion.reason).pipe(
     Match.tagsExhaustive({
       SeveralIdentityMatches: () =>
-        DecisionCause.IdentityMatches({
+        DecisionReason.IdentityMatches({
           count: RecordWithCandidates.identityMatchesOf(entry).length,
         }),
-      NamesNoPatient: () => DecisionCause.NoPatientNamed(),
+      NamesNoPatient: () => DecisionReason.NoPatientNamed(),
       NameMatchReferenced: () =>
-        DecisionCause.NameMatches({
+        DecisionReason.NameMatches({
           count: ResourceMatch.fuzzyMatchesOf(entry.searchResult).length,
           sameFields: MergeDifferences.sameIdentityFieldsOf(
             RecordText.statedIdentityFieldsOf(RecordReviewed.reviewedResourceOf(entry)),
@@ -155,7 +155,7 @@ const suggestionReasonOf = ({ entry, possibleMerges, referrers }: RecordReview):
     Match.when(isAskedEntry, (asked) =>
       decisionMetaLine({
         isOpen: false,
-        cause: decisionCauseOf(asked, possibleMerges),
+        reason: decisionReasonOf(asked, possibleMerges),
         referrers,
       })
     ),
@@ -163,7 +163,7 @@ const suggestionReasonOf = ({ entry, possibleMerges, referrers }: RecordReview):
   )
 
 export {
-  decisionCauseOf,
+  decisionReasonOf,
   isAskedEntry,
   isAskedRecordReview,
   isDecided,
@@ -172,4 +172,4 @@ export {
   reasonTagOf,
   suggestionReasonOf,
 }
-export type { AskedEntry, AskedReason, AskedRecordReview, DecidedEntry, DecidedReason }
+export type { AskedEntry, AskedReason, AskedRecordReview, DecidedEntry, DecidedAutomaticallyReason }
