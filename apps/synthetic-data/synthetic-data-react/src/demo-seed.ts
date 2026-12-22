@@ -1,9 +1,9 @@
 import { StoredResource } from '@wildflowerhealthio/fhir-r4-in-process-server'
 import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import { Snapshot } from '@wildflowerhealthio/synthetic-data-core-js'
-import { DateTime, Effect, Schema } from 'effect'
+import { Array as Arr, DateTime, Effect, Schema } from 'effect'
 
-import { fetcherAt, PUBLISHED_SNAPSHOT_ADDRESS, READ_CONCURRENCY } from './snapshot-files.ts'
+import { fetcherAt, PUBLISHED_SNAPSHOT_ADDRESS } from './snapshot-files.ts'
 
 /**
  * What an in-browser demo's FHIR server starts with: some of a published
@@ -24,18 +24,10 @@ interface SnapshotPeople {
   readonly memberKeys: ReadonlySet<string>
 }
 
-/**
- * The people a demo starts with, unless its app asks for others.
- *
- * @remarks
- * `tyra` is left out for her size. Every resource is a file of its own, and
- * her watch history makes 2,157 of them against 203 for these three together.
- * GitHub Pages rate-limits a visitor (429, seen after about 2,500 requests in
- * a minute), so a demo that fetched her could fail when opened twice.
- */
+/** The people a demo starts with, unless its app asks for others: everyone the data repo publishes. */
 const PUBLISHED_DEMO_PEOPLE: SnapshotPeople = {
   snapshotRoot: new URL(PUBLISHED_SNAPSHOT_ADDRESS),
-  memberKeys: new Set(['warren', 'beau', 'fern']),
+  memberKeys: new Set(['warren', 'tyra', 'beau', 'fern']),
 }
 
 const encodeResource = Schema.encodeSync(FhirResourceSchema)
@@ -57,16 +49,17 @@ const seedResourceAsOf =
     })
   }
 
-/** `header`, once checked to list everyone `memberKeys` names. */
-const headerListing =
+/** The members of `header` that `memberKeys` names, once checked to be everyone it names. */
+const membersNamed =
   (memberKeys: ReadonlySet<string>) =>
   (
     header: Snapshot.Header.Header
-  ): Effect.Effect<Snapshot.Header.Header, Snapshot.Reader.UnreadableFile> => {
-    const listedKeys = new Set(header.people.map(({ key }) => key))
+  ): Effect.Effect<readonly Snapshot.Header.MemberListing[], Snapshot.Reader.UnreadableFile> => {
+    const members = header.people.filter(({ key }) => memberKeys.has(key))
+    const listedKeys = new Set(members.map(({ key }) => key))
     const unlistedKeys = [...memberKeys].filter((key) => !listedKeys.has(key))
     return unlistedKeys.length === 0
-      ? Effect.succeed(header)
+      ? Effect.succeed(members)
       : Effect.fail(
           new Snapshot.Reader.UnreadableFile({
             path: Snapshot.Header.PATH,
@@ -91,13 +84,10 @@ const fetchDemoSeed = ({
 > =>
   Effect.gen(function* () {
     const fetcher = fetcherAt(snapshotRoot)
-    const header = yield* Snapshot.Reader.readHeader(fetcher).pipe(
-      Effect.flatMap(headerListing(memberKeys))
-    )
-    const resources = yield* Effect.forEach(
-      Snapshot.Header.pathsOf(header, memberKeys).resources,
-      (path) => Snapshot.Reader.readResource(fetcher, path),
-      { concurrency: READ_CONCURRENCY }
+    const header = yield* Snapshot.Reader.readHeader(fetcher)
+    const members = yield* membersNamed(memberKeys)(header)
+    const resources = yield* Snapshot.Reader.readMemberResources(fetcher, members).pipe(
+      Effect.mapError(Arr.headNonEmpty)
     )
     return resources.map(seedResourceAsOf(header.asOf))
   })
