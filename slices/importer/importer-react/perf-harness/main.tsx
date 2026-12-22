@@ -162,6 +162,9 @@ let started: ReviewMachine.State | undefined
 let commitListener: ((at: number) => void) | undefined
 let armed: Promise<Measured> | undefined
 
+/** How long a choice may take to be applied before its measurement fails. */
+const CHOICE_APPLIED_WITHIN_MS = 60_000
+
 const harness = {
   /** Builds the plan and starts the review for `scenario` at `n`, timing each once. */
   setup(scenario: Scenario, n: number) {
@@ -254,10 +257,13 @@ const harness = {
   /**
    * Arms a measurement of the next `type` event (capture phase at document):
    * from the listener's start to the first DOM mutation callback (commit end)
-   * and to the next frame's paint; with the apply's timing when one ran.
+   * and to the next frame's paint; with the apply's timing when one ran. One
+   * that `makesChoice` ends once the choice is applied and painted, however
+   * many frames that takes (a slow one paints its status first), and fails
+   * when none is applied within {@link CHOICE_APPLIED_WITHIN_MS}.
    */
-  arm(type: string) {
-    armed = new Promise((resolve) => {
+  arm(type: string, makesChoice: boolean) {
+    armed = new Promise((resolve, reject) => {
       const onEvent = (): void => {
         document.removeEventListener(type, onEvent, true)
         const t0 = performance.now()
@@ -265,7 +271,8 @@ const harness = {
         onScreen.lastApply.end = 0
         let mutatedAt = 0
         const observer = new MutationObserver(() => {
-          if (mutatedAt === 0) mutatedAt = performance.now()
+          const isCommitTimed = !makesChoice || onScreen.lastApply.end > 0
+          if (mutatedAt === 0 && isCommitTimed) mutatedAt = performance.now()
         })
         observer.observe(rootElement, {
           subtree: true,
@@ -273,7 +280,15 @@ const harness = {
           attributes: true,
           characterData: true,
         })
-        void nextPaint().then(({ raf, paint }) => {
+        const finishAtPaint = ({ raf, paint }: { raf: number; paint: number }): void => {
+          // The frame that shows the choice is the first to start after its commit.
+          if (makesChoice && (mutatedAt === 0 || raf < mutatedAt)) {
+            if (paint - t0 > CHOICE_APPLIED_WITHIN_MS) {
+              observer.disconnect()
+              reject(new Error(`the ${type} made no choice`))
+            } else void nextPaint().then(finishAtPaint)
+            return
+          }
           observer.disconnect()
           const applied = onScreen.lastApply.start >= t0
           resolve({
@@ -286,7 +301,8 @@ const harness = {
             toRafMs: raf - t0,
             totalMs: paint - t0,
           })
-        })
+        }
+        void nextPaint().then(finishAtPaint)
       }
       document.addEventListener(type, onEvent, true)
     })
