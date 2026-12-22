@@ -34,7 +34,7 @@ None of the three reaches us:
 - **serde_with (#51), panic in the `KeyValueMap` serializer** on an empty entry. `tauri-utils` is the only dependent, and it uses `serde_with` for `skip_serializing_none` alone; nothing in the tree serializes through `KeyValueMap`.
 - **glib (#25), unsound `VariantStrIter`.** A GVariant string-array iterator wrote through a shared reference; in optimised builds the result is a NULL dereference, a crash rather than a usable primitive. Only the Linux desktop build links `glib`, through `gtk` and `webkit2gtk`, and no Wildflower crate calls it directly.
 
-The pin also holds `serde_json` at 1.0.144, below the 1.0.157 that fixes RUSTSEC-2026-0649 and RUSTSEC-2026-0650. GitHub has no alert for these yet, but cargo-deny does, so both are in `deny.toml`'s `ignore`. Unlike the three above, 0650 reaches us: helios-rest parses batch and patch bodies as a `Value`, and a crafted body from an authorized client can overflow the FHIR server's stack. The `deny.toml` comment has the details.
+The pin also holds `serde_json` at 1.0.144, below the 1.0.157 that fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659. GitHub has no alert for these yet, but cargo-deny does, so all three are in `deny.toml`'s `ignore`. Unlike the three above, 0650 reaches us: helios-rest parses batch and patch bodies as a `Value`, and a crafted body from an authorized client can overflow the FHIR server's stack. The `deny.toml` comment has the details.
 
 ## When another alert cannot move
 

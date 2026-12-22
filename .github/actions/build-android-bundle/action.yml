@@ -47,7 +47,7 @@ runs:
     # Its managed `pnpm` is also what the Gradle project's Rust build task
     # calls back into the Tauri CLI with.
     - name: Setup Vite+
-      uses: voidzero-dev/setup-vp@v1.22.1
+      uses: voidzero-dev/setup-vp@v1.23.1
       with:
         cache: true
 

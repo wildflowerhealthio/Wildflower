@@ -51,6 +51,11 @@ updates:
       - dependency-name: '@effect/*'
         update-types:
           - version-update:semver-major
+      # `effect` 3 depends on `fast-check` 3, and `Arbitrary.make` hands its copy's
+      # arbitraries to ours, so the two stay on one major until Effect 4 (#1070).
+      - dependency-name: fast-check
+        update-types:
+          - version-update:semver-major
       # Sentry 11 removed `SentrySampler`, `SentrySpanProcessor` and
       # `setupEventContextTrace`, which telemetry-core/-node/-web are built on (#1071).
       - dependency-name: '@sentry/*'

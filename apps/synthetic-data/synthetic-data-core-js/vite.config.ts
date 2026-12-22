@@ -5,7 +5,11 @@ export default defineConfig({
   ...base,
   pack: {
     deps: { resolveDepSubpath: true },
-    dts: tsgoDts,
+    // `test-helpers` bundles the types of sibling packages it lists under
+    // `devDependencies`, resolved to their sources. TypeScript reaches those
+    // through `node_modules` and so emits no declarations for them; `vfs` opens
+    // each one in the program itself, which does.
+    dts: { ...tsgoDts, tsgo: { ...tsgoDts.tsgo, vfs: true } },
     exports: false,
     platform: 'neutral',
     entry: {
