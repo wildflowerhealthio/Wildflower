@@ -27,6 +27,7 @@ env:
   GH_TOKEN: ${{ github.token }}
   REPO: ${{ github.repository }}
   PR: ${{ github.event.pull_request.number }}
+  BASE_REF: ${{ github.event.pull_request.base.ref }}
   BASE_SHA: ${{ github.event.pull_request.base.sha }}
   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -62,10 +63,28 @@ jobs:
           AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           set -euo pipefail
+          cat > "$RUNNER_TEMP/status.sh" <<'EOF'
           status() {
             gh api "repos/$REPO/statuses/$HEAD_SHA" -f context='Claude Review' \
               -f state="$1" -f description="$2" -f target_url="$RUN_URL" --silent
           }
+          # A status belongs to the commit, so a pass would count for every pull
+          # request with this head, whatever its base.
+          pass() {
+            local others
+            others="$(gh api "repos/$REPO/commits/$HEAD_SHA/pulls" --paginate | jq -rs '
+              add | map(select(.state == "open" and .head.sha == env.HEAD_SHA
+                and (.number | tostring) != env.PR) | "#\(.number)") | join(" ")')"
+            if [[ -n "$others" ]]; then
+              status failure "Another open pull request has this commit; close it and re-run: $others"
+            else
+              status success "$1"
+            fi
+          }
+          EOF
+          source "$RUNNER_TEMP/status.sh"
+          # First, so that an earlier pass doesn't outlive a failure below.
+          status pending 'Deciding who reads this change'
           if [[ "$ASKED_BY_LABEL" == true ]]; then
             # Taken off again, so that adding it asks for another review.
             gh api -X DELETE "repos/$REPO/issues/$PR/labels/claude-review" --silent || true
@@ -84,14 +103,26 @@ jobs:
             < "$RUNNER_TEMP/files.txt" > "$RUNNER_TEMP/matches.txt" || [[ $? -eq 1 ]]
           owned="$(awk '/^::/' "$RUNNER_TEMP/matches.txt" | wc -l)"
           # What the maintainer last said of this very commit, whatever started the run.
-          said="$(gh api "repos/$REPO/pulls/$PR/reviews" --paginate | jq -rs '
+          # An approval from before the base last changed was of another diff.
+          rebased="$(gh api "repos/$REPO/issues/$PR/events" --paginate \
+            --jq '.[] | select(.event == "base_ref_changed") | .created_at' | tail -n 1)"
+          said="$(gh api "repos/$REPO/pulls/$PR/reviews" --paginate | REBASED="$rebased" jq -rs '
             add | map(select(.user.login == env.MAINTAINER and .state != "COMMENTED")) | last
-            | select(.commit_id == env.HEAD_SHA) | .state')"
+            | select(.commit_id == env.HEAD_SHA)
+            | select(.state != "APPROVED" or .submitted_at > env.REBASED) | .state')"
+          # Claude's own blocking verdict on this commit and base holds too:
+          # asking again until it passes is not a fix.
+          blocked="$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses" --paginate | jq -rs '
+            add | map(select(.context == "Claude Review" and .state == "failure") | .description // ""
+              | select(startswith("Blocking findings: ") and endswith(" against " + env.BASE_REF)))
+            | first // empty')"
           review=false
           if [[ "$said" == APPROVED ]]; then
-            status success "Approved by $MAINTAINER"
+            pass "Approved by $MAINTAINER"
           elif [[ -n "$said" ]]; then
             status failure "$MAINTAINER asked for changes or withdrew an approval"
+          elif [[ -n "$blocked" ]]; then
+            status failure "$blocked"
           elif [[ "$owned" -gt 0 && "$ASKED_BY_LABEL" != true && "$AUTHOR" != "$MAINTAINER" ]]; then
             status pending "Needs $MAINTAINER's approval: $owned of the files are hers"
           else
@@ -99,6 +130,7 @@ jobs:
             review=true
           fi
           echo "review=$review" >> "$GITHUB_OUTPUT"
+          echo "owned=$owned" >> "$GITHUB_OUTPUT"
 
       - name: Checkout the change
         if: steps.decide.outputs.review == 'true'
@@ -115,7 +147,14 @@ jobs:
           set -euo pipefail
           mkdir .claude-review
           git log --reverse --format='%h %an%n%n%B' "$BASE_SHA..HEAD" > .claude-review/commits.txt
-          git -c core.quotePath=false diff "$BASE_SHA...HEAD" > .claude-review/change.diff
+          # Attributes come from the base: the change's own could hide its files.
+          git --attr-source="$BASE_SHA" -c core.quotePath=false diff "$BASE_SHA...HEAD" > .claude-review/change.diff
+          # A NUL byte hides a file too, by making it binary.
+          if git --attr-source="$BASE_SHA" -c core.quotePath=false diff --numstat --no-renames "$BASE_SHA...HEAD" |
+            grep -iE '^-.*\.([cm]?[jt]sx?|json|jsonc|css|html|svg|md|ya?ml|toml|rs|c|h|kts?|java|gradle|py|sh|sql|txt)"?$'; then
+            echo '::error::The diff cannot show the source files above, which git reads as binary'
+            exit 1
+          fi
 
       # Run as `claude -p` and not through anthropics/claude-code-action: the
       # plan's monthly API credit covers the first and not the second.
@@ -194,13 +233,13 @@ jobs:
 
       - name: Report the verdict
         if: steps.decide.outputs.review == 'true' && !cancelled()
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          OWNED: ${{ steps.decide.outputs.owned }}
         run: |
           set -euo pipefail
           VERDICT="$(jq -c '.structured_output // empty' "$RUNNER_TEMP/result.json" || true)"
-          status() {
-            gh api "repos/$REPO/statuses/$HEAD_SHA" -f context='Claude Review' \
-              -f state="$1" -f description="$2" -f target_url="$RUN_URL" --silent
-          }
+          source "$RUNNER_TEMP/status.sh"
           # No verdict is not a clean one.
           if ! jq -e '(.findings | type) == "array"' <<< "$VERDICT" > /dev/null 2>&1; then
             status failure "No verdict: the review didn't finish. Re-run it, or ask $MAINTAINER"
@@ -209,9 +248,14 @@ jobs:
           fi
           blocking="$(jq '[.findings[] | select(.severity != "note")] | length' <<< "$VERDICT")"
           if [[ "$blocking" -gt 0 ]]; then
-            status failure "Blocking findings: $blocking"
+            # The decide step looks for this wording.
+            status failure "Blocking findings: $blocking against $BASE_REF"
+          elif [[ "$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)" != "$BASE_REF" ]]; then
+            status failure "The base is no longer $BASE_REF, which this review read against"
+          elif [[ "$OWNED" -gt 0 && "$AUTHOR" != "$MAINTAINER" ]]; then
+            status pending "Nothing blocking, but needs $MAINTAINER's approval"
           else
-            status success 'Nothing blocking'
+            pass 'Nothing blocking'
           fi
           # GitHub takes an inline comment only on a line its diff shows. These are
           # those lines, one `path<TAB>first<TAB>last` per hunk.

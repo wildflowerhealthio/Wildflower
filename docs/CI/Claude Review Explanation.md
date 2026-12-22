@@ -12,19 +12,23 @@ passed; `Claude Review` says a reader that did not write the change has passed i
 [CODEOWNERS](../../.github/CODEOWNERS) gives every changed file no owner. Claude
 also reads `ruthmarks151`'s own pull requests, which GitHub won't let her approve.
 
-| Status                                 | When                                                                                                           | What to do                                        |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Passes                                 | Claude found nothing blocking, or `ruthmarks151` approved the head commit                                      | Nothing                                           |
-| Pending, "Needs approval"              | A changed file is `ruthmarks151`'s                                                                             | She reviews it                                    |
-| Fails, "Blocking findings"             | Claude named a bug, a weakened test, or a change in a machine-managed folder that another package can see      | Fix it and push, or ask `ruthmarks151` to approve |
-| Fails, "No verdict"                    | The review stopped early: a refused sign-in, the spending limit, a timeout                                     | Re-run the job                                    |
-| Fails, "asked for changes or withdrew" | `ruthmarks151` requested changes on the head commit, or dismissed a review of it                               | Push the change, or she approves                  |
-| Missing                                | The pull request is a draft, or someone other than `ruthmarks151` or `ruths-machine` opened it or pushed to it | Mark it ready; or `ruthmarks151` approves it      |
+| Status                                 | When                                                                                                             | What to do                                                                                                  |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Passes                                 | Claude found nothing blocking, or `ruthmarks151` approved the head commit                                        | Nothing                                                                                                     |
+| Pending, "Needs approval"              | A changed file is `ruthmarks151`'s, even if a labelled review found nothing blocking                             | She reviews it                                                                                              |
+| Pending, "Claude is reading"           | A review is running, or was cancelled                                                                            | Wait, or re-run the job if none is running                                                                  |
+| Fails, "Blocking findings"             | Claude named a bug, a weakened test, or a change in a machine-managed folder that another package can see        | Fix it and push, or ask `ruthmarks151` to approve; asking again on the same commit and base changes nothing |
+| Fails, "No verdict"                    | The review stopped early: a refused sign-in, the spending limit, a timeout, or a source file git reads as binary | Re-run the job, or fix the file its log names                                                               |
+| Fails, "Another open pull request"     | Another open pull request has the same head commit, and a pass would count for both                              | Close one, then re-run the job                                                                              |
+| Fails, "The base is no longer"         | The pull request was retargeted, and the run read it against the old base                                        | Re-run the latest run, not an older one                                                                     |
+| Fails, "asked for changes or withdrew" | `ruthmarks151` requested changes on the head commit, or dismissed a review of it                                 | Push the change, or she approves                                                                            |
+| Missing                                | The pull request is a draft, or someone other than `ruthmarks151` or `ruths-machine` opened it or pushed to it   | Mark it ready; or `ruthmarks151` approves it                                                                |
 
 Adding the `claude-review` label has Claude read any pull request once, a draft
 or one of `ruthmarks151`'s included. The label comes off by itself, so adding it
 again asks for another review. It does nothing once she has approved or rejected
-the head commit.
+the head commit, or Claude has found something blocking in it. Where a file is
+hers, a clean labelled review leaves the status pending for her approval.
 
 The findings are posted as a review: inline where the diff shows the line, and
 otherwise in the review's summary, which also says what it cost and how long it
@@ -33,14 +37,15 @@ took and which model read it. Notes never block.
 ## Why it is shaped this way
 
 - **It fails closed.** The status is set from Claude's findings, never from the
-  job's result. A missing or unreadable verdict fails.
+  job's result. A missing or unreadable verdict fails, and each run starts by
+  setting the status to pending, so an earlier pass doesn't outlive a run that breaks.
 - **It runs `claude -p`, not Anthropic's GitHub Action.** The Max plan's
   [monthly API credit](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans)
   covers `claude -p` and not runs the action starts.
 - **The maintainer's approval replaces the review.** A change she has read
   herself doesn't wait for Claude, and a finding she disagrees with doesn't
-  block. Only an approval of the head commit counts, so a later push is read
-  again.
+  block. Only an approval of the head commit counts, given since the base was last
+  changed by hand, so a later push or a new base is read again.
 - **It is a commit status, not the job's own check.** Two events start the
   workflow, and each run would report a check of its own. A status has one
   value per commit, and the latest wins.
@@ -53,8 +58,9 @@ took and which model read it. Notes never block.
   publicly, so it has no commands and no way to reach other files. It gets the change
   as a file, and the workflow's own steps post the review and the status.
 - **The branch rules name GitHub Actions as the status's source,** so an
-  account's own token can't report a pass. A workflow edited in a pull request
-  could; `.github/` is `ruthmarks151`'s, so that needs her approval to merge.
+  account's own token can't report a pass. A workflow can, from any branch and for
+  any commit, so the check relies on everyone who can push workflow files acting
+  in good faith.
 - **Only the two accounts can start a review.** Claude can't sign in from anyone
   else's runs, Dependabot's included. `ruthmarks151`'s approval passes the check
   on those.
