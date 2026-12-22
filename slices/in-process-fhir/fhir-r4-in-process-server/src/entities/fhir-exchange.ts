@@ -54,8 +54,19 @@ const bodyOnlyResponse = (status: number, body: unknown): FhirResponse => ({
   location: Option.none(),
 })
 
+/** The segments of `target`'s path under the FHIR base: none for the base itself, however it is written. */
+const pathSegmentsOf = (target: string): readonly string[] =>
+  (target.split('?')[0] ?? '').split('/').filter((segment) => segment !== '')
+
 /** `target`, a path and query under the FHIR base, as the absolute URL an answer names it by. */
 const urlUnderBase = (baseUrl: URL, target: string): URL =>
   new URL(`${stripTrailingSlash(baseUrl.href)}/${target}`)
 
-export { bodyOnlyResponse, type FhirRequest, type FhirResponse, RequestBody, urlUnderBase }
+export {
+  bodyOnlyResponse,
+  type FhirRequest,
+  type FhirResponse,
+  pathSegmentsOf,
+  RequestBody,
+  urlUnderBase,
+}

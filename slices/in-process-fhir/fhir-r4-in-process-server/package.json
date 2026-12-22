@@ -7,7 +7,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/wildflowerhealthio/Wildflower.git",
-    "directory": "slices/fhir/fhir-r4-in-process-server"
+    "directory": "slices/in-process-fhir/fhir-r4-in-process-server"
   },
   "files": [
     "dist"
