@@ -1,4 +1,4 @@
-// oxlint-disable import/max-dependencies -- drives the whole screen against a stub server and names the text of each of its parts
+// oxlint-disable import/max-dependencies -- drives the whole screen against a test server and names the text of each of its parts
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
@@ -96,7 +96,7 @@ import {
 import {
   bundleTypes,
   clearRecorded,
-  heldWireOf,
+  writtenResourceOf,
   idFromUrl,
   isResourceWrite,
   metaSourceOf,
@@ -120,7 +120,7 @@ const selectedLabelOf = (select: HTMLSelectElement): string | null | undefined =
 
 /**
  * The whole import flow, driven end to end over the real screen → `useImportMachine`
- * → FHIR client → `HttpClient` path with a recording stub server. Only the
+ * → FHIR client → `HttpClient` path over the shared in-process server, every request recorded. Only the
  * runner seams (`useRunAuthed`, `useRunSmart`) are replaced, so every request
  * the flow sends lands in one ordered log the tests read.
  *
@@ -488,7 +488,7 @@ describe('ImporterScreen', () => {
     const written = writes().slice(firstImport).filter(isResourceWrite)
     const patients = written.filter((write) => write.url.includes('/Patient/'))
     expect(patients.map((write) => write.url)).toEqual([`/Patient/${storedPatient?.id ?? ''}`])
-    expect(heldWireOf(JSON.parse(patients[0]?.body ?? '')).identifier).toEqual([
+    expect(writtenResourceOf(JSON.parse(patients[0]?.body ?? '')).identifier).toEqual([
       { system: `${SERVER_A.baseUrl}/Patient`, value: SERVER_A.patientId },
       { system: `${SERVER_B.baseUrl}/Patient`, value: SERVER_B.patientId },
     ])
@@ -1784,6 +1784,7 @@ describe('ImporterScreen', () => {
           {
             resourceType: 'Patient',
             id: 's-a',
+            meta: { lastUpdated: '2026-06-02T14:00:00Z' },
             identifier: [{ system: `${SERVER_A.baseUrl}/Patient`, value: SERVER_A.patientId }],
             name: [{ family: 'Banks', given: ['Tyra'] }],
           },
@@ -1802,7 +1803,7 @@ describe('ImporterScreen', () => {
       const picker = pickerDialog()
       const similar = within(picker).getByRole('radiogroup', { name: SIMILAR_RECORDS_HEADING })
       expect(within(similar).getByRole('radio').closest('label')?.textContent).toBe(
-        `Tyra BanksCertainNo birthDate${SERVER_A.patientId}`
+        `Tyra BanksCertainNo birthDate${SERVER_A.patientId}updated 2026-06-02`
       )
       const others = await within(picker).findByRole('radiogroup', {
         name: OTHER_EXISTING_RECORDS_HEADING,
@@ -2031,7 +2032,7 @@ describe('ImporterScreen', () => {
       expect(
         writes()
           .filter((write) => write.url.includes('/Patient/'))
-          .map((write) => [write.url, heldWireOf(JSON.parse(write.body)).name[0]?.family])
+          .map((write) => [write.url, writtenResourceOf(JSON.parse(write.body)).name[0]?.family])
           .filter(([, family]) => family === 'Banks')
       ).toEqual([['/Patient/s-b', 'Banks']])
       expect(writtenStudies().map(({ started }) => started)).toEqual([STARTED_AT_NOON_IN_CHATHAM])
@@ -2761,10 +2762,10 @@ const subjectNaming = (
 })
 
 /** The stored resources of `resourceType` written so far, each its id and identifiers. */
-const resourceWrites = (resourceType: string): readonly ReturnType<typeof heldWireOf>[] =>
+const resourceWrites = (resourceType: string): readonly ReturnType<typeof writtenResourceOf>[] =>
   writes()
     .filter((write) => write.url.includes(`/${resourceType}/`))
-    .map((write) => heldWireOf(JSON.parse(write.body)))
+    .map((write) => writtenResourceOf(JSON.parse(write.body)))
 
 /** The summary card's counts: each label beside the texts under it, the number first. */
 const countsIn = (summary: HTMLElement): Readonly<Record<string, readonly string[]>> =>
