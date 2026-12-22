@@ -43,10 +43,10 @@ A `_sort` key sorts by the least value its parameter reads, or the greatest when
 
 ## Recordings of HFS
 
-Each file in `src/test/snapshots/hfs/` is a list of requests sent in order to a server that starts empty, each with what HFS answered.
+Each file in `src/test/snapshots/hfs/` is a list of requests sent in order to a server that starts empty, each with what HFS answered. `fhir-r4-rust`'s `tests/hfs_recordings.rs` fails when HFS no longer answers as recorded.
 
 - **`src/hfs-recordings.test.ts` replays every recording** on this server and compares the answers whole, but for the text of an issue. A difference is a fault here, unless `DELIBERATE_DIFFERENCES` names it and says why.
-- **Never write an answer by hand.** It says what HFS did.
+- **To add a request**, write it in a recording without an `answer`, or start a file, then record it: `UPDATE_HFS_RECORDINGS=1 cargo test -p wildflowerhealthio-fhir-r4 --test hfs_recordings`. Never write an answer by hand.
 - **Placeholders** stand for what differs on every run: `<time>`, `<id 1>`, `<cursor>`. The target `<next page>` follows the `next` link of the answer before it.
 
 ## Rules

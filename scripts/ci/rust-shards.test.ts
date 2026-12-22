@@ -105,6 +105,32 @@ describe('rust-shards / cratesReading', () => {
     ])
   })
 
+  it('gives the App Catalog to the authorization server, which checks its clients', () => {
+    const withAuthorizationServer = [
+      ...crates,
+      crate(
+        'wildflowerhealthio-authorization-server',
+        'apps/host/wildflower-server/authorization-server-rust'
+      ),
+    ]
+    expect(
+      cratesReading('apps/app-catalog/app-catalog-web/public/apps.json', withAuthorizationServer)
+    ).toEqual(['wildflowerhealthio-authorization-server'])
+  })
+
+  it('gives the recordings of HFS to the crate that embeds it', () => {
+    const withFhirR4 = [
+      ...crates,
+      crate('wildflowerhealthio-fhir-r4', 'apps/host/wildflower-server/fhir-r4-rust'),
+    ]
+    expect(
+      cratesReading(
+        'slices/in-process-fhir/fhir-r4-in-process-server/src/test/snapshots/hfs/batch.json',
+        withFhirR4
+      )
+    ).toEqual(['wildflowerhealthio-fhir-r4'])
+  })
+
   it('gives files no crate reads nothing, the repo root included', () => {
     for (const file of [
       'apps/launcher/src/index.ts',
