@@ -633,7 +633,8 @@ describe('ImportFilePicker', () => {
     }
     const { rerender } = renderPickerAt(ReadStatus.NotAsked())
     await userEvent.upload(screen.getByLabelText('Import file'), harFile('one.har'))
-    screen.getByRole('button', { name: continueLabel(1) }).focus()
+    const continueButton = await screen.findByRole('button', { name: continueLabel(1) })
+    continueButton.focus()
     await userEvent.keyboard('{Enter}')
 
     // Act — the batch is being read, and Continue is pressed again
@@ -663,7 +664,8 @@ describe('ImportFilePicker', () => {
       readFailedMessage(PlanningFailure.FilesNotRead())
     )
     expect(stagedNames()).toEqual(['one.har'])
-    const again = screen.getByRole('button', { name: continueLabel(1) })
+    // Continue stays busy until the batch it sent goes out, after the next paint.
+    const again = await screen.findByRole('button', { name: continueLabel(1) })
     expect({
       busy: again.getAttribute('aria-busy'),
       unavailable: again.getAttribute('aria-disabled'),
