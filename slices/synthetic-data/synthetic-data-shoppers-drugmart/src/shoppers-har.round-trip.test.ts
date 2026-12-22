@@ -23,7 +23,6 @@ import {
   repeatsAvailableOf,
   type MedicationRequestWithId,
 } from '@wildflowerhealthio/medication-core/fhir'
-import { ShoppersIdentifierSystem } from '@wildflowerhealthio/shoppers-drugmart-source'
 import {
   asOfArbitrary,
   type ExpectedPrescription,
@@ -185,9 +184,7 @@ const requestFor = (
 }
 
 const prescriptionNumberOf = (request: MedicationRequestWithId | undefined): string | null =>
-  request?.identifier.find(
-    (identifier) => identifier.system?.href === ShoppersIdentifierSystem.PrescriptionNumber
-  )?.value ?? null
+  request?.identifier.find(({ system }) => system === null)?.value ?? null
 
 /** The dispenses that name `request` as their authorizing prescription. */
 const dispensesOf = (

@@ -4918,6 +4918,9 @@ importers:
       '@wildflowerhealthio/react-tundraish':
         specifier: workspace:*
         version: link:../../../global/react-tundraish
+      '@wildflowerhealthio/shoppers-drugmart-source':
+        specifier: workspace:*
+        version: link:../../http-extraction/shoppers-drugmart-source
       '@wildflowerhealthio/walkthrough-core':
         specifier: workspace:*
         version: link:../../walkthrough/walkthrough-core

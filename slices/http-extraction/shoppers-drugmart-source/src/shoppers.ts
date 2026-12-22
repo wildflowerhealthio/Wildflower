@@ -23,7 +23,11 @@
  * - There is deliberately **no** Shoppers DIN system: the portal does not
  *   namespace DINs, so a DIN is coded under `fhir-r4`'s canonical
  *   `CanadianCodingSystem.Din` only.
+ * - There is deliberately **no** system for a prescription's number
+ *   ({@link prescriptionNumberIdentifier}).
  */
+
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 
 /** Base URL every Shoppers identifier/coding system is built from. */
 const SYSTEM_BASE = 'https://mypharmacy.shoppersdrugmart.ca/fhir'
@@ -50,8 +54,6 @@ const ShoppersIdentifierSystem = {
    * `prescriptionId`.
    */
   PrescriptionId: `${SYSTEM_BASE}/identifier/prescription-id`,
-  /** A prescription's human-facing `prescriptionNumber`. */
-  PrescriptionNumber: `${SYSTEM_BASE}/identifier/prescription-number`,
   /** A dispense's `dispenseId`. */
   DispenseId: `${SYSTEM_BASE}/identifier/dispense-id`,
   /**
@@ -60,6 +62,23 @@ const ShoppersIdentifierSystem = {
    */
   PractitionerName: `${SYSTEM_BASE}/identifier/practitioner-name`,
 } as const
+
+/**
+ * A prescription's human-facing number as an `Identifier` wire: labelled for
+ * a reader, with no `system`.
+ *
+ * @remarks
+ * Two people's prescriptions can carry one number: the portal does not say
+ * what a number is unique within, so there is no `system` to give it. An
+ * identifier with no `system` is never matched on
+ * (`IdentifierAndReference.isQualifiedIdentifier`).
+ */
+const prescriptionNumberIdentifier = (
+  prescriptionNumber: number
+): typeof IdentifierAndReference.IdentifierSchema.Encoded => ({
+  type: { text: 'Prescription number' },
+  value: String(prescriptionNumber),
+})
 
 /**
  * Coding system for the portal's machine-readable prescription-status `type`
@@ -99,6 +118,7 @@ export {
   ShoppersIdentifierSystem,
   PRESCRIPTION_STATUS_TYPE_SYSTEM,
   SYSTEM_BASE,
+  prescriptionNumberIdentifier,
   shoppersStoreDisplay,
   shoppersStoreLocatorUrl,
 }

@@ -1,7 +1,4 @@
-import {
-  CanadianCodingSystem,
-  IdentifierAndReference,
-} from '@wildflowerhealthio/fhir-r4/data-types'
+import { CanadianCodingSystem } from '@wildflowerhealthio/fhir-r4/data-types'
 import { MedicationDispense, identifiersOf } from '@wildflowerhealthio/fhir-r4/resources'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponse, Specificity } from '@wildflowerhealthio/http-extraction-fundamentals'
@@ -17,7 +14,6 @@ const BASE = 'https://mypharmacy.shoppersdrugmart.ca'
 const ACCOUNT_ID = 'a7353645-83bf-4371-8b87-486b3d5b9802'
 
 const decodeDispense = Schema.decodeUnknownSync(MedicationDispense.Schema)
-const decodeReference = Schema.decodeUnknownSync(IdentifierAndReference.ReferenceSchema)
 
 const HISTORY_URL = `${BASE}/api/v1/prescription-history?customerId=${ACCOUNT_ID}`
 
@@ -174,19 +170,19 @@ describe('PrescriptionHistoryResponseKind', () => {
       ).toStrictEqual([null, null])
     })
 
-    it('names the prescription of a fill with no prescriptionId by its number, as a MedicationRequest', () => {
+    it('should emit a fill with a prescriptionNumber but no prescriptionId, linked to no prescription', () => {
       // Arrange
       const payload = { dispenses: [{ dispenseId: 'disp-1', prescriptionNumber: 9534360 }] }
 
       // Act
-      const [dispense] = parse(payload)
+      const result = parse(payload)
 
       // Assert
-      if (dispense?.resourceType !== 'MedicationDispense') throw new Error('expected a dispense')
-      expect(dispense.authorizingPrescription).toStrictEqual([
-        decodeReference({
-          type: 'MedicationRequest',
-          identifier: { system: ShoppersIdentifierSystem.PrescriptionNumber, value: '9534360' },
+      expect(result).toStrictEqual([
+        decodeDispense({
+          resourceType: 'MedicationDispense',
+          identifier: [{ system: ShoppersIdentifierSystem.DispenseId, value: 'disp-1' }],
+          status: 'completed',
         }),
       ])
     })
