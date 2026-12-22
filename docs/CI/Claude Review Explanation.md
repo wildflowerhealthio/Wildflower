@@ -14,7 +14,7 @@ nothing blocking in it.
 | -------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | Passes                     | Claude found nothing blocking, or `ruthmarks151` approved the head commit                                 | Nothing                                           |
 | Fails, "Blocking findings" | Claude named a bug, a weakened test, or a change in a machine-managed folder that another package can see | Fix it and push, or ask `ruthmarks151` to approve |
-| Fails, "No verdict"        | The review stopped early: no API key, the spending limit, a timeout                                       | Re-run the job                                    |
+| Fails, "No verdict"        | The review stopped early: a refused sign-in, the spending limit, a timeout                                | Re-run the job                                    |
 | Pending, "Needs approval"  | The pull request is from a fork or Dependabot                                                             | `ruthmarks151` reviews it                         |
 
 The findings are posted as a comment on the pull request. Notes never block.
@@ -37,12 +37,20 @@ The findings are posted as a comment on the pull request. Notes never block.
 - **Claude can read and not write.** Its tools are file reads and `git diff`,
   `git log` and `git show`. The workflow's own steps post the comment and the
   status.
-- **Forks and Dependabot get no review.** GitHub withholds secrets from their
-  runs. Their pull requests need `ruthmarks151`'s approval in any case.
+- **Forks and Dependabot get no review.** Claude can't sign in from their runs.
+  Their pull requests need `ruthmarks151`'s approval in any case.
 
-## Setup
+## How it signs in
 
-`ANTHROPIC_API_KEY` is a repository secret holding a Claude Console API key. The
-key belongs to a workspace of its own with a monthly spending limit, so reviews
-can't use up credit meant for anything else. Past the limit, reviews end in "No
-verdict" and pull requests wait for `ruthmarks151`.
+There is no stored key. The run exchanges its GitHub OIDC token for a
+short-lived Claude token, through a federation rule in the Claude Console
+(Workload identity). The rule names a service account and a workspace that hold
+nothing else, and accepts a run only when all of these hold:
+
+- its subject is `repo:wildflowerhealthio/Wildflower:pull_request`;
+- its workflow file is `.github/workflows/claude-review.yml`;
+- `ruthmarks151` or `ruths-machine` started it.
+
+The IDs in the workflow name the rule and are not secret. Renaming the workflow
+file, or adding an account whose pull requests Claude should read, means
+changing the rule too.

@@ -17,6 +17,8 @@ permissions:
   contents: read
   pull-requests: write
   statuses: write
+  # Claude signs in with the run's GitHub OIDC token.
+  id-token: write
 
 env:
   MAINTAINER: ruthmarks151
@@ -59,7 +61,8 @@ jobs:
             status success "Approved by $MAINTAINER"
             echo 'review=false' >> "$GITHUB_OUTPUT"
           elif [[ "$FROM_FORK" == true || "$AUTHOR" == 'dependabot[bot]' ]]; then
-            # GitHub gives these runs no secrets, so Claude can't sign in.
+            # The federation rule accepts only runs the maintainer or the machine
+            # started, so Claude can't sign in.
             status pending "Needs $MAINTAINER's approval"
             echo 'review=false' >> "$GITHUB_OUTPUT"
           else
@@ -82,7 +85,12 @@ jobs:
         continue-on-error: true
         uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Identifiers, not credentials: the run proves who it is with its
+          # GitHub OIDC token, and the federation rule decides what that is good for.
+          anthropic_federation_rule_id: fdrl_014hvSSPwFj7akhAFy89KMwa
+          anthropic_organization_id: bf11d2ab-7dd3-4b10-af17-f00f12de4f4b
+          anthropic_service_account_id: svac_01DxKgKiuj5DMvQsSvi4aP4e
+          anthropic_workspace_id: wrkspc_01RkKawKwjPn6deN97Gzsqv3
           github_token: ${{ github.token }}
           prompt: |
             Review the change `git diff ${{ github.event.pull_request.base.sha }}...HEAD`
