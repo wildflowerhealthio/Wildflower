@@ -11,7 +11,7 @@ on every pull request. It passes only when every CI job that applies to the pull
 request has passed. A pull request also needs
 [`Claude Review`](./Claude%20Review%20Explanation.md) to pass, and the approvals the
 branch rules ask for. Turning
-on auto-merge merges a pull request as soon as both hold. Nothing lands on
+on auto-merge merges a pull request as soon as all of these hold. Nothing lands on
 `main` with a failing TypeScript, Rust, Pebble, Markdown, API Sync, Actions Lint, Shell Lint or Android check.
 
 ## The gates
