@@ -115,7 +115,7 @@ jobs:
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
             --json-schema '{"type":"object","additionalProperties":false,"required":["summary","findings"],"properties":{"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["severity","file","line","problem"],"properties":{"severity":{"enum":["blocking","note"]},"file":{"type":"string"},"line":{"type":"integer"},"problem":{"type":"string"}}}}}}'
 
-      - name: Record what the review cost
+      - name: Record what the review cost, and why it stopped if it did
         if: steps.claude.outputs.execution_file != '' && !cancelled()
         continue-on-error: true
         env:
@@ -125,6 +125,10 @@ jobs:
           jq -rs 'flatten | map(select(.type == "result")) | last
             | "Claude Review cost $\(.total_cost_usd) over \(.num_turns) turns"' \
             "$EXECUTION_FILE" | tee -a "$GITHUB_STEP_SUMMARY"
+          # The action keeps Claude's own error out of the log.
+          jq -rs 'flatten | map(select(.type == "result" and .is_error)) | last
+            | select(. != null) | "::error::\(.result // .subtype | tostring | gsub("\n"; " "))"' \
+            "$EXECUTION_FILE"
 
       - name: Report the verdict
         if: steps.decide.outputs.review == 'true' && !cancelled()
