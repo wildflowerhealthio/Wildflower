@@ -9,9 +9,9 @@
 // Each timed choice is made on a newly built plan and a newly started review,
 // mounted fresh (untimed), so no run finds what an earlier one left in a memo.
 // Not part of any build or test run; see ../AGENTS.md for how to run it.
-import { createReadStream, existsSync, writeFileSync } from 'node:fs'
+import { createReadStream, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { extname, join } from 'node:path'
+import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { format } from 'node:util'
 
@@ -217,19 +217,28 @@ for (const { scenario, n } of scenarios) {
   if (mode === 'count') result.mountCensus = await page.evaluate(() => window.harness.census())
   report(scenario, n, 'mount', JSON.stringify(mount))
 
-  /** Measures `act` (a real input) WARMUP + RUNS times, `undo` after each, unmeasured. */
+  /**
+   * Measures `act` (a real input) WARMUP + RUNS times, `before` ahead of each
+   * and `undo` after it, unmeasured. One that `makesChoice` is measured until
+   * the choice is applied and painted.
+   */
   const measure = async (
     name: string,
     type: string,
     act: () => Promise<unknown>,
-    undo?: () => Promise<unknown>
+    undo?: () => Promise<unknown>,
+    { makesChoice = false, before }: { makesChoice?: boolean; before?: () => Promise<unknown> } = {}
   ): Promise<void> => {
     const runs: Measured[] = []
     const censuses: unknown[] = []
     const total = mode === 'timing' ? WARMUP + RUNS : 1
     for (let run = 0; run < total; run++) {
+      if (before !== undefined) {
+        await before()
+        await page.evaluate(settled)
+      }
       await page.evaluate(() => window.harness.clearRenders())
-      await page.evaluate((t) => window.harness.arm(t), type)
+      await page.evaluate(([t, m]) => window.harness.arm(t, m), [type, makesChoice] as const)
       await act()
       const measured = await page.evaluate(() => window.harness.result())
       if (mode === 'count') censuses.push(await page.evaluate(() => window.harness.census()))
@@ -253,7 +262,8 @@ for (const { scenario, n } of scenarios) {
       .locator('select')
       .nth(index)
 
-  const pick = async (select: Locator, label: string): Promise<void> => {
+  /** Moves `select` to `label` by key: the row holds the choice, and Enter makes it. */
+  const holdChoice = async (select: Locator, label: string): Promise<void> => {
     await select.focus()
     // A closed select's type-ahead: a real key press that changes the value and fires change.
     await page.keyboard.type(label.slice(0, 1))
@@ -278,9 +288,10 @@ for (const { scenario, n } of scenarios) {
     if (original === label) throw new Error(`${name}: already ${label}`)
     await measure(
       name,
-      'change',
-      () => pick(select, label),
-      () => restart(prepare)
+      'keydown',
+      () => page.keyboard.press('Enter'),
+      () => restart(prepare),
+      { makesChoice: true, before: () => holdChoice(select, label) }
     )
   }
 
@@ -293,12 +304,14 @@ for (const { scenario, n } of scenarios) {
     const profiled = async (name: string, select: Locator): Promise<void> => {
       const originalIndex = await select.evaluate((s: HTMLSelectElement) => s.selectedIndex)
       const act = async (): Promise<Measured> => {
-        await page.evaluate(() => window.harness.arm('change'))
-        await pick(select, "Don't add")
+        await holdChoice(select, "Don't add")
+        await page.evaluate(() => window.harness.arm('keydown', true))
+        await page.keyboard.press('Enter')
         return page.evaluate(() => window.harness.result())
       }
       const undo = async (): Promise<void> => {
         await select.selectOption({ index: originalIndex })
+        await page.keyboard.press('Enter')
         await page.evaluate(settled)
       }
       await act()
@@ -362,7 +375,8 @@ for (const { scenario, n } of scenarios) {
       'harness-choice',
       () =>
         page.evaluate((k) => window.harness.chooseWithoutDom(k), setup.entries - Math.ceil(n / 2)),
-      () => restart()
+      () => restart(),
+      { makesChoice: true }
     )
     if (scenario === 'again') {
       // The re-import's prescriptions are folded as same as existing: unfold once, measured.
@@ -429,7 +443,8 @@ for (const { scenario, n } of scenarios) {
           restart(async () => {
             await rowText.click()
             await dialog.waitFor()
-          })
+          }),
+        { makesChoice: true }
       )
     }
   } else {
@@ -451,6 +466,9 @@ for (const { scenario, n } of scenarios) {
 
 await browser.close()
 server.close()
-const out = process.env.OUT ?? fileURLToPath(new URL(`./results-${mode}.json`, import.meta.url))
-if (mode !== 'discover') writeFileSync(out, JSON.stringify(results, null, 1))
+const out = process.env.OUT ?? fileURLToPath(new URL(`./results/${mode}.json`, import.meta.url))
+if (mode !== 'discover') {
+  mkdirSync(dirname(out), { recursive: true })
+  writeFileSync(out, JSON.stringify(results, null, 1))
+}
 print(`wrote ${out}`)
