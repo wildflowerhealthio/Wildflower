@@ -32,9 +32,9 @@ its authed runner from route context. Like the Importer, **this app writes.**
   `FetchHttpClient.layer` and the shell's `QueryClient`. `SyntheticDataApp`
   renders the title and the server it loads into, and mounts
   `synthetic-data-react`'s `SyntheticDataScreen` at
-  `PUBLISHED_SNAPSHOT_ADDRESS` under a memory router.
-- `src/config.ts` — the scope string, the client id, the published snapshot's
-  address and the telemetry target.
+  its `PUBLISHED_SNAPSHOT_ADDRESS` under a memory router.
+- `src/config.ts` — the scope string, the client id and the telemetry
+  target.
 
 ## Rules
 

@@ -10,7 +10,10 @@ fetches, writes and shows.
 
 ## Shape
 
-The root entry exports `SyntheticDataScreen` (`initialSnapshotAddress`).
+The root entry exports `SyntheticDataScreen` (`initialSnapshotAddress`) and
+`PUBLISHED_SNAPSHOT_ADDRESS`, where the data repo publishes its snapshot. The
+`./demo-seed` entry exports what an in-browser demo's server is seeded with;
+it holds no React, so an app can load it only when a demo is opened.
 
 - `src/synthetic-data-screen.tsx` — the screen, top to bottom:
   - the **address form**: a `Snapshot` field, read by `snapshotRootOf`, whose
@@ -37,6 +40,12 @@ The root entry exports `SyntheticDataScreen` (`initialSnapshotAddress`).
   path resolves under) and `fetcherAt`, the `Snapshot.Reader.FileFetcher`
   that `fetch`es each file with `credentials: 'omit'`; a network error or a
   non-2xx is an `UnreadableFile`.
+- `src/demo-seed.ts` — `fetchDemoSeed`: some of a snapshot's people
+  (`SnapshotPeople`), fetched live, as the resources
+  `fhir-r4-in-process-server`'s `Server.make` takes. A record that says no
+  `meta.lastUpdated` is given the snapshot's as-of. `PUBLISHED_DEMO_PEOPLE` is
+  who a demo starts with. It needs no `Snapshot.WriteOrder`: a server is
+  seeded with every resource at once.
 - `src/load-results.tsx` — `LoadResults`: `Wrote n of m resources.`, then
   every resource under its status, failures open with the server's issues,
   successes folded.
@@ -73,6 +82,9 @@ The root entry exports `SyntheticDataScreen` (`initialSnapshotAddress`).
   asserts what reached the server: every resource once, each after what it
   references, source files with their data inline, only the chosen members,
   nothing on a tampered source file, and the server's rejections shown.
+- `demo-seed.test.ts` seeds the real in-process server from the same kind of
+  snapshot and reads every record back through `fhir-r4-react`'s
+  `inProcessSmartRuntime`. It runs in Node, clear of the trap below.
 - `snapshot-files.test.ts` — the addresses `snapshotRootOf` reads and refuses.
 
 ## Traps
