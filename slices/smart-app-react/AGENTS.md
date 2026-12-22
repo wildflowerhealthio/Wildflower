@@ -137,8 +137,8 @@ package, in an order that is load-bearing:
   matches the URL and rewrites it (`/` redirects, below), so it must not
   exist while the exchange still reads that URL. The gate completes the
   `PendingConnection` the root provides (`useSmartHandshake` on its
-  `completing`: a sign-in's exchange, then `smartRuntimeFor`, or the demo's
-  `openDemo`) — it is the one place a connection completes — shows the
+  `completing`: the sign-in's exchange, then the runtime that reaches the
+  server it signed in to) — it is the one place a connection completes — shows the
   app's `connecting` element meanwhile, shows a failed connection and
   carries it to the app root (`useRedirectToRootOnFailure`), and once ready
   tells the root the connection (`onConnected`), provides the one
@@ -254,9 +254,8 @@ package, in an order that is load-bearing:
   in a `useState` initializer, and `Match`es on it: `SignInReturn` and
   `SelfAddressedSignInReturn` render the app under the `PendingConnection`
   their gate completes (`pendingSignIn`), `SignInRefused` and `Visit` the
-  connect menu with the failure either carries, or the app under the demo's
-  `PendingConnection` once the reader opens it (`pendingDemo`),
-  `LaunchRequest` the launch page. Every sign-in
+  connect menu with the failure either carries, `LaunchRequest` the launch
+  page. Every sign-in
   arrival has its retained sign-in requests taken and the callback scrubbed
   from the URL before anything is redeemed: by
   `completeSignInAfterRedirectHere` for a return, and by
@@ -265,8 +264,8 @@ package, in an order that is load-bearing:
   later render would flip a sign-in back to the connect menu under the
   authenticated app — and drop the failure banner a launch landed with. The
   telemetry `launch` tag is the arrival's: `launching`, `launched` for
-  either return, `standalone` for a refusal or a visit, and `demo` from the
-  moment the reader opens the demo.
+  either return, `standalone` for a refusal or a visit, and `demo` once a
+  return turns out to have connected the app to its demo.
 - **One `QueryClient` per page, built by the shell.** `SmartAppRoot` builds it
   with `buildSmartQueryClient({ onQueryError })` and provides it at the root,
   where the app's `SmartHandshakeGate` runs the handshake; the app hands that
@@ -344,35 +343,39 @@ package, in an order that is load-bearing:
 
 ## The in-browser demo
 
-An app that passes `SmartAppRoot` an `openDemo` gets a "Demo in this browser"
-group on its connect menu, in every build. `openDemo` resolves to a
-`SmartRuntime` over a FHIR server in the page
+An app's demo is a FHIR server like any other, at a reserved address:
+`fhir-r4-react/smart`'s `IN_PROCESS_BASE_URL`, the server inside the page. An
+app that passes `SmartAppRoot` an `openDemo` can be connected to it.
+`openDemo` resolves to a `SmartRuntime` over that server
 (`fhir-r4-react/smart/in-process`'s `inProcessSmartRuntime`), which the app
 seeds and gives its launch patient, if any: this package knows nothing about
 either.
 
-- **A demo is a connection like a sign-in's.** Pressing "Open the demo" puts
-  the app in the menu's place at once, under a `PendingConnection` whose
-  `completing` is `openDemo` (`pendingDemo`). The same `SmartHandshakeGate`
-  completes it: the app's `connecting` element while it opens, then the app
-  over its runtime. An app wires nothing but `openDemo`, and nothing below
-  the root asks which kind of connection it has.
+- **Nothing about the way in is the demo's own.** The connect menu offers it
+  as a preset group ("Demo in this browser", first among the servers, built in
+  `connect-menu-page.tsx`), and a launch link can name it
+  (`?iss=https://in-process.invalid/fhir`). Either way the page signs in as it
+  does to any open server: `detectSmartSupport` answers `Open` for that
+  address without a probe, the page redirects to itself, and the return is a
+  `SelfAddressedSignInReturn` the gate completes.
+- **The one difference is the runtime.** `pendingSignIn` completes into the
+  runtime that reaches the server the sign-in connected to
+  (`runtimeReaching`): over the network for every server but the one inside
+  the page, whose runtime is `openDemo`'s. An app with no `openDemo` fails
+  that connection ("This app has no demo to open."), as does an `openDemo`
+  whose server is anywhere else, and a failure goes back to the menu as any
+  failed sign-in does.
 - **Nothing of a demo loads until it is opened.** `openDemo` is first called
-  when the gate completes the connection, and this package imports nothing
-  of the server or its seed
-  (`src/no-demo-before-it-is-opened.test.ts` walks its imports). So an app
+  when the gate completes a sign-in to the server inside the page, and this
+  package imports nothing of the server or its seed
+  (`src/no-demo-imports.test.ts` walks its own modules' imports). So an app
   imports both inside `openDemo` (`await import(…)`), never at the top of a
   module.
-- **The demo starts at the app root.** The menu can be open at a deep route or
-  at `?launchError`, so the root replaces the URL with the app root before the
-  app, and its router, mount.
-- **A demo lasts as long as the page.** `DemoLine` says so above the app the
-  whole time, from the press on. "Leave the demo" loads the app root afresh,
-  as a refresh does, which is what discards the server and everything written
-  to it.
-- **A demo that does not open goes back to the menu as a failed sign-in
-  does**: to the app root with `?launchError` (tag `DemoFailed`), where the
-  menu shows it at the top and the root reports it once.
+- **A demo lasts as long as the page.** Once the app is connected to the
+  server inside the page, the root shows `DemoLine` above it and tags
+  telemetry `launch: demo`. "Leave the demo" loads the app root afresh, as a
+  refresh does, which is what discards the server and everything written to
+  it.
 
 ## The patient choice
 

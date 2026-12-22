@@ -339,7 +339,6 @@ const mount = ({
  */
 const PENDING_SIGN_IN: PendingConnection = {
   completing: Effect.never,
-  launchErrorTag: 'HandshakeFailed',
   appRootRedirectUri: `${window.location.origin}/`,
   onConnected: () => undefined,
 }

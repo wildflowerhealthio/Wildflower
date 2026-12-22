@@ -63,7 +63,6 @@ let server: FakeFhirServer
  */
 const PENDING_SIGN_IN: PendingConnection = {
   completing: Effect.never,
-  launchErrorTag: 'HandshakeFailed',
   appRootRedirectUri: `${window.location.origin}${BASEPATH}`,
   onConnected: () => undefined,
 }

@@ -207,7 +207,6 @@ const launchWith = ({ connection, transport }: StubLaunch): void => {
  */
 const PENDING_SIGN_IN: PendingConnection = {
   completing: Effect.never,
-  launchErrorTag: 'HandshakeFailed',
   appRootRedirectUri: `${window.location.origin}/health-viewer/`,
   onConnected: () => undefined,
 }

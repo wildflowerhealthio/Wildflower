@@ -19,10 +19,7 @@ import { SmartHandshakeGate } from './smart-handshake-gate.tsx'
 // back what the gate renders and what it carries to the app root.
 const { handshakeMock, redirectToRootMock } = vi.hoisted(() => ({
   handshakeMock: vi.fn<(completing: PendingConnection['completing']) => SmartHandshake>(),
-  redirectToRootMock:
-    vi.fn<
-      (handshake: SmartHandshake, appRootRedirectUri: string, launchErrorTag: string) => void
-    >(),
+  redirectToRootMock: vi.fn<(handshake: SmartHandshake, appRootRedirectUri: string) => void>(),
 }))
 vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
   const actual = await importOriginal<typeof FhirSmart>()
@@ -50,7 +47,6 @@ const pendingWith = (
   onConnected: PendingConnection['onConnected'] = vi.fn()
 ): PendingConnection => ({
   completing: Effect.never,
-  launchErrorTag: 'DemoFailed',
   appRootRedirectUri: 'https://apps.example/app/',
   onConnected,
 })
@@ -140,7 +136,7 @@ describe('SmartHandshakeGate', () => {
     expect(handshakeMock).toHaveBeenCalledWith(pending.completing)
   })
 
-  it('should show a failed connection and carry it to the app root under its own tag, without the app', () => {
+  it('should show a failed connection and carry it to the app root, without the app', () => {
     const handshake = SmartHandshake.Failed({
       error: new AuthorizationRejected({ reason: 'code already redeemed' }),
     })
@@ -150,10 +146,6 @@ describe('SmartHandshakeGate', () => {
 
     expect(screen.getByText('code already redeemed')).toBeDefined()
     expect(screen.queryByText(/App over/)).toBeNull()
-    expect(redirectToRootMock).toHaveBeenCalledWith(
-      handshake,
-      'https://apps.example/app/',
-      'DemoFailed'
-    )
+    expect(redirectToRootMock).toHaveBeenCalledWith(handshake, 'https://apps.example/app/')
   })
 })

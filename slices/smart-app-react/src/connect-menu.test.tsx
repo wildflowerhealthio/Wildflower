@@ -12,7 +12,6 @@ import { SmartSupport } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
   DEFAULT_SERVER_PRESET_GROUPS,
   DEFAULT_SERVER_PRESETS,
-  DEMO_GROUP_NAME as IN_BROWSER_DEMO_GROUP_NAME,
   serverPresetGroupsFor,
 } from '@wildflowerhealthio/smart-app-core'
 import { Effect, Option } from 'effect'
@@ -744,47 +743,5 @@ describe('ConnectMenu, a plain-http server from an https page', () => {
       expect.objectContaining({ fhirBaseUrl: 'http://fhir.example/r4' }),
       undefined
     )
-  })
-})
-
-describe('ConnectMenu, the in-browser demo', () => {
-  const demoGroup = (): HTMLElement =>
-    screen.getByRole('region', { name: IN_BROWSER_DEMO_GROUP_NAME })
-
-  it('is offered only to an app that has one, before the servers to sign in to', () => {
-    const { rerender } = render(<ConnectMenu {...PROPS} />)
-    const groupsWithoutDemo = groupNames()
-    expect(groupsWithoutDemo).toContain(RELAY_GROUP_NAME)
-    expect(groupsWithoutDemo).not.toContain(IN_BROWSER_DEMO_GROUP_NAME)
-
-    rerender(<ConnectMenu {...PROPS} startDemo={() => undefined} />)
-    expect(groupNames()).toEqual([
-      RELAY_GROUP_NAME,
-      IN_BROWSER_DEMO_GROUP_NAME,
-      ...groupsWithoutDemo.filter((name) => name !== RELAY_GROUP_NAME),
-    ])
-  })
-
-  it('hands the press to its caller, starting no sign-in', async () => {
-    const user = userEvent.setup()
-    const startDemo = vi.fn<() => void>()
-    render(<ConnectMenu {...PROPS} startDemo={startDemo} />)
-
-    await user.click(within(demoGroup()).getByRole('button', { name: 'Open the demo' }))
-
-    expect(startDemo).toHaveBeenCalledTimes(1)
-    expect(redirectToSignInMock).not.toHaveBeenCalled()
-  })
-
-  it('cannot be opened while the page is leaving for a sign-in', async () => {
-    const user = userEvent.setup()
-    render(<ConnectMenu {...PROPS} startDemo={() => undefined} />)
-
-    await user.click(demoPresetButton())
-
-    const openTheDemo = within(demoGroup()).getByRole<HTMLButtonElement>('button', {
-      name: 'Open the demo',
-    })
-    expect(openTheDemo.disabled).toBe(true)
   })
 })

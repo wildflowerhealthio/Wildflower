@@ -111,7 +111,6 @@ const failedHandshake = (reason: string): SmartHandshake =>
  */
 const PENDING_SIGN_IN: PendingConnection = {
   completing: Effect.never,
-  launchErrorTag: 'HandshakeFailed',
   appRootRedirectUri: `https://medications.example${BASEPATH}`,
   onConnected: () => undefined,
 }

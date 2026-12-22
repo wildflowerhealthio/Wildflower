@@ -12,12 +12,19 @@ import { describe, expect, test } from 'vite-plus/test'
 
 const SMART_FOLDER = dirname(fileURLToPath(import.meta.url))
 
-/** The modules `path` loads, itself included: each relative import followed, each bare one named. */
+/**
+ * Every way a module names another: `… from '…'`, a bare `import '…'`, and
+ * `import('…')`. A dynamic import counts like the rest: nothing the entry
+ * reaches has cause to load the server at any time.
+ */
+const IMPORTED = /(?:\bfrom\s+|\bimport\s+|\bimport\(\s*)'([^']+)'/gu
+
+/** The modules `path` names, itself included: each relative import followed, each bare one named. */
 const modulesLoadedFrom = (path: string, seen: Set<string> = new Set()): Set<string> => {
   if (seen.has(path)) return seen
   seen.add(path)
   if (!path.startsWith('/')) return seen
-  for (const [, specifier = ''] of readFileSync(path, 'utf8').matchAll(/\bfrom '([^']+)'/gu)) {
+  for (const [, specifier = ''] of readFileSync(path, 'utf8').matchAll(IMPORTED)) {
     modulesLoadedFrom(
       specifier.startsWith('.') ? resolve(dirname(path), specifier) : specifier,
       seen
