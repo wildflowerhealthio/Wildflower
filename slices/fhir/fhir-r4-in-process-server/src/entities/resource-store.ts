@@ -77,11 +77,20 @@ const written = (
   }
 }
 
-/** The store holding `resources`, each written in order at `writtenAt`. */
+/**
+ * The store seeded with `resources`, each written in order at its own
+ * `meta.lastUpdated`, or at `seededAt` when it has none.
+ */
 const make = (
   resources: readonly StoredResource.IdentifiedResource[],
-  writtenAt: DateTime.Utc
+  seededAt: DateTime.Utc
 ): ResourceStore =>
-  Arr.reduce(resources, empty, (store, resource) => written(store, resource, writtenAt).store)
+  Arr.reduce(resources, empty, (store, resource) => {
+    const lastUpdated = Option.getOrElse(
+      StoredResource.submittedLastUpdatedOf(resource),
+      () => seededAt
+    )
+    return written(store, resource, lastUpdated).store
+  })
 
 export { all, empty, get, make, ofType, type ResourceStore as Type, type Written, written }
