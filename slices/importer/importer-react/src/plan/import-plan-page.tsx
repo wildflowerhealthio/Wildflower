@@ -43,10 +43,11 @@ interface ImportPlanPageProps {
  * changed settings the plan under review stays and Import waits; a file
  * set's action-required notes, settings that were not applied, choices a read again could not keep, and edits it
  * did not keep, are said in the Import these records section, above the
- * write bar. A row of the records decided
- * automatically opens its record's sheet, which the {@link RecordSheetHost} around them holds and shows;
- * when the sheet closes and the row that opened it is no longer shown, the
- * Decided automatically heading takes focus.
+ * write bar. A card of a record that needs a decision and a row of a record
+ * decided automatically each open their record's sheet, which the
+ * {@link RecordSheetHost} around them holds and shows; when the sheet closes
+ * and the card or row that opened it is no longer shown, the Decided
+ * automatically heading takes focus.
  */
 const ImportPlanPage = ({
   review,
@@ -65,20 +66,20 @@ const ImportPlanPage = ({
   return (
     <section aria-label={IMPORT_PLAN_LABEL} className={styles['import-plan-page']}>
       <SummaryCard totals={review.totals} batch={review} />
-      <ManualInspectionRecords review={review} />
-      <WriteSection
-        review={review}
-        writeFailure={writeFailure}
-        settingsStatus={settingsStatus}
-        choicesNotKept={choicesNotKept}
-        editsNotKept={editsNotKept}
-      />
       <RecordSheetHost
         review={review}
         referencedRecords={referencedRecords}
         isReadingAgain={isReadingAgain}
         fallbackFocus={automaticChoiceRecordsHeadingRef}
       >
+        <ManualInspectionRecords review={review} />
+        <WriteSection
+          review={review}
+          writeFailure={writeFailure}
+          settingsStatus={settingsStatus}
+          choicesNotKept={choicesNotKept}
+          editsNotKept={editsNotKept}
+        />
         <AutomaticChoiceRecords
           review={review}
           planPageMemo={planPageMemo}
