@@ -1,0 +1,16 @@
+# Who reviews and manages which files. The last matching pattern wins.
+# Paths with no owner here belong to the maintainer by default.
+# What the machine account may do in a folder it owns: "Code owners" in
+# AGENTS.md.
+
+# This file sets the boundary, so it is the maintainer's.
+/.github/CODEOWNERS @ruthmarks151
+
+# The FHIR server that runs in the caller's process, and what tests and
+# development-only pages drive it with.
+/slices/in-process-fhir/ @ruths-machine
+
+# What those packages depend on, export and build stays the maintainer's.
+/slices/in-process-fhir/**/package.json @ruthmarks151
+/slices/in-process-fhir/**/tsconfig*.json @ruthmarks151
+/slices/in-process-fhir/**/vite.config.ts @ruthmarks151
