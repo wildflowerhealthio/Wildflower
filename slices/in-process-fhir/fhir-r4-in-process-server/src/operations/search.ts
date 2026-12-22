@@ -1,4 +1,4 @@
-import { Array as Arr, DateTime, Either, Match, Option, Order, pipe, Schema } from 'effect'
+import { Array as Arr, DateTime, Either, Match, Option, Order, Schema } from 'effect'
 
 import { urlUnderBase } from '../entities/fhir-exchange.ts'
 import * as Refusal from '../entities/refusal.ts'
@@ -121,40 +121,46 @@ const sortTextOfReference = (value: ReferenceValue): string =>
   })
 
 /**
- * The order `sortKey` puts resources in: by the first value its parameter
- * reads on each (a date by where its period starts, a string folded), a
- * resource with no value last in either direction.
+ * `resources` sorted by `sortKey`: by the first value its parameter reads on
+ * each (a date by where its period starts, a string folded), a resource with
+ * no value last in either direction. Resources whose values tie keep the
+ * order they came in.
+ *
+ * @remarks
+ * `Arr.sortWith` reads each resource's value once. An `Order` over resources
+ * would read two at every comparison, and reading a date decodes it.
  */
-const orderOfSortKey = ({
-  parameter,
-  direction,
-}: SearchQuery.SortKey): Order.Order<StoredResource.Type> => {
-  const bySortValue = <A>(
+const sortedBySortKey = (
+  resources: readonly StoredResource.Type[],
+  { parameter, direction }: SearchQuery.SortKey
+): readonly StoredResource.Type[] => {
+  const sortedByValue = <A>(
     valueOrder: Order.Order<A>,
     sortValueOf: (resource: StoredResource.Type) => Option.Option<A>
-  ): Order.Order<StoredResource.Type> =>
-    Order.mapInput(
-      missingLast(direction === 'ascending' ? valueOrder : Order.reverse(valueOrder)),
-      sortValueOf
+  ): readonly StoredResource.Type[] =>
+    Arr.sortWith(
+      resources,
+      sortValueOf,
+      missingLast(direction === 'ascending' ? valueOrder : Order.reverse(valueOrder))
     )
   return Match.value(parameter.kind).pipe(
     Match.when('token', () =>
-      bySortValue(Order.string, (resource) =>
+      sortedByValue(Order.string, (resource) =>
         Option.map(Arr.head(readCodings(parameter, resource)), ({ code }) => code)
       )
     ),
     Match.when('reference', () =>
-      bySortValue(Order.string, (resource) =>
+      sortedByValue(Order.string, (resource) =>
         Option.map(Arr.head(readReferences(parameter, resource)), sortTextOfReference)
       )
     ),
     Match.when('string', () =>
-      bySortValue(Order.string, (resource) =>
+      sortedByValue(Order.string, (resource) =>
         Option.map(Arr.head(readStrings(parameter, resource)), foldedText)
       )
     ),
     Match.when('date', () =>
-      bySortValue(DateTime.Order, (resource) =>
+      sortedByValue(DateTime.Order, (resource) =>
         Option.flatMap(Arr.head(readPeriods(parameter, resource)), ({ lowerBound }) => lowerBound)
       )
     ),
@@ -162,19 +168,28 @@ const orderOfSortKey = ({
   )
 }
 
-/** The order of `sortKeys`, ties broken by id. */
-const orderOf = (sortKeys: readonly SearchQuery.SortKey[]): Order.Order<StoredResource.Type> =>
-  Order.combineAll([
-    ...sortKeys.map(orderOfSortKey),
-    Order.mapInput(Order.string, (resource: StoredResource.Type) => resource.id),
-  ])
+/**
+ * `resources` in the order of `sortKeys`, ties broken by id. Each sort keeps
+ * the order of what ties in it, so the first key, which decides most, sorts
+ * last.
+ */
+const sortedBySortKeys = (
+  resources: readonly StoredResource.Type[],
+  sortKeys: readonly SearchQuery.SortKey[]
+): readonly StoredResource.Type[] =>
+  Arr.reduceRight(
+    sortKeys,
+    Arr.sortWith(resources, ({ id }) => id, Order.string),
+    sortedBySortKey
+  )
 
 /** The page of `store` that `query` asks for. */
 const search = (store: ResourceStore.Type, query: SearchQuery.Type): SearchPage => {
-  const matches = pipe(
-    ResourceStore.ofType(store, query.resourceType),
-    Arr.filter((resource) => query.filters.every((filter) => matchesFilter(filter, resource))),
-    Arr.sortBy(orderOf(query.sortKeys))
+  const matches = sortedBySortKeys(
+    Arr.filter(ResourceStore.ofType(store, query.resourceType), (resource) =>
+      query.filters.every((filter) => matchesFilter(filter, resource))
+    ),
+    query.sortKeys
   )
   const pageEnd = Option.match(query.pageSize, {
     onNone: () => matches.length,

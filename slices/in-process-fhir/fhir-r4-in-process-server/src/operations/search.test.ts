@@ -328,23 +328,25 @@ const sortValueOf = (sortKey: SortKeyWritten, observation: ObservationFields): s
       )
     : observation.status
 
-/** The order a `_sort` key puts Observations in: by its value, a missing one last, ties by id. */
-const referenceOrderOf = (sortKey: SortKeyWritten | null): Order.Order<ObservationFields> => {
-  const byId = Order.mapInput(Order.string, ({ id }: ObservationFields) => id)
-  if (sortKey === null) return byId
+/** The order one `_sort` key puts Observations in: by its value, a missing one last. */
+const referenceOrderOfKey = (sortKey: SortKeyWritten): Order.Order<ObservationFields> => {
   const valueOrder = sortKey.startsWith('-') ? Order.reverse(Order.string) : Order.string
-  return Order.combine(
-    Order.make<ObservationFields>((left, right) => {
-      const leftValue = sortValueOf(sortKey, left)
-      const rightValue = sortValueOf(sortKey, right)
-      if (leftValue === null || rightValue === null) {
-        return Order.boolean(leftValue === null, rightValue === null)
-      }
-      return valueOrder(leftValue, rightValue)
-    }),
-    byId
-  )
+  return Order.make((left, right) => {
+    const leftValue = sortValueOf(sortKey, left)
+    const rightValue = sortValueOf(sortKey, right)
+    if (leftValue === null || rightValue === null) {
+      return Order.boolean(leftValue === null, rightValue === null)
+    }
+    return valueOrder(leftValue, rightValue)
+  })
 }
+
+/** The order `_sort` keys put Observations in: by the first, its ties by the next, then by id. */
+const referenceOrderOf = (sortKeys: readonly SortKeyWritten[]): Order.Order<ObservationFields> =>
+  Order.combineAll([
+    ...sortKeys.map(referenceOrderOfKey),
+    Order.mapInput(Order.string, ({ id }: ObservationFields) => id),
+  ])
 
 describe('search', () => {
   it('finds exactly the resources every filter accepts, by GET and by form alike', () => {
@@ -408,13 +410,13 @@ describe('search', () => {
       fc.asyncProperty(
         observationsArbitrary,
         fc.option(fc.constantFrom(...PATIENT_IDS), { nil: null }),
-        fc.constantFrom<SortKeyWritten | null>('date', '-date', 'status', '-status', null),
+        fc.shuffledSubarray<SortKeyWritten>(['date', '-date', 'status', '-status']),
         fc.integer({ min: 1, max: 4 }),
-        async (observations, patientId, sortKey, pageSize) => {
+        async (observations, patientId, sortKeys, pageSize) => {
           // Act
           const query = [
             ...(patientId === null ? [] : [['patient', patientId]]),
-            ...(sortKey === null ? [] : [['_sort', sortKey]]),
+            ...(sortKeys.length === 0 ? [] : [['_sort', sortKeys.join(',')]]),
           ]
           const { paged, whole } = await runOnServer(observations.map(observationOf), (server) =>
             Effect.all({
@@ -431,7 +433,7 @@ describe('search', () => {
           // Assert
           const expected = observations
             .filter((observation) => patientId === null || isOfPatient(observation, patientId))
-            .toSorted(referenceOrderOf(sortKey))
+            .toSorted(referenceOrderOf(sortKeys))
             .map(({ id }) => id)
           expect({
             pages: paged.pages.flatMap(matchedIdsOf),
