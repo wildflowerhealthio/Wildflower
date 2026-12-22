@@ -147,7 +147,7 @@ catalog:
   knip: ^6.56.2
   # The book (apps/wildflower-site/book-web) renders its diagrams with mermaid,
   # vendored into the build so the pages load nothing from another origin.
-  mermaid: 12.4.1
+  mermaid: 13.0.0
   nanoid: ^6.0.2
   pdfjs-dist: 6.5.438
   protobufjs: 8.8.1
