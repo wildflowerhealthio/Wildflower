@@ -63,10 +63,13 @@ jobs:
   plan:
     name: Plan the previews
     runs-on: ubuntu-latest
-    # Fork PRs don't have access to repository secrets, so the App-token mint
-    # would fail before any push. Skip them entirely rather than surfacing a
-    # red check for every one.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Fork PRs and the runs Dependabot triggers don't have access to repository
+    # secrets, so the App-token mint would fail before any push. Skip them
+    # entirely rather than surfacing a red check for every one. A push by anyone
+    # else to a Dependabot PR previews it as usual.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
     outputs:
       sites: ${{ steps.plan.outputs.sites }}
       groups: ${{ steps.plan.outputs.groups }}
