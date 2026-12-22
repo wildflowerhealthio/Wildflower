@@ -21,9 +21,11 @@ The findings are posted as a comment on the pull request. Notes never block.
 
 ## Why it is shaped this way
 
-- **It fails closed.** The action reports success when it skips a review, so
-  the status is set from Claude's findings, never from the job's result. A
-  missing or unreadable verdict fails.
+- **It fails closed.** The status is set from Claude's findings, never from the
+  job's result. A missing or unreadable verdict fails.
+- **It runs `claude -p`, not Anthropic's GitHub Action.** The Max plan's
+  [monthly API credit](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans)
+  covers `claude -p` and not runs the action starts.
 - **The maintainer's approval replaces the review.** A change she has read
   herself doesn't wait for Claude, and a finding she disagrees with doesn't
   block. Only an approval of the head commit counts, so a later push is read
@@ -33,7 +35,7 @@ The findings are posted as a comment on the pull request. Notes never block.
   value per commit, and the latest wins.
 - **Drafts are not read.** Every push to a ready pull request is a new, billed
   review, so keep one a draft until it is finished. Each run's summary says what
-  its review cost.
+  its review cost, and one that reaches $5 stops with no verdict.
 - **Claude can read and not write.** Its tools are file reads and `git diff`,
   `git log` and `git show`. The workflow's own steps post the comment and the
   status.
