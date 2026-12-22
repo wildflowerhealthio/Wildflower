@@ -6,10 +6,12 @@
  * importer output (`Snapshot.Layout`, `Snapshot.assemble`). Each entry kind,
  * and the header, owns its codec to the `SnapshotFile` a static host serves it
  * as — `fhir/<ResourceType>/<id>.json`, `har/…` and `dicom/…`, and
- * `index.json` — and `Snapshot.filesOf` gives them all, in path order.
- * `Snapshot.Reader` reads them back through a caller's `FileFetcher`: the
- * header, and each resource as the import wrote it, its linked file checked
- * and carried inline again. `Snapshot.WriteOrder` orders those resources into
+ * `index.json` — and `Snapshot.filesOf` gives them all, in path order, with
+ * each member's resources again as one file, `people/<member key>.json`
+ * (`Snapshot.MemberBundle`). `Snapshot.Reader` reads them back through a
+ * caller's `FileFetcher`: the header, and the resources as the import wrote
+ * them, one by one or a member at a time, a linked file checked and carried
+ * inline again. `Snapshot.WriteOrder` orders those resources into
  * the batch bundles a reader writes them to a FHIR server in.
  *
  * Pure: the step that writes the files, and the app that fetches and loads

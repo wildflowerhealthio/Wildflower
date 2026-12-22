@@ -1,10 +1,11 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { type DateTime, Either, type ParseResult, Schema } from 'effect'
+import { Array as Arr, type DateTime, Either, Option, type ParseResult, Schema } from 'effect'
 
 import * as Entry from './snapshot-entry.ts'
 import * as SnapshotFile from './snapshot-file.ts'
 import * as Header from './snapshot-header.ts'
 import * as Layout from './snapshot-layout.ts'
+import * as MemberBundle from './snapshot-member-bundle.ts'
 import * as Reader from './snapshot-reader.ts'
 import * as WriteOrder from './snapshot-write-order.ts'
 
@@ -15,9 +16,10 @@ import * as WriteOrder from './snapshot-write-order.ts'
  * ({@link Entry}), laid out from each member's importer output
  * ({@link Layout}). {@link filesOf} gives the files a static host serves it
  * as, so the step that publishes it only writes each file at its path, and
- * {@link Reader} reads them back: the header, and each resource as the import
- * wrote it, which {@link WriteOrder} orders into the batch bundles a reader
- * writes them to a FHIR server in.
+ * {@link Reader} reads them back: the header, and the resources as the import
+ * wrote them, one by one or a member at a time ({@link MemberBundle}), which
+ * {@link WriteOrder} orders into the batch bundles a reader writes them to a
+ * FHIR server in.
  */
 
 /** A snapshot: its header, and every entry once, in path order. */
@@ -75,8 +77,24 @@ const encodeHeader = Schema.encodeEither(Header.FileSchema)
 
 const encodeEntry = Schema.encodeEither(Entry.FileSchema)
 
+const encodeMemberBundle = Schema.encodeEither(MemberBundle.FileSchema)
+
+/** Each member's bundle: the resource entries the header lists as theirs, in path order. */
+const memberBundlesOf = ({ header, entries }: Snapshot): readonly MemberBundle.MemberBundle[] => {
+  const resourcesByPath = new Map(
+    entries.flatMap((entry) =>
+      entry._tag === 'Resource' ? [[Entry.pathOf(entry), entry] as const] : []
+    )
+  )
+  return header.people.map(({ key, resources }) => ({
+    memberKey: key,
+    resources: Arr.filterMap(resources, (path) => Option.fromNullable(resourcesByPath.get(path))),
+  }))
+}
+
 /**
- * Every file of a snapshot, in path order: one per entry, and `index.json`.
+ * Every file of a snapshot, in path order: one per entry, one per member
+ * holding all of their resources ({@link MemberBundle}), and `index.json`.
  *
  * @returns The files; a `ParseError` only for a resource `fhir-r4` does not
  *   encode
@@ -87,8 +105,11 @@ const filesOf = (
   Either.gen(function* () {
     const header = yield* encodeHeader(snapshot.header)
     const entries = yield* Either.all(snapshot.entries.map((entry) => encodeEntry(entry)))
-    return [header, ...entries].toSorted(SnapshotFile.byPath)
+    const memberBundles = yield* Either.all(
+      memberBundlesOf(snapshot).map((bundle) => encodeMemberBundle(bundle))
+    )
+    return [header, ...entries, ...memberBundles].toSorted(SnapshotFile.byPath)
   })
 
-export { assemble, Entry, filesOf, Header, Layout, Reader, WriteOrder }
+export { assemble, Entry, filesOf, Header, Layout, MemberBundle, Reader, WriteOrder }
 export type { MemberRecords, Snapshot }

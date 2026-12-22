@@ -2,6 +2,7 @@ import { Array as Arr, type DateTime, Order, Schema } from 'effect'
 
 import * as Entry from './snapshot-entry.ts'
 import * as SnapshotFile from './snapshot-file.ts'
+import * as MemberBundle from './snapshot-member-bundle.ts'
 
 /**
  * A snapshot's header: when it was taken and by what, who its members are and
@@ -20,7 +21,11 @@ import * as SnapshotFile from './snapshot-file.ts'
 /** Where the header's file sits: the snapshot's root. */
 const PATH = 'index.json'
 
-/** The header format's version; a change to {@link Schema}'s shape is a new one. */
+/**
+ * The header format's version. A change to {@link Schema}'s shape that a
+ * version 1 reader does not decode is a new one; a field added is not, since a
+ * reader ignores a field it does not know.
+ */
 const SCHEMA_VERSION = 1
 
 /** What made the snapshot. */
@@ -29,7 +34,7 @@ const GENERATOR_NAME = 'synthetic-data-core-js'
 /** A member of the snapshot: a person whose records are in it, as it introduces them. */
 const MemberSchema = Schema.Struct({
   /** A stable lower-case handle, unique in the snapshot (`'person-1'`). */
-  key: Schema.String.pipe(Schema.pattern(/^[a-z0-9][a-z0-9-]*$/)),
+  key: MemberBundle.MemberKeySchema,
   /** The person's name, as a reader lists them. */
   displayName: Schema.NonEmptyString,
   /** A sentence or two on what their records show. */
@@ -41,6 +46,12 @@ const MemberListingSchema = Schema.Struct({
   ...MemberSchema.fields,
   /** The ids of the member's Patient records, sorted: one per source that holds them. */
   patientIds: Schema.Array(Entry.ResourceIdSchema),
+  /**
+   * The path of the one file holding all of the member's `resources`
+   * (`Snapshot.MemberBundle`); absent from a snapshot that has only a file per
+   * resource.
+   */
+  bundle: Schema.optional(MemberBundle.PathSchema),
   /** The paths of the member's resources, in path order. */
   resources: Schema.Array(Entry.ResourcePathSchema),
   /** The paths of the files the member's records were imported from, in path order. */
@@ -135,7 +146,7 @@ const FileSchema: Schema.Schema<Header, SnapshotFile.Text> = Schema.transform(
 const sortedDistinct = (values: readonly string[]): readonly string[] =>
   Arr.sort(Arr.dedupe(values), Order.string)
 
-/** A member's listing: their Patient ids and entry paths, each sorted and distinct. */
+/** A member's listing: their bundle, and their Patient ids and entry paths, each sorted and distinct. */
 const listingOf = ({ member, entries }: MemberEntries): MemberListing => {
   const resources = entries.flatMap((entry) => (entry._tag === 'Resource' ? [entry.resource] : []))
   return {
@@ -143,6 +154,7 @@ const listingOf = ({ member, entries }: MemberEntries): MemberListing => {
     patientIds: sortedDistinct(
       resources.flatMap((resource) => (resource.resourceType === 'Patient' ? [resource.id] : []))
     ),
+    bundle: MemberBundle.pathOf(member.key),
     resources: sortedDistinct(
       resources.map((resource) => Entry.resourcePathOf(resource.resourceType, resource.id))
     ),
