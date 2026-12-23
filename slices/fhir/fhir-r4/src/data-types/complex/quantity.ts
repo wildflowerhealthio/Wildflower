@@ -97,5 +97,18 @@ const text = (quantity: TextFields): Option.Option<string> => {
   return Arr.isNonEmptyReadonlyArray(parts) ? Option.some(parts.join(' ')) : Option.none()
 }
 
-export { QuantitySchema as Schema, fromSimpleQuantity, text }
+/**
+ * Whether `quantity` names the system of its unit code, as R4's `qty-3`
+ * asks; `true` when it has no code. Any quantity: a `SimpleQuantity`, an
+ * `Age` or a `Duration` as well.
+ */
+const codeHasSystem = ({
+  code,
+  system,
+}: {
+  readonly code: string | null
+  readonly system: string | null
+}): boolean => code === null || system !== null
+
+export { QuantitySchema as Schema, codeHasSystem, fromSimpleQuantity, text }
 export type { Type }

@@ -2,6 +2,7 @@ export {
   FhirResourceSchema,
   hasIdentifier,
   identifiersOf,
+  isOfResourceType,
   resourceTypeCannotHoldIdentifiers,
 } from './fhir-resource.ts'
 export type { FhirResource } from './fhir-resource.ts'
@@ -22,9 +23,14 @@ export * as DateSearchParam from './search/date-search-param.ts'
 export * as StringSearchParam from './search/string-search-param.ts'
 export * as TokenSearchParam from './search/token-search-param.ts'
 export * as ReferenceRewrite from './reference-rewrite.ts'
+export * as ContainedResources from './contained-resources.ts'
 export * as ResourceAttachments from './resource-attachments.ts'
+export * as ResourceDateTimes from './resource-date-times.ts'
+export * as ResourcePeriods from './resource-periods.ts'
+export * as ResourceQuantities from './resource-quantities.ts'
 export * as ResourceReferences from './resource-references.ts'
 export * as ResourceType from './resource-type.ts'
+export { statusOf } from './resource-status.ts'
 export { patientFieldOf, withPatientReferenceTyped, withSubject } from './patient-reference.ts'
 export * as PatientSubject from './patient-subject.ts'
 export * from './allergy-intolerance/index.ts'

@@ -13,7 +13,7 @@ import {
   type ReferenceType as Reference,
 } from '../data-types/complex/identifier-and-reference.ts'
 import type { FhirResource } from './fhir-resource.ts'
-import { mapTargets } from './resource-walk.ts'
+import { collectTargets, mapTargets } from './resource-walk.ts'
 
 const isReferenceSchema = Schema.is(Schema.typeSchema(ReferenceSchema))
 
@@ -53,15 +53,16 @@ const mapReferences = <TResource extends FhirResource>(
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the walk keeps the shape; see @remarks
   mapTargets(resource, '', isReference, rewrite) as TResource
 
+/** Whether a decoded value is a `Reference`: a record {@link isReference} accepts. */
+const isReferenceValue = (value: unknown): value is Reference =>
+  typeof value === 'object' && value !== null && isReference(value)
+
 /** Every `Reference` `resource` carries, at any depth, at its path, each before the references nested in it. */
-const collect = (resource: FhirResource): readonly ReferenceAt[] => {
-  const found: ReferenceAt[] = []
-  mapTargets(resource, '', isReference, (reference, path) => {
-    found.push({ path, reference })
-    return reference
-  })
-  return found
-}
+const collect = (resource: FhirResource): readonly ReferenceAt[] =>
+  collectTargets(resource, '', isReferenceValue).map(({ path, target }) => ({
+    path,
+    reference: target,
+  }))
 
 export { collect, mapReferences }
 export type { ReferenceAt }

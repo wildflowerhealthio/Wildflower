@@ -47,4 +47,41 @@ const mapTargets = <TTarget extends object>(
   return unchanged ? value : Object.fromEntries(mapped)
 }
 
-export { mapTargets }
+/** A value the walk found, at its path, as {@link mapTargets} spells it. */
+interface TargetAt<TTarget> {
+  readonly path: string
+  readonly target: TTarget
+}
+
+/**
+ * Every value in `value` that `isTarget` accepts, at any depth, each at its
+ * path under `path` and before the targets nested in it. Unlike
+ * {@link mapTargets}, any value may be a target: a `DateTime` as well as a
+ * record.
+ */
+const collectTargets = <TTarget>(
+  value: unknown,
+  path: string,
+  isTarget: (candidate: unknown) => candidate is TTarget
+): readonly TargetAt<TTarget>[] => {
+  const found: readonly TargetAt<TTarget>[] = isTarget(value) ? [{ path, target: value }] : []
+  if (Array.isArray(value)) {
+    const elements: readonly unknown[] = value
+    return [
+      ...found,
+      ...elements.flatMap((element, index) =>
+        collectTargets(element, `${path}[${index}]`, isTarget)
+      ),
+    ]
+  }
+  if (!isPlainRecord(value)) return found
+  return [
+    ...found,
+    ...Object.entries(value).flatMap(([key, field]) =>
+      collectTargets(field, fieldPath(path, key), isTarget)
+    ),
+  ]
+}
+
+export { collectTargets, mapTargets }
+export type { TargetAt }
