@@ -30,6 +30,7 @@ const reportReadUnderDefaults = async (
           id: `${position}:${fileName}`,
           fileName,
           bytes: new TextEncoder().encode(fileName),
+          lastModified: Option.none(),
         })
       ),
     ],

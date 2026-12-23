@@ -41,6 +41,7 @@ const fileSetRecordOf = (
 ): FileSetRecord.Type =>
   FileSetRecord.fromParts({
     fileSetId: fileSetIdOf('har', [PICKED_FILE]),
+    fileSetAsOf: Option.none(),
     batchScopedKey: `0:a.har/${String(fields['resourceType'])}/${id}`,
     designation,
     isImplied,

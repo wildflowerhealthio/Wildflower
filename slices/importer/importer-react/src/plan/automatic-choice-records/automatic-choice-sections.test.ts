@@ -140,6 +140,7 @@ const recordOf = (
   const fileSetRecordFrom = (file: string, isImpliedInFile: boolean): FileSetRecord.Type =>
     FileSetRecord.fromParts({
       fileSetId: fileSetIdOf('har', [emptyPickedFile(0, file)]),
+      fileSetAsOf: Option.none(),
       batchScopedKey: provisionalId,
       designation: `${resource.resourceType}/${provisionalId}`,
       isImplied: isImpliedInFile,
@@ -523,6 +524,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
   ): PlanEntry.Type => {
     const fileSetRecord = FileSetRecord.fromParts({
       fileSetId: fileSetIdOf(format, [file]),
+      fileSetAsOf: Option.none(),
       batchScopedKey: `${file.id}/observation`,
       designation: `Observation of ${file.fileName}`,
       isImplied: false,

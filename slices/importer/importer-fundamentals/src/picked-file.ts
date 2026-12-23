@@ -22,7 +22,7 @@
 import { type WithMandatoryId, withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { joinIdComponents, localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import { DocumentReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { Context, Effect, Encoding, ParseResult, Schema } from 'effect'
+import { Context, type DateTime, Effect, Encoding, type Option, ParseResult, Schema } from 'effect'
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
 import { type ContentHash, sha256Base64 } from './sha256.ts'
@@ -41,6 +41,11 @@ interface NamedBytes {
   readonly fileName: string
   /** The file's raw bytes, exactly as they were read. */
   readonly bytes: Uint8Array
+  /**
+   * The file's modified time on the reviewer's device; `None` for one picked
+   * off the server, whose stored source file keeps no such time.
+   */
+  readonly lastModified: Option.Option<DateTime.Utc>
 }
 
 /**
@@ -147,13 +152,18 @@ const ValueSchema = Schema.Struct({
   id: Schema.NonEmptyString,
   fileName: Schema.NonEmptyString,
   bytes: Schema.Uint8ArrayFromSelf,
+  lastModified: Schema.OptionFromSelf(Schema.DateTimeUtcFromSelf),
 })
 
-/** The fields a stored source file carries as strings, read back off its attachment. */
+/**
+ * A picked file read back off a stored source file: its strings off the
+ * attachment, and no modified time, which a source file does not keep.
+ */
 const StoredFieldsSchema = Schema.Struct({
   id: IdSchema,
   fileName: Schema.NonEmptyString,
   bytes: Schema.Uint8ArrayFromBase64,
+  lastModified: Schema.optionalWith(Schema.DateTimeUtcFromSelf, { as: 'Option' }),
 })
 
 const decodeStoredFields = ParseResult.decodeUnknown(StoredFieldsSchema)
@@ -284,9 +294,9 @@ const mintSourceFile = (
  * — {@link SourceFileOfFormat} — and then projects it, so the file read back
  * carries the stored resource's own id. The write leg hashes the picked file
  * ({@link precomputeContentHash}) and mints its source file ({@link mintSourceFile}),
- * ignoring the value's own id, for a caller holding a picked file that was
- * never hashed. Decoding a source file and encoding it again is therefore
- * the identity on the id.
+ * ignoring the value's own id and modified time, for a caller holding a picked
+ * file that was never hashed. Decoding a source file and encoding it again is
+ * therefore the identity on the id.
  */
 const FromDocumentReference: Schema.Schema<Type, SourceFile, Format> = Schema.transformOrFail(
   SourceFileOfFormat,

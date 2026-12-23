@@ -19,8 +19,9 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Effect, type ParseResult } from 'effect'
+import { Array as Arr, Effect, type ParseResult } from 'effect'
 
+import { parsePrintedDateTime } from './fhir/dates.ts'
 import { type SynthesisOptions, toFhirResources } from './fhir/to-fhir.ts'
 import type * as Report from './models/report.ts'
 
@@ -37,7 +38,8 @@ const reportSectionTitle = (report: Report.Type): string => {
 /**
  * The reports as the LifeLabs decode yields them: one section per report, its
  * records detached and keyed by the identifiers the report prints, each
- * record's file-set-scoped key `<Type>/<key value>`, no notes.
+ * record's file-set-scoped key `<Type>/<key value>`, no notes, as of
+ * each report's "Reported on".
  *
  * @param reports - The parsed reports, in print order, one per `Lab No`
  * @param options - The zone the reports' printed clock is in, and the province
@@ -61,6 +63,9 @@ const decodedReportsOf = (
       groups.map((group) => Section.make(reportSectionTitle(group.report), group.records))
     ),
     notes: [],
+    asOfTimes: Arr.filterMap(reports, ({ reportedOn }) =>
+      parsePrintedDateTime(reportedOn, options.timeZone)
+    ),
   }))
 
 export { decodedReportsOf, reportSectionTitle }

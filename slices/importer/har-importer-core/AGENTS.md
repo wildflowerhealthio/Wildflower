@@ -51,7 +51,8 @@ shell's shared `persistTransactionBundle`.
   `decodeHar`, then `review.ts`'s `preview` over the pool (each kind yields
   detached records), then
   `mergeSharedResources`, folded into one `DecodedFileSet.Type` (each picked
-  file `DecodedFileSet.unidentified`) — one section per response URL, a plain
+  file `DecodedFileSet.unidentified`, its `asOfTimes` when each response
+  began) — one section per response URL, a plain
   insertion-ordered map (first-seen order, only responses that parsed to at
   least one resource), each record's file-set-scoped key its preview key,
   `<response id>:<index>`, and its source URL `None`, except a record of a type that
@@ -88,8 +89,7 @@ shell's shared `persistTransactionBundle`.
   merged record under the first record's file-set-scoped key and in its place, the later
   records dropped. A keyless record never merges. A response's pick is matched
   to its source by kind name. A source without a merge keeps every record, and
-  the import plan writes the later one (`IncomingRecord`'s last decoded file-set record
-  is the record).
+  the import plan writes the later one in the archive (`IncomingRecord.leastToMostPrevailing`).
 - `src/decode-har.ts` — **`decodeHar`** (the byte-level parse step) and
   `toInput`. `HttpArchive.LogFromHarJson` (`http-archive`) decodes the
   archive into an `HttpArchive.Log`; each `HttpArchive.Entry` is restated

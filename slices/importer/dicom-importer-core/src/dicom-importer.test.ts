@@ -29,6 +29,7 @@ const mint = (bytes: Uint8Array, fileName = 'scan.dcm'): Promise<PickedFile.Sour
       id: `0:${fileName}`,
       fileName,
       bytes,
+      lastModified: Option.none(),
     }).pipe(Effect.provideService(PickedFile.Format, dicomImporter.sourceFileFormat))
   )
 
@@ -106,6 +107,7 @@ describe('dicomImporter', () => {
               id: '0:sample.dcm',
               fileName: 'sample.dcm',
               bytes: new TextEncoder().encode('not a dicom file'),
+              lastModified: Option.none(),
             },
           ],
           defaultDicomSettings
@@ -144,7 +146,12 @@ const pickedSourceFile = async (
   id: string,
   uid: string
 ): Promise<FileImporter.PickedSourceFile> => {
-  const pickedFile = { id: `0:${id}.dcm`, fileName: `${id}.dcm`, bytes: new Uint8Array([1]) }
+  const pickedFile = {
+    id: `0:${id}.dcm`,
+    fileName: `${id}.dcm`,
+    bytes: new Uint8Array([1]),
+    lastModified: Option.none(),
+  }
   const sourceFile = await mint(pickedFile.bytes, pickedFile.fileName)
   return {
     pickedFile,
