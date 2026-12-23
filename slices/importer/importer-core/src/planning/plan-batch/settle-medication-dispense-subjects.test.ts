@@ -199,6 +199,14 @@ describe('groupFileSetRecords, who a fill is for', () => {
         ],
       },
       {
+        name: 'only one copy of it names its prescription',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'status.har'),
+          fill('fill-1', null, [rx('rx-1')], 'a.har'),
+          fill('fill-1', null, [], 'b.har'),
+        ],
+      },
+      {
         name: 'one copy of its prescription names only a display',
         fileSetRecords: [
           prescription('rx-1', TYRA, 'a.har'),
@@ -261,6 +269,15 @@ describe('groupFileSetRecords, who a fill is for', () => {
           prescription('rx-1', TYRA, 'a.har'),
           prescription('rx-2', AVERY, 'b.har'),
           fill('fill-1', null, [rx('rx-1'), rx('rx-2')], 'history.har'),
+        ],
+      },
+      {
+        name: 'two copies of it name prescriptions for different people',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'status.har'),
+          prescription('rx-2', AVERY, 'status.har'),
+          fill('fill-1', null, [rx('rx-1')], 'a.har'),
+          fill('fill-1', null, [rx('rx-2')], 'b.har'),
         ],
       },
       {
@@ -438,6 +455,14 @@ describe('groupFileSetRecords, who a fill is for', () => {
     ])
   )('should keep the display one copy of it gives when $name ($order)', ({ fileSetRecords }) => {
     expect(fillSubjectsOf(fileSetRecords)).toEqual({ 'fill-1': 'Someone' })
+  })
+
+  it('should keep the last display when its copies give different ones', () => {
+    const givingTyra = fill('fill-1', { display: 'Tyra' }, [], 'a.har')
+    const givingAvery = fill('fill-1', { display: 'Avery' }, [], 'b.har')
+
+    expect(fillSubjectsOf([givingTyra, givingAvery])).toEqual({ 'fill-1': 'Avery' })
+    expect(fillSubjectsOf([givingAvery, givingTyra])).toEqual({ 'fill-1': 'Tyra' })
   })
 
   it('should leave a fill one copy of which names a contained Patient off its prescription’s person, whichever copy prevails', () => {

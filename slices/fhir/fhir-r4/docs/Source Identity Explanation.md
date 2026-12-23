@@ -291,11 +291,11 @@ A fill whose copy names a contained resource, and no one else, is left as it
 is: that resource may be someone other than the prescription's Patient.
 
 Copies that name different people give the fill no `subject`, and prescriptions
-that disagree give it none either: an account can manage several people, so nothing
+that disagree put it on no one: an account can manage several people, so nothing
 chooses between them. Two references name one person when they name one record
 of the import, however each spells it, or, when the import holds no such
 record, when their type and identifier or their literal are the same. Which
-file is picked first decides nothing.
+file is picked first never decides the person.
 
 ### Implied records
 

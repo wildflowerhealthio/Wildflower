@@ -29,7 +29,7 @@ import { ambiguousIdentifiersAmong, type IdentifierOwner } from './locate-refere
 type PersonNamed = Data.TaggedEnum<{
   /** Someone this import holds a record of, however the reference spells them. */
   InImport: { readonly recordKey: RecordKey.Type }
-  /** Someone this import holds no record of, known only by what the reference says. */
+  /** Someone the reference leads to no one record of in this import, known only by what it says. */
   OutsideImport: { readonly referenceText: string }
 }>
 const { InImport, OutsideImport } = Data.taggedEnum<PersonNamed>()
@@ -117,6 +117,17 @@ const statedSubjectsOf = (
   )
 }
 
+/** The prescriptions `dispenses`, the copies of any number of fills, name for each fill, by the fill's key. */
+const authorizingPrescriptionsOf = (
+  dispenses: readonly FileSetRecordOf<'MedicationDispense'>[]
+): HashMap.HashMap<RecordKey.Type, readonly ReferenceType[]> =>
+  HashMap.fromIterable(
+    groupInOrder(dispenses, RecordKeyed.keyOf).map(
+      ({ key, items: copies }) =>
+        [key, copies.flatMap(({ resource }) => resource.authorizingPrescription)] as const
+    )
+  )
+
 /** Those of `statedSubjects` that name someone, leaving out a bare display and a contained resource. */
 const subjectsNamingSomeone = (
   statedSubjects: readonly StatedSubject[]
@@ -144,8 +155,9 @@ const subjectIfAllNameOnePerson = (
  *
  * @param ambiguousIdentifiers - The identifiers several records carry and
  *   none owns (`ambiguousIdentifiersAmong`)
- * @param authorizingPrescriptions - The fill's references to its
- *   prescriptions; one the import does not hold is left out
+ * @param authorizingPrescriptions - The references to its prescriptions every
+ *   copy of the fill holds; one that leads to no record of the import, and is
+ *   not by an ambiguous identifier, is left out
  *
  * @remarks
  * They agree when each prescription has a copy naming someone, and every copy
@@ -189,8 +201,9 @@ const subjectIfPrescriptionsAgree = (
  *
  * 1. The one the fill's own file-set records name, whichever of them
  *    prevails; no one when they name different ones.
- * 2. When none of them names anyone, the one its prescriptions agree on
- *    ({@link subjectIfPrescriptionsAgree}), as the prescription spells it.
+ * 2. When none of them names anyone, the one the prescriptions they name
+ *    agree on ({@link subjectIfPrescriptionsAgree}), as the prescription
+ *    spells it.
  * 3. When they do not agree, the last `subject` one of them states, which
  *    says too little to tell who it is, such as a `display` alone; no one
  *    when none states any.
@@ -214,9 +227,10 @@ const subjectIfPrescriptionsAgree = (
  *
  * Which subjects are stated decides who a fill is for, never the order they
  * come in, so the same files picked in another order put it on the same
- * person. The order decides only which of several spellings is kept, and
- * whether a contained resource is: it is inside one copy, and goes with it
- * when another prevails.
+ * person. When the import can tell who that is, the order decides only which
+ * spelling of them is kept. When it cannot, the order decides which `display`
+ * is kept, the last, and whether a contained resource is: it is inside one
+ * copy, and goes with it when another prevails.
  */
 const settleMedicationDispenseSubjects = (
   identifierOwners: readonly IdentifierOwner[],
@@ -226,13 +240,13 @@ const settleMedicationDispenseSubjects = (
 ): readonly IncomingRecord.Type[] => {
   const ambiguousIdentifiers = ambiguousIdentifiersAmong(identifierOwners)
   const fillSubjects = statedSubjectsOf(recordKeyIndex, fileSetRecords.filter(isDispense))
+  const authorizingPrescriptions = authorizingPrescriptionsOf(fileSetRecords.filter(isDispense))
   const prescriptionSubjects = statedSubjectsOf(
     recordKeyIndex,
     fileSetRecords.filter(isPrescription)
   )
   return records.map((record) => {
-    const { resource: fill } = record
-    if (fill.resourceType !== 'MedicationDispense') return record
+    if (record.resource.resourceType !== 'MedicationDispense') return record
 
     const statedSubjects = Option.getOrElse(
       HashMap.get(fillSubjects, RecordKeyed.keyOf(record)),
@@ -252,7 +266,7 @@ const settleMedicationDispenseSubjects = (
       recordKeyIndex,
       ambiguousIdentifiers,
       prescriptionSubjects,
-      fill.authorizingPrescription
+      Option.getOrElse(HashMap.get(authorizingPrescriptions, RecordKeyed.keyOf(record)), () => [])
     )
     const lastStatedSubject = Option.map(Arr.last(statedSubjects), ({ subject }) => subject)
     return IncomingRecord.withMedicationDispenseSubject(

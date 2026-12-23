@@ -1213,8 +1213,8 @@ server resources it names. Suggest gives each record its plan entry.
   records under other keys. The fill's own file-set records come first: the
   person they name, whichever of them prevails, and no one when they name
   different ones. A fill none of them names anyone for takes the one
-  its prescriptions agree on, as the prescription spells it: every
-  `authorizingPrescription` that names a `MedicationRequest` of the import
+  the prescriptions they name agree on, as the prescription spells it: every
+  `authorizingPrescription` of any of them that names a `MedicationRequest` of the import
   has a file-set record naming someone, and all that do name the same
   Patient. A prescription reference by an identifier several records carry
   and none owns (`ambiguousIdentifiersAmong`) could be any of theirs, so it
