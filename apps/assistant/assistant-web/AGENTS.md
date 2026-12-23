@@ -40,6 +40,9 @@ choice.
   Assistant (the landing `h1` is `APP_DESCRIPTIONS.assistant.name`) and
   reports to its own Sentry project; the shell itself is tested in
   `smart-app-react`.
+- `app-root-demo.test.tsx` — the connect menu's demo (`openDemo`) opens the real
+  app on the published people, as far as asking for the Claude API key a chat
+  about one needs, with no request but the snapshot's.
 - `main.test.tsx` — the Pages 404 redirect is completed before anything reads
   the URL.
 
