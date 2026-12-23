@@ -7,6 +7,11 @@ carries (an EHR's `iss` and `launch`, or a lone `iss`), completes the handshake
 and renders the app when a callback is in the URL, and shows the standalone
 connect menu, where the user picks a FHIR server, on a bare visit.
 
+A bare visit's connect menu also offers "Demo in this browser" (`openDemo`):
+the app with no sign-in, on a FHIR server in the page holding the published synthetic
+patients
+(`synthetic-data-published-snapshot/open-demo`, loaded only then).
+
 The screens are [`strength-react`](../AGENTS.md)'s; every
 lifting decision — the day due, whether an attempt met its request, where a
 load goes next, what a submitted workout and a program start write — is

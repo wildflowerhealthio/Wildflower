@@ -2804,6 +2804,9 @@ importers:
       '@wildflowerhealthio/strength-react':
         specifier: workspace:*
         version: link:../strength-react
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/telemetry-core':
         specifier: workspace:*
         version: link:../../../slices/telemetry/telemetry-core

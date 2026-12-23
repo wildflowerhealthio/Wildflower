@@ -154,6 +154,9 @@ they cover.
 - `app-root.test.tsx` — that `AppRoot` mounts the shared shell as Strength
   (the landing `h1` is `APP_DESCRIPTIONS.strength.name`), reporting to its own
   Sentry project; the shell itself is tested in `smart-app-react`.
+- `app-root-demo.test.tsx` — the connect menu's demo (`openDemo`) opens the real
+  app on the published people, and starts a program and submits a workout for
+  one, with no request but the snapshot's.
 - `main.test.tsx` — the Pages 404 redirect is completed before anything reads
   the URL.
 
