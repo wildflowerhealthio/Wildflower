@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { openDemoFromMenu } from '@wildflowerhealthio/smart-app-react/test-helpers'
-import { stubPublishedSnapshot } from '@wildflowerhealthio/synthetic-data-published-snapshot/test-helpers'
+import { publishedSnapshotStub } from '@wildflowerhealthio/synthetic-data-published-snapshot/test-helpers'
 import { afterEach, expect, it, vi } from 'vite-plus/test'
 
 import { AppRoot } from './app-root.tsx'
@@ -22,7 +22,7 @@ const renderAppRoot = (): void => {
 }
 
 it('should load the published people into an empty demo, with no FHIR server', async () => {
-  const snapshot = stubPublishedSnapshot()
+  const snapshot = publishedSnapshotStub()
   vi.stubGlobal('fetch', snapshot.fetch)
 
   await openDemoFromMenu(renderAppRoot)

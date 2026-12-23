@@ -44,7 +44,7 @@ React-side SMART packages.
   `inProcessSmartRuntime`. It runs in Node: jsdom's `TextEncoder` is from
   another realm, and the HAR codec rejects its output.
 - `open-demo.test.ts` opens the demo over a snapshot of the published people's
-  keys.
+  keys, and the empty one without reading a snapshot.
 - `snapshot-files.test.ts` — the addresses `snapshotRootOf` reads and refuses.
 
 ## References
