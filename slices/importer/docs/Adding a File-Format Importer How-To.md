@@ -246,7 +246,9 @@ file of its own, and give their answers as the file set's
   `Answerable<Read>`, and the format chooses `Read`: a response body before
   its schema drops what it does not read (`unreadFieldsOf(schema, json)`
   answers "which fields does the schema not read?"), a lab report's text,
-  the resources before two feeds merge. Answer each with
+  the resources before two feeds merge. DICOM asks its questions of a
+  study's parsed headers, which the synthesis drops, and the settings it
+  decodes under (`dicom-importer-core`'s `study-diagnostics.ts`). Answer each with
   `DiagnosticQuestion.ask(question, read)` inside `decodeFileSet`.
 - **Counts under words, never values.** Count with `countYesOrNo` or
   `countByWord`. A word is the question's own, or a status or flag word
