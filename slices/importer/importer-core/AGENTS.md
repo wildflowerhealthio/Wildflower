@@ -1201,10 +1201,11 @@ server resources it names. Suggest gives each record its plan entry.
   — the step: `{ records, recordReferences }`, the import's records
   (`IncomingRecord.incomingRecordsOf`), each fill on the person the import
   says it is for (`fileDispenses`), and the references between them
-  (`locateReferences`). It makes the import's record key index once
-  (`RecordKeyIndex.make` of the records and `namedAmong` the identifiers
-  they carry), before the fills are filed: a `subject` names no record by
-  itself, so filing changes nothing the index holds.
+  (`locateReferences`). It makes the import's only record key index
+  (`RecordKeyIndex.make` of the records and of the identifiers they carry
+  that have an owner), which the plan is handed in its record references.
+  It is made before the fills' subjects are settled, which reads it, and
+  still holds after: no record is named by its `subject`.
 - **`fileDispenses(recordKeyIndex, fileSetRecords, records)`**
   (`file-dispenses.ts`) — the records, each `MedicationDispense` on the
   person the import says it is for, the one rule of Group's that reads
@@ -1214,20 +1215,23 @@ server resources it names. Suggest gives each record its plan entry.
   its prescriptions agree on, as the prescription spells it: every
   `authorizingPrescription` that names a `MedicationRequest` of the import
   has a file-set record naming someone, and all that do name the same
-  Patient; else it has none. Two references name the same person when
-  `RecordKeyIndex.recordKeyNamedBy` gives one record for both, else when
-  their logical reference keys or their literals are equal; a `display`
+  Patient; else it has none. References are compared by who they name
+  (`PersonNamed`): `InImport`, the record of the import
+  `RecordKeyIndex.recordKeyNamedBy` gives, or `OutsideImport`, by the text of
+  the reference, its logical reference key or its literal. A `display`
   alone and a contained reference name no one, and are never a
   disagreement. A fill that states only such a `subject` keeps it. Its tests
   run every case in both orders, and a property pins that the order the
   files are picked in never decides who a fill is for.
-- **`locateReferences(identified, recordKeyIndex, records)`** (`locate-references.ts`) —
+- **`locateReferences(identifierOwners, recordKeyIndex, records)`** (`locate-references.ts`) —
   the `RecordReferences` of an import, in one pass, from its records;
-  only `groupFileSetRecords` calls it. **`identifiedIn(records)`** decides once per
+  only `groupFileSetRecords` calls it. **`identifierOwnersOf(records)`** decides once per
   identifier, across the identifiers each record's resource carries, which
-  record carrying it the identifier names (a decoded record beats an implied
-  record; then the one left is named, and several left name none, even
-  when one of them is keyed by that identifier), which gives `named`. Which
+  record carrying it owns it, the one a reference by it names (a decoded
+  record beats an implied record; then the one left is the owner, and
+  several left leave it with none, even when one of them is keyed by that
+  identifier). **`ownedIdentifiersAmong(identifierOwners)`** are those with
+  an owner, which gives `named`. Which
   identifiers of its file-set records a record carries is settled once,
   where its resource is (`IncomingRecord.incomingRecordsOf`): an
   identifier only an implied file-set record that does not prevail
@@ -1247,7 +1251,7 @@ server resources it names. Suggest gives each record its plan entry.
   in the import** when no record carries its identifier: it is external,
   each distinct one once at its first-seen value (`kitchen-sink`'s
   `groupInOrder`), and the server is asked about it. One whose identifier
-  several records carry and none is named by is **ambiguous in the
+  several records carry and none owns is **ambiguous in the
   import**: linked to none, and the server not asked (see Known gaps).
 
 Find on server (`find-on-server/`) is two finders with one shape: each
