@@ -240,19 +240,41 @@ const knownAlsoAtGrade = (knownBy: KnownBy, grade: MatchGrade.Type): KnownBy =>
     Match.exhaustive
   )
 
+/** The entries of a plan that another one's record matches, by key. */
+type MatchedEntries = HashMap.HashMap<RecordKey.Type, PlanEntry.Type>
+
+/** The entries of `plan` some entry's incoming matches name, found in one pass over the plan. */
+const matchedEntriesOf = (plan: ImportPlan.Type): MatchedEntries => {
+  const matchedKeys = HashSet.fromIterable(
+    plan.entries.flatMap(({ incomingMatches }) => incomingMatches.map(({ key }) => key))
+  )
+  return HashSet.size(matchedKeys) === 0
+    ? HashMap.empty()
+    : HashMap.fromIterable(
+        plan.entries
+          .map((entry) => [RecordKeyed.keyOf(entry), entry] as const)
+          .filter(([key]) => HashSet.has(matchedKeys, key))
+      )
+}
+
 /**
  * `offered` with what the record of `match`, another entry's, goes into
  * ({@link whereOtherGoes}): a record offered already is known at the better
  * grade, and any other comes last.
  */
 const withMatchOffered =
-  (plan: ImportPlan.Type, incomingMerges: IncomingMerges.Type, entry: PlanEntry.Type) =>
+  (
+    plan: ImportPlan.Type,
+    incomingMerges: IncomingMerges.Type,
+    matchedEntries: MatchedEntries,
+    entry: PlanEntry.Type
+  ) =>
   (
     offered: readonly RecordToMergeInto[],
     { key, grade }: IncomingMatch.Type
   ): readonly RecordToMergeInto[] =>
     pipe(
-      ImportPlan.get(plan, key),
+      HashMap.get(matchedEntries, key),
       Option.flatMap((other) => whereOtherGoes(plan, incomingMerges, offered, entry, other)),
       Option.map((record) => {
         const isOffered = offered.some(({ into }) => sameStoredResource(into, record.into))
@@ -274,12 +296,17 @@ const withMatchOffered =
 const matchedRecordsToMergeInto = (
   plan: ImportPlan.Type,
   incomingMerges: IncomingMerges.Type,
+  matchedEntries: MatchedEntries,
   entry: PlanEntry.Type
 ): readonly RecordToMergeInto[] => {
   const existing = PlanEntry.existingRecordsOf(entry).map(existingToMergeInto)
   if (entry.incomingMatches.length === 0) return existing
   const [onServer, inImport] = Arr.partition(
-    Arr.reduce(entry.incomingMatches, existing, withMatchOffered(plan, incomingMerges, entry)),
+    Arr.reduce(
+      entry.incomingMatches,
+      existing,
+      withMatchOffered(plan, incomingMerges, matchedEntries, entry)
+    ),
     ({ knownBy }) => knownBy._tag === 'SavedAsNewByThisImport'
   )
   return [...onServer, ...inImport]
@@ -294,9 +321,10 @@ const matchedRecordsToMergeInto = (
 const recordsToMergeInto = (
   plan: ImportPlan.Type,
   incomingMerges: IncomingMerges.Type,
+  matchedEntries: MatchedEntries,
   entry: PlanEntry.Type
 ): readonly RecordToMergeInto[] => {
-  const matched = matchedRecordsToMergeInto(plan, incomingMerges, entry)
+  const matched = matchedRecordsToMergeInto(plan, incomingMerges, matchedEntries, entry)
   const chosenInto = RecordReviewed.effectiveChoiceOf(entry).pipe(
     Option.flatMap(RecordChoice.incomingKeyIfMerge),
     Option.flatMap((key) => ImportPlan.get(plan, key))
@@ -405,28 +433,31 @@ const possibleMergeInPlaceOfAnother = (
 const possibleMergesOf = (
   plan: ImportPlan.Type,
   incomingMerges: IncomingMerges.Type = IncomingMerges.of(plan)
-): PossibleMerges =>
-  HashMap.fromIterable(
+): PossibleMerges => {
+  const matchedEntries = matchedEntriesOf(plan)
+  return HashMap.fromIterable(
     Arr.filterMap(accumulatedIntoRecordsOfEach(plan), ({ entry, accumulatedIntoRecords }) => {
-      const possibleMerges = recordsToMergeInto(plan, incomingMerges, entry).map((record) =>
-        pipe(
-          possibleMergeInPlaceOfAnother(plan, entry, record),
-          Option.getOrElse(() =>
-            possibleMergeOf(
-              plan.differencesMemo,
-              plan.contributionsMemo,
-              accumulatedIntoRecords,
-              entry,
-              record
+      const possibleMerges = recordsToMergeInto(plan, incomingMerges, matchedEntries, entry).map(
+        (record) =>
+          pipe(
+            possibleMergeInPlaceOfAnother(plan, entry, record),
+            Option.getOrElse(() =>
+              possibleMergeOf(
+                plan.differencesMemo,
+                plan.contributionsMemo,
+                accumulatedIntoRecords,
+                entry,
+                record
+              )
             )
           )
-        )
       )
       return Arr.isNonEmptyReadonlyArray(possibleMerges)
         ? Option.some([RecordKeyed.keyOf(entry), Data.array(possibleMerges)] as const)
         : Option.none()
     })
   )
+}
 
 /** The possible merges of a record with none: one list, so every such record's are the same value. */
 const NO_POSSIBLE_MERGES: readonly PossibleMerge[] = []

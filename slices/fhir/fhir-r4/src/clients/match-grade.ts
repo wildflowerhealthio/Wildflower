@@ -66,10 +66,26 @@ const comparableNameOf = (name: typeof HumanName.Schema.Type): Option.Option<Com
     Option.filter(({ family }) => Str.isNonEmpty(family))
   )
 
-/** Every name of `names` that can be compared ({@link comparableNameOf}), in the order of `names`. */
+/** What {@link comparableNamesOf} read each list of names as, by the list, which never changes. */
+const comparableNamesFound = new WeakMap<
+  readonly (typeof HumanName.Schema.Type)[],
+  readonly ComparableName[]
+>()
+
+/**
+ * Every name of `names` that can be compared ({@link comparableNameOf}), in
+ * the order of `names`. A list is read once, however many others it is
+ * graded against.
+ */
 const comparableNamesOf = (
   names: readonly (typeof HumanName.Schema.Type)[]
-): readonly ComparableName[] => Array.filterMap(names, comparableNameOf)
+): readonly ComparableName[] => {
+  const found = comparableNamesFound.get(names)
+  if (found !== undefined) return found
+  const comparableNames = Array.filterMap(names, comparableNameOf)
+  comparableNamesFound.set(names, comparableNames)
+  return comparableNames
+}
 
 /**
  * Whether `word` can find the names it is part of: not a doctor's title, a
