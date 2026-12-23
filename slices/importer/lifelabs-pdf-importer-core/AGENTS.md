@@ -25,12 +25,19 @@ that hands back a hand-written positioned-text document.
   (`LINE_TOLERANCE` = 5.5pt: a label and its differently-sized value share a
   line, consecutive grid rows 9pt apart never do); `column.ts` names the grid's
   column bands by `x` (section 0 · group ~14 · test name ~28 · flag ~255 ·
-  result/comment ~283 · reference range ~391 · unit ~485 · lab licence ~586);
-  `page-header.ts` is the per-page header shape, its `get` accessor, and
-  `fromLines`; `page-footer.ts` reads the status line and footer notes; `page-parts.ts` (`split`) cuts one page into header / grid body
-  / footer; `grid.ts` (`Grid`) is the mutable per-report grid accumulator
+  result/comment ~283 · reference range ~391 · unit ~485 · lab licence ~586),
+  and `isNearAnEdge` says a run sits within three points of a band's edge;
+  `page-header.ts` is the per-page header shape, its `get` accessor,
+  `fromLines`, and the `LABELS` it knows (`isLabel`);
+  `page-footer.ts` reads the status line and footer notes, and the
+  `Page n of N` index the parse ignores (`pageIndexFromLines`);
+  `page-parts.ts` (`split`) cuts one page into header / grid body
+  / footer, keeping the header's and footer's lines beside what it reads
+  from them, and whether the page is US Letter, the size its footer line
+  is measured on; `grid.ts` (`Grid`) is the mutable per-report grid accumulator
   (`create` / `read` / `freeze`, opaque state) fed line by line (section →
-  group → row → comment); `printed-text.ts` holds the shared `fast-check` text
+  group → row → comment), each line's kind its leftmost cell's column
+  (`lineKindOf`); `printed-text.ts` holds the shared `fast-check` text
   primitives the model arbitraries use.
 - `src/models/` — **the report model, one namespace per shape** (`Patient`,
   `Lab`, `LabNumber`, `TestTableRow`, `Group`, `Section`, `Report`). Each
@@ -40,10 +47,12 @@ that hands back a hand-written positioned-text document.
   `LabNumber.make`, which refuses a blank one, is how a caller building a
   report itself spells one.
   `Report` additionally owns **`tryFromDocument`**, the parse of a whole
-  positioned-text document into `DocumentReports`: one `Report.Type` per
+  positioned-text document into `DocumentReports` (`pagePartsOf` cuts its
+  pages, `tryFromPageParts` reads them): one `Report.Type` per
   `Lab No`, every page printing it wherever it is in the document (the
   orchestration over `document/`), beside
-  `pagesWithoutLabNo`, the pages it skipped for printing none. It is an
+  `pagesWithoutLabNo`, the pages it skipped for printing none
+  (`labNumberIfPrinted` is the `Lab No` a page prints). It is an
   `Effect` that fails with `UnrecognizedLifeLabsDocument` when a non-empty
   document carries no `Lab No` or grid heading on any page, and otherwise reads
   totally (masked fields → `''`, no grid → no sections). `TestTableRow` is a
@@ -107,6 +116,15 @@ that hands back a hand-written positioned-text document.
   its province's health card system, which `fhir-ca-infoway` declares. A leaf
   module so the
   importer and the FHIR synthesis import it without a cycle.
+- `src/diagnostics.ts` — **the format's diagnostic questions**: fifteen
+  questions about the page's layout and what its printed text means, each
+  an `Answerable<Read>`, `Read` being what the decode holds before it
+  writes FHIR: the pages as `pagePartsOf` cut them, once, and the parsed
+  reports. `ask` answers them all. An answer copies a word from a report
+  only from a flag of one to three capital letters and from a status line
+  of one status word (`CopiedName.statusWordOf`) and `RESULTS`; header
+  labels the parser does not know and units are counted without their
+  text, under words written there.
 - `src/decode.ts` — **`decodeLifeLabsPdf`** (one picked file's decode, a
   `DecodedFileSet.Type` but its `pickedFiles`, which the importer's
   `decodeFileSet` adds) and **`decodeLifeLabsPdfDocument`** (the pure
@@ -118,7 +136,9 @@ that hands back a hand-written positioned-text document.
   dialect, then `synthesis.ts`'s `decodedReportsOf`, and adds an
   `AttentionNeeded` note (`FileSetNote`) for each page skipped for printing
   no `Lab No`
-  (`Page 3 prints no Lab No, so it was skipped.`). Place
+  (`Page 3 prints no Lab No, so it was skipped.`), and gives the
+  diagnostic questions' answers (`diagnostics.ts`) as the file set's
+  `answeredQuestions`. Place
   places the records.
   Both extraction failure (`UnreadablePdf`) and an unrecognized LifeLabs
   document surface as `ParseError` — the one error channel the format's decode keeps as that
@@ -205,6 +225,7 @@ dependencies, directly or through other packages. Depends on
 extraction and the dialect, and the `PositionedTextExtractor` service the
 decode requires), `fhir-r4` (resource schemas, `withForbiddenId` and `LogicalReference`),
 `importer-fundamentals` (`DecodeFunction.make`, `DecodedFileSet`, `PickedFile`),
+`import-diagnostics` (`DiagnosticQuestion`, `CopiedName`),
 `fhir-ca-infoway` (`HealthCardIdentifier`, `HealthCardProvince`),
 `kitchen-sink`
 (`numRunsFor`, in tests only), and `effect`

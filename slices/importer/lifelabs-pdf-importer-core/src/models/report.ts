@@ -151,6 +151,28 @@ const assemble = (parts: readonly PageParts.Type[]): DocumentReports => {
   return { reports: [...reports.values()].map(freeze), pagesWithoutLabNo }
 }
 
+/** `document`'s pages in page order, each cut into header, grid body and footer. */
+const pagePartsOf = (document: Document.Type): readonly PageParts.Type[] =>
+  [...document.pages].toSorted((a, b) => a.pageNumber - b.pageNumber).map(PageParts.split)
+
+/**
+ * Read a LifeLabs document's pages, already cut into their parts, into its
+ * lab reports.
+ *
+ * @param pages - The document's pages in page order, as {@link pagePartsOf} cuts them
+ * @returns One report per `Lab No`, in the order each is first printed,
+ *   beside the numbers of the pages that print no `Lab No`; no pages
+ *   succeed with neither
+ * @throws Fails with {@link UnrecognizedLifeLabsDocument} when there are
+ *   pages but no LifeLabs structure on any of them
+ */
+const tryFromPageParts = (
+  pages: readonly PageParts.Type[]
+): Effect.Effect<DocumentReports, UnrecognizedLifeLabsDocument> =>
+  pages.length > 0 && !pages.some(isLifeLabsPage)
+    ? Effect.fail(new UnrecognizedLifeLabsDocument({ pages: pages.length }))
+    : Effect.succeed(assemble(pages))
+
 /**
  * Parse a LifeLabs positioned-text document into its lab reports.
  *
@@ -163,15 +185,14 @@ const assemble = (parts: readonly PageParts.Type[]): DocumentReports => {
  */
 const tryFromDocument = (
   document: Document.Type
-): Effect.Effect<DocumentReports, UnrecognizedLifeLabsDocument> => {
-  const parts = [...document.pages]
-    .toSorted((a, b) => a.pageNumber - b.pageNumber)
-    .map(PageParts.split)
-  if (parts.length > 0 && !parts.some(isLifeLabsPage)) {
-    return Effect.fail(new UnrecognizedLifeLabsDocument({ pages: parts.length }))
-  }
-  return Effect.succeed(assemble(parts))
-}
+): Effect.Effect<DocumentReports, UnrecognizedLifeLabsDocument> =>
+  tryFromPageParts(pagePartsOf(document))
 
-export { tryFromDocument, UnrecognizedLifeLabsDocument }
+export {
+  labNumberIfPrinted,
+  pagePartsOf,
+  tryFromDocument,
+  tryFromPageParts,
+  UnrecognizedLifeLabsDocument,
+}
 export type { DocumentReports, Type }

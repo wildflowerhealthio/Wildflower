@@ -61,6 +61,7 @@ const LAB_COLUMN_X = 480
 const sameBlock = (a: Table.Cell, b: Table.Cell): boolean =>
   a.x < LAB_COLUMN_X === b.x < LAB_COLUMN_X
 
+/** Whether `cell` is a header label the dialect reads. */
 const isLabel = (cell: Table.Cell): boolean => LABELS.has(cell.text)
 
 /**
@@ -92,5 +93,5 @@ const fromLines = (lines: readonly Table.Line[]): Type => {
   return { values, addressLines }
 }
 
-export { fromLines, get }
+export { fromLines, get, isLabel, LABELS }
 export type { Type }
