@@ -12,7 +12,7 @@ import {
   type FhirResourceWithoutId,
   identifiersOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'effect'
+import { Array as Arr, DateTime, Effect, Either, Option, type ParseResult, pipe } from 'effect'
 
 import type * as DecodedRecord from './decoded-record.ts'
 import type * as FileSetNote from './file-set-note.ts'
@@ -41,7 +41,8 @@ interface PickedFileIdentity<P extends PickedFile.Type = PickedFile.Type> {
 /**
  * One file set's decode, exactly as a format's `decodeFileSet` returns it: its
  * picked files, in the order they were picked, each with what it identifies
- * itself as, its records in sections, each under its file-set-scoped key, and its notes.
+ * itself as, its records in sections, each under its file-set-scoped key, its
+ * notes, and the times it is as of.
  *
  * @remarks
  * A decoder builds one section per report, study or response URL: LifeLabs
@@ -57,7 +58,26 @@ interface Type<P extends PickedFile.Type = PickedFile.Type> {
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFileIdentity<P>>
   readonly sectionedList: SectionedList.Type<DecodedRecord.Type>
   readonly notes: readonly FileSetNote.Type[]
+  /**
+   * Every time the files state that part of what they hold is as of, in any
+   * order: when each response of a HAR began. Empty when they state none.
+   */
+  readonly asOfTimes: readonly DateTime.Utc[]
 }
+
+/**
+ * The time `fileSet` as a whole is as of: the latest of its `asOfTimes`;
+ * `None` when it has none.
+ *
+ * @remarks
+ * One time for the set, however many its files state, so an old part of it
+ * counts as being as new as its newest part.
+ */
+const asOf = ({ asOfTimes }: Type): Option.Option<DateTime.Utc> =>
+  Arr.match(asOfTimes, {
+    onEmpty: () => Option.none(),
+    onNonEmpty: (times) => Option.some(Arr.max(times, DateTime.Order)),
+  })
 
 /** `pickedFile`, identifying as nothing: a picked file of a format whose files do not name themselves. */
 const unidentified = <P extends PickedFile.Type>(pickedFile: P): PickedFileIdentity<P> => ({
@@ -263,5 +283,5 @@ const recordsWithProvisionalIdsOf = (
     })
   })
 
-export { recordsWithProvisionalIdsOf, unidentified }
+export { asOf, recordsWithProvisionalIdsOf, unidentified }
 export type { PickedFileIdentity, RecordWithProvisionalId, Type }

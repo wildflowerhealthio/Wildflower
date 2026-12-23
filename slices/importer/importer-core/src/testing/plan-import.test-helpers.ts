@@ -283,6 +283,7 @@ const decodedOfRecords = (
       pickedFiles: [DecodedFileSet.unidentified(PICKED_FILE)],
       sectionedList: SectionedList.make([Section.make('records', records)]),
       notes: [],
+      asOfTimes: [],
     },
   ],
   unreadableFiles: [],

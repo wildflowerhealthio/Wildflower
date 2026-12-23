@@ -81,6 +81,7 @@ const fileSetRecordOf = (
 ): FileSetRecord.Type =>
   FileSetRecord.fromParts({
     fileSetId: fileSetIdOf(fileName),
+    fileSetAsOf: Option.none(),
     batchScopedKey: `${fileName}/${batchScopedKey}`,
     designation: batchScopedKey,
     isImplied: false,

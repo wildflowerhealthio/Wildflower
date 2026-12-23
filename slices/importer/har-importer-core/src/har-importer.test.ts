@@ -34,7 +34,7 @@ import {
   jsonBody,
   traceExchange,
 } from '@wildflowerhealthio/web-trace-core/test-helpers'
-import { Array as Arr, Effect, FastCheck as fc, Option, pipe, Schema } from 'effect'
+import { Array as Arr, DateTime, Effect, FastCheck as fc, Option, pipe, Schema } from 'effect'
 import { describe, expect, it, test } from 'vite-plus/test'
 
 import { harImporter } from './har-importer.ts'
@@ -174,6 +174,16 @@ describe('harImporter.decode', () => {
         section.rows.map(({ resource }) => resource.resourceType)
       )
     ).toEqual([['Patient'], ['Observation', 'Observation']])
+  })
+
+  it('should be as of when each of its responses began', async () => {
+    const { asOfTimes } = await decodeOne(pickedHar())
+
+    expect(asOfTimes.map(DateTime.toEpochMillis)).toEqual([
+      CAPTURE_FLOOR,
+      CAPTURE_FLOOR + 1000,
+      CAPTURE_FLOOR + 2000,
+    ])
   })
 
   it("should hand every record over detached, keyed by the server's own id", async () => {

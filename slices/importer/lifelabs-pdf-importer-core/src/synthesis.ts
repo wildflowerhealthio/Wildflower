@@ -61,6 +61,7 @@ const decodedReportsOf = (
       groups.map((group) => Section.make(reportSectionTitle(group.report), group.records))
     ),
     notes: [],
+    asOfTimes: [],
   }))
 
 export { decodedReportsOf, reportSectionTitle }

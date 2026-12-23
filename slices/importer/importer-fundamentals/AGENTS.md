@@ -147,8 +147,10 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   set as its format decoded it. **`Type`** is exactly what a format's
   `decodeFileSet` returns: its `pickedFiles` (read together, in the order
   they were picked, never empty), its **`sectionedList`**, a
-  `SectionedList.Type` of `DecodedRecord`, and its `notes`, each a
-  `FileSetNote`.
+  `SectionedList.Type` of `DecodedRecord`, its `notes`, each a
+  `FileSetNote`, and its `asOfTimes`, every time its files state that part of
+  what they hold is as of. **`asOf(fileSet)`** is the one time the whole set
+  is as of: the latest of those, or `None`.
   Each picked file is a **`PickedFileIdentity`**: the file beside
   `identifiedAs`, the FHIR `Identifier` its own content names it by (DICOM's
   SOP Instance UID as `urn:oid:`), or `None` for a format whose files do not
@@ -248,7 +250,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   (the picked files of one set in, a `DecodedFileSet.Type` out, as Place
   receives it: its `pickedFiles`, each paired with what it identifies as,
   `DecodedFileSet.unidentified` for a format whose files do not name themselves;
-  its records in sections under their file-set-scoped keys; and its notes), and —
+  its records in sections under their file-set-scoped keys; its notes; and its `asOfTimes`), and —
   optionally — a `groupBy`. **`groupBy`** is called per file and returns the key
   it shares with its set-mates, or a `Left` that reports it as its own
   `unreadableFiles` row (in the order the files were picked); left out, every file is its own set, keyed by its own id. A

@@ -203,7 +203,8 @@ const subjectIfPrescriptionsAgree = (
  * 2. When none of them names anyone, the one the prescriptions they name
  *    agree on ({@link subjectIfPrescriptionsAgree}), as the prescription
  *    spells it.
- * 3. When they do not agree, the last `subject` one of them states, which
+ * 3. When they do not agree, the `subject` the most prevailing of them to
+ *    state one gives (`IncomingRecord.leastToMostPrevailing`), which
  *    says too little to tell who it is, such as a `display` alone; no one
  *    when none states any.
  *
@@ -226,9 +227,9 @@ const subjectIfPrescriptionsAgree = (
  *
  * Which subjects are stated decides who a fill is for, never the order they
  * come in, so the same files picked in another order put it on the same
- * person. When the import can tell who that is, the order decides only which
- * spelling of them is kept. When it cannot, the order decides which `display`
- * is kept, the last, and whether a contained resource is: it is inside one
+ * person. When the import can tell who that is, which copy prevails decides
+ * only which spelling of them is kept. When it cannot, it decides which
+ * `display` is kept, and whether a contained resource is: it is inside one
  * copy, and goes with it when another prevails.
  */
 const settleMedicationDispenseSubjects = (

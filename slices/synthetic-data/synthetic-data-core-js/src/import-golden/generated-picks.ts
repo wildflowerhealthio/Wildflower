@@ -5,8 +5,8 @@ import {
 } from '@wildflowerhealthio/dicom/test-helpers'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { layoutDocument } from '@wildflowerhealthio/lifelabs-pdf-importer-core/test-helpers'
-import { Document } from '@wildflowerhealthio/positioned-text'
-import { DateTime, Effect, Schema } from 'effect'
+import { Document, PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
+import { DateTime, Effect, Layer, Schema } from 'effect'
 
 import { DicomImage } from '@wildflowerhealthio/synthetic-data-dicom'
 import { DEIDENTIFIED_EXPORT_ELEMENTS } from '@wildflowerhealthio/synthetic-data-dicom/test-helpers'
@@ -32,9 +32,9 @@ import { textPick } from './fixture-picks.ts'
  * so a change to one never moves a golden.
  *
  * A picked LifeLabs "PDF" is {@link PDF_HEADER} and then the positioned text
- * it prints, as JSON, which {@link printedDocumentOf} reads back: the test's
- * fake `PositionedTextExtractor` returns it in place of pdfjs extraction, so
- * the LifeLabs import runs as registered from the extracted text on.
+ * it prints, as JSON, which {@link extractorReadingPrintedText} reads back in
+ * place of pdfjs extraction, so the LifeLabs import runs as registered from
+ * the extracted text on.
  *
  * @packageDocumentation
  */
@@ -267,11 +267,15 @@ const lifeLabsPick = (): Effect.Effect<PickedFile.NamedBytes> =>
     textPick('lifelabs-report.pdf', `${PDF_HEADER}${JSON.stringify(layoutDocument(reports))}`)
   )
 
-/** The positioned text a picked LifeLabs "PDF" ({@link lifeLabsPick}) prints. */
-const printedDocumentOf = (bytes: Uint8Array): Document.Type =>
-  Schema.decodeUnknownSync(Document.FromJson)(
-    new TextDecoder().decode(bytes).slice(PDF_HEADER.length)
-  )
+/** An extractor that reads a picked "PDF" ({@link lifeLabsPick}) as the positioned text it carries. */
+const extractorReadingPrintedText = Layer.succeed(PositionedTextExtractor, {
+  extract: (bytes) =>
+    Effect.sync(() =>
+      Schema.decodeUnknownSync(Document.FromJson)(
+        new TextDecoder().decode(bytes).slice(PDF_HEADER.length)
+      )
+    ),
+})
 
 /**
  * The chest film re-identified as the person, taken a year before the as-of,
@@ -301,9 +305,9 @@ const dicomPick = (
 export {
   AS_OF,
   dicomPick,
+  extractorReadingPrintedText,
   LATER_AS_OF,
   lifeLabsPick,
-  printedDocumentOf,
   rexallPick,
   SHOPPERS_ACCOUNT,
   SHOPPERS_FAMILY_ACCOUNT,

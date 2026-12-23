@@ -53,6 +53,7 @@ const decode = DecodeFunction.make({
             ),
           ]),
           notes: [FileSetNote.routine(`${pickedFiles.length} files`)],
+          asOfTimes: [],
         }),
 })
 
@@ -82,6 +83,7 @@ describe('DecodeFunction.make', () => {
             ),
           ]),
           notes: [FileSetNote.routine('2 files')],
+          asOfTimes: [],
         },
         {
           pickedFiles: [b1].map(DecodedFileSet.unidentified),
@@ -95,6 +97,7 @@ describe('DecodeFunction.make', () => {
             ]),
           ]),
           notes: [FileSetNote.routine('1 files')],
+          asOfTimes: [],
         },
       ],
       unreadableFiles: [],
@@ -135,6 +138,7 @@ describe('DecodeFunction.make', () => {
           })),
           sectionedList: SectionedList.empty(),
           notes: [],
+          asOfTimes: [],
         }),
     })
     const decoded = await Effect.runPromise(identifying(files, null))

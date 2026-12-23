@@ -9,7 +9,7 @@ import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResourceWithoutId, hasIdentifier } from '@wildflowerhealthio/fhir-r4/resources'
 import type { ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { type Group, groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, Option, Order } from 'effect'
+import { Array as Arr, Data, DateTime, Option, Order } from 'effect'
 
 import * as FileSetMember from './file-set-member.ts'
 import * as FileSetRecord from './file-set-record.ts'
@@ -101,16 +101,18 @@ type Type = IncomingRecord
 
 /**
  * The order of one record's file-set records whose last is the one that
- * prevails: implied ones before decoded ones, so a sort of them from plan
- * order (`Array.sort` is stable) leaves each group in plan order.
+ * prevails: implied ones before decoded ones, then those with no `fileSetAsOf`
+ * first and the rest from oldest to newest. A sort of them from plan
+ * order (`Array.sort` is stable) leaves equal ones in plan order.
  *
  * @remarks
- * A decoded resource says more than an implied one does. Among decoded ones
- * the last wins, as a transaction bundle keeps the last entry under one id.
+ * A decoded resource says more than an implied one does, however old it is.
+ * Among equal ones the last wins, as a transaction bundle keeps the last
+ * entry under one id.
  */
-const leastToMostPrevailing: Order.Order<FileSetRecord.Type> = Order.mapInput(
-  Order.boolean,
-  ({ isImplied }) => !isImplied
+const leastToMostPrevailing: Order.Order<FileSetRecord.Type> = Order.combine(
+  Order.mapInput(Order.boolean, ({ isImplied }) => !isImplied),
+  Order.mapInput(Option.getOrder(DateTime.Order), ({ fileSetAsOf }) => fileSetAsOf)
 )
 
 /**
@@ -224,8 +226,9 @@ const provisionalIdOf = (record: Type): ProvisionalId.Type => record.provisional
  * written only when something written names it, so no merge a decoded
  * record makes may wait on one. Plan order itself does
  * not change: only the order in which the records merging into one
- * existing record are merged. {@link leastToMostPrevailing} orders the
- * file-set records of one record instead.
+ * existing record are merged. How new each record's file set is does not count
+ * here: {@link leastToMostPrevailing} orders the file-set records of one
+ * record, and these are different records.
  */
 const mergeOrder: Order.Order<FileSetMember.Type> = Order.mapInput(
   Order.boolean,

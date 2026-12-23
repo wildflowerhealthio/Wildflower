@@ -97,6 +97,7 @@ const decodedOfFileSets = async (
         pickedFiles: [DecodedFileSet.unidentified(pickedFile)],
         sectionedList: SectionedList.make([Section.make('records', records)]),
         notes: [],
+        asOfTimes: [],
       })
     ),
     unreadableFiles: [],

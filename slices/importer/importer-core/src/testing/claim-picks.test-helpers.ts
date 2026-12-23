@@ -93,6 +93,7 @@ const fakeDecode = <K extends FormatKind>(kind: K): DecodeFunction.Type<unknown,
               ]),
             ]),
             notes: [FileSetNote.routine(`${kind}:${JSON.stringify(settings)}`)],
+            asOfTimes: [],
           }),
   })
 
