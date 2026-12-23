@@ -248,12 +248,20 @@
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External id"
+          },
           "value": "9008381"
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-authorizing-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External authorizing id"
+          },
           "value": "218928746"
         }
       ],
@@ -391,12 +399,20 @@
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External id"
+          },
           "value": "8772276"
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-authorizing-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External authorizing id"
+          },
           "value": "999450659"
         }
       ],
@@ -534,12 +550,20 @@
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External id"
+          },
           "value": "4033280"
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-authorizing-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External authorizing id"
+          },
           "value": "544348120"
         }
       ],
@@ -774,12 +798,20 @@
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External id"
+          },
           "value": "4033280"
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-authorizing-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External authorizing id"
+          },
           "value": "544348120"
         }
       ],
@@ -1007,12 +1039,20 @@
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External id"
+          },
           "value": "9008381"
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-authorizing-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External authorizing id"
+          },
           "value": "218928746"
         }
       ],
@@ -1240,12 +1280,20 @@
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External id"
+          },
           "value": "8772276"
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-authorizing-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External authorizing id"
+          },
           "value": "999450659"
         }
       ],
