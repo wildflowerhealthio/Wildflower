@@ -38,6 +38,8 @@ const VANCOUVER = zone('America/Vancouver')
 const SETTINGS: DicomSettings = makeDicomSettings({ timeZone: TORONTO })
 
 const minimalHeader = (overrides: Partial<DicomHeader.Type> = {}): DicomHeader.Type => ({
+  specificCharacterSetTerm: 'ISO_IR 6',
+  timezoneOffsetFromUtc: undefined,
   patientName: { family: 'Doe', given: 'John', text: 'Doe John' },
   patientId: 'P001',
   issuerOfPatientId: undefined,
@@ -82,6 +84,7 @@ const minimalHeader = (overrides: Partial<DicomHeader.Type> = {}): DicomHeader.T
   manufacturer: 'GE MEDICAL SYSTEMS',
   manufacturerModelName: 'Discovery',
   institutionName: 'Test Hospital',
+  fieldsWithNonAsciiText: [],
   parserWarnings: [],
   undecodableIssuers: [],
   ...overrides,

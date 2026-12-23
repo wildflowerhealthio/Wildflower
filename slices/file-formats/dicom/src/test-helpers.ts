@@ -13,6 +13,7 @@ import type * as DicomHeader from './dicom-header.ts'
 import type * as HierarchicDesignator from './hierarchic-designator.ts'
 import type * as PersonName from './person-name.ts'
 import type * as PixelDataDescription from './pixel-data-description.ts'
+import * as SpecificCharacterSet from './specific-character-set.ts'
 
 // ---------------------------------------------------------------------------
 // Minimal explicit-VR little-endian DICOM writer
@@ -244,6 +245,7 @@ const formatPersonName = (pn: PersonName.Type): string => {
 type DicomTagMap = Partial<{
   // SOP Common
   SpecificCharacterSet: string
+  TimezoneOffsetFromUTC: string
   // Patient
   PatientName: PersonName.Type
   PatientID: string
@@ -398,6 +400,8 @@ const writeDicom = (tags: DicomTagMap): Uint8Array => {
   addString('x0008103e', 'LO', tags.SeriesDescription)
   // Manufacturer Model Name (0008,1090)
   addString('x00081090', 'LO', tags.ManufacturerModelName)
+  // Timezone Offset From UTC (0008,0201)
+  addString('x00080201', 'SH', tags.TimezoneOffsetFromUTC)
   // Patient Name (0010,0010)
   addPn('x00100010', tags.PatientName)
   // Patient ID (0010,0020)
@@ -620,6 +624,12 @@ const nativePixelDataArb = (): fc.Arbitrary<PixelDataFixture> =>
 
 const dicomHeaderArb = (): fc.Arbitrary<DicomHeader.Type> =>
   fc.record({
+    // Every text value below is ASCII, so it reads the same under each set.
+    specificCharacterSetTerm: fc.constantFrom('ISO_IR 6', 'ISO_IR 100', 'ISO_IR 192'),
+    timezoneOffsetFromUtc: fc.option(fc.constantFrom('+0000', '-0500', '+0530'), {
+      nil: undefined,
+    }),
+
     patientName: fc.option(personNameArb(), { nil: undefined }),
     patientId: fc.option(
       fc.string({
@@ -713,6 +723,8 @@ const dicomHeaderArb = (): fc.Arbitrary<DicomHeader.Type> =>
     // `writeDicom` emits well-formed files, so there is nothing for
     // `dicom-parser` to warn about. A file that does warn is malformed in a
     // way this writer cannot express.
+    // Every generated text value is ASCII.
+    fieldsWithNonAsciiText: fc.constant([]),
     parserWarnings: fc.constant([]),
     undecodableIssuers: fc.constant([]),
   })
@@ -742,6 +754,12 @@ const pixelDataFixtureFrom = (
 
 /** Build a `DicomTagMap` from a `DicomHeader` for round-trip testing. */
 const headerToTagMap = (header: DicomHeader.Type): DicomTagMap => ({
+  // The default repertoire is written as no declared set, which reads back as it.
+  SpecificCharacterSet:
+    header.specificCharacterSetTerm === SpecificCharacterSet.DEFAULT_REPERTOIRE_TERM
+      ? undefined
+      : header.specificCharacterSetTerm,
+  TimezoneOffsetFromUTC: header.timezoneOffsetFromUtc,
   PatientName: header.patientName ?? undefined,
   PatientID: header.patientId,
   IssuerOfPatientID: header.issuerOfPatientId,
