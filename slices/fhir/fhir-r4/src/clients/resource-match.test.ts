@@ -400,7 +400,7 @@ describe('ResourceMatch.search: failures', () => {
   })
 })
 
-describe('ResourceMatch.gradedMatchesOf: an exact match', () => {
+describe('ResourceMatch.gradeExactMatches', () => {
   /** What the query of a Patient carrying `SHOPPERS_1`, born `queryBirthDate`, finds among `stored`, graded. */
   const foundFor = async (
     queryBirthDate: string | undefined,
@@ -582,17 +582,22 @@ const logicalReference = (
 
 /**
  * What `searchResult` found for `query`, one line per stored resource: its literal
- * reference, its grade (`gradedMatchesOf`), and `exact` or `fuzzy`; nothing
- * for nothing found.
+ * reference, its grade (`gradeExactMatches`, or a fuzzy match's own), and
+ * `exact` or `fuzzy`; nothing for nothing found.
  */
 const foundRefs = (
   query: MatchQuery.Type,
   searchResult: ResourceMatch.SearchResult
 ): readonly string[] => {
-  const howFound = searchResult._tag === 'ExactMatches' ? 'exact' : 'fuzzy'
-  return ResourceMatch.gradedMatchesOf(query, searchResult).map(
-    ({ resource, grade }) => `${literalReferenceOf(resource)} ${grade} ${howFound}`
-  )
+  const lineOf =
+    (howFound: 'exact' | 'fuzzy') =>
+    ({ resource, grade }: ResourceMatch.GradedMatch): string =>
+      `${literalReferenceOf(resource)} ${grade} ${howFound}`
+  const exactMatches = ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult)
+  return [
+    ...ResourceMatch.gradeExactMatches(query, exactMatches).map(lineOf('exact')),
+    ...ResourceMatch.fuzzyMatchesOf(searchResult).map(lineOf('fuzzy')),
+  ]
 }
 
 // The in-memory server: a type's _search by identifier, birthdate or name, as HFS answers it

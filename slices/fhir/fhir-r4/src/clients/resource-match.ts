@@ -537,25 +537,6 @@ const resourcesFoundExactlyByIdentifierOf = (
     NothingFound: () => [],
   })
 
-/**
- * Every stored resource `searchResult` found for `query`, each with its
- * grade: its exact matches in the search's order, each at the grade it
- * takes as a match of `query` ({@link gradeExactMatches}), or its fuzzy
- * matches, best grade first; none for nothing found.
- *
- * @param query - The query the search was made for
- * @param searchResult - What the search found for it
- */
-const gradedMatchesOf = (
-  query: MatchQuery.Type,
-  searchResult: SearchResult
-): readonly GradedMatch[] =>
-  $match(searchResult, {
-    ExactMatches: ({ resources }) => gradeExactMatches(query, resources),
-    FuzzyMatches: ({ matches }) => matches,
-    NothingFound: () => [],
-  })
-
 /** The fuzzy matches of `searchResult`, best grade first; none when it found exact matches or nothing. */
 const fuzzyMatchesOf = (searchResult: SearchResult): readonly GradedMatch[] =>
   $match(searchResult, {
@@ -568,7 +549,6 @@ export {
   ExactMatches,
   FuzzyMatches,
   fuzzyMatchesOf,
-  gradedMatchesOf,
   gradeExactMatches,
   search,
   searchExactly,
