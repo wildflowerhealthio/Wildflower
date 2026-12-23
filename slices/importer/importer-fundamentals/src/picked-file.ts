@@ -22,7 +22,7 @@
 import { type WithMandatoryId, withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { joinIdComponents, localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import { DocumentReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { Context, type DateTime, Effect, Encoding, Option, ParseResult, Schema } from 'effect'
+import { Context, type DateTime, Effect, Encoding, type Option, ParseResult, Schema } from 'effect'
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
 import { type ContentHash, sha256Base64 } from './sha256.ts'
@@ -155,11 +155,15 @@ const ValueSchema = Schema.Struct({
   lastModified: Schema.OptionFromSelf(Schema.DateTimeUtcFromSelf),
 })
 
-/** The fields a stored source file carries as strings, read back off its attachment. */
+/**
+ * A picked file read back off a stored source file: its strings off the
+ * attachment, and no modified time, which a source file does not keep.
+ */
 const StoredFieldsSchema = Schema.Struct({
   id: IdSchema,
   fileName: Schema.NonEmptyString,
   bytes: Schema.Uint8ArrayFromBase64,
+  lastModified: Schema.optionalWith(Schema.DateTimeUtcFromSelf, { as: 'Option' }),
 })
 
 const decodeStoredFields = ParseResult.decodeUnknown(StoredFieldsSchema)
@@ -301,14 +305,11 @@ const FromDocumentReference: Schema.Schema<Type, SourceFile, Format> = Schema.tr
     strict: true,
     decode: (resource) => {
       const attachment = resource.content[0]?.attachment
-      return ParseResult.map(
-        decodeStoredFields({
-          id: resource.id,
-          fileName: attachment?.title,
-          bytes: attachment?.data,
-        }),
-        (storedFields) => ({ ...storedFields, lastModified: Option.none() })
-      )
+      return decodeStoredFields({
+        id: resource.id,
+        fileName: attachment?.title,
+        bytes: attachment?.data,
+      })
     },
     encode: (picked) =>
       precomputeContentHash(picked).pipe(
