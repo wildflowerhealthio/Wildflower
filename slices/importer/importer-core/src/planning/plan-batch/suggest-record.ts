@@ -1,5 +1,5 @@
 /**
- * Suggest a record: the six rules that choose the suggestion one record of
+ * Suggest a record: the seven rules that choose the suggestion one record of
  * an import plan defaults to.
  *
  * @packageDocumentation
@@ -21,11 +21,14 @@ import {
 } from '../../domain/index.ts'
 import { isSourceFile } from '../../formats/index.ts'
 import { MergeSequencesByRecordMergedInto } from '../../merging/index.ts'
+import { isAboutAnotherPerson } from './is-about-another-person.ts'
 
 /** The facts a record's suggestion is read from. */
 interface SuggestionFacts {
   /** The record beside what the server holds of it. */
   readonly recordWithCandidates: RecordWithCandidates.Type
+  /** The Patient of the import its resource names as its patient; `None` when the import holds none. */
+  readonly patient: Option.Option<RecordWithCandidates.Type>
   /** Whether another incoming record references it. */
   readonly isReferenced: boolean
   /** What has accumulated into records when this record's turn comes. */
@@ -36,10 +39,21 @@ interface SuggestionFacts {
   readonly contributionsMemo: ContributionsMemo.Type
 }
 
+/** `existing` with what has accumulated into it applied (`MergeSequencesByRecordMergedInto.applyTo`). */
+const withAccumulated = (
+  facts: SuggestionFacts,
+  existing: FhirResourceWithId
+): FhirResourceWithId =>
+  MergeSequencesByRecordMergedInto.applyTo(
+    facts.contributionsMemo,
+    facts.accumulatedIntoRecords,
+    existing
+  )
+
 /**
  * The differences of the record's resource (`IncomingResource.resourceOf`)
  * from `existing` with what has accumulated into it applied
- * (`MergeSequencesByRecordMergedInto.applyTo`).
+ * ({@link withAccumulated}).
  */
 const differencesFor = (
   facts: SuggestionFacts,
@@ -48,11 +62,7 @@ const differencesFor = (
   DifferencesMemo.differencesOf(
     facts.differencesMemo,
     IncomingResource.resourceOf(facts.recordWithCandidates.record),
-    MergeSequencesByRecordMergedInto.applyTo(
-      facts.contributionsMemo,
-      facts.accumulatedIntoRecords,
-      existing
-    )
+    withAccumulated(facts, existing)
   )
 
 /**
@@ -64,13 +74,7 @@ const identifiersAddedTo = (
   existing: FhirResourceWithId
 ): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
   IdentifierUnion.missingFrom(
-    MatchQuery.qualifiedIdentifiersOf(
-      MergeSequencesByRecordMergedInto.applyTo(
-        facts.contributionsMemo,
-        facts.accumulatedIntoRecords,
-        existing
-      )
-    ),
+    MatchQuery.qualifiedIdentifiersOf(withAccumulated(facts, existing)),
     IncomingResource.resourceOf(facts.recordWithCandidates.record)
   )
 
@@ -78,20 +82,33 @@ const identifiersAddedTo = (
  * Merge into `existing`, the record's one identity match, taking only the
  * fields that fill a gap, for a reason that holds what the merge changes:
  * its differences ({@link differencesFor}) and the identifiers it adds
- * ({@link identifiersAddedTo}).
+ * ({@link identifiersAddedTo}). Needs a decision, undecided, when the two
+ * are about different people (`isAboutAnotherPerson`). A source file is not
+ * asked about: its type can be a patient's record, but it is no one's.
  */
 const suggestIdentityMatch = (
   facts: SuggestionFacts,
   existing: FhirResourceWithId
 ): Suggestion.Type => {
   const differences = differencesFor(facts, existing)
-  return Suggestion.make(
-    Option.some(RecordChoice.mergeFillingGaps(existing, differences)),
-    Suggestion.OneIdentityMatch({
+  const incoming = IncomingResource.resourceOf(facts.recordWithCandidates.record)
+  const isAnotherPersons =
+    !isSourceFile(incoming) &&
+    isAboutAnotherPerson({
+      incoming,
+      patient: facts.patient,
+      existing: withAccumulated(facts, existing),
       differences,
-      identifiersAdded: identifiersAddedTo(facts, existing),
     })
-  )
+  return isAnotherPersons
+    ? Suggestion.make(Option.none(), Suggestion.IdentityMatchOfAnotherPerson())
+    : Suggestion.make(
+        Option.some(RecordChoice.mergeFillingGaps(existing, differences)),
+        Suggestion.OneIdentityMatch({
+          differences,
+          identifiersAdded: identifiersAddedTo(facts, existing),
+        })
+      )
 }
 
 /**
@@ -125,17 +142,21 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  * 1. Several identity matches: Needs a decision, undecided, whether or not
  *    anything references it. That is several server records found by
  *    identifier, or one found by identifier and another under the id Place derived for it.
- * 2. One identity match: merge into it, taking the fields that fill a gap (none
- *    when no difference fills one), the reason holding what the merge changes.
- * 3. A record missing its patient (`isMissingPatient`): Needs a decision,
+ * 2. One identity match, about another person (`isAboutAnotherPerson`):
+ *    Needs a decision, undecided. A source file (`isSourceFile`) is not asked
+ *    about.
+ * 3. Any other one identity match: merge into it, taking the fields that fill
+ *    a gap (none when no difference fills one), the reason holding what the
+ *    merge changes.
+ * 4. A record missing its patient (`isMissingPatient`): Needs a decision,
  *    Don't add pre-selected. A type that is never one patient's record
  *    is never missing one, and a source file (`isSourceFile`) is not asked
  *    about.
- * 4. No fuzzy match that may not need more review: save as new (no match).
+ * 5. No fuzzy match that may not need more review: save as new (no match).
  *    Only `possible` matches count as none.
- * 5. Fuzzy matches, and another incoming record references it: Needs a
+ * 6. Fuzzy matches, and another incoming record references it: Needs a
  *    decision, the one match pre-selected, undecided when there are several.
- * 6. Fuzzy matches, and nothing references it: save as new (fuzzy match not
+ * 7. Fuzzy matches, and nothing references it: save as new (fuzzy match not
  *    referenced).
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
