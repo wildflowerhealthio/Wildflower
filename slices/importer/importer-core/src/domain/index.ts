@@ -1,6 +1,7 @@
 /**
  * The values two or more machines of an import know: the file sets a batch
  * is read as and the settings of each, the file-set records they bring,
+ * what their decodes' diagnostic questions answered about them,
  * the records they make, what the server holds of them, the differences
  * between an incoming record and an existing one, the import plan, and
  * what a record merging into an existing one contributes to it.
@@ -19,6 +20,8 @@ export * as RecordReferences from './records/record-references.ts'
 export * as RecordKeyIndex from './records/record-key-index.ts'
 export * as FileSet from './batch/file-set.ts'
 export * as RequestedSettings from './batch/requested-settings.ts'
+export * as ImportDiagnostics from './batch/import-diagnostics.ts'
+export * as ImportDiagnosticsText from './batch/import-diagnostics-text.ts'
 export * as ExistingRecord from './candidates/existing-record.ts'
 export * as ExternalReferenceExactMatches from './candidates/external-reference-exact-matches.ts'
 export * as RecordWithCandidates from './candidates/record-with-candidates.ts'
