@@ -22,8 +22,9 @@ React-side SMART packages.
 
 - `src/open-demo.ts`, the `./open-demo` entry — `openPublishedDemo`: the
   `SmartRuntime` of a demo over `PUBLISHED_DEMO_PEOPLE`, for an app to pass
-  `smart-app-react`'s `SmartAppRoot` as `openDemo`. Each call makes a new
-  server.
+  `smart-app-react`'s `SmartAppRoot` as `openDemo`; and `openEmptyDemo`, the
+  same over a server that holds nothing, for the Synthetic Data Loader. Each
+  call makes a new server.
 - `src/test-helpers.ts`, the `./test-helpers` entry — `publishedSnapshotStub`:
   a `fetch` that serves a small snapshot of everyone published, for a test that
   opens a demo, and the URLs it was asked for besides.
@@ -43,7 +44,7 @@ React-side SMART packages.
   `inProcessSmartRuntime`. It runs in Node: jsdom's `TextEncoder` is from
   another realm, and the HAR codec rejects its output.
 - `open-demo.test.ts` opens the demo over a snapshot of the published people's
-  keys.
+  keys, and the empty one without reading a snapshot.
 - `snapshot-files.test.ts` — the addresses `snapshotRootOf` reads and refuses.
 
 ## References
