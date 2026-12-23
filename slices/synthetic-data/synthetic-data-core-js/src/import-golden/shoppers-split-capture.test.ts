@@ -179,15 +179,13 @@ describe.each([
     { name: 'picked before the people', picks: [history, customer] },
     { name: 'picked after the people', picks: [customer, history] },
   ])(
-    'should write no fill on anyone from a history no prescription comes with: $name',
+    'should leave out every fill of a history no prescription comes with, since none names its person: $name',
     async ({ picks }) => {
       const fills = (await resourcesWrittenFor(picks)).filter(
         ({ resourceType }) => resourceType === 'MedicationDispense'
       )
 
-      expect(
-        fills.map((fill) => (fill.resourceType === 'MedicationDispense' ? fill.subject : fill))
-      ).toEqual(Array.from({ length: fillCount }, () => null))
+      expect(fills).toEqual([])
     }
   )
 
