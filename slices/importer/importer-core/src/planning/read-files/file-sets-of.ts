@@ -22,8 +22,8 @@ import { linkAndStamp, mintSourceFiles, type PlacingFormat } from './place-decod
 
 /**
  * One file set read: its records, its source files first, then those it
- * decoded in section order, their implied records last, and the notes its
- * decode left.
+ * decoded in section order, their implied records last, the notes its
+ * decode left and what its decode's questions answered.
  *
  * @remarks
  * Place's own steps: its source files are minted
@@ -58,7 +58,14 @@ const placeFileSet = <K extends FormatKind>(
       sourceFiles,
       recordsWithProvisionalIds
     )
-    return FileSet.read({ format, pickedFiles, settings, records, notes: fileSet.notes })
+    return FileSet.read({
+      format,
+      pickedFiles,
+      settings,
+      records,
+      notes: fileSet.notes,
+      answeredQuestions: fileSet.answeredQuestions,
+    })
   })
 
 /**

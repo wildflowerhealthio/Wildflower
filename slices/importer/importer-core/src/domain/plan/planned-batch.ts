@@ -6,12 +6,12 @@
  * @packageDocumentation
  */
 import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
-import type {
-  FileImporter,
+import {
+  type FileImporter,
   FileSetNote,
-  FormatDecode,
-  PickedFile,
-  FileSetId,
+  type FormatDecode,
+  type PickedFile,
+  type FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, type DateTime, Option } from 'effect'
 
@@ -84,15 +84,19 @@ const otherReadFileSetsOfFormat = (
     .filter(({ id, format }) => format === fileSet.format && id !== fileSet.id)
 
 /**
- * Every note of `fileSet` in `batch`: those its decode left, then those its
- * format makes of it beside the batch's other file sets
+ * Every note of `fileSet` in `batch`: those its decode left, then one for
+ * each of its answered questions whose answer is unexpected and whose
+ * question has a reviewer's note (`FileSetNote.ofAnsweredQuestion`), then
+ * those its format makes of it beside the batch's other file sets
  * (`notesAcrossFileSets`; none for a format that states none). None for a
  * file set that could not be read.
  *
  * @remarks
- * The one reader of a file set's notes. A note about several file sets is
- * not held by any of them: it is made here, from the file sets as they
- * stand, so a file set read again cannot leave another's stale.
+ * The one reader of a file set's notes. A note about an answered question
+ * is not held: it is made here from the answer, which the file set holds
+ * once. A note about several file sets is not held by any of them: it is
+ * made here, from the file sets as they stand, so a file set read again
+ * cannot leave another's stale.
  */
 const notesOf = (
   registry: NotesRegistry,
@@ -102,7 +106,11 @@ const notesOf = (
   if (!FileSet.isRead(fileSet)) return []
   const { notesAcrossFileSets = (): readonly FileSetNote.Type[] => [] } = registry[fileSet.format]
   const others = otherReadFileSetsOfFormat(batch.fileSets, fileSet)
-  return [...fileSet.notes, ...notesAcrossFileSets(resourcesOf(fileSet), others.map(resourcesOf))]
+  return [
+    ...fileSet.notes,
+    ...Arr.filterMap(fileSet.answeredQuestions, FileSetNote.ofAnsweredQuestion),
+    ...notesAcrossFileSets(resourcesOf(fileSet), others.map(resourcesOf)),
+  ]
 }
 
 /**

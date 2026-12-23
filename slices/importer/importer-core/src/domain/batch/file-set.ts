@@ -4,6 +4,8 @@
  *
  * @packageDocumentation
  */
+
+import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import {
   type FileImporter,
   type FileSetNote,
@@ -31,8 +33,9 @@ const keyPrefixOf = (pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>): s
  * source files under the hashes its picked files carry, so its picks are
  * hashed only where the batch was read.
  *
- * - `Read`: its records, its source files first, in plan order, and the
- *   notes its decode left.
+ * - `Read`: its records, its source files first, in plan order, the
+ *   notes its decode left, and what its decode's diagnostic questions
+ *   answered about it.
  * - `Unreadable`: its format's decode rejected it, or Place could not
  *   finish it. It brings no record. It keeps its settings because a setting
  *   may be why: a LifeLabs report read under the wrong health-card
@@ -46,6 +49,7 @@ type OfOneFormat<K extends FormatKind> = Data.TaggedEnum<{
     readonly settings: FormatSettings[K]
     readonly records: readonly FileSetRecord.Type[]
     readonly notes: readonly FileSetNote.Type[]
+    readonly answeredQuestions: readonly DiagnosticQuestion.Answered[]
   }
   Unreadable: {
     readonly id: FileSetId.Type<K>
@@ -78,7 +82,8 @@ type Read = Extract<Type, { readonly _tag: 'Read' }>
 
 /**
  * The file set of `pickedFiles`, decoded by `format` and read under
- * `settings`: its records, in plan order, and the notes its decode left.
+ * `settings`: its records, in plan order, the notes its decode left, and
+ * what its decode's diagnostic questions answered about it.
  */
 const read = <K extends FormatKind>({
   format,
@@ -86,16 +91,26 @@ const read = <K extends FormatKind>({
   settings,
   records,
   notes,
+  answeredQuestions,
 }: {
   readonly format: K
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
   readonly settings: FormatSettings[K]
   readonly records: readonly FileSetRecord.Type[]
   readonly notes: readonly FileSetNote.Type[]
+  readonly answeredQuestions: readonly DiagnosticQuestion.Answered[]
 }): Of<K> => {
   const fileSet: OfOneFormat<K> = Data.tagged<Data.TaggedEnum.Value<OfOneFormat<K>, 'Read'>>(
     'Read'
-  )({ id: FileSetId.make(format, pickedFiles), format, pickedFiles, settings, records, notes })
+  )({
+    id: FileSetId.make(format, pickedFiles),
+    format,
+    pickedFiles,
+    settings,
+    records,
+    notes,
+    answeredQuestions,
+  })
   return fileSet
 }
 
