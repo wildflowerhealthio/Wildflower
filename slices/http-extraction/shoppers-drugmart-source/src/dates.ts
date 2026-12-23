@@ -1,4 +1,5 @@
-import { type DateTime, Option, Schema } from 'effect'
+import { CopiedName } from '@wildflowerhealthio/import-diagnostics'
+import { DateTime, Duration, Match, Option, Schema } from 'effect'
 
 const decodeDateTime = Schema.decodeUnknownOption(Schema.DateTimeUtc)
 
@@ -19,4 +20,72 @@ const firstDateTime = (...values: Array<string | undefined>): string | undefined
 const dateTimeOf = (value: string | undefined): Option.Option<DateTime.Utc> =>
   value == null ? Option.none() : decodeDateTime(value)
 
-export { dateTimeOf, decodesAsDateTime, firstDateTime }
+/** The days from `earlier` to `later`, rounded to whole days; negative when `later` is before `earlier`. */
+const wholeDaysBetween = (earlier: DateTime.DateTime, later: DateTime.DateTime): number =>
+  Math.round(DateTime.distance(earlier, later) / Duration.toMillis(Duration.days(1)))
+
+/** The code words a date is counted under by how it is written ({@link dateSpellingOf}). */
+const DateSpelling = {
+  /** `2026-10-02`, which {@link decodesAsDateTime} reads as midnight UTC. */
+  DateAlone: 'date alone',
+  /** `2026-10-02T00:00:00Z`. */
+  InstantInUtc: 'instant in UTC',
+  /** `2026-10-02T09:15:00-04:00`. */
+  InstantWithAnOffset: 'instant with an offset',
+  /**
+   * `2026-10-02T09:15:00`, which {@link decodesAsDateTime} reads as if in
+   * UTC, so a time near midnight can land on another day.
+   */
+  DateAndTimeWithNoZone: 'date and time with no zone',
+} as const
+
+/** A calendar date alone. */
+const DATE_ALONE = /^\d{4}-\d{2}-\d{2}$/
+
+/** A date and a time of day at the start of a string, seconds and their fraction optional. */
+const LEADING_DATE_AND_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?/
+
+/** What follows the time in an instant in UTC: an upper-case `Z`, the only one that decodes. */
+const UTC_ZONE = /^Z$/
+
+/** What follows the time in an instant with an offset: `+05:30`, `-0400`. */
+const OFFSET_ZONE = /^[+-]\d{2}:?\d{2}$/
+
+/**
+ * How `value` is written, as the code word ({@link DateSpelling}) a
+ * diagnostic answer counts it under, or `CopiedName.OTHER`; never the date
+ * itself. A value counts under a spelling only if it also decodes
+ * ({@link decodesAsDateTime}), so one shaped right that is no day
+ * (`2026-13-45`) is `other`, as the decode leaves it out.
+ */
+const dateSpellingOf = (value: string): string => {
+  const zone = value.replace(LEADING_DATE_AND_TIME, '')
+  return Match.value({
+    value,
+    decodes: decodesAsDateTime(value),
+    hasTime: zone !== value,
+    zone,
+  }).pipe(
+    Match.when({ decodes: false }, () => CopiedName.OTHER),
+    Match.when({ value: (written) => DATE_ALONE.test(written) }, () => DateSpelling.DateAlone),
+    Match.when({ hasTime: true, zone: '' }, () => DateSpelling.DateAndTimeWithNoZone),
+    Match.when(
+      { hasTime: true, zone: (rest) => UTC_ZONE.test(rest) },
+      () => DateSpelling.InstantInUtc
+    ),
+    Match.when(
+      { hasTime: true, zone: (rest) => OFFSET_ZONE.test(rest) },
+      () => DateSpelling.InstantWithAnOffset
+    ),
+    Match.orElse(() => CopiedName.OTHER)
+  )
+}
+
+export {
+  DateSpelling,
+  dateSpellingOf,
+  dateTimeOf,
+  decodesAsDateTime,
+  firstDateTime,
+  wholeDaysBetween,
+}
