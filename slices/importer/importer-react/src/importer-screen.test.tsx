@@ -2316,6 +2316,73 @@ describe('ImporterScreen', () => {
       expect(writes()).toHaveLength(writesOfFirstImport)
     })
 
+    it('writes a phone number typed over the one a merged record fills, and brings that one back once the edit is removed', async () => {
+      // Arrange — the pharmacy's Tyra fills the lab's missing phone number
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await readFiles([LAB, PHARMACY])
+      await mergeIntoImported('Tyra Ashford', /Tyra Banks/u)
+      const openSheetOf = async (title: string): Promise<HTMLElement> => {
+        const choice = await findRowChoice(title)
+        await userEvent.click(within(rowOf(choice)).getAllByRole('button')[0] ?? choice)
+        return screen.getByRole('dialog')
+      }
+      await openSheetOf('Tyra Banks')
+
+      // Act
+      await editInOpenSheet((json) => {
+        expect(json).toContain('555-0100')
+        return json.replace('555-0100', '555-0199')
+      })
+      await userEvent.click(screen.getByRole('button', { name: 'Tyra Ashford from pharmacy.har' }))
+      const mergedSheet = screen.getByRole('dialog')
+
+      // Assert — the merged record's sheet takes no field, and says why
+      expect(within(mergedSheet).queryByRole('checkbox')).toBeNull()
+      expect(
+        within(mergedSheet).getByText(
+          'Your edit decides what is written for Tyra Banks. This record adds only its identifiers.'
+        )
+      ).toBeDefined()
+      pressEscape(screen.getByRole<HTMLDialogElement>('dialog'))
+
+      // Act — the edit removed, the record it is merged with takes its fields again
+      const labSheet = await openSheetOf('Tyra Banks')
+      await userEvent.click(within(labSheet).getByRole('button', { name: REMOVE_EDIT_LABEL }))
+      await userEvent.click(
+        within(screen.getByRole('dialog', { name: REMOVE_EDIT_QUESTION })).getByRole('button', {
+          name: REMOVE_EDIT_LABEL,
+        })
+      )
+      await userEvent.click(screen.getByRole('button', { name: EDIT_JSON_LABEL }))
+      const restored = screen.getByLabelText<HTMLTextAreaElement>(RECORD_JSON_LABEL).value
+      await userEvent.click(
+        within(screen.getByRole('dialog', { name: EDIT_TITLE })).getByRole('button', {
+          name: CANCEL_LABEL,
+        })
+      )
+
+      // Assert
+      expect(restored).toContain('555-0100')
+      expect(restored).not.toContain('555-0199')
+
+      // Act — typed again, and imported
+      await editInOpenSheet((json) => json.replace('555-0100', '555-0199'))
+      pressEscape(screen.getByRole<HTMLDialogElement>('dialog'))
+      await userEvent.click(writeButton())
+      await screen.findByRole('heading', { name: COMPLETE_HEADING })
+
+      // Assert
+      const patients = writes().filter((write) => write.url.includes('/Patient/'))
+      expect(
+        patients.map(({ body }) => Schema.decodeUnknownSync(MergedPatientWire)(JSON.parse(body)))
+      ).toMatchObject([
+        {
+          telecom: [{ value: '555-0199' }],
+          identifier: [{ value: SERVER_A.patientId }, { value: SERVER_B.patientId }],
+        },
+      ])
+    })
+
     it('offers a third record the one the second went into, with both files, found by the second’s name and identifier', async () => {
       // Arrange
       render(<ImporterScreen />, { wrapper: withQueryClient })

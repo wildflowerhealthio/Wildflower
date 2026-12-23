@@ -479,24 +479,15 @@ describe('dontAddConsequence', () => {
 describe('editConsequenceOf', () => {
   it('says what an edit is written over, for each choice and for none', () => {
     expect([
-      editConsequenceOf({
-        choice: Option.some(mergeTakingNoField(storedOf({ resourceType: 'Patient', id: 's-1' }))),
-        isMergedInto: false,
-      }),
-      editConsequenceOf({
-        choice: Option.some(RecordChoice.SaveAsNewRecord()),
-        isMergedInto: false,
-      }),
-      editConsequenceOf({
-        choice: Option.some(RecordChoice.SaveAsNewRecord()),
-        isMergedInto: true,
-      }),
-      editConsequenceOf({ choice: Option.some(RecordChoice.DontAdd()), isMergedInto: false }),
-      editConsequenceOf({ choice: Option.none(), isMergedInto: false }),
+      editConsequenceOf(
+        Option.some(mergeTakingNoField(storedOf({ resourceType: 'Patient', id: 's-1' })))
+      ),
+      editConsequenceOf(Option.some(RecordChoice.SaveAsNewRecord())),
+      editConsequenceOf(Option.some(RecordChoice.DontAdd())),
+      editConsequenceOf(Option.none()),
     ]).toEqual([
       "Written as is over the existing record. Its resourceType, id and identifiers can't be changed.",
       "Saved as is, in place of the record read from the file. Its resourceType and identifiers can't be changed.",
-      "Saved in place of the record read from the file. The fields taken from the records merged into it replace its own. Its resourceType and identifiers can't be changed.",
       "Used in place of the record read from the file if you save it. Its resourceType and identifiers can't be changed.",
       "Used in place of the record read from the file if you save it. Its resourceType and identifiers can't be changed.",
     ])

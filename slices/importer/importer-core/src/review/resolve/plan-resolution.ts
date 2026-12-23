@@ -258,12 +258,12 @@ class LandedRecord
  * What `entry`'s effective choice makes of `resolvedResource`, its resource
  * with its references resolved.
  *
- * @param newRecordMergedInto - The new record it merges into, as landed,
+ * @param landedMergedInto - The incoming record it merges into, as landed,
  *   when it merges into an incoming record in force
  */
 const landedChoiceOf = (
   entry: PlanEntry.Type,
-  newRecordMergedInto: Option.Option<FhirResourceWithId>,
+  landedMergedInto: Option.Option<LandedRecord>,
   resolvedResource: FhirResource
 ): LandedChoice =>
   pipe(
@@ -275,13 +275,22 @@ const landedChoiceOf = (
             contribution: Contribution.fromMerge(entry, merge, merge.existing, resolvedResource),
           }),
         MergeIntoIncomingRecord: (merge) =>
-          Option.match(newRecordMergedInto, {
-            onNone: () => Undecided(),
-            onSome: (newRecord) =>
-              MergedIntoNew({
-                contribution: Contribution.fromMerge(entry, merge, newRecord, resolvedResource),
-              }),
-          }),
+          pipe(
+            landedMergedInto,
+            Option.flatMap((mergedInto) =>
+              Option.map(newRecordIfSavedAsNew(mergedInto), (newRecord) =>
+                MergedIntoNew({
+                  contribution: Contribution.fromMerge(
+                    entry,
+                    Contribution.mergeAsCounted(merge, mergedInto),
+                    newRecord,
+                    resolvedResource
+                  ),
+                })
+              )
+            ),
+            Option.getOrElse(() => Undecided())
+          ),
         SaveAsNewRecord: () =>
           SavedAsNew({ newRecord: { ...resolvedResource, id: entry.idIfSavedAsNew } }),
         DontAdd: () => NotAdded(),
@@ -291,14 +300,14 @@ const landedChoiceOf = (
   )
 
 /**
- * The record of `entry` landed: `newRecordMergedInto` is the new record it
- * merges into, as landed, when it does; `resolvedResource` is its resource as
+ * The record of `entry` landed: `landedMergedInto` is the incoming record it
+ * merges into in force, as landed, when it does; `resolvedResource` is its resource as
  * reviewed with its references resolved, and `namedRecordKeys` the record
  * each reference of its resource as reviewed names, by its path.
  */
 const makeLandedRecord = (
   entry: PlanEntry.Type,
-  newRecordMergedInto: Option.Option<FhirResourceWithId>,
+  landedMergedInto: Option.Option<LandedRecord>,
   namedRecordKeys: RecordKeyIndex.NamedRecordKeys,
   resolvedResource: FhirResource
 ): LandedRecord =>
@@ -310,7 +319,7 @@ const makeLandedRecord = (
         namedRecordKey: HashMap.get(namedRecordKeys, resolvedReference.path),
       })
     ),
-    landedChoice: landedChoiceOf(entry, newRecordMergedInto, resolvedResource),
+    landedChoice: landedChoiceOf(entry, landedMergedInto, resolvedResource),
   })
 
 /** What `landed`'s record contributes to the record it merges into; `None` when it merges into none. */

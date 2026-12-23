@@ -38,8 +38,8 @@ import * as ReferenceTarget from './reference-target.ts'
  * - `canonicalTargetsByEntry`: by an entry, then the entry it merges into
  *   when it merges into an incoming record in force, its record's canonical
  *   target ({@link canonicalTargetOf}).
- * - `landedRecordsFound`: by an entry, then the new record it merges into
- *   when it merges into one, then the target of each record its resource as
+ * - `landedRecordsFound`: by an entry, then the incoming record it merges
+ *   into in force, as landed, when it merges into one, then the target of each record its resource as
  *   reviewed can reach, the record landed.
  * - `mergeWritesFound`: by the contributions to one record in merge
  *   order, then the target of each record the record merged into can
@@ -86,7 +86,7 @@ interface Type {
     ReferenceTarget.Type
   >
   readonly landedRecordsFound: WeakTupleMap.Type<
-    readonly [PlanEntry.Type, ...(FhirResourceWithId | ReferenceTarget.Type)[]],
+    readonly [PlanEntry.Type, ...(PlanResolution.LandedRecord | ReferenceTarget.Type)[]],
     PlanResolution.LandedRecord
   >
   readonly mergeWritesFound: WeakTupleMap.Type<
@@ -266,17 +266,17 @@ const landedRecordOf = (
   entry: PlanEntry.Type
 ): PlanResolution.LandedRecord => {
   const reviewed = RecordReviewed.reviewedResourceOf(entry)
-  const newRecordMergedInto = Option.flatMap(
+  const landedMergedInto = Option.map(
     ImportPlan.entryMergedIntoOf(memoForPlan.plan, entry),
-    (mergedInto) => PlanResolution.newRecordIfSavedAsNew(landedRecordOf(memoForPlan, mergedInto))
+    (mergedInto) => landedRecordOf(memoForPlan, mergedInto)
   )
   return WeakTupleMap.getOrInsertComputed(
     memoForPlan.memo.landedRecordsFound,
-    [entry, ...Option.toArray(newRecordMergedInto), ...reachableTargetsOf(memoForPlan, reviewed)],
+    [entry, ...Option.toArray(landedMergedInto), ...reachableTargetsOf(memoForPlan, reviewed)],
     () =>
       PlanResolution.makeLandedRecord(
         entry,
-        newRecordMergedInto,
+        landedMergedInto,
         namedRecordKeysOf(memoForPlan.memo, reviewed),
         ReferenceTable.resolve(memoForPlan.table, reviewed)
       )

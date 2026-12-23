@@ -9,11 +9,12 @@
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, MutableHashMap, Option, type Record } from 'effect'
+import { Array as Arr, MutableHashMap, Option, pipe, type Record } from 'effect'
 
 import * as Contribution from './contribution.ts'
 import * as MergeSequence from './merge-sequence.ts'
 import type * as PlanEntry from './plan-entry.ts'
+import * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
 
 /**
@@ -22,8 +23,8 @@ import * as RecordReviewed from './record-reviewed.ts'
  *
  * - `newRecordsFound`: an entry's record under its id if saved as new, by
  *   its resource as reviewed, then by that id.
- * - `contributionsFound`: each entry's contribution, by the entry and the
- *   record it merges into.
+ * - `contributionsFound`: each entry's contribution, by the entry and, for
+ *   a merge into an incoming record, that one's entry.
  * - `appliedFound`: the record merged into with a merge sequence's
  *   contributions applied, not yet rebuilt (`MergeSequence.Applied`), by
  *   the sequence's contributions in merge order. Each is made from the one
@@ -38,9 +39,9 @@ import * as RecordReviewed from './record-reviewed.ts'
  * {@link intoWithContributionsApplied} fill it as they read it. That is
  * sound because a key's objects are never changed once made, and each
  * value is a function of its key alone. So a value found once stays right,
- * for any plan. The record an entry merges into is in its contribution's
- * key because it can be another incoming record, which the reviewer can
- * edit while the entry stays the same object.
+ * for any plan. The entry of the incoming record another merges into
+ * is in its contribution's key, because the reviewer can edit it while the
+ * entry stays the same object.
  */
 interface Type {
   readonly newRecordsFound: WeakTupleMap.Type<
@@ -48,7 +49,7 @@ interface Type {
     MutableHashMap.MutableHashMap<string, FhirResourceWithId>
   >
   readonly contributionsFound: WeakTupleMap.Type<
-    readonly [entry: PlanEntry.Type, into: FhirResourceWithId],
+    readonly [entry: PlanEntry.Type, ...mergedInto: PlanEntry.Type[]],
     Contribution.Type
   >
   readonly appliedFound: WeakTupleMap.Type<MergeSequence.Type, MergeSequence.Applied>
@@ -93,11 +94,12 @@ const newRecordOf = (memo: Type, entry: PlanEntry.Type): FhirResourceWithId => {
 }
 
 /**
- * What `entry`'s record contributes to `into`, the record it merges into,
- * bringing its resource as reviewed (`Contribution.fromMerge`,
- * `RecordReviewed.reviewedResourceOf`): the one `memo` holds for the two,
- * else made and held there. `None` when `into` is, or its effective choice
- * is no merge.
+ * What `entry`'s record contributes to the record it merges into, bringing
+ * its resource as reviewed (`Contribution.fromMerge`,
+ * `RecordReviewed.reviewedResourceOf`): the one `memo` holds, else made and
+ * held there. `mergedInto` is the entry of the incoming record it merges
+ * into in force (`ImportPlan.entryMergedIntoOf`); with none, the record is
+ * the existing one its choice names. `None` when it merges into neither.
  *
  * @remarks
  * The contribution the walk in merge order adds for an entry. Resolve's
@@ -106,16 +108,29 @@ const newRecordOf = (memo: Type, entry: PlanEntry.Type): FhirResourceWithId => {
 const contributionIfMergeOf = (
   memo: Type,
   entry: PlanEntry.Type,
-  into: Option.Option<FhirResourceWithId>
+  mergedInto: Option.Option<PlanEntry.Type>
 ): Option.Option<Contribution.Type> =>
-  Option.flatMap(into, (recordMergedInto) =>
-    Option.map(RecordReviewed.effectiveChoiceIfMerge(entry), (merge) =>
-      WeakTupleMap.getOrInsertComputed(memo.contributionsFound, [entry, recordMergedInto], () =>
-        Contribution.fromMerge(
-          entry,
-          merge,
-          recordMergedInto,
-          RecordReviewed.reviewedResourceOf(entry)
+  Option.flatMap(RecordReviewed.effectiveChoiceIfMerge(entry), (merge) =>
+    pipe(
+      mergedInto,
+      Option.map((intoEntry) => ({
+        merge: Contribution.mergeAsCounted(merge, intoEntry),
+        into: newRecordOf(memo, intoEntry),
+      })),
+      Option.orElse(() =>
+        Option.map(RecordChoice.existingIfMerge(merge), (into) => ({ merge, into }))
+      ),
+      Option.map((counted) =>
+        WeakTupleMap.getOrInsertComputed(
+          memo.contributionsFound,
+          [entry, ...Option.toArray(mergedInto)],
+          () =>
+            Contribution.fromMerge(
+              entry,
+              counted.merge,
+              counted.into,
+              RecordReviewed.reviewedResourceOf(entry)
+            )
         )
       )
     )

@@ -555,7 +555,9 @@ The importer has no HTTP wire union to derive, so there is no separate
       it), else the one its
       suggestion merges into, else the first of its possible merges. For
       another record of the import it reads "Merge into this imported record",
-      naming the files that one comes from, and it
+      naming the files that one comes from, and, once that one is edited, that
+      the edit decides what is written and this record adds only its
+      identifiers, and it
       carries the Suggested chip only while that record is the suggestion's.
       `MergeIntoThisRecordOption` (`merge-into-this-record-option.tsx`) is that
       option with the record: choosing it
@@ -666,9 +668,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       by the record's choice: for a merge "Written as is over the existing
       record. Its resourceType, id and identifiers can't be changed.", for
       Save as new "Saved as is, in place of the record read from the file.
-      Its resourceType and identifiers can't be changed.", or, while other
-      records merge into it, that the fields taken from them replace its own,
-      for Don't add or no choice "Used in place of the record read from the file if you
+      Its resourceType and identifiers can't be changed.", for Don't add or no choice "Used in place of the record read from the file if you
       save it. Its resourceType and identifiers can't be changed."), a mono
       `<textarea>` named "Record JSON", why an edit is refused
       (`EditRefusalBanner`) above **Cancel** and **Keep edit**. The text is the

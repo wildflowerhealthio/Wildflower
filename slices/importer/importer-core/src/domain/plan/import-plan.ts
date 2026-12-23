@@ -10,7 +10,7 @@ import {
   type FhirResourceWithId,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Equal, HashSet, Option, pipe } from 'effect'
+import { Array as Arr, Data, Equal, HashSet, Option, pipe } from 'effect'
 
 import type * as ExternalReferenceExactMatches from '../candidates/external-reference-exact-matches.ts'
 import type * as DifferencesMemo from '../differences/differences-memo.ts'
@@ -194,7 +194,7 @@ const idIfAdded = (plan: Type, entry: PlanEntry.Type): Option.Option<string> =>
     ? Option.some(entry.idIfSavedAsNew)
     : Option.map(recordMergedIntoOf(plan, entry), ({ id }) => id)
 
-/** What `entry`'s record contributes to the record it merges into, through the memo `plan` holds (`ContributionsMemo.contributionIfMergeOf`, {@link recordMergedIntoOf}). */
+/** What `entry`'s record contributes to the record it merges into, through the memo `plan` holds (`ContributionsMemo.contributionIfMergeOf`, {@link entryMergedIntoOf}). */
 const contributionIfMergeOf = (
   plan: Type,
   entry: PlanEntry.Type
@@ -202,7 +202,7 @@ const contributionIfMergeOf = (
   ContributionsMemo.contributionIfMergeOf(
     plan.contributionsMemo,
     entry,
-    recordMergedIntoOf(plan, entry)
+    entryMergedIntoOf(plan, entry)
   )
 
 /** A plan before a change of the reviewer's and after it: the same records, in the same order. */
@@ -309,6 +309,43 @@ const keysWithRecordMergedIntoChanged = (change: PlanChange): readonly RecordKey
     Arr.map(({ entryAfter }) => RecordKeyed.keyOf(entryAfter))
   )
 
+/**
+ * What `entry`'s record is merged into in force ({@link entryMergedIntoOf})
+ * and what the reviewer made of the merge: its choice, the fields it takes
+ * included though they count for nothing while the other is edited
+ * (`Contribution.mergeAsCounted`), and the record's own edit.
+ */
+const mergeIntoIncomingAsReviewed = (plan: Type, entry: PlanEntry.Type): Option.Option<object> =>
+  Option.map(entryMergedIntoOf(plan, entry), () =>
+    Data.struct({
+      choice: RecordReviewed.effectiveChoiceOf(entry),
+      edit: RecordReviewed.editIfAny(entry),
+    })
+  )
+
+/**
+ * The keys of the records edited after `change` whose edit no longer starts
+ * where it was made since a record merged into them changed: it merges in or
+ * no longer does, it takes other fields, or its own edit changed
+ * ({@link mergeIntoIncomingAsReviewed}).
+ *
+ * @remarks
+ * An edit of a new record starts from it with the records merged into it
+ * applied (`resourceEditStartsFrom`).
+ */
+const keysWithRecordMergedInChanged = (change: PlanChange): readonly RecordKey.Type[] =>
+  Arr.flatMap(entryChangesToCompareOf(change), ({ entryBefore, entryAfter }) => {
+    const { before, after } = change
+    const mergesTheSame = Equal.equals(
+      mergeIntoIncomingAsReviewed(before, entryBefore),
+      mergeIntoIncomingAsReviewed(after, entryAfter)
+    )
+    if (mergesTheSame) return []
+    return [entryMergedIntoOf(before, entryBefore), entryMergedIntoOf(after, entryAfter)].flatMap(
+      (mergedInto) => Option.toArray(mergedInto).map(RecordKeyed.keyOf)
+    )
+  })
+
 /** `plan` with the edit of each record under one of `keys` removed. */
 const withEditsRemoved = (plan: Type, keys: Iterable<RecordKey.Type>): Type =>
   modifyEntries({ plan, keys, modify: (entry) => PlanEntry.withEdit(entry, Option.none()) })
@@ -318,14 +355,16 @@ const withMovedEditsRemoved = (change: PlanChange): Type =>
   withEditsRemoved(change.after, [
     ...keysWithRecordAheadChanged(change),
     ...keysWithRecordMergedIntoChanged(change),
+    ...keysWithRecordMergedInChanged(change),
   ])
 
 /**
  * `plan` with the reviewer's `choice` for every record under one of `keys`,
  * each edit removed whose start that moves: the record's own
  * (`PlanEntry.withChoice`), each later record's into the same record
- * ({@link keysWithRecordAheadChanged}), and each of a record merged into it
- * ({@link keysWithRecordMergedIntoChanged}).
+ * ({@link keysWithRecordAheadChanged}), each of a record merged into it
+ * ({@link keysWithRecordMergedIntoChanged}), and that of the incoming record
+ * it merges into ({@link keysWithRecordMergedInChanged}).
  */
 const choose = (plan: Type, keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type): Type =>
   withMovedEditsRemoved({
@@ -353,7 +392,10 @@ const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type =>
  * `plan` with the entry of the record under `key` edited to `edit`, or its
  * edit cleared by `None`. The records merged into it stay merged, and the
  * edit of each is removed: it started from this record as it was
- * ({@link keysWithRecordMergedIntoChanged}).
+ * ({@link keysWithRecordMergedIntoChanged}). So is the edit of the incoming
+ * record it merges into, which started from what this one brought
+ * ({@link keysWithRecordMergedInChanged}). So of a new record and those
+ * merged into it, either it is edited or they are.
  */
 const setEdit = (plan: Type, key: RecordKey.Type, edit: Option.Option<FhirResource>): Type => {
   const edited = modifyEntries({
@@ -361,7 +403,11 @@ const setEdit = (plan: Type, key: RecordKey.Type, edit: Option.Option<FhirResour
     keys: [key],
     modify: (entry) => PlanEntry.withEdit(entry, edit),
   })
-  return withEditsRemoved(edited, keysWithRecordMergedIntoChanged({ before: plan, after: edited }))
+  const change = { before: plan, after: edited }
+  return withEditsRemoved(edited, [
+    ...keysWithRecordMergedIntoChanged(change),
+    ...keysWithRecordMergedInChanged(change),
+  ])
 }
 
 /**

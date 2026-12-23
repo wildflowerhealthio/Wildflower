@@ -17,8 +17,6 @@ import {
   ImportPlan,
   IncomingRecord,
   type PlanEntry,
-  RecordChoice,
-  RecordReviewed,
 } from '../domain/index.ts'
 import * as MergeSequencesByRecordMergedInto from './merge-sequences-by-record-merged-into.ts'
 
@@ -125,14 +123,10 @@ const decideEntriesInMergeOrder = <A extends FileSetMember.Type>(
   /** The entry decided for `value` from what has accumulated into records, which then gains its contribution. */
   const decideNext: WalkStep<A, PlanEntry.Type> = (accumulatedIntoRecords, value) => {
     const entry = decideEntry(accumulatedIntoRecords, value)
-    const existing = Option.flatMap(
-      RecordReviewed.effectiveChoiceOf(entry),
-      RecordChoice.existingIfMerge
-    )
     return [
       withContributionIfMerge(
         accumulatedIntoRecords,
-        ContributionsMemo.contributionIfMergeOf(contributionsMemo, entry, existing)
+        ContributionsMemo.contributionIfMergeOf(contributionsMemo, entry, Option.none())
       ),
       entry,
     ]

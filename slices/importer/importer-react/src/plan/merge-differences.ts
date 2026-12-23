@@ -8,7 +8,12 @@
 import { IdentifierUnion, MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { type Difference, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import {
+  type Difference,
+  type PlanEntry,
+  RecordChoice,
+  RecordReviewed,
+} from '@wildflowerhealthio/importer-core/domain'
 import {
   isMergeInto,
   mergeTaking,
@@ -19,6 +24,16 @@ import { Array as Arr, HashSet, Match, Option } from 'effect'
 /** Whether `possibleMerge` is into another record of the import, one this import saves as new. */
 const isIntoImported = ({ knownBy }: PossibleMerge): boolean =>
   knownBy._tag === 'SavedAsNewByThisImport'
+
+/**
+ * The entry of the record of the import `possibleMerge` is into, while the
+ * reviewer's edit of it decides its content, so the merge brings its
+ * identifiers alone (core's `Contribution.mergeAsCounted`); `None` otherwise.
+ */
+const editedRecordMergedInto = ({ knownBy }: PossibleMerge): Option.Option<PlanEntry.Type> =>
+  knownBy._tag === 'SavedAsNewByThisImport' && RecordReviewed.isEdited(knownBy.savedAsNew)
+    ? Option.some(knownBy.savedAsNew)
+    : Option.none()
 
 /** Whether `field` is one of `possibleMerge`'s differences. */
 const differsOn = (possibleMerge: PossibleMerge, field: string): boolean =>
@@ -157,6 +172,7 @@ export {
   chosenMergeWithDifferencesOf,
   differingFieldsOf,
   differsOn,
+  editedRecordMergedInto,
   fieldsTakenInto,
   identifiersAddedBy,
   isIntoImported,

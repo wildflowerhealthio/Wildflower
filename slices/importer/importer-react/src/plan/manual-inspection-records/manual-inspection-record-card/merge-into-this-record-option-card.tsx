@@ -10,6 +10,7 @@ import * as MergeDifferences from '../../merge-differences.ts'
 import * as FieldValueText from '../../wording/field-value-text.ts'
 import {
   ADDS_IDENTIFIER_LEAD,
+  editDecidesMergeLine,
   existingKicker,
   existingRecordOutcome,
   fileTitlesText,
@@ -144,6 +145,13 @@ const MergeIntoThisRecordOptionCard = ({
               })}
             </p>
           )),
+          ...Option.toArray(MergeDifferences.editedRecordMergedInto(possibleMerge)).map(
+            (edited) => (
+              <p key="edited" className={styles['merge-into-this-record-option-card__note']}>
+                {editDecidesMergeLine(RowText.rowTitleOf(now, edited))}
+              </p>
+            )
+          ),
           ...MergeDifferences.identifiersAddedBy(incoming, possibleMerge).map(
             ({ system, value }) => (
               <p

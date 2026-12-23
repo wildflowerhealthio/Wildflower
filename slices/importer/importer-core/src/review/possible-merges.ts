@@ -21,6 +21,7 @@ import {
   DifferencesMemo,
   ExistingRecord,
   ImportPlan,
+  IncomingRecord,
   PlanEntry,
   RecordChoice,
   RecordReviewed,
@@ -79,7 +80,12 @@ interface PossibleMerge {
   readonly knownBy: KnownBy
   /** `into` with what has accumulated into it when the entry's record's turn comes applied. */
   readonly intoWithContributionsApplied: FhirResourceWithId
-  /** The differences of the resource the entry would bring (`PlanEntry.reviewedResourceIfChosen`) from `intoWithContributionsApplied`. */
+  /**
+   * The differences of the resource the entry would bring
+   * (`PlanEntry.reviewedResourceIfChosen`) from
+   * `intoWithContributionsApplied`. None while the incoming record merged into
+   * is edited: the merge takes no field then (`Contribution.mergeAsCounted`).
+   */
   readonly differences: readonly Difference.Type[]
   /** The incoming record the entry's choice merges it into, when that record merges into this one instead of being saved as new; `None` otherwise. */
   readonly insteadOf: Option.Option<PlanEntry.Type>
@@ -234,6 +240,13 @@ const recordsToMergeInto = (
   )
 }
 
+/** The differences of a merge that takes no field whatever its choice: one list, so every such merge's are the same value. */
+const NO_DIFFERENCES: readonly Difference.Type[] = []
+
+/** Whether `recordToMergeInto`'s record is an incoming one the reviewer edited, whose edit decides its content. */
+const isIntoEditedRecord = ({ knownBy }: RecordToMergeInto): boolean =>
+  knownBy._tag === 'SavedAsNewByThisImport' && RecordReviewed.isEdited(knownBy.savedAsNew)
+
 /**
  * The possible merge of `entry` into the record of `recordToMergeInto`.
  * `accumulatedIntoRecords` is what has accumulated into records when
@@ -263,11 +276,13 @@ const possibleMergeOf = (
     knownBy,
     insteadOf,
     intoWithContributionsApplied,
-    differences: DifferencesMemo.differencesOf(
-      differencesMemo,
-      PlanEntry.reviewedResourceIfChosen(entry, mergeTakingNoField(recordToMergeInto)),
-      intoWithContributionsApplied
-    ),
+    differences: isIntoEditedRecord(recordToMergeInto)
+      ? NO_DIFFERENCES
+      : DifferencesMemo.differencesOf(
+          differencesMemo,
+          PlanEntry.reviewedResourceIfChosen(entry, mergeTakingNoField(recordToMergeInto)),
+          intoWithContributionsApplied
+        ),
   })
 }
 
@@ -277,6 +292,30 @@ const possibleMergeOf = (
  * merges in the same order (`Data.array`).
  */
 type PossibleMerges = HashMap.HashMap<RecordKey.Type, readonly PossibleMerge[]>
+
+/**
+ * The possible merge of `entry` into the record of `record`, an edited
+ * incoming one offered in place of the one `entry`'s choice names: made as
+ * for one the reviewer picks, without the edit, which the merge removes
+ * ({@link possibleMergeIntoPickedIncoming}). `None` for any other record.
+ */
+const possibleMergeInPlaceOfAnother = (
+  plan: ImportPlan.Type,
+  entry: PlanEntry.Type,
+  record: RecordToMergeInto
+): Option.Option<PossibleMerge> =>
+  record.knownBy._tag === 'SavedAsNewByThisImport' &&
+  Option.isSome(record.insteadOf) &&
+  isIntoEditedRecord(record)
+    ? Option.map(
+        possibleMergeIntoPickedIncoming(
+          plan,
+          RecordKeyed.keyOf(entry),
+          RecordKeyed.keyOf(record.knownBy.savedAsNew)
+        ),
+        (possibleMerge) => Data.struct({ ...possibleMerge, insteadOf: record.insteadOf })
+      )
+    : Option.none()
 
 /**
  * The possible merges of every entry of `plan` that has a record it could
@@ -295,12 +334,17 @@ const possibleMergesOf = (
   HashMap.fromIterable(
     Arr.filterMap(accumulatedIntoRecordsOfEach(plan), ({ entry, accumulatedIntoRecords }) => {
       const possibleMerges = recordsToMergeInto(plan, incomingMerges, entry).map((record) =>
-        possibleMergeOf(
-          plan.differencesMemo,
-          plan.contributionsMemo,
-          accumulatedIntoRecords,
-          entry,
-          record
+        pipe(
+          possibleMergeInPlaceOfAnother(plan, entry, record),
+          Option.getOrElse(() =>
+            possibleMergeOf(
+              plan.differencesMemo,
+              plan.contributionsMemo,
+              accumulatedIntoRecords,
+              entry,
+              record
+            )
+          )
         )
       )
       return Arr.isNonEmptyReadonlyArray(possibleMerges)
@@ -390,20 +434,28 @@ const possibleMergeIntoPicked = (
  * the incoming record under `into`, which the reviewer picks, made on its
  * own as {@link possibleMergeIntoPicked} makes one. `None` when that is not
  * one the record could merge into ({@link newRecordsToMergeInto}).
+ *
+ * @remarks
+ * Merging into an edited record removes its edit (`ImportPlan.choose`), so
+ * the merge is into that record without it.
  */
 const possibleMergeIntoPickedIncoming = (
   plan: ImportPlan.Type,
   key: RecordKey.Type,
   into: RecordKey.Type
-): Option.Option<PossibleMerge> =>
-  possibleMergeOnItsOwn(plan, key, (entry) =>
+): Option.Option<PossibleMerge> => {
+  const isEdited = Option.exists(ImportPlan.get(plan, into), RecordReviewed.isEdited)
+  const withoutItsEdit = isEdited ? ImportPlan.setEdit(plan, into, Option.none()) : plan
+  return possibleMergeOnItsOwn(withoutItsEdit, key, (entry) =>
     Option.map(
-      Arr.findFirst(IncomingMerges.entriesToMergeInto(plan, entry), (savedAsNew) =>
+      Arr.findFirst(IncomingMerges.entriesToMergeInto(withoutItsEdit, entry), (savedAsNew) =>
         RecordKeyed.sameKey(savedAsNew, into)
       ),
-      (savedAsNew) => newRecordToMergeInto(plan, IncomingMerges.of(plan), entry, savedAsNew)
+      (savedAsNew) =>
+        newRecordToMergeInto(withoutItsEdit, IncomingMerges.of(withoutItsEdit), entry, savedAsNew)
     )
   )
+}
 
 /**
  * What `merge`, `record`'s choice, writes before any edit: the record of
@@ -413,7 +465,7 @@ const possibleMergeIntoPickedIncoming = (
  * (`MergeSequence.intoWithContributionsApplied`), under its own id.
  */
 const mergedResourceOf = (
-  { intoWithContributionsApplied }: PossibleMerge,
+  { intoWithContributionsApplied, knownBy }: PossibleMerge,
   record: IncomingResource.Type,
   merge: RecordChoice.Merge
 ): FhirResourceWithId =>
@@ -422,7 +474,10 @@ const mergedResourceOf = (
       Contribution.TakenFields({
         into: intoWithContributionsApplied,
         incomingResource: IncomingResource.resourceOf(record),
-        fieldsTaken: merge.fieldsTaken,
+        fieldsTaken: (knownBy._tag === 'SavedAsNewByThisImport'
+          ? Contribution.mergeAsCounted(merge, knownBy.savedAsNew)
+          : merge
+        ).fieldsTaken,
       })
     )
   )
@@ -450,34 +505,64 @@ const possibleMergeChosen = (
 }
 
 /**
- * The resource an edit of `record` starts from: its edit, when it has one;
- * else, when its choice in force merges into another record, what the
- * merge writes ({@link mergedResourceOf}), under that record's id;
- * else the record's own resource, which has no id until it is written.
+ * What `plan` writes for `entry`'s record saved as new, before any edit: its
+ * resource with what the records merged into it contribute applied, in merge
+ * order. It has no id until it is written.
+ */
+const newRecordAsWritten = (plan: ImportPlan.Type, entry: PlanEntry.Type): FhirResource => {
+  const contributions = pipe(
+    IncomingRecord.inMergeOrder(plan.entries),
+    Arr.filter((merging) =>
+      Option.exists(ImportPlan.entryMergedIntoOf(plan, merging), (mergedInto) =>
+        RecordKeyed.sameKey(mergedInto, RecordKeyed.keyOf(entry))
+      )
+    ),
+    Arr.filterMap((merging) => ImportPlan.contributionIfMergeOf(plan, merging))
+  )
+  return Arr.isNonEmptyReadonlyArray(contributions)
+    ? {
+        ...ContributionsMemo.intoWithContributionsApplied(plan.contributionsMemo, contributions),
+        id: null,
+      }
+    : IncomingResource.resourceOf(entry)
+}
+
+/**
+ * The resource an edit of `entry`'s record starts from: its edit, when it
+ * has one; else, when its choice in force merges into another record, what
+ * the merge writes ({@link mergedResourceOf}), under that record's id; else
+ * its own resource, which has no id until it is written, with what the
+ * records merged into it contribute ({@link newRecordAsWritten}).
+ *
+ * @param review - The plan and its possible merges (`Review`)
  *
  * @remarks
  * An edit replaces the content of what its record writes whole
- * (`MergeSequence`), so an edit of a merge starts from the merge's result,
- * and keeps every field only the record merged into holds. Records after it
- * in merge order still lay their taken fields over the edit. A choice the
- * edit does not stand under removes it (`PlanEntry.keepsEdit`), and so
- * does a change to the incoming record it merges into, or to what a record
- * ahead of it contributes (`ImportPlan.choose`, `setEdit`).
+ * (`Contribution`), so it starts from what is written: an edit of a merge
+ * keeps every field only the record merged into holds, and an edit of a
+ * record others merge into keeps every field they brought. Records after an
+ * edited merge in merge order still lay their taken fields over the edit. A
+ * change to where an edit starts removes it (`PlanEntry.keepsEdit`,
+ * `ImportPlan.choose`, `setEdit`).
  */
 const resourceEditStartsFrom = (
-  possibleMerges: PossibleMerges,
-  record: RecordKeyed.Type & RecordReviewed.Type
+  {
+    plan,
+    possibleMerges,
+  }: { readonly plan: ImportPlan.Type; readonly possibleMerges: PossibleMerges },
+  entry: PlanEntry.Type
 ): FhirResource =>
-  Option.getOrElse(RecordReviewed.editIfAny(record), () =>
-    RecordReviewed.effectiveChoiceIfMerge(record).pipe(
-      Option.flatMap((merge) =>
+  pipe(
+    RecordReviewed.editIfAny(entry),
+    Option.orElse(() =>
+      Option.flatMap(RecordReviewed.effectiveChoiceIfMerge(entry), (merge) =>
         Option.map(
-          possibleMergeChosen(possibleMerges, RecordKeyed.keyOf(record), merge),
-          (possibleMerge) => mergedResourceOf(possibleMerge, record, merge)
+          possibleMergeChosen(possibleMerges, RecordKeyed.keyOf(entry), merge),
+          (possibleMerge) => mergedResourceOf(possibleMerge, entry, merge)
         )
-      ),
-      Option.getOrElse(() => IncomingResource.resourceOf(record))
-    )
+      )
+    ),
+    Option.getOrElse(() => newRecordAsWritten(plan, entry))
   )
 
 export {

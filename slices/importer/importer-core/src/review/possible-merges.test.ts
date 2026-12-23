@@ -783,7 +783,10 @@ describe('resourceEditStartsFrom', () => {
     )
 
     // Act
-    const start = resourceEditStartsFrom(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
+    const start = resourceEditStartsFrom(
+      { plan, possibleMerges: possibleMergesOf(plan) },
+      entryOf(plan, tyraWithGender)
+    )
 
     // Assert
     expect(start).toEqual(
@@ -809,7 +812,10 @@ describe('resourceEditStartsFrom', () => {
     )
 
     // Act
-    const start = resourceEditStartsFrom(possibleMergesOf(plan), entryOf(plan, second))
+    const start = resourceEditStartsFrom(
+      { plan, possibleMerges: possibleMergesOf(plan) },
+      entryOf(plan, second)
+    )
 
     // Assert
     expect(start).toEqual({ ...sharedStored, gender: 'female' })
@@ -820,7 +826,10 @@ describe('resourceEditStartsFrom', () => {
     const plan = planOf([tyraWithGender])
 
     // Act
-    const start = resourceEditStartsFrom(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
+    const start = resourceEditStartsFrom(
+      { plan, possibleMerges: possibleMergesOf(plan) },
+      entryOf(plan, tyraWithGender)
+    )
 
     // Assert
     expect(start).toEqual(IncomingResource.resourceOf(entryOf(plan, tyraWithGender).record))
@@ -836,7 +845,10 @@ describe('resourceEditStartsFrom', () => {
     )
 
     // Act
-    const start = resourceEditStartsFrom(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
+    const start = resourceEditStartsFrom(
+      { plan, possibleMerges: possibleMergesOf(plan) },
+      entryOf(plan, tyraWithGender)
+    )
 
     // Assert
     expect(start).toBe(edit)
@@ -853,7 +865,10 @@ describe('resourceEditStartsFrom', () => {
     }
     const editWire = { ...startWire, birthDate: '1990-01-03' }
     const plan = planOfTyraWithGender()
-    const start = resourceEditStartsFrom(possibleMergesOf(plan), entryOf(plan, tyraWithGender))
+    const start = resourceEditStartsFrom(
+      { plan, possibleMerges: possibleMergesOf(plan) },
+      entryOf(plan, tyraWithGender)
+    )
     const edited = ImportPlan.setEdit(
       plan,
       RecordKeyed.keyOf(tyraWithGender),

@@ -42,7 +42,11 @@ import { NOW, planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.t
 import { chooseExisting, chooseIncoming } from './choose-existing.ts'
 import * as IncomingMerges from './incoming-merges.ts'
 import { keepChoices } from './keep-choices.ts'
-import { possibleMergesOf, possibleMergesOfRecord } from './possible-merges.ts'
+import {
+  possibleMergesOf,
+  possibleMergesOfRecord,
+  resourceEditStartsFrom,
+} from './possible-merges.ts'
 import { countTotals } from './resolve/count-totals.ts'
 import {
   afterPlanStep,
@@ -271,6 +275,160 @@ describe('chooseIncoming', () => {
   })
 })
 
+/** The lab's Tyra as the reviewer edited her, from where an edit of her starts in `plan`, with `phone` typed over what it holds. */
+const labEditTyping = (plan: ImportPlan.Type, phone: string): FhirResource => {
+  const start = resourceEditStartsFrom(
+    { plan, possibleMerges: possibleMergesOf(plan) },
+    entryIn(plan, fromLab)
+  )
+  const typed = detached(tyraWire('lab-tyra', { telecom: [{ system: 'phone', value: phone }] }))
+  return start.resourceType === 'Patient' && typed.resourceType === 'Patient'
+    ? { ...start, telecom: typed.telecom }
+    : start
+}
+
+/** Each Patient `plan` writes: her phone numbers and her identifiers' values. */
+const patientsWrittenBy = (plan: ImportPlan.Type): readonly unknown[] =>
+  writtenBy(plan).flatMap((resource) =>
+    resource.resourceType === 'Patient'
+      ? [
+          {
+            phones: resource.telecom.map(({ value }) => value),
+            identifiers: resource.identifier.map(({ value }) => value),
+          },
+        ]
+      : []
+  )
+
+describe('An edit of the record others merged into', () => {
+  const bothIdentifiers = ['lab-tyra', 'rx-tyra']
+
+  it('should start from what is written, with no id: the fields and identifiers of the record merged in included', () => {
+    // Arrange
+    const plan = pharmacyIntoLab()
+
+    // Act
+    const start = resourceEditStartsFrom(
+      { plan, possibleMerges: possibleMergesOf(plan) },
+      entryIn(plan, fromLab)
+    )
+
+    // Assert
+    const [patient] = writtenBy(plan).filter(({ resourceType }) => resourceType === 'Patient')
+    expect(start).toEqual({ ...patient, id: null })
+  })
+
+  it('should be written as typed over what the record merged in fills, which brings its identifiers alone, until the edit is removed and its ticks count again', () => {
+    // Arrange
+    const plan = pharmacyIntoLab()
+
+    // Act
+    const edited = ImportPlan.setEdit(
+      plan,
+      keyOf(fromLab),
+      Option.some(labEditTyping(plan, '555-0199'))
+    )
+    const editRemoved = ImportPlan.setEdit(edited, keyOf(fromLab), Option.none())
+
+    // Assert
+    const [intoEdited] = possibleMergesOfRecord(possibleMergesOf(edited), keyOf(fromPharmacy))
+    expect({
+      written: [plan, edited, editRemoved].map(patientsWrittenBy),
+      chosenWhileEdited: entryIn(edited, fromPharmacy).chosen,
+      differencesWhileEdited: intoEdited?.differences,
+    }).toEqual({
+      written: [
+        [{ phones: ['555-0100'], identifiers: bothIdentifiers }],
+        [{ phones: ['555-0199'], identifiers: bothIdentifiers }],
+        [{ phones: ['555-0100'], identifiers: bothIdentifiers }],
+      ],
+      chosenWhileEdited: entryIn(plan, fromPharmacy).chosen,
+      differencesWhileEdited: [],
+    })
+  })
+
+  it.each([
+    {
+      change: 'a record merges into it',
+      changedFrom: (plan: ImportPlan.Type) => merged(plan, fromClinic, fromLab),
+    },
+    {
+      change: 'the record merged in is merged there no longer',
+      changedFrom: (plan: ImportPlan.Type) => ImportPlan.reset(plan, [keyOf(fromPharmacy)]),
+    },
+    {
+      change: 'the record merged in takes other fields',
+      changedFrom: (plan: ImportPlan.Type) =>
+        ImportPlan.choose(
+          plan,
+          [keyOf(fromPharmacy)],
+          RecordChoice.MergeIntoIncomingRecord({
+            into: keyOf(fromLab),
+            fieldsTaken: HashSet.empty(),
+          })
+        ),
+    },
+    {
+      change: 'the record merged in is edited',
+      changedFrom: (plan: ImportPlan.Type) =>
+        ImportPlan.setEdit(plan, keyOf(fromPharmacy), Option.some(fromLab.resource)),
+    },
+    {
+      change: 'it is not added, so the merge into it is no longer in force',
+      changedFrom: (plan: ImportPlan.Type) =>
+        ImportPlan.choose(plan, [keyOf(fromLab)], RecordChoice.DontAdd()),
+    },
+  ])('should be removed once $change', ({ changedFrom }) => {
+    // Arrange
+    const plan = merged(planOf([fromLab, fromPharmacy, fromClinic]), fromPharmacy, fromLab)
+    const before = ImportPlan.setEdit(
+      plan,
+      keyOf(fromLab),
+      Option.some(labEditTyping(plan, '555-0199'))
+    )
+
+    // Act
+    const after = changedFrom(before)
+
+    // Assert
+    expect(ImportPlan.keysWithEditRemoved({ before, after })).toEqual([keyOf(fromLab)])
+  })
+
+  it('should be kept by a choice for a record not merged into it', () => {
+    // Arrange
+    const plan = merged(planOf([fromLab, fromPharmacy, fromClinic]), fromPharmacy, fromLab)
+    const before = ImportPlan.setEdit(
+      plan,
+      keyOf(fromLab),
+      Option.some(labEditTyping(plan, '555-0199'))
+    )
+
+    // Act
+    const after = ImportPlan.choose(before, [keyOf(fromClinic)], RecordChoice.DontAdd())
+
+    // Assert
+    expect(ImportPlan.keysWithEditRemoved({ before, after })).toEqual([])
+  })
+
+  it('should fill the gaps of the record without its edit when one is merged into it, since the merge removes the edit', () => {
+    // Arrange — the edit types the phone number the pharmacy's Tyra would fill
+    const suggested = planOf([fromLab, fromPharmacy])
+    const plan = ImportPlan.setEdit(
+      suggested,
+      keyOf(fromLab),
+      Option.some(labEditTyping(suggested, '555-0199'))
+    )
+
+    // Act
+    const picked = merged(plan, fromPharmacy, fromLab)
+
+    // Assert
+    expect(patientsWrittenBy(picked)).toEqual([
+      { phones: ['555-0100'], identifiers: bothIdentifiers },
+    ])
+  })
+})
+
 describe('An implied record only an overwritten field named', () => {
   it('should be left out once a record merged in overwrites the reference to it', () => {
     // Arrange — the lab's Tyra names Dr. Brown, whom the lab only implies, and the pharmacy's names no one's record
@@ -382,7 +540,7 @@ describe('A change to the record others merged into', () => {
     expect(writtenBy(plan)).toHaveLength(3)
   })
 
-  it('should keep them merged when it is edited, writing the edit with them applied, and remove their own edits', () => {
+  it('should keep them merged when it is edited, writing the edit whole, and remove their own edits', () => {
     // Arrange
     const pharmacyEdit: FhirResource = stored({
       ...tyraWire('lab-tyra', { gender: 'other' }),
@@ -410,7 +568,7 @@ describe('A change to the record others merged into', () => {
       wasEdited: true,
       isEdited: false,
       labels: ['Create', 'MergedIntoNewRecord'],
-      patients: [['male', 1]],
+      patients: [['male', 0]],
     })
   })
 
@@ -434,7 +592,8 @@ describe('A change to the record others merged into', () => {
     const [intoLab] = possibleMergesOfRecord(possibleMergesOf(edited), keyOf(fromClinic))
     expect(intoLab?.intoWithContributionsApplied).toMatchObject({
       gender: 'male',
-      telecom: [{ value: '555-0100' }],
+      telecom: [],
+      identifier: [{ value: 'lab-tyra' }, { value: 'rx-tyra' }],
     })
   })
 
@@ -669,6 +828,36 @@ const hasNoChoiceInForce = (plan: ImportPlan.Type, entry: PlanEntry.Type): boole
   })
 
 describe('An import with merges into incoming records, whatever the reviewer’s steps', () => {
+  it('should never hold an edit of a record beside one of a record merged into it, so removing an edit removes no other', () => {
+    fc.assert(
+      fc.property(
+        generatedImportArbitrary,
+        fc.array(planStepArbitrary, { maxLength: 12 }),
+        (generated, steps) => {
+          // Act
+          const { plan } = plansAfter(generated, steps)
+
+          // Assert
+          const edited = plan.entries.filter(RecordReviewed.isEdited)
+          expect(
+            edited.filter((entry) =>
+              Option.exists(ImportPlan.entryMergedIntoOf(plan, entry), RecordReviewed.isEdited)
+            )
+          ).toEqual([])
+          expect(
+            edited.flatMap((entry) =>
+              ImportPlan.keysWithEditRemoved({
+                before: plan,
+                after: ImportPlan.setEdit(plan, RecordKeyed.keyOf(entry), Option.none()),
+              }).filter((removed) => !RecordKeyed.sameKey(entry, removed))
+            )
+          ).toEqual([])
+        }
+      ),
+      { numRuns: numRunsFor({ base: 60, minimum: 10 }) }
+    )
+  })
+
   it('should give every plan of a review the possible merges new memos give, though each shares the memos of the plan before', () => {
     fc.assert(
       fc.property(

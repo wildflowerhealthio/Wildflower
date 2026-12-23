@@ -16,7 +16,6 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   PlanResolution,
-  recordReviewOf,
   resourceEditStartsFrom,
   type Review,
 } from '@wildflowerhealthio/importer-core/review'
@@ -68,7 +67,7 @@ interface RecordSheetModel {
  * The editor edits what an edit of the record starts from
  * (`resourceEditStartsFrom`): its edit, so an edit is changed from where it
  * stands; else, for a merge, what the merge writes; else the record's
- * resource. It says which of a merge's and a new record's it writes over. A
+ * resource, with what the records merged into it bring. It says which of a merge's and a new record's it writes over. A
  * kept edit replaces the record's resource (the import's `setRecordEdit`,
  * `useImportActions`).
  *
@@ -88,7 +87,7 @@ const useRecordSheetModel = (
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [isResourceEditorOpen, setResourceEditorOpen] = useState(false)
   const { entry } = resolved
-  const { readAt, plan, possibleMerges } = review
+  const { readAt, plan } = review
   const { openExistingRecordPicker, existingRecordPicker } = useExistingRecordPicking(
     titleRef,
     readAt,
@@ -101,11 +100,8 @@ const useRecordSheetModel = (
   const resourceEditor: Option.Option<ResourceEditorProps> = isResourceEditorOpen
     ? Option.some({
         title,
-        consequence: editConsequenceOf({
-          choice: ImportPlan.choiceInForceOf(plan, entry),
-          isMergedInto: recordReviewOf(review, resolved).entriesMergingIntoIt.length > 0,
-        }),
-        resource: resourceEditStartsFrom(possibleMerges, entry),
+        consequence: editConsequenceOf(ImportPlan.choiceInForceOf(plan, entry)),
+        resource: resourceEditStartsFrom(review, entry),
         onEdit: (edit) => {
           setRecordEdit(RecordKeyed.keyOf(entry), Option.some(edit))
         },

@@ -1152,7 +1152,7 @@ describe('RecordSheet edit', () => {
     ).not.toBeNull()
   })
 
-  it('says that the fields of a record merged into it go over an edit of a record saved as new', async () => {
+  it('says an edit of a record that another merges into is saved as is', async () => {
     const review = asRead()
     const merged = afterEvent(
       review,
@@ -1167,7 +1167,7 @@ describe('RecordSheet edit', () => {
 
     expect(
       within(editor()).queryByText(
-        "Saved in place of the record read from the file. The fields taken from the records merged into it replace its own. Its resourceType and identifiers can't be changed."
+        "Saved as is, in place of the record read from the file. Its resourceType and identifiers can't be changed."
       )
     ).not.toBeNull()
   })

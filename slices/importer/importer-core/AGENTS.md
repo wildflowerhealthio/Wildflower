@@ -747,7 +747,11 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `into` by `merge`, for a caller that has read that the entry's effective
   choice is that merge and which record it goes into
   (`ImportPlan.recordMergedIntoOf`): a `Rewrite` when the entry is edited, else `TakenFields`
-  with the fields the merge takes.
+  with the fields the merge takes. **`mergeAsCounted(merge, mergedInto)`** is a
+  merge into an incoming record as it counts, which `fromMerge` is given: it
+  takes no field while the reviewer's edit of that record stands, since the
+  edit decides its content whole. The fields stay on the choice, and count
+  again once the edit is removed.
 - **`MergeSequence`** (`merge-sequence.ts`) — **`Type`**: the contributions
   to one existing record, a non-empty list in merge order, one per
   incoming record that merges into it. It is built on the first one's
@@ -780,18 +784,18 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `newRecordsFound` holds, by an entry's resource as reviewed and then its
   id if saved as new, that resource under that id (**`newRecordOf(memo,
   entry)`**): the record another incoming record merges into.
-  `contributionsFound` holds, by `[entry, into]`, what the entry's record
+  `contributionsFound` holds, by the entry and, for a merge into an incoming
+  record, that one's entry, what the entry's record
   contributes as the walk in merge order reads it: by its effective
-  choice, bringing its resource as reviewed. `into` is in the key because it
-  can be another incoming record, which can be edited while the entry stays
-  the same object. `appliedFound` holds, by a merge sequence's contributions, the
+  choice, bringing its resource as reviewed. The other's entry is in the key
+  because it can be edited while this one stays the same object. `appliedFound` holds, by a merge sequence's contributions, the
   `MergeSequence.Applied` of them, each made from the one held for the
   sequence without its last contribution.
   `intoWithContributionsAppliedFound` holds, by the same key, the
   existing record rebuilt from it. `fieldsFound` holds each resource's
   encoded fields (`MergeSequence.fieldsOf`) by the resource.
-  **`make()`**; **`contributionIfMergeOf(memo, entry, into)`** (`None` when
-  `into` is) and
+  **`make()`**; **`contributionIfMergeOf(memo, entry, mergedInto)`** (`None` when it
+  merges into no record) and
   **`intoWithContributionsApplied(memo, mergeSequence)`** read what
   the memo holds, else make it (`Contribution.fromMerge`,
   `MergeSequence.withContributionApplied`,
@@ -842,8 +846,11 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   applied (`resourceEditStartsFrom`). A choice that leaves the
   contribution as it was, such as Don't add to Save as new, removes none.
   All three also remove the edit of a record merged into the changed one,
-  which started from that one as it was; the merge stays. `setEdit` removes
-  no other edit.
+  which started from that one as it was; the merge stays. They also remove
+  the edit of a new record when a merge into it changes: one goes in or out,
+  takes other fields, or its own record is edited. That edit started from
+  what those bring. So of a new record and those merged into it, either it is
+  edited or they are, and removing an edit removes no other.
   A merge into an incoming record is read here, never stored in force or
   not. **`entryMergedIntoOf(plan, entry)`** is the entry it goes into, while
   that one is saved as new, and `None` once it is not: the one definition of
@@ -1571,7 +1578,8 @@ Beside it:
   **`mergeFillingGaps`**, **`mergeTakingEveryField`** and
   **`mergeTakingNoField`** make the choice that merges into one, of the kind
   its record is, and **`isMergeInto(choice, possibleMerge)`** says whether a
-  choice does. It holds that record with what has
+  choice does. Into an incoming record the reviewer edited, a possible merge
+  has no differences: it takes no field. It holds that record with what has
   accumulated into it when the entry's record's turn comes applied. Each
   record before it in merge order contributes by its entry's effective
   choice and brings that entry's reviewed resource. The record itself and
@@ -1622,14 +1630,14 @@ Beside it:
   becomes once picked. It reads what has accumulated into records at that
   one record's turn. It is `None` when the plan holds no entry for a record under `key`. Then
   `chooseExisting` gives `None` and the picker previews nothing.
-  **`resourceEditStartsFrom(possibleMerges, record)`**, for any record-keyed value that holds its record as
-  reviewed, is the resource an
-  edit of the record starts from, which the page's JSON editor opens on:
+  **`resourceEditStartsFrom({ plan, possibleMerges }, entry)`** is the resource an
+  edit of the entry's record starts from, which the page's JSON editor opens on:
   its edit, when it has one; else, when its choice in force is a merge,
   what that merge writes before any edit, under the id of the record merged
   into: the possible merge's `intoWithContributionsApplied`
   with the entry's own contribution, its taken fields and identifiers,
-  applied by `MergeSequence`; else the record's own resource, which has no id.
+  applied by `MergeSequence`; else the record's own resource, which has no
+  id, with what the records merged into it contribute applied.
   An edit replaces the content of what it writes whole, so an edit of a
   merge made from there keeps every field only the existing record holds.
   A merge into an existing record the entry has no possible merge into is
@@ -1722,7 +1730,7 @@ read through the import's record key index (`RecordKeyIndex`,
     record's canonical targets only grow, so the one held for an entry
     stays its canonical target.
   - `landedRecordsFound`: by an entry, then, for a merge into an incoming
-    record in force, that record's new record as landed, then the target of each record its
+    record in force, that record as landed, then the target of each record its
     resource as reviewed can reach, the record landed
     (`PlanResolution.LandedRecord`).
   - `mergeWritesFound`: by the contributions of one merge sequence,
@@ -1905,7 +1913,7 @@ read through the import's record key index (`RecordKeyIndex`,
   `MergedIntoNew { contribution }`, what the
   record contributes; `SavedAsNew { newRecord }`, the resolved resource
   under its id if saved as new; `NotAdded`; or `Undecided`, for no choice in
-  force. **`makeLandedRecord(entry, newRecordMergedInto, namedRecordKeys, resolvedResource)`**
+  force. **`makeLandedRecord(entry, landedMergedInto, namedRecordKeys, resolvedResource)`**
   makes one, by one exhaustive match on the entry's effective choice, each
   reference of the resolved resource beside the record `namedRecordKeys`
   holds under its path.

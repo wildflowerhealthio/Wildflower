@@ -8,6 +8,7 @@ import { UpdateWithImportCheckbox } from '../../differences-tray.tsx'
 import * as MergeDifferences from '../../merge-differences.ts'
 import {
   CHANGE_EXISTING_LABEL,
+  editDecidesMergeLine,
   existingRecordConsequence,
   existingRecordLabel,
   importedRecordLabel,
@@ -114,6 +115,14 @@ const MergeIntoThisRecordOption = ({
               title: rowTitleOf(now, chosenInto),
               fileTitle: RecordText.fileTitleOf({ fileSets }, chosenInto),
             })}
+          </p>
+        )),
+        Option.getOrNull
+      )}
+      {(isChosen ? MergeDifferences.editedRecordMergedInto(possibleMerge) : Option.none()).pipe(
+        Option.map((edited) => (
+          <p key="edited" className={styles['merge-into-this-record-option__note']}>
+            {editDecidesMergeLine(rowTitleOf(now, edited))}
           </p>
         )),
         Option.getOrNull
