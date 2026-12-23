@@ -1,7 +1,7 @@
 import { CURSOR_PARAM, nextPageToken } from '@wildflowerhealthio/fhir-r4/clients'
 import { StringSearchParam, TokenSearchParam } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, FastCheck as fc, Order, Array as Arr } from 'effect'
+import { Effect, FastCheck as fc, Option, Order, Array as Arr } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { type StoredResource, type FhirResponse, type Server } from '../index.ts'
@@ -739,7 +739,9 @@ describe('search', () => {
               ['_count', '2'],
             ])
           )
-          const pageToken = nextPageToken(bundleOf(firstPage).link) ?? ''
+          const pageToken = Option.getOrThrow(
+            yield* Effect.orDie(nextPageToken(bundleOf(firstPage).link))
+          )
           const secondPage = yield* server.handle(
             searchFormRequest('Patient', [
               ['identifier', 'urn:mrn|1,urn:mrn|3,2'],
@@ -773,6 +775,23 @@ describe('search', () => {
       ],
       secondIds: ['p3'],
       secondLinks: ['self', 'previous', 'first'],
+    })
+  })
+
+  it('never reads to the typed client as at its last page when sorted by several keys, which page by _offset', async () => {
+    // Act
+    const firstPage = await runOnServer(
+      ['p1', 'p2'].map((id) => identified({ resourceType: 'Patient', id })),
+      (server) => server.handle(getRequest('Patient?_sort=family,birthdate&_count=1'))
+    )
+
+    // Assert
+    expect(nextPageToken(bundleOf(firstPage).link)).toMatchObject({
+      _tag: 'Left',
+      left: {
+        _tag: 'NextLinkWithoutCursor',
+        url: `${BASE_URL.href}/Patient?_sort=family%2Cbirthdate&_count=1&_offset=1`,
+      },
     })
   })
 

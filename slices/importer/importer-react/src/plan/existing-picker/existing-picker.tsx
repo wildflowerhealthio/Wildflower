@@ -42,7 +42,7 @@ import {
   EXISTING_NEXT_PAGE_FAILED_MESSAGE,
   EXISTING_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
-  existingRecordsCutOffLine,
+  EXISTING_RECORDS_CUT_OFF_LINE,
   GRADE_LABELS,
   GRADED_ON_LINES,
   NO_FIELDS_DIFFER,
@@ -283,18 +283,15 @@ const NextPageListEnd = ({
 /**
  * Where a list of existing records ends: nothing at its last record, the
  * element that reads the next page while there is one, that the next page
- * could not be read, with Try again, or that the page limit cut it off at
- * `limit` records. Try again takes itself away as the page is read again,
- * so it moves focus to the status line after it (`statusLineDomId`), which
- * stays at the list's end.
+ * could not be read, with Try again, or that it was cut off. Try again takes
+ * itself away as the page is read again, so it moves focus to the status line
+ * after it (`statusLineDomId`), which stays at the list's end.
  */
 const ListEndLine = ({
   listEnd,
-  limit,
   statusLineDomId,
 }: {
   readonly listEnd: ListEnd
-  readonly limit: number
   readonly statusLineDomId: string
 }): JSX.Element | null =>
   ListEnd.$match(listEnd, {
@@ -317,7 +314,7 @@ const ListEndLine = ({
       </Notice>
     ),
     CutOff: () => (
-      <p className={styles['existing-picker__line']}>{existingRecordsCutOffLine(limit)}</p>
+      <p className={styles['existing-picker__line']}>{EXISTING_RECORDS_CUT_OFF_LINE}</p>
     ),
   })
 
@@ -512,11 +509,7 @@ const ExistingPicker = ({
           onSelect={handleSelect}
         />
         {serverSearch._tag === 'Found' ? (
-          <ListEndLine
-            listEnd={serverSearch.listEnd}
-            limit={paging.pageSize * paging.pageLimit}
-            statusLineDomId={statusLineDomId}
-          />
+          <ListEndLine listEnd={serverSearch.listEnd} statusLineDomId={statusLineDomId} />
         ) : null}
         <p
           id={statusLineDomId}

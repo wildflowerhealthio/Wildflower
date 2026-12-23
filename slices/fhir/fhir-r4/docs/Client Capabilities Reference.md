@@ -290,8 +290,8 @@ These are now serialized as "absent or non-empty array" matching every other `0.
 - **`searchAnyOf(resourceType, values, searchPage)`** — every stored resource any of the values finds, each once: one search per chunk of 500 values (`OR_VALUES_PER_SEARCH`), the chunks one after another, each the page `searchPage` builds from the chunk with `_count=1000`, the most HFS gives in one page, followed page by page to the last (`searchEveryPage`). The chunks keep each comma-joined value well under the 1000 values HFS's SQLite backend fails at: it nests one `OR` per value, and SQLite refuses an expression deeper than 1000. A resource two chunks find is given once, by its `Type/id`.
 - **`searchByIdentifiers(resourceType, identifiers)`** — every stored resource carrying any of the qualified identifiers: a `searchAnyOf` whose every search is a `POST <Type>/_search` with `identifier` the chunk's identifiers as one `TokenSearchParam.anyOf` value. It posts rather than gets because a search for hundreds of identifiers does not fit in a URL.
 - **`searchAllOfType(resourceType, { pageSize })`** — every stored resource of the type, `pageSize` to a page, followed page by page to the last (`searchEveryPage`).
-- **`searchPagesOfType(resourceType, { pageSize, pageLimit, where })`** — the same list read up to `pageLimit` pages (`searchAllPages`), with `truncated` when the limit left pages unread: what a picker offers as it is, said to be cut off. `where` (`ListedWhere`) narrows it by any of the type's own search parameters (a Patient's `name`, `birthdate`, `identifier`), sent with every page.
-- **`searchPageOfType(resourceType, { pageSize, pageToken, where })`** — one page of the same list, narrowed by `where` as above, the first for no token, with the token of the page after it (`None` on the last): for a list read a page at a time as it scrolls.
+- **`searchPagesOfType(resourceType, { pageSize, pageLimit, where })`** — the same list read up to `pageLimit` pages (`searchAllPages`), with `truncated` when there are more matches than were read: what a picker offers as it is, said to be cut off. `where` (`ListedWhere`) narrows it by any of the type's own search parameters (a Patient's `name`, `birthdate`, `identifier`), sent with every page.
+- **`searchPageOfType(resourceType, { pageSize, pageToken, where })`** — one page of the same list, narrowed by `where` as above, the first for no token, with the token of the page after it (`None` on the last, and when the client can't ask for the next) and `truncated` when there are more matches than the page's, whether or not there is a token to read them by: for a list read a page at a time as it scrolls.
 
 Each later page is the same `POST` with the `_cursor` the previous page's `next` link carries (see "Cursors are opaque server state" below).
 
@@ -318,7 +318,7 @@ Names compare as `HumanName.partsOf` reads them, then decomposed to NFD with com
 
 ## Cursors are opaque server state
 
-`_cursor` is declared as a plain string in every resource's `SearchParams`; the server (HFS) mints and interprets it, writing it into a searchset's `next` link. The client treats it as opaque and never constructs one.
+`_cursor` is declared as a plain string in every resource's `SearchParams`; the server (HFS) mints and interprets it, writing it into a searchset's `next` link. The client treats it as opaque and never constructs one. A `next` link with no `_cursor` in it (`NextLinkWithoutCursor`) says there are more matches the client has no way to ask for. A search whose every match counts fails on one (`searchEveryPage`, and what reads through it); a list offered as it is says it is `truncated` (`searchPagesOfType`, `searchPageOfType`). SmartHealthIT names its pages that way, by `_getpages`, as HFS does by `_offset` for a search sorted by several keys, which no `SearchParams` can ask for.
 
 ## Binary inherits DomainResource (TODO)
 

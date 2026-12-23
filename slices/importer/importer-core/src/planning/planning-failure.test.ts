@@ -1,3 +1,4 @@
+import { NextLinkWithoutCursor } from '@wildflowerhealthio/fhir-r4/clients'
 import { Cause, FiberId } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -14,6 +15,9 @@ const TIMED_OUT = Cause.fail(new Cause.TimeoutException())
 
 /** A finder that failed naming a stored record the client cannot read. */
 const UNREADABLE = Cause.fail(new StoredRecordUnreadable({ storedLiteral: 'Patient/ann' }))
+
+/** A search whose next page the client can't ask for, as SmartHealthIT names it. */
+const OUT_OF_REACH = Cause.fail(new NextLinkWithoutCursor({ url: '/Patient?_getpages=1' }))
 
 /** Runs that failed for no reason the failure names: a failure, a defect and an interruption. */
 const UNNAMED_CAUSES = [
@@ -41,9 +45,9 @@ describe('PlanningFailure.ofReadFilesCause', () => {
 })
 
 describe('PlanningFailure.ofPlanBatchCause', () => {
-  it('should say a plan timed out when it outlasted its time limit, name a stored record a finder could not read, and say matching failed for any other cause', () => {
+  it('should say a plan timed out when it outlasted its time limit, name a stored record a finder could not read, say a search had matches out of reach, and say matching failed for any other cause', () => {
     // Act
-    const failures = [TIMED_OUT, UNREADABLE, ...UNNAMED_CAUSES].map(
+    const failures = [TIMED_OUT, UNREADABLE, OUT_OF_REACH, ...UNNAMED_CAUSES].map(
       PlanningFailure.ofPlanBatchCause
     )
 
@@ -51,6 +55,7 @@ describe('PlanningFailure.ofPlanBatchCause', () => {
     expect(failures).toEqual([
       PlanningFailure.MatchingTimedOut(),
       PlanningFailure.StoredRecordUnreadable({ storedLiteral: 'Patient/ann' }),
+      PlanningFailure.MatchesOutOfReach(),
       PlanningFailure.MatchingFailed(),
       PlanningFailure.MatchingFailed(),
       PlanningFailure.MatchingFailed(),

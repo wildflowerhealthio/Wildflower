@@ -1007,8 +1007,8 @@ Its events:
 - `ReadingFilesFailed { failure }`: fail with the side effect that
   failed, and its `failure`, `FilesNotRead` or `ReadingTimedOut`.
 - `PlanningBatchFailed { failure }`: fail with the side effect that
-  failed, and its `failure`, `MatchingFailed`, `MatchingTimedOut` or
-  `StoredRecordUnreadable`.
+  failed, and its `failure`, `MatchingFailed`, `MatchingTimedOut`,
+  `MatchesOutOfReach` or `StoredRecordUnreadable`.
 
 The machine fails with a **`SideEffectFailure`** `{ sideEffect, failure }`:
 the side effect that failed, and why, a **`PlanningFailure`**
@@ -1018,16 +1018,19 @@ again, outlasted its time limit on this device), `MatchingFailed` (their
 records could not be matched against the server: a search or a read
 refused, unanswered, or answered with what the client cannot read, naming
 no stored record), `MatchingTimedOut` (the plan outlasted its time limit
-waiting on the server's searches) or `StoredRecordUnreadable
+waiting on the server's searches), `MatchesOutOfReach` (a search has more
+matches than the client can ask the server for: `fhir-r4`'s
+`NextLinkWithoutCursor`, which the same files meet again) or `StoredRecordUnreadable
 { storedLiteral }` (a search or a read answered with a stored record the
 client cannot read, under `storedLiteral`). **`OfReadFiles`** is the two a
-read fails with, and **`OfPlanBatch`** the three a plan fails with. Whether
+read fails with, and **`OfPlanBatch`** the four a plan fails with. Whether
 a run ran out of time is decided here, from its cause, and nowhere else:
 **`ofReadFilesCause(cause)`** reads a failed read's cause,
 `ReadingTimedOut` when it outlasted its limit (a `TimeoutException`), else
 `FilesNotRead`; **`ofPlanBatchCause(cause)`** reads a failed plan's,
 `MatchingTimedOut` when it outlasted its limit, `StoredRecordUnreadable`
-when a finder failed with one, else `MatchingFailed`. A stored record the client cannot read fails the plan
+when a finder failed with one, `MatchesOutOfReach` when a search failed with
+`NextLinkWithoutCursor`, else `MatchingFailed`. A stored record the client cannot read fails the plan
 rather than drop out of the candidates: a Patient is searched by birth
 date alone, so it may be a record of the same person as an incoming
 Patient, and without it that Patient would be saved as new, a second
@@ -1058,7 +1061,8 @@ reads with and how it finds what the server holds. `R` is what the registry's
 decodes and the two finders require between them. **`failedAnswerTo`** answers `ReadFiles` and
 `ReadFilesAgain` with `ReadingFilesFailed` as `FilesNotRead`, and
 `PlanBatch` with `PlanningBatchFailed` as `MatchingFailed`: a side effect
-that never ran says nothing of time or of a stored record.
+that never ran says nothing of time, of a stored record or of matches out of
+reach.
 
 #### `read-files/` — Batch, Decode and Place
 

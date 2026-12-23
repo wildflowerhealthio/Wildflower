@@ -250,7 +250,7 @@ const writtenSortOf = (sortKeys: Arr.NonEmptyReadonlyArray<SearchQuery.SortKey>)
 /**
  * The parameter `query`'s links name a page by. HFS keeps no cursor for a
  * search sorted by several keys, and counts matches instead, so a client that
- * follows cursors alone stops at that search's first page.
+ * follows cursors alone can read only that search's first page.
  */
 const pageParameterOf = ({ sortKeys }: SearchQuery.Type): string =>
   sortKeys.length > 1 ? OFFSET : CURSOR
