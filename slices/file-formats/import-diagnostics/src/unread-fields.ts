@@ -15,6 +15,10 @@
  * passes through one as `{}`. Each path is bounded as any name copied from
  * a file is (`CopiedName.fieldPathWordOf`).
  *
+ * A declaration that wraps exactly one schema (an optional-or-null wrapper)
+ * is read through to that schema; any other declaration reads its value
+ * whole.
+ *
  * One function serves every JSON source: the check for a response kind is
  * this, given that kind's schema.
  *
@@ -31,8 +35,10 @@ const isJsonObject = (json: unknown): json is Readonly<Record<string, unknown>> 
 
 /**
  * The shapes `ast` may take on its encoded side, through every union,
- * suspension, refinement and transformation (its `from`). A suspension met
- * again within one expansion, a union that holds itself, adds nothing.
+ * suspension, refinement and transformation (its `from`), and every
+ * declaration that wraps exactly one schema (its one type parameter, as a
+ * wrapper that reads `null` or absence as nothing declares it). A suspension
+ * met again within one expansion, a union that holds itself, adds nothing.
  */
 const shapesOf = (
   ast: SchemaAST.AST,
@@ -46,12 +52,19 @@ const shapesOf = (
         : shapesOf(suspension.f(), new Set([...suspensionsMet, suspension]))
     ),
     Match.tag('Refinement', 'Transformation', ({ from }) => shapesOf(from, suspensionsMet)),
+    Match.tag('Declaration', (declaration) =>
+      Arr.match(declaration.typeParameters, {
+        onEmpty: () => [declaration],
+        onNonEmpty: ([wrapped, ...others]) =>
+          others.length === 0 ? shapesOf(wrapped, suspensionsMet) : [declaration],
+      })
+    ),
     Match.orElse((shape) => [shape])
   )
 
 /**
  * Whether a shape reads any value whole, so nothing under it is unread: a
- * declared type, `unknown`, `any` or `object`.
+ * declared type that wraps no one schema, `unknown`, `any` or `object`.
  */
 const readsWhole = (shape: SchemaAST.AST): boolean =>
   SchemaAST.isDeclaration(shape) ||
@@ -122,6 +135,9 @@ const unreadPathsOf = (
  * @param schema - The schema that decodes `json`; its encoded side is read,
  *   each transformation's `from`
  * @param json - A parsed JSON body
+ * @param stepsToJson - The steps each path starts with, where `json` sits
+ *   in something larger (`['Patient']` for `Patient.name[].x`); none by
+ *   default
  * @returns No counts when `schema` reads every field, or describes no
  *   object `json` holds
  *
@@ -133,8 +149,12 @@ const unreadPathsOf = (
  */
 const unreadFieldsOf = <A, I, R>(
   schema: Schema.Schema<A, I, R>,
-  json: unknown
+  json: unknown,
+  stepsToJson: readonly string[] = []
 ): DiagnosticQuestion.Answer =>
-  DiagnosticQuestion.countByWord(unreadPathsOf([schema.ast], json, []), CopiedName.fieldPathWordOf)
+  DiagnosticQuestion.countByWord(
+    unreadPathsOf([schema.ast], json, stepsToJson),
+    CopiedName.fieldPathWordOf
+  )
 
 export { unreadFieldsOf }
