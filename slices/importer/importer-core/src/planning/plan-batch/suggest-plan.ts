@@ -68,6 +68,7 @@ const suggestPlan = (
   const importWithCandidates: ImportWithCandidates = {
     recordsWithCandidates: OnePerRecord.fromValues(recordsWithCandidates),
     recordKeyIndex: recordReferences.recordKeyIndex,
+    externalReferenceExactMatches,
     differencesMemo,
   }
   /**

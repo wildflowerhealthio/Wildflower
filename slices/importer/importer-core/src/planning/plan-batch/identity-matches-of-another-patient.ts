@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { MatchGrade, MatchQuery, type ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchGrade, MatchQuery, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
@@ -20,6 +20,7 @@ import { Option } from 'effect'
 
 import {
   DifferencesMemo,
+  ExternalReferenceExactMatches,
   IncomingResource,
   OnePerRecord,
   RecordKeyIndex,
@@ -33,18 +34,37 @@ interface ImportWithCandidates {
   readonly recordsWithCandidates: OnePerRecord.Type<RecordWithCandidates.Type>
   /** Which record of the import a reference names. */
   readonly recordKeyIndex: RecordKeyIndex.Type
+  /** What the server holds of the targets of the import's external references. */
+  readonly externalReferenceExactMatches: ExternalReferenceExactMatches.Type
   /** How the references of the import and the server records compare. */
   readonly differencesMemo: DifferencesMemo.Type
 }
 
-/** The Patient of the import `incomingPatientReference` names; `None` when the import holds none. */
-const patientOfImportNamedBy = (
-  { recordsWithCandidates, recordKeyIndex }: ImportWithCandidates,
+/**
+ * The server Patients matched to the patient `incomingPatientReference`
+ * names, each at its grade: those found for the Patient of the import it
+ * names; when the import holds none, those found for it as an external
+ * reference, by the identifier it names them by.
+ */
+const serverPatientsMatchedTo = (
+  { recordsWithCandidates, recordKeyIndex, externalReferenceExactMatches }: ImportWithCandidates,
   incomingPatientReference: ReferenceType
-): Option.Option<RecordWithCandidates.Type> =>
+): readonly ResourceMatch.GradedMatch[] =>
   RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, incomingPatientReference).pipe(
     Option.flatMap((key) => OnePerRecord.get(recordsWithCandidates, key)),
-    Option.filter((named) => IncomingResource.resourceTypeOf(named) === 'Patient')
+    Option.map(RecordWithCandidates.gradedMatchesOf),
+    Option.orElse(() =>
+      Option.map(LogicalReference.tryFromReference(incomingPatientReference), (externalReference) =>
+        ResourceMatch.gradeExactMatches(
+          MatchQuery.fromLogicalReference(externalReference),
+          ExternalReferenceExactMatches.exactMatchesOf(
+            externalReferenceExactMatches,
+            externalReference
+          )
+        )
+      )
+    ),
+    Option.getOrElse(() => [])
   )
 
 /**
@@ -70,7 +90,7 @@ const serverLiteralNamedBy = (existingPatientReference: ReferenceType): Option.O
  *   that carries it, since a number says who it identifies and not where
  *   they are stored, and sources reuse numbers.
  *
- * None when it names none of them, or names no one.
+ * None when it names none of them.
  */
 const matchesNamedBy = (
   existingPatientReference: ReferenceType,
@@ -112,7 +132,8 @@ const isTakenToBeSamePerson = ({ grade }: ResourceMatch.GradedMatch): boolean =>
  * Say a file holds Tyra and a weight of hers numbered W-1, and the server
  * holds a weight numbered W-1 whose patient is `Patient/p-7`. `existing` is
  * the server's weight, and the question is whether `Patient/p-7` is Tyra.
- * Find has matched Tyra to server Patients, each at a grade:
+ * Find has matched Tyra to server Patients, each at a grade
+ * ({@link serverPatientsMatchedTo}):
  *
  * - When `existing` names some of them ({@link matchesNamedBy}), it is hers
  *   when every one it names is taken to be her ({@link isTakenToBeSamePerson}).
@@ -132,18 +153,12 @@ const isOfAnotherPatient = (
     return false
   }
 
-  const incomingPatient = patientOfImportNamedBy(
-    importWithCandidates,
-    incomingPatientReference.value
+  const matchesNamedByExisting = matchesNamedBy(
+    existingPatientReference.value,
+    serverPatientsMatchedTo(importWithCandidates, incomingPatientReference.value)
   )
-  if (Option.isSome(incomingPatient)) {
-    const matchesNamedByExisting = matchesNamedBy(
-      existingPatientReference.value,
-      RecordWithCandidates.gradedMatchesOf(incomingPatient.value)
-    )
-    if (matchesNamedByExisting.length > 0) {
-      return !matchesNamedByExisting.every(isTakenToBeSamePerson)
-    }
+  if (matchesNamedByExisting.length > 0) {
+    return !matchesNamedByExisting.every(isTakenToBeSamePerson)
   }
 
   const patientField = patientFieldOf(incomingResource)
@@ -162,7 +177,7 @@ const isOfAnotherPatient = (
  *
  * @remarks
  * It reads the server records as stored and what Find gave the record's
- * Patient, never a suggestion, so no order of the records changes it.
+ * patient, never a suggestion, so no order of the records changes it.
  */
 const identityMatchesOfAnotherPatient = (
   importWithCandidates: ImportWithCandidates,

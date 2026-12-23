@@ -11,6 +11,7 @@ import {
   exactMatches,
   fileSetRecordOf,
   fuzzyMatches,
+  noExternalReferenceTargets,
   OTHER_SOURCE,
   serverHolding,
   SOURCE,
@@ -67,6 +68,7 @@ const ofAnotherPatient = (
     {
       recordsWithCandidates: onePerRecord,
       recordKeyIndex: recordReferences.recordKeyIndex,
+      externalReferenceExactMatches: noExternalReferenceTargets(recordReferences.external),
       differencesMemo: DifferencesMemo.make(recordsWithCandidates),
     },
     Option.getOrThrow(OnePerRecord.get(onePerRecord, RecordKeyed.keyOf(incomingRecord)))
