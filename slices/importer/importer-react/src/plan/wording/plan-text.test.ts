@@ -851,7 +851,7 @@ describe('the existing-record picker’s text', () => {
     ]).toEqual([
       'No records match “Tyra”.',
       'There are no existing Practitioner records.',
-      'Only the first records found are listed.',
+      'The server has more records than are listed here.',
       'updated 2026-06-02',
       'No fields differ',
     ])

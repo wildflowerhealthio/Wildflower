@@ -228,8 +228,8 @@ interface ExistingRecordSearchField {
  *
  * @remarks
  * Blank text lists every server record of the type a page at a time, the
- * next page read as the list's end scrolls into view, up to the page limit,
- * then said to be cut off. Any other text is searched on the server
+ * next page read as the list's end scrolls into view, up to the page limit or
+ * a next page the client can't ask for, then said to be cut off. Any other text is searched on the server
  * (`ExistingRecordQuery`: born on a date, by name, by identifier), each
  * search up to the page limit. While a search is
  * read, the last one's records stay listed. Every read is keyed under

@@ -8,7 +8,6 @@ import {
   type FhirR4ResourcesClientShape,
 } from './fhir-r4-resources-http-api-client.ts'
 import {
-  hasMoreMatches,
   matchesIn,
   type MatchWithoutResource,
   type NextLinkWithoutCursor,
@@ -358,11 +357,10 @@ const searchPageOfType = <ResourceType extends SearchableResourceType>(
     Effect.flatMap((page) =>
       Effect.map(matchesIn(resourceType, page), (matches) => {
         const nextToken = nextPageToken(page.link)
-        const followableToken = Option.flatten(Either.getRight(nextToken))
         return {
           matches,
-          nextPageToken: followableToken,
-          truncated: hasMoreMatches(nextToken) && Option.isNone(followableToken),
+          nextPageToken: Option.flatten(Either.getRight(nextToken)),
+          truncated: Either.isLeft(nextToken),
         }
       })
     )

@@ -1263,7 +1263,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`ListPaging`, `LIST_PAGING`: 50 to a page, 10 pages at most) is a
     parameter, which a test makes short. No text lists the type's stored
     records a page at a time (`fhir-r4/clients`' `searchPageOfType`), up to
-    the page limit, then said to be cut off. Any other text is searched on
+    the page limit or to a next page the client can't ask the server for,
+    then said to be cut off. Any other text is searched on
     the server, each search read whole up to the page limit
     (`searchPagesOfType` under the type's own search parameters: the
     importer builds only the parameters). What it finds is `Searching`,

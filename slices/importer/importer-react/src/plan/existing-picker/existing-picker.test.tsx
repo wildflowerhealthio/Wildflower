@@ -275,6 +275,24 @@ describe('ExistingPicker', () => {
     ])
   })
 
+  it('lists the first page and says there is more when the server names its next page some other way than _cursor', async () => {
+    // Arrange — four Patients, two to a page, on a server that names its pages as SmartHealthIT does
+    vi.stubGlobal('IntersectionObserver', InViewIntersectionObserver)
+    currentRunAuthed = routingServer({
+      stored: Arr.makeBy(4, storedPatient),
+      namesPagesWithoutCursors: true,
+    })
+
+    // Act
+    renderPicker()
+
+    // Assert
+    expect(await screen.findByText(EXISTING_RECORDS_CUT_OFF_LINE)).toBeDefined()
+    expect(listedTitles()).toEqual(['Given Family0', 'Given Family1'])
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(reads()).toEqual(['search Patient?_count'])
+  })
+
   it('says the page limit cut a search off, though none of what it read holds every word', async () => {
     // Arrange — seven stored Tyras, none of them a Tyra Zed
     vi.stubGlobal('IntersectionObserver', InViewIntersectionObserver)

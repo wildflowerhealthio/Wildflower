@@ -258,7 +258,6 @@ const searchEveryPage = <TResource, E, R>(
   )
 
 export {
-  hasMoreMatches,
   matchesIn,
   MatchWithoutResource,
   NextLinkWithoutCursor,

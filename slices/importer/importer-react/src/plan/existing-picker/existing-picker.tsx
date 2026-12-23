@@ -283,9 +283,9 @@ const NextPageListEnd = ({
 /**
  * Where a list of existing records ends: nothing at its last record, the
  * element that reads the next page while there is one, that the next page
- * could not be read, with Try again, or that it was cut off. Try again takes itself away as the page is read again,
- * so it moves focus to the status line after it (`statusLineDomId`), which
- * stays at the list's end.
+ * could not be read, with Try again, or that it was cut off. Try again takes
+ * itself away as the page is read again, so it moves focus to the status line
+ * after it (`statusLineDomId`), which stays at the list's end.
  */
 const ListEndLine = ({
   listEnd,
