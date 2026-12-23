@@ -746,8 +746,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     end), a meta line ("Not
     selected" while nothing is chosen; "N identifier matches" for a record
     with several identity matches, "identifier match, but another patient",
-    or "another birth date" for a Patient, for one whose identity match is
-    about another person, "names no Patient record" for a clinical
+    or "another birth date" for a Patient, for one whose one identity match
+    is not certain, "names no Patient record" for a clinical
     record that names no patient, else "N possible
     matches" and the identity fields no match differs on; the referrers),
     and one

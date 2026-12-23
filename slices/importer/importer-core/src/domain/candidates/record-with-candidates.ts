@@ -5,14 +5,14 @@
  *
  * @packageDocumentation
  */
-import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchGrade, MatchQuery, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResourceWithId,
   literalReferenceOf,
   type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
-import { Data, Option } from 'effect'
+import { Array as Arr, Data, Option } from 'effect'
 
 import * as FileSetMember from '../records/file-set-member.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
@@ -134,6 +134,46 @@ const identityMatchesOf = (
   )
 
 /**
+ * The record's identity matches ({@link identityMatchesOf}), each at the
+ * grade it takes as an exact match of the record's resource
+ * (`ResourceMatch.gradeExactMatches`): `certain` for the only one,
+ * `probable` for each of several, `possible` for a Patient born another day
+ * than the record's.
+ */
+const gradedIdentityMatchesOf = (
+  recordWithCandidates: Pick<Parts, 'record' | 'searchResult' | 'serverRecordUnderDerivedId'>
+): readonly ResourceMatch.GradedMatch[] =>
+  ResourceMatch.gradeExactMatches(
+    MatchQuery.fromResource(IncomingResource.resourceOf(recordWithCandidates.record)),
+    identityMatchesOf(recordWithCandidates)
+  )
+
+/**
+ * The record's identity match graded `certain`
+ * ({@link gradedIdentityMatchesOf}); `None` when it has no identity match,
+ * or none of them is certain.
+ */
+const certainIdentityMatchOf = (
+  recordWithCandidates: Pick<Parts, 'record' | 'searchResult' | 'serverRecordUnderDerivedId'>
+): Option.Option<FhirResourceWithId> =>
+  Arr.findFirst(
+    gradedIdentityMatchesOf(recordWithCandidates),
+    ({ grade }) => grade === 'certain'
+  ).pipe(Option.map(({ resource }) => resource))
+
+/**
+ * Every server record matched to the record, each at its grade: its
+ * identity matches ({@link gradedIdentityMatchesOf}), then its fuzzy matches
+ * at the grade the search gave them, best grade first.
+ */
+const gradedMatchesOf = (
+  recordWithCandidates: Pick<Parts, 'record' | 'searchResult' | 'serverRecordUnderDerivedId'>
+): readonly ResourceMatch.GradedMatch[] => [
+  ...gradedIdentityMatchesOf(recordWithCandidates),
+  ...ResourceMatch.fuzzyMatchesOf(recordWithCandidates.searchResult),
+]
+
+/**
  * The fuzzy matches a suggestion counts: those graded so they may not need
  * more review (`MatchGrade.mayNotNeedAdditionalReview`), best grade first. A
  * `possible` match is not one.
@@ -146,6 +186,9 @@ const probableFuzzyMatchesOf = (
     .map(({ resource }) => resource)
 
 export {
+  certainIdentityMatchOf,
+  gradedIdentityMatchesOf,
+  gradedMatchesOf,
   resourcesFoundExactlyByIdentifier,
   make,
   probableFuzzyMatchesOf,

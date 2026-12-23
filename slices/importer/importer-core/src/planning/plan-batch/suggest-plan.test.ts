@@ -304,6 +304,63 @@ describe('suggestPlan', () => {
     ])
   })
 
+  it.each([
+    {
+      when: 'the server’s names the Patient its own Patient matches',
+      tyraBirthDate: '1990-01-02',
+      storedSubject: 'Patient/p-1',
+      reasons: ['OneIdentityMatch', 'OneIdentityMatch'],
+    },
+    {
+      when: 'the server’s names a Patient its own Patient does not match',
+      tyraBirthDate: '1990-01-02',
+      storedSubject: 'Patient/p-2',
+      reasons: ['OneIdentityMatch', 'IdentityMatchNotCertain'],
+    },
+    {
+      when: 'its own Patient is born another day than the one the two share a number with',
+      tyraBirthDate: '1950-06-07',
+      storedSubject: 'Patient/p-1',
+      reasons: ['IdentityMatchNotCertain', 'IdentityMatchNotCertain'],
+    },
+  ])(
+    'should suggest a Patient and a record that names it by identifier, the record’s identity match read against the Patient’s, when $when',
+    ({ tyraBirthDate, storedSubject, reasons }) => {
+      // Arrange
+      const weightWire = {
+        resourceType: 'Observation',
+        identifier: [{ system: SOURCE, value: 'weight' }],
+        status: 'final',
+        code: { text: 'Weight' },
+      }
+      const tyra = fileSetRecordOf(detached(tyraWire('tyra', { birthDate: tyraBirthDate })), 'tyra')
+      const weight = fileSetRecordOf(
+        detached({
+          ...weightWire,
+          subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
+        }),
+        'weight'
+      )
+      const storedWeight = stored({
+        ...weightWire,
+        id: 'o-1',
+        subject: { reference: storedSubject },
+      })
+
+      // Act
+      const plan = planOf(
+        [tyra, weight],
+        serverHolding([
+          [RecordKeyed.keyOf(tyra), exactMatches(storedTyra)],
+          [RecordKeyed.keyOf(weight), exactMatches(storedWeight)],
+        ])
+      )
+
+      // Assert
+      expect(plan.entries.map(({ suggestion }) => suggestion.reason._tag)).toEqual(reasons)
+    }
+  )
+
   it('should keep the exact matches of each reference no record of the import resolves', () => {
     // Arrange — the implied Dr. Brown resolves the prescription's requester; nothing resolves its subject, Tyra
     const tyraReference = LogicalReference.make(

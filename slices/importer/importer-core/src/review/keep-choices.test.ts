@@ -657,7 +657,7 @@ describe('keepChoices, the plan read again', () => {
       choices: reviewerChoicesOf(plan),
       keysOfChoicesNotKept,
     }).toEqual({
-      reasons: ['IdentityMatchOfAnotherPerson', 'IdentityMatchOfAnotherPerson'],
+      reasons: ['IdentityMatchNotCertain', 'IdentityMatchNotCertain'],
       choices: [
         ['a.har/rx-1', 'Merge into rx-1-stranger taking []'],
         ['a.har/rx-2', 'SaveAsNewRecord'],

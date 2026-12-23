@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchQuery, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResource,
   sameStoredResource,
@@ -209,13 +209,15 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
   )
 
 /**
- * The existing records `searchResult` found, each at the grade the search
- * gave it (`ResourceMatch.gradedMatchesOf`), in the search's order.
+ * The existing records `entry`'s search found, each at the grade it takes
+ * as a match of the entry's incoming resource
+ * (`ResourceMatch.gradedMatchesOf`), in the search's order.
  */
-const existingRecordsFoundBy = (
-  searchResult: ResourceMatch.SearchResult
-): readonly ExistingRecord.Type[] =>
-  ResourceMatch.gradedMatchesOf(searchResult).map(({ resource, grade }): ExistingRecord.Type => ({
+const existingRecordsFoundBySearchOf = (entry: Type): readonly ExistingRecord.Type[] =>
+  ResourceMatch.gradedMatchesOf(
+    MatchQuery.fromResource(IncomingResource.resourceOf(entry)),
+    entry.searchResult
+  ).map(({ resource, grade }): ExistingRecord.Type => ({
     resource,
     knownBy: ExistingRecord.FoundBySearch({ grade }),
   }))
@@ -223,7 +225,7 @@ const existingRecordsFoundBy = (
 /**
  * Every existing record `entry`'s record could merge into, each stored resource once
  * (`sameStoredResource`, the first one listed): what its search found
- * ({@link existingRecordsFoundBy}), `possible` fuzzy matches included; then the record
+ * ({@link existingRecordsFoundBySearchOf}), `possible` fuzzy matches included; then the record
  * stored under its derived id, when the search did not find that stored resource;
  * then the existing record the reviewer's own choice merges into, when
  * none of those is it.
@@ -235,7 +237,7 @@ const existingRecordsFoundBy = (
 const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
   Arr.dedupeWith(
     [
-      ...existingRecordsFoundBy(entry.searchResult),
+      ...existingRecordsFoundBySearchOf(entry),
       ...Option.toArray(entry.serverRecordUnderDerivedId).map((resource): ExistingRecord.Type => ({
         resource,
         knownBy: ExistingRecord.FoundUnderDerivedId(),

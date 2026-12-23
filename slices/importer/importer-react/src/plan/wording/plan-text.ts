@@ -191,8 +191,8 @@ const NAMES_NO_PATIENT = 'names no Patient record'
 /**
  * Why a record needs a decision, as its card's meta line says it: it has
  * several identity matches (`IdentityMatches`), its one identity match is
- * about another person (`IdentityMatchOfAnotherPerson`, with what tells the
- * two apart: the patient named, or a Patient's birth date), it is a
+ * told apart from it (`IdentityMatchToldApart`, by the patient named or by
+ * a Patient's birth date), it is a
  * clinical record that names no patient (`NoPatientNamed`), or existing
  * records match it by name and other records reference it (`NameMatches`,
  * with the identity fields the incoming record states that no match
@@ -200,7 +200,7 @@ const NAMES_NO_PATIENT = 'names no Patient record'
  */
 type DecisionReason = Data.TaggedEnum<{
   IdentityMatches: { readonly count: number }
-  IdentityMatchOfAnotherPerson: { readonly toldBy: 'patient' | 'birth date' }
+  IdentityMatchToldApart: { readonly toldApartBy: 'patient' | 'birth date' }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoPatientNamed: Record<never, never>
   NameMatches: { readonly count: number; readonly sameFields: readonly string[] }
@@ -213,8 +213,8 @@ const DecisionReason = Data.taggedEnum<DecisionReason>()
  * referenced by 22 records · same name, birthDate". "Not selected" only
  * while nothing is chosen; "N identifier matches" for a record with several
  * identity matches, "identifier match, but another patient" or "identifier
- * match, but another birth date" for one whose identity match is about
- * another person, "names no Patient record" for one that names no patient,
+ * match, but another birth date" for one whose identity match is told
+ * apart from it, "names no Patient record" for one that names no patient,
  * "N possible matches" and the fields they agree on, when any, for a name
  * match; the referrers only when a record references it.
  */
@@ -235,8 +235,8 @@ const decisionMetaLine = ({
         countOf(count, 'identifier match', 'identifier matches'),
         referredText(referrers),
       ],
-      IdentityMatchOfAnotherPerson: ({ toldBy }) => [
-        `identifier match, but another ${toldBy}`,
+      IdentityMatchToldApart: ({ toldApartBy }) => [
+        `identifier match, but another ${toldApartBy}`,
         referredText(referrers),
       ],
       NoPatientNamed: () => [NAMES_NO_PATIENT, referredText(referrers)],

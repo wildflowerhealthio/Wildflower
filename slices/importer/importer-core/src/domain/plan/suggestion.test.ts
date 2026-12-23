@@ -11,23 +11,22 @@ describe('Suggestion.make', () => {
     // Arrange / Act
     const suggestions = [
       Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
-      Suggestion.make(Option.none(), Suggestion.SeveralIdentityMatches()),
+      Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain()),
     ]
 
     // Assert
     expect(suggestions).toEqual([
       { choice: Option.some(RecordChoice.SaveAsNewRecord()), reason: Suggestion.NoMatch() },
-      { choice: Option.none(), reason: Suggestion.SeveralIdentityMatches() },
+      { choice: Option.none(), reason: Suggestion.IdentityMatchNotCertain() },
     ])
   })
 })
 
 describe('Suggestion.isAskedOfReviewer', () => {
-  it('should list a record under Needs a decision when several server records are it, one is it but about another person, it names no patient or a fuzzy match is referenced', () => {
+  it('should list a record under Needs a decision when its identity match is not certain, it names no patient or a fuzzy match is referenced', () => {
     // Arrange
     const reasons: readonly Suggestion.Reason[] = [
-      Suggestion.SeveralIdentityMatches(),
-      Suggestion.IdentityMatchOfAnotherPerson(),
+      Suggestion.IdentityMatchNotCertain(),
       Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] }),
       Suggestion.NamesNoPatient(),
       Suggestion.NoMatch(),
@@ -43,8 +42,7 @@ describe('Suggestion.isAskedOfReviewer', () => {
 
     // Assert
     expect(needsDecision).toEqual([
-      ['SeveralIdentityMatches', true],
-      ['IdentityMatchOfAnotherPerson', true],
+      ['IdentityMatchNotCertain', true],
       ['OneIdentityMatch', false],
       ['NamesNoPatient', true],
       ['NoMatch', false],

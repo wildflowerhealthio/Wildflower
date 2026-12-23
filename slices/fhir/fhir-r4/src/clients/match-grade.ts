@@ -1,6 +1,7 @@
 import { Array, Option, Order, String as Str } from 'effect'
 
 import { HumanName } from '../data-types/index.ts'
+import type { FhirResource } from '../resources/fhir-resource.ts'
 import type * as Patient from '../resources/patient/patient.ts'
 import type * as Practitioner from '../resources/practitioner/practitioner.ts'
 
@@ -14,9 +15,9 @@ import type * as Practitioner from '../resources/practitioner/practitioner.ts'
 
 /**
  * A candidate's grade: `certain` (the one stored resource carrying any of
- * the query's identifiers), `probable` and `possible` (it agrees with the
- * query, more or less), and `certainly-not`, which the value set holds and
- * nothing here gives.
+ * the query's identifiers, with nothing to tell the two apart), `probable`
+ * and `possible` (it agrees with the query, more or less), and
+ * `certainly-not`, which the value set holds and nothing here gives.
  */
 type Type = 'certain' | 'probable' | 'possible' | 'certainly-not'
 
@@ -196,7 +197,20 @@ const practitionerGradeOf = (
   stored: Practitioner.Type
 ): Option.Option<Type> => bestNameGrade(query.name, stored.name, practitionerNameGrade)
 
+/**
+ * Whether `first` and `second` are two Patients born on different days: both
+ * state a birth date, and the two differ. One that states none is born on
+ * no day known to differ.
+ */
+const areBornOnDifferentDays = (first: FhirResource, second: FhirResource): boolean =>
+  first.resourceType === 'Patient' &&
+  second.resourceType === 'Patient' &&
+  first.birthDate !== null &&
+  second.birthDate !== null &&
+  first.birthDate !== second.birthDate
+
 export {
+  areBornOnDifferentDays,
   bestFirst,
   canGradePatient,
   canGradePractitioner,

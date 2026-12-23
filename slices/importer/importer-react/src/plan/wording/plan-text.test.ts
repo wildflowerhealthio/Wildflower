@@ -266,10 +266,10 @@ describe('decisionMetaLine', () => {
 
   it('says an identity match is about another patient, or has another birth date', () => {
     expect(
-      (['patient', 'birth date'] as const).map((toldBy) =>
+      (['patient', 'birth date'] as const).map((toldApartBy) =>
         decisionMetaLine({
           isOpen: true,
-          reason: DecisionReason.IdentityMatchOfAnotherPerson({ toldBy }),
+          reason: DecisionReason.IdentityMatchToldApart({ toldApartBy }),
           referrers: 1,
         })
       )

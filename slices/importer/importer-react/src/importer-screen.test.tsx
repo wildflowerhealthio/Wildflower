@@ -615,47 +615,6 @@ describe('ImporterScreen', () => {
     ])
   })
 
-  it.each([
-    {
-      order: 'first',
-      files: (john: File, tyra: File): readonly File[] => [john, tyra],
-      asked: [
-        'Select a Patient record for Tyra Banks from tyra.har',
-        'Select an Observation record for Weight from tyra.har',
-        'Select an Observation record for Height from tyra.har',
-      ],
-    },
-    {
-      order: 'last',
-      files: (john: File, tyra: File): readonly File[] => [tyra, john],
-      asked: ['Select a Patient record for John Doe from john.har'],
-    },
-  ])(
-    'asks about whoever comes second of two people who share the chart number of a stored Patient with no birth date, with their results under the stored one’s numbers, John picked $order',
-    async ({ files, asked }) => {
-      // Arrange — the stored stranger states no birth date, so the first of the two people gives him one
-      const { birthDate: _, ...undatedStranger } = stranger
-      currentRunAuthed = routingServer({ stored: [undatedStranger, strangersResult] })
-      render(<ImporterScreen />, { wrapper: withQueryClient })
-      const john = tyraBanksHar(SERVER_B, {
-        identifier: [SHARED_CHART_NUMBER],
-        name: [{ family: 'Doe', given: ['John'] }],
-        birthDate: '1950-06-07',
-      })
-      const tyra = tyraBanksHar(
-        SERVER_A,
-        { identifier: [SHARED_CHART_NUMBER] },
-        { identifier: [SHARED_RESULT_NUMBER] }
-      )
-
-      // Act
-      await readFiles(files(harOf(john, 'john.har'), harOf(tyra, 'tyra.har')))
-
-      // Assert — only Tyra has results under the stored one's number
-      expect(await openCardTitles()).toEqual(asked)
-    }
-  )
-
   it('asks about a twin’s results under the numbers of her sister’s, her own Patient saved as new', async () => {
     // Arrange — Tyra and a result of hers stored; Tia, born the same day, is a possible name match of her
     currentRunAuthed = routingServer({ stored: [storedTyraOffB, tyrasResultOffB] })

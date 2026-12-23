@@ -14,19 +14,23 @@ import type * as RecordChoice from './record-choice.ts'
  * `suggestRecord`, in the order the rules are tried.
  *
  * @remarks
- * - `SeveralIdentityMatches`: several server records are identity matches of the record:
- *   several carry its identifiers, or one does and another sits under the id
- *   Place derived for it.
- * - `IdentityMatchOfAnotherPerson`: one server record is an identity match of
- *   the record, and the two are about different people
- *   (`isAboutAnotherPerson`).
- * - `OneIdentityMatch`: one server record is an identity match of the record, and the record
- *   merges into it. It holds what that merge changes of the server record,
- *   found as the record is suggested: the `differences` of the record's
- *   resource from it, and the `identifiersAdded` that the resource carries
- *   and it lacks (`IdentifierUnion.missingFrom`), each with what has
- *   accumulated into it by then applied. A choice or an edit the reviewer
- *   makes since changes neither.
+ * - `OneIdentityMatch`: one server record is an identity match of the
+ *   record, graded `certain` and not filed under another patient, and the
+ *   record merges into it. It holds what that merge
+ *   changes of the server record, found as the record is suggested: the
+ *   `differences` of the record's resource from it, and the
+ *   `identifiersAdded` that the resource carries and it lacks
+ *   (`IdentifierUnion.missingFrom`), each with what has accumulated into it
+ *   by then applied. A choice or an edit the reviewer makes since changes
+ *   neither.
+ * - `IdentityMatchNotCertain`: the record has identity matches, and it is
+ *   not certain that any is a record of the same thing. The matcher grades
+ *   none `certain`: several server records are identity matches of it
+ *   (several carry its identifiers, or one does and another sits under the
+ *   id Place derived for it), or its one is a Patient born another day. Or
+ *   the matcher grades its one `certain`, and the plan finds it filed under
+ *   another patient (`isFiledUnderAnotherPatient`), which the matcher cannot
+ *   see.
  * - `NamesNoPatient`: the record has no identity match, is missing its
  *   patient (`isMissingPatient`), and is not a source file.
  * - `NoMatch`: the record has no identity match, and no fuzzy match but
@@ -41,14 +45,12 @@ import type * as RecordChoice from './record-choice.ts'
  * record. A fuzzy match is never one.
  */
 type Reason = Data.TaggedEnum<{
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  SeveralIdentityMatches: Record<never, never>
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  IdentityMatchOfAnotherPerson: Record<never, never>
   OneIdentityMatch: {
     readonly differences: readonly Difference.Type[]
     readonly identifiersAdded: readonly IdentifierAndReference.QualifiedIdentifierType[]
   }
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  IdentityMatchNotCertain: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NamesNoPatient: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -60,9 +62,8 @@ type Reason = Data.TaggedEnum<{
 }>
 
 const {
-  SeveralIdentityMatches,
-  IdentityMatchOfAnotherPerson,
   OneIdentityMatch,
+  IdentityMatchNotCertain,
   NamesNoPatient,
   NoMatch,
   NameMatchReferenced,
@@ -86,13 +87,12 @@ const make = (choice: Option.Option<RecordChoice.Type>, reason: Reason): Type =>
  * lists it under Needs a decision.
  */
 const isAskedOfReviewer = (reason: Reason): boolean =>
-  reason._tag === 'SeveralIdentityMatches' ||
-  reason._tag === 'IdentityMatchOfAnotherPerson' ||
+  reason._tag === 'IdentityMatchNotCertain' ||
   reason._tag === 'NamesNoPatient' ||
   reason._tag === 'NameMatchReferenced'
 
 export {
-  IdentityMatchOfAnotherPerson,
+  IdentityMatchNotCertain,
   isAskedOfReviewer,
   make,
   NameMatchNotReferenced,
@@ -100,6 +100,5 @@ export {
   NamesNoPatient,
   NoMatch,
   OneIdentityMatch,
-  SeveralIdentityMatches,
 }
 export type { Reason, Type }
