@@ -745,9 +745,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     a row's text does (`useOpenRecordAction`, `OpenRecordChevron` at its
     end), a meta line ("Not
     selected" while nothing is chosen; "N identifier matches" for a record
-    with several identity matches, "identifier match, but another patient",
-    or "another birth date" for a Patient, for one whose one identity match
-    is not certain, "names no Patient record" for a clinical
+    with several identity matches, "identifier match, but another patient"
+    or "identifier match, but another birth date" for one whose one identity
+    match is, "names no Patient record" for a clinical
     record that names no patient, else "N possible
     matches" and the identity fields no match differs on; the referrers),
     and one
@@ -755,7 +755,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     record's dashed option (`SaveAsNewOptionCard`, Save as a new record), one
     raised option per possible merge (`MergeIntoThisExistingOptionCard`, Use this existing
     record: its kicker's parts, each kept whole, its last-updated date and
-    grade, each identifier the merge adds, and a `DifferencesTray` when it
+    its grade, or "another patient" in the grade's place, each identifier the merge adds, and a `DifferencesTray` when it
     has differences), then a full-width Don't add line (`DontAddOptionRow`).
     Each option is its own file beside the card (`save-as-new-option-card.tsx`,
     `merge-into-this-existing-option-card.tsx`, `dont-add-option-row.tsx`, each with its own CSS

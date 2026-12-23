@@ -91,7 +91,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - **Plan order** is the order of the file-set records: format by format in registry order, file set by file set, each set's source files before its records. Records are in the order of their first file-set records. **Merge order** is the decoded records, then the implied records, each group in plan order (`IncomingRecord.mergeOrder`).
 - A search's **result** is what it found for a record: **exact matches**, server records carrying one of its identifiers (one is certain, each of several probable, and a Patient born another day possible); **fuzzy matches**, server records its name and birth date resemble, graded certain, probable or possible; or nothing. Never both kinds: a record is searched by name only when nothing was found by identifier (`ResourceMatch.SearchResult`).
 - A **record with candidates** is an incoming record beside what the server holds of it (`RecordWithCandidates`): its search result, the server record under its derived provisional id, and its `idIfSavedAsNew`.
-- An **identity match** is a server record taken to be about the same entity as an incoming record: an exact match, or the server record under its derived provisional id (`RecordWithCandidates.identityMatchesOf`). A fuzzy match is never one: it only resembles the record, and a suggestion counts those graded certain or probable (`probableFuzzyMatchesOf`). The plan page's word for an identity match is "identifier match" ([importer-react AGENTS.md](../importer-react/AGENTS.md#module-layout)).
+- An **identity match** is a server record that says it is of the same entity as an incoming record: an exact match, or the server record under its derived provisional id (`RecordWithCandidates.identityMatchesOf`). Sources reuse numbers, so one can be a stranger's. A fuzzy match is never one: it only resembles the record, and a suggestion counts those graded certain or probable (`probableFuzzyMatchesOf`). The plan page's word for an identity match is "identifier match" ([importer-react AGENTS.md](../importer-react/AGENTS.md#module-layout)).
 - An **existing record** is a server record an incoming record could merge into, and how the plan knows of it (`ExistingRecord`): a search found it, it sits under the record's derived provisional id, or the reviewer chose it.
 
 ### The plan
@@ -229,16 +229,20 @@ Two independent finders, one for the records and one for the references that poi
 - **Gives**: the import plan, each entry with its suggestion. The plan holds the differences and contributions memos its suggestions were made with.
 - **Folder**: `planning/plan-batch/`, `suggestPlan` and `suggestRecord`. `planImport` runs Group, Find on server and Suggest together.
 - **Rule**: `suggestRecord` is the rule list, one reason each.
-  1. A certain identity match: merge into it, taking the fields that fill a gap (`OneIdentityMatch`). It is the record's only identity match, graded `certain` (`RecordWithCandidates.certainIdentityMatchOf`).
-  2. Any other identity match: undecided (`IdentityMatchNotCertain`). There are several, or the one is graded `possible`: a Patient born another day, which the matcher grades so, or a record filed under another patient, which Suggest grades so before the rules run (`gradeIdentityMatches`, `isFiledUnderAnotherPatient`). For a record that names a Patient of the import, that Patient's graded matches decide: the server record's patient is the same when every match it names is `certain` or `probable`, and another when one is `possible`, as a twin or a Patient born another day is, or when its literal is none of the matches'. A server record that names its patient by an identifier alone names every match that carries it. The Patient's choice is not read, so a record can merge into the server record of a person its own Patient is saved apart from. When the import holds no such Patient, or its matches cannot tell (an identifier none of them carries, an absolute URL), the two patients are different when the patient references differ. A source file is not asked about.
-  3. A record missing its patient (`isMissingPatient`), but for a source file: don't add (`NamesNoPatient`).
-  4. No probable fuzzy match: save as new (`NoMatch`).
-  5. Fuzzy matches, and another record references this one (it has a referrer): merge into the one fuzzy match, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
-  6. Fuzzy matches, and no other record references this one: save as new (`NameMatchNotReferenced`).
+  1. Several identity matches: undecided (`SeveralIdentityMatches`). The reason holds those filed under another patient.
+  2. One identity match, filed under another patient: undecided (`IdentityMatchOfAnotherPatient`).
+  3. One identity match the matcher grades `certain`: merge into it, taking the fields that fill a gap (`OneIdentityMatch`).
+  4. One identity match, a Patient born another day, which the matcher grades `possible`: undecided (`IdentityMatchBornAnotherDay`).
+  5. A record missing its patient (`isMissingPatient`), but for a source file: don't add (`NamesNoPatient`).
+  6. No probable fuzzy match: save as new (`NoMatch`).
+  7. Fuzzy matches, and another record references this one (it has a referrer): merge into the one fuzzy match, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
+  8. Fuzzy matches, and no other record references this one: save as new (`NameMatchNotReferenced`).
 
-Grades are read first, from the server records as stored, so no order changes one. Suggest then takes the records in merge order (`decideEntriesInMergeOrder`). Each record is compared with its existing record with what has accumulated into it applied. So two suggestions never take one field twice. Whether fields differ changes which fields a merge takes, never the reason.
+Whether an identity match is **filed under another patient** is told by the server Patients matched to the patient the incoming record names (`identityMatchesOfAnotherPatient`): those found for that Patient of the import or, when the import holds none, those carrying the identifier the record names it by. When the server record names some of them, its patient is the same when every one it names is `certain` or `probable`, and another when one is `possible`, as a twin or a Patient born another day is. A server record that names its patient by an identifier alone names every match that carries it. When it names none of them (an identifier none carries, a literal of no match, an absolute URL), its patient is another when the two references differ as written. A source file is no one's. The Patient's choice is not read, so a record can merge into the server record of a person its own Patient is saved apart from, and no order changes the answer.
 
-A record suggested for `IdentityMatchNotCertain`, `NamesNoPatient` or `NameMatchReferenced` is listed under Needs a decision, whatever the reviewer chooses for it since.
+Suggest takes the records in merge order (`decideEntriesInMergeOrder`). Each record is compared with its existing record with what has accumulated into it applied. So two suggestions never take one field twice. Whether fields differ changes which fields a merge takes, never the reason.
+
+A record suggested for `SeveralIdentityMatches`, `IdentityMatchOfAnotherPatient`, `IdentityMatchBornAnotherDay`, `NamesNoPatient` or `NameMatchReferenced` is listed under Needs a decision, whatever the reviewer chooses for it since.
 
 ## Review
 
