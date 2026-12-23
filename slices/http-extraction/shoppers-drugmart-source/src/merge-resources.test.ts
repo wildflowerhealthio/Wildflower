@@ -8,7 +8,12 @@ import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamenta
 import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { mergeShoppersResources } from './merge-resources.ts'
+import {
+  isFromHistoryFeed,
+  mergedResourcesOf,
+  mergeShoppersResources,
+  recordKeyOf,
+} from './merge-resources.ts'
 import { customerUrlOf, prescriptionHistoryUrlOf, prescriptionStatusUrlOf } from './portal-url.ts'
 import { ShoppersIdentifierSystem, shoppersStoreLocatorUrl } from './shoppers.ts'
 import { shoppersDrugMartSource } from './source.ts'
@@ -251,5 +256,39 @@ describe('mergeShoppersResources', () => {
     if (earlier === undefined || later === undefined) throw new Error('expected a Patient')
 
     expect(mergeShoppersResources(earlier, later)).toBe(later)
+  })
+})
+
+describe('mergedResourcesOf', () => {
+  it("should make one of each key's copies by the merge, where the key first appears, and keep the rest", () => {
+    const [person] = customers()
+    if (person === undefined) throw new Error('expected a Patient')
+    const status = statusFeedDispense()
+    const history = historyFeedDispense()
+
+    expect(mergedResourcesOf([status, person, history])).toStrictEqual([
+      mergeShoppersResources(status, history),
+      person,
+    ])
+  })
+
+  it("should tie the two feeds' copies of a fill by one key, and a prescription by another", () => {
+    const request = extract(prescriptionStatusUrlOf(PRESCRIPTION_ID), statusPayload()).find(
+      (resource) => resource.resourceType === 'MedicationRequest'
+    )
+    if (request === undefined) throw new Error('expected a MedicationRequest')
+
+    expect(recordKeyOf(historyFeedDispense())).toStrictEqual(recordKeyOf(statusFeedDispense()))
+    expect(recordKeyOf(request)).not.toStrictEqual(recordKeyOf(statusFeedDispense()))
+    expect(Option.isSome(recordKeyOf(request))).toBe(true)
+  })
+})
+
+describe('isFromHistoryFeed', () => {
+  it("should tell the history feed's dispense by its naming no one", () => {
+    expect([
+      isFromHistoryFeed(historyFeedDispense()),
+      isFromHistoryFeed(statusFeedDispense()),
+    ]).toEqual([true, false])
   })
 })
