@@ -1,6 +1,7 @@
 import { Effect, Match, Option, type ParseResult } from 'effect'
 
 import { Extraction, type HttpResponseKind } from '@wildflowerhealthio/http-extraction-fundamentals'
+import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 
 /**
  * The HAR-specific preview pipeline: given decoded responses, route each
@@ -34,11 +35,21 @@ type PreviewedOutcome<TParsed> =
   | { readonly _tag: 'noPick' }
   | { readonly _tag: 'duplicate'; readonly of: Extraction.ResponseRef }
 
-/** One response's preview: the response, the kind it routed to, and the parse outcome. */
+/**
+ * One response's preview: the response, the kind it routed to, the parse
+ * outcome, and the kind's body questions answered from its body.
+ */
 interface PreviewedResponse<TParsed> {
-  readonly ref: Extraction.ResponseRef
+  readonly response: Extraction.Input
   readonly pickKindName: Option.Option<string>
   readonly outcome: PreviewedOutcome<TParsed>
+  /**
+   * The claiming kind's `bodyQuestions`, each answered from this one body
+   * (`Extraction.askBodyQuestions`), whether the kind parsed it or not.
+   * None for a duplicate or a response no kind claimed, which are asked
+   * nothing, and for a claimed response whose body is absent or not JSON.
+   */
+  readonly bodyAnswers: readonly DiagnosticQuestion.Answered[]
 }
 
 /**
@@ -55,21 +66,22 @@ const preview = <TParsed>(
   type Previewed = PreviewedResponse<TParsed>
   const duplicates = Extraction.findDuplicates(responses)
   return Effect.forEach(responses, (response) => {
-    const ref: Extraction.ResponseRef = { id: response.id, url: response.url }
     const duplicateOf = duplicates.get(response.id)
     if (duplicateOf !== undefined) {
       return Effect.succeed<Previewed>({
-        ref,
+        response,
         pickKindName: Option.none(),
         outcome: { _tag: 'duplicate', of: duplicateOf },
+        bodyAnswers: [],
       })
     }
     const pick = Extraction.routeTo(pool, response.url, response.method)
     if (Option.isNone(pick)) {
       return Effect.succeed<Previewed>({
-        ref,
+        response,
         pickKindName: Option.none(),
         outcome: { _tag: 'noPick' },
+        bodyAnswers: [],
       })
     }
     const candidate = pick.value
@@ -80,7 +92,7 @@ const preview = <TParsed>(
           Match.tag('resources', ({ resources }): PreviewedOutcome<TParsed> => ({
             _tag: 'resources',
             resources: resources.map((resource, index): PreviewedResource<TParsed> => ({
-              key: resourceKey(ref.id, index),
+              key: resourceKey(response.id, index),
               resource,
             })),
           })),
@@ -91,7 +103,12 @@ const preview = <TParsed>(
           Match.tag('bodyAbsent', (): PreviewedOutcome<TParsed> => ({ _tag: 'bodyAbsent' })),
           Match.exhaustive
         )
-        return { ref, pickKindName, outcome: previewed }
+        return {
+          response,
+          pickKindName,
+          outcome: previewed,
+          bodyAnswers: Extraction.askBodyQuestions(candidate.kind, response),
+        }
       })
     )
   })

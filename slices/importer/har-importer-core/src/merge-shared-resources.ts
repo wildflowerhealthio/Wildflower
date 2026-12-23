@@ -1,7 +1,7 @@
-import { Option } from 'effect'
+import { Option, pipe } from 'effect'
 
 import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
-import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
+import { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 
 import type { PreviewedResource, PreviewedResponse } from './review.ts'
@@ -56,16 +56,13 @@ const mergeSharedResources = (
   sources: readonly SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>[],
   previews: readonly PreviewedResponse<FhirResourceWithoutId>[]
 ): readonly PreviewedResponse<FhirResourceWithoutId>[] => {
-  const mergingSourceByKindName = new Map(
-    sources
-      .filter(givesMerge)
-      .flatMap((source) => source.responseKinds.map((kind) => [kind.name, source] as const))
-  )
   const mergingSourceOf = (
     preview: PreviewedResponse<FhirResourceWithoutId>
   ): Option.Option<MergingSource> =>
-    Option.flatMap(preview.pickKindName, (kindName) =>
-      Option.fromNullable(mergingSourceByKindName.get(kindName))
+    pipe(
+      preview.pickKindName,
+      Option.flatMap((kindName) => SourceDescriptor.findByKindName(sources, kindName)),
+      Option.filter(givesMerge)
     )
 
   const mergedByIdentity = new Map<string, MergedIdentity>()
