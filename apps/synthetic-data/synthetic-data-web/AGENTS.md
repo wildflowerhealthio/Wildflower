@@ -94,6 +94,9 @@ enter that address.
   one the scope string may create and update.
 - `app-root.test.tsx` — `AppRoot` mounts the shell as the loader and starts
   telemetry with this app's DSN and name.
+- `app-root-demo.test.tsx` — the connect menu's demo (`openDemo`) opens the real
+  app on an empty server in the page, and loads the published people into it,
+  with no request but the snapshot's.
 - `main.test.tsx` — the Pages 404 redirect is completed before anything reads
   the URL.
 

@@ -100,9 +100,15 @@ const modulesLoadedWith = async (
   return loaded
 }
 
-/** Whether the module at `path` is the in-page server's, the entry that runs an app over it, or the seed's. */
+/**
+ * Whether the module at `path` is the in-page server's, the entry that runs an
+ * app over it, or the seed's. The snapshot's own reader is not a demo's: the
+ * Synthetic Data Loader reads snapshots on any server.
+ */
 const isTheDemos = (path: string): boolean =>
-  /\/fhir-r4-in-process-server\/|\/smart\/in-process|\/synthetic-data\//u.test(path)
+  /\/fhir-r4-in-process-server\/|\/smart\/in-process|\/synthetic-data-published-snapshot\/src\/(?:demo-seed|open-demo)\./u.test(
+    path
+  )
 
 /** The root of every app that gives `SmartAppRoot` a demo to open. */
 const appRootsWithADemo = (
