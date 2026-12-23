@@ -302,12 +302,20 @@
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External id"
+          },
           "value": "EX-0001"
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-authorizing-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External authorizing id"
+          },
           "value": "AUTH-0001"
         }
       ],
@@ -672,12 +680,20 @@
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External id"
+          },
           "value": "EX-0001"
         },
         {
           "extension": [],
-          "system": "http://schema.carebook.com/v1/fhir/identifier/medicationrequest-external-authorizing-id",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "External authorizing id"
+          },
           "value": "AUTH-0001"
         }
       ],

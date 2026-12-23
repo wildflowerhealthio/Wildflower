@@ -4936,6 +4936,9 @@ importers:
       '@wildflowerhealthio/react-tundraish':
         specifier: workspace:*
         version: link:../../../global/react-tundraish
+      '@wildflowerhealthio/rexall-be-well-source':
+        specifier: workspace:*
+        version: link:../../http-extraction/rexall-be-well-source
       '@wildflowerhealthio/shoppers-drugmart-source':
         specifier: workspace:*
         version: link:../../http-extraction/shoppers-drugmart-source
