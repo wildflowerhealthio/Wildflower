@@ -2116,6 +2116,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   component it wraps, and reads a component's count with
   `rendersOf(ManualInspectionRecordCard)`, or every memoised component's together with
   `rendersOfEveryMemoised()`.
+- `shoppers-prescription-number.test.ts` pins, with no page, that two
+  people's Shoppers prescriptions under one number stay two: captures
+  (`shoppers-captures.test-helpers.ts`) imported by `importWithSuggestions`
+  onto the in-process FHIR server.
 
 ### The plan page in Chromium: `perf-harness/`
 

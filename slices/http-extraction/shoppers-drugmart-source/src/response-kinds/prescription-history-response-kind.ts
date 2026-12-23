@@ -46,6 +46,7 @@ const SourceStore = Schema.Struct({
 const SourceHistoryDispense = Schema.Struct({
   prescriptionId: Schema.optionalWith(Schema.String, { nullable: true }),
   dispenseId: Schema.optionalWith(Schema.String, { nullable: true }),
+  // Decoded but not mapped: a number does not name one prescription.
   prescriptionNumber: Schema.optionalWith(Schema.Number, { nullable: true }),
   dispenseDate: Schema.optionalWith(Schema.String, { nullable: true }),
   chemicalName: Schema.optionalWith(Schema.String, { nullable: true }),
@@ -72,39 +73,23 @@ const decodeDispense = Schema.decodeUnknown(withForbiddenId(MedicationDispense.S
 
 /**
  * The `authorizingPrescription` wire linking a dispense to its request: the
- * logical reference to the `MedicationRequest` keyed by `prescriptionId`, else
- * the logical reference to the `MedicationRequest` carrying its
- * `prescriptionNumber`. `undefined` when neither is present.
- *
- * @remarks
- * The slot holds one identifier, so a fill with a `prescriptionId` names the
- * request by its key alone: the request carries its number itself.
+ * logical reference to the `MedicationRequest` keyed by `prescriptionId`.
+ * `undefined` for a fill with none, whatever its `prescriptionNumber`: another
+ * person's prescription can carry the same number.
  */
 const authorizingPrescriptionWire = (
   dispense: SourceHistoryDispense
-): ReadonlyArray<Record<string, unknown>> | undefined => {
-  if (dispense.prescriptionId != null) {
-    return [
-      {
-        ...LogicalReference.makeEncodedReference('MedicationRequest', {
-          system: ShoppersIdentifierSystem.PrescriptionId,
-          value: dispense.prescriptionId,
-        }),
-      },
-    ]
-  }
-  if (dispense.prescriptionNumber != null) {
-    return [
-      {
-        ...LogicalReference.makeEncodedReference('MedicationRequest', {
-          system: ShoppersIdentifierSystem.PrescriptionNumber,
-          value: String(dispense.prescriptionNumber),
-        }),
-      },
-    ]
-  }
-  return undefined
-}
+): ReadonlyArray<Record<string, unknown>> | undefined =>
+  dispense.prescriptionId == null
+    ? undefined
+    : [
+        {
+          ...LogicalReference.makeEncodedReference('MedicationRequest', {
+            system: ShoppersIdentifierSystem.PrescriptionId,
+            value: dispense.prescriptionId,
+          }),
+        },
+      ]
 
 /**
  * The `location` wire: a `Reference` to the public store-locator URL for the
@@ -173,14 +158,15 @@ const historyUrl = new RegExp(
  * Entity for the Shoppers prescription-history XHR: one payload carrying **every**
  * dispense across all prescriptions of an account. Each entry synthesizes one
  * **`MedicationDispense`** (no Patient, no MedicationRequest), linked to its
- * request via `authorizingPrescription`. It has no `subject`: the payload
- * names only the account, not the managed person the fill was for, and no
- * Patient stands for the account. The import files the fill on the person
- * another copy of it names, else on the one its prescription is for
- * (`importer-core`'s `settleMedicationDispenseSubjects`). A prescription's latest fill also
- * appears in the status feed under the same `dispenseId`, which names the
- * person; the source's `mergeResources` combines the two dispenses wherever
- * one extraction holds both (`merge-resources.ts`). A dispense entry that does not decode as a
+ * request via `authorizingPrescription` when it has a `prescriptionId`. It
+ * has no `subject`: the payload names only the account, not the managed person
+ * the fill was for, and no Patient stands for the account. The import files
+ * the fill on the person another copy of it names, else on the one its
+ * prescription is for (`importer-core`'s `settleMedicationDispenseSubjects`).
+ * A prescription's latest fill also appears in the status feed under the same
+ * `dispenseId`, which names the person; the source's `mergeResources`
+ * combines the two dispenses wherever one extraction holds both
+ * (`merge-resources.ts`). A dispense entry that does not decode as a
  * {@link SourceHistoryDispense} (a `quantityDispensed` sent as a string, say,
  * or an entry that is not an object), and one with no `dispenseId` (absent or
  * `null`), drops-and-counts via `Effect.logInfo`; its siblings are still

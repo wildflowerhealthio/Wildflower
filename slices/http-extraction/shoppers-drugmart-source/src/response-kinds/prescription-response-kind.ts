@@ -28,6 +28,7 @@ import { DecodableEntries } from '../lenient-schemas.ts'
 import { portalGetMatcher, SHOPPERS_API_BASE_URL } from '../portal-url.ts'
 import {
   PRESCRIPTION_STATUS_TYPE_SYSTEM,
+  prescriptionNumberIdentifier,
   ShoppersIdentifierSystem,
   shoppersStoreDisplay,
   shoppersStoreLocatorUrl,
@@ -278,12 +279,7 @@ const requestWire = (
       },
       ...(rx.prescriptionNumber == null
         ? []
-        : [
-            {
-              system: ShoppersIdentifierSystem.PrescriptionNumber,
-              value: String(rx.prescriptionNumber),
-            },
-          ]),
+        : [prescriptionNumberIdentifier(rx.prescriptionNumber)]),
     ],
     status: requestStatus(rx),
     intent: 'order',
@@ -302,14 +298,11 @@ const requestWire = (
     wire['note'] = [{ text: labelDescription }]
   }
 
-  // The prior rx's number as an identifier-only reference (its uuid is unknown;
-  // it stays as written through import).
+  // The prior rx's number, for a reader: its uuid is unknown, so the reference
+  // links to nothing and stays as written through import.
   if (rx.previousPrescription != null) {
     wire['priorPrescription'] = {
-      identifier: {
-        system: ShoppersIdentifierSystem.PrescriptionNumber,
-        value: String(rx.previousPrescription),
-      },
+      identifier: prescriptionNumberIdentifier(rx.previousPrescription),
     }
   }
 

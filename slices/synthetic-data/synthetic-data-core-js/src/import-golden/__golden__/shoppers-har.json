@@ -1115,7 +1115,11 @@
         },
         {
           "extension": [],
-          "system": "https://mypharmacy.shoppersdrugmart.ca/fhir/identifier/prescription-number",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "Prescription number"
+          },
           "value": "5964322"
         }
       ],
@@ -1152,7 +1156,11 @@
         "extension": [],
         "identifier": {
           "extension": [],
-          "system": "https://mypharmacy.shoppersdrugmart.ca/fhir/identifier/prescription-number",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "Prescription number"
+          },
           "value": "2556884"
         }
       },
@@ -1239,7 +1247,11 @@
         },
         {
           "extension": [],
-          "system": "https://mypharmacy.shoppersdrugmart.ca/fhir/identifier/prescription-number",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "Prescription number"
+          },
           "value": "7012229"
         }
       ],
@@ -1355,7 +1367,11 @@
         },
         {
           "extension": [],
-          "system": "https://mypharmacy.shoppersdrugmart.ca/fhir/identifier/prescription-number",
+          "type": {
+            "coding": [],
+            "extension": [],
+            "text": "Prescription number"
+          },
           "value": "2556884"
         }
       ],

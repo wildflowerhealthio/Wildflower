@@ -219,15 +219,13 @@ types this package models), like carebook's `PrescriptionOrder/<id>`: nothing
 says which namespace such an id is in, and the identifier the source put on
 it is what says what it links to. An R4 type this package does not model
 (`Encounter/1`) is detached like any other. A reference that is
-already identifier-only (Shoppers' `priorPrescription` by prescription
-number) is kept exactly as the source wrote it.
+already identifier-only (Shoppers' `priorPrescription`, a prescription
+number in no system) is kept exactly as the source wrote it.
 
 **An identifier the source also put on a literal reference it detaches is
 replaced** by the target's key. `Reference.identifier` is 0..1 and the logical
 reference needs it; the target carries its own identifiers, so what it knows
-of itself is not lost when it is decoded too. Shoppers' history feed writes the
-prescription number on a fill's `MedicationRequest/<id>` link, and the number
-stays on the request.
+of itself is not lost when it is decoded too.
 
 ## Resolving a detached resource's references
 
