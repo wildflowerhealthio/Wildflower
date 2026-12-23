@@ -506,7 +506,9 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   of its first picked file); Place reads both before the file set exists.
   `Read`
   holds its records (the file-set records it brings, its source files first, in plan
-  order) and the notes its decode left; `Unreadable` holds why: its
+  order), the notes its decode left, and what its decode's diagnostic
+  questions answered about it (`answeredQuestions`, each a
+  `DiagnosticQuestion.Answered`); `Unreadable` holds why: its
   format's decode rejected it, or Place could not finish it. An unreadable
   file set keeps its settings because a setting may be why. **`Of<K>`** is
   a file set of a format among `K`, one member per format; **`Type`** is
@@ -517,6 +519,22 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   them apart, and
   **`recordsOf`** is a file set's records, none when it could not be read.
   `fileSetsOf` makes them (see `planning/read-files/`).
+- **`ImportDiagnostics`** (`import-diagnostics.ts`) — a batch's import
+  diagnostics: per format with a file set read, in plan order, how many of
+  its file sets were read (`readFileSetCount`) and their answered questions,
+  each question once with its answers summed (`DiagnosticQuestion.sumById`),
+  a **`FormatDiagnostics`**. **`of({ fileSets })`** makes them; a file set
+  that could not be read answered nothing. Nothing is asked of a batch as a
+  whole: the sums are only of what each file set answered.
+- **`ImportDiagnosticsText`** (`import-diagnostics-text.ts`) — the
+  diagnostics as plain text for the files' owner to copy and share
+  (**`of(diagnostics)`**): a heading, then per format its kind and how many
+  groups of files it read, and per question its id, marked `(unexpected
+  answer)` when `DiagnosticQuestion.hasUnexpectedAnswer`, what it asks, and
+  its words and counts, or `nothing looked at`. It may be seen by anyone, so
+  it holds what the code wrote, words a question copied from a file through
+  `CopiedName`, and the counts: no file name, record or value is in the
+  diagnostics to reach it.
 - **`RequestedSettings`** (`requested-settings.ts`) — each file set's
   settings as the reviewer last set them, by file set id: per format, a
   `HashMap` from that format's `FileSetId.Type` to its settings. A file set it does
@@ -868,11 +886,15 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   answer with it. **`fileSetRecordsOf(batch)`** is every file-set record its file sets bring,
   file set by file set: the plan's order. **`notesOf(registry, batch,
   fileSet)`** is every note of a file set: those its decode left, then
-  those its format's `notesAcrossFileSets` makes of it beside the batch's
-  other read file sets of the format; none for a file set that could not be
-  read. A note about several file sets is held by none of them, so a file
-  set read again cannot leave another's stale; every reader of a file set's
-  notes goes through `notesOf`. Its registry is a **`NotesRegistry`**, each
+  one for each answered question whose answer is unexpected and whose
+  question has a reviewer's note (`FileSetNote.ofAnsweredQuestion`, an
+  `AttentionNeeded`), then those its format's `notesAcrossFileSets` makes of
+  it beside the batch's other read file sets of the format; none for a file
+  set that could not be read. A note of an answered question is derived from
+  the answer the file set holds, never held beside it. A note about several
+  file sets is held by none of them, so a file set read again cannot leave
+  another's stale; every reader of a file set's notes goes through
+  `notesOf`. Its registry is a **`NotesRegistry`**, each
   format's `notesAcrossFileSets`, which `ReadRegistry` and both registries
   satisfy. **`fileSetWithId(batch, fileSetId)`** is the one lookup from a
   file set's id to the file set of the batch, for whatever names a file set
@@ -1158,7 +1180,7 @@ and Place finishes each file set.
   representative. No reference between a set's records is resolved: where
   it lands is the reviewer's choice of the record it names. A `Read` file
   set's records are the file-set records `linkAndStamp` gives, its source files then
-  its records, beside the notes its decode left. A set Place cannot finish (a source file that cannot be minted, an
+  its records, beside the notes its decode left and its answered questions. A set Place cannot finish (a source file that cannot be minted, an
   implied record its schema rejects, `FileImporter.SourceFileNotFound` from a
   hook) is `Unreadable`, and so is each set the decode rejected
   (`unreadableFileSets`). It never fails. The picks the format's `groupBy`
@@ -2413,6 +2435,8 @@ registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resource
 import plan keys, walks and names records by, and `ReferenceRewrite` and
 `ResourceAttachments`, by which the reference table makes references and
 attachment URLs literal),
+`import-diagnostics` (`DiagnosticQuestion`, the answers a file set holds and
+the batch's import diagnostics sum),
 `kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `WeakTupleMap`, `TextKeyedMap`, `Machine`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,

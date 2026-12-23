@@ -81,6 +81,17 @@ Part of the offline FHIR HAR importer epic (#489).
   A search's candidates are something else: the server records Find candidates found.
 - **Keeping choices**: the reviewer's choices on a plan kept on the plan of
   the same batch read again under other settings (`keepChoices`).
+- **Diagnostic question**: one thing asked about the files a decode was
+  given, which no file format promises, answered with counts under words,
+  never a value from a file (`import-diagnostics`' `DiagnosticQuestion`). It
+  may state an expectation: the only words the decode is built for, and the
+  reviewer's note when the answer counts under another. A file set holds
+  what its decode's questions answered about it (`answeredQuestions`): its
+  format's own and the content questions every decode is asked
+  (`ContentDiagnostics`).
+- **Import diagnostics**: every file set's answered questions, by format,
+  each question's answers summed (`ImportDiagnostics`), and their text, which
+  the files' owner can copy from the import plan page and share.
 
 A batch holds picks, each file once: a pick whose bytes are an earlier
 pick's is a duplicate, read by no format. Each format claims its picks
