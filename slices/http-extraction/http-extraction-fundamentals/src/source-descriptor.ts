@@ -1,5 +1,9 @@
+import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { deepFreeze } from '@wildflowerhealthio/kitchen-sink'
+import { Array as Arr, type Option } from 'effect'
 
+import { frozenQuestions } from './frozen-questions.ts'
+import type { HttpMethod } from './http-method.ts'
 import type * as HttpResponseKind from './http-response-kind.ts'
 
 /**
@@ -23,12 +27,37 @@ import type * as HttpResponseKind from './http-response-kind.ts'
  *   by. Consumers share this array by reference.
  * - `mergeResources`: optional; see {@link ResourceMerge}. Absent, two
  *   resources sharing an identity are both written, and the later one wins.
+ * - `questions`: the source's diagnostic questions about its resources,
+ *   answered from each response it claimed; see {@link ResponseResources}.
  */
 interface SourceDescriptor<TParsed> {
   readonly name: string
   readonly display: { readonly title: string; readonly description: string }
   readonly responseKinds: readonly HttpResponseKind.HttpResponseKind<TParsed>[]
   readonly mergeResources?: ResourceMerge<TParsed>
+  readonly questions: readonly DiagnosticQuestion.Answerable<
+    readonly ResponseResources<TParsed>[]
+  >[]
+}
+
+/**
+ * One response a source's kind claimed and the resources it parsed from it,
+ * before `mergeResources` makes one record of two feeds' accounts: what a
+ * source's diagnostic questions are answered from, one per response, in
+ * archive order.
+ *
+ * @remarks
+ * Per response, because a question about what two feeds say of one thing,
+ * or about the server a response came from, needs to know which response
+ * said it; with the request the kind claimed (`url`, `method`), so a source
+ * reads what it needs off it with the same `UrlMatch` its kind claimed it
+ * by; before the merge, because the merge keeps one account and the
+ * disagreement is gone.
+ */
+interface ResponseResources<TParsed> {
+  readonly url: string
+  readonly method: Option.Option<HttpMethod>
+  readonly resources: readonly TParsed[]
 }
 
 /**
@@ -53,19 +82,24 @@ type ResourceMerge<TParsed> = (earlier: TParsed, later: TParsed) => TParsed
 
 /**
  * Same clone-and-freeze contract as `HttpResponseKind.make`, for the
- * descriptor; the kinds themselves are already frozen by that constructor.
+ * descriptor; the kinds themselves are already frozen by that constructor,
+ * and `questions` is frozen as a kind's `bodyQuestions` is
+ * (`frozenQuestions`).
  */
 const make = <TParsed>(descriptor: SourceDescriptor<TParsed>): SourceDescriptor<TParsed> =>
-  deepFreeze({
-    name: descriptor.name,
-    display: {
-      title: descriptor.display.title,
-      description: descriptor.display.description,
-    },
-    responseKinds: [...descriptor.responseKinds],
-    ...(descriptor.mergeResources === undefined
-      ? {}
-      : { mergeResources: descriptor.mergeResources }),
+  Object.freeze({
+    ...deepFreeze({
+      name: descriptor.name,
+      display: {
+        title: descriptor.display.title,
+        description: descriptor.display.description,
+      },
+      responseKinds: [...descriptor.responseKinds],
+      ...(descriptor.mergeResources === undefined
+        ? {}
+        : { mergeResources: descriptor.mergeResources }),
+    }),
+    questions: frozenQuestions(descriptor.questions),
   })
 
 /**
@@ -80,5 +114,20 @@ const poolOf = <TParsed>(
 ): readonly HttpResponseKind.HttpResponseKind<TParsed>[] =>
   sources.flatMap((source) => source.responseKinds)
 
-export { make, poolOf }
-export type { ResourceMerge, SourceDescriptor }
+/**
+ * The one of `sources` whose `responseKinds` hold the kind named
+ * `kindName`: the source of a response that kind claimed. `None` when no
+ * source holds such a kind.
+ *
+ * @remarks
+ * Kind names are unique across a consumer's sources, as the names reports
+ * and the pool key a kind by; a consumer pins that for its own list.
+ */
+const findByKindName = <TParsed>(
+  sources: readonly SourceDescriptor<TParsed>[],
+  kindName: string
+): Option.Option<SourceDescriptor<TParsed>> =>
+  Arr.findFirst(sources, ({ responseKinds }) => responseKinds.some(({ name }) => name === kindName))
+
+export { findByKindName, make, poolOf }
+export type { ResourceMerge, ResponseResources, SourceDescriptor }

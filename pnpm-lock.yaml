@@ -4564,6 +4564,9 @@ importers:
       '@wildflowerhealthio/http-extraction-fundamentals':
         specifier: workspace:*
         version: link:../http-extraction-fundamentals
+      '@wildflowerhealthio/import-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/import-diagnostics
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink
@@ -4588,6 +4591,9 @@ importers:
       '@types/node':
         specifier: ^26
         version: 26.6.12
+      '@wildflowerhealthio/import-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/import-diagnostics
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink
@@ -4771,6 +4777,9 @@ importers:
       '@wildflowerhealthio/http-extraction-fundamentals':
         specifier: workspace:*
         version: link:../../http-extraction/http-extraction-fundamentals
+      '@wildflowerhealthio/import-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/import-diagnostics
       '@wildflowerhealthio/importer-fundamentals':
         specifier: workspace:*
         version: link:../importer-fundamentals

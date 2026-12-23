@@ -100,6 +100,7 @@ const MedicationListResponseKind: HttpResponseKind.HttpResponseKind<FhirResource
   HttpResponseKind.make({
     name: 'MedicationListResponseKind',
     tryRecognize: recognizePortal(tunnelGetMatcher(medicationListUrl)),
+    bodyQuestions: [],
     parse: (response) =>
       Effect.gen(function* () {
         const bundle = yield* decode(extractJson(response.text()))
