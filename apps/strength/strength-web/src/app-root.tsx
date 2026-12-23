@@ -1,8 +1,16 @@
+import type { SmartRuntime } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { type SmartAppPage, SmartAppRoot } from '@wildflowerhealthio/smart-app-react'
 import type { JSX } from 'react'
 
 import { App } from './app.tsx'
 import { smartAppTelemetry, smartRegistration } from './config.ts'
+
+/** The app's in-browser demo, loaded with its FHIR server only when it is opened. */
+const openDemo = async (): Promise<SmartRuntime> => {
+  const { openPublishedDemo } =
+    await import('@wildflowerhealthio/synthetic-data-published-snapshot/open-demo')
+  return openPublishedDemo()
+}
 
 /**
  * Strength's root: the shared `SmartAppRoot` around `App`. `App`
@@ -31,6 +39,7 @@ function AppRoot({
       telemetry={smartAppTelemetry}
       basepath={page.basepath}
       search={search}
+      openDemo={openDemo}
     >
       <App page={page} />
     </SmartAppRoot>
