@@ -674,7 +674,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   (`SeveralIdentityMatches`, `IdentityMatchOfAnotherPerson`,
   `OneIdentityMatch`, `NamesNoPatient`,
   `SharesIdentifierWithIncomingRecord`, `NameMatch`, `NoMatch`), with its constructors.
-  Only `OneIdentityMatch` has a payload: what the merge it suggests changes
+  `IdentityMatchOfAnotherPerson` holds what tells the two apart
+  (`toldApartBy`: patient, birth date or name). `OneIdentityMatch` holds what the merge it suggests changes
   of the server record, found as the record is suggested, its
   `differences` and the `identifiersAdded` the server record lacks, each
   against the server record with what has accumulated into it applied. A
@@ -1401,12 +1402,13 @@ Suggest:
 - **`suggestRecord(facts)`** (`suggest-record.ts`) reads as the rule list.
   Its **`SuggestionFacts`** are the record with candidates, the Patient of
   the import it names as its patient (`patient`), what it matches in the
-  import (`matchedIncoming`, `sharesIdentifierWithAnotherPerson`), what has accumulated into records when its turn comes
+  import (`matchedIncoming`, `toldApartFromSharersBy`), what has accumulated into records when its turn comes
   (`accumulatedIntoRecords`), the differences memo, and the contributions
   memo it is applied through (`contributionsMemo`). Several identity
   matches leave the record undecided (`SeveralIdentityMatches`). So does one
   identity match about another person (`IdentityMatchOfAnotherPerson`,
-  `isAboutAnotherPerson`). A source file (`isSourceFile`) is not asked
+  `isAboutAnotherPerson`, `isUnderAnotherName`), the reason holding what
+  tells the two apart (`toldApartBy`). A source file (`isSourceFile`) is not asked
   about. Any other one
   identity match is merged into, taking the fields whose difference fills a
   gap (`RecordChoice.mergeFillingGaps`), for a `OneIdentityMatch` holding
@@ -1422,17 +1424,14 @@ Suggest:
   a Practitioner is then read by whom it matches (`matchedIncoming`, each
   with its grade, what it goes into and whether the reviewer is asked about
   it, and the fuzzy matches of its search). Sharing an identifier with
-  people of the import whose known birth dates differ
-  (`sharesIdentifierWithAnotherPerson`), or who go into a record born another
-  day, it is `IdentityMatchOfAnotherPerson`. Sharing one with people who all
+  people of the import whose known birth dates differ, or one of whom has no
+  name in common with it (`toldApartFromSharersBy`), or who go into a record
+  born another day or under another name, it is `IdentityMatchOfAnotherPerson`. Sharing one with people who all
   go into one record, none of them asked about, and matching nothing else, it
   merges into that record by itself (`SharesIdentifierWithIncomingRecord`).
   With any other match, `possible` ones included and whether or not anything
-  references it, the reviewer is asked (`NameMatch`), the one record it
-  matches at `probable` or better selected, and none when there are several,
-  when there is none, or when nothing is chosen for that one yet. Nor is one
-  selected by name when the record itself, or anyone ahead merged into it, is
-  not `probable` too: "Tyra Ann" is like both Tyra and Ann, who may be twins. Only a
+  references it, the reviewer is asked (`NameMatch`) with nothing selected:
+  a name is the reviewer's to confirm. Only a
   record nothing matches is saved as new (`NoMatch`).
 - **`IncomingPeople`** (`incoming-people.ts`) — the Patients and
   Practitioners of an import, found by the identifiers they carry and by
@@ -1442,7 +1441,9 @@ Suggest:
   one identity match on the server wherever they are, so of two people who
   match, the later is asked about and whichever file comes first changes
   only which one that is. Sharing an identifier reaches through others: two
-  who each share one with a third are one group. A person's birth date is
+  who each share one with a third are one group. Two who share one are a
+  `certain` match, but a `possible` one when they have no name in common
+  (`fhir-r4`'s `MatchGrade.namesAgree`). A person's birth date is
   its own or its server record's. None for a record with an identity match,
   which goes there. **`serverRecordOf(incomingPeople, key)`** is the server
   record a person goes into.
@@ -1455,7 +1456,10 @@ Suggest:
   patient is another person when it is none of
   them, or is one born another day. When `patient` is `None`, or its matches
   cannot tell, they are when the patient field is one of the `differences`.
-  It reads the candidates found for `patient`, never its suggestion, so it
+  **`isUnderAnotherName(incoming, existing)`** is whether a person and its
+  identity match have no name in common while it brings an identifier the
+  match lacks. A `patient` told apart so is another person too.
+  `isAboutAnotherPerson` reads the candidates found for `patient`, never its suggestion, so it
   needs no order between the two records.
 - **`suggestPlan(recordsWithCandidates, externalReferenceExactMatches,
   recordReferences)`** (`suggest-plan.ts`) is a function of data alone.

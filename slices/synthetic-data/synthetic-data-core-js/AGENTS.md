@@ -124,7 +124,8 @@ through the real importers, and serves a snapshot's files from memory as a
 kind (the committed HAR and Rexall fixtures, a FHIR server's document and its
 `Binary`, and one hand-written person run through each generator at a fixed
 as-of), imported headless onto an empty server (`import-onto-empty-server.ts`:
-`importer-core`'s `importWithSuggestions` with `FindCandidates.nothingFound`, so every record is
+`importConfirmingPeople`: every suggestion taken, and each person the plan asks
+about confirmed as the first of the import they match, so every record is
 saved as new but one that names no patient, which is not added, and one
 person from two files, who are merged), and compared byte for byte with the goldens in `__golden__/`
 (sorted keys, two-space indent, a trailing newline; `vp fmt` leaves them
@@ -139,9 +140,8 @@ tests, so the test mints them in order (`crypto.randomUUID` replaced); only
 the document case holds one, its `Binary`. A golden diff is a change to
 what an import writes; `vp test -u` regenerates them.
 `people-suggested.test.ts` pins beside them whom an import of the person's
-files from every source asks about (`people-suggested.json`): the Shoppers
-Patient states no birth date, so that import cannot be run with every
-suggestion taken. See the importer's
+files from every source asks about (`people-suggested.json`), with
+nothing chosen for any of them. See the importer's
 [Adding a File-Format Importer How-To](../../importer/docs/Adding%20a%20File-Format%20Importer%20How-To.md#7-tests-per-layer).
 
 ## Layering

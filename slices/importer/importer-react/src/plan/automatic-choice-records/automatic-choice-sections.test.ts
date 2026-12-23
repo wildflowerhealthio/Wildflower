@@ -187,7 +187,10 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
     },
     IdentityMatchOfAnotherPerson: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),
-      suggestion: Suggestion.make(Option.none(), Suggestion.IdentityMatchOfAnotherPerson()),
+      suggestion: Suggestion.make(
+        Option.none(),
+        Suggestion.IdentityMatchOfAnotherPerson({ toldApartBy: 'birth date' })
+      ),
     },
     OneIdentityMatch: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),

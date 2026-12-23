@@ -5,15 +5,11 @@
  *
  * @packageDocumentation
  */
-import {
-  type FhirResource,
-  type FhirResourceWithId,
-  literalReferenceOf,
-} from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { Option, pipe } from 'effect'
 
-import { Contribution, ContributionsMemo, type MergeSequence } from '../domain/index.ts'
+import { type Contribution, ContributionsMemo, type MergeSequence } from '../domain/index.ts'
 
 /**
  * The merge sequence (`MergeSequence.Type`) of each record merged into, by
@@ -75,15 +71,5 @@ const applyTo = (
     Option.getOrElse(() => into)
   )
 
-/**
- * The resource each contribution to `into` brings (`Contribution.resourceOf`),
- * in merge order; none when nothing has merged into it.
- */
-const resourcesMergedInto = (
-  mergeSequencesByRecordMergedInto: Type,
-  into: FhirResourceWithId
-): readonly FhirResource[] =>
-  TextKeyedMap.listAt(mergeSequencesByRecordMergedInto, into).map(Contribution.resourceOf)
-
-export { applyTo, empty, fromContributions, resourcesMergedInto, withContribution }
+export { applyTo, empty, fromContributions, withContribution }
 export type { Type }

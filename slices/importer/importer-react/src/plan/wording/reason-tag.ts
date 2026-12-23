@@ -7,7 +7,6 @@
  * @packageDocumentation
  */
 import {
-  IncomingResource,
   RecordWithCandidates,
   type PlanEntry,
   Suggestion,
@@ -139,10 +138,8 @@ const decisionReasonOf = (
         DecisionReason.IdentityMatches({
           count: RecordWithCandidates.identityMatchesOf(entry).length,
         }),
-      IdentityMatchOfAnotherPerson: () =>
-        DecisionReason.IdentityMatchOfAnotherPerson({
-          toldBy: IncomingResource.resourceTypeOf(entry) === 'Patient' ? 'birth date' : 'patient',
-        }),
+      IdentityMatchOfAnotherPerson: ({ toldApartBy }) =>
+        DecisionReason.IdentityMatchOfAnotherPerson({ toldApartBy }),
       NamesNoPatient: () => DecisionReason.NoPatientNamed(),
       NameMatch: () => {
         const count = possibleMerges.filter(MergeDifferences.isMatched).length

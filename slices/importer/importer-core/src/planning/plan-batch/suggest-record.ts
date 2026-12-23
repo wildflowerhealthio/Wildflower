@@ -31,7 +31,7 @@ import {
 } from '../../domain/index.ts'
 import { isSourceFile } from '../../formats/index.ts'
 import { MergeSequencesByRecordMergedInto } from '../../merging/index.ts'
-import { isAboutAnotherPerson } from './is-about-another-person.ts'
+import { isAboutAnotherPerson, isUnderAnotherName } from './is-about-another-person.ts'
 
 /** A record another could merge into: its resource, and its key when this import saves it as new. */
 interface MergeTarget {
@@ -56,8 +56,8 @@ interface SuggestionFacts {
   readonly patient: Option.Option<RecordWithCandidates.Type>
   /** The other people of the import it matches; none for a record that is no person's. */
   readonly matchedIncoming: readonly MatchedIncoming[]
-  /** Whether those it shares an identifier with are not all one person (`IncomingPeople.Matches`). */
-  readonly sharesIdentifierWithAnotherPerson: boolean
+  /** What tells it apart from the people of the import it shares an identifier with (`IncomingPeople.Matches`). */
+  readonly toldApartFromSharersBy: Option.Option<Suggestion.ToldApartBy>
   /** What has accumulated into records when this record's turn comes. */
   readonly accumulatedIntoRecords: MergeSequencesByRecordMergedInto.Type
   /** How the references of the import and the server records compare, and the differences found with references compared that way. */
@@ -105,41 +105,58 @@ const identifiersAddedTo = (
     IncomingResource.resourceOf(facts.recordWithCandidates.record)
   )
 
-/** Needs a decision, undecided: it shares an identifier with another person. */
-const suggestIdentityMatchOfAnotherPerson = (): Suggestion.Type =>
-  Suggestion.make(Option.none(), Suggestion.IdentityMatchOfAnotherPerson())
+/** Needs a decision, undecided: it shares an identifier with another person, told apart by `toldApartBy`. */
+const suggestIdentityMatchOfAnotherPerson = (
+  toldApartBy: Suggestion.ToldApartBy
+): Suggestion.Type =>
+  Suggestion.make(Option.none(), Suggestion.IdentityMatchOfAnotherPerson({ toldApartBy }))
+
+/**
+ * What tells the record apart from `existing`, its one identity match:
+ * birth dates that differ, no name in common (`isUnderAnotherName`), or
+ * another patient (`isAboutAnotherPerson`). `None` when nothing does, and for
+ * a source file: its type can be a patient's record, but it is no one's.
+ */
+const toldApartFromIdentityMatchBy = (
+  facts: SuggestionFacts,
+  existing: FhirResourceWithId,
+  differences: readonly Difference.Type[]
+): Option.Option<Suggestion.ToldApartBy> => {
+  const incoming = IncomingResource.resourceOf(facts.recordWithCandidates.record)
+  if (isSourceFile(incoming)) return Option.none()
+  if (MatchGrade.areBornOnDifferentDays(incoming, existing)) return Option.some('birth date')
+  if (isUnderAnotherName(incoming, existing)) return Option.some('name')
+  return isAboutAnotherPerson({ incoming, patient: facts.patient, existing, differences })
+    ? Option.some('patient')
+    : Option.none()
+}
 
 /**
  * Merge into `existing`, the record's one identity match, taking only the
  * fields that fill a gap, for a reason that holds what the merge changes:
  * its differences ({@link differencesFor}) and the identifiers it adds
  * ({@link identifiersAddedTo}). Needs a decision, undecided, when the two
- * are about different people (`isAboutAnotherPerson`). A source file is not
- * asked about: its type can be a patient's record, but it is no one's.
+ * are about different people ({@link toldApartFromIdentityMatchBy}).
  */
 const suggestIdentityMatch = (
   facts: SuggestionFacts,
   existing: FhirResourceWithId
 ): Suggestion.Type => {
   const differences = differencesFor(facts, existing)
-  const incoming = IncomingResource.resourceOf(facts.recordWithCandidates.record)
-  const isAnotherPersons =
-    !isSourceFile(incoming) &&
-    isAboutAnotherPerson({
-      incoming,
-      patient: facts.patient,
-      existing: withAccumulated(facts, existing),
-      differences,
-    })
-  return isAnotherPersons
-    ? suggestIdentityMatchOfAnotherPerson()
-    : Suggestion.make(
-        Option.some(RecordChoice.mergeFillingGaps(existing, differences)),
-        Suggestion.OneIdentityMatch({
-          differences,
-          identifiersAdded: identifiersAddedTo(facts, existing),
-        })
-      )
+  return Option.match(
+    toldApartFromIdentityMatchBy(facts, withAccumulated(facts, existing), differences),
+    {
+      onSome: suggestIdentityMatchOfAnotherPerson,
+      onNone: () =>
+        Suggestion.make(
+          Option.some(RecordChoice.mergeFillingGaps(existing, differences)),
+          Suggestion.OneIdentityMatch({
+            differences,
+            identifiersAdded: identifiersAddedTo(facts, existing),
+          })
+        ),
+    }
+  )
 }
 
 /**
@@ -232,80 +249,21 @@ const onlyRecordSharingIdentifier = (
 /**
  * Merge into `target`'s record, the one everyone the record shares an
  * identifier with goes into. Needs a decision, undecided, when that record,
- * with what has accumulated into it applied, is born on another day.
+ * with what has accumulated into it applied, is born on another day or has
+ * no name in common with it.
  */
-const suggestSharedIdentifier = (facts: SuggestionFacts, target: MergeTarget): Suggestion.Type =>
-  MatchGrade.areBornOnDifferentDays(
-    IncomingResource.resourceOf(facts.recordWithCandidates.record),
-    withAccumulated(facts, target.into)
-  )
-    ? suggestIdentityMatchOfAnotherPerson()
-    : Suggestion.make(
+const suggestSharedIdentifier = (facts: SuggestionFacts, target: MergeTarget): Suggestion.Type => {
+  const incoming = IncomingResource.resourceOf(facts.recordWithCandidates.record)
+  const into = withAccumulated(facts, target.into)
+  if (MatchGrade.areBornOnDifferentDays(incoming, into)) {
+    return suggestIdentityMatchOfAnotherPerson('birth date')
+  }
+  return MatchGrade.namesAgree(incoming, into)
+    ? Suggestion.make(
         Option.some(mergeFillingGapsOf(facts, target)),
         Suggestion.SharesIdentifierWithIncomingRecord()
       )
-
-/**
- * The grade the record's name takes against `into` itself: the one its search
- * gave it, when that found it, else the matcher's (`ResourceMatch.nameGradeBetween`).
- */
-const nameGradeOfRecordItself = (
-  { recordWithCandidates }: SuggestionFacts,
-  into: FhirResourceWithId
-): Option.Option<MatchGrade.Type> =>
-  Arr.findFirst(
-    ResourceMatch.fuzzyMatchesOf(recordWithCandidates.searchResult),
-    ({ resource }) => literalReferenceOf(resource) === literalReferenceOf(into)
-  ).pipe(
-    Option.map(({ grade }) => grade),
-    Option.orElse(() =>
-      ResourceMatch.nameGradeBetween(IncomingResource.resourceOf(recordWithCandidates.record), into)
-    )
-  )
-
-/**
- * Whether the record's name matches `into` itself, and everyone the records
- * ahead merged into it, at a grade that may not need more review
- * (`MatchGrade.mayNotNeedAdditionalReview`).
- *
- * @remarks
- * Being like one of them is not enough: "Tyra Ann" is like both Tyra and
- * Ann, who may be twins.
- */
-const isLikeEveryoneIn = (facts: SuggestionFacts, into: FhirResourceWithId): boolean => {
-  const resource = IncomingResource.resourceOf(facts.recordWithCandidates.record)
-  const grades = [
-    nameGradeOfRecordItself(facts, into),
-    ...MergeSequencesByRecordMergedInto.resourcesMergedInto(facts.accumulatedIntoRecords, into).map(
-      (person) => ResourceMatch.nameGradeBetween(resource, person)
-    ),
-  ]
-  return grades.every(Option.exists(MatchGrade.mayNotNeedAdditionalReview))
-}
-
-/**
- * Needs a decision: the one match that may not need more review pre-selected
- * (`MatchGrade.mayNotNeedAdditionalReview`), taking only gap-filling fields.
- * Undecided when there are several such, when there is none, when that
- * one goes nowhere yet, and when it matches by name alone and someone else in
- * that record is not such a match ({@link isLikeEveryoneIn}).
- */
-const suggestNameMatch = (
-  facts: SuggestionFacts,
-  matchedRecords: readonly MatchedRecord[]
-): Suggestion.Type => {
-  const probable = matchedRecords.filter(({ grade }) =>
-    MatchGrade.mayNotNeedAdditionalReview(grade)
-  )
-  return Suggestion.make(
-    onlyElement(probable).pipe(
-      Option.flatMap(({ target, grade }) =>
-        Option.filter(target, ({ into }) => grade === 'certain' || isLikeEveryoneIn(facts, into))
-      ),
-      Option.map((target) => mergeFillingGapsOf(facts, target))
-    ),
-    Suggestion.NameMatch()
-  )
+    : suggestIdentityMatchOfAnotherPerson('name')
 }
 
 /** Save the record as a new one, for `reason`. */
@@ -319,8 +277,8 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  * 1. Several identity matches: Needs a decision, undecided, whether or not
  *    anything references it. That is several server records found by
  *    identifier, or one found by identifier and another under the id Place derived for it.
- * 2. One identity match, about another person (`isAboutAnotherPerson`):
- *    Needs a decision, undecided. A source file (`isSourceFile`) is not asked
+ * 2. One identity match, about another person (`isAboutAnotherPerson`,
+ *    `isUnderAnotherName`): Needs a decision, undecided. A source file (`isSourceFile`) is not asked
  *    about.
  * 3. Any other one identity match: merge into it, taking the fields that fill
  *    a gap (none when no difference fills one), the reason holding what the
@@ -330,14 +288,14 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  *    is never missing one, and a source file (`isSourceFile`) is not asked
  *    about.
  * 5. It shares an identifier with other people of the import, and the birth
- *    dates known of them, or of the record they go into, differ: Needs a decision, undecided.
+ *    dates known of them, or of the record they go into, differ, or one of
+ *    those has no name in common with it: Needs a decision, undecided.
  * 6. It shares an identifier with other people of the import, they all go
  *    into one record, and nothing else matches it: merge into that one, taking
  *    the fields that fill a gap.
  * 7. Any other match, on the server or in the import, whether or not
- *    anything references it: Needs a decision, the one match that is
- *    `probable` or better pre-selected, undecided when there are several or
- *    none, or when it is not as like everyone else in that record.
+ *    anything references it: Needs a decision, undecided. A name is not
+ *    enough to choose by, so the reviewer picks, and the import waits.
  * 8. No match: save as new.
  *
  * Rules 5 to 7 apply to the types with a name rule alone.
@@ -353,16 +311,15 @@ const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
   // A source file is a DocumentReference holding the import's own copy of a
   // picked file: its type can be a patient's record, but it is no one's.
   if (isMissingPatient(resource) && !isSourceFile(resource)) return suggestNamesNoPatient()
-  const sharesIdentifier = facts.matchedIncoming.some(({ grade }) => grade === 'certain')
-  if (sharesIdentifier && facts.sharesIdentifierWithAnotherPerson) {
-    return suggestIdentityMatchOfAnotherPerson()
+  if (Option.isSome(facts.toldApartFromSharersBy)) {
+    return suggestIdentityMatchOfAnotherPerson(facts.toldApartFromSharersBy.value)
   }
   const matchedRecords = matchedRecordsOf(facts)
   const onlyShared = onlyRecordSharingIdentifier(facts, matchedRecords)
   if (Option.isSome(onlyShared)) return suggestSharedIdentifier(facts, onlyShared.value)
   return matchedRecords.length === 0
     ? saveAsNew(Suggestion.NoMatch())
-    : suggestNameMatch(facts, matchedRecords)
+    : Suggestion.make(Option.none(), Suggestion.NameMatch())
 }
 
 export { suggestRecord }

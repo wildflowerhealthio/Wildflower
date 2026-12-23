@@ -815,7 +815,7 @@ describe('keepChoices of a merge into an incoming record', () => {
         serverHolding([[keyOf(fromPharmacy), exactMatches(storedTyra)]])
       ),
       isKept: false,
-      isUndecided: false,
+      isUndecided: true,
     },
     {
       read: 'without the other record',

@@ -107,7 +107,7 @@ const suggestedEntryOf = (
   decidedAhead: DecidedAhead,
   recordWithCandidates: RecordWithCandidates.Type
 ): PlanEntry.Type => {
-  const { incomingMatches, sharesIdentifierWithAnotherPerson } = IncomingPeople.matchesOf(
+  const { incomingMatches, toldApartFromSharersBy } = IncomingPeople.matchesOf(
     incomingPeople,
     RecordKeyed.keyOf(recordWithCandidates)
   )
@@ -136,7 +136,7 @@ const suggestedEntryOf = (
       recordWithCandidates,
       patient: patientNamedBy(recordReferences, patientsByKey, recordWithCandidates),
       matchedIncoming,
-      sharesIdentifierWithAnotherPerson,
+      toldApartFromSharersBy,
       accumulatedIntoRecords: decidedAhead.accumulatedIntoRecords,
       differencesMemo,
       contributionsMemo,

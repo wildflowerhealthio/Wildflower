@@ -251,6 +251,85 @@ describe('MatchGrade.practitionerGradeOf', () => {
   })
 })
 
+describe('MatchGrade.namesAgree', () => {
+  const TYRA = [{ family: 'Ashford', given: ['Tyra'] }]
+  const DR_BHATT = [{ family: 'Bhatt', given: ['Sunita'] }]
+
+  it.each([
+    {
+      two: 'patients of one name',
+      first: patient(TYRA, null),
+      second: patient(TYRA, null),
+      expected: true,
+    },
+    {
+      two: 'patients, one stating a middle name too',
+      first: patient(TYRA, null),
+      second: patient([{ family: 'ASHFORD', given: ['TYRA', 'ANN'] }], null),
+      expected: true,
+    },
+    {
+      two: 'patients, one of whose names is the other’s',
+      first: patient(TYRA, null),
+      second: patient([{ family: 'Banks', given: ['Tyra'] }, ...TYRA], null),
+      expected: true,
+    },
+    {
+      two: 'patients of one surname, neither stating a given name',
+      first: patient([{ family: 'Ashford' }], null),
+      second: patient([{ family: 'Ashford' }], null),
+      expected: true,
+    },
+    {
+      two: 'patients of one surname and two given names',
+      first: patient(TYRA, null),
+      second: patient([{ family: 'Ashford', given: ['Zoe'] }], null),
+      expected: false,
+    },
+    {
+      two: 'patients, one named by an initial',
+      first: patient(TYRA, null),
+      second: patient([{ family: 'Ashford', given: ['T'] }], null),
+      expected: false,
+    },
+    {
+      two: 'patients, one with no name',
+      first: patient(TYRA, null),
+      second: patient([], null),
+      expected: false,
+    },
+    {
+      two: 'doctors, one named by an initial',
+      first: practitioner(DR_BHATT),
+      second: practitioner([{ family: 'BHATT', given: ['S'] }]),
+      expected: true,
+    },
+    {
+      two: 'doctors, one named by surname alone',
+      first: practitioner(DR_BHATT),
+      second: practitioner([{ family: 'Bhatt' }]),
+      expected: true,
+    },
+    {
+      two: 'doctors of two surnames',
+      first: practitioner(DR_BHATT),
+      second: practitioner([{ family: 'Osei', given: ['Sunita'] }]),
+      expected: false,
+    },
+    {
+      two: 'a patient and a doctor of one name',
+      first: patient(TYRA, null),
+      second: practitioner(TYRA),
+      expected: false,
+    },
+  ])('should give $expected for $two, either way round', ({ first, second, expected }) => {
+    expect([MatchGrade.namesAgree(first, second), MatchGrade.namesAgree(second, first)]).toEqual([
+      expected,
+      expected,
+    ])
+  })
+})
+
 describe('MatchGrade.areBornOnDifferentDays', () => {
   it.each([
     { first: '1980-02-03', second: '1980-02-04', expected: true },

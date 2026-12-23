@@ -20,6 +20,7 @@ import {
   type RecordKey,
   RecordKeyed,
   RecordWithCandidates,
+  type Suggestion,
 } from '../../domain/index.ts'
 import type * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
 
@@ -148,12 +149,17 @@ const areSeveralPeople = (people: readonly Person[]): boolean => {
 interface Matches {
   /** The others it matches, in merge order. */
   readonly incomingMatches: readonly IncomingMatch.Type[]
-  /** Whether those it shares an identifier with are not all one person, by their birth dates. */
-  readonly sharesIdentifierWithAnotherPerson: boolean
+  /**
+   * What tells it apart from those it shares an identifier with: birth dates
+   * known of any two of them that differ, else one of them with no name in
+   * common with it (`MatchGrade.namesAgree`). `None` when nothing does, or
+   * when it matches none of them.
+   */
+  readonly toldApartFromSharersBy: Option.Option<Suggestion.ToldApartBy>
 }
 
 /** No matches. */
-const NO_MATCHES: Matches = { incomingMatches: [], sharesIdentifierWithAnotherPerson: false }
+const NO_MATCHES: Matches = { incomingMatches: [], toldApartFromSharersBy: Option.none() }
 
 /**
  * The other people of the import the record under `key` matches: those ahead
@@ -166,7 +172,8 @@ const NO_MATCHES: Matches = { incomingMatches: [], sharesIdentifierWithAnotherPe
  * Of two people who match, the one that comes later matches the other, so
  * each pair is asked about once, whichever comes first. Two born on
  * different days never match by name, the server record either goes into
- * counted with it.
+ * counted with it. Two who share an identifier are a certain match, but a
+ * possible one when they have no name in common.
  */
 const matchesOf = (incomingPeople: Type, key: RecordKey.Type): Matches => {
   const person = Option.filter(
@@ -182,6 +189,10 @@ const matchesOf = (incomingPeople: Type, key: RecordKey.Type): Matches => {
     areBornOnDifferentDays(person.value, other)
       ? Option.none()
       : ResourceMatch.nameGradeBetween(person.value.resource, other.resource)
+  const isCalledAlike = (other: Person): boolean =>
+    MatchGrade.namesAgree(person.value.resource, other.resource)
+  const sharerGradeOf = (sharer: Person): MatchGrade.Type =>
+    isCalledAlike(sharer) ? 'certain' : 'possible'
   const incomingMatches = Arr.filterMap(
     Arr.sortWith(
       [...new Set([...sharers, ...alike])].filter(
@@ -192,14 +203,22 @@ const matchesOf = (incomingPeople: Type, key: RecordKey.Type): Matches => {
     ),
     (other): Option.Option<IncomingMatch.Type> =>
       Option.map(
-        sharers.has(other) ? Option.some('certain' as const) : nameGradeOf(other),
+        sharers.has(other) ? Option.some(sharerGradeOf(other)) : nameGradeOf(other),
         (grade) => ({
           key: other.key,
           grade,
         })
       )
   )
-  return { incomingMatches, sharesIdentifierWithAnotherPerson: areSeveralPeople([...sharers]) }
+  const others = [...sharers].filter((other) => other !== person.value)
+  const toldApartBy = (): Option.Option<Suggestion.ToldApartBy> => {
+    if (areSeveralPeople([...sharers])) return Option.some('birth date')
+    return others.every(isCalledAlike) ? Option.none() : Option.some('name')
+  }
+  return {
+    incomingMatches,
+    toldApartFromSharersBy: others.some(isOffered) ? toldApartBy() : Option.none(),
+  }
 }
 
 /** The server record the person under `key` goes into; `None` when it has none, or is no person of the import. */

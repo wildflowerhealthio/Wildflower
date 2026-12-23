@@ -9,6 +9,9 @@ import { Data, type Option } from 'effect'
 import type * as Difference from '../differences/difference.ts'
 import type * as RecordChoice from './record-choice.ts'
 
+/** What tells a record from one that shares an identifier with it: their patients, or the birth dates or names of two people. */
+type ToldApartBy = 'patient' | 'birth date' | 'name'
+
 /**
  * Why a record is suggested what it is: one reason per rule of
  * `suggestRecord`, in the order the rules are tried.
@@ -19,9 +22,10 @@ import type * as RecordChoice from './record-choice.ts'
  *   Place derived for it.
  * - `IdentityMatchOfAnotherPerson`: one server record is an identity match of
  *   the record, and the two are about different people
- *   (`isAboutAnotherPerson`); or another incoming record shares an
- *   identifier with it, and the birth dates known of those who share it
- *   differ.
+ *   (`isAboutAnotherPerson`, `isUnderAnotherName`); or another incoming record
+ *   shares an identifier with it, and the birth dates known of those who
+ *   share it differ, or one of them has no name in common with it. It holds
+ *   what tells the two apart ({@link ToldApartBy}).
  * - `OneIdentityMatch`: one server record is an identity match of the record, and the record
  *   merges into it. It holds what that merge changes of the server record,
  *   found as the record is suggested: the `differences` of the record's
@@ -34,7 +38,8 @@ import type * as RecordChoice from './record-choice.ts'
  * - `SharesIdentifierWithIncomingRecord`: other incoming records share an
  *   identifier with it, and it merges into the one record they all go into.
  * - `NameMatch`: server records or other incoming records match it by name,
- *   whether or not anything references it.
+ *   whether or not anything references it. Nothing is chosen for it: a name is
+ *   the reviewer's to confirm.
  * - `NoMatch`: nothing on the server or in the import matches it.
  *
  * An identity match (`RecordWithCandidates.identityMatchesOf`) is a server
@@ -44,8 +49,7 @@ import type * as RecordChoice from './record-choice.ts'
 type Reason = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   SeveralIdentityMatches: Record<never, never>
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  IdentityMatchOfAnotherPerson: Record<never, never>
+  IdentityMatchOfAnotherPerson: { readonly toldApartBy: ToldApartBy }
   OneIdentityMatch: {
     readonly differences: readonly Difference.Type[]
     readonly identifiersAdded: readonly IdentifierAndReference.QualifiedIdentifierType[]
@@ -103,4 +107,4 @@ export {
   SeveralIdentityMatches,
   SharesIdentifierWithIncomingRecord,
 }
-export type { Reason, Type }
+export type { Reason, ToldApartBy, Type }

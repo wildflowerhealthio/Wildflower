@@ -8,7 +8,11 @@
 import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { EntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
-import { type ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import {
+  type ExistingRecord,
+  RecordChoice,
+  type Suggestion,
+} from '@wildflowerhealthio/importer-core/domain'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import {
   type PlanResolution,
@@ -184,7 +188,7 @@ const needsADecisionLabel = (undecided: number): string =>
 
 /** The line under the Needs a decision heading: why these records are asked about. */
 const NEEDS_A_DECISION_LINE =
-  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record or one for another patient, or named no Patient record.'
+  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record or one that may be another person’s, or named no Patient record.'
 
 /** Why a clinical record that names no patient needs a decision, on its card and in its sheet. */
 const NAMES_NO_PATIENT = 'names no Patient record'
@@ -193,7 +197,7 @@ const NAMES_NO_PATIENT = 'names no Patient record'
  * Why a record needs a decision, as its card's meta line says it: it has
  * several identity matches (`IdentityMatches`), its one identity match is
  * about another person (`IdentityMatchOfAnotherPerson`, with what tells the
- * two apart: the patient named, or a Patient's birth date), it is a
+ * two apart: the patient named, or two people's birth dates or names), it is a
  * clinical record that names no patient (`NoPatientNamed`), records on the
  * server or in the import match it by name (`NameMatches`, with the identity
  * fields the incoming record states that no match differs on), or the only
@@ -202,7 +206,7 @@ const NAMES_NO_PATIENT = 'names no Patient record'
  */
 type DecisionReason = Data.TaggedEnum<{
   IdentityMatches: { readonly count: number }
-  IdentityMatchOfAnotherPerson: { readonly toldBy: 'patient' | 'birth date' }
+  IdentityMatchOfAnotherPerson: { readonly toldApartBy: Suggestion.ToldApartBy }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoPatientNamed: Record<never, never>
   NameMatches: { readonly count: number; readonly sameFields: readonly string[] }
@@ -228,8 +232,9 @@ const wasMergedIntoTag = (title: string): string => Str.capitalize(wasMergedInto
  * referenced by 22 records · same name, birthDate". "Not selected" only
  * while nothing is decided, followed by {@link wasMergedIntoText} when that
  * is why; "N identifier matches" for a record with several identity
- * matches, "identifier match, but another patient" or "identifier match, but
- * another birth date" for one whose identity match is about another person,
+ * matches, "identifier match, but another patient", "identifier match, but
+ * another birth date" or "identifier match, but no name in common" for one
+ * whose identity match is about another person,
  * "names no Patient record" for one that names no patient,
  * "N possible matches" and the fields they agree on, when any, for a name
  * match, {@link MATCHES_NOT_ADDED} when there is none to merge into yet; the
@@ -256,8 +261,8 @@ const decisionMetaLine = ({
         countOf(count, 'identifier match', 'identifier matches'),
         referredText(referrers),
       ],
-      IdentityMatchOfAnotherPerson: ({ toldBy }) => [
-        `identifier match, but another ${toldBy}`,
+      IdentityMatchOfAnotherPerson: ({ toldApartBy }) => [
+        `identifier match, but ${toldApartBy === 'name' ? 'no name in common' : `another ${toldApartBy}`}`,
         referredText(referrers),
       ],
       NoPatientNamed: () => [NAMES_NO_PATIENT, referredText(referrers)],

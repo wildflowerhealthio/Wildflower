@@ -25,7 +25,7 @@ import * as ReasonTag from './reason-tag.ts'
 /** Every reason a suggestion can give. */
 const REASONS: readonly Suggestion.Reason[] = [
   Suggestion.SeveralIdentityMatches(),
-  Suggestion.IdentityMatchOfAnotherPerson(),
+  Suggestion.IdentityMatchOfAnotherPerson({ toldApartBy: 'birth date' }),
   Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] }),
   Suggestion.NamesNoPatient(),
   Suggestion.SharesIdentifierWithIncomingRecord(),

@@ -20,6 +20,7 @@ import {
   RecordReviewed,
   RecordWithCandidates,
 } from '../../domain/index.ts'
+import { chooseIncoming } from '../../review/choose-existing.ts'
 import { possibleMergesOf, possibleMergesOfRecord } from '../../review/possible-merges.ts'
 import {
   type CandidatesBy,
@@ -121,6 +122,18 @@ const choiceText = (plan: ImportPlan.Type, choice: RecordChoice.Type): string =>
     DontAdd: () => "don't add",
   })
 
+/** `plan` once the reviewer merges the person `from` into the new record of `into`. */
+const withMerged =
+  (from: string, into: string) =>
+  (plan: ImportPlan.Type): ImportPlan.Type =>
+    Option.getOrThrow(
+      chooseIncoming(
+        plan,
+        RecordKeyed.keyOf(entryOf(plan, from)),
+        RecordKeyed.keyOf(entryOf(plan, into))
+      )
+    )
+
 /** Each record of `plan` offered to the person `id`, first to last, with its grade. */
 const offeredTo = (plan: ImportPlan.Type, id: string): readonly string[] =>
   possibleMergesOfRecord(possibleMergesOf(plan), RecordKeyed.keyOf(entryOf(plan, id))).map(
@@ -155,7 +168,7 @@ const BORN = '1990-01-02'
 const BORN_EARLIER = '1961-05-06'
 
 describe('suggestPlan, one person from three sources', () => {
-  it('should merge a dated one into the first, and ask about the one with no birth date with nothing chosen', () => {
+  it('should ask about each after the first, with nothing chosen, one with no birth date a possible match', () => {
     expect(
       saidOfEach(
         planOfPeople([{ id: 'lab', born: BORN }, { id: 'shoppers' }, { id: 'clinic', born: BORN }])
@@ -163,17 +176,22 @@ describe('suggestPlan, one person from three sources', () => {
     ).toEqual({
       lab: ['NoMatch', 'new', []],
       shoppers: ['NameMatch', 'nothing chosen', ['imported lab possible']],
-      clinic: ['NameMatch', 'into imported lab', ['imported lab probable']],
+      clinic: ['NameMatch', 'nothing chosen', ['imported lab probable']],
     })
   })
 
   it('should offer both once they are one record as one, at the better grade', () => {
-    // Arrange — the clinic's Tyra merged into the lab's by her suggestion
-    const plan = planOfPeople([
-      { id: 'lab', born: BORN },
-      { id: 'clinic', born: BORN },
-      { id: 'hospital', born: BORN },
-    ])
+    // Arrange — the clinic's Tyra merged into the lab's by the reviewer
+    const plan = withMerged(
+      'clinic',
+      'lab'
+    )(
+      planOfPeople([
+        { id: 'lab', born: BORN },
+        { id: 'clinic', born: BORN },
+        { id: 'hospital', born: BORN },
+      ])
+    )
 
     // Act / Assert
     expect(offeredTo(plan, 'hospital')).toEqual(['imported lab probable'])
@@ -223,7 +241,7 @@ describe('suggestPlan, one person from three sources', () => {
     }
   )
 
-  it('should choose nothing for a doctor unlike the one a third, like each, was merged into', () => {
+  it('should choose nothing for doctors alike by name', () => {
     // Arrange
     const doctorRecord = (given: string): FileSetRecord.Type =>
       fileSetRecordOf(
@@ -242,21 +260,24 @@ describe('suggestPlan, one person from three sources', () => {
     // Assert
     expect(saidOfEach(plan)).toEqual({
       David: ['NoMatch', 'new', []],
-      'David Michael': ['NameMatch', 'into imported David', ['imported David probable']],
-      Michael: ['NameMatch', 'nothing chosen', ['imported David probable']],
+      'David Michael': ['NameMatch', 'nothing chosen', ['imported David probable']],
+      Michael: ['NameMatch', 'nothing chosen', []],
     })
   })
 
   it('should fill a gap from the first of two merged into one record, and not from the second', () => {
-    // Arrange — both merged records state a phone number the first lacks
+    // Arrange — both share a card with the first, and state a phone number she lacks
     const withPhone = (id: string, value: string): FileSetRecord.Type =>
       fileSetRecordOf(
-        detached({ ...personWire({ id, born: BORN }), telecom: [{ system: 'phone', value }] }),
+        detached({
+          ...personWire({ id, born: BORN, alsoIdentifiedBy: ['card-1'] }),
+          telecom: [{ system: 'phone', value }],
+        }),
         id,
         `${id}.har`
       )
     const plan = planOf([
-      personRecord({ id: 'lab', born: BORN }),
+      personRecord({ id: 'lab', born: BORN, alsoIdentifiedBy: ['card-1'] }),
       withPhone('clinic', '555-0100'),
       withPhone('hospital', '555-0199'),
     ])
@@ -292,7 +313,7 @@ describe('suggestPlan, a person of the import who goes into a server record', ()
       ],
     },
   ])(
-    'should offer one like her that server record at the better grade, choosing nothing since it is itself only a possible match, when she comes $order it',
+    'should offer one like her that server record at the better grade, choosing nothing, when she comes $order it',
     ({ people }) => {
       // Act — the server's own name for her, "T", makes it only a possible match of the clinic's
       const plan = planOfPeople(people, [storedAsT])
@@ -368,15 +389,62 @@ describe('suggestPlan, people who share an identifier', () => {
     expect(
       saidOfEach(
         planOfPeople([
-          { id: 'a', given: 'Ann', alsoIdentifiedBy: ['card-1'] },
-          { id: 'b', given: 'Beth', alsoIdentifiedBy: ['card-2'] },
-          { id: 'c', given: 'Cleo', alsoIdentifiedBy: ['card-1', 'card-2'] },
+          { id: 'a', alsoIdentifiedBy: ['card-1'] },
+          { id: 'b', alsoIdentifiedBy: ['card-2'] },
+          { id: 'c', alsoIdentifiedBy: ['card-1', 'card-2'] },
         ])
       )
     ).toEqual({
       a: ['NoMatch', 'new', []],
       b: ['SharesIdentifierWithIncomingRecord', 'into imported a', ['imported a certain']],
       c: ['SharesIdentifierWithIncomingRecord', 'into imported a', ['imported a certain']],
+    })
+  })
+
+  it('should ask about one with no name in common with the other, as a possible match', () => {
+    expect(
+      saidOfEach(
+        planOfPeople([
+          { id: 'ann', given: 'Ann', born: BORN, ...shared },
+          { id: 'zoe', given: 'Zoe', born: BORN, ...shared },
+        ])
+      )
+    ).toEqual({
+      ann: ['NoMatch', 'new', []],
+      zoe: ['IdentityMatchOfAnotherPerson', 'nothing chosen', ['imported ann possible']],
+    })
+  })
+
+  it.each([
+    ['Ann', 'Ann Zoe', 'Zoe'],
+    ['Ann', 'Zoe', 'Ann Zoe'],
+    ['Ann Zoe', 'Ann', 'Zoe'],
+  ])(
+    'should never put two with no name in common in one record through a third: %s, %s, %s',
+    (...givenNames) => {
+      // Act
+      const said = saidOfEach(
+        planOfPeople(givenNames.map((given) => ({ id: given, given, ...shared })))
+      )
+
+      // Assert — one of the two is left for the reviewer
+      expect([said['Ann']?.[1], said['Zoe']?.[1]]).toContain('nothing chosen')
+    }
+  )
+
+  it('should ask about one whose server record has no name in common with her, unless it holds all her identifiers already', () => {
+    // Arrange
+    const zoe = { id: 'zoe', given: 'Zoe', ...shared }
+    const suggestedOnto = (alsoIdentifiedBy: readonly string[]): unknown =>
+      saidOfEach(planOfPeople([zoe], [{ id: 'ann', given: 'Ann', alsoIdentifiedBy }]))['zoe']
+
+    // Act / Assert
+    expect({
+      onAnn: suggestedOnto(['card-1']),
+      onceMergedIntoAnn: suggestedOnto(['card-1', 'zoe']),
+    }).toEqual({
+      onAnn: ['IdentityMatchOfAnotherPerson', 'nothing chosen', ['server ann certain']],
+      onceMergedIntoAnn: ['OneIdentityMatch', 'into server ann', ['server ann certain']],
     })
   })
 
@@ -426,11 +494,11 @@ describe('suggestPlan, people who share an identifier', () => {
   })
 
   it('should ask, and merge nothing by itself, while the reviewer is asked about the other', () => {
-    // Arrange — the first, a probable match of the stored Tyra, merges there only if the reviewer agrees
+    // Arrange — the first, a probable match of the stored Tyra, goes nowhere until the reviewer chooses
     const plan = planOfPeople(
       [
         { id: 'first', born: BORN, ...shared },
-        { id: 'second', given: 'T', ...shared },
+        { id: 'second', ...shared },
       ],
       [{ id: 'stored', born: BORN }]
     )
@@ -438,27 +506,23 @@ describe('suggestPlan, people who share an identifier', () => {
     // Assert
     expect(saidOfEach(plan)['second']).toEqual([
       'NameMatch',
-      'into server stored',
-      ['server stored certain'],
+      'nothing chosen',
+      ['server stored possible'],
     ])
   })
 
-  it('should ask when the server holds one like it that the other is not like, the shared one chosen', () => {
+  it('should ask, choosing nothing, when the server holds one like it that the other is not like', () => {
     expect(
       saidOfEach(
         planOfPeople(
           [
-            { id: 'first', given: 'T', ...shared },
-            { id: 'second', ...shared },
+            { id: 'first', given: 'Tyra Ann', ...shared },
+            { id: 'second', given: 'Tyra Ann Beth', ...shared },
           ],
-          [{ id: 'stored' }]
+          [{ id: 'stored', given: 'Beth' }]
         )
       )['second']
-    ).toEqual([
-      'NameMatch',
-      'into imported first',
-      ['server stored possible', 'imported first certain'],
-    ])
+    ).toEqual(['NameMatch', 'nothing chosen', ['server stored possible', 'imported first certain']])
   })
 })
 

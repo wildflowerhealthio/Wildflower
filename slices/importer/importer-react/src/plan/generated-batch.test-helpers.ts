@@ -100,6 +100,8 @@ const generatedBatchOf = (
 ): PlannedBatch => {
   const sharedPractitioner = storedOf({
     ...personWire('Practitioner', 'cole', 'Cole', `Cole${nameSuffix}`),
+    // Both numbers, so Dr Dunn is known to be in it already
+    identifier: ['cole', 'dunn'].map((value) => ({ system: SYSTEM, value })),
     id: 's-shared',
   })
   const sharedPatient = storedOf({

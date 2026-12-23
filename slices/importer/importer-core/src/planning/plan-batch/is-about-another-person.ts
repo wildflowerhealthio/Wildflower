@@ -5,7 +5,12 @@
  *
  * @packageDocumentation
  */
-import { MatchGrade, MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  IdentifierUnion,
+  MatchGrade,
+  MatchQuery,
+  ResourceMatch,
+} from '@wildflowerhealthio/fhir-r4/clients'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
@@ -20,6 +25,21 @@ import { Option } from 'effect'
 
 import type { Difference } from '../../domain/index.ts'
 import { IncomingResource, RecordWithCandidates } from '../../domain/index.ts'
+
+/**
+ * Whether `incoming`, a Patient or a Practitioner, and `existing`, its
+ * identity match, have no name in common (`MatchGrade.namesAgree`), and
+ * `incoming` carries an identifier `existing` lacks.
+ *
+ * @remarks
+ * A record that brings no identifier is one `existing` already stands for:
+ * two people the reviewer merged, or one whose name changed, are not asked
+ * about each time they are imported.
+ */
+const isUnderAnotherName = (incoming: FhirResource, existing: FhirResource): boolean =>
+  ResourceMatch.isMatchedByName(incoming) &&
+  !MatchGrade.namesAgree(incoming, existing) &&
+  IdentifierUnion.missingFrom(MatchQuery.qualifiedIdentifiersOf(existing), incoming).length > 0
 
 /** Whether `heldReference` names `stored`: by its literal when it has one, else by an identifier `stored` carries. */
 const namesStored = (heldReference: ReferenceType, stored: FhirResourceWithId): boolean =>
@@ -49,7 +69,8 @@ const matchesOf = (patient: RecordWithCandidates.Type): readonly FhirResourceWit
  * patient by, names another person than `patient`, by `patient`'s matches
  * ({@link matchesOf}):
  *
- * - it names one of them: whether the two are born on different days;
+ * - it names one of them: whether the two are born on different days, or are
+ *   called differently ({@link isUnderAnotherName});
  * - its literal names none of them: another person;
  * - `None` when the matches cannot tell: a logical reference no match
  *   answers to, or the literal `patient` is itself written under.
@@ -61,8 +82,10 @@ const namesAnotherThan = (
   const literal = existingPatient.reference
   const match = matchesOf(patient).find((stored) => namesStored(existingPatient, stored))
   if (match !== undefined) {
+    const incomingPatient = IncomingResource.resourceOf(patient)
     return Option.some(
-      MatchGrade.areBornOnDifferentDays(IncomingResource.resourceOf(patient), match)
+      MatchGrade.areBornOnDifferentDays(incomingPatient, match) ||
+        isUnderAnotherName(incomingPatient, match)
     )
   }
   return literal === null || patient.record.provisionalLiterals.includes(literal)
@@ -112,4 +135,4 @@ const isAboutAnotherPerson = ({
   )
 }
 
-export { isAboutAnotherPerson }
+export { isAboutAnotherPerson, isUnderAnotherName }

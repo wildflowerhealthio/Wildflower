@@ -273,19 +273,20 @@ describe('decisionMetaLine', () => {
     ).toEqual(['names no Patient record', 'names no Patient record · referenced by 2 records'])
   })
 
-  it('says an identity match is about another patient, or has another birth date', () => {
+  it('says an identity match is about another patient, or has another birth date or no name in common', () => {
     expect(
-      (['patient', 'birth date'] as const).map((toldBy) =>
+      (['patient', 'birth date', 'name'] as const).map((toldApartBy) =>
         decisionMetaLine({
           isOpen: true,
           mergedInto: Option.none(),
-          reason: DecisionReason.IdentityMatchOfAnotherPerson({ toldBy }),
+          reason: DecisionReason.IdentityMatchOfAnotherPerson({ toldApartBy }),
           referrers: 1,
         })
       )
     ).toEqual([
       'Not selected · identifier match, but another patient · referenced by 1 record',
       'Not selected · identifier match, but another birth date · referenced by 1 record',
+      'Not selected · identifier match, but no name in common · referenced by 1 record',
     ])
   })
 

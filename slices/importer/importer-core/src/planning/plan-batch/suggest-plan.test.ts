@@ -53,7 +53,13 @@ import { suggestPlan } from './suggest-plan.ts'
  */
 
 /** A plan's entries by what a reviewer sees of their suggestion, labelled as the plan resolves. */
-const suggestionsOf = (plan: ImportPlan.Type): unknown =>
+const suggestionsOf = (
+  plan: ImportPlan.Type
+): readonly {
+  readonly reason: string
+  readonly needsDecision: boolean
+  readonly label: PlanResolution.Label
+}[] =>
   OnePerRecord.inOrder(resolutionOf(plan)).map((resolved) => ({
     reason: resolved.entry.suggestion.reason._tag,
     needsDecision: RecordReviewed.isAskedOfReviewer(resolved),
@@ -107,7 +113,12 @@ describe('suggestPlan', () => {
     const plan = planOf(SAMPLE_FILE_SET_RECORDS, sampleServer())
 
     // Assert
-    expect(suggestionsOf(plan)).toEqual(suggestionsOf(samplePlan()))
+    expect(suggestionsOf(plan)).toEqual(
+      suggestionsOf(samplePlan()).map((suggested) =>
+        // The sample plan has Dr. Brown's one candidate chosen; Suggest leaves that to the reviewer
+        suggested.reason === 'NameMatch' ? { ...suggested, label: 'Open' } : suggested
+      )
+    )
   })
 
   it('should hold each record with its candidates, and a differences memo of the equivalent literal references of those records', () => {
@@ -324,7 +335,7 @@ describe('suggestPlan', () => {
     )
   })
 
-  it('should ask about a name-matched record however it is named, its one probable match pre-selected', () => {
+  it('should ask about a name-matched record however it is named, nothing chosen', () => {
     // Arrange — Pat, keyed by no identifier, matches one server Patient by name; Lee matches two. The weight names Pat by her provisional literal, the height Lee by the URL Lee was read from.
     const leeUrl = 'https://ehr.example/fhir/Patient/lee'
     const patient = (
@@ -385,7 +396,7 @@ describe('suggestPlan', () => {
         ),
       }))
     ).toEqual([
-      { reason: 'NameMatch', mergesInto: Option.some(storedPat.id) },
+      { reason: 'NameMatch', mergesInto: Option.none() },
       { reason: 'NameMatch', mergesInto: Option.none() },
     ])
   })

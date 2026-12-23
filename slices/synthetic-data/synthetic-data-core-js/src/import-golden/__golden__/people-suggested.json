@@ -34,7 +34,7 @@
     "birthDate": null,
     "reason": "NameMatch",
     "isAsked": true,
-    "chosen": "merge into Dr. Lee Nguyen, har/0:rexall.har",
+    "chosen": null,
     "matches": [
       "probable: Dr. Lee Nguyen, har/0:rexall.har"
     ]
@@ -45,7 +45,7 @@
     "birthDate": "1974-09-21",
     "reason": "NameMatch",
     "isAsked": true,
-    "chosen": "merge into Avery Okafor, har/0:rexall.har",
+    "chosen": null,
     "matches": [
       "probable: Avery Okafor, har/0:rexall.har",
       "possible: Avery Okafor, har/1:shoppers.har"
@@ -75,7 +75,7 @@
     "birthDate": "1974-09-21",
     "reason": "NameMatch",
     "isAsked": true,
-    "chosen": "merge into Avery Okafor, har/0:rexall.har",
+    "chosen": null,
     "matches": [
       "probable: Avery Okafor, har/0:rexall.har",
       "possible: Avery Okafor, har/1:shoppers.har",

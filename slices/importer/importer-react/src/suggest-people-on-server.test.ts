@@ -120,7 +120,6 @@ interface Suggested {
 }
 
 const MERGED: Suggested = { isAsked: false, chosen: 'merge' }
-const ASKED_MERGE_CHOSEN: Suggested = { isAsked: true, chosen: 'merge' }
 const ASKED: Suggested = { isAsked: true, chosen: 'nothing' }
 const LEFT_ALONE: Suggested = { isAsked: false, chosen: 'save as new' }
 
@@ -136,10 +135,27 @@ interface TwoPeople {
 
 const CASES: readonly TwoPeople[] = [
   {
-    two: 'share an identifier',
+    two: 'share an identifier and a name',
     people: [
       { family: 'Ashford', given: ['Tyra'], healthCard: '1' },
-      { family: 'Banks', given: ['T'], birthDate: BORN, healthCard: '1' },
+      { family: 'ASHFORD', given: ['TYRA', 'ANN'], birthDate: BORN, healthCard: '1' },
+    ],
+    suggested: MERGED,
+  },
+  {
+    two: 'share an identifier and no name',
+    people: [
+      { ...TYRA, healthCard: '1' },
+      { ...TYRA, given: ['Zoe'], healthCard: '1' },
+    ],
+    suggested: ASKED,
+  },
+  {
+    two: 'are doctors who share an identifier, one named by an initial',
+    resourceType: 'Practitioner',
+    people: [
+      { family: 'BHATT', given: ['S'], healthCard: '1' },
+      { family: 'Bhatt', given: ['Sunita'], healthCard: '1' },
     ],
     suggested: MERGED,
   },
@@ -154,7 +170,7 @@ const CASES: readonly TwoPeople[] = [
   {
     two: 'have the same name and birth date',
     people: [TYRA, { ...TYRA, family: 'ASHFORD', given: ['TYRA', 'ANN'] }],
-    suggested: ASKED_MERGE_CHOSEN,
+    suggested: ASKED,
   },
   {
     two: 'have the same name, one with no birth date, as a parent and a child can',
@@ -219,7 +235,7 @@ const CASES: readonly TwoPeople[] = [
       { family: 'BHATT', given: ['SUNITA'] },
       { family: 'Bhatt', given: ['Sunita'] },
     ],
-    suggested: ASKED_MERGE_CHOSEN,
+    suggested: ASKED,
   },
   {
     two: 'are doctors of one surname and two initials',
@@ -264,8 +280,8 @@ describe('two people an import holds, or an import and the server', () => {
 
 describe('one person from three sources, one of which states no birth date', () => {
   const HOSPITAL = 'https://hospital.example/id'
-  const dated = personFrom(LAB, 'Patient', TYRA)
-  const datedAgain = personFrom(HOSPITAL, 'Patient', TYRA)
+  const dated = personFrom(LAB, 'Patient', { ...TYRA, healthCard: '1' })
+  const datedAgain = personFrom(HOSPITAL, 'Patient', { ...TYRA, healthCard: '1' })
   const undated = personFrom(PHARMACY, 'Patient', { family: 'Ashford', given: ['Tyra'] })
 
   it('writes nobody while she is undecided', async () => {
@@ -274,7 +290,7 @@ describe('one person from three sources, one of which states no birth date', () 
     expect(imported).toEqual(Option.none())
   })
 
-  it('writes one Patient of the two dated ones, and asks nothing when they are imported again', async () => {
+  it('writes one Patient of the two dated ones, who share a health card, and asks nothing when they are imported again', async () => {
     // Arrange
     const runSmart = routingServer({})
 
@@ -294,6 +310,6 @@ describe('one person from three sources, one of which states no birth date', () 
       ),
       asked: planned.entries.filter(RecordReviewed.isAskedOfReviewer).length,
       writtenAgain: importedAgain,
-    }).toEqual({ written: Option.some([2]), asked: 0, writtenAgain: Option.some([]) })
+    }).toEqual({ written: Option.some([3]), asked: 0, writtenAgain: Option.some([]) })
   })
 })

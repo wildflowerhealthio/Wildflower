@@ -227,6 +227,44 @@ const canGradePractitioner = (query: Practitioner.Type): boolean =>
   Array.isNonEmptyReadonlyArray(comparableNamesOf(query.name))
 
 /**
+ * Whether two Patients' names could be one person's: equal family names, and
+ * either has every given name the other has, or neither has one.
+ */
+const patientNamesAgree = (first: ComparableName, second: ComparableName): boolean =>
+  first.family === second.family &&
+  (givenNamesCovered(first, second) ||
+    [first, second].every(({ given }) => Array.isEmptyReadonlyArray(given)))
+
+/**
+ * Whether two people who share an identifier have a name in common:
+ *
+ * - two Patients, when any name of one and any of the other agree
+ *   ({@link patientNamesAgree});
+ * - two Practitioners, when their names match at any grade
+ *   ({@link practitionerNameGrade}).
+ *
+ * `false` for any other two, and when either states no name to compare.
+ *
+ * @remarks
+ * A Patient's initial is not the name it may stand for, since twins can share
+ * one. A doctor is often printed by initial or by surname, and two under one
+ * licence number are not twins.
+ */
+const namesAgree = (first: FhirResource, second: FhirResource): boolean => {
+  if (first.resourceType === 'Patient' && second.resourceType === 'Patient') {
+    const secondNames = comparableNamesOf(second.name)
+    return comparableNamesOf(first.name).some((firstName) =>
+      secondNames.some((secondName) => patientNamesAgree(firstName, secondName))
+    )
+  }
+  return (
+    first.resourceType === 'Practitioner' &&
+    second.resourceType === 'Practitioner' &&
+    Option.isSome(practitionerGradeOf(first, second))
+  )
+}
+
+/**
  * The grade the stored Patient `stored` takes as a match of `query`:
  * `probable` or `possible` by name ({@link patientNameGrade}) when both state
  * the same birth date, `possible` by name ({@link undatedPatientNameGrade})
@@ -287,6 +325,7 @@ export {
   comparableNamesOf,
   familySearchWordsOf,
   mayNotNeedAdditionalReview,
+  namesAgree,
   patientGradeOf,
   patientGradingKeysOf,
   practitionerGradeOf,

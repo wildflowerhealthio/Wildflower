@@ -760,7 +760,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     selected" while nothing is chosen, then "was merged into Tyra Banks,
     which is no longer saved as new" when that is why; "N identifier matches"
     for a record with several identity matches, "identifier match, but
-    another patient", or "another birth date" for a Patient, for one whose
+    another patient", or "another birth date" or "no name in common" for a person, for one whose
     identity match is about another person, "names no Patient record" for a
     clinical
     record that names no patient, "matches an imported record not being added

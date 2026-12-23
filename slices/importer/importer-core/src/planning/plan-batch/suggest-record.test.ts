@@ -57,7 +57,7 @@ const factsFor = (
     }),
     patient: Option.none(),
     matchedIncoming: [],
-    sharesIdentifierWithAnotherPerson: false,
+    toldApartFromSharersBy: Option.none(),
     accumulatedIntoRecords: MergeSequencesByRecordMergedInto.empty,
     differencesMemo: DifferencesMemo.make([]),
     contributionsMemo: ContributionsMemo.make(),
@@ -168,7 +168,7 @@ describe('suggestRecord', () => {
     })
   })
 
-  it('should put Dr. Brown, with one probable candidate, in Needs a decision with it suggested', () => {
+  it('should put Dr. Brown, with one probable candidate, in Needs a decision with nothing chosen', () => {
     // Arrange
     const drBrown = detached(drBrownWire)
     const storedBrown = stored({
@@ -184,7 +184,7 @@ describe('suggestRecord', () => {
     expect(summaryOf(suggestion)).toEqual({
       reason: 'NameMatch',
       needsDecision: true,
-      choice: Option.some({ use: 'Practitioner/pr-1', fieldsTaken: [] }),
+      choice: Option.none(),
     })
   })
 
@@ -207,7 +207,7 @@ describe('suggestRecord', () => {
     })
   })
 
-  it('should pre-select the one probable candidate, a possible one beside it not counting', () => {
+  it('should choose nothing for a record with one probable candidate and a possible one beside it', () => {
     // Arrange
     const searchResult = fuzzyMatches(
       [storedTyra, 'probable'],
@@ -221,7 +221,7 @@ describe('suggestRecord', () => {
     expect(summaryOf(suggestion)).toEqual({
       reason: 'NameMatch',
       needsDecision: true,
-      choice: Option.some({ use: 'Patient/p-1', fieldsTaken: ['gender'] }),
+      choice: Option.none(),
     })
   })
 
@@ -779,7 +779,7 @@ describe('suggestRecord, one reason per rule', () => {
     const { reason } = suggestRecord(factsFor(bornAnotherDay, exactMatches(storedTyra)))
 
     // Assert
-    expect(reason).toEqual(Suggestion.IdentityMatchOfAnotherPerson())
+    expect(reason).toEqual(Suggestion.IdentityMatchOfAnotherPerson({ toldApartBy: 'birth date' }))
   })
 
   it('should give rule 4, a clinical record that names no patient, the reason NamesNoPatient', () => {

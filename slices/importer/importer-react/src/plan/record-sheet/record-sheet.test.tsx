@@ -582,20 +582,15 @@ describe('RecordSheet', () => {
     ])
   })
 
-  it('says what each choice does to the records that reference a record that needs a decision, and why it is suggested', () => {
+  it('says what each choice does to the records that reference a record that needs a decision, none of them suggested', () => {
     renderSheet(asRead(), 'U2')
 
     expect(optionsShown()).toEqual([
       {
         name: 'Use this existing record',
-        checked: true,
+        checked: false,
         disabled: false,
-        description: [
-          'Suggested',
-          '1 possible match · referenced by 1 record · same name, birthDate',
-          '1 record will reference it instead.',
-          'U2 Other · existing record',
-        ],
+        description: ['1 record will reference it instead.', 'U2 Other · existing record'],
       },
       {
         name: 'Save as a new record',

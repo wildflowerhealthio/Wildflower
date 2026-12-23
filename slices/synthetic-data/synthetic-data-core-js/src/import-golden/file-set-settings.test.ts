@@ -3,10 +3,7 @@ import { HealthCardIdentifier } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { fileSetRecordsOf, FileSet } from '@wildflowerhealthio/importer-core/domain'
 import { formatRegistry, type FormatSettings } from '@wildflowerhealthio/importer-core/formats'
-import {
-  importFileSetRecordsWithSuggestions,
-  importWithSuggestions,
-} from '@wildflowerhealthio/importer-core/import-with-suggestions'
+import { importWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import {
   FindCandidates,
   FindExternalReferenceTargets,
@@ -20,6 +17,7 @@ import { Array as Arr, DateTime, Effect, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { dicomPick, lifeLabsPick, printedDocumentOf } from './generated-picks.ts'
+import { importConfirmingPeople } from './import-confirming-people.ts'
 
 /**
  * Covers one batch whose file sets of one format are read under different
@@ -138,13 +136,7 @@ describe('file sets of one format read under different settings', () => {
       ])
     )
     const fileSets = [studyA, studyBInTokyo, reportA, reportBOther]
-    const { resources } = await run(
-      importFileSetRecordsWithSuggestions(
-        fileSetRecordsOf({ fileSets }),
-        FindCandidates.nothingFound,
-        FindExternalReferenceTargets.nothingFound
-      )
-    )
+    const { resources } = await run(importConfirmingPeople(fileSetRecordsOf({ fileSets })))
     const [studyBAloneInTokyo] = await run(
       Effect.map(
         importWithSuggestions(
