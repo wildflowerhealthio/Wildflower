@@ -52,7 +52,7 @@ writes the content questions and a file set's answers in it, and
 binding states its own questions in its package (`dicom-importer-core`'s
 `DicomDecodeDiagnostics`). `http-extraction-fundamentals` carries an HTTP source's
 questions (a response kind's `bodyQuestions`, a source's `questions`),
-`fhir-r4-source` states the FHIR server's, and `har-importer-core` the archive's
+`fhir-r4-source` states the FHIR server's, `rexall-be-well-source` Rexall's, and `har-importer-core` the archive's
 and answers them all.
 
 ## An answer holds no value from a file
