@@ -16,7 +16,8 @@ import {
   patientFieldOf,
   patientReferenceOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Option } from 'effect'
+import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
+import { HashMap, Option } from 'effect'
 
 import type { Difference } from '../../domain/index.ts'
 import { IncomingResource, RecordWithCandidates } from '../../domain/index.ts'
@@ -28,6 +29,30 @@ const areBornOnDifferentDays = (first: FhirResource, second: FhirResource): bool
   first.birthDate !== null &&
   second.birthDate !== null &&
   first.birthDate !== second.birthDate
+
+/**
+ * The Patient of the import that gives each server Patient the birth date it
+ * lacks, by the server Patient's literal: the first, in merge order, that
+ * has it as its one identity match and states a birth date.
+ */
+type BirthDateGivers = HashMap.HashMap<string, FhirResource>
+
+/** The {@link BirthDateGivers} among `patients`, the Patients of an import, in merge order. */
+const birthDateGiversOf = (patients: readonly RecordWithCandidates.Type[]): BirthDateGivers =>
+  patients.reduce<BirthDateGivers>((givers, patient) => {
+    const resource = IncomingResource.resourceOf(patient)
+    const statesBirthDate = resource.resourceType === 'Patient' && resource.birthDate !== null
+    return Option.match(onlyElement(RecordWithCandidates.identityMatchesOf(patient)), {
+      onNone: () => givers,
+      onSome: (match) => {
+        const literal = literalReferenceOf(match)
+        const isLacking = match.resourceType === 'Patient' && match.birthDate === null
+        return statesBirthDate && isLacking && !HashMap.has(givers, literal)
+          ? HashMap.set(givers, literal, resource)
+          : givers
+      },
+    })
+  }, HashMap.empty())
 
 /** Whether `heldReference` names `stored`: by its literal when it has one, else by an identifier `stored` carries. */
 const namesStored = (heldReference: ReferenceType, stored: FhirResourceWithId): boolean =>
@@ -57,19 +82,28 @@ const matchesOf = (patient: RecordWithCandidates.Type): readonly FhirResourceWit
  * patient by, names another person than `patient`, by `patient`'s matches
  * ({@link matchesOf}):
  *
- * - it names one of them: whether the two are born on different days;
+ * - it names one of them: whether the two are born on different days, by the
+ *   birth date the server states or, when it states none, the one another
+ *   Patient of the import gives it (`birthDateGivers`);
  * - its literal names none of them: another person;
  * - `None` when the matches cannot tell: a logical reference no match
  *   answers to, or the literal `patient` is itself written under.
  */
 const namesAnotherThan = (
   patient: RecordWithCandidates.Type,
-  existingPatient: ReferenceType
+  existingPatient: ReferenceType,
+  birthDateGivers: BirthDateGivers
 ): Option.Option<boolean> => {
   const literal = existingPatient.reference
   const match = matchesOf(patient).find((stored) => namesStored(existingPatient, stored))
   if (match !== undefined) {
-    return Option.some(areBornOnDifferentDays(IncomingResource.resourceOf(patient), match))
+    const incomingPatient = IncomingResource.resourceOf(patient)
+    const giver = HashMap.get(birthDateGivers, literalReferenceOf(match))
+    return Option.some(
+      [match, ...Option.toArray(giver)].some((account) =>
+        areBornOnDifferentDays(incomingPatient, account)
+      )
+    )
   }
   return literal === null || patient.record.provisionalLiterals.includes(literal)
     ? Option.none()
@@ -90,24 +124,27 @@ const namesAnotherThan = (
  * @param incoming - The record's resource
  * @param patient - The Patient of the import `incoming` names as its
  *   patient; `None` when the import holds none
+ * @param birthDateGivers - Who gives a server Patient the birth date it lacks
  * @param existing - The identity match, with what has accumulated into it applied
  * @param differences - The differences of `incoming` from `existing`
  */
 const isAboutAnotherPerson = ({
   incoming,
   patient,
+  birthDateGivers,
   existing,
   differences,
 }: {
   readonly incoming: FhirResource
   readonly patient: Option.Option<RecordWithCandidates.Type>
+  readonly birthDateGivers: BirthDateGivers
   readonly existing: FhirResource
   readonly differences: readonly Difference.Type[]
 }): boolean => {
   if (areBornOnDifferentDays(incoming, existing)) return true
   return Option.all([patient, patientReferenceOf(existing)]).pipe(
     Option.flatMap(([incomingPatient, existingPatient]) =>
-      namesAnotherThan(incomingPatient, existingPatient)
+      namesAnotherThan(incomingPatient, existingPatient, birthDateGivers)
     ),
     Option.getOrElse(
       () =>
@@ -118,4 +155,5 @@ const isAboutAnotherPerson = ({
   )
 }
 
-export { isAboutAnotherPerson }
+export { birthDateGiversOf, isAboutAnotherPerson }
+export type { BirthDateGivers }

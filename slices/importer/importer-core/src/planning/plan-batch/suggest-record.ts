@@ -21,7 +21,7 @@ import {
 } from '../../domain/index.ts'
 import { isSourceFile } from '../../formats/index.ts'
 import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
-import { isAboutAnotherPerson } from './is-about-another-person.ts'
+import { type BirthDateGivers, isAboutAnotherPerson } from './is-about-another-person.ts'
 
 /** The facts a record's suggestion is read from. */
 interface SuggestionFacts {
@@ -29,6 +29,8 @@ interface SuggestionFacts {
   readonly recordWithCandidates: RecordWithCandidates.Type
   /** The Patient of the import its resource names as its patient; `None` when the import holds none. */
   readonly patient: Option.Option<RecordWithCandidates.Type>
+  /** Who among the import's Patients gives a server Patient the birth date it lacks. */
+  readonly birthDateGivers: BirthDateGivers
   /** Whether another incoming record references it. */
   readonly isReferenced: boolean
   /** What has accumulated into existing when this record's turn comes. */
@@ -97,6 +99,7 @@ const suggestIdentityMatch = (
     isAboutAnotherPerson({
       incoming,
       patient: facts.patient,
+      birthDateGivers: facts.birthDateGivers,
       existing: withAccumulated(facts, existing),
       differences,
     })

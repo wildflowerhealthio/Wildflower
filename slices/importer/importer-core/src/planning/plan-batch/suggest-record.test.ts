@@ -6,7 +6,7 @@ import {
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { FastCheck as fc, HashSet, Match, Option } from 'effect'
+import { FastCheck as fc, HashMap, HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -56,6 +56,7 @@ const factsFor = (
       serverRecordUnderDerivedId,
     }),
     patient: Option.none(),
+    birthDateGivers: HashMap.empty(),
     isReferenced: false,
     accumulatedIntoExisting: MergeSequencesByExistingRecord.empty,
     differencesMemo: DifferencesMemo.make([]),

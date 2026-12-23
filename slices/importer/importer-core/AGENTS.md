@@ -1383,7 +1383,7 @@ Suggest:
   provisional literal, its source URL or a logical reference) pre-selects
   its one fuzzy match, or is left undecided with several. A record nothing
   references is saved as new whatever its fuzzy matches.
-- **`isAboutAnotherPerson({ incoming, patient, existing, differences })`**
+- **`isAboutAnotherPerson({ incoming, patient, birthDateGivers, existing, differences })`**
   (`is-about-another-person.ts`) is whether a record and its identity match
   are about two people. Two Patients are when both state a birth date and
   the two differ. Two records that both name a patient (`fhir-r4`'s
@@ -1394,6 +1394,8 @@ Suggest:
   cannot tell, they are when the patient field is one of the `differences`.
   It reads the candidates found for `patient`, never its suggestion, so it
   needs no order between the two records.
+  A server Patient with no birth date is read as born when the first Patient of
+  the import that merges into it is (**`birthDateGiversOf(patients)`**).
 - **`suggestPlan(recordsWithCandidates, externalReferenceExactMatches,
   recordReferences)`** (`suggest-plan.ts`) is a function of data alone.
   `recordsWithCandidates` is what Find candidates gives
