@@ -230,7 +230,7 @@ describe('searchPageOfType', () => {
     expect(result).toEqual({
       matches: [expect.objectContaining({ id: 'p-1' })],
       nextPageToken: Option.some('page-2'),
-      truncated: false,
+      truncated: true,
     })
     expect(requests.map(({ url, form }) => ({ url, form }))).toEqual([
       { url: `${TEST_ORIGIN}/Patient/_search`, form: { _count: '2' } },

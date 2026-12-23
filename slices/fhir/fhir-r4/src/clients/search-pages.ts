@@ -108,7 +108,7 @@ const matchesIn = <TResource>(
 interface SearchPages<TResource> {
   /** The matches of every page read, in page order. */
   readonly matches: readonly TResource[]
-  /** Whether there are more matches, past the page limit or a `next` link that can't be followed. */
+  /** Whether there are more matches than these, past the page limit or a `next` link that can't be followed. */
   readonly truncated: boolean
 }
 
@@ -133,14 +133,14 @@ const cursorIn = (url: string): Option.Option<string> =>
  * The `_cursor` that continues a searchset, or `None` at the last page: the
  * one with no `next` link.
  *
+ * @param links - The bundle's `link` entries, in the order the server sent them
+ * @returns The cursor to pass as the next request's `_cursor`
+ *
  * @remarks
  * A `next` link says there are more matches, so one with no `_cursor` to ask
  * for them by is a {@link NextLinkWithoutCursor}, never the last page. Each
  * server names its pages its own way: HFS by `_cursor`, but by `_offset` for a
  * search sorted by several keys; SmartHealthIT by `_getpages`.
- *
- * @param links - The bundle's `link` entries, in the order the server sent them
- * @returns The cursor to pass as the next request's `_cursor`
  */
 const nextPageToken = (
   links: readonly PageLink[]
@@ -258,6 +258,7 @@ const searchEveryPage = <TResource, E, R>(
   )
 
 export {
+  hasMoreMatches,
   matchesIn,
   MatchWithoutResource,
   NextLinkWithoutCursor,
