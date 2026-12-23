@@ -9,9 +9,9 @@
       "source": "./src/index.ts",
       "default": "./dist/index.js"
     },
-    "./connect-menu": {
-      "source": "./src/connect-menu-entry.ts",
-      "default": "./dist/connect-menu.js"
+    "./test-helpers": {
+      "source": "./src/test-helpers.ts",
+      "default": "./dist/test-helpers.js"
     },
     "./package.json": "./package.json"
   },
@@ -54,6 +54,8 @@
   "peerDependencies": {
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
     "@wildflowerhealthio/authorization-core": "workspace:*",
     "@wildflowerhealthio/branding-core": "workspace:*",
     "@wildflowerhealthio/branding-react": "workspace:*",
@@ -71,5 +73,13 @@
     "effect": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "@testing-library/react": {
+      "optional": true
+    },
+    "@testing-library/user-event": {
+      "optional": true
+    }
   }
 }

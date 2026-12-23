@@ -100,7 +100,7 @@ importer output, and the fetch layer that reads a published snapshot.
 - **`synthetic-data-published-snapshot`** — the snapshot the data repo
   publishes, fetched: its address, the `FileFetcher` `Snapshot.Reader` reads it
   through, and, at `./demo-seed`, some of its people as the seed of an
-  in-browser demo's FHIR server. See its
+  in-browser demo's FHIR server, with that demo's SMART runtime at `./open-demo`. See its
   [AGENTS.md](./synthetic-data-published-snapshot/AGENTS.md).
 
 The Synthetic Data Loader, the SMART app that loads a published snapshot into a
