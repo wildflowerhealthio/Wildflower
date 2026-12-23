@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, type Option } from 'effect'
 
 import type * as Difference from '../differences/difference.ts'
@@ -96,7 +96,19 @@ const isAskedOfReviewer = (reason: Reason): boolean =>
   reason._tag === 'NamesNoPatient' ||
   reason._tag === 'NameMatchReferenced'
 
+/** Whether `reason` holds `existing` as an identity match filed under another patient than the record. */
+const holdsAsOfAnotherPatient = (reason: Reason, existing: FhirResourceWithId): boolean => {
+  if (reason._tag === 'IdentityMatchOfAnotherPatient') {
+    return sameStoredResource(reason.identityMatch, existing)
+  }
+  return (
+    reason._tag === 'SeveralIdentityMatches' &&
+    reason.ofAnotherPatient.some((identityMatch) => sameStoredResource(identityMatch, existing))
+  )
+}
+
 export {
+  holdsAsOfAnotherPatient,
   IdentityMatchBornAnotherDay,
   IdentityMatchOfAnotherPatient,
   isAskedOfReviewer,

@@ -23,7 +23,8 @@ import * as IncomingRecord from '../records/incoming-record.ts'
  * it in each file set that brought it; a record keyed by its source URL has
  * one per file set)
  * and by the literal of each of its identity matches
- * (`RecordWithCandidates.identityMatchesOf`). Records under one
+ * (`RecordWithCandidates.identityMatchesOf`), a stranger's among them:
+ * `DifferencesMemo.differencesFromAnotherPatient` tells those apart. Records under one
  * provisional literal (`IncomingRecord.provisionalLiteralOf`) share a set. A
  * literal two sets would claim is in neither, so no two sets overlap.
  */

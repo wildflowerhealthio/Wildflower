@@ -28,6 +28,7 @@ import {
   RecordKeyed,
   IncomingResource,
   MergeSequence,
+  Suggestion,
 } from '../domain/index.ts'
 import { MergeSequencesByExistingRecord, accumulatedIntoExistingOfEach } from '../merging/index.ts'
 
@@ -60,6 +61,8 @@ interface PossibleMerge {
   /** The existing record as the server holds it: what a choice names. */
   readonly existing: FhirResourceWithId
   readonly knownBy: ExistingRecord.KnownBy
+  /** Whether it is filed under another patient than the entry's record, as the record's suggestion holds it (`Suggestion.holdsAsOfAnotherPatient`). */
+  readonly isOfAnotherPatient: boolean
   /** `existing` with what has accumulated into it when the entry's record's turn comes applied. */
   readonly existingWithContributionsApplied: FhirResourceWithId
   /** The differences of the resource the entry would bring (`PlanEntry.reviewedResourceIfChosen`) from `existingWithContributionsApplied`. */
@@ -75,7 +78,10 @@ interface PossibleMerge {
  * `differencesMemo` (`DifferencesMemo.differencesOf`), of the resource
  * `entry` would bring to the merge (`PlanEntry.reviewedResourceIfChosen`): its
  * edit only when the merge keeps it, so a choice offered from them takes
- * the right fields whether or not it removes the edit.
+ * the right fields whether or not it removes the edit. From a record filed
+ * under another patient the patient is always one of them
+ * (`DifferencesMemo.differencesFromAnotherPatient`), but for an edit, which
+ * names whom the reviewer had it name.
  */
 const possibleMergeOf = (
   differencesMemo: DifferencesMemo.Type,
@@ -89,15 +95,22 @@ const possibleMergeOf = (
     accumulatedIntoExisting,
     existing
   )
+  const incomingResource = PlanEntry.reviewedResourceIfChosen(
+    entry,
+    RecordChoice.mergeTakingNoField(existing)
+  )
+  const isOfAnotherPatient = Suggestion.holdsAsOfAnotherPatient(entry.suggestion.reason, existing)
+  const isEdit = incomingResource !== IncomingResource.resourceOf(entry)
+  const differencesOf =
+    isOfAnotherPatient && !isEdit
+      ? DifferencesMemo.differencesFromAnotherPatient
+      : DifferencesMemo.differencesOf
   return Data.struct({
     existing,
     knownBy,
+    isOfAnotherPatient,
     existingWithContributionsApplied,
-    differences: DifferencesMemo.differencesOf(
-      differencesMemo,
-      PlanEntry.reviewedResourceIfChosen(entry, RecordChoice.mergeTakingNoField(existing)),
-      existingWithContributionsApplied
-    ),
+    differences: differencesOf(differencesMemo, incomingResource, existingWithContributionsApplied),
   })
 }
 
