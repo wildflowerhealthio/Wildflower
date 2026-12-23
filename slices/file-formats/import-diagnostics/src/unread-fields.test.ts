@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Effect, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { unreadFieldsOf } from './index.ts'
@@ -6,8 +6,9 @@ import { unreadFieldsOf } from './index.ts'
 /** An answer's counts as entries, in order, so a test reads them whole. */
 const countsOf = <A, I, R>(
   schema: Schema.Schema<A, I, R>,
-  json: unknown
-): readonly (readonly [string, number])[] => [...unreadFieldsOf(schema, json)]
+  json: unknown,
+  stepsToJson: readonly string[] = []
+): readonly (readonly [string, number])[] => [...unreadFieldsOf(schema, json, stepsToJson)]
 
 const Store = Schema.Struct({ id: Schema.String, name: Schema.optional(Schema.String) })
 
@@ -168,5 +169,53 @@ describe('unreadFieldsOf', () => {
     )
     const Holder = Schema.Struct({ value: Loop })
     expect(countsOf(Holder, { value: { nested: 'a' }, extra: 1 })).toEqual([['extra', 1]])
+  })
+
+  describe('a declared value', () => {
+    /** A declaration around `inners`, as an optional-or-null wrapper is built; it decodes any value as it is. */
+    const declaredAround = (
+      ...inners: readonly Schema.Schema.AnyNoContext[]
+    ): Schema.Schema<unknown> =>
+      Schema.declare(inners, {
+        decode: () => (input) => Effect.succeed(input),
+        encode: () => (input) => Effect.succeed(input),
+      })
+
+    it('is read through to the one schema it wraps', () => {
+      const Holder = Schema.Struct({ store: declaredAround(Store) })
+      expect(countsOf(Holder, { store: { id: 's-1', fax: 'x' } })).toEqual([['store.fax', 1]])
+    })
+
+    it('is read whole when it wraps no schema, or several', () => {
+      expect([
+        countsOf(Schema.Struct({ store: declaredAround() }), { store: { fax: 'x' } }),
+        countsOf(Schema.Struct({ store: declaredAround(Store, Store) }), { store: { fax: 'x' } }),
+      ]).toEqual([[], []])
+    })
+
+    it('ends on a declaration that wraps itself through a suspension', () => {
+      const Loop: Schema.Schema<unknown> = declaredAround(
+        Schema.suspend((): Schema.Schema<unknown> => Loop)
+      )
+      expect(
+        countsOf(Schema.Struct({ value: Loop }), { value: { nested: 'a' }, extra: 1 })
+      ).toEqual([['extra', 1]])
+    })
+
+    it('is read through at every depth of a recursive schema', () => {
+      interface Nested {
+        readonly child: unknown
+      }
+      const Nested: Schema.Schema<Nested> = Schema.Struct({
+        child: declaredAround(Schema.suspend((): Schema.Schema<Nested> => Nested)),
+      })
+      expect(countsOf(Nested, { child: { child: { extra: 1 } } })).toEqual([
+        ['child.child.extra', 1],
+      ])
+    })
+  })
+
+  it('starts each path with the steps it is given', () => {
+    expect(countsOf(Store, { id: 's-1', fax: 'x' }, ['Store'])).toEqual([['Store.fax', 1]])
   })
 })
