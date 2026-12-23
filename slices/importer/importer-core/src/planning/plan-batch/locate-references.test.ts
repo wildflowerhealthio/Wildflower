@@ -73,7 +73,7 @@ const referencesOf = (
   const { records, recordReferences: references } = groupFileSetRecords(fileSetRecords)
   return {
     referenced: records
-      .filter(({ key }) => RecordReferences.isReferenced(references, key))
+      .filter(({ key }) => RecordReferences.referrersOf(references, key).length > 0)
       .map(({ batchScopedKeys: [first] }) => first),
     external: references.external.length,
   }
@@ -680,7 +680,8 @@ describe('groupFileSetRecords, the references between records, referrers', () =>
             const referrers = RecordReferences.referrersOf(references, RecordKeyed.keyOf(record))
             const indices = referrers.map(planIndexOf)
             return {
-              isReferenced: RecordReferences.isReferenced(references, RecordKeyed.keyOf(record)),
+              isReferenced:
+                RecordReferences.referrersOf(references, RecordKeyed.keyOf(record)).length > 0,
               selfReferring: referrers.some((key) => RecordKeyed.sameKey(key, record)),
               indices,
               holdingAReferenceToIt: Arr.filterMap(indices, (index) =>

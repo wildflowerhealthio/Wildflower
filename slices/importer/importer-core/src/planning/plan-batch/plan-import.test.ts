@@ -309,7 +309,8 @@ describe('planImport', () => {
         .filter(({ resource }) => resource.resourceType === 'Patient')
         .map((record) => ({
           isImplied: FileSetMember.isImplied(record),
-          isReferenced: RecordReferences.isReferenced(references, RecordKeyed.keyOf(record)),
+          isReferenced:
+            RecordReferences.referrersOf(references, RecordKeyed.keyOf(record)).length > 0,
         }))
     ).toEqual([
       { isImplied: false, isReferenced: true },

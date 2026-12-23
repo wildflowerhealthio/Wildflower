@@ -415,7 +415,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   **`sourceUrlOf`**. Its resource is read through
   `IncomingResource`, its `designation` through `RecordDesignation` and
   its file sets, and whether it is implied, through `FileSetMember`.
-- **`RecordReferences`** (`record-references.ts`) — **`Type`** `{ referrers, named, external, recordKeyIndex }`:
+- **`RecordReferences`** (`record-references.ts`) — **`Type`** `{ referrers, named, shared, external, recordKeyIndex }`:
   `referrers`, each record another record references beside the records
   whose resource holds a reference that names it, by its provisional
   literal, its source URL or a logical reference
@@ -423,27 +423,29 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   the record itself; `named`,
   each logical reference by a qualified identifier a record carries that
   names a record of the import, beside its key (**`NamedRecord`**), one per
-  identifier in the order the identifiers are first carried;
+  identifier in the order the identifiers are first carried; `shared`,
+  each logical reference by an identifier several records carry that names
+  none of them, beside all their keys (**`SharedReference`**);
   `external`, the distinct external references in record order: the
   unlinked references a record's resource holds that point outside the
   import, since no record of it carries their identifier, which the server
   is asked about; and `recordKeyIndex`, the import's record key index
   (`RecordKeyIndex`, below), made once per read: the one `referrers` were
   read through, and the one Resolve reads what a reference names through.
-  **`make`**; **`isReferenced`** (it has a referrer) and **`referrersOf`**
-  (none when nothing references it). `locateReferences` computes it.
+  **`make`**; **`referrersOf`** (none when nothing references it). `locateReferences` computes it.
 - **`RecordKeyIndex`** (`record-key-index.ts`) — the keys of an import's
   records by everything a resource can name one by, which records a
   resource can reach, and which record each of its references names.
   **`Type`** holds the key of the one record Place wrote under each
   provisional literal, the keys by identifier and by source URL, each a
   kitchen-sink `TextKeyedMap` of lists, the key of the record each logical reference
-  names (`byLogicalReference`, the record references' `named`), and
+  names (`byLogicalReference`, the record references' `named`), the keys of
+  the records each shared one could name (`bySharedReference`), and
   each record's key identifier by its key (`keyIdentifiers`). A caller
   hands one an index key (a literal, an identifier, a `URL`) and never the
   text it is held under, and an index key that names no record gives no
-  keys. **`make(records, named)`** makes one from the records in plan
-  order and the record references' `named`, and throws when two records
+  keys. **`make(records, named, shared)`** makes one from the records in plan
+  order and the record references' `named` and `shared`, and throws when two records
   share a provisional literal: a provisional literal is derived from what
   its record is keyed by or from a source file's bytes, or minted, and
   `claimPicks` sets a file picked twice aside, so that is a defect. The
@@ -460,6 +462,9 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   url)`**, the records read from a literal or an `Attachment.url` as
   their source URL, none when it is not an absolute URL; and **`recordKeyNamedByLogicalReference(recordKeyIndex,
   unlinkedReference)`**, the one record the import names by it.
+  The reference table also reads **`recordKeysSharing(recordKeyIndex,
+  unlinkedReference)`**, the records that share its identifier when it names
+  none.
 
   **`reachableFrom(recordKeyIndex, resource)`** is the keys of the
   records `resource` can reach. A resource can reach a record when
@@ -550,9 +555,14 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   **`identityMatchesOf`** is the one answer to which server records
   are taken to be about the same entity as the record: its exact matches and the one under its derived
   id, each once by literal reference. **`probableFuzzyMatchesOf`** is the
-  fuzzy matches `suggestRecord` counts: those graded
-  `MatchGrade.mayNotNeedAdditionalReview`; a `possible` match is not
-  one.
+  fuzzy matches graded `MatchGrade.mayNotNeedAdditionalReview`; a
+  `possible` match is not one: it is asked about, and never taken for the
+  same person (`isAboutAnotherPerson`).
+- **`IncomingMatch`** (`incoming-match.ts`) — another record of the import a
+  record matches: **`Type`** `{ key, grade }`, `certain` when they share an
+  identifier, else the grade the server matcher's name rule gives
+  (`ResourceMatch.nameGradeBetween`). It names the other record, not what
+  that one goes into, which follows the other's choice.
 - **`ExternalReferenceExactMatches`** (`external-reference-exact-matches.ts`) —
   **`Type`**, the server resources found exactly, by identifier, for the
   target of each external reference of an import, in the references'
@@ -565,7 +575,9 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   plan knows of it, a **`KnownBy`**: **`FoundBySearch`**
   `{ grade }` (the grade the search gave it, `ResourceMatch.gradedMatchesOf`:
   for an exact match, certain for one and probable for each of several; a
-  fuzzy match's own),
+  fuzzy match's own), **`FoundThroughIncomingRecord`** `{ grade }` (another
+  incoming record this one matches at that grade goes into it, a better grade
+  than any search gave it),
   **`FoundUnderDerivedId`** (the server holds it under the id Place derived
   for the record; no search found it) or **`ChosenByReviewer`** (nothing
   the plan read from the server offered it).
@@ -655,7 +667,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   with one reason per rule of `suggestRecord`, in rule order
   (`SeveralIdentityMatches`, `IdentityMatchOfAnotherPerson`,
   `OneIdentityMatch`, `NamesNoPatient`,
-  `NoMatch`, `NameMatchReferenced`, `NameMatchNotReferenced`), with its constructors.
+  `SharesIdentifierWithIncomingRecord`, `NameMatch`, `NoMatch`), with its constructors.
   Only `OneIdentityMatch` has a payload: what the merge it suggests changes
   of the server record, found as the record is suggested, its
   `differences` and the `identifiersAdded` the server record lacks, each
@@ -666,7 +678,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   whether the reviewer is asked about a record suggested for the reason,
   which lists it under Needs a decision (`SeveralIdentityMatches`,
   `IdentityMatchOfAnotherPerson`, `NamesNoPatient` and
-  `NameMatchReferenced`).
+  `NameMatch`).
 - **`RecordReviewed`** (`record-reviewed.ts`) — the trait of a value that
   holds one record as reviewed. Its **`Type`** extends
   `IncomingResource.Type`, and a method under **`symbol`** answers with the
@@ -703,12 +715,13 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
 
 - **`PlanEntry`** (`plan-entry.ts`) — the plan's entry for one incoming
   record. **`Type`** extends `RecordWithCandidates.Type` with
-  `{ suggestion, chosen, edit }`. It holds the `IncomingRecord` whole, its
+  `{ incomingMatches, suggestion, chosen, edit }`. It holds the `IncomingRecord` whole, its
   search result, the server record under its derived id and its
   `idIfSavedAsNew`, as Find candidates gave them, the id given again by
   **`withIdIfSavedAsNew(entry, idIfSavedAsNew)`** when a server record
   picked sits under it (`chooseExisting`). **`make(recordWithCandidates,
-  suggestion)`** takes the fields of one (`RecordWithCandidates.Parts`), with
+  suggestion, incomingMatches)`** takes the fields of one (`RecordWithCandidates.Parts`)
+  and the other records of the import it matches, none when left out, with
   nothing chosen or edited. It is record keyed (`RecordKeyed`), holds an incoming resource
   (`IncomingResource`) and holds its record as reviewed (`RecordReviewed`),
   which gives its effective choice and its resource as reviewed; how the
@@ -733,8 +746,10 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   record could merge into, each stored resource once (`sameStoredResource`, the
   first one listed). First come what its search found: its exact matches in
   the search's order, or its fuzzy matches best grade first, `possible` ones
-  included though no suggestion counts them.
+  included.
   Then comes the record under its derived id, when the search did not find it.
+  Then comes the one its suggestion merges into through an incoming match,
+  though that other record goes elsewhere since.
   Last comes the existing record the reviewer's own choice (`chosen`)
   merges into, when none of those is it: `ChosenByReviewer`.
 - **`Contribution`** (`contribution.ts`) — **`Type`**, what one incoming
@@ -909,7 +924,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
 Not a step, and not exported from the package. Suggest (`planning/`) and
 Resolve, keeping choices and the possible merges (`review/`) use it through
 its index, which exports `MergeSequencesByRecordMergedInto`,
-`decideEntriesInMergeOrder` and `accumulatedIntoRecordsOfEach`. What one
+`decideEntriesInMergeOrder`, `entryAheadMergedIntoOf` and
+`accumulatedIntoRecordsOfEach`. What one
 record contributes (`Contribution`) and the contributions to one existing
 record applied (`MergeSequence`) are in `domain/plan/`.
 `decideEntriesInMergeOrder` walks the plan for `suggestPlan` and
@@ -973,20 +989,20 @@ Merge vocabulary:
   `into`.
 - `walk-in-merge-order.ts` — the walk in merge order
   (`IncomingRecord.inMergeOrder`) of values that each hold a plan's
-  `record`. A step of the walk (`WalkStep`) takes what has accumulated
-  into records when a value's turn comes. It gives what the walk gives
-  for that value, beside what has accumulated once it is passed. An
+  `record`. A step of the walk (`WalkStep`) takes what the walk has passed
+  when a value's turn comes. It gives what the walk gives
+  for that value, beside what it has passed once that is passed too. An
   entry's contribution is added by its effective choice, bringing its
   resource as reviewed: the one the plan's `ContributionsMemo` holds for it (`ContributionsMemo.contributionIfMergeOf`,
   `MergeSequencesByRecordMergedInto.withContribution`). The results come back
   in plan order. Two functions walk.
   **`decideEntriesInMergeOrder(contributionsMemo, values, decideEntry)`** is for choices
-  decided during the walk. `decideEntry` is handed
-  `accumulatedIntoRecords` and a value holding its `record`, and gives
+  decided during the walk. `decideEntry` is handed what is **`DecidedAhead`**
+  `{ accumulatedIntoRecords, entriesAhead }` and a value holding its `record`, and gives
   the record's plan entry, its choice decided. `suggestPlan` passes
   records with candidates and `keepChoices` plan entries. A merge into an
-  incoming record adds nothing in this walk: which records are saved as new
-  is not known while they are decided.
+  incoming record adds to it only when that one is ahead and saved as new
+  (**`entryAheadMergedIntoOf`**): whether a later one will be is not known yet.
   **`accumulatedIntoRecordsOfEach(plan)`** is for a plan already
   decided, and counts both kinds of merge (`ImportPlan.contributionIfMergeOf`). It gives each entry as an
   **`EntryWithAccumulatedMergeSequences`** `{ entry,
@@ -1228,9 +1244,10 @@ server resources it names. Suggest gives each record its plan entry.
   the `RecordReferences` of an import, in one pass, from its records;
   only `groupFileSetRecords` calls it. It decides once per
   identifier, across the identifiers each record's resource carries, which
-  record carrying it the identifier names (a decoded record beats an implied
-  record; then the one left is named, and several left name none, even
-  when one of them is keyed by that identifier), which gives `named`. Which
+  records carrying it the identifier could name (a decoded record beats an
+  implied record). One left is named, which gives `named`; several left name
+  none, even when one of them is keyed by that identifier, which gives
+  `shared`. Which
   identifiers of its file-set records a record carries is settled once,
   where its resource is (`IncomingRecord.incomingRecordsOf`): an
   identifier only an implied file-set record that does not prevail
@@ -1242,7 +1259,7 @@ server resources it names. Suggest gives each record its plan entry.
   file-set records), never off a copy that did not prevail. A record's
   referrers are the other records whose resource holds a reference that
   names it, read through the import's record key index
-  (`RecordKeyIndex.make` of the records and `named`,
+  (`RecordKeyIndex.make` of the records, `named` and `shared`,
   `namedRecordKeysIn`): by its provisional literal, its source URL or a
   logical reference, the kinds Resolve lands on it alike. They are in
   plan order, each once, however many of its references name it, so one
@@ -1251,8 +1268,8 @@ server resources it names. Suggest gives each record its plan entry.
   in the import** when no record carries its identifier: it is external,
   each distinct one once at its first-seen value (`kitchen-sink`'s
   `groupInOrder`), and the server is asked about it. One whose identifier
-  several records carry and none is named by is **ambiguous in the
-  import**: linked to none, and the server not asked (see Known gaps).
+  several records share names none and the server is not asked: it lands
+  once those records go into one (`ReferenceTable`).
 
 Find on server (`find-on-server/`) is two finders with one shape: each
 builds its queries, has its `Type` answer them, and assigns each answer to
@@ -1345,8 +1362,8 @@ Suggest:
 
 - **`suggestRecord(facts)`** (`suggest-record.ts`) reads as the rule list.
   Its **`SuggestionFacts`** are the record with candidates, the Patient of
-  the import it names as its patient (`patient`), whether it is
-  referenced, what has accumulated into records when its turn comes
+  the import it names as its patient (`patient`), what it matches in the
+  import (`matchedIncoming`, `sharesIdentifierWithAnotherPerson`), what has accumulated into records when its turn comes
   (`accumulatedIntoRecords`), the differences memo, and the contributions
   memo it is applied through (`contributionsMemo`). Several identity
   matches leave the record undecided (`SeveralIdentityMatches`). So does one
@@ -1363,13 +1380,32 @@ Suggest:
   one patient's record (a `Binary`, an `Organization`), which
   `isMissingPatient` answers, and a source file (`isSourceFile`), the
   `DocumentReference` holding the import's own copy of a picked file, which
-  is no one's health record though its type can be. With no probable fuzzy match
-  (`RecordWithCandidates.probableFuzzyMatchesOf`, so a `possible` match never
-  counts), the record is saved as new. A record another incoming record
-  references (it has a referrer, `RecordReferences.isReferenced`: by its
-  provisional literal, its source URL or a logical reference) pre-selects
-  its one fuzzy match, or is left undecided with several. A record nothing
-  references is saved as new whatever its fuzzy matches.
+  is no one's health record though its type can be. A Patient or
+  a Practitioner is then read by whom it matches (`matchedIncoming`, each
+  with its grade, what it goes into and whether the reviewer is asked about
+  it, and the fuzzy matches of its search). Sharing an identifier with
+  people of the import whose known birth dates differ
+  (`sharesIdentifierWithAnotherPerson`), or who go into a record born another
+  day, it is `IdentityMatchOfAnotherPerson`. Sharing one with people who all
+  go into one record, none of them asked about, and matching nothing else, it
+  merges into that record by itself (`SharesIdentifierWithIncomingRecord`).
+  With any other match, `possible` ones included and whether or not anything
+  references it, the reviewer is asked (`NameMatch`), the one record it
+  matches at `probable` or better selected, and none when there are several,
+  when there is none, or when nothing is chosen for that one yet. Only a
+  record nothing matches is saved as new (`NoMatch`).
+- **`IncomingPeople`** (`incoming-people.ts`) — the Patients and
+  Practitioners of an import, found by the identifiers they carry and by
+  what their names are graded under (`ResourceMatch.gradingKeysOf`), so no
+  person is graded against everyone. **`matchesOf(incomingPeople, key)`** is
+  the others one matches: those ahead of it in merge order, and those with
+  one identity match on the server wherever they are, so of two people who
+  match, the later is asked about and whichever file comes first changes
+  only which one that is. Sharing an identifier reaches through others: two
+  who each share one with a third are one group. A person's birth date is
+  its own or its server record's. None for a record with an identity match,
+  which goes there. **`serverRecordOf(incomingPeople, key)`** is the server
+  record a person goes into.
 - **`isAboutAnotherPerson({ incoming, patient, existing, differences })`**
   (`is-about-another-person.ts`) is whether a record and its identity match
   are about two people. Two Patients are when both state a birth date and
@@ -1592,7 +1628,8 @@ Beside it:
   holds the record merged into, a server record as the server holds it or a
   new record of this import, and how the plan knows of it: an
   `ExistingRecord.KnownBy`, or `SavedAsNewByThisImport` with the entry saved
-  as new and those merged into it. When the incoming record the entry was to
+  as new, those merged into it, and the best `grade` the entry's record
+  matches any of them at. When the incoming record the entry was to
   merge into merges into another instead, that other is offered first, and
   `insteadOf` is the one it stands in for. **`mergeTaking`**,
   **`mergeFillingGaps`**, **`mergeTakingEveryField`** and
@@ -1619,8 +1656,10 @@ Beside it:
   does not export it; `keepChoices` calls it too.
   **`possibleMergesOf(plan)`** pairs each entry with what has accumulated
   into records at its turn (`accumulatedIntoRecordsOfEach`). It maps each entry's
-  existing records (`PlanEntry.existingRecordsOf`), and the incoming record
-  its choice merges it into, through
+  existing records (`PlanEntry.existingRecordsOf`), what each of its
+  incoming matches goes into now (`whereOtherGoes`: its new record, or the
+  record it merges into), each record once at its best grade and server
+  records first, and the incoming record its choice merges it into, through
   `possibleMergeOf`. They are **`PossibleMerges`**, by record key. An entry with none is absent. The
   page holds them. **`possibleMergesOfRecord(possibleMerges, key)`** reads
   a record's, none when it is absent: the same empty list on every call,
@@ -1975,8 +2014,8 @@ read through the import's record key index (`RecordKeyIndex`,
   canonical target (`ResolutionMemo.canonicalTargetOf`), a map of the
   entries, and each external reference's link. Each
   record's target is reached by a logical reference that names it
-  (the plan's record references' `named`; an ambiguous one
-  lands nowhere), by the provisional literal of each of its file-set records, and by the
+  (the plan's record references' `named`; one several records share lands
+  where they all go, and nowhere while they go to different records), by the provisional literal of each of its file-set records, and by the
   URL a source served it at, so a `Binary` not added goes back to its
   source URL. An external reference lands on the one
   server record found exactly for it by identifier, read off the plan's
@@ -2375,6 +2414,13 @@ lands somewhere and back (Don't add, Save as new, Don't add) keeps its
 referrers' objects; its generated server records include one read twice
 (`p-1` as two objects), so a merge can move between them.
 
+`planning/plan-batch/suggest-people.test.ts` covers whom a plan asks about
+among the people of one import: what each is offered as the others go
+elsewhere, and, as properties, that the order of the files never changes
+which two people match and that nobody is merged unasked with someone born
+another day. `importer-react`'s `suggest-people-on-server.test.ts` covers
+each pair on the in-process server.
+
 `domain/records/record-key-index.test.ts` pins which records a resource
 can reach, one test per thing `RecordKeyIndex.reachableFrom`'s rule names:
 a provisional literal, the records its record's key identifier names, a
@@ -2518,11 +2564,6 @@ Planning's and Review's steps and names no machine.
 
 ## Known gaps
 
-- **A logical reference several incoming records match and none is named
-  by stays logical.** When the records left by `locateReferences`' rule are
-  several decoded records carrying the identifier, whether or not one is
-  keyed by it, the reference names none of them, links to nothing and asks
-  the server for nothing, until two incoming records can be merged (#1470).
 - **Server-record matching across imports has three gaps.** A
   DICOM source file's `gridfsFileId` extension does not follow the source
   file to another id; a `Binary`, which has no key identifier, is minted new

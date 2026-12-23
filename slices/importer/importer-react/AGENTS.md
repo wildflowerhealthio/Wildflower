@@ -762,7 +762,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     another patient", or "another birth date" for a Patient, for one whose
     identity match is about another person, "names no Patient record" for a
     clinical
-    record that names no patient, else "N possible
+    record that names no patient, "matches an imported record not being added
+    yet" when there is none to merge into, else "N possible
     matches" and the identity fields no match differs on; the referrers),
     and one
     react-tundraish `RadioCardGroup` named by the title: the incoming
@@ -1295,9 +1296,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     does not open it. `ManualInspectionRecords` asks the hook before it shows
     nothing, so this holds while no record needs a decision. The lists it shows are
     computed once per search and selection,
-    not per keystroke. A third
-    group, "Other imported records", picking which would merge two incoming
-    records, is #1470 and not built.
+    not per keystroke.
   - `existing-picker/use-existing-record-search.ts` — `useExistingRecordSearch`, the
     picker's records: the search field's text, searched once typing pauses
     300ms (`useDebouncedCallback`), through TanStack Query and
@@ -1345,8 +1344,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     match · same as existing" (`isSameAsExisting`, which the fold reads
     too), "Identifier match · N field(s) differ", or, with no field
     differing but an identifier the existing record lacks,
-    "Identifier match · adds an identifier"; "New · no match",
-    "New · not referenced". `DecidedAutomaticallyReason` is a suggestion's reason that
+    "Identifier match · adds an identifier"; "Identifier match · another
+    imported record"; "New · no match". `DecidedAutomaticallyReason` is a suggestion's reason that
     `Suggestion.isAskedOfReviewer` does not list under Needs a decision, so a
     row's tag is exhaustive over what a row can have; `AskedReason` is its
     complement, so what a card says is exhaustive over what a card can
@@ -1854,7 +1853,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   states the first's chart and order numbers), a person's capture, and results
   two sources number alike or a study stored with a literal subject alone,
   imported again once her Patient is merged into a stored one asking nothing
-  (`plan-again-on-server.test.ts` plans a LifeLabs report again under another
+  (`suggest-people-on-server.test.ts` plans each two people who may be one,
+  in one import and in two; `plan-again-on-server.test.ts` plans a LifeLabs report again under another
   health card province: only its Patient is asked about), the Decided
   automatically rows (a re-import with every row folded behind "N same as
   existing", each tagged the same as existing once shown, nothing written;

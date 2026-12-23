@@ -76,10 +76,6 @@ const make = ({ referrers, named, shared, external, recordKeyIndex }: Type): Typ
   recordKeyIndex,
 })
 
-/** Whether another record of the import references the record under `key`. */
-const isReferenced = (recordReferences: Type, key: RecordKey.Type): boolean =>
-  HashMap.has(recordReferences.referrers, key)
-
 /**
  * The records holding a reference that names the record under `key`, in
  * plan order, each once; none when nothing else references it.
@@ -87,5 +83,5 @@ const isReferenced = (recordReferences: Type, key: RecordKey.Type): boolean =>
 const referrersOf = (recordReferences: Type, key: RecordKey.Type): readonly RecordKey.Type[] =>
   HashMap.get(recordReferences.referrers, key).pipe(Option.getOrElse(() => []))
 
-export { isReferenced, make, referrersOf }
+export { make, referrersOf }
 export type { NamedRecord, SharedReference, Type }

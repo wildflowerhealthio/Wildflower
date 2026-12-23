@@ -24,7 +24,7 @@ import { routingServer } from './screen-server.test-helpers.ts'
 
 /**
  * Covers each two people an import tells apart, takes for one or asks about
- * (#1470), on the in-process server: in one import, and with one of them on
+ * on the in-process server: in one import, and with one of them on
  * the server already, each way round.
  */
 
