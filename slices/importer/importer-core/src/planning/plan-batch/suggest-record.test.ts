@@ -27,6 +27,7 @@ import {
   countingMinter,
   detached,
   drBrownWire,
+  OTHER_SOURCE,
   SOURCE,
   stored,
   tyraWithCandidatesArbitrary,
@@ -54,6 +55,7 @@ const factsFor = (
       searchResult,
       serverRecordUnderDerivedId,
     }),
+    patient: Option.none(),
     isReferenced: false,
     accumulatedIntoExisting: MergeSequencesByExistingRecord.empty,
     differencesMemo: DifferencesMemo.make([]),
@@ -504,6 +506,86 @@ describe('suggestRecord, an identity match of another person', () => {
 
     // Assert
     expect(suggestions).toEqual([merged('Observation/o-1'), undecidedAsAnotherPersons])
+  })
+
+  /** The import's Tyra, born 1990-01-02 and keyed by `tyra`, beside what `candidates` says was found for her. */
+  const tyraFoundAs = (
+    searchResult: ResourceMatch.SearchResult
+  ): Pick<SuggestionFacts, 'patient'> => ({
+    patient: Option.some(factsFor(tyra, searchResult).recordWithCandidates),
+  })
+  /** A stored Tyra keyed by another source, under `p-1`. */
+  const namesakeWire = { ...tyraWire('tyra-at-other', {}, OTHER_SOURCE), id: 'p-1' }
+  const namesake = stored(namesakeWire)
+  const matchedByName = tyraFoundAs(fuzzyMatches([namesake, 'possible']))
+  const matchedByIdentifier = tyraFoundAs(exactMatches(storedTyra))
+  const bornAnotherDay = tyraFoundAs(
+    exactMatches(stored({ ...tyraWire('tyra', { birthDate: '1950-06-07' }), id: 'p-1' }))
+  )
+  const namesakeByIdentifier = {
+    type: 'Patient',
+    identifier: { system: OTHER_SOURCE, value: 'tyra-at-other' },
+  }
+
+  it.each([
+    ['the literal of her name match', matchedByName, { reference: 'Patient/p-1' }],
+    ['an identifier her name match carries', matchedByName, namesakeByIdentifier],
+    ['the literal of her identity match', matchedByIdentifier, { reference: 'Patient/p-1' }],
+    [
+      'her identity match, by a literal beside another identifier',
+      matchedByIdentifier,
+      { ...namesakeByIdentifier, reference: 'Patient/p-1' },
+    ],
+    ['the identifier the import names her by', matchedByName, patientNamedBy('tyra')],
+  ])('should merge a record of Tyra’s when the server’s names %s', (_, patient, storedSubject) => {
+    // Act
+    const { reason } = suggestedForWeight(patientNamedBy('tyra'), storedSubject, patient)
+
+    // Assert
+    expect(reason._tag).toBe('OneIdentityMatch')
+  })
+
+  it.each([
+    ['a literal none of her matches is under', matchedByName, { reference: 'Patient/p-2' }],
+    ['an identifier none of her matches carries', matchedByName, patientNamedBy('stranger')],
+    [
+      'anyone, by a literal, and she has no match',
+      tyraFoundAs(ResourceMatch.NothingFound()),
+      {
+        reference: 'Patient/p-1',
+      },
+    ],
+    ['her match born another day', bornAnotherDay, { reference: 'Patient/p-1' }],
+    [
+      'her match born another day, by the identifier the two share',
+      bornAnotherDay,
+      patientNamedBy('tyra'),
+    ],
+  ])(
+    'should leave a record of Tyra’s undecided when the server’s names %s',
+    (_, patient, storedSubject) => {
+      // Act
+      const suggestion = suggestedForWeight(patientNamedBy('tyra'), storedSubject, patient)
+
+      // Assert
+      expect(summaryOf(suggestion)).toEqual(undecidedAsAnotherPersons)
+    }
+  )
+
+  it('should merge a record when the server’s names Tyra by the literal the import writes her under, though the server holds no Patient there', () => {
+    // Arrange
+    const patient = tyraFoundAs(ResourceMatch.NothingFound())
+    const [provisionalLiteral] = Option.getOrThrow(patient.patient).record.provisionalLiterals
+
+    // Act
+    const suggestion = suggestedForWeight(
+      { reference: provisionalLiteral },
+      { reference: provisionalLiteral },
+      patient
+    )
+
+    // Assert
+    expect(summaryOf(suggestion)).toEqual(merged('Observation/o-1'))
   })
 
   it('should leave a record undecided when an earlier record of the import gives the server’s its patient, and it is another', () => {

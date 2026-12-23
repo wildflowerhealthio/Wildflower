@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { sharedStudyNote } from '@wildflowerhealthio/dicom-importer-core'
+import { DicomIdentifierSystem, sharedStudyNote } from '@wildflowerhealthio/dicom-importer-core'
 import type { RunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4Smart from '@wildflowerhealthio/fhir-r4-react/smart'
@@ -588,6 +588,129 @@ describe('ImporterScreen', () => {
 
     // Assert — Tyra is written as a Patient of her own
     expect(resourceWrites('Patient').map(({ id }) => id === stranger['id'])).toEqual([false])
+  })
+
+  it('asks about a stranger’s Patient and results together when both share a number, though the Patient is matched by it', async () => {
+    // Arrange
+    currentRunAuthed = routingServer({ stored: [stranger, strangersResult] })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act
+    await readFiles(
+      harOf(
+        tyraBanksHar(
+          SERVER_A,
+          { identifier: [SHARED_CHART_NUMBER] },
+          { identifier: [SHARED_RESULT_NUMBER] }
+        ),
+        'a.har'
+      )
+    )
+
+    // Assert
+    expect(await openCardTitles()).toEqual([
+      'Select a Patient record for Tyra Banks from a.har',
+      'Select an Observation record for Weight from a.har',
+      'Select an Observation record for Height from a.har',
+    ])
+  })
+
+  it('asks about the Patient and the order of a second person whose chart and order numbers a first person’s study states', async () => {
+    // Arrange — John Doe's study imported, then Jane Roe's under the same numbers
+    const studyOf = (family: string, birthDate: string, studyUid: string): File =>
+      dicomFile(`${family}.dcm`, {
+        PatientName: { family, given: 'J', text: `${family} J` },
+        PatientBirthDate: birthDate,
+        StudyInstanceUID: studyUid,
+        SeriesInstanceUID: `${studyUid}.1`,
+        SOPInstanceUID: `${studyUid}.1.1`,
+      })
+    currentRunAuthed = routingServer({})
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await readFiles(studyOf('Doe', '19500607', '1.2.3'))
+    await userEvent.click(await findWriteButton())
+    await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+
+    // Act
+    await readFiles(studyOf('Roe', '19900102', '1.2.4'))
+
+    // Assert
+    const titles = await openCardTitles()
+    expect(titles.map((title) => title.split(' ')[2])).toEqual(['Patient', 'ServiceRequest'])
+    expect(writeButton().disabled).toBe(true)
+  })
+
+  it('asks only about the Patient of a study stored with a literal subject alone, and nothing once she is merged into that one', async () => {
+    // Arrange — the study's records on the server, filed on Tyra's Patient off server B
+    const study = dicomFile('study.dcm', {
+      PatientName: { family: 'Banks', given: 'Tyra', text: 'Banks Tyra' },
+      PatientBirthDate: '19900102',
+      SeriesInstanceUID: '1.2.3.4.5.1',
+      SOPInstanceUID: '1.2.3.4.5.1.1',
+    })
+    const filedOnTyra = { subject: { reference: 'Patient/s-b' } }
+    currentRunAuthed = routingServer({
+      stored: [
+        storedTyraOffB,
+        {
+          resourceType: 'ImagingStudy',
+          id: 's-study',
+          identifier: [{ system: 'urn:dicom:uid', value: 'urn:oid:1.2.3.4.5' }],
+          status: 'available',
+          ...filedOnTyra,
+        },
+        {
+          resourceType: 'ServiceRequest',
+          id: 's-order',
+          identifier: [
+            {
+              system: DicomIdentifierSystem.AccessionNumber,
+              value: 'ACC001',
+            },
+          ],
+          status: 'completed',
+          intent: 'order',
+          ...filedOnTyra,
+        },
+      ],
+    })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act — imported with the merges suggested, then imported again
+    await readFiles(study)
+    const cards = await openCardTitles()
+    await userEvent.click(await findWriteButton())
+    await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+    await readFiles(study)
+
+    // Assert
+    const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
+    expect({ cards, needsADecision: countsIn(summary)['Needs a decision'] }).toEqual({
+      cards: ['Select a Patient record for Banks Tyra from study.dcm'],
+      needsADecision: ['0'],
+    })
+  })
+
+  it('asks nothing about results two sources number alike, once her Patient off the second is merged into the first', async () => {
+    // Arrange — Tyra and a result of hers off server B stored, then hers off server A imported, her name match and the results' merges as suggested
+    const capture = tyraBanksHar(SERVER_A, {}, { identifier: [SHARED_RESULT_NUMBER] })
+    currentRunAuthed = routingServer({ stored: [storedTyraOffB, tyrasResultOffB] })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await readFiles(harOf(capture, 'a.har'))
+    const cards = await openCardTitles()
+    await userEvent.click(await findWriteButton())
+    await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+
+    // Act
+    await readFiles(harOf(capture, 'a.har'))
+
+    // Assert
+    const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
+    expect({ cards, needsADecision: countsIn(summary)['Needs a decision'] }).toEqual({
+      cards: ['Select a Patient record for Tyra Banks from a.har'],
+      needsADecision: ['0'],
+    })
+    expect(statusLine()).toBe(ALL_SAME_AS_EXISTING_SENTENCE)
   })
 
   it('asks nothing about a person’s records imported again, once her Patient is merged into a stored one', async () => {
@@ -2884,6 +3007,20 @@ const strangersResult: Record<string, unknown> = {
   subject: { reference: 'Patient/s-stranger' },
 }
 
+/** Tyra's stored result off server B, whose number is {@link SHARED_RESULT_NUMBER}. */
+const tyrasResultOffB: Record<string, unknown> = {
+  resourceType: 'Observation',
+  id: 's-result-b',
+  identifier: [{ system: `${SERVER_B.baseUrl}/Observation`, value: 'obs-1' }, SHARED_RESULT_NUMBER],
+  status: 'final',
+  code: { text: 'Weight' },
+  subject: {
+    reference: 'Patient/s-b',
+    type: 'Patient',
+    identifier: { system: `${SERVER_B.baseUrl}/Patient`, value: SERVER_B.patientId },
+  },
+}
+
 /** A stored Kenneth Okafor, born 1979-03-30, whose clinic number is 1990. */
 const okafor: Record<string, unknown> = {
   resourceType: 'Patient',
@@ -2985,6 +3122,14 @@ const editInOpenSheet = async (change: (json: string) => string): Promise<void> 
 /** The Needs a decision card titled `title`, once the plan is up. */
 const findManualInspectionRecordCard = (title: string): Promise<HTMLElement> =>
   screen.findByRole('region', { name: title })
+
+/** The title of every card under Needs a decision, once the plan is up. */
+const openCardTitles = async (): Promise<readonly string[]> => {
+  await screen.findByRole('region', { name: SUMMARY_LABEL })
+  return screen
+    .getAllByRole('region', { name: /^Select an? /u })
+    .map((card) => within(card).getByRole('heading').textContent)
+}
 
 /** Just enough of a written resource to read its `subject`. */
 const SubjectWire = Schema.Struct({

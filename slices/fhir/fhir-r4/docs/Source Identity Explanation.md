@@ -541,10 +541,11 @@ record. Each record's suggestion comes from what the server holds of it:
 
 - several identity matches: it needs a decision, with nothing chosen;
 - one identity match, about another person: it needs a decision, with
-  nothing chosen. Both name a patient and the references name different
-  ones, or both are Patients and state different birth dates. Sources reuse
-  numbers, so one shared identifier can match a stranger's record. A source
-  file is not asked about;
+  nothing chosen. Sources reuse numbers, so one shared identifier can match
+  a stranger's record. Two Patients are different people when they state
+  different birth dates. A record's patient is told by the matches found for
+  the Patient it names: the server record's is the same person when it is one
+  of them and the birth dates do not differ. A source file is not asked about;
 - any other one identity match: merge into it, taking the fields that fill a
   gap;
 - no identity match, for a clinical record that names no patient (no

@@ -5,13 +5,19 @@
  *
  * @packageDocumentation
  */
+import { patientReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+import { HashMap, Option } from 'effect'
+
 import {
   ContributionsMemo,
   DifferencesMemo,
   type ExternalReferenceExactMatches,
   ImportPlan,
+  IncomingResource,
   PlanEntry,
+  type RecordKey,
   RecordKeyed,
+  RecordKeyIndex,
   RecordReferences,
   type RecordWithCandidates,
 } from '../../domain/index.ts'
@@ -22,6 +28,30 @@ import {
 import type * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
 import { suggestRecord } from './suggest-record.ts'
 
+/** The Patients of an import, each beside its candidates, by its record's key. */
+type PatientsByKey = HashMap.HashMap<RecordKey.Type, RecordWithCandidates.Type>
+
+/** The Patients among `recordsWithCandidates`, by key. */
+const patientsByKeyOf = (recordsWithCandidates: RecordsWithCandidates.Type): PatientsByKey =>
+  HashMap.fromIterable(
+    recordsWithCandidates
+      .filter((record) => IncomingResource.resourceTypeOf(record) === 'Patient')
+      .map((patient) => [RecordKeyed.keyOf(patient), patient] as const)
+  )
+
+/** The one of `patientsByKey` that `recordWithCandidates`'s resource names as its patient; `None` when it names none of them. */
+const patientNamedBy = (
+  recordReferences: RecordReferences.Type,
+  patientsByKey: PatientsByKey,
+  recordWithCandidates: RecordWithCandidates.Type
+): Option.Option<RecordWithCandidates.Type> =>
+  patientReferenceOf(IncomingResource.resourceOf(recordWithCandidates)).pipe(
+    Option.flatMap((heldReference) =>
+      RecordKeyIndex.recordKeyNamedBy(recordReferences.recordKeyIndex, heldReference)
+    ),
+    Option.flatMap((key) => HashMap.get(patientsByKey, key))
+  )
+
 /**
  * The plan's entry for `recordWithCandidates`: the record with candidates and its
  * suggestion, with nothing chosen and nothing edited. Its differences are
@@ -30,6 +60,7 @@ import { suggestRecord } from './suggest-record.ts'
  */
 const suggestedEntryOf = (
   recordReferences: RecordReferences.Type,
+  patientsByKey: PatientsByKey,
   differencesMemo: DifferencesMemo.Type,
   contributionsMemo: ContributionsMemo.Type,
   accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
@@ -39,6 +70,7 @@ const suggestedEntryOf = (
     recordWithCandidates,
     suggestRecord({
       recordWithCandidates,
+      patient: patientNamedBy(recordReferences, patientsByKey, recordWithCandidates),
       isReferenced: RecordReferences.isReferenced(
         recordReferences,
         RecordKeyed.keyOf(recordWithCandidates.record)
@@ -87,6 +119,7 @@ const suggestPlan = (
 ): ImportPlan.Type => {
   const differencesMemo = DifferencesMemo.make(recordsWithCandidates)
   const contributionsMemo = ContributionsMemo.make()
+  const patientsByKey = patientsByKeyOf(recordsWithCandidates)
   /** The entry made for the next record in merge order, suggested with what has accumulated into existing. */
   const suggestNext = (
     accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
@@ -94,6 +127,7 @@ const suggestPlan = (
   ): PlanEntry.Type =>
     suggestedEntryOf(
       recordReferences,
+      patientsByKey,
       differencesMemo,
       contributionsMemo,
       accumulatedIntoExisting,

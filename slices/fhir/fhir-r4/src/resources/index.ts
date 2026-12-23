@@ -22,7 +22,13 @@ export * as ReferenceRewrite from './reference-rewrite.ts'
 export * as ResourceAttachments from './resource-attachments.ts'
 export * as ResourceReferences from './resource-references.ts'
 export * as ResourceType from './resource-type.ts'
-export { isMissingPatient, namesPatient, patientFieldOf, withSubject } from './patient-reference.ts'
+export {
+  isMissingPatient,
+  namesPatient,
+  patientFieldOf,
+  patientReferenceOf,
+  withSubject,
+} from './patient-reference.ts'
 export * from './allergy-intolerance/index.ts'
 export * from './binary/index.ts'
 export * from './care-plan/index.ts'

@@ -1815,8 +1815,13 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   whose number a stranger's stored result carries, and a Patient whose chart
   number a stored Patient with another birth date carries, each on a card
   saying so, nothing chosen and Import waiting, the stranger's records not
-  written over), a person's capture imported again once her Patient is merged
-  into a stored one asking nothing, the Decided
+  written over; a stranger's Patient and results asked about together when both
+  share a number; and the Patient and order of a second person whose study
+  states the first's chart and order numbers), a person's capture, and results
+  two sources number alike or a study stored with a literal subject alone,
+  imported again once her Patient is merged into a stored one asking nothing
+  (`plan-again-on-server.test.ts` plans a LifeLabs report again under another
+  health card province: only its Patient is asked about), the Decided
   automatically rows (a re-import with every row folded behind "N same as
   existing", each tagged the same as existing once shown, nothing written;
   a person changed to Don't add, its Changed chip, the counts moving, its

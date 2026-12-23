@@ -230,14 +230,14 @@ Two independent finders, one for the records and one for the references that poi
 - **Folder**: `planning/plan-batch/`, `suggestPlan` and `suggestRecord`. `planImport` runs Group, Find on server and Suggest together.
 - **Rule**: `suggestRecord` is the rule list, one reason each.
   1. Several identity matches: undecided (`SeveralIdentityMatches`).
-  2. One identity match, about another person: undecided (`IdentityMatchOfAnotherPerson`). The two name different patients, or are Patients with different birth dates. Patients are told apart as differences compare references, so one person named by two identifiers is asked about too. A source file is not asked about.
+  2. One identity match, about another person: undecided (`IdentityMatchOfAnotherPerson`). Two Patients are different people when both state a birth date and the dates differ. For a record that names a Patient of the import, the server records found for that Patient decide: the server record's patient is the same person when it is one of them, matched by identifier or by name at any grade, and the birth dates do not differ. The Patient's choice is not read, so a record can merge into the server record of a person its own Patient is saved apart from. When the import holds no such Patient, or its matches cannot tell, the two are different people when their patient references differ. A source file is not asked about.
   3. Any other one identity match: merge into it, taking the fields that fill a gap (`OneIdentityMatch`).
   4. A record missing its patient (`isMissingPatient`), but for a source file: don't add (`NamesNoPatient`).
   5. No probable fuzzy match: save as new (`NoMatch`).
   6. Fuzzy matches, and another record references this one (it has a referrer): merge into the one fuzzy match, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
   7. Fuzzy matches, and no other record references this one: save as new (`NameMatchNotReferenced`).
 
-Suggest takes the records in merge order (`decideEntriesInMergeOrder`). Each record is compared with its existing record with what has accumulated into it applied. So two suggestions never take one field twice. Whether fields differ changes which fields a merge takes, and the reason only when the field that differs says which person the record is about.
+Suggest takes the records in merge order (`decideEntriesInMergeOrder`). Each record is compared with its existing record with what has accumulated into it applied. So two suggestions never take one field twice. Whether fields differ changes which fields a merge takes, and the reason only when the field names the patient and the patient's own matches cannot tell.
 
 A record suggested for `SeveralIdentityMatches`, `IdentityMatchOfAnotherPerson`, `NamesNoPatient` or `NameMatchReferenced` is listed under Needs a decision, whatever the reviewer chooses for it since.
 

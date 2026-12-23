@@ -18,8 +18,8 @@ import type * as RecordChoice from './record-choice.ts'
  *   several carry its identifiers, or one does and another sits under the id
  *   Place derived for it.
  * - `IdentityMatchOfAnotherPerson`: one server record is an identity match of
- *   the record, and the two are about different people: they name different
- *   patients, or are Patients with different birth dates.
+ *   the record, and the two are about different people
+ *   (`isAboutAnotherPerson`).
  * - `OneIdentityMatch`: one server record is an identity match of the record, and the record
  *   merges into it. It holds what that merge changes of the server record,
  *   found as the record is suggested: the `differences` of the record's

@@ -130,4 +130,4 @@ const isAboutOnePatient = ({ resourceType }: FhirResource): boolean =>
 const isMissingPatient = (resource: FhirResource): boolean =>
   isAboutOnePatient(resource) && !namesPatient(resource)
 
-export { isMissingPatient, namesPatient, patientFieldOf, withSubject }
+export { isMissingPatient, namesPatient, patientFieldOf, patientReferenceOf, withSubject }
