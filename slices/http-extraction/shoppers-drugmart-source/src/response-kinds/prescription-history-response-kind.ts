@@ -176,6 +176,7 @@ const PrescriptionHistoryResponseKind: HttpResponseKind.HttpResponseKind<FhirRes
   HttpResponseKind.make({
     name: 'PrescriptionHistoryResponseKind',
     tryRecognize: recognizePortal(portalGetMatcher(historyUrl)),
+    bodyQuestions: [],
     parse: (response) =>
       Effect.gen(function* () {
         const { dispenses: entries } = yield* decodeHistory(extractJson(response.text()))

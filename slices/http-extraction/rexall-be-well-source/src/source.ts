@@ -16,6 +16,7 @@ const rexallBeWellSource: SourceDescriptor.SourceDescriptor<FhirResourceWithoutI
       description: 'Prescriptions from Rexall Be Well (letsbewell.ca).',
     },
     responseKinds: rexallBeWellResponseKinds,
+    questions: [],
   })
 
 export { rexallBeWellSource }

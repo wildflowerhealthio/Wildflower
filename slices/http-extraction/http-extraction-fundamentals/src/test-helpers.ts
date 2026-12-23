@@ -83,6 +83,7 @@ const SimpleResponseKind: HttpResponseKind.HttpResponseKind<typeof SimpleSchema.
       recognizeMatching(/\/people\/\d+$/, { specificity: Specificity.PORTAL })(url),
     parse: (response) =>
       Effect.map(Schema.decode(Schema.parseJson(SimpleSchema))(response.text()), (data) => [data]),
+    bodyQuestions: [],
   })
 
 const AnotherSchema = Schema.Struct({ id: Schema.String })
@@ -94,6 +95,7 @@ const AnotherResponseKind: HttpResponseKind.HttpResponseKind<typeof AnotherSchem
       recognizeMatching(/\/items\//, { specificity: Specificity.PROTOCOL })(url),
     parse: (response) =>
       Effect.map(Schema.decode(Schema.parseJson(AnotherSchema))(response.text()), (data) => [data]),
+    bodyQuestions: [],
   })
 
 /**
@@ -156,6 +158,7 @@ const echoResponseKind = (
               bytes: response.bytes(),
             },
           ]),
+    bodyQuestions: [],
   })
 
 /** The body an {@link echoResponseKind} refuses to parse. */

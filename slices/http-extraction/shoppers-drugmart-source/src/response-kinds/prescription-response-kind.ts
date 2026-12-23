@@ -383,6 +383,7 @@ const PrescriptionResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWi
   HttpResponseKind.make({
     name: 'PrescriptionResponseKind',
     tryRecognize: recognizePortal(portalGetMatcher(prescriptionStatusUrl)),
+    bodyQuestions: [],
     parse: (response) =>
       Effect.gen(function* () {
         const rx = yield* decodePrescription(extractJson(response.text()))

@@ -1,3 +1,5 @@
+import { type Option, Schema } from 'effect'
+
 /**
  * Pull a JSON payload out of a captured response body that is either raw
  * JSON or a browser's rendering of it. When a browser navigates straight to
@@ -55,4 +57,13 @@ const extractJson = (text: string): string => {
     .replace(/&amp;/g, '&')
 }
 
-export { extractJson }
+const decodeJson = Schema.decodeUnknownOption(Schema.parseJson())
+
+/**
+ * A response body read as JSON the way a JSON response kind reads it:
+ * through {@link extractJson}, then parsed. `None` for a body that is not
+ * JSON.
+ */
+const parsedJsonOf = (text: string): Option.Option<unknown> => decodeJson(extractJson(text))
+
+export { extractJson, parsedJsonOf }
