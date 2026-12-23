@@ -14,7 +14,7 @@ import {
 import { formatRegistry } from '@wildflowerhealthio/importer-core/formats'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { Effect } from 'effect'
+import { Effect, Option } from 'effect'
 import { StrictMode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
@@ -62,7 +62,12 @@ const scenarios: {
  */
 const pickedFiles = [
   await Effect.runPromise(
-    PickedFile.precomputeContentHash({ id: 'a.har', fileName: 'a.har', bytes: new Uint8Array() })
+    PickedFile.precomputeContentHash({
+      id: 'a.har',
+      fileName: 'a.har',
+      bytes: new Uint8Array(),
+      lastModified: Option.none(),
+    })
   ),
 ] as const
 let fileSetRecordsOfBatch: readonly FileSetRecord.Type[] = []

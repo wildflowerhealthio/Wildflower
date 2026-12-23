@@ -39,6 +39,7 @@ const PICKED_FILE: PickedFile.WithContentHash = await Effect.runPromise(
     id: '0:a.test',
     fileName: 'a.test',
     bytes: new Uint8Array([1, 2, 3]),
+    lastModified: Option.none(),
   })
 )
 

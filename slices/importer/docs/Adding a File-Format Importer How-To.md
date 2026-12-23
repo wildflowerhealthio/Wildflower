@@ -58,7 +58,8 @@ the graph acyclic. Do **not** widen HAR's binding to cover it.
 
 You write **one file set at a time**. `decodeFileSet(pickedFiles, settings)` takes
 the picked files that are decoded together — each a `PickedFile.Type`
-(`{ id, fileName, bytes }`, the `id` being the slot the batch read gave it) —
+(`{ id, fileName, bytes, lastModified }`, the `id` being the slot the batch
+read gave it) —
 and yields one `DecodedFileSet.Type`: its `pickedFiles` (§1, below), titled
 sections (`SectionedList`) of records, each a `DecodedRecord`
 `{ fileSetScopedKey, resource, sourceUrl }` with its resource **detached**,
@@ -201,7 +202,8 @@ Five obligations:
   LifeLabs: each report's "Reported on"; DICOM: each file's study date and
   time), as instants, and is empty when they state none. Leave out one you cannot read,
   and do not choose between them: when two file sets hold one record, the
-  import takes it from the set whose latest time is newest
+  import takes it from the set whose latest time is newest. A set that gives
+  none is dated by its picked files' own modified times
   (`DecodedFileSet.asOf`).
 - **Notes, not silence.** Anything the decode dropped (a response no kind
   matched, a body the archive never captured, a duplicate) becomes one note,

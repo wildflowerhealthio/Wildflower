@@ -52,6 +52,7 @@ const decodedOf = async (
         id: `${index}:${fileName}`,
         fileName,
         bytes: new TextEncoder().encode(fileName),
+        lastModified: Option.none(),
       })
     )
   )

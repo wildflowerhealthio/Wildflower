@@ -385,7 +385,7 @@ const decodeStudy = <P extends PickedFile.Type>(
  */
 const sharedStudyNote = (studyInstanceUid: string): FileSetNote.Type =>
   FileSetNote.actionRequired(
-    `These file sets state the same StudyInstanceUID, ${studyInstanceUid}, under different PatientIDs or issuers — they are read apart but key one ImagingStudy, so the one with the latest study date and time, or the last picked when they are equal, replaces the others' series and patient. Import only one of them.`
+    `These file sets state the same StudyInstanceUID, ${studyInstanceUid}, under different PatientIDs or issuers — they are read apart but key one ImagingStudy, so the one with the latest study date and time (file modified time, if it states no date), or the last picked when they are equal, replaces the others' series and patient. Import only one of them.`
   )
 
 /** The Study Instance UIDs a file set's `ImagingStudy` records are keyed by: one per study, so at most one. */

@@ -20,7 +20,12 @@ import * as FileSetRecord from './file-set-record.ts'
  * detached resource each gives a file-set record.
  */
 
-const PICKED_FILE: PickedFile.Type = { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }
+const PICKED_FILE: PickedFile.Type = {
+  id: '0:a.har',
+  fileName: 'a.har',
+  bytes: new Uint8Array(),
+  lastModified: Option.none(),
+}
 
 const FILE_SET_ID = FileSetId.make('har', [PICKED_FILE])
 

@@ -60,6 +60,7 @@ const emptyPickedFile = (position: number, fileName: string): PickedFile.WithCon
   id: `${position}:${fileName}`,
   fileName,
   bytes: new Uint8Array(),
+  lastModified: Option.none(),
   contentHash: NO_BYTES_CONTENT_HASH,
 })
 

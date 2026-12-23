@@ -166,6 +166,7 @@ describe('fileSetsOf', () => {
         id: '0:good.test',
         fileName: 'good.test',
         bytes: new Uint8Array([1]),
+        lastModified: Option.none(),
       })
     )
     const badFile = await Effect.runPromise(
@@ -173,6 +174,7 @@ describe('fileSetsOf', () => {
         id: '1:bad.test',
         fileName: 'bad.test',
         bytes: new Uint8Array([2]),
+        lastModified: Option.none(),
       })
     )
     const setOf = (
@@ -256,6 +258,7 @@ const studyFile = (instance: number): Effect.Effect<PickedFile.WithContentHash> 
       PatientID: 'P001',
       Modality: 'CT',
     }),
+    lastModified: Option.none(),
   })
 
 /** The file-set record of `resourceType` among `fileSetRecords`. */

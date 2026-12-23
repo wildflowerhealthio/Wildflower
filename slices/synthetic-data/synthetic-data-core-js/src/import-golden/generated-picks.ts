@@ -6,7 +6,7 @@ import {
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { layoutDocument } from '@wildflowerhealthio/lifelabs-pdf-importer-core/test-helpers'
 import { Document, PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
-import { DateTime, Effect, Layer, Schema } from 'effect'
+import { DateTime, Effect, Layer, Option, Schema } from 'effect'
 
 import { DicomImage } from '@wildflowerhealthio/synthetic-data-dicom'
 import { DEIDENTIFIED_EXPORT_ELEMENTS } from '@wildflowerhealthio/synthetic-data-dicom/test-helpers'
@@ -300,7 +300,7 @@ const dicomPick = (
         }
       )
     ),
-    (bytes): PickedFile.NamedBytes => ({ fileName, bytes })
+    (bytes): PickedFile.NamedBytes => ({ fileName, bytes, lastModified: Option.none() })
   )
 
 export {

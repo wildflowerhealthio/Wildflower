@@ -126,6 +126,7 @@ const pickedHar = (): PickedFile.Type => ({
   id: '0:archive.har',
   fileName: 'archive.har',
   bytes: RECOGNIZED_WITH_NOISE,
+  lastModified: Option.none(),
 })
 
 /** Decode one pick, which must have been read, into its one file set. */
@@ -232,6 +233,7 @@ describe('harImporter.decode', () => {
           })
         )
       ),
+      lastModified: Option.none(),
     })
 
     expect(
@@ -299,6 +301,7 @@ describe('harImporter.decode', () => {
           })
         )
       ),
+      lastModified: Option.none(),
     })
 
     expect(
@@ -318,6 +321,7 @@ describe('harImporter.decode', () => {
       id: '0:archive.har',
       fileName: 'archive.har',
       bytes: new TextEncoder().encode('{ not a har }'),
+      lastModified: Option.none(),
     }
     const result = await Effect.runPromise(harImporter.decode([file], null))
 
@@ -390,6 +394,7 @@ const shoppersResourcesOf = async (
       id: '0:shoppers.har',
       fileName: 'shoppers.har',
       bytes: harBytesOf(exchanges),
+      lastModified: Option.none(),
     })
   ).sectionedList.sections.flatMap((section) => section.rows.map(({ resource }) => resource))
 
@@ -466,6 +471,7 @@ const pickedDocumentWithBinary = (): PickedFile.Type => ({
   id: '0:document.har',
   fileName: 'document.har',
   bytes: DOCUMENT_WITH_BINARY,
+  lastModified: Option.none(),
 })
 
 describe('harImporter.decode over a capture of a DocumentReference and its Binary', () => {
@@ -527,6 +533,7 @@ describe('harImporter.decode over a Binary read served as its raw content', () =
           startedAtMillis: CAPTURE_FLOOR,
         }),
       ]),
+      lastModified: Option.none(),
     })
 
     expect({ rows: SectionedList.rows(decoded.sectionedList), notes: decoded.notes }).toEqual({
@@ -578,6 +585,7 @@ const mintSourceFile = (
       id: `0:${fileName}`,
       fileName,
       bytes,
+      lastModified: Option.none(),
     }).pipe(Effect.provideService(PickedFile.Format, harImporter.sourceFileFormat))
   )
 
@@ -676,6 +684,7 @@ describe('harImporter.decode over a Rexall capture', () => {
       id: '0:rexall.har',
       fileName: 'rexall.har',
       bytes: harBytesOf(rexallExchanges()),
+      lastModified: Option.none(),
     })
 
     expect(personKeysOf(result)).toEqual([
@@ -705,6 +714,7 @@ describe('harImporter.decode over a Rexall capture naming a prescriber carebook 
           agent: { reference: 'Practitioner/dr-1', display: 'Dr. Jonathan Brown' },
         })
       ),
+      lastModified: Option.none(),
     })
 
     const prescriber = SectionedList.rows(result.sectionedList).find(
@@ -725,6 +735,7 @@ describe('harImporter.decode over a Rexall capture naming a prescriber carebook 
       id: '0:rexall.har',
       fileName: 'rexall.har',
       bytes: harBytesOf(rexallExchanges({ agent: { reference: 'Practitioner/dr-1' } })),
+      lastModified: Option.none(),
     })
 
     expect(requesterIn(result)).toMatchObject({ reference: null, type: 'Practitioner' })

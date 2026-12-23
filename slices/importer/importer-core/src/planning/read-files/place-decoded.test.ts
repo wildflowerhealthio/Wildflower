@@ -64,6 +64,7 @@ const pickedFile = (index: number, fileName: string, bytes: Uint8Array): PickedF
   id: `${index}:${fileName}`,
   fileName,
   bytes,
+  lastModified: Option.none(),
 })
 
 /** One pick, in slot 0 — what a single-file decode is handed. */

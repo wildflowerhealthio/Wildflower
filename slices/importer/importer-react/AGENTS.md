@@ -1444,7 +1444,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     differ but would read alike as JSON.
 - **`src/registry.ts`** — the React half of the closed format registry (above).
 - **`src/sources/`** — the import's file sources, in a folder each. Every
-  source here yields `PickedFile.NamedBytes` (`{ fileName, bytes }`); the id a
+  source here yields `PickedFile.NamedBytes` (`{ fileName, bytes, lastModified }`,
+  the modified time `None` for a file off the server); the id a
   pick is known by is `importer-core`'s `readPickedFiles` to mint, and nothing
   in this directory does. Each component holds its own state and
   handlers, but for the staged batch, which the screen holds, and shows

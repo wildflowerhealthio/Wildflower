@@ -127,7 +127,8 @@ carrying the one `ImagingStudy` its files make up.
   **`sharedStudyNote(studyInstanceUid)`**, an `ActionRequired`
   `FileSetNote` naming the shared UID, to a file set whose `ImagingStudy`
   key one of the batch's other read file sets carries too: the one with
-  the latest study date and time, or the last picked when they are equal,
+  the latest study date and time (its files' modified time when it states no
+  date), or the last picked when they are equal,
   replaces the others' series and patient. `importer-core`'s
   `notesOf` asks it whenever a file set's notes are read, so a file set
   read again under other settings leaves no note stale. The note names its

@@ -145,7 +145,11 @@ const registry = registryDecodingAfter(Effect.void)
 
 /** The tests' one pick: a LifeLabs report. */
 const REPORT_PICKS: readonly PickedFile.NamedBytes[] = [
-  { fileName: 'report.pdf', bytes: new TextEncoder().encode('report') },
+  {
+    fileName: 'report.pdf',
+    bytes: new TextEncoder().encode('report'),
+    lastModified: Option.none(),
+  },
 ]
 
 /** The identifier values of the Patients `batch`'s file sets hold. */

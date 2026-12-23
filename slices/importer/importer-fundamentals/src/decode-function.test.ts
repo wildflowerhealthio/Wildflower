@@ -27,6 +27,7 @@ const pickedFile = (index: number, fileName: string, bytes: number[]): PickedFil
   id: `${index}:${fileName}`,
   fileName,
   bytes: new Uint8Array(bytes),
+  lastModified: Option.none(),
 })
 
 /** Files grouped by the prefix before their `-`; a set with an empty file rejects whole. */

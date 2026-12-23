@@ -28,7 +28,11 @@ const pickArbitrary: fc.Arbitrary<PickedFile.NamedBytes> = fc
     fc.stringMatching(/^[a-z0-9]{1,6}$/u),
     fc.uint8Array({ minLength: 1, maxLength: 4 })
   )
-  .map(([prefix, stem, bytes]) => ({ fileName: `${prefix}-${stem}`, bytes }))
+  .map(([prefix, stem, bytes]) => ({
+    fileName: `${prefix}-${stem}`,
+    bytes,
+    lastModified: Option.none(),
+  }))
 
 /** Whether two picks hold the same bytes, so are the same file. */
 const sameBytes = (one: PickedFile.NamedBytes, other: PickedFile.NamedBytes): boolean =>

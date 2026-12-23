@@ -84,6 +84,7 @@ const decodedOfFileSets = async (
         id: `${index + 1}:${fileName}`,
         fileName,
         bytes: new Uint8Array([index + 1]),
+        lastModified: Option.none(),
       })
     )
   )

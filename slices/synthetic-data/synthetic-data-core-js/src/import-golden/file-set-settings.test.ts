@@ -66,6 +66,7 @@ const reportPick = (fileName: string, trailingNewlines = 0): Effect.Effect<Picke
       ...pick.bytes,
       ...new TextEncoder().encode('\n'.repeat(trailingNewlines)),
     ]),
+    lastModified: Option.none(),
   }))
 
 /** `effect` run with the printed-text extractor. */

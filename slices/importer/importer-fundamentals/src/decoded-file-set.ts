@@ -68,18 +68,24 @@ interface Type<P extends PickedFile.Type = PickedFile.Type> {
 }
 
 /**
- * The time `fileSet` as a whole is as of: the latest of its `asOfTimes`;
- * `None` when it has none.
+ * The time `fileSet` as a whole is as of: the latest of its `asOfTimes`, else
+ * the latest modified time of its picked files; `None` when it has neither.
  *
  * @remarks
  * One time for the set, however many its files state, so an old part of it
- * counts as being as new as its newest part.
+ * counts as being as new as its newest part. A modified time dates the copy
+ * of the file, not what it holds, so it counts only when the files state none.
  */
-const asOf = ({ asOfTimes }: Type): Option.Option<DateTime.Utc> =>
-  Arr.match(asOfTimes, {
-    onEmpty: () => Option.none(),
-    onNonEmpty: (times) => Option.some(Arr.max(times, DateTime.Order)),
-  })
+const asOf = ({ asOfTimes, pickedFiles }: Type): Option.Option<DateTime.Utc> =>
+  Arr.match(
+    Arr.isNonEmptyReadonlyArray(asOfTimes)
+      ? asOfTimes
+      : Arr.filterMap(pickedFiles, ({ pickedFile }) => pickedFile.lastModified),
+    {
+      onEmpty: () => Option.none(),
+      onNonEmpty: (times) => Option.some(Arr.max(times, DateTime.Order)),
+    }
+  )
 
 /** `pickedFile`, identifying as nothing: a picked file of a format whose files do not name themselves. */
 const unidentified = <P extends PickedFile.Type>(pickedFile: P): PickedFileIdentity<P> => ({

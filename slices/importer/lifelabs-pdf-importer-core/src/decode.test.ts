@@ -337,7 +337,11 @@ describe('reportSectionTitle', () => {
 })
 
 describe('decodeLifeLabsPdf', () => {
-  const file = { fileName: 'Reports.pdf', bytes: new TextEncoder().encode('%PDF-1.7 stand-in') }
+  const file = {
+    fileName: 'Reports.pdf',
+    bytes: new TextEncoder().encode('%PDF-1.7 stand-in'),
+    lastModified: Option.none(),
+  }
 
   it('property: decodes the document the extractor reads off the bytes', () => {
     fc.assert(

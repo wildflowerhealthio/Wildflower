@@ -77,6 +77,7 @@ const studyFile = (
   id: `${index}:${fileName}`,
   fileName,
   bytes: writeDicom(tags),
+  lastModified: Option.none(),
 })
 
 const SAMPLE_TAGS: DicomTagMap = {
@@ -659,7 +660,8 @@ const sharedStudyNotesOfDecode = (
 }
 
 /** A study fixture's files, ready to pick. */
-const picksOf = (fixture: StudyFixture): readonly PickedFile.NamedBytes[] => writeStudy(fixture)
+const picksOf = (fixture: StudyFixture): readonly PickedFile.NamedBytes[] =>
+  writeStudy(fixture).map((written) => ({ ...written, lastModified: Option.none() }))
 
 const TAGS = {
   StudyInstanceUID: '1.2.3.4.5',
@@ -678,6 +680,7 @@ const file = (fileName: string, overrides: DicomTagMap = {}): PickedFile.NamedBy
     SOPInstanceUID: `1.2.3.4.5.1.${fileName}`,
     ...overrides,
   }),
+  lastModified: Option.none(),
 })
 
 describe('the DICOM decode', () => {
@@ -837,7 +840,11 @@ describe('the DICOM decode', () => {
   it('reports an unparsable file on its own, leaving the study readable', async () => {
     const result = await run([
       file('1', { SOPInstanceUID: 'I1' }),
-      { fileName: 'junk.dcm', bytes: new Uint8Array([0x00, 0x01, 0x02]) },
+      {
+        fileName: 'junk.dcm',
+        bytes: new Uint8Array([0x00, 0x01, 0x02]),
+        lastModified: Option.none(),
+      },
     ])
     expect(result.unreadableFiles.map(({ pickedFile }) => pickedFile.fileName)).toEqual([
       'junk.dcm',
@@ -888,7 +895,7 @@ describe('the DICOM decode', () => {
     )
     const result = await run([
       file('1', { SOPInstanceUID: 'I1' }),
-      { fileName: 'yamada.dcm', bytes: yamada },
+      { fileName: 'yamada.dcm', bytes: yamada, lastModified: Option.none() },
     ])
     expect(result.unreadableFiles.map(({ pickedFile }) => pickedFile.fileName)).toEqual([
       'yamada.dcm',
@@ -985,7 +992,11 @@ describe('studyGroupKey', () => {
   })
 
   it('leaves a file whose header does not parse out of every set', () => {
-    const outcome = keyOf({ fileName: 'junk.dcm', bytes: new Uint8Array([0, 1, 2]) })
+    const outcome = keyOf({
+      fileName: 'junk.dcm',
+      bytes: new Uint8Array([0, 1, 2]),
+      lastModified: Option.none(),
+    })
     expect(Either.isLeft(outcome)).toBe(true)
   })
 

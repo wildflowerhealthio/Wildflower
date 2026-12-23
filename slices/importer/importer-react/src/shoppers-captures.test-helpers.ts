@@ -15,7 +15,7 @@ import {
   type SourcePrescription,
 } from '@wildflowerhealthio/shoppers-drugmart-source'
 import { jsonBody, traceExchange } from '@wildflowerhealthio/web-trace-core/test-helpers'
-import { Schema } from 'effect'
+import { Option, Schema } from 'effect'
 
 /** The number Ada's and Grace's prescriptions both carry. */
 const SHARED_NUMBER = 9_534_360
@@ -93,6 +93,7 @@ const captureOf = ({
     bytes: new TextEncoder().encode(
       Schema.encodeSync(HarFromJson)(emitHar(exchanges, { sessionId: firstName }))
     ),
+    lastModified: Option.none(),
   }
 }
 

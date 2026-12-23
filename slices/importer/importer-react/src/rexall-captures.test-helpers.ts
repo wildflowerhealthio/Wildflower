@@ -12,7 +12,7 @@ import {
   medicationListUrlOf,
 } from '@wildflowerhealthio/rexall-be-well-source'
 import { jsonBody, traceExchange } from '@wildflowerhealthio/web-trace-core/test-helpers'
-import { Schema } from 'effect'
+import { Option, Schema } from 'effect'
 
 /** One prescription as carebook serves it, by the ids it gives it. */
 interface Prescription {
@@ -81,6 +81,7 @@ const searchsetHar = (prescriptions: readonly Prescription[]): PickedFile.NamedB
     bytes: new TextEncoder().encode(
       Schema.encodeSync(HarFromJson)(emitHar([exchange], { sessionId: 'rexall' }))
     ),
+    lastModified: Option.none(),
   }
 }
 
