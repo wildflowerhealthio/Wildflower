@@ -141,13 +141,16 @@ const keptChoiceOf = (
     }),
     Match.tag('SaveAsNewRecord', () => {
       const mayAlreadyBeOnServer = hasNewIdentityMatch(earlierEntry, entryReadAgain)
-      const wouldLosePatient = Option.exists(RecordReviewed.editIfAny(earlierEntry), (edit) =>
-        onlyEditNamesPatient({
-          edit,
-          resourceReadAgain: IncomingResource.resourceOf(entryReadAgain),
-        })
+      if (mayAlreadyBeOnServer) return Option.none()
+
+      const editNotKept = RecordReviewed.editIfAny(earlierEntry)
+      const resourceReadAgain = IncomingResource.resourceOf(entryReadAgain)
+      const wouldLosePatient = Option.exists(editNotKept, (edit) =>
+        onlyEditNamesPatient({ edit, resourceReadAgain })
       )
-      return mayAlreadyBeOnServer || wouldLosePatient ? Option.none() : Option.some(reviewerChoice)
+      if (wouldLosePatient) return Option.none()
+
+      return Option.some(reviewerChoice)
     }),
     Match.tag('DontAdd', () => Option.some(reviewerChoice)),
     Match.exhaustive
@@ -182,7 +185,7 @@ const onlyEditNamesPatient = ({
 }: {
   readonly edit: FhirResource
   readonly resourceReadAgain: FhirResource
-}): boolean => !isMissingPatient(edit) && isMissingPatient(resourceReadAgain)
+}): boolean => isMissingPatient(resourceReadAgain) && !isMissingPatient(edit)
 
 /**
  * The reviewer's choices on `from` kept on `onto`, a plan of the same batch

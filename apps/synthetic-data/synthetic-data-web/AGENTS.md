@@ -25,7 +25,10 @@ its authed runner from route context. Like the Importer, **this app writes.**
   launch the URL carries then starts under a loading line. `smartAppTelemetry` names the app's own Sentry project through the
   `VITE_SENTRY_DSN_SYNTHETIC_DATA_WEB` build variable (see `.env.example`), with
   `synthetic-data-web` as its `app` tag. A bare visit shows
-  `APP_DESCRIPTIONS.syntheticData`'s landing beside the `ConnectMenu`.
+  `APP_DESCRIPTIONS.syntheticData`'s landing beside the `ConnectMenu`, whose
+  "Demo in this browser" (`openDemo`) opens the app with no sign-in on an empty
+  FHIR server in the page (`synthetic-data-published-snapshot`'s
+  `openEmptyDemo`, loaded only then).
 - `src/app.tsx` — `App` completes the handshake under `smart-app-react`'s
   `SmartHandshakeGate` (a failure goes back to the app root) and
   builds the router context with `buildSmartRouterContext` over the plain
@@ -94,6 +97,9 @@ enter that address.
   one the scope string may create and update.
 - `app-root.test.tsx` — `AppRoot` mounts the shell as the loader and starts
   telemetry with this app's DSN and name.
+- `app-root-demo.test.tsx` — the connect menu's demo (`openDemo`) opens the real
+  app on an empty server in the page, and loads the published people into it,
+  with no request but the snapshot's.
 - `main.test.tsx` — the Pages 404 redirect is completed before anything reads
   the URL.
 

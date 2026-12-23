@@ -68,6 +68,9 @@ same paged-read drain (`useFetchEveryPage`) and read-status lines.
 - `app-root.test.tsx` — that `AppRoot` mounts the shared shell as the health
   viewer (the landing `h1` is `APP_DESCRIPTIONS.plots.name`); the shell
   itself is tested in `smart-app-react`.
+- `app-root-demo.test.tsx` — the connect menu's demo (`openDemo`) opens the real
+  app on the published people and charts one's lab results, with no request but
+  the snapshot's.
 - `main.test.tsx` — the Pages 404 redirect is completed before anything reads
   the URL.
 

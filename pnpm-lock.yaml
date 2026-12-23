@@ -530,6 +530,9 @@ importers:
       '@wildflowerhealthio/smart-app-react':
         specifier: workspace:*
         version: link:../../../slices/smart-app-react
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/telemetry-core':
         specifier: workspace:*
         version: link:../../../slices/telemetry/telemetry-core
@@ -558,6 +561,9 @@ importers:
       '@testing-library/react':
         specifier: 'catalog:'
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@testing-library/user-event':
+        specifier: 'catalog:'
+        version: 14.6.15(@testing-library/dom@10.4.2)
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
@@ -759,6 +765,9 @@ importers:
       '@wildflowerhealthio/smart-app-react':
         specifier: workspace:*
         version: link:../../../slices/smart-app-react
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/telemetry-core':
         specifier: workspace:*
         version: link:../../../slices/telemetry/telemetry-core
@@ -2410,6 +2419,9 @@ importers:
       '@wildflowerhealthio/smart-app-react':
         specifier: workspace:*
         version: link:../../../slices/smart-app-react
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/telemetry-core':
         specifier: workspace:*
         version: link:../../../slices/telemetry/telemetry-core
@@ -2444,6 +2456,9 @@ importers:
       '@testing-library/react':
         specifier: 'catalog:'
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@testing-library/user-event':
+        specifier: 'catalog:'
+        version: 14.6.15(@testing-library/dom@10.4.2)
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
@@ -2798,6 +2813,9 @@ importers:
       '@wildflowerhealthio/strength-react':
         specifier: workspace:*
         version: link:../strength-react
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/telemetry-core':
         specifier: workspace:*
         version: link:../../../slices/telemetry/telemetry-core
