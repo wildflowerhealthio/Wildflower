@@ -1,12 +1,20 @@
-import type { PebbleSettings } from '@wildflowerhealthio/fhir-sync-pebble-core'
-import type { ReturnTarget, ReturnTargetStore } from '@wildflowerhealthio/pebble-configuration'
+import { type PatientSummary, PebbleSettings } from '@wildflowerhealthio/fhir-sync-pebble-core'
+import { ReturnTarget, type ReturnTargetStore } from '@wildflowerhealthio/pebble-configuration'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
-import { Either, Match } from 'effect'
+import { Data, Either, Match, Option } from 'effect'
 import type { JSX } from 'react'
 
 import { PatientConfirmation } from './patient-confirmation.tsx'
 import styles from './settings-page.module.css'
+
+/**
+ * The server is the one inside the page, a demo's: a watch can't reach it, so
+ * there is no connection to give one.
+ */
+class ServerInsidePage extends Data.TaggedClass('ServerInsidePage')<{
+  readonly fhirBaseUrl: string
+}> {}
 
 /** Why the page will not hand the settings off, in the user's terms. */
 const refusalMessage = (
@@ -23,8 +31,11 @@ const refusalMessage = (
 
 /** Props for {@link SettingsPage}. */
 interface SettingsPageProps {
-  /** The connection the SMART grant carried, or why it carried none. */
-  readonly connection: Either.Either<PebbleSettings.Connection, PebbleSettings.MissingGrantError>
+  /** The connection the SMART grant carried, or why there is none to give a watch. */
+  readonly connection: Either.Either<
+    PebbleSettings.Connection,
+    PebbleSettings.MissingGrantError | ServerInsidePage
+  >
   /** Where `main.tsx` kept the Pebble phone app's `return_to`. */
   readonly returnTargets: ReturnTargetStore.Store
   /** Leaves the page for the hand-off URL. */
@@ -35,25 +46,38 @@ interface SettingsPageProps {
  * The settings page the Pebble phone app shows once the user has signed in:
  * the server's patients to pick the one the watch will sync to, and the save
  * that sends the connection back to the watch — or, when the page cannot hand
- * off safely, why not.
+ * off safely, why not. In a demo it lists the patients, and has no save.
  *
  * @remarks
  * The hand-off needs both the connection and the return target, so the two are
- * combined with `Either.all`; the first refusal is matched on its tag in
- * {@link refusalMessage}.
+ * combined with `Either.all`; a demo's {@link ServerInsidePage} lists the
+ * patients, and any other reason is a refusal, worded by {@link refusalMessage}.
  */
 const SettingsPage = ({ connection, returnTargets, navigate }: SettingsPageProps): JSX.Element => {
   const handoff = Either.all({ connection, returnTarget: returnTargets.recall() })
 
+  const isDemo = Either.isLeft(connection) && connection.left._tag === 'ServerInsidePage'
+
   const confirmationOrError = Either.match(handoff, {
     // oxlint-disable-next-line react/no-unstable-nested-components
-    onLeft: (left) => <ErrorBanner error={refusalMessage(left)} />,
+    onLeft: (left) =>
+      left._tag === 'ServerInsidePage' ? (
+        <PatientConfirmation fhirBaseUrl={left.fhirBaseUrl} saveToWatch={Option.none()} />
+      ) : (
+        <ErrorBanner error={refusalMessage(left)} />
+      ),
     // oxlint-disable-next-line react/no-unstable-nested-components
     onRight: ({ connection: grantedConnection, returnTarget }) => (
       <PatientConfirmation
-        connection={grantedConnection}
-        returnTarget={returnTarget}
-        navigate={navigate}
+        fhirBaseUrl={grantedConnection.fhirBaseUrl}
+        saveToWatch={Option.some((patient: PatientSummary.Type) => {
+          navigate(
+            ReturnTarget.handoffUrl(
+              returnTarget,
+              PebbleSettings.toJson(PebbleSettings.withPatient(grantedConnection, patient))
+            )
+          )
+        })}
       />
     ),
   })
@@ -63,8 +87,9 @@ const SettingsPage = ({ connection, returnTargets, navigate }: SettingsPageProps
       <header className={styles['header']}>
         <h1 className="text-heading-3">FHIR Sync for Pebble</h1>
         <p className={cn(styles['subtitle'], 'text-body-3')}>
-          Pick the patient, then save to start syncing your Pebble&apos;s steps, sleep and heart
-          rate to their record.
+          {isDemo
+            ? 'Syncs your Pebble’s steps, sleep and heart rate to the record of the patient you pick.'
+            : 'Pick the patient, then save to start syncing your Pebble’s steps, sleep and heart rate to their record.'}
         </p>
       </header>
 
@@ -73,4 +98,4 @@ const SettingsPage = ({ connection, returnTargets, navigate }: SettingsPageProps
   )
 }
 
-export { SettingsPage, type SettingsPageProps }
+export { ServerInsidePage, SettingsPage, type SettingsPageProps }

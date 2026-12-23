@@ -34,6 +34,7 @@
     "@wildflowerhealthio/scopes-react": "workspace:*",
     "@wildflowerhealthio/smart-app-core": "workspace:*",
     "@wildflowerhealthio/smart-app-react": "workspace:*",
+    "@wildflowerhealthio/synthetic-data-published-snapshot": "workspace:*",
     "@wildflowerhealthio/telemetry-core": "workspace:*",
     "@wildflowerhealthio/telemetry-react": "workspace:*",
     "@wildflowerhealthio/telemetry-web": "workspace:*",
