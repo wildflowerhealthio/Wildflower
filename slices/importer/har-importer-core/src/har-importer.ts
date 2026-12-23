@@ -198,6 +198,7 @@ const harImporter: FileImporter.Type<null, typeof format> = {
           pickedFiles: Arr.map(pickedFiles, DecodedFileSet.unidentified),
           sectionedList: sectionsByUrl(previews),
           notes: notesFor(previews),
+          answeredQuestions: [],
         }))
       ),
   }),

@@ -12,9 +12,11 @@ import {
   type FhirResourceWithoutId,
   identifiersOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'effect'
 
 import type * as DecodedRecord from './decoded-record.ts'
+import * as DecodedResource from './decoded-resource.ts'
 import type * as FileSetNote from './file-set-note.ts'
 import * as ImpliedRecord from './implied-record.ts'
 import type * as PickedFile from './picked-file.ts'
@@ -39,9 +41,9 @@ interface PickedFileIdentity<P extends PickedFile.Type = PickedFile.Type> {
 }
 
 /**
- * One file set's decode, exactly as a format's `decodeFileSet` returns it: its
- * picked files, in the order they were picked, each with what it identifies
- * itself as, its records in sections, each under its file-set-scoped key, and its notes.
+ * One file set's decode: its picked files, in the order they were picked,
+ * each with what it identifies itself as, its records in sections, each
+ * under its file-set-scoped key, its notes, and its answered questions.
  *
  * @remarks
  * A decoder builds one section per report, study or response URL: LifeLabs
@@ -57,6 +59,12 @@ interface Type<P extends PickedFile.Type = PickedFile.Type> {
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFileIdentity<P>>
   readonly sectionedList: SectionedList.Type<DecodedRecord.Type>
   readonly notes: readonly FileSetNote.Type[]
+  /**
+   * What the decode's diagnostic questions answered about this file set:
+   * its format's own, as its `decodeFileSet` gives them, then the content
+   * questions, which `DecodeFunction.make` answers and appends.
+   */
+  readonly answeredQuestions: readonly DiagnosticQuestion.Answered[]
 }
 
 /** `pickedFile`, identifying as nothing: a picked file of a format whose files do not name themselves. */
@@ -82,31 +90,30 @@ interface RecordWithProvisionalId {
 
 /**
  * The logical references that name a record of a set, by
- * `LogicalReference.key`: one for each qualified identifier of each keyed
- * record, its key and every other; none for a keyless record, which no
- * identifier names.
+ * `LogicalReference.key`, from the set's `resources`: one for each qualified
+ * identifier of each keyed record (`DecodedResource.keyIdentifierOf`), its
+ * key and every other; none for a keyless record, which no identifier names.
  *
  * @remarks
  * A FHIR conditional reference matches a record by any of its identifiers,
  * so a reference names a record of the set whichever of them it carries. An
  * identifier two records of the set share calls for no implied record either:
- * the set holds what it names, twice.
+ * the set holds what it names, twice. The content question of the
+ * references that name no record of the files reads the same rule.
  */
 const heldLogicalReferencesOf = (
-  recordsWithProvisionalIds: readonly RecordWithProvisionalId[]
+  resources: readonly FhirResourceWithoutId[]
 ): ReadonlySet<LogicalReference.Key> =>
   new Set(
-    recordsWithProvisionalIds.flatMap(({ resource, provisionalId }) =>
-      ProvisionalId.match(provisionalId, {
-        Derived: () =>
-          identifiersOf(resource)
-            .filter(IdentifierAndReference.isQualifiedIdentifier)
-            .map((identifier) =>
-              LogicalReference.key(LogicalReference.make(resource.resourceType, identifier))
-            ),
-        Minted: () => [],
-      })
-    )
+    resources
+      .filter((resource) => Option.isSome(DecodedResource.keyIdentifierOf(resource)))
+      .flatMap((resource) =>
+        identifiersOf(resource)
+          .filter(IdentifierAndReference.isQualifiedIdentifier)
+          .map((identifier) =>
+            LogicalReference.key(LogicalReference.make(resource.resourceType, identifier))
+          )
+      )
   )
 
 /** The title of the section a set's implied records are reviewed in, the last of its sections. */
@@ -203,7 +210,10 @@ const impliedSectionOf = (
   decodedWithIds: readonly RecordWithProvisionalId[]
 ): Either.Either<Option.Option<Section.Type<RecordWithProvisionalId>>, ParseResult.ParseError> =>
   pipe(
-    implyingReferencesOf(decodedWithIds, heldLogicalReferencesOf(decodedWithIds)),
+    implyingReferencesOf(
+      decodedWithIds,
+      heldLogicalReferencesOf(decodedWithIds.map(({ resource }) => resource))
+    ),
     Arr.dedupeWith((left, right) =>
       LogicalReference.equivalence(left.logicalReference, right.logicalReference)
     ),
@@ -263,5 +273,5 @@ const recordsWithProvisionalIdsOf = (
     })
   })
 
-export { recordsWithProvisionalIdsOf, unidentified }
+export { heldLogicalReferencesOf, recordsWithProvisionalIdsOf, unidentified }
 export type { PickedFileIdentity, RecordWithProvisionalId, Type }

@@ -343,6 +343,7 @@ const decodeStudy = <P extends PickedFile.Type>(
         pickedFiles: identifiedPickedFiles,
         sectionedList: SectionedList.empty(),
         notes: [],
+        answeredQuestions: [],
       }
     }
     const head = Arr.headNonEmpty(ordered)
@@ -356,6 +357,7 @@ const decodeStudy = <P extends PickedFile.Type>(
             'No patient identity in the DICOM header (no PatientID or PatientName).'
           ),
         ],
+        answeredQuestions: [],
       }
     }
 
@@ -368,7 +370,7 @@ const decodeStudy = <P extends PickedFile.Type>(
         : []
     )
 
-    return { pickedFiles: identifiedPickedFiles, sectionedList, notes }
+    return { pickedFiles: identifiedPickedFiles, sectionedList, notes, answeredQuestions: [] }
   })
 
 /**
