@@ -37,8 +37,9 @@ const patientStoryCaseArbitrary = (personKey: string): fc.Arbitrary<StoryCase> =
 
 /**
  * A Shoppers Drug Mart family account managing one to four people, the
- * account holder listed first, each with a generated story; every
- * prescription of theirs filled at one store.
+ * account holder listed first, each with a name of their own and a generated
+ * story; every prescription of theirs filled at one store. The portal states
+ * no birth date, so an import asks whether two people of one name are one.
  */
 const shoppersCaseArbitrary: fc.Arbitrary<ShoppersCase> = fc
   .integer({ min: 1, max: 4 })
@@ -61,6 +62,12 @@ const shoppersCaseArbitrary: fc.Arbitrary<ShoppersCase> = fc
       streetNumber: fc.integer({ min: 1, max: 999 }),
     })
   )
+  .filter(({ holder, others }) => {
+    const names = [holder, ...others].map(
+      ({ story: { person } }) => `${person.givenName} ${person.familyName}`
+    )
+    return new Set(names).size === names.length
+  })
   .map(({ pcid, patientIds, holder, others, areaCode, phoneLines, store, streetNumber }) => {
     const phoneOf = (index: number): string => phoneNumberOf(areaCode, phoneLines[index] ?? 0)
     const patientOf = (storyCase: StoryCase, index: number): ShoppersAccount['patients'][0] => ({

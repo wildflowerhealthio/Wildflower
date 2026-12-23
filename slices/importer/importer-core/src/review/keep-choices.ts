@@ -25,6 +25,7 @@ import {
   RecordWithCandidates,
 } from '../domain/index.ts'
 import {
+  type DecidedAhead,
   type MergeSequencesByRecordMergedInto,
   decideEntriesInMergeOrder,
 } from '../merging/index.ts'
@@ -240,13 +241,13 @@ const keepChoices = ({
   const reviewerChoices = reviewerChoicesOf(from)
   /** `entryReadAgain` with the reviewer's choice for its record, when they made one and it is kept. */
   const keepNext = (
-    mergeSequencesBeforeEntry: MergeSequencesByRecordMergedInto.Type,
+    { accumulatedIntoRecords }: DecidedAhead,
     entryReadAgain: PlanEntry.Type
   ): PlanEntry.Type =>
     pipe(
       HashMap.get(reviewerChoices, RecordKeyed.keyOf(entryReadAgain)),
       Option.flatMap(({ earlierEntry, reviewerChoice }) =>
-        keptChoiceOf(onto, mergeSequencesBeforeEntry, earlierEntry, entryReadAgain, reviewerChoice)
+        keptChoiceOf(onto, accumulatedIntoRecords, earlierEntry, entryReadAgain, reviewerChoice)
       ),
       Option.map((keptChoice) => PlanEntry.withChoice(entryReadAgain, keptChoice)),
       Option.getOrElse(() => entryReadAgain)

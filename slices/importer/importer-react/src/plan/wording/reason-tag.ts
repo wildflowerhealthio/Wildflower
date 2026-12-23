@@ -6,7 +6,6 @@
  *
  * @packageDocumentation
  */
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   IncomingResource,
   RecordWithCandidates,
@@ -24,7 +23,7 @@ import {
   IDENTITY_MATCH_ADDS_TAG,
   identityMatchTag,
   NO_MATCH_TAG,
-  NOT_REFERENCED_TAG,
+  SHARED_IDENTIFIER_TAG,
 } from './plan-text.ts'
 import * as RecordText from './record-text.ts'
 
@@ -40,7 +39,7 @@ type DecidedAutomaticallyReason = Exclude<
       | 'SeveralIdentityMatches'
       | 'IdentityMatchOfAnotherPerson'
       | 'NamesNoPatient'
-      | 'NameMatchReferenced'
+      | 'NameMatch'
   }
 >
 
@@ -102,7 +101,8 @@ const isAskedRecordReview = (recordReview: RecordReview): recordReview is AskedR
  * The tag of a record suggested for `reason`: "Identifier match · same as
  * existing", "Identifier match · 2 fields differ", or, when no field differs
  * but the merge adds an identifier the existing record lacks, "Identifier
- * match · adds an identifier"; "New · no match"; or "New · not referenced".
+ * match · adds an identifier"; "Identifier match · another imported record";
+ * or "New · no match".
  *
  * @remarks
  * The tag is the suggestion's: it reads what the suggested merge changes as
@@ -117,7 +117,7 @@ const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
           ? IDENTITY_MATCH_ADDS_TAG
           : identityMatchTag(differences.length),
       NoMatch: () => NO_MATCH_TAG,
-      NameMatchNotReferenced: () => NOT_REFERENCED_TAG,
+      SharesIdentifierWithIncomingRecord: () => SHARED_IDENTIFIER_TAG,
     })
   )
 
@@ -126,8 +126,8 @@ const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
  * matches it has (`RecordWithCandidates.identityMatchesOf`) when there are
  * several; that its one is about another person, and what tells them
  * apart; that it names no patient; or, when it matches by name, how many
- * fuzzy matches it has and the identity fields none of `possibleMerges`
- * differs on.
+ * records it matches and the identity fields none of `possibleMerges`
+ * differs on, or that none of them is being added yet.
  */
 const decisionReasonOf = (
   entry: AskedEntry,
@@ -144,14 +144,18 @@ const decisionReasonOf = (
           toldBy: IncomingResource.resourceTypeOf(entry) === 'Patient' ? 'birth date' : 'patient',
         }),
       NamesNoPatient: () => DecisionReason.NoPatientNamed(),
-      NameMatchReferenced: () =>
-        DecisionReason.NameMatches({
-          count: ResourceMatch.fuzzyMatchesOf(entry.searchResult).length,
-          sameFields: MergeDifferences.sameIdentityFieldsOf(
-            RecordText.statedIdentityFieldsOf(RecordReviewed.reviewedResourceOf(entry)),
-            possibleMerges
-          ),
-        }),
+      NameMatch: () => {
+        const count = possibleMerges.filter(MergeDifferences.isMatched).length
+        return count === 0
+          ? DecisionReason.MatchesNotAdded()
+          : DecisionReason.NameMatches({
+              count,
+              sameFields: MergeDifferences.sameIdentityFieldsOf(
+                RecordText.statedIdentityFieldsOf(RecordReviewed.reviewedResourceOf(entry)),
+                possibleMerges
+              ),
+            })
+      },
     })
   )
 

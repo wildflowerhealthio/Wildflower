@@ -37,9 +37,6 @@ import { useExistingRecordPicking } from './use-existing-record-picking.ts'
  * list: none while it is closed or open for a record it cannot be.
  */
 
-/** The titles of the weight observations that reference the three name-matched Patients: without them, none needs a decision. */
-const WEIGHTS = ['Weight 0', 'Weight 1', 'Weight 2']
-
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
   const actual = await importOriginal<typeof FhirR4React>()
   return { ...actual, useRunAuthed: (): RunSmart => () => new Promise<never>(() => {}) }
@@ -60,11 +57,19 @@ const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
   return outcome._tag === 'Continues' ? outcome.destination.review : review
 }
 
-/** `review` after a read again lands as the generated batch with the file-set records titled one of `leftOut` dropped. */
-const afterReadAgain = (review: Review, leftOut: readonly string[]): Review =>
+/**
+ * `review` after a read again lands as the generated batch with the file-set
+ * records titled one of `leftOut` dropped, and nothing stored found for its
+ * Patients unless `arePatientsMatched`.
+ */
+const afterReadAgain = (
+  review: Review,
+  leftOut: readonly string[],
+  arePatientsMatched = true
+): Review =>
   ReviewMachine.applyReadAgainFinished({
     state: { review, choicesNotKept: [], editsNotKept: [] },
-    plannedBatch: generatedBatchOf(6, '', leftOut),
+    plannedBatch: generatedBatchOf(6, '', leftOut, 0, arePatientsMatched),
   }).review
 
 /** The two lists of the plan page, under StrictMode as in development, over a review they hold, whose actions step it, and a way to step it from outside. */
@@ -235,9 +240,9 @@ describe('the existing-record picker a list holds', () => {
     await userEvent.click(cardLink)
     const openBefore = screen.queryAllByRole('dialog').length
 
-    // Act — a read again without the observations leaves no record needing a
-    // decision, the Patients still in the plan; the next brings the observations back
-    stepPage((review) => afterReadAgain(review, WEIGHTS))
+    // Act — a read again that finds nothing stored for the Patients leaves no
+    // record needing a decision, them still in the plan; the next finds them again
+    stepPage((review) => afterReadAgain(review, [], false))
     const cardsWhileNoneNeeded = screen.queryAllByRole('region', {
       name: 'Needs a decision',
     }).length
@@ -261,16 +266,16 @@ describe('the existing-record picker a list holds', () => {
   })
 
   it('closes when a read again moves its record from its group to the cards', async () => {
-    // Arrange — no observation read, so the name-matched Patients are rows; the picker open for the first
+    // Arrange — nothing stored found for the Patients, so they are rows; the picker open for the first
     const stepPage = renderPage(
-      ReviewMachine.startReviewing(generatedBatchOf(6, '', WEIGHTS)).review
+      ReviewMachine.startReviewing(generatedBatchOf(6, '', [], 0, false)).review
     )
     await userEvent.click(
       within(rowOf('U0 Other')).getByRole('button', { name: /another record…/u })
     )
     const openBefore = screen.queryAllByRole('dialog').length
 
-    // Act — a read again brings the observations, so the Patient needs a decision and leaves its group
+    // Act — a read again finds her stored record, so the Patient needs a decision and leaves its group
     stepPage((review) => afterReadAgain(review, []))
 
     // Assert
@@ -399,7 +404,12 @@ describe('useExistingRecordPicking, the picker it gives', () => {
     })
     void forPatient.onPick({
       into: existing,
-      knownBy: { _tag: 'SavedAsNewByThisImport', savedAsNew: observation, alsoMergedInto: [] },
+      knownBy: {
+        _tag: 'SavedAsNewByThisImport',
+        savedAsNew: observation,
+        alsoMergedInto: [],
+        grade: Option.none(),
+      },
       insteadOf: Option.none(),
     })
 

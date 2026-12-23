@@ -71,21 +71,28 @@ import * as ReviewMachine from './review-machine.ts'
 
 const PHONE = [{ system: 'phone', value: '555-0100' }]
 
+const PHARMACY_NAME = { name: [{ family: 'Banks', given: ['T'] }] }
+const CLINIC_NAME = { name: [{ family: 'Ashford-Banks', given: ['Ty'] }] }
+
 /** Tyra from the lab, who states her gender. */
 const fromLab = fileSetRecordOf(
   detached(tyraWire('lab-tyra', { gender: 'female' })),
   'tyra',
   'lifelabs.pdf'
 )
-/** Tyra from the pharmacy, keyed by its own identifier, with a phone number and no gender. */
+/**
+ * Tyra from the pharmacy, keyed by its own identifier, with a phone number
+ * and no gender. Each file names her so that no name rule matches the
+ * others', and only a test merges her.
+ */
 const fromPharmacy = fileSetRecordOf(
-  detached(tyraWire('rx-tyra', { telecom: PHONE }, OTHER_SOURCE)),
+  detached(tyraWire('rx-tyra', { ...PHARMACY_NAME, telecom: PHONE }, OTHER_SOURCE)),
   'tyra',
   'rexall.har'
 )
 /** Tyra from a clinic, under a third identifier. */
 const fromClinic = fileSetRecordOf(
-  detached(tyraWire('clinic-tyra', { maritalStatus: { text: 'Married' } })),
+  detached(tyraWire('clinic-tyra', { ...CLINIC_NAME, maritalStatus: { text: 'Married' } })),
   'tyra',
   'clinic.har'
 )
@@ -234,7 +241,13 @@ describe('chooseIncoming', () => {
   it('should take a field the record already merged in does not fill, and not offer again one it does', () => {
     // Arrange — the clinic's Tyra states the pharmacy's phone number too
     const clinicWithPhone = fileSetRecordOf(
-      detached(tyraWire('clinic-tyra', { telecom: PHONE, maritalStatus: { text: 'Married' } })),
+      detached(
+        tyraWire('clinic-tyra', {
+          ...CLINIC_NAME,
+          telecom: PHONE,
+          maritalStatus: { text: 'Married' },
+        })
+      ),
       'tyra',
       'clinic.har'
     )

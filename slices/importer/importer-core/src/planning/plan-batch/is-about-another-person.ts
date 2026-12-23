@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchGrade, MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
@@ -20,14 +20,6 @@ import { Option } from 'effect'
 
 import type { Difference } from '../../domain/index.ts'
 import { IncomingResource, RecordWithCandidates } from '../../domain/index.ts'
-
-/** Whether both are Patients, both state a birth date, and the two differ. */
-const areBornOnDifferentDays = (first: FhirResource, second: FhirResource): boolean =>
-  first.resourceType === 'Patient' &&
-  second.resourceType === 'Patient' &&
-  first.birthDate !== null &&
-  second.birthDate !== null &&
-  first.birthDate !== second.birthDate
 
 /** Whether `heldReference` names `stored`: by its literal when it has one, else by an identifier `stored` carries. */
 const namesStored = (heldReference: ReferenceType, stored: FhirResourceWithId): boolean =>
@@ -69,7 +61,9 @@ const namesAnotherThan = (
   const literal = existingPatient.reference
   const match = matchesOf(patient).find((stored) => namesStored(existingPatient, stored))
   if (match !== undefined) {
-    return Option.some(areBornOnDifferentDays(IncomingResource.resourceOf(patient), match))
+    return Option.some(
+      MatchGrade.areBornOnDifferentDays(IncomingResource.resourceOf(patient), match)
+    )
   }
   return literal === null || patient.record.provisionalLiterals.includes(literal)
     ? Option.none()
@@ -81,7 +75,7 @@ const namesAnotherThan = (
  * different people:
  *
  * - two Patients, when they are born on different days
- *   ({@link areBornOnDifferentDays});
+ *   (`MatchGrade.areBornOnDifferentDays`);
  * - any others, when the server record's patient is another than `patient`
  *   ({@link namesAnotherThan}); where that cannot be told, when both name a
  *   patient (`namesPatient`) and the field they do it in is one of
@@ -104,7 +98,7 @@ const isAboutAnotherPerson = ({
   readonly existing: FhirResource
   readonly differences: readonly Difference.Type[]
 }): boolean => {
-  if (areBornOnDifferentDays(incoming, existing)) return true
+  if (MatchGrade.areBornOnDifferentDays(incoming, existing)) return true
   return Option.all([patient, patientReferenceOf(existing)]).pipe(
     Option.flatMap(([incomingPatient, existingPatient]) =>
       namesAnotherThan(incomingPatient, existingPatient)

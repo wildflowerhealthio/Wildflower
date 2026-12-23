@@ -324,7 +324,7 @@ describe('suggestPlan', () => {
     )
   })
 
-  it('should ask about a name-matched record another record references only by its provisional literal or source URL, its one match pre-selected', () => {
+  it('should ask about a name-matched record however it is named, its one probable match pre-selected', () => {
     // Arrange — Pat, keyed by no identifier, matches one server Patient by name; Lee matches two. The weight names Pat by her provisional literal, the height Lee by the URL Lee was read from.
     const leeUrl = 'https://ehr.example/fhir/Patient/lee'
     const patient = (
@@ -385,8 +385,8 @@ describe('suggestPlan', () => {
         ),
       }))
     ).toEqual([
-      { reason: 'NameMatchReferenced', mergesInto: Option.some(storedPat.id) },
-      { reason: 'NameMatchReferenced', mergesInto: Option.none() },
+      { reason: 'NameMatch', mergesInto: Option.some(storedPat.id) },
+      { reason: 'NameMatch', mergesInto: Option.none() },
     ])
   })
 })

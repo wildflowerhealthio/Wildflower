@@ -93,8 +93,8 @@ const makeRowDependenciesKey = (
  * canonical possible merge go when its content does.
  *
  * How the plan knows of an existing record (`knownBy`) is no part of the
- * key: it is read off the record's entry, and the record as resolved,
- * first in a row's dependencies key, holds that already.
+ * key, and neither is the grade a record of the import is known at: a row
+ * shows neither.
  */
 type CanonicalPossibleMergeKey = readonly [
   PossibleMerge['into'],

@@ -134,9 +134,10 @@ const identityMatchesOf = (
   )
 
 /**
- * The fuzzy matches a suggestion counts: those graded so they may not need
- * more review (`MatchGrade.mayNotNeedAdditionalReview`), best grade first. A
- * `possible` match is not one.
+ * The fuzzy matches graded so they may not need more review
+ * (`MatchGrade.mayNotNeedAdditionalReview`), best grade first. A `possible`
+ * match is not one: a suggestion asks about it, and never takes it for the
+ * same person.
  */
 const probableFuzzyMatchesOf = (
   recordWithCandidates: Pick<Parts, 'searchResult'>

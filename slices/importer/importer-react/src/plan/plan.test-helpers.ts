@@ -185,7 +185,7 @@ const needingDecision = (
         : ResourceMatch.NothingFound(),
       serverRecordUnderDerivedId: Option.none(),
     }),
-    Suggestion.make(suggested, Suggestion.NameMatchReferenced())
+    Suggestion.make(suggested, Suggestion.NameMatch())
   )
 
 /** Tyra Banks's Patient wire, born 1990-01-02, with `fields` over it. */

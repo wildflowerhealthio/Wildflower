@@ -288,9 +288,9 @@
       "keys": [
         "4:chest-x-ray.dcm/patient"
       ],
-      "label": "Create",
-      "reason": "NoMatch",
-      "written": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524"
+      "label": "MergedIntoNewRecord",
+      "reason": "NameMatch",
+      "written": null
     },
     {
       "designation": "ServiceRequest/wf-b00c3a0ae723d30921e15d659e32746a",
@@ -626,7 +626,7 @@
       "status": "current",
       "subject": {
         "extension": [],
-        "reference": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524"
+        "reference": "Patient/wf-e228b627f40a6955c6e07aa14f07612a"
       },
       "type": {
         "coding": [
@@ -966,7 +966,7 @@
           "system": "https://wildflowerhealth.io/fhir/sid/dicom/patient-id",
           "value": "MRN1"
         },
-        "reference": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524",
+        "reference": "Patient/wf-e228b627f40a6955c6e07aa14f07612a",
         "type": "Patient"
       }
     },
@@ -2395,47 +2395,6 @@
       }
     },
     {
-      "address": [],
-      "birthDate": "1974-09-21",
-      "communication": [],
-      "contact": [],
-      "contained": [],
-      "extension": [],
-      "gender": "female",
-      "generalPractitioner": [],
-      "id": "wf-1663f041018c0f6bb4bbdc67ce94f524",
-      "identifier": [
-        {
-          "extension": [],
-          "system": "https://wildflowerhealth.io/fhir/sid/dicom/patient-id",
-          "value": "MRN1"
-        }
-      ],
-      "link": [],
-      "meta": {
-        "profile": [],
-        "security": [],
-        "source": "DocumentReference/wf-11213b67ef664dc2deed2557c3585185",
-        "tag": []
-      },
-      "modifierExtension": [],
-      "name": [
-        {
-          "extension": [],
-          "family": "Okafor",
-          "given": [
-            "Avery"
-          ],
-          "prefix": [],
-          "suffix": [],
-          "text": "Okafor Avery"
-        }
-      ],
-      "photo": [],
-      "resourceType": "Patient",
-      "telecom": []
-    },
-    {
       "address": [
         {
           "extension": [],
@@ -2546,6 +2505,11 @@
           ],
           "system": "https://fhir.infoway-inforoute.ca/NamingSystem/ca-on-patient-hcn",
           "value": "3648223849"
+        },
+        {
+          "extension": [],
+          "system": "https://wildflowerhealth.io/fhir/sid/dicom/patient-id",
+          "value": "MRN1"
         }
       ],
       "link": [],
@@ -2748,7 +2712,7 @@
           "system": "https://wildflowerhealth.io/fhir/sid/dicom/patient-id",
           "value": "MRN1"
         },
-        "reference": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524",
+        "reference": "Patient/wf-e228b627f40a6955c6e07aa14f07612a",
         "type": "Patient"
       },
       "supportingInfo": []

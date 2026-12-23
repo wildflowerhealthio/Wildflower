@@ -194,10 +194,11 @@ const NAMES_NO_PATIENT = 'names no Patient record'
  * several identity matches (`IdentityMatches`), its one identity match is
  * about another person (`IdentityMatchOfAnotherPerson`, with what tells the
  * two apart: the patient named, or a Patient's birth date), it is a
- * clinical record that names no patient (`NoPatientNamed`), or existing
- * records match it by name and other records reference it (`NameMatches`,
- * with the identity fields the incoming record states that no match
- * differs on).
+ * clinical record that names no patient (`NoPatientNamed`), records on the
+ * server or in the import match it by name (`NameMatches`, with the identity
+ * fields the incoming record states that no match differs on), or the only
+ * records it matches are of the import and none of them is being added yet,
+ * so there is none to merge into (`MatchesNotAdded`).
  */
 type DecisionReason = Data.TaggedEnum<{
   IdentityMatches: { readonly count: number }
@@ -205,6 +206,8 @@ type DecisionReason = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoPatientNamed: Record<never, never>
   NameMatches: { readonly count: number; readonly sameFields: readonly string[] }
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  MatchesNotAdded: Record<never, never>
 }>
 
 const DecisionReason = Data.taggedEnum<DecisionReason>()
@@ -229,7 +232,8 @@ const wasMergedIntoTag = (title: string): string => Str.capitalize(wasMergedInto
  * another birth date" for one whose identity match is about another person,
  * "names no Patient record" for one that names no patient,
  * "N possible matches" and the fields they agree on, when any, for a name
- * match; the referrers only when a record references it.
+ * match, {@link MATCHES_NOT_ADDED} when there is none to merge into yet; the
+ * referrers only when a record references it.
  */
 const decisionMetaLine = ({
   isOpen,
@@ -262,10 +266,14 @@ const decisionMetaLine = ({
         referredText(referrers),
         sameFields.length === 0 ? null : `same ${sameFields.join(', ')}`,
       ],
+      MatchesNotAdded: () => [MATCHES_NOT_ADDED, referredText(referrers)],
     }),
   ]
     .filter((part) => part !== null)
     .join(' · ')
+
+/** Of a record whose only matches are records of the import that are undecided or not added. */
+const MATCHES_NOT_ADDED = 'matches an imported record not being added yet'
 
 /** "referenced by 22 records"; `null` when no record references it. */
 const referredText = (referrers: number): string | null =>
@@ -276,6 +284,9 @@ const IMPORTED_KICKER = 'Imported'
 
 /** When an existing record was last updated: "updated 2026-06-02". */
 const updatedOnText = (date: string): string => `updated ${date}`
+
+/** How well a record matches: "probable match". */
+const gradeText = (grade: MatchGrade.Type): string => `${grade} match`
 
 /**
  * The parts of an existing record's option's kicker, shown joined by " · "
@@ -294,7 +305,7 @@ const existingKicker = ({
   'Existing',
   ...Option.toArray(Option.map(updatedOn, updatedOnText)),
   ...Match.value(knownBy).pipe(
-    Match.tag('FoundBySearch', ({ grade }) => [`${grade} match`]),
+    Match.tag('FoundBySearch', 'FoundThroughIncomingRecord', ({ grade }) => [gradeText(grade)]),
     Match.tag('FoundUnderDerivedId', 'ChosenByReviewer', (): readonly string[] => []),
     Match.exhaustive
   ),
@@ -616,11 +627,11 @@ const identityMatchTag = (differing: number): string =>
  */
 const IDENTITY_MATCH_ADDS_TAG = 'Identifier match · adds an identifier'
 
-/** The tag of a record no existing record matches. */
-const NO_MATCH_TAG = 'New · no match'
+/** The tag of a record that shares an identifier with another record of the import, and merges where that one goes. */
+const SHARED_IDENTIFIER_TAG = 'Identifier match · another imported record'
 
-/** The tag of a record existing records match by name that no other record references. */
-const NOT_REFERENCED_TAG = 'New · not referenced'
+/** The tag of a record nothing on the server or in the import matches. */
+const NO_MATCH_TAG = 'New · no match'
 
 /**
  * Said of an implied record that nothing written references,
@@ -1354,6 +1365,7 @@ const refusalMessagesOf = (outcomes: readonly EntryOutcome.Type[]): readonly str
 
 export {
   editDecidesMergeLine,
+  gradeText,
   importedFromText,
   importedRecordLabel,
   MERGE_INTO_IMPORTED_LABEL,
@@ -1364,6 +1376,7 @@ export {
   mergingRecordsHeading,
   OTHER_IMPORTED_RECORDS_HEADING,
   recordFromFileText,
+  SHARED_IDENTIFIER_TAG,
   THIS_RECORD_VALUE_LABEL,
   ADDS_IDENTIFIER_LEAD,
   applySettingsToAllLabel,
@@ -1452,7 +1465,6 @@ export {
   noRecordsMatch,
   NOT_RECOGNISED_LINE,
   NOT_RECORDED,
-  NOT_REFERENCED_TAG,
   ALL_SAME_AS_EXISTING_SENTENCE,
   ON_IMPORT_HEADING,
   onImportLabel,

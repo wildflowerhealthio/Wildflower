@@ -57,6 +57,7 @@ const summaryOf = ({ resource, knownBy }: ExistingRecord.Type): unknown => ({
   knownBy: Match.value(knownBy).pipe(
     Match.tagsExhaustive({
       FoundBySearch: ({ grade }) => `${grade} match`,
+      FoundThroughIncomingRecord: ({ grade }) => `${grade} match through another record`,
       FoundUnderDerivedId: () => 'under derived id',
       ChosenByReviewer: () => 'chosen',
     })

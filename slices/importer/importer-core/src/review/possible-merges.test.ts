@@ -616,8 +616,8 @@ const planOfTyraFuzzyMatched = (
 describe('possibleMergesOfRecord', () => {
   it('should give a record that does not need a decision its possible merges too', () => {
     // Arrange
-    const plan = planOfTyraFuzzyMatched(storedWithPhone)
     const key = RecordKeyed.keyOf(tyraWithPhone)
+    const plan = planOf([tyraWithPhone], serverHolding([[key, exactMatches(storedWithPhone)]]))
 
     // Act
     const possibleMerges = possibleMergesOfRecord(possibleMergesOf(plan), key)

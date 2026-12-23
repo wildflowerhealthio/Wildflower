@@ -211,6 +211,10 @@ const isNameRuledResourceType = <TResourceType extends ResourceType.Type>(
 ): resourceType is TResourceType & NameRuledResourceType =>
   Object.hasOwn(nameRulesByType, resourceType)
 
+/** Whether `resource` is matched by name as well as by identifier: a {@link NameRuledResourceType}'s. */
+const isMatchedByName = ({ resourceType }: FhirResource): boolean =>
+  isNameRuledResourceType(resourceType)
+
 /** Whether `resource` is of `resourceType`, narrowing it to that type's resource. */
 const isOfType =
   <TResourceType extends ResourceType.Type>(resourceType: TResourceType) =>
@@ -591,6 +595,7 @@ export {
   fuzzyMatchesOf,
   gradedMatchesOf,
   gradingKeysOf,
+  isMatchedByName,
   nameGradeBetween,
   search,
   searchExactly,

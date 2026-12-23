@@ -307,7 +307,7 @@ const samplePlan = (): ImportPlan.Type => {
             fieldsTaken: HashSet.empty(),
           })
         ),
-        Suggestion.NameMatchReferenced()
+        Suggestion.NameMatch()
       )
     ),
   ]

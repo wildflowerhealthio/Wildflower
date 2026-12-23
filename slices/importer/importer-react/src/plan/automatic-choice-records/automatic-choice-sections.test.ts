@@ -104,9 +104,9 @@ const arbitraryShape: fc.Arbitrary<RecordShape> = fc
       'IdentityMatchOfAnotherPerson',
       'OneIdentityMatch',
       'NamesNoPatient',
-      'NoMatch',
-      'NameMatchReferenced',
-      'NameMatchNotReferenced'
+      'SharesIdentifierWithIncomingRecord',
+      'NameMatch',
+      'NoMatch'
     ),
     differs: fc.boolean(),
     chosen: fc.constantFrom<RecordShape['chosen']>(
@@ -207,15 +207,15 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
         Suggestion.NoMatch()
       ),
     },
-    NameMatchReferenced: {
+    NameMatch: {
       searchResult: fuzzyMatch,
-      suggestion: Suggestion.make(Option.some(linkExisting), Suggestion.NameMatchReferenced()),
+      suggestion: Suggestion.make(Option.some(linkExisting), Suggestion.NameMatch()),
     },
-    NameMatchNotReferenced: {
+    SharesIdentifierWithIncomingRecord: {
       searchResult: fuzzyMatch,
       suggestion: Suggestion.make(
-        Option.some(RecordChoice.SaveAsNewRecord()),
-        Suggestion.NameMatchNotReferenced()
+        Option.some(linkExisting),
+        Suggestion.SharesIdentifierWithIncomingRecord()
       ),
     },
   }[shape.reason]
@@ -351,7 +351,7 @@ describe('automaticChoiceSectionsOf', () => {
     const plan = planOf([
       shape('OneIdentityMatch', 'None', true),
       shape('NoMatch', 'None'),
-      shape('NameMatchNotReferenced', 'None'),
+      shape('NoMatch', 'None'),
       shape('NoMatch', 'DontAdd'),
       shape('NoMatch', 'None'),
       shape('OneIdentityMatch', 'MergeIntoExisting', true),
@@ -525,7 +525,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
   const observationOf = (
     format: FormatKind,
     file: PickedFile.WithContentHash,
-    reason: 'NameMatchReferenced' | 'NoMatch'
+    reason: 'NameMatch' | 'NoMatch'
   ): PlanEntry.Type => {
     const fileSetRecord = FileSetRecord.fromParts({
       fileSetId: fileSetIdOf(format, [file]),
@@ -546,7 +546,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
       RecordWithCandidates.nothingFound(recordOfFileSetRecords([fileSetRecord])),
       reason === 'NoMatch'
         ? Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
-        : Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())
+        : Suggestion.make(Option.none(), Suggestion.NameMatch())
     )
   }
 
@@ -570,10 +570,10 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
   const review = (): AutomaticChoiceRecordRows.ReviewForRows => {
     const plan = planOfEntries([
       observationOf('har', withRow, 'NoMatch'),
-      observationOf('har', withNotes, 'NameMatchReferenced'),
-      observationOf('har', withNothing, 'NameMatchReferenced'),
-      observationOf('har', withActionOnly, 'NameMatchReferenced'),
-      observationOf('lifelabs-pdf', report, 'NameMatchReferenced'),
+      observationOf('har', withNotes, 'NameMatch'),
+      observationOf('har', withNothing, 'NameMatch'),
+      observationOf('har', withActionOnly, 'NameMatch'),
+      observationOf('lifelabs-pdf', report, 'NameMatch'),
     ])
     const reviewed = reviewedPlanOf(plan)
     const [withRowSet, withNotesSet, withNothingSet, withActionOnlySet, reportSet] =

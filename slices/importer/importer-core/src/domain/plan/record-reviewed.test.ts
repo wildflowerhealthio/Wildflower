@@ -67,7 +67,7 @@ describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMerge and isSavedAs
       suggestedMerge,
       PlanEntry.withChoice(suggestedMerge, RecordChoice.DontAdd()),
       PlanEntry.withChoice(suggestedMerge, RecordChoice.SaveAsNewRecord()),
-      entryOf([drBrown], Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())),
+      entryOf([drBrown], Suggestion.make(Option.none(), Suggestion.NameMatch())),
     ]
 
     // Act

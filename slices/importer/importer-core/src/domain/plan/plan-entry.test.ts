@@ -88,10 +88,7 @@ describe('PlanEntry.withChoice, withChoiceCleared and withEdit', () => {
 describe('PlanEntry.keepsEdit', () => {
   it('should keep an edit between two choices when neither merges, or both merge into one existing record whatever fields each takes', () => {
     // Arrange — Dr. Brown with no suggestion, under each choice beside where its edit stands
-    const undecided = entryOf(
-      [drBrown],
-      Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())
-    )
+    const undecided = entryOf([drBrown], Suggestion.make(Option.none(), Suggestion.NameMatch()))
     const choices: readonly (readonly [Option.Option<RecordChoice.Type>, string])[] = [
       [Option.none(), 'no merge'],
       [Option.some(RecordChoice.SaveAsNewRecord()), 'no merge'],

@@ -16,6 +16,7 @@ import {
   editDecidesMergeLine,
   existingKicker,
   existingRecordOutcome,
+  gradeText,
   IMPORTED_KICKER,
   MERGE_INTO_IMPORTED_LABEL,
   mergedIntoThisLine,
@@ -131,6 +132,7 @@ const MergeIntoThisRecordOptionCard = ({
                     ...knownBy.alsoMergedInto,
                   ])}
                 />,
+                ...Option.toArray(Option.map(knownBy.grade, gradeText)),
               ]
             : existingKicker({ updatedOn: RecordText.updatedOnOf(into), knownBy })
         }

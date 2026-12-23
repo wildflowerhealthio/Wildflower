@@ -8,7 +8,7 @@
  *
  * @packageDocumentation
  */
-import { Array as Arr, Option, Order, pipe } from 'effect'
+import { Array as Arr, HashMap, Option, Order, pipe } from 'effect'
 
 import {
   type Contribution,
@@ -17,6 +17,10 @@ import {
   ImportPlan,
   IncomingRecord,
   type PlanEntry,
+  RecordChoice,
+  type RecordKey,
+  RecordKeyed,
+  RecordReviewed,
 } from '../domain/index.ts'
 import * as MergeSequencesByRecordMergedInto from './merge-sequences-by-record-merged-into.ts'
 
@@ -33,14 +37,40 @@ interface EntryWithAccumulatedMergeSequences {
 }
 
 /**
- * One step of a walk in merge order. It takes what has accumulated into
- * records when `value`'s turn comes, and gives what has accumulated once
- * `value` is passed, beside what the walk gives for `value`.
+ * One step of a walk in merge order. It takes what the walk has passed when
+ * `value`'s turn comes, and gives what it has passed once `value` is too,
+ * beside what the walk gives for `value`.
  */
-type WalkStep<A, B> = (
-  accumulatedIntoRecords: MergeSequencesByRecordMergedInto.Type,
-  value: A
-) => readonly [nextAccumulatedIntoRecords: MergeSequencesByRecordMergedInto.Type, result: B]
+type WalkStep<Passed, A, B> = (passed: Passed, value: A) => readonly [nextPassed: Passed, result: B]
+
+/** What a walk deciding entries has passed when a record's turn comes. */
+interface DecidedAhead {
+  /** What has accumulated into records by the choices of the entries ahead. */
+  readonly accumulatedIntoRecords: MergeSequencesByRecordMergedInto.Type
+  /** The entries decided so far, by their record's key. */
+  readonly entriesAhead: HashMap.HashMap<RecordKey.Type, PlanEntry.Type>
+}
+
+/** Nothing passed yet. */
+const NOTHING_DECIDED: DecidedAhead = {
+  accumulatedIntoRecords: MergeSequencesByRecordMergedInto.empty,
+  entriesAhead: HashMap.empty(),
+}
+
+/**
+ * The entry among `entriesAhead` of the incoming record `entry`'s choice
+ * merges it into, while that one is saved as new
+ * (`ImportPlan.entryMergedIntoOf`, before there is a plan).
+ */
+const entryAheadMergedIntoOf = (
+  { entriesAhead }: DecidedAhead,
+  entry: PlanEntry.Type
+): Option.Option<PlanEntry.Type> =>
+  RecordReviewed.effectiveChoiceOf(entry).pipe(
+    Option.flatMap(RecordChoice.incomingKeyIfMerge),
+    Option.flatMap((into) => HashMap.get(entriesAhead, into)),
+    Option.filter(RecordReviewed.isSavedAsNew)
+  )
 
 /**
  * `accumulatedIntoRecords` with `contributionIfMerge` added, what the record
@@ -61,16 +91,18 @@ const withContributionIfMerge = (
 /**
  * What `step` gives for each of `valuesInPlanOrder`, in plan order. The
  * values are taken in merge order (`IncomingRecord.inMergeOrder`). The walk
- * starts with nothing accumulated into records.
+ * starts with `nothingPassed`.
  *
  * @param valuesInPlanOrder - One value per record of a plan, each of a
  *   member of file sets, which is what merge order is read from
- * @param step - What the walk gives for the next value, and what has
- *   accumulated into records once it is passed
+ * @param nothingPassed - What the walk has passed before the first value
+ * @param step - What the walk gives for the next value, and what it has
+ *   passed once that is passed too
  */
-const walkInMergeOrder = <A extends FileSetMember.Type, B>(
+const walkInMergeOrder = <Passed, A extends FileSetMember.Type, B>(
   valuesInPlanOrder: readonly A[],
-  step: WalkStep<A, B>
+  nothingPassed: Passed,
+  step: WalkStep<Passed, A, B>
 ): readonly B[] => {
   const positioned = Arr.map(valuesInPlanOrder, (value, planPosition) => ({ value, planPosition }))
   const positionedInMergeOrder = Arr.sortWith(
@@ -79,11 +111,7 @@ const walkInMergeOrder = <A extends FileSetMember.Type, B>(
     IncomingRecord.mergeOrder
   )
   const valuesInMergeOrder: readonly A[] = Arr.map(positionedInMergeOrder, ({ value }) => value)
-  const [, resultsInMergeOrder] = Arr.mapAccum(
-    valuesInMergeOrder,
-    MergeSequencesByRecordMergedInto.empty,
-    step
-  )
+  const [, resultsInMergeOrder] = Arr.mapAccum(valuesInMergeOrder, nothingPassed, step)
   return pipe(
     Arr.zip(positionedInMergeOrder, resultsInMergeOrder),
     Arr.sortWith(([{ planPosition }]) => planPosition, Order.number),
@@ -93,45 +121,50 @@ const walkInMergeOrder = <A extends FileSetMember.Type, B>(
 
 /**
  * The plan entry `decideEntry` makes of each of `values`. The entries are
- * decided in merge order. `decideEntry` is handed what has accumulated
- * into records when each value's turn comes. The entries come back in plan
- * order.
+ * decided in merge order. `decideEntry` is handed the entries decided
+ * ahead of each value and what those have accumulated into records
+ * ({@link DecidedAhead}). The entries come back in plan order.
  *
  * @param contributionsMemo - The memo each entry's contribution is held in
  *   (`ContributionsMemo`), the one of the plan the entries make
  * @param values - One value per record, each of a member of file sets, in
  *   plan order
  * @param decideEntry - The record's entry, its choice decided, from what
- *   has accumulated into records and its value
+ *   is decided ahead of it and its value
  *
  * @remarks
  * For choices decided during the walk (`suggestPlan`, `keepChoices`). A
  * record's contribution, by the choice `decideEntry` gives its entry, has
  * accumulated into records for every record after it, and never for
- * itself. That is so of a merge into an existing record alone: which other
- * incoming records are saved as new is not known while they are decided, so
- * a merge into one adds nothing here.
+ * itself. A merge into another incoming record adds to it only when that
+ * one is ahead and saved as new: whether a later one will be is not known
+ * yet.
  */
 const decideEntriesInMergeOrder = <A extends FileSetMember.Type>(
   contributionsMemo: ContributionsMemo.Type,
   values: readonly A[],
-  decideEntry: (
-    accumulatedIntoRecords: MergeSequencesByRecordMergedInto.Type,
-    value: A
-  ) => PlanEntry.Type
+  decideEntry: (decidedAhead: DecidedAhead, value: A) => PlanEntry.Type
 ): readonly PlanEntry.Type[] => {
-  /** The entry decided for `value` from what has accumulated into records, which then gains its contribution. */
-  const decideNext: WalkStep<A, PlanEntry.Type> = (accumulatedIntoRecords, value) => {
-    const entry = decideEntry(accumulatedIntoRecords, value)
+  /** The entry decided for `value` from what is decided ahead of it, which then gains it and its contribution. */
+  const decideNext: WalkStep<DecidedAhead, A, PlanEntry.Type> = (decidedAhead, value) => {
+    const entry = decideEntry(decidedAhead, value)
+    const contributionIfMerge = ContributionsMemo.contributionIfMergeOf(
+      contributionsMemo,
+      entry,
+      entryAheadMergedIntoOf(decidedAhead, entry)
+    )
     return [
-      withContributionIfMerge(
-        accumulatedIntoRecords,
-        ContributionsMemo.contributionIfMergeOf(contributionsMemo, entry, Option.none())
-      ),
+      {
+        accumulatedIntoRecords: withContributionIfMerge(
+          decidedAhead.accumulatedIntoRecords,
+          contributionIfMerge
+        ),
+        entriesAhead: HashMap.set(decidedAhead.entriesAhead, RecordKeyed.keyOf(entry), entry),
+      },
       entry,
     ]
   }
-  return walkInMergeOrder(values, decideNext)
+  return walkInMergeOrder(values, NOTHING_DECIDED, decideNext)
 }
 
 /**
@@ -152,14 +185,19 @@ const accumulatedIntoRecordsOfEach = (
 ): readonly EntryWithAccumulatedMergeSequences[] => {
   /** `entry` beside what has accumulated into records at its turn, which then gains its contribution. */
   const pairWithAccumulatedIntoRecords: WalkStep<
+    MergeSequencesByRecordMergedInto.Type,
     PlanEntry.Type,
     EntryWithAccumulatedMergeSequences
   > = (accumulatedIntoRecords, entry) => [
     withContributionIfMerge(accumulatedIntoRecords, ImportPlan.contributionIfMergeOf(plan, entry)),
     { entry, accumulatedIntoRecords },
   ]
-  return walkInMergeOrder(plan.entries, pairWithAccumulatedIntoRecords)
+  return walkInMergeOrder(
+    plan.entries,
+    MergeSequencesByRecordMergedInto.empty,
+    pairWithAccumulatedIntoRecords
+  )
 }
 
-export { accumulatedIntoRecordsOfEach, decideEntriesInMergeOrder }
-export type { EntryWithAccumulatedMergeSequences }
+export { accumulatedIntoRecordsOfEach, decideEntriesInMergeOrder, entryAheadMergedIntoOf }
+export type { DecidedAhead, EntryWithAccumulatedMergeSequences }

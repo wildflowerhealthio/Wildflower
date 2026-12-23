@@ -19,7 +19,9 @@ import type * as RecordChoice from './record-choice.ts'
  *   Place derived for it.
  * - `IdentityMatchOfAnotherPerson`: one server record is an identity match of
  *   the record, and the two are about different people
- *   (`isAboutAnotherPerson`).
+ *   (`isAboutAnotherPerson`); or another incoming record shares an
+ *   identifier with it, and the birth dates known of those who share it
+ *   differ.
  * - `OneIdentityMatch`: one server record is an identity match of the record, and the record
  *   merges into it. It holds what that merge changes of the server record,
  *   found as the record is suggested: the `differences` of the record's
@@ -29,12 +31,11 @@ import type * as RecordChoice from './record-choice.ts'
  *   makes since changes neither.
  * - `NamesNoPatient`: the record has no identity match, is missing its
  *   patient (`isMissingPatient`), and is not a source file.
- * - `NoMatch`: the record has no identity match, and no fuzzy match but
- *   `possible` ones.
- * - `NameMatchReferenced`: server records match it by name, and other
- *   incoming records reference it.
- * - `NameMatchNotReferenced`: server records match it by name, and no other
- *   incoming record references it.
+ * - `SharesIdentifierWithIncomingRecord`: other incoming records share an
+ *   identifier with it, and it merges into the one record they all go into.
+ * - `NameMatch`: server records or other incoming records match it by name,
+ *   whether or not anything references it.
+ * - `NoMatch`: nothing on the server or in the import matches it.
  *
  * An identity match (`RecordWithCandidates.identityMatchesOf`) is a server
  * record found by identifier, or sitting under the id Place derived for the
@@ -52,11 +53,11 @@ type Reason = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NamesNoPatient: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  SharesIdentifierWithIncomingRecord: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  NameMatch: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoMatch: Record<never, never>
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  NameMatchReferenced: Record<never, never>
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  NameMatchNotReferenced: Record<never, never>
 }>
 
 const {
@@ -64,9 +65,9 @@ const {
   IdentityMatchOfAnotherPerson,
   OneIdentityMatch,
   NamesNoPatient,
+  SharesIdentifierWithIncomingRecord,
+  NameMatch,
   NoMatch,
-  NameMatchReferenced,
-  NameMatchNotReferenced,
 } = Data.taggedEnum<Reason>()
 
 /** The choice a record defaults to, `None` when it is left undecided, and why. */
@@ -89,17 +90,17 @@ const isAskedOfReviewer = (reason: Reason): boolean =>
   reason._tag === 'SeveralIdentityMatches' ||
   reason._tag === 'IdentityMatchOfAnotherPerson' ||
   reason._tag === 'NamesNoPatient' ||
-  reason._tag === 'NameMatchReferenced'
+  reason._tag === 'NameMatch'
 
 export {
   IdentityMatchOfAnotherPerson,
   isAskedOfReviewer,
   make,
-  NameMatchNotReferenced,
-  NameMatchReferenced,
+  NameMatch,
   NamesNoPatient,
   NoMatch,
   OneIdentityMatch,
   SeveralIdentityMatches,
+  SharesIdentifierWithIncomingRecord,
 }
 export type { Reason, Type }

@@ -19,7 +19,11 @@ import {
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
 import * as MergeSequencesByRecordMergedInto from './merge-sequences-by-record-merged-into.ts'
-import { accumulatedIntoRecordsOfEach, decideEntriesInMergeOrder } from './walk-in-merge-order.ts'
+import {
+  accumulatedIntoRecordsOfEach,
+  type DecidedAhead,
+  decideEntriesInMergeOrder,
+} from './walk-in-merge-order.ts'
 
 /**
  * Covers the walk of a plan in merge order: each entry is handed what has
@@ -74,7 +78,7 @@ describe('decideEntriesInMergeOrder', () => {
   it('should hand each decision what the decisions before it in merge order have accumulated into records, the entries in plan order', () => {
     // Arrange — each entry takes Tyra's gender only while no record before it in merge order has given her one
     const takingGenderWhileUnset = (
-      accumulatedIntoRecords: MergeSequencesByRecordMergedInto.Type,
+      { accumulatedIntoRecords }: DecidedAhead,
       entry: PlanEntry.Type
     ): PlanEntry.Type =>
       PlanEntry.withChoice(

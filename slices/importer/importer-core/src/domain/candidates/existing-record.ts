@@ -12,6 +12,8 @@ import { Data } from 'effect'
 type KnownBy = Data.TaggedEnum<{
   /** A search matched it, at the search's grade. */
   FoundBySearch: { readonly grade: MatchGrade.Type }
+  /** Another incoming record this one matches, at `grade`, goes into it; no search found it for this record at as good a grade. */
+  FoundThroughIncomingRecord: { readonly grade: MatchGrade.Type }
   /** The server holds it under the id Place derived for the record; no search found it. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   FoundUnderDerivedId: Record<never, never>
@@ -20,7 +22,8 @@ type KnownBy = Data.TaggedEnum<{
   ChosenByReviewer: Record<never, never>
 }>
 
-const { FoundBySearch, FoundUnderDerivedId, ChosenByReviewer } = Data.taggedEnum<KnownBy>()
+const { FoundBySearch, FoundThroughIncomingRecord, FoundUnderDerivedId, ChosenByReviewer } =
+  Data.taggedEnum<KnownBy>()
 
 /** An existing record an incoming record could merge into: its server resource, and how the plan knows of it. */
 interface Type {
@@ -28,5 +31,5 @@ interface Type {
   readonly knownBy: KnownBy
 }
 
-export { ChosenByReviewer, FoundBySearch, FoundUnderDerivedId }
+export { ChosenByReviewer, FoundBySearch, FoundThroughIncomingRecord, FoundUnderDerivedId }
 export type { KnownBy, Type }

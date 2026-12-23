@@ -488,7 +488,7 @@ describe('RecordSheet', () => {
   })
 
   it('names the existing record of a record suggested new while it is saved as new, with no Change link until it is used', async () => {
-    // Arrange — Tyra, matched by name and not referenced, so suggested new
+    // Arrange — Tyra, matched by name, suggested new
     renderSheet(
       reviewedPlanOf(
         planOfEntries([
@@ -498,10 +498,7 @@ describe('RecordSheet', () => {
               searchResult: fuzzyMatches(probableMatch(storedTyra)),
               serverRecordUnderDerivedId: Option.none(),
             }),
-            Suggestion.make(
-              Option.some(RecordChoice.SaveAsNewRecord()),
-              Suggestion.NameMatchNotReferenced()
-            )
+            Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NameMatch())
           ),
         ])
       ),
@@ -532,7 +529,7 @@ describe('RecordSheet', () => {
             name: 'Save as a new record',
             checked: true,
             disabled: false,
-            description: ['Suggested', 'New · not referenced', 'Written as a new record.'],
+            description: ['Suggested', '1 possible match · same name', 'Written as a new record.'],
           },
         ],
         buttons: ['Close', 'Edit JSON'],
@@ -549,7 +546,7 @@ describe('RecordSheet', () => {
             name: 'Save as a new record',
             checked: false,
             disabled: false,
-            description: ['Suggested', 'New · not referenced', 'Written as a new record.'],
+            description: ['Suggested', '1 possible match · same name', 'Written as a new record.'],
           },
         ],
         buttons: ['Close', 'Change', 'Edit JSON'],
