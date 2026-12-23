@@ -4684,6 +4684,9 @@ importers:
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../fhir/fhir-r4
+      '@wildflowerhealthio/import-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/import-diagnostics
       '@wildflowerhealthio/importer-fundamentals':
         specifier: workspace:*
         version: link:../importer-fundamentals
