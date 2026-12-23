@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { openDemoFromMenu } from '@wildflowerhealthio/smart-app-react/test-helpers'
-import { stubPublishedSnapshot } from '@wildflowerhealthio/synthetic-data-published-snapshot/test-helpers'
+import { publishedSnapshotStub } from '@wildflowerhealthio/synthetic-data-published-snapshot/test-helpers'
 import { afterEach, expect, it, vi } from 'vite-plus/test'
 
 import { AppRoot } from './app-root.tsx'
@@ -21,7 +21,7 @@ const renderAppRoot = (): void => {
 }
 
 it('should chart a published person’s lab results as a demo, with no FHIR server', async () => {
-  const snapshot = stubPublishedSnapshot((key) => [
+  const snapshot = publishedSnapshotStub((key) => [
     {
       resourceType: 'Observation',
       id: `${key}-glucose`,
@@ -47,7 +47,9 @@ it('should chart a published person’s lab results as a demo, with no FHIR serv
   await openDemoFromMenu(renderAppRoot)
   fireEvent.click(await screen.findByRole('button', { name: /tyra/ }, { timeout: 10_000 }))
 
-  expect(await screen.findByRole('checkbox', { name: /^tyra’s glucose/ })).toBeDefined()
+  fireEvent.click(await screen.findByRole('checkbox', { name: /^tyra’s glucose/ }))
+
+  expect(document.querySelector('svg > g[aria-label="line"]')).not.toBeNull()
   expect(screen.queryByRole('checkbox', { name: /^warren’s glucose/ })).toBeNull()
   expect(snapshot.urlsElsewhere).toEqual([])
 }, 30_000)
