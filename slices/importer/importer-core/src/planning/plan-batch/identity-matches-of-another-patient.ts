@@ -116,10 +116,8 @@ const isTakenToBeSamePerson = ({ grade }: ResourceMatch.GradedMatch): boolean =>
  *
  * - When `existing` names some of them ({@link matchesNamedBy}), it is hers
  *   when every one it names is taken to be her ({@link isTakenToBeSamePerson}).
- * - When it names, by a literal, a server record that is none of them and not
- *   one the import writes her under, it is another patient's.
- * - Otherwise they cannot tell, and it is another patient's when the two
- *   references differ (`DifferencesMemo.differencesOf`).
+ * - When it names none of them, it is another patient's when the two
+ *   references differ as written (`DifferencesMemo.differencesOf`).
  *
  * `false` when either names no patient.
  */
@@ -146,12 +144,6 @@ const isOfAnotherPatient = (
     if (matchesNamedByExisting.length > 0) {
       return !matchesNamedByExisting.every(isTakenToBeSamePerson)
     }
-    const { provisionalLiterals } = incomingPatient.value.record
-    const namesAnotherServerRecord = Option.exists(
-      serverLiteralNamedBy(existingPatientReference.value),
-      (serverLiteral) => !provisionalLiterals.includes(serverLiteral)
-    )
-    if (namesAnotherServerRecord) return true
   }
 
   const patientField = patientFieldOf(incomingResource)

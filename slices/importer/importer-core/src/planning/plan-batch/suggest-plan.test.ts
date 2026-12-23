@@ -361,6 +361,58 @@ describe('suggestPlan', () => {
     }
   )
 
+  it.each([
+    { storedSubject: { reference: 'Patient/p-1' }, reason: 'OneIdentityMatch' },
+    {
+      storedSubject: {
+        type: 'Patient',
+        identifier: { system: OTHER_SOURCE, value: 'tyra-at-other' },
+      },
+      reason: 'OneIdentityMatch',
+    },
+    { storedSubject: { reference: 'Patient/p-2' }, reason: 'IdentityMatchOfAnotherPatient' },
+  ])(
+    'should tell by the stored Patient carrying the identifier a record names its patient by, when the import holds no such Patient, whose record the server’s is, its subject $storedSubject',
+    ({ storedSubject, reason }) => {
+      // Arrange
+      const weightWire = {
+        resourceType: 'Observation',
+        identifier: [{ system: SOURCE, value: 'weight' }],
+        status: 'final',
+        code: { text: 'Weight' },
+      }
+      const weight = fileSetRecordOf(
+        detached({
+          ...weightWire,
+          subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
+        }),
+        'weight'
+      )
+      const tyraOfBothSources = stored({
+        ...tyraWire('tyra'),
+        id: 'p-1',
+        identifier: [
+          { system: SOURCE, value: 'tyra' },
+          { system: OTHER_SOURCE, value: 'tyra-at-other' },
+        ],
+      })
+      const storedWeight = stored({ ...weightWire, id: 'o-1', subject: storedSubject })
+
+      // Act
+      const plan = planOf(
+        [weight],
+        serverHolding([[RecordKeyed.keyOf(weight), exactMatches(storedWeight)]]),
+        (external) =>
+          ExternalReferenceExactMatches.fromEntries(
+            external.map((externalReference) => [externalReference, [tyraOfBothSources]])
+          )
+      )
+
+      // Assert
+      expect(plan.entries.map(({ suggestion }) => suggestion.reason._tag)).toEqual([reason])
+    }
+  )
+
   it('should keep the exact matches of each reference no record of the import resolves', () => {
     // Arrange — the implied Dr. Brown resolves the prescription's requester; nothing resolves its subject, Tyra
     const tyraReference = LogicalReference.make(

@@ -110,6 +110,11 @@ describe('identityMatchesOfAnotherPatient, the import holding the record’s Pat
     ],
     ['the identifier the import names her by', byName, patientNamedBy('tyra')],
     [
+      'the identifier the import names her by, beside a literal none of her matches is under',
+      byName,
+      { ...patientNamedBy('tyra'), reference: 'Patient/p-2' },
+    ],
+    [
       'her identity match, by a literal that pins a version',
       byIdentifier,
       { reference: 'Patient/p-1/_history/2' },
