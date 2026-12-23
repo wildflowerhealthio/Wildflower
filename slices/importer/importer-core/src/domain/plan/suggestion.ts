@@ -17,6 +17,9 @@ import type * as RecordChoice from './record-choice.ts'
  * - `SeveralIdentityMatches`: several server records are identity matches of the record:
  *   several carry its identifiers, or one does and another sits under the id
  *   Place derived for it.
+ * - `IdentityMatchOfAnotherPerson`: one server record is an identity match of
+ *   the record, and the two are about different people: they name different
+ *   patients, or are Patients with different birth dates.
  * - `OneIdentityMatch`: one server record is an identity match of the record, and the record
  *   merges into it. It holds what that merge changes of the server record,
  *   found as the record is suggested: the `differences` of the record's
@@ -40,6 +43,8 @@ import type * as RecordChoice from './record-choice.ts'
 type Reason = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   SeveralIdentityMatches: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  IdentityMatchOfAnotherPerson: Record<never, never>
   OneIdentityMatch: {
     readonly differences: readonly Difference.Type[]
     readonly identifiersAdded: readonly IdentifierAndReference.QualifiedIdentifierType[]
@@ -56,6 +61,7 @@ type Reason = Data.TaggedEnum<{
 
 const {
   SeveralIdentityMatches,
+  IdentityMatchOfAnotherPerson,
   OneIdentityMatch,
   NamesNoPatient,
   NoMatch,
@@ -81,10 +87,12 @@ const make = (choice: Option.Option<RecordChoice.Type>, reason: Reason): Type =>
  */
 const isAskedOfReviewer = (reason: Reason): boolean =>
   reason._tag === 'SeveralIdentityMatches' ||
+  reason._tag === 'IdentityMatchOfAnotherPerson' ||
   reason._tag === 'NamesNoPatient' ||
   reason._tag === 'NameMatchReferenced'
 
 export {
+  IdentityMatchOfAnotherPerson,
   isAskedOfReviewer,
   make,
   NameMatchNotReferenced,

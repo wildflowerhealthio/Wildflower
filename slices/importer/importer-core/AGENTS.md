@@ -651,7 +651,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
 - **`Suggestion`** (`suggestion.ts`) — **`Type`** `{ choice, reason }`, the choice `None`
   when the record is left undecided; **`Reason`**, a closed tagged enum
   with one reason per rule of `suggestRecord`, in rule order
-  (`SeveralIdentityMatches`, `OneIdentityMatch`, `NamesNoPatient`,
+  (`SeveralIdentityMatches`, `IdentityMatchOfAnotherPerson`,
+  `OneIdentityMatch`, `NamesNoPatient`,
   `NoMatch`, `NameMatchReferenced`, `NameMatchNotReferenced`), with its constructors.
   Only `OneIdentityMatch` has a payload: what the merge it suggests changes
   of the server record, found as the record is suggested, its
@@ -662,7 +663,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   identity-match reasons too, until #1467. **`make(choice, reason)`**; **`isAskedOfReviewer(reason)`**,
   whether the reviewer is asked about a record suggested for the reason,
   which lists it under Needs a decision (`SeveralIdentityMatches`,
-  `NamesNoPatient` and `NameMatchReferenced`).
+  `IdentityMatchOfAnotherPerson`, `NamesNoPatient` and
+  `NameMatchReferenced`).
 - **`RecordReviewed`** (`record-reviewed.ts`) — the trait of a value that
   holds one record as reviewed. Its **`Type`** extends
   `IncomingResource.Type`, and a method under **`symbol`** answers with the
@@ -1321,7 +1323,12 @@ Suggest:
   referenced, what has accumulated into existing when its turn comes
   (`accumulatedIntoExisting`), the differences memo, and the contributions
   memo it is applied through (`contributionsMemo`). Several identity
-  matches leave the record undecided (`SeveralIdentityMatches`). One
+  matches leave the record undecided (`SeveralIdentityMatches`). So does one
+  identity match about another person (`IdentityMatchOfAnotherPerson`): the
+  record's differences from it overwrite the field that says which person,
+  the one its type names its patient in (`fhir-r4`'s `patientFieldOf`) when
+  both name one (`namesPatient`), or a Patient's `birthDate`. A source file
+  (`isSourceFile`) is not asked about. Any other one
   identity match is merged into, taking the fields whose difference fills a
   gap (`RecordChoice.mergeFillingGaps`), for a `OneIdentityMatch` holding
   the merge's differences and the identifiers it adds

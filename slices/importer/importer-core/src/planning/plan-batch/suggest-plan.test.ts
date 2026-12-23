@@ -178,9 +178,9 @@ describe('suggestPlan', () => {
   })
 
   it('should suggest a merge that takes exactly the fields whose difference fills a gap in the existing record', () => {
-    // Arrange — Tyra states a gender her server record lacks and another birth date
+    // Arrange — Tyra states a gender her server record lacks and another name
     const tyra = fileSetRecordOf(
-      detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' })),
+      detached(tyraWire('tyra', { gender: 'female', name: [{ family: 'Ashford' }] })),
       'tyra'
     )
     const key = RecordKeyed.keyOf(tyra)
@@ -206,8 +206,8 @@ describe('suggestPlan', () => {
         differences.filter(Difference.is('FillsGap')).map(({ field }) => field)
       ),
       differences: [
-        Difference.Overwrites({ field: 'birthDate' }),
         Difference.FillsGap({ field: 'gender' }),
+        Difference.Overwrites({ field: 'name' }),
       ],
     })
   })

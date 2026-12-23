@@ -617,6 +617,55 @@ describe('keepChoices, the plan read again', () => {
     })
   })
 
+  it('should keep a merge, and a Save as new, chosen for a record whose identity match is another person’s', () => {
+    // Arrange — the server holds a prescription under each number, a stranger's
+    const strangersOf = (number: string): FhirResourceWithId =>
+      stored({
+        ...prescriptionWire(number, { system: NAMES, value: 'Dr. Brown' }),
+        id: `${number}-stranger`,
+        subject: { type: 'Patient', identifier: { system: SOURCE, value: 'stranger' } },
+      })
+    const numbers = ['rx-1', 'rx-2']
+    const prescriptions = numbers.map((number) =>
+      fileSetRecordOf(
+        detached(prescriptionWire(number, { system: NAMES, value: 'Dr. Brown' })),
+        number
+      )
+    )
+    const [mergedKey, savedAsNewKey] = prescriptions.map(RecordKeyed.keyOf)
+    if (mergedKey === undefined || savedAsNewKey === undefined) throw new Error('Two records')
+    const onto = planOf(
+      prescriptions,
+      serverHolding([
+        [mergedKey, exactMatches(strangersOf('rx-1'))],
+        [savedAsNewKey, exactMatches(strangersOf('rx-2'))],
+      ])
+    )
+    const from = pipe(
+      onto,
+      (plan) =>
+        ImportPlan.choose(plan, [mergedKey], RecordChoice.mergeTakingNoField(strangersOf('rx-1'))),
+      (plan) => ImportPlan.choose(plan, [savedAsNewKey], RecordChoice.SaveAsNewRecord())
+    )
+
+    // Act
+    const { plan, keysOfChoicesNotKept } = keepChoices({ from, onto })
+
+    // Assert
+    expect({
+      reasons: onto.entries.map(({ suggestion }) => suggestion.reason._tag),
+      choices: reviewerChoicesOf(plan),
+      keysOfChoicesNotKept,
+    }).toEqual({
+      reasons: ['IdentityMatchOfAnotherPerson', 'IdentityMatchOfAnotherPerson'],
+      choices: [
+        ['a.har/rx-1', 'Merge into rx-1-stranger taking []'],
+        ['a.har/rx-2', 'SaveAsNewRecord'],
+      ],
+      keysOfChoicesNotKept: [],
+    })
+  })
+
   it('should not keep a Save as new whose record only its edit names a patient of, and keep one made with no edit or an edit that names none', () => {
     // Arrange — three results that name no patient saved as new: one given Tyra by an edit, one another code, one not edited
     const resultKeyed = (value: string): FileSetRecord.Type =>

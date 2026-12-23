@@ -34,9 +34,9 @@ import { type Review, reviewOf, reviewWithPlan } from './review.ts'
 
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
-/** Tyra from `a.har`, stating her gender and another birth date, found by identifier as `storedTyra`. */
+/** Tyra from `a.har`, stating her gender and another name, found by identifier as `storedTyra`. */
 const tyra = fileSetRecordOf(
-  detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' })),
+  detached(tyraWire('tyra', { gender: 'female', name: [{ family: 'Ashford' }] })),
   'tyra'
 )
 

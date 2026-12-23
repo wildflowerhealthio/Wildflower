@@ -109,7 +109,9 @@ describe('suggestRecord', () => {
 
   it('should merge an identity match whose fields differ into the server record, taking only the fields that fill a gap', () => {
     // Arrange
-    const differingTyra = detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' }))
+    const differingTyra = detached(
+      tyraWire('tyra', { gender: 'female', name: [{ family: 'Ashford' }] })
+    )
 
     // Act
     const suggestion = suggestRecord(factsFor(differingTyra, exactMatches(storedTyra)))
@@ -406,6 +408,230 @@ describe('suggestRecord, a clinical record that names no patient', () => {
   })
 })
 
+/** A reference naming the Patient `value` identifies under {@link SOURCE}. */
+const patientNamedBy = (value: string): object => ({
+  type: 'Patient',
+  identifier: { system: SOURCE, value },
+})
+
+/** The weight Observation the import holds and the server's under one identifier, each with `subject`. */
+const suggestedForWeight = (
+  incomingSubject: object | undefined,
+  storedSubject: object | undefined,
+  overrides: Parameters<typeof factsFor>[2] = {}
+): Suggestion.Type =>
+  suggestRecord(
+    factsFor(
+      detached({ ...weightWire, subject: incomingSubject }),
+      exactMatches(stored({ ...weightWire, id: 'o-1', subject: storedSubject })),
+      overrides
+    )
+  )
+
+describe('suggestRecord, an identity match of another person', () => {
+  const undecidedAsAnotherPersons = {
+    reason: 'IdentityMatchOfAnotherPerson',
+    needsDecision: true,
+    choice: Option.none(),
+  }
+  const merged = (use: string): object => ({
+    reason: 'OneIdentityMatch',
+    needsDecision: false,
+    choice: Option.some({ use, fieldsTaken: [] }),
+  })
+
+  const fluShotWire = {
+    resourceType: 'Immunization',
+    identifier: [{ system: SOURCE, value: 'flu-shot' }],
+    status: 'completed',
+    vaccineCode: { text: 'Influenza' },
+    occurrenceDateTime: '2026-01-02',
+  }
+
+  it.each([
+    { field: 'subject', wire: weightWire },
+    { field: 'patient', wire: fluShotWire },
+  ])('should leave a record undecided when its $field names another patient', ({ field, wire }) => {
+    // Arrange
+    const incoming = detached({ ...wire, [field]: patientNamedBy('tyra') })
+    const existing = stored({ ...wire, id: 's-1', [field]: patientNamedBy('stranger') })
+
+    // Act
+    const suggestion = suggestRecord(factsFor(incoming, exactMatches(existing)))
+
+    // Assert
+    expect(summaryOf(suggestion)).toEqual(undecidedAsAnotherPersons)
+  })
+
+  it.each([
+    ['the server’s names none', patientNamedBy('tyra'), undefined],
+    ['the server’s holds a display alone', patientNamedBy('tyra'), { display: 'Tyra Ashford' }],
+    ['the import’s names none', undefined, patientNamedBy('tyra')],
+    ['the import’s holds a display alone', { display: 'T. Ashford' }, patientNamedBy('tyra')],
+    [
+      'the server’s adds the literal and a display to the identifier the import’s names',
+      patientNamedBy('tyra'),
+      { ...patientNamedBy('tyra'), reference: 'Patient/p-1', display: 'Tyra Ashford' },
+    ],
+  ])('should merge a record, asking nothing, when %s', (_, incomingSubject, storedSubject) => {
+    // Act
+    const { reason } = suggestedForWeight(incomingSubject, storedSubject)
+
+    // Assert
+    expect(reason._tag).toBe('OneIdentityMatch')
+  })
+
+  it('should merge a record naming its patient by the literal of the import’s record of them, the server’s by the literal of that record’s identity match', () => {
+    // Arrange
+    const [tyraRecord] = groupFileSetRecords([
+      fileSetRecordOf(tyra, 'tyra', 'a.har', { provisionalId: { _tag: 'Derived', id: 'p-new' } }),
+    ]).records
+    if (tyraRecord === undefined) throw new Error('A resource makes a record')
+    const differencesMemo = DifferencesMemo.make([
+      RecordWithCandidates.make(countingMinter(), {
+        record: tyraRecord,
+        searchResult: exactMatches(storedTyra),
+        serverRecordUnderDerivedId: Option.none(),
+      }),
+    ])
+
+    // Act
+    const suggestions = ['Patient/p-1', 'Patient/p-stranger'].map((reference) =>
+      summaryOf(
+        suggestedForWeight({ reference: 'Patient/p-new' }, { reference }, { differencesMemo })
+      )
+    )
+
+    // Assert
+    expect(suggestions).toEqual([merged('Observation/o-1'), undecidedAsAnotherPersons])
+  })
+
+  it('should leave a record undecided when an earlier record of the import gives the server’s its patient, and it is another', () => {
+    // Arrange — the server's weight names no patient until the stranger's fills it
+    const storedWeight = stored({ ...weightWire, id: 'o-1' })
+    const accumulatedIntoExisting = MergeSequencesByExistingRecord.withContribution(
+      MergeSequencesByExistingRecord.empty,
+      Contribution.TakenFields({
+        existing: storedWeight,
+        incomingResource: detached({ ...weightWire, subject: patientNamedBy('stranger') }),
+        fieldsTaken: HashSet.make('subject'),
+      })
+    )
+
+    // Act
+    const suggestion = suggestRecord(
+      factsFor(
+        detached({ ...weightWire, subject: patientNamedBy('tyra') }),
+        exactMatches(storedWeight),
+        { accumulatedIntoExisting }
+      )
+    )
+
+    // Assert
+    expect(summaryOf(suggestion)).toEqual(undecidedAsAnotherPersons)
+  })
+
+  it('should leave a Patient undecided only when both state a birth date and they differ', () => {
+    // Arrange
+    const bornOn = (birthDate: string | undefined): object => tyraWire('tyra', { birthDate })
+    const reasonFor = (incoming: string | undefined, existing: string | undefined): string =>
+      suggestRecord(
+        factsFor(
+          detached(bornOn(incoming)),
+          exactMatches(stored({ ...bornOn(existing), id: 'p-1' }))
+        )
+      ).reason._tag
+
+    // Act
+    const reasons = {
+      another: reasonFor('1990-01-02', '1950-06-07'),
+      same: reasonFor('1990-01-02', '1990-01-02'),
+      onlyImport: reasonFor('1990-01-02', undefined),
+      onlyServer: reasonFor(undefined, '1990-01-02'),
+    }
+
+    // Assert
+    expect(reasons).toEqual({
+      another: 'IdentityMatchOfAnotherPerson',
+      same: 'OneIdentityMatch',
+      onlyImport: 'OneIdentityMatch',
+      onlyServer: 'OneIdentityMatch',
+    })
+  })
+
+  it('should leave it undecided when the match is the server record under the derived id', () => {
+    // Arrange
+    const underDerivedId = stored({ ...weightWire, id: 'o-1', subject: patientNamedBy('stranger') })
+
+    // Act
+    const suggestion = suggestRecord(
+      factsFor(
+        detached({ ...weightWire, subject: patientNamedBy('tyra') }),
+        ResourceMatch.NothingFound(),
+        { serverRecordUnderDerivedId: Option.some(underDerivedId) }
+      )
+    )
+
+    // Assert
+    expect(summaryOf(suggestion)).toEqual(undecidedAsAnotherPersons)
+  })
+
+  it('should merge a source file into the server’s of the same file, whoever either is filed on', () => {
+    // Arrange
+    const sourceFileOn = (subject: object): object => ({
+      resourceType: 'DocumentReference',
+      identifier: [{ system: SOURCE, value: 'file-hash' }],
+      status: 'current',
+      category: [{ coding: [formatRegistry.dicom.sourceFileFormat.coding] }],
+      content: [],
+      subject,
+    })
+
+    // Act
+    const suggestion = suggestRecord(
+      factsFor(
+        detached(sourceFileOn(patientNamedBy('tyra'))),
+        exactMatches(stored({ ...sourceFileOn(patientNamedBy('stranger')), id: 'd-1' }))
+      )
+    )
+
+    // Assert
+    expect(summaryOf(suggestion)).toEqual(merged('DocumentReference/d-1'))
+  })
+
+  it('property: should ask exactly when the two name different patients, whatever else differs', () => {
+    const patientValue = fc.constantFrom('tyra', 'stranger')
+    const status = fc.constantFrom('final', 'amended', 'preliminary')
+    const side = fc.record({ patient: patientValue, status })
+    fc.assert(
+      fc.property(side, side, (ofImport, ofServer) => {
+        // Arrange
+        const wireOf = ({ patient, status: said }: typeof ofImport): object => ({
+          ...weightWire,
+          status: said,
+          subject: patientNamedBy(patient),
+        })
+
+        // Act
+        const suggestion = suggestRecord(
+          factsFor(
+            detached(wireOf(ofImport)),
+            exactMatches(stored({ ...wireOf(ofServer), id: 'o-1' }))
+          )
+        )
+
+        // Assert
+        expect(summaryOf(suggestion)).toEqual(
+          ofImport.patient === ofServer.patient
+            ? merged('Observation/o-1')
+            : undecidedAsAnotherPersons
+        )
+      }),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
+  })
+})
+
 /** A reason's tag, and for one identity match the differences and the values of the identifiers its merge adds. */
 const changesOf = (reason: Suggestion.Reason): unknown =>
   reason._tag === 'OneIdentityMatch'
@@ -423,8 +649,8 @@ describe('suggestRecord, one reason per rule', () => {
     ['nothing differs', detached(tyraWire('tyra')), [], []],
     [
       'fields differ',
-      detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' })),
-      [Difference.Overwrites({ field: 'birthDate' }), Difference.FillsGap({ field: 'gender' })],
+      detached(tyraWire('tyra', { gender: 'female', name: [{ family: 'Ashford' }] })),
+      [Difference.FillsGap({ field: 'gender' }), Difference.Overwrites({ field: 'name' })],
       [],
     ],
     [
@@ -440,7 +666,7 @@ describe('suggestRecord, one reason per rule', () => {
       ['tyra-chart'],
     ],
   ])(
-    'should give rule 2, one identity match, the reason OneIdentityMatch holding what the merge changes when %s',
+    'should give rule 3, one identity match, the reason OneIdentityMatch holding what the merge changes when %s',
     (_, resource, differences, identifiersAdded) => {
       // Arrange
       const facts = factsFor(resource, exactMatches(storedTyra))
@@ -453,7 +679,7 @@ describe('suggestRecord, one reason per rule', () => {
     }
   )
 
-  it('should give rule 2 the identifiers and differences against the server record with what an earlier record contributes to it applied', () => {
+  it('should give rule 3 the identifiers and differences against the server record with what an earlier record contributes to it applied', () => {
     // Arrange — an earlier record takes Tyra's gender and adds `tyra-chart`
     const charted = detached({
       ...tyraWire('tyra', { gender: 'female' }),
@@ -484,7 +710,18 @@ describe('suggestRecord, one reason per rule', () => {
     })
   })
 
-  it('should give rule 3, a clinical record that names no patient, the reason NamesNoPatient', () => {
+  it('should give rule 2, an identity match of another person, the reason IdentityMatchOfAnotherPerson', () => {
+    // Arrange
+    const bornAnotherDay = detached(tyraWire('tyra', { birthDate: '1950-06-07' }))
+
+    // Act
+    const { reason } = suggestRecord(factsFor(bornAnotherDay, exactMatches(storedTyra)))
+
+    // Assert
+    expect(reason).toEqual(Suggestion.IdentityMatchOfAnotherPerson())
+  })
+
+  it('should give rule 4, a clinical record that names no patient, the reason NamesNoPatient', () => {
     // Arrange
     const facts = factsFor(weightNamingNoPatient, ResourceMatch.NothingFound())
 
@@ -495,7 +732,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NamesNoPatient())
   })
 
-  it('should give rule 4, no fuzzy match that counts, the reason NoMatch', () => {
+  it('should give rule 5, no fuzzy match that counts, the reason NoMatch', () => {
     // Arrange
     const facts = factsFor(tyra, fuzzyMatches([storedTyra, 'possible']), {
       isReferenced: true,
@@ -508,7 +745,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NoMatch())
   })
 
-  it('should give rule 5, a fuzzy match of a referenced record, the reason NameMatchReferenced', () => {
+  it('should give rule 6, a fuzzy match of a referenced record, the reason NameMatchReferenced', () => {
     // Arrange
     const facts = factsFor(tyra, probableFuzzyMatch, { isReferenced: true })
 
@@ -519,7 +756,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NameMatchReferenced())
   })
 
-  it('should give rule 6, a fuzzy match of a record nothing references, the reason NameMatchNotReferenced', () => {
+  it('should give rule 7, a fuzzy match of a record nothing references, the reason NameMatchNotReferenced', () => {
     // Arrange
     const facts = factsFor(tyra, probableFuzzyMatch, { isReferenced: false })
 

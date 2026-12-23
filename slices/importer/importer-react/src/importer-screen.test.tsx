@@ -500,6 +500,118 @@ describe('ImporterScreen', () => {
     ])
   })
 
+  it('asks about results whose number another person’s stored result carries, merging and writing none of them until the reviewer chooses', async () => {
+    // Arrange — a stranger's result on the server under the number both results carry
+    currentRunAuthed = routingServer({ stored: [stranger, strangersResult] })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act
+    await readFiles(
+      harOf(tyraBanksHar(SERVER_A, {}, { identifier: [SHARED_RESULT_NUMBER] }), 'a.har')
+    )
+
+    // Assert — both undecided, each way to import it offered, and Import waiting on them
+    const weight = await findManualInspectionRecordCard(
+      'Select an Observation record for Weight from a.har'
+    )
+    const height = await findManualInspectionRecordCard(
+      'Select an Observation record for Height from a.har'
+    )
+    expect({
+      needsADecision: countsIn(screen.getByRole('region', { name: SUMMARY_LABEL }))[
+        'Needs a decision'
+      ],
+      cards: [weight, height].map((card) => ({
+        reason:
+          within(card).queryByText('Not selected · identifier match, but another patient') !== null,
+        checked: within(card)
+          .getAllByRole<HTMLInputElement>('radio')
+          .map(({ checked }) => checked),
+        offersExisting: within(card).queryByRole('radio', { name: USE_EXISTING_LABEL }) !== null,
+      })),
+      importWaits: writeButton().disabled,
+    }).toEqual({
+      needsADecision: ['2', '2 open'],
+      cards: [
+        { reason: true, checked: [false, false, false], offersExisting: true },
+        { reason: true, checked: [false, false, false], offersExisting: true },
+      ],
+      importWaits: true,
+    })
+
+    // Act — one saved as new, the other not added
+    await userEvent.click(within(weight).getByRole('radio', { name: SAVE_AS_NEW_LABEL }))
+    await userEvent.click(within(height).getByRole('radio', { name: DONT_ADD_LABEL }))
+    await userEvent.click(writeButton())
+    await screen.findByRole('heading', { name: COMPLETE_HEADING })
+
+    // Assert — the stranger's result is not written over
+    expect(
+      resourceWrites('Observation').map(({ id, identifier }) => ({
+        isStrangers: id === strangersResult['id'],
+        identifier,
+      }))
+    ).toEqual([
+      {
+        isStrangers: false,
+        identifier: [
+          { system: `${SERVER_A.baseUrl}/Observation`, value: 'obs-1' },
+          SHARED_RESULT_NUMBER,
+        ],
+      },
+    ])
+  })
+
+  it('asks about a Patient whose shared ID a stored Patient with another birth date carries', async () => {
+    // Arrange
+    currentRunAuthed = routingServer({ stored: [stranger] })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act
+    await readFiles(harOf(tyraBanksHar(SERVER_A, { identifier: [SHARED_CHART_NUMBER] }), 'a.har'))
+
+    // Assert
+    const tyra = await findManualInspectionRecordCard(
+      'Select a Patient record for Tyra Banks from a.har'
+    )
+    expect(
+      within(tyra).getByText(
+        'Not selected · identifier match, but another birth date · referenced by 2 records'
+      )
+    ).toBeDefined()
+    expect(writeButton().disabled).toBe(true)
+
+    // Act
+    await userEvent.click(within(tyra).getByRole('radio', { name: SAVE_AS_NEW_LABEL }))
+    await userEvent.click(writeButton())
+    await screen.findByRole('heading', { name: COMPLETE_HEADING })
+
+    // Assert — Tyra is written as a Patient of her own
+    expect(resourceWrites('Patient').map(({ id }) => id === stranger['id'])).toEqual([false])
+  })
+
+  it('asks nothing about a person’s records imported again, once her Patient is merged into a stored one', async () => {
+    // Arrange — her capture imported onto a stored Tyra Banks, the one name match selected
+    currentRunAuthed = routingServer({ stored: [namesake('s-tyra', '2026-06-02T14:00:00Z')] })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    const capture = tyraBanksHar(SERVER_A)
+    await readFiles(harOf(capture, 'a.har'))
+    await userEvent.click(await findWriteButton())
+    await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+    const patientsWrittenTo = resourceWrites('Patient').map(({ id }) => id)
+
+    // Act
+    await readFiles(harOf(capture, 'a.har'))
+
+    // Assert
+    const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
+    expect({ patientsWrittenTo, fileLines: fileLinesIn(summary) }).toEqual({
+      patientsWrittenTo: ['s-tyra'],
+      fileLines: [['a.har', '4 records · 4 linked']],
+    })
+    expect(statusLine()).toBe(ALL_SAME_AS_EXISTING_SENTENCE)
+  })
+
   it('offers the stored Patient a capture off another server names, already selected, and writes one Patient', async () => {
     // Arrange — Tyra Banks imported off server A
     currentRunAuthed = routingServer({})
@@ -2745,6 +2857,31 @@ const storedTyraOffB: Record<string, unknown> = {
   name: [{ family: 'Banks', given: ['Tyra'] }],
   birthDate: '1990-01-02',
   telecom: [{ system: 'phone', value: '555-0100' }],
+}
+
+/** A result number two laboratories can each give. */
+const SHARED_RESULT_NUMBER = { system: 'https://lab.example/number', value: '9534360' }
+
+/** A chart number two clinics can each give. */
+const SHARED_CHART_NUMBER = { system: 'https://clinic.example/chart', value: 'P001' }
+
+/** A stored stranger, born 1950-06-07, whose chart number is {@link SHARED_CHART_NUMBER}. */
+const stranger: Record<string, unknown> = {
+  resourceType: 'Patient',
+  id: 's-stranger',
+  identifier: [SHARED_CHART_NUMBER],
+  name: [{ family: 'Doe', given: ['John'] }],
+  birthDate: '1950-06-07',
+}
+
+/** The stranger's stored result, whose number is {@link SHARED_RESULT_NUMBER}. */
+const strangersResult: Record<string, unknown> = {
+  resourceType: 'Observation',
+  id: 's-result',
+  identifier: [SHARED_RESULT_NUMBER],
+  status: 'final',
+  code: { text: 'Weight' },
+  subject: { reference: 'Patient/s-stranger' },
 }
 
 /** A stored Kenneth Okafor, born 1979-03-30, whose clinic number is 1990. */

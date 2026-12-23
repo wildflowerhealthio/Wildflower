@@ -264,6 +264,21 @@ describe('decisionMetaLine', () => {
     ).toEqual(['names no Patient record', 'names no Patient record · referenced by 2 records'])
   })
 
+  it('says an identity match is about another patient, or has another birth date', () => {
+    expect(
+      (['patient', 'birth date'] as const).map((toldBy) =>
+        decisionMetaLine({
+          isOpen: true,
+          reason: DecisionReason.IdentityMatchOfAnotherPerson({ toldBy }),
+          referrers: 1,
+        })
+      )
+    ).toEqual([
+      'Not selected · identifier match, but another patient · referenced by 1 record',
+      'Not selected · identifier match, but another birth date · referenced by 1 record',
+    ])
+  })
+
   it('says a name match is not selected, its matches, its referrers and the fields they agree on', () => {
     expect(
       decisionMetaLine({

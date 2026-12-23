@@ -8,6 +8,7 @@
  */
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
+  IncomingResource,
   RecordWithCandidates,
   type PlanEntry,
   Suggestion,
@@ -34,7 +35,13 @@ import * as RecordText from './record-text.ts'
  */
 type DecidedAutomaticallyReason = Exclude<
   Suggestion.Reason,
-  { readonly _tag: 'SeveralIdentityMatches' | 'NamesNoPatient' | 'NameMatchReferenced' }
+  {
+    readonly _tag:
+      | 'SeveralIdentityMatches'
+      | 'IdentityMatchOfAnotherPerson'
+      | 'NamesNoPatient'
+      | 'NameMatchReferenced'
+  }
 >
 
 /**
@@ -117,7 +124,8 @@ const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
 /**
  * Why `entry` needs a decision, for its card's meta line: how many identity
  * matches it has (`RecordWithCandidates.identityMatchesOf`) when there are
- * several; that it names no patient; or, when it matches by name, how many
+ * several; that its one is about another person, and what tells them
+ * apart; that it names no patient; or, when it matches by name, how many
  * fuzzy matches it has and the identity fields none of `possibleMerges`
  * differs on.
  */
@@ -130,6 +138,10 @@ const decisionReasonOf = (
       SeveralIdentityMatches: () =>
         DecisionReason.IdentityMatches({
           count: RecordWithCandidates.identityMatchesOf(entry).length,
+        }),
+      IdentityMatchOfAnotherPerson: () =>
+        DecisionReason.IdentityMatchOfAnotherPerson({
+          toldBy: IncomingResource.resourceTypeOf(entry) === 'Patient' ? 'birth date' : 'patient',
         }),
       NamesNoPatient: () => DecisionReason.NoPatientNamed(),
       NameMatchReferenced: () =>
