@@ -528,13 +528,14 @@ describe('ImporterScreen', () => {
           .getAllByRole<HTMLInputElement>('radio')
           .map(({ checked }) => checked),
         offersExisting: within(card).queryByRole('radio', { name: USE_EXISTING_LABEL }) !== null,
+        showsSubjects: within(card).queryAllByText('subject').length > 0,
       })),
       importWaits: writeButton().disabled,
     }).toEqual({
       needsADecision: ['2', '2 open'],
       cards: [
-        { reason: true, checked: [false, false, false], offersExisting: true },
-        { reason: true, checked: [false, false, false], offersExisting: true },
+        { reason: true, checked: [false, false, false], offersExisting: true, showsSubjects: true },
+        { reason: true, checked: [false, false, false], offersExisting: true, showsSubjects: true },
       ],
       importWaits: true,
     })

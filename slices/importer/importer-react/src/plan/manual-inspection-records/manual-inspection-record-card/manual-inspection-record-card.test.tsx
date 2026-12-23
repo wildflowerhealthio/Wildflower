@@ -271,6 +271,45 @@ describe('ManualInspectionRecordCard', () => {
     ).toEqual(['Patient/s-3', 'Patient/s-4'])
   })
 
+  it('says which of several existing records that carry its identifier is another patient’s', () => {
+    // Arrange
+    const wire = {
+      resourceType: 'Observation',
+      identifier: [{ system: 'https://a.example/result', value: '9534360' }],
+      status: 'final',
+      code: { text: 'Weight' },
+    }
+    const hers = storedOf({ ...wire, id: 's-hers' })
+    const strangers = storedOf({ ...wire, id: 's-stranger' })
+    const entry = PlanEntry.make(
+      RecordWithCandidates.make(countingMinter(), {
+        record: incomingRecordOf(wire, 'Observation/o-1'),
+        searchResult: ResourceMatch.ExactMatches({ resources: [hers, strangers] }),
+        serverRecordUnderDerivedId: Option.none(),
+      }),
+      Suggestion.make(
+        Option.none(),
+        Suggestion.SeveralIdentityMatches({ ofAnotherPatient: [strangers] })
+      )
+    )
+
+    // Act
+    renderEntry(entry, 0)
+
+    // Assert
+    expect(
+      screen
+        .getAllByRole('radio', { name: 'Use this existing record' })
+        .map((radio) => [
+          radio.getAttribute('value'),
+          within(optionOf(radio)).queryByText(/another patient/u) !== null,
+        ])
+    ).toEqual([
+      ['Observation/s-hers', false],
+      ['Observation/s-stranger', true],
+    ])
+  })
+
   it('is not rendered again with its parent while its props are unchanged, and is once one changes', () => {
     // Arrange
     const { props, renderAgain } = renderCard(Option.none())
