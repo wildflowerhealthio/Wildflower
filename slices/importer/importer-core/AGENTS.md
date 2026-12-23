@@ -384,9 +384,9 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   first file-set record is. It is the only place a record is made of
   file-set records. It
   settles each record from the file-set records under its key, and owns which one the record is taken
-  from, the one that prevails (`lastDecodedElseLast`): the last decoded
-  one in plan order (one whose file set holds the record), else the last when every one is
-  implied. It gives
+  from, the one that prevails: the last in **`leastToMostPrevailing`**, which
+  puts implied ones before decoded ones (those whose file set holds the
+  record), each in plan order. It gives
   `provisionalId`, `designation`, `sourceUrl`, `membership.takenFrom`
   (the id of the file set the plan lists the record under) and `resource`,
   which carries as well every qualified identifier of every decoded

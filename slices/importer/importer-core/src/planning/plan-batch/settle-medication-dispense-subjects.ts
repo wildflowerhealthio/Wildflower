@@ -76,7 +76,7 @@ interface StatedSubject {
   readonly person: Option.Option<PersonNamed>
 }
 
-/** The subjects each record's copies state, by the record's key, in plan order. A record no copy of which states one is absent. */
+/** The subjects each record's copies state, by the record's key, from the least to the most prevailing copy (`IncomingRecord.leastToMostPrevailing`). A record no copy of which states one is absent. */
 type StatedSubjectsByRecord = HashMap.HashMap<
   RecordKey.Type,
   Arr.NonEmptyReadonlyArray<StatedSubject>
@@ -134,9 +134,8 @@ const subjectsNamingSomeone = (
 ): readonly StatedSubject[] => statedSubjects.filter(({ person }) => Option.isSome(person))
 
 /**
- * The last of `statedSubjects`, when there is one and they all name the same
- * person; `None` otherwise. The last, since the last copy of a record is the
- * one that prevails, so a subject it states is kept as it spells it.
+ * The last of `statedSubjects`, as the copy that prevails spells it, when
+ * there is one and they all name the same person; `None` otherwise.
  */
 const subjectIfAllNameOnePerson = (
   statedSubjects: readonly StatedSubject[]
@@ -238,13 +237,18 @@ const settleMedicationDispenseSubjects = (
   fileSetRecords: readonly FileSetRecord.Type[],
   records: readonly IncomingRecord.Type[]
 ): readonly IncomingRecord.Type[] => {
-  const ambiguousIdentifiers = ambiguousIdentifiersAmong(identifierOwners)
-  const fillSubjects = statedSubjectsOf(recordKeyIndex, fileSetRecords.filter(isDispense))
-  const authorizingPrescriptions = authorizingPrescriptionsOf(fileSetRecords.filter(isDispense))
-  const prescriptionSubjects = statedSubjectsOf(
-    recordKeyIndex,
-    fileSetRecords.filter(isPrescription)
+  const dispenses = Arr.sort(
+    fileSetRecords.filter(isDispense),
+    IncomingRecord.leastToMostPrevailing
   )
+  const prescriptions = Arr.sort(
+    fileSetRecords.filter(isPrescription),
+    IncomingRecord.leastToMostPrevailing
+  )
+  const ambiguousIdentifiers = ambiguousIdentifiersAmong(identifierOwners)
+  const fillSubjects = statedSubjectsOf(recordKeyIndex, dispenses)
+  const authorizingPrescriptions = authorizingPrescriptionsOf(dispenses)
+  const prescriptionSubjects = statedSubjectsOf(recordKeyIndex, prescriptions)
   return records.map((record) => {
     if (record.resource.resourceType !== 'MedicationDispense') return record
 

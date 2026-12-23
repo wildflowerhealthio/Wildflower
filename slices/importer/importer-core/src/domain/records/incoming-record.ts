@@ -24,11 +24,14 @@ import * as RecordKeyed from './record-keyed.ts'
  *
  * @remarks
  * What the record is comes from the one of them that prevails
- * ({@link lastDecodedElseLast}): `resource` but for its identifiers,
+ * ({@link leastToMostPrevailing}): `resource` but for its identifiers,
  * `provisionalId`, `designation`, `sourceUrl` and the file set it is taken
  * from (`membership.takenFrom`).
  * `membership.appearances` and the last two fields have one entry per file-set
  * record.
+ * What the others say is dropped but for their identifiers
+ * ({@link withIdentifiersAdded}) and, for a `MedicationDispense`, who they
+ * say it is for (`settleMedicationDispenseSubjects`).
  * Nothing after Group reads a file-set record of the record.
  *
  * A class, so that it is record keyed (`RecordKeyed.Type`), holds an
@@ -97,25 +100,18 @@ class IncomingRecord
 type Type = IncomingRecord
 
 /**
- * The file-set record that prevails among those of one incoming record: the
- * last decoded one, in plan order, else, when every one is implied,
- * the last one. A decoded one is one whose file set holds the record
- * (`FileSetMember.Appearance`; `isImplied` false).
+ * The order of one record's file-set records whose last is the one that
+ * prevails: implied ones before decoded ones, so a sort of them from plan
+ * order (`Array.sort` is stable) leaves each group in plan order.
  *
  * @remarks
  * A decoded resource says more than an implied one does. Among decoded ones
  * the last wins, as a transaction bundle keeps the last entry under one id.
- * What the others say is dropped but for their identifiers
- * ({@link withIdentifiersAdded}) and, for a `MedicationDispense`, who they say
- * it is for (`settleMedicationDispenseSubjects`).
  */
-const lastDecodedElseLast = (
-  fileSetRecords: Arr.NonEmptyReadonlyArray<FileSetRecord.Type>
-): FileSetRecord.Type =>
-  Option.getOrElse(
-    Arr.findLast(fileSetRecords, ({ isImplied }) => !isImplied),
-    () => Arr.lastNonEmpty(fileSetRecords)
-  )
+const leastToMostPrevailing: Order.Order<FileSetRecord.Type> = Order.mapInput(
+  Order.boolean,
+  ({ isImplied }) => !isImplied
+)
 
 /**
  * The resource `to` with identifiers added from the file-set records `from`:
@@ -125,7 +121,7 @@ const lastDecodedElseLast = (
  *
  * @remarks
  * Each file that brings a record may know it by other identifiers. Only one
- * file's resource becomes the record ({@link lastDecodedElseLast}), so
+ * file's resource becomes the record ({@link leastToMostPrevailing}), so
  * without this the identifiers only the other files know would be lost, and
  * with them the references that name the record by one and the server
  * search that finds it by one.
@@ -152,14 +148,14 @@ const withIdentifiersAdded = ({
 /**
  * The record the file-set records of one key, in plan order, are: under
  * that key, what the one that prevails says of it
- * ({@link lastDecodedElseLast}), with every identifier, appearance,
+ * ({@link leastToMostPrevailing}), with every identifier, appearance,
  * provisional literal and batch-scoped key of them all.
  */
 const fromFileSetRecordsOfOneKey = ({
   key,
   items: fileSetRecords,
 }: Group<RecordKey.Type, FileSetRecord.Type>): Type => {
-  const prevailing = lastDecodedElseLast(fileSetRecords)
+  const prevailing = Arr.lastNonEmpty(Arr.sort(fileSetRecords, leastToMostPrevailing))
   return new IncomingRecord({
     key,
     resource: withIdentifiersAdded({ to: prevailing.resource, from: fileSetRecords }),
@@ -228,7 +224,8 @@ const provisionalIdOf = (record: Type): ProvisionalId.Type => record.provisional
  * written only when something written names it, so no merge a decoded
  * record makes may wait on one. Plan order itself does
  * not change: only the order in which the records merging into one
- * existing record are merged.
+ * existing record are merged. {@link leastToMostPrevailing} orders the
+ * file-set records of one record instead.
  */
 const mergeOrder: Order.Order<FileSetMember.Type> = Order.mapInput(
   Order.boolean,
@@ -272,6 +269,7 @@ export {
   incomingRecordsOf,
   inMergeOrder,
   literalReferenceIfDerived,
+  leastToMostPrevailing,
   mergeOrder,
   sourceUrlOf,
   provisionalIdOf,
