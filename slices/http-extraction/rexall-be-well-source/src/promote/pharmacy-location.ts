@@ -68,6 +68,11 @@ const liftRexallStoreId = (externalStoreIdUrl: string): Lift.Lift<string, Extens
  */
 const REXALL_STORE_LOCATOR_BASE = 'https://www.rexall.ca/storelocator/store/'
 
+/** Whether `pharmacyLocationReference` links to a Rexall store's store-locator page, as the store pair is promoted. */
+const linksToRexallStore = (
+  pharmacyLocationReference: IdentifierAndReference.ReferenceType | null
+): boolean => pharmacyLocationReference?.reference?.startsWith(REXALL_STORE_LOCATOR_BASE) ?? false
+
 /** The name every reference to the pharmacy location of the store `rexallStoreId` numbers shows. */
 const storeNameOf = (rexallStoreId: string): string => `Rexall (store ${rexallStoreId})`
 
@@ -267,4 +272,4 @@ const promoteDispensePharmacy = flow(
   liftDispenseStoreLink
 )
 
-export { promoteDispensePharmacy, promoteRequestPharmacy }
+export { linksToRexallStore, promoteDispensePharmacy, promoteRequestPharmacy }

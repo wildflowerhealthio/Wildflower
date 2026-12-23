@@ -5,8 +5,10 @@ import {
   extractJson,
   recognizePortal,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
+import { DiagnosticQuestion, unreadFieldsOf } from '@wildflowerhealthio/import-diagnostics'
 import { Effect, Option, RegExp as EffectRegExp, pipe, Schema, String as Str } from 'effect'
 import { CarebookProfile } from '../carebook-profile.ts'
+import { fieldsNotRead } from '../rexall-diagnostics.ts'
 import { REXALL_PROFILE_URL, REXALL_STU3_PATIENT_SYSTEM, tunnelGetMatcher } from '../tunnel-url.ts'
 
 /**
@@ -74,6 +76,15 @@ const patientWire = (profile: Profile): Record<string, unknown> => {
 }
 
 /**
+ * `rexall/fields-not-read`, asked of a profile body: the fields
+ * {@link PatientProfile} does not read, each path under `profile`
+ * (`profile.data.accountState`).
+ */
+const fieldsNotReadInProfile = DiagnosticQuestion.answerable(fieldsNotRead, (json) =>
+  unreadFieldsOf(PatientProfile, json, ['profile'])
+)
+
+/**
  * {@link REXALL_PROFILE_URL} exactly, anchored and pinned to host + full
  * `/enduser/profile/v2/me` path with an optional query. Only the query varies.
  */
@@ -89,7 +100,7 @@ const ProfileResponseKind: HttpResponseKind.HttpResponseKind<
 > = HttpResponseKind.make({
   name: 'ProfileResponseKind',
   tryRecognize: recognizePortal(tunnelGetMatcher(profileUrl)),
-  bodyQuestions: [],
+  bodyQuestions: [fieldsNotReadInProfile],
   parse: (response) =>
     Effect.gen(function* () {
       const profile = yield* decodeProfile(extractJson(response.text()))

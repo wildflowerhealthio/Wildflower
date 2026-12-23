@@ -254,8 +254,55 @@ const promoteContained = (contained: readonly unknown[]): readonly unknown[] =>
   Arr.map(contained, modifyIfDecodes(ContainedMedication, promoteContainedMedication))
 
 // ---------------------------------------------------------------------------
+// Reading a record's contained Medications, for the diagnostic questions
+// ---------------------------------------------------------------------------
+
+/** Each of `contained` that decodes as a Medication with a `code`, beside that code. */
+const containedMedicationsWithCodeOf = (
+  contained: readonly unknown[]
+): readonly { readonly medication: ContainedMedication; readonly code: WireCodeableConcept }[] =>
+  Arr.filterMap(contained, (entry) =>
+    Option.flatMap(decodeContainedMedication(entry), (medication) =>
+      Option.map(medication.code, (code) => ({ medication, code }))
+    )
+  )
+
+/** The `code` of each Medication of a record's `contained`, a Medication with none left out. */
+const containedMedicationCodesOf = (
+  contained: readonly unknown[]
+): readonly WireCodeableConcept[] =>
+  containedMedicationsWithCodeOf(contained).map(({ code }) => code)
+
+/** Whether a raw extension is at the `strength` url, whether or not its value reads. */
+const isAtStrengthUrl = Schema.is(
+  Schema.Struct({ url: Schema.Literal(CarebookExtension.MedicationStrength) })
+)
+
+/**
+ * Whether the strength of each contained Medication of a record that has a
+ * strength and a `code` was read: `false` where its `strength` extension is
+ * left, as {@link liftStrength} leaves one that does not parse; `true` where
+ * an ingredient holds a strength. A Medication with no `code` is left out,
+ * since the promotion stands down for want of one, whatever its strength.
+ */
+const strengthsReadOf = (contained: readonly unknown[]): readonly boolean[] =>
+  Arr.filterMap(containedMedicationsWithCodeOf(contained), ({ medication }) =>
+    medication.extension?.some(isAtStrengthUrl) === true
+      ? Option.some(false)
+      : Option.liftPredicate(true, () =>
+          (medication.ingredient ?? []).some(({ strength }) => Predicate.isNotNullable(strength))
+        )
+  )
+
+// ---------------------------------------------------------------------------
 // Linking medication[x] to the contained Medication
 // ---------------------------------------------------------------------------
+
+/** A contained Medication `medication[x]` can be linked to: its `id` to point at, and its `code`. */
+interface LinkableMedication {
+  readonly id: string
+  readonly code: WireCodeableConcept
+}
 
 /** Where a contained Medication can be linked from: its `id`, and the label its `code` offers. */
 interface ContainedMedicationLink {
@@ -263,13 +310,19 @@ interface ContainedMedicationLink {
   readonly label: Option.Option<string>
 }
 
-/** The link to a contained Medication, when it has both an `id` to point at and a `code`. */
-const containedMedicationLink = (entry: unknown): Option.Option<ContainedMedicationLink> =>
+/** `entry` as a Medication that can be linked to, when it has both an `id` to point at and a `code`. */
+const linkableMedicationOf = (entry: unknown): Option.Option<LinkableMedication> =>
   pipe(
     decodeContainedMedication(entry),
-    Option.flatMap(({ id, code }) => Option.all({ id: Option.filter(id, Str.isNonEmpty), code })),
-    Option.map(({ id, code }) => ({ id, label: wireConceptLabel(code) }))
+    Option.flatMap(({ id, code }) => Option.all({ id: Option.filter(id, Str.isNonEmpty), code }))
   )
+
+/**
+ * The contained Medication `medication[x]` is linked to: the first of
+ * `contained` that can be.
+ */
+const linkedMedicationOf = (contained: readonly unknown[]): Option.Option<LinkableMedication> =>
+  Arr.findFirst(contained, linkableMedicationOf)
 
 /** Where `medicationReference` points today, when that is outside this resource. */
 const externalMedicationTarget = (request: MedicationRequest.Type): Option.Option<string> =>
@@ -345,7 +398,8 @@ const linkContainedMedication = (request: MedicationRequest.Type): MedicationReq
   pipe(
     request,
     Option.liftPredicate(medicationReferenceIsRetargetable),
-    Option.flatMap(({ contained }) => Arr.findFirst(contained, containedMedicationLink)),
+    Option.flatMap(({ contained }) => linkedMedicationOf(contained)),
+    Option.map(({ id, code }): ContainedMedicationLink => ({ id, label: wireConceptLabel(code) })),
     Option.map((link) => ({
       ...request,
       medicationReference: referenceToContained(request, link),
@@ -354,4 +408,10 @@ const linkContainedMedication = (request: MedicationRequest.Type): MedicationReq
     Option.getOrElse(() => request)
   )
 
-export { linkContainedMedication, promoteContained }
+export {
+  containedMedicationCodesOf,
+  linkContainedMedication,
+  linkedMedicationOf,
+  promoteContained,
+  strengthsReadOf,
+}

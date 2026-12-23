@@ -2,6 +2,7 @@ import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resource
 import { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 
 import { rexallBeWellResponseKinds } from './response-kinds.ts'
+import { ofRexallRecords } from './rexall-diagnostics.ts'
 
 /**
  * The Rexall Be Well source as one value — the package's primary export.
@@ -16,7 +17,7 @@ const rexallBeWellSource: SourceDescriptor.SourceDescriptor<FhirResourceWithoutI
       description: 'Prescriptions from Rexall Be Well (letsbewell.ca).',
     },
     responseKinds: rexallBeWellResponseKinds,
-    questions: [],
+    questions: ofRexallRecords,
   })
 
 export { rexallBeWellSource }
