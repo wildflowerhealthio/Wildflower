@@ -139,6 +139,7 @@ function decodeKeyedByZone(): DecodeFunction.Type<
               ]),
             ]),
             notes: [],
+            answeredQuestions: [],
           })
     },
   })

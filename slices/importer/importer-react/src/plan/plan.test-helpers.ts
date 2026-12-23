@@ -10,6 +10,7 @@ import {
   type FhirResourceWithId,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import {
   type BatchAsRead,
   FileSet,
@@ -259,11 +260,16 @@ const DEFAULT_SETTINGS: {
   readonly [K in FormatKind]: { readonly defaultSettings: FormatSettings[K] }
 } = formatRegistry
 
-/** The file set of `format` and `pickedFiles` read under its format's default settings, bringing `records` and noting `notes`, nothing unless given. */
+/**
+ * The file set of `format` and `pickedFiles` read under its format's default
+ * settings, bringing `records`, noting `notes` and answering
+ * `answeredQuestions`, nothing unless given.
+ */
 const readUnderDefaultSettings = <K extends FormatKind>(
   { format, pickedFiles }: FileSetFiles<K>,
   records: readonly FileSetRecord.Type[],
-  notes: readonly FileSetNote.Type[] = []
+  notes: readonly FileSetNote.Type[] = [],
+  answeredQuestions: readonly DiagnosticQuestion.Answered[] = []
 ): FileSet.Of<K> =>
   FileSet.read({
     format,
@@ -271,6 +277,7 @@ const readUnderDefaultSettings = <K extends FormatKind>(
     settings: DEFAULT_SETTINGS[format].defaultSettings,
     records,
     notes,
+    answeredQuestions,
   })
 
 /**

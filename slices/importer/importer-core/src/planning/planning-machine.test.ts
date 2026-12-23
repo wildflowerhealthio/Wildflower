@@ -67,6 +67,7 @@ const SAMPLE_BATCH: Omit<BatchAsRead, 'readAt'> = {
       settings: null,
       records: SAMPLE_FILE_SET_RECORDS,
       notes: [],
+      answeredQuestions: [],
     }),
   ],
   unreadableFiles: [],

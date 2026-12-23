@@ -128,6 +128,7 @@ const fileSetOf = (sections: readonly Section.Type<DecodedRecord.Type>[]): Decod
   pickedFiles: [DecodedFileSet.unidentified(PICKED_FILE)],
   sectionedList: SectionedList.make(sections),
   notes: [],
+  answeredQuestions: [],
 })
 
 /** A minter that counts: `minted-1`, `minted-2`, …. */

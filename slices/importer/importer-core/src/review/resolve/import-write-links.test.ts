@@ -74,6 +74,7 @@ const decodedOf = async (
           ),
         ]),
         notes: [],
+        answeredQuestions: [],
       })
     ),
     unreadableFiles: [],

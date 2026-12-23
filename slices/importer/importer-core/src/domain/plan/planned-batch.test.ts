@@ -1,5 +1,6 @@
 import { makeDicomSettings, sharedStudyNote } from '@wildflowerhealthio/dicom-importer-core'
 import { writeDicom } from '@wildflowerhealthio/dicom/test-helpers'
+import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
 import { Array as Arr, DateTime, Effect, Layer, ParseResult, Schema } from 'effect'
@@ -110,6 +111,52 @@ describe('notesOf', () => {
       notes: [[], []],
       whileBothRead: Array.from({ length: 2 }, () => [sharedStudyNote(STUDY_INSTANCE_UID)]),
     })
+  })
+})
+
+describe('notesOf, with answered questions', () => {
+  /** A question expecting only `yes`, with a reviewer's note when `reviewerNote` is given. */
+  const yesQuestion = (id: string, reviewerNote?: string): DiagnosticQuestion.Type =>
+    DiagnosticQuestion.make({
+      id,
+      asks: 'Is each one so?',
+      tells: 'Whether each one is so.',
+      expecting: { only: [DiagnosticQuestion.YES], reviewerNote },
+    })
+
+  /** `question` answered `no` once. */
+  const answeredNo = (question: DiagnosticQuestion.Type): DiagnosticQuestion.Answered =>
+    DiagnosticQuestion.ask(
+      DiagnosticQuestion.answerable(question, () => new Map([[DiagnosticQuestion.NO, 1]])),
+      null
+    )
+
+  it('should give a note for each unexpected answer whose question has a reviewer’s note, after the decode’s notes and before those across file sets', async () => {
+    // Arrange
+    const read = await twoSetsOfOneStudy()
+    const [first, second] = dicomFileSetsOf(read)
+    if (!FileSet.isRead(first)) throw new Error('The first DICOM file set is read')
+    const answeredFirst = FileSet.read({
+      format: first.format,
+      pickedFiles: first.pickedFiles,
+      settings: first.settings,
+      records: first.records,
+      notes: first.notes,
+      answeredQuestions: [
+        answeredNo(yesQuestion('test/noted', 'Some records are not so.')),
+        answeredNo(yesQuestion('test/unnoted')),
+      ],
+    })
+
+    // Act
+    const notes = notesOf(formatRegistry, { fileSets: [answeredFirst, second] }, answeredFirst)
+
+    // Assert
+    expect(notes).toEqual([
+      ...first.notes,
+      FileSetNote.attentionNeeded('Some records are not so.'),
+      sharedStudyNote(STUDY_INSTANCE_UID),
+    ])
   })
 })
 

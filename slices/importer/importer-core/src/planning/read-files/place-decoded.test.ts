@@ -94,6 +94,7 @@ const decodeBytes = <P extends PickedFile.Type>(
           ),
         ]),
         notes: [],
+        answeredQuestions: [],
       })
 
 const testFormat = 'har'
@@ -555,6 +556,7 @@ const decodeGroup = <P extends PickedFile.Type>(
             `${groupOf(pickedFiles[0].fileName) ?? '?'}: ${pickedFiles.length} files`
           ),
         ],
+        answeredQuestions: [],
       })
 
 const groupedDecode = decodeAndImport(
@@ -762,6 +764,7 @@ const decodedOf = (
       pickedFiles: [DecodedFileSet.unidentified(scan)],
       sectionedList: SectionedList.make(sections),
       notes: [],
+      answeredQuestions: [],
     },
   ],
   unreadableFiles: [],

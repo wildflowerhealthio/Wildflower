@@ -163,6 +163,7 @@ describe('fileSetsOf', () => {
         ]),
       ]),
       notes: [FileSetNote.routine(note)],
+      answeredQuestions: [],
     })
     const decoded: FormatDecode.Decoded<'har', PickedFile.WithContentHash> = {
       format: 'har',
