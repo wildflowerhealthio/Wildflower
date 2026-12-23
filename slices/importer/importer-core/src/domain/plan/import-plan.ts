@@ -380,9 +380,31 @@ const withMovedEditsRemoved = (change: PlanChange): Type =>
   ])
 
 /**
+ * `after`, what a choice makes of `before`, an entry of `plan`, with its edit
+ * put back when nothing was decided for its record and the choice does not
+ * merge it.
+ *
+ * @remarks
+ * `PlanEntry.withChoice` measures the edit against the merge chosen. One
+ * into a record no longer saved as new is not in force, and the edit made
+ * meanwhile starts from the record itself, where saving it as new or not
+ * adding it leaves it.
+ */
+const withEditKeptIfUndecided = (
+  plan: Type,
+  before: PlanEntry.Type,
+  after: PlanEntry.Type
+): PlanEntry.Type =>
+  RecordReviewed.isEdited(before) &&
+  isUndecided(plan, before) &&
+  Option.isNone(RecordReviewed.effectiveChoiceIfMerge(after))
+    ? PlanEntry.withEdit(after, RecordReviewed.editIfAny(before))
+    : after
+
+/**
  * `plan` with the reviewer's `choice` for every record under one of `keys`,
  * each edit removed whose start that moves: the record's own
- * (`PlanEntry.withChoice`), each later record's into the same record
+ * (`PlanEntry.withChoice`, {@link withEditKeptIfUndecided}), each later record's into the same record
  * ({@link keysWithRecordAheadChanged}), each of a record merged into it
  * ({@link keysWithRecordMergedIntoChanged}), and that of the incoming record
  * it merges into ({@link keysWithRecordMergedInChanged}).
@@ -393,7 +415,7 @@ const choose = (plan: Type, keys: Iterable<RecordKey.Type>, choice: RecordChoice
     after: modifyEntries({
       plan,
       keys,
-      modify: (entry) => PlanEntry.withChoice(entry, choice),
+      modify: (entry) => withEditKeptIfUndecided(plan, entry, PlanEntry.withChoice(entry, choice)),
     }),
   })
 
@@ -406,7 +428,11 @@ const choose = (plan: Type, keys: Iterable<RecordKey.Type>, choice: RecordChoice
 const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type =>
   withMovedEditsRemoved({
     before: plan,
-    after: modifyEntries({ plan, keys, modify: PlanEntry.withChoiceCleared }),
+    after: modifyEntries({
+      plan,
+      keys,
+      modify: (entry) => withEditKeptIfUndecided(plan, entry, PlanEntry.withChoiceCleared(entry)),
+    }),
   })
 
 /**

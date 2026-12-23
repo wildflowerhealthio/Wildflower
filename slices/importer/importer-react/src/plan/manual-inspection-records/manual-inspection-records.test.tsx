@@ -2,11 +2,13 @@ import { cleanup, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
   ImportPlan,
+  IncomingResource,
   RecordChoice,
   type RecordKey,
   RecordKeyed,
+  RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
-import { HashSet } from 'effect'
+import { HashSet, Option } from 'effect'
 import type { JSX } from 'react'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -183,6 +185,39 @@ describe('ManualInspectionRecords', () => {
       expect(scrollIntoView.mock.contexts).toEqual([merged])
       expect(merged.contains(document.activeElement)).toBe(true)
       Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    })
+
+    it('shows an edit made while nothing is decided as what saving it as new would write, which keeps it', () => {
+      // Arrange — the lab's not added, then the pharmacy's edited to another phone number
+      const plan = ImportPlan.setEdit(
+        ImportPlan.choose(pharmacyIntoLab(), [labKey], RecordChoice.DontAdd()),
+        pharmacyKey,
+        Option.some(
+          IncomingResource.resourceOf(
+            incomingRecordOf(
+              tyraWire({ telecom: [{ system: 'phone', value: '555-0999' }] }),
+              'Pharmacy',
+              'pharmacy.har'
+            )
+          )
+        )
+      )
+
+      // Act
+      renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(plan)} />)
+
+      // Assert
+      expect(cardFrom('pharmacy.har').textContent).toContain('555-0999')
+      expect(
+        RecordReviewed.isEdited(
+          Option.getOrThrow(
+            ImportPlan.get(
+              ImportPlan.choose(plan, [pharmacyKey], RecordChoice.SaveAsNewRecord()),
+              pharmacyKey
+            )
+          )
+        )
+      ).toBe(true)
     })
 
     it('names each file of an imported record a third could merge into apart, in its option', () => {

@@ -850,7 +850,10 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   the edit of a new record when a merge into it changes: one goes in or out,
   takes other fields, or its own record is edited. That edit started from
   what those bring. So of a new record and those merged into it, either it is
-  edited or they are, and removing an edit removes no other.
+  edited or they are, and removing an edit removes no other. An edit made
+  while the record's merge is not in force starts from the record itself, so
+  saving it as new, not adding it or resetting it keeps the edit unless that
+  merges it.
   A merge into an incoming record is read here, never stored in force or
   not. **`entryMergedIntoOf(plan, entry)`** is the entry it goes into, while
   that one is saved as new, and `None` once it is not: the one definition of

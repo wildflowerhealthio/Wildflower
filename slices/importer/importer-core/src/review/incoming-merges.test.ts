@@ -543,6 +543,35 @@ describe('A change to the record others merged into', () => {
     expect(saidOfPharmacy).toEqual([Option.none(), Option.some(keyOf(fromLab)), Option.none()])
   })
 
+  it('should leave the edit made of each meanwhile to a choice that does not merge it, and remove it once the merge is back', () => {
+    // Arrange — the pharmacy's Tyra edited while the lab's, which it merges into, is not added
+    const notAdded = ImportPlan.choose(pharmacyIntoLab(), [keyOf(fromLab)], RecordChoice.DontAdd())
+    const edited = ImportPlan.setEdit(
+      notAdded,
+      keyOf(fromPharmacy),
+      Option.some(detached(tyraWire('rx-tyra', { gender: 'other' }, OTHER_SOURCE)))
+    )
+    const pharmacy = [keyOf(fromPharmacy)]
+
+    // Act
+    const plans = [
+      ImportPlan.choose(edited, pharmacy, RecordChoice.SaveAsNewRecord()),
+      ImportPlan.choose(edited, pharmacy, RecordChoice.DontAdd()),
+      ImportPlan.reset(edited, pharmacy),
+      ImportPlan.choose(edited, pharmacy, mergeTakingNoField(storedTyra)),
+      ImportPlan.choose(edited, [keyOf(fromLab)], RecordChoice.SaveAsNewRecord()),
+    ]
+
+    // Assert
+    expect(plans.map((plan) => RecordReviewed.isEdited(entryIn(plan, fromPharmacy)))).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ])
+  })
+
   it('should put each merge back, and what is written, once it is saved as new again', () => {
     // Arrange
     const plan = pharmacyIntoLab()

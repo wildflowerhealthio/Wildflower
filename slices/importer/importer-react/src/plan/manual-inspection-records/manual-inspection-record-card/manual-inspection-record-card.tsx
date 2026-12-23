@@ -175,7 +175,12 @@ const UnmemoisedManualInspectionRecordCard = ({
           <SaveAsNewOptionCard
             name={radioName}
             now={now}
-            incoming={PlanEntry.reviewedResourceIfChosen(entry, SAVE_AS_NEW)}
+            // An edit of a record nothing is decided for starts from the record itself, so it is kept
+            incoming={
+              isOpen
+                ? RecordReviewed.reviewedResourceOf(entry)
+                : PlanEntry.reviewedResourceIfChosen(entry, SAVE_AS_NEW)
+            }
             title={title}
             fileTitle={fileTitle}
             fields={fields}
