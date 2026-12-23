@@ -2809,6 +2809,114 @@ describe('ImporterScreen', () => {
     })
   })
 
+  describe('two imported records that may be one person', () => {
+    const LAB = harOf(tyraBanksHar(SERVER_A, { gender: 'female' }), 'lab.har')
+    const PHONE = [{ system: 'phone', value: '555-0100' }]
+    const UNDATED_PHARMACY = harOf(
+      tyraBanksHar(SERVER_B, { birthDate: undefined, telecom: PHONE }),
+      'pharmacy.har'
+    )
+    const PHARMACY = harOf(tyraBanksHar(SERVER_B, { telecom: PHONE }), 'pharmacy.har')
+
+    beforeEach(() => {
+      currentRunAuthed = routingServer({})
+    })
+
+    /** The card of the pharmacy's Tyra, and its option to merge her into the lab's. */
+    const pharmacyCard = async (): Promise<{
+      readonly card: HTMLElement
+      readonly intoLab: HTMLInputElement
+    }> => {
+      const card = await findManualInspectionRecordCard(
+        'Select a Patient record for Tyra Banks from pharmacy.har'
+      )
+      return {
+        card,
+        intoLab: within(card).getByRole<HTMLInputElement>('radio', {
+          name: MERGE_INTO_IMPORTED_LABEL,
+        }),
+      }
+    }
+
+    it('asks about one with no birth date, nothing selected, writes one Patient once she is merged, and asks nothing when both files are imported again', async () => {
+      // Arrange
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+
+      // Act
+      await readFiles([LAB, UNDATED_PHARMACY])
+
+      // Assert — the lab's Tyra offered with the file she is from and how well she matches
+      const { card, intoLab } = await pharmacyCard()
+      expect({
+        cards: await openCardTitles(),
+        meta: within(card).getByText(/^Not selected/u).textContent,
+        isSelected: intoLab.checked,
+        saysWhereFrom: card.textContent
+          .replaceAll('\u00A0', ' ')
+          .includes('Imported · lab.har · possible match'),
+        importDisabled: writeButton().disabled,
+      }).toEqual({
+        cards: ['Select a Patient record for Tyra Banks from pharmacy.har'],
+        meta: 'Not selected · 1 possible match · referenced by 2 records · same name',
+        isSelected: false,
+        saysWhereFrom: true,
+        importDisabled: true,
+      })
+
+      // Act
+      await userEvent.click(intoLab)
+      await userEvent.click(writeButton())
+      await screen.findByRole('heading', { name: COMPLETE_HEADING })
+
+      // Assert
+      const written = writes().filter(isResourceWrite)
+      const patients = written.filter((write) => write.url.includes('/Patient/'))
+      expect(patients).toHaveLength(1)
+      const patient = Schema.decodeUnknownSync(MergedPatientWire)(
+        JSON.parse(patients[0]?.body ?? '')
+      )
+      expect(patient).toMatchObject({
+        identifier: [
+          { system: `${SERVER_A.baseUrl}/Patient`, value: SERVER_A.patientId },
+          { system: `${SERVER_B.baseUrl}/Patient`, value: SERVER_B.patientId },
+        ],
+        birthDate: '1990-01-02',
+        gender: 'female',
+        telecom: PHONE,
+      })
+      expect(subjectsOf(written).map(({ reference }) => reference)).toEqual(
+        Array.from({ length: 4 }, () => `Patient/${patient.id}`)
+      )
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+      await readFiles([LAB, UNDATED_PHARMACY])
+
+      // Assert
+      expect(await screen.findByText(ALL_SAME_AS_EXISTING_SENTENCE)).toBeDefined()
+    })
+
+    it('asks about one of the same name and birth date with the merge selected, so Import waits for nothing', async () => {
+      // Arrange
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+
+      // Act
+      await readFiles([LAB, PHARMACY])
+
+      // Assert
+      const { card, intoLab } = await pharmacyCard()
+      expect({
+        meta: within(card).getByText(/possible match/u, { selector: 'p' }).textContent,
+        isSelected: intoLab.checked,
+        importDisabled: writeButton().disabled,
+      }).toEqual({
+        meta: '1 possible match · referenced by 2 records · same name, birthDate',
+        isSelected: true,
+        importDisabled: false,
+      })
+    })
+  })
+
   describe('Settings', () => {
     it('reads a DICOM study again when its time zone changes, Import waiting while it does, keeping the field, its focus and the capture’s choices, and writes the plan read again', async () => {
       // Arrange — a capture and a study, Tyra Banks set to Don't add

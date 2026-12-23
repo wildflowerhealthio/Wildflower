@@ -1,0 +1,85 @@
+[
+  {
+    "person": "Avery Okafor, har/0:rexall.har",
+    "resourceType": "Patient",
+    "birthDate": "1974-09-21",
+    "reason": "NoMatch",
+    "isAsked": false,
+    "chosen": "SaveAsNewRecord",
+    "matches": []
+  },
+  {
+    "person": "Dr. Lee Nguyen, har/0:rexall.har",
+    "resourceType": "Practitioner",
+    "birthDate": null,
+    "reason": "NoMatch",
+    "isAsked": false,
+    "chosen": "SaveAsNewRecord",
+    "matches": []
+  },
+  {
+    "person": "Avery Okafor, har/1:shoppers.har",
+    "resourceType": "Patient",
+    "birthDate": null,
+    "reason": "NameMatch",
+    "isAsked": true,
+    "chosen": null,
+    "matches": [
+      "possible: Avery Okafor, har/0:rexall.har"
+    ]
+  },
+  {
+    "person": "Dr. Lee Nguyen, har/1:shoppers.har",
+    "resourceType": "Practitioner",
+    "birthDate": null,
+    "reason": "NameMatch",
+    "isAsked": true,
+    "chosen": "merge into Dr. Lee Nguyen, har/0:rexall.har",
+    "matches": [
+      "probable: Dr. Lee Nguyen, har/0:rexall.har"
+    ]
+  },
+  {
+    "person": "OKAFOR, AVERY, lifelabs-pdf/2:lifelabs-report.pdf",
+    "resourceType": "Patient",
+    "birthDate": "1974-09-21",
+    "reason": "NameMatch",
+    "isAsked": true,
+    "chosen": "merge into Avery Okafor, har/0:rexall.har",
+    "matches": [
+      "probable: Avery Okafor, har/0:rexall.har",
+      "possible: Avery Okafor, har/1:shoppers.har"
+    ]
+  },
+  {
+    "person": "ROY DR. ANNE, lifelabs-pdf/2:lifelabs-report.pdf",
+    "resourceType": "Practitioner",
+    "birthDate": null,
+    "reason": "NoMatch",
+    "isAsked": false,
+    "chosen": "SaveAsNewRecord",
+    "matches": []
+  },
+  {
+    "person": "OSEI DR. KWAME, lifelabs-pdf/2:lifelabs-report.pdf",
+    "resourceType": "Practitioner",
+    "birthDate": null,
+    "reason": "NoMatch",
+    "isAsked": false,
+    "chosen": "SaveAsNewRecord",
+    "matches": []
+  },
+  {
+    "person": "Okafor Avery, dicom/3:chest-x-ray.dcm",
+    "resourceType": "Patient",
+    "birthDate": "1974-09-21",
+    "reason": "NameMatch",
+    "isAsked": true,
+    "chosen": "merge into Avery Okafor, har/0:rexall.har",
+    "matches": [
+      "probable: Avery Okafor, har/0:rexall.har",
+      "possible: Avery Okafor, har/1:shoppers.har",
+      "probable: OKAFOR, AVERY, lifelabs-pdf/2:lifelabs-report.pdf"
+    ]
+  }
+]
