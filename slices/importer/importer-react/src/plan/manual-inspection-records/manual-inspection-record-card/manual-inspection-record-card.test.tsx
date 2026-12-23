@@ -253,7 +253,7 @@ describe('ManualInspectionRecordCard', () => {
         searchResult: ResourceMatch.ExactMatches({ resources: [carrying('s-3'), carrying('s-4')] }),
         serverRecordUnderDerivedId: Option.none(),
       }),
-      Suggestion.make(Option.none(), Suggestion.SeveralIdentityMatches({ ofAnotherPatient: [] }))
+      Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain())
     )
 
     // Act
@@ -282,15 +282,15 @@ describe('ManualInspectionRecordCard', () => {
     const hers = storedOf({ ...wire, id: 's-hers' })
     const strangers = storedOf({ ...wire, id: 's-stranger' })
     const entry = PlanEntry.make(
-      RecordWithCandidates.make(countingMinter(), {
-        record: incomingRecordOf(wire, 'Observation/o-1'),
-        searchResult: ResourceMatch.ExactMatches({ resources: [hers, strangers] }),
-        serverRecordUnderDerivedId: Option.none(),
-      }),
-      Suggestion.make(
-        Option.none(),
-        Suggestion.SeveralIdentityMatches({ ofAnotherPatient: [strangers] })
-      )
+      RecordWithCandidates.withIdentityMatchesOfAnotherPatient(
+        RecordWithCandidates.make(countingMinter(), {
+          record: incomingRecordOf(wire, 'Observation/o-1'),
+          searchResult: ResourceMatch.ExactMatches({ resources: [hers, strangers] }),
+          serverRecordUnderDerivedId: Option.none(),
+        }),
+        [strangers]
+      ),
+      Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain())
     )
 
     // Act

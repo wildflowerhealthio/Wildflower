@@ -99,10 +99,8 @@ const arbitraryShape: fc.Arbitrary<RecordShape> = fc
     files: arbitraryFiles,
     isImplied: fc.boolean(),
     reason: fc.constantFrom<RecordShape['reason']>(
-      'SeveralIdentityMatches',
-      'IdentityMatchOfAnotherPatient',
+      'IdentityMatchNotCertain',
       'OneIdentityMatch',
-      'IdentityMatchBornAnotherDay',
       'NamesNoPatient',
       'NoMatch',
       'NameMatchReferenced',
@@ -182,23 +180,9 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
   const linkExisting = RecordChoice.mergeTakingNoField(existing)
   const differences = shape.differs ? [Difference.FillsGap({ field: 'language' })] : []
   const { searchResult, suggestion } = {
-    SeveralIdentityMatches: {
+    IdentityMatchNotCertain: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing, other] }),
-      suggestion: Suggestion.make(
-        Option.none(),
-        Suggestion.SeveralIdentityMatches({ ofAnotherPatient: [] })
-      ),
-    },
-    IdentityMatchOfAnotherPatient: {
-      searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),
-      suggestion: Suggestion.make(
-        Option.none(),
-        Suggestion.IdentityMatchOfAnotherPatient({ identityMatch: existing })
-      ),
-    },
-    IdentityMatchBornAnotherDay: {
-      searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),
-      suggestion: Suggestion.make(Option.none(), Suggestion.IdentityMatchBornAnotherDay()),
+      suggestion: Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain()),
     },
     OneIdentityMatch: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),

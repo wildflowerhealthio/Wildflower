@@ -14,7 +14,7 @@ import {
   PlanEntry,
   RecordKeyed,
   RecordReferences,
-  type RecordWithCandidates,
+  RecordWithCandidates,
 } from '../../domain/index.ts'
 import {
   type MergeSequencesByExistingRecord,
@@ -84,10 +84,6 @@ const suggestPlan = (
       recordWithCandidates,
       suggestRecord({
         recordWithCandidates,
-        identityMatchesOfAnotherPatient: identityMatchesOfAnotherPatient(
-          importWithCandidates,
-          recordWithCandidates
-        ),
         isReferenced: RecordReferences.isReferenced(
           recordReferences,
           RecordKeyed.keyOf(recordWithCandidates)
@@ -97,8 +93,18 @@ const suggestPlan = (
         contributionsMemo,
       })
     )
+  const recordsWithMatchesOfAnotherPatient = recordsWithCandidates.map((recordWithCandidates) =>
+    RecordWithCandidates.withIdentityMatchesOfAnotherPatient(
+      recordWithCandidates,
+      identityMatchesOfAnotherPatient(importWithCandidates, recordWithCandidates)
+    )
+  )
   return ImportPlan.make({
-    entries: decideEntriesInMergeOrder(contributionsMemo, recordsWithCandidates, suggestNext),
+    entries: decideEntriesInMergeOrder(
+      contributionsMemo,
+      recordsWithMatchesOfAnotherPatient,
+      suggestNext
+    ),
     recordReferences,
     differencesMemo,
     contributionsMemo,

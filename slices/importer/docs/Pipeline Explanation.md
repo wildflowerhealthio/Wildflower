@@ -229,20 +229,20 @@ Two independent finders, one for the records and one for the references that poi
 - **Gives**: the import plan, each entry with its suggestion. The plan holds the differences and contributions memos its suggestions were made with.
 - **Folder**: `planning/plan-batch/`, `suggestPlan` and `suggestRecord`. `planImport` runs Group, Find on server and Suggest together.
 - **Rule**: `suggestRecord` is the rule list, one reason each.
-  1. Several identity matches: undecided (`SeveralIdentityMatches`). The reason holds those filed under another patient.
-  2. One identity match, filed under another patient: undecided (`IdentityMatchOfAnotherPatient`).
-  3. One identity match the matcher grades `certain`: merge into it, taking the fields that fill a gap (`OneIdentityMatch`).
-  4. One identity match, a Patient born another day, which the matcher grades `possible`: undecided (`IdentityMatchBornAnotherDay`).
-  5. A record missing its patient (`isMissingPatient`), but for a source file: don't add (`NamesNoPatient`).
-  6. No probable fuzzy match: save as new (`NoMatch`).
-  7. Fuzzy matches, and another record references this one (it has a referrer): merge into the one fuzzy match, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
-  8. Fuzzy matches, and no other record references this one: save as new (`NameMatchNotReferenced`).
+  1. One identity match graded `certain`: merge into it, taking the fields that fill a gap (`OneIdentityMatch`).
+  2. Any other identity match: undecided (`IdentityMatchNotCertain`). That is several, one filed under another patient, or a Patient born another day.
+  3. A record missing its patient (`isMissingPatient`), but for a source file: don't add (`NamesNoPatient`).
+  4. No probable fuzzy match: save as new (`NoMatch`).
+  5. Fuzzy matches, and another record references this one (it has a referrer): merge into the one fuzzy match, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
+  6. Fuzzy matches, and no other record references this one: save as new (`NameMatchNotReferenced`).
+
+An identity match's **grade** is the one answer to how sure it is that the two are records of one entity (`RecordWithCandidates.gradedIdentityMatchesOf`): the grade the matcher gives it, or `possible` when it is filed under another patient, which takes the rest of the import to tell. Suggest, the reason and the plan page read the grade.
 
 Whether an identity match is **filed under another patient** is told by the server Patients matched to the patient the incoming record names (`identityMatchesOfAnotherPatient`): those found for that Patient of the import or, when the import holds none, those carrying the identifier the record names it by. When the server record names some of them, its patient is the same when every one it names is `certain` or `probable`, and another when one is `possible`, as a twin or a Patient born another day is. A server record that names its patient by an identifier alone names every match that carries it. When it names none of them (an identifier none carries, a literal of no match, an absolute URL), its patient is another when the two references differ as written. A source file is no one's. The Patient's choice is not read, so a record can merge into the server record of a person its own Patient is saved apart from, and no order changes the answer.
 
 Suggest takes the records in merge order (`decideEntriesInMergeOrder`). Each record is compared with its existing record with what has accumulated into it applied. So two suggestions never take one field twice. Whether fields differ changes which fields a merge takes, never the reason.
 
-A record suggested for `SeveralIdentityMatches`, `IdentityMatchOfAnotherPatient`, `IdentityMatchBornAnotherDay`, `NamesNoPatient` or `NameMatchReferenced` is listed under Needs a decision, whatever the reviewer chooses for it since.
+A record suggested for `IdentityMatchNotCertain`, `NamesNoPatient` or `NameMatchReferenced` is listed under Needs a decision, whatever the reviewer chooses for it since.
 
 ## Review
 

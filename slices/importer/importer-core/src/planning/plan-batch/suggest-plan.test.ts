@@ -125,11 +125,18 @@ describe('suggestPlan', () => {
     // Assert
     expect({
       records: plan.entries.map(
-        ({ record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }) => ({
+        ({
           record,
           searchResult,
           serverRecordUnderDerivedId,
           idIfSavedAsNew,
+          identityMatchesOfAnotherPatient,
+        }) => ({
+          record,
+          searchResult,
+          serverRecordUnderDerivedId,
+          idIfSavedAsNew,
+          identityMatchesOfAnotherPatient,
         })
       ),
       equivalentLiteralReferences: plan.differencesMemo.equivalentLiteralReferences,
@@ -315,13 +322,13 @@ describe('suggestPlan', () => {
       when: 'the server’s names a Patient its own Patient does not match',
       tyraBirthDate: '1990-01-02',
       storedSubject: 'Patient/p-2',
-      reasons: ['OneIdentityMatch', 'IdentityMatchOfAnotherPatient'],
+      reasons: ['OneIdentityMatch', 'IdentityMatchNotCertain'],
     },
     {
       when: 'its own Patient is born another day than the one the two share a number with',
       tyraBirthDate: '1950-06-07',
       storedSubject: 'Patient/p-1',
-      reasons: ['IdentityMatchBornAnotherDay', 'IdentityMatchOfAnotherPatient'],
+      reasons: ['IdentityMatchNotCertain', 'IdentityMatchNotCertain'],
     },
   ])(
     'should suggest a Patient and a record that names it by identifier, the record’s identity match read against the Patient’s, when $when',
@@ -370,7 +377,7 @@ describe('suggestPlan', () => {
       },
       reason: 'OneIdentityMatch',
     },
-    { storedSubject: { reference: 'Patient/p-2' }, reason: 'IdentityMatchOfAnotherPatient' },
+    { storedSubject: { reference: 'Patient/p-2' }, reason: 'IdentityMatchNotCertain' },
   ])(
     'should tell by the stored Patient carrying the identifier a record names its patient by, when the import holds no such Patient, whose record the server’s is, its subject $storedSubject',
     ({ storedSubject, reason }) => {

@@ -90,7 +90,13 @@ type Type = PlanEntry
 
 /** The entry of `recordWithCandidates` as suggested `suggestion`: nothing chosen and nothing edited. */
 const make = (
-  { record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }: RecordWithCandidates.Parts,
+  {
+    record,
+    searchResult,
+    serverRecordUnderDerivedId,
+    idIfSavedAsNew,
+    identityMatchesOfAnotherPatient,
+  }: RecordWithCandidates.Parts,
   suggestion: Suggestion.Type
 ): Type =>
   new PlanEntry({
@@ -98,6 +104,7 @@ const make = (
     searchResult,
     serverRecordUnderDerivedId,
     idIfSavedAsNew,
+    identityMatchesOfAnotherPatient,
     suggestion,
     chosen: Option.none(),
     edit: Option.none(),
@@ -116,6 +123,7 @@ const withChanges = (
     searchResult: entry.searchResult,
     serverRecordUnderDerivedId: entry.serverRecordUnderDerivedId,
     idIfSavedAsNew: changes.idIfSavedAsNew ?? entry.idIfSavedAsNew,
+    identityMatchesOfAnotherPatient: entry.identityMatchesOfAnotherPatient,
     suggestion: entry.suggestion,
     chosen: changes.chosen ?? entry.chosen,
     edit: changes.edit ?? entry.edit,

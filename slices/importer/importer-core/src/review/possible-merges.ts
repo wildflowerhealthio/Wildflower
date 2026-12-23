@@ -28,7 +28,7 @@ import {
   RecordKeyed,
   IncomingResource,
   MergeSequence,
-  Suggestion,
+  RecordWithCandidates,
 } from '../domain/index.ts'
 import { MergeSequencesByExistingRecord, accumulatedIntoExistingOfEach } from '../merging/index.ts'
 
@@ -61,7 +61,7 @@ interface PossibleMerge {
   /** The existing record as the server holds it: what a choice names. */
   readonly existing: FhirResourceWithId
   readonly knownBy: ExistingRecord.KnownBy
-  /** Whether it is filed under another patient than the entry's record, as the record's suggestion holds it (`Suggestion.holdsAsOfAnotherPatient`). */
+  /** Whether it is filed under another patient than the entry's record, as the entry holds it (`RecordWithCandidates.isIdentityMatchOfAnotherPatient`). */
   readonly isOfAnotherPatient: boolean
   /** `existing` with what has accumulated into it when the entry's record's turn comes applied. */
   readonly existingWithContributionsApplied: FhirResourceWithId
@@ -99,7 +99,7 @@ const possibleMergeOf = (
     entry,
     RecordChoice.mergeTakingNoField(existing)
   )
-  const isOfAnotherPatient = Suggestion.holdsAsOfAnotherPatient(entry.suggestion.reason, existing)
+  const isOfAnotherPatient = RecordWithCandidates.isIdentityMatchOfAnotherPatient(entry, existing)
   const isEdit = incomingResource !== IncomingResource.resourceOf(entry)
   const differencesOf =
     isOfAnotherPatient && !isEdit

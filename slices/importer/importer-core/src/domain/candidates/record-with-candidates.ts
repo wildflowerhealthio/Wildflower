@@ -10,6 +10,7 @@ import {
   type FhirResourceWithId,
   literalReferenceOf,
   type FhirResourceWithoutId,
+  sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy, onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Data, Option } from 'effect'
@@ -37,6 +38,13 @@ interface Parts {
   readonly searchResult: ResourceMatch.SearchResult
   readonly serverRecordUnderDerivedId: Option.Option<FhirResourceWithId>
   readonly idIfSavedAsNew: string
+  /**
+   * The record's identity matches that are filed under another patient than
+   * it. It takes the rest of the import to tell, so {@link make} gives none
+   * and `suggestPlan` fills it (`identityMatchesOfAnotherPatient`,
+   * {@link withIdentityMatchesOfAnotherPatient}).
+   */
+  readonly identityMatchesOfAnotherPatient: readonly FhirResourceWithId[]
 }
 
 /**
@@ -47,7 +55,8 @@ interface Parts {
  * A class, so that it is record keyed (`RecordKeyed.Type`), holds its
  * record's incoming resource (`IncomingResource.Type`) and is of a member
  * of file sets (`FileSetMember.Type`), each by asking its record, and only
- * {@link make} and {@link nothingFound} make one.
+ * {@link make}, {@link nothingFound} and
+ * {@link withIdentityMatchesOfAnotherPatient} make one.
  */
 class RecordWithCandidates
   extends Data.Class<Parts>
@@ -85,7 +94,11 @@ type Type = RecordWithCandidates
  */
 const make = (
   mintId: () => string,
-  { record, searchResult, serverRecordUnderDerivedId }: Omit<Parts, 'idIfSavedAsNew'>
+  {
+    record,
+    searchResult,
+    serverRecordUnderDerivedId,
+  }: Pick<Parts, 'record' | 'searchResult' | 'serverRecordUnderDerivedId'>
 ): Type =>
   new RecordWithCandidates({
     record,
@@ -95,6 +108,7 @@ const make = (
       onNone: () => IncomingRecord.provisionalIdOf(record).id,
       onSome: () => mintId(),
     }),
+    identityMatchesOfAnotherPatient: [],
   })
 
 /**
@@ -108,6 +122,7 @@ const nothingFound = (record: IncomingRecord.Type): Type =>
     searchResult: ResourceMatch.NothingFound(),
     serverRecordUnderDerivedId: Option.none(),
     idIfSavedAsNew: IncomingRecord.provisionalIdOf(record).id,
+    identityMatchesOfAnotherPatient: [],
   })
 
 /** The server resources the record's search found exactly, by identifier: each carries an identifier of the record. */
@@ -134,13 +149,27 @@ const identityMatchesOf = (
     literalReferenceOf
   )
 
-/** What a record's matches are graded from: its resource and what was found for it. */
-type Graded = Pick<Parts, 'record' | 'searchResult' | 'serverRecordUnderDerivedId'>
+/** What a record's matches are graded from: its resource, what was found for it, and which of that is another patient's. */
+type Graded = Pick<
+  Parts,
+  'record' | 'searchResult' | 'serverRecordUnderDerivedId' | 'identityMatchesOfAnotherPatient'
+>
+
+/** Whether `identityMatch` is one of the record's identity matches filed under another patient (`Parts`' `identityMatchesOfAnotherPatient`). */
+const isIdentityMatchOfAnotherPatient = (
+  recordWithCandidates: Pick<Parts, 'identityMatchesOfAnotherPatient'>,
+  identityMatch: FhirResourceWithId
+): boolean =>
+  recordWithCandidates.identityMatchesOfAnotherPatient.some((ofAnotherPatient) =>
+    sameStoredResource(ofAnotherPatient, identityMatch)
+  )
 
 /**
- * The record's identity matches ({@link identityMatchesOf}), each at the
- * grade the matcher gives it as an exact match
- * (`ResourceMatch.gradeExactMatches`).
+ * The record's identity matches ({@link identityMatchesOf}), each at its
+ * grade, the one answer to how sure it is that the two are records of one
+ * entity: `possible` for one filed under another patient
+ * ({@link isIdentityMatchOfAnotherPatient}), else the grade the matcher
+ * gives it as an exact match (`ResourceMatch.gradeExactMatches`).
  */
 const gradedIdentityMatchesOf = (
   recordWithCandidates: Graded
@@ -148,7 +177,12 @@ const gradedIdentityMatchesOf = (
   ResourceMatch.gradeExactMatches(
     MatchQuery.fromResource(IncomingResource.resourceOf(recordWithCandidates.record)),
     identityMatchesOf(recordWithCandidates)
-  )
+  ).map(({ resource: identityMatch, grade }): ResourceMatch.GradedMatch => ({
+    resource: identityMatch,
+    grade: isIdentityMatchOfAnotherPatient(recordWithCandidates, identityMatch)
+      ? 'possible'
+      : grade,
+  }))
 
 /** The record's only identity match, when it is graded `certain` ({@link gradedIdentityMatchesOf}). */
 const certainIdentityMatchOf = (recordWithCandidates: Graded): Option.Option<FhirResourceWithId> =>
@@ -167,6 +201,19 @@ const gradedMatchesOf = (recordWithCandidates: Graded): readonly ResourceMatch.G
   ...ResourceMatch.fuzzyMatchesOf(recordWithCandidates.searchResult),
 ]
 
+/** `recordWithCandidates` with `identityMatchesOfAnotherPatient` as its identity matches filed under another patient. */
+const withIdentityMatchesOfAnotherPatient = (
+  recordWithCandidates: Type,
+  identityMatchesOfAnotherPatient: readonly FhirResourceWithId[]
+): Type =>
+  new RecordWithCandidates({
+    record: recordWithCandidates.record,
+    searchResult: recordWithCandidates.searchResult,
+    serverRecordUnderDerivedId: recordWithCandidates.serverRecordUnderDerivedId,
+    idIfSavedAsNew: recordWithCandidates.idIfSavedAsNew,
+    identityMatchesOfAnotherPatient,
+  })
+
 /**
  * The fuzzy matches a suggestion counts: those graded so they may not need
  * more review (`MatchGrade.mayNotNeedAdditionalReview`), best grade first. A
@@ -183,10 +230,12 @@ export {
   certainIdentityMatchOf,
   gradedIdentityMatchesOf,
   gradedMatchesOf,
+  isIdentityMatchOfAnotherPatient,
   resourcesFoundExactlyByIdentifier,
   make,
   probableFuzzyMatchesOf,
   identityMatchesOf,
   nothingFound,
+  withIdentityMatchesOfAnotherPatient,
 }
 export type { Parts, Type }

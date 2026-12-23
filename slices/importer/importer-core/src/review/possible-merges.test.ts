@@ -19,7 +19,7 @@ import {
   RecordChoice,
   RecordReviewed,
   RecordKeyed,
-  Suggestion,
+  RecordWithCandidates,
 } from '../domain/index.ts'
 import { MergeSequencesByExistingRecord } from '../merging/index.ts'
 import {
@@ -373,7 +373,7 @@ const possibleMergeBuiltWhole = (
   return {
     existing,
     knownBy,
-    isOfAnotherPatient: Suggestion.holdsAsOfAnotherPatient(entry.suggestion.reason, existing),
+    isOfAnotherPatient: RecordWithCandidates.isIdentityMatchOfAnotherPatient(entry, existing),
     existingWithContributionsApplied,
     differences: differencesOf(
       incoming,
@@ -435,7 +435,7 @@ describe('possibleMergesOf', () => {
           merges.map(({ differences }) => differences)
         ),
       }).toEqual({
-        reason: 'IdentityMatchOfAnotherPatient',
+        reason: 'IdentityMatchNotCertain',
         differences: Option.some([[Difference.Overwrites({ field: 'subject' })]]),
       })
     }

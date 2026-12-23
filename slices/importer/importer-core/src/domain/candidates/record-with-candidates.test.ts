@@ -260,6 +260,28 @@ describe('RecordWithCandidates, its matches graded', () => {
     expect(graded).toEqual([onePossible, onePossible])
   })
 
+  it('should grade an identity match filed under another patient possible, and give no certain one', () => {
+    // Arrange
+    const found = RecordWithCandidates.make(countingMinter(), {
+      record: tyraRecord,
+      searchResult: exactMatches(storedTyraUnder('p-1')),
+      serverRecordUnderDerivedId: Option.none(),
+    })
+
+    // Act
+    const filedUnderAnother = RecordWithCandidates.withIdentityMatchesOfAnotherPatient(found, [
+      storedTyraUnder('p-1'),
+    ])
+
+    // Assert
+    expect({
+      grades: RecordWithCandidates.gradedIdentityMatchesOf(filedUnderAnother).map(
+        ({ grade }) => grade
+      ),
+      certain: RecordWithCandidates.certainIdentityMatchOf(filedUnderAnother),
+    }).toEqual({ grades: ['possible'], certain: Option.none() })
+  })
+
   it('should give fuzzy matches at the grade the search gave them, and no identity match', () => {
     // Act
     const graded = gradedFor({

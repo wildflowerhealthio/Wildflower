@@ -34,14 +34,7 @@ import * as RecordText from './record-text.ts'
  */
 type DecidedAutomaticallyReason = Exclude<
   Suggestion.Reason,
-  {
-    readonly _tag:
-      | 'SeveralIdentityMatches'
-      | 'IdentityMatchOfAnotherPatient'
-      | 'IdentityMatchBornAnotherDay'
-      | 'NamesNoPatient'
-      | 'NameMatchReferenced'
-  }
+  { readonly _tag: 'IdentityMatchNotCertain' | 'NamesNoPatient' | 'NameMatchReferenced' }
 >
 
 /**
@@ -122,6 +115,22 @@ const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
   )
 
 /**
+ * Why `entry`, none of whose identity matches is certain, needs a decision:
+ * how many it has when there are several; else what tells its one apart
+ * from it, the patient it is filed under
+ * (`RecordWithCandidates.Parts`' `identityMatchesOfAnotherPatient`) or, the
+ * one other thing that grades a lone identity match lower, a Patient's
+ * birth date.
+ */
+const identityMatchesReasonOf = (entry: AskedEntry): DecisionReason => {
+  const count = RecordWithCandidates.identityMatchesOf(entry).length
+  if (count > 1) return DecisionReason.IdentityMatches({ count })
+  return DecisionReason.IdentityMatchToldApart({
+    toldApartBy: entry.identityMatchesOfAnotherPatient.length > 0 ? 'patient' : 'birth date',
+  })
+}
+
+/**
  * Why `entry` needs a decision, for its card's meta line: how many identity
  * matches it has (`RecordWithCandidates.identityMatchesOf`) when there are
  * several; what tells its one identity match apart from it; that it names no
@@ -135,14 +144,7 @@ const decisionReasonOf = (
 ): DecisionReason =>
   Match.value(entry.suggestion.reason).pipe(
     Match.tagsExhaustive({
-      SeveralIdentityMatches: () =>
-        DecisionReason.IdentityMatches({
-          count: RecordWithCandidates.identityMatchesOf(entry).length,
-        }),
-      IdentityMatchOfAnotherPatient: () =>
-        DecisionReason.IdentityMatchToldApart({ toldApartBy: 'patient' }),
-      IdentityMatchBornAnotherDay: () =>
-        DecisionReason.IdentityMatchToldApart({ toldApartBy: 'birth date' }),
+      IdentityMatchNotCertain: () => identityMatchesReasonOf(entry),
       NamesNoPatient: () => DecisionReason.NoPatientNamed(),
       NameMatchReferenced: () =>
         DecisionReason.NameMatches({

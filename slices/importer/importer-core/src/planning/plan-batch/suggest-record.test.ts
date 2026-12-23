@@ -45,20 +45,24 @@ const factsFor = (
   searchResult: ResourceMatch.SearchResult,
   {
     serverRecordUnderDerivedId = Option.none(),
+    identityMatchesOfAnotherPatient = [],
     ...overrides
   }: Partial<Omit<SuggestionFacts, 'recordWithCandidates'>> & {
     readonly serverRecordUnderDerivedId?: Option.Option<FhirResourceWithId>
+    readonly identityMatchesOfAnotherPatient?: readonly FhirResourceWithId[]
   } = {}
 ): SuggestionFacts => {
   const [record] = groupFileSetRecords([fileSetRecordOf(resource, 'record')]).records
   if (record === undefined) throw new Error('A resource makes a record')
   return {
-    recordWithCandidates: RecordWithCandidates.make(countingMinter(), {
-      record,
-      searchResult,
-      serverRecordUnderDerivedId,
-    }),
-    identityMatchesOfAnotherPatient: [],
+    recordWithCandidates: RecordWithCandidates.withIdentityMatchesOfAnotherPatient(
+      RecordWithCandidates.make(countingMinter(), {
+        record,
+        searchResult,
+        serverRecordUnderDerivedId,
+      }),
+      identityMatchesOfAnotherPatient
+    ),
     isReferenced: false,
     accumulatedIntoExisting: MergeSequencesByExistingRecord.empty,
     differencesMemo: DifferencesMemo.make([]),
@@ -260,7 +264,7 @@ describe('suggestRecord', () => {
 
       // Assert
       expect(summaryOf(suggestion)).toEqual({
-        reason: 'SeveralIdentityMatches',
+        reason: 'IdentityMatchNotCertain',
         needsDecision: true,
         choice: Option.none(),
       })
@@ -280,7 +284,7 @@ describe('suggestRecord', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'SeveralIdentityMatches',
+      reason: 'IdentityMatchNotCertain',
       needsDecision: true,
       choice: Option.none(),
     })
@@ -406,7 +410,7 @@ describe('suggestRecord, a clinical record that names no patient', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'SeveralIdentityMatches',
+      reason: 'IdentityMatchNotCertain',
       needsDecision: true,
       choice: Option.none(),
     })
@@ -425,32 +429,7 @@ describe('suggestRecord, an identity match of another patient', () => {
     )
 
     // Assert
-    expect(suggestion).toEqual(
-      Suggestion.make(
-        Option.none(),
-        Suggestion.IdentityMatchOfAnotherPatient({ identityMatch: storedWeight })
-      )
-    )
-  })
-
-  it('should say which of several identity matches are another patient’s', () => {
-    // Arrange
-    const strangersWeight = stored({ ...weightWire, id: 'o-2' })
-
-    // Act
-    const suggestion = suggestRecord(
-      factsFor(weightNamingNoPatient, exactMatches(storedWeight, strangersWeight), {
-        identityMatchesOfAnotherPatient: [strangersWeight],
-      })
-    )
-
-    // Assert
-    expect(suggestion).toEqual(
-      Suggestion.make(
-        Option.none(),
-        Suggestion.SeveralIdentityMatches({ ofAnotherPatient: [strangersWeight] })
-      )
-    )
+    expect(suggestion).toEqual(Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain()))
   })
 })
 
@@ -488,7 +467,7 @@ describe('suggestRecord, one reason per rule', () => {
       ['tyra-chart'],
     ],
   ])(
-    'should give rule 3, a certain identity match, the reason OneIdentityMatch holding what the merge changes when %s',
+    'should give rule 1, a certain identity match, the reason OneIdentityMatch holding what the merge changes when %s',
     (_, resource, differences, identifiersAdded) => {
       // Arrange
       const facts = factsFor(resource, exactMatches(storedTyra))
@@ -501,7 +480,7 @@ describe('suggestRecord, one reason per rule', () => {
     }
   )
 
-  it('should give rule 3 the identifiers and differences against the server record with what an earlier record contributes to it applied', () => {
+  it('should give rule 1 the identifiers and differences against the server record with what an earlier record contributes to it applied', () => {
     // Arrange — an earlier record takes Tyra's gender and adds `tyra-chart`
     const charted = detached({
       ...tyraWire('tyra', { gender: 'female' }),
@@ -532,7 +511,7 @@ describe('suggestRecord, one reason per rule', () => {
     })
   })
 
-  it('should give rule 4, a Patient whose identity match is born another day, the reason IdentityMatchBornAnotherDay', () => {
+  it('should give rule 2, a Patient whose identity match is born another day, the reason IdentityMatchNotCertain', () => {
     // Arrange
     const bornAnotherDay = detached(tyraWire('tyra', { birthDate: '1950-06-07' }))
 
@@ -540,10 +519,10 @@ describe('suggestRecord, one reason per rule', () => {
     const { reason } = suggestRecord(factsFor(bornAnotherDay, exactMatches(storedTyra)))
 
     // Assert
-    expect(reason).toEqual(Suggestion.IdentityMatchBornAnotherDay())
+    expect(reason).toEqual(Suggestion.IdentityMatchNotCertain())
   })
 
-  it('should give rule 5, a clinical record that names no patient, the reason NamesNoPatient', () => {
+  it('should give rule 3, a clinical record that names no patient, the reason NamesNoPatient', () => {
     // Arrange
     const facts = factsFor(weightNamingNoPatient, ResourceMatch.NothingFound())
 
@@ -554,7 +533,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NamesNoPatient())
   })
 
-  it('should give rule 6, no fuzzy match that counts, the reason NoMatch', () => {
+  it('should give rule 4, no fuzzy match that counts, the reason NoMatch', () => {
     // Arrange
     const facts = factsFor(tyra, fuzzyMatches([storedTyra, 'possible']), {
       isReferenced: true,
@@ -567,7 +546,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NoMatch())
   })
 
-  it('should give rule 7, a fuzzy match of a referenced record, the reason NameMatchReferenced', () => {
+  it('should give rule 5, a fuzzy match of a referenced record, the reason NameMatchReferenced', () => {
     // Arrange
     const facts = factsFor(tyra, probableFuzzyMatch, { isReferenced: true })
 
@@ -578,7 +557,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NameMatchReferenced())
   })
 
-  it('should give rule 8, a fuzzy match of a record nothing references, the reason NameMatchNotReferenced', () => {
+  it('should give rule 6, a fuzzy match of a record nothing references, the reason NameMatchNotReferenced', () => {
     // Arrange
     const facts = factsFor(tyra, probableFuzzyMatch, { isReferenced: false })
 
