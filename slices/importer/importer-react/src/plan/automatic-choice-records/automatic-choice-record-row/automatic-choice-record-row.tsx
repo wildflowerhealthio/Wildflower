@@ -14,6 +14,7 @@ import { type JSX, memo, type RefObject, useRef } from 'react'
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
 import { useImportActions } from '../../import-actions-context.ts'
 import { useOpenRecordAction } from '../../open-record-action-context.ts'
+import { OpenRecordChevron } from '../../open-record-chevron.tsx'
 import { RowDetailText } from '../../row-detail-text.tsx'
 import {
   CHANGED_CHIP,
@@ -108,15 +109,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
           </span>
           <span className={styles['automatic-choice-record-row__reason']}>{row.reasonLine}</span>
         </span>
-        <svg
-          aria-hidden="true"
-          className={styles['automatic-choice-record-row__chevron']}
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-        >
-          <path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z" />
-        </svg>
+        <OpenRecordChevron className={styles['automatic-choice-record-row__chevron']} />
       </button>
       {isChanged ? (
         <LinkButton className={styles['automatic-choice-record-row__reset']} onClick={handleReset}>

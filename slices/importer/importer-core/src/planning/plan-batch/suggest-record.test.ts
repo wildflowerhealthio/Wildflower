@@ -1,6 +1,7 @@
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResourceWithId,
+  type FhirResourceWithoutId,
   literalReferenceOf,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
@@ -17,6 +18,7 @@ import {
   RecordChoice,
   Suggestion,
 } from '../../domain/index.ts'
+import { formatKinds, formatRegistry } from '../../formats/index.ts'
 import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import {
   exactMatches,
@@ -80,6 +82,14 @@ const summaryOf = (suggestion: Suggestion.Type): unknown => ({
 
 const tyra = detached(tyraWire('tyra', { gender: 'female' }))
 const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
+
+const weightWire = {
+  resourceType: 'Observation',
+  identifier: [{ system: SOURCE, value: 'weight' }],
+  status: 'final',
+  code: { text: 'Weight' },
+}
+const weightNamingNoPatient = detached(weightWire)
 
 describe('suggestRecord', () => {
   it('should merge into the one server record found by identifier, taking no field, when nothing differs', () => {
@@ -311,6 +321,91 @@ describe('suggestRecord', () => {
   })
 })
 
+describe('suggestRecord, a clinical record that names no patient', () => {
+  it('should put it in Needs a decision with Don’t add suggested when the server holds none of it', () => {
+    // Arrange / Act
+    const suggestion = suggestRecord(factsFor(weightNamingNoPatient, ResourceMatch.NothingFound()))
+
+    // Assert
+    expect(summaryOf(suggestion)).toEqual({
+      reason: 'NamesNoPatient',
+      needsDecision: true,
+      choice: Option.some("don't add"),
+    })
+  })
+
+  it.each([
+    ['names a patient', { subject: { reference: 'Patient/p-1' } }],
+    ['names none either', {}],
+  ])('should merge it into its one identity match, asking nothing, when that %s', (_, fields) => {
+    // Arrange
+    const storedWeight = stored({ ...weightWire, ...fields, id: 'o-1' })
+
+    // Act
+    const suggestion = suggestRecord(factsFor(weightNamingNoPatient, exactMatches(storedWeight)))
+
+    // Assert
+    expect(summaryOf(suggestion)).toEqual({
+      reason: 'OneIdentityMatch',
+      needsDecision: false,
+      choice: Option.some({ use: 'Observation/o-1', fieldsTaken: [] }),
+    })
+  })
+
+  it.each([
+    { resourceType: 'Binary', contentType: 'application/pdf' },
+    { resourceType: 'Location', name: 'Corner Pharmacy' },
+    { resourceType: 'Organization', name: 'Corner Clinic' },
+    { resourceType: 'Provenance', target: [], recorded: '2026-01-02T00:00:00Z', agent: [] },
+  ])('should save a $resourceType as new, its type never one patient’s record', (wire) => {
+    // Act
+    const { reason } = suggestRecord(factsFor(detached(wire), ResourceMatch.NothingFound()))
+
+    // Assert
+    expect(reason).toEqual(Suggestion.NoMatch())
+  })
+
+  it('should ask about a DocumentReference with no subject, but not about a source file of any format', () => {
+    // Arrange
+    const documentIn = (category: readonly object[]): FhirResourceWithoutId =>
+      detached({ resourceType: 'DocumentReference', status: 'current', category, content: [] })
+    const reasonFor = (document: FhirResourceWithoutId): Suggestion.Reason =>
+      suggestRecord(factsFor(document, ResourceMatch.NothingFound())).reason
+
+    // Act
+    const reasons = {
+      visitNote: reasonFor(documentIn([{ text: 'Visit note' }])),
+      sourceFiles: formatKinds.map((kind) =>
+        reasonFor(documentIn([{ coding: [formatRegistry[kind].sourceFileFormat.coding] }]))
+      ),
+    }
+
+    // Assert
+    expect(reasons).toEqual({
+      visitNote: Suggestion.NamesNoPatient(),
+      sourceFiles: formatKinds.map(() => Suggestion.NoMatch()),
+    })
+  })
+
+  it('should leave it undecided when several server records carry its identifiers', () => {
+    // Arrange
+    const searchResult = exactMatches(
+      stored({ ...weightWire, id: 'o-1' }),
+      stored({ ...weightWire, id: 'o-2' })
+    )
+
+    // Act
+    const suggestion = suggestRecord(factsFor(weightNamingNoPatient, searchResult))
+
+    // Assert
+    expect(summaryOf(suggestion)).toEqual({
+      reason: 'SeveralIdentityMatches',
+      needsDecision: true,
+      choice: Option.none(),
+    })
+  })
+})
+
 /** A reason's tag, and for one identity match the differences and the values of the identifiers its merge adds. */
 const changesOf = (reason: Suggestion.Reason): unknown =>
   reason._tag === 'OneIdentityMatch'
@@ -389,7 +484,18 @@ describe('suggestRecord, one reason per rule', () => {
     })
   })
 
-  it('should give rule 3, no fuzzy match that counts, the reason NoMatch', () => {
+  it('should give rule 3, a clinical record that names no patient, the reason NamesNoPatient', () => {
+    // Arrange
+    const facts = factsFor(weightNamingNoPatient, ResourceMatch.NothingFound())
+
+    // Act
+    const { reason } = suggestRecord(facts)
+
+    // Assert
+    expect(reason).toEqual(Suggestion.NamesNoPatient())
+  })
+
+  it('should give rule 4, no fuzzy match that counts, the reason NoMatch', () => {
     // Arrange
     const facts = factsFor(tyra, fuzzyMatches([storedTyra, 'possible']), {
       isReferenced: true,
@@ -402,7 +508,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NoMatch())
   })
 
-  it('should give rule 4, a fuzzy match of a referenced record, the reason NameMatchReferenced', () => {
+  it('should give rule 5, a fuzzy match of a referenced record, the reason NameMatchReferenced', () => {
     // Arrange
     const facts = factsFor(tyra, probableFuzzyMatch, { isReferenced: true })
 
@@ -413,7 +519,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NameMatchReferenced())
   })
 
-  it('should give rule 5, a fuzzy match of a record nothing references, the reason NameMatchNotReferenced', () => {
+  it('should give rule 6, a fuzzy match of a record nothing references, the reason NameMatchNotReferenced', () => {
     // Arrange
     const facts = factsFor(tyra, probableFuzzyMatch, { isReferenced: false })
 

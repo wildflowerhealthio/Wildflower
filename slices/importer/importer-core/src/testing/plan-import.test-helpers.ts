@@ -16,6 +16,7 @@ import {
 import { Effect, type Exit, Layer, Option, Schema } from 'effect'
 import { fileSetRecordsOf } from '../domain/plan/planned-batch.ts'
 import type * as FileSetRecord from '../domain/records/file-set-record.ts'
+import { formatRegistry } from '../formats/index.ts'
 import { fileSetsOf } from '../planning/read-files/file-sets-of.ts'
 import type { PlacingFormat } from '../planning/read-files/place-decoded.ts'
 
@@ -30,11 +31,8 @@ import type { PlacingFormat } from '../planning/read-files/place-decoded.ts'
 
 const TEST_ORIGIN = 'http://fhir.test'
 
-const sourceFileFormat: PickedFile.FormatValue = {
-  coding: { system: 'https://example.test/fhir/CodeSystem/source-file', code: 'example' },
-  contentType: 'application/octet-stream',
-  descriptionPrefix: 'Example: ',
-}
+/** The HAR format's own source-file constants, so a planned source file is known for one (`isSourceFileOf`). */
+const sourceFileFormat: PickedFile.FormatValue = formatRegistry.har.sourceFileFormat
 
 const PICKED_FILE: PickedFile.WithContentHash = await Effect.runPromise(
   PickedFile.precomputeContentHash({

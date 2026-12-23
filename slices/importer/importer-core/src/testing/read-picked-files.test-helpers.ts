@@ -28,12 +28,9 @@ import { SOURCE } from './import-plan.test-helpers.ts'
  * setting changes the record read, and one Practitioner no setting changes.
  */
 
-/** The source-file constants of the fake format `kind`. */
-const sourceFileFormatOf = (kind: FormatKind): PickedFile.FormatValue => ({
-  coding: { system: 'https://example.test/fhir/CodeSystem/source-file', code: kind },
-  contentType: 'application/octet-stream',
-  descriptionPrefix: `${kind}: `,
-})
+/** The source-file constants of the fake format `kind`: the registered format's own, so a planned source file is known for one (`isSourceFileOf`). */
+const sourceFileFormatOf = (kind: FormatKind): PickedFile.FormatValue =>
+  formatRegistry[kind].sourceFileFormat
 
 /** Claims nothing: a format a test does not pick. */
 const claimsNothingOf = (
@@ -53,7 +50,7 @@ type FakeFormats = { readonly [K in FormatKind]?: Partial<ReadRegistry<never>[K]
 
 /**
  * A fake registry of `formats`: each format under its real default
- * settings and fake source-file constants ({@link sourceFileFormatOf}),
+ * settings and source-file constants ({@link sourceFileFormatOf}),
  * claiming nothing but where `formats` says otherwise.
  */
 const fakeRegistryOf = (formats: FakeFormats): ReadRegistry<never> => ({

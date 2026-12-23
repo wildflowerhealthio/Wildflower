@@ -204,6 +204,7 @@ describe('a server record’s unlinked reference on a later import', () => {
       identifier: [{ system: SOURCE, value: 'fill-1' }],
       status: 'completed',
       medicationCodeableConcept: { text: 'Metformin' },
+      subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
       authorizingPrescription: [
         { type: 'MedicationRequest', identifier: { system: SOURCE, value: 'rx-1' } },
       ],

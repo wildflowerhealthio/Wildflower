@@ -1,6 +1,6 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Equal, FastCheck as fc, HashSet, Option, type Record } from 'effect'
+import { Array as Arr, Equal, FastCheck as fc, HashSet, Option, pipe, type Record } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -26,6 +26,7 @@ import {
   prescription,
   prescriptionWire,
   NAMES,
+  observationWire,
   SOURCE,
   stored,
   storedBrown,
@@ -613,6 +614,64 @@ describe('keepChoices, the plan read again', () => {
         ['a.har/rx-1', null],
       ],
       keysOfChoicesNotKept: [prescriptionKey],
+    })
+  })
+
+  it('should not keep a Save as new whose record only its edit names a patient of, and keep one made with no edit or an edit that names none', () => {
+    // Arrange — three results that name no patient saved as new: one given Tyra by an edit, one another code, one not edited
+    const resultKeyed = (value: string): FileSetRecord.Type =>
+      fileSetRecordOf(
+        detached({ ...observationWire, identifier: [{ system: SOURCE, value }] }),
+        value
+      )
+    const [givenTyra, recoded, unedited] = [
+      resultKeyed('given-tyra'),
+      resultKeyed('recoded'),
+      resultKeyed('unedited'),
+    ]
+    const results = [givenTyra, recoded, unedited]
+    const givenTyraKey = RecordKeyed.keyOf(givenTyra)
+    const recodedKey = RecordKeyed.keyOf(recoded)
+    const onTyra = stored({
+      ...observationWire,
+      id: 'o-1',
+      subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
+    })
+    const withOtherCode = stored({
+      ...observationWire,
+      id: 'o-2',
+      code: { text: 'Hemoglobin A1c' },
+    })
+    const from = ImportPlan.choose(
+      pipe(
+        planOf(results),
+        (plan) => ImportPlan.setEdit(plan, givenTyraKey, Option.some(onTyra)),
+        (plan) => ImportPlan.setEdit(plan, recodedKey, Option.some(withOtherCode))
+      ),
+      results.map(RecordKeyed.keyOf),
+      RecordChoice.SaveAsNewRecord()
+    )
+
+    // Act
+    const {
+      plan: withChoicesKept,
+      keysOfChoicesNotKept,
+      keysOfEditsNotKept,
+    } = keepChoices({ from, onto: planOf(results) })
+
+    // Assert
+    expect({
+      choices: reviewerChoicesOf(withChoicesKept),
+      keysOfChoicesNotKept,
+      keysOfEditsNotKept,
+    }).toEqual({
+      choices: [
+        ['a.har/given-tyra', null],
+        ['a.har/recoded', 'SaveAsNewRecord'],
+        ['a.har/unedited', 'SaveAsNewRecord'],
+      ],
+      keysOfChoicesNotKept: [givenTyraKey],
+      keysOfEditsNotKept: [givenTyraKey, recodedKey],
     })
   })
 })

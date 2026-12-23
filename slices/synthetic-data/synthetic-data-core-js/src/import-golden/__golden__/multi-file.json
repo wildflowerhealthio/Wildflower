@@ -168,9 +168,9 @@
       "keys": [
         "2:chrome-fhir-capture.har/har-entry-3:0"
       ],
-      "label": "Create",
-      "reason": "NoMatch",
-      "written": "Observation/wf-ccf721528bb5623513c769c66c5def32"
+      "label": "DontAdd",
+      "reason": "NamesNoPatient",
+      "written": null
     },
     {
       "designation": "Observation/wf-ccf71e528bb55d1c13c768c66c5ded7f",
@@ -178,9 +178,9 @@
       "keys": [
         "2:chrome-fhir-capture.har/har-entry-3:1"
       ],
-      "label": "Create",
-      "reason": "NoMatch",
-      "written": "Observation/wf-ccf71e528bb55d1c13c768c66c5ded7f"
+      "label": "DontAdd",
+      "reason": "NamesNoPatient",
+      "written": null
     },
     {
       "designation": "lifelabs-report.pdf",
@@ -2328,80 +2328,6 @@
         "unit": "mmol/L",
         "value": 139
       }
-    },
-    {
-      "basedOn": [],
-      "category": [],
-      "code": {
-        "coding": [],
-        "extension": [],
-        "text": "Heart rate"
-      },
-      "component": [],
-      "contained": [],
-      "derivedFrom": [],
-      "extension": [],
-      "focus": [],
-      "hasMember": [],
-      "id": "wf-ccf71e528bb55d1c13c768c66c5ded7f",
-      "identifier": [
-        {
-          "extension": [],
-          "system": "https://ehr.example.com/interconnect-fhir-oauth/api/FHIR/R4/Observation",
-          "value": "obs-b"
-        }
-      ],
-      "interpretation": [],
-      "meta": {
-        "profile": [],
-        "security": [],
-        "source": "DocumentReference/wf-31d311a979ecdac25e81908e76f46aff",
-        "tag": []
-      },
-      "modifierExtension": [],
-      "note": [],
-      "partOf": [],
-      "performer": [],
-      "referenceRange": [],
-      "resourceType": "Observation",
-      "status": "final"
-    },
-    {
-      "basedOn": [],
-      "category": [],
-      "code": {
-        "coding": [],
-        "extension": [],
-        "text": "Body Weight"
-      },
-      "component": [],
-      "contained": [],
-      "derivedFrom": [],
-      "extension": [],
-      "focus": [],
-      "hasMember": [],
-      "id": "wf-ccf721528bb5623513c769c66c5def32",
-      "identifier": [
-        {
-          "extension": [],
-          "system": "https://ehr.example.com/interconnect-fhir-oauth/api/FHIR/R4/Observation",
-          "value": "obs-a"
-        }
-      ],
-      "interpretation": [],
-      "meta": {
-        "profile": [],
-        "security": [],
-        "source": "DocumentReference/wf-31d311a979ecdac25e81908e76f46aff",
-        "tag": []
-      },
-      "modifierExtension": [],
-      "note": [],
-      "partOf": [],
-      "performer": [],
-      "referenceRange": [],
-      "resourceType": "Observation",
-      "status": "final"
     },
     {
       "basedOn": [],

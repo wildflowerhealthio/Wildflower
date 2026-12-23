@@ -26,6 +26,7 @@ import * as ReasonTag from './reason-tag.ts'
 const REASONS: readonly Suggestion.Reason[] = [
   Suggestion.SeveralIdentityMatches(),
   Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] }),
+  Suggestion.NamesNoPatient(),
   Suggestion.NoMatch(),
   Suggestion.NameMatchReferenced(),
   Suggestion.NameMatchNotReferenced(),
@@ -42,6 +43,7 @@ describe('ReasonTag.isDecided', () => {
     ).toEqual([
       ['SeveralIdentityMatches', false, true],
       ['OneIdentityMatch', true, false],
+      ['NamesNoPatient', false, true],
       ['NoMatch', true, false],
       ['NameMatchReferenced', false, true],
       ['NameMatchNotReferenced', true, false],
@@ -86,7 +88,8 @@ describe('ReasonTag.reasonTagOf', () => {
     const identityMatch = (
       differences: readonly Difference.Type[],
       identifiersAdded: readonly (typeof chart)[]
-    ): ReasonTag.DecidedReason => Suggestion.OneIdentityMatch({ differences, identifiersAdded })
+    ): ReasonTag.DecidedAutomaticallyReason =>
+      Suggestion.OneIdentityMatch({ differences, identifiersAdded })
     expect(
       [
         identityMatch([], []),

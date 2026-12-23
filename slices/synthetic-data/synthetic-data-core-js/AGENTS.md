@@ -125,7 +125,7 @@ kind (the committed HAR and Rexall fixtures, a FHIR server's document and its
 `Binary`, and one hand-written person run through each generator at a fixed
 as-of), imported headless onto an empty server (`import-onto-empty-server.ts`:
 `importer-core`'s `importWithSuggestions` with `FindCandidates.nothingFound`, so every record is
-saved as new), and compared byte for byte with the goldens in `__golden__/`
+saved as new but one that names no patient, which is not added), and compared byte for byte with the goldens in `__golden__/`
 (sorted keys, two-space indent, a trailing newline; `vp fmt` leaves them
 alone). A golden holds what the transaction writes (`written`), the plan it
 is written from (`plan`: the batch-scoped keys of each record's file-set records, its designation, its

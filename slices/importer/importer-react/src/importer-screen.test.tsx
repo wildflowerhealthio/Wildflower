@@ -452,6 +452,54 @@ describe('ImporterScreen', () => {
     expect(writeButton().disabled).toBe(true)
   })
 
+  it('asks about each Observation that names no patient, not added unless the reviewer saves it as new', async () => {
+    // Arrange
+    currentRunAuthed = routingServer({})
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act
+    await readFiles(harOf(tyraBanksHar(SERVER_A, {}, { subject: undefined }), 'a.har'))
+
+    // Assert — both under Needs a decision, Import waiting on neither
+    const weight = await findManualInspectionRecordCard(
+      'Select an Observation record for Weight from a.har'
+    )
+    const height = await findManualInspectionRecordCard(
+      'Select an Observation record for Height from a.har'
+    )
+    const summary = screen.getByRole('region', { name: SUMMARY_LABEL })
+    expect({
+      needsADecision: countsIn(summary)['Needs a decision'],
+      fileLines: fileLinesIn(summary),
+      cards: [weight, height].map((card) => ({
+        reason: within(card).queryByText('names no Patient record') !== null,
+        checked: within(card)
+          .getAllByRole<HTMLInputElement>('radio')
+          .filter(({ checked }) => checked)
+          .map((radio) => radio.getAttribute('aria-label') ?? radio.labels?.[0]?.textContent),
+      })),
+      importWaits: writeButton().disabled,
+    }).toEqual({
+      needsADecision: ['2'],
+      fileLines: [['a.har', '4 records · 2 new · 2 not added']],
+      cards: [
+        { reason: true, checked: [DONT_ADD_LABEL] },
+        { reason: true, checked: [DONT_ADD_LABEL] },
+      ],
+      importWaits: false,
+    })
+
+    // Act — the first saved as new, the second left as suggested
+    await userEvent.click(within(weight).getByRole('radio', { name: SAVE_AS_NEW_LABEL }))
+    await userEvent.click(writeButton())
+    await screen.findByRole('heading', { name: COMPLETE_HEADING })
+
+    // Assert
+    expect(resourceWrites('Observation').map(({ identifier }) => identifier)).toEqual([
+      [{ system: `${SERVER_A.baseUrl}/Observation`, value: 'obs-1' }],
+    ])
+  })
+
   it('offers the stored Patient a capture off another server names, already selected, and writes one Patient', async () => {
     // Arrange — Tyra Banks imported off server A
     currentRunAuthed = routingServer({})
@@ -1549,20 +1597,81 @@ describe('ImporterScreen', () => {
       expect(JSON.parse(patients[0]?.body ?? '')).toMatchObject({ id: 's-1', gender: 'female' })
     })
 
+    it('gives an Observation that names no patient the import’s Patient by an edit in the sheet its card opens, written once it is saved as new', async () => {
+      // Arrange — the literal reference the import writes her Patient under, off her sheet's Details
+      currentRunAuthed = routingServer({})
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await readFiles(harOf(tyraBanksHar(SERVER_A, {}, { subject: undefined }), 'a.har'))
+      const tyra = await findRowChoice('Tyra Banks')
+      await userEvent.click(within(rowOf(tyra)).getByRole('button', { name: /^Tyra Banks/u }))
+      const patientLiteral = within(screen.getByRole('dialog')).getByText(/^Patient\//u).textContent
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' })
+      )
+      const card = await findManualInspectionRecordCard(
+        'Select an Observation record for Weight from a.har'
+      )
+      const opensSheet = within(card).getByRole('button', { name: /for Weight from a\.har/u })
+
+      // Act — the card's sheet, her literal added as the record's subject, and followed to her sheet
+      await userEvent.click(opensSheet)
+      await editInOpenSheet((json) =>
+        json.replace('{', `{ "subject": { "reference": "${patientLiteral}" },`)
+      )
+      const sheet = screen.getByRole('dialog')
+      const sheetOnceEdited = {
+        isEdited: within(sheet).queryByText(EDITED_CHIP) !== null,
+        isDontAdd: within(sheet).getByRole<HTMLInputElement>('radio', { name: DONT_ADD_LABEL })
+          .checked,
+      }
+      await userEvent.click(
+        within(screen.getByRole('region', { name: 'References' })).getByRole('button', {
+          name: /Tyra Banks/u,
+        })
+      )
+      const followedTo = within(sheet).getByRole('heading', { level: 3 }).textContent
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+
+      // Assert — the edit kept, the record still not added, and the card saying both
+      const summary = screen.getByRole('region', { name: SUMMARY_LABEL })
+      expect({
+        sheetOnceEdited,
+        followedTo,
+        isFocusOnCard: document.activeElement === opensSheet,
+        card: {
+          isEdited: within(card).queryByText(EDITED_CHIP) !== null,
+          reason: within(card).queryByText('names no Patient record') !== null,
+          isDontAdd: within(card).getByRole<HTMLInputElement>('radio', { name: DONT_ADD_LABEL })
+            .checked,
+        },
+        fileLines: fileLinesIn(summary),
+      }).toEqual({
+        sheetOnceEdited: { isEdited: true, isDontAdd: true },
+        followedTo: 'Tyra Banks',
+        isFocusOnCard: true,
+        card: { isEdited: true, reason: true, isDontAdd: true },
+        fileLines: [['a.har', '4 records · 2 new · 2 not added']],
+      })
+
+      // Act
+      await userEvent.click(within(card).getByRole('radio', { name: SAVE_AS_NEW_LABEL }))
+      await userEvent.click(writeButton())
+      await screen.findByRole('heading', { name: COMPLETE_HEADING })
+
+      // Assert — the one Observation written names the Patient written
+      const [patient] = resourceWrites('Patient')
+      expect(subjectsOf(writes()).map(({ reference }) => reference)).toEqual([
+        `Patient/${patient?.id ?? ''}`,
+      ])
+    })
+
     /** Tyra's sheet opened from her row, her JSON edited by `change` in its editor, and the edit kept. */
     const editTyraIn = async (
       tyra: HTMLSelectElement,
       change: (json: string) => string
     ): Promise<void> => {
       await userEvent.click(within(rowOf(tyra)).getByRole('button', { name: /^Tyra Banks/u }))
-      await userEvent.click(screen.getByRole('button', { name: EDIT_JSON_LABEL }))
-      const editor = screen.getByRole('dialog', { name: EDIT_TITLE })
-      const text = within(editor).getByLabelText<HTMLTextAreaElement>(RECORD_JSON_LABEL)
-      const edited = change(text.value)
-      await userEvent.clear(text)
-      await userEvent.click(text)
-      await userEvent.paste(edited)
-      await userEvent.click(within(editor).getByRole('button', { name: KEEP_EDIT_LABEL }))
+      await editInOpenSheet(change)
     }
 
     it('edits a record’s JSON in its sheet, marks its row edited, and writes the record as edited', async () => {
@@ -2723,6 +2832,18 @@ const chooseFromGroupMenu = async (
 ): Promise<void> => {
   await userEvent.click(within(group).getByRole('button', { name: setEveryLabel(resourceType) }))
   await userEvent.click(within(group).getByRole('menuitem', { name: item }))
+}
+
+/** The JSON of the open sheet's record edited by `change` in its editor, and the edit kept. */
+const editInOpenSheet = async (change: (json: string) => string): Promise<void> => {
+  await userEvent.click(screen.getByRole('button', { name: EDIT_JSON_LABEL }))
+  const editor = screen.getByRole('dialog', { name: EDIT_TITLE })
+  const text = within(editor).getByLabelText<HTMLTextAreaElement>(RECORD_JSON_LABEL)
+  const edited = change(text.value)
+  await userEvent.clear(text)
+  await userEvent.click(text)
+  await userEvent.paste(edited)
+  await userEvent.click(within(editor).getByRole('button', { name: KEEP_EDIT_LABEL }))
 }
 
 /** The Needs a decision card titled `title`, once the plan is up. */

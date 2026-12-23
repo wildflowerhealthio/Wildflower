@@ -423,19 +423,20 @@ The importer has no HTTP wire union to derive, so there is no separate
     by it (`FileSetNote.is`). It gives the Import these
     records section the write's failure, the settings status and the choices and edits not kept, and the records
     decided automatically the settings. It puts the record sheet's host
-    (`record-sheet/record-sheet-host.tsx`) around the records decided automatically and
-    gives the host and them the ref of their heading.
+    (`record-sheet/record-sheet-host.tsx`) around the cards, the Import these
+    records section and the records decided automatically, and gives the
+    host and the last of them the ref of the Decided automatically heading.
   - `record-sheet/record-sheet-host.tsx` — `RecordSheetHost`, the page's record sheet:
     its active record, any record of the plan, the one stable
     action that opens it, which it provides to its children as it is
     (`open-record-action-context.ts`, `OpenRecordActionContext`) and each
-    row reads with `useOpenRecordAction()`, and the sheet, which it shows
+    row and card reads with `useOpenRecordAction()`, and the sheet, which it shows
     after its children. Opening or closing the sheet renders the host, not
     the page, so its children are not rendered again. The host renders the
-    sheet, not the record's row, so the sheet stays until its dialog closes though a
+    sheet, not the record's row or card, so the sheet stays until its dialog closes though a
     choice made in it folds the row away or sorts it off its group's shown
-    page. The `Dialog` puts focus back on the row's button when it closes;
-    when that row is gone from the page, focus goes to the Decided
+    page. The `Dialog` puts focus back on the row's or card's button when it closes;
+    when that is gone from the page, focus goes to the Decided
     automatically heading (the host's `fallbackFocus`), which is focusable
     from script. When a read
     again drops the active record, the sheet closes from that render on,
@@ -445,10 +446,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     dialog's (`use-record-dialog.ts`). A read
     again that keeps the record leaves it open, and a choice made in it
     while one runs is taken as any other is. While the write is in flight
-    no row can open it, since the rows sit in a disabled fieldset. It also
+    no row can open it, since the rows sit in a disabled fieldset, and each
+    card's button is disabled. It also
     hands the sheet a stable `switchActiveRecord(key)`, which makes another
     record the sheet's active record and leaves what opened the sheet as it was, so focus
-    still goes back to that row when the sheet closes.
+    still goes back to that when the sheet closes.
   - `record-sheet/` — the **record sheet**, one folder.
     - `record-sheet.tsx` — `RecordSheet`: everything about one record and
       its choice, in react-tundraish's `Dialog`, which is a bottom sheet at
@@ -541,7 +543,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       no record written references it.", as its row does. The option the record's suggestion chose
       carries a Suggested `Chip` and why it was suggested
       (`ReasonTag.suggestionReasonOf`: a row's reason tag, or what a card's
-      meta line counts for a record that needs a decision). Use this existing
+      meta line says for a record that needs a decision). Use this existing
       record is offered when the record has an existing record, or is of a
       type an existing-record query can be made for
       (`ExistingRecordQuery.queriableResourceTypeOf`, the only thing that
@@ -738,9 +740,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     as text).
   - `manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.tsx` — `ManualInspectionRecordCard`,
     one record that needs a decision: "Select a
-    Patient record for Tyra Banks from `b.har`", a meta line ("Not
+    Patient record for Tyra Banks from `b.har`", with an Edited `Chip` once
+    the reviewer edited the record, a button that opens the record's sheet as
+    a row's text does (`useOpenRecordAction`, `OpenRecordChevron` at its
+    end), a meta line ("Not
     selected" while nothing is chosen; "N identifier matches" for a record
-    with several identity matches, else "N possible
+    with several identity matches, "names no Patient record" for a clinical
+    record that names no patient, else "N possible
     matches" and the identity fields no match differs on; the referrers),
     and one
     react-tundraish `RadioCardGroup` named by the title: the incoming
@@ -762,8 +768,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     option says what the choice does. Using an existing record takes the
     fields that fill a gap and none that overwrite one
     (`RecordChoice.mergeFillingGaps`). Its edge is the warning colour while
-    nothing is chosen. While the write is in flight one `<fieldset
-    disabled>` disables every control in it, and react-tundraish's
+    nothing is chosen. A card says why its record was asked about whatever
+    the reviewer does since, so a record that named no patient still says so
+    once an edit gives it one, beside its Edited chip; the edit is written
+    only if the record is saved. While the write is in flight the title's
+    button is disabled, and one `<fieldset
+    disabled>` disables every other control in it, and react-tundraish's
     `RadioCard` picks nothing for a click on a card whose radio is
     disabled. Under the options, outside the radio group but inside the
     fieldset, a link "Choose another existing record…" opens the
@@ -964,7 +974,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     records that reference it is written naming it. A row is
     made by `rowFromResolved`, for each record of the resolution that is
     decided (`isDecidedRecord`). Its entry is a `DecidedEntry` (`wording/reason-tag.ts`),
-    one suggested for a `DecidedReason`, so the reason is read off the entry
+    one suggested for a `DecidedAutomaticallyReason`, so the reason is read off the entry
     and held nowhere else. A row is a class (`Row`) that is record keyed
     (`RecordKeyed`) and holds its record as reviewed (`RecordReviewed`),
     each by asking its entry, so its key, its resource type, whether it is
@@ -1299,7 +1309,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `QueriableResourceType`, and the picker's text by type (`SEARCH_PLACEHOLDERS`,
     `GRADED_ON_LINES`) is keyed by it.
   - `wording/reason-tag.ts` — why a record is suggested what it is: what a card's
-    meta line counts (`decisionMatchesOf`), either kind of record's reason in
+    meta line says (`decisionReasonOf`), either kind of record's reason in
     one line, as its sheet says it (`suggestionReasonOf`, from the record's
     `RecordReview`), and a row's tag,
     the suggestion's whatever the reviewer
@@ -1309,14 +1319,17 @@ The importer has no HTTP wire union to derive, so there is no separate
     too), "Identifier match · N field(s) differ", or, with no field
     differing but an identifier the existing record lacks,
     "Identifier match · adds an identifier"; "New · no match",
-    "New · not referenced". `DecidedReason` is a suggestion's reason that
+    "New · not referenced". `DecidedAutomaticallyReason` is a suggestion's reason that
     `Suggestion.isAskedOfReviewer` does not list under Needs a decision, so a
     row's tag is exhaustive over what a row can have; `AskedReason` is its
-    complement, so what a card counts is exhaustive over what a card can
+    complement, so what a card says is exhaustive over what a card can
     have: a card takes an `AskedRecordReview`, a record review whose entry
     is suggested for one. A person's last line adds its file and its
     referrers; a record that is `Unneeded` adds that it is not written, for
     a person in place of its referrers.
+  - `open-record-chevron.tsx` — `OpenRecordChevron`, the chevron at the end of
+    a control that shows a record in the sheet: a row's text, a card's title
+    and a reference in the sheet.
   - `row-detail-text.tsx` — `RowDetailText`, a row's detail as shown: its
     text, or an identifier's value in mono.
   - `wording/row-text.ts` — a record's title, which its row, its Needs a
@@ -1404,7 +1417,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     identity match (`RecordWithCandidates.identityMatchesOf`): the tag
     "Identifier match · …" (`identityMatchTag`, `IDENTITY_MATCH_ADDS_TAG`) of
     a record with one, and the count "N identifier matches"
-    (`DecisionMatches.IdentityMatches`) of a record with several. An
+    (`DecisionReason.IdentityMatches`) of a record with several. An
     identifier is what the page already says a record is matched by
     ("Matched by identifier", "adds an identifier"), and a record's identity
     match is found through its identifier: by a search for it, or under the
@@ -1795,7 +1808,12 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   record and Don't add written as chosen; the update checkbox partly
   checked, then taking every field, then none; every control of a card
   disabled while a held transaction is in flight; a refused write still
-  said after a choice, and gone once Import lands), the Decided
+  said after a choice, and gone once Import lands; each Observation that
+  names no patient on a card saying so, Don't add selected and Import not
+  waiting, and only the one saved as new written; one given the import's
+  Patient as its `subject` in the editor of the sheet its card opens, its
+  reference followed to that Patient's sheet, focus back on the card, still
+  not added until it is saved as new, then written on that Patient), the Decided
   automatically rows (a re-import with every row folded behind "N same as
   existing", each tagged the same as existing once shown, nothing written;
   a person changed to Don't add, its Changed chip, the counts moving, its
@@ -1972,7 +1990,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   the summary's title and open count and `summary-files.test.ts` its file
   lines and picked-file count, and
   `plan/manual-inspection-records/manual-inspection-records.test.tsx` a card per
-  record that needs a decision, under its DOM id;
+  record that needs a decision, under its DOM id, its title opening its
+  record's sheet but not while the write is in flight;
   `plan/automatic-choice-records/automatic-choice-record-row/automatic-choice-record-row.test.tsx` renders a row suggested new, whose text
   opens its record's sheet, an
   identity match's update, each with its choices only and its link into

@@ -4,5 +4,5 @@
  *
  * @packageDocumentation
  */
-export { formatKinds, formatRegistry, isSourceFileOf } from './registry.ts'
+export { formatKinds, formatRegistry, isSourceFile, isSourceFileOf } from './registry.ts'
 export type { BoundFormat, DecodeRequirements, FormatKind, FormatSettings } from './registry.ts'

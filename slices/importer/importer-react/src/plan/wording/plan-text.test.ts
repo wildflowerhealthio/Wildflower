@@ -76,7 +76,7 @@ import {
   useRecordLabel,
   onImportLabel,
   completeLine,
-  DecisionMatches,
+  DecisionReason,
   decisionMetaLine,
   dontAddConsequence,
   dontAddOutcome,
@@ -256,11 +256,19 @@ describe('selectRecordTitle', () => {
 })
 
 describe('decisionMetaLine', () => {
+  it('says a record names no Patient record, and how many records reference it', () => {
+    expect(
+      [0, 2].map((referrers) =>
+        decisionMetaLine({ isOpen: false, reason: DecisionReason.NoPatientNamed(), referrers })
+      )
+    ).toEqual(['names no Patient record', 'names no Patient record · referenced by 2 records'])
+  })
+
   it('says a name match is not selected, its matches, its referrers and the fields they agree on', () => {
     expect(
       decisionMetaLine({
         isOpen: true,
-        matches: DecisionMatches.NameMatches({ count: 2, sameFields: ['name', 'birthDate'] }),
+        reason: DecisionReason.NameMatches({ count: 2, sameFields: ['name', 'birthDate'] }),
         referrers: 22,
       })
     ).toBe('Not selected · 2 possible matches · referenced by 22 records · same name, birthDate')
@@ -270,12 +278,12 @@ describe('decisionMetaLine', () => {
     expect([
       decisionMetaLine({
         isOpen: true,
-        matches: DecisionMatches.IdentityMatches({ count: 2 }),
+        reason: DecisionReason.IdentityMatches({ count: 2 }),
         referrers: 0,
       }),
       decisionMetaLine({
         isOpen: false,
-        matches: DecisionMatches.IdentityMatches({ count: 3 }),
+        reason: DecisionReason.IdentityMatches({ count: 3 }),
         referrers: 1,
       }),
     ]).toEqual([
@@ -288,12 +296,12 @@ describe('decisionMetaLine', () => {
     expect([
       decisionMetaLine({
         isOpen: false,
-        matches: DecisionMatches.NameMatches({ count: 1, sameFields: [] }),
+        reason: DecisionReason.NameMatches({ count: 1, sameFields: [] }),
         referrers: 1,
       }),
       decisionMetaLine({
         isOpen: false,
-        matches: DecisionMatches.NameMatches({ count: 3, sameFields: ['name'] }),
+        reason: DecisionReason.NameMatches({ count: 3, sameFields: ['name'] }),
         referrers: 0,
       }),
     ]).toEqual(['1 possible match · referenced by 1 record', '3 possible matches · same name'])

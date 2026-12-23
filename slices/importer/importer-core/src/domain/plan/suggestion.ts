@@ -24,6 +24,8 @@ import type * as RecordChoice from './record-choice.ts'
  *   and it lacks (`IdentifierUnion.missingFrom`), each with what has
  *   accumulated into it by then applied. A choice or an edit the reviewer
  *   makes since changes neither.
+ * - `NamesNoPatient`: the record has no identity match, is missing its
+ *   patient (`isMissingPatient`), and is not a source file.
  * - `NoMatch`: the record has no identity match, and no fuzzy match but
  *   `possible` ones.
  * - `NameMatchReferenced`: server records match it by name, and other
@@ -43,6 +45,8 @@ type Reason = Data.TaggedEnum<{
     readonly identifiersAdded: readonly IdentifierAndReference.QualifiedIdentifierType[]
   }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  NamesNoPatient: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoMatch: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NameMatchReferenced: Record<never, never>
@@ -53,6 +57,7 @@ type Reason = Data.TaggedEnum<{
 const {
   SeveralIdentityMatches,
   OneIdentityMatch,
+  NamesNoPatient,
   NoMatch,
   NameMatchReferenced,
   NameMatchNotReferenced,
@@ -75,13 +80,16 @@ const make = (choice: Option.Option<RecordChoice.Type>, reason: Reason): Type =>
  * lists it under Needs a decision.
  */
 const isAskedOfReviewer = (reason: Reason): boolean =>
-  reason._tag === 'NameMatchReferenced' || reason._tag === 'SeveralIdentityMatches'
+  reason._tag === 'SeveralIdentityMatches' ||
+  reason._tag === 'NamesNoPatient' ||
+  reason._tag === 'NameMatchReferenced'
 
 export {
   isAskedOfReviewer,
   make,
   NameMatchNotReferenced,
   NameMatchReferenced,
+  NamesNoPatient,
   NoMatch,
   OneIdentityMatch,
   SeveralIdentityMatches,
