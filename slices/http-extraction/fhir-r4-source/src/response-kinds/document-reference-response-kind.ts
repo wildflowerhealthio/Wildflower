@@ -1,17 +1,13 @@
 import type { WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { DocumentReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { type HttpResponseKind, UrlMatch } from '@wildflowerhealthio/http-extraction-fundamentals'
+import type { HttpResponseKind } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Schema } from 'effect'
 
+import { fieldsNotReadInEach } from '../fhir-server-diagnostics.ts'
 import * as FhirServerResponseKind from '../fhir-server-response-kind.ts'
+import { documentReferenceUrl } from '../server-urls.ts'
 
 const decode = Schema.decode(Schema.parseJson(DocumentReference.Schema))
-
-/** `…://host/DocumentReference/<id>` with optional query string, no further path. */
-const documentReferenceUrl = UrlMatch.make({
-  verb: ['GET'],
-  segments: [UrlMatch.literal('DocumentReference'), UrlMatch.id],
-})
 
 /**
  * A FHIR R4 `DocumentReference` read, `…/DocumentReference/<id>`: the one
@@ -24,6 +20,7 @@ const DocumentReferenceResponseKind: HttpResponseKind.HttpResponseKind<
   name: 'DocumentReferenceResponseKind',
   url: documentReferenceUrl,
   readRecords: (body) => Effect.map(decode(body), (document) => [document]),
+  bodyQuestions: [fieldsNotReadInEach('DocumentReference', DocumentReference.Schema)],
 })
 
 export { DocumentReferenceResponseKind }

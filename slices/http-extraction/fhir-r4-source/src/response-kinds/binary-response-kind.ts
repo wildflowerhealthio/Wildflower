@@ -1,18 +1,14 @@
 import type { WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Binary } from '@wildflowerhealthio/fhir-r4/resources'
-import { type HttpResponseKind, UrlMatch } from '@wildflowerhealthio/http-extraction-fundamentals'
+import type { HttpResponseKind } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Either, Schema } from 'effect'
 
+import { fieldsNotReadInEach } from '../fhir-server-diagnostics.ts'
 import * as FhirServerResponseKind from '../fhir-server-response-kind.ts'
+import { binaryUrl } from '../server-urls.ts'
 
 const parseJson = Schema.decodeEither(Schema.parseJson())
 const decodeBinary = Schema.decodeUnknown(Binary.Schema)
-
-/** `…://host/Binary/<id>` with optional query string, no further path. */
-const binaryUrl = UrlMatch.make({
-  verb: ['GET'],
-  segments: [UrlMatch.literal('Binary'), UrlMatch.id],
-})
 
 /**
  * A FHIR R4 `Binary` read served as a JSON `Binary` resource, `…/Binary/<id>`:
@@ -42,6 +38,7 @@ const BinaryResponseKind: HttpResponseKind.HttpResponseKind<WithoutId<typeof Bin
           ),
         onRight: (json) => Effect.map(decodeBinary(json), (binary) => [binary]),
       }),
+    bodyQuestions: [fieldsNotReadInEach('Binary', Binary.Schema)],
   })
 
 export { BinaryResponseKind }
