@@ -33,6 +33,12 @@ interface SearchParameter {
   readonly elements: Array.NonEmptyReadonlyArray<string>
   /** For a `reference`, the one target type a bare id means: `Patient` for `patient`. */
   readonly targetType: string | null
+  /**
+   * For a `token` over `code` elements, which name no system themselves, the
+   * one system their binding implies: `http://hl7.org/fhir/list-status` for a
+   * List's `status`.
+   */
+  readonly impliedSystem: string | null
 }
 
 /** A `token` parameter named `name`, reading `elements`. */
@@ -41,7 +47,15 @@ const token = (name: string, elements: Array.NonEmptyReadonlyArray<string>): Sea
   kind: 'token',
   elements,
   targetType: null,
+  impliedSystem: null,
 })
+
+/** A `token` parameter named `name`, reading `elements` that are each a `code` bound to `impliedSystem`. */
+const code = (
+  name: string,
+  elements: Array.NonEmptyReadonlyArray<string>,
+  impliedSystem: string
+): SearchParameter => ({ ...token(name, elements), impliedSystem })
 
 /**
  * A `reference` parameter named `name`, reading `elements`, where a bare id
@@ -51,7 +65,7 @@ const reference = (
   name: string,
   elements: Array.NonEmptyReadonlyArray<string>,
   targetType: string | null
-): SearchParameter => ({ name, kind: 'reference', elements, targetType })
+): SearchParameter => ({ name, kind: 'reference', elements, targetType, impliedSystem: null })
 
 /** A `string` parameter named `name`, reading `elements`. */
 const string = (name: string, elements: Array.NonEmptyReadonlyArray<string>): SearchParameter => ({
@@ -59,6 +73,7 @@ const string = (name: string, elements: Array.NonEmptyReadonlyArray<string>): Se
   kind: 'string',
   elements,
   targetType: null,
+  impliedSystem: null,
 })
 
 /** A `date` parameter named `name`, reading `elements`. */
@@ -67,6 +82,7 @@ const date = (name: string, elements: Array.NonEmptyReadonlyArray<string>): Sear
   kind: 'date',
   elements,
   targetType: null,
+  impliedSystem: null,
 })
 
-export { date, type Kind, reference, string, type SearchParameter as Type, token }
+export { code, date, type Kind, reference, string, type SearchParameter as Type, token }

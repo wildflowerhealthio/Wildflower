@@ -28,10 +28,10 @@ A FHIR R4 server that runs in the caller's process, with no network. It answers 
 
 Each kind's comparison is one rule in `operations/matches-filter.ts`, over the values `operations/parameter-values.ts` reads from a resource:
 
-- **token**: `system|code`, `|code` (no system), a bare `code` (any system) or `system|` (any code), against a `code`, `Coding`, `CodeableConcept` or `Identifier`.
-- **reference**: `Type/id` (not an absolute URL ending in one), or a bare id of the parameter's target type (any type when it has none), against a `Reference`; a canonical URL against a `canonical`, at any version when the query names none.
+- **token**: `system|code`, `|code` (no system), a bare `code` (any system) or `system|` (any code), against a `code`, `Coding`, `CodeableConcept` or `Identifier`. A `code` names no system itself: `system|code` finds it by the one its binding implies, which its row in the table names, and `|code` and a bare `code` find it too.
+- **reference**: `Type/id` (not an absolute URL ending in one), or a bare id of the parameter's target type (any type when it has none), against a `Reference`; a canonical URL against a `canonical` written the same, version and all.
 - **string**: the start of any part of a string, `HumanName` (family, given, text) or `Address`, case and accents folded.
-- **date**: a prefixed date's period against the period of a `date`, `dateTime`, `instant` or `Period` (R4 § search.html#prefix); `ap` is read as the two periods overlapping.
+- **date**: a prefixed date's period against the period of a `date`, `dateTime`, `instant` or `Period` (R4 § search.html#prefix); `ap` reaches a year, a month or a day past each side of a date written that precisely, ten minutes for a minute and ten seconds for a second.
 
 A `_sort` key sorts by the least value its parameter reads, or the greatest when descending, a resource with none last in either direction. A date counts from where its period starts, or from where it ends when descending. Text sorts by character code, so `de Vries` follows `Smith`.
 

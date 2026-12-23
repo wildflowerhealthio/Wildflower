@@ -154,30 +154,64 @@ const observationOf = ({
 const isOfPatient = (observation: ObservationFields, patientId: string): boolean =>
   observation.subject?.type === 'Patient' && observation.subject.id === patientId
 
-/** A date a query searches by: a year, a month, a day, a minute or a second, and its span. */
-const SEARCHED_DATES: readonly (Span & { readonly value: string })[] = [
-  { value: '2021', lowerBound: '2021-01-01T00:00:00.000Z', upperBound: '2021-12-31T23:59:59.999Z' },
-  { value: '2022', lowerBound: '2022-01-01T00:00:00.000Z', upperBound: '2022-12-31T23:59:59.999Z' },
+/** A date a query searches by, its span, and the wider span `ap` reaches over. */
+interface SearchedDate extends Span {
+  readonly value: string
+  readonly near: Span
+}
+
+const DAY_MILLIS = 24 * 60 * 60 * 1000
+
+/** The instant `days` days after `instant`. */
+const daysAfter = (instant: string, days: number): string =>
+  new Date(Date.parse(instant) + days * DAY_MILLIS).toISOString()
+
+/** A year, a month, a day, a minute or a second. */
+const SEARCHED_DATES: readonly SearchedDate[] = [
+  {
+    value: '2021',
+    lowerBound: '2021-01-01T00:00:00.000Z',
+    upperBound: '2021-12-31T23:59:59.999Z',
+    near: { lowerBound: '2020-01-01T00:00:00.000Z', upperBound: '2022-12-31T23:59:59.999Z' },
+  },
+  {
+    value: '2022',
+    lowerBound: '2022-01-01T00:00:00.000Z',
+    upperBound: '2022-12-31T23:59:59.999Z',
+    near: { lowerBound: '2021-01-01T00:00:00.000Z', upperBound: '2023-12-31T23:59:59.999Z' },
+  },
   {
     value: '2021-02',
     lowerBound: '2021-02-01T00:00:00.000Z',
     upperBound: '2021-02-28T23:59:59.999Z',
+    near: { lowerBound: '2021-01-01T00:00:00.000Z', upperBound: '2021-03-31T23:59:59.999Z' },
   },
   {
     value: '2021-03',
     lowerBound: '2021-03-01T00:00:00.000Z',
     upperBound: '2021-03-31T23:59:59.999Z',
+    near: { lowerBound: '2021-02-01T00:00:00.000Z', upperBound: '2021-04-30T23:59:59.999Z' },
   },
-  ...DAYS.map((day) => ({ value: day, ...spanOfDay(day) })),
+  ...DAYS.map((day) => {
+    const { lowerBound, upperBound } = spanOfDay(day)
+    return {
+      value: day,
+      lowerBound,
+      upperBound,
+      near: { lowerBound: daysAfter(lowerBound, -1), upperBound: daysAfter(upperBound, 1) },
+    }
+  }),
   {
     value: '2021-02-28T12:00Z',
     lowerBound: '2021-02-28T12:00:00.000Z',
     upperBound: '2021-02-28T12:00:59.999Z',
+    near: { lowerBound: '2021-02-28T11:50:00.000Z', upperBound: '2021-02-28T12:10:59.999Z' },
   },
   {
     value: '2021-03-01T00:00:00Z',
     lowerBound: '2021-03-01T00:00:00.000Z',
     upperBound: '2021-03-01T00:00:00.999Z',
+    near: { lowerBound: '2021-02-28T23:59:50.000Z', upperBound: '2021-03-01T00:00:10.999Z' },
   },
 ]
 
@@ -199,9 +233,12 @@ const reachesAfter = (searched: Span, held: HeldSpan): boolean =>
 const reachesBefore = (searched: Span, held: HeldSpan): boolean =>
   held.lowerBound === null || held.lowerBound < searched.lowerBound
 
-/** Which held spans each prefix accepts, in the words of R4 § search.html#prefix. */
+/** Which held spans each prefix accepts, in the words of R4 § search.html#prefix; how near `ap` means is HFS's. */
 const DATE_PREFIX_ACCEPTS: {
-  readonly [Prefix in (typeof DATE_PREFIXES)[number]]: (searched: Span, held: HeldSpan) => boolean
+  readonly [Prefix in (typeof DATE_PREFIXES)[number]]: (
+    searched: SearchedDate,
+    held: HeldSpan
+  ) => boolean
 } = {
   eq: holds,
   ne: (searched, held) => !holds(searched, held),
@@ -211,9 +248,9 @@ const DATE_PREFIX_ACCEPTS: {
   le: (searched, held) => reachesBefore(searched, held) || holds(searched, held),
   sa: (searched, held) => held.lowerBound !== null && held.lowerBound > searched.upperBound,
   eb: (searched, held) => held.upperBound !== null && held.upperBound < searched.lowerBound,
-  ap: (searched, held) =>
-    (held.lowerBound === null || held.lowerBound <= searched.upperBound) &&
-    (held.upperBound === null || held.upperBound >= searched.lowerBound),
+  ap: ({ near }, held) =>
+    (held.lowerBound === null || held.lowerBound <= near.upperBound) &&
+    (held.upperBound === null || held.upperBound >= near.lowerBound),
 }
 
 /** One parameter as a client writes it, and the Observations it should find. */
@@ -555,7 +592,7 @@ describe('search', () => {
           status: 'active',
           subject: { reference: 'Patient/p1' },
           category: [{ coding: [{ system: 'https://example.org/cat', code: 'exercise' }] }],
-          instantiatesCanonical: ['https://example.org/PlanDefinition/squat|2'],
+          instantiatesCanonical: ['https://example.org/PlanDefinition/squat'],
           authoredOn: '2024-01-01',
         }),
         identified({
@@ -565,6 +602,14 @@ describe('search', () => {
           subject: { reference: 'Patient/p1' },
           category: [{ coding: [{ system: 'https://example.org/cat', code: 'exercise' }] }],
           instantiatesCanonical: ['https://example.org/PlanDefinition/squat'],
+        }),
+        identified({
+          resourceType: 'ServiceRequest',
+          id: 'of-one-version',
+          status: 'active',
+          subject: { reference: 'Patient/p1' },
+          category: [{ coding: [{ system: 'https://example.org/cat', code: 'exercise' }] }],
+          instantiatesCanonical: ['https://example.org/PlanDefinition/squat|2'],
         }),
       ],
       target: `ServiceRequest?patient=p1&category=${encodeURIComponent('https://example.org/cat|exercise')}&instantiates-canonical=${encodeURIComponent('https://example.org/PlanDefinition/squat')}&status=active&_sort=authored&_count=200`,
