@@ -45,7 +45,7 @@ class IncomingRecord
      * that prevails, carrying as well every qualified identifier another
      * decoded one carries and it lacks, after its own; for a
      * `MedicationDispense`, on the person the import says it is for
-     * (`fileDispenses`).
+     * (`settleMedicationDispenseSubjects`).
      */
     readonly resource: FhirResourceWithoutId
     /** The id Place gave the record: that of the file-set record that prevails. */
@@ -106,7 +106,7 @@ type Type = IncomingRecord
  * the last wins, as a transaction bundle keeps the last entry under one id.
  * What the others say is dropped but for their identifiers
  * ({@link withIdentifiersAdded}) and, for a `MedicationDispense`, who they say
- * it is for (`fileDispenses`).
+ * it is for (`settleMedicationDispenseSubjects`).
  */
 const lastDecodedElseLast = (
   fileSetRecords: Arr.NonEmptyReadonlyArray<FileSetRecord.Type>
@@ -194,7 +194,7 @@ const incomingRecordsOf = (fileSetRecords: readonly FileSetRecord.Type[]): reado
 /**
  * `record` with `resource`, one of the same type and identifiers, in place of
  * its own: for Group alone, which settles in it what no one key's file-set
- * records say (`fileDispenses`).
+ * records say (`settleMedicationDispenseSubjects`).
  */
 const withResource = (record: Type, resource: FhirResourceWithoutId): Type =>
   new IncomingRecord({

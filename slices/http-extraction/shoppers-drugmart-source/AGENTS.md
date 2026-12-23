@@ -106,7 +106,7 @@ and `rexall-be-well-source` alike:
   Patient stands for the account. The import files it on the person another copy
   of the fill names, else on the one its `authorizingPrescription` is for,
   when any file of the import holds that `MedicationRequest`
-  (`importer-core`'s `fileDispenses`). An
+  (`importer-core`'s `settleMedicationDispenseSubjects`). An
   `authorizingPrescription` naming a prescription the import does not hold
   stays logical: a `MedicationRequest` needs a `subject` a reference cannot
   supply, so Place adds no implied record for it.

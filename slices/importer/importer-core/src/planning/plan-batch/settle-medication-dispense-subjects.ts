@@ -1,6 +1,6 @@
 /**
- * File dispenses: which person each fill of an import is for, read from every
- * copy of it and from the prescriptions it names.
+ * Settle medication dispense subjects: which person each fill of an import is
+ * for, read from every copy of it and from the prescriptions it names.
  *
  * A **fill** is a `MedicationDispense`. A **copy** of a record is one of its
  * file-set records: what one file set says of it.
@@ -194,7 +194,7 @@ const subjectIfPrescriptionsAgree = (
  * come in, so the same files picked in another order put it on the same
  * person.
  */
-const fileDispenses = (
+const settleMedicationDispenseSubjects = (
   recordKeyIndex: RecordKeyIndex.Type,
   fileSetRecords: readonly FileSetRecord.Type[],
   records: readonly IncomingRecord.Type[]
@@ -227,4 +227,4 @@ const fileDispenses = (
   })
 }
 
-export { fileDispenses }
+export { settleMedicationDispenseSubjects }

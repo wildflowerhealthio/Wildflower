@@ -134,16 +134,16 @@ person to pick files or start over.
 A step's operations are in the folder of the machine that runs them. The
 values it hands on are in `domain/` when another machine knows them:
 
-| Step           | Its operations                                                                               | The values it hands on                                                                           |
-| -------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Batch          | `planning/read-files/claim-picks.ts`                                                         | none of its own                                                                                  |
-| Decode         | `planning/read-files/read-picked-files.ts`                                                   | none of its own                                                                                  |
-| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`                                    | `FileSetRecord` (`domain/records/`), `FileSet` (`domain/batch/`)                                 |
-| Group          | `planning/plan-batch/group-file-set-records.ts`, `file-dispenses.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                            |
-| Find on server | `planning/plan-batch/find-on-server/`                                                        | `RecordWithCandidates`, `ExternalReferenceExactMatches`, `ExistingRecord` (`domain/candidates/`) |
-| Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`                                   | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                         |
-| Resolve        | `review/resolve/`                                                                            | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                                |
-| Write          | the Writing machine's handler (`writing/writing-machine.ts`)                                 | `WriteFailure` (`writing/`)                                                                      |
+| Step           | Its operations                                                                                                    | The values it hands on                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Batch          | `planning/read-files/claim-picks.ts`                                                                              | none of its own                                                                                  |
+| Decode         | `planning/read-files/read-picked-files.ts`                                                                        | none of its own                                                                                  |
+| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`                                                         | `FileSetRecord` (`domain/records/`), `FileSet` (`domain/batch/`)                                 |
+| Group          | `planning/plan-batch/group-file-set-records.ts`, `settle-medication-dispense-subjects.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                            |
+| Find on server | `planning/plan-batch/find-on-server/`                                                                             | `RecordWithCandidates`, `ExternalReferenceExactMatches`, `ExistingRecord` (`domain/candidates/`) |
+| Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`                                                        | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                         |
+| Resolve        | `review/resolve/`                                                                                                 | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                                |
+| Write          | the Writing machine's handler (`writing/writing-machine.ts`)                                                      | `WriteFailure` (`writing/`)                                                                      |
 
 `planning/read-files/read-picked-files.ts` composes Batch, Decode and Place
 into the read of a batch (`BatchAsRead`, `domain/plan/`), and
@@ -397,7 +397,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   source URL has an id minted in each set); and `batchScopedKeys`.
   **`withResource(record, resource)`** is the record with another resource of
   the same type and identifiers, for Group alone, which puts each fill on
-  its person with it (`fileDispenses`).
+  its person with it (`settleMedicationDispenseSubjects`).
   **`mergeOrder`** (an `Order`) is the order the records merging into one
   existing record merge in: decoded records before implied records,
   each group in plan order (a stable sort), since an implied record is written
@@ -451,7 +451,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `claimPicks` sets a file picked twice aside, so that is a defect. The
   records do not change with
   a plan's choices, so neither does the index, and an import's is made
-  once per read: `groupFileSetRecords` makes it, `fileDispenses` and
+  once per read: `groupFileSetRecords` makes it, `settleMedicationDispenseSubjects` and
   `locateReferences` read it, the record references hold it (`RecordReferences.Type`'s
   `recordKeyIndex`), and the resolution memo reads it off its plan.
 
@@ -1200,14 +1200,14 @@ server resources it names. Suggest gives each record its plan entry.
 - **`groupFileSetRecords(fileSetRecords)`** (`group-file-set-records.ts`)
   — the step: `{ records, recordReferences }`, the import's records
   (`IncomingRecord.incomingRecordsOf`), each fill on the person the import
-  says it is for (`fileDispenses`), and the references between them
+  says it is for (`settleMedicationDispenseSubjects`), and the references between them
   (`locateReferences`). It makes the import's only record key index
   (`RecordKeyIndex.make` of the records and of the identifiers they carry
   that have an owner), which the plan is handed in its record references.
   It is made before the fills' subjects are settled, which reads it, and
   still holds after: no record is named by its `subject`.
-- **`fileDispenses(recordKeyIndex, fileSetRecords, records)`**
-  (`file-dispenses.ts`) — the records, each `MedicationDispense` on the
+- **`settleMedicationDispenseSubjects(recordKeyIndex, fileSetRecords, records)`**
+  (`settle-medication-dispense-subjects.ts`) — the records, each `MedicationDispense` on the
   person the import says it is for, the one rule of Group's that reads
   records under other keys. The fill's own file-set records come first: the
   person they name, whichever of them prevails, and no one when they name

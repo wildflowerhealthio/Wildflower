@@ -10,8 +10,8 @@ import {
   RecordKeyIndex,
   type RecordReferences,
 } from '../../domain/index.ts'
-import { fileDispenses } from './file-dispenses.ts'
 import { identifierOwnersOf, locateReferences, ownedIdentifiersAmong } from './locate-references.ts'
+import { settleMedicationDispenseSubjects } from './settle-medication-dispense-subjects.ts'
 
 /** An import's records, in plan order, beside the references between them. */
 interface Grouped {
@@ -29,7 +29,7 @@ interface Grouped {
  * @remarks
  * File-set records with equal keys become one incoming record
  * (`IncomingRecord.incomingRecordsOf`), each fill is put on the person the
- * import says it is for ({@link fileDispenses}), and the references are read
+ * import says it is for ({@link settleMedicationDispenseSubjects}), and the references are read
  * off the records alone.
  *
  * The record key index made here is the import's only one, made once per read
@@ -46,7 +46,11 @@ const groupFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): Gro
     recordsWithSubjectsAsStated,
     ownedIdentifiersAmong(identifierOwners)
   )
-  const records = fileDispenses(recordKeyIndex, fileSetRecords, recordsWithSubjectsAsStated)
+  const records = settleMedicationDispenseSubjects(
+    recordKeyIndex,
+    fileSetRecords,
+    recordsWithSubjectsAsStated
+  )
   return {
     records,
     recordReferences: locateReferences(identifierOwners, recordKeyIndex, records),

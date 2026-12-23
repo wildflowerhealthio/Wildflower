@@ -269,7 +269,7 @@ rather than at a local id nothing is stored under.
 
 A source can know who a prescription is for and not who one of its fills was
 for: Shoppers' history feed names only the account, so its fills have no
-`subject`. The import plan's Group step (`importer-core`'s `fileDispenses`)
+`subject`. The import plan's Group step (`importer-core`'s `settleMedicationDispenseSubjects`)
 puts each `MedicationDispense` on the person the import says it is for,
 reading every file set of the batch:
 
