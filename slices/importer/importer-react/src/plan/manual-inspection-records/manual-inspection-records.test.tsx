@@ -198,7 +198,11 @@ describe('ManualInspectionRecords', () => {
           .getAllByRole<HTMLInputElement>('radio')
           .map((radio) => radio.checked)
       ).toEqual([false, false, false])
-      expect(within(merged).getByText(/^Not selected/u)).toBeDefined()
+      expect(
+        within(merged).getByText(
+          /^Not selected · was merged into Tyra Banks, which is no longer saved as new · /u
+        )
+      ).toBeDefined()
       expect(within(merged).getByText('Tyra Banks from lab.pdf was merged into this')).toBeDefined()
       expect(
         within(cardFrom('lab.pdf')).getByText(

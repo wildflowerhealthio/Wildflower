@@ -1,3 +1,4 @@
+import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   IncomingResource,
   RecordChoice,
@@ -10,7 +11,7 @@ import {
   ReviewMachine,
 } from '@wildflowerhealthio/importer-core/review'
 import { mergeTakingNoField } from '@wildflowerhealthio/importer-core/testing'
-import { Array as Arr, Equal, Option } from 'effect'
+import { Array as Arr, Equal, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type { Row } from './automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
@@ -180,5 +181,47 @@ describe('PlanPageMemo.rowOf', () => {
     expect(
       Arr.zip(rows, rowsMadeAnew).every(([held, madeAnew]) => Equal.equals(held, madeAnew))
     ).toBe(true)
+  })
+
+  it('makes again the row of a record merged into one no longer saved as new once that one, which it names, is renamed', () => {
+    // Arrange — two new Practitioners, the second merged into the first, which is then not added
+    const asRead = ReviewMachine.startReviewing(generatedBatchOf(1, '', [], 2)).review
+    const planPageMemo = PlanPageMemo.emptyWithReadAt(asRead.readAt)
+    const [first, second] = rowsOf(planPageMemo, asRead).filter(({ title }) =>
+      title.includes('Other')
+    )
+    if (first === undefined || second === undefined)
+      throw new Error('The batch brings two more Practitioners')
+    const key = RecordKeyed.keyOf(first)
+    const notInForce = withDontAddFor(
+      afterEvent(
+        asRead,
+        ReviewMachine.Event.IncomingRecordPicked({ key: RecordKeyed.keyOf(second), into: key })
+      ),
+      first
+    )
+    const reasonLineOfSecond = (review: Review): string | undefined =>
+      rowsOf(planPageMemo, review).find((row) => RecordKeyed.sameKey(row, second))?.reasonLine
+
+    // Act
+    const before = reasonLineOfSecond(notInForce)
+    const after = reasonLineOfSecond(
+      afterEvent(
+        notInForce,
+        ReviewMachine.Event.RecordEditSet({
+          key,
+          edit: Option.some(
+            Schema.decodeUnknownSync(FhirResourceSchema)({
+              resourceType: 'Practitioner',
+              name: [{ text: 'Dr. Renamed' }],
+            })
+          ),
+        })
+      )
+    )
+
+    // Assert
+    expect(before).toContain(`Was merged into ${first.title}, which is no longer saved as new`)
+    expect(after).toContain('Was merged into Dr. Renamed, which is no longer saved as new')
   })
 })

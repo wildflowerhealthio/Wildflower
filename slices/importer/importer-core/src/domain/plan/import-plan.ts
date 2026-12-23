@@ -119,6 +119,17 @@ const modifyEntries = ({
   }
 }
 
+/** The entry `entry`'s choice merges its record into, saved as new or not; `None` for every choice but a merge into an incoming record. */
+const entryChosenToMergeIntoOf = (
+  plan: Type,
+  entry: PlanEntry.Type
+): Option.Option<PlanEntry.Type> =>
+  pipe(
+    RecordReviewed.effectiveChoiceOf(entry),
+    Option.flatMap(RecordChoice.incomingKeyIfMerge),
+    Option.flatMap((into) => get(plan, into))
+  )
+
 /**
  * The entry of the record saved as new that `entry`'s record merges into:
  * the one under its choice's `into`, while that one is saved as new. `None`
@@ -132,11 +143,21 @@ const modifyEntries = ({
  * record that is itself merged, and no order of choices leaves a stale one.
  */
 const entryMergedIntoOf = (plan: Type, entry: PlanEntry.Type): Option.Option<PlanEntry.Type> =>
-  pipe(
-    RecordReviewed.effectiveChoiceOf(entry),
-    Option.flatMap(RecordChoice.incomingKeyIfMerge),
-    Option.flatMap((into) => get(plan, into)),
-    Option.filter(RecordReviewed.isSavedAsNew)
+  Option.filter(entryChosenToMergeIntoOf(plan, entry), RecordReviewed.isSavedAsNew)
+
+/**
+ * The entry `entry`'s choice merges its record into, while that one is not
+ * saved as new: the merge is not in force ({@link entryMergedIntoOf}), and
+ * this is why nothing is decided for the record. `None` for a merge in
+ * force, and for every other choice.
+ */
+const entryMergedIntoIfNotSavedAsNew = (
+  plan: Type,
+  entry: PlanEntry.Type
+): Option.Option<PlanEntry.Type> =>
+  Option.filter(
+    entryChosenToMergeIntoOf(plan, entry),
+    (mergedInto) => !RecordReviewed.isSavedAsNew(mergedInto)
   )
 
 /** The record `entry` merges into in force ({@link entryMergedIntoOf}), as reviewed under its id if saved as new (`ContributionsMemo.newRecordOf`). */
@@ -434,6 +455,7 @@ export {
   choiceInForceOf,
   choose,
   contributionIfMergeOf,
+  entryMergedIntoIfNotSavedAsNew,
   entryMergedIntoOf,
   get,
   has,

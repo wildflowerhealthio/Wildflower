@@ -1668,10 +1668,14 @@ Beside it:
 - **`recordReviewOf(review, resolved)`** (`record-review.ts`) — what a
   review says of one of its resolved records, which the page's rows,
   cards and record sheet each read: a **`RecordReview`** `{ entry, label,
-  referrers, possibleMerges }`, its entry and label the resolved record's,
+  referrers, possibleMerges, entriesMergingIntoIt,
+  mergedIntoIfNotSavedAsNew }`, its entry and label the resolved record's,
   how many records of the import reference it
-  (`RecordReferences.referrersOf`) and its possible merges
-  (`possibleMergesOfRecord`). It is a class that answers the record traits
+  (`RecordReferences.referrersOf`), its possible merges
+  (`possibleMergesOfRecord`), the entries whose choice merges them into it
+  (`entriesMergingIntoIt`), and the entry its own choice merges it into
+  while that one is not saved as new (`mergedIntoIfNotSavedAsNew`), which is
+  why nothing is decided for it. It is a class that answers the record traits
   by asking its entry (`RecordKeyed`, `IncomingResource`,
   `RecordDesignation`, `RecordReviewed`), so a reader asks the record
   review for its record's key, type, choice and edit.

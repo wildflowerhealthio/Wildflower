@@ -302,7 +302,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`RowDependenciesKey`, made by `makeRowDependenciesKey`), what the row
     shows that a choice can change: its `ResolvedRecord`, then its possible merges, then what it
     shows of each record its references name (its reference display: the
-    title, and whether the reference as resolved is display only). The key compares by
+    title, and whether the reference as resolved is display only), then the
+    entry of the record it was merged into once that one is no longer saved
+    as new, which its reason line names. The key compares by
     identity, and a review makes a new possible merge for every record on
     every choice and a new referenced record for every record resolved
     again, so the memo gives each back as one canonical object while it
@@ -753,7 +755,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     the reviewer edited the record, a button that opens the record's sheet as
     a row's text does (`useOpenRecordAction`, `OpenRecordChevron` at its
     end), a meta line ("Not
-    selected" while nothing is chosen; "N identifier matches" for a record
+    selected" while nothing is chosen, then "was merged into Tyra Banks,
+    which is no longer saved as new" when that is why; "N identifier matches" for a record
     with several identity matches, "names no Patient record" for a clinical
     record that names no patient, else "N possible
     matches" and the identity fields no match differs on; the referrers),
@@ -976,7 +979,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     its possible merges each with the title its option names it by, its
     title and detail (`wording/row-text.ts`, over the records the page
     titled once), and its reason line (`reasonLineOf`): its
-    reason tag, for a Patient or Practitioner (`isPerson`) also its file and
+    reason tag, or in its place "Was merged into Tyra Banks, which is no
+    longer saved as new" (`wasMergedIntoTag`) when that is why nothing is
+    decided for it, for a Patient or Practitioner (`isPerson`) also its file and
     how many records reference it, then whether it is not needed; a person
     that is not needed says so in place of the count, since none of the
     records that reference it is written naming it. A row is

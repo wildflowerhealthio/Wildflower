@@ -95,7 +95,14 @@ const UnmemoisedManualInspectionRecordCard = ({
   fileSets,
   openExistingRecordPicker,
 }: ManualInspectionRecordCardProps): JSX.Element => {
-  const { entry, label, referrers, possibleMerges, entriesMergingIntoIt } = recordReview
+  const {
+    entry,
+    label,
+    referrers,
+    possibleMerges,
+    entriesMergingIntoIt,
+    mergedIntoIfNotSavedAsNew,
+  } = recordReview
   const writeInFlight = useWriteInFlight()
   const { makeChoice } = useImportActions()
   const openRecord = useOpenRecordAction()
@@ -152,6 +159,9 @@ const UnmemoisedManualInspectionRecordCard = ({
         >
           {decisionMetaLine({
             isOpen,
+            mergedInto: Option.map(mergedIntoIfNotSavedAsNew, (mergedInto) =>
+              RowText.rowTitleOf(now, mergedInto)
+            ),
             reason: ReasonTag.decisionReasonOf(entry, possibleMerges),
             referrers,
           })}

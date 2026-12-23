@@ -207,25 +207,41 @@ type DecisionReason = Data.TaggedEnum<{
 const DecisionReason = Data.taggedEnum<DecisionReason>()
 
 /**
+ * Why a record merged into the record titled `title` has nothing decided
+ * for it now, within a card's meta line: "was merged into Tyra Banks, which
+ * is no longer saved as new".
+ */
+const wasMergedIntoText = (title: string): string =>
+  `was merged into ${title}, which is no longer saved as new`
+
+/** {@link wasMergedIntoText} as a row's reason tag, with its capital. */
+const wasMergedIntoTag = (title: string): string => Str.capitalize(wasMergedIntoText(title))
+
+/**
  * A Needs a decision card's meta line: "Not selected · 2 possible matches ·
  * referenced by 22 records · same name, birthDate". "Not selected" only
- * while nothing is chosen; "N identifier matches" for a record with several
+ * while nothing is decided, followed by {@link wasMergedIntoText} when that
+ * is why; "N identifier matches" for a record with several
  * identity matches, "names no Patient record" for one that names no patient,
  * "N possible matches" and the fields they agree on, when any, for a name
  * match; the referrers only when a record references it.
  */
 const decisionMetaLine = ({
   isOpen,
+  mergedInto,
   reason,
   referrers,
 }: {
   /** Whether nothing is chosen for the record. */
   readonly isOpen: boolean
+  /** The title of the record it was merged into, once that one is no longer saved as new. */
+  readonly mergedInto: Option.Option<string>
   readonly reason: DecisionReason
   readonly referrers: number
 }): string =>
   [
     isOpen ? 'Not selected' : null,
+    ...Option.toArray(Option.map(mergedInto, wasMergedIntoText)),
     ...DecisionReason.$match(reason, {
       IdentityMatches: ({ count }) => [
         countOf(count, 'identifier match', 'identifier matches'),
@@ -1440,6 +1456,7 @@ export {
   REFUSED_MESSAGE,
   READING_AGAIN_MESSAGE,
   updatingReferencesMessage,
+  wasMergedIntoTag,
   refusalMessagesOf,
   RESET_LABEL,
   RESET_TO_SUGGESTED_LABEL,

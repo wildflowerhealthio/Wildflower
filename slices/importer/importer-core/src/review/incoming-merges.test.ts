@@ -525,6 +525,24 @@ describe('A change to the record others merged into', () => {
     })
   })
 
+  it('should say of each the record it was merged into only while that one is not saved as new', () => {
+    // Arrange
+    const plan = pharmacyIntoLab()
+    const notAdded = ImportPlan.choose(plan, [keyOf(fromLab)], RecordChoice.DontAdd())
+    const elsewhere = ImportPlan.choose(notAdded, [keyOf(fromPharmacy)], RecordChoice.DontAdd())
+
+    // Act
+    const saidOfPharmacy = [plan, notAdded, elsewhere].map((over) =>
+      Option.map(
+        ImportPlan.entryMergedIntoIfNotSavedAsNew(over, entryIn(over, fromPharmacy)),
+        RecordKeyed.keyOf
+      )
+    )
+
+    // Assert
+    expect(saidOfPharmacy).toEqual([Option.none(), Option.some(keyOf(fromLab)), Option.none()])
+  })
+
   it('should put each merge back, and what is written, once it is saved as new again', () => {
     // Arrange
     const plan = pharmacyIntoLab()

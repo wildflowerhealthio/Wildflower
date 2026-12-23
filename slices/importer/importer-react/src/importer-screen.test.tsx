@@ -2477,6 +2477,11 @@ describe('ImporterScreen', () => {
       const whileNotAdded = {
         choice: selectedLabelOf(pharmacyTyra),
         options: [...pharmacyTyra.options].map((option) => option.textContent),
+        saysWhy:
+          within(rowOf(pharmacyTyra)).queryByText(
+            /Was merged into Tyra Banks, which is no longer saved as new/u
+          ) !== null,
+        saysNoMatch: within(rowOf(pharmacyTyra)).queryByText(/no match/u) !== null,
         isImportDisabled: writeButton().disabled,
       }
       const goToRecord = screen.getByRole('button', { name: needsADecisionLabel(1) })
@@ -2487,6 +2492,8 @@ describe('ImporterScreen', () => {
       expect(whileNotAdded).toEqual({
         choice: SELECT_PLACEHOLDER,
         options: [SELECT_PLACEHOLDER, SAVE_AS_NEW_LABEL, DONT_ADD_LABEL],
+        saysWhy: true,
+        saysNoMatch: false,
         isImportDisabled: true,
       })
       expect(document.activeElement).toBe(pharmacyTyra)
@@ -2497,6 +2504,7 @@ describe('ImporterScreen', () => {
 
       // Assert
       expect(selectedLabelOf(pharmacyTyra)).toBe('Merge into Tyra Banks')
+      expect(within(rowOf(pharmacyTyra)).queryByText(/no longer saved as new/u)).toBeNull()
       expect(writeButton().disabled).toBe(false)
     })
 

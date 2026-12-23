@@ -14,7 +14,7 @@ import {
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type PossibleMerge, type RecordReview } from '@wildflowerhealthio/importer-core/review'
-import { Match } from 'effect'
+import { Match, Option } from 'effect'
 
 import * as MergeDifferences from '../merge-differences.ts'
 import {
@@ -155,6 +155,7 @@ const suggestionReasonOf = ({ entry, possibleMerges, referrers }: RecordReview):
     Match.when(isAskedEntry, (asked) =>
       decisionMetaLine({
         isOpen: false,
+        mergedInto: Option.none(),
         reason: decisionReasonOf(asked, possibleMerges),
         referrers,
       })

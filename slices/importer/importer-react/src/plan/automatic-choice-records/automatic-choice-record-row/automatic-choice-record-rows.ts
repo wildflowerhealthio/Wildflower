@@ -19,9 +19,9 @@ import {
   recordReviewOf,
   type Review,
 } from '@wildflowerhealthio/importer-core/review'
-import { Data } from 'effect'
+import { Data, Option } from 'effect'
 
-import { personReasonLine, recordReasonLine } from '../../wording/plan-text.ts'
+import { personReasonLine, recordReasonLine, wasMergedIntoTag } from '../../wording/plan-text.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as RecordText from '../../wording/record-text.ts'
 import * as RowText from '../../wording/row-text.ts'
@@ -121,15 +121,21 @@ const isPerson = (row: IncomingResource.Type): boolean =>
 
 /**
  * The last line of `decided`'s row: its reason tag (`ReasonTag.reasonTagOf`),
+ * or, when the record it was merged into is no longer saved as new, that
+ * (`mergedIntoTitle`, `wasMergedIntoTag`), since nothing is decided for it now,
  * for a person also its file in `batch` and how many records reference it,
  * then whether it is not needed, which for a person stands in place of the
  * count (`personReasonLine`).
  */
 const reasonLineOf = (
   batch: Pick<BatchAsRead, 'fileSets'>,
-  decided: DecidedRecordReview
+  decided: DecidedRecordReview,
+  mergedIntoTitle: Option.Option<string>
 ): string => {
-  const tag = ReasonTag.reasonTagOf(reasonOf(decided))
+  const tag = Option.match(mergedIntoTitle, {
+    onNone: () => ReasonTag.reasonTagOf(reasonOf(decided)),
+    onSome: wasMergedIntoTag,
+  })
   const isUnneeded = decided.label === 'Unneeded'
   return isPerson(decided.entry)
     ? personReasonLine({
@@ -164,7 +170,10 @@ const rowFromResolved = (
   referencedRecords: RowText.ReferencedRecords,
   decided: DecidedRecord
 ): Row => {
-  const { label, referrers, possibleMerges } = recordReviewOf(review, decided)
+  const { label, referrers, possibleMerges, mergedIntoIfNotSavedAsNew } = recordReviewOf(
+    review,
+    decided
+  )
   const decidedReview: DecidedRecordReview = {
     entry: decided.entry,
     label,
@@ -175,7 +184,13 @@ const rowFromResolved = (
     ...decidedReview,
     title: RowText.titleOf(referencedRecords, key),
     detail: RowText.detailOf(review.readAt, referencedRecords, decided),
-    reasonLine: reasonLineOf(review, decidedReview),
+    reasonLine: reasonLineOf(
+      review,
+      decidedReview,
+      Option.map(mergedIntoIfNotSavedAsNew, (mergedInto) =>
+        RowText.titleOf(referencedRecords, RecordKeyed.keyOf(mergedInto))
+      )
+    ),
     possibleMerges: Data.array(
       possibleMerges.map((possibleMerge) =>
         Data.struct({
