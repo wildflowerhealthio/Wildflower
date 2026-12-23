@@ -23,15 +23,16 @@ SMART-built context). What differs is below.
   `useRunAuthed`), like every other first-party SMART app's reads.
 - `settings-page.tsx` — the page: `Either.all` of the connection and the
   recalled return target picks the confirmation or a refusal banner, whose
-  message is an `Effect` `Match` on the refusal's tag.
+  message is an `Effect` `Match` on the refusal's tag. In a demo the
+  connection is `ServerInsidePage`: the patients are listed, with no save.
 - `patient-summaries-query.ts` — the `Patient` search as TanStack Query
   options and a hook, shaped like `fhir-r4-react`'s `patientsQueryOptions`. It
   goes out through the router context's `HttpClient` (the SMART HTTP layer,
   which addresses it to the granted server and adds the bearer token) and reads
   the body with the core's lenient `PatientSummary.fromSearchBundle`.
 - `patient-confirmation.tsx` — lists the patients in the consent screen's
-  `PatientPillPicker` (`scopes-react`), shows the picked one, and owns the
-  save, which completes the settings with `PebbleSettings.withPatient`.
+  `PatientPillPicker` (`scopes-react`), shows the picked one, and offers the
+  page's save, which completes the settings with `PebbleSettings.withPatient`.
 - `patient-details.tsx` — the picked patient's summary. Its name and the
   watch's `patientName` are one string, `fhir-r4`'s `HumanName.displayName`.
 - The decisions live in the core,
@@ -58,6 +59,15 @@ registration, production or dev. The page is only ever opened from the Pebble ph
 the root URL is the SMART login: `SmartAppRoot`'s standalone branch renders the
 app's `AppLanding` beside the `ConnectMenu`. The OAuth callback lands back on the
 same `index.html`, where `SmartAppRoot`'s launched branch mounts `App`.
+
+## The in-browser demo
+
+The connect menu's "Demo in this browser" (`openDemo`) opens the page on a FHIR
+server in the page holding the published synthetic patients
+(`synthetic-data-published-snapshot/open-demo`, loaded only then). It lists them
+as any server's and says why there is no save: that server ends with the tab and
+issues no token, so a watch has nothing to connect to. `app-root-demo.test.tsx`
+opens it from the menu.
 
 ## The Pebble configuration handoff
 
