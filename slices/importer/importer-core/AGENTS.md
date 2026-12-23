@@ -1430,7 +1430,9 @@ Suggest:
   With any other match, `possible` ones included and whether or not anything
   references it, the reviewer is asked (`NameMatch`), the one record it
   matches at `probable` or better selected, and none when there are several,
-  when there is none, or when nothing is chosen for that one yet. Only a
+  when there is none, or when nothing is chosen for that one yet. Nor is one
+  selected by name when the record itself, or anyone ahead merged into it, is
+  not `probable` too: "Tyra Ann" is like both Tyra and Ann, who may be twins. Only a
   record nothing matches is saved as new (`NoMatch`).
 - **`IncomingPeople`** (`incoming-people.ts`) — the Patients and
   Practitioners of an import, found by the identifiers they carry and by

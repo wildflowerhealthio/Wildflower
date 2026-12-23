@@ -195,6 +195,58 @@ describe('suggestPlan, one person from three sources', () => {
     })
   })
 
+  it.each([
+    ['Tyra', 'Tyra Ann', 'Ann'],
+    ['Tyra', 'Ann', 'Tyra Ann'],
+    ['Ann', 'Tyra', 'Tyra Ann'],
+    ['Ann', 'Tyra Ann', 'Tyra'],
+    ['Tyra Ann', 'Tyra', 'Ann'],
+    ['Tyra Ann', 'Ann', 'Tyra'],
+  ])(
+    'should never choose one record for two who may be two people, through a third like each: %s, %s, %s',
+    (...givenNames) => {
+      // Arrange
+      const plan = planOfPeople(givenNames.map((given) => ({ id: given, given, born: BORN })))
+
+      // Act
+      const recordOf = (id: string): string =>
+        Option.match(RecordReviewed.effectiveChoiceOf(entryOf(plan, id)), {
+          onNone: () => `nothing chosen for ${id}`,
+          onSome: (choice) =>
+            RecordChoice.is('SaveAsNewRecord')(choice)
+              ? `into imported ${id}`
+              : choiceText(plan, choice),
+        })
+
+      // Assert
+      expect(recordOf('Tyra')).not.toEqual(recordOf('Ann'))
+    }
+  )
+
+  it('should choose nothing for a doctor unlike the one a third, like each, was merged into', () => {
+    // Arrange
+    const doctorRecord = (given: string): FileSetRecord.Type =>
+      fileSetRecordOf(
+        detached({
+          resourceType: 'Practitioner',
+          identifier: [{ system: SYSTEM, value: given }],
+          name: [{ family: 'Lee', given: given.split(' ') }],
+        }),
+        given,
+        `${given}.har`
+      )
+
+    // Act
+    const plan = planOf(['David', 'David Michael', 'Michael'].map(doctorRecord))
+
+    // Assert
+    expect(saidOfEach(plan)).toEqual({
+      David: ['NoMatch', 'new', []],
+      'David Michael': ['NameMatch', 'into imported David', ['imported David probable']],
+      Michael: ['NameMatch', 'nothing chosen', ['imported David probable']],
+    })
+  })
+
   it('should fill a gap from the first of two merged into one record, and not from the second', () => {
     // Arrange — both merged records state a phone number the first lacks
     const withPhone = (id: string, value: string): FileSetRecord.Type =>
@@ -240,7 +292,7 @@ describe('suggestPlan, a person of the import who goes into a server record', ()
       ],
     },
   ])(
-    'should offer one like her that server record at the better grade, when she comes $order it',
+    'should offer one like her that server record at the better grade, choosing nothing since it is itself only a possible match, when she comes $order it',
     ({ people }) => {
       // Act — the server's own name for her, "T", makes it only a possible match of the clinic's
       const plan = planOfPeople(people, [storedAsT])
@@ -248,7 +300,7 @@ describe('suggestPlan, a person of the import who goes into a server record', ()
       // Assert
       expect(saidOfEach(plan)['clinic']).toEqual([
         'NameMatch',
-        'into server stored',
+        'nothing chosen',
         ['server stored probable'],
       ])
     }

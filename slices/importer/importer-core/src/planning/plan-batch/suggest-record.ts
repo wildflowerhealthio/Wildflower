@@ -246,10 +246,49 @@ const suggestSharedIdentifier = (facts: SuggestionFacts, target: MergeTarget): S
       )
 
 /**
+ * The grade the record's name takes against `into` itself: the one its search
+ * gave it, when that found it, else the matcher's (`ResourceMatch.nameGradeBetween`).
+ */
+const nameGradeOfRecordItself = (
+  { recordWithCandidates }: SuggestionFacts,
+  into: FhirResourceWithId
+): Option.Option<MatchGrade.Type> =>
+  Arr.findFirst(
+    ResourceMatch.fuzzyMatchesOf(recordWithCandidates.searchResult),
+    ({ resource }) => literalReferenceOf(resource) === literalReferenceOf(into)
+  ).pipe(
+    Option.map(({ grade }) => grade),
+    Option.orElse(() =>
+      ResourceMatch.nameGradeBetween(IncomingResource.resourceOf(recordWithCandidates.record), into)
+    )
+  )
+
+/**
+ * Whether the record's name matches `into` itself, and everyone the records
+ * ahead merged into it, at a grade that may not need more review
+ * (`MatchGrade.mayNotNeedAdditionalReview`).
+ *
+ * @remarks
+ * Being like one of them is not enough: "Tyra Ann" is like both Tyra and
+ * Ann, who may be twins.
+ */
+const isLikeEveryoneIn = (facts: SuggestionFacts, into: FhirResourceWithId): boolean => {
+  const resource = IncomingResource.resourceOf(facts.recordWithCandidates.record)
+  const grades = [
+    nameGradeOfRecordItself(facts, into),
+    ...MergeSequencesByRecordMergedInto.resourcesMergedInto(facts.accumulatedIntoRecords, into).map(
+      (person) => ResourceMatch.nameGradeBetween(resource, person)
+    ),
+  ]
+  return grades.every(Option.exists(MatchGrade.mayNotNeedAdditionalReview))
+}
+
+/**
  * Needs a decision: the one match that may not need more review pre-selected
  * (`MatchGrade.mayNotNeedAdditionalReview`), taking only gap-filling fields.
- * Undecided when there are several such, when there is none, and when that
- * one goes nowhere yet.
+ * Undecided when there are several such, when there is none, when that
+ * one goes nowhere yet, and when it matches by name alone and someone else in
+ * that record is not such a match ({@link isLikeEveryoneIn}).
  */
 const suggestNameMatch = (
   facts: SuggestionFacts,
@@ -260,7 +299,9 @@ const suggestNameMatch = (
   )
   return Suggestion.make(
     onlyElement(probable).pipe(
-      Option.flatMap(({ target }) => target),
+      Option.flatMap(({ target, grade }) =>
+        Option.filter(target, ({ into }) => grade === 'certain' || isLikeEveryoneIn(facts, into))
+      ),
       Option.map((target) => mergeFillingGapsOf(facts, target))
     ),
     Suggestion.NameMatch()
@@ -296,7 +337,7 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  * 7. Any other match, on the server or in the import, whether or not
  *    anything references it: Needs a decision, the one match that is
  *    `probable` or better pre-selected, undecided when there are several or
- *    none.
+ *    none, or when it is not as like everyone else in that record.
  * 8. No match: save as new.
  *
  * Rules 5 to 7 apply to the types with a name rule alone.
