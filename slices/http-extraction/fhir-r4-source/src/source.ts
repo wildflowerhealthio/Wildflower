@@ -1,6 +1,7 @@
 import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 
+import { ofFhirRecords } from './fhir-server-diagnostics.ts'
 import { fhirR4ResponseKinds } from './response-kinds.ts'
 
 /**
@@ -20,6 +21,7 @@ const fhirR4Source: SourceDescriptor.SourceDescriptor<FhirResourceWithoutId> =
         'Patient, Observation, DocumentReference and Binary reads from any server speaking FHIR R4 JSON.',
     },
     responseKinds: fhirR4ResponseKinds,
+    questions: ofFhirRecords,
   })
 
 export { fhirR4Source }
