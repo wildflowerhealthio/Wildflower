@@ -5926,6 +5926,793 @@
           ]
         }
       }
+    },
+    {
+      "name": "height, about 2023-12-30",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&code=height&date=ap2023-12-30"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&code=height&date=ap2023-12-30"
+            }
+          ],
+          "entry": []
+        }
+      }
+    },
+    {
+      "name": "height, about 2023-12-31",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&code=height&date=ap2023-12-31"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&code=height&date=ap2023-12-31"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "height, about 2024-01-02",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&code=height&date=ap2024-01-02"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&code=height&date=ap2024-01-02"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "height, about 2024-01-03",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&code=height&date=ap2024-01-03"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&code=height&date=ap2024-01-03"
+            }
+          ],
+          "entry": []
+        }
+      }
+    },
+    {
+      "name": "height, about 2023-11",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&code=height&date=ap2023-11"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&code=height&date=ap2023-11"
+            }
+          ],
+          "entry": []
+        }
+      }
+    },
+    {
+      "name": "height, about 2023-12",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&code=height&date=ap2023-12"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&code=height&date=ap2023-12"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "height, about 2024-02",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&code=height&date=ap2024-02"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&code=height&date=ap2024-02"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "height, about 2024-03",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&code=height&date=ap2024-03"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&code=height&date=ap2024-03"
+            }
+          ],
+          "entry": []
+        }
+      }
+    },
+    {
+      "name": "height, about 2025",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&code=height&date=ap2025"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&code=height&date=ap2025"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "height, about 2026",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&code=height&date=ap2026"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&code=height&date=ap2026"
+            }
+          ],
+          "entry": []
+        }
+      }
+    },
+    {
+      "name": "height, about 2024-01-01T10:10Z",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&code=height&date=ap2024-01-01T10:10Z"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&code=height&date=ap2024-01-01T10%3A10Z"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "height, about 2024-01-01T10:11Z",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&code=height&date=ap2024-01-01T10:11Z"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&code=height&date=ap2024-01-01T10%3A11Z"
+            }
+          ],
+          "entry": []
+        }
+      }
+    },
+    {
+      "name": "height, about 2024-01-01T10:00:10Z",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&code=height&date=ap2024-01-01T10:00:10Z"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&code=height&date=ap2024-01-01T10%3A00%3A10Z"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "height, about 2024-01-01T10:00:11Z",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&code=height&date=ap2024-01-01T10:00:11Z"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&code=height&date=ap2024-01-01T10%3A00%3A11Z"
+            }
+          ],
+          "entry": []
+        }
+      }
+    },
+    {
+      "name": "store Observation/march-30",
+      "request": {
+        "method": "PUT",
+        "target": "Observation/march-30",
+        "json": {
+          "resourceType": "Observation",
+          "id": "march-30",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "height"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/eli"
+          },
+          "effectiveDateTime": "2024-03-30T10:00:00Z"
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Observation/march-30/_history/1",
+        "body": {
+          "resourceType": "Observation",
+          "id": "march-30",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "height"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/eli"
+          },
+          "effectiveDateTime": "2024-03-30T10:00:00Z",
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "height in late March, about 2024-02",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=eli&date=ap2024-02"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=eli&date=ap2024-02"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/march-30",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "march-30",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/eli"
+                },
+                "effectiveDateTime": "2024-03-30T10:00:00Z",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "height in late March, about 2024-03-30T09:49Z",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=eli&date=ap2024-03-30T09:49Z"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=eli&date=ap2024-03-30T09%3A49Z"
+            }
+          ],
+          "entry": []
+        }
+      }
+    },
+    {
+      "name": "height in late March, about 2024-03-30T09:50Z",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=eli&date=ap2024-03-30T09:50Z"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=eli&date=ap2024-03-30T09%3A50Z"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/march-30",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "march-30",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/eli"
+                },
+                "effectiveDateTime": "2024-03-30T10:00:00Z",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "height in late March, about 2024-03-30T09:59:49Z",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=eli&date=ap2024-03-30T09:59:49Z"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=eli&date=ap2024-03-30T09%3A59%3A49Z"
+            }
+          ],
+          "entry": []
+        }
+      }
+    },
+    {
+      "name": "height in late March, about 2024-03-30T09:59:50Z",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=eli&date=ap2024-03-30T09:59:50Z"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=eli&date=ap2024-03-30T09%3A59%3A50Z"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/march-30",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "march-30",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/eli"
+                },
+                "effectiveDateTime": "2024-03-30T10:00:00Z",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
     }
   ]
 }
