@@ -166,8 +166,17 @@ type Type = (typeof VALUES)[number]
 /** The R4 resource-type value set as a literal schema. */
 const ResourceTypeSchema = Schema.Literal(...VALUES)
 
-/** Whether `token` is an R4 resource type. */
-const is: (token: unknown) => token is Type = Schema.is(ResourceTypeSchema)
+/** {@link VALUES}, to look a token up in. */
+const TOKENS: ReadonlySet<unknown> = new Set(VALUES)
+
+/**
+ * Whether `token` is an R4 resource type.
+ *
+ * @remarks
+ * A set lookup rather than `Schema.is`: an import asks this of every
+ * reference it holds, many times over.
+ */
+const is = (token: unknown): token is Type => TOKENS.has(token)
 
 export { is, ResourceTypeSchema as Schema, VALUES }
 export type { Type }
