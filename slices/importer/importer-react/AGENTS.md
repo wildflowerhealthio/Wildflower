@@ -758,9 +758,13 @@ The importer has no HTTP wire union to derive, so there is no separate
     a row's text does (`useOpenRecordAction`, `OpenRecordChevron` at its
     end), a meta line ("Not
     selected" while nothing is chosen, then "was merged into Tyra Banks,
-    which is no longer saved as new" when that is why; "N identifier matches" for a record
-    with several identity matches, "names no Patient record" for a clinical
-    record that names no patient, else "N possible
+    which is no longer saved as new" when that is why; "N identifier matches"
+    for a record with several identity matches, "identifier match, but
+    another patient", or "another birth date" or "no name in common" for a person, for one whose
+    identity match is about another person, "names no Patient record" for a
+    clinical
+    record that names no patient, "matches an imported record not being added
+    yet" when there is none to merge into, else "N possible
     matches" and the identity fields no match differs on; the referrers),
     and one
     react-tundraish `RadioCardGroup` named by the title: the incoming
@@ -1299,9 +1303,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     does not open it. `ManualInspectionRecords` asks the hook before it shows
     nothing, so this holds while no record needs a decision. The lists it shows are
     computed once per search and selection,
-    not per keystroke. A third
-    group, "Other imported records", picking which would merge two incoming
-    records, is #1470 and not built.
+    not per keystroke.
   - `existing-picker/use-existing-record-search.ts` — `useExistingRecordSearch`, the
     picker's records: the search field's text, searched once typing pauses
     300ms (`useDebouncedCallback`), through TanStack Query and
@@ -1350,8 +1352,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     match · same as existing" (`isSameAsExisting`, which the fold reads
     too), "Identifier match · N field(s) differ", or, with no field
     differing but an identifier the existing record lacks,
-    "Identifier match · adds an identifier"; "New · no match",
-    "New · not referenced". `DecidedAutomaticallyReason` is a suggestion's reason that
+    "Identifier match · adds an identifier"; "Identifier match · another
+    imported record"; "New · no match". `DecidedAutomaticallyReason` is a suggestion's reason that
     `Suggestion.isAskedOfReviewer` does not list under Needs a decision, so a
     row's tag is exhaustive over what a row can have; `AskedReason` is its
     complement, so what a card says is exhaustive over what a card can
@@ -1845,7 +1847,19 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   waiting, and only the one saved as new written; one given the import's
   Patient as its `subject` in the editor of the sheet its card opens, its
   reference followed to that Patient's sheet, focus back on the card, still
-  not added until it is saved as new, then written on that Patient), the Decided
+  not added until it is saved as new, then written on that Patient; two results
+  whose number a stranger's stored result carries, and a Patient whose chart
+  number a stored Patient with another birth date carries, each on a card
+  saying so, nothing chosen and Import waiting, the stranger's records not
+  written over; a stranger's Patient and results asked about together when both
+  share a number; a twin's results asked about while her
+  Patient is saved as new; and the Patient and order of a second person whose study
+  states the first's chart and order numbers), a person's capture, and results
+  two sources number alike or a study stored with a literal subject alone,
+  imported again once her Patient is merged into a stored one asking nothing
+  (`suggest-people-on-server.test.ts` plans each two people who may be one,
+  in one import and in two; `plan-again-on-server.test.ts` plans a LifeLabs report again under another
+  health card province: only its Patient is asked about), the Decided
   automatically rows (a re-import with every row folded behind "N same as
   existing", each tagged the same as existing once shown, nothing written;
   a person changed to Don't add, its Changed chip, the counts moving, its

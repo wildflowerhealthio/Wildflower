@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResource,
   sameStoredResource,
@@ -14,6 +14,7 @@ import {
 import { Array as Arr, Data, Equal, Option } from 'effect'
 
 import * as ExistingRecord from '../candidates/existing-record.ts'
+import type * as IncomingMatch from '../candidates/incoming-match.ts'
 import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import * as FileSetMember from '../records/file-set-member.ts'
 import * as IncomingResource from '../records/incoming-resource.ts'
@@ -36,6 +37,8 @@ import type * as Suggestion from './suggestion.ts'
  * of the server record under it decides it again (`chooseExisting`). `chosen` is the reviewer's
  * choice, over the suggestion's. `edit` is the reviewer's edit of the
  * record's resource, which replaces that resource as it stands.
+ * `incomingMatches` are the other records of the import it matches, found
+ * as it was suggested; none for a type with no name rule.
  *
  * A class, so that it is keyed (`RecordKeyed.Type`), holds its record's
  * designation (`RecordDesignation.Type`) and file sets
@@ -47,6 +50,7 @@ import type * as Suggestion from './suggestion.ts'
 class PlanEntry
   extends Data.Class<
     RecordWithCandidates.Parts & {
+      readonly incomingMatches: readonly IncomingMatch.Type[]
       readonly suggestion: Suggestion.Type
       readonly chosen: Option.Option<RecordChoice.Type>
       readonly edit: Option.Option<FhirResource>
@@ -88,16 +92,18 @@ class PlanEntry
 /** A plan entry ({@link PlanEntry}). */
 type Type = PlanEntry
 
-/** The entry of `recordWithCandidates` as suggested `suggestion`: nothing chosen and nothing edited. */
+/** The entry of `recordWithCandidates` as suggested `suggestion`, beside its `incomingMatches`, none when left out: nothing chosen and nothing edited. */
 const make = (
   { record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }: RecordWithCandidates.Parts,
-  suggestion: Suggestion.Type
+  suggestion: Suggestion.Type,
+  incomingMatches: readonly IncomingMatch.Type[] = []
 ): Type =>
   new PlanEntry({
     record,
     searchResult,
     serverRecordUnderDerivedId,
     idIfSavedAsNew,
+    incomingMatches,
     suggestion,
     chosen: Option.none(),
     edit: Option.none(),
@@ -116,6 +122,7 @@ const withChanges = (
     searchResult: entry.searchResult,
     serverRecordUnderDerivedId: entry.serverRecordUnderDerivedId,
     idIfSavedAsNew: changes.idIfSavedAsNew ?? entry.idIfSavedAsNew,
+    incomingMatches: entry.incomingMatches,
     suggestion: entry.suggestion,
     chosen: changes.chosen ?? entry.chosen,
     edit: changes.edit ?? entry.edit,
@@ -200,16 +207,38 @@ const existingRecordsFoundBy = (
   }))
 
 /**
+ * The existing record `entry`'s suggestion merges into through an incoming
+ * match, at the best grade of those; `None` for a suggestion that merges
+ * into none, or an entry with no incoming match.
+ *
+ * @remarks
+ * It stays the suggestion's though the other record goes elsewhere since, so
+ * it is always among {@link existingRecordsOf}.
+ */
+const existingRecordSuggestedThroughMatch = (entry: Type): Option.Option<ExistingRecord.Type> =>
+  Option.all({
+    resource: Option.flatMap(entry.suggestion.choice, RecordChoice.existingIfMerge),
+    grade: Arr.head(
+      Arr.sort(
+        entry.incomingMatches.map(({ grade }) => grade),
+        MatchGrade.bestFirst
+      )
+    ),
+  }).pipe(
+    Option.map(({ resource, grade }) => ({
+      resource,
+      knownBy: ExistingRecord.FoundThroughIncomingRecord({ grade }),
+    }))
+  )
+
+/**
  * Every existing record `entry`'s record could merge into, each stored resource once
  * (`sameStoredResource`, the first one listed): what its search found
  * ({@link existingRecordsFoundBy}), `possible` fuzzy matches included; then the record
  * stored under its derived id, when the search did not find that stored resource;
- * then the existing record the reviewer's own choice merges into, when
- * none of those is it.
- *
- * @remarks
- * A `possible` match is listed though no suggestion counts it
- * (`RecordWithCandidates.probableFuzzyMatchesOf`).
+ * then the one its suggestion merges into through an incoming match
+ * ({@link existingRecordSuggestedThroughMatch}); then the existing record the
+ * reviewer's own choice merges into, when none of those is it.
  */
 const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
   Arr.dedupeWith(
@@ -219,6 +248,7 @@ const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
         resource,
         knownBy: ExistingRecord.FoundUnderDerivedId(),
       })),
+      ...Option.toArray(existingRecordSuggestedThroughMatch(entry)),
       ...Option.toArray(
         Option.filter(entry.chosen, RecordChoice.is('MergeIntoExistingRecord'))
       ).map(({ existing }): ExistingRecord.Type => ({

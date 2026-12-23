@@ -52,8 +52,8 @@ const recordKeysUnderEach = <IndexKey>(
  * choices, so these do not either.
  *
  * @remarks
- * An identifier gives the keys of the records it names, whatever their
- * type. A logical reference gives the key of the one record the import
+ * An identifier gives the keys of the records it names or could, whatever
+ * their type. A logical reference gives the key of the one record the import
  * names by it (`RecordReferences.Type`'s `named`).
  */
 interface Type {
@@ -63,6 +63,11 @@ interface Type {
   readonly bySourceUrl: RecordKeysBy<URL>
   /** The key of the record each logical reference names, by `LogicalReference.key`. */
   readonly byLogicalReference: HashMap.HashMap<LogicalReference.Key, RecordKey.Type>
+  /** The keys of the records each logical reference several carry could name, by `LogicalReference.key`. */
+  readonly bySharedReference: HashMap.HashMap<
+    LogicalReference.Key,
+    Arr.NonEmptyReadonlyArray<RecordKey.Type>
+  >
   /** Each record's key identifier, by its key; a record with none is absent. */
   readonly keyIdentifiers: HashMap.HashMap<
     RecordKey.Type,
@@ -138,8 +143,8 @@ const sourceUrlTextOf = ({ href }: URL): string => href
 
 /**
  * The record key index of an import's `records`, in plan order, and of
- * `named`, the record each logical reference by an identifier names
- * (`RecordReferences.Type`'s): the keys of the records by each
+ * `named` and `shared`, the record or records each logical reference by an
+ * identifier could name (`RecordReferences.Type`'s): the keys of the records by each
  * provisional literal, identifier and source URL that names them, and each
  * record's key identifier.
  *
@@ -147,14 +152,18 @@ const sourceUrlTextOf = ({ href }: URL): string => href
  */
 const make = (
   records: readonly IncomingRecord.Type[],
-  named: readonly RecordReferences.NamedRecord[]
+  named: readonly RecordReferences.NamedRecord[],
+  shared: readonly RecordReferences.SharedReference[]
 ): Type => ({
   byProvisionalLiteral: recordKeyByProvisionalLiteral(records),
   byIdentifier: TextKeyedMap.fromGroupedEntries({
     textOf: identifierTextOf,
-    entries: named.map(
-      ({ logicalReference, key }) => [logicalReference.identifier[0], key] as const
-    ),
+    entries: [
+      ...named.map(({ logicalReference, key }) => [logicalReference.identifier[0], key] as const),
+      ...shared.flatMap(({ logicalReference, keys }) =>
+        keys.map((key) => [logicalReference.identifier[0], key] as const)
+      ),
+    ],
   }),
   bySourceUrl: TextKeyedMap.fromGroupedEntries({
     textOf: sourceUrlTextOf,
@@ -167,6 +176,11 @@ const make = (
   }),
   byLogicalReference: HashMap.fromIterable(
     named.map(({ logicalReference, key }) => [LogicalReference.key(logicalReference), key] as const)
+  ),
+  bySharedReference: HashMap.fromIterable(
+    shared.map(
+      ({ logicalReference, keys }) => [LogicalReference.key(logicalReference), keys] as const
+    )
   ),
   keyIdentifiers: HashMap.fromIterable(
     Arr.filterMap(records, (record) =>
@@ -208,6 +222,15 @@ const recordKeyNamedByLogicalReference = (
 ): Option.Option<RecordKey.Type> =>
   HashMap.get(byLogicalReference, LogicalReference.key(unlinkedReference))
 
+/** The keys of the records `unlinkedReference` could name, when several carry its identifier and it names none (`RecordReferences.Type`'s `shared`); none otherwise. */
+const recordKeysSharing = (
+  { bySharedReference }: Type,
+  unlinkedReference: LogicalReference.Type
+): readonly RecordKey.Type[] =>
+  HashMap.get(bySharedReference, LogicalReference.key(unlinkedReference)).pipe(
+    Option.getOrElse(() => [])
+  )
+
 /**
  * The keys of the records `resource` can reach, each once. Its references
  * can reach records, and so can its attachments' URLs and its
@@ -218,7 +241,8 @@ const recordKeyNamedByLogicalReference = (
  *   record's key identifier names, whatever their type: a reference that
  *   lands on that record's stub is looked up again by that identifier,
  *   under the reference's own type.
- * - A reference's identifier, when qualified, can name records.
+ * - A reference's identifier, when qualified, can name records, or be
+ *   shared by several.
  * - An attachment's URL can be a record's source URL.
  * - `meta.source` can be a record's provisional literal.
  *
@@ -324,6 +348,7 @@ export {
   recordKeyNamedBy,
   recordKeyNamedByLogicalReference,
   recordKeyUnderProvisionalLiteral,
+  recordKeysSharing,
   recordKeysUnderSourceUrl,
 }
 export type { NamedRecordKeys, Type }

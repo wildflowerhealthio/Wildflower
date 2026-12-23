@@ -38,11 +38,13 @@ interface Referral {
 
 /**
  * One identifier records of the import carry, as the first logical reference
- * by it, and the key of its owner: the one record a reference by it names.
- * `None` when it has no owner ({@link ownerAmong}).
+ * by it, the keys of the records a reference by it could name
+ * ({@link contendersAmong}), and the key of its owner: the one there is.
+ * `None` when there are several.
  */
 interface IdentifierOwner {
   readonly logicalReference: LogicalReference.Type
+  readonly contenders: Arr.NonEmptyReadonlyArray<RecordKey.Type>
   readonly owner: Option.Option<RecordKey.Type>
 }
 
@@ -71,29 +73,24 @@ const identifiersCarriedBy = (record: IncomingRecord.Type): readonly IdentifierO
 }
 
 /**
- * The key of an identifier's owner, the record a reference by it names, among
- * the records carrying it (`onRecords`, one entry each time a record's
- * resource carries it); `None` when it has none.
+ * The keys of the records a reference by an identifier could name, each once,
+ * among the records carrying it (`onRecords`, one entry each time a record's
+ * resource carries it).
  *
  * @remarks
  * A decoded record beats an implied record: when any record carrying it is
  * decoded, the implied records are out
- * (`FileSetMember.isImplied`). Then the one left is the owner, and several
- * left leave it with none, even when one of them is keyed by that identifier: a
- * reference to it stays logical until two incoming records can be merged
- * (#1470).
+ * (`FileSetMember.isImplied`). Several left are all contenders, even when
+ * one of them is keyed by that identifier: a reference to it names one of
+ * them only once they all go into one record.
  */
-const ownerAmong = (
+const contendersAmong = (
   onRecords: Arr.NonEmptyReadonlyArray<IdentifierOnRecord>
-): Option.Option<RecordKey.Type> => {
-  const records = dedupeInOrderBy(
-    onRecords.map(({ record }) => record),
-    ({ key }) => key
-  )
+): Arr.NonEmptyReadonlyArray<RecordKey.Type> => {
+  const records = Arr.map(onRecords, ({ record }) => record)
   const decodedRecords = records.filter((record) => !FileSetMember.isImplied(record))
-  const impliedRecords = records.filter(FileSetMember.isImplied)
-  const contenders = decodedRecords.length > 0 ? decodedRecords : impliedRecords
-  return Option.map(onlyElement(contenders), ({ key }) => key)
+  const contenders = Arr.isNonEmptyReadonlyArray(decodedRecords) ? decodedRecords : records
+  return Arr.dedupe(Arr.map(contenders, ({ key }) => key))
 }
 
 /**
@@ -131,15 +128,19 @@ const referralsBy = (
 /**
  * Each identifier `records` carry beside its owner, in the order the
  * identifiers are first carried: which record owns an identifier is decided
- * here, once ({@link ownerAmong}).
+ * here, once ({@link contendersAmong}).
  */
 const identifierOwnersOf = (records: readonly IncomingRecord.Type[]): readonly IdentifierOwner[] =>
   groupInOrder(records.flatMap(identifiersCarriedBy), ({ logicalReference }) =>
     LogicalReference.key(logicalReference)
-  ).map(({ items: onRecords }) => ({
-    logicalReference: Arr.headNonEmpty(onRecords).logicalReference,
-    owner: ownerAmong(onRecords),
-  }))
+  ).map(({ items: onRecords }) => {
+    const contenders = contendersAmong(onRecords)
+    return {
+      logicalReference: Arr.headNonEmpty(onRecords).logicalReference,
+      contenders,
+      owner: onlyElement(contenders),
+    }
+  })
 
 /** The identifiers among `identifierOwners` that have an owner, each as the logical reference that names it, beside its key. */
 const ownedIdentifiersAmong = (
@@ -148,6 +149,14 @@ const ownedIdentifiersAmong = (
   Arr.filterMap(identifierOwners, ({ logicalReference, owner }) =>
     Option.map(owner, (key) => ({ logicalReference, key }))
   )
+
+/** The identifiers among `identifierOwners` that several records share and none owns, each as the logical reference by it, beside the keys of the records it could name. */
+const sharedIdentifiersAmong = (
+  identifierOwners: readonly IdentifierOwner[]
+): readonly RecordReferences.SharedReference[] =>
+  identifierOwners
+    .filter(({ owner }) => Option.isNone(owner))
+    .map(({ logicalReference, contenders }) => ({ logicalReference, keys: contenders }))
 
 /** The identifiers among `identifierOwners` that several records carry and none owns: a reference by one could mean any of them. */
 const ambiguousIdentifiersAmong = (
@@ -166,7 +175,8 @@ const ambiguousIdentifiersAmong = (
  * @param identifierOwners - Each identifier the records carry, beside its
  *   owner ({@link identifierOwnersOf})
  * @param recordKeyIndex - The import's record key index, of the records and
- *   the identifiers that have an owner ({@link ownedIdentifiersAmong})
+ *   the identifiers that have an owner ({@link ownedIdentifiersAmong}) or
+ *   are shared ({@link sharedIdentifiersAmong})
  * @param records - The import's records, in plan order
  *
  * @remarks
@@ -178,8 +188,8 @@ const ambiguousIdentifiersAmong = (
  * order, each once; and group the logical references the records hold that
  * no record of the import carries the identifier of, each once by its
  * first-seen value, which gives `external`. A reference whose identifier
- * several records carry and none owns is neither: it is linked to
- * none, and the server is not asked about it. A record's referrers are the
+ * several records share is neither: the server is not asked about it, and it
+ * lands once those records go into one. A record's referrers are the
  * holders of a reference naming it other than itself, so a record that only
  * names itself is not referenced. Only each record's own resource is read,
  * never a copy of it that did not prevail. The record references hold the
@@ -209,10 +219,17 @@ const locateReferences = (
       )
     ),
     named: ownedIdentifiersAmong(identifierOwners),
+    shared: sharedIdentifiersAmong(identifierOwners),
     external,
     recordKeyIndex,
   })
 }
 
-export { ambiguousIdentifiersAmong, identifierOwnersOf, locateReferences, ownedIdentifiersAmong }
+export {
+  ambiguousIdentifiersAmong,
+  identifierOwnersOf,
+  locateReferences,
+  ownedIdentifiersAmong,
+  sharedIdentifiersAmong,
+}
 export type { IdentifierOwner }

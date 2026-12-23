@@ -1,16 +1,21 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { FileSet, fileSetRecordsOf } from '@wildflowerhealthio/importer-core/domain'
-import { formatRegistry } from '@wildflowerhealthio/importer-core/formats'
 import {
-  importFileSetRecordsWithSuggestions,
-  importWithSuggestions,
-} from '@wildflowerhealthio/importer-core/import-with-suggestions'
+  FileSet,
+  fileSetRecordsOf,
+  ImportPlan,
+  RecordChoice,
+  RecordKeyed,
+} from '@wildflowerhealthio/importer-core/domain'
+import { formatRegistry } from '@wildflowerhealthio/importer-core/formats'
+import { importWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import {
   FindCandidates,
   FindExternalReferenceTargets,
+  planImport,
   readFileSetAgain,
   readPickedFiles,
 } from '@wildflowerhealthio/importer-core/planning'
+import { ImportWrite, resolvePlan } from '@wildflowerhealthio/importer-core/review'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
@@ -20,6 +25,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { textPick } from './fixture-picks.ts'
 import {
+  AS_OF,
   lifeLabsPick,
   printedDocumentOf,
   SHOPPERS_ACCOUNT,
@@ -216,13 +222,23 @@ describe.each([
         }
       )
     )
-    const { resources } = await run(
-      importFileSetRecordsWithSuggestions(
+    const plan = await run(
+      planImport(
         fileSetRecordsOf({ fileSets }),
         FindCandidates.nothingFound,
         FindExternalReferenceTargets.nothingFound
       )
     )
+    // The report's Patient may be the portal's, who states no birth date: she is saved as new
+    const answered = ImportPlan.choose(
+      plan,
+      plan.entries.filter((entry) => ImportPlan.isUndecided(plan, entry)).map(RecordKeyed.keyOf),
+      RecordChoice.SaveAsNewRecord()
+    )
+    const resources = ImportWrite.match(ImportWrite.of(resolvePlan(AS_OF, answered)), {
+      Ready: ({ resources: ready }) => ready,
+      Blocked: () => [],
+    })
 
     // Assert
     expect({

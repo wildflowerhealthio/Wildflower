@@ -6,6 +6,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   FileSet,
+  fileSetRecordsOf,
   notesOf,
   RecordDesignation,
   FileSetMember,
@@ -19,24 +20,20 @@ import {
   formatRegistry,
   isSourceFileOf,
 } from '@wildflowerhealthio/importer-core/formats'
-import {
-  importWithSuggestions,
-  type SuggestedImport,
-} from '@wildflowerhealthio/importer-core/import-with-suggestions'
-import {
-  FindCandidates,
-  FindExternalReferenceTargets,
-} from '@wildflowerhealthio/importer-core/planning'
+import type { SuggestedImport } from '@wildflowerhealthio/importer-core/import-with-suggestions'
+import { readPickedFiles } from '@wildflowerhealthio/importer-core/planning'
 import { PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { type FileSetNote, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { DateTime, Effect, Option, Order, Predicate, Schema } from 'effect'
 
+import { importConfirmingPeople } from './import-confirming-people.ts'
+
 /**
  * A picked batch imported headless through `importer-core` with every
- * suggestion taken, onto a server that holds nothing
- * (`importWithSuggestions` with `FindCandidates.nothingFound` and
- * `FindExternalReferenceTargets.nothingFound`), so every record is
- * saved as new but one that names no patient, which is not added.
+ * suggestion taken and every person asked about confirmed, onto a server that
+ * holds nothing (`importConfirmingPeople`), so every record is saved as new
+ * but one that names no patient, which is not added, and a person confirmed
+ * as another of the import, who is merged into that one.
  * What comes back is what the transaction writes and the plan it is written
  * from, as the golden JSON the import golden pin compares.
  *
@@ -93,15 +90,12 @@ const REGISTRY = {
 
 const encodeResource = Schema.encodeSync(FhirResourceSchema)
 
-/** `picks` imported with every suggestion taken, with no server (`importWithSuggestions`). */
+/** `picks` imported with no server, every suggestion taken and every person asked about confirmed (`importConfirmingPeople`). */
 const suggestedImportOf = (
   picks: readonly PickedFile.NamedBytes[]
 ): Effect.Effect<SuggestedImport, unknown, DecodeRequirements> =>
-  importWithSuggestions(
-    REGISTRY,
-    picks,
-    FindCandidates.nothingFound,
-    FindExternalReferenceTargets.nothingFound
+  Effect.flatMap(readPickedFiles(REGISTRY, picks), (read) =>
+    Effect.map(importConfirmingPeople(fileSetRecordsOf(read)), (write) => ({ ...read, ...write }))
   )
 
 /** Every format that read a file set of `imported`, in registry order. */

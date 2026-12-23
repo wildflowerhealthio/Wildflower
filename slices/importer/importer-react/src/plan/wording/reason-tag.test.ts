@@ -25,11 +25,12 @@ import * as ReasonTag from './reason-tag.ts'
 /** Every reason a suggestion can give. */
 const REASONS: readonly Suggestion.Reason[] = [
   Suggestion.SeveralIdentityMatches(),
+  Suggestion.IdentityMatchOfAnotherPerson({ toldApartBy: 'birth date' }),
   Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] }),
   Suggestion.NamesNoPatient(),
+  Suggestion.SharesIdentifierWithIncomingRecord(),
+  Suggestion.NameMatch(),
   Suggestion.NoMatch(),
-  Suggestion.NameMatchReferenced(),
-  Suggestion.NameMatchNotReferenced(),
 ]
 
 describe('ReasonTag.isDecided', () => {
@@ -42,11 +43,12 @@ describe('ReasonTag.isDecided', () => {
       ])
     ).toEqual([
       ['SeveralIdentityMatches', false, true],
+      ['IdentityMatchOfAnotherPerson', false, true],
       ['OneIdentityMatch', true, false],
       ['NamesNoPatient', false, true],
+      ['SharesIdentifierWithIncomingRecord', true, false],
+      ['NameMatch', false, true],
       ['NoMatch', true, false],
-      ['NameMatchReferenced', false, true],
-      ['NameMatchNotReferenced', true, false],
     ])
   })
 })
@@ -96,16 +98,16 @@ describe('ReasonTag.reasonTagOf', () => {
         identityMatch([], [chart]),
         identityMatch([gap], [chart]),
         identityMatch([gap, overwrite], []),
+        Suggestion.SharesIdentifierWithIncomingRecord(),
         Suggestion.NoMatch(),
-        Suggestion.NameMatchNotReferenced(),
       ].map(ReasonTag.reasonTagOf)
     ).toEqual([
       'Identifier match · same as existing',
       'Identifier match · adds an identifier',
       'Identifier match · 1 field differs',
       'Identifier match · 2 fields differ',
+      'Identifier match · another imported record',
       'New · no match',
-      'New · not referenced',
     ])
   })
 })

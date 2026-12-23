@@ -76,9 +76,10 @@ const personWire = (
  *   practitioner, each stating what it lacks (they share a server record),
  *   Dr Cole first in merge order.
  * - Dr Unnamed, an implied record named only by the first prescription.
- * - Three Patients matched by name only, each referenced by a weight
- *   observation, so each needs a decision; the first two are both matched to
- *   one stored Patient.
+ * - Three Patients born on different days, matched by name only, so each
+ *   needs a decision, and each named by a weight observation; the first two
+ *   are both matched to one stored Patient. With `arePatientsMatched` false
+ *   nothing stored is found for them, so none does.
  * - `prescriptions` MedicationRequests for Tyra, each new: the first by Dr
  *   Unnamed, then by index modulo four Dr Ames, Dr Bell, Dr Cole and Dr Dunn
  *   (the second by Dr Bell, the third by Dr Cole, the fourth by Dr Dunn).
@@ -94,10 +95,13 @@ const generatedBatchOf = (
   prescriptions: number,
   nameSuffix = '',
   leftOut: readonly string[] = [],
-  otherPractitioners = 0
+  otherPractitioners = 0,
+  arePatientsMatched = true
 ): PlannedBatch => {
   const sharedPractitioner = storedOf({
     ...personWire('Practitioner', 'cole', 'Cole', `Cole${nameSuffix}`),
+    // Both numbers, so Dr Dunn is known to be in it already
+    identifier: ['cole', 'dunn'].map((value) => ({ system: SYSTEM, value })),
     id: 's-shared',
   })
   const sharedPatient = storedOf({
@@ -182,25 +186,29 @@ const generatedBatchOf = (
     ...[0, 1, 2].flatMap((index) => [
       {
         fileSetRecord: fileSetRecordOf(
-          personWire('Patient', `u-${index}`, `U${index}`, 'Other', { birthDate: '1980-01-01' }),
+          personWire('Patient', `u-${index}`, `U${index}`, 'Other', {
+            birthDate: `1980-01-0${index + 1}`,
+          }),
           `u-${index}`,
           `U${index}`
         ),
-        searchResult: ResourceMatch.FuzzyMatches({
-          matches: Arr.map(
-            Arr.append(
-              index < 2 ? [sharedPatient] : [],
-              storedOf({
-                resourceType: 'Patient',
-                id: `s-u-${index}`,
-                name: [{ family: 'Other', given: [`U${index}`] }],
-                birthDate: '1980-01-01',
-                gender: 'male',
-              })
-            ),
-            (resource) => ({ resource, grade: 'probable' as const })
-          ),
-        }),
+        searchResult: !arePatientsMatched
+          ? ResourceMatch.NothingFound()
+          : ResourceMatch.FuzzyMatches({
+              matches: Arr.map(
+                Arr.append(
+                  index < 2 ? [sharedPatient] : [],
+                  storedOf({
+                    resourceType: 'Patient',
+                    id: `s-u-${index}`,
+                    name: [{ family: 'Other', given: [`U${index}`] }],
+                    birthDate: `1980-01-0${index + 1}`,
+                    gender: 'male',
+                  })
+                ),
+                (resource) => ({ resource, grade: 'probable' as const })
+              ),
+            }),
       },
       {
         fileSetRecord: fileSetRecordOf(

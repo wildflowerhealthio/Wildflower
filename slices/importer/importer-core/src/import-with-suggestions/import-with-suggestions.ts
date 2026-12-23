@@ -34,8 +34,8 @@ interface UndecidedRecord {
 
 /**
  * The run's plan left records with no choice: their suggestions need a
- * reviewer (several identity matches, or several fuzzy matches
- * on a record other records reference), so nothing can be written.
+ * reviewer (several identity matches, one about another person, or a person who
+ * matches others by name), so nothing can be written.
  */
 class UndecidedRecords extends Data.TaggedError('UndecidedRecords')<{
   readonly records: readonly UndecidedRecord[]
@@ -88,7 +88,8 @@ const undecidedRecordsOf = (
  * @param findCandidates - `FindCandidates.findCandidatesOnServer` to find
  *   the records' candidates on the FHIR server, or `FindCandidates.nothingFound`
  *   for an import with no server, every record then saved as new but one
- *   that names no patient, which is not added
+ *   that names no patient, which is not added, and a person another of the
+ *   import is taken for
  * @param findExternalReferenceTargets -
  *   `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` to find
  *   the external references' targets on the FHIR server, or
@@ -125,7 +126,8 @@ const importFileSetRecordsWithSuggestions = <E, R>(
  * @param findCandidates - `FindCandidates.findCandidatesOnServer` to find
  *   the records' candidates on the FHIR server, or `FindCandidates.nothingFound`
  *   for an import with no server, every record then saved as new but one
- *   that names no patient, which is not added
+ *   that names no patient, which is not added, and a person another of the
+ *   import is taken for
  * @param findExternalReferenceTargets -
  *   `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` to find
  *   the external references' targets on the FHIR server, or

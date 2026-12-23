@@ -10,7 +10,12 @@ import {
   RecordKeyIndex,
   type RecordReferences,
 } from '../../domain/index.ts'
-import { identifierOwnersOf, locateReferences, ownedIdentifiersAmong } from './locate-references.ts'
+import {
+  identifierOwnersOf,
+  locateReferences,
+  ownedIdentifiersAmong,
+  sharedIdentifiersAmong,
+} from './locate-references.ts'
 import { settleMedicationDispenseSubjects } from './settle-medication-dispense-subjects.ts'
 
 /** An import's records, in plan order, beside the references between them. */
@@ -44,7 +49,8 @@ const groupFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): Gro
   const identifierOwners = identifierOwnersOf(recordsWithSubjectsAsStated)
   const recordKeyIndex = RecordKeyIndex.make(
     recordsWithSubjectsAsStated,
-    ownedIdentifiersAmong(identifierOwners)
+    ownedIdentifiersAmong(identifierOwners),
+    sharedIdentifiersAmong(identifierOwners)
   )
   const records = settleMedicationDispenseSubjects(
     identifierOwners,

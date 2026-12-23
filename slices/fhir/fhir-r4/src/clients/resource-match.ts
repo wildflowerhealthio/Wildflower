@@ -12,6 +12,7 @@ import type { FhirR4ResourcesHttpApiClient } from './fhir-r4-resources-http-api-
 import * as MatchGrade from './match-grade.ts'
 import * as MatchQuery from './match-query.ts'
 import {
+  distinctByReference,
   isSearchableResourceType,
   searchAnyOf,
   searchByIdentifiers,
@@ -91,6 +92,8 @@ interface NameRule<TResourceType extends NameRuledResourceType> {
   readonly searchGradable: (
     queryResources: readonly MatchQuery.ResourceOf<TResourceType>[]
   ) => NameStageSearch
+  /** Texts two resources share at least one of whenever either grades the other. */
+  readonly gradingKeysOf: (resource: MatchQuery.ResourceOf<TResourceType>) => readonly string[]
   /** Whether `queryResource` can grade any stored resource: when not, nothing is fetched for it. */
   readonly canGrade: (queryResource: MatchQuery.ResourceOf<TResourceType>) => boolean
   /** The grade `storedResource` takes as a match of `queryResource`; `None` when it is no match. */
@@ -110,10 +113,9 @@ const searchUnlessEmpty = <Value>(
 ): NameStageSearch => (Array.isNonEmptyReadonlyArray(values) ? search(values) : Effect.succeed([]))
 
 /**
- * Every stored Patient born on a birth date of `queryResources`: a
- * `birthdate` search ORing the distinct dates (`DateSearchParam.AnyOf`), a
- * chunk of them at a time ({@link searchAnyOf}), no name sent. Every Patient grade needs equal birth dates, so this finds
- * every stored Patient that can grade, however the names are written.
+ * Every stored Patient born on a birth date of `queryResources`, however its
+ * name is written: a `birthdate` search ORing the distinct dates
+ * (`DateSearchParam.AnyOf`), a chunk of them at a time ({@link searchAnyOf}).
  */
 const searchPatientsBornOn = (
   queryResources: readonly MatchQuery.ResourceOf<'Patient'>[]
@@ -130,6 +132,35 @@ const searchPatientsBornOn = (
         client.Patient.Search({ payload: { birthdate, ...paging } })
       )
   )
+
+/**
+ * Every stored Patient with a name starting with a family name word of
+ * `queryResources`, searched as {@link searchPractitionersByFamily} searches
+ * Practitioners.
+ */
+const searchPatientsByFamily = (
+  queryResources: readonly MatchQuery.ResourceOf<'Patient'>[]
+): NameStageSearch =>
+  searchUnlessEmpty(
+    Array.dedupe(queryResources.flatMap(({ name }) => MatchGrade.familySearchWordsOf(name))),
+    (familyWords) =>
+      searchAnyOf('Patient', familyWords, (client, words, paging) =>
+        client.Patient.Search({ payload: { name: StringSearchParam.anyOf(words), ...paging } })
+      )
+  )
+
+/**
+ * The stored Patients `queryResources` are graded against, each once: those
+ * born on one of their birth dates ({@link searchPatientsBornOn}), and those
+ * of one of their family names ({@link searchPatientsByFamily}), which finds
+ * a Patient when it or the query states no birth date.
+ */
+const searchPatientsByBirthDateOrFamily = (
+  queryResources: readonly MatchQuery.ResourceOf<'Patient'>[]
+): NameStageSearch =>
+  Effect.all([searchPatientsBornOn(queryResources), searchPatientsByFamily(queryResources)], {
+    concurrency: 'unbounded',
+  }).pipe(Effect.map((found) => distinctByReference(found.flat())))
 
 /**
  * Every stored Practitioner with a name starting with a family name word of
@@ -165,12 +196,14 @@ const nameRulesByType: {
   readonly [TResourceType in NameRuledResourceType]: NameRule<TResourceType>
 } = {
   Patient: {
-    searchGradable: searchPatientsBornOn,
+    searchGradable: searchPatientsByBirthDateOrFamily,
+    gradingKeysOf: MatchGrade.patientGradingKeysOf,
     canGrade: MatchGrade.canGradePatient,
     grade: MatchGrade.patientGradeOf,
   },
   Practitioner: {
     searchGradable: searchPractitionersByFamily,
+    gradingKeysOf: MatchGrade.practitionerGradingKeysOf,
     canGrade: MatchGrade.canGradePractitioner,
     grade: MatchGrade.practitionerGradeOf,
   },
@@ -181,6 +214,10 @@ const isNameRuledResourceType = <TResourceType extends ResourceType.Type>(
   resourceType: TResourceType
 ): resourceType is TResourceType & NameRuledResourceType =>
   Object.hasOwn(nameRulesByType, resourceType)
+
+/** Whether `resource` is matched by name as well as by identifier: a {@link NameRuledResourceType}'s. */
+const isMatchedByName = ({ resourceType }: FhirResource): boolean =>
+  isNameRuledResourceType(resourceType)
 
 /** Whether `resource` is of `resourceType`, narrowing it to that type's resource. */
 const isOfType =
@@ -296,6 +333,40 @@ const nameGradeOf = <TResourceType extends NameRuledResourceType>(
     ? nameRulesByType[resourceType].grade(queryResource, storedResource)
     : Option.none()
 }
+
+/**
+ * The grade two resources of one import take as matches of each other by
+ * their type's rule ({@link nameRulesByType}), neither of them stored yet;
+ * `None` when they are of two types, of a type with no rule, or no match.
+ */
+const nameGradeBetween = (
+  first: FhirResource,
+  second: FhirResource
+): Option.Option<MatchGrade.Type> =>
+  isNameRuledResourceType(first.resourceType)
+    ? nameGradeOf(first.resourceType, first, second)
+    : Option.none()
+
+/** `resource`'s {@link NameRule.gradingKeysOf} by the rule of `resourceType`; none when it is not of that type. */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- one type, not the union, so the row read and the resource narrowed to its type agree
+const gradingKeysByRule = <TResourceType extends NameRuledResourceType>(
+  resourceType: TResourceType,
+  resource: FhirResource
+): readonly string[] =>
+  isOfType(resourceType)(resource)
+    ? nameRulesByType[resourceType].gradingKeysOf(resource).map((key) => `${resourceType} ${key}`)
+    : []
+
+/**
+ * Texts `resource` shares at least one of with every resource it takes a
+ * grade with ({@link nameGradeBetween}), so that a caller with many
+ * resources grades those that share one, not every pair; none for a type
+ * with no rule.
+ */
+const gradingKeysOf = (resource: FhirResource): readonly string[] =>
+  isNameRuledResourceType(resource.resourceType)
+    ? gradingKeysByRule(resource.resourceType, resource)
+    : []
 
 /**
  * Whether `queryResource` can grade any stored resource by the rule of
@@ -447,13 +518,12 @@ const searchExactly = (
  * match and sends nothing.
  *
  * Unless `onlyCertainMatches`, a query that carries its resource, of a type
- * with a rule that can grade by it (a Patient with a birth date and a
- * family name, a Practitioner with a family name), with no exact match goes
- * on to the name stage:
+ * with a rule that can grade by it (a Patient or a Practitioner with a
+ * family name), with no exact match goes on to the name stage:
  * its type's row searches the stored resources it can grade against, one
  * search set per type for the whole batch built from every such query of the
- * type (Patients by any of their birth dates, Practitioners by any of their
- * family name words), and the type's rule grades each found resource against
+ * type (Patients by any of their birth dates or family name words,
+ * Practitioners by any of their family name words), and the type's rule grades each found resource against
  * the query's resource, client side; one that grades as no match is dropped,
  * and the rest are its fuzzy matches, best grade first.
  * Only Patient and Practitioner have a rule; any other type is matched by
@@ -528,6 +598,9 @@ export {
   FuzzyMatches,
   fuzzyMatchesOf,
   gradedMatchesOf,
+  gradingKeysOf,
+  isMatchedByName,
+  nameGradeBetween,
   search,
   searchExactly,
   NothingFound,

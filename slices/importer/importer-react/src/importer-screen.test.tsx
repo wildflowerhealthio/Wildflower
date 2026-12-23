@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { sharedStudyNote } from '@wildflowerhealthio/dicom-importer-core'
+import { DicomIdentifierSystem, sharedStudyNote } from '@wildflowerhealthio/dicom-importer-core'
 import type { RunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4Smart from '@wildflowerhealthio/fhir-r4-react/smart'
@@ -505,7 +505,271 @@ describe('ImporterScreen', () => {
     ])
   })
 
-  it('offers the stored Patient a capture off another server names, already selected, and writes one Patient', async () => {
+  it('asks about results whose number another person’s stored result carries, merging and writing none of them until the reviewer chooses', async () => {
+    // Arrange — a stranger's result on the server under the number both results carry
+    currentRunAuthed = routingServer({ stored: [stranger, strangersResult] })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act
+    await readFiles(
+      harOf(tyraBanksHar(SERVER_A, {}, { identifier: [SHARED_RESULT_NUMBER] }), 'a.har')
+    )
+
+    // Assert — both undecided, each way to import it offered, and Import waiting on them
+    const weight = await findManualInspectionRecordCard(
+      'Select an Observation record for Weight from a.har'
+    )
+    const height = await findManualInspectionRecordCard(
+      'Select an Observation record for Height from a.har'
+    )
+    expect({
+      needsADecision: countsIn(screen.getByRole('region', { name: SUMMARY_LABEL }))[
+        'Needs a decision'
+      ],
+      cards: [weight, height].map((card) => ({
+        reason:
+          within(card).queryByText('Not selected · identifier match, but another patient') !== null,
+        checked: within(card)
+          .getAllByRole<HTMLInputElement>('radio')
+          .map(({ checked }) => checked),
+        offersExisting: within(card).queryByRole('radio', { name: USE_EXISTING_LABEL }) !== null,
+      })),
+      importWaits: writeButton().disabled,
+    }).toEqual({
+      needsADecision: ['2', '2 open'],
+      cards: [
+        { reason: true, checked: [false, false, false], offersExisting: true },
+        { reason: true, checked: [false, false, false], offersExisting: true },
+      ],
+      importWaits: true,
+    })
+
+    // Act — one saved as new, the other not added
+    await userEvent.click(within(weight).getByRole('radio', { name: SAVE_AS_NEW_LABEL }))
+    await userEvent.click(within(height).getByRole('radio', { name: DONT_ADD_LABEL }))
+    await userEvent.click(writeButton())
+    await screen.findByRole('heading', { name: COMPLETE_HEADING })
+
+    // Assert — the stranger's result is not written over
+    expect(
+      resourceWrites('Observation').map(({ id, identifier }) => ({
+        isStrangers: id === strangersResult['id'],
+        identifier,
+      }))
+    ).toEqual([
+      {
+        isStrangers: false,
+        identifier: [
+          { system: `${SERVER_A.baseUrl}/Observation`, value: 'obs-1' },
+          SHARED_RESULT_NUMBER,
+        ],
+      },
+    ])
+  })
+
+  it('asks about a Patient whose shared ID a stored Patient with another birth date carries', async () => {
+    // Arrange
+    currentRunAuthed = routingServer({ stored: [stranger] })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act
+    await readFiles(harOf(tyraBanksHar(SERVER_A, { identifier: [SHARED_CHART_NUMBER] }), 'a.har'))
+
+    // Assert
+    const tyra = await findManualInspectionRecordCard(
+      'Select a Patient record for Tyra Banks from a.har'
+    )
+    expect(
+      within(tyra).getByText(
+        'Not selected · identifier match, but another birth date · referenced by 2 records'
+      )
+    ).toBeDefined()
+    expect(writeButton().disabled).toBe(true)
+
+    // Act
+    await userEvent.click(within(tyra).getByRole('radio', { name: SAVE_AS_NEW_LABEL }))
+    await userEvent.click(writeButton())
+    await screen.findByRole('heading', { name: COMPLETE_HEADING })
+
+    // Assert — Tyra is written as a Patient of her own
+    expect(resourceWrites('Patient').map(({ id }) => id === stranger['id'])).toEqual([false])
+  })
+
+  it('asks about a stranger’s Patient and results together when both share a number, though the Patient is matched by it', async () => {
+    // Arrange
+    currentRunAuthed = routingServer({ stored: [stranger, strangersResult] })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act
+    await readFiles(
+      harOf(
+        tyraBanksHar(
+          SERVER_A,
+          { identifier: [SHARED_CHART_NUMBER] },
+          { identifier: [SHARED_RESULT_NUMBER] }
+        ),
+        'a.har'
+      )
+    )
+
+    // Assert
+    expect(await openCardTitles()).toEqual([
+      'Select a Patient record for Tyra Banks from a.har',
+      'Select an Observation record for Weight from a.har',
+      'Select an Observation record for Height from a.har',
+    ])
+  })
+
+  it('asks about a twin, nothing selected, and about her results under the numbers of her sister’s', async () => {
+    // Arrange — Tyra and a result of hers stored; Tia, born the same day, is a possible name match of her
+    currentRunAuthed = routingServer({ stored: [storedTyraOffB, tyrasResultOffB] })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act
+    await readFiles(
+      harOf(
+        tyraBanksHar(
+          SERVER_A,
+          { name: [{ family: 'Banks', given: ['Tia'] }] },
+          { identifier: [SHARED_RESULT_NUMBER] }
+        ),
+        'tia.har'
+      )
+    )
+
+    // Assert
+    expect(await openCardTitles()).toEqual([
+      'Select a Patient record for Tia Banks from tia.har',
+      'Select an Observation record for Weight from tia.har',
+      'Select an Observation record for Height from tia.har',
+    ])
+    expect(writeButton().disabled).toBe(true)
+  })
+
+  it('asks about the Patient and the order of a second person whose chart and order numbers a first person’s study states', async () => {
+    // Arrange — John Doe's study imported, then Jane Roe's under the same numbers
+    const studyOf = (family: string, birthDate: string, studyUid: string): File =>
+      dicomFile(`${family}.dcm`, {
+        PatientName: { family, given: 'J', text: `${family} J` },
+        PatientBirthDate: birthDate,
+        StudyInstanceUID: studyUid,
+        SeriesInstanceUID: `${studyUid}.1`,
+        SOPInstanceUID: `${studyUid}.1.1`,
+      })
+    currentRunAuthed = routingServer({})
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await readFiles(studyOf('Doe', '19500607', '1.2.3'))
+    await userEvent.click(await findWriteButton())
+    await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+
+    // Act
+    await readFiles(studyOf('Roe', '19900102', '1.2.4'))
+
+    // Assert
+    const titles = await openCardTitles()
+    expect(titles.map((title) => title.split(' ')[2])).toEqual(['Patient', 'ServiceRequest'])
+    expect(writeButton().disabled).toBe(true)
+  })
+
+  it('asks only about the Patient of a study stored with a literal subject alone, and nothing once she is merged into that one', async () => {
+    // Arrange — the study's records on the server, filed on Tyra's Patient off server B
+    const study = dicomFile('study.dcm', {
+      PatientName: { family: 'Banks', given: 'Tyra', text: 'Banks Tyra' },
+      PatientBirthDate: '19900102',
+      SeriesInstanceUID: '1.2.3.4.5.1',
+      SOPInstanceUID: '1.2.3.4.5.1.1',
+    })
+    const filedOnTyra = { subject: { reference: 'Patient/s-b' } }
+    currentRunAuthed = routingServer({
+      stored: [
+        storedTyraOffB,
+        {
+          resourceType: 'ImagingStudy',
+          id: 's-study',
+          identifier: [{ system: 'urn:dicom:uid', value: 'urn:oid:1.2.3.4.5' }],
+          status: 'available',
+          ...filedOnTyra,
+        },
+        {
+          resourceType: 'ServiceRequest',
+          id: 's-order',
+          identifier: [
+            {
+              system: DicomIdentifierSystem.AccessionNumber,
+              value: 'ACC001',
+            },
+          ],
+          status: 'completed',
+          intent: 'order',
+          ...filedOnTyra,
+        },
+      ],
+    })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act — imported with her match confirmed, then imported again
+    await readFiles(study)
+    const cards = await openCardTitles()
+    await chooseStoredPatient()
+    await userEvent.click(await findWriteButton())
+    await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+    await readFiles(study)
+
+    // Assert
+    const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
+    expect({ cards, needsADecision: countsIn(summary)['Needs a decision'] }).toEqual({
+      cards: ['Select a Patient record for Banks Tyra from study.dcm'],
+      needsADecision: ['0'],
+    })
+  })
+
+  it('asks nothing about results two sources number alike, once her Patient off the second is merged into the first', async () => {
+    // Arrange — Tyra and a result of hers off server B stored, then hers off server A imported, her name match confirmed and the results' merges as suggested
+    const capture = tyraBanksHar(SERVER_A, {}, { identifier: [SHARED_RESULT_NUMBER] })
+    currentRunAuthed = routingServer({ stored: [storedTyraOffB, tyrasResultOffB] })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await readFiles(harOf(capture, 'a.har'))
+    const cards = await openCardTitles()
+    await chooseStoredPatient()
+    await userEvent.click(await findWriteButton())
+    await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+
+    // Act
+    await readFiles(harOf(capture, 'a.har'))
+
+    // Assert
+    const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
+    expect({ cards, needsADecision: countsIn(summary)['Needs a decision'] }).toEqual({
+      cards: ['Select a Patient record for Tyra Banks from a.har'],
+      needsADecision: ['0'],
+    })
+    expect(statusLine()).toBe(ALL_SAME_AS_EXISTING_SENTENCE)
+  })
+
+  it('asks nothing about a person’s records imported again, once her Patient is merged into a stored one', async () => {
+    // Arrange — her capture imported onto a stored Tyra Banks, the one name match confirmed
+    currentRunAuthed = routingServer({ stored: [namesake('s-tyra', '2026-06-02T14:00:00Z')] })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    const capture = tyraBanksHar(SERVER_A)
+    await readFiles(harOf(capture, 'a.har'))
+    await chooseStoredPatient()
+    await userEvent.click(await findWriteButton())
+    await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+    const patientsWrittenTo = resourceWrites('Patient').map(({ id }) => id)
+
+    // Act
+    await readFiles(harOf(capture, 'a.har'))
+
+    // Assert
+    const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
+    expect({ patientsWrittenTo, fileLines: fileLinesIn(summary) }).toEqual({
+      patientsWrittenTo: ['s-tyra'],
+      fileLines: [['a.har', '4 records · 4 linked']],
+    })
+    expect(statusLine()).toBe(ALL_SAME_AS_EXISTING_SENTENCE)
+  })
+
+  it('offers the stored Patient a capture off another server names, and writes one Patient', async () => {
     // Arrange — Tyra Banks imported off server A
     currentRunAuthed = routingServer({})
     render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -518,21 +782,27 @@ describe('ImporterScreen', () => {
     // Act — her capture off server B, which names her under another id
     await readFiles(harOf(tyraBanksHar(SERVER_B), 'b.har'))
 
-    // Assert — the stored Patient is a probable match, already selected
+    // Assert — the stored Patient is a probable match, nothing selected
     const card = await findManualInspectionRecordCard(
       'Select a Patient record for Tyra Banks from b.har'
     )
     expect(
-      within(card).getByText('1 possible match · referenced by 2 records · same name, birthDate')
+      within(card).getByText(
+        'Not selected · 1 possible match · referenced by 2 records · same name, birthDate'
+      )
     ).toBeDefined()
     const useStored = within(card).getByRole<HTMLInputElement>('radio', {
       name: USE_EXISTING_LABEL,
     })
-    expect(useStored.checked).toBe(true)
+    expect({ isSelected: useStored.checked, importDisabled: writeButton().disabled }).toEqual({
+      isSelected: false,
+      importDisabled: true,
+    })
     expect(within(card).getByText('probable match')).toBeDefined()
-    expect(within(card).getByText('2 records will reference this record instead.')).toBeDefined()
 
     // Act
+    await userEvent.click(useStored)
+    expect(within(card).getByText('2 records will reference this record instead.')).toBeDefined()
     await userEvent.click(writeButton())
     await screen.findByRole('heading', { name: COMPLETE_HEADING })
 
@@ -706,6 +976,9 @@ describe('ImporterScreen', () => {
       'Select a Patient record for Tyra Banks from a.har'
     )
 
+    // Act
+    await userEvent.click(within(card).getByRole('radio', { name: USE_EXISTING_LABEL }))
+
     // Assert — the gap is filled and the overwrite is not: partly checked
     const update = (): HTMLInputElement =>
       within(card).getByRole<HTMLInputElement>('checkbox', {
@@ -759,6 +1032,7 @@ describe('ImporterScreen', () => {
     )
 
     // Act
+    await userEvent.click(within(card).getByRole('radio', { name: USE_EXISTING_LABEL }))
     await userEvent.click(writeButton())
 
     // Assert — every radio and the checkbox disabled, and a click changes nothing
@@ -802,6 +1076,7 @@ describe('ImporterScreen', () => {
     const card = await findManualInspectionRecordCard(
       'Select a Patient record for Tyra Banks from a.har'
     )
+    await userEvent.click(within(card).getByRole('radio', { name: USE_EXISTING_LABEL }))
     await userEvent.click(writeButton())
     await screen.findByRole('alert')
 
@@ -1772,14 +2047,14 @@ describe('ImporterScreen', () => {
   describe('the existing-record picker', () => {
     stubNativeDialogPerTest()
 
-    /**
-     * Read Tyra Banks off server A with no birth date, and whatever `patient`
-     * adds, so nothing stored matches her: "New · no match".
-     */
-    const readUndatedTyra = async (patient: object = {}): Promise<HTMLSelectElement> => {
+    /** Tyra as server A names her, "Ty Banks", with no birth date, so nothing stored matches her. */
+    const UNMATCHED_TYRA = { name: [{ family: 'Banks', given: ['Ty'] }], birthDate: undefined }
+
+    /** Read {@link UNMATCHED_TYRA}, and whatever `patient` adds: "New · no match". */
+    const readUnmatchedTyra = async (patient: object = {}): Promise<HTMLSelectElement> => {
       render(<ImporterScreen />, { wrapper: withQueryClient })
-      await readFiles(harOf(tyraBanksHar(SERVER_A, { birthDate: undefined, ...patient }), 'a.har'))
-      return findRowChoice('Tyra Banks')
+      await readFiles(harOf(tyraBanksHar(SERVER_A, { ...UNMATCHED_TYRA, ...patient }), 'a.har'))
+      return findRowChoice('Ty Banks')
     }
 
     it('merges a Patient no search matched into the stored one picked from every existing record, taking only the fields that fill a gap, and writes one Patient', async () => {
@@ -1787,12 +2062,12 @@ describe('ImporterScreen', () => {
       // number; the capture gives her a gender (a gap) and another phone
       // number (an overwrite)
       currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
-      const tyra = await readUndatedTyra({
+      const tyra = await readUnmatchedTyra({
         gender: 'female',
         telecom: [{ system: 'phone', value: '555-0199' }],
       })
       expect(rowTextOf(tyra)).toEqual([
-        'Tyra Banks',
+        'Ty Banks',
         'No birthDate · female',
         `a.har · ${NO_MATCH_TAG} · referenced by 2 records`,
       ])
@@ -1811,7 +2086,7 @@ describe('ImporterScreen', () => {
       expect(selectedLabelOf(tyra)).toBe(SAVE_AS_NEW_LABEL)
       expect(document.activeElement).toBe(within(picker).getByLabelText(SEARCH_LABEL))
       expect(within(picker).getByText('Choose a Patient record').nextSibling?.textContent).toBe(
-        'For Tyra Banks from a.har'
+        'For Ty Banks from a.har'
       )
       const others = await within(picker).findByRole('radiogroup', {
         name: OTHER_EXISTING_RECORDS_HEADING,
@@ -1837,7 +2112,7 @@ describe('ImporterScreen', () => {
         )
       ).toEqual([
         DIFFERENCES_HEADING,
-        'gender gains femaletelecom phone 555-0100 → phone 555-0199',
+        'gender gains femalename Tyra Banks → Ty Bankstelecom phone 555-0100 → phone 555-0199',
         `${ADDS_IDENTIFIER_LEAD} ${SERVER_A.patientId}`,
       ])
 
@@ -1853,7 +2128,7 @@ describe('ImporterScreen', () => {
       expect(tyra.selectedOptions[0]?.textContent).toBe(
         useRecordLabel({ title: 'Tyra Banks', updates: true })
       )
-      expect(rowTextOf(tyra)[0]).toBe(`Tyra Banks${CHANGED_CHIP}`)
+      expect(rowTextOf(tyra)[0]).toBe(`Ty Banks${CHANGED_CHIP}`)
       expect([...tyra.options].map((option) => option.textContent)).toEqual([
         'Use Tyra Banks, updated',
         SAVE_AS_NEW_LABEL,
@@ -2007,7 +2282,7 @@ describe('ImporterScreen', () => {
     it('leaves the choice as it was on Cancel and on Escape, and puts focus back on its link', async () => {
       // Arrange
       currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
-      const tyra = await readUndatedTyra()
+      const tyra = await readUnmatchedTyra()
 
       // Act — pick her, then cancel
       await userEvent.click(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
@@ -2019,7 +2294,7 @@ describe('ImporterScreen', () => {
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(document.activeElement).toBe(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       expect(selectedLabelOf(tyra)).toBe(SAVE_AS_NEW_LABEL)
-      expect(rowTextOf(tyra)[0]).toBe('Tyra Banks')
+      expect(rowTextOf(tyra)[0]).toBe('Ty Banks')
 
       // Act — open it again and press Escape
       await userEvent.click(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
@@ -2039,7 +2314,7 @@ describe('ImporterScreen', () => {
         stored: [storedTyraOffB],
         failSearch: ({ form }) => form.get('name') === 'Broken',
       })
-      const tyra = await readUndatedTyra()
+      const tyra = await readUnmatchedTyra()
       await userEvent.click(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       const picker = pickerDialog()
       await within(picker).findByRole('radio', { name: /Tyra Banks/u })
@@ -2064,7 +2339,7 @@ describe('ImporterScreen', () => {
     it('finds a stored Patient by name, birth date and identifier', async () => {
       // Arrange
       currentRunAuthed = routingServer({ stored: [storedTyraOffB, ashford, okafor] })
-      const tyra = await readUndatedTyra()
+      const tyra = await readUnmatchedTyra()
       await userEvent.click(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       const picker = pickerDialog()
       const field = within(picker).getByLabelText(SEARCH_LABEL)
@@ -2114,14 +2389,14 @@ describe('ImporterScreen', () => {
     })
 
     it('keeps a record merged into an existing record picked merged into it once a study is read again under another time zone', async () => {
-      // Arrange — Tyra with no birth date beside a study, merged into the stored Tyra picked
+      // Arrange — Tyra, unmatched, beside a study, merged into the stored Tyra picked
       currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
       render(<ImporterScreen />, { wrapper: withQueryClient })
       await readFiles([
-        harOf(tyraBanksHar(SERVER_A, { birthDate: undefined }), 'a.har'),
+        harOf(tyraBanksHar(SERVER_A, UNMATCHED_TYRA), 'a.har'),
         dicomFile('I1.dcm', STUDY_AT_NOON),
       ])
-      const tyra = await findRowChoice('Tyra Banks')
+      const tyra = await findRowChoice('Ty Banks')
       await userEvent.click(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       const picker = pickerDialog()
       await userEvent.click(await within(picker).findByRole('radio', { name: /Tyra Banks/u }))
@@ -2131,9 +2406,9 @@ describe('ImporterScreen', () => {
       await setTimeZone('DICOM image I1.dcm', CHATHAM)
 
       // Assert — still merged into her, and written under her id
-      const tyraAgain = await findRowChoice('Tyra Banks')
+      const tyraAgain = await findRowChoice('Ty Banks')
       expect([rowTextOf(tyraAgain)[0], tyraAgain.selectedOptions[0]?.textContent]).toEqual([
-        `Tyra Banks${CHANGED_CHIP}`,
+        `Ty Banks${CHANGED_CHIP}`,
         'Use Tyra Banks',
       ])
 
@@ -2152,17 +2427,17 @@ describe('ImporterScreen', () => {
     })
 
     it('takes a record picked while the files are read again, and keeps it on the plan read again', async () => {
-      // Arrange — Tyra with no birth date beside a study, the existing records
+      // Arrange — Tyra, unmatched, beside a study, the existing records
       // listed once, then every run held
       currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
       let planRunner: RunAuthed = currentRunAuthed
       currentRunPlan = (effect, options) => planRunner(effect, options)
       render(<ImporterScreen />, { wrapper: withQueryClient })
       await readFiles([
-        harOf(tyraBanksHar(SERVER_A, { birthDate: undefined }), 'a.har'),
+        harOf(tyraBanksHar(SERVER_A, UNMATCHED_TYRA), 'a.har'),
         dicomFile('I1.dcm', STUDY_AT_NOON),
       ])
-      const tyra = await findRowChoice('Tyra Banks')
+      const tyra = await findRowChoice('Ty Banks')
       await userEvent.click(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       await within(pickerDialog()).findByRole('radio', { name: /Tyra Banks/u })
       await userEvent.click(within(pickerDialog()).getByRole('button', { name: CANCEL_LABEL }))
@@ -2194,9 +2469,9 @@ describe('ImporterScreen', () => {
       await waitFor(() => {
         expect(statusLine()).not.toBe(READING_AGAIN_MESSAGE)
       })
-      const tyraAgain = await findRowChoice('Tyra Banks')
+      const tyraAgain = await findRowChoice('Ty Banks')
       expect([rowTextOf(tyraAgain)[0], tyraAgain.selectedOptions[0]?.textContent]).toEqual([
-        `Tyra Banks${CHANGED_CHIP}`,
+        `Ty Banks${CHANGED_CHIP}`,
         'Use Tyra Banks',
       ])
     })
@@ -2204,7 +2479,7 @@ describe('ImporterScreen', () => {
     it('resets a row merged into a record picked back to its suggestion, the record no longer offered', async () => {
       // Arrange
       currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
-      const tyra = await readUndatedTyra()
+      const tyra = await readUnmatchedTyra()
       await userEvent.click(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       const picker = pickerDialog()
       await userEvent.click(await within(picker).findByRole('radio', { name: /Tyra Banks/u }))
@@ -2215,7 +2490,7 @@ describe('ImporterScreen', () => {
 
       // Assert
       expect(selectedLabelOf(tyra)).toBe(SAVE_AS_NEW_LABEL)
-      expect(rowTextOf(tyra)[0]).toBe('Tyra Banks')
+      expect(rowTextOf(tyra)[0]).toBe('Ty Banks')
       expect([...tyra.options].map((option) => option.textContent)).toEqual([
         SAVE_AS_NEW_LABEL,
         DONT_ADD_LABEL,
@@ -2227,17 +2502,21 @@ describe('ImporterScreen', () => {
   describe('merging one imported record into another', () => {
     stubNativeDialogPerTest()
 
-    /** The one person as three sources hold her: server A states her gender, server B her phone number, server C neither. */
+    /**
+     * The one person as three sources hold her: server A states her gender,
+     * server B her phone number, server C neither. Each names her so that no
+     * name rule matches the others', and only the reviewer merges her.
+     */
     const LAB = harOf(tyraBanksHar(SERVER_A, { gender: 'female' }), 'lab.har')
     const PHARMACY = harOf(
       tyraBanksHar(SERVER_B, {
-        name: [{ family: 'Ashford', given: ['Tyra'] }],
+        name: [{ family: 'Ashford', given: ['Ty'] }],
         telecom: [{ system: 'phone', value: '555-0100' }],
       }),
       'pharmacy.har'
     )
     const CLINIC = harOf(
-      tyraBanksHar(SERVER_C, { name: [{ family: 'Banks-Ashford', given: ['Tyra'] }] }),
+      tyraBanksHar(SERVER_C, { name: [{ family: 'Banks-Ashford', given: ['T'] }] }),
       'clinic.har'
     )
 
@@ -2272,10 +2551,10 @@ describe('ImporterScreen', () => {
       await readFiles([LAB, PHARMACY])
 
       // Act
-      await mergeIntoImported('Tyra Ashford', /Tyra Banks/u)
+      await mergeIntoImported('Ty Ashford', /Tyra Banks/u)
 
       // Assert — the row merged, counted as such, and focus back on the link that opened the picker
-      const pharmacyTyra = await findRowChoice('Tyra Ashford')
+      const pharmacyTyra = await findRowChoice('Ty Ashford')
       expect(selectedLabelOf(pharmacyTyra)).toBe('Merge into Tyra Banks')
       expect(document.activeElement).toBe(pickerLink(pharmacyTyra, CHOOSE_ANOTHER_RECORD_LABEL))
       expect(statusLine()).toBe('8 records 7 new · 1 merged')
@@ -2319,7 +2598,7 @@ describe('ImporterScreen', () => {
       // Arrange — the pharmacy's Tyra fills the lab's missing phone number
       render(<ImporterScreen />, { wrapper: withQueryClient })
       await readFiles([LAB, PHARMACY])
-      await mergeIntoImported('Tyra Ashford', /Tyra Banks/u)
+      await mergeIntoImported('Ty Ashford', /Tyra Banks/u)
       const openSheetOf = async (title: string): Promise<HTMLElement> => {
         const choice = await findRowChoice(title)
         await userEvent.click(within(rowOf(choice)).getAllByRole('button')[0] ?? choice)
@@ -2332,7 +2611,7 @@ describe('ImporterScreen', () => {
         expect(json).toContain('555-0100')
         return json.replace('555-0100', '555-0199')
       })
-      await userEvent.click(screen.getByRole('button', { name: 'Tyra Ashford from pharmacy.har' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Ty Ashford from pharmacy.har' }))
       const mergedSheet = screen.getByRole('dialog')
 
       // Assert — the merged record's sheet takes no field, and says why
@@ -2386,8 +2665,8 @@ describe('ImporterScreen', () => {
       // Arrange — the pharmacy's Tyra merges into the lab's, and is edited
       render(<ImporterScreen />, { wrapper: withQueryClient })
       await readFiles([LAB, PHARMACY])
-      await mergeIntoImported('Tyra Ashford', /Tyra Banks/u)
-      const mergedRow = rowOf(await findRowChoice('Tyra Ashford'))
+      await mergeIntoImported('Ty Ashford', /Tyra Banks/u)
+      const mergedRow = rowOf(await findRowChoice('Ty Ashford'))
       await userEvent.click(within(mergedRow).getAllByRole('button')[0] ?? mergedRow)
       await editInOpenSheet((json) => json.replace('555-0100', '555-0111'))
       pressEscape(screen.getByRole<HTMLDialogElement>('dialog'))
@@ -2429,12 +2708,12 @@ describe('ImporterScreen', () => {
       // Arrange
       render(<ImporterScreen />, { wrapper: withQueryClient })
       await readFiles([LAB, PHARMACY, CLINIC])
-      const beforeMerging = importedRecordsIn(await openPickerOf('Tyra Banks-Ashford'))
+      const beforeMerging = importedRecordsIn(await openPickerOf('T Banks-Ashford'))
       await userEvent.click(within(pickerDialog()).getByRole('button', { name: CANCEL_LABEL }))
-      await mergeIntoImported('Tyra Ashford', /Tyra Banks(?!-)/u)
+      await mergeIntoImported('Ty Ashford', /Tyra Banks(?!-)/u)
 
       // Act
-      const picker = await openPickerOf('Tyra Banks-Ashford')
+      const picker = await openPickerOf('T Banks-Ashford')
       const afterMerging = importedRecordsIn(picker)
       const search = within(picker).getByLabelText(SEARCH_LABEL)
       await userEvent.type(search, 'Ashford')
@@ -2453,7 +2732,7 @@ describe('ImporterScreen', () => {
       expect({ beforeMerging, afterMerging, foundByName, foundByIdentifier }).toEqual({
         beforeMerging: [
           `Tyra Banks1990-01-02 · female${SERVER_A.patientId}imported from lab.har`,
-          `Tyra Ashford1990-01-02${SERVER_B.patientId}imported from pharmacy.har`,
+          `Ty Ashford1990-01-02${SERVER_B.patientId}imported from pharmacy.har`,
         ],
         afterMerging: [merged],
         foundByName: [merged],
@@ -2467,9 +2746,9 @@ describe('ImporterScreen', () => {
       // Arrange
       render(<ImporterScreen />, { wrapper: withQueryClient })
       await readFiles([LAB, PHARMACY])
-      await mergeIntoImported('Tyra Ashford', /Tyra Banks/u)
+      await mergeIntoImported('Ty Ashford', /Tyra Banks/u)
       const labTyra = await findRowChoice('Tyra Banks')
-      const pharmacyTyra = await findRowChoice('Tyra Ashford')
+      const pharmacyTyra = await findRowChoice('Ty Ashford')
 
       // Act
       await userEvent.selectOptions(labTyra, DONT_ADD_LABEL)
@@ -2511,7 +2790,7 @@ describe('ImporterScreen', () => {
       // Arrange
       render(<ImporterScreen />, { wrapper: withQueryClient })
       await readFiles([LAB, PHARMACY])
-      await mergeIntoImported('Tyra Ashford', /Tyra Banks/u)
+      await mergeIntoImported('Ty Ashford', /Tyra Banks/u)
       const labTyra = await findRowChoice('Tyra Banks')
 
       // Act
@@ -2520,12 +2799,12 @@ describe('ImporterScreen', () => {
         name: mergingRecordsHeading({ isInForce: true, records: 1 }),
       })
       await userEvent.click(
-        within(merged).getByRole('button', { name: 'Tyra Ashford from pharmacy.har' })
+        within(merged).getByRole('button', { name: 'Ty Ashford from pharmacy.har' })
       )
 
       // Assert
       const sheet = screen.getByRole('dialog')
-      expect(document.activeElement?.textContent).toBe('Tyra Ashford')
+      expect(document.activeElement?.textContent).toBe('Ty Ashford')
       const mergeOption = within(sheet).getByRole<HTMLInputElement>('radio', {
         name: MERGE_INTO_IMPORTED_LABEL,
       })
@@ -2542,6 +2821,114 @@ describe('ImporterScreen', () => {
           name: 'Update with details from pharmacy.har · 2 of 2',
         }).checked
       ).toBe(true)
+    })
+  })
+
+  describe('two imported records that may be one person', () => {
+    const LAB = harOf(tyraBanksHar(SERVER_A, { gender: 'female' }), 'lab.har')
+    const PHONE = [{ system: 'phone', value: '555-0100' }]
+    const UNDATED_PHARMACY = harOf(
+      tyraBanksHar(SERVER_B, { birthDate: undefined, telecom: PHONE }),
+      'pharmacy.har'
+    )
+    const PHARMACY = harOf(tyraBanksHar(SERVER_B, { telecom: PHONE }), 'pharmacy.har')
+
+    beforeEach(() => {
+      currentRunAuthed = routingServer({})
+    })
+
+    /** The card of the pharmacy's Tyra, and its option to merge her into the lab's. */
+    const pharmacyCard = async (): Promise<{
+      readonly card: HTMLElement
+      readonly intoLab: HTMLInputElement
+    }> => {
+      const card = await findManualInspectionRecordCard(
+        'Select a Patient record for Tyra Banks from pharmacy.har'
+      )
+      return {
+        card,
+        intoLab: within(card).getByRole<HTMLInputElement>('radio', {
+          name: MERGE_INTO_IMPORTED_LABEL,
+        }),
+      }
+    }
+
+    it('asks about one with no birth date, nothing selected, writes one Patient once she is merged, and asks nothing when both files are imported again', async () => {
+      // Arrange
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+
+      // Act
+      await readFiles([LAB, UNDATED_PHARMACY])
+
+      // Assert — the lab's Tyra offered with the file she is from and how well she matches
+      const { card, intoLab } = await pharmacyCard()
+      expect({
+        cards: await openCardTitles(),
+        meta: within(card).getByText(/^Not selected/u).textContent,
+        isSelected: intoLab.checked,
+        saysWhereFrom: card.textContent
+          .replaceAll('\u00A0', ' ')
+          .includes('Imported · lab.har · possible match'),
+        importDisabled: writeButton().disabled,
+      }).toEqual({
+        cards: ['Select a Patient record for Tyra Banks from pharmacy.har'],
+        meta: 'Not selected · 1 possible match · referenced by 2 records · same name',
+        isSelected: false,
+        saysWhereFrom: true,
+        importDisabled: true,
+      })
+
+      // Act
+      await userEvent.click(intoLab)
+      await userEvent.click(writeButton())
+      await screen.findByRole('heading', { name: COMPLETE_HEADING })
+
+      // Assert
+      const written = writes().filter(isResourceWrite)
+      const patients = written.filter((write) => write.url.includes('/Patient/'))
+      expect(patients).toHaveLength(1)
+      const patient = Schema.decodeUnknownSync(MergedPatientWire)(
+        JSON.parse(patients[0]?.body ?? '')
+      )
+      expect(patient).toMatchObject({
+        identifier: [
+          { system: `${SERVER_A.baseUrl}/Patient`, value: SERVER_A.patientId },
+          { system: `${SERVER_B.baseUrl}/Patient`, value: SERVER_B.patientId },
+        ],
+        birthDate: '1990-01-02',
+        gender: 'female',
+        telecom: PHONE,
+      })
+      expect(subjectsOf(written).map(({ reference }) => reference)).toEqual(
+        Array.from({ length: 4 }, () => `Patient/${patient.id}`)
+      )
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+      await readFiles([LAB, UNDATED_PHARMACY])
+
+      // Assert
+      expect(await screen.findByText(ALL_SAME_AS_EXISTING_SENTENCE)).toBeDefined()
+    })
+
+    it('asks about one of the same name and birth date with nothing selected, so Import waits', async () => {
+      // Arrange
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+
+      // Act
+      await readFiles([LAB, PHARMACY])
+
+      // Assert
+      const { card, intoLab } = await pharmacyCard()
+      expect({
+        meta: within(card).getByText(/^Not selected/u).textContent,
+        isSelected: intoLab.checked,
+        importDisabled: writeButton().disabled,
+      }).toEqual({
+        meta: 'Not selected · 1 possible match · referenced by 2 records · same name, birthDate',
+        isSelected: false,
+        importDisabled: true,
+      })
     })
   })
 
@@ -2863,7 +3250,12 @@ describe('ImporterScreen', () => {
       // Act
       await readFiles([
         dicomFile('P1.dcm', { ...STUDY_AT_NOON, PatientID: 'P001', SOPInstanceUID: 'I1' }),
-        dicomFile('P2.dcm', { ...STUDY_AT_NOON, PatientID: 'P002', SOPInstanceUID: 'I2' }),
+        dicomFile('P2.dcm', {
+          ...STUDY_AT_NOON,
+          PatientName: { family: 'Roe', given: 'Jane', text: 'Roe Jane' },
+          PatientID: 'P002',
+          SOPInstanceUID: 'I2',
+        }),
       ])
       const firstStudy = await screen.findByRole('region', { name: 'DICOM image P1.dcm' })
       const noteText = sharedStudyNote('1.2.3.4.5').text
@@ -3072,6 +3464,45 @@ const storedTyraOffB: Record<string, unknown> = {
   telecom: [{ system: 'phone', value: '555-0100' }],
 }
 
+/** A result number two laboratories can each give. */
+const SHARED_RESULT_NUMBER = { system: 'https://lab.example/number', value: '9534360' }
+
+/** A chart number two clinics can each give. */
+const SHARED_CHART_NUMBER = { system: 'https://clinic.example/chart', value: 'P001' }
+
+/** A stored stranger, born 1950-06-07, whose chart number is {@link SHARED_CHART_NUMBER}. */
+const stranger: Record<string, unknown> = {
+  resourceType: 'Patient',
+  id: 's-stranger',
+  identifier: [SHARED_CHART_NUMBER],
+  name: [{ family: 'Doe', given: ['John'] }],
+  birthDate: '1950-06-07',
+}
+
+/** The stranger's stored result, whose number is {@link SHARED_RESULT_NUMBER}. */
+const strangersResult: Record<string, unknown> = {
+  resourceType: 'Observation',
+  id: 's-result',
+  identifier: [SHARED_RESULT_NUMBER],
+  status: 'final',
+  code: { text: 'Weight' },
+  subject: { reference: 'Patient/s-stranger' },
+}
+
+/** Tyra's stored result off server B, whose number is {@link SHARED_RESULT_NUMBER}. */
+const tyrasResultOffB: Record<string, unknown> = {
+  resourceType: 'Observation',
+  id: 's-result-b',
+  identifier: [{ system: `${SERVER_B.baseUrl}/Observation`, value: 'obs-1' }, SHARED_RESULT_NUMBER],
+  status: 'final',
+  code: { text: 'Weight' },
+  subject: {
+    reference: 'Patient/s-b',
+    type: 'Patient',
+    identifier: { system: `${SERVER_B.baseUrl}/Patient`, value: SERVER_B.patientId },
+  },
+}
+
 /** A stored Kenneth Okafor, born 1979-03-30, whose clinic number is 1990. */
 const okafor: Record<string, unknown> = {
   resourceType: 'Patient',
@@ -3174,6 +3605,14 @@ const editInOpenSheet = async (change: (json: string) => string): Promise<void> 
 const findManualInspectionRecordCard = (title: string): Promise<HTMLElement> =>
   screen.findByRole('region', { name: title })
 
+/** The title of every card under Needs a decision, once the plan is up. */
+const openCardTitles = async (): Promise<readonly string[]> => {
+  await screen.findByRole('region', { name: SUMMARY_LABEL })
+  return screen
+    .getAllByRole('region', { name: /^Select an? /u })
+    .map((card) => within(card).getByRole('heading').textContent)
+}
+
 /** Just enough of a written resource to read its `subject`. */
 const SubjectWire = Schema.Struct({
   subject: Schema.Struct({
@@ -3243,6 +3682,12 @@ const statusLine = (): string | null =>
 /** The Import button, once the plan is up. */
 const findWriteButton = (): Promise<HTMLButtonElement> =>
   screen.findByRole<HTMLButtonElement>('button', { name: 'Import' })
+
+/** Confirms the stored Patient the page's one Patient card offers. */
+const chooseStoredPatient = async (): Promise<void> => {
+  const card = await screen.findByRole('region', { name: /^Select a Patient /u })
+  await userEvent.click(within(card).getByRole('radio', { name: USE_EXISTING_LABEL }))
+}
 
 /** The Import button. */
 const writeButton = (): HTMLButtonElement =>

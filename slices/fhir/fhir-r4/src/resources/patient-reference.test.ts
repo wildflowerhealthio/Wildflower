@@ -1,5 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, FastCheck as fc, type Schema } from 'effect'
+import { Arbitrary, FastCheck as fc, Option, type Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import {
@@ -36,7 +36,7 @@ import {
   Provenance,
   ServiceRequest,
 } from './index.ts'
-import { isMissingPatient, withSubject } from './patient-reference.ts'
+import { isMissingPatient, namesPatient, patientFieldOf, withSubject } from './patient-reference.ts'
 
 /** One sample of `schema`, the same every run. */
 const sample = <A, I>(schema: Schema.Schema<A, I>, seed: number): A => {
@@ -100,6 +100,39 @@ const namingPatientBy = (resource: FhirResource, reference: ReferenceType): Fhir
   if ('patient' in resource) return { ...resource, patient: reference }
   return resource
 }
+
+describe('patientFieldOf', () => {
+  test('gives the field each type names its patient in, and none for a type that names none', () => {
+    expect(
+      resources.map((resource) => [
+        resource.resourceType,
+        Option.getOrNull(patientFieldOf(resource)),
+      ])
+    ).toEqual(
+      resources.map((resource) => [
+        resource.resourceType,
+        ['subject', 'patient'].find((field) => field in resource) ?? null,
+      ])
+    )
+  })
+})
+
+describe('namesPatient', () => {
+  test('holds of every type with a field for a patient, a List included, once it names one', () => {
+    const typesNaming = (reference: ReferenceType): readonly string[] =>
+      resources
+        .map((resource) => namingPatientBy(resource, reference))
+        .filter(namesPatient)
+        .map(({ resourceType }) => resourceType)
+
+    expect({ named: typesNaming(subject), unnamed: typesNaming(emptyReference) }).toEqual({
+      named: resources
+        .filter((resource) => 'subject' in resource || 'patient' in resource)
+        .map(({ resourceType }) => resourceType),
+      unnamed: [],
+    })
+  })
+})
 
 describe('isMissingPatient', () => {
   test('asks the types always about one patient, and no other, a List with no subject included', () => {

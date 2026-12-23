@@ -7,12 +7,13 @@
  *
  * @packageDocumentation
  */
+import { MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResource,
   type FhirResourceWithId,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Data, HashMap, HashSet, Option, pipe } from 'effect'
+import { Array as Arr, Data, HashMap, HashSet, Match, Option, pipe } from 'effect'
 
 import {
   Contribution,
@@ -21,6 +22,7 @@ import {
   DifferencesMemo,
   ExistingRecord,
   ImportPlan,
+  type IncomingMatch,
   IncomingRecord,
   PlanEntry,
   RecordChoice,
@@ -39,7 +41,9 @@ import * as IncomingMerges from './incoming-merges.ts'
  *
  * - `SavedAsNewByThisImport`: the record is `savedAsNew`'s. `alsoMergedInto`
  *   are the entries of the other incoming records merged into it, in plan
- *   order, so a page can say everything it comes from.
+ *   order, so a page can say everything it comes from. `grade` is the best
+ *   one the entry's record matches any of those at; `None` when it matches
+ *   none, and the reviewer picked it.
  */
 type KnownBy =
   | ExistingRecord.KnownBy
@@ -47,6 +51,7 @@ type KnownBy =
       readonly _tag: 'SavedAsNewByThisImport'
       readonly savedAsNew: PlanEntry.Type
       readonly alsoMergedInto: readonly PlanEntry.Type[]
+      readonly grade: Option.Option<MatchGrade.Type>
     }
 
 /**
@@ -153,6 +158,7 @@ const newRecordToMergeInto = (
         (merging) => !RecordKeyed.sameKey(merging, RecordKeyed.keyOf(entry))
       )
     ),
+    grade: Option.none(),
   }),
   insteadOf: Option.none(),
 })
@@ -172,72 +178,169 @@ const newRecordsToMergeInto = (
 }
 
 /**
- * Where `chosenInto`, the entry of the incoming record `entry`'s choice
- * merges it into, sends that record: into itself while it is saved as new,
- * else into the record it merges into, a server record or another new one,
- * standing in for it. `None` when it is not added or not decided.
+ * Where the record of `other`, another entry of `plan`, goes, as a record
+ * `entry`'s could merge into: into itself while it is saved as new, else into
+ * the record it merges into, a server record or another new one. `None` when
+ * it is not added or not decided, and when it goes into `entry`'s own.
  *
  * @param existing - The existing records `entry`'s record could merge into,
  *   which say how the plan knows of a server record
  */
-const whereChosenIntoGoes = (
+const whereOtherGoes = (
   plan: ImportPlan.Type,
   incomingMerges: IncomingMerges.Type,
   existing: readonly RecordToMergeInto[],
   entry: PlanEntry.Type,
-  chosenInto: PlanEntry.Type
+  other: PlanEntry.Type
 ): Option.Option<RecordToMergeInto> => {
-  if (RecordReviewed.isSavedAsNew(chosenInto)) {
-    return Option.some(newRecordToMergeInto(plan, incomingMerges, entry, chosenInto))
+  const savedAsNew = RecordReviewed.isSavedAsNew(other)
+    ? Option.some(other)
+    : ImportPlan.entryMergedIntoOf(plan, other)
+  if (Option.isSome(savedAsNew)) {
+    return RecordKeyed.sameKey(savedAsNew.value, RecordKeyed.keyOf(entry))
+      ? Option.none()
+      : Option.some(newRecordToMergeInto(plan, incomingMerges, entry, savedAsNew.value))
   }
-  const newRecord = Option.map(ImportPlan.entryMergedIntoOf(plan, chosenInto), (savedAsNew) =>
-    newRecordToMergeInto(plan, incomingMerges, entry, savedAsNew)
-  )
-  const standingIn = Option.orElse(newRecord, () =>
-    Option.map(ImportPlan.recordMergedIntoOf(plan, chosenInto), (serverRecord) =>
-      pipe(
-        Arr.findFirst(existing, ({ into }) => sameStoredResource(into, serverRecord)),
-        Option.getOrElse(() =>
-          existingToMergeInto({
-            resource: serverRecord,
-            knownBy: ExistingRecord.ChosenByReviewer(),
-          })
-        )
+  return Option.map(ImportPlan.recordMergedIntoOf(plan, other), (serverRecord) =>
+    pipe(
+      Arr.findFirst(existing, ({ into }) => sameStoredResource(into, serverRecord)),
+      Option.getOrElse(() =>
+        existingToMergeInto({
+          resource: serverRecord,
+          knownBy: ExistingRecord.ChosenByReviewer(),
+        })
       )
     )
   )
-  return Option.map(standingIn, (record) => ({ ...record, insteadOf: Option.some(chosenInto) }))
+}
+
+/** The better of `grade` and `known`, the grade a record is known at, when it is. */
+const betterGrade = (
+  grade: MatchGrade.Type,
+  known: Option.Option<MatchGrade.Type>
+): MatchGrade.Type => Arr.min([grade, ...Option.toArray(known)], MatchGrade.bestFirst)
+
+/**
+ * `knownBy` once another incoming record that goes into the record matches
+ * the entry's at `grade`: the better grade of the two. A server record the
+ * search graded at least as well stays found by it.
+ */
+const knownAlsoAtGrade = (knownBy: KnownBy, grade: MatchGrade.Type): KnownBy =>
+  Match.value(knownBy).pipe(
+    Match.tag('SavedAsNewByThisImport', (known) =>
+      Data.struct({ ...known, grade: Option.some(betterGrade(grade, known.grade)) })
+    ),
+    Match.tag('FoundBySearch', 'FoundThroughIncomingRecord', (known) =>
+      betterGrade(grade, Option.some(known.grade)) === known.grade
+        ? known
+        : ExistingRecord.FoundThroughIncomingRecord({ grade })
+    ),
+    Match.tag('ChosenByReviewer', () => ExistingRecord.FoundThroughIncomingRecord({ grade })),
+    Match.tag('FoundUnderDerivedId', (known) => known),
+    Match.exhaustive
+  )
+
+/** The entries of a plan that another one's record matches, by key. */
+type MatchedEntries = HashMap.HashMap<RecordKey.Type, PlanEntry.Type>
+
+/** The entries of `plan` some entry's incoming matches name, found in one pass over the plan. */
+const matchedEntriesOf = (plan: ImportPlan.Type): MatchedEntries => {
+  const matchedKeys = HashSet.fromIterable(
+    plan.entries.flatMap(({ incomingMatches }) => incomingMatches.map(({ key }) => key))
+  )
+  return HashSet.size(matchedKeys) === 0
+    ? HashMap.empty()
+    : HashMap.fromIterable(
+        plan.entries
+          .map((entry) => [RecordKeyed.keyOf(entry), entry] as const)
+          .filter(([key]) => HashSet.has(matchedKeys, key))
+      )
 }
 
 /**
- * Every record `entry`'s could merge into, each once: the existing ones
- * (`PlanEntry.existingRecordsOf`), and, for a choice that merges it into an
- * incoming record, that one, last. When that one now merges into another
- * record, the other is offered first in its place.
+ * `offered` with what the record of `match`, another entry's, goes into
+ * ({@link whereOtherGoes}): a record offered already is known at the better
+ * grade, and any other comes last.
+ */
+const withMatchOffered =
+  (
+    plan: ImportPlan.Type,
+    incomingMerges: IncomingMerges.Type,
+    matchedEntries: MatchedEntries,
+    entry: PlanEntry.Type
+  ) =>
+  (
+    offered: readonly RecordToMergeInto[],
+    { key, grade }: IncomingMatch.Type
+  ): readonly RecordToMergeInto[] =>
+    pipe(
+      HashMap.get(matchedEntries, key),
+      Option.flatMap((other) => whereOtherGoes(plan, incomingMerges, offered, entry, other)),
+      Option.map((record) => {
+        const isOffered = offered.some(({ into }) => sameStoredResource(into, record.into))
+        const all = isOffered ? offered : [...offered, record]
+        return all.map((candidate) =>
+          sameStoredResource(candidate.into, record.into)
+            ? { ...candidate, knownBy: knownAlsoAtGrade(candidate.knownBy, grade) }
+            : candidate
+        )
+      }),
+      Option.getOrElse(() => offered)
+    )
+
+/**
+ * Every record `entry`'s matches, each once: the existing ones
+ * (`PlanEntry.existingRecordsOf`), and what each of its incoming matches goes
+ * into now ({@link withMatchOffered}), server records before new ones.
+ */
+const matchedRecordsToMergeInto = (
+  plan: ImportPlan.Type,
+  incomingMerges: IncomingMerges.Type,
+  matchedEntries: MatchedEntries,
+  entry: PlanEntry.Type
+): readonly RecordToMergeInto[] => {
+  const existing = PlanEntry.existingRecordsOf(entry).map(existingToMergeInto)
+  if (entry.incomingMatches.length === 0) return existing
+  const [onServer, inImport] = Arr.partition(
+    Arr.reduce(
+      entry.incomingMatches,
+      existing,
+      withMatchOffered(plan, incomingMerges, matchedEntries, entry)
+    ),
+    ({ knownBy }) => knownBy._tag === 'SavedAsNewByThisImport'
+  )
+  return [...onServer, ...inImport]
+}
+
+/**
+ * Every record `entry`'s could merge into, each once: the ones it matches
+ * ({@link matchedRecordsToMergeInto}), and, for a choice that merges it into
+ * an incoming record it does not match, that one, last. When that one now
+ * merges into another record, the other is offered first in its place.
  */
 const recordsToMergeInto = (
   plan: ImportPlan.Type,
   incomingMerges: IncomingMerges.Type,
+  matchedEntries: MatchedEntries,
   entry: PlanEntry.Type
 ): readonly RecordToMergeInto[] => {
-  const existing = PlanEntry.existingRecordsOf(entry).map(existingToMergeInto)
-  const chosenInto = Option.flatMap(
-    RecordReviewed.effectiveChoiceOf(entry),
-    RecordChoice.incomingKeyIfMerge
+  const matched = matchedRecordsToMergeInto(plan, incomingMerges, matchedEntries, entry)
+  const chosenInto = RecordReviewed.effectiveChoiceOf(entry).pipe(
+    Option.flatMap(RecordChoice.incomingKeyIfMerge),
+    Option.flatMap((key) => ImportPlan.get(plan, key))
   )
-  if (Option.isNone(chosenInto)) return existing
-  return pipe(
-    ImportPlan.get(plan, chosenInto.value),
-    Option.flatMap((chosenEntry) =>
-      whereChosenIntoGoes(plan, incomingMerges, existing, entry, chosenEntry)
-    ),
-    Option.map((record) =>
-      Option.isSome(record.insteadOf)
-        ? [record, ...existing.filter(({ into }) => !sameStoredResource(into, record.into))]
-        : [...existing, record]
-    ),
-    Option.getOrElse(() => existing)
+  if (Option.isNone(chosenInto)) return matched
+  const goesInto = whereOtherGoes(plan, incomingMerges, matched, entry, chosenInto.value)
+  if (Option.isNone(goesInto)) return matched
+  const others = matched.filter(({ into }) => !sameStoredResource(into, goesInto.value.into))
+  const asMatched = Option.getOrElse(
+    Arr.findFirst(matched, ({ into }) => sameStoredResource(into, goesInto.value.into)),
+    () => goesInto.value
   )
+  if (!RecordReviewed.isSavedAsNew(chosenInto.value)) {
+    return [{ ...asMatched, insteadOf: chosenInto }, ...others]
+  }
+  return others.length === matched.length ? [...matched, goesInto.value] : matched
 }
 
 /** The differences of a merge that takes no field whatever its choice: one list, so every such merge's are the same value. */
@@ -330,28 +433,31 @@ const possibleMergeInPlaceOfAnother = (
 const possibleMergesOf = (
   plan: ImportPlan.Type,
   incomingMerges: IncomingMerges.Type = IncomingMerges.of(plan)
-): PossibleMerges =>
-  HashMap.fromIterable(
+): PossibleMerges => {
+  const matchedEntries = matchedEntriesOf(plan)
+  return HashMap.fromIterable(
     Arr.filterMap(accumulatedIntoRecordsOfEach(plan), ({ entry, accumulatedIntoRecords }) => {
-      const possibleMerges = recordsToMergeInto(plan, incomingMerges, entry).map((record) =>
-        pipe(
-          possibleMergeInPlaceOfAnother(plan, entry, record),
-          Option.getOrElse(() =>
-            possibleMergeOf(
-              plan.differencesMemo,
-              plan.contributionsMemo,
-              accumulatedIntoRecords,
-              entry,
-              record
+      const possibleMerges = recordsToMergeInto(plan, incomingMerges, matchedEntries, entry).map(
+        (record) =>
+          pipe(
+            possibleMergeInPlaceOfAnother(plan, entry, record),
+            Option.getOrElse(() =>
+              possibleMergeOf(
+                plan.differencesMemo,
+                plan.contributionsMemo,
+                accumulatedIntoRecords,
+                entry,
+                record
+              )
             )
           )
-        )
       )
       return Arr.isNonEmptyReadonlyArray(possibleMerges)
         ? Option.some([RecordKeyed.keyOf(entry), Data.array(possibleMerges)] as const)
         : Option.none()
     })
   )
+}
 
 /** The possible merges of a record with none: one list, so every such record's are the same value. */
 const NO_POSSIBLE_MERGES: readonly PossibleMerge[] = []

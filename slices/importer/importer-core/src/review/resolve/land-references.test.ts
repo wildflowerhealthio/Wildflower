@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   ExternalReferenceExactMatches,
-  type ImportPlan,
+  ImportPlan,
   OnePerRecord,
   RecordChoice,
   FileSetRecord,
@@ -220,33 +220,37 @@ describe('landReferences, a logical reference to a record of the import', () => 
       value
     )
 
-  it('should leave a reference by an identifier two records of the import share, one keyed by it, as written', () => {
-    // Arrange
-    const twin = carryingTyra('twin')
-    const plan = planWith([prescription, tyra, twin])
-    const subjectAsWritten = ResourceReferences.collect(prescription.resource).find(
-      ({ path }) => path === 'subject'
-    )?.reference
+  it.each([
+    { name: 'one keyed by it', others: [tyra, carryingTyra('twin')] },
+    { name: 'neither keyed by it', others: [carryingTyra('twin'), carryingTyra('other-twin')] },
+  ])(
+    'should land a reference by an identifier two records of the import share, $name, on the one both go into, and leave it as written once they are saved apart',
+    ({ others }) => {
+      // Arrange — sharing it, the second merges into the first
+      const [first, second] = others
+      if (first === undefined || second === undefined) throw new Error('Two records')
+      const merged = planWith([prescription, first, second])
+      const apart = ImportPlan.choose(
+        merged,
+        [RecordKeyed.keyOf(second)],
+        RecordChoice.SaveAsNewRecord()
+      )
+      const subjectAsWritten = ResourceReferences.collect(prescription.resource).find(
+        ({ path }) => path === 'subject'
+      )?.reference
 
-    // Act
-    const subject = landedAt(plan, prescription.resource, 'subject')
+      // Act
+      const landed = landedAt(merged, prescription.resource, 'subject')
+      const landedApart = landedAt(apart, prescription.resource, 'subject')
 
-    // Assert
-    expect(subject).toEqual(subjectAsWritten)
-  })
-
-  it('should leave a reference by an identifier two records of the import share, neither keyed by it, logical', () => {
-    // Arrange
-    const twin = carryingTyra('twin')
-    const otherTwin = carryingTyra('other-twin')
-    const plan = planWith([prescription, twin, otherTwin])
-
-    // Act
-    const subject = landedAt(plan, prescription.resource, 'subject')
-
-    // Assert
-    expect(subject).toMatchObject({ reference: null })
-  })
+      // Assert
+      expect(landed).toEqual({
+        ...subjectAsWritten,
+        reference: FileSetRecord.provisionalLiteralOf(first),
+      })
+      expect(landedApart).toEqual(subjectAsWritten)
+    }
+  )
 })
 
 describe('landReferences, a logical reference naming no record of the import', () => {

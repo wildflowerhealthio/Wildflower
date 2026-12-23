@@ -1,7 +1,7 @@
 /**
  * The reference in which a resource says whose record it is: which field of
  * each resource type holds it, a resource filed on another patient, and
- * whether a resource leaves it out.
+ * whether a resource names them or leaves them out.
  *
  * @packageDocumentation
  */
@@ -106,6 +106,14 @@ const patientReferenceOf = (resource: FhirResource): Option.Option<ReferenceType
 const namesSomeone = (reference: ReferenceType): boolean =>
   reference.reference !== null || Option.isSome(LogicalReference.tryFromReference(reference))
 
+/** Whether `resource` says who it is about: its reference to its patient ({@link patientReferenceOf}) names someone ({@link namesSomeone}). */
+const namesPatient = (resource: FhirResource): boolean =>
+  Option.exists(patientReferenceOf(resource), namesSomeone)
+
+/** The field `resource`'s type names the patient it is about in ({@link PATIENT_FIELDS}); `None` for a type that names none. */
+const patientFieldOf = ({ resourceType }: FhirResource): Option.Option<PatientField> =>
+  Option.fromNullable(PATIENT_FIELDS[resourceType])
+
 /**
  * Whether `resource`'s type is always about one patient. A `List` is not,
  * though it can name one: R4 gives it a `subject` only when everything it
@@ -115,12 +123,11 @@ const isAboutOnePatient = ({ resourceType }: FhirResource): boolean =>
   PATIENT_FIELDS[resourceType] !== null && resourceType !== 'List'
 
 /**
- * Whether `resource` is about one patient and does not say who: its
- * reference to them ({@link patientReferenceOf}) is absent or names no one
- * ({@link namesSomeone}). `false` for a type that is not always about one
- * ({@link isAboutOnePatient}).
+ * Whether `resource` is about one patient and does not say who
+ * ({@link namesPatient}): its reference to them is absent or names no one.
+ * `false` for a type that is not always about one ({@link isAboutOnePatient}).
  */
 const isMissingPatient = (resource: FhirResource): boolean =>
-  isAboutOnePatient(resource) && !Option.exists(patientReferenceOf(resource), namesSomeone)
+  isAboutOnePatient(resource) && !namesPatient(resource)
 
-export { isMissingPatient, withSubject }
+export { isMissingPatient, namesPatient, patientFieldOf, patientReferenceOf, withSubject }

@@ -25,6 +25,18 @@ import { Array as Arr, HashSet, Match, Option } from 'effect'
 const isIntoImported = ({ knownBy }: PossibleMerge): boolean =>
   knownBy._tag === 'SavedAsNewByThisImport'
 
+/** Whether `possibleMerge` is into a record the incoming one matches, not one the reviewer alone picked. */
+const isMatched = ({ knownBy }: PossibleMerge): boolean =>
+  Match.value(knownBy).pipe(
+    Match.tagsExhaustive({
+      FoundBySearch: () => true,
+      FoundThroughIncomingRecord: () => true,
+      SavedAsNewByThisImport: ({ grade }) => Option.isSome(grade),
+      FoundUnderDerivedId: () => false,
+      ChosenByReviewer: () => false,
+    })
+  )
+
 /**
  * The entry of the record of the import `possibleMerge` is into, while the
  * reviewer's edit of it decides its content, so the merge brings its
@@ -176,6 +188,7 @@ export {
   fieldsTakenInto,
   identifiersAddedBy,
   isIntoImported,
+  isMatched,
   mergeReversingTake,
   possibleMergeChosenBy,
   sameIdentityFieldsOf,

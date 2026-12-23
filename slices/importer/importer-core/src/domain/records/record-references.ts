@@ -16,6 +16,12 @@ interface NamedRecord {
   readonly key: RecordKey.Type
 }
 
+/** A logical reference several records of an import could be the one it names, and the keys of them all. */
+interface SharedReference {
+  readonly logicalReference: LogicalReference.Type
+  readonly keys: Arr.NonEmptyReadonlyArray<RecordKey.Type>
+}
+
 /**
  * Who references each record of an import, the logical references that name
  * a record of the import, the import's external references, and the record
@@ -37,6 +43,12 @@ interface Type {
    */
   readonly named: readonly NamedRecord[]
   /**
+   * Each logical reference by a qualified identifier several records carry
+   * that names none of them, beside the keys of them all. It lands once they
+   * all go into one record (`ReferenceTable.resolve`).
+   */
+  readonly shared: readonly SharedReference[]
+  /**
    * Each distinct external reference, in record order: an unlinked reference
    * a record's resource holds that points outside the import, since no
    * record of the import carries its identifier.
@@ -44,7 +56,7 @@ interface Type {
   readonly external: readonly LogicalReference.Type[]
   /**
    * The import's record key index, made once per read
-   * (`RecordKeyIndex.make` of the records and `named`): the one
+   * (`RecordKeyIndex.make` of the records, `named` and `shared`): the one
    * `referrers` were read through, and the one Resolve reads what a
    * reference names through.
    */
@@ -52,20 +64,17 @@ interface Type {
 }
 
 /**
- * The record references of each record's `referrers`, `named` records and
- * `external` references, beside the `recordKeyIndex` the referrers were
- * read through.
+ * The record references of each record's `referrers`, `named` records, and
+ * `shared` and `external` references, beside the `recordKeyIndex` the
+ * referrers were read through.
  */
-const make = ({ referrers, named, external, recordKeyIndex }: Type): Type => ({
+const make = ({ referrers, named, shared, external, recordKeyIndex }: Type): Type => ({
   referrers,
   named,
+  shared,
   external,
   recordKeyIndex,
 })
-
-/** Whether another record of the import references the record under `key`. */
-const isReferenced = (recordReferences: Type, key: RecordKey.Type): boolean =>
-  HashMap.has(recordReferences.referrers, key)
 
 /**
  * The records holding a reference that names the record under `key`, in
@@ -74,5 +83,5 @@ const isReferenced = (recordReferences: Type, key: RecordKey.Type): boolean =>
 const referrersOf = (recordReferences: Type, key: RecordKey.Type): readonly RecordKey.Type[] =>
   HashMap.get(recordReferences.referrers, key).pipe(Option.getOrElse(() => []))
 
-export { isReferenced, make, referrersOf }
-export type { NamedRecord, Type }
+export { make, referrersOf }
+export type { NamedRecord, SharedReference, Type }

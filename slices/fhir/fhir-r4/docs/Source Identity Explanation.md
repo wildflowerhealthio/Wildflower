@@ -490,8 +490,9 @@ no identifier the server already holds is matched by name instead
 (`ResourceMatch`, FHIR `$match`'s grades): a server Patient with the same
 birth date, family name and every given name is `probable`, one sharing less
 of the name `possible`; a server Practitioner with the same family name and
-given names is `probable`. Such a server record is a **fuzzy match**: it only
-resembles the record. A `possible` fuzzy match counts as none.
+given names is `probable`. A Patient with the same name is `possible` when
+either states no birth date. Such a server record is a **fuzzy match**: it
+only resembles the record, so the reviewer is always asked.
 
 A practitioner-name system is each source's own, persisted wire format like
 any key: `ShoppersIdentifierSystem.PractitionerName`,
@@ -512,14 +513,25 @@ incoming record on it; a merge that takes no field links to the existing
 record. Each record's suggestion comes from what the server holds of it:
 
 - several identity matches: it needs a decision, with nothing chosen;
-- one identity match: merge into it, taking the fields that fill a gap;
+- one identity match, about another person: it needs a decision, with
+  nothing chosen. Sources reuse numbers, so one shared identifier can match
+  a stranger's record. Two Patients are different people when they state
+  different birth dates. A record's patient is told by the identity
+  matches and `probable` fuzzy matches of the Patient it names: the server
+  record's is the same person when it is one of them and the birth dates do
+  not differ. A source file is not asked about;
+- any other one identity match: merge into it, taking the fields that fill a
+  gap;
 - no identity match, for a clinical record that names no patient (no
   `subject` or `patient`, or one that is neither a literal reference nor a
   logical one): it needs a decision, don't add chosen;
-- no fuzzy match: save as new;
-- fuzzy matches, and another incoming record references it: it needs a
-  decision, the one fuzzy match chosen, nothing when there are several;
-- fuzzy matches, and nothing references it: save as new.
+- a Patient or a Practitioner that shares an identifier with another of the
+  import: merge into the record that one goes into, unless their birth dates
+  differ, which needs a decision with nothing chosen;
+- one that matches another by name, on the server or in the import: it needs
+  a decision, the one `probable` match chosen, nothing when there are several
+  or only `possible` ones;
+- no match: save as new.
 
 Resolving the plan (`resolvePlan`) gives every record the id it is written
 under and lands every reference to it where its choice puts it: on the
