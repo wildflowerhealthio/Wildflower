@@ -703,14 +703,17 @@ const referencesDetail = ({
   return shownParts.length === 0 ? NO_REFERENCES : shownParts.join(' · ')
 }
 
-/** A row's link that opens the existing-record picker, for a person with no existing record. */
-const USE_EXISTING_LINK_LABEL = 'Use existing…'
+/** The radio label of a record's sheet's option to use another record, while none is chosen to use. */
+const USE_ANOTHER_RECORD_LABEL = 'Use another record'
+
+/** A row's link that opens the existing-record picker, for a person with no record to merge into. */
+const USE_ANOTHER_RECORD_LINK_LABEL = 'Use another record…'
 
 /**
  * The link that opens the existing-record picker, for a person with an
  * existing record: a row's, and a card's under its options.
  */
-const CHOOSE_ANOTHER_EXISTING_LABEL = 'Choose another existing record…'
+const CHOOSE_ANOTHER_RECORD_LABEL = 'Choose another record…'
 
 /** The heading over a record's choice in its sheet, which names the choice's radio group. */
 const ON_IMPORT_HEADING = 'On import'
@@ -721,8 +724,9 @@ const SUGGESTED_CHIP = 'Suggested'
 /**
  * Said under "Use this existing record" in a record's sheet: "22 records
  * will reference it instead."; "Linked to it." when no record references
- * the record; {@link UNNEEDED_LINE} for a record that is not needed;
- * "Select an existing record." while there is none to use.
+ * the record; {@link UNNEEDED_LINE} for a record that is not needed; and
+ * "Select a record." under {@link USE_ANOTHER_RECORD_LABEL}, while there is
+ * none to use.
  */
 const existingRecordConsequence = ({
   hasExisting,
@@ -736,7 +740,7 @@ const existingRecordConsequence = ({
   readonly isUnneeded: boolean
 }): string =>
   Match.value({ hasExisting, isUnneeded, isReferenced: referrers > 0 }).pipe(
-    Match.when({ hasExisting: false }, () => 'Select an existing record.'),
+    Match.when({ hasExisting: false }, () => 'Select a record.'),
     Match.when({ isUnneeded: true }, () => `${UNNEEDED_LINE}.`),
     Match.when(
       { isReferenced: true },
@@ -824,7 +828,7 @@ const existingRecordLabel = (title: string): string => `${title} · existing rec
 const CHANGE_EXISTING_LABEL = 'Change'
 
 /** The button of a record's sheet that opens the existing-record picker while the record has no existing record. */
-const CHOOSE_AN_EXISTING_LABEL = 'Choose an existing record…'
+const CHOOSE_A_RECORD_LINK_LABEL = 'Choose a record…'
 
 /** The summary of a record's sheet's Details. */
 const DETAILS_LABEL = 'Details'
@@ -942,17 +946,14 @@ const referenceFieldLabel = ({
 const DISPLAY_ONLY_STATE = 'Display only'
 
 /** The existing-record picker's dialog title. */
-const EXISTING_RECORDS_TITLE = 'Existing records'
+const OTHER_RECORDS_TITLE = 'Other records'
 
-/** The existing-record picker's heading: "Choose an existing Patient record". */
-const chooseExistingHeading = (resourceType: string): string =>
-  `Choose an existing ${resourceType} record`
+/** The existing-record picker's heading: "Choose a Patient record". */
+const chooseRecordHeading = (resourceType: string): string => `Choose a ${resourceType} record`
 
 /** Under the picker's heading, the record it chooses for: "For Tyra Banks from a.har". */
-const chooseExistingForLine = ({
-  title,
-  fileTitle,
-}: Omit<RecordToSelect, 'resourceType'>): string => `For ${title} from ${fileTitle}`
+const chooseRecordForLine = ({ title, fileTitle }: Omit<RecordToSelect, 'resourceType'>): string =>
+  `For ${title} from ${fileTitle}`
 
 /** The picker's search field's label. */
 const SEARCH_LABEL = 'Search'
@@ -993,9 +994,9 @@ const GRADED_ON_LINES: Readonly<Record<ExistingRecordQuery.QueriableResourceType
 /** Said when a search finds no record: "No records match “Tyra”.". */
 const noRecordsMatch = (text: string): string => `No records match “${text.trim()}”.`
 
-/** Said when the server holds no record of the type: "There are no existing Patient records.". */
-const noExistingRecords = (resourceType: string): string =>
-  `There are no existing ${resourceType} records.`
+/** Said when the server holds no record of the type: "There are no other Patient records.". */
+const noOtherRecords = (resourceType: string): string =>
+  `There are no other ${resourceType} records.`
 
 /** Said while the picker's records are read. */
 const SEARCHING_EXISTING_MESSAGE = 'Searching the existing records…'
@@ -1357,10 +1358,10 @@ export {
   CHANGE_EXISTING_LABEL,
   CHANGED_CHIP,
   CHOOSE_A_RECORD_LABEL,
-  CHOOSE_AN_EXISTING_LABEL,
-  CHOOSE_ANOTHER_EXISTING_LABEL,
-  chooseExistingForLine,
-  chooseExistingHeading,
+  CHOOSE_A_RECORD_LINK_LABEL,
+  CHOOSE_ANOTHER_RECORD_LABEL,
+  chooseRecordForLine,
+  chooseRecordHeading,
   choicesNotKeptLine,
   EDITED_CHIP,
   EDIT_JSON_LABEL,
@@ -1400,7 +1401,7 @@ export {
   dontAddConsequence,
   dontAddOutcome,
   EXISTING_NEXT_PAGE_FAILED_MESSAGE,
-  EXISTING_RECORDS_TITLE,
+  OTHER_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
   existingKicker,
   existingRecordConsequence,
@@ -1433,7 +1434,7 @@ export {
   NO_RECORDS_READ_SENTENCE,
   NONE_NEW_OR_UPDATED_SENTENCE,
   NO_REFERENCE_LINE,
-  noExistingRecords,
+  noOtherRecords,
   noRecordsMatch,
   NOT_RECOGNISED_LINE,
   NOT_RECORDED,
@@ -1488,7 +1489,8 @@ export {
   updatedOnText,
   updateWithImportLabel,
   USE_EXISTING_LABEL,
-  USE_EXISTING_LINK_LABEL,
+  USE_ANOTHER_RECORD_LABEL,
+  USE_ANOTHER_RECORD_LINK_LABEL,
   USE_THIS_RECORD_LABEL,
   useRecordLabel,
   existingRecordOutcome,

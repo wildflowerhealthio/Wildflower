@@ -290,10 +290,10 @@ describe('RecordSheet', () => {
       hasFile: true,
       options: [
         {
-          name: 'Use this existing record',
+          name: 'Use another record',
           checked: false,
           disabled: true,
-          description: ['Select an existing record.'],
+          description: ['Select a record.'],
         },
         {
           name: 'Save as a new record',
@@ -348,10 +348,10 @@ describe('RecordSheet', () => {
     }).toEqual({
       options: [
         {
-          name: 'Use this existing record',
+          name: 'Use another record',
           checked: false,
           disabled: true,
-          description: ['Select an existing record.'],
+          description: ['Select a record.'],
         },
         {
           name: 'Save as a new record',
@@ -626,9 +626,7 @@ describe('RecordSheet', () => {
       .map((dialog) => within(dialog).getAllByRole('heading', { level: 2 })[0]?.textContent)
     cleanup()
     renderSheet(asRead(), 'Dr Bell')
-    await userEvent.click(
-      within(sheet()).getByRole('button', { name: 'Choose an existing record…' })
-    )
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Choose a record…' }))
 
     // Assert
     expect({
@@ -636,7 +634,7 @@ describe('RecordSheet', () => {
       dialogsFromButton: screen.getAllByRole('dialog').length,
       chosenStill: option('Save as a new record').checked,
     }).toEqual({
-      dialogsFromChange: ['Patient', 'Existing records'],
+      dialogsFromChange: ['Patient', 'Other records'],
       dialogsFromButton: 2,
       chosenStill: true,
     })
@@ -885,7 +883,7 @@ describe('RecordSheet referrers', () => {
       referencedBy: itemsOf('Referenced by'),
     }).toEqual({
       onImport: [
-        ['Use this existing record', 'Select an existing record.'],
+        ['Use another record', 'Select a record.'],
         ['Save as a new record', '1 record will reference the new record.'],
         ["Don't add", 'Not written. 1 record keeps the display “Pat Park” with no reference.'],
       ],

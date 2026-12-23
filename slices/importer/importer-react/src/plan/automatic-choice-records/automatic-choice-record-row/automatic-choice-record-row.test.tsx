@@ -118,7 +118,7 @@ describe('AutomaticChoiceRecordRow', () => {
     expect(screen.queryByText('Changed')).toBeNull()
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
       'Tyra Banks1990-01-02 · femalea.har · New · no match',
-      'Use existing…',
+      'Use another record…',
     ])
 
     // Its chevron is hidden, so the button is named by its text alone.
@@ -146,7 +146,7 @@ describe('AutomaticChoiceRecordRow', () => {
     )
 
     expect(optionLabels()).toEqual(['Use Tyra Banks, updated', 'Save as a new record', "Don't add"])
-    expect(screen.getByRole('button', { name: 'Choose another existing record…' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Choose another record…' })).toBeDefined()
     expect(selectedLabel()).toBe('Use Tyra Banks, updated')
     expect(screen.getByText('a.har · Identifier match · 1 field differs')).toBeDefined()
 

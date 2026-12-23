@@ -22,21 +22,21 @@ import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
 import type { FileSetTitle } from '../file-set-title.ts'
 import { incomingRecordOf, READ_AT, storedOf, tyraWire } from '../plan.test-helpers.ts'
 import {
-  CHOOSE_ANOTHER_EXISTING_LABEL,
+  CHOOSE_ANOTHER_RECORD_LABEL,
   editConsequenceOf,
-  chooseExistingForLine,
-  chooseExistingHeading,
+  chooseRecordForLine,
+  chooseRecordHeading,
   existingRecordsCutOffLine,
   GRADE_LABELS,
   GRADED_ON_LINES,
   isCountedOnSummaryCard,
   LABEL_WORDING,
   NO_FIELDS_DIFFER,
-  noExistingRecords,
+  noOtherRecords,
   noRecordsMatch,
   SEARCH_PLACEHOLDERS,
   updatedOnText,
-  USE_EXISTING_LINK_LABEL,
+  USE_ANOTHER_RECORD_LINK_LABEL,
   applySettingsToAllLabel,
   dicomSettingsLine,
   lifeLabsSettingsLine,
@@ -466,9 +466,9 @@ describe('existingRecordConsequence', () => {
       '1 record will reference it instead.',
       'Linked to it.',
       'Not written: no record written references it.',
-      'Select an existing record.',
-      'Select an existing record.',
-      'Select an existing record.',
+      'Select a record.',
+      'Select a record.',
+      'Select a record.',
     ])
   })
 })
@@ -870,9 +870,9 @@ describe('the confirm before keeping an edit removes others', () => {
 describe('the existing-record picker’s text', () => {
   it('heads the picker with the type and the record it picks for', () => {
     expect([
-      chooseExistingHeading('Patient'),
-      chooseExistingForLine({ title: 'Tyra Banks', fileTitle: 'lifelabs-2026-09-14.pdf' }),
-    ]).toEqual(['Choose an existing Patient record', 'For Tyra Banks from lifelabs-2026-09-14.pdf'])
+      chooseRecordHeading('Patient'),
+      chooseRecordForLine({ title: 'Tyra Banks', fileTitle: 'lifelabs-2026-09-14.pdf' }),
+    ]).toEqual(['Choose a Patient record', 'For Tyra Banks from lifelabs-2026-09-14.pdf'])
   })
 
   it('says what a search looks at and what a grade is read off, by type', () => {
@@ -894,13 +894,13 @@ describe('the existing-record picker’s text', () => {
   it('says when nothing matches, nothing is stored, the list is cut off, when a record was updated, and when a merge changes no field', () => {
     expect([
       noRecordsMatch(' Tyra '),
-      noExistingRecords('Practitioner'),
+      noOtherRecords('Practitioner'),
       existingRecordsCutOffLine(500),
       updatedOnText('2026-06-02'),
       NO_FIELDS_DIFFER,
     ]).toEqual([
       'No records match “Tyra”.',
-      'There are no existing Practitioner records.',
+      'There are no other Practitioner records.',
       'Only the first 500 records found are listed.',
       'updated 2026-06-02',
       'No fields differ',
@@ -908,9 +908,9 @@ describe('the existing-record picker’s text', () => {
   })
 
   it('names the links into the picker by whether the record has an existing record', () => {
-    expect([USE_EXISTING_LINK_LABEL, CHOOSE_ANOTHER_EXISTING_LABEL]).toEqual([
-      'Use existing…',
-      'Choose another existing record…',
+    expect([USE_ANOTHER_RECORD_LINK_LABEL, CHOOSE_ANOTHER_RECORD_LABEL]).toEqual([
+      'Use another record…',
+      'Choose another record…',
     ])
   })
 })

@@ -156,7 +156,7 @@ describe('the existing-record picker a list holds', () => {
       )
     )
     await userEvent.click(
-      within(rowOf('Ann Ames')).getByRole('button', { name: 'Choose another existing record…' })
+      within(rowOf('Ann Ames')).getByRole('button', { name: 'Choose another record…' })
     )
     const dialog = screen.getByRole('dialog')
     const [firstRecord] = within(dialog).getAllByRole('radio')
@@ -191,7 +191,7 @@ describe('the existing-record picker a list holds', () => {
       )
     )
     await userEvent.click(
-      within(rowOf('Ann Ames')).getByRole('button', { name: 'Choose another existing record…' })
+      within(rowOf('Ann Ames')).getByRole('button', { name: 'Choose another record…' })
     )
     const dialog = screen.getByRole('dialog')
     const [firstRecord] = within(dialog).getAllByRole('radio')
@@ -212,7 +212,7 @@ describe('the existing-record picker a list holds', () => {
   it('puts focus back on the link that opened it when it closes with the row still shown', async () => {
     // Arrange — the picker open for Dr Bell
     renderPage(ReviewMachine.startReviewing(generatedBatchOf(6)).review)
-    const link = within(rowOf('Bo Bell')).getByRole('button', { name: 'Use existing…' })
+    const link = within(rowOf('Bo Bell')).getByRole('button', { name: 'Use another record…' })
     await userEvent.click(link)
 
     // Act
@@ -230,7 +230,7 @@ describe('the existing-record picker a list holds', () => {
     const stepPage = renderPage(ReviewMachine.startReviewing(generatedBatchOf(6)).review)
     const [cardLink] = within(
       screen.getByRole('region', { name: 'Needs a decision' })
-    ).getAllByRole('button', { name: 'Choose another existing record…' })
+    ).getAllByRole('button', { name: 'Choose another record…' })
     if (cardLink === undefined) throw new Error('A Patient needs a decision')
     await userEvent.click(cardLink)
     const openBefore = screen.queryAllByRole('dialog').length
@@ -265,7 +265,9 @@ describe('the existing-record picker a list holds', () => {
     const stepPage = renderPage(
       ReviewMachine.startReviewing(generatedBatchOf(6, '', WEIGHTS)).review
     )
-    await userEvent.click(within(rowOf('U0 Other')).getByRole('button', { name: /existing/u }))
+    await userEvent.click(
+      within(rowOf('U0 Other')).getByRole('button', { name: /another record…/u })
+    )
     const openBefore = screen.queryAllByRole('dialog').length
 
     // Act — a read again brings the observations, so the Patient needs a decision and leaves its group
@@ -282,7 +284,9 @@ describe('the existing-record picker a list holds', () => {
   it('does not open again for a record a read again dropped while it was open, once a later one brings it back', async () => {
     // Arrange — the picker open for Dr Bell
     const stepPage = renderPage(ReviewMachine.startReviewing(generatedBatchOf(6)).review)
-    await userEvent.click(within(rowOf('Bo Bell')).getByRole('button', { name: 'Use existing…' }))
+    await userEvent.click(
+      within(rowOf('Bo Bell')).getByRole('button', { name: 'Use another record…' })
+    )
     const openBefore = screen.queryAllByRole('dialog').length
 
     // Act — a read again drops him, and the next brings him back
@@ -327,7 +331,7 @@ describe('the existing-record picker a list holds', () => {
       )
     )
     await userEvent.click(
-      within(rowOf('Cole Cole')).getByRole('button', { name: 'Choose another existing record…' })
+      within(rowOf('Cole Cole')).getByRole('button', { name: 'Choose another record…' })
     )
     const dialog = screen.getByRole('dialog')
     const [storedCole] = within(dialog).getAllByRole('radio')

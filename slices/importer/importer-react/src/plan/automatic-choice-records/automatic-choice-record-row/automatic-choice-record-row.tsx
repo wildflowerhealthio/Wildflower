@@ -19,10 +19,10 @@ import { recordDomId } from '../../record-dom-id.ts'
 import { RowDetailText } from '../../row-detail-text.tsx'
 import {
   CHANGED_CHIP,
-  CHOOSE_ANOTHER_EXISTING_LABEL,
+  CHOOSE_ANOTHER_RECORD_LABEL,
   EDITED_CHIP,
   RESET_LABEL,
-  USE_EXISTING_LINK_LABEL,
+  USE_ANOTHER_RECORD_LINK_LABEL,
 } from '../../wording/plan-text.ts'
 import type * as AutomaticChoiceRecordRows from './automatic-choice-record-rows.ts'
 import { RowChoiceSelect } from './row-choice-select/row-choice-select.tsx'
@@ -50,8 +50,8 @@ interface AutomaticChoiceRecordRowProps {
  * `fallbackFocus`, its group's heading. A reset that
  * removes the record's edit asks first (`ImportActionsProvider`). A Patient's or a
  * Practitioner's row also links, under its choice, to the existing-record
- * picker: "Use existing…" while it has no existing record, else "Choose
- * another existing record…". Its group holds which record the picker is
+ * picker: "Use another record…" while it has no existing record, else "Choose
+ * another record…". Its group holds which record the picker is
  * open for and shows the picker; the picker puts focus back on the link
  * when it closes. Below 768px the choice drops under the text at full
  * width.
@@ -126,12 +126,12 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
               className={styles['automatic-choice-record-row__pick-existing']}
               onClick={handlePickExisting}
               {...widestLabel({
-                labels: [USE_EXISTING_LINK_LABEL, CHOOSE_ANOTHER_EXISTING_LABEL],
+                labels: [USE_ANOTHER_RECORD_LINK_LABEL, CHOOSE_ANOTHER_RECORD_LABEL],
               })}
             >
               {row.possibleMerges.length === 0
-                ? USE_EXISTING_LINK_LABEL
-                : CHOOSE_ANOTHER_EXISTING_LABEL}
+                ? USE_ANOTHER_RECORD_LINK_LABEL
+                : CHOOSE_ANOTHER_RECORD_LABEL}
             </LinkButton>
           )),
           Option.getOrNull

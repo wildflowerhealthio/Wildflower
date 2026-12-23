@@ -572,8 +572,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       (`differences-tray.tsx`' `UpdateWithImportCheckbox`). While the record
       has no existing record, `ChooseExistingRecordOption`
       (`choose-existing-record-option.tsx`) is the option: its
-      radio is disabled, it says "Select
-      an existing record.", and a **Choose an existing record…** button opens
+      radio, **Use another record**, is disabled, it says "Select a
+      record.", and a **Choose a record…** button opens
       the picker: nothing is chosen until a record is picked there, so
       arrowing through the radios never opens it. For a type no
       existing-record query can be made for, the sheet shows the one existing
@@ -793,7 +793,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     disabled>` disables every other control in it, and react-tundraish's
     `RadioCard` picks nothing for a click on a card whose radio is
     disabled. Under the options, outside the radio group but inside the
-    fieldset, a link "Choose another existing record…" opens the
+    fieldset, a link "Choose another record…" opens the
     existing-record picker, for a Patient or a Practitioner; the
     record picked is then an option of the card, selected, since a record
     the reviewer's choice merges into that nothing else lists is one of its
@@ -1114,8 +1114,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     page, so its pick is held like an arrowed one. A Patient's or
     a Practitioner's row also carries a link into the existing-record
     picker, under its select, which asks its group to
-    open the picker for its record: "Use existing…" while the
-    record has no existing record, else "Choose another existing record…".
+    open the picker for its record: "Use another record…" while the
+    record has no existing record, else "Choose another record…".
     It is a link rather than an option because arrowing through a closed
     select changes its value per option on Windows and in Firefox, so an
     option that opened the picker would open it under a keyboard reader.
@@ -1233,8 +1233,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     not offer. It opens for a record of a type an existing-record query can
     be made for (`ExistingRecordQuery.queriableResourceTypeOf`), from its
     row's link, its card's link or its sheet. It is react-tundraish's
-    `Dialog`, titled "Existing records", and opens over the record sheet
-    when the sheet opens it. It heads "Choose an existing Patient record", "For Tyra
+    `Dialog`, titled "Other records", and opens over the record sheet
+    when the sheet opens it. It heads "Choose a Patient record", "For Tyra
     Banks from a.har" (the file the hook that opens it names, `fileTitle`), then a search field ("Search", its placeholder what
     a search of the type looks at), then the records as radio rows in three
     groups: **Similar records**, the record's existing records
@@ -1263,7 +1263,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     listed, the selection with them), or while more pages are read for a
     list that lists none yet; a danger `Notice` when a search fails before
     any records are read (never an empty list); and, only once the list is read to its end, "No records
-    match “q”." or, with no text, "There are no existing Patient records.".
+    match “q”." or, with no text, "There are no other Patient records.".
     A selected record the search no longer lists once it lands is not
     selected, nor is it once a later search lists it again. Once one is, what merging into it would change in the plan
     under review (`possibleMergeIntoPicked` or
@@ -1752,8 +1752,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   digits as files are staged, **Reading…** as its busy label), Import
   (**Importing…** as its busy label), `GoToRecordButton` (the label at 1
   and at the widest count of the plan's records), the existing-record
-  picker's Use this record ("Choose a record"), a row's "Use existing…"
-  ("Choose another existing record…", its label at the end of that width
+  picker's Use this record ("Choose a record"), a row's "Use another record…"
+  ("Choose another record…", its label at the end of that width
   from 768px), Edit JSON (Change edit) and the fold line's Show (Hide).
   A count is given at `widestCountUpTo` the most it can reach. "Show N
   more" fills its row, and the other buttons' labels do not change while

@@ -36,14 +36,14 @@ import {
   REMOVE_EDIT_LABEL,
   REMOVE_EDIT_QUESTION,
   CHOOSE_A_RECORD_LABEL,
-  CHOOSE_ANOTHER_EXISTING_LABEL,
+  CHOOSE_ANOTHER_RECORD_LABEL,
   COMPLETE_HEADING,
   createAllLabel,
   DECIDED_AUTOMATICALLY_HEADING,
   DONT_ADD_ANY_LABEL,
   DIFFERENCES_HEADING,
   DONT_ADD_LABEL,
-  EXISTING_RECORDS_TITLE,
+  OTHER_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
   MERGE_INTO_IMPORTED_LABEL,
   mergingRecordsHeading,
@@ -81,7 +81,7 @@ import {
   SUMMARY_LABEL,
   UNREADABLE_LINE,
   USE_EXISTING_LABEL,
-  USE_EXISTING_LINK_LABEL,
+  USE_ANOTHER_RECORD_LINK_LABEL,
   USE_THIS_RECORD_LABEL,
   useRecordLabel,
 } from './plan/wording/plan-text.ts'
@@ -1801,7 +1801,7 @@ describe('ImporterScreen', () => {
         SAVE_AS_NEW_LABEL,
         DONT_ADD_LABEL,
       ])
-      const useExisting = pickerLink(tyra, USE_EXISTING_LINK_LABEL)
+      const useExisting = pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL)
 
       // Act
       await userEvent.click(useExisting)
@@ -1810,9 +1810,9 @@ describe('ImporterScreen', () => {
       const picker = pickerDialog()
       expect(selectedLabelOf(tyra)).toBe(SAVE_AS_NEW_LABEL)
       expect(document.activeElement).toBe(within(picker).getByLabelText(SEARCH_LABEL))
-      expect(
-        within(picker).getByText('Choose an existing Patient record').nextSibling?.textContent
-      ).toBe('For Tyra Banks from a.har')
+      expect(within(picker).getByText('Choose a Patient record').nextSibling?.textContent).toBe(
+        'For Tyra Banks from a.har'
+      )
       const others = await within(picker).findByRole('radiogroup', {
         name: OTHER_EXISTING_RECORDS_HEADING,
       })
@@ -1849,7 +1849,7 @@ describe('ImporterScreen', () => {
       // record; the row's choice merges into her
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(document.activeElement).toBe(useExisting)
-      expect(useExisting.textContent).toBe(CHOOSE_ANOTHER_EXISTING_LABEL)
+      expect(useExisting.textContent).toBe(CHOOSE_ANOTHER_RECORD_LABEL)
       expect(tyra.selectedOptions[0]?.textContent).toBe(
         useRecordLabel({ title: 'Tyra Banks', updates: true })
       )
@@ -1911,7 +1911,7 @@ describe('ImporterScreen', () => {
       expect(tyra.selectedOptions[0]?.textContent).toBe('Use Tyra Banks, updated')
 
       // Act
-      await userEvent.click(pickerLink(tyra, CHOOSE_ANOTHER_EXISTING_LABEL))
+      await userEvent.click(pickerLink(tyra, CHOOSE_ANOTHER_RECORD_LABEL))
 
       // Assert — her identity match among the similar records, graded; Tyra Ashford among the others
       const picker = pickerDialog()
@@ -1963,9 +1963,7 @@ describe('ImporterScreen', () => {
       )
 
       // Act
-      await userEvent.click(
-        within(card).getByRole('button', { name: CHOOSE_ANOTHER_EXISTING_LABEL })
-      )
+      await userEvent.click(within(card).getByRole('button', { name: CHOOSE_ANOTHER_RECORD_LABEL }))
 
       // Assert — both namesakes similar, each a probable match
       const picker = pickerDialog()
@@ -1989,7 +1987,7 @@ describe('ImporterScreen', () => {
 
       // Assert — her option after the namesakes', selected
       expect(document.activeElement).toBe(
-        within(card).getByRole('button', { name: CHOOSE_ANOTHER_EXISTING_LABEL })
+        within(card).getByRole('button', { name: CHOOSE_ANOTHER_RECORD_LABEL })
       )
       expect(
         within(card)
@@ -2011,26 +2009,26 @@ describe('ImporterScreen', () => {
       const tyra = await readUndatedTyra()
 
       // Act — pick her, then cancel
-      await userEvent.click(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
+      await userEvent.click(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       const picker = pickerDialog()
       await userEvent.click(await within(picker).findByRole('radio', { name: /Tyra Banks/u }))
       await userEvent.click(within(picker).getByRole('button', { name: CANCEL_LABEL }))
 
       // Assert
       expect(screen.queryByRole('dialog')).toBeNull()
-      expect(document.activeElement).toBe(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
+      expect(document.activeElement).toBe(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       expect(selectedLabelOf(tyra)).toBe(SAVE_AS_NEW_LABEL)
       expect(rowTextOf(tyra)[0]).toBe('Tyra Banks')
 
       // Act — open it again and press Escape
-      await userEvent.click(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
+      await userEvent.click(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       const again = pickerDialog()
       await within(again).findByRole('radio', { name: /Tyra Banks/u })
       pressEscape(again)
 
       // Assert
       expect(screen.queryByRole('dialog')).toBeNull()
-      expect(document.activeElement).toBe(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
+      expect(document.activeElement).toBe(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       expect(selectedLabelOf(tyra)).toBe(SAVE_AS_NEW_LABEL)
     })
 
@@ -2041,7 +2039,7 @@ describe('ImporterScreen', () => {
         failSearch: ({ form }) => form.get('name') === 'Broken',
       })
       const tyra = await readUndatedTyra()
-      await userEvent.click(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
+      await userEvent.click(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       const picker = pickerDialog()
       await within(picker).findByRole('radio', { name: /Tyra Banks/u })
 
@@ -2066,12 +2064,12 @@ describe('ImporterScreen', () => {
       // Arrange
       currentRunAuthed = routingServer({ stored: [storedTyraOffB, ashford, okafor] })
       const tyra = await readUndatedTyra()
-      await userEvent.click(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
+      await userEvent.click(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       const picker = pickerDialog()
       const field = within(picker).getByLabelText(SEARCH_LABEL)
       const listed = async (): Promise<readonly (string | null | undefined)[]> => {
         await waitFor(() => {
-          expect(within(picker).getByText(EXISTING_RECORDS_TITLE)).toBeDefined()
+          expect(within(picker).getByText(OTHER_RECORDS_TITLE)).toBeDefined()
           expect(
             within(picker)
               .getAllByRole('status')
@@ -2123,7 +2121,7 @@ describe('ImporterScreen', () => {
         dicomFile('I1.dcm', STUDY_AT_NOON),
       ])
       const tyra = await findRowChoice('Tyra Banks')
-      await userEvent.click(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
+      await userEvent.click(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       const picker = pickerDialog()
       await userEvent.click(await within(picker).findByRole('radio', { name: /Tyra Banks/u }))
       await userEvent.click(within(picker).getByRole('button', { name: USE_THIS_RECORD_LABEL }))
@@ -2164,7 +2162,7 @@ describe('ImporterScreen', () => {
         dicomFile('I1.dcm', STUDY_AT_NOON),
       ])
       const tyra = await findRowChoice('Tyra Banks')
-      await userEvent.click(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
+      await userEvent.click(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       await within(pickerDialog()).findByRole('radio', { name: /Tyra Banks/u })
       await userEvent.click(within(pickerDialog()).getByRole('button', { name: CANCEL_LABEL }))
       let releaseReadAgain = (): void => {}
@@ -2180,7 +2178,7 @@ describe('ImporterScreen', () => {
       expect(statusLine()).toBe(READING_AGAIN_MESSAGE)
 
       // Act — pick her while the files are read again
-      await userEvent.click(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
+      await userEvent.click(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       const picker = pickerDialog()
       await userEvent.click(within(picker).getByRole('radio', { name: /Tyra Banks/u }))
       await userEvent.click(within(picker).getByRole('button', { name: USE_THIS_RECORD_LABEL }))
@@ -2206,7 +2204,7 @@ describe('ImporterScreen', () => {
       // Arrange
       currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
       const tyra = await readUndatedTyra()
-      await userEvent.click(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
+      await userEvent.click(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL))
       const picker = pickerDialog()
       await userEvent.click(await within(picker).findByRole('radio', { name: /Tyra Banks/u }))
       await userEvent.click(within(picker).getByRole('button', { name: USE_THIS_RECORD_LABEL }))
@@ -2221,7 +2219,7 @@ describe('ImporterScreen', () => {
         SAVE_AS_NEW_LABEL,
         DONT_ADD_LABEL,
       ])
-      expect(pickerLink(tyra, USE_EXISTING_LINK_LABEL)).toBeDefined()
+      expect(pickerLink(tyra, USE_ANOTHER_RECORD_LINK_LABEL)).toBeDefined()
     })
   })
 
@@ -2248,7 +2246,7 @@ describe('ImporterScreen', () => {
 
     /** The picker opened from the row titled `title`, once the server's records are read. */
     const openPickerOf = async (title: string): Promise<HTMLDialogElement> => {
-      await userEvent.click(pickerLink(await findRowChoice(title), USE_EXISTING_LINK_LABEL))
+      await userEvent.click(pickerLink(await findRowChoice(title), USE_ANOTHER_RECORD_LINK_LABEL))
       const picker = pickerDialog()
       await within(picker).findByRole('radiogroup', { name: OTHER_IMPORTED_RECORDS_HEADING })
       return picker
@@ -2278,7 +2276,7 @@ describe('ImporterScreen', () => {
       // Assert — the row merged, counted as such, and focus back on the link that opened the picker
       const pharmacyTyra = await findRowChoice('Tyra Ashford')
       expect(selectedLabelOf(pharmacyTyra)).toBe('Merge into Tyra Banks')
-      expect(document.activeElement).toBe(pickerLink(pharmacyTyra, CHOOSE_ANOTHER_EXISTING_LABEL))
+      expect(document.activeElement).toBe(pickerLink(pharmacyTyra, CHOOSE_ANOTHER_RECORD_LABEL))
       expect(statusLine()).toBe('8 records 7 new · 1 merged')
 
       // Act
@@ -3112,7 +3110,7 @@ const pickerLink = (choice: HTMLElement, name: string): HTMLElement =>
 
 /** The existing-record picker, open. */
 const pickerDialog = (): HTMLDialogElement =>
-  screen.getByRole<HTMLDialogElement>('dialog', { name: EXISTING_RECORDS_TITLE })
+  screen.getByRole<HTMLDialogElement>('dialog', { name: OTHER_RECORDS_TITLE })
 
 /** The choice of the row of Decided automatically titled `title`, once the plan is up. */
 const findRowChoice = (title: string): Promise<HTMLSelectElement> =>

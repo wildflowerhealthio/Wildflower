@@ -24,7 +24,7 @@ import { useOpenRecordAction } from '../../open-record-action-context.ts'
 import { OpenRecordChevron } from '../../open-record-chevron.tsx'
 import { recordDomId } from '../../record-dom-id.ts'
 import {
-  CHOOSE_ANOTHER_EXISTING_LABEL,
+  CHOOSE_ANOTHER_RECORD_LABEL,
   decisionMetaLine,
   EDITED_CHIP,
   mergingRecordsHeading,
@@ -216,7 +216,7 @@ const UnmemoisedManualInspectionRecordCard = ({
               className={styles['manual-inspection-record-card__pick-existing']}
               onClick={handlePickExisting}
             >
-              {CHOOSE_ANOTHER_EXISTING_LABEL}
+              {CHOOSE_ANOTHER_RECORD_LABEL}
             </LinkButton>
           )),
           Option.getOrNull

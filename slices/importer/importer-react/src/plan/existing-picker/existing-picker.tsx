@@ -41,18 +41,18 @@ import {
   ADDS_IDENTIFIER_LEAD,
   CANCEL_LABEL,
   CHOOSE_A_RECORD_LABEL,
-  chooseExistingForLine,
-  chooseExistingHeading,
+  chooseRecordForLine,
+  chooseRecordHeading,
   DIFFERENCES_HEADING,
   EXISTING_NEXT_PAGE_FAILED_MESSAGE,
-  EXISTING_RECORDS_TITLE,
+  OTHER_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
   existingRecordsCutOffLine,
   GRADE_LABELS,
   GRADED_ON_LINES,
   importedFromText,
   NO_FIELDS_DIFFER,
-  noExistingRecords,
+  noOtherRecords,
   noRecordsMatch,
   OTHER_EXISTING_RECORDS_HEADING,
   OTHER_IMPORTED_RECORDS_HEADING,
@@ -528,11 +528,11 @@ const ExistingPicker = ({
   }
 
   return (
-    <Dialog open={open} onClose={onClosed} title={EXISTING_RECORDS_TITLE} width="column">
+    <Dialog open={open} onClose={onClosed} title={OTHER_RECORDS_TITLE} width="column">
       <div className={styles['existing-picker__heading']}>
-        <p className={styles['existing-picker__title']}>{chooseExistingHeading(resourceType)}</p>
+        <p className={styles['existing-picker__title']}>{chooseRecordHeading(resourceType)}</p>
         <p className={styles['existing-picker__for']}>
-          {chooseExistingForLine({
+          {chooseRecordForLine({
             title: rowTitleOf(now, entry),
             fileTitle,
           })}
@@ -595,7 +595,7 @@ const ExistingPicker = ({
         {isReadToEnd && listsNone ? (
           <p className={styles['existing-picker__line']}>
             {searchQuery._tag === 'Everything'
-              ? noExistingRecords(resourceType)
+              ? noOtherRecords(resourceType)
               : noRecordsMatch(searchedText)}
           </p>
         ) : null}
