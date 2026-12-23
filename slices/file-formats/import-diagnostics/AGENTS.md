@@ -40,6 +40,8 @@ owner can share the answers without sharing the files.
   must hand the parse options on (as `OrNullAsOptional` does), or the fields
   under it are taken as read. So are those under a schema that catches its
   own failure, as Shoppers' `DecodableEntries` and `MalformedAsAbsent` do.
+  Each path may start with given steps (`['Patient']` for
+  `Patient.name[].x`).
 
 ## Layering
 
@@ -48,7 +50,10 @@ HTTP or the import plan, and sits below both: `importer-fundamentals`
 writes the content questions and a file set's answers in it, and
 `importer-core` sums them into the batch's import diagnostics. A format
 binding states its own questions in its package (`dicom-importer-core`'s
-`StudyDiagnostics`).
+`StudyDiagnostics`). `http-extraction-fundamentals` carries an HTTP source's
+questions (a response kind's `bodyQuestions`, a source's `questions`),
+`fhir-r4-source` states the FHIR server's, and `har-importer-core` the archive's
+and answers them all.
 
 ## An answer holds no value from a file
 
