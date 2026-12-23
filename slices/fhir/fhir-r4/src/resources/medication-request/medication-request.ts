@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Array as Arr, Option, Schema } from 'effect'
 
 import {
   OrNullAsOptional,
@@ -16,6 +16,7 @@ import {
   CodeableConcept,
   Dosage,
   DomainResource,
+  type Duration,
   IdentifierAndReference,
 } from '../../data-types/index.ts'
 import * as DispenseRequest from './medication-request-dispense-request.ts'
@@ -392,5 +393,32 @@ const MedicationRequestSchema: Schema.Schema<
 /** A decoded `MedicationRequest` — the type {@link MedicationRequestSchema} produces. */
 type Type = typeof MedicationRequestSchema.Type
 
-export { MedicationRequestSchema as Schema, StatusSchema, IntentSchema, PrioritySchema, empty }
+/** Whether `request` names the medication it requests (`medication[x]`), which R4 requires. */
+const namesMedication = ({ medicationCodeableConcept, medicationReference }: Type): boolean =>
+  medicationCodeableConcept !== null || medicationReference !== null
+
+/**
+ * Every `Duration` `request` states: its dispense request's initial fill
+ * duration, dispense interval and expected supply duration, those it has.
+ */
+const durationsOf = ({ dispenseRequest }: Type): readonly Duration.Type[] =>
+  dispenseRequest === null
+    ? []
+    : Arr.getSomes([
+        Option.fromNullable(dispenseRequest.initialFill).pipe(
+          Option.flatMapNullable(({ duration }) => duration)
+        ),
+        Option.fromNullable(dispenseRequest.dispenseInterval),
+        Option.fromNullable(dispenseRequest.expectedSupplyDuration),
+      ])
+
+export {
+  MedicationRequestSchema as Schema,
+  StatusSchema,
+  IntentSchema,
+  PrioritySchema,
+  durationsOf,
+  empty,
+  namesMedication,
+}
 export type { Type }

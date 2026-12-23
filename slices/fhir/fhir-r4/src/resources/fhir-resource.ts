@@ -26,6 +26,7 @@ import * as PlanDefinition from './plan-definition/plan-definition.ts'
 import * as Practitioner from './practitioner/practitioner.ts'
 import * as Procedure from './procedure/procedure.ts'
 import * as Provenance from './provenance/provenance.ts'
+import type * as ResourceType from './resource-type.ts'
 import * as ServiceRequest from './service-request/service-request.ts'
 
 /**
@@ -125,5 +126,19 @@ const RESOURCE_TYPES_WITHOUT_IDENTIFIER_ELEMENT: ReadonlySet<string> = new Set<
 const resourceTypeCannotHoldIdentifiers = (resourceType: string): boolean =>
   RESOURCE_TYPES_WITHOUT_IDENTIFIER_ELEMENT.has(resourceType)
 
-export { FhirResourceSchema, hasIdentifier, identifiersOf, resourceTypeCannotHoldIdentifiers }
+/** Whether `resource` is of `resourceType`, narrowing it to that type's resource. */
+const isOfType =
+  <TResourceType extends ResourceType.Type>(resourceType: TResourceType) =>
+  <TResource extends FhirResource>(
+    resource: TResource
+  ): resource is Extract<TResource, { readonly resourceType: TResourceType }> =>
+    resource.resourceType === resourceType
+
+export {
+  FhirResourceSchema,
+  hasIdentifier,
+  identifiersOf,
+  isOfType,
+  resourceTypeCannotHoldIdentifiers,
+}
 export type { FhirResource }

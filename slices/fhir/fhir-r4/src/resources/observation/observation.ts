@@ -1,4 +1,5 @@
 import { Schema } from 'effect'
+import { capitalize } from 'effect/String'
 
 import {
   OrNullAsOptional,
@@ -363,9 +364,23 @@ const ObservationSchema: Schema.Schema<
 /** A decoded `Observation` — the type {@link ObservationSchema} produces. */
 type Type = typeof ObservationSchema.Type
 
+/** Whether `observation` states a value, in any slot of `value[x]`. */
+const hasValue = (observation: Type): boolean =>
+  ChoiceElementSet.FhirR4SetChoices['Observation.value[x]'].some(
+    (datatype) => observation[`value${capitalize(datatype)}`] !== null
+  )
+
+/**
+ * Whether `observation` states both a value and why it has none
+ * (`dataAbsentReason`), which R4's `obs-6` forbids.
+ */
+const hasValueBesideDataAbsentReason = (observation: Type): boolean =>
+  observation.dataAbsentReason !== null && hasValue(observation)
+
 export {
   ACTIVITY_CATEGORY,
   CATEGORY_SYSTEM,
+  hasValueBesideDataAbsentReason,
   ObservationSchema as Schema,
   RETRACTED_STATUSES,
   StatusSchema,
