@@ -194,6 +194,30 @@ const SHOPPERS_ACCOUNT: ShoppersAccount = {
   ],
 }
 
+/** A second person on the family account, with prescriptions of their own, each of another DIN. */
+const OTHER_PERSON_STORY: Story.Story = {
+  person: { ...PERSON, key: 'person-2', givenName: 'Blake', gender: 'male', age: 20 },
+  prescriptions: STORY.prescriptions.map((prescription, index) => ({
+    ...prescription,
+    key: prescription.key.replace('person-1', 'person-2'),
+    product: { ...prescription.product, din: `0999000${index}` },
+  })),
+  labDraws: [],
+}
+
+/** {@link SHOPPERS_ACCOUNT}'s holder managing a second person's prescriptions beside their own. */
+const SHOPPERS_FAMILY_ACCOUNT: ShoppersAccount = {
+  ...SHOPPERS_ACCOUNT,
+  patients: [
+    ...SHOPPERS_ACCOUNT.patients,
+    {
+      patientId: '1f3e5d7c-9b8a-4c6d-8e2f-0a1b2c3d4e5f',
+      phoneNumber: '6135550104',
+      story: OTHER_PERSON_STORY,
+    },
+  ],
+}
+
 /** A de-identified chest film's tags, before the export's own elements are spliced in. */
 const DEIDENTIFIED_TAGS: DicomTagMap = {
   PatientName: { family: 'ANONYMIZED', given: '', text: 'ANONYMIZED' },
@@ -226,9 +250,11 @@ const rexallPick = (fileName: string, asOf: DateTime.Utc): Effect.Effect<PickedF
     textPick(fileName, text)
   )
 
-/** The person's Shoppers Drug Mart session. */
-const shoppersPick = (): Effect.Effect<PickedFile.NamedBytes> =>
-  Effect.map(Effect.orDie(ShoppersHar.render(AS_OF, SHOPPERS_ACCOUNT)), (text) =>
+/** The Shoppers Drug Mart session of `account`, the person's own by default. */
+const shoppersPick = (
+  account: ShoppersAccount = SHOPPERS_ACCOUNT
+): Effect.Effect<PickedFile.NamedBytes> =>
+  Effect.map(Effect.orDie(ShoppersHar.render(AS_OF, account)), (text) =>
     textPick('shoppers.har', text)
   )
 
@@ -272,4 +298,14 @@ const dicomPick = (
     (bytes): PickedFile.NamedBytes => ({ fileName, bytes })
   )
 
-export { AS_OF, dicomPick, LATER_AS_OF, lifeLabsPick, printedDocumentOf, rexallPick, shoppersPick }
+export {
+  AS_OF,
+  dicomPick,
+  LATER_AS_OF,
+  lifeLabsPick,
+  printedDocumentOf,
+  rexallPick,
+  SHOPPERS_ACCOUNT,
+  SHOPPERS_FAMILY_ACCOUNT,
+  shoppersPick,
+}

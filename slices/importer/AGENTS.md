@@ -45,7 +45,8 @@ Part of the offline FHIR HAR importer epic (#489).
   are taken to be about one entity, and become one incoming record
   (`RecordKey`).
 - **Incoming record**: what the import says of one record, settled by Group
-  from the file-set records under one key (`IncomingRecord`).
+  from the file-set records under one key (`IncomingRecord`), and, for who a
+  fill is for, from its prescriptions' too.
 - **Implied record**: a record no file contains, which a reference in a file's
   resources names and Place adds to the file set from what the reference says
   of it (`ImpliedRecord`, `isImplied`). A file set holds its decoded records
@@ -92,9 +93,8 @@ plan.
 Each package's own AGENTS.md is the authority on its shape; the roles:
 
 - **[`importer-fundamentals`](./importer-fundamentals/AGENTS.md)**
-  (format-agnostic; resource-agnostic but for one FHIR import rule in
-  `DecodedFileSet.recordsWithProvisionalIdsOf`, where a `MedicationDispense` with no
-  `subject` takes its prescription's) — the `FileImporter` contract (an interface a binding
+  (format-agnostic, and resource-agnostic but for the types an implied
+  record can be) — the `FileImporter` contract (an interface a binding
   writes as a literal, with its `sourceFileFormat` coding constants and
   optional `linkSourceFile` and `linkToSourceFiles` hooks) and
   `DecodeFunction.make`, the one constructor of a format's `decode`: a binding

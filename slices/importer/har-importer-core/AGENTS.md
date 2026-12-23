@@ -59,8 +59,8 @@ shell's shared `persistTransactionBundle`.
   served, whose source URL is the read's URL less its query,
   `<root>/<Type>/<id>` (`fhir-r4-source`'s
   `ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers`): the server's URL for it, which a
-  reference or an `Attachment.url` naming it is detached to, so Place resolves
-  one to the other. Only the first record per source URL is kept
+  reference or an `Attachment.url` naming it is detached to, so the import
+  plan resolves one to the other. Only the first record per source URL is kept
   (`withRepeatedRecordsAsDuplicates`, after `mergeSharedResources`), so a Binary
   read twice is one record, and a response left with none is noted as a
   duplicate of the one that held it — plus one diagnostic note per response that

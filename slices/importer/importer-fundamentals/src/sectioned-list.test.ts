@@ -1,5 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, FastCheck as fc } from 'effect'
+import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as Section from './section.ts'
@@ -69,19 +69,6 @@ describe('SectionedList.map', () => {
       }),
       { numRuns: numRunsFor({ base: 100 }) }
     )
-  })
-})
-
-describe('SectionedList.forEach', () => {
-  it('should run the effect over every row, keeping section and row order', () => {
-    const keys = Effect.runSync(SectionedList.forEach(list, (row) => Effect.succeed(row.key)))
-
-    expect(keys).toEqual({
-      sections: [
-        { title: 'First', rows: ['k-0'] },
-        { title: 'Second', rows: ['k-1', 'k-2'] },
-      ],
-    })
   })
 })
 

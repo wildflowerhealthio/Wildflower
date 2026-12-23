@@ -175,13 +175,12 @@ const historyUrl = new RegExp(
  * **`MedicationDispense`** (no Patient, no MedicationRequest), linked to its
  * request via `authorizingPrescription`. It has no `subject`: the payload
  * names only the account, not the managed person the fill was for, and no
- * Patient stands for the account. Place files the fill on the
- * person its prescription is for when that `MedicationRequest` is in the
- * same file set (`importer-fundamentals`' `DecodedFileSet.recordsWithProvisionalIdsOf`). A
- * prescription's latest fill also appears in the status feed under the same
- * `dispenseId`, which names the person; the source's `mergeResources`
- * combines the two dispenses wherever one extraction holds both
- * (`merge-resources.ts`). A dispense entry that does not decode as a
+ * Patient stands for the account. The import files the fill on the person
+ * another copy of it names, else on the one its prescription is for
+ * (`importer-core`'s `settleMedicationDispenseSubjects`). A prescription's latest fill also
+ * appears in the status feed under the same `dispenseId`, which names the
+ * person; the source's `mergeResources` combines the two dispenses wherever
+ * one extraction holds both (`merge-resources.ts`). A dispense entry that does not decode as a
  * {@link SourceHistoryDispense} (a `quantityDispensed` sent as a string, say,
  * or an entry that is not an object), and one with no `dispenseId` (absent or
  * `null`), drops-and-counts via `Effect.logInfo`; its siblings are still

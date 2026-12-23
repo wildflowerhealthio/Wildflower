@@ -146,9 +146,9 @@ const serverRecordNamedByUrlIn = (
  *
  * @remarks
  * R4 gives such a type (`Binary`, `Provenance`) no `identifier` element, so
- * nothing can name a record of it by a key; Place resolves this URL against
- * the source URLs of its file set's records, and one naming a record the set
- * does not hold points at the server's record.
+ * nothing can name a record of it by a key; the import plan resolves this URL
+ * against the source URLs of the import's records, and one naming a record the
+ * import does not hold points at the server's record.
  */
 const serverUrlOf = (baseUrl: string, { resourceType, id }: ServerRecordNamedByUrl): string =>
   `${serverSystemOf(baseUrl, resourceType)}/${id}`

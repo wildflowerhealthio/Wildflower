@@ -330,10 +330,9 @@ const SHOPPERS_STORE_NAME = 'SDM Pharmacy #9000'
 
 /**
  * The Shoppers portal's three XHRs for that account, in the portal's page
- * order, the history also holding an earlier fill of the prescription for
- * each of `historyOnlyFillIds`.
+ * order.
  */
-const shoppersExchanges = (historyOnlyFillIds: readonly string[] = []): readonly TraceExchange[] =>
+const shoppersExchanges = (): readonly TraceExchange[] =>
   [
     {
       url: customerUrlOf(SHOPPERS_ACCOUNT_ID),
@@ -360,10 +359,6 @@ const shoppersExchanges = (historyOnlyFillIds: readonly string[] = []): readonly
             din: '80717730',
             store: { id: 9000, storeName: SHOPPERS_STORE_NAME },
           },
-          ...historyOnlyFillIds.map((dispenseId) => ({
-            prescriptionId: SHOPPERS_PRESCRIPTION_ID,
-            dispenseId,
-          })),
         ],
       },
     },
@@ -556,18 +551,6 @@ describe('harImporter.decode over a Shoppers capture', () => {
       ).toEqual([{ subject: logicalKeyOfResource(person), store: SHOPPERS_STORE_NAME }])
     }
   )
-
-  // The history feed names only the account; the prescription names the person.
-  it('should file a fill only the history feed holds on the person its prescription is for', async () => {
-    const resources = await shoppersResourcesOf(shoppersExchanges(['disp-0']))
-    const person = resources.find((resource) => resource.resourceType === 'Patient')
-
-    expect(
-      resources.flatMap((resource) =>
-        resource.resourceType === 'MedicationDispense' ? [logicalKeyOfHeld(resource.subject)] : []
-      )
-    ).toEqual([logicalKeyOfResource(person), logicalKeyOfResource(person)])
-  })
 })
 
 // ---------------------------------------------------------------------------

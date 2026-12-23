@@ -92,9 +92,16 @@ type QualifiedIdentifierType = typeof QualifiedIdentifierSchema.Type
  */
 type QualifiedIdentifierEncoded = typeof QualifiedIdentifierSchema.Encoded
 
-/** Whether a decoded `Identifier` is a {@link QualifiedIdentifierSchema}. */
-const isQualifiedIdentifier: (identifier: IdentifierType) => identifier is QualifiedIdentifierType =
-  Schema.is(QualifiedIdentifierSchema)
+/**
+ * Whether a decoded `Identifier` is a {@link QualifiedIdentifierSchema}.
+ *
+ * @remarks
+ * `identifier` is decoded, so only the two fields the schema narrows are
+ * read: an import asks this of every identifier and reference it holds, many
+ * times over, and `Schema.is` would check every field each time.
+ */
+const isQualifiedIdentifier = (identifier: IdentifierType): identifier is QualifiedIdentifierType =>
+  identifier.system !== null && identifier.value !== null && identifier.value.length > 0
 
 /** The decoded `Identifier` holding `value` in `system`, every other element empty. */
 const makeIdentifier = (system: URL, value: string): IdentifierType => ({

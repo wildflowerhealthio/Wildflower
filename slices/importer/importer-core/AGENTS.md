@@ -134,16 +134,16 @@ person to pick files or start over.
 A step's operations are in the folder of the machine that runs them. The
 values it hands on are in `domain/` when another machine knows them:
 
-| Step           | Its operations                                                          | The values it hands on                                                                           |
-| -------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Batch          | `planning/read-files/claim-picks.ts`                                    | none of its own                                                                                  |
-| Decode         | `planning/read-files/read-picked-files.ts`                              | none of its own                                                                                  |
-| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`               | `FileSetRecord` (`domain/records/`), `FileSet` (`domain/batch/`)                                 |
-| Group          | `planning/plan-batch/group-file-set-records.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                            |
-| Find on server | `planning/plan-batch/find-on-server/`                                   | `RecordWithCandidates`, `ExternalReferenceExactMatches`, `ExistingRecord` (`domain/candidates/`) |
-| Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`              | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                         |
-| Resolve        | `review/resolve/`                                                       | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                                |
-| Write          | the Writing machine's handler (`writing/writing-machine.ts`)            | `WriteFailure` (`writing/`)                                                                      |
+| Step           | Its operations                                                                                                    | The values it hands on                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Batch          | `planning/read-files/claim-picks.ts`                                                                              | none of its own                                                                                  |
+| Decode         | `planning/read-files/read-picked-files.ts`                                                                        | none of its own                                                                                  |
+| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`                                                         | `FileSetRecord` (`domain/records/`), `FileSet` (`domain/batch/`)                                 |
+| Group          | `planning/plan-batch/group-file-set-records.ts`, `settle-medication-dispense-subjects.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                            |
+| Find on server | `planning/plan-batch/find-on-server/`                                                                             | `RecordWithCandidates`, `ExternalReferenceExactMatches`, `ExistingRecord` (`domain/candidates/`) |
+| Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`                                                        | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                         |
+| Resolve        | `review/resolve/`                                                                                                 | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                                |
+| Write          | the Writing machine's handler (`writing/writing-machine.ts`)                                                      | `WriteFailure` (`writing/`)                                                                      |
 
 `planning/read-files/read-picked-files.ts` composes Batch, Decode and Place
 into the read of a batch (`BatchAsRead`, `domain/plan/`), and
@@ -380,8 +380,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   **`incomingRecordsOf(fileSetRecords)`** gives the import's records from
   its file-set records, in plan order: those with equal keys are one record
   (`RecordKey`, `kitchen-sink`'s `groupInOrder`), each record where its
-  first file-set record is. It is the only place a record is made, and
-  the only one that sees which file-set records a record was made of. It
+  first file-set record is. It is the only place a record is made of
+  file-set records. It
   settles each record from the file-set records under its key, and owns which one the record is taken
   from, the one that prevails (`lastDecodedElseLast`): the last decoded
   one in plan order (one whose file set holds the record), else the last when every one is
@@ -395,6 +395,10 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `<Type>/<id>` under each one's provisional id, how each file set's
   resources and a format's hooks name the record (a record keyed by its
   source URL has an id minted in each set); and `batchScopedKeys`.
+  **`withMedicationDispenseSubject(record, subject)`** is a
+  `MedicationDispense` record on another `subject`, or on none, and any
+  other record as it is, for Group alone, which puts each fill on its
+  person with it (`settleMedicationDispenseSubjects`).
   **`mergeOrder`** (an `Order`) is the order the records merging into one
   existing record merge in: decoded records before implied records,
   each group in plan order (a stable sort), since an implied record is written
@@ -448,11 +452,13 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `claimPicks` sets a file picked twice aside, so that is a defect. The
   records do not change with
   a plan's choices, so neither does the index, and an import's is made
-  once per read: `locateReferences` makes it to find each record's
-  referrers, the record references hold it (`RecordReferences.Type`'s
+  once per read: `groupFileSetRecords` makes it, `settleMedicationDispenseSubjects` and
+  `locateReferences` read it, the record references hold it (`RecordReferences.Type`'s
   `recordKeyIndex`), and the resolution memo reads it off its plan.
 
-  Three reads give what a reference names, and both `namedRecordKeysIn`
+  **`recordKeyNamedBy(recordKeyIndex, heldReference)`** is the one record a
+  reference names, by its literal, else by its logical reference. Three
+  reads give what a reference names, and both `namedRecordKeysIn`
   below and the reference table (`ReferenceTable`) read them:
   **`recordKeyUnderProvisionalLiteral(recordKeyIndex, provisionalLiteral)`**,
   the record Place wrote under it; **`recordKeysUnderSourceUrl(recordKeyIndex,
@@ -477,7 +483,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   names the record written under that provisional literal, else the
   first record read from that source URL; else, by its logical reference,
   the one record the import names by it, so where several records carry
-  one identifier `locateReferences`' naming decides. It reads the index as the
+  one identifier `identifierOwnersOf` decides. It reads the index as the
   reference table does when it lands a reference, so a reference names
   the record it lands on. A reference that names none of them is absent. A record's
   referrers (`RecordReferences`) and each resolved reference's
@@ -1144,7 +1150,7 @@ and Place finishes each file set.
   `FileSet`s, in the order of their first picked files. Each set it decoded goes through Place's steps,
   concurrently and each on its own: its source files minted
   (`mintSourceFiles`), its records placed (`DecodedFileSet.recordsWithProvisionalIdsOf`:
-  provisional ids given, implied records added, dispenses filed) with their
+  provisional ids given, implied records added) with their
   references as decoded, then linked and stamped (`linkAndStamp`), under the
   set's id (`FileSetId.make`) and key prefix (`FileSet.keyPrefixOf`), so a
   format's hooks see the ids they read and `meta.source` is the set's
@@ -1198,15 +1204,44 @@ server resources it names. Suggest gives each record its plan entry.
   into.
 - **`groupFileSetRecords(fileSetRecords)`** (`group-file-set-records.ts`)
   — the step: `{ records, recordReferences }`, the import's records
-  (`IncomingRecord.incomingRecordsOf`) and the references between them
-  (`locateReferences`).
-- **`locateReferences(records)`** (`locate-references.ts`) —
+  (`IncomingRecord.incomingRecordsOf`), each fill on the person the import
+  says it is for (`settleMedicationDispenseSubjects`), and the references between them
+  (`locateReferences`). It makes the import's only record key index
+  (`RecordKeyIndex.make` of the records and of the identifiers they carry
+  that have an owner), which the plan is handed in its record references.
+  It is made before the fills' subjects are settled, which reads it, and
+  still holds after: no record is named by its `subject`.
+- **`settleMedicationDispenseSubjects(identifierOwners, recordKeyIndex, fileSetRecords, records)`**
+  (`settle-medication-dispense-subjects.ts`) — the records, each `MedicationDispense` on the
+  person the import says it is for, the one rule of Group's that reads
+  records under other keys. The fill's own file-set records come first: the
+  person they name, whichever of them prevails, and no one when they name
+  different ones. A fill none of them names anyone for takes the one
+  the prescriptions they name agree on, as the prescription spells it: every
+  `authorizingPrescription` of any of them that names a `MedicationRequest` of the import
+  has a file-set record naming someone, and all that do name the same
+  Patient. A prescription reference by an identifier several records carry
+  and none owns (`ambiguousIdentifiersAmong`) could be any of theirs, so it
+  counts as no agreement. With none, the fill keeps the last `subject` a
+  file-set record states, else has none. References are compared by who they name
+  (`PersonNamed`): `InImport`, the record of the import
+  `RecordKeyIndex.recordKeyNamedBy` gives, or `OutsideImport`, by the text of
+  the reference, its logical reference key or its literal. A `display`
+  alone and a contained reference name no one, and are never a
+  disagreement. A fill that names a contained resource and no one else is
+  left as it is, never put on its prescription's person: the contained
+  resource may be someone else. Its tests
+  run every case in both orders, and a property pins that the order the
+  files are picked in never decides who a fill is for.
+- **`locateReferences(identifierOwners, recordKeyIndex, records)`** (`locate-references.ts`) —
   the `RecordReferences` of an import, in one pass, from its records;
-  only `groupFileSetRecords` calls it. It decides once per
+  only `groupFileSetRecords` calls it. **`identifierOwnersOf(records)`** decides once per
   identifier, across the identifiers each record's resource carries, which
-  record carrying it the identifier names (a decoded record beats an implied
-  record; then the one left is named, and several left name none, even
-  when one of them is keyed by that identifier), which gives `named`. Which
+  record carrying it owns it, the one a reference by it names (a decoded
+  record beats an implied record; then the one left is the owner, and
+  several left leave it with none, even when one of them is keyed by that
+  identifier). **`ownedIdentifiersAmong(identifierOwners)`** are those with
+  an owner, which gives `named`. Which
   identifiers of its file-set records a record carries is settled once,
   where its resource is (`IncomingRecord.incomingRecordsOf`): an
   identifier only an implied file-set record that does not prevail
@@ -1218,8 +1253,7 @@ server resources it names. Suggest gives each record its plan entry.
   file-set records), never off a copy that did not prevail. A record's
   referrers are the other records whose resource holds a reference that
   names it, read through the import's record key index
-  (`RecordKeyIndex.make` of the records and `named`,
-  `namedRecordKeysIn`): by its provisional literal, its source URL or a
+  (`namedRecordKeysIn`): by its provisional literal, its source URL or a
   logical reference, the kinds Resolve lands on it alike. They are in
   plan order, each once, however many of its references name it, so one
   that only names itself is not referenced. The record references hold
@@ -1227,7 +1261,7 @@ server resources it names. Suggest gives each record its plan entry.
   in the import** when no record carries its identifier: it is external,
   each distinct one once at its first-seen value (`kitchen-sink`'s
   `groupInOrder`), and the server is asked about it. One whose identifier
-  several records carry and none is named by is **ambiguous in the
+  several records carry and none owns is **ambiguous in the
   import**: linked to none, and the server not asked (see Known gaps).
 
 Find on server (`find-on-server/`) is two finders with one shape: each
@@ -2419,7 +2453,7 @@ Planning's and Review's steps and names no machine.
 ## Known gaps
 
 - **A logical reference several incoming records match and none is named
-  by stays logical.** When the records left by `locateReferences`' rule are
+  by stays logical.** When the records left by `identifierOwnersOf`'s rule are
   several decoded records carrying the identifier, whether or not one is
   keyed by it, the reference names none of them, links to nothing and asks
   the server for nothing, until two incoming records can be merged (#1470).
