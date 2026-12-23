@@ -1,6 +1,6 @@
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Effect, FastCheck as fc, Order } from 'effect'
+import { Array as Arr, Effect, FastCheck as fc, Order, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -109,8 +109,8 @@ describe('claimPicks', () => {
     const bytes = new TextEncoder().encode('{"log":{}}')
 
     const picks = [
-      { fileName: 'har-report', bytes },
-      { fileName: 'har-report (1)', bytes },
+      { fileName: 'har-report', bytes, lastModified: Option.none() },
+      { fileName: 'har-report (1)', bytes, lastModified: Option.none() },
     ]
     const [first, second] = await withIds(picks)
 

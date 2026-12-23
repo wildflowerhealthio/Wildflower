@@ -452,8 +452,9 @@ then its records, placed but with no reference between them resolved
 key identifier, its `identifier[0]` under its type, so the file-set records every file
 brings of one entity are one record of the plan; else, for a keyless record a source
 served at a URL, by that URL; else by a key the importer gives that file-set record
-alone. What the record says is what its last decoded file-set record says, an implied one's
-only when no file decoded it.
+alone. What the record says is what the newest of its decoded file-set records says, an
+implied one's only when no file decoded it (the Group rule of the
+[Pipeline Explanation](../../../importer/docs/Pipeline%20Explanation.md#group)).
 
 How a source names a person or a provider is the reference's own business. A
 logical reference states its `type`; an identifier-only reference that states

@@ -141,7 +141,11 @@ const reviewingPage = async (pages: ImportOnScreen[]): Promise<() => void> => {
   const renderAgain = renderPage(pages)
   act(() => {
     lastOf(pages).actions.pickFiles([
-      { fileName: 'portal-session.har', bytes: new TextEncoder().encode(RECOGNIZED_HAR) },
+      {
+        fileName: 'portal-session.har',
+        bytes: new TextEncoder().encode(RECOGNIZED_HAR),
+        lastModified: Option.none(),
+      },
       dicomPick(STUDY_FILE_NAME, { SeriesInstanceUID: 'S1', SOPInstanceUID: 'I1' }),
     ])
   })

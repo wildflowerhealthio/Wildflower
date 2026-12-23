@@ -18,7 +18,7 @@ import {
 } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { layoutDocument } from '@wildflowerhealthio/lifelabs-pdf-importer-core/test-helpers'
 import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
-import { Array as Arr, DateTime, Effect } from 'effect'
+import { Array as Arr, DateTime, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { formatRegistry } from './registry.ts'
@@ -85,7 +85,13 @@ const planUnder = async (
       defaultSettings: makeLifeLabsPdfSettings({ ...format.defaultSettings, healthCardProvince }),
     },
   }
-  const picks = [{ fileName: 'report.pdf', bytes: new TextEncoder().encode('%PDF-1.7\n') }]
+  const picks = [
+    {
+      fileName: 'report.pdf',
+      bytes: new TextEncoder().encode('%PDF-1.7\n'),
+      lastModified: Option.none(),
+    },
+  ]
   const read = await Effect.runPromise(
     readPickedFiles(registry, picks).pipe(
       Effect.provideService(PositionedTextExtractor, {

@@ -53,6 +53,7 @@ const placeFileSet = <K extends FormatKind>(
     const records = yield* linkAndStamp(
       importer,
       FileSetId.make(format, pickedFiles),
+      DecodedFileSet.asOf(fileSet),
       FileSet.keyPrefixOf(pickedFiles),
       sourceFiles,
       recordsWithProvisionalIds
