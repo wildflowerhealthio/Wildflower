@@ -50,8 +50,23 @@ describe('MatchGrade.patientGradeOf', () => {
       grade: Option.none(),
     },
     {
-      rule: 'no stored birth date is no match',
+      rule: 'the same name and no stored birth date is possible, never probable',
       stored: patient([{ family: 'Brown', given: ['Ann'] }], null),
+      grade: Option.some('possible'),
+    },
+    {
+      rule: 'another given name and no stored birth date is no match',
+      stored: patient([{ family: 'Brown', given: ['Beth'] }], null),
+      grade: Option.none(),
+    },
+    {
+      rule: 'another family name and no stored birth date is no match',
+      stored: patient([{ family: 'Smith', given: ['Ann'] }], null),
+      grade: Option.none(),
+    },
+    {
+      rule: 'no given name and no stored birth date is no match',
+      stored: patient([{ family: 'Brown' }], null),
       grade: Option.none(),
     },
     {
@@ -88,11 +103,22 @@ describe('MatchGrade.patientGradeOf', () => {
     expect(MatchGrade.patientGradeOf(query, stored)).toEqual(Option.some('possible'))
   })
 
-  it('should grade nothing for a query with no birth date', () => {
+  it('should grade the same name possible when neither states a birth date', () => {
     const query = patient([{ family: 'Brown', given: ['Ann'] }], null)
-    const stored = patient([{ family: 'Brown', given: ['Ann'] }], null)
+    const stored = patient([{ family: 'Brown', given: ['Ann', 'Marie'] }], null)
 
-    expect(MatchGrade.patientGradeOf(query, stored)).toEqual(Option.none())
+    expect(MatchGrade.patientGradeOf(query, stored)).toEqual(Option.some('possible'))
+  })
+
+  it('should grade the same whichever of the two is stored', () => {
+    fc.assert(
+      fc.property(patientArb, patientArb, (first, second) => {
+        expect(MatchGrade.patientGradeOf(first, second)).toEqual(
+          MatchGrade.patientGradeOf(second, first)
+        )
+      }),
+      { numRuns: numRunsFor({ base: 200 }) }
+    )
   })
 
   it('should take the best grade any query name takes', () => {
@@ -154,6 +180,18 @@ describe('MatchGrade.practitionerGradeOf', () => {
       grade: Option.some('possible'),
     },
     {
+      rule: 'a stored family with no given name is possible too',
+      query: [{ family: 'Brown', given: ['Jonathan'] }],
+      stored: [{ text: 'Dr. Brown' }],
+      grade: Option.some('possible'),
+    },
+    {
+      rule: 'a query with more given names than the stored name is probable',
+      query: [{ family: 'Brown', given: ['Jonathan', 'Q'] }],
+      stored: [{ family: 'Brown', given: ['Jonathan'] }],
+      grade: Option.some('probable'),
+    },
+    {
       rule: 'a text name written family first, a title leading its given names, is read so',
       query: [{ text: 'Brown, Dr. Jonathan' }],
       stored: [{ family: 'Brown', given: ['Jonathan'] }],
@@ -181,6 +219,17 @@ describe('MatchGrade.practitionerGradeOf', () => {
     expect(MatchGrade.practitionerGradeOf(practitioner(query), practitioner(stored))).toEqual(grade)
   })
 
+  it('should grade the same whichever of the two is stored', () => {
+    fc.assert(
+      fc.property(practitionerArb, practitionerArb, (first, second) => {
+        expect(MatchGrade.practitionerGradeOf(first, second)).toEqual(
+          MatchGrade.practitionerGradeOf(second, first)
+        )
+      }),
+      { numRuns: numRunsFor({ base: 200 }) }
+    )
+  })
+
   it('should grade a text name against the parts it reads as probable, or possible with no given name', () => {
     fc.assert(
       fc.property(textNameArb, (text) => {
@@ -198,6 +247,25 @@ describe('MatchGrade.practitionerGradeOf', () => {
         )
       }),
       { numRuns: numRunsFor({ base: 200 }) }
+    )
+  })
+})
+
+describe('MatchGrade.areBornOnDifferentDays', () => {
+  it.each([
+    { first: '1980-02-03', second: '1980-02-04', expected: true },
+    { first: '1980-02-03', second: '1980-02-03', expected: false },
+    { first: '1980-02-03', second: null, expected: false },
+    { first: null, second: null, expected: false },
+  ])('should give $expected for $first and $second', ({ first, second, expected }) => {
+    expect(MatchGrade.areBornOnDifferentDays(patient([], first), patient([], second))).toBe(
+      expected
+    )
+  })
+
+  it('should be false for a record that is no Patient', () => {
+    expect(MatchGrade.areBornOnDifferentDays(patient([], '1980-02-03'), practitioner([]))).toBe(
+      false
     )
   })
 })
@@ -316,3 +384,18 @@ const textNameArb = fc
     { maxLength: 6 }
   )
   .map((words) => words.join(' '))
+
+/** A structured name from few parts, so two of them often share some. */
+const structuredNameArb = fc.record({
+  family: fc.constantFrom('Brown', 'Smith'),
+  given: fc.subarray(['Ann', 'A', 'Marie']),
+})
+
+const patientArb = fc
+  .tuple(
+    fc.array(structuredNameArb, { maxLength: 2 }),
+    fc.constantFrom('1980-02-03', '1990-05-06', null)
+  )
+  .map(([name, birthDate]) => patient(name, birthDate))
+
+const practitionerArb = fc.array(structuredNameArb, { maxLength: 2 }).map(practitioner)

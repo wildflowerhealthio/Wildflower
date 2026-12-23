@@ -148,10 +148,11 @@ describe('ResourceMatch.search: the name stage', () => {
       form: { identifier: 'https://shoppers.example/customer|1', _count: '1000' },
     })
     // The searches of different types run concurrently, so their order is not pinned.
-    expect(nameSearches).toHaveLength(2)
+    expect(nameSearches).toHaveLength(3)
     expect(nameSearches).toEqual(
       expect.arrayContaining([
         { url: '/Patient/_search', form: { birthdate: BORN, _count: '1000' } },
+        { url: '/Patient/_search', form: { name: 'brown', _count: '1000' } },
         { url: '/Practitioner/_search', form: { name: 'brown', _count: '1000' } },
       ])
     )
@@ -163,7 +164,11 @@ describe('ResourceMatch.search: the name stage', () => {
         'Patient/p-browning possible fuzzy',
       ],
       ['Patient/p-1 possible fuzzy', 'Patient/p-ann possible fuzzy'],
-      [],
+      [
+        'Patient/p-1 possible fuzzy',
+        'Patient/p-ann possible fuzzy',
+        'Patient/p-older possible fuzzy',
+      ],
       ['Practitioner/d-jon possible fuzzy'],
       ['Practitioner/d-jon probable fuzzy'],
     ])
@@ -185,7 +190,10 @@ describe('ResourceMatch.search: the name stage', () => {
     const { requests, result } = await runWith(ResourceMatch.search([query], EVERY_GRADE), server)
 
     // Assert
-    expect({ forms: requests.map(({ form }) => form), result: result.map(foundRefs) }).toEqual({
+    expect({
+      forms: requests.map(({ form }) => form).filter(({ birthdate }) => birthdate !== undefined),
+      result: result.map(foundRefs),
+    }).toEqual({
       forms: [
         { birthdate: BORN, _count: '1000' },
         { birthdate: BORN, _count: '1000', _cursor: '1' },
@@ -195,7 +203,7 @@ describe('ResourceMatch.search: the name stage', () => {
     })
   })
 
-  it('should search Patients by the distinct birth dates of every query, and no name', async () => {
+  it('should search Patients by the distinct birth dates of every query, and by their distinct family words', async () => {
     // Arrange
     const queries = [
       queryOf(patientWire({ name: [ANN_BROWN], birthDate: BORN })),
@@ -210,8 +218,38 @@ describe('ResourceMatch.search: the name stage', () => {
     )
 
     // Assert
-    expect(requests).toEqual([
-      { url: '/Patient/_search', form: { birthdate: `${BORN},1990-05-06`, _count: '1000' } },
+    expect(requests).toHaveLength(2)
+    expect(requests).toEqual(
+      expect.arrayContaining([
+        { url: '/Patient/_search', form: { birthdate: `${BORN},1990-05-06`, _count: '1000' } },
+        { url: '/Patient/_search', form: { name: 'brown,smith,jones', _count: '1000' } },
+      ])
+    )
+  })
+
+  it('should find a Patient by family name when it or the query states no birth date', async () => {
+    // Arrange
+    const queries = [
+      queryOf(patientWire({ name: [ANN_BROWN] })),
+      queryOf(patientWire({ name: [ANN_BROWN], birthDate: BORN })),
+    ]
+    const server = inMemoryServer([
+      patientWire({ id: 'p-dated', name: [ANN_BROWN], birthDate: BORN }),
+      patientWire({ id: 'p-undated', name: [ANN_BROWN] }),
+      patientWire({ id: 'p-older', name: [ANN_BROWN], birthDate: '1950-01-01' }),
+    ])
+
+    // Act
+    const { result } = await runWith(ResourceMatch.search(queries, EVERY_GRADE), server)
+
+    // Assert
+    expect(result.map((found) => foundRefs(found).toSorted())).toEqual([
+      [
+        'Patient/p-dated possible fuzzy',
+        'Patient/p-older possible fuzzy',
+        'Patient/p-undated possible fuzzy',
+      ],
+      ['Patient/p-dated probable fuzzy', 'Patient/p-undated possible fuzzy'],
     ])
   })
 
@@ -271,9 +309,10 @@ describe('ResourceMatch.search: the name stage', () => {
     )
 
     // Assert
+    const chunks = Array.filterMap(requests, ({ form }) => Option.fromNullable(form['birthdate']))
     expect({
-      chunkSizes: requests.map(({ form }) => form['birthdate']?.split(',').length),
-      lastChunk: requests.at(-1)?.form['birthdate'],
+      chunkSizes: chunks.map((chunk) => chunk.split(',').length),
+      lastChunk: chunks.at(-1),
       found: result.flatMap(foundRefs),
     }).toEqual({
       chunkSizes: [OR_VALUES_PER_SEARCH, 1],
@@ -311,9 +350,8 @@ describe('ResourceMatch.search: the name stage', () => {
     })
   })
 
-  it('should search nothing by name for a resource its rule cannot grade by: a Patient with no birth date, a person with no family name', async () => {
+  it('should search nothing by name for a resource its rule cannot grade by: a person with no family name', async () => {
     const queries = [
-      queryOf(patientWire({ name: [ANN_BROWN] })),
       queryOf(patientWire({ name: [{ given: ['Ann'] }], birthDate: BORN })),
       queryOf(practitionerWire({ name: [{ given: ['Jonathan'] }] })),
     ]
@@ -325,7 +363,7 @@ describe('ResourceMatch.search: the name stage', () => {
 
     expect({ requests, result: result.map(foundRefs) }).toEqual({
       requests: [],
-      result: [[], [], []],
+      result: [[], []],
     })
   })
 
@@ -407,6 +445,43 @@ describe('ResourceMatch.search: batching', () => {
         }
       ),
       { numRuns: RUNS }
+    )
+  })
+})
+
+describe('ResourceMatch.nameGradeBetween', () => {
+  it('should grade two people of one type by their type’s rule, and nothing else', () => {
+    const ann = decodeResource(patientWire({ name: [ANN_BROWN], birthDate: BORN }))
+    const drBrown = decodeResource(practitionerWire({ name: [ANN_BROWN] }))
+    const organization = decodeResource({ resourceType: 'Organization', name: 'Brown' })
+
+    const grades = [
+      [ann, ann],
+      [drBrown, drBrown],
+      [ann, drBrown],
+      [organization, organization],
+    ].map(([first, second]) =>
+      first === undefined || second === undefined
+        ? 'unreachable'
+        : Option.getOrNull(ResourceMatch.nameGradeBetween(first, second))
+    )
+
+    expect(grades).toEqual(['probable', 'probable', null, null])
+  })
+
+  it('property: grades only resources that share a grading key', () => {
+    fc.assert(
+      fc.property(storedWireArbitrary, storedWireArbitrary, (firstWire, secondWire) => {
+        const [first, second] = [decodeResource(firstWire), decodeResource(secondWire)]
+        const keysOfSecond = ResourceMatch.gradingKeysOf(second)
+
+        const sharesKey = ResourceMatch.gradingKeysOf(first).some((key) =>
+          keysOfSecond.includes(key)
+        )
+
+        expect(sharesKey || Option.isNone(ResourceMatch.nameGradeBetween(first, second))).toBe(true)
+      }),
+      { numRuns: numRunsFor({ base: 200 }) }
     )
   })
 })

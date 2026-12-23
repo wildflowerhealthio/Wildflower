@@ -1,6 +1,7 @@
-import { Array, Option, Order, String as Str } from 'effect'
+import { Array, Match, Option, Order, String as Str } from 'effect'
 
 import { HumanName } from '../data-types/index.ts'
+import type { FhirResource } from '../resources/fhir-resource.ts'
 import type * as Patient from '../resources/patient/patient.ts'
 import type * as Practitioner from '../resources/practitioner/practitioner.ts'
 
@@ -89,10 +90,14 @@ const familySearchWordsOf = (names: readonly (typeof HumanName.Schema.Type)[]): 
     comparableNamesOf(names).flatMap(({ family }) => family.split(' ').filter(isSearchableWord))
   )
 
-/** Whether `queryName` has a given name and every one it has is among `storedName`'s. */
+/** Whether `name` has a given name and every one it has is among `other`'s. */
+const isGivenCoveredBy = (name: ComparableName, other: ComparableName): boolean =>
+  Array.isNonEmptyReadonlyArray(name.given) &&
+  name.given.every((given) => other.given.includes(given))
+
+/** Whether either name has a given name and every one it has is among the other's. */
 const givenNamesCovered = (queryName: ComparableName, storedName: ComparableName): boolean =>
-  Array.isNonEmptyReadonlyArray(queryName.given) &&
-  queryName.given.every((given) => storedName.given.includes(given))
+  isGivenCoveredBy(queryName, storedName) || isGivenCoveredBy(storedName, queryName)
 
 /** Whether any given name of `queryName` is among `storedName`'s. */
 const anyGivenNameShared = (queryName: ComparableName, storedName: ComparableName): boolean =>
@@ -106,10 +111,28 @@ const firstInitialsAgree = (queryName: ComparableName, storedName: ComparableNam
     (queryGiven, storedGiven) => queryGiven[0] === storedGiven[0]
   ).pipe(Option.getOrElse(() => false))
 
+/** How the birth dates of two Patients compare: `one missing` when either states none. */
+type BirthDates = 'same' | 'different' | 'one missing'
+
+/** How the birth dates of `first` and `second` compare. */
+const birthDatesOf = (first: Patient.Type, second: Patient.Type): BirthDates => {
+  if (first.birthDate === null || second.birthDate === null) return 'one missing'
+  return first.birthDate === second.birthDate ? 'same' : 'different'
+}
+
+/**
+ * Whether both are Patients, both state a birth date, and the two differ: two
+ * people, whatever else they share.
+ */
+const areBornOnDifferentDays = (first: FhirResource, second: FhirResource): boolean =>
+  first.resourceType === 'Patient' &&
+  second.resourceType === 'Patient' &&
+  birthDatesOf(first, second) === 'different'
+
 /**
  * A patient's name against a stored one, their birth dates already equal:
- * `probable` when the family names are equal and the stored name has every
- * given name the query's has (at least one); `possible` when the family
+ * `probable` when the family names are equal and either name has every
+ * given name the other has (at least one); `possible` when the family
  * names are equal and the given names are not so covered, or when the family
  * names differ and any given name is shared.
  */
@@ -124,9 +147,23 @@ const patientNameGrade = (
 }
 
 /**
+ * A patient's name against a stored one, one of the two stating no birth
+ * date: `possible` when the family names are equal and either name has every
+ * given name the other has (at least one). Never `probable`: a parent and a
+ * child can share a name.
+ */
+const undatedPatientNameGrade = (
+  queryName: ComparableName,
+  storedName: ComparableName
+): Option.Option<Type> =>
+  queryName.family === storedName.family && givenNamesCovered(queryName, storedName)
+    ? Option.some('possible')
+    : Option.none()
+
+/**
  * A practitioner's name against a stored one: `probable` when the family
- * names are equal and the stored name has every given name the query's has
- * (at least one); `possible` when the family names are equal and the query
+ * names are equal and either name has every given name the other has
+ * (at least one); `possible` when the family names are equal and one of them
  * has no given name ("Dr. Smith"), or the first given names share their
  * initial (`J` and `Jonathan`).
  */
@@ -136,7 +173,10 @@ const practitionerNameGrade = (
 ): Option.Option<Type> => {
   if (queryName.family !== storedName.family) return Option.none()
   if (givenNamesCovered(queryName, storedName)) return Option.some('probable')
-  return Array.isEmptyReadonlyArray(queryName.given) || firstInitialsAgree(queryName, storedName)
+  const isEitherGivenMissing = [queryName, storedName].some(({ given }) =>
+    Array.isEmptyReadonlyArray(given)
+  )
+  return isEitherGivenMissing || firstInitialsAgree(queryName, storedName)
     ? Option.some('possible')
     : Option.none()
 }
@@ -158,11 +198,10 @@ const bestNameGrade = (
 
 /**
  * Whether the Patient `query` can grade any stored Patient
- * ({@link patientGradeOf}): it states a birth date and has a name with a
- * family name.
+ * ({@link patientGradeOf}): it has a name with a family name.
  */
 const canGradePatient = (query: Patient.Type): boolean =>
-  query.birthDate !== null && Array.isNonEmptyReadonlyArray(comparableNamesOf(query.name))
+  Array.isNonEmptyReadonlyArray(comparableNamesOf(query.name))
 
 /**
  * Whether the Practitioner `query` can grade any stored Practitioner
@@ -174,17 +213,25 @@ const canGradePractitioner = (query: Practitioner.Type): boolean =>
 /**
  * The grade the stored Patient `stored` takes as a match of `query`:
  * `probable` or `possible` by name ({@link patientNameGrade}) when both state
- * the same birth date, else `None`.
+ * the same birth date, `possible` by name ({@link undatedPatientNameGrade})
+ * when either states none, `None` when the two dates differ.
  *
  * @remarks
  * Names compare as {@link comparableNameOf} reads them, any name of the
  * query against any name of the stored resource, the best grade winning. The
- * comparison is exact once normalised: no phonetic or fuzzy matching.
+ * comparison is exact once normalised: no phonetic or fuzzy matching. The
+ * grade is the same the other way round, so which of two records is stored
+ * first changes nothing.
  */
 const patientGradeOf = (query: Patient.Type, stored: Patient.Type): Option.Option<Type> =>
-  query.birthDate !== null && query.birthDate === stored.birthDate
-    ? bestNameGrade(query.name, stored.name, patientNameGrade)
-    : Option.none()
+  Match.value(birthDatesOf(query, stored)).pipe(
+    Match.when('same', () => bestNameGrade(query.name, stored.name, patientNameGrade)),
+    Match.when('one missing', () =>
+      bestNameGrade(query.name, stored.name, undatedPatientNameGrade)
+    ),
+    Match.when('different', () => Option.none()),
+    Match.exhaustive
+  )
 
 /**
  * The grade the stored Practitioner `stored` takes as a match of `query`:
@@ -196,7 +243,28 @@ const practitionerGradeOf = (
   stored: Practitioner.Type
 ): Option.Option<Type> => bestNameGrade(query.name, stored.name, practitionerNameGrade)
 
+/** The family names `names` can be compared by, each as {@link comparableNamesOf} reads it. */
+const familyKeysOf = (names: readonly (typeof HumanName.Schema.Type)[]): readonly string[] =>
+  comparableNamesOf(names).map(({ family }) => `family ${family}`)
+
+/**
+ * What a Patient can be graded under: its family names and its birth date.
+ * Two Patients that grade ({@link patientGradeOf}) share at least one.
+ */
+const patientGradingKeysOf = (patient: Patient.Type): readonly string[] =>
+  patient.birthDate === null
+    ? familyKeysOf(patient.name)
+    : [...familyKeysOf(patient.name), `born ${patient.birthDate}`]
+
+/**
+ * What a Practitioner can be graded under: its family names. Two
+ * Practitioners that grade ({@link practitionerGradeOf}) share at least one.
+ */
+const practitionerGradingKeysOf = (practitioner: Practitioner.Type): readonly string[] =>
+  familyKeysOf(practitioner.name)
+
 export {
+  areBornOnDifferentDays,
   bestFirst,
   canGradePatient,
   canGradePractitioner,
@@ -204,6 +272,8 @@ export {
   familySearchWordsOf,
   mayNotNeedAdditionalReview,
   patientGradeOf,
+  patientGradingKeysOf,
   practitionerGradeOf,
+  practitionerGradingKeysOf,
 }
 export type { ComparableName, Type }
