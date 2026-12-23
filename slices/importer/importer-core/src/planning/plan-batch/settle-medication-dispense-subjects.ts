@@ -10,7 +10,7 @@
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResourceWithoutId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, Equal, HashMap, Option, pipe } from 'effect'
+import { Array as Arr, Data, Equal, HashMap, HashSet, Option, pipe } from 'effect'
 
 import {
   type FileSetRecord,
@@ -19,6 +19,7 @@ import {
   RecordKeyed,
   RecordKeyIndex,
 } from '../../domain/index.ts'
+import { ambiguousIdentifiersAmong, type IdentifierOwner } from './locate-references.ts'
 
 /**
  * Who a reference names, so that two references can be compared by the
@@ -32,6 +33,9 @@ type PersonNamed = Data.TaggedEnum<{
   OutsideImport: { readonly referenceText: string }
 }>
 const { InImport, OutsideImport } = Data.taggedEnum<PersonNamed>()
+
+/** Whether `reference` names a contained resource, one inside the record that holds the reference. */
+const isContained = ({ reference }: ReferenceType): boolean => reference?.startsWith('#') ?? false
 
 /**
  * Who `reference` names, or `None` when it names no one that another record's
@@ -57,9 +61,8 @@ const personNamedBy = (
   // Only a display, or an identifier too incomplete to look anyone up by.
   if (reference.reference === null) return Option.none()
 
-  // A contained resource, which is inside the record that holds the reference
-  // and means nothing in any other.
-  if (reference.reference.startsWith('#')) return Option.none()
+  // It means nothing in any record but the one that holds it.
+  if (isContained(reference)) return Option.none()
 
   // No file holds them, and the source gives their address on its server. As a
   // JSON string it starts with a quote, and a logical reference's key with a
@@ -139,6 +142,8 @@ const subjectIfAllNameOnePerson = (
  * The `subject` of the prescriptions a fill names, when they agree on one
  * Patient; `None` when they do not, or say too little to tell.
  *
+ * @param ambiguousIdentifiers - The identifiers several records carry and
+ *   none owns (`ambiguousIdentifiersAmong`)
  * @param authorizingPrescriptions - The fill's references to its
  *   prescriptions; one the import does not hold is left out
  *
@@ -146,13 +151,23 @@ const subjectIfAllNameOnePerson = (
  * They agree when each prescription has a copy naming someone, and every copy
  * that names someone names the same Patient. So one prescription that says
  * nothing of who it is for is enough for `None`: it may be for someone else.
+ * So is a reference by an ambiguous identifier: the import holds the
+ * prescription, and cannot tell which it is.
  */
 const subjectIfPrescriptionsAgree = (
   recordKeyIndex: RecordKeyIndex.Type,
+  ambiguousIdentifiers: HashSet.HashSet<LogicalReference.Key>,
   prescriptionSubjects: StatedSubjectsByRecord,
   authorizingPrescriptions: readonly ReferenceType[]
-): Option.Option<ReferenceType> =>
-  pipe(
+): Option.Option<ReferenceType> => {
+  const couldBeAnyOfSeveral = (prescription: ReferenceType): boolean =>
+    Option.isNone(RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, prescription)) &&
+    Option.exists(LogicalReference.tryFromReference(prescription), (logicalReference) =>
+      HashSet.has(ambiguousIdentifiers, LogicalReference.key(logicalReference))
+    )
+  if (authorizingPrescriptions.some(couldBeAnyOfSeveral)) return Option.none()
+
+  return pipe(
     authorizingPrescriptions,
     Arr.filterMap((prescription) =>
       pipe(
@@ -166,6 +181,7 @@ const subjectIfPrescriptionsAgree = (
     Option.filter(Arr.some(({ subject }) => subject.type === 'Patient')),
     Option.flatMap(subjectIfAllNameOnePerson)
   )
+}
 
 /**
  * `records` with each fill (`MedicationDispense`) on the person the import
@@ -173,13 +189,19 @@ const subjectIfPrescriptionsAgree = (
  *
  * 1. The one the fill's own file-set records name, whichever of them
  *    prevails; no one when they name different ones.
- * 2. When none of them states a `subject`, the one its prescriptions agree on
- *    ({@link subjectIfPrescriptionsAgree}), as the prescription spells it; no
- *    one when they do not agree.
+ * 2. When none of them names anyone, the one its prescriptions agree on
+ *    ({@link subjectIfPrescriptionsAgree}), as the prescription spells it.
+ * 3. When they do not agree, the last `subject` one of them states, which
+ *    says too little to tell who it is, such as a `display` alone; no one
+ *    when none states any.
  *
- * A fill whose file-set records state only a `subject` that names no one
- * ({@link personNamedBy}), and any other record, is as it was.
+ * A fill one of whose file-set records names a contained resource, and no
+ * one else, keeps the `subject` it has: that resource is a person, whom
+ * nothing can compare with its prescriptions'. Any record but a fill is as it
+ * was.
  *
+ * @param identifierOwners - Each identifier `records` carry, beside its owner
+ *   (`identifierOwnersOf`)
  * @param recordKeyIndex - The record key index of `records`
  * @param fileSetRecords - Every file-set record of the import, in plan order
  * @param records - The records they are (`IncomingRecord.incomingRecordsOf`)
@@ -192,13 +214,17 @@ const subjectIfPrescriptionsAgree = (
  *
  * Which subjects are stated decides who a fill is for, never the order they
  * come in, so the same files picked in another order put it on the same
- * person.
+ * person. The order decides only which of several spellings is kept, and
+ * whether a contained resource is: it is inside one copy, and goes with it
+ * when another prevails.
  */
 const settleMedicationDispenseSubjects = (
+  identifierOwners: readonly IdentifierOwner[],
   recordKeyIndex: RecordKeyIndex.Type,
   fileSetRecords: readonly FileSetRecord.Type[],
   records: readonly IncomingRecord.Type[]
 ): readonly IncomingRecord.Type[] => {
+  const ambiguousIdentifiers = ambiguousIdentifiersAmong(identifierOwners)
   const fillSubjects = statedSubjectsOf(recordKeyIndex, fileSetRecords.filter(isDispense))
   const prescriptionSubjects = statedSubjectsOf(
     recordKeyIndex,
@@ -207,23 +233,32 @@ const settleMedicationDispenseSubjects = (
   return records.map((record) => {
     const { resource: fill } = record
     if (fill.resourceType !== 'MedicationDispense') return record
-    const subject = pipe(
+
+    const statedSubjects = Option.getOrElse(
       HashMap.get(fillSubjects, RecordKeyed.keyOf(record)),
-      Option.match({
-        onNone: () =>
-          subjectIfPrescriptionsAgree(
-            recordKeyIndex,
-            prescriptionSubjects,
-            fill.authorizingPrescription
-          ),
-        onSome: (statedSubjects) =>
-          Arr.match(subjectsNamingSomeone(statedSubjects), {
-            onEmpty: () => Option.fromNullable(fill.subject),
-            onNonEmpty: subjectIfAllNameOnePerson,
-          }),
-      })
+      (): readonly StatedSubject[] => []
     )
-    return IncomingRecord.withResource(record, { ...fill, subject: Option.getOrNull(subject) })
+    const namingSomeone = subjectsNamingSomeone(statedSubjects)
+    if (Arr.isNonEmptyReadonlyArray(namingSomeone)) {
+      return IncomingRecord.withMedicationDispenseSubject(
+        record,
+        subjectIfAllNameOnePerson(namingSomeone)
+      )
+    }
+
+    if (statedSubjects.some(({ subject }) => isContained(subject))) return record
+
+    const prescribedSubject = subjectIfPrescriptionsAgree(
+      recordKeyIndex,
+      ambiguousIdentifiers,
+      prescriptionSubjects,
+      fill.authorizingPrescription
+    )
+    const lastStatedSubject = Option.map(Arr.last(statedSubjects), ({ subject }) => subject)
+    return IncomingRecord.withMedicationDispenseSubject(
+      record,
+      Option.orElse(prescribedSubject, () => lastStatedSubject)
+    )
   })
 }
 

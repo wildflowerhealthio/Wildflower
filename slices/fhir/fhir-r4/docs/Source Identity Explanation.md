@@ -257,9 +257,10 @@ record's source URL (matched on the URL's `href`, so two spellings of one URL
 match), and a logical reference by its type and its identifier's `system` and
 `value`, as a FHIR conditional reference matches a record by any of its
 identifiers. `use`, `type`, `period` and the rest do not name what an
-identifier identifies. An identifier several records carry is **ambiguous**:
-a FHIR conditional reference that matches several records is an error, but
-here the reference stays logical rather than failing the import. A logical
+identifier identifies. A decoded record owns an identifier before any implied
+one does, so an identifier is **ambiguous** when several decoded records carry
+it, or several implied ones and no decoded one: a FHIR conditional reference
+that matches several records is an error, but here the reference stays logical rather than failing the import. A logical
 reference to a **keyless** record stays logical too, whichever of its
 identifiers it names it by. A reference to a `Binary` the source never served
 keeps the source's absolute URL for it: it points at the server's real record
@@ -276,14 +277,21 @@ reading every file set of the batch:
 1. The one the fill's own copies name. A fill in Shoppers' status feed names
    the person, and its copy in the history feed, in another file, takes the
    name from it. A fill's own statement comes before its prescription's.
-2. When no copy states a `subject`, the one its prescriptions agree on, as the
+2. When no copy names anyone, the one its prescriptions agree on, as the
    prescription spells it: every `authorizingPrescription` naming a
    `MedicationRequest` of the import has a copy naming someone, and all of
    those name the same Patient. A prescription the import does not hold is left
-   out, and so is a copy that names no one.
+   out, and so is a copy that names no one. A prescription named by an
+   ambiguous identifier is not left out: it could be anyone's, so they do not
+   agree.
+3. When they do not agree, whatever a copy does state, such as a `display`
+   alone.
 
-Copies that name different people give the fill no `subject`, and so do
-prescriptions that disagree: an account can manage several people, so nothing
+A fill whose copy names a contained resource, and no one else, is left as it
+is: that resource may be someone other than the prescription's Patient.
+
+Copies that name different people give the fill no `subject`, and prescriptions
+that disagree give it none either: an account can manage several people, so nothing
 chooses between them. Two references name one person when they name one record
 of the import, however each spells it, or, when the import holds no such
 record, when their type and identifier or their literal are the same. Which

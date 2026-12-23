@@ -29,8 +29,8 @@ interface Grouped {
  * @remarks
  * File-set records with equal keys become one incoming record
  * (`IncomingRecord.incomingRecordsOf`), each fill is put on the person the
- * import says it is for ({@link settleMedicationDispenseSubjects}), and the references are read
- * off the records alone.
+ * import says it is for ({@link settleMedicationDispenseSubjects}), and the
+ * references are read off the records alone.
  *
  * The record key index made here is the import's only one, made once per read
  * and passed on to the plan in the record references
@@ -47,6 +47,7 @@ const groupFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): Gro
     ownedIdentifiersAmong(identifierOwners)
   )
   const records = settleMedicationDispenseSubjects(
+    identifierOwners,
     recordKeyIndex,
     fileSetRecords,
     recordsWithSubjectsAsStated

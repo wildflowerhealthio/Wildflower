@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import { IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
+import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResourceWithoutId, hasIdentifier } from '@wildflowerhealthio/fhir-r4/resources'
 import type { ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { type Group, groupInOrder } from '@wildflowerhealthio/kitchen-sink'
@@ -34,7 +35,7 @@ import * as RecordKeyed from './record-keyed.ts'
  * incoming resource (`IncomingResource.Type`), a designation
  * (`RecordDesignation.Type`) and is a member of file sets
  * (`FileSetMember.Type`), and only
- * {@link incomingRecordsOf} and {@link withResource} make one.
+ * {@link incomingRecordsOf} and {@link withMedicationDispenseSubject} make one.
  */
 class IncomingRecord
   extends Data.Class<{
@@ -192,14 +193,19 @@ const incomingRecordsOf = (fileSetRecords: readonly FileSetRecord.Type[]): reado
   groupInOrder(fileSetRecords, RecordKeyed.keyOf).map(fromFileSetRecordsOfOneKey)
 
 /**
- * `record` with `resource`, one of the same type and identifiers, in place of
- * its own: for Group alone, which settles in it what no one key's file-set
- * records say (`settleMedicationDispenseSubjects`).
+ * `record` on `subject`, or on no one, when it is a `MedicationDispense`; any
+ * other record as it is. For Group alone, which reads who a fill is for from
+ * records under other keys too (`settleMedicationDispenseSubjects`).
  */
-const withResource = (record: Type, resource: FhirResourceWithoutId): Type =>
-  new IncomingRecord({
+const withMedicationDispenseSubject = (
+  record: Type,
+  subject: Option.Option<ReferenceType>
+): Type => {
+  const { resource } = record
+  if (resource.resourceType !== 'MedicationDispense') return record
+  return new IncomingRecord({
     key: record.key,
-    resource,
+    resource: { ...resource, subject: Option.getOrNull(subject) },
     provisionalId: record.provisionalId,
     designation: record.designation,
     sourceUrl: record.sourceUrl,
@@ -207,6 +213,7 @@ const withResource = (record: Type, resource: FhirResourceWithoutId): Type =>
     provisionalLiterals: record.provisionalLiterals,
     batchScopedKeys: record.batchScopedKeys,
   })
+}
 
 /** The id Place gave the record. */
 const provisionalIdOf = (record: Type): ProvisionalId.Type => record.provisionalId
@@ -269,6 +276,6 @@ export {
   sourceUrlOf,
   provisionalIdOf,
   provisionalLiteralOf,
-  withResource,
+  withMedicationDispenseSubject,
 }
 export type { Type }

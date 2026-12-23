@@ -395,9 +395,10 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `<Type>/<id>` under each one's provisional id, how each file set's
   resources and a format's hooks name the record (a record keyed by its
   source URL has an id minted in each set); and `batchScopedKeys`.
-  **`withResource(record, resource)`** is the record with another resource of
-  the same type and identifiers, for Group alone, which puts each fill on
-  its person with it (`settleMedicationDispenseSubjects`).
+  **`withMedicationDispenseSubject(record, subject)`** is a
+  `MedicationDispense` record on another `subject`, or on none, and any
+  other record as it is, for Group alone, which puts each fill on its
+  person with it (`settleMedicationDispenseSubjects`).
   **`mergeOrder`** (an `Order`) is the order the records merging into one
   existing record merge in: decoded records before implied records,
   each group in plan order (a stable sort), since an implied record is written
@@ -482,7 +483,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   names the record written under that provisional literal, else the
   first record read from that source URL; else, by its logical reference,
   the one record the import names by it, so where several records carry
-  one identifier `locateReferences`' naming decides. It reads the index as the
+  one identifier `identifierOwnersOf` decides. It reads the index as the
   reference table does when it lands a reference, so a reference names
   the record it lands on. A reference that names none of them is absent. A record's
   referrers (`RecordReferences`) and each resolved reference's
@@ -1206,21 +1207,26 @@ server resources it names. Suggest gives each record its plan entry.
   that have an owner), which the plan is handed in its record references.
   It is made before the fills' subjects are settled, which reads it, and
   still holds after: no record is named by its `subject`.
-- **`settleMedicationDispenseSubjects(recordKeyIndex, fileSetRecords, records)`**
+- **`settleMedicationDispenseSubjects(identifierOwners, recordKeyIndex, fileSetRecords, records)`**
   (`settle-medication-dispense-subjects.ts`) — the records, each `MedicationDispense` on the
   person the import says it is for, the one rule of Group's that reads
   records under other keys. The fill's own file-set records come first: the
   person they name, whichever of them prevails, and no one when they name
-  different ones. A fill none of them states a `subject` for takes the one
+  different ones. A fill none of them names anyone for takes the one
   its prescriptions agree on, as the prescription spells it: every
   `authorizingPrescription` that names a `MedicationRequest` of the import
   has a file-set record naming someone, and all that do name the same
-  Patient; else it has none. References are compared by who they name
+  Patient. A prescription reference by an identifier several records carry
+  and none owns (`ambiguousIdentifiersAmong`) could be any of theirs, so it
+  counts as no agreement. With none, the fill keeps the last `subject` a
+  file-set record states, else has none. References are compared by who they name
   (`PersonNamed`): `InImport`, the record of the import
   `RecordKeyIndex.recordKeyNamedBy` gives, or `OutsideImport`, by the text of
   the reference, its logical reference key or its literal. A `display`
   alone and a contained reference name no one, and are never a
-  disagreement. A fill that states only such a `subject` keeps it. Its tests
+  disagreement. A fill that names a contained resource and no one else is
+  left as it is, never put on its prescription's person: the contained
+  resource may be someone else. Its tests
   run every case in both orders, and a property pins that the order the
   files are picked in never decides who a fill is for.
 - **`locateReferences(identifierOwners, recordKeyIndex, records)`** (`locate-references.ts`) —
@@ -2443,7 +2449,7 @@ Planning's and Review's steps and names no machine.
 ## Known gaps
 
 - **A logical reference several incoming records match and none is named
-  by stays logical.** When the records left by `locateReferences`' rule are
+  by stays logical.** When the records left by `identifierOwnersOf`'s rule are
   several decoded records carrying the identifier, whether or not one is
   keyed by it, the reference names none of them, links to nothing and asks
   the server for nothing, until two incoming records can be merged (#1470).

@@ -149,6 +149,16 @@ const ownedIdentifiersAmong = (
     Option.map(owner, (key) => ({ logicalReference, key }))
   )
 
+/** The identifiers among `identifierOwners` that several records carry and none owns: a reference by one could mean any of them. */
+const ambiguousIdentifiersAmong = (
+  identifierOwners: readonly IdentifierOwner[]
+): HashSet.HashSet<LogicalReference.Key> =>
+  HashSet.fromIterable(
+    Arr.filterMap(identifierOwners, ({ logicalReference, owner }) =>
+      Option.isNone(owner) ? Option.some(LogicalReference.key(logicalReference)) : Option.none()
+    )
+  )
+
 /**
  * Which records of the import each record references and which logical
  * references point outside the import, for the server to be asked about.
@@ -204,4 +214,5 @@ const locateReferences = (
   })
 }
 
-export { identifierOwnersOf, locateReferences, ownedIdentifiersAmong }
+export { ambiguousIdentifiersAmong, identifierOwnersOf, locateReferences, ownedIdentifiersAmong }
+export type { IdentifierOwner }

@@ -24,7 +24,7 @@ import { groupFileSetRecords } from './group-file-set-records.ts'
 
 /**
  * Covers who Group says each fill of an import is for: the subject its
- * copies state, else the one its prescriptions agree on, whichever file
+ * copies name, else the one its prescriptions agree on, whichever file
  * holds which record and in whatever order the files are picked.
  */
 
@@ -221,6 +221,21 @@ describe('groupFileSetRecords, who a fill is for', () => {
           fill('fill-1', { display: 'Someone' }, [], 'b.har'),
         ],
       },
+      {
+        name: 'it gives only a display and its prescription names her',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'status.har'),
+          fill('fill-1', { display: 'Someone' }, [rx('rx-1')], 'history.har'),
+        ],
+      },
+      {
+        name: 'one copy of it gives only a display, another nothing, and its prescription names her',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'status.har'),
+          fill('fill-1', { display: 'Someone' }, [rx('rx-1')], 'a.har'),
+          fill('fill-1', null, [rx('rx-1')], 'b.har'),
+        ],
+      },
     ])
   )('should be Tyra when $name ($order)', ({ fileSetRecords }) => {
     expect(fillSubjectsOf(fileSetRecords)).toEqual({ 'fill-1': 'tyra' })
@@ -288,6 +303,23 @@ describe('groupFileSetRecords, who a fill is for', () => {
             'fill-1',
             null,
             [{ type: 'MedicationRequest', identifier: { system: RX_NUMBER, value: 'shared' } }],
+            'history.har'
+          ),
+        ],
+      },
+      {
+        name: 'it names one prescription by its key and another by a number two prescriptions carry',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'a.har'),
+          prescription('rx-2', AVERY, 'b.har', 'shared'),
+          prescription('rx-3', AVERY, 'b.har', 'shared'),
+          fill(
+            'fill-1',
+            null,
+            [
+              rx('rx-1'),
+              { type: 'MedicationRequest', identifier: { system: RX_NUMBER, value: 'shared' } },
+            ],
             'history.har'
           ),
         ],
@@ -373,7 +405,6 @@ describe('groupFileSetRecords, who a fill is for', () => {
     { name: 'another server’s Patient', subject: { reference: 'https://other.example/Patient/1' } },
     { name: 'a Group', subject: named('Group', 'household') },
     { name: 'a Patient the import does not hold', subject: named('Patient', 'unknown') },
-    { name: 'a display alone', subject: { display: 'Someone' } },
   ])('should keep a subject the fill states itself: $name', ({ subject }) => {
     const stated = fill('fill-1', subject, [rx('rx-1')], 'a.har')
 
@@ -384,6 +415,38 @@ describe('groupFileSetRecords, who a fill is for', () => {
     ])
 
     expect(records.at(-1)?.resource).toEqual(stated.resource)
+  })
+
+  it.each(
+    inBothOrders([
+      {
+        name: 'it names no prescription',
+        fileSetRecords: [
+          fill('fill-1', { display: 'Someone' }, [], 'a.har'),
+          fill('fill-1', null, [], 'b.har'),
+        ],
+      },
+      {
+        name: 'its prescriptions name different people',
+        fileSetRecords: [
+          prescription('rx-1', TYRA, 'a.har'),
+          prescription('rx-2', AVERY, 'b.har'),
+          fill('fill-1', { display: 'Someone' }, [rx('rx-1'), rx('rx-2')], 'a.har'),
+          fill('fill-1', null, [rx('rx-1'), rx('rx-2')], 'b.har'),
+        ],
+      },
+    ])
+  )('should keep the display one copy of it gives when $name ($order)', ({ fileSetRecords }) => {
+    expect(fillSubjectsOf(fileSetRecords)).toEqual({ 'fill-1': 'Someone' })
+  })
+
+  it('should leave a fill one copy of which names a contained Patient off its prescription’s person, whichever copy prevails', () => {
+    const request = prescription('rx-1', TYRA, 'status.har')
+    const onContained = fill('fill-1', { reference: '#recipient' }, [rx('rx-1')], 'a.har')
+    const onNoOne = fill('fill-1', null, [rx('rx-1')], 'b.har')
+
+    expect(fillSubjectsOf([request, onNoOne, onContained])).toEqual({ 'fill-1': '#recipient' })
+    expect(fillSubjectsOf([request, onContained, onNoOne])).toEqual({ 'fill-1': null })
   })
 
   it('should link the fill to its patient on the server when no file holds her', () => {
@@ -422,12 +485,18 @@ describe('groupFileSetRecords, who a fill is for', () => {
     ).toEqual(Option.some([request?.key, dispense?.key]))
   })
 
-  it('property: whatever files are picked in whatever order, a fill is on its own person or no one, and the order never decides', () => {
+  it('property: whatever files are picked in whatever order, a fill is on its own person or no one the import knows, and the order never decides', () => {
     const tyrasPrescription = prescription('rx-tyra', TYRA, 'status.har')
     const averysPrescription = prescription('rx-avery', AVERY, 'status.har')
     const tyrasFillNamingHer = fill('fill-tyra', TYRA, [rx('rx-tyra')], 'status.har')
     const contestedFillOnTyra = fill('fill-contested', TYRA, [], 'a.har')
     const contestedFillOnAvery = fill('fill-contested', AVERY, [], 'b.har')
+    const averysFillGivingADisplay = fill(
+      'fill-avery',
+      { display: 'Someone' },
+      [rx('rx-avery')],
+      'status.har'
+    )
     const pool = [
       patient('tyra', 'status.har'),
       patient('avery', 'status.har'),
@@ -435,6 +504,7 @@ describe('groupFileSetRecords, who a fill is for', () => {
       averysPrescription,
       tyrasFillNamingHer,
       fill('fill-tyra', null, [rx('rx-tyra')], 'history.har'),
+      averysFillGivingADisplay,
       fill('fill-avery', null, [rx('rx-avery')], 'history.har'),
       contestedFillOnTyra,
       contestedFillOnAvery,
@@ -453,10 +523,11 @@ describe('groupFileSetRecords, who a fill is for', () => {
             ...(isPicked(contestedFillOnTyra) ? ['tyra'] : []),
             ...(isPicked(contestedFillOnAvery) ? ['avery'] : []),
           ]
+          const averysFillUnlessPrescribed = isPicked(averysFillGivingADisplay) ? 'Someone' : null
           const namedWhenPicked = {
             'fill-tyra':
               isPicked(tyrasPrescription) || isPicked(tyrasFillNamingHer) ? 'tyra' : null,
-            'fill-avery': isPicked(averysPrescription) ? 'avery' : null,
+            'fill-avery': isPicked(averysPrescription) ? 'avery' : averysFillUnlessPrescribed,
             'fill-contested': Option.getOrNull(onlyElement(contestedNames)),
           }
           const subjects = fillSubjectsOf(picked)
