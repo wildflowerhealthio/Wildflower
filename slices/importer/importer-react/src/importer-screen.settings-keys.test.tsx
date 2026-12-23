@@ -132,6 +132,7 @@ function decodeKeyedByZone(): DecodeFunction.Type<
                     identifier: [{ system: 'https://zone.example/obs', value: file.fileName }],
                     status: 'final',
                     code: { text: 'Zone reading' },
+                    subject: { display: 'Zone Patient', reference: 'Patient/zone' },
                   }),
                   sourceUrl: Option.none(),
                 },

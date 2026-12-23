@@ -35,7 +35,8 @@ import { DateTime, Effect, Option, Order, Predicate, Schema } from 'effect'
  * A picked batch imported headless through `importer-core` with every
  * suggestion taken, onto a server that holds nothing
  * (`importWithSuggestions` with `FindCandidates.nothingFound` and
- * `FindExternalReferenceTargets.nothingFound`), so every record is saved as new.
+ * `FindExternalReferenceTargets.nothingFound`), so every record is
+ * saved as new but one that names no patient, which is not added.
  * What comes back is what the transaction writes and the plan it is written
  * from, as the golden JSON the import golden pin compares.
  *

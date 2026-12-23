@@ -201,7 +201,7 @@ describe('a Shoppers import and a prescription number two people share', () => {
     })
   })
 
-  it("should link a fill with no prescriptionId to no prescription, not to a stranger's stored under its number", async () => {
+  it("should leave out a fill with no prescriptionId, not link it to a stranger's prescription stored under its number", async () => {
     // Arrange
     const server = serverHolding(
       ...storedForGrace([{ system: QUALIFIED_NUMBER_SYSTEM, value: String(SHARED_NUMBER) }])
@@ -211,14 +211,12 @@ describe('a Shoppers import and a prescription number two people share', () => {
     // Act
     await importOnto(server, { ...ADA, historyFills })
 
-    // Assert — the latest fill, from the status feed, has its prescription's id.
-    expect(medicationsOn(server).fills).toEqual([
-      ADAS_FILL,
-      { drug: 'Amoxil', patient: null, prescription: null },
-    ])
+    // Assert — the latest fill, from the status feed, has its prescription's
+    // id; the other names no patient, so it is suggested not added.
+    expect(medicationsOn(server).fills).toEqual([ADAS_FILL])
   })
 
-  it('should put a fill with no prescriptionId on no one, not on the stranger whose prescription in another file has its number', async () => {
+  it('should leave out a fill with no prescriptionId, not put it on the stranger whose prescription in another file has its number', async () => {
     // Arrange — Ada's capture has her history and not her prescription.
     const server = serverHolding()
     const historyFills = ADA.historyFills.map((fill) => ({ ...fill, prescriptionId: undefined }))
@@ -227,11 +225,7 @@ describe('a Shoppers import and a prescription number two people share', () => {
     await importOnto(server, { ...ADA, prescription: null, historyFills }, GRACE)
 
     // Assert
-    expect(medicationsOn(server).fills).toEqual([
-      { drug: 'Amoxil', patient: null, prescription: null },
-      GRACES_FILL,
-      GRACES_FILL,
-    ])
+    expect(medicationsOn(server).fills).toEqual([GRACES_FILL, GRACES_FILL])
   })
 
   it("should keep two people's prescriptions apart in one import", async () => {

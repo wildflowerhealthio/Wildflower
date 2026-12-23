@@ -1,4 +1,6 @@
-import { cleanup } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+import { type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import type { JSX } from 'react'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -22,7 +24,7 @@ import { ManualInspectionRecords } from './manual-inspection-records.tsx'
 /**
  * Covers `ManualInspectionRecords` handing its cards nothing new when nothing
  * changed: rendered again with the same review, under the same actions, it
- * renders no card again.
+ * renders no card again; and a card's title opening its record's sheet.
  */
 
 vi.mock('react', async (importOriginal) => {
@@ -74,5 +76,35 @@ describe('ManualInspectionRecords', () => {
         (index) => document.getElementById(manualInspectionRecordCardDomId(index)) !== null
       )
     ).toEqual([false, true])
+  })
+
+  it('opens the sheet of its own record from a card’s title, and not while the write is in flight', async () => {
+    // Arrange
+    const tyra = incomingRecordOf(tyraWire(), 'Tyra')
+    const review = reviewedPlanOf(
+      planOfEntries([
+        needingDecision(tyra, [probableMatch(storedOf({ ...tyraWire(), id: 's-1' }))]),
+      ])
+    )
+    const openRecord = vi.fn<(key: RecordKey.Type) => void>()
+    const clickTitle = async (writeInFlight: boolean): Promise<void> => {
+      const { unmount } = renderInPlanContexts(<ManualInspectionRecords review={review} />, {
+        openRecord,
+        writeInFlight,
+      })
+      await userEvent.click(screen.getByRole('button', { name: /^Select a Patient record/u }))
+      unmount()
+    }
+
+    // Act
+    await clickTitle(true)
+    const openedWhileWriting = openRecord.mock.calls.length
+    await clickTitle(false)
+
+    // Assert
+    expect({ openedWhileWriting, opened: openRecord.mock.calls }).toEqual({
+      openedWhileWriting: 0,
+      opened: [[RecordKeyed.keyOf(tyra)]],
+    })
   })
 })

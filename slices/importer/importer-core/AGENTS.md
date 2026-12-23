@@ -207,7 +207,7 @@ it and import no machine.
 
 Which formats exist, and each format's settings type. It imports no other
 folder of the package. Exports `formatRegistry`, `formatKinds`,
-`isSourceFileOf`, `BoundFormat`, `DecodeRequirements`, `FormatKind` and
+`isSourceFile`, `isSourceFileOf`, `BoundFormat`, `DecodeRequirements`, `FormatKind` and
 `FormatSettings`.
 
 - `registry.ts` — the closed, compile-time **`formatRegistry`**:
@@ -220,7 +220,8 @@ folder of the package. Exports `formatRegistry`, `formatKinds`,
   settings, tag and requirement. **`isSourceFileOf(kind, resource)`** says
   whether a resource is a format's own source file, the `DocumentReference`
   Place minted for a picked file (`PickedFile.isSourceFile` under
-  the format's constants).
+  the format's constants), and **`isSourceFile(resource)`** whether it is any
+  format's.
   **`FormatSettings`** is each format's settings type by tag, `null` for a
   format with no settings (HAR) — **`FormatKind`** is its key union, and
   **`formatKinds`** the typed registry-order walk, _derived_ from
@@ -656,8 +657,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
 - **`Suggestion`** (`suggestion.ts`) — **`Type`** `{ choice, reason }`, the choice `None`
   when the record is left undecided; **`Reason`**, a closed tagged enum
   with one reason per rule of `suggestRecord`, in rule order
-  (`SeveralIdentityMatches`, `OneIdentityMatch`, `NoMatch`,
-  `NameMatchReferenced`, `NameMatchNotReferenced`), with its constructors.
+  (`SeveralIdentityMatches`, `OneIdentityMatch`, `NamesNoPatient`,
+  `NoMatch`, `NameMatchReferenced`, `NameMatchNotReferenced`), with its constructors.
   Only `OneIdentityMatch` has a payload: what the merge it suggests changes
   of the server record, found as the record is suggested, its
   `differences` and the `identifiersAdded` the server record lacks, each
@@ -666,8 +667,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   record under the id Place derived for the record counts for the
   identity-match reasons too. **`make(choice, reason)`**; **`isAskedOfReviewer(reason)`**,
   whether the reviewer is asked about a record suggested for the reason,
-  which lists it under Needs a decision (`NameMatchReferenced` and
-  `SeveralIdentityMatches`).
+  which lists it under Needs a decision (`SeveralIdentityMatches`,
+  `NamesNoPatient` and `NameMatchReferenced`).
 - **`RecordReviewed`** (`record-reviewed.ts`) — the trait of a value that
   holds one record as reviewed. Its **`Type`** extends
   `IncomingResource.Type`, and a method under **`symbol`** answers with the
@@ -1362,7 +1363,14 @@ Suggest:
   identity match is merged into, taking the fields whose difference fills a
   gap (`RecordChoice.mergeFillingGaps`), for a `OneIdentityMatch` holding
   the merge's differences and the identifiers it adds
-  (`IdentifierUnion.missingFrom`). With no probable fuzzy match
+  (`IdentifierUnion.missingFrom`). A record with no identity match that is
+  missing its patient (`fhir-r4`'s `isMissingPatient`) is suggested not to
+  be added (`NamesNoPatient`), and the reviewer is asked. Two kinds of
+  record that name no patient are not asked about: one whose type is never
+  one patient's record (a `Binary`, an `Organization`), which
+  `isMissingPatient` answers, and a source file (`isSourceFile`), the
+  `DocumentReference` holding the import's own copy of a picked file, which
+  is no one's health record though its type can be. With no probable fuzzy match
   (`RecordWithCandidates.probableFuzzyMatchesOf`, so a `possible` match never
   counts), the record is saved as new. A record another incoming record
   references (it has a referrer, `RecordReferences.isReferenced`: by its
@@ -1509,7 +1517,9 @@ Beside it:
   Don't add is kept as it is, and so is Save as new, but for a record read
   again with an identity match it lacked (`RecordWithCandidates.identityMatchesOf`):
   a write that got no answer may have landed it, so saving it as new could
-  write a second copy. That choice is not kept, the entry has `onto`'s
+  write a second copy. The other exception is a record only the reviewer's
+  edit names a patient of (`onlyEditNamesPatient`): saving it as new without
+  the edit, which is not kept, would write it on no patient. In either case the choice is not kept, the entry has `onto`'s
   suggestion, and its key is in `keysOfChoicesNotKept`. A kept merge can be
   adjusted. It goes into its server record as `onto` found it, when `onto`
   lists the same server record for the record (`sameStoredResource` over
@@ -1531,7 +1541,8 @@ Beside it:
   and choice are kept as they were. As examples, they pin a key that
   changes, a merge into the server record as read again, a
   hand-picked server record that the merge still goes into, a Save as new
-  not kept once the server holds its record under its derived id, and no
+  not kept once the server holds its record under its derived id, nor once
+  the edit that named its record's patient is gone, and no
   edit kept, each edited record's key named whether the plan read again
   holds the record or not.
 - **`reviewOf(plannedBatch)`** (`review.ts`) — the **`Review`** of

@@ -37,7 +37,53 @@
   text-wrap: pretty;
 }
 
-/* Disables every control of the card while the write is in flight, and draws nothing itself. */
+/* The title as a button that opens the record's sheet, filled on hover past its text on every side. */
+.manual-inspection-record-card__open {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: var(--space-4);
+  width: calc(100% + 2 * var(--space-3));
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-wrap: inherit;
+}
+
+.manual-inspection-record-card__open:hover:not(:disabled) {
+  background: var(--color-raised);
+}
+
+.manual-inspection-record-card__open:focus-visible {
+  outline: 2px solid var(--color-accent-4);
+  outline-offset: -2px;
+}
+
+.manual-inspection-record-card__open:disabled {
+  cursor: default;
+}
+
+/* The title, then the Edited chip, the chip under it when there is no room beside it. */
+.manual-inspection-record-card__title-text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-width: 0;
+}
+
+.manual-inspection-record-card__chevron {
+  flex: none;
+  fill: var(--color-neutral-5);
+}
+
+/* Disables every control under the title while the write is in flight, and draws nothing itself. */
 .manual-inspection-record-card__options {
   min-inline-size: 0;
   margin: 0;

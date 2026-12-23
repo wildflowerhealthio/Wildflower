@@ -87,7 +87,8 @@ const undecidedRecordsOf = (
  * @param fileSetRecords - Every file-set record of the import, in plan order (`fileSetRecordsOf`)
  * @param findCandidates - `FindCandidates.findCandidatesOnServer` to find
  *   the records' candidates on the FHIR server, or `FindCandidates.nothingFound`
- *   for an import with no server, every record then saved as new
+ *   for an import with no server, every record then saved as new but one
+ *   that names no patient, which is not added
  * @param findExternalReferenceTargets -
  *   `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` to find
  *   the external references' targets on the FHIR server, or
@@ -123,7 +124,8 @@ const importFileSetRecordsWithSuggestions = <E, R>(
  * @param picks - The batch, in pick order
  * @param findCandidates - `FindCandidates.findCandidatesOnServer` to find
  *   the records' candidates on the FHIR server, or `FindCandidates.nothingFound`
- *   for an import with no server, every record then saved as new
+ *   for an import with no server, every record then saved as new but one
+ *   that names no patient, which is not added
  * @param findExternalReferenceTargets -
  *   `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` to find
  *   the external references' targets on the FHIR server, or

@@ -23,11 +23,12 @@ describe('Suggestion.make', () => {
 })
 
 describe('Suggestion.isAskedOfReviewer', () => {
-  it('should list a record under Needs a decision when a fuzzy match is referenced or several server records are it', () => {
+  it('should list a record under Needs a decision when several server records are it, it names no patient or a fuzzy match is referenced', () => {
     // Arrange
     const reasons: readonly Suggestion.Reason[] = [
       Suggestion.SeveralIdentityMatches(),
       Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] }),
+      Suggestion.NamesNoPatient(),
       Suggestion.NoMatch(),
       Suggestion.NameMatchReferenced(),
       Suggestion.NameMatchNotReferenced(),
@@ -43,6 +44,7 @@ describe('Suggestion.isAskedOfReviewer', () => {
     expect(needsDecision).toEqual([
       ['SeveralIdentityMatches', true],
       ['OneIdentityMatch', false],
+      ['NamesNoPatient', true],
       ['NoMatch', false],
       ['NameMatchReferenced', true],
       ['NameMatchNotReferenced', false],

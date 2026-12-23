@@ -3,6 +3,7 @@ import type { PlanResolution } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
+import { OpenRecordChevron } from '../../open-record-chevron.tsx'
 import { referenceFieldLabel, REFERENCES_HEADING } from '../../wording/plan-text.ts'
 import type { ReferencedRecords } from '../../wording/row-text.ts'
 import { RecordSheetSection } from '../record-sheet-section.tsx'
@@ -74,15 +75,7 @@ const OutgoingReferencesSection = ({
                     }}
                   >
                     <ReferenceText reference={reference} />
-                    <svg
-                      aria-hidden="true"
-                      className={styles['outgoing-references-section__chevron']}
-                      viewBox="0 0 24 24"
-                      width="18"
-                      height="18"
-                    >
-                      <path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z" />
-                    </svg>
+                    <OpenRecordChevron className={styles['outgoing-references-section__chevron']} />
                   </button>
                 )),
                 Option.getOrElse(() => (
