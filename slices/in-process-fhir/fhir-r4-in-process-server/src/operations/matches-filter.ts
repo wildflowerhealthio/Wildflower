@@ -1,6 +1,5 @@
 import type { DateSearchParam } from '@wildflowerhealthio/fhir-r4/resources'
-import { LiteralReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { DateTime, Option, String as Str } from 'effect'
+import { DateTime, Option } from 'effect'
 
 import type * as SearchParameter from '../entities/search-parameter.ts'
 import { type Filter, FilterValue } from '../entities/search-query.ts'
@@ -25,15 +24,16 @@ import {
 const foldedText = (text: string): string =>
   text.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase()
 
-/** A canonical URL without the `|version` it may pin. */
-const canonicalWithoutVersion = (url: string): string => Str.split(url, '|')[0]
+/** What may follow the last or second-last `/` of a canonical URL: `squats`, `PlanDefinition/squats`. */
+const ID_MAYBE_WITH_TYPE = /^(?:[A-Za-z]+\/)?[^/]+$/u
 
 /**
  * Whether `reference`, as a query writes it, names `value`: a bare id names
  * a resource of that id of the parameter's target type (any type, when it
- * has none); `Type/id`, or an absolute URL ending in one, names that
- * resource; a canonical URL names a canonical of that URL, at any version
- * when the query names none.
+ * has none); `Type/id` names that resource, and an absolute URL ending in
+ * one doesn't; a canonical is named by its URL, or as HFS has it by the id or
+ * `Type/id` the URL ends in, each with the version the canonical pins or not
+ * at all.
  */
 const referenceNames = (
   targetType: string | null,
@@ -43,14 +43,11 @@ const referenceNames = (
   ReferenceValue.$match(value, {
     Literal: ({ literalReference }) =>
       reference.includes('/')
-        ? Option.exists(
-            LiteralReference.parse(reference),
-            ({ resourceType, id }) =>
-              resourceType === literalReference.resourceType && id === literalReference.id
-          )
+        ? reference === `${literalReference.resourceType}/${literalReference.id}`
         : reference === literalReference.id &&
           (targetType === null || targetType === literalReference.resourceType),
-    Canonical: ({ url }) => url === reference || canonicalWithoutVersion(url) === reference,
+    Canonical: ({ url }) =>
+      url === reference || (ID_MAYBE_WITH_TYPE.test(reference) && url.endsWith(`/${reference}`)),
   })
 
 /** A date prefix's comparison of the searched period with a resource's (R4 § search.html#prefix). */
@@ -75,10 +72,35 @@ const reachesAfter: DateComparison = ({ upperBound }, period) =>
 const reachesBefore: DateComparison = ({ lowerBound }, period) =>
   openOr(period.lowerBound, (start) => DateTime.lessThan(start, lowerBound))
 
+/** A date written to the minute: `2024-01-02T10:30Z`. */
+const TO_THE_MINUTE = /T\d{2}:\d{2}(?:Z|[+-])/u
+
+/** How far `ap` reaches past each side of a searched date, by how precisely the date is written: HFS's margins. */
+const approximateMarginOf = ({
+  value,
+}: DateSearchParam.Type): Partial<DateTime.DateTime.PartsForMath> => {
+  if (value.length === 'YYYY'.length) return { years: 1 }
+  if (value.length === 'YYYY-MM'.length) return { months: 1 }
+  if (value.length === 'YYYY-MM-DD'.length) return { days: 1 }
+  return TO_THE_MINUTE.test(value) ? { minutes: 10 } : { seconds: 10 }
+}
+
 /**
- * Each date prefix's comparison. `ap` (approximately) is read as the two
- * periods overlapping.
+ * The resource's period overlaps the searched one widened by its margin. The
+ * margin is added to the instant the searched period is over by, not to its
+ * last: a month after February is all of March, not its first 28 days.
  */
+const liesNear: DateComparison = (searched, period) => {
+  const margin = approximateMarginOf(searched)
+  const windowStart = DateTime.subtract(searched.lowerBound, margin)
+  const windowEnd = DateTime.add(DateTime.add(searched.upperBound, { millis: 1 }), margin)
+  return (
+    openOr(period.lowerBound, (start) => DateTime.lessThan(start, windowEnd)) &&
+    openOr(period.upperBound, (end) => DateTime.greaterThanOrEqualTo(end, windowStart))
+  )
+}
+
+/** Each date prefix's comparison. */
 const DATE_COMPARISONS: {
   readonly [Prefix in typeof DateSearchParam.Prefix.Type]: DateComparison
 } = {
@@ -92,9 +114,7 @@ const DATE_COMPARISONS: {
     Option.exists(period.lowerBound, (start) => DateTime.greaterThan(start, upperBound)),
   eb: ({ lowerBound }, period) =>
     Option.exists(period.upperBound, (end) => DateTime.lessThan(end, lowerBound)),
-  ap: ({ lowerBound, upperBound }, period) =>
-    openOr(period.lowerBound, (start) => DateTime.lessThanOrEqualTo(start, upperBound)) &&
-    openOr(period.upperBound, (end) => DateTime.greaterThanOrEqualTo(end, lowerBound)),
+  ap: liesNear,
 }
 
 /** Whether `value` matches any value `parameter` reads on `resource`, by the parameter's kind. */
@@ -112,7 +132,12 @@ const matchesValue = (
       ),
     CodeInSystem: ({ system, code }) =>
       readCodings(parameter, resource).some(
-        (coding) => Option.contains(coding.system, system) && coding.code === code
+        (coding) =>
+          coding.code === code &&
+          Option.contains(
+            Option.orElse(coding.system, () => Option.fromNullable(parameter.impliedSystem)),
+            system
+          )
       ),
     AnyCodeInSystem: ({ system }) =>
       readCodings(parameter, resource).some((coding) => Option.contains(coding.system, system)),
@@ -137,4 +162,4 @@ const matchesValue = (
 const matchesFilter = (filter: Filter, resource: StoredResource.Type): boolean =>
   filter.anyOf.some((value) => matchesValue(filter.parameter, value, resource))
 
-export { foldedText, matchesFilter }
+export { matchesFilter }

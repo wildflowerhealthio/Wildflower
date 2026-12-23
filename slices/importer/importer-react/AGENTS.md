@@ -123,7 +123,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   failed read is a danger `Notice` above its lists, worded by the
   `PlanningFailure` (`readFailedMessage`): the files could not be read,
   took too long to read on this device, their records could not be
-  matched against the server, the server did not answer in time, or the
+  matched against the server, the server did not answer in time, the server
+  found more records than this app can read from it, or the
   server holds a record this app cannot read, named by its `Type/id`. The batch
   is still there to fix and send again. Reviewing, Writing and Done are
   one `ReviewedPlan`, at
@@ -788,8 +789,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     · K of N" checkbox over the same list (the count only when more than one
     field differs), checked when every differing field is taken, empty when
     none is, partly checked otherwise. A click
-    takes none when every one is taken (a link), else every one. The card has no
-    per-field list (#1469); the sheet's Changed fields has one.
+    takes none when every one is taken (a link), else every one. The card takes
+    every differing field or none; the sheet's Changed fields takes them one by
+    one.
   - `write-bar/write-section.tsx` — `WriteSection`, the **Import these
     records** section, over the review, the write's failure, the settings'
     status and the choices and edits not kept. Its heading, then, while there is an Import, its line ("The
@@ -819,7 +821,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     could not be matched against the server." when it failed in its plan;
     "The files were read again under the new settings for chest.dcm, but
     the server did not answer in time, so their records could not be
-    matched against it." when its plan outlasted its time limit; "The new
+    matched against it." when its plan outlasted its time limit; "The
+    files were read again under the new settings for chest.dcm, but the
+    server found more records than this app can read from it, so their
+    records could not be matched against it." when a search of its plan has
+    matches out of reach; "The new
     settings for chest.dcm were not applied." when none failed under the
     requested settings. It ends "The import plan
     shown was read under the settings before, and Import writes that
@@ -1229,8 +1235,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     page as it scrolls into view (infinite scroll), says with Try again that
     a next page could not be read (the records before it still listed, the
     selection with them; Try again takes itself away as the page is read
-    again, so it moves focus to the status line), or says the page limit
-    cut the list off; one status line, always mounted so it is announced,
+    again, so it moves focus to the status line), or says the
+    server found more records than are listed, whether the page limit or a
+    next page the client can't ask for cut the list off; one status line, always mounted so it is announced,
     saying "Searching the existing records…" while nothing is read yet,
     while a new search is read under the last one's records (which stay
     listed, the selection with them), or while more pages are read for a
@@ -1272,8 +1279,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`ListPaging`, `LIST_PAGING`: 50 to a page, 10 pages at most) is a
     parameter, which a test makes short. No text lists the type's stored
     records a page at a time (`fhir-r4/clients`' `searchPageOfType`), up to
-    the page limit, then said to be cut off. Any other text is searched on
-    the server, each search read whole up to the page limit
+    the page limit or to a next page the client can't ask the server for,
+    then said to be cut off. Any other text is searched on
+    the server, each search read up to the same end and said to be cut off alike
     (`searchPagesOfType` under the type's own search parameters: the
     importer builds only the parameters). What it finds is `Searching`,
     `Failed` (a search that read no records failing) or `Found` with its
@@ -1565,9 +1573,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   fetch-and-decode through `PickedFile.FromDocumentReference` under that
   format's constants, which a selection's fetch (`fetchSourceFiles`, every
   row of one) and the preview modal read through.
-  The continuation cursor comes out of a bundle's `next` link through
-  `fhir-r4/clients`' `nextPageToken` (see the trap); `keys.ts` holds the
-  query-key roots.
+  A later page is the previous bundle's `next` link, followed verbatim;
+  `keys.ts` holds the query-key roots.
 - **The source file is a record of the plan Place minted.**
   Every pick's source file `DocumentReference` is minted by `importer-core`'s
   Place step, which `readPickedFiles` runs over every format's `decode`, under
@@ -1642,9 +1649,6 @@ The importer has no HTTP wire union to derive, so there is no separate
   full parse still runs in that format's `decode` one step downstream, so a
   file staged as recognised whose bytes are malformed lands in the import
   plan as an unreadable file set of its own rather than a batch-wide error.
-- **`fhir-r4/clients`' `nextPageToken` reads a present-but-empty
-  `_cursor=` as token-less.** `''` is not `null`, so TanStack Query would
-  take it for a real cursor and re-request page one forever.
 - **The list carries rows, not source files.** A source file's bytes are the whole
   file, potentially megabytes (a multi-MB HAR, a PDF); `SourceFileRow` holds
   only the id, its classified format, and, each as an `Option`, the title,
@@ -2131,6 +2135,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   component it wraps, and reads a component's count with
   `rendersOf(ManualInspectionRecordCard)`, or every memoised component's together with
   `rendersOfEveryMemoised()`.
+- `shoppers-prescription-number.test.ts` pins, with no page, that two
+  people's Shoppers prescriptions under one number stay two: captures
+  (`shoppers-captures.test-helpers.ts`) imported by `importWithSuggestions`
+  onto the in-process FHIR server.
 
 ### The plan page in Chromium: `perf-harness/`
 

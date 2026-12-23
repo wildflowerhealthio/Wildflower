@@ -16,6 +16,7 @@ const SubmittedBundle = Schema.Struct({
   entry: Schema.optionalWith(
     Schema.Array(
       Schema.Struct({
+        fullUrl: Schema.optional(Schema.NullOr(Schema.String)),
         request: Schema.Struct({
           method: Schema.String,
           url: Schema.String,

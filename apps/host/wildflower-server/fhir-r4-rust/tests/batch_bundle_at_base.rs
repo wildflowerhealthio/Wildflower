@@ -1,7 +1,7 @@
 //! The FHIR batch/transaction endpoint lives at the server *base* — a client
 //! submits one `POST /` Bundle: of PUT entries from `fhir-r4`'s
 //! `persistBatchBundle` and `persistTransactionBundle` clients, of GET entries
-//! from its `readInBatch` and `searchInBatch` clients. Wildflower serves FHIR
+//! from its `readInBatch` client. Wildflower serves FHIR
 //! at the root, so that base is the bare `/`, a path the per-resource PUT/GET
 //! tests never touch: it must reach HFS through `setup_fhir_r4`'s overrides
 //! rather than match none of them.

@@ -86,6 +86,10 @@ offers the same choices; this package re-exports its preset groups.
     patient's record for its own page (the Assistant's chat) reads the same
     cache entry rather than a second `fetchPatient`.
 
+- `./test-helpers` — `openDemoFromMenu(renderAppRoot)`: opens an app's
+  in-browser demo from its connect menu and loads the page that sends it to,
+  for the test each app with a demo has.
+
 Consumers: `apps/medications/medications-web`, `apps/plots/plots-web`, `apps/strength/strength-web`,
 `apps/assistant/assistant-web`,
 `apps/importer-web` and `apps/synthetic-data/synthetic-data-web` mount
@@ -347,9 +351,9 @@ An app's demo is a FHIR server like any other, at a reserved address:
 `fhir-r4-react/smart`'s `IN_PROCESS_BASE_URL`, the server inside the page. An
 app that passes `SmartAppRoot` an `openDemo` can be connected to it.
 `openDemo` resolves to a `SmartRuntime` over that server
-(`fhir-r4-react/smart/in-process`'s `inProcessSmartRuntime`), which the app
-seeds and gives its launch patient, if any: this package knows nothing about
-either.
+(`fhir-r4-react/smart/in-process`'s `inProcessSmartRuntime`), whose records and
+launch patient, if any, this package knows nothing about.
+`synthetic-data-published-snapshot/open-demo` makes the ones the apps use.
 
 - **Nothing about the way in is the demo's own.** The connect menu offers it
   as a preset group ("Demo in this browser", first among the servers, built in
@@ -370,7 +374,8 @@ either.
   package imports nothing of the server or its seed
   (`src/no-demo-imports.test.ts` walks its own modules' imports). So an app
   imports both inside `openDemo` (`await import(…)`), never at the top of a
-  module.
+  module, which `scripts/demo-loads-when-opened.test.ts` checks for every app
+  with a demo.
 - **A demo lasts as long as the page.** Once the app is connected to the
   server inside the page, the root shows `DemoLine` above it and tags
   telemetry `launch: demo`. "Leave the demo" loads the app root afresh, as a

@@ -8,7 +8,7 @@
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy, groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, HashMap, identity, Option } from 'effect'
+import { Array as Arr, Data, HashMap, HashSet, identity, Option } from 'effect'
 
 import {
   type IncomingRecord,
@@ -21,7 +21,7 @@ import {
 } from '../../domain/index.ts'
 
 /** One qualified identifier a record keyed by identifier carries, as the logical reference that names it. */
-interface Carried {
+interface IdentifierOnRecord {
   readonly logicalReference: LogicalReference.Type
   readonly record: IncomingRecord.Type
 }
@@ -37,13 +37,13 @@ interface Referral {
 }
 
 /**
- * One identifier records of the import carry: the first logical reference
- * that names it, and the key of the record it names, `None` when it names
- * none ({@link namedRecordKeyOf}).
+ * One identifier records of the import carry, as the first logical reference
+ * by it, and the key of its owner: the one record a reference by it names.
+ * `None` when it has no owner ({@link ownerAmong}).
  */
-interface Identified {
+interface IdentifierOwner {
   readonly logicalReference: LogicalReference.Type
-  readonly named: Option.Option<RecordKey.Type>
+  readonly owner: Option.Option<RecordKey.Type>
 }
 
 /**
@@ -60,10 +60,10 @@ interface Identified {
  * once, where its resource is (`IncomingRecord.incomingRecordsOf`): those
  * of the one that prevails and of the decoded ones.
  */
-const carriedBy = (record: IncomingRecord.Type): readonly Carried[] => {
+const identifiersCarriedBy = (record: IncomingRecord.Type): readonly IdentifierOnRecord[] => {
   const resource = IncomingResource.resourceOf(record)
   return RecordKeyed.isKeyedByIdentifier(record)
-    ? MatchQuery.qualifiedIdentifiersOf(resource).map((identifier): Carried => ({
+    ? MatchQuery.qualifiedIdentifiersOf(resource).map((identifier): IdentifierOnRecord => ({
         logicalReference: LogicalReference.make(resource.resourceType, identifier),
         record,
       }))
@@ -71,23 +71,23 @@ const carriedBy = (record: IncomingRecord.Type): readonly Carried[] => {
 }
 
 /**
- * The key of the record an identifier names, among the records carrying it
- * (`carrying`, one entry each time a record's resource carries it); `None`
- * when it names none.
+ * The key of an identifier's owner, the record a reference by it names, among
+ * the records carrying it (`onRecords`, one entry each time a record's
+ * resource carries it); `None` when it has none.
  *
  * @remarks
  * A decoded record beats an implied record: when any record carrying it is
  * decoded, the implied records are out
- * (`FileSetMember.isImplied`). Then the one left is named, and several
- * left name none, even when one of them is keyed by that identifier: a
+ * (`FileSetMember.isImplied`). Then the one left is the owner, and several
+ * left leave it with none, even when one of them is keyed by that identifier: a
  * reference to it stays logical until two incoming records can be merged
  * (#1470).
  */
-const namedRecordKeyOf = (
-  carrying: Arr.NonEmptyReadonlyArray<Carried>
+const ownerAmong = (
+  onRecords: Arr.NonEmptyReadonlyArray<IdentifierOnRecord>
 ): Option.Option<RecordKey.Type> => {
   const records = dedupeInOrderBy(
-    carrying.map(({ record }) => record),
+    onRecords.map(({ record }) => record),
     ({ key }) => key
   )
   const decodedRecords = records.filter((record) => !FileSetMember.isImplied(record))
@@ -129,25 +129,56 @@ const referralsBy = (
   )
 
 /**
+ * Each identifier `records` carry beside its owner, in the order the
+ * identifiers are first carried: which record owns an identifier is decided
+ * here, once ({@link ownerAmong}).
+ */
+const identifierOwnersOf = (records: readonly IncomingRecord.Type[]): readonly IdentifierOwner[] =>
+  groupInOrder(records.flatMap(identifiersCarriedBy), ({ logicalReference }) =>
+    LogicalReference.key(logicalReference)
+  ).map(({ items: onRecords }) => ({
+    logicalReference: Arr.headNonEmpty(onRecords).logicalReference,
+    owner: ownerAmong(onRecords),
+  }))
+
+/** The identifiers among `identifierOwners` that have an owner, each as the logical reference that names it, beside its key. */
+const ownedIdentifiersAmong = (
+  identifierOwners: readonly IdentifierOwner[]
+): readonly RecordReferences.NamedRecord[] =>
+  Arr.filterMap(identifierOwners, ({ logicalReference, owner }) =>
+    Option.map(owner, (key) => ({ logicalReference, key }))
+  )
+
+/** The identifiers among `identifierOwners` that several records carry and none owns: a reference by one could mean any of them. */
+const ambiguousIdentifiersAmong = (
+  identifierOwners: readonly IdentifierOwner[]
+): HashSet.HashSet<LogicalReference.Key> =>
+  HashSet.fromIterable(
+    Arr.filterMap(identifierOwners, ({ logicalReference, owner }) =>
+      Option.isNone(owner) ? Option.some(LogicalReference.key(logicalReference)) : Option.none()
+    )
+  )
+
+/**
  * Which records of the import each record references and which logical
  * references point outside the import, for the server to be asked about.
  *
+ * @param identifierOwners - Each identifier the records carry, beside its
+ *   owner ({@link identifierOwnersOf})
+ * @param recordKeyIndex - The import's record key index, of the records and
+ *   the identifiers that have an owner ({@link ownedIdentifiersAmong})
  * @param records - The import's records, in plan order
  *
  * @remarks
- * One pass, in three steps, each grouping in the order its items first come
- * (`groupInOrder`): decide once per identifier which record it names
- * ({@link namedRecordKeyOf}), which gives `named`, each identifier that
- * names a record by its first-seen logical reference, in the order the
- * identifiers are first carried; read the records each record's resource
- * names through the import's record key index (`RecordKeyIndex.make` of
- * the records and `named`), by provisional literal, source URL or logical
+ * One pass, in two steps, each grouping in the order its items first come
+ * (`groupInOrder`): read the records each record's resource
+ * names through the record key index, by provisional literal, source URL or logical
  * reference, each holder and the record it names once (a
  * {@link Referral}), which gives `referrers`, each record's holders in plan
  * order, each once; and group the logical references the records hold that
  * no record of the import carries the identifier of, each once by its
  * first-seen value, which gives `external`. A reference whose identifier
- * several records carry and none is named by is neither: it is linked to
+ * several records carry and none owns is neither: it is linked to
  * none, and the server is not asked about it. A record's referrers are the
  * holders of a reference naming it other than itself, so a record that only
  * names itself is not referenced. Only each record's own resource is read,
@@ -155,30 +186,20 @@ const referralsBy = (
  * index the referrers were read through (`recordKeyIndex`), the import's
  * one, so Resolve reads it and makes none.
  */
-const locateReferences = (records: readonly IncomingRecord.Type[]): RecordReferences.Type => {
-  const identified = groupInOrder(records.flatMap(carriedBy), ({ logicalReference }) =>
-    LogicalReference.key(logicalReference)
-  ).map(
-    ({ key, items: carrying }) =>
-      [
-        key,
-        {
-          logicalReference: Arr.headNonEmpty(carrying).logicalReference,
-          named: namedRecordKeyOf(carrying),
-        } satisfies Identified,
-      ] as const
+const locateReferences = (
+  identifierOwners: readonly IdentifierOwner[],
+  recordKeyIndex: RecordKeyIndex.Type,
+  records: readonly IncomingRecord.Type[]
+): RecordReferences.Type => {
+  const identifierKeys = HashSet.fromIterable(
+    identifierOwners.map(({ logicalReference }) => LogicalReference.key(logicalReference))
   )
-  const byIdentifier = HashMap.fromIterable(identified)
-  const named = Arr.filterMap(identified, ([, { logicalReference, named: namedKey }]) =>
-    Option.map(namedKey, (key): RecordReferences.NamedRecord => ({ logicalReference, key }))
-  )
-  const recordKeyIndex = RecordKeyIndex.make(records, named)
   const distinctReferrals = dedupeInOrderBy(
     records.flatMap((record) => referralsBy(recordKeyIndex, record)),
     identity
   )
   const external = groupInOrder(records.flatMap(unlinkedReferencesOf), LogicalReference.key)
-    .filter(({ key }) => !HashMap.has(byIdentifier, key))
+    .filter(({ key }) => !HashSet.has(identifierKeys, key))
     .map(({ items }) => Arr.headNonEmpty(items))
   return RecordReferences.make({
     referrers: HashMap.fromIterable(
@@ -187,10 +208,11 @@ const locateReferences = (records: readonly IncomingRecord.Type[]): RecordRefere
           [key, Arr.map(referrals, ({ referrer }) => referrer)] as const
       )
     ),
-    named,
+    named: ownedIdentifiersAmong(identifierOwners),
     external,
     recordKeyIndex,
   })
 }
 
-export { locateReferences }
+export { ambiguousIdentifiersAmong, identifierOwnersOf, locateReferences, ownedIdentifiersAmong }
+export type { IdentifierOwner }
