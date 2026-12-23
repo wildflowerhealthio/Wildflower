@@ -15,12 +15,13 @@ persistence, HAR, files, or apps.
   `HttpResponse` (how one response is recognized and decoded into resources),
   `Extraction` (`routeTo` / `recognize` / `parseWith` over
   archived responses), `SourceDescriptor` ("a source package" as one value —
-  name, display strings, kinds, and an optional merge for resources its kinds
-  emit under one key), and `Specificity` (the cross-source tier constants
-  routing ranks a claim by). A response kind carries its own recognition on
-  `tryRecognize(url)`; there is no separate recognition-carrying
-  `Source` value (a `SourceDescriptor` recognizes nothing).
-  Imports from no slice. See its
+  name, display strings, kinds, an optional merge for resources its kinds
+  emit under one key, and its diagnostic questions about its resources), and
+  `Specificity` (the cross-source tier constants routing ranks a claim by). A
+  response kind carries its own recognition on `tryRecognize(url)`, and its
+  diagnostic questions about one body on `bodyQuestions`; there is no
+  separate recognition-carrying `Source` value (a `SourceDescriptor`
+  recognizes nothing). Imports from no slice but `import-diagnostics`. See its
   [AGENTS.md](./http-extraction-fundamentals/AGENTS.md).
 - **`fhir-r4-source`** — the first per-source package: `fhirR4Source`, a
   `SourceDescriptor` whose `responseKinds` parse a FHIR R4 server's resources
@@ -60,8 +61,11 @@ which is exactly what keeps the dependency graph acyclic.
 ## Guardrails
 
 - **This slice imports from no slice but the resource and dialect packages it
-  decodes with.** `http-extraction-fundamentals` depends only on `effect` and
-  `kitchen-sink`, and a source package adds
+  decodes with, and `import-diagnostics`.** `http-extraction-fundamentals`
+  depends only on `effect`, `kitchen-sink` and `import-diagnostics`
+  (`slices/file-formats`, below this slice and the importer, the vocabulary
+  of a kind's and a source's diagnostic questions); a source package adds
+  `import-diagnostics` when it states questions, and
   the resource/dialect packages it decodes with (`fhir-r4-source` →
   `fhir-r4`), and `fhir-r4-source` itself when its response is a FHIR
   server's (`rexall-be-well-source`). Never `importer-*`.
