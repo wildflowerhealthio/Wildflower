@@ -202,7 +202,7 @@ const practitionerGradeOf = (
  * state a birth date, and the two differ. One that states none is born on
  * no day known to differ.
  */
-const areBornOnDifferentDays = (first: FhirResource, second: FhirResource): boolean =>
+const arePatientsBornOnDifferentDays = (first: FhirResource, second: FhirResource): boolean =>
   first.resourceType === 'Patient' &&
   second.resourceType === 'Patient' &&
   first.birthDate !== null &&
@@ -210,7 +210,7 @@ const areBornOnDifferentDays = (first: FhirResource, second: FhirResource): bool
   first.birthDate !== second.birthDate
 
 export {
-  areBornOnDifferentDays,
+  arePatientsBornOnDifferentDays,
   bestFirst,
   canGradePatient,
   canGradePractitioner,

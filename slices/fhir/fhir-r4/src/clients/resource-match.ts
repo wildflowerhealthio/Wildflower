@@ -255,33 +255,51 @@ const indexByIdentifier = (stored: readonly FhirResourceWithId[]): IdentifierInd
     Record.map(Array.map(([, resource]) => resource))
   )
 
+/** Whether `query` carries its resource, and it and `stored` are Patients born on different days (`MatchGrade.arePatientsBornOnDifferentDays`). */
+const isBornAnotherDayThan = (query: MatchQuery.Type, stored: FhirResourceWithId): boolean =>
+  Option.exists(query.resource, (queryResource) =>
+    MatchGrade.arePatientsBornOnDifferentDays(queryResource, stored)
+  )
+
 /**
- * Each of `exactMatches`, the stored resources carrying an identifier of
- * `query`, at the grade it takes as a match of it, in the order given:
+ * The grade `exactMatch`, a stored resource carrying an identifier of
+ * `query`, takes as a match of it:
  *
- * - `possible` when `query` carries its resource, and the two are Patients
- *   born on different days (`MatchGrade.areBornOnDifferentDays`): sources
- *   reuse numbers, so an identifier in common does not make two people one.
- * - else `probable` when there are several exact matches, since an entity
- *   has one record on the server and the store cannot say which of them it
- *   is.
+ * - `possible` for a Patient born another day than the query's
+ *   ({@link isBornAnotherDayThan}): sources reuse numbers, so an identifier
+ *   in common does not make two people one.
+ * - else `probable` when other stored resources carry the query's
+ *   identifiers too, since an entity has one record on the server and the
+ *   store cannot say which of them it is.
  * - else `certain`.
  */
+const exactMatchGradeOf = ({
+  query,
+  exactMatch,
+  isOnlyExactMatch,
+}: {
+  readonly query: MatchQuery.Type
+  readonly exactMatch: FhirResourceWithId
+  readonly isOnlyExactMatch: boolean
+}): MatchGrade.Type => {
+  if (isBornAnotherDayThan(query, exactMatch)) return 'possible'
+  if (!isOnlyExactMatch) return 'probable'
+  return 'certain'
+}
+
+/** Each of `exactMatches` at the grade it takes as a match of `query` ({@link exactMatchGradeOf}), in the order given. */
 const gradeExactMatches = (
   query: MatchQuery.Type,
   exactMatches: readonly FhirResourceWithId[]
-): readonly GradedMatch[] => {
-  const gradeUnlessBornAnotherDay: MatchGrade.Type =
-    exactMatches.length > 1 ? 'probable' : 'certain'
-  const isBornAnotherDay = (exactMatch: FhirResourceWithId): boolean =>
-    Option.exists(query.resource, (queryResource) =>
-      MatchGrade.areBornOnDifferentDays(queryResource, exactMatch)
-    )
-  return exactMatches.map((exactMatch) => ({
+): readonly GradedMatch[] =>
+  exactMatches.map((exactMatch) => ({
     resource: exactMatch,
-    grade: isBornAnotherDay(exactMatch) ? 'possible' : gradeUnlessBornAnotherDay,
+    grade: exactMatchGradeOf({
+      query,
+      exactMatch,
+      isOnlyExactMatch: exactMatches.length === 1,
+    }),
   }))
-}
 
 /** The stored resources of `index` carrying any of `query`'s identifiers, each once. */
 const exactMatchesOf = (

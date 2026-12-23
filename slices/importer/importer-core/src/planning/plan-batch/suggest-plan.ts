@@ -5,19 +5,13 @@
  *
  * @packageDocumentation
  */
-import { patientReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-import { Option } from 'effect'
-
 import {
   ContributionsMemo,
   DifferencesMemo,
   type ExternalReferenceExactMatches,
   ImportPlan,
-  IncomingResource,
-  OnePerRecord,
   PlanEntry,
   RecordKeyed,
-  RecordKeyIndex,
   RecordReferences,
   type RecordWithCandidates,
 } from '../../domain/index.ts'
@@ -26,26 +20,8 @@ import {
   decideEntriesInMergeOrder,
 } from '../../merging/index.ts'
 import type * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
+import { gradeIdentityMatches } from './grade-identity-matches.ts'
 import { suggestRecord } from './suggest-record.ts'
-
-/**
- * The Patient of the import `recordWithCandidates` names as its patient
- * (`patientReferenceOf`, `RecordKeyIndex.recordKeyNamedBy`), beside its
- * candidates; `None` when it names no patient, or the import holds no
- * Patient for the one it names.
- */
-const patientNamedBy = (
-  recordKeyIndex: RecordKeyIndex.Type,
-  candidatesOfEachRecord: OnePerRecord.Type<RecordWithCandidates.Type>,
-  recordWithCandidates: RecordWithCandidates.Type
-): Option.Option<RecordWithCandidates.Type> =>
-  patientReferenceOf(IncomingResource.resourceOf(recordWithCandidates)).pipe(
-    Option.flatMap((heldReference) =>
-      RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, heldReference)
-    ),
-    Option.flatMap((namedKey) => OnePerRecord.get(candidatesOfEachRecord, namedKey)),
-    Option.filter((named) => IncomingResource.resourceTypeOf(named) === 'Patient')
-  )
 
 /**
  * The plan's entry for `recordWithCandidates`: the record with candidates and its
@@ -55,7 +31,6 @@ const patientNamedBy = (
  */
 const suggestedEntryOf = (
   recordReferences: RecordReferences.Type,
-  candidatesOfEachRecord: OnePerRecord.Type<RecordWithCandidates.Type>,
   differencesMemo: DifferencesMemo.Type,
   contributionsMemo: ContributionsMemo.Type,
   accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
@@ -65,11 +40,6 @@ const suggestedEntryOf = (
     recordWithCandidates,
     suggestRecord({
       recordWithCandidates,
-      patientNamedByIncoming: patientNamedBy(
-        recordReferences.recordKeyIndex,
-        candidatesOfEachRecord,
-        recordWithCandidates
-      ),
       isReferenced: RecordReferences.isReferenced(
         recordReferences,
         RecordKeyed.keyOf(recordWithCandidates.record)
@@ -99,6 +69,10 @@ const suggestedEntryOf = (
  *   (`groupFileSetRecords`)
  *
  * @remarks
+ * First each record's identity matches are graded as records of the same
+ * patient as it (`gradeIdentityMatches`), from the server records as
+ * stored, which no order changes.
+ *
  * Records are suggested in merge order (`decideEntriesInMergeOrder`,
  * `IncomingRecord.mergeOrder`). Several records can be suggested to merge
  * into one server record. Each of them has its differences measured
@@ -118,7 +92,11 @@ const suggestPlan = (
 ): ImportPlan.Type => {
   const differencesMemo = DifferencesMemo.make(recordsWithCandidates)
   const contributionsMemo = ContributionsMemo.make()
-  const candidatesOfEachRecord = OnePerRecord.fromValues(recordsWithCandidates)
+  const recordsWithGradedCandidates = gradeIdentityMatches(
+    recordReferences.recordKeyIndex,
+    differencesMemo,
+    recordsWithCandidates
+  )
   /** The entry made for the next record in merge order, suggested with what has accumulated into existing. */
   const suggestNext = (
     accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
@@ -126,14 +104,13 @@ const suggestPlan = (
   ): PlanEntry.Type =>
     suggestedEntryOf(
       recordReferences,
-      candidatesOfEachRecord,
       differencesMemo,
       contributionsMemo,
       accumulatedIntoExisting,
       recordWithCandidates
     )
   return ImportPlan.make({
-    entries: decideEntriesInMergeOrder(contributionsMemo, recordsWithCandidates, suggestNext),
+    entries: decideEntriesInMergeOrder(contributionsMemo, recordsWithGradedCandidates, suggestNext),
     recordReferences,
     differencesMemo,
     contributionsMemo,

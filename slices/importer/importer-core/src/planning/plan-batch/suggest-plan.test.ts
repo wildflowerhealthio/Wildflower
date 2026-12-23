@@ -125,11 +125,18 @@ describe('suggestPlan', () => {
     // Assert
     expect({
       records: plan.entries.map(
-        ({ record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }) => ({
+        ({
           record,
           searchResult,
           serverRecordUnderDerivedId,
           idIfSavedAsNew,
+          gradedIdentityMatches,
+        }) => ({
+          record,
+          searchResult,
+          serverRecordUnderDerivedId,
+          idIfSavedAsNew,
+          gradedIdentityMatches,
         })
       ),
       equivalentLiteralReferences: plan.differencesMemo.equivalentLiteralReferences,

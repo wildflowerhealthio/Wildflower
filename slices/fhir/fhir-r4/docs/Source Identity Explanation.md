@@ -512,14 +512,13 @@ incoming record on it; a merge that takes no field links to the existing
 record. Each record's suggestion comes from what the server holds of it:
 
 - a certain identity match: merge into it, taking the fields that fill a
-  gap. It is the record's only identity match, not a Patient born another
-  day, and not filed under another patient;
+  gap. It is the record's only identity match, graded `certain`;
 - any other identity match: it needs a decision, with nothing chosen.
   Sources reuse numbers, so one shared identifier can match a stranger's
   record. A Patient's identity match born another day is graded `possible`.
-  Any other record's is filed under another patient when the server record's
-  patient is not a `certain` or `probable` match of the Patient the record
-  names. A source file is not asked about;
+  So is any other record's that is filed under another patient: the server
+  record's patient is not a `certain` or `probable` match of the Patient the
+  record names. A source file is not asked about;
 - no identity match, for a clinical record that names no patient (no
   `subject` or `patient`, or one that is neither a literal reference nor a
   logical one): it needs a decision, don't add chosen;

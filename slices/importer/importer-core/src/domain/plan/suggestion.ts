@@ -15,22 +15,19 @@ import type * as RecordChoice from './record-choice.ts'
  *
  * @remarks
  * - `OneIdentityMatch`: one server record is an identity match of the
- *   record, graded `certain` and not filed under another patient, and the
- *   record merges into it. It holds what that merge
+ *   record, graded `certain`, and the record merges into it. It holds what that merge
  *   changes of the server record, found as the record is suggested: the
  *   `differences` of the record's resource from it, and the
  *   `identifiersAdded` that the resource carries and it lacks
  *   (`IdentifierUnion.missingFrom`), each with what has accumulated into it
  *   by then applied. A choice or an edit the reviewer makes since changes
  *   neither.
- * - `IdentityMatchNotCertain`: the record has identity matches, and it is
- *   not certain that any is a record of the same thing. The matcher grades
- *   none `certain`: several server records are identity matches of it
- *   (several carry its identifiers, or one does and another sits under the
- *   id Place derived for it), or its one is a Patient born another day. Or
- *   the matcher grades its one `certain`, and the plan finds it filed under
- *   another patient (`isFiledUnderAnotherPatient`), which the matcher cannot
- *   see.
+ * - `IdentityMatchNotCertain`: the record has identity matches, and none of
+ *   them is graded `certain` (`RecordWithCandidates.Parts`'
+ *   `gradedIdentityMatches`). Several server records are identity matches
+ *   of it (several carry its identifiers, or one does and another sits
+ *   under the id Place derived for it); or its one is a Patient born
+ *   another day; or its one is filed under another patient.
  * - `NamesNoPatient`: the record has no identity match, is missing its
  *   patient (`isMissingPatient`), and is not a source file.
  * - `NoMatch`: the record has no identity match, and no fuzzy match but

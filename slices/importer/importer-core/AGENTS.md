@@ -555,9 +555,14 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   which holds them, is read the same way.
   **`identityMatchesOf`** is the one answer to which server records
   are taken to be about the same entity as the record: its exact matches and the one under its derived
-  id, each once by literal reference. **`gradedIdentityMatchesOf`** is
-  those at the grade each takes as an exact match of the record's resource
-  (`ResourceMatch.gradeExactMatches`), **`certainIdentityMatchOf`** the one
+  id, each once by literal reference. Its **`gradedIdentityMatches`** holds
+  those at their grade as records of the same entity: `make` grades them as
+  the matcher grades exact matches (`ResourceMatch.gradeExactMatches`:
+  `certain` for the only one, `probable` for each of several, `possible`
+  for a Patient born another day), and
+  **`withIdentityMatchesGradedPossibleWhere(recordWithCandidates,
+  isOnlyPossible)`** grades `possible` each one the predicate
+  holds for. **`certainIdentityMatchOf`** is the one
   graded `certain`, and **`gradedMatchesOf`** every server record matched to
   the record at its grade, identity matches then fuzzy matches.
   **`probableFuzzyMatchesOf`** is the
@@ -574,10 +579,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
 - **`ExistingRecord`** (`existing-record.ts`) — an existing record an incoming record could merge
   into: **`Type`** `{ resource, knownBy }`, its server resource and how the
   plan knows of it, a **`KnownBy`**: **`FoundBySearch`**
-  `{ grade }` (the grade it takes as a match of the entry's incoming
-  resource, `ResourceMatch.gradedMatchesOf`: for an exact match, certain for
-  one, probable for each of several, and possible for a Patient born another
-  day; a fuzzy match's own),
+  `{ grade }` (for an exact match, the grade the entry holds for it as an
+  identity match, `gradedIdentityMatches`; a fuzzy match's own),
   **`FoundUnderDerivedId`** (the server holds it under the id Place derived
   for the record; no search found it) or **`ChosenByReviewer`** (nothing
   the plan read from the server offered it).
@@ -1361,9 +1364,7 @@ Both:
 Suggest:
 
 - **`suggestRecord(facts)`** (`suggest-record.ts`) reads as the rule list.
-  Its **`SuggestionFacts`** are the record with candidates, the Patient of
-  the import it names as its patient beside what the server holds of it
-  (`patientNamedByIncoming`), whether it is
+  Its **`SuggestionFacts`** are the record with candidates, whether it is
   referenced, what has accumulated into existing when its turn comes
   (`accumulatedIntoExisting`), the differences memo, and the contributions
   memo it is applied through (`contributionsMemo`). A certain identity
@@ -1371,10 +1372,8 @@ Suggest:
   gap (`RecordChoice.mergeFillingGaps`), for a `OneIdentityMatch` holding
   the merge's differences and the identifiers it adds
   (`IdentifierUnion.missingFrom`). It is the one graded `certain`
-  (`RecordWithCandidates.certainIdentityMatchOf`) that is not filed under
-  another patient (`isFiledUnderAnotherPatient`, never asked of a source
-  file, `isSourceFile`). Any other identity match leaves the record
-  undecided (`IdentityMatchNotCertain`). A record with no identity match that is
+  (`RecordWithCandidates.certainIdentityMatchOf`). Any other identity match
+  leaves the record undecided (`IdentityMatchNotCertain`). A record with no identity match that is
   missing its patient (`fhir-r4`'s `isMissingPatient`) is suggested not to
   be added (`NamesNoPatient`), and the reviewer is asked. Two kinds of
   record that name no patient are not asked about: one whose type is never
@@ -1388,20 +1387,30 @@ Suggest:
   provisional literal, its source URL or a logical reference) pre-selects
   its one fuzzy match, or is left undecided with several. A record nothing
   references is saved as new whatever its fuzzy matches.
+- **`gradeIdentityMatches(recordKeyIndex, differencesMemo,
+  recordsWithCandidates)`** (`grade-identity-matches.ts`) is the first
+  thing `suggestPlan` does: each record's identity matches given the grade
+  only the whole import's candidates can tell. One filed under another
+  patient than the record (`isFiledUnderAnotherPatient`) is graded
+  `possible`. The Patient a record names is found through the record key
+  index and `OnePerRecord`. A source file (`isSourceFile`) is left as
+  graded. A Patient names no patient, so its grades are the matcher's, and
+  no order of the records changes a grade.
 - **`isFiledUnderAnotherPatient({ incomingResource, patientNamedByIncoming,
   existing, differencesFromExisting })`** (`is-filed-under-another-patient.ts`)
   is whether a server record that shares an identifier with an incoming
   record is another patient's. When the import holds the Patient the
   incoming record names, that Patient's graded matches decide
-  (`RecordWithCandidates.gradedMatchesOf`): the server record's patient is
-  the same when it is a `certain` or `probable` match
-  (`MatchGrade.mayNotNeedAdditionalReview`), and another when it is a
-  `possible` one (a twin, or a Patient under the same number born another
-  day) or is named by a literal that is none of theirs. Otherwise the two
-  references are compared as written: both name a patient (`fhir-r4`'s
-  `namesPatient`) and the patient field is one of the differences. It reads
-  the candidates found for the Patient, never its suggestion, so it needs no
-  order between the two records.
+  (`RecordWithCandidates.gradedMatchesOf`). The server record names some of
+  them by a relative literal, a version it pins not read
+  (`LiteralReference.parse`), or by an identifier alone, which names every
+  match that carries it. Its patient is the same when every match it names
+  is `certain` or `probable` (`MatchGrade.mayNotNeedAdditionalReview`), and
+  another when one is `possible` (a twin, or a Patient under the same number
+  born another day) or it names, by a literal, a server record that is none
+  of theirs. Otherwise (no such Patient, an identifier none of the matches
+  carries, an absolute URL) the two references are compared as written: both name a patient (`fhir-r4`'s
+  `namesPatient`) and the patient field is one of the differences.
 - **`suggestPlan(recordsWithCandidates, externalReferenceExactMatches,
   recordReferences)`** (`suggest-plan.ts`) is a function of data alone.
   `recordsWithCandidates` is what Find candidates gives

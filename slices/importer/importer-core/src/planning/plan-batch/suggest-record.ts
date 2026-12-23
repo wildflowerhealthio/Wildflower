@@ -21,14 +21,11 @@ import {
 } from '../../domain/index.ts'
 import { isSourceFile } from '../../formats/index.ts'
 import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
-import { isFiledUnderAnotherPatient } from './is-filed-under-another-patient.ts'
 
 /** The facts a record's suggestion is read from. */
 interface SuggestionFacts {
   /** The record beside what the server holds of it. */
   readonly recordWithCandidates: RecordWithCandidates.Type
-  /** The Patient of the import the record names as its patient, beside what the server holds of it; `None` when the import holds none. */
-  readonly patientNamedByIncoming: Option.Option<RecordWithCandidates.Type>
   /** Whether another incoming record references it. */
   readonly isReferenced: boolean
   /** What has accumulated into existing when this record's turn comes. */
@@ -40,22 +37,9 @@ interface SuggestionFacts {
 }
 
 /**
- * `existing` as it stands when the record's turn comes: with what has
- * accumulated into it applied (`MergeSequencesByExistingRecord.applyTo`).
- */
-const existingWithAccumulatedApplied = ({
-  existing,
-  accumulatedIntoExisting,
-  contributionsMemo,
-}: Pick<SuggestionFacts, 'accumulatedIntoExisting' | 'contributionsMemo'> & {
-  readonly existing: FhirResourceWithId
-}): FhirResourceWithId =>
-  MergeSequencesByExistingRecord.applyTo(contributionsMemo, accumulatedIntoExisting, existing)
-
-/**
  * The differences of the record's resource (`IncomingResource.resourceOf`)
  * from `existing` with what has accumulated into it applied
- * ({@link existingWithAccumulatedApplied}).
+ * (`MergeSequencesByExistingRecord.applyTo`).
  */
 const differencesFor = (
   facts: SuggestionFacts,
@@ -64,7 +48,11 @@ const differencesFor = (
   DifferencesMemo.differencesOf(
     facts.differencesMemo,
     IncomingResource.resourceOf(facts.recordWithCandidates.record),
-    existingWithAccumulatedApplied({ ...facts, existing })
+    MergeSequencesByExistingRecord.applyTo(
+      facts.contributionsMemo,
+      facts.accumulatedIntoExisting,
+      existing
+    )
   )
 
 /**
@@ -76,39 +64,18 @@ const identifiersAddedTo = (
   existing: FhirResourceWithId
 ): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
   IdentifierUnion.missingFrom(
-    MatchQuery.qualifiedIdentifiersOf(existingWithAccumulatedApplied({ ...facts, existing })),
+    MatchQuery.qualifiedIdentifiersOf(
+      MergeSequencesByExistingRecord.applyTo(
+        facts.contributionsMemo,
+        facts.accumulatedIntoExisting,
+        existing
+      )
+    ),
     IncomingResource.resourceOf(facts.recordWithCandidates.record)
   )
 
 /**
- * The identity match the record merges into without the reviewer being
- * asked: the one graded `certain`
- * (`RecordWithCandidates.certainIdentityMatchOf`), unless it is filed under
- * another patient than the record (`isFiledUnderAnotherPatient`). `None`
- * when the record has no such match.
- *
- * @remarks
- * A source file's is never filed under another patient: its type can be a
- * patient's record, but it is no one's.
- */
-const identityMatchToMergeIntoOf = (facts: SuggestionFacts): Option.Option<FhirResourceWithId> => {
-  const incomingResource = IncomingResource.resourceOf(facts.recordWithCandidates)
-  return RecordWithCandidates.certainIdentityMatchOf(facts.recordWithCandidates).pipe(
-    Option.filter(
-      (identityMatch) =>
-        isSourceFile(incomingResource) ||
-        !isFiledUnderAnotherPatient({
-          incomingResource,
-          patientNamedByIncoming: facts.patientNamedByIncoming,
-          existing: existingWithAccumulatedApplied({ ...facts, existing: identityMatch }),
-          differencesFromExisting: differencesFor(facts, identityMatch),
-        })
-    )
-  )
-}
-
-/**
- * Merge into `existing`, the record's identity match to merge into, taking only the
+ * Merge into `existing`, the record's certain identity match, taking only the
  * fields that fill a gap, for a reason that holds what the merge changes:
  * its differences ({@link differencesFor}) and the identifiers it adds
  * ({@link identifiersAddedTo}).
@@ -155,13 +122,14 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  * The suggestion for one record, from its identity matches
  * (`RecordWithCandidates.identityMatchesOf`):
  *
- * 1. An identity match to merge into ({@link identityMatchToMergeIntoOf}):
+ * 1. A certain identity match (`RecordWithCandidates.certainIdentityMatchOf`):
  *    merge into it, taking the fields that fill a gap (none when no
- *    difference fills one), the reason holding what the merge changes. It is
- *    graded `certain`, so it is the record's only identity match and no
- *    Patient born another day, and it is not filed under another patient.
+ *    difference fills one), the reason holding what the merge changes.
  * 2. Any other identity match: Needs a decision, undecided, whether or not
- *    anything references it.
+ *    anything references it. That is several server records found by
+ *    identifier, or one found by identifier and another under the id Place
+ *    derived for it, or one graded `possible`: a Patient born another day,
+ *    or a record filed under another patient.
  * 3. A record missing its patient (`isMissingPatient`): Needs a decision,
  *    Don't add pre-selected. A type that is never one patient's record
  *    is never missing one, and a source file (`isSourceFile`) is not asked
@@ -174,12 +142,13 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  *    referenced).
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
-  const identityMatchToMergeInto = identityMatchToMergeIntoOf(facts)
-  if (Option.isSome(identityMatchToMergeInto)) {
-    return suggestIdentityMatch(facts, identityMatchToMergeInto.value)
+  const certainIdentityMatch = RecordWithCandidates.certainIdentityMatchOf(
+    facts.recordWithCandidates
+  )
+  if (Option.isSome(certainIdentityMatch)) {
+    return suggestIdentityMatch(facts, certainIdentityMatch.value)
   }
-  const identityMatches = RecordWithCandidates.identityMatchesOf(facts.recordWithCandidates)
-  if (identityMatches.length > 0) {
+  if (facts.recordWithCandidates.gradedIdentityMatches.length > 0) {
     return Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain())
   }
   const resource = IncomingResource.resourceOf(facts.recordWithCandidates.record)

@@ -1,4 +1,4 @@
-import { MatchGrade, MatchQuery, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, FastCheck as fc, Match, Option } from 'effect'
@@ -14,7 +14,6 @@ import {
 } from '../../testing/import-plan.test-helpers.ts'
 import type * as ExistingRecord from '../candidates/existing-record.ts'
 import * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
-import * as IncomingResource from '../records/incoming-resource.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as Suggestion from './suggestion.ts'
@@ -149,10 +148,14 @@ describe('PlanEntry.existingRecordsOf', () => {
         }),
         (withCandidates, chosenExisting) => {
           // Arrange
-          const gradedLiterals = ResourceMatch.gradedMatchesOf(
-            MatchQuery.fromResource(IncomingResource.resourceOf(withCandidates)),
-            withCandidates.searchResult
-          ).map(({ resource, grade }) => ({ literal: literalReferenceOf(resource), grade }))
+          const foundExactly =
+            RecordWithCandidates.resourcesFoundExactlyByIdentifier(withCandidates)
+          const gradedLiterals = [
+            ...withCandidates.gradedIdentityMatches.filter(({ resource }) =>
+              foundExactly.includes(resource)
+            ),
+            ...ResourceMatch.fuzzyMatchesOf(withCandidates.searchResult),
+          ].map(({ resource, grade }) => ({ literal: literalReferenceOf(resource), grade }))
           const searched = Arr.dedupe(gradedLiterals.map(({ literal }) => literal))
           const underDerivedId = Option.toArray(withCandidates.serverRecordUnderDerivedId)
             .map(literalReferenceOf)
