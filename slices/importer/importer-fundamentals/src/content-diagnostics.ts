@@ -1,0 +1,352 @@
+/**
+ * The content diagnostic questions, about a file set's finished FHIR
+ * resources, answered the same way whichever format decoded them.
+ *
+ * @remarks
+ * The content layer. A format's own questions are about its files and
+ * are answered from what its decode still holds; these are about the
+ * resources any decode gives back, so one `answerOf` each serves every
+ * format and a new format gets them without writing any.
+ * `DecodeFunction.make` answers them for every file set.
+ *
+ * Two kinds:
+ *
+ * - **FHIR's own invariants**, the few that an importer here can break.
+ *   Nothing between a decode and the write tests them: the `fhir-r4`
+ *   schemas hold a choice element to one slot and nothing else. Each is a
+ *   predicate in `fhir-r4` beside its data type or resource
+ *   (`Period.isInOrder`, `Quantity.codeHasSystem`); this file asks whether
+ *   each resource passes it.
+ * - **What the import plan depends on** that FHIR does not require: a
+ *   record names its patient, a fill names a prescription that is in the
+ *   files.
+ *
+ * Each is about one file set. The files of a batch need not agree with one
+ * another, so nothing is asked of a batch.
+ *
+ * @packageDocumentation
+ */
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { Duration, Period, Quantity } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  ContainedResources,
+  type FhirResourceWithoutId,
+  isOfType,
+  isAboutOnePatient,
+  isMissingPatient,
+  LogicalReference,
+  MedicationDispense,
+  MedicationRequest,
+  Observation,
+  ObservationReferenceRange,
+  ResourceDateTimes,
+  ResourcePeriods,
+  ResourceQuantities,
+  ResourceReferences,
+  statusOf,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import { Array as Arr, DateTime, Match, Option, pipe } from 'effect'
+
+import * as DecodedFileSet from './decoded-file-set.ts'
+import * as DecodedResource from './decoded-resource.ts'
+
+/** A content question: answered from a file set's resources, as its decode gave them. */
+type ContentQuestion = DiagnosticQuestion.Answerable<readonly FhirResourceWithoutId[]>
+
+/** A resource of the type `TResourceType`. */
+type OfType<TResourceType extends FhirResourceWithoutId['resourceType']> = Extract<
+  FhirResourceWithoutId,
+  { readonly resourceType: TResourceType }
+>
+
+const isMedicationDispense = isOfType('MedicationDispense')
+
+const isMedicationRequest = isOfType('MedicationRequest')
+
+const isObservation = isOfType('Observation')
+
+/**
+ * The quantities of `resources` the quantity question looks at: those with
+ * a code, which `qty-3` holds to a system, and the prescriptions' durations
+ * with a value or a code, which `drt-1` holds to a unit of time.
+ */
+interface CheckedQuantities {
+  readonly quantitiesWithCode: readonly ResourceQuantities.AnyQuantity[]
+  readonly durations: readonly Duration.Type[]
+}
+
+/** The {@link CheckedQuantities} of `resources`, a duration in one list only. */
+const checkedQuantitiesOf = (resources: readonly FhirResourceWithoutId[]): CheckedQuantities => {
+  const durations = resources.filter(isMedicationRequest).flatMap(MedicationRequest.durationsOf)
+  const durationObjects: ReadonlySet<object> = new Set(durations)
+  return {
+    quantitiesWithCode: resources
+      .flatMap(ResourceQuantities.collect)
+      .filter((quantity) => quantity.code !== null && !durationObjects.has(quantity)),
+    durations: durations.filter(({ value, code }) => value !== null || code !== null),
+  }
+}
+
+/** Whether each checked quantity keeps its rule: `qty-3` for a quantity, `drt-1` for a duration. */
+const computabilityOf = ({
+  quantitiesWithCode,
+  durations,
+}: CheckedQuantities): readonly boolean[] => [
+  ...quantitiesWithCode.map(Quantity.codeHasSystem),
+  ...durations.map(Duration.isInUnitOfTime),
+]
+
+/** Whether a prescription or fill names its medication. */
+const namesMedication = (
+  resource: OfType<'MedicationDispense'> | OfType<'MedicationRequest'>
+): boolean =>
+  isMedicationDispense(resource)
+    ? MedicationDispense.namesMedication(resource)
+    : MedicationRequest.namesMedication(resource)
+
+/** Whether `observation` keeps R4's `obs-3` and `obs-6`. */
+const isWellFormedResult = (observation: OfType<'Observation'>): boolean =>
+  observation.referenceRange.every(ObservationReferenceRange.hasLowHighOrText) &&
+  !Observation.hasValueBesideDataAbsentReason(observation)
+
+/** FHIR invariants an importer here can break. */
+const ofFhirInvariants: readonly ContentQuestion[] = [
+  // `per-1`. Shoppers builds a validity period from two dates it never compares.
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'content/periods-start-before-they-end',
+      asks: 'Does each period with a start and an end start on or before its end?',
+      tells: 'Any other is written as it is; a strict server would refuse it.',
+      expecting: {
+        only: [DiagnosticQuestion.YES],
+        reviewerNote: 'Some records have a date range that ends before it starts.',
+      },
+    }),
+    (resources) =>
+      DiagnosticQuestion.countYesOrNo(
+        resources.flatMap(ResourcePeriods.collect).filter(Period.isBounded),
+        Period.isInOrder
+      )
+  ),
+  // `mdd-1`. Rexall passes both times through.
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'content/fills-are-prepared-before-handed-over',
+      asks: 'Was each fill with both times prepared before it was handed over?',
+      tells: 'Where not, one of the two times means something else, such as an estimated pick-up.',
+      expecting: { only: [DiagnosticQuestion.YES] },
+    }),
+    (resources) =>
+      DiagnosticQuestion.countYesOrNo(
+        resources.filter(isMedicationDispense).filter(MedicationDispense.isTimedBothWays),
+        MedicationDispense.isPreparedBeforeHandedOver
+      )
+  ),
+  // `dom-3`. Rexall leaves a contained Medication unreferenced when the reference names another target.
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'content/contained-resources-are-referenced',
+      asks: 'Is each contained resource referenced from elsewhere in its container, or does it refer to its container?',
+      tells: 'Any other is a contained medication that nothing reads.',
+      expecting: { only: [DiagnosticQuestion.YES] },
+    }),
+    (resources) =>
+      DiagnosticQuestion.countYesOrNo(
+        resources.flatMap(ContainedResources.collect),
+        ContainedResources.isTiedToContainer
+      )
+  ),
+  // `qty-3` and `drt-1`. Rexall stamps a day unit only on a bare duration.
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'content/quantity-codes-have-a-system',
+      asks: 'Does each quantity with a code name its system, with a unit of time if a duration?',
+      tells: 'Any other is a supply or dose in a unit nothing can compute with.',
+      expecting: { only: [DiagnosticQuestion.YES] },
+    }),
+    (resources) =>
+      DiagnosticQuestion.countYesOrNo(
+        computabilityOf(checkedQuantitiesOf(resources)),
+        (isComputable) => isComputable
+      )
+  ),
+  // R4 requires `medication[x]`; the schema does not, and Shoppers omits it with no name and no DIN.
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'content/prescriptions-and-fills-name-a-medication',
+      asks: 'Does each prescription and fill name its medication?',
+      tells: 'Any other is a record FHIR calls invalid, whose row has no title.',
+      expecting: {
+        only: [DiagnosticQuestion.YES],
+        reviewerNote: 'Some prescriptions or fills do not say what the medication is.',
+      },
+    }),
+    (resources) =>
+      DiagnosticQuestion.countYesOrNo(
+        resources.filter(
+          (resource) => isMedicationDispense(resource) || isMedicationRequest(resource)
+        ),
+        namesMedication
+      )
+  ),
+  // `obs-3`, `obs-6`. Only a FHIR server’s own resources can break these.
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'content/results-are-well-formed',
+      asks: 'Is each result free of an empty reference range, and of a value beside a reason for having none?',
+      tells: 'Any other is FHIR from the captured server that a strict server would refuse.',
+      expecting: { only: [DiagnosticQuestion.YES] },
+    }),
+    (resources) =>
+      DiagnosticQuestion.countYesOrNo(resources.filter(isObservation), isWellFormedResult)
+  ),
+]
+
+/** The status code a decode writes when the file gave none it knew. */
+const UNKNOWN_STATUS = 'unknown'
+
+/** The earliest instant a plausible date can be. */
+const EARLIEST_PLAUSIBLE = DateTime.unsafeMake('1900-01-01T00:00:00Z')
+
+/** Whether `dateTime` is in 1900 or after. */
+const isInOrAfterEarliestPlausible = (dateTime: DateTime.DateTime): boolean =>
+  DateTime.greaterThanOrEqualTo(dateTime, EARLIEST_PLAUSIBLE)
+
+/** Whether `reference`'s literal names a resource its holder contains (`#<id>`). */
+const isContainedLiteral = ({ reference }: IdentifierAndReference.ReferenceType): boolean =>
+  reference?.startsWith('#') ?? false
+
+/** The element a resource holds the resources it contains in, whose keys the file wrote. */
+const CONTAINED_PATH = 'contained'
+
+/**
+ * `ResourceReferences.collect`'s path as an element path, array positions
+ * left out: `performer[0].actor` of a fill is `MedicationDispense.performer.actor`.
+ */
+const elementPathOf = (resourceType: string, path: string): string =>
+  `${resourceType}.${path.replaceAll(/\[\d+\]/g, '')}`
+
+/**
+ * The element path of each reference in `resources` that names a record
+ * none of them is: a literal to anything but a resource its holder
+ * contains, or a logical reference to a record they do not hold
+ * (`DecodedFileSet.heldLogicalReferencesOf`, the rule Place adds implied
+ * records by).
+ * A reference that names no one, such as a `display` alone, or that sits
+ * under `contained`, whose keys the file wrote, is left out.
+ */
+const pathsOfReferencesOutsideOf = (
+  resources: readonly FhirResourceWithoutId[]
+): readonly string[] => {
+  const held = DecodedFileSet.heldLogicalReferencesOf(resources)
+  const namesNoRecordOfTheFiles = (reference: IdentifierAndReference.ReferenceType): boolean =>
+    pipe(
+      LogicalReference.tryFromReference(reference),
+      Option.match({
+        onSome: (logicalReference) => !held.has(LogicalReference.key(logicalReference)),
+        onNone: () => reference.reference !== null && !isContainedLiteral(reference),
+      })
+    )
+  return resources.flatMap((resource) =>
+    ResourceReferences.collect(resource)
+      .filter(({ path }) => !path.startsWith(CONTAINED_PATH))
+      .filter(({ reference }) => namesNoRecordOfTheFiles(reference))
+      .map(({ path }) => elementPathOf(resource.resourceType, path))
+  )
+}
+
+/**
+ * How many patients a file set's resources are records of, as a word:
+ * `none`, `one` or `several`. Patients with one key identifier are one
+ * patient; each keyless one is a patient of its own.
+ */
+const patientCountWordOf = (resources: readonly FhirResourceWithoutId[]): string => {
+  const patients = resources.filter(({ resourceType }) => resourceType === 'Patient')
+  const patientKeys = Arr.getSomes(patients.map(DecodedResource.keyOf))
+  const keylessPatients = patients.length - patientKeys.length
+  const distinctPatients =
+    new Set(patientKeys.map(({ system, value }) => `${system}|${value}`)).size + keylessPatients
+  return Match.value(distinctPatients).pipe(
+    Match.when(0, () => 'none'),
+    Match.when(1, () => 'one'),
+    Match.orElse(() => 'several')
+  )
+}
+
+/** What the import plan depends on. */
+const ofPlanDependencies: readonly ContentQuestion[] = [
+  // A status an importer wrote because the file gave none it knew.
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'content/statuses-are-stated',
+      asks: 'Does each record have a status other than `unknown`?',
+      tells: 'An unknown status is one the file stated and the decode did not know, or none.',
+      expecting: {
+        only: [DiagnosticQuestion.YES],
+        reviewerNote: 'Some records have a status the importer could not read.',
+      },
+    }),
+    (resources) =>
+      DiagnosticQuestion.countYesOrNo(
+        resources.flatMap((resource) => Option.toArray(statusOf(resource))),
+        (status) => status !== UNKNOWN_STATUS
+      )
+  ),
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'content/date-times-are-plausible',
+      asks: 'Is each date in 1900 or later?',
+      tells:
+        'One before 1900 was read in the wrong format or field, such as an empty date read as zero.',
+      expecting: {
+        only: [DiagnosticQuestion.YES],
+        reviewerNote: 'Some records have a date before 1900.',
+      },
+    }),
+    (resources) =>
+      DiagnosticQuestion.countYesOrNo(
+        resources.flatMap(ResourceDateTimes.collect),
+        isInOrAfterEarliestPlausible
+      )
+  ),
+  // `isMissingPatient`; the plan already asks the reviewer about each such record.
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'content/clinical-records-naming-a-patient',
+      asks: 'Does each record of a type that is about one patient name one?',
+      tells: 'How many records the plan must ask the reviewer about.',
+    }),
+    (resources) =>
+      DiagnosticQuestion.countYesOrNo(
+        resources.filter(isAboutOnePatient),
+        (resource) => !isMissingPatient(resource)
+      )
+  ),
+  // An implied record is a reference’s target that no file holds. References under
+  // `contained` are not walked: its keys are JSON the file wrote, not element names.
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'content/references-by-target',
+      asks: 'Which elements hold a reference that names no record in the files?',
+      tells:
+        'Which links a format’s files cannot make: fill to prescription, prescription to the one before it.',
+    }),
+    (resources) =>
+      DiagnosticQuestion.countByWord(pathsOfReferencesOutsideOf(resources), (path) => path)
+  ),
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'content/patients-in-a-file-set',
+      asks: 'How many patients does the group of files hold records about: none, one or several?',
+      tells: 'Whether a capture of a family account or a caregiver’s session is common.',
+    }),
+    (resources) => DiagnosticQuestion.countByWord([resources], patientCountWordOf)
+  ),
+]
+
+/** Every content question: the FHIR invariants, then what the import plan depends on. */
+const questions: readonly ContentQuestion[] = [...ofFhirInvariants, ...ofPlanDependencies]
+
+export { questions }
+export type { ContentQuestion }

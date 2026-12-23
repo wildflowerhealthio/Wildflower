@@ -200,6 +200,7 @@ const harImporter: FileImporter.Type<null, typeof format> = {
           sectionedList: sectionsByUrl(previews),
           notes: notesFor(previews),
           asOfTimes: responses.map(({ startedAt }) => startedAt),
+          answeredQuestions: [],
         }
       }),
   }),
