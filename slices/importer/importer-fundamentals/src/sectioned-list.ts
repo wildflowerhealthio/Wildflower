@@ -9,8 +9,6 @@
  *
  * @packageDocumentation
  */
-import { Effect, type Types } from 'effect'
-
 import * as Section from './section.ts'
 
 /** Sections of rows, in review order. */
@@ -27,22 +25,6 @@ const make = <E>(sections: readonly Section.Type<E>[]): Type<E> => ({ sections }
 /** `list` with `f` applied to every row, sections and their titles kept. */
 const map = <A, B>(list: Type<A>, f: (row: A) => B): Type<B> =>
   make(list.sections.map(({ title, rows }) => Section.make(title, rows.map(f))))
-
-/** {@link map} with an effect: every row through `f`, in section and row order. */
-const forEach = <A, B, E, R>(
-  list: Type<A>,
-  f: (row: A) => Effect.Effect<B, E, R>,
-  options?: { readonly concurrency?: Types.Concurrency | undefined }
-): Effect.Effect<Type<B>, E, R> =>
-  Effect.map(
-    Effect.forEach(
-      list.sections,
-      ({ title, rows }) =>
-        Effect.map(Effect.forEach(rows, f, options), (mapped) => Section.make(title, mapped)),
-      options
-    ),
-    make
-  )
 
 /** Every row of `list`, in section order. */
 const rows = <E>(list: Type<E>): readonly E[] => list.sections.flatMap((section) => section.rows)
@@ -70,5 +52,5 @@ const groupBy = <E>(ungrouped: Iterable<E>, titleOf: (row: E) => string): Type<E
 const append = <E>(list: Type<E>, section: Section.Type<E>): Type<E> =>
   make([...list.sections, section])
 
-export { append, empty, forEach, groupBy, make, map, rows }
+export { append, empty, groupBy, make, map, rows }
 export type { Type }

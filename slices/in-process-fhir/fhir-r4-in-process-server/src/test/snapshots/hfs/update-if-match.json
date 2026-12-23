@@ -1,0 +1,434 @@
+{
+  "about": "An update that says which version it replaces.",
+  "exchanges": [
+    {
+      "name": "store Patient/ana",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/ana",
+        "json": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Patient/ana/_history/1",
+        "body": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "names the stored version",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/ana",
+        "ifMatch": "W/\"1\"",
+        "json": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "active": true
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": "W/\"2\"",
+        "lastModified": "<time>",
+        "location": null,
+        "body": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "active": true,
+          "meta": {
+            "versionId": "2",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "names an older version",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/ana",
+        "ifMatch": "W/\"1\"",
+        "json": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "active": false
+        }
+      },
+      "answer": {
+        "status": 412,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "conflict",
+              "details": {
+                "text": "If-Match precondition failed: no supplied entity-tag matches the current version W/\"2\""
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "names it as a strong tag",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/ana",
+        "ifMatch": "\"2\"",
+        "json": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "active": false
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": "W/\"3\"",
+        "lastModified": "<time>",
+        "location": null,
+        "body": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "active": false,
+          "meta": {
+            "versionId": "3",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "names any version",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/ana",
+        "ifMatch": "*",
+        "json": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "active": true
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": "W/\"4\"",
+        "lastModified": "<time>",
+        "location": null,
+        "body": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "active": true,
+          "meta": {
+            "versionId": "4",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "is not an entity tag",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/ana",
+        "ifMatch": "3",
+        "json": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "active": false
+        }
+      },
+      "answer": {
+        "status": 412,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "conflict",
+              "details": {
+                "text": "Malformed If-Match header: malformed entity-tag precondition \"3\": entity-tag must be enclosed in double quotes"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "names a version of what is not stored",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/absent",
+        "ifMatch": "W/\"1\"",
+        "json": {
+          "resourceType": "Patient",
+          "id": "absent"
+        }
+      },
+      "answer": {
+        "status": 412,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "conflict",
+              "details": {
+                "text": "If-Match precondition failed: the resource has no current version to match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "names any version of what is not stored",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/absent",
+        "ifMatch": "*",
+        "json": {
+          "resourceType": "Patient",
+          "id": "absent"
+        }
+      },
+      "answer": {
+        "status": 412,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "conflict",
+              "details": {
+                "text": "If-Match precondition failed: the resource has no current version to match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the refused updates changed nothing",
+      "request": {
+        "method": "GET",
+        "target": "Patient/ana"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": "W/\"4\"",
+        "lastModified": "<time>",
+        "location": null,
+        "body": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "active": true,
+          "meta": {
+            "versionId": "4",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    }
+  ]
+}

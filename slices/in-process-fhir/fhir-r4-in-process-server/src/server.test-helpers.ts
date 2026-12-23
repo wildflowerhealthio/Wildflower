@@ -93,7 +93,7 @@ interface SubmittedEntry {
   readonly resource?: unknown
 }
 
-/** A `type` Bundle of `entries` `POST`ed to the base, as `persistBatchBundle`, `readInBatch` and `searchInBatch` send one. */
+/** A `type` Bundle of `entries` `POST`ed to the base, as `persistBatchBundle` and `readInBatch` send one. */
 const bundleRequest = (
   type: 'batch' | 'transaction',
   entries: readonly SubmittedEntry[]
@@ -137,12 +137,12 @@ const matchedIdsOf = (response: FhirResponse): readonly string[] =>
 
 const decodeOperationOutcome = Schema.decodeUnknownSync(Bundle.OperationOutcomeSchema)
 
-/** The code and diagnostics of the one issue `response`'s OperationOutcome carries. */
+/** The code and text of the one issue `response`'s OperationOutcome carries. */
 const issueOf = (
   response: FhirResponse
-): { readonly code: string | undefined; readonly diagnostics: string | null | undefined } => {
+): { readonly code: string | undefined; readonly text: string | null | undefined } => {
   const [issue] = decodeOperationOutcome(response.body).issue
-  return { code: issue?.code, diagnostics: issue?.diagnostics }
+  return { code: issue?.code, text: issue?.details?.text }
 }
 
 /** The code of the one issue `response`'s OperationOutcome carries. */

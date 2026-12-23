@@ -35,7 +35,9 @@ const PART_OF = SearchParameter.reference('part-of', ['partOf'], null)
 const PATIENT = SearchParameter.reference('patient', ['patient'], 'Patient')
 /** The patient a resource names as its `subject`. */
 const PATIENT_AS_SUBJECT = SearchParameter.reference('patient', ['subject'], 'Patient')
-const STATUS = SearchParameter.token('status', ['status'])
+/** A resource's `status`, a `code` bound to `system`. */
+const statusIn = (system: string): SearchParameter.Type =>
+  SearchParameter.tokenOverCode('status', ['status'], system)
 const SUBJECT = SearchParameter.reference('subject', ['subject'], null)
 
 /**
@@ -47,7 +49,11 @@ const SUBJECT = SearchParameter.reference('subject', ['subject'], null)
  */
 const BY_RESOURCE_TYPE: Readonly<Record<string, readonly SearchParameter.Type[]>> = {
   AllergyIntolerance: [
-    CATEGORY,
+    SearchParameter.tokenOverCode(
+      'category',
+      ['category'],
+      'http://hl7.org/fhir/allergy-intolerance-category'
+    ),
     SearchParameter.token('code', ['code', 'reaction.substance']),
     SearchParameter.date('date', ['recordedDate']),
     IDENTIFIER,
@@ -61,11 +67,17 @@ const BY_RESOURCE_TYPE: Readonly<Record<string, readonly SearchParameter.Type[]>
     INSTANTIATES_CANONICAL,
     PART_OF,
     PATIENT_AS_SUBJECT,
-    STATUS,
+    statusIn('http://hl7.org/fhir/request-status'),
     SUBJECT,
   ],
   Condition: [CATEGORY, CODE, IDENTIFIER, PATIENT_AS_SUBJECT, SUBJECT],
-  Consent: [CATEGORY, SearchParameter.date('date', ['dateTime']), IDENTIFIER, PATIENT, STATUS],
+  Consent: [
+    CATEGORY,
+    SearchParameter.date('date', ['dateTime']),
+    IDENTIFIER,
+    PATIENT,
+    statusIn('http://hl7.org/fhir/consent-state-codes'),
+  ],
   DiagnosticReport: [
     BASED_ON,
     CATEGORY,
@@ -73,7 +85,7 @@ const BY_RESOURCE_TYPE: Readonly<Record<string, readonly SearchParameter.Type[]>
     SearchParameter.date('date', ['effectiveDateTime', 'effectivePeriod']),
     IDENTIFIER,
     PATIENT_AS_SUBJECT,
-    STATUS,
+    statusIn('http://hl7.org/fhir/diagnostic-report-status'),
     SUBJECT,
   ],
   DocumentReference: [
@@ -81,38 +93,63 @@ const BY_RESOURCE_TYPE: Readonly<Record<string, readonly SearchParameter.Type[]>
     SearchParameter.date('date', ['date']),
     SearchParameter.token('identifier', ['masterIdentifier', 'identifier']),
     PATIENT_AS_SUBJECT,
-    STATUS,
+    statusIn('http://hl7.org/fhir/document-reference-status'),
     SUBJECT,
   ],
-  Endpoint: [IDENTIFIER, SearchParameter.string('name', ['name']), STATUS],
+  Endpoint: [
+    IDENTIFIER,
+    SearchParameter.string('name', ['name']),
+    statusIn('http://hl7.org/fhir/endpoint-status'),
+  ],
   Goal: [CATEGORY, IDENTIFIER, PATIENT_AS_SUBJECT, SUBJECT],
   ImagingStudy: [
     // R4 names ImagingStudy's `basedOn` parameter without the hyphen the other types have.
     SearchParameter.reference('basedon', ['basedOn'], null),
     IDENTIFIER,
     PATIENT_AS_SUBJECT,
-    STATUS,
+    statusIn('http://hl7.org/fhir/imagingstudy-status'),
     SUBJECT,
   ],
-  Immunization: [SearchParameter.date('date', ['occurrenceDateTime']), IDENTIFIER, PATIENT, STATUS],
+  Immunization: [
+    SearchParameter.date('date', ['occurrenceDateTime']),
+    IDENTIFIER,
+    PATIENT,
+    statusIn('http://hl7.org/fhir/event-status'),
+  ],
   List: [
     CODE,
     SearchParameter.date('date', ['date']),
     IDENTIFIER,
     PATIENT_AS_SUBJECT,
-    STATUS,
+    statusIn('http://hl7.org/fhir/list-status'),
     SUBJECT,
   ],
-  Location: [IDENTIFIER, SearchParameter.string('name', ['name', 'alias']), STATUS],
-  MedicationAdministration: [MEDICATION_CODE, IDENTIFIER, PATIENT_AS_SUBJECT, STATUS, SUBJECT],
-  MedicationDispense: [MEDICATION_CODE, IDENTIFIER, PATIENT_AS_SUBJECT, STATUS, SUBJECT],
+  Location: [
+    IDENTIFIER,
+    SearchParameter.string('name', ['name', 'alias']),
+    statusIn('http://hl7.org/fhir/location-status'),
+  ],
+  MedicationAdministration: [
+    MEDICATION_CODE,
+    IDENTIFIER,
+    PATIENT_AS_SUBJECT,
+    statusIn('http://terminology.hl7.org/CodeSystem/medication-admin-status'),
+    SUBJECT,
+  ],
+  MedicationDispense: [
+    MEDICATION_CODE,
+    IDENTIFIER,
+    PATIENT_AS_SUBJECT,
+    statusIn('http://terminology.hl7.org/CodeSystem/medicationdispense-status'),
+    SUBJECT,
+  ],
   MedicationRequest: [
     SearchParameter.date('authoredon', ['authoredOn']),
     CATEGORY,
     MEDICATION_CODE,
     IDENTIFIER,
     PATIENT_AS_SUBJECT,
-    STATUS,
+    statusIn('http://hl7.org/fhir/CodeSystem/medicationrequest-status'),
     SUBJECT,
   ],
   MedicationStatement: [
@@ -121,7 +158,7 @@ const BY_RESOURCE_TYPE: Readonly<Record<string, readonly SearchParameter.Type[]>
     IDENTIFIER,
     PART_OF,
     PATIENT_AS_SUBJECT,
-    STATUS,
+    statusIn('http://hl7.org/fhir/CodeSystem/medication-statement-status'),
     SUBJECT,
   ],
   Observation: [
@@ -132,7 +169,7 @@ const BY_RESOURCE_TYPE: Readonly<Record<string, readonly SearchParameter.Type[]>
     IDENTIFIER,
     PART_OF,
     PATIENT_AS_SUBJECT,
-    STATUS,
+    statusIn('http://hl7.org/fhir/observation-status'),
     SUBJECT,
   ],
   Organization: [IDENTIFIER, SearchParameter.string('name', ['name', 'alias'])],
@@ -146,7 +183,7 @@ const BY_RESOURCE_TYPE: Readonly<Record<string, readonly SearchParameter.Type[]>
     SearchParameter.date('date', ['date']),
     IDENTIFIER,
     SearchParameter.string('name', ['name']),
-    STATUS,
+    statusIn('http://hl7.org/fhir/publication-status'),
     SearchParameter.token('topic', ['topic']),
   ],
   Practitioner: [
@@ -163,7 +200,7 @@ const BY_RESOURCE_TYPE: Readonly<Record<string, readonly SearchParameter.Type[]>
     INSTANTIATES_CANONICAL,
     PART_OF,
     PATIENT_AS_SUBJECT,
-    STATUS,
+    statusIn('http://hl7.org/fhir/event-status'),
     SUBJECT,
   ],
   ServiceRequest: [
@@ -174,7 +211,7 @@ const BY_RESOURCE_TYPE: Readonly<Record<string, readonly SearchParameter.Type[]>
     IDENTIFIER,
     INSTANTIATES_CANONICAL,
     PATIENT_AS_SUBJECT,
-    STATUS,
+    statusIn('http://hl7.org/fhir/request-status'),
     SUBJECT,
   ],
 }

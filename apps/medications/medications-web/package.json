@@ -59,7 +59,6 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
-    "@wildflowerhealthio/synthetic-data-core-js": "workspace:*",
     "jsdom": "catalog:",
     "typescript": "catalog:",
     "typescript-7": "catalog:",

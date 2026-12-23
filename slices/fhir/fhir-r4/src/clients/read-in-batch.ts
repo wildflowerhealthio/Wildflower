@@ -8,8 +8,10 @@ import {
   StoredResourceSchema,
 } from '../resources/index.ts'
 import { batchOfGets } from './batch-of-gets.ts'
-import { FhirR4ResourcesHttpApiClient } from './fhir-r4-resources-http-api-client.ts'
-import type { BatchSubmitFailure } from './search-in-batch.ts'
+import {
+  FhirR4ResourcesHttpApiClient,
+  type FhirR4ResourcesClientShape,
+} from './fhir-r4-resources-http-api-client.ts'
 
 /**
  * Several reads in one round trip: a FHIR `POST /` `batch` Bundle whose
@@ -49,6 +51,11 @@ const NOTHING_STORED_CODES: ReadonlySet<number> = new Set([404, 410])
 
 /** One entry of a batch-response: a read's answer. */
 type ResponseEntry = Bundle.BundleValue<unknown>['entry'][number]
+
+/** What submitting the batch can fail with: the typed client's own failures for `POST /`. */
+type BatchSubmitFailure = Effect.Effect.Error<
+  ReturnType<FhirR4ResourcesClientShape['Bundle']['Submit']>
+>
 
 /** What a read of a batch can fail with, the batch submitted. */
 type BatchReadFailure =
@@ -129,4 +136,4 @@ const readInBatch = (
   })
 
 export { BatchReadAnsweredAnotherResource, BatchReadRejected, readInBatch }
-export type { BatchReadFailure }
+export type { BatchReadFailure, BatchSubmitFailure }

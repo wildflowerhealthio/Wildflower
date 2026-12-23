@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import { IdentifierUnion } from '@wildflowerhealthio/fhir-r4/clients'
+import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResourceWithoutId, hasIdentifier } from '@wildflowerhealthio/fhir-r4/resources'
 import type { ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { type Group, groupInOrder } from '@wildflowerhealthio/kitchen-sink'
@@ -34,7 +35,7 @@ import * as RecordKeyed from './record-keyed.ts'
  * incoming resource (`IncomingResource.Type`), a designation
  * (`RecordDesignation.Type`) and is a member of file sets
  * (`FileSetMember.Type`), and only
- * {@link incomingRecordsOf} makes one.
+ * {@link incomingRecordsOf} and {@link withMedicationDispenseSubject} make one.
  */
 class IncomingRecord
   extends Data.Class<{
@@ -43,7 +44,9 @@ class IncomingRecord
     /**
      * What the import says of the record: the resource of the file-set record
      * that prevails, carrying as well every qualified identifier another
-     * decoded one carries and it lacks, after its own.
+     * decoded one carries and it lacks, after its own; for a
+     * `MedicationDispense`, on the person the import says it is for
+     * (`settleMedicationDispenseSubjects`).
      */
     readonly resource: FhirResourceWithoutId
     /** The id Place gave the record: that of the file-set record that prevails. */
@@ -102,8 +105,9 @@ type Type = IncomingRecord
  * @remarks
  * A decoded resource says more than an implied one does. Among decoded ones
  * the last wins, as a transaction bundle keeps the last entry under one id.
- * Their content is never compared, and what the others say is dropped but
- * for their identifiers ({@link withIdentifiersAdded}).
+ * What the others say is dropped but for their identifiers
+ * ({@link withIdentifiersAdded}) and, for a `MedicationDispense`, who they say
+ * it is for (`settleMedicationDispenseSubjects`).
  */
 const lastDecodedElseLast = (
   fileSetRecords: Arr.NonEmptyReadonlyArray<FileSetRecord.Type>
@@ -183,11 +187,33 @@ const fromFileSetRecordsOfOneKey = ({
  * @param fileSetRecords - Every file-set record of the import, in plan order
  *
  * @remarks
- * The only place a record is made, and the only one that sees which
- * file-set records a record was made of.
+ * The only place a record is made of file-set records.
  */
 const incomingRecordsOf = (fileSetRecords: readonly FileSetRecord.Type[]): readonly Type[] =>
   groupInOrder(fileSetRecords, RecordKeyed.keyOf).map(fromFileSetRecordsOfOneKey)
+
+/**
+ * `record` on `subject`, or on no one, when it is a `MedicationDispense`; any
+ * other record as it is. For Group alone, which reads who a fill is for from
+ * records under other keys too (`settleMedicationDispenseSubjects`).
+ */
+const withMedicationDispenseSubject = (
+  record: Type,
+  subject: Option.Option<ReferenceType>
+): Type => {
+  const { resource } = record
+  if (resource.resourceType !== 'MedicationDispense') return record
+  return new IncomingRecord({
+    key: record.key,
+    resource: { ...resource, subject: Option.getOrNull(subject) },
+    provisionalId: record.provisionalId,
+    designation: record.designation,
+    sourceUrl: record.sourceUrl,
+    membership: record.membership,
+    provisionalLiterals: record.provisionalLiterals,
+    batchScopedKeys: record.batchScopedKeys,
+  })
+}
 
 /** The id Place gave the record. */
 const provisionalIdOf = (record: Type): ProvisionalId.Type => record.provisionalId
@@ -250,5 +276,6 @@ export {
   sourceUrlOf,
   provisionalIdOf,
   provisionalLiteralOf,
+  withMedicationDispenseSubject,
 }
 export type { Type }

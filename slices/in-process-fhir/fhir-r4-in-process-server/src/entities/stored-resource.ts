@@ -60,6 +60,10 @@ type Json = typeof StoredResource.Encoded
 const literalReferenceOf = (resource: IdentifiedResource | StoredResource): LiteralReference =>
   `${resource.resourceType}/${resource.id}`
 
+/** One version of a stored resource: `Patient/p-1/_history/2`. */
+const versionedReferenceOf = (resource: StoredResource): string =>
+  `${literalReferenceOf(resource)}/_history/${resource.meta.versionId}`
+
 const decodeLastUpdated = Schema.decodeUnknownSync(Schema.DateTimeUtc)
 
 /**
@@ -119,6 +123,7 @@ export {
   type StoredResource as Type,
   updated,
   VersionId,
+  versionedReferenceOf,
   versionIdOfEntityTag,
   weakETagOf,
 }

@@ -78,6 +78,9 @@ jobs:
               - 'slices/branding/branding-core/github-pages/**'
               - 'scripts/ci/*.sh'
               - 'dev-app-ports.json'
+              # What HFS answers, which fhir-r4-in-process-server's tests
+              # compare its own answers with.
+              - 'slices/in-process-fhir/fhir-r4-in-process-server/src/test/snapshots/hfs/*.json'
               # scripts/package-graph.test.ts checks the crates' dependencies
               # too, so a manifest-only Rust change must still run it.
               - 'Cargo.toml'
@@ -121,6 +124,9 @@ jobs:
               # wildflowerhealthio-authorization-server holds the App Catalog's
               # preassigned clients to the rows its migrations seed.
               - 'apps/app-catalog/app-catalog-web/public/apps.json'
+              # wildflowerhealthio-fhir-r4 checks that HFS still answers as
+              # recorded here.
+              - 'slices/in-process-fhir/fhir-r4-in-process-server/src/test/snapshots/hfs/*.json'
               # What the jobs run, how the test shards are planned, and the
               # stub placeholders they compile against.
               - 'scripts/checks/rust.sh'

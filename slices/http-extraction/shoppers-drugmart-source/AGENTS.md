@@ -68,7 +68,10 @@ rather than a copy, and what it writes is what the response kinds read.
   `PatientId`, `PrescriptionId` and `DispenseId` are the portal's own
   namespaces for each type's ids, and the systems the kinds key their records
   in: a `Patient` has no identifier but its key, a dispense none but its key,
-  and a `MedicationRequest` its key and then its `PrescriptionNumber`.
+  and a `MedicationRequest` its key and then its `prescriptionNumber`.
+  `prescriptionNumberIdentifier` writes that number labelled
+  (`type.text`) and with no `system`, for a reader and never matched on (see
+  [Traps](#traps)).
 - `src/dates.ts` — `decodesAsDateTime` / `firstDateTime` date-validation helpers
   shared across entities.
 - `src/response-kinds.ts` — `shoppersDrugMartResponseKinds` (internal, the
@@ -103,10 +106,10 @@ and `rexall-be-well-source` alike:
   the managed **person** (the logical reference by their `patientId` key). A
   history-feed `MedicationDispense` has no `subject`: the history payload
   names only the account, not which managed person a fill was for, and no
-  Patient stands for the account. Place files it on the person its
-  `authorizingPrescription` is for when that `MedicationRequest` is in the
-  same import and its `subject` names a Patient there
-  (`importer-fundamentals`' `DecodedFileSet.recordsWithProvisionalIdsOf`). An
+  Patient stands for the account. The import files it on the person another copy
+  of the fill names, else on the one its `authorizingPrescription` is for,
+  when any file of the import holds that `MedicationRequest`
+  (`importer-core`'s `settleMedicationDispenseSubjects`). An
   `authorizingPrescription` naming a prescription the import does not hold
   stays logical: a `MedicationRequest` needs a `subject` a reference cannot
   supply, so Place adds no implied record for it.
@@ -157,11 +160,17 @@ and `rexall-be-well-source` alike:
   holds both applies it (the HAR import).
 - **A history fill's link to its prescription is by the prescription's key.**
   `authorizingPrescription` is the logical reference to the
-  `MedicationRequest` keyed by `prescriptionId`. The slot holds one
-  identifier, so the `prescriptionNumber` survives only on the
-  `MedicationRequest` itself, and only where the status feed was captured. A
-  fill with no `prescriptionId` names its prescription by the number, as the
-  logical reference to the `MedicationRequest` carrying it.
+  `MedicationRequest` keyed by `prescriptionId`. The `prescriptionNumber` is
+  only on the `MedicationRequest` itself, and only where the status feed was
+  captured. A fill with no `prescriptionId` has no `authorizingPrescription`,
+  whatever its number.
+- **A prescription number names no one prescription.** Another person's
+  prescription can carry the same number, and any `system` and `value` two
+  records share makes the import plan take them for one, with nobody asked.
+  So the number, on `identifier` and on `priorPrescription`, never gets a
+  `system`, and no link is made by it. An identifier with no `system` is not
+  added to another record by a merge, so the number stays on the
+  `MedicationRequest` it was read onto.
 - **`responseKinds` order is not load-bearing, and should stay that way.** The
   three recognizers are disjoint by construction (different path segments:
   `customers/pcid/<uuid>`, `prescriptions/<uuid>/prescription-status`,

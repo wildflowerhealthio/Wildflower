@@ -4,8 +4,19 @@
  *
  * @packageDocumentation
  */
-import { IncomingRecord, type FileSetRecord, type RecordReferences } from '../../domain/index.ts'
-import { locateReferences } from './locate-references.ts'
+import {
+  IncomingRecord,
+  type FileSetRecord,
+  RecordKeyIndex,
+  type RecordReferences,
+} from '../../domain/index.ts'
+import {
+  identifierOwnersOf,
+  locateReferences,
+  ownedIdentifiersAmong,
+  sharedIdentifiersAmong,
+} from './locate-references.ts'
+import { settleMedicationDispenseSubjects } from './settle-medication-dispense-subjects.ts'
 
 /** An import's records, in plan order, beside the references between them. */
 interface Grouped {
@@ -22,12 +33,35 @@ interface Grouped {
  *
  * @remarks
  * File-set records with equal keys become one incoming record
- * (`IncomingRecord.incomingRecordsOf`), and the references are read off
- * the records alone.
+ * (`IncomingRecord.incomingRecordsOf`), each fill is put on the person the
+ * import says it is for ({@link settleMedicationDispenseSubjects}), and the
+ * references are read off the records alone.
+ *
+ * The record key index made here is the import's only one, made once per read
+ * and passed on to the plan in the record references
+ * (`RecordReferences.Type`'s `recordKeyIndex`). It is made before the fills'
+ * subjects are settled, since finding a fill's prescription reads it, and it
+ * still holds after: no record is named by its `subject`.
  */
 const groupFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): Grouped => {
-  const records = IncomingRecord.incomingRecordsOf(fileSetRecords)
-  return { records, recordReferences: locateReferences(records) }
+  /** The records with each fill's `subject` still as its prevailing copy states it. */
+  const recordsWithSubjectsAsStated = IncomingRecord.incomingRecordsOf(fileSetRecords)
+  const identifierOwners = identifierOwnersOf(recordsWithSubjectsAsStated)
+  const recordKeyIndex = RecordKeyIndex.make(
+    recordsWithSubjectsAsStated,
+    ownedIdentifiersAmong(identifierOwners),
+    sharedIdentifiersAmong(identifierOwners)
+  )
+  const records = settleMedicationDispenseSubjects(
+    identifierOwners,
+    recordKeyIndex,
+    fileSetRecords,
+    recordsWithSubjectsAsStated
+  )
+  return {
+    records,
+    recordReferences: locateReferences(identifierOwners, recordKeyIndex, records),
+  }
 }
 
 export { groupFileSetRecords }
