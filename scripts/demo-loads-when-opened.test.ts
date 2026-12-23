@@ -100,9 +100,20 @@ const modulesLoadedWith = async (
   return loaded
 }
 
-/** Whether the module at `path` is the in-page server's, the entry that runs an app over it, or the seed's. */
-const isTheDemos = (path: string): boolean =>
-  /\/fhir-r4-in-process-server\/|\/smart\/in-process|\/synthetic-data\//u.test(path)
+/** Whether the module at `path` is the in-page server's, or the entry's that runs an app over it. */
+const isTheDemosServer = (path: string): boolean =>
+  /\/fhir-r4-in-process-server\/|\/smart\/in-process/u.test(path)
+
+/**
+ * Whether the module at `path` is a demo's seed or the entry that opens a demo,
+ * for the app at `appRoot`. Every module of the synthetic data is, but for the
+ * Synthetic Data Loader's: it reads snapshots on any server, so its page loads
+ * their reader.
+ */
+const isTheDemosData = (appRoot: string, path: string): boolean =>
+  appRoot.startsWith('apps/synthetic-data/')
+    ? /\/synthetic-data-published-snapshot\/src\/(?:demo-seed|open-demo)\./u.test(path)
+    : path.includes('/synthetic-data/')
 
 /** The root of every app that gives `SmartAppRoot` a demo to open. */
 const appRootsWithADemo = (
@@ -126,7 +137,11 @@ describe.each(appRootsWithADemo)('the page of %s, before its demo is opened', (a
   })
 
   test('loads nothing of the demo', async () => {
-    expect([...(await loadedAtBoot)].filter(isTheDemos)).toEqual([])
+    expect(
+      [...(await loadedAtBoot)].filter(
+        (path) => isTheDemosServer(path) || isTheDemosData(appRoot, path)
+      )
+    ).toEqual([])
   })
 
   test('reaches the demo, and the server it runs on, only when the app root opens it', async () => {
