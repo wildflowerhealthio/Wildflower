@@ -53,6 +53,7 @@
     "@wildflowerhealthio/positioned-text-web": "workspace:*",
     "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
+    "@wildflowerhealthio/rexall-be-well-source": "workspace:*",
     "@wildflowerhealthio/shoppers-drugmart-source": "workspace:*",
     "@wildflowerhealthio/walkthrough-core": "workspace:*",
     "@wildflowerhealthio/web-trace-core": "workspace:*",
