@@ -8,16 +8,20 @@ import {
   useRouteContext,
 } from '@tanstack/react-router'
 import type { FhirR4ResourcesRouterContext } from '@wildflowerhealthio/fhir-r4-react'
-import { buildSmartRouterContext, type SmartRuntime } from '@wildflowerhealthio/fhir-r4-react/smart'
+import {
+  buildSmartRouterContext,
+  isInProcessBaseUrl,
+  type SmartRuntime,
+} from '@wildflowerhealthio/fhir-r4-react/smart'
 import { PebbleSettings } from '@wildflowerhealthio/fhir-sync-pebble-core'
 import { ReturnTargetStore } from '@wildflowerhealthio/pebble-configuration'
 import { PageLoading } from '@wildflowerhealthio/react-tundraish'
 import { SmartHandshakeGate } from '@wildflowerhealthio/smart-app-react'
-import { Option } from 'effect'
+import { Either, Option } from 'effect'
 import { useMemo, useState, type JSX } from 'react'
 
 import { RETURN_TO_STORAGE_KEY } from './config.ts'
-import { SettingsPage, type SettingsPageProps } from './settings-page.tsx'
+import { ServerInsidePage, SettingsPage, type SettingsPageProps } from './settings-page.tsx'
 import styles from './app.module.css'
 
 /**
@@ -97,15 +101,16 @@ const SettingsApp = ({
  * @remarks
  * Only `ConnectedSettingsApp` sees the SMART runtime: it turns the handshake
  * into a router context (reads) and the connection the watch will get (the
- * grant), and nothing below it holds the runtime.
+ * grant; none in a demo), and nothing below it holds the runtime.
  *
  * The exchange runs under `smart-app-react`'s `SmartHandshakeGate`, so it
  * fires exactly once — a bare effect double-POSTs the single-use
  * authorization code under `React.StrictMode`. A failed exchange is carried
  * back to the app root, which can offer the connect menu again.
  *
- * The page's only outbound traffic is the FHIR base the handshake named and,
- * once the visitor consents in `SmartAppRoot`'s dialog, Sentry.
+ * The page's only outbound traffic is the FHIR base the handshake named (in a
+ * demo, the published snapshot's host instead) and, once the visitor consents
+ * in `SmartAppRoot`'s dialog, Sentry.
  */
 const App = (): JSX.Element => (
   <main className={styles['app']}>
@@ -118,6 +123,7 @@ const App = (): JSX.Element => (
 /** {@link SettingsApp} over a completed handshake's `runtime`, on the page's one `QueryClient`. */
 const ConnectedSettingsApp = ({ runtime }: { readonly runtime: SmartRuntime }): JSX.Element => {
   const queryClient = useQueryClient()
+  const { accessToken, fhirBaseUrl } = runtime.connection
   const [returnTargets] = useState(() =>
     ReturnTargetStore.fromWebStorage(window.sessionStorage, RETURN_TO_STORAGE_KEY)
   )
@@ -128,10 +134,14 @@ const ConnectedSettingsApp = ({ runtime }: { readonly runtime: SmartRuntime }): 
   return (
     <SettingsApp
       context={context}
-      connection={PebbleSettings.fromGrant({
-        accessToken: Option.getOrUndefined(runtime.connection.accessToken),
-        fhirBaseUrl: runtime.connection.fhirBaseUrl,
-      })}
+      connection={
+        isInProcessBaseUrl(fhirBaseUrl)
+          ? Either.left(new ServerInsidePage({ fhirBaseUrl }))
+          : PebbleSettings.fromGrant({
+              accessToken: Option.getOrUndefined(accessToken),
+              fhirBaseUrl,
+            })
+      }
       returnTargets={returnTargets}
       navigate={assignLocation}
     />
