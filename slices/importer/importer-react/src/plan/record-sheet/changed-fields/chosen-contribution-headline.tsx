@@ -14,8 +14,11 @@ import styles from './chosen-contribution-headline.module.css'
  */
 const ChosenContributionHeadline = ({
   contribution,
+  fileTitle,
 }: {
   readonly contribution: ChosenContribution
+  /** The title of the file the record is from (`RecordText.fileTitleOf`). */
+  readonly fileTitle: string
 }): JSX.Element =>
   Match.value(contribution).pipe(
     Match.tagsExhaustive({
@@ -27,7 +30,7 @@ const ChosenContributionHeadline = ({
             takenShare.share === 'None' ? styles['chosen-contribution-headline--none-taken'] : null
           )}
         >
-          {changedFieldsHeadline({ ...takenShare, isIntoImported })}
+          {changedFieldsHeadline({ ...takenShare, isIntoImported, fileTitle })}
         </p>
       ),
       Rewrite: () => <p className={styles['chosen-contribution-headline']}>{EDIT_DECIDES_LINE}</p>,

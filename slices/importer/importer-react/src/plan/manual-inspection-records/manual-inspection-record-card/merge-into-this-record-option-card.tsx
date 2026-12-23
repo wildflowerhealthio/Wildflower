@@ -5,6 +5,7 @@ import { RadioCard } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, type HashSet, Option } from 'effect'
 import type { JSX } from 'react'
 
+import { Code } from '../../code.tsx'
 import { DifferencesTray } from '../../differences-tray.tsx'
 import * as MergeDifferences from '../../merge-differences.ts'
 import * as FieldValueText from '../../wording/field-value-text.ts'
@@ -21,7 +22,6 @@ import {
 } from '../../wording/plan-text.ts'
 import * as RecordText from '../../wording/record-text.ts'
 import * as RowText from '../../wording/row-text.ts'
-import { Code } from './code.tsx'
 import { type FieldRow, OptionBody } from './option-body.tsx'
 import styles from './merge-into-this-record-option-card.module.css'
 
@@ -60,6 +60,7 @@ const MergeIntoThisRecordOptionCard = ({
   fileSets,
   incoming,
   possibleMerge,
+  fileTitle,
   fields,
   fieldsTaken,
   referrers,
@@ -72,6 +73,8 @@ const MergeIntoThisRecordOptionCard = ({
   /** The incoming record's resource as reviewed once this choice is made (`PlanEntry.reviewedResourceIfChosen`). */
   readonly incoming: FhirResource
   readonly possibleMerge: PossibleMerge
+  /** The title of the file the incoming record is from (`RecordText.fileTitleOf`). */
+  readonly fileTitle: string
   readonly fields: readonly string[]
   /** The fields the chosen merge into it takes, while it is selected; `None` while it is not. */
   readonly fieldsTaken: Option.Option<HashSet.HashSet<string>>
@@ -107,6 +110,7 @@ const MergeIntoThisRecordOptionCard = ({
             now={now}
             incoming={incoming}
             possibleMerge={possibleMerge}
+            fileTitle={fileTitle}
             fieldsTaken={fieldsTaken}
             onChoose={onChoose}
           />

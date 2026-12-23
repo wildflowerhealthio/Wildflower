@@ -15,6 +15,11 @@
   font-weight: var(--font-weight-2);
 }
 
+/* A file's title in the checkbox's label keeps the label's size. */
+.differences-tray__update code {
+  font-size: var(--font-size-2);
+}
+
 .differences-tray__list {
   display: flex;
   flex-direction: column;

@@ -15,6 +15,7 @@ import { Chip, LinkButton, RadioCardGroup } from '@wildflowerhealthio/react-tund
 import { type DateTime, Option } from 'effect'
 import { type JSX, memo, useId } from 'react'
 
+import { Code } from '../../code.tsx'
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
 import { goToRecord } from '../../go-to-record.ts'
 import { useImportActions } from '../../import-actions-context.ts'
@@ -34,7 +35,6 @@ import {
 import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as RowText from '../../wording/row-text.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
-import { Code } from './code.tsx'
 import { DontAddOptionRow } from './dont-add-option-row.tsx'
 import { MergeIntoThisRecordOptionCard } from './merge-into-this-record-option-card.tsx'
 import { SaveAsNewOptionCard } from './save-as-new-option-card.tsx'
@@ -195,6 +195,7 @@ const UnmemoisedManualInspectionRecordCard = ({
                 mergeTakingNoField(possibleMerge)
               )}
               possibleMerge={possibleMerge}
+              fileTitle={fileTitle}
               fields={fields}
               fieldsTaken={MergeDifferences.fieldsTakenInto(choice, possibleMerge)}
               referrers={referrers}

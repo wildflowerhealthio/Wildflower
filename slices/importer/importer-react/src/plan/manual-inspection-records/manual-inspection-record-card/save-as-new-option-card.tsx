@@ -5,10 +5,10 @@ import { RadioCard } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, Option } from 'effect'
 import type { JSX } from 'react'
 
+import { Code } from '../../code.tsx'
 import * as MergeDifferences from '../../merge-differences.ts'
 import * as FieldValueText from '../../wording/field-value-text.ts'
 import { IMPORTED_KICKER, SAVE_AS_NEW_LABEL, saveAsNewOutcome } from '../../wording/plan-text.ts'
-import { Code } from './code.tsx'
 import { type FieldRow, OptionBody } from './option-body.tsx'
 
 /**

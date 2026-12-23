@@ -2535,7 +2535,12 @@ describe('ImporterScreen', () => {
       await userEvent.click(within(sheet).getByRole('checkbox', { name: 'Take name' }))
 
       // Assert
-      expect(within(sheet).getByText('Takes 2 of 2 fields from this record.')).toBeDefined()
+      expect(within(sheet).getByText('Takes 2 of 2 fields from pharmacy.har.')).toBeDefined()
+      expect(
+        within(sheet).getByRole<HTMLInputElement>('checkbox', {
+          name: 'Update with details from pharmacy.har · 2 of 2',
+        }).checked
+      ).toBe(true)
     })
   })
 

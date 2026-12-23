@@ -77,6 +77,7 @@ const RecordSheet = ({
     resourceEditor,
     handleSwitchActiveRecord: handleFollowReference,
   } = useRecordSheetModel(switchActiveRecord, review, referencedRecords, resolved)
+  const fileTitle = RecordText.fileTitleOf(review, resolved)
   return (
     <>
       <Dialog open onClose={onClosed} title={IncomingResource.resourceTypeOf(resolved)}>
@@ -85,7 +86,7 @@ const RecordSheet = ({
             ref={recordSheetTitleRef}
             title={recordSheetTitle}
             record={resolved}
-            fileTitle={RecordText.fileTitleOf(review, resolved)}
+            fileTitle={fileTitle}
           />
           <RecordChoiceSection
             review={review}
@@ -100,6 +101,7 @@ const RecordSheet = ({
           <ChangedFieldsSection
             review={review}
             resolved={resolved}
+            fileTitle={fileTitle}
             titleRef={recordSheetTitleRef}
           />
           <StubbedReferrersSection resolved={resolved} referrers={recordReferrers} />

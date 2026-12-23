@@ -20,6 +20,7 @@ import {
   saveAsNewConsequence,
 } from '../../wording/plan-text.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
+import * as RecordText from '../../wording/record-text.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
 import { ChoiceOption } from './choice-option.tsx'
 import { ChooseExistingRecordOption } from './choose-existing-record-option.tsx'
@@ -112,6 +113,7 @@ const RecordChoiceRadioGroup = ({
               now={now}
               fileSets={fileSets}
               possibleMerge={possibleMerge}
+              fileTitle={RecordText.fileTitleOf({ fileSets }, recordReview)}
               choice={choice}
               referrers={referrers}
               isUnneeded={isUnneeded}

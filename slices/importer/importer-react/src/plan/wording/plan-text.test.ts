@@ -98,7 +98,7 @@ import {
   selectRecordTitle,
   summaryHeadingOf,
   summaryTitle,
-  updateWithImportLabel,
+  takenCountText,
   writeFailureMessage,
   andMoreLine,
   changedFieldsHeadline,
@@ -527,19 +527,13 @@ describe('existingRecordLabel', () => {
   })
 })
 
-describe('updateWithImportLabel', () => {
+describe('takenCountText', () => {
   it('counts the fields taken of those that differ, when more than one differs', () => {
     expect([
-      updateWithImportLabel({ taken: 1, differing: 2, isIntoImported: false }),
-      updateWithImportLabel({ taken: 0, differing: 3, isIntoImported: false }),
-      updateWithImportLabel({ taken: 1, differing: 1, isIntoImported: false }),
-      updateWithImportLabel({ taken: 1, differing: 2, isIntoImported: true }),
-    ]).toEqual([
-      'Update with import details · 1 of 2',
-      'Update with import details · 0 of 3',
-      'Update with import details',
-      'Take the details of this record · 1 of 2',
-    ])
+      takenCountText({ taken: 1, differing: 2 }),
+      takenCountText({ taken: 0, differing: 3 }),
+      takenCountText({ taken: 1, differing: 1 }),
+    ]).toEqual([' · 1 of 2', ' · 0 of 3', ''])
   })
 })
 
@@ -918,19 +912,19 @@ describe('the existing-record picker’s text', () => {
 describe('changedFieldsHeadline', () => {
   it('says how many of the differing fields are taken, the one field when one differs, and that none is', () => {
     expect([
-      changedFieldsHeadline({ taken: 1, differing: 2, isIntoImported: false }),
-      changedFieldsHeadline({ taken: 2, differing: 2, isIntoImported: false }),
-      changedFieldsHeadline({ taken: 1, differing: 1, isIntoImported: false }),
-      changedFieldsHeadline({ taken: 0, differing: 1, isIntoImported: false }),
-      changedFieldsHeadline({ taken: 0, differing: 2, isIntoImported: false }),
-      changedFieldsHeadline({ taken: 1, differing: 2, isIntoImported: true }),
+      changedFieldsHeadline({ taken: 1, differing: 2, isIntoImported: false, fileTitle: 'b.har' }),
+      changedFieldsHeadline({ taken: 2, differing: 2, isIntoImported: false, fileTitle: 'b.har' }),
+      changedFieldsHeadline({ taken: 1, differing: 1, isIntoImported: false, fileTitle: 'b.har' }),
+      changedFieldsHeadline({ taken: 0, differing: 1, isIntoImported: false, fileTitle: 'b.har' }),
+      changedFieldsHeadline({ taken: 0, differing: 2, isIntoImported: false, fileTitle: 'b.har' }),
+      changedFieldsHeadline({ taken: 1, differing: 2, isIntoImported: true, fileTitle: 'b.har' }),
     ]).toEqual([
       'Takes 1 of 2 fields from the import.',
       'Takes 2 of 2 fields from the import.',
       'Takes 1 field from the import.',
       'No fields taken from the import.',
       'No fields taken from the import.',
-      'Takes 1 of 2 fields from this record.',
+      'Takes 1 of 2 fields from b.har.',
     ])
   })
 })

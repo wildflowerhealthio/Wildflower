@@ -430,28 +430,33 @@ const dontAddOutcome = ({
       )
 }
 
+/** The label of the checkbox that takes the import's fields into an existing record, before {@link takenCountText}. */
+const UPDATE_WITH_IMPORT_LABEL = 'Update with import details'
+
 /**
- * The checkbox that takes the import's fields into an existing record:
- * "Update with import details", then " · 1 of 2" when more than one field
- * differs. "Take the details of this record" for a merge into another record
- * of the import, whose details are the import's too.
+ * The label of the checkbox that takes the record's fields into another
+ * record of the import, before the file they are from and
+ * {@link takenCountText}: "Update with details from b.har · 1 of 2". Both
+ * records' details are the import's, so it says whose.
+ */
+const UPDATE_WITH_DETAILS_FROM_LEAD = 'Update with details from'
+
+/**
+ * At the end of either label, how many of the fields that differ are taken:
+ * " · 1 of 2", when more than one field differs, else nothing.
  *
  * @remarks
  * With one differing field the checkbox's own state says all a count
  * would ("1 of 1" or "0 of 1"), so, as in the design's prototype, the count
  * is shown only when there is more than one.
  */
-const updateWithImportLabel = ({
+const takenCountText = ({
   taken,
   differing,
-  isIntoImported,
 }: {
   readonly taken: number
   readonly differing: number
-  /** Whether the record merged into is one this import saves as new. */
-  readonly isIntoImported: boolean
-}): string =>
-  `${isIntoImported ? 'Take the details of this record' : 'Update with import details'}${differing > 1 ? ` · ${taken} of ${differing}` : ''}`
+}): string => (differing > 1 ? ` · ${taken} of ${differing}` : '')
 
 /** The kicker over Decided automatically: nothing in it needs the reviewer. */
 const DECIDED_AUTOMATICALLY_KICKER = 'Optional'
@@ -843,19 +848,23 @@ const CHANGED_FIELDS_HEADING = 'Changed fields'
  * Over a record's changed fields in its sheet, how many the merge takes:
  * "Takes 1 of 2 fields from the import.", "Takes 1 field from the import."
  * when one differs, and "No fields taken from the import." when it takes
- * none. "from this record" for a merge into another record of the import.
+ * none. "from b.har", the record's file, for a merge into another record of
+ * the import.
  */
 const changedFieldsHeadline = ({
   taken,
   differing,
   isIntoImported,
+  fileTitle,
 }: {
   readonly taken: number
   readonly differing: number
   /** Whether the record merged into is one this import saves as new. */
   readonly isIntoImported: boolean
+  /** The title of the file the record merged is from. */
+  readonly fileTitle: string
 }): string => {
-  const source = isIntoImported ? 'this record' : 'the import'
+  const source = isIntoImported ? fileTitle : 'the import'
   return Match.value({ taken, differing }).pipe(
     Match.when({ taken: 0 }, () => `No fields taken from ${source}.`),
     Match.when({ differing: 1 }, () => `Takes 1 field from ${source}.`),
@@ -1487,7 +1496,9 @@ export {
   needsADecisionLabel,
   UNREADABLE_LINE,
   updatedOnText,
-  updateWithImportLabel,
+  takenCountText,
+  UPDATE_WITH_DETAILS_FROM_LEAD,
+  UPDATE_WITH_IMPORT_LABEL,
   USE_EXISTING_LABEL,
   USE_ANOTHER_RECORD_LABEL,
   USE_ANOTHER_RECORD_LINK_LABEL,

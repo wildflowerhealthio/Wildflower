@@ -34,6 +34,8 @@ interface ChangedFieldsSectionProps {
   readonly review: Review
   /** The record the sheet is open for, as `review` resolves it: the record whose merge the fields are taken into. */
   readonly resolved: PlanResolution.ResolvedRecord
+  /** The title of the file the record is from (`RecordText.fileTitleOf`). */
+  readonly fileTitle: string
   /** The sheet's title, focusable from script: where focus goes once an edit is removed when no checkbox is left. */
   readonly titleRef: { readonly current: HTMLElement | null }
 }
@@ -166,6 +168,7 @@ const RemovedFieldItem = ({
 const ChangedFieldsSection = ({
   review,
   resolved,
+  fileTitle,
   titleRef,
 }: ChangedFieldsSectionProps): JSX.Element | null => {
   const writeInFlight = useWriteInFlight()
@@ -186,7 +189,7 @@ const ChangedFieldsSection = ({
   return chosenContribution.pipe(
     Option.map((contribution) => (
       <RecordSheetSection key="changed-fields" heading={CHANGED_FIELDS_HEADING}>
-        <ChosenContributionHeadline contribution={contribution} />
+        <ChosenContributionHeadline contribution={contribution} fileTitle={fileTitle} />
         <fieldset
           ref={fieldsRef}
           disabled={writeInFlight}

@@ -598,7 +598,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       field's `choiceReversingTake` the record's (the import's `makeChoice`,
       `useImportActions`). Over the card, `ChosenContributionHeadline` says how many are taken: "Takes 1 of 2
       fields from the import." in the success colour, "No fields taken from
-      the import." muted. While the write is in flight one `<fieldset
+      the import." muted, naming the record's file in place of the import for a
+      merge into another record of the import. While the write is in flight one `<fieldset
       disabled>` disables every checkbox. Once the record is edited the
       edit decides its content, and `chosenContributionOf` gives a
       `Rewrite` in place of `TakenFields`, each field an
@@ -777,7 +778,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     module) and reads what it shows from its own props; the first two show
     an `OptionBody` (`option-body.tsx`: the kicker, the title and a row per
     field), and the card and its options set file titles and identifiers in
-    `Code` (`code.tsx`). Each option shows the
+    `Code` (`plan/code.tsx`). Each option shows the
     fields any possible merge differs on (never `name`, the option's title), its
     own value, "Not recorded" when it has none, an existing record's bold
     where the field is one of its differences, and as JSON where it would
@@ -804,7 +805,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     side as JSON where the two would read alike) while
     the option is not selected; once it is, one "Update with import details
     · K of N" checkbox over the same list (the count only when more than one
-    field differs), checked when every differing field is taken, empty when
+    field differs; for a merge into another record of the import, whose
+    details are the import's too, "Update with details from `b.har` · K of
+    N"), checked when every differing field is taken, empty when
     none is, partly checked otherwise. A click
     takes none when every one is taken (a link), else every one. The card has no
     per-field list (#1469); the sheet's Changed fields has one.

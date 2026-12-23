@@ -37,6 +37,7 @@ const MergeIntoThisRecordOption = ({
   now,
   fileSets,
   possibleMerge,
+  fileTitle,
   choice,
   referrers,
   isUnneeded,
@@ -53,6 +54,8 @@ const MergeIntoThisRecordOption = ({
   readonly fileSets: BatchAsRead['fileSets']
   /** The record it uses, with what merging into it would change. */
   readonly possibleMerge: PossibleMerge
+  /** The title of the file the incoming record is from (`RecordText.fileTitleOf`). */
+  readonly fileTitle: string
   /** The record's choice as it stands (`RecordReviewed.effectiveChoiceOf`). */
   readonly choice: Option.Option<RecordChoice.Type>
   /** How many records of the import reference the record. */
@@ -132,6 +135,7 @@ const MergeIntoThisRecordOption = ({
           <UpdateWithImportCheckbox
             key="update"
             possibleMerge={possibleMerge}
+            fileTitle={fileTitle}
             fieldsTaken={fieldsTakenNow}
             onChoose={onChoose}
           />

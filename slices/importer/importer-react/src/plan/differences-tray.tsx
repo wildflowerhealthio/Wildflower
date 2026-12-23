@@ -10,10 +10,17 @@ import { Checkbox } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, type HashSet, Match, Option } from 'effect'
 import type { JSX } from 'react'
 
+import { Code } from './code.tsx'
 import { FieldValue } from './field-value.tsx'
 import * as MergeDifferences from './merge-differences.ts'
 import * as FieldValueText from './wording/field-value-text.ts'
-import { DIFFERENCES_HEADING, GAINS_WORD, updateWithImportLabel } from './wording/plan-text.ts'
+import {
+  DIFFERENCES_HEADING,
+  GAINS_WORD,
+  takenCountText,
+  UPDATE_WITH_DETAILS_FROM_LEAD,
+  UPDATE_WITH_IMPORT_LABEL,
+} from './wording/plan-text.ts'
 import styles from './differences-tray.module.css'
 
 /** What {@link DifferencesTray} shows and does. */
@@ -24,6 +31,8 @@ interface DifferencesTrayProps {
   readonly incoming: FhirResource
   /** The existing record, with what merging into it would change: at least one difference. */
   readonly possibleMerge: PossibleMerge
+  /** The title of the file the incoming record is from (`RecordText.fileTitleOf`). */
+  readonly fileTitle: string
   /** The fields the chosen merge into it takes, while its option is selected; `None` while it is not. */
   readonly fieldsTaken: Option.Option<HashSet.HashSet<string>>
   readonly onChoose: (choice: RecordChoice.Type) => void
@@ -88,7 +97,8 @@ const DifferenceLine = ({
  * The checkbox that takes the import's differing fields into the record
  * merged into: checked when every one is taken, empty when none is, partly
  * checked otherwise. A click takes none when every one is taken (a link),
- * else every one. A card's tray shows it over the differences, and a
+ * else every one. Into another record of the import, it names the file the
+ * fields are from. A card's tray shows it over the differences, and a
  * record's sheet under the existing record its choice uses.
  *
  * @remarks
@@ -97,10 +107,13 @@ const DifferenceLine = ({
  */
 const UpdateWithImportCheckbox = ({
   possibleMerge,
+  fileTitle,
   fieldsTaken,
   onChoose,
 }: {
   readonly possibleMerge: PossibleMerge
+  /** The title of the file the incoming record is from (`RecordText.fileTitleOf`). */
+  readonly fileTitle: string
   readonly fieldsTaken: HashSet.HashSet<string>
   readonly onChoose: (choice: RecordChoice.Type) => void
 }): JSX.Element => {
@@ -117,10 +130,18 @@ const UpdateWithImportCheckbox = ({
       className={styles['differences-tray__update']}
       checked={takenShare.share === 'Every'}
       indeterminate={takenShare.share === 'Some'}
-      label={updateWithImportLabel({
-        ...takenShare,
-        isIntoImported: MergeDifferences.isIntoImported(possibleMerge),
-      })}
+      label={
+        <>
+          {MergeDifferences.isIntoImported(possibleMerge) ? (
+            <>
+              {UPDATE_WITH_DETAILS_FROM_LEAD} <Code>{fileTitle}</Code>
+            </>
+          ) : (
+            UPDATE_WITH_IMPORT_LABEL
+          )}
+          {takenCountText(takenShare)}
+        </>
+      }
       onChange={handleChange}
     />
   )
@@ -167,6 +188,7 @@ const DifferencesTray = ({
   now,
   incoming,
   possibleMerge,
+  fileTitle,
   fieldsTaken,
   onChoose,
 }: DifferencesTrayProps): JSX.Element =>
@@ -175,6 +197,7 @@ const DifferencesTray = ({
       <>
         <UpdateWithImportCheckbox
           possibleMerge={possibleMerge}
+          fileTitle={fileTitle}
           fieldsTaken={fields}
           onChoose={onChoose}
         />

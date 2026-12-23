@@ -166,6 +166,11 @@ describe('ManualInspectionRecords', () => {
           .checked
       ).toBe(true)
       expect(within(merged).getByText('lab.pdf')).toBeDefined()
+      expect(
+        within(merged).getByRole<HTMLInputElement>('checkbox', {
+          name: 'Update with details from pharmacy.har',
+        }).checked
+      ).toBe(true)
       const mergedInto = cardFrom('lab.pdf')
       expect(within(mergedInto).getByText('Merged into this record')).toBeDefined()
 
