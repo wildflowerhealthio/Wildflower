@@ -1,3 +1,5 @@
+import { Array as Arr, Option } from 'effect'
+
 import type * as Group from '../models/group.ts'
 import type * as Section from '../models/section.ts'
 import type * as TestTableRow from '../models/test-table-row.ts'
@@ -135,12 +137,20 @@ const comment = (state: State, text: string): void => {
   else currentSection(state).comments.push(text)
 }
 
+/**
+ * What the grid reads `line` as: the column its leftmost cell falls in
+ * (section · group · row at the name column · licence · comment at an inner
+ * column), or `None` for a line with no cells.
+ */
+const lineKindOf = (line: Table.Line): Option.Option<Column.Column> =>
+  Option.map(Arr.head(line.cells), Column.fromCell)
+
 /** Feed one page's grid lines into the grid. */
 const read = (state: State, body: readonly Table.Line[]): void => {
   for (const line of body) {
-    const first = line.cells[0]
-    if (first === undefined) continue
-    switch (Column.fromCell(first)) {
+    const kind = lineKindOf(line)
+    if (Option.isNone(kind)) continue
+    switch (kind.value) {
       case 'section':
         openSection(
           state,
@@ -204,5 +214,5 @@ const freezeSection = (section: SectionBuilder): Section.Type => ({
 /** Read the accumulated grid out as the report's immutable sections. */
 const freeze = (state: State): readonly Section.Type[] => state.sections.map(freezeSection)
 
-export { create, freeze, read }
+export { create, freeze, lineKindOf, read }
 export type { State }

@@ -36,5 +36,16 @@ const fromCell = (cell: Table.Cell): Column => {
   return 'licence'
 }
 
-export { fromCell }
+/**
+ * How near, in page points, a cell's left edge may sit to an edge between two
+ * bands before it could as well be the neighbouring column's: each column
+ * prints five to eleven points inside its band.
+ */
+const EDGE_MARGIN = 3
+
+/** Whether a cell's left edge sits within {@link EDGE_MARGIN} of an edge between two bands. */
+const isNearAnEdge = (cell: Table.Cell): boolean =>
+  BAND_EDGES.some(([, edge]) => Math.abs(cell.x - edge) < EDGE_MARGIN)
+
+export { fromCell, isNearAnEdge }
 export type { Column }

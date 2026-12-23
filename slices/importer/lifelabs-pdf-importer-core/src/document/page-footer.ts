@@ -1,4 +1,6 @@
-import type * as Table from './table.ts'
+import { Array as Arr, Option } from 'effect'
+
+import * as Table from './table.ts'
 
 /**
  * The page footer a LifeLabs report prints below the grid: the `FINAL RESULTS`
@@ -23,6 +25,9 @@ const NOTE_PREFIXES = ['Lab - ', 'One or more results on this report']
 /** The status line the footer prints (`FINAL RESULTS`). */
 const STATUS_PATTERN = /^[A-Z ]+RESULTS$/
 
+/** The footer's page index, `Page n of N`, wherever on a line it is printed. */
+const PAGE_INDEX_PATTERN = /\bPage (\d+) of \d+\b/
+
 /** Whether `line` is a footer note printed in the grid's left margin. */
 const isNote = (line: Table.Line): boolean => {
   const first = line.cells[0]
@@ -33,4 +38,14 @@ const isNote = (line: Table.Line): boolean => {
 const statusFromLines = (lines: readonly Table.Line[]): string =>
   lines.flatMap((line) => line.cells).find((cell) => STATUS_PATTERN.test(cell.text))?.text ?? ''
 
-export { isNote, statusFromLines }
+/**
+ * The `n` of the footer's `Page n of N`, or `None` when the footer prints
+ * none. The parse does not read it: a page belongs to the report whose
+ * `Lab No` it prints, whatever its index says.
+ */
+const pageIndexFromLines = (lines: readonly Table.Line[]): Option.Option<number> =>
+  Arr.findFirst(lines, (line) =>
+    Option.fromNullable(PAGE_INDEX_PATTERN.exec(Table.lineText(line))?.[1]).pipe(Option.map(Number))
+  )
+
+export { isNote, pageIndexFromLines, statusFromLines }
