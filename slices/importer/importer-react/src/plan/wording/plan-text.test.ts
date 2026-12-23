@@ -709,7 +709,7 @@ describe('a file’s settings’ text', () => {
     ])
   })
 
-  it('says why the settings were not applied when the last read again failed: the files not read again, not read again in time on this device, their records not matched, or the server not answering in time', () => {
+  it('says why the settings were not applied when the last read again failed: the files not read again, not read again in time on this device, their records not matched, the server not answering in time, or more matches than this app can read', () => {
     expect(
       [
         PlanningFailure.FilesNotRead(),
@@ -717,6 +717,7 @@ describe('a file’s settings’ text', () => {
         PlanningFailure.MatchingFailed(),
         PlanningFailure.StoredRecordUnreadable({ storedLiteral: 'Patient/ann' }),
         PlanningFailure.MatchingTimedOut(),
+        PlanningFailure.MatchesOutOfReach(),
       ].map((failure) => settingsNotAppliedMessage([STUDY_TITLE], Option.some(failure)))
     ).toEqual([
       'The files could not be read again under the new settings for chest.dcm. The import plan shown was read under the settings before, and Import writes that plan.',
@@ -724,6 +725,7 @@ describe('a file’s settings’ text', () => {
       'The files were read again under the new settings for chest.dcm, but their records could not be matched against the server. The import plan shown was read under the settings before, and Import writes that plan.',
       'The files were read again under the new settings for chest.dcm, but their records could not be matched against the server. The import plan shown was read under the settings before, and Import writes that plan.',
       'The files were read again under the new settings for chest.dcm, but the server did not answer in time, so their records could not be matched against it. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files were read again under the new settings for chest.dcm, but the server found more records than this app can read from it, so their records could not be matched against it. The import plan shown was read under the settings before, and Import writes that plan.',
     ])
   })
 
@@ -851,7 +853,7 @@ describe('the existing-record picker’s text', () => {
     ]).toEqual([
       'No records match “Tyra”.',
       'There are no existing Practitioner records.',
-      'The server has more records than are listed here.',
+      'The server found more records than are listed here.',
       'updated 2026-06-02',
       'No fields differ',
     ])

@@ -123,7 +123,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   failed read is a danger `Notice` above its lists, worded by the
   `PlanningFailure` (`readFailedMessage`): the files could not be read,
   took too long to read on this device, their records could not be
-  matched against the server, the server did not answer in time, or the
+  matched against the server, the server did not answer in time, the server
+  found more records than this app can read from it, or the
   server holds a record this app cannot read, named by its `Type/id`. The batch
   is still there to fix and send again. Reviewing, Writing and Done are
   one `ReviewedPlan`, at
@@ -810,7 +811,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     could not be matched against the server." when it failed in its plan;
     "The files were read again under the new settings for chest.dcm, but
     the server did not answer in time, so their records could not be
-    matched against it." when its plan outlasted its time limit; "The new
+    matched against it." when its plan outlasted its time limit; "The
+    files were read again under the new settings for chest.dcm, but the
+    server found more records than this app can read from it, so their
+    records could not be matched against it." when a search of its plan has
+    matches out of reach; "The new
     settings for chest.dcm were not applied." when none failed under the
     requested settings. It ends "The import plan
     shown was read under the settings before, and Import writes that
@@ -1220,8 +1225,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     page as it scrolls into view (infinite scroll), says with Try again that
     a next page could not be read (the records before it still listed, the
     selection with them; Try again takes itself away as the page is read
-    again, so it moves focus to the status line), or says the page limit
-    cut the list off; one status line, always mounted so it is announced,
+    again, so it moves focus to the status line), or says the
+    server found more records than are listed, whether the page limit or a
+    next page the client can't ask for cut the list off; one status line, always mounted so it is announced,
     saying "Searching the existing records…" while nothing is read yet,
     while a new search is read under the last one's records (which stay
     listed, the selection with them), or while more pages are read for a
@@ -1265,7 +1271,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     records a page at a time (`fhir-r4/clients`' `searchPageOfType`), up to
     the page limit or to a next page the client can't ask the server for,
     then said to be cut off. Any other text is searched on
-    the server, each search read whole up to the page limit
+    the server, each search read up to the same end and said to be cut off alike
     (`searchPagesOfType` under the type's own search parameters: the
     importer builds only the parameters). What it finds is `Searching`,
     `Failed` (a search that read no records failing) or `Found` with its

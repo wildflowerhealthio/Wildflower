@@ -202,10 +202,7 @@ const listEndOf = ({
       pagesRead: pages.length,
     })
   }
-  const lastPage = pages.at(-1)
-  const isCutOff =
-    lastPage !== undefined && (lastPage.truncated || Option.isSome(lastPage.nextPageToken))
-  return isCutOff ? ListEnd.CutOff() : ListEnd.Complete()
+  return pages.at(-1)?.truncated === true ? ListEnd.CutOff() : ListEnd.Complete()
 }
 
 /** What {@link useExistingRecordSearch} gives the picker: the field's text, its change, and what it finds. */
@@ -229,10 +226,10 @@ interface ExistingRecordSearchField {
  * @remarks
  * Blank text lists every server record of the type a page at a time, the
  * next page read as the list's end scrolls into view, up to the page limit or
- * a next page the client can't ask for, then said to be cut off. Any other text is searched on the server
- * (`ExistingRecordQuery`: born on a date, by name, by identifier), each
- * search up to the page limit. While a search is
- * read, the last one's records stay listed. Every read is keyed under
+ * a next page the client can't ask for, then said to be cut off. Any other
+ * text is searched on the server (`ExistingRecordQuery`: born on a date, by
+ * name, by identifier), each search read up to the same end and said to be
+ * cut off alike. While a search is read, the last one's records stay listed. Every read is keyed under
  * `SERVER_RESOURCES_QUERY_KEY`, so a write that lands invalidates it, and is
  * never stale on its own: nothing else changes the server under a review.
  */
