@@ -1903,6 +1903,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   single-realm workaround; the production encode stays `new
   TextEncoder().encode(text)`). A transaction holding a write
   `failWrite` picks is refused whole, as HFS refuses it.
+- `rexall-external-ids.test.ts` pins, with no page, that prescriptions
+  sharing one of carebook's external ids stay apart: captures
+  (`rexall-captures.test-helpers.ts`) imported by `importWithSuggestions`
+  onto the in-process FHIR server.
 - `importer-screen.settings-keys.test.tsx` replaces the DICOM decode with
   one that keys each file's Patient by the equipment time zone (no format a
   jsdom test can read changes a key with a setting), and pins that a time
