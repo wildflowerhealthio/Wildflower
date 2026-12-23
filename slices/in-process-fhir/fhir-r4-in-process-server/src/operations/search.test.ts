@@ -733,7 +733,7 @@ describe('search', () => {
     })
   })
 
-  it('names the next page of a search sorted by several keys in a way the typed client fails on, rather than reads as the last page', async () => {
+  it('never reads to the typed client as at its last page when sorted by several keys, which page by _offset', async () => {
     // Act
     const firstPage = await runOnServer(
       ['p1', 'p2'].map((id) => identified({ resourceType: 'Patient', id })),

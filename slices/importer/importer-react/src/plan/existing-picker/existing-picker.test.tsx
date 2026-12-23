@@ -26,7 +26,7 @@ import {
   CHOOSE_A_RECORD_LABEL,
   EXISTING_NEXT_PAGE_FAILED_MESSAGE,
   EXISTING_SEARCH_FAILED_MESSAGE,
-  existingRecordsCutOffLine,
+  EXISTING_RECORDS_CUT_OFF_LINE,
   noExistingRecords,
   noRecordsMatch,
   SEARCH_LABEL,
@@ -265,7 +265,7 @@ describe('ExistingPicker', () => {
 
     renderPicker()
 
-    expect(await screen.findByText(existingRecordsCutOffLine(6))).toBeDefined()
+    expect(await screen.findByText(EXISTING_RECORDS_CUT_OFF_LINE)).toBeDefined()
     const others = screen.getByRole('radiogroup', { name: 'Other existing records' })
     expect(within(others).getAllByRole('radio')).toHaveLength(6)
     expect(reads()).toEqual([
@@ -295,7 +295,7 @@ describe('ExistingPicker', () => {
     await waitFor(() => {
       expect(screen.queryAllByRole('radio')).toEqual([])
     })
-    expect(screen.getByText(existingRecordsCutOffLine(6))).toBeDefined()
+    expect(screen.getByText(EXISTING_RECORDS_CUT_OFF_LINE)).toBeDefined()
     expect(screen.queryByText(noRecordsMatch('tyra zed'))).toBeNull()
   })
 

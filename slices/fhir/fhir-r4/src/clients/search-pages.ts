@@ -83,9 +83,6 @@ class NextLinkWithoutCursor extends Data.TaggedError('NextLinkWithoutCursor')<{
   readonly url: string
 }> {}
 
-/** Why the pages of a search, each answered, could not be read as its matches. */
-type PagingFailure = MatchWithoutResource | PageTokenRepeated | NextLinkWithoutCursor
-
 /**
  * The resources `page`'s matches carry: every entry but an `outcome` (a
  * server's note about the search), each with its resource. A match without
@@ -111,7 +108,7 @@ const matchesIn = <TResource>(
 interface SearchPages<TResource> {
   /** The matches of every page read, in page order. */
   readonly matches: readonly TResource[]
-  /** Whether the last page read continued to one the page limit left unread. */
+  /** Whether there are more matches, past the page limit or a `next` link that can't be followed. */
   readonly truncated: boolean
 }
 
@@ -138,9 +135,9 @@ const cursorIn = (url: string): Option.Option<string> =>
  *
  * @remarks
  * A `next` link says there are more matches, so one with no `_cursor` to ask
- * for them by fails as {@link NextLinkWithoutCursor}. HFS sends one for a
- * search sorted by several keys, whose pages it names by `_offset`; no search
- * the typed client can express has a `_sort`.
+ * for them by is a {@link NextLinkWithoutCursor}, never the last page. Each
+ * server names its pages its own way: HFS by `_cursor`, but by `_offset` for a
+ * search sorted by several keys; SmartHealthIT by `_getpages`.
  *
  * @param links - The bundle's `link` entries, in the order the server sent them
  * @returns The cursor to pass as the next request's `_cursor`
@@ -160,42 +157,42 @@ interface PagerPosition {
   readonly tokensRead: HashSet.HashSet<string>
 }
 
-/** One page as the pager read it: its matches, and whether a next page continued it. */
+/** One page as the pager read it: its matches, and the token its `next` link continues with, as {@link nextPageToken} reads it. */
 interface PageRead<TResource> {
   readonly matches: readonly TResource[]
-  readonly continues: boolean
+  readonly nextToken: Either.Either<Option.Option<string>, NextLinkWithoutCursor>
 }
 
 /**
  * The pages of a search, read one after another: `searchPage` is asked for
  * the first page with no token, then for each page the previous one's `next`
- * link continues. The first page to fail fails the stream, as does a match
- * without its resource ({@link matchesIn}), a `next` link back to a page
- * already read ({@link PageTokenRepeated}) and one that can't be followed
- * ({@link NextLinkWithoutCursor}).
+ * link continues. The last is the one whose `next` link is missing or can't
+ * be followed. The first page to fail fails the stream, as does a match
+ * without its resource ({@link matchesIn}) and a `next` link back to a page
+ * already read ({@link PageTokenRepeated}).
  */
 const pagesOf = <TResource, E, R>(
   resourceType: string,
   searchPage: (pageToken: Option.Option<string>) => Effect.Effect<SearchsetPage<TResource>, E, R>
-): Stream.Stream<PageRead<TResource>, E | PagingFailure, R> => {
+): Stream.Stream<PageRead<TResource>, E | MatchWithoutResource | PageTokenRepeated, R> => {
   const readPage = (
     position: PagerPosition
   ): Effect.Effect<
     readonly [PageRead<TResource>, Option.Option<PagerPosition>],
-    E | PagingFailure,
+    E | MatchWithoutResource | PageTokenRepeated,
     R
   > =>
     Effect.gen(function* () {
       const page = yield* searchPage(Option.fromNullable(position.pageToken))
       const matches = yield* matchesIn(resourceType, page)
-      const nextToken = yield* nextPageToken(page.link)
-      if (Option.isNone(nextToken)) return [{ matches, continues: false }, Option.none()] as const
-      const pageToken = nextToken.value
+      const nextToken = nextPageToken(page.link)
+      const pageToken = Option.getOrNull(Option.flatten(Either.getRight(nextToken)))
+      if (pageToken === null) return [{ matches, nextToken }, Option.none()] as const
       if (HashSet.has(position.tokensRead, pageToken)) {
         return yield* Effect.fail(new PageTokenRepeated({ pageToken }))
       }
       return [
-        { matches, continues: true },
+        { matches, nextToken },
         Option.some({ pageToken, tokensRead: HashSet.add(position.tokensRead, pageToken) }),
       ] as const
     })
@@ -203,36 +200,43 @@ const pagesOf = <TResource, E, R>(
 }
 
 /**
+ * Whether a page's `next` link says there are more matches after it, whether
+ * or not it can be followed.
+ */
+const hasMoreMatches = (
+  nextToken: Either.Either<Option.Option<string>, NextLinkWithoutCursor>
+): boolean => Either.match(nextToken, { onLeft: () => true, onRight: Option.isSome })
+
+/**
  * Every match a search answers with, page after page ({@link pagesOf}), up to
- * `pageLimit` pages.
+ * `pageLimit` pages or a `next` link that can't be followed.
  *
  * @param resourceType - The resource type the search is for, named by a failure
  * @param searchPage - One page of the search, given the `_cursor` that
  *   continues it (`None` for the first page)
  * @param options - `pageLimit`: how many pages are read before the list is
  *   given as it is, `truncated`
- * @returns The matches of every page read, in page order, and whether the
- *   page limit left pages unread
+ * @returns The matches of every page read, in page order, and whether there
+ *   are more that were left unread
  */
 const searchAllPages = <TResource, E, R>(
   resourceType: string,
   searchPage: (pageToken: Option.Option<string>) => Effect.Effect<SearchsetPage<TResource>, E, R>,
   options: { readonly pageLimit: number }
-): Effect.Effect<SearchPages<TResource>, E | PagingFailure, R> =>
+): Effect.Effect<SearchPages<TResource>, E | MatchWithoutResource | PageTokenRepeated, R> =>
   pagesOf(resourceType, searchPage).pipe(
     Stream.take(options.pageLimit),
     Stream.runCollect,
     Effect.map((pagesRead) => ({
       matches: Chunk.toReadonlyArray(pagesRead).flatMap(({ matches }) => matches),
-      truncated:
-        Chunk.size(pagesRead) === options.pageLimit &&
-        Chunk.last(pagesRead).pipe(Option.exists(({ continues }) => continues)),
+      truncated: Option.exists(Chunk.last(pagesRead), ({ nextToken }) => hasMoreMatches(nextToken)),
     }))
   )
 
 /**
  * Every match a search answers with, to its last page ({@link pagesOf}): for
- * a search whose every match counts, so no page is left unread.
+ * a search whose every match counts, so no page is left unread, and a `next`
+ * link that can't be followed fails it ({@link NextLinkWithoutCursor}).
  *
  * @param resourceType - The resource type the search is for, named by a failure
  * @param searchPage - One page of the search, given the `_cursor` that
@@ -242,13 +246,19 @@ const searchAllPages = <TResource, E, R>(
 const searchEveryPage = <TResource, E, R>(
   resourceType: string,
   searchPage: (pageToken: Option.Option<string>) => Effect.Effect<SearchsetPage<TResource>, E, R>
-): Effect.Effect<readonly TResource[], E | PagingFailure, R> =>
+): Effect.Effect<
+  readonly TResource[],
+  E | MatchWithoutResource | PageTokenRepeated | NextLinkWithoutCursor,
+  R
+> =>
   pagesOf(resourceType, searchPage).pipe(
+    Stream.mapEffect(({ matches, nextToken }) => Effect.as(nextToken, matches)),
     Stream.runCollect,
-    Effect.map((pagesRead) => Chunk.toReadonlyArray(pagesRead).flatMap(({ matches }) => matches))
+    Effect.map((matchesByPage) => Chunk.toReadonlyArray(matchesByPage).flat())
   )
 
 export {
+  hasMoreMatches,
   matchesIn,
   MatchWithoutResource,
   NextLinkWithoutCursor,
@@ -258,4 +268,4 @@ export {
   searchAllPages,
   searchEveryPage,
 }
-export type { PageLink, PagingFailure, SearchPages, SearchsetEntry, SearchsetPage }
+export type { PageLink, SearchPages, SearchsetEntry, SearchsetPage }

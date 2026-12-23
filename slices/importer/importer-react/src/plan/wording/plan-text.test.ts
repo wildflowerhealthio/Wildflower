@@ -25,7 +25,7 @@ import {
   editConsequenceOf,
   chooseExistingForLine,
   chooseExistingHeading,
-  existingRecordsCutOffLine,
+  EXISTING_RECORDS_CUT_OFF_LINE,
   GRADE_LABELS,
   GRADED_ON_LINES,
   isCountedOnSummaryCard,
@@ -845,13 +845,13 @@ describe('the existing-record picker’s text', () => {
     expect([
       noRecordsMatch(' Tyra '),
       noExistingRecords('Practitioner'),
-      existingRecordsCutOffLine(500),
+      EXISTING_RECORDS_CUT_OFF_LINE,
       updatedOnText('2026-06-02'),
       NO_FIELDS_DIFFER,
     ]).toEqual([
       'No records match “Tyra”.',
       'There are no existing Practitioner records.',
-      'Only the first 500 records found are listed.',
+      'Only the first records found are listed.',
       'updated 2026-06-02',
       'No fields differ',
     ])

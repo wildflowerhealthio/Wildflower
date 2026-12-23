@@ -37,7 +37,7 @@ describe('nextPageToken', () => {
       url: '/Observation?_sort=code%2C-date&_count=4&_offset=4',
     },
     { reason: 'is no URL', url: 'https://' },
-  ])('should fail on a next link that $reason, rather than read it as the last page', ({ url }) => {
+  ])('should not read a next link that $reason as the last page', ({ url }) => {
     expect(nextPageToken([nextLink(url)])).toMatchObject({
       _tag: 'Left',
       left: { _tag: 'NextLinkWithoutCursor', url },
@@ -164,6 +164,22 @@ describe('searchAllPages', () => {
       _tag: 'Left',
       left: { _tag: 'PageTokenRepeated', pageToken: 'p-2' },
     })
+  })
+
+  it('should give the pages before a next link it can’t follow, and say there are more', async () => {
+    const read = await Effect.runPromise(
+      searchAllPages(
+        'Patient',
+        () =>
+          Effect.succeed({
+            entry: [match('a')],
+            link: [nextLink('/?_getpages=1&_getpagesoffset=1')],
+          }),
+        { pageLimit: 10 }
+      )
+    )
+
+    expect(read).toEqual({ matches: ['a'], truncated: true })
   })
 
   it('should always give exactly the matches of the pages read, however many there are', async () => {

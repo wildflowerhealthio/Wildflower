@@ -17,7 +17,11 @@ import {
   searchByIdentifiers,
   type SearchFailure,
 } from './search-by-type.ts'
-import type { PagingFailure } from './search-pages.ts'
+import type {
+  MatchWithoutResource,
+  NextLinkWithoutCursor,
+  PageTokenRepeated,
+} from './search-pages.ts'
 
 /**
  * Matching resources against the store as FHIR's `$match` does, client side
@@ -62,7 +66,7 @@ interface Options {
 }
 
 /** What a match can fail with: any failed search. A failed search is not "no match". */
-type Failure = SearchFailure | PagingFailure
+type Failure = SearchFailure | MatchWithoutResource | PageTokenRepeated | NextLinkWithoutCursor
 
 /** How many searches of different resource types run at once. */
 const SEARCH_CONCURRENCY = 4

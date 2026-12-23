@@ -10,8 +10,10 @@ import {
   distinctByReference,
   type FhirR4ResourcesHttpApiClient,
   type ListedWhere,
-  type PagingFailure,
+  type MatchWithoutResource,
+  type PageTokenRepeated,
   type SearchFailure,
+  type SearchPage,
   searchPageOfType,
   type SearchPages,
   searchPagesOfType,
@@ -45,8 +47,8 @@ const SEARCH_DELAY_MS = 300
  * Where the list ends: at its last record (`Complete`), before pages read
  * as it scrolls (`MorePages`, with how many pages are read and whether the
  * next is being read), before a next page that failed to be read
- * (`NextPageFailed`, read again by `readNextPage`), or cut off by the page
- * limit (`CutOff`).
+ * (`NextPageFailed`, read again by `readNextPage`), or cut off (`CutOff`) by
+ * the page limit or a server whose next page the client can't ask for.
  */
 type ListEnd = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -87,18 +89,14 @@ type ExistingRecordSearch = Data.TaggedEnum<{
 const ExistingRecordSearch = Data.taggedEnum<ExistingRecordSearch>()
 
 /**
- * One page as the picker reads it: its records, the token of the page after
- * it, and whether the page limit left pages unread. A search on the server is
- * read whole, as one page with no token after it.
+ * One page as the picker reads it. A search on the server is read whole, as
+ * one page with no token after it, `truncated` when it has more matches than
+ * were read.
  */
-interface ReadPage {
-  readonly matches: readonly FhirResourceWithId[]
-  readonly nextPageToken: Option.Option<string>
-  readonly truncated: boolean
-}
+type ReadPage = SearchPage<FhirResourceWithId>
 
 /** A search's failures: the typed client's and its pager's. */
-type ReadFailure = SearchFailure | PagingFailure
+type ReadFailure = SearchFailure | MatchWithoutResource | PageTokenRepeated
 
 /** A server search read whole, as the one page of its list. */
 const wholeSearch = ({ matches, truncated }: SearchPages<FhirResourceWithId>): ReadPage => ({
@@ -152,11 +150,7 @@ const readPageOf = (
   pageToken: Option.Option<string>
 ): Effect.Effect<ReadPage, ReadFailure, FhirR4ResourcesHttpApiClient> => {
   return ExistingRecordQuery.match(query, {
-    Everything: () =>
-      Effect.map(
-        searchPageOfType(resourceType, { pageSize: paging.pageSize, pageToken }),
-        (page): ReadPage => ({ ...page, truncated: false })
-      ),
+    Everything: () => searchPageOfType(resourceType, { pageSize: paging.pageSize, pageToken }),
     BornOn: ({ birthdate, identifier }) =>
       Effect.all([
         searchPagesOfType('Patient', { ...paging, where: { birthdate: [birthdate] } }),
@@ -184,8 +178,8 @@ const readPageOf = (
 /**
  * Where a list read so far ends: before a next page that failed while it is
  * not being read again, else before more pages while there is a next one to
- * read, else cut off when its last page read left pages unread (the
- * page limit), else at its last record.
+ * read, else cut off when its last page read left matches unread, else at its
+ * last record.
  */
 const listEndOf = ({
   pages,

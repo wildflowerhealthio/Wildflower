@@ -24,7 +24,6 @@ export {
   CURSOR_PARAM,
   type PageLink,
   PageTokenRepeated,
-  type PagingFailure,
   searchAllPages,
   searchEveryPage,
   type SearchPages,

@@ -882,9 +882,8 @@ const EXISTING_SEARCH_FAILED_MESSAGE = 'The existing records could not be search
 /** Said at the end of the picker's list when its next page could not be read. */
 const EXISTING_NEXT_PAGE_FAILED_MESSAGE = 'More records could not be read from the server.'
 
-/** Said under a list the page limit cut off: "Only the first 500 records found are listed.". */
-const existingRecordsCutOffLine = (listed: number): string =>
-  `Only the first ${countOf(listed, 'record')} found are listed.`
+/** Said under a list that was cut off: the server found more records than were read. */
+const EXISTING_RECORDS_CUT_OFF_LINE = 'Only the first records found are listed.'
 
 /** Said in the picker when merging into the record selected would change no field. */
 const NO_FIELDS_DIFFER = 'No fields differ'
@@ -1249,7 +1248,7 @@ export {
   existingKicker,
   existingRecordConsequence,
   existingRecordLabel,
-  existingRecordsCutOffLine,
+  EXISTING_RECORDS_CUT_OFF_LINE,
   fileSetLine,
   GAINS_WORD,
   GRADED_ON_LINES,
