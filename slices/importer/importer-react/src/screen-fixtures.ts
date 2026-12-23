@@ -20,7 +20,7 @@ import {
   jsonBody,
   traceExchange,
 } from '@wildflowerhealthio/web-trace-core/test-helpers'
-import { Effect, Schema } from 'effect'
+import { Effect, Option, Schema } from 'effect'
 
 /** The tags every file of the canonical study shares. */
 const STUDY_TAGS: DicomTagMap = {
@@ -54,6 +54,7 @@ const dicomFile = (name: string, tags: DicomTagMap): File =>
 const dicomPick = (name: string, tags: DicomTagMap): PickedFile.NamedBytes => ({
   fileName: name,
   bytes: new Uint8Array(writeDicom({ ...STUDY_TAGS, ...tags })),
+  lastModified: Option.none(),
 })
 
 /** A stored FHIR-JSON body, as the capture side would hold it. */
@@ -218,9 +219,12 @@ const storedSourceFile = async (
 ): Promise<StoredSourceFile> => {
   const bytes = new Uint8Array(new TextEncoder().encode(text))
   const resource = await Effect.runPromise(
-    Schema.encode(PickedFile.FromDocumentReference)({ id: `0:${fileName}`, fileName, bytes }).pipe(
-      Effect.provideService(PickedFile.Format, format)
-    )
+    Schema.encode(PickedFile.FromDocumentReference)({
+      id: `0:${fileName}`,
+      fileName,
+      bytes,
+      lastModified: Option.none(),
+    }).pipe(Effect.provideService(PickedFile.Format, format))
   )
   const wire = await Effect.runPromise(Schema.encode(DocumentReference.Schema)(resource))
   return { id: resource.id, fileName, wire }

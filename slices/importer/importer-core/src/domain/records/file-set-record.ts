@@ -15,7 +15,7 @@ import {
   ProvisionalId,
   type FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Data, Option } from 'effect'
+import { Data, type DateTime, Option } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
 import * as FileSetMember from './file-set-member.ts'
@@ -28,6 +28,8 @@ import * as RecordKeyed from './record-keyed.ts'
 interface Parts {
   /** The id of the file set the file-set record came from. */
   readonly fileSetId: FileSetId.Type<FormatKind>
+  /** The time its file set as a whole is as of (`DecodedFileSet.asOf`), however old the record itself is. */
+  readonly fileSetAsOf: Option.Option<DateTime.Utc>
   /** The file-set record's batch-scoped key, unique within the batch. */
   readonly batchScopedKey: string
   /** The file-set record's designation (`RecordDesignation.Type`): the handle the plan shows it under when its resource gives no name. */
@@ -124,6 +126,7 @@ const designationUnder = (
  * designated by {@link designationUnder}.
  *
  * @param fileSetId - The id of the file set the record came from
+ * @param fileSetAsOf - The time that file set is as of (`DecodedFileSet.asOf`)
  * @param keyPrefix - What every batch-scoped key of the file set starts with (`FileSet.keyPrefixOf`)
  * @param placed - The record as `DecodedFileSet.recordsWithProvisionalIdsOf` placed it, beside its provisional id
  * @param finishedResource - The record's resource under its provisional id, as the
@@ -131,6 +134,7 @@ const designationUnder = (
  */
 const fromRecordWithProvisionalId = (
   fileSetId: FileSetId.Type<FormatKind>,
+  fileSetAsOf: Option.Option<DateTime.Utc>,
   keyPrefix: string,
   {
     fileSetScopedKey,
@@ -144,6 +148,7 @@ const fromRecordWithProvisionalId = (
   const batchScopedKey = FormatDecode.batchScopedKey(keyPrefix, fileSetScopedKey)
   return new FileSetRecord({
     fileSetId,
+    fileSetAsOf,
     batchScopedKey,
     designation: designationUnder(resource.resourceType, provisionalId, batchScopedKey),
     isImplied,
@@ -161,10 +166,12 @@ const fromRecordWithProvisionalId = (
  */
 const fromSourceFile = (
   fileSetId: FileSetId.Type<FormatKind>,
+  fileSetAsOf: Option.Option<DateTime.Utc>,
   { pickedFile, sourceFile }: FileImporter.PickedSourceFile
 ): Type =>
   new FileSetRecord({
     fileSetId,
+    fileSetAsOf,
     batchScopedKey: FormatDecode.sourceFileKey(pickedFile),
     designation: pickedFile.fileName,
     isImplied: false,

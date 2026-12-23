@@ -27,6 +27,7 @@ const pickedFile = (index: number, fileName: string, bytes: number[]): PickedFil
   id: `${index}:${fileName}`,
   fileName,
   bytes: new Uint8Array(bytes),
+  lastModified: Option.none(),
 })
 
 /** Files grouped by the prefix before their `-`; a set with an empty file rejects whole. */
@@ -53,6 +54,7 @@ const decode = DecodeFunction.make({
             ),
           ]),
           notes: [FileSetNote.routine(`${pickedFiles.length} files`)],
+          asOfTimes: [],
         }),
 })
 
@@ -82,6 +84,7 @@ describe('DecodeFunction.make', () => {
             ),
           ]),
           notes: [FileSetNote.routine('2 files')],
+          asOfTimes: [],
         },
         {
           pickedFiles: [b1].map(DecodedFileSet.unidentified),
@@ -95,6 +98,7 @@ describe('DecodeFunction.make', () => {
             ]),
           ]),
           notes: [FileSetNote.routine('1 files')],
+          asOfTimes: [],
         },
       ],
       unreadableFiles: [],
@@ -135,6 +139,7 @@ describe('DecodeFunction.make', () => {
           })),
           sectionedList: SectionedList.empty(),
           notes: [],
+          asOfTimes: [],
         }),
     })
     const decoded = await Effect.runPromise(identifying(files, null))

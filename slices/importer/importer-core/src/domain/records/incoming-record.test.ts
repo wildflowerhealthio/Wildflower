@@ -1,5 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, FastCheck as fc, Option } from 'effect'
+import { Array as Arr, DateTime, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { groupFileSetRecords } from '../../planning/plan-batch/group-file-set-records.ts'
@@ -62,7 +62,7 @@ describe('groupFileSetRecords, the records', () => {
 })
 
 describe('groupFileSetRecords, what a record holds', () => {
-  it('should take the record from the last decoded file-set record, and hold every file set, literal and key of them all', () => {
+  it('should take the record from the last decoded file-set record when none is dated, and hold every file set, literal and key of them all', () => {
     // Arrange
     const fromA = tyraFileSetRecord(
       'a.har',
@@ -202,7 +202,60 @@ describe('IncomingRecord.mergeOrder and inMergeOrder', () => {
 })
 
 describe('IncomingResource.resourceOf', () => {
-  it('should be the resource of the last decoded file-set record, an implied record after it not counting', () => {
+  /** Tyra as the file `fileName` holds her, or only names her when `isImplied`, in a file set as of `day` of a month, or of no known time. */
+  const tyraAsOf = (day: number | null, fileName: string, isImplied = false): FileSetRecord.Type =>
+    tyraFileSetRecord(fileName, { name: [{ text: fileName }] }, 'p', {
+      isImplied,
+      fileSetAsOf: Option.map(Option.fromNullable(day), (dayOfMonth) =>
+        DateTime.unsafeMake({ year: 2026, month: 10, day: dayOfMonth })
+      ),
+    })
+
+  it('property: should be that of the newest file set, a decoded record ahead of every implied one and one with no time behind every other, whatever order the files are picked in', () => {
+    const copy = fc.record({
+      day: fc.option(fc.integer({ min: 1, max: 28 })),
+      isImplied: fc.boolean(),
+    })
+    fc.assert(
+      fc.property(
+        fc
+          .uniqueArray(copy, { minLength: 1, maxLength: 6, selector: ({ day }) => day })
+          .chain((copies) => fc.shuffledSubarray(copies, { minLength: copies.length })),
+        (picked) => {
+          // Arrange
+          const fileSetRecords = picked.map(({ day, isImplied }) =>
+            tyraAsOf(day, `day-${day}.har`, isImplied)
+          )
+          const decoded = picked.filter(({ isImplied }) => !isImplied)
+          const newestDay = Math.max(
+            ...(decoded.length > 0 ? decoded : picked).map(({ day }) => day ?? 0)
+          )
+
+          // Act
+          const record = recordOf(fileSetRecords)
+
+          // Assert
+          expect(IncomingResource.resourceOf(record)).toMatchObject({
+            name: [{ text: `day-${newestDay === 0 ? null : newestDay}.har` }],
+          })
+        }
+      ),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
+  it('should be that of the last file-set record in plan order among those as of one time', () => {
+    // Arrange
+    const record = recordOf([tyraAsOf(2, 'a.har'), tyraAsOf(2, 'b.har'), tyraAsOf(1, 'c.har')])
+
+    // Act
+    const resource = IncomingResource.resourceOf(record)
+
+    // Assert
+    expect(resource).toMatchObject({ name: [{ text: 'b.har' }] })
+  })
+
+  it('should be the resource of the last decoded file-set record when none is dated, an implied record after it not counting', () => {
     // Arrange
     const record = recordOf([
       tyraFileSetRecord('a.har', { gender: 'male' }, 'p'),
@@ -328,7 +381,7 @@ describe('IncomingRecord, what the file-set record that prevails says of it', ()
 })
 
 describe('IncomingRecord, the file sets it is in', () => {
-  it('should take a record from the file set of the last decoded file-set record, else of the last when every one is implied', () => {
+  it('should take a record from the file set of the last decoded file-set record when none is dated, else of the last when every one is implied', () => {
     // Arrange
     const impliedIn = (fileName: string): ReturnType<typeof fileSetRecordOf> =>
       fileSetRecordOf(detached(tyraWire('tyra')), 'rx-1#placeholder', fileName, { isImplied: true })

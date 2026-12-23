@@ -76,7 +76,7 @@ interface StatedSubject {
   readonly person: Option.Option<PersonNamed>
 }
 
-/** The subjects each record's copies state, by the record's key, in plan order. A record no copy of which states one is absent. */
+/** The subjects each record's copies state, by the record's key, from the least to the most prevailing copy (`IncomingRecord.leastToMostPrevailing`). A record no copy of which states one is absent. */
 type StatedSubjectsByRecord = HashMap.HashMap<
   RecordKey.Type,
   Arr.NonEmptyReadonlyArray<StatedSubject>
@@ -134,9 +134,8 @@ const subjectsNamingSomeone = (
 ): readonly StatedSubject[] => statedSubjects.filter(({ person }) => Option.isSome(person))
 
 /**
- * The last of `statedSubjects`, when there is one and they all name the same
- * person; `None` otherwise. The last, since the last copy of a record is the
- * one that prevails, so a subject it states is kept as it spells it.
+ * The last of `statedSubjects`, as the copy that prevails spells it, when
+ * there is one and they all name the same person; `None` otherwise.
  */
 const subjectIfAllNameOnePerson = (
   statedSubjects: readonly StatedSubject[]
@@ -204,7 +203,8 @@ const subjectIfPrescriptionsAgree = (
  * 2. When none of them names anyone, the one the prescriptions they name
  *    agree on ({@link subjectIfPrescriptionsAgree}), as the prescription
  *    spells it.
- * 3. When they do not agree, the last `subject` one of them states, which
+ * 3. When they do not agree, the `subject` the most prevailing of them to
+ *    state one gives (`IncomingRecord.leastToMostPrevailing`), which
  *    says too little to tell who it is, such as a `display` alone; no one
  *    when none states any.
  *
@@ -227,9 +227,9 @@ const subjectIfPrescriptionsAgree = (
  *
  * Which subjects are stated decides who a fill is for, never the order they
  * come in, so the same files picked in another order put it on the same
- * person. When the import can tell who that is, the order decides only which
- * spelling of them is kept. When it cannot, the order decides which `display`
- * is kept, the last, and whether a contained resource is: it is inside one
+ * person. When the import can tell who that is, which copy prevails decides
+ * only which spelling of them is kept. When it cannot, it decides which
+ * `display` is kept, and whether a contained resource is: it is inside one
  * copy, and goes with it when another prevails.
  */
 const settleMedicationDispenseSubjects = (
@@ -238,13 +238,18 @@ const settleMedicationDispenseSubjects = (
   fileSetRecords: readonly FileSetRecord.Type[],
   records: readonly IncomingRecord.Type[]
 ): readonly IncomingRecord.Type[] => {
-  const ambiguousIdentifiers = ambiguousIdentifiersAmong(identifierOwners)
-  const fillSubjects = statedSubjectsOf(recordKeyIndex, fileSetRecords.filter(isDispense))
-  const authorizingPrescriptions = authorizingPrescriptionsOf(fileSetRecords.filter(isDispense))
-  const prescriptionSubjects = statedSubjectsOf(
-    recordKeyIndex,
-    fileSetRecords.filter(isPrescription)
+  const dispenses = Arr.sort(
+    fileSetRecords.filter(isDispense),
+    IncomingRecord.leastToMostPrevailing
   )
+  const prescriptions = Arr.sort(
+    fileSetRecords.filter(isPrescription),
+    IncomingRecord.leastToMostPrevailing
+  )
+  const ambiguousIdentifiers = ambiguousIdentifiersAmong(identifierOwners)
+  const fillSubjects = statedSubjectsOf(recordKeyIndex, dispenses)
+  const authorizingPrescriptions = authorizingPrescriptionsOf(dispenses)
+  const prescriptionSubjects = statedSubjectsOf(recordKeyIndex, prescriptions)
   return records.map((record) => {
     if (record.resource.resourceType !== 'MedicationDispense') return record
 

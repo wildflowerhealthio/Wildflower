@@ -1,15 +1,14 @@
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
-import { Effect, Layer, TestClock, TestContext } from 'effect'
+import { Effect, TestClock, TestContext } from 'effect'
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { chromeFhirCapturePick, fhirDocumentPick, rexallFixturePick } from './fixture-picks.ts'
 import {
   AS_OF,
   dicomPick,
+  extractorReadingPrintedText,
   LATER_AS_OF,
   lifeLabsPick,
-  printedDocumentOf,
   rexallPick,
   shoppersPick,
 } from './generated-picks.ts'
@@ -21,14 +20,6 @@ import { goldenTextOf, importOntoEmptyServer } from './import-onto-empty-server.
  * with its committed golden under `__golden__/`. A golden that changes is a
  * change to what an import writes. `vp test -u` rewrites them.
  */
-
-/**
- * An extractor that reads a picked "PDF" as the positioned text it carries:
- * pdfjs is the one step not run.
- */
-const extractorReadingPrintedText = Layer.succeed(PositionedTextExtractor, {
-  extract: (bytes) => Effect.sync(() => printedDocumentOf(bytes)),
-})
 
 /** One golden: its file's name, and the batch it picks. */
 interface GoldenCase {

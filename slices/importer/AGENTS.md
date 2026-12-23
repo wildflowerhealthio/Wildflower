@@ -26,7 +26,7 @@ Part of the offline FHIR HAR importer epic (#489).
 
 ## Vocabulary
 
-- **Pick**: one file the user picked, its name and bytes (`PickedFile`).
+- **Pick**: one file the user picked, its name, bytes and modified time (`PickedFile`).
 - **Batch**: everything picked in one go — all the picks, across every
   format, planned together and imported as one write.
 - **File set**: the picks one format decodes together (`DecodedFileSet`): a

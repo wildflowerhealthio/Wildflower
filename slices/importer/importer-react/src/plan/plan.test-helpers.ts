@@ -60,6 +60,7 @@ const emptyPickedFile = (position: number, fileName: string): PickedFile.WithCon
   id: `${position}:${fileName}`,
   fileName,
   bytes: new Uint8Array(),
+  lastModified: Option.none(),
   contentHash: NO_BYTES_CONTENT_HASH,
 })
 
@@ -134,6 +135,7 @@ const incomingRecordOf = (
   }
   const fileSetRecord = FileSetRecord.fromParts({
     fileSetId: fileSetIdOf('har', [emptyPickedFile(0, fileName)]),
+    fileSetAsOf: Option.none(),
     batchScopedKey: `0:${fileName}/${designation}`,
     designation,
     isImplied: false,

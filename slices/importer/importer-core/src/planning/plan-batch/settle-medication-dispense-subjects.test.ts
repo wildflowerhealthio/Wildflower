@@ -1,7 +1,7 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { FastCheck as fc, Option } from 'effect'
+import { DateTime, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -80,7 +80,8 @@ const fill = (
   value: string,
   subject: object | null,
   prescriptions: readonly object[],
-  fileName: string
+  fileName: string,
+  overrides: Partial<FileSetRecord.Parts> = {}
 ): FileSetRecord.Type =>
   fileSetRecordOf(
     detached({
@@ -92,7 +93,8 @@ const fill = (
       authorizingPrescription: prescriptions,
     }),
     value,
-    fileName
+    fileName,
+    overrides
   )
 
 const rx = (value: string): object => named('MedicationRequest', value)
@@ -464,6 +466,30 @@ describe('groupFileSetRecords, who a fill is for', () => {
     expect(fillSubjectsOf([givingTyra, givingAvery])).toEqual({ 'fill-1': 'Avery' })
     expect(fillSubjectsOf([givingAvery, givingTyra])).toEqual({ 'fill-1': 'Tyra' })
   })
+
+  it.each([
+    {
+      name: 'a display alone',
+      older: { display: 'Avery' },
+      newer: { display: 'Tyra' },
+      kept: 'Tyra',
+    },
+    { name: 'one person', older: TYRA, newer: { reference: TYRA_LITERAL }, kept: TYRA_LITERAL },
+  ])(
+    'should keep the wording of the newest copy when they give $name',
+    ({ older, newer, kept }) => {
+      const tyra = patient('tyra', 'people.har')
+      const olderFill = fill('fill-1', older, [], 'a.har', {
+        fileSetAsOf: Option.some(DateTime.unsafeMake('2026-10-31')),
+      })
+      const newerFill = fill('fill-1', newer, [], 'b.har', {
+        fileSetAsOf: Option.some(DateTime.unsafeMake('2026-11-30')),
+      })
+
+      expect(fillSubjectsOf([tyra, olderFill, newerFill])).toEqual({ 'fill-1': kept })
+      expect(fillSubjectsOf([tyra, newerFill, olderFill])).toEqual({ 'fill-1': kept })
+    }
+  )
 
   it('should leave a fill one copy of which names a contained Patient off its prescription’s person, whichever copy prevails', () => {
     const request = prescription('rx-1', TYRA, 'status.har')

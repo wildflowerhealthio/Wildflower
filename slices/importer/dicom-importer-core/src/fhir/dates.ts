@@ -150,4 +150,16 @@ const dicomInstant = (
     )
   )
 
-export { dicomCalendarDate, dicomInstant }
+/**
+ * {@link dicomInstant}, or the start of `da`'s day in `timeZone` when `tm` is
+ * absent or malformed. For telling which study is newer, never for a record:
+ * the file states no such time of day.
+ */
+const dicomInstantOrStartOfDay = (
+  da: string | undefined,
+  tm: string | undefined,
+  timeZone: DateTime.TimeZone.Named
+): Option.Option<DateTime.Utc> =>
+  Option.orElse(dicomInstant(da, tm, timeZone), () => dicomInstant(da, '0000', timeZone))
+
+export { dicomCalendarDate, dicomInstant, dicomInstantOrStartOfDay }

@@ -39,6 +39,7 @@ const PICKED_FILE: PickedFile.WithContentHash = await Effect.runPromise(
     id: '0:a.test',
     fileName: 'a.test',
     bytes: new Uint8Array([1, 2, 3]),
+    lastModified: Option.none(),
   })
 )
 
@@ -283,6 +284,7 @@ const decodedOfRecords = (
       pickedFiles: [DecodedFileSet.unidentified(PICKED_FILE)],
       sectionedList: SectionedList.make([Section.make('records', records)]),
       notes: [],
+      asOfTimes: [],
     },
   ],
   unreadableFiles: [],

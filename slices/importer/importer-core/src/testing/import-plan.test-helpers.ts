@@ -61,6 +61,7 @@ const pickedFile = (fileName: string): PickedFile.Type => ({
   id: fileName,
   fileName,
   bytes: new Uint8Array(),
+  lastModified: Option.none(),
 })
 
 /** The id of the HAR file set of the one file `fileName`, which {@link fileSetRecordOf}'s file-set records name. */
@@ -81,6 +82,7 @@ const fileSetRecordOf = (
 ): FileSetRecord.Type =>
   FileSetRecord.fromParts({
     fileSetId: fileSetIdOf(fileName),
+    fileSetAsOf: Option.none(),
     batchScopedKey: `${fileName}/${batchScopedKey}`,
     designation: batchScopedKey,
     isImplied: false,

@@ -1,7 +1,7 @@
 import type { EntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
 import { PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { type Array as Arr, DateTime, Effect } from 'effect'
+import { type Array as Arr, DateTime, Effect, Option } from 'effect'
 
 import * as FileSet from '../domain/batch/file-set.ts'
 import * as RequestedSettings from '../domain/batch/requested-settings.ts'
@@ -31,6 +31,7 @@ const REPORT_PICKED_FILES: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
       id: '0:report.pdf',
       fileName: 'report.pdf',
       bytes: new TextEncoder().encode('report'),
+      lastModified: Option.none(),
     })
   ),
 ]

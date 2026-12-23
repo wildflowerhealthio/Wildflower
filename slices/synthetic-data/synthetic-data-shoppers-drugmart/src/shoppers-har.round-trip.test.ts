@@ -27,7 +27,7 @@ import {
   asOfArbitrary,
   type ExpectedPrescription,
 } from '@wildflowerhealthio/synthetic-data-fundamentals/test-helpers'
-import { DateTime, Effect, FastCheck as fc, Predicate } from 'effect'
+import { DateTime, Effect, FastCheck as fc, Option, Predicate } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import * as ShoppersHar from './shoppers-har.ts'
@@ -83,6 +83,7 @@ const importHar = async (har: string): Promise<Imported> => {
       id: '0:shoppers.har',
       fileName: 'shoppers.har',
       bytes: new TextEncoder().encode(har),
+      lastModified: Option.none(),
     })
   )
   const decoded = await Effect.runPromise(harImporter.decode([picked], null))

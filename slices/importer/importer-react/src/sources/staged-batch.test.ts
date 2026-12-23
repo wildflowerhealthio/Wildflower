@@ -11,7 +11,7 @@ const contentHashOf = (content: string): string => `sha256-of-${content}`
 /** A HAR file from this device, recognised, its bytes `content`, by default its name. */
 const recognisedHar = (fileName: string, content: string = fileName): StagedBatch.LocalFile =>
   StagedBatch.LocalFile.Recognised({
-    file: { fileName, bytes: new TextEncoder().encode(content) },
+    file: { fileName, bytes: new TextEncoder().encode(content), lastModified: Option.none() },
     format: 'har',
     contentHash: contentHashOf(content),
   })
@@ -164,7 +164,11 @@ describe('StagedBatch', () => {
     // Arrange — DICOM bytes with no preamble are recognised only under a `.dcm` name
     const unnamedDicom = unrecognised('IM0001')
     const namedDicom = StagedBatch.LocalFile.Recognised({
-      file: { fileName: 'IM0001.dcm', bytes: new TextEncoder().encode('IM0001') },
+      file: {
+        fileName: 'IM0001.dcm',
+        bytes: new TextEncoder().encode('IM0001'),
+        lastModified: Option.none(),
+      },
       format: 'dicom',
       contentHash: contentHashOf('IM0001'),
     })
