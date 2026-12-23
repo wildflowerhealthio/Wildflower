@@ -1363,9 +1363,6 @@ importers:
       '@wildflowerhealthio/http-archive':
         specifier: workspace:*
         version: link:../../slices/file-formats/http-archive
-      '@wildflowerhealthio/synthetic-data-core-js':
-        specifier: workspace:*
-        version: link:../../slices/synthetic-data/synthetic-data-core-js
       '@wildflowerhealthio/web-trace-core':
         specifier: workspace:*
         version: link:../../slices/web-trace-core
@@ -2133,9 +2130,6 @@ importers:
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../../slices/fhir/fhir-r4
-      '@wildflowerhealthio/synthetic-data-core-js':
-        specifier: workspace:*
-        version: link:../../../slices/synthetic-data/synthetic-data-core-js
       jsdom:
         specifier: 'catalog:'
         version: 31.3.0(@napi-rs/canvas@1.1.0)

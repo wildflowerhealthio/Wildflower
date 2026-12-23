@@ -58,7 +58,6 @@
     "@vitejs/plugin-react": "catalog:",
     "@wildflowerhealthio/har-importer-core": "workspace:*",
     "@wildflowerhealthio/http-archive": "workspace:*",
-    "@wildflowerhealthio/synthetic-data-core-js": "workspace:*",
     "@wildflowerhealthio/web-trace-core": "workspace:*",
     "events": "catalog:",
     "jsdom": "catalog:",
