@@ -59,6 +59,11 @@ rather than a copy, and what it writes is what the response kinds read.
   `Patient/<uid>` subject naming the profile's Patient by key. Carebook's
   external ids stay behind the key, in no system (see
   [Extension Promotion](#extension-promotion)).
+- `src/rexall-diagnostics.ts` — the source's diagnostic questions (see
+  [Diagnostic questions](#diagnostic-questions)): `ofMedicationListBodies`,
+  the medication list kind's `bodyQuestions`; `ofRexallRecords`,
+  `rexallBeWellSource.questions`; and `fieldsNotRead`, which the profile
+  kind answers too.
 - `src/source.ts` — `rexallBeWellSource`, the package's primary export.
 - `src/fixtures/` — anonymized `web-trace` capture fixtures the bundle,
   promotion, and response-kind suites decode against (`prescriptions-searchset.json`,
@@ -68,9 +73,10 @@ rather than a copy, and what it writes is what the response kinds read.
 
 Pure like a `-core`: no DOM, no `fs`, no React. Depends on
 `http-extraction-fundamentals`, `fhir-r4` (resources), `fhir-r4-source`
-(`ServerRecord.withServerIdsAsKeys`, for carebook's own server responses),
-`fhir-stu3-as-r4` (the STU3⇄R4 schemas the bundles decode with), `effect`, and
-`kitchen-sink`. Never imports from
+(`ServerRecord.withServerIdsAsKeys`, for carebook's own server responses, and
+`BodyResource`, for the body questions), `fhir-stu3-as-r4` (the STU3⇄R4
+schemas the bundles decode with), `import-diagnostics` (the questions),
+`effect`, and `kitchen-sink`. Never imports from
 `slices/importer` or `slices/synthetic-data` — those consume this package, never
 the reverse.
 
@@ -155,6 +161,15 @@ and a concept's label (`CodeableConcept.label`). The Rexall store-locator base
 is this package's own, in `pharmacy-location.ts`: a reader follows the link
 without knowing which chain wrote it. Each concern has a `*.test.ts` beside it that
 exercises it through the public pipelines, never its internals.
+
+A promotion module also exports the readers the diagnostic questions share
+with it, so a question reads what the promotion read and by the same rule:
+`contained-medication.ts` decodes contained Medications in one place
+(`linkedMedicationOf`, `containedMedicationCodesOf`, `strengthsReadOf`),
+`din.ts` reads a record's DINs from its concept and those codes
+(`canonicalDinsOf`), `pharmacy-location.ts` says whether a reference is a
+store link (`linksToRexallStore`), and `supply-days.ts` whether a quantity
+is bare (`isBareQuantity`).
 
 What moves (lift-and-drop — the extension is removed once the value lands):
 
@@ -315,6 +330,48 @@ Four things ride along, none of them moving an extension:
   `MedicationListResponseKind` drops only entries that are not medications. See the deviation note in
   [fhir-r4's Client Capabilities Reference](../../fhir/fhir-r4/docs/Client%20Capabilities%20Reference.md).
 
+## Diagnostic questions
+
+Each question asks one thing the kinds assume of carebook, and is answered
+with counts (`import-diagnostics`). The maintainer's own captures are where
+the answers matter, so each word is written in code or taken from a list the
+code already knows (`RexallPharmacy`, `fill` / `refill`, the STU3
+`MedicationRequest` statuses the schema admits), with anything else under
+`other`. An expectation states only what a promotion rests on; the rest
+count.
+
+- **Of a medication list's body**, before the STU3 schemas drop what they do
+  not read and the promotions change it: whether the list has a `next` page
+  (`rexall/lists-are-whole`, the one question with a reviewer's note: the
+  list is fetched as one page), how its `total` compares with its entries
+  (what carebook's `total` counts is not known; the capture's was 91 against
+  12 entries), its entries' types, the fields the STU3 schemas do not read
+  (`unreadFieldsOf`, under the resource's type; `contained` is read whole),
+  whether each supply duration is bare as `supply-days.ts` reads it, whether
+  the contained Medication the link points at has every inline code, and
+  whether a prescription with a note also states a `dosageInstruction`.
+- **Of a profile's body**: the fields `PatientProfile` does not read, under
+  `profile`, summed with the list's as one `rexall/fields-not-read`.
+- **Of the source's records**: do-not-perform prescriptions with a fill, how
+  often each link between a fill and a prescription holds, hand-over times
+  equal to the kept `estimated-pick-up`, the UTC hour bands of fills'
+  prepared and hand-over times, subjects that are the profile's person
+  (asked only when the files hold a profile), DINs of eight digits, the
+  source system of each store a record names, strengths read (of contained
+  Medications with a `code`), request types, and prescription statuses with
+  and without a fill. Where a promotion leaves its extension behind when it
+  does not land, the question counts that extension rather than running the
+  promotion's rule again.
+
+**A fill is a fill of a prescription** when an `authorizingPrescription`
+identifier holds the prescription's carebook id, or when the fill's own
+carebook id is the prescription's (see the data-quality notes below: a
+request and its dispense share one in the capture). A record's carebook id is
+the id its key holds, `fhir-r4-source`'s `ServerRecord.serverIdOf`. The
+questions about prescriptions with and without a fill use this one rule;
+`rexall/fills-name-their-prescription` and
+`rexall/fills-share-their-prescriptions-id` count how often each link holds.
+
 ## Fixtures & the capture
 
 The `carebook.ts` constants and the **structure** of `src/fixtures/` are
@@ -344,7 +401,8 @@ The capture's bundle held only `MedicationRequest` + `MedicationDispense` — no
 12 entries and all four `_revinclude`s being present. Whether the anonymizer
 stripped them or the server omits them is not determinable from that file, so the
 fixture keeps one of each and `MedicationListResponseKind` keeps its
-drop-and-count path.
+drop-and-count path. `rexall/list-entries-by-type` counts them on a real
+capture.
 
 ## Data-quality notes from the capture
 
