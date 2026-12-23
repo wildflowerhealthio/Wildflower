@@ -6,7 +6,7 @@
  */
 
 import { parseDicom, type DataSet } from 'dicom-parser'
-import { Either } from 'effect'
+import { Array as Arr, Either, Option, Record } from 'effect'
 
 import type * as HierarchicDesignator from './hierarchic-designator.ts'
 import * as PersonName from './person-name.ts'
@@ -19,8 +19,10 @@ import * as SpecificCharacterSet from './specific-character-set.ts'
  * standard defines.
  */
 const Tag = {
-  // SOP Common — read first, since it says how every text value is decoded
+  // SOP Common — Specific Character Set is read first, since it says how every
+  // text value is decoded
   SpecificCharacterSet: 'x00080005',
+  TimezoneOffsetFromUTC: 'x00080201',
   // Patient
   PatientName: 'x00100010',
   PatientID: 'x00100020',
@@ -86,10 +88,24 @@ const Tag = {
  *
  * Every field is optional except the three instance UIDs, the SOP Class UID
  * and the Modality — which a file must carry for the synthesis above to name
- * what it is — and the three that describe the parse rather than a tag:
- * `hasRequestAttributesSequence`, `undecodableIssuers` and `parserWarnings`.
+ * what it is — and the four that describe the parse rather than a tag:
+ * `hasRequestAttributesSequence`, `fieldsWithNonAsciiText`, `undecodableIssuers` and
+ * `parserWarnings`.
  */
 interface Type {
+  // SOP Common module
+  /**
+   * The term of Specific Character Set (0008,0005) the file's text is decoded
+   * under (`ISO_IR 192`): `ISO_IR 6`, the default repertoire, decoded as
+   * Latin-1, when the file declares none or declares that.
+   */
+  readonly specificCharacterSetTerm: string
+  /**
+   * Timezone Offset From UTC (0008,0201) as the file states it (`-0500`): the
+   * offset of every date and time the file writes (PS3.3 C.12.1.1.8).
+   */
+  readonly timezoneOffsetFromUtc: string | undefined
+
   // Patient module
   readonly patientName: PersonName.Type | undefined
   readonly patientId: string | undefined
@@ -161,6 +177,14 @@ interface Type {
   readonly institutionName: string | undefined
 
   /**
+   * The {@link TextTags} fields whose value holds a byte of 0x80 or above:
+   * text beyond ASCII, which reads right only if the character set it is
+   * decoded under is the one it was written in. Empty when every text value
+   * is ASCII.
+   */
+  readonly fieldsWithNonAsciiText: readonly TextField[]
+
+  /**
    * What `dicom-parser` complained about while still returning a dataset —
    * an unexpected tag inside the pixel data, a missing sequence delimiter.
    * Empty for a well-formed file.
@@ -229,52 +253,101 @@ const readTm = readDefaultRepertoire
 /** NUL, which some writers pad a text value with; nothing after it is read. */
 const NUL = 0x00
 
+/** A tag this reads, and how a decode failure names it. */
+interface LabelledTag {
+  /** The tag, as `dicom-parser` spells it (`'x00100010'`). */
+  readonly tag: string
+  /** How the tag is named in a decode failure, e.g. `'PatientName (0010,0010)'`. */
+  readonly label: string
+}
+
+/** Every text tag of the file's own data set this reads under its character set. */
+const TextTags = {
+  patientName: { tag: Tag.PatientName, label: 'PatientName (0010,0010)' },
+  patientId: { tag: Tag.PatientID, label: 'PatientID (0010,0020)' },
+  issuerOfPatientId: { tag: Tag.IssuerOfPatientID, label: 'IssuerOfPatientID (0010,0021)' },
+  studyDescription: { tag: Tag.StudyDescription, label: 'StudyDescription (0008,1030)' },
+  accessionNumber: { tag: Tag.AccessionNumber, label: 'AccessionNumber (0008,0050)' },
+  referringPhysicianName: {
+    tag: Tag.ReferringPhysicianName,
+    label: 'ReferringPhysicianName (0008,0090)',
+  },
+  requestedProcedureDescription: {
+    tag: Tag.RequestedProcedureDescription,
+    label: 'RequestedProcedureDescription (0032,1060)',
+  },
+  seriesDescription: { tag: Tag.SeriesDescription, label: 'SeriesDescription (0008,103E)' },
+  manufacturer: { tag: Tag.Manufacturer, label: 'Manufacturer (0008,0070)' },
+  manufacturerModelName: {
+    tag: Tag.ManufacturerModelName,
+    label: 'ManufacturerModelName (0008,1090)',
+  },
+  institutionName: { tag: Tag.InstitutionName, label: 'InstitutionName (0008,0080)' },
+} as const satisfies Record<string, LabelledTag>
+
+/** A {@link Type} field read from a text tag of {@link TextTags}. */
+type TextField = keyof typeof TextTags
+
+/**
+ * A text tag's value bytes, up to its first NUL, or `undefined` when the data
+ * set does not hold the tag.
+ *
+ * @remarks
+ * Bytes from the first NUL on are dropped, as `dicom-parser` drops them; no
+ * supported set uses 0x00 inside a character.
+ */
+const textBytesOf = (dataSet: DataSet, tag: string): Uint8Array | undefined => {
+  const element = dataSet.elements[tag]
+  if (element === undefined) return undefined
+  const value = dataSet.byteArray.subarray(element.dataOffset, element.dataOffset + element.length)
+  const end = value.indexOf(NUL)
+  return end === -1 ? value : value.subarray(0, end)
+}
+
 /**
  * A text tag's value (LO, SH, PN), decoded under the file's character set and
  * trimmed, or `undefined`.
  *
  * @remarks
  * The whole value is decoded before anything splits it, so a multi-byte
- * character whose trail byte is `\` or `^` stays whole. Bytes from the
- * first NUL on are dropped, as `dicom-parser` drops them; no supported set
- * uses 0x00 inside a character. A blank value is absence, as in
- * {@link trimmedString}.
+ * character whose trail byte is `\` or `^` stays whole. A blank value is
+ * absence, as in {@link trimmedString}.
  */
 const decodedText = ({
   dataSet,
   characterSet,
   tag,
   label,
-}: {
+}: LabelledTag & {
   /** The data set holding the tag: the file's, or a sequence item's. */
   readonly dataSet: DataSet
   /** The character set the value is encoded under. */
   readonly characterSet: SpecificCharacterSet.Type
-  /** The tag read, as `dicom-parser` spells it (`'x00100010'`). */
-  readonly tag: string
-  /** How the tag is named in a decode failure, e.g. `'PatientName (0010,0010)'`. */
-  readonly label: string
 }): Either.Either<string | undefined, SpecificCharacterSet.UndecodableText> => {
-  const element = dataSet.elements[tag]
-  if (element === undefined) return Either.right(undefined)
-  const value = dataSet.byteArray.subarray(element.dataOffset, element.dataOffset + element.length)
-  const end = value.indexOf(NUL)
+  const bytes = textBytesOf(dataSet, tag)
+  if (bytes === undefined) return Either.right(undefined)
   return Either.map(
-    SpecificCharacterSet.decode(characterSet, end === -1 ? value : value.subarray(0, end), label),
+    SpecificCharacterSet.decode(characterSet, bytes, label),
     (text) => text.trim() || undefined
   )
 }
 
-/**
- * Read a text tag (LO, SH) under the file's character set.
- *
- * @param label - How the tag is named in a decode failure, e.g.
- *   `'InstitutionName (0008,0080)'`
- */
+/** Read a text tag (LO, SH) under the file's character set. */
 const readText =
-  (tag: string, label: string): Reader<string | undefined> =>
+  (textTag: LabelledTag): Reader<string | undefined> =>
   (dataSet, characterSet) =>
-    decodedText({ dataSet, characterSet, tag, label })
+    decodedText({ dataSet, characterSet, ...textTag })
+
+/** The {@link TextTags} fields whose value the file states holds a byte outside ASCII. */
+const readFieldsWithNonAsciiText: Reader<readonly TextField[]> = (dataSet) =>
+  Either.right(
+    Arr.filter(Record.keys(TextTags), (field) =>
+      Option.exists(
+        Option.fromNullable(textBytesOf(dataSet, TextTags[field].tag)),
+        (bytes) => !SpecificCharacterSet.isAscii(bytes)
+      )
+    )
+  )
 
 /** A UI (UID) tag's value, trimmed of the null bytes the spec pads UIDs with. */
 const uid = (dataSet: DataSet, tag: string): string | undefined => {
@@ -347,16 +420,11 @@ const readUs =
   (dataSet) =>
     Either.right(dataSet.uint16(tag) ?? undefined)
 
-/**
- * Read a PN (Person Name) tag under the file's character set.
- *
- * @param label - How the tag is named in a decode failure, e.g.
- *   `'PatientName (0010,0010)'`
- */
+/** Read a PN (Person Name) tag under the file's character set. */
 const readPn =
-  (tag: string, label: string): Reader<PersonName.Type | undefined> =>
+  (textTag: LabelledTag): Reader<PersonName.Type | undefined> =>
   (dataSet, characterSet) =>
-    Either.map(decodedText({ dataSet, characterSet, tag, label }), (value) =>
+    Either.map(decodedText({ dataSet, characterSet, ...textTag }), (value) =>
       value === undefined ? undefined : PersonName.tryFromPnString(value)
     )
 
@@ -377,7 +445,7 @@ const readPn =
 const decodeHierarchicDesignator = (
   dataSet: DataSet,
   fileCharacterSet: SpecificCharacterSet.Type,
-  { tag, label }: IssuerSequence
+  { tag, label }: LabelledTag
 ): Either.Either<HierarchicDesignator.Type | undefined, SpecificCharacterSet.UndecodableText> => {
   const item = dataSet.elements[tag]?.items?.[0]?.dataSet
   if (item === undefined) return Either.right(undefined)
@@ -412,12 +480,7 @@ const decodeHierarchicDesignator = (
   )
 }
 
-/** An issuer sequence: its tag, and how a decode failure names it. */
-interface IssuerSequence {
-  readonly tag: string
-  readonly label: string
-}
-
+/** The issuer sequences this reads, each one item's {@link HierarchicDesignator.Type}. */
 const IssuerSequences = {
   patientId: {
     tag: Tag.IssuerOfPatientIDQualifiersSequence,
@@ -427,11 +490,11 @@ const IssuerSequences = {
     tag: Tag.IssuerOfAccessionNumberSequence,
     label: 'IssuerOfAccessionNumberSequence (0008,0051)',
   },
-} as const satisfies Record<string, IssuerSequence>
+} as const satisfies Record<string, LabelledTag>
 
 /** An issuer sequence's designator, `undefined` when it cannot be decoded. */
 const readHierarchicDesignator =
-  (sequence: IssuerSequence): Reader<HierarchicDesignator.Type | undefined> =>
+  (sequence: LabelledTag): Reader<HierarchicDesignator.Type | undefined> =>
   (dataSet, fileCharacterSet) =>
     Either.right(
       Either.getOrUndefined(decodeHierarchicDesignator(dataSet, fileCharacterSet, sequence))
@@ -465,10 +528,15 @@ const readPresence =
  * first, as the tests expect.
  */
 const READERS = {
+  // SOP Common module. Timezone Offset From UTC is SH, but PS3.3 C.12.1.1.8
+  // writes it in ASCII (`&ZZXX`), so it reads as any default-repertoire value.
+  specificCharacterSetTerm: (_dataSet, characterSet) => Either.right(characterSet.term),
+  timezoneOffsetFromUtc: readDefaultRepertoire(Tag.TimezoneOffsetFromUTC),
+
   // Patient module
-  patientName: readPn(Tag.PatientName, 'PatientName (0010,0010)'),
-  patientId: readText(Tag.PatientID, 'PatientID (0010,0020)'),
-  issuerOfPatientId: readText(Tag.IssuerOfPatientID, 'IssuerOfPatientID (0010,0021)'),
+  patientName: readPn(TextTags.patientName),
+  patientId: readText(TextTags.patientId),
+  issuerOfPatientId: readText(TextTags.issuerOfPatientId),
   issuerOfPatientIdQualifiers: readHierarchicDesignator(IssuerSequences.patientId),
   patientBirthDate: readDa(Tag.PatientBirthDate),
   patientSex: readDefaultRepertoire(Tag.PatientSex),
@@ -477,20 +545,17 @@ const READERS = {
   studyInstanceUid: readRequiredUi(Tag.StudyInstanceUID, 'StudyInstanceUID (0020,000D)'),
   studyDate: readDa(Tag.StudyDate),
   studyTime: readTm(Tag.StudyTime),
-  studyDescription: readText(Tag.StudyDescription, 'StudyDescription (0008,1030)'),
-  accessionNumber: readText(Tag.AccessionNumber, 'AccessionNumber (0008,0050)'),
+  studyDescription: readText(TextTags.studyDescription),
+  accessionNumber: readText(TextTags.accessionNumber),
   issuerOfAccessionNumber: readHierarchicDesignator(IssuerSequences.accessionNumber),
-  referringPhysicianName: readPn(Tag.ReferringPhysicianName, 'ReferringPhysicianName (0008,0090)'),
-  requestedProcedureDescription: readText(
-    Tag.RequestedProcedureDescription,
-    'RequestedProcedureDescription (0032,1060)'
-  ),
+  referringPhysicianName: readPn(TextTags.referringPhysicianName),
+  requestedProcedureDescription: readText(TextTags.requestedProcedureDescription),
   hasRequestAttributesSequence: readPresence(Tag.RequestAttributesSequence),
 
   // Series module
   seriesInstanceUid: readRequiredUi(Tag.SeriesInstanceUID, 'SeriesInstanceUID (0020,000E)'),
   seriesNumber: readIs(Tag.SeriesNumber),
-  seriesDescription: readText(Tag.SeriesDescription, 'SeriesDescription (0008,103E)'),
+  seriesDescription: readText(TextTags.seriesDescription),
   modality: readRequiredString(Tag.Modality, 'Modality (0008,0060)'),
   bodyPartExamined: readDefaultRepertoire(Tag.BodyPartExamined),
 
@@ -518,10 +583,11 @@ const READERS = {
   pixelData: (dataSet) => Either.right(PixelDataDescription.tryFromDataSet(dataSet)),
 
   // Equipment module
-  manufacturer: readText(Tag.Manufacturer, 'Manufacturer (0008,0070)'),
-  manufacturerModelName: readText(Tag.ManufacturerModelName, 'ManufacturerModelName (0008,1090)'),
-  institutionName: readText(Tag.InstitutionName, 'InstitutionName (0008,0080)'),
+  manufacturer: readText(TextTags.manufacturer),
+  manufacturerModelName: readText(TextTags.manufacturerModelName),
+  institutionName: readText(TextTags.institutionName),
 
+  fieldsWithNonAsciiText: readFieldsWithNonAsciiText,
   parserWarnings: (dataSet) => Either.right([...dataSet.warnings]),
   undecodableIssuers: readUndecodableIssuers,
 } satisfies { readonly [K in keyof Type]: Reader<Type[K]> }
@@ -579,4 +645,4 @@ const tryFromDicomFile = (
   return readHeader(dataSet)
 }
 
-export { tryFromDicomFile, type ParseError, type Type }
+export { tryFromDicomFile, type ParseError, type TextField, type Type }

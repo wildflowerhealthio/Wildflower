@@ -65,6 +65,29 @@ type ReferenceWire = typeof IdentifierAndReference.ReferenceSchema.Encoded
 
 const DCM_CODING_SYSTEM = 'http://dicom.nema.org/resources/ontology/DCM'
 
+/**
+ * Whether the synthesis writes each text field of a header into a resource:
+ * the patient's and the referring physician's names, the identifiers and their
+ * local issuer, and the descriptions. The equipment's names it never reads.
+ * Every text field is listed, so one the header gains must be placed here.
+ */
+const TEXT_FIELD_IS_WRITTEN = {
+  patientName: true,
+  patientId: true,
+  issuerOfPatientId: true,
+  studyDescription: true,
+  accessionNumber: true,
+  referringPhysicianName: true,
+  requestedProcedureDescription: true,
+  seriesDescription: true,
+  manufacturer: false,
+  manufacturerModelName: false,
+  institutionName: false,
+} as const satisfies Record<DicomHeader.TextField, boolean>
+
+/** Whether the synthesis writes the text field `field` into a resource ({@link TEXT_FIELD_IS_WRITTEN}). */
+const isWrittenTextField = (field: DicomHeader.TextField): boolean => TEXT_FIELD_IS_WRITTEN[field]
+
 const genderOf = (sex: string | undefined): string | undefined => {
   if (sex === undefined) return undefined
   switch (sex.trim().toUpperCase()) {
@@ -209,8 +232,19 @@ const patientReferenceWire = (
   )
 }
 
-const patientWire = (header: DicomHeader.Type, identifier: IssuedIdentifier): Wire => {
-  const wire: Wire = { resourceType: 'Patient', identifier: [issuedIdentifierWire(identifier)] }
+/**
+ * What a header's `Patient` is written from beside its key: its name's parts,
+ * its gender and its birth date, each as the `Patient` writes it, and absent
+ * where the header states none it reads.
+ *
+ * @remarks
+ * Two headers with equal details write the same `Patient`: `19800101` and
+ * `1980.01.01` are one birth date, `M` and `m` one gender, while `DOE^JOHN`
+ * and `DOE JOHN` are two names, a family and given name against a family
+ * name alone.
+ */
+const patientDetailsWireOf = (header: DicomHeader.Type): Wire => {
+  const wire: Wire = {}
 
   if (header.patientName !== undefined) wire['name'] = [humanNameWire(header.patientName)]
 
@@ -222,6 +256,12 @@ const patientWire = (header: DicomHeader.Type, identifier: IssuedIdentifier): Wi
 
   return wire
 }
+
+const patientWire = (header: DicomHeader.Type, identifier: IssuedIdentifier): Wire => ({
+  resourceType: 'Patient',
+  identifier: [issuedIdentifierWire(identifier)],
+  ...patientDetailsWireOf(header),
+})
 
 // ---------------------------------------------------------------------------
 // ServiceRequest — emitted only when AccessionNumber is present
@@ -449,11 +489,17 @@ const studySeries = <T extends StudyInstance>(instances: readonly T[]): readonly
 
 /**
  * The study's instances in study order — every series' instances, series by
- * series. The first of them is the study's representative: the header the
- * `Patient` and the section title are read off.
+ * series. The first of them is the study's {@link representativeOf}.
  */
 const orderedInstances = <T extends StudyInstance>(instances: readonly T[]): readonly T[] =>
   studySeries(instances).flatMap((series) => series.instances)
+
+/**
+ * The study's representative: its first instance in study order, the header
+ * the `Patient` and the section title are read off. `None` for no instances.
+ */
+const representativeOf = <T extends StudyInstance>(instances: readonly T[]): Option.Option<T> =>
+  Arr.head(orderedInstances(instances))
 
 /**
  * How a header's acquisition instant sorts, as one comparable string of
@@ -535,23 +581,36 @@ const instanceWire = ({ header }: StudyInstance): Wire => {
 }
 
 /**
- * One series, as `ImagingStudy.series` carries it. Its describing attributes
- * come from its first instance — a series' `Modality`, `SeriesDescription` and
- * `BodyPartExamined` are series-level tags repeated on every file of it, so
- * reading them off the first is reading the series' own.
+ * The file a series is described by: its first instance. A series'
+ * `Modality`, `SeriesDescription` and `BodyPartExamined` are series-level
+ * tags repeated on every file of it, so reading them off the first is reading
+ * the series' own.
  */
+const seriesRepresentativeOf = <T extends StudyInstance>(series: StudySeries<T>): T =>
+  series.instances[0]
+
+/**
+ * What a header describes its series by, as `ImagingStudy.series` writes it:
+ * its modality, description and body part, the latter two absent where the
+ * header states none.
+ */
+const seriesDetailsWireOf = (header: DicomHeader.Type): Wire => {
+  const wire: Wire = { modality: { system: DCM_CODING_SYSTEM, code: header.modality } }
+  if (header.seriesDescription !== undefined) wire['description'] = header.seriesDescription
+  if (header.bodyPartExamined !== undefined) wire['bodySite'] = { display: header.bodyPartExamined }
+  return wire
+}
+
+/** One series, as `ImagingStudy.series` carries it, described by its {@link seriesRepresentativeOf}. */
 const seriesWire = (series: StudySeries): Wire => {
-  const head = series.instances[0].header
-  const wire: Wire = {
+  const { header } = seriesRepresentativeOf(series)
+  return {
     uid: series.uid,
-    modality: { system: DCM_CODING_SYSTEM, code: head.modality },
     numberOfInstances: series.instances.length,
     instance: series.instances.map(instanceWire),
+    ...(header.seriesNumber === undefined ? {} : { number: header.seriesNumber }),
+    ...seriesDetailsWireOf(header),
   }
-  if (head.seriesNumber !== undefined) wire['number'] = head.seriesNumber
-  if (head.seriesDescription !== undefined) wire['description'] = head.seriesDescription
-  if (head.bodyPartExamined !== undefined) wire['bodySite'] = { display: head.bodyPartExamined }
-  return wire
 }
 
 const imagingStudyWire = (
@@ -638,11 +697,11 @@ const toFhirResources = (
 ): Effect.Effect<readonly DicomFhirResources[], ParseResult.ParseError> =>
   Effect.gen(function* () {
     const resources: DicomFhirResources[] = []
-    const ordered = orderedInstances(instances)
-    const head = ordered[0]
-    if (head === undefined) return resources
+    const representative = representativeOf(instances)
+    if (Option.isNone(representative)) return resources
+    const head = representative.value
 
-    const identifiers = studyIdentifiersOf(ordered)
+    const identifiers = studyIdentifiersOf(orderedInstances(instances))
     const patientIdentifier = identifiers.patient
     if (Option.isNone(patientIdentifier)) return resources
     const patient = yield* decodePatient(patientWire(head.header, patientIdentifier.value))
@@ -679,8 +738,13 @@ export {
   fhirDate,
   fhirDateTime,
   imagingStudyKeyOf,
+  isWrittenTextField,
   orderedInstances,
+  patientDetailsWireOf,
   patientKeyOf,
+  representativeOf,
+  seriesDetailsWireOf,
+  seriesRepresentativeOf,
   studyIdentifiersOf,
   studyInstanceUidOf,
   studySeries,
