@@ -1,0 +1,151 @@
+import { withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  FhirResourceSchema,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import { Schema } from 'effect'
+import { describe, expect, it } from 'vite-plus/test'
+
+import { ContentDiagnostics } from './index.ts'
+
+/**
+ * Covers each content question's answer from a file set's resources: what
+ * each looks at, and the word each thing is counted under.
+ */
+
+const decodeDetached = Schema.decodeUnknownSync(withForbiddenId(FhirResourceSchema))
+
+const PHARMACY = 'https://pharmacy.example/id'
+
+/** Each content question's id beside its answer's counts, from `resources`. */
+const answersOf = (
+  resources: readonly FhirResourceWithoutId[]
+): Readonly<Record<string, readonly (readonly [string, number])[]>> =>
+  Object.fromEntries(
+    ContentDiagnostics.questions.map((question) => {
+      const { id, answer } = DiagnosticQuestion.ask(question, resources)
+      return [id, [...answer]]
+    })
+  )
+
+const patient = decodeDetached({
+  resourceType: 'Patient',
+  identifier: [{ system: `${PHARMACY}/patient`, value: 'p-1' }],
+})
+
+/** A prescription keyed in the files, with an out-of-order period, a validity period and a contained medication nothing names. */
+const prescription = decodeDetached({
+  resourceType: 'MedicationRequest',
+  identifier: [{ system: `${PHARMACY}/rx`, value: 'rx-1' }],
+  status: 'active',
+  intent: 'order',
+  subject: { type: 'Patient', identifier: { system: `${PHARMACY}/patient`, value: 'p-1' } },
+  medicationCodeableConcept: { text: 'Amoxicillin' },
+  authoredOn: '2026-03-01T09:00:00Z',
+  contained: [{ resourceType: 'Medication', id: 'unread' }],
+  priorPrescription: {
+    type: 'MedicationRequest',
+    identifier: { system: `${PHARMACY}/rx`, value: 'rx-0' },
+  },
+  dispenseRequest: {
+    validityPeriod: { start: '2026-03-01', end: '2027-03-01' },
+    expectedSupplyDuration: { value: 30, unit: 'days' },
+  },
+  dosageInstruction: [
+    {
+      timing: { repeat: { boundsPeriod: { start: '2026-04-01', end: '2026-03-01' } } },
+      doseAndRate: [
+        { doseQuantity: { value: 1, code: 'TAB', system: 'http://terminology.hl7.org/x' } },
+      ],
+    },
+  ],
+})
+
+/** A fill naming the prescription above, with no medication, handed over before it was prepared, and dated in 1850. */
+const fill = decodeDetached({
+  resourceType: 'MedicationDispense',
+  status: 'unknown',
+  subject: { type: 'Patient', identifier: { system: `${PHARMACY}/patient`, value: 'p-1' } },
+  authorizingPrescription: [
+    { type: 'MedicationRequest', identifier: { system: `${PHARMACY}/rx`, value: 'rx-1' } },
+  ],
+  location: { reference: 'https://pharmacy.example/stores/1042', display: 'Main St' },
+  quantity: { value: 30, code: 'TAB' },
+  whenPrepared: '2026-03-02T10:00:00Z',
+  whenHandedOver: '2026-03-02T09:00:00Z',
+  note: [{ text: 'old', time: '1850-01-01T00:00:00Z' }],
+})
+
+/** A result with an empty reference range and both a value and a reason for none, naming no patient. */
+const result = decodeDetached({
+  resourceType: 'Observation',
+  status: 'final',
+  code: { text: 'Glucose' },
+  valueQuantity: { value: 5.4, unit: 'mmol/L' },
+  dataAbsentReason: { text: 'Not performed' },
+  referenceRange: [{}],
+})
+
+describe('ContentDiagnostics.questions', () => {
+  it('answers every content question from a file set’s resources', () => {
+    expect(answersOf([patient, prescription, fill, result])).toEqual({
+      'content/periods-start-before-they-end': [
+        ['yes', 1],
+        ['no', 1],
+      ],
+      'content/fills-are-prepared-before-handed-over': [['no', 1]],
+      'content/contained-resources-are-referenced': [['no', 1]],
+      'content/quantity-codes-have-a-system': [
+        ['yes', 1],
+        ['no', 2],
+      ],
+      'content/prescriptions-and-fills-name-a-medication': [
+        ['yes', 1],
+        ['no', 1],
+      ],
+      'content/results-are-well-formed': [['no', 1]],
+      'content/statuses-are-stated': [
+        ['yes', 2],
+        ['no', 1],
+      ],
+      'content/date-times-are-plausible': [
+        ['yes', 7],
+        ['no', 1],
+      ],
+      'content/clinical-records-naming-a-patient': [
+        ['yes', 2],
+        ['no', 1],
+      ],
+      'content/references-by-target': [
+        ['MedicationRequest.priorPrescription', 1],
+        ['MedicationDispense.location', 1],
+      ],
+      'content/patients-in-a-file-set': [['one', 1]],
+    })
+  })
+
+  it('looks at nothing in a file set of no resources, but for counting its patients', () => {
+    expect(answersOf([])).toEqual({
+      'content/periods-start-before-they-end': [],
+      'content/fills-are-prepared-before-handed-over': [],
+      'content/contained-resources-are-referenced': [],
+      'content/quantity-codes-have-a-system': [],
+      'content/prescriptions-and-fills-name-a-medication': [],
+      'content/results-are-well-formed': [],
+      'content/statuses-are-stated': [],
+      'content/date-times-are-plausible': [],
+      'content/clinical-records-naming-a-patient': [],
+      'content/references-by-target': [],
+      'content/patients-in-a-file-set': [['none', 1]],
+    })
+  })
+
+  it('counts patients with one key as one, and each keyless patient apart', () => {
+    const keyless = decodeDetached({ resourceType: 'Patient', name: [{ text: 'A' }] })
+    expect([
+      answersOf([patient, patient])['content/patients-in-a-file-set'],
+      answersOf([patient, keyless])['content/patients-in-a-file-set'],
+    ]).toEqual([[['one', 1]], [['several', 1]]])
+  })
+})

@@ -501,3 +501,38 @@ describe('ObservationSearchParams', () => {
     expect(Schema.decodeUnknownEither(SearchParams)(query)._tag).toBe('Left')
   })
 })
+
+describe('Observation invariants', () => {
+  const observationOf = (fields: Record<string, unknown>): Observation.Type =>
+    Schema.decodeUnknownSync(Observation.Schema)({
+      resourceType: 'Observation',
+      status: 'final',
+      code: { text: 'Glucose' },
+      ...fields,
+    })
+
+  test('hasValueBesideDataAbsentReason: only a value in any slot beside a reason for none', () => {
+    const absent = { dataAbsentReason: { text: 'Not performed' } }
+    expect(
+      [
+        { ...absent, valueQuantity: { value: 5.4 } },
+        { ...absent, valueString: 'see note' },
+        absent,
+        { valueQuantity: { value: 5.4 } },
+      ].map((fields) => Observation.hasValueBesideDataAbsentReason(observationOf(fields)))
+    ).toEqual([true, true, false, false])
+  })
+
+  test('ObservationReferenceRange.hasLowHighOrText: a range states one of the three', () => {
+    expect(
+      observationOf({
+        referenceRange: [
+          { low: { value: 3.6 } },
+          { high: { value: 6.1 } },
+          { text: '3.6 to 6.1' },
+          {},
+        ],
+      }).referenceRange.map(ObservationReferenceRange.hasLowHighOrText)
+    ).toEqual([true, true, true, false])
+  })
+})

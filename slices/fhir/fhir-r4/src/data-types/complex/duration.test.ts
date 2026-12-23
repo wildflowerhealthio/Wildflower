@@ -16,3 +16,19 @@ describe('FhirR4Duration', () => {
     )
   })
 })
+
+describe('Duration.isInUnitOfTime', () => {
+  test('a value needs a code, and a code needs the UCUM system and a unit of time', () => {
+    expect(
+      [
+        { value: 30, code: 'd', system: 'http://unitsofmeasure.org' },
+        { code: 'wk', system: 'http://unitsofmeasure.org' },
+        { unit: 'days' },
+        { value: 30, unit: 'days' },
+        { value: 30, code: 'wk' },
+        { value: 30, code: 'days', system: 'http://unitsofmeasure.org' },
+        { value: 30, code: 'd', system: 'https://pharmacy.example/units' },
+      ].map((wire) => Duration.isInUnitOfTime(Schema.decodeUnknownSync(Duration.Schema)(wire)))
+    ).toEqual([true, true, true, false, false, false, false])
+  })
+})

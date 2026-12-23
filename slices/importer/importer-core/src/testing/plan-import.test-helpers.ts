@@ -285,6 +285,7 @@ const decodedOfRecords = (
       sectionedList: SectionedList.make([Section.make('records', records)]),
       notes: [],
       asOfTimes: [],
+      answeredQuestions: [],
     },
   ],
   unreadableFiles: [],

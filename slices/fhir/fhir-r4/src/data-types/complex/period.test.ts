@@ -41,3 +41,18 @@ describe('FhirR4Period', () => {
     expect(() => decode({ end: 'not a date' })).toThrow()
   })
 })
+
+describe('Period.isInOrder', () => {
+  test('a period is in order when it starts on or before its end, a partial end counting to its last instant, or lacks either end', () => {
+    expect(
+      [
+        { start: '2026-03-01', end: '2026-03-02' },
+        { start: '2026-03-05T10:00:00Z', end: '2026-03' },
+        { start: '2026-03-01T00:00:00Z', end: '2026-03-01T00:00:00Z' },
+        { start: '2026-03-02' },
+        { end: '2026-03-02' },
+        { start: '2026-04-01', end: '2026-03' },
+      ].map((wire) => Period.isInOrder(decode(wire)))
+    ).toEqual([true, true, true, true, true, false])
+  })
+})

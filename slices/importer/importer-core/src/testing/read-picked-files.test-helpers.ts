@@ -135,6 +135,7 @@ const registryDecodingAfter = (beforeDecoding: Effect.Effect<void>): ReadRegistr
             ]),
             notes: [],
             asOfTimes: [],
+            answeredQuestions: [],
           }),
       }),
     },
