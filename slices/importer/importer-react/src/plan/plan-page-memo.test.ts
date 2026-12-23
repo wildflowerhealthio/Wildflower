@@ -149,4 +149,36 @@ describe('PlanPageMemo.rowOf', () => {
       remadeNamingTyra: [],
     })
   })
+
+  it('makes again the row of a record merged into another of the import once a third merges there too, which the row’s possible merge holds', () => {
+    // Arrange — three new Practitioners, the second merged into the first, its row held by the memo
+    const asRead = ReviewMachine.startReviewing(generatedBatchOf(1, '', [], 3)).review
+    const planPageMemo = PlanPageMemo.emptyWithReadAt(asRead.readAt)
+    const [first, second, third] = rowsOf(planPageMemo, asRead).filter(({ title }) =>
+      title.includes('Other')
+    )
+    if (first === undefined || second === undefined || third === undefined)
+      throw new Error('The batch brings three more Practitioners')
+    const withMergedIntoFirst = (review: Review, row: Row): Review =>
+      afterEvent(
+        review,
+        ReviewMachine.Event.IncomingRecordPicked({
+          key: RecordKeyed.keyOf(row),
+          into: RecordKeyed.keyOf(first),
+        })
+      )
+    const secondMerged = withMergedIntoFirst(asRead, second)
+    rowsOf(planPageMemo, secondMerged)
+    const bothMerged = withMergedIntoFirst(secondMerged, third)
+
+    // Act
+    const rows = rowsOf(planPageMemo, bothMerged)
+
+    // Assert
+    const rowsMadeAnew = rowsOf(PlanPageMemo.emptyWithReadAt(bothMerged.readAt), bothMerged)
+    expect(rows).toHaveLength(rowsMadeAnew.length)
+    expect(
+      Arr.zip(rows, rowsMadeAnew).every(([held, madeAnew]) => Equal.equals(held, madeAnew))
+    ).toBe(true)
+  })
 })

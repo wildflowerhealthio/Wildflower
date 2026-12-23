@@ -39,7 +39,7 @@ import {
 } from '../testing/import-plan.test-helpers.ts'
 import { plannedBatchOf } from '../testing/planned-batch.test-helpers.ts'
 import { NOW, planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
-import { chooseIncoming } from './choose-existing.ts'
+import { chooseExisting, chooseIncoming } from './choose-existing.ts'
 import * as IncomingMerges from './incoming-merges.ts'
 import { keepChoices } from './keep-choices.ts'
 import { possibleMergesOf, possibleMergesOfRecord } from './possible-merges.ts'
@@ -458,6 +458,72 @@ describe('A change to the record others merged into', () => {
     ).toEqual([false, false, true, true])
   })
 
+  it.each([
+    {
+      change: 'it is not added, so they stay by identifier',
+      changedFrom: (plan: ImportPlan.Type): ImportPlan.Type =>
+        ImportPlan.choose(plan, [keyOf(fromLab)], RecordChoice.DontAdd()),
+      subjectOfItsOwn: undefined,
+      subjectOfMerged: undefined,
+    },
+    {
+      change: 'another record merges into a server record that holds its id, so it draws a new one',
+      changedFrom: (plan: ImportPlan.Type): ImportPlan.Type =>
+        Option.getOrThrow(
+          chooseExisting(
+            () => 'minted',
+            plan,
+            keyOf(fromClinic),
+            stored({ ...tyraWire('stored-tyra'), id: fromLab.provisionalId.id })
+          )
+        ),
+      subjectOfItsOwn: 'Patient/minted',
+      subjectOfMerged: 'Patient/minted',
+    },
+  ])(
+    'should land the references to it and to them afresh, through the memo of the plan before, once $change',
+    ({ changedFrom, subjectOfItsOwn, subjectOfMerged }) => {
+      // Arrange — the plan before resolved through the memo
+      const plan = merged(
+        planOf([fromLab, fromPharmacy, fromClinic, labResult, pharmacyResult]),
+        fromPharmacy,
+        fromLab
+      )
+      const memo = ResolutionMemo.of(NOW, plan)
+      resolvePlanThrough(memo, plan)
+
+      // Act
+      const resolution = resolvePlanThrough(memo, changedFrom(plan))
+
+      // Assert
+      const subjectOf = (fileSetRecord: FileSetRecord.Type): string | null | undefined =>
+        resolvedOf(resolution, fileSetRecord).resolvedReferences.find(
+          ({ path }) => path === 'subject'
+        )?.reference.reference
+      expect({
+        ofItsOwn: subjectOf(labResult) ?? undefined,
+        ofMerged: subjectOf(pharmacyResult) ?? undefined,
+      }).toEqual({ ofItsOwn: subjectOfItsOwn, ofMerged: subjectOfMerged })
+    }
+  )
+
+  it('should remove the edit of a record merged into it once its choice no longer saves it as new', () => {
+    // Arrange
+    const plan = ImportPlan.setEdit(
+      pharmacyIntoLab(),
+      keyOf(fromPharmacy),
+      Option.some(fromLab.resource)
+    )
+
+    // Act
+    const changed = ImportPlan.choose(plan, [keyOf(fromLab)], RecordChoice.DontAdd())
+
+    // Assert
+    expect(
+      [plan, changed].map((asChosen) => RecordReviewed.isEdited(entryIn(asChosen, fromPharmacy)))
+    ).toEqual([true, false])
+  })
+
   it('should count the references of the records merged into it among those a choice lands elsewhere', () => {
     // Arrange
     const state = ReviewMachine.startReviewing(plannedBatchOf(pharmacyIntoLab()))
@@ -691,7 +757,7 @@ describe('An import with merges into incoming records, whatever the reviewer’s
             const carried = identifierTextsOf(
               written.filter((resource) => literalReferenceOf(resource) === writtenAs)
             )
-            return identifierTextsOf([IncomingResource.resourceOf(resolved)]).filter(
+            return identifierTextsOf([RecordReviewed.reviewedResourceOf(resolved)]).filter(
               (identifier) => !carried.includes(identifier)
             )
           })

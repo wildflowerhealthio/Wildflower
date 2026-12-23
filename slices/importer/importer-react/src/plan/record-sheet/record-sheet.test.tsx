@@ -1152,6 +1152,26 @@ describe('RecordSheet edit', () => {
     ).not.toBeNull()
   })
 
+  it('says that the fields of a record merged into it go over an edit of a record saved as new', async () => {
+    const review = asRead()
+    const merged = afterEvent(
+      review,
+      ReviewMachine.Event.IncomingRecordPicked({
+        key: keyOf(review, 'Dr Unnamed'),
+        into: keyOf(review, 'Dr Bell'),
+      })
+    )
+    renderSheet(merged, 'Dr Bell')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+
+    expect(
+      within(editor()).queryByText(
+        "Saved in place of the record read from the file. The fields taken from the records merged into it replace its own. Its resourceType and identifiers can't be changed."
+      )
+    ).not.toBeNull()
+  })
+
   it('disables Edit JSON while the files are read again', () => {
     renderSheet(asRead(), 'Dr Bell', true)
 

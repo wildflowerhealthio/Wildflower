@@ -1187,6 +1187,10 @@ const MERGE_INTO_INCOMING_EDIT_CONSEQUENCE =
 const NEW_RECORD_EDIT_CONSEQUENCE =
   "Saved as is, in place of the record read from the file. Its resourceType and identifiers can't be changed."
 
+/** {@link NEW_RECORD_EDIT_CONSEQUENCE}, of a record that others of the import merge into, whose taken fields go over the edit. */
+const NEW_RECORD_MERGED_INTO_EDIT_CONSEQUENCE =
+  "Saved in place of the record read from the file. The fields taken from the records merged into it replace its own. Its resourceType and identifiers can't be changed."
+
 /**
  * Said under the record's title in the editor of a record not added, or
  * with no choice yet: the edit is used only once the record is saved as
@@ -1195,14 +1199,25 @@ const NEW_RECORD_EDIT_CONSEQUENCE =
 const NOT_ADDED_EDIT_CONSEQUENCE =
   "Used in place of the record read from the file if you save it. Its resourceType and identifiers can't be changed."
 
-/** What keeping an edit does to the record, said under its title in its editor, by its choice in force (`ImportPlan.choiceInForceOf`). */
-const editConsequenceOf = (choice: Option.Option<RecordChoice.Type>): string =>
+/**
+ * What keeping an edit does to the record, said under its title in its
+ * editor, by its choice in force (`ImportPlan.choiceInForceOf`).
+ */
+const editConsequenceOf = ({
+  choice,
+  isMergedInto,
+}: {
+  readonly choice: Option.Option<RecordChoice.Type>
+  /** Whether other records of the import merge into it. */
+  readonly isMergedInto: boolean
+}): string =>
   Option.match(choice, {
     onNone: () => NOT_ADDED_EDIT_CONSEQUENCE,
     onSome: RecordChoice.match({
       MergeIntoExistingRecord: () => MERGE_EDIT_CONSEQUENCE,
       MergeIntoIncomingRecord: () => MERGE_INTO_INCOMING_EDIT_CONSEQUENCE,
-      SaveAsNewRecord: () => NEW_RECORD_EDIT_CONSEQUENCE,
+      SaveAsNewRecord: () =>
+        isMergedInto ? NEW_RECORD_MERGED_INTO_EDIT_CONSEQUENCE : NEW_RECORD_EDIT_CONSEQUENCE,
       DontAdd: () => NOT_ADDED_EDIT_CONSEQUENCE,
     }),
   })
