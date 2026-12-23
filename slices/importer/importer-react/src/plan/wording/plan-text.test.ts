@@ -47,6 +47,7 @@ import {
   shortenedValuePlaceholder,
   shortenedValuesEditedMessage,
   choiceChangeConfirmWording,
+  editRemovesEditsConfirmWording,
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
   READING_AGAIN_MESSAGE,
@@ -823,6 +824,19 @@ describe('the confirm before a choice change removes edits', () => {
         line: 'Your edits were made for the current choices of their records and of the records merged with them, so this change removes them. What you typed will be lost.',
         confirmLabel: 'Change and remove edits',
       },
+    ])
+  })
+})
+
+describe('the confirm before keeping an edit removes others', () => {
+  it('counts the other records whose edits go, singular for one', () => {
+    expect([editRemovesEditsConfirmWording(1), editRemovesEditsConfirmWording(2).title]).toEqual([
+      {
+        title: 'Remove your edits to 1 other record?',
+        line: 'They were made from this record as it was, so keeping this edit removes them. What you typed in them will be lost.',
+        confirmLabel: 'Keep edit and remove the others',
+      },
+      'Remove your edits to 2 other records?',
     ])
   })
 })

@@ -102,9 +102,7 @@ const useRecordSheetModel = (
         title,
         consequence: editConsequenceOf(ImportPlan.choiceInForceOf(plan, entry)),
         resource: resourceEditStartsFrom(review, entry),
-        onEdit: (edit) => {
-          setRecordEdit(RecordKeyed.keyOf(entry), Option.some(edit))
-        },
+        onEdit: (edit) => setRecordEdit(RecordKeyed.keyOf(entry), Option.some(edit)),
         onClosed: () => {
           setResourceEditorOpen(false)
         },

@@ -100,7 +100,10 @@ interface ImportActions {
    * under review holds a record under `key`. A read again keeps no edit;
    * the page shows how many were not kept.
    */
-  readonly setRecordEdit: (key: RecordKey.Type, edit: Option.Option<FhirResource>) => void
+  readonly setRecordEdit: (
+    key: RecordKey.Type,
+    edit: Option.Option<FhirResource>
+  ) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver the Review machine's `ChoicesReset`: clear the reviewer's
    * choice for every record under one of `keys`, back to its suggestion.
@@ -271,7 +274,7 @@ const choiceActionsOf = (
     changeChoices(ReviewMachine.Event.ChoicesReset({ keys: Arr.fromIterable(keys) })),
 })
 
-/** A choice action's outcome once its event is delivered: the screen asks nothing, so every choice change is made. */
+/** A choice action's outcome once its event is delivered: the screen asks nothing, so every change is made. */
 const CHANGED: Promise<ChoiceChangeOutcome> = Promise.resolve('Changed')
 
 /**
@@ -318,6 +321,7 @@ const actionsOf = (
     changeChoices,
     setRecordEdit: (key, edit) => {
       deliverToReview(ReviewMachine.Event.RecordEditSet({ key, edit }))
+      return CHANGED
     },
     changeSettings: (format, fileSetIds, formatSettings) => {
       deliver(ImportMachine.Event.SettingsChanged({ format, fileSetIds, formatSettings }))

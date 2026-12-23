@@ -129,6 +129,7 @@ const renderSheet = (initial: Review, title: string, isReadingAgain = false): Re
           setReview((current) =>
             afterEvent(current, ReviewMachine.Event.RecordEditSet({ key: editedKey, edit }))
           )
+          return Promise.resolve('Changed' as const)
         },
       })
     )

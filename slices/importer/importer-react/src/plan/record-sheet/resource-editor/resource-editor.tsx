@@ -3,6 +3,7 @@ import { Dialog } from '@wildflowerhealthio/react-tundraish'
 import { Either, Option } from 'effect'
 import { type JSX, useState } from 'react'
 
+import type { ChoiceChangeOutcome } from '../../../use-import-machine.ts'
 import {
   CANCEL_LABEL,
   EDIT_TITLE,
@@ -27,8 +28,12 @@ interface ResourceEditorProps {
   readonly consequence: string
   /** The resource edited: what an edit of the record starts from (`resourceEditStartsFrom`). */
   readonly resource: FhirResource
-  /** Keep `edit`, the resource the reviewer's text decoded to, in place of the record's. */
-  readonly onEdit: (edit: FhirResource) => void
+  /**
+   * Keep `edit`, the resource the reviewer's text decoded to, in place of
+   * the record's. Resolves `Cancelled` when the reviewer was asked first and
+   * said no: the editor stays open with its text until it resolves `Changed`.
+   */
+  readonly onEdit: (edit: FhirResource) => Promise<ChoiceChangeOutcome>
   /**
    * The dialog has closed, by Keep edit, Cancel, Escape or its ×, and focus
    * is back on what opened it when that is still on the page: the opener
@@ -58,6 +63,10 @@ interface ResourceEditorProps {
  * (`isSameResource`), untouched or only laid out another way, keeps nothing
  * and closes, so a record is not marked edited for no edit.
  *
+ * Keep edit closes the editor once the edit is kept. An edit that would
+ * remove another record's edit is asked about first (`onEdit`), over the
+ * editor: on Cancel there, the editor is as it was, its text with it.
+ *
  * The text is seeded once, when the editor mounts. Its opener mounts it to
  * open it and unmounts it once it has closed.
  */
@@ -86,8 +95,13 @@ const ResourceEditor = ({
         setRefusal(Option.some(refused))
       },
       onRight: (edit) => {
-        if (!isSameResource(resource, edit)) onEdit(edit)
-        setOpen(false)
+        if (isSameResource(resource, edit)) {
+          setOpen(false)
+          return
+        }
+        void onEdit(edit).then((outcome) => {
+          if (outcome === 'Changed') setOpen(false)
+        })
       },
     })
   }

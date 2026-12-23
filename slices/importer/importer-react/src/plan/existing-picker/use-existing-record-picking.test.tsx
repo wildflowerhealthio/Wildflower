@@ -97,6 +97,7 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
           setReview((current) =>
             afterEvent(current, ReviewMachine.Event.RecordEditSet({ key, edit }))
           )
+          return Promise.resolve('Changed' as const)
         },
       })
     )

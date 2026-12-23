@@ -159,7 +159,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     one place their arguments become an event (`ChoiceChangeEvent`): each
     builds its event and delivers it through `changeChoices(change)`,
     which the actions also expose so the provider can deliver the event it
-    asked about. They return a
+    asked about. They and `setRecordEdit` return a
     `Promise<ChoiceChangeOutcome>`: `Changed` once the change is
     delivered, or `Cancelled` when the reviewer cancelled the page's
     confirm. A control the change takes away moves focus on `Changed`;
@@ -678,7 +678,9 @@ The importer has no HTTP wire union to derive, so there is no separate
       decoding puts back, tried one field at a time: a field a schema
       defaults, never one a passthrough holds. So the untouched text
       decodes to the resource it was seeded from. A kept edit
-      closes the dialog; a refused one leaves it open. Keep edit with text
+      closes the dialog; a refused one, or one the reviewer is asked about
+      first and cancels (`onEdit` resolves `Cancelled`), leaves it open
+      with its text. Keep edit with text
       that decodes to the resource as it stood, untouched or only laid out
       another way, keeps nothing and closes, so no record is marked edited
       for no edit. `resource-editor-helpers.ts` holds its pure parts:
@@ -1139,13 +1141,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     you typed will be lost.") or several, by how many lose their edits
     ("Remove your edits to N records?", "N of these records have edits made for
     their current choice, so changing it removes them. What you typed in
-    them will be lost."), and, when it removes edits of later records into
-    the same existing record (`choice-change-confirm-scope.ts`'s `makeConfirmScope`), however many records it
+    them will be lost."), and, when it removes edits of later records into the same record, or of records merged into one it changes (`choice-change-confirm-scope.ts`'s `makeConfirmScope`), however many records it
     names, "Remove your edits to N records?" and "Your edits were made for
-    the current choices of their records and of the records before them
-    that update the same existing record, so this change removes them. What
-    you typed will be lost.", each with **Change and remove edits**. The
-    wording says edits, plural: one edit can change many fields. The change is made only on its yes, once
+    the current choices of their records and of the records merged with
+    them, so this change removes them. What you typed will be lost.", each with **Change and remove edits**. The
+    wording says edits, plural: one edit can change many fields.
+    `setRecordEdit` asks with the same dialog when the edit removes the
+    edit of another record, merged with the edited one
+    (`editRemovesEditsConfirmWording`): "Remove your edits to 1 other
+    record?" and **Keep edit and remove the others**. The change is made only on its yes, once
     the confirm has closed, and the action then resolves as the screen's
     does (`Changed`), so its caller can move focus; Cancel changes nothing
     and resolves `Cancelled`. So no control knows of the confirm: the row's select

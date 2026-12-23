@@ -236,14 +236,14 @@ describe('useImportMachine', () => {
 
     // Act
     act(() => {
-      result.current.actions.setRecordEdit(RecordKeyed.keyOf(first), edit)
+      void result.current.actions.setRecordEdit(RecordKeyed.keyOf(first), edit)
     })
     await waitFor(() => {
       expect(edits().some(Option.isSome)).toBe(true)
     })
     const edited = edits()
     act(() => {
-      result.current.actions.setRecordEdit(RecordKeyed.keyOf(first), Option.none())
+      void result.current.actions.setRecordEdit(RecordKeyed.keyOf(first), Option.none())
     })
     await waitFor(() => {
       expect(edits().some(Option.isSome)).toBe(false)

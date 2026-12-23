@@ -28,7 +28,9 @@ interface RemoveEditButtonProps {
  * you typed will be lost.", and on **Remove edit** takes the record's edit away (the
  * import's `setRecordEdit` with `None`, `useImportActions`). The confirm
  * closes first, so the page is no longer inert, then `onRemoved` moves
- * focus, since the button goes with the edit. Cancel changes nothing.
+ * focus, since the button goes with the edit. A record is edited, or those
+ * merged with it are, never both, so this removes no edit but its own and
+ * the import asks nothing more. Cancel changes nothing.
  */
 const RemoveEditButton = ({ recordKey, onRemoved }: RemoveEditButtonProps): JSX.Element => {
   const { setRecordEdit } = useImportActions()
@@ -37,7 +39,7 @@ const RemoveEditButton = ({ recordKey, onRemoved }: RemoveEditButtonProps): JSX.
     flushSync(() => {
       setAsking(false)
     })
-    setRecordEdit(recordKey, Option.none())
+    void setRecordEdit(recordKey, Option.none())
     onRemoved()
   }
   return (

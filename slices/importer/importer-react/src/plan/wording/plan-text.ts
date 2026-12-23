@@ -1173,6 +1173,17 @@ const choiceChangeConfirmWording = (
     Match.exhaustive
   )
 
+/**
+ * What the confirm says before keeping an edit of one record removes the
+ * edits of `editsRemoved` records merged with it: "Remove your edits to 1
+ * other record?", over what keeping this one does to them.
+ */
+const editRemovesEditsConfirmWording = (editsRemoved: number): ChoiceChangeConfirmWording => ({
+  title: `Remove your edits to ${countOf(editsRemoved, 'other record')}?`,
+  line: 'They were made from this record as it was, so keeping this edit removes them. What you typed in them will be lost.',
+  confirmLabel: 'Keep edit and remove the others',
+})
+
 /** The title of the editor's dialog. */
 const EDIT_TITLE = 'Edit JSON'
 
@@ -1342,6 +1353,7 @@ export {
   REMOVE_EDIT_QUESTION,
   REMOVE_EDIT_LOSS_LINE,
   choiceChangeConfirmWording,
+  editRemovesEditsConfirmWording,
   EDIT_DECIDES_LINE,
   EDIT_TITLE,
   NEW_RECORD_EDIT_CONSEQUENCE,

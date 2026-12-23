@@ -2383,6 +2383,49 @@ describe('ImporterScreen', () => {
       ])
     })
 
+    it('asks before an edit of the new record removes the edit of one merged into it, over the editor, which keeps its text on Cancel', async () => {
+      // Arrange — the pharmacy's Tyra merges into the lab's, and is edited
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await readFiles([LAB, PHARMACY])
+      await mergeIntoImported('Tyra Ashford', /Tyra Banks/u)
+      const mergedRow = rowOf(await findRowChoice('Tyra Ashford'))
+      await userEvent.click(within(mergedRow).getAllByRole('button')[0] ?? mergedRow)
+      await editInOpenSheet((json) => json.replace('555-0100', '555-0111'))
+      pressEscape(screen.getByRole<HTMLDialogElement>('dialog'))
+      // The merged one's edit starts from the lab's, whose name it then has too
+      const [newRow = mergedRow] = screen
+        .getAllByRole('combobox', { name: 'On import: Tyra Banks' })
+        .map(rowOf)
+        .filter((row) => within(row).queryByText(/Edited/u) === null)
+      await userEvent.click(within(newRow).getAllByRole('button')[0] ?? newRow)
+      const confirmTitle = 'Remove your edits to 1 other record?'
+
+      // Act
+      await editInOpenSheet((json) => json.replace('555-0111', '555-0199'))
+      await userEvent.click(
+        within(screen.getByRole('dialog', { name: confirmTitle })).getByRole('button', {
+          name: CANCEL_LABEL,
+        })
+      )
+      const editor = screen.getByRole('dialog', { name: EDIT_TITLE })
+      const textOnCancel =
+        within(editor).getByLabelText<HTMLTextAreaElement>(RECORD_JSON_LABEL).value
+      await userEvent.click(within(editor).getByRole('button', { name: KEEP_EDIT_LABEL }))
+      await userEvent.click(
+        within(screen.getByRole('dialog', { name: confirmTitle })).getByRole('button', {
+          name: 'Keep edit and remove the others',
+        })
+      )
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: EDIT_TITLE })).toBeNull()
+      })
+
+      // Assert
+      expect(textOnCancel).toContain('555-0199')
+      expect(screen.getByRole('button', { name: REMOVE_EDIT_LABEL })).toBeDefined()
+      expect(screen.queryByRole('dialog', { name: confirmTitle })).toBeNull()
+    })
+
     it('offers a third record the one the second went into, with both files, found by the second’s name and identifier', async () => {
       // Arrange
       render(<ImporterScreen />, { wrapper: withQueryClient })

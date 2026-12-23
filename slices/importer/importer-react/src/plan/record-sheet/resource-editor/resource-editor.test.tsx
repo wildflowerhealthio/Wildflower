@@ -5,6 +5,7 @@ import { Either, Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { stubNativeDialogPerTest } from '../../../native-dialog.test-helpers.ts'
+import type { ChoiceChangeOutcome } from '../../../use-import-machine.ts'
 import { NEW_RECORD_EDIT_CONSEQUENCE } from '../../wording/plan-text.ts'
 import {
   editableJsonOf,
@@ -14,7 +15,7 @@ import {
   TRUNCATION_THRESHOLD,
   tryKeep,
 } from './resource-editor-helpers.ts'
-import { ResourceEditor } from './resource-editor.tsx'
+import { ResourceEditor, type ResourceEditorProps } from './resource-editor.tsx'
 
 stubNativeDialogPerTest()
 
@@ -592,14 +593,15 @@ describe('ResourceEditor dialog', () => {
     gender: 'female',
   })
 
-  /** The editor of `resource`, and what it kept and whether it closed. */
+  /** The editor of `resource`, whose edit is kept, or refused with `outcome`, and what it kept and whether it closed. */
   const renderEditor = (
-    resource: FhirResource
+    resource: FhirResource,
+    outcome: ChoiceChangeOutcome = 'Changed'
   ): {
-    readonly onEdit: ReturnType<typeof vi.fn<(edit: FhirResource) => void>>
+    readonly onEdit: ReturnType<typeof vi.fn<ResourceEditorProps['onEdit']>>
     readonly onClosed: ReturnType<typeof vi.fn<() => void>>
   } => {
-    const onEdit = vi.fn<(edit: FhirResource) => void>()
+    const onEdit = vi.fn<ResourceEditorProps['onEdit']>(() => Promise.resolve(outcome))
     const onClosed = vi.fn<() => void>()
     render(
       <ResourceEditor
@@ -720,6 +722,22 @@ describe('ResourceEditor dialog', () => {
       kept: 0,
       closed: 1,
     })
+  })
+
+  it('should stay open with its text when the reviewer is asked first and says no', async () => {
+    // Arrange
+    const { onEdit, onClosed } = renderEditor(tyra, 'Cancelled')
+
+    // Act
+    await replaceTextWith(textarea().value.replace('"female"', '"other"'))
+    await userEvent.click(screen.getByRole('button', { name: 'Keep edit' }))
+
+    // Assert
+    expect({
+      asked: onEdit.mock.calls.length,
+      closed: onClosed.mock.calls.length,
+      keepsText: textarea().value.includes('"other"'),
+    }).toEqual({ asked: 1, closed: 0, keepsText: true })
   })
 
   it('should surface text that is not JSON without calling onEdit, and stay open', async () => {
