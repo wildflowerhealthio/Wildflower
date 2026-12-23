@@ -6,11 +6,18 @@ import {
   SourceDescriptor,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeExtractionInput } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
+import {
+  mergedResourcesOf,
+  shoppersDrugMartSource,
+} from '@wildflowerhealthio/shoppers-drugmart-source'
 import { Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { decodeHar } from './decode-har.ts'
+import { fhirSources } from './fhir-pool.ts'
+import shoppersHar from './fixtures/shoppers-drugmart.generated.har.json' with { type: 'json' }
 import { mergeSharedResources } from './merge-shared-resources.ts'
-import type { PreviewedResponse } from './review.ts'
+import { preview as previewResponses, type PreviewedResponse } from './review.ts'
 
 const decodePatient = Schema.decodeUnknownSync(Patient.Schema)
 
@@ -154,5 +161,41 @@ describe('mergeSharedResources', () => {
       ['req-0:0 merging'],
       ['req-1:0 plain'],
     ])
+  })
+})
+
+describe('mergeSharedResources over a Shoppers Drug Mart capture', () => {
+  /** Whether a Shoppers kind claimed `previewed`. */
+  const isShoppers = ({ pickKindName }: PreviewedResponse<FhirResourceWithoutId>): boolean =>
+    Option.exists(pickKindName, (kindName) =>
+      shoppersDrugMartSource.responseKinds.some(({ name }) => name === kindName)
+    )
+
+  /** The records the Shoppers responses of `previews` hold, in archive order. */
+  const shoppersRecordsOf = (
+    previews: readonly PreviewedResponse<FhirResourceWithoutId>[]
+  ): readonly FhirResourceWithoutId[] =>
+    previews
+      .filter(isShoppers)
+      .flatMap(({ outcome }) =>
+        outcome._tag === 'resources' ? outcome.resources.map(({ resource }) => resource) : []
+      )
+
+  // `shoppers-drugmart-source`'s diagnostic questions apply `mergedResourcesOf`, which must
+  // hold what this fold holds; the source cannot import this package, so the parity is here.
+  it("holds exactly the records the source's mergedResourcesOf gives for the same records", async () => {
+    const previews = await Effect.runPromise(
+      decodeHar(new TextEncoder().encode(JSON.stringify(shoppersHar))).pipe(
+        Effect.flatMap((responses) =>
+          previewResponses(SourceDescriptor.poolOf(fhirSources), responses)
+        )
+      )
+    )
+    const unmerged = shoppersRecordsOf(previews)
+    const merged = shoppersRecordsOf(mergeSharedResources(fhirSources, previews))
+
+    // Anchored to a presence: the capture holds fills both feeds list.
+    expect(merged.length).toBeLessThan(unmerged.length)
+    expect(merged).toEqual(mergedResourcesOf(unmerged))
   })
 })
