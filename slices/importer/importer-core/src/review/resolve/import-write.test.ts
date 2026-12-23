@@ -62,7 +62,7 @@ describe('ImportWrite.of', () => {
     const undecided = (fileSetRecords: readonly FileSetRecord.Type[]): PlanEntry.Type =>
       entryOf(fileSetRecords, {
         choice: Option.none(),
-        reason: Suggestion.IdentityMatchNotCertain(),
+        reason: Suggestion.SeveralIdentityMatches({ ofAnotherPatient: [] }),
       })
     const [, prescriptionEntry] = samplePlan().entries
     const entries = [

@@ -125,18 +125,11 @@ describe('suggestPlan', () => {
     // Assert
     expect({
       records: plan.entries.map(
-        ({
+        ({ record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }) => ({
           record,
           searchResult,
           serverRecordUnderDerivedId,
           idIfSavedAsNew,
-          gradedIdentityMatches,
-        }) => ({
-          record,
-          searchResult,
-          serverRecordUnderDerivedId,
-          idIfSavedAsNew,
-          gradedIdentityMatches,
         })
       ),
       equivalentLiteralReferences: plan.differencesMemo.equivalentLiteralReferences,
@@ -322,13 +315,13 @@ describe('suggestPlan', () => {
       when: 'the server’s names a Patient its own Patient does not match',
       tyraBirthDate: '1990-01-02',
       storedSubject: 'Patient/p-2',
-      reasons: ['OneIdentityMatch', 'IdentityMatchNotCertain'],
+      reasons: ['OneIdentityMatch', 'IdentityMatchOfAnotherPatient'],
     },
     {
       when: 'its own Patient is born another day than the one the two share a number with',
       tyraBirthDate: '1950-06-07',
       storedSubject: 'Patient/p-1',
-      reasons: ['IdentityMatchNotCertain', 'IdentityMatchNotCertain'],
+      reasons: ['IdentityMatchBornAnotherDay', 'IdentityMatchOfAnotherPatient'],
     },
   ])(
     'should suggest a Patient and a record that names it by identifier, the record’s identity match read against the Patient’s, when $when',

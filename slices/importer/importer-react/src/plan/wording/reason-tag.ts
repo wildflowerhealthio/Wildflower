@@ -8,7 +8,6 @@
  */
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
-  IncomingResource,
   RecordWithCandidates,
   type PlanEntry,
   Suggestion,
@@ -36,7 +35,12 @@ import * as RecordText from './record-text.ts'
 type DecidedAutomaticallyReason = Exclude<
   Suggestion.Reason,
   {
-    readonly _tag: 'IdentityMatchNotCertain' | 'NamesNoPatient' | 'NameMatchReferenced'
+    readonly _tag:
+      | 'SeveralIdentityMatches'
+      | 'IdentityMatchOfAnotherPatient'
+      | 'IdentityMatchBornAnotherDay'
+      | 'NamesNoPatient'
+      | 'NameMatchReferenced'
   }
 >
 
@@ -118,23 +122,10 @@ const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
   )
 
 /**
- * Why `entry`, suggested for `IdentityMatchNotCertain`, needs a decision:
- * how many it has (`RecordWithCandidates.identityMatchesOf`) when there are
- * several; else what tells its one apart from it, a Patient's birth date or
- * any other record's patient.
- */
-const identityMatchDecisionReasonOf = (entry: AskedEntry): DecisionReason => {
-  const count = RecordWithCandidates.identityMatchesOf(entry).length
-  if (count > 1) return DecisionReason.IdentityMatches({ count })
-  return DecisionReason.IdentityMatchToldApart({
-    toldApartBy: IncomingResource.resourceTypeOf(entry) === 'Patient' ? 'birth date' : 'patient',
-  })
-}
-
-/**
- * Why `entry` needs a decision, for its card's meta line: what its identity
- * matches say when none is certain ({@link identityMatchDecisionReasonOf});
- * that it names no patient; or, when it matches by name, how many
+ * Why `entry` needs a decision, for its card's meta line: how many identity
+ * matches it has (`RecordWithCandidates.identityMatchesOf`) when there are
+ * several; what tells its one identity match apart from it; that it names no
+ * patient; or, when it matches by name, how many
  * fuzzy matches it has and the identity fields none of `possibleMerges`
  * differs on.
  */
@@ -144,7 +135,14 @@ const decisionReasonOf = (
 ): DecisionReason =>
   Match.value(entry.suggestion.reason).pipe(
     Match.tagsExhaustive({
-      IdentityMatchNotCertain: () => identityMatchDecisionReasonOf(entry),
+      SeveralIdentityMatches: () =>
+        DecisionReason.IdentityMatches({
+          count: RecordWithCandidates.identityMatchesOf(entry).length,
+        }),
+      IdentityMatchOfAnotherPatient: () =>
+        DecisionReason.IdentityMatchToldApart({ toldApartBy: 'patient' }),
+      IdentityMatchBornAnotherDay: () =>
+        DecisionReason.IdentityMatchToldApart({ toldApartBy: 'birth date' }),
       NamesNoPatient: () => DecisionReason.NoPatientNamed(),
       NameMatchReferenced: () =>
         DecisionReason.NameMatches({

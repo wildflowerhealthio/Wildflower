@@ -10,6 +10,7 @@ import {
   DifferencesMemo,
   type ExternalReferenceExactMatches,
   ImportPlan,
+  OnePerRecord,
   PlanEntry,
   RecordKeyed,
   RecordReferences,
@@ -20,35 +21,11 @@ import {
   decideEntriesInMergeOrder,
 } from '../../merging/index.ts'
 import type * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
-import { gradeIdentityMatches } from './grade-identity-matches.ts'
+import {
+  identityMatchesOfAnotherPatient,
+  type ImportWithCandidates,
+} from './identity-matches-of-another-patient.ts'
 import { suggestRecord } from './suggest-record.ts'
-
-/**
- * The plan's entry for `recordWithCandidates`: the record with candidates and its
- * suggestion, with nothing chosen and nothing edited. Its differences are
- * measured with `accumulatedIntoExisting` applied: what has accumulated
- * into existing when its record's turn comes.
- */
-const suggestedEntryOf = (
-  recordReferences: RecordReferences.Type,
-  differencesMemo: DifferencesMemo.Type,
-  contributionsMemo: ContributionsMemo.Type,
-  accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
-  recordWithCandidates: RecordWithCandidates.Type
-): PlanEntry.Type =>
-  PlanEntry.make(
-    recordWithCandidates,
-    suggestRecord({
-      recordWithCandidates,
-      isReferenced: RecordReferences.isReferenced(
-        recordReferences,
-        RecordKeyed.keyOf(recordWithCandidates.record)
-      ),
-      accumulatedIntoExisting,
-      differencesMemo,
-      contributionsMemo,
-    })
-  )
 
 /**
  * The plan of `recordsWithCandidates`. Every record is suggested from what the
@@ -69,10 +46,6 @@ const suggestedEntryOf = (
  *   (`groupFileSetRecords`)
  *
  * @remarks
- * First each record's identity matches are graded as records of the same
- * patient as it (`gradeIdentityMatches`), from the server records as
- * stored, which no order changes.
- *
  * Records are suggested in merge order (`decideEntriesInMergeOrder`,
  * `IncomingRecord.mergeOrder`). Several records can be suggested to merge
  * into one server record. Each of them has its differences measured
@@ -92,25 +65,39 @@ const suggestPlan = (
 ): ImportPlan.Type => {
   const differencesMemo = DifferencesMemo.make(recordsWithCandidates)
   const contributionsMemo = ContributionsMemo.make()
-  const recordsWithGradedCandidates = gradeIdentityMatches(
-    recordReferences.recordKeyIndex,
+  const importWithCandidates: ImportWithCandidates = {
+    recordsWithCandidates: OnePerRecord.fromValues(recordsWithCandidates),
+    recordKeyIndex: recordReferences.recordKeyIndex,
     differencesMemo,
-    recordsWithCandidates
-  )
-  /** The entry made for the next record in merge order, suggested with what has accumulated into existing. */
+  }
+  /**
+   * The entry made for the next record in merge order: the record with
+   * candidates and its suggestion, its differences measured with what has
+   * accumulated into existing when its turn comes applied.
+   */
   const suggestNext = (
     accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
     recordWithCandidates: RecordWithCandidates.Type
   ): PlanEntry.Type =>
-    suggestedEntryOf(
-      recordReferences,
-      differencesMemo,
-      contributionsMemo,
-      accumulatedIntoExisting,
-      recordWithCandidates
+    PlanEntry.make(
+      recordWithCandidates,
+      suggestRecord({
+        recordWithCandidates,
+        identityMatchesOfAnotherPatient: identityMatchesOfAnotherPatient(
+          importWithCandidates,
+          recordWithCandidates
+        ),
+        isReferenced: RecordReferences.isReferenced(
+          recordReferences,
+          RecordKeyed.keyOf(recordWithCandidates)
+        ),
+        accumulatedIntoExisting,
+        differencesMemo,
+        contributionsMemo,
+      })
     )
   return ImportPlan.make({
-    entries: decideEntriesInMergeOrder(contributionsMemo, recordsWithGradedCandidates, suggestNext),
+    entries: decideEntriesInMergeOrder(contributionsMemo, recordsWithCandidates, suggestNext),
     recordReferences,
     differencesMemo,
     contributionsMemo,

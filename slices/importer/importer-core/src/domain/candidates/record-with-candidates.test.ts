@@ -190,7 +190,8 @@ describe('RecordWithCandidates, its matches graded', () => {
     const literalAndGradeOf = ({ resource, grade }: ResourceMatch.GradedMatch): string =>
       `${literalReferenceOf(resource)} ${grade}`
     return {
-      identityMatches: withCandidates.gradedIdentityMatches.map(literalAndGradeOf),
+      identityMatches:
+        RecordWithCandidates.gradedIdentityMatchesOf(withCandidates).map(literalAndGradeOf),
       certain: Option.map(
         RecordWithCandidates.certainIdentityMatchOf(withCandidates),
         literalReferenceOf
@@ -271,37 +272,6 @@ describe('RecordWithCandidates, its matches graded', () => {
       identityMatches: [],
       certain: Option.none(),
       all: ['Patient/p-1 probable', `${literalReferenceOf(storedBrown)} possible`],
-    })
-  })
-
-  it('should grade possible the identity matches a predicate holds for, and leave the others as graded', () => {
-    // Arrange
-    const withCandidates = RecordWithCandidates.make(countingMinter(), {
-      record: tyraRecord,
-      searchResult: exactMatches(storedTyraUnder('p-1')),
-      serverRecordUnderDerivedId: Option.some(storedTyraUnder('p-2')),
-    })
-
-    // Act
-    const regraded = RecordWithCandidates.withIdentityMatchesGradedPossibleWhere(
-      withCandidates,
-      ({ id }) => id === 'p-2'
-    )
-
-    // Assert
-    expect({
-      grades: regraded.gradedIdentityMatches.map(
-        ({ resource, grade }) => `${literalReferenceOf(resource)} ${grade}`
-      ),
-      restUnchanged: [
-        regraded.record === withCandidates.record,
-        regraded.searchResult === withCandidates.searchResult,
-        regraded.serverRecordUnderDerivedId === withCandidates.serverRecordUnderDerivedId,
-        regraded.idIfSavedAsNew === withCandidates.idIfSavedAsNew,
-      ],
-    }).toEqual({
-      grades: ['Patient/p-1 probable', 'Patient/p-2 possible'],
-      restUnchanged: [true, true, true, true],
     })
   })
 })

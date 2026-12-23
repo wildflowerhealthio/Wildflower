@@ -36,7 +36,12 @@ import {
   Provenance,
   ServiceRequest,
 } from './index.ts'
-import { isMissingPatient, namesPatient, patientFieldOf, withSubject } from './patient-reference.ts'
+import {
+  isMissingPatient,
+  patientFieldOf,
+  patientReferenceOf,
+  withSubject,
+} from './patient-reference.ts'
 
 /** One sample of `schema`, the same every run. */
 const sample = <A, I>(schema: Schema.Schema<A, I>, seed: number): A => {
@@ -117,12 +122,12 @@ describe('patientFieldOf', () => {
   })
 })
 
-describe('namesPatient', () => {
-  test('holds of every type with a field for a patient, a List included, once it names one', () => {
+describe('patientReferenceOf', () => {
+  test('gives the reference of every type with a field for a patient, a List included, only when it names someone', () => {
     const typesNaming = (reference: ReferenceType): readonly string[] =>
       resources
         .map((resource) => namingPatientBy(resource, reference))
-        .filter(namesPatient)
+        .filter((resource) => Option.contains(patientReferenceOf(resource), reference))
         .map(({ resourceType }) => resourceType)
 
     expect({ named: typesNaming(subject), unnamed: typesNaming(emptyReference) }).toEqual({

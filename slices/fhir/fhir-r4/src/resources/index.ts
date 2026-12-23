@@ -24,7 +24,6 @@ export * as ResourceReferences from './resource-references.ts'
 export * as ResourceType from './resource-type.ts'
 export {
   isMissingPatient,
-  namesPatient,
   patientFieldOf,
   patientReferenceOf,
   withSubject,

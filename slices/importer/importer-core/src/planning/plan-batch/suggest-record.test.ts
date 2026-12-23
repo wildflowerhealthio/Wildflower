@@ -27,55 +27,41 @@ import {
   countingMinter,
   detached,
   drBrownWire,
-  OTHER_SOURCE,
   SOURCE,
   stored,
   tyraWithCandidatesArbitrary,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
-import { withIdentityMatchesGradedAgainstPatient } from './grade-identity-matches.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
 import { type SuggestionFacts, suggestRecord } from './suggest-record.ts'
 
-/** The Patient of the import a record names as its patient, beside its candidates; `None` when the import holds none. */
-interface NamedPatient {
-  readonly patientNamedByIncoming: Option.Option<RecordWithCandidates.Type>
-}
-
 /**
  * The facts of the record of `resource` with `searchResult`, nothing under
- * its derived id unless given, nothing taken earlier, its identity matches
- * graded against `patientNamedByIncoming` (`withIdentityMatchesGradedAgainstPatient`), no
- * Patient unless given.
+ * its derived id, no identity match of another patient and no reference to
+ * it unless given, nothing taken earlier.
  */
 const factsFor = (
   resource: Parameters<typeof fileSetRecordOf>[0],
   searchResult: ResourceMatch.SearchResult,
   {
     serverRecordUnderDerivedId = Option.none(),
-    patientNamedByIncoming = Option.none(),
-    differencesMemo = DifferencesMemo.make([]),
     ...overrides
-  }: Partial<Omit<SuggestionFacts, 'recordWithCandidates'>> &
-    Partial<NamedPatient> & {
-      readonly serverRecordUnderDerivedId?: Option.Option<FhirResourceWithId>
-    } = {}
+  }: Partial<Omit<SuggestionFacts, 'recordWithCandidates'>> & {
+    readonly serverRecordUnderDerivedId?: Option.Option<FhirResourceWithId>
+  } = {}
 ): SuggestionFacts => {
   const [record] = groupFileSetRecords([fileSetRecordOf(resource, 'record')]).records
   if (record === undefined) throw new Error('A resource makes a record')
   return {
-    recordWithCandidates: withIdentityMatchesGradedAgainstPatient(
-      differencesMemo,
-      patientNamedByIncoming,
-      RecordWithCandidates.make(countingMinter(), {
-        record,
-        searchResult,
-        serverRecordUnderDerivedId,
-      })
-    ),
+    recordWithCandidates: RecordWithCandidates.make(countingMinter(), {
+      record,
+      searchResult,
+      serverRecordUnderDerivedId,
+    }),
+    identityMatchesOfAnotherPatient: [],
     isReferenced: false,
     accumulatedIntoExisting: MergeSequencesByExistingRecord.empty,
-    differencesMemo,
+    differencesMemo: DifferencesMemo.make([]),
     contributionsMemo: ContributionsMemo.make(),
     ...overrides,
   }
@@ -274,7 +260,7 @@ describe('suggestRecord', () => {
 
       // Assert
       expect(summaryOf(suggestion)).toEqual({
-        reason: 'IdentityMatchNotCertain',
+        reason: 'SeveralIdentityMatches',
         needsDecision: true,
         choice: Option.none(),
       })
@@ -294,7 +280,7 @@ describe('suggestRecord', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'IdentityMatchNotCertain',
+      reason: 'SeveralIdentityMatches',
       needsDecision: true,
       choice: Option.none(),
     })
@@ -420,328 +406,50 @@ describe('suggestRecord, a clinical record that names no patient', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'IdentityMatchNotCertain',
+      reason: 'SeveralIdentityMatches',
       needsDecision: true,
       choice: Option.none(),
     })
   })
 })
 
-/** A reference naming the Patient `value` identifies under {@link SOURCE}. */
-const patientNamedBy = (value: string): object => ({
-  type: 'Patient',
-  identifier: { system: SOURCE, value },
-})
+describe('suggestRecord, an identity match of another patient', () => {
+  const storedWeight = stored({ ...weightWire, id: 'o-1' })
 
-/** The weight Observation the import holds and the server's under one identifier, each with `subject`. */
-const suggestedForWeight = (
-  incomingSubject: object | undefined,
-  storedSubject: object | undefined,
-  overrides: Parameters<typeof factsFor>[2] = {}
-): Suggestion.Type =>
-  suggestRecord(
-    factsFor(
-      detached({ ...weightWire, subject: incomingSubject }),
-      exactMatches(stored({ ...weightWire, id: 'o-1', subject: storedSubject })),
-      overrides
-    )
-  )
-
-describe('suggestRecord, an identity match graded as filed under another patient', () => {
-  const undecidedAsNotCertain = {
-    reason: 'IdentityMatchNotCertain',
-    needsDecision: true,
-    choice: Option.none(),
-  }
-  const merged = (use: string): object => ({
-    reason: 'OneIdentityMatch',
-    needsDecision: false,
-    choice: Option.some({ use, fieldsTaken: [] }),
-  })
-
-  const fluShotWire = {
-    resourceType: 'Immunization',
-    identifier: [{ system: SOURCE, value: 'flu-shot' }],
-    status: 'completed',
-    vaccineCode: { text: 'Influenza' },
-    occurrenceDateTime: '2026-01-02',
-  }
-
-  it.each([
-    { field: 'subject', wire: weightWire },
-    { field: 'patient', wire: fluShotWire },
-  ])('should leave a record undecided when its $field names another patient', ({ field, wire }) => {
-    // Arrange
-    const incoming = detached({ ...wire, [field]: patientNamedBy('tyra') })
-    const existing = stored({ ...wire, id: 's-1', [field]: patientNamedBy('stranger') })
-
+  it('should leave the record undecided, though the matcher grades the match certain', () => {
     // Act
-    const suggestion = suggestRecord(factsFor(incoming, exactMatches(existing)))
-
-    // Assert
-    expect(summaryOf(suggestion)).toEqual(undecidedAsNotCertain)
-  })
-
-  it.each([
-    ['the server’s names none', patientNamedBy('tyra'), undefined],
-    ['the server’s holds a display alone', patientNamedBy('tyra'), { display: 'Tyra Ashford' }],
-    ['the import’s names none', undefined, patientNamedBy('tyra')],
-    ['the import’s holds a display alone', { display: 'T. Ashford' }, patientNamedBy('tyra')],
-    [
-      'the server’s adds the literal and a display to the identifier the import’s names',
-      patientNamedBy('tyra'),
-      { ...patientNamedBy('tyra'), reference: 'Patient/p-1', display: 'Tyra Ashford' },
-    ],
-  ])('should merge a record, asking nothing, when %s', (_, incomingSubject, storedSubject) => {
-    // Act
-    const { reason } = suggestedForWeight(incomingSubject, storedSubject)
-
-    // Assert
-    expect(reason._tag).toBe('OneIdentityMatch')
-  })
-
-  it('should merge a record naming its patient by the literal of the import’s record of them, the server’s by the literal of that record’s identity match', () => {
-    // Arrange
-    const [tyraRecord] = groupFileSetRecords([
-      fileSetRecordOf(tyra, 'tyra', 'a.har', { provisionalId: { _tag: 'Derived', id: 'p-new' } }),
-    ]).records
-    if (tyraRecord === undefined) throw new Error('A resource makes a record')
-    const differencesMemo = DifferencesMemo.make([
-      RecordWithCandidates.make(countingMinter(), {
-        record: tyraRecord,
-        searchResult: exactMatches(storedTyra),
-        serverRecordUnderDerivedId: Option.none(),
-      }),
-    ])
-
-    // Act
-    const suggestions = ['Patient/p-1', 'Patient/p-stranger'].map((reference) =>
-      summaryOf(
-        suggestedForWeight({ reference: 'Patient/p-new' }, { reference }, { differencesMemo })
-      )
+    const suggestion = suggestRecord(
+      factsFor(weightNamingNoPatient, exactMatches(storedWeight), {
+        identityMatchesOfAnotherPatient: [storedWeight],
+      })
     )
 
     // Assert
-    expect(suggestions).toEqual([merged('Observation/o-1'), undecidedAsNotCertain])
-  })
-
-  /** The import's Tyra, born 1990-01-02 and keyed by `tyra`, as the Patient a record names, with `searchResult` found for her. */
-  const tyraFoundAs = (searchResult: ResourceMatch.SearchResult): NamedPatient => ({
-    patientNamedByIncoming: Option.some(factsFor(tyra, searchResult).recordWithCandidates),
-  })
-  /** A stored Tyra keyed by another source, under `p-1`. */
-  const namesakeWire = { ...tyraWire('tyra-at-other', {}, OTHER_SOURCE), id: 'p-1' }
-  const namesake = stored(namesakeWire)
-  const matchedByName = tyraFoundAs(fuzzyMatches([namesake, 'probable']))
-  const matchedPossibly = tyraFoundAs(fuzzyMatches([namesake, 'possible']))
-  const matchedByIdentifier = tyraFoundAs(exactMatches(storedTyra))
-  const bornAnotherDay = tyraFoundAs(
-    exactMatches(stored({ ...tyraWire('tyra', { birthDate: '1950-06-07' }), id: 'p-1' }))
-  )
-  const namesakeByIdentifier = {
-    type: 'Patient',
-    identifier: { system: OTHER_SOURCE, value: 'tyra-at-other' },
-  }
-
-  it.each([
-    ['the literal of her name match', matchedByName, { reference: 'Patient/p-1' }],
-    ['an identifier her name match carries', matchedByName, namesakeByIdentifier],
-    ['the literal of her identity match', matchedByIdentifier, { reference: 'Patient/p-1' }],
-    [
-      'her identity match, by a literal beside another identifier',
-      matchedByIdentifier,
-      { ...namesakeByIdentifier, reference: 'Patient/p-1' },
-    ],
-    ['the identifier the import names her by', matchedByName, patientNamedBy('tyra')],
-    [
-      'her identity match, by a literal that pins a version',
-      matchedByIdentifier,
-      { reference: 'Patient/p-1/_history/2' },
-    ],
-  ])(
-    'should merge a record of Tyra’s when the server’s names %s',
-    (_, tyraFound, storedSubject) => {
-      // Act
-      const { reason } = suggestedForWeight(patientNamedBy('tyra'), storedSubject, tyraFound)
-
-      // Assert
-      expect(reason._tag).toBe('OneIdentityMatch')
-    }
-  )
-
-  it.each([
-    ['a literal none of her matches is under', matchedByName, { reference: 'Patient/p-2' }],
-    ['an identifier none of her matches carries', matchedByName, patientNamedBy('stranger')],
-    [
-      'anyone, by a literal, and she has no match',
-      tyraFoundAs(ResourceMatch.NothingFound()),
-      {
-        reference: 'Patient/p-1',
-      },
-    ],
-    ['the literal of a match only possible by name', matchedPossibly, { reference: 'Patient/p-1' }],
-    ['an identifier a match only possible by name carries', matchedPossibly, namesakeByIdentifier],
-    ['her match born another day', bornAnotherDay, { reference: 'Patient/p-1' }],
-    [
-      'her identity match’s id on a server that may be another, by an absolute URL',
-      matchedByIdentifier,
-      { reference: 'https://elsewhere.example/fhir/Patient/p-1' },
-    ],
-    [
-      'her match born another day, by the identifier the two share',
-      bornAnotherDay,
-      patientNamedBy('tyra'),
-    ],
-  ])(
-    'should leave a record of Tyra’s undecided when the server’s names %s',
-    (_, tyraFound, storedSubject) => {
-      // Act
-      const suggestion = suggestedForWeight(patientNamedBy('tyra'), storedSubject, tyraFound)
-
-      // Assert
-      expect(summaryOf(suggestion)).toEqual(undecidedAsNotCertain)
-    }
-  )
-
-  it.each([
-    { order: 'first', idsInOrder: ['p-same-day', 'p-other-day'] },
-    { order: 'last', idsInOrder: ['p-other-day', 'p-same-day'] },
-  ])(
-    'should leave a record of Tyra’s undecided when the server’s names its patient by a number two of her matches carry, one born another day, the one born her day found $order',
-    ({ idsInOrder }) => {
-      // Arrange
-      const birthDates: Record<string, string> = {
-        'p-same-day': '1990-01-02',
-        'p-other-day': '1950-06-07',
-      }
-      const [first, second] = idsInOrder.map((id) =>
-        stored({ ...tyraWire('tyra', { birthDate: birthDates[id] }), id })
+    expect(suggestion).toEqual(
+      Suggestion.make(
+        Option.none(),
+        Suggestion.IdentityMatchOfAnotherPatient({ identityMatch: storedWeight })
       )
-      if (first === undefined || second === undefined) throw new Error('Two stored Patients')
-
-      // Act
-      const suggestion = suggestedForWeight(
-        patientNamedBy('tyra'),
-        patientNamedBy('tyra'),
-        tyraFoundAs(exactMatches(first, second))
-      )
-
-      // Assert
-      expect(summaryOf(suggestion)).toEqual(undecidedAsNotCertain)
-    }
-  )
-
-  it('should merge a record when the server’s names Tyra by the literal the import writes her under, though the server holds no Patient there', () => {
-    // Arrange
-    const tyraNotFound = factsFor(tyra, ResourceMatch.NothingFound()).recordWithCandidates
-    const [provisionalLiteral] = tyraNotFound.record.provisionalLiterals
-
-    // Act
-    const suggestion = suggestedForWeight(
-      { reference: provisionalLiteral },
-      { reference: provisionalLiteral },
-      { patientNamedByIncoming: Option.some(tyraNotFound) }
     )
-
-    // Assert
-    expect(summaryOf(suggestion)).toEqual(merged('Observation/o-1'))
   })
 
-  it('should leave a Patient undecided only when both state a birth date and they differ', () => {
+  it('should say which of several identity matches are another patient’s', () => {
     // Arrange
-    const bornOn = (birthDate: string | undefined): object => tyraWire('tyra', { birthDate })
-    const reasonFor = (incoming: string | undefined, existing: string | undefined): string =>
-      suggestRecord(
-        factsFor(
-          detached(bornOn(incoming)),
-          exactMatches(stored({ ...bornOn(existing), id: 'p-1' }))
-        )
-      ).reason._tag
-
-    // Act
-    const reasons = {
-      another: reasonFor('1990-01-02', '1950-06-07'),
-      same: reasonFor('1990-01-02', '1990-01-02'),
-      onlyImport: reasonFor('1990-01-02', undefined),
-      onlyServer: reasonFor(undefined, '1990-01-02'),
-    }
-
-    // Assert
-    expect(reasons).toEqual({
-      another: 'IdentityMatchNotCertain',
-      same: 'OneIdentityMatch',
-      onlyImport: 'OneIdentityMatch',
-      onlyServer: 'OneIdentityMatch',
-    })
-  })
-
-  it('should leave it undecided when the match is the server record under the derived id', () => {
-    // Arrange
-    const underDerivedId = stored({ ...weightWire, id: 'o-1', subject: patientNamedBy('stranger') })
+    const strangersWeight = stored({ ...weightWire, id: 'o-2' })
 
     // Act
     const suggestion = suggestRecord(
-      factsFor(
-        detached({ ...weightWire, subject: patientNamedBy('tyra') }),
-        ResourceMatch.NothingFound(),
-        { serverRecordUnderDerivedId: Option.some(underDerivedId) }
-      )
+      factsFor(weightNamingNoPatient, exactMatches(storedWeight, strangersWeight), {
+        identityMatchesOfAnotherPatient: [strangersWeight],
+      })
     )
 
     // Assert
-    expect(summaryOf(suggestion)).toEqual(undecidedAsNotCertain)
-  })
-
-  it('should merge a source file into the server’s of the same file, whoever either is filed on', () => {
-    // Arrange
-    const sourceFileOn = (subject: object): object => ({
-      resourceType: 'DocumentReference',
-      identifier: [{ system: SOURCE, value: 'file-hash' }],
-      status: 'current',
-      category: [{ coding: [formatRegistry.dicom.sourceFileFormat.coding] }],
-      content: [],
-      subject,
-    })
-
-    // Act
-    const suggestion = suggestRecord(
-      factsFor(
-        detached(sourceFileOn(patientNamedBy('tyra'))),
-        exactMatches(stored({ ...sourceFileOn(patientNamedBy('stranger')), id: 'd-1' }))
+    expect(suggestion).toEqual(
+      Suggestion.make(
+        Option.none(),
+        Suggestion.SeveralIdentityMatches({ ofAnotherPatient: [strangersWeight] })
       )
-    )
-
-    // Assert
-    expect(summaryOf(suggestion)).toEqual(merged('DocumentReference/d-1'))
-  })
-
-  it('property: should ask exactly when the two name different patients, whatever else differs', () => {
-    const patientValue = fc.constantFrom('tyra', 'stranger')
-    const status = fc.constantFrom('final', 'amended', 'preliminary')
-    const side = fc.record({ patient: patientValue, status })
-    fc.assert(
-      fc.property(side, side, (ofImport, ofServer) => {
-        // Arrange
-        const wireOf = ({ patient, status: said }: typeof ofImport): object => ({
-          ...weightWire,
-          status: said,
-          subject: patientNamedBy(patient),
-        })
-
-        // Act
-        const suggestion = suggestRecord(
-          factsFor(
-            detached(wireOf(ofImport)),
-            exactMatches(stored({ ...wireOf(ofServer), id: 'o-1' }))
-          )
-        )
-
-        // Assert
-        expect(summaryOf(suggestion)).toEqual(
-          ofImport.patient === ofServer.patient ? merged('Observation/o-1') : undecidedAsNotCertain
-        )
-      }),
-      { numRuns: numRunsFor({ base: 50 }) }
     )
   })
 })
@@ -780,7 +488,7 @@ describe('suggestRecord, one reason per rule', () => {
       ['tyra-chart'],
     ],
   ])(
-    'should give rule 1, a certain identity match, the reason OneIdentityMatch holding what the merge changes when %s',
+    'should give rule 3, a certain identity match, the reason OneIdentityMatch holding what the merge changes when %s',
     (_, resource, differences, identifiersAdded) => {
       // Arrange
       const facts = factsFor(resource, exactMatches(storedTyra))
@@ -793,7 +501,7 @@ describe('suggestRecord, one reason per rule', () => {
     }
   )
 
-  it('should give rule 1 the identifiers and differences against the server record with what an earlier record contributes to it applied', () => {
+  it('should give rule 3 the identifiers and differences against the server record with what an earlier record contributes to it applied', () => {
     // Arrange — an earlier record takes Tyra's gender and adds `tyra-chart`
     const charted = detached({
       ...tyraWire('tyra', { gender: 'female' }),
@@ -824,7 +532,7 @@ describe('suggestRecord, one reason per rule', () => {
     })
   })
 
-  it('should give rule 2, an identity match that is not certain, the reason IdentityMatchNotCertain', () => {
+  it('should give rule 4, a Patient whose identity match is born another day, the reason IdentityMatchBornAnotherDay', () => {
     // Arrange
     const bornAnotherDay = detached(tyraWire('tyra', { birthDate: '1950-06-07' }))
 
@@ -832,10 +540,10 @@ describe('suggestRecord, one reason per rule', () => {
     const { reason } = suggestRecord(factsFor(bornAnotherDay, exactMatches(storedTyra)))
 
     // Assert
-    expect(reason).toEqual(Suggestion.IdentityMatchNotCertain())
+    expect(reason).toEqual(Suggestion.IdentityMatchBornAnotherDay())
   })
 
-  it('should give rule 3, a clinical record that names no patient, the reason NamesNoPatient', () => {
+  it('should give rule 5, a clinical record that names no patient, the reason NamesNoPatient', () => {
     // Arrange
     const facts = factsFor(weightNamingNoPatient, ResourceMatch.NothingFound())
 
@@ -846,7 +554,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NamesNoPatient())
   })
 
-  it('should give rule 4, no fuzzy match that counts, the reason NoMatch', () => {
+  it('should give rule 6, no fuzzy match that counts, the reason NoMatch', () => {
     // Arrange
     const facts = factsFor(tyra, fuzzyMatches([storedTyra, 'possible']), {
       isReferenced: true,
@@ -859,7 +567,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NoMatch())
   })
 
-  it('should give rule 5, a fuzzy match of a referenced record, the reason NameMatchReferenced', () => {
+  it('should give rule 7, a fuzzy match of a referenced record, the reason NameMatchReferenced', () => {
     // Arrange
     const facts = factsFor(tyra, probableFuzzyMatch, { isReferenced: true })
 
@@ -870,7 +578,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(Suggestion.NameMatchReferenced())
   })
 
-  it('should give rule 6, a fuzzy match of a record nothing references, the reason NameMatchNotReferenced', () => {
+  it('should give rule 8, a fuzzy match of a record nothing references, the reason NameMatchNotReferenced', () => {
     // Arrange
     const facts = factsFor(tyra, probableFuzzyMatch, { isReferenced: false })
 

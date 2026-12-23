@@ -90,13 +90,7 @@ type Type = PlanEntry
 
 /** The entry of `recordWithCandidates` as suggested `suggestion`: nothing chosen and nothing edited. */
 const make = (
-  {
-    record,
-    searchResult,
-    serverRecordUnderDerivedId,
-    idIfSavedAsNew,
-    gradedIdentityMatches,
-  }: RecordWithCandidates.Parts,
+  { record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }: RecordWithCandidates.Parts,
   suggestion: Suggestion.Type
 ): Type =>
   new PlanEntry({
@@ -104,7 +98,6 @@ const make = (
     searchResult,
     serverRecordUnderDerivedId,
     idIfSavedAsNew,
-    gradedIdentityMatches,
     suggestion,
     chosen: Option.none(),
     edit: Option.none(),
@@ -123,7 +116,6 @@ const withChanges = (
     searchResult: entry.searchResult,
     serverRecordUnderDerivedId: entry.serverRecordUnderDerivedId,
     idIfSavedAsNew: changes.idIfSavedAsNew ?? entry.idIfSavedAsNew,
-    gradedIdentityMatches: entry.gradedIdentityMatches,
     suggestion: entry.suggestion,
     chosen: changes.chosen ?? entry.chosen,
     edit: changes.edit ?? entry.edit,
@@ -218,15 +210,15 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
 
 /**
  * The existing records `entry`'s search found, in the search's order, each
- * at its grade: an exact match at the grade the entry holds for it as an
- * identity match (`RecordWithCandidates.Parts`' `gradedIdentityMatches`), a
- * fuzzy match at the grade the search gave it.
+ * at its grade: an exact match at its grade among the record's identity
+ * matches (`RecordWithCandidates.gradedIdentityMatchesOf`), a fuzzy match at
+ * the grade the search gave it.
  */
 const existingRecordsFoundBySearchOf = (entry: Type): readonly ExistingRecord.Type[] => {
   const foundExactly = RecordWithCandidates.resourcesFoundExactlyByIdentifier(entry)
   return [
-    ...entry.gradedIdentityMatches.filter(({ resource }) =>
-      Arr.containsWith(sameStoredResource)(foundExactly, resource)
+    ...RecordWithCandidates.gradedIdentityMatchesOf(entry).filter(({ resource }) =>
+      foundExactly.includes(resource)
     ),
     ...ResourceMatch.fuzzyMatchesOf(entry.searchResult),
   ].map(({ resource, grade }): ExistingRecord.Type => ({

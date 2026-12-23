@@ -24,7 +24,11 @@ import * as ReasonTag from './reason-tag.ts'
 
 /** Every reason a suggestion can give. */
 const REASONS: readonly Suggestion.Reason[] = [
-  Suggestion.IdentityMatchNotCertain(),
+  Suggestion.SeveralIdentityMatches({ ofAnotherPatient: [] }),
+  Suggestion.IdentityMatchOfAnotherPatient({
+    identityMatch: storedOf({ ...tyraWire(), id: 's-1' }),
+  }),
+  Suggestion.IdentityMatchBornAnotherDay(),
   Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] }),
   Suggestion.NamesNoPatient(),
   Suggestion.NoMatch(),
@@ -41,7 +45,9 @@ describe('ReasonTag.isDecided', () => {
         Suggestion.isAskedOfReviewer(reason),
       ])
     ).toEqual([
-      ['IdentityMatchNotCertain', false, true],
+      ['SeveralIdentityMatches', false, true],
+      ['IdentityMatchOfAnotherPatient', false, true],
+      ['IdentityMatchBornAnotherDay', false, true],
       ['OneIdentityMatch', true, false],
       ['NamesNoPatient', false, true],
       ['NoMatch', true, false],

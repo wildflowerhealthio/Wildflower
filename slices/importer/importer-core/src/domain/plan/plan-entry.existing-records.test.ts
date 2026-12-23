@@ -151,7 +151,7 @@ describe('PlanEntry.existingRecordsOf', () => {
           const foundExactly =
             RecordWithCandidates.resourcesFoundExactlyByIdentifier(withCandidates)
           const gradedLiterals = [
-            ...withCandidates.gradedIdentityMatches.filter(({ resource }) =>
+            ...RecordWithCandidates.gradedIdentityMatchesOf(withCandidates).filter(({ resource }) =>
               foundExactly.includes(resource)
             ),
             ...ResourceMatch.fuzzyMatchesOf(withCandidates.searchResult),
