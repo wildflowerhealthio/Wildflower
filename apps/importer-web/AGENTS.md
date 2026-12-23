@@ -291,6 +291,12 @@ consent dialog and owns the `QueryClientProvider` and the chrome gate:
   Importer's `<AppLanding>` introduction beside `<ConnectMenu …/>` + the
   telemetry status control + `<SiteFooter />`. A launch that failed and landed
   back here is handed to the `ConnectMenu` as its `arrivalProblem`.
+  "Demo in this browser" (`openDemo`) opens the app with no sign-in, on a FHIR
+  server in the page holding the published synthetic patients
+  (`synthetic-data-published-snapshot/open-demo`, loaded only then). What an
+  import writes there lasts until the tab closes or refreshes, which the line
+  above the app says. It is also the way to try a change to the Importer by hand
+  under `vp dev`.
 
 `smartAppTelemetry` in `src/config.ts` names the app's Sentry project through
 the `VITE_SENTRY_DSN_IMPORTER_WEB` build variable (see `.env.example`).
@@ -320,6 +326,9 @@ workspace `source` condition at bundle time.
   — every branch, the latch, the `ConnectMenu` wiring, the launch-failure
   banner, the one shared `QueryClient` — is tested once, in `smart-app-react`'s
   `smart-app-root.test.tsx`.
+- `app-root-demo.test.tsx` — the connect menu's demo opens the real app on the
+  published people, says it is a demo, and takes an import to its end with no
+  request but the snapshot's.
 - `app.test.tsx` — the whole tree over a recording stub transport, through the
   real `buildSmartRouterContext`. It walks a synthesized HAR (built with
   `web-trace-core`'s `emitHar` + `test-helpers`, the established pattern —
