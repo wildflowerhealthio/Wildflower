@@ -185,6 +185,28 @@ describe('ManualInspectionRecords', () => {
       Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
     })
 
+    it('names each file of an imported record a third could merge into apart, in its option', () => {
+      // Arrange
+      const clinic = needingDecision(incomingRecordOf(tyraWire(), 'Clinic', 'clinic.har'), [
+        probableMatch(stored),
+      ])
+      const pharmacyMerged = pharmacyIntoLab()
+      const plan = ImportPlan.choose(
+        planOfEntries([...pharmacyMerged.entries, clinic]),
+        [RecordKeyed.keyOf(clinic)],
+        RecordChoice.MergeIntoIncomingRecord({ into: labKey, fieldsTaken: HashSet.empty() })
+      )
+
+      // Act
+      renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(plan)} />)
+
+      // Assert
+      const card = cardFrom('clinic.har')
+      const chips = ['lab.pdf', 'pharmacy.har'].map((file) => within(card).getByText(file))
+      expect(chips.map(({ tagName }) => tagName)).toEqual(['CODE', 'CODE'])
+      expect(chips[0]?.parentElement?.textContent).toBe('lab.pdf and pharmacy.har')
+    })
+
     it('offers the server record the other went into first, saying so and nothing selected, and says on the other’s card that one needs a decision', () => {
       // Arrange
       const plan = ImportPlan.choose(

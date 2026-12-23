@@ -821,10 +821,7 @@ const importedRecordLabel = (title: string, fileTitles: readonly string[]): stri
 
 /** Which files a record of the import comes from, its own and those merged into it: "imported from a.pdf and b.har". */
 const importedFromText = (fileTitles: readonly string[]): string =>
-  `imported from ${fileTitlesText(fileTitles)}`
-
-/** `fileTitles` in a sentence: "a.pdf and b.har". */
-const fileTitlesText = (fileTitles: readonly string[]): string => sentenceJoin(fileTitles)
+  `imported from ${sentenceJoin(fileTitles)}`
 
 /** The existing record a record's sheet says its choice uses: "Tyra Banks · existing record". */
 const existingRecordLabel = (title: string): string => `${title} · existing record`
@@ -1348,7 +1345,6 @@ const refusalMessagesOf = (outcomes: readonly EntryOutcome.Type[]): readonly str
 
 export {
   editDecidesMergeLine,
-  fileTitlesText,
   importedFromText,
   importedRecordLabel,
   MERGE_INTO_IMPORTED_LABEL,

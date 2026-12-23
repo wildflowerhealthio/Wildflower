@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the card lays out its parts, each a file of its own, over the wording of a possible merge
 import { type FhirResource, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import type { BatchAsRead, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { mergeFillingGaps, type PossibleMerge } from '@wildflowerhealthio/importer-core/review'
@@ -7,6 +8,7 @@ import type { JSX } from 'react'
 
 import { Code } from '../../code.tsx'
 import { DifferencesTray } from '../../differences-tray.tsx'
+import { FileTitles } from '../../file-titles.tsx'
 import * as MergeDifferences from '../../merge-differences.ts'
 import * as FieldValueText from '../../wording/field-value-text.ts'
 import {
@@ -14,7 +16,6 @@ import {
   editDecidesMergeLine,
   existingKicker,
   existingRecordOutcome,
-  fileTitlesText,
   IMPORTED_KICKER,
   MERGE_INTO_IMPORTED_LABEL,
   mergedIntoThisLine,
@@ -123,14 +124,13 @@ const MergeIntoThisRecordOptionCard = ({
           knownBy._tag === 'SavedAsNewByThisImport'
             ? [
                 IMPORTED_KICKER,
-                <Code key="files">
-                  {fileTitlesText(
-                    RecordText.fileTitlesOf({ fileSets }, [
-                      knownBy.savedAsNew,
-                      ...knownBy.alsoMergedInto,
-                    ])
-                  )}
-                </Code>,
+                <FileTitles
+                  key="files"
+                  fileTitles={RecordText.fileTitlesOf({ fileSets }, [
+                    knownBy.savedAsNew,
+                    ...knownBy.alsoMergedInto,
+                  ])}
+                />,
               ]
             : existingKicker({ updatedOn: RecordText.updatedOnOf(into), knownBy })
         }

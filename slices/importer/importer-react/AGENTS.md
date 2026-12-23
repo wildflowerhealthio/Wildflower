@@ -778,7 +778,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     module) and reads what it shows from its own props; the first two show
     an `OptionBody` (`option-body.tsx`: the kicker, the title and a row per
     field), and the card and its options set file titles and identifiers in
-    `Code` (`plan/code.tsx`). Each option shows the
+    `Code` (`plan/code.tsx`), several files each in its own with plain text
+    between (`FileTitles`, `plan/file-titles.tsx`). Each option shows the
     fields any possible merge differs on (never `name`, the option's title), its
     own value, "Not recorded" when it has none, an existing record's bold
     where the field is one of its differences, and as JSON where it would

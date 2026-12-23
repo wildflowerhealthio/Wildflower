@@ -9,4 +9,16 @@ const formatter = new Intl.ListFormat('en', { style: 'long', type: 'conjunction'
 
 const sentenceJoin = (parts: readonly string[]): string => formatter.format(parts)
 
-export { sentenceJoin }
+/** A piece of a sentence list: one of its parts (`element`), or the text between two (`literal`), such as `" and "`. */
+type SentencePiece = ReturnType<typeof formatter.formatToParts>[number]
+
+/**
+ * {@link sentenceJoin}'s list in its pieces, in order, for a caller that sets
+ * its parts apart from the text between them. Their values joined are what
+ * `sentenceJoin` gives.
+ */
+const sentencePiecesOf = (parts: readonly string[]): readonly SentencePiece[] =>
+  formatter.formatToParts(parts)
+
+export { sentenceJoin, sentencePiecesOf }
+export type { SentencePiece }
