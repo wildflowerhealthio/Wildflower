@@ -32,7 +32,8 @@ const keyOf = RecordKeyed.keyOf
 const indexOf = (plan: ImportPlan.Type): RecordKeyIndex.Type =>
   RecordKeyIndex.make(
     plan.entries.map(({ record }) => record),
-    plan.recordReferences.named
+    plan.recordReferences.named,
+    plan.recordReferences.shared
   )
 
 /** A Practitioner keyed by the identifier Tyra's Patient is keyed by. */

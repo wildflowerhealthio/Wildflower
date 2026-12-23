@@ -151,8 +151,22 @@ const withSourceLanded = <TResource extends FhirResource>(
   )
 
 /**
+ * The one literal every record of `recordKeys` lands on; `None` when there is
+ * no such record, one lands on none, or they land on several.
+ */
+const literalReferenceOfAll = (
+  table: Type,
+  recordKeys: readonly RecordKey.Type[]
+): Option.Option<string> =>
+  Option.all(recordKeys.map((key) => literalReferenceOfRecord(table, key))).pipe(
+    Option.flatMap((literalReferences) => onlyElement(Arr.dedupe(literalReferences)))
+  )
+
+/**
  * The literal reference `table` lands `logicalReference` on: when it names
- * a record, that record's literal target; otherwise the link of the
+ * a record, that record's literal target; when several records share its
+ * identifier, the one they all land on ({@link literalReferenceOfAll}), as
+ * two do once one is merged into the other; otherwise the link of the
  * external reference it is. `None` when it lands on a stub or nowhere.
  */
 const literalReferenceFor = (
@@ -162,7 +176,14 @@ const literalReferenceFor = (
   RecordKeyIndex.recordKeyNamedByLogicalReference(table.recordKeyIndex, logicalReference).pipe(
     Option.match({
       onSome: (key) => literalReferenceOfRecord(table, key),
-      onNone: () => HashMap.get(table.externalLinks, LogicalReference.key(logicalReference)),
+      onNone: () =>
+        Option.orElse(
+          literalReferenceOfAll(
+            table,
+            RecordKeyIndex.recordKeysSharing(table.recordKeyIndex, logicalReference)
+          ),
+          () => HashMap.get(table.externalLinks, LogicalReference.key(logicalReference))
+        ),
     })
   )
 

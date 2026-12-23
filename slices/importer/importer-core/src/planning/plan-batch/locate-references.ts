@@ -8,7 +8,7 @@
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy, groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, HashMap, identity, Option } from 'effect'
+import { Array as Arr, Data, Either, HashMap, identity, Option } from 'effect'
 
 import {
   type IncomingRecord,
@@ -38,12 +38,13 @@ interface Referral {
 
 /**
  * One identifier records of the import carry: the first logical reference
- * that names it, and the key of the record it names, `None` when it names
- * none ({@link namedRecordKeyOf}).
+ * that names it, and the keys of the records it could name
+ * ({@link contendingRecordKeysOf}). It names the one there is, and none of
+ * several.
  */
 interface Identified {
   readonly logicalReference: LogicalReference.Type
-  readonly named: Option.Option<RecordKey.Type>
+  readonly contenders: Arr.NonEmptyReadonlyArray<RecordKey.Type>
 }
 
 /**
@@ -71,29 +72,24 @@ const carriedBy = (record: IncomingRecord.Type): readonly Carried[] => {
 }
 
 /**
- * The key of the record an identifier names, among the records carrying it
- * (`carrying`, one entry each time a record's resource carries it); `None`
- * when it names none.
+ * The keys of the records an identifier could name, each once, among the
+ * records carrying it (`carrying`, one entry each time a record's resource
+ * carries it).
  *
  * @remarks
  * A decoded record beats an implied record: when any record carrying it is
  * decoded, the implied records are out
- * (`FileSetMember.isImplied`). Then the one left is named, and several
- * left name none, even when one of them is keyed by that identifier: a
- * reference to it stays logical until two incoming records can be merged
- * (#1470).
+ * (`FileSetMember.isImplied`). Several left are all contenders, even when
+ * one of them is keyed by that identifier: a reference to it names one of
+ * them only once they all go into one record.
  */
-const namedRecordKeyOf = (
+const contendingRecordKeysOf = (
   carrying: Arr.NonEmptyReadonlyArray<Carried>
-): Option.Option<RecordKey.Type> => {
-  const records = dedupeInOrderBy(
-    carrying.map(({ record }) => record),
-    ({ key }) => key
-  )
+): Arr.NonEmptyReadonlyArray<RecordKey.Type> => {
+  const records = Arr.map(carrying, ({ record }) => record)
   const decodedRecords = records.filter((record) => !FileSetMember.isImplied(record))
-  const impliedRecords = records.filter(FileSetMember.isImplied)
-  const contenders = decodedRecords.length > 0 ? decodedRecords : impliedRecords
-  return Option.map(onlyElement(contenders), ({ key }) => key)
+  const contenders = Arr.isNonEmptyReadonlyArray(decodedRecords) ? decodedRecords : records
+  return Arr.dedupe(Arr.map(contenders, ({ key }) => key))
 }
 
 /**
@@ -136,19 +132,19 @@ const referralsBy = (
  *
  * @remarks
  * One pass, in three steps, each grouping in the order its items first come
- * (`groupInOrder`): decide once per identifier which record it names
- * ({@link namedRecordKeyOf}), which gives `named`, each identifier that
- * names a record by its first-seen logical reference, in the order the
- * identifiers are first carried; read the records each record's resource
+ * (`groupInOrder`): decide once per identifier which records it could name
+ * ({@link contendingRecordKeysOf}), which gives `named`, each identifier with
+ * one by its first-seen logical reference, in the order the
+ * identifiers are first carried, and `shared`, each with several; read the records each record's resource
  * names through the import's record key index (`RecordKeyIndex.make` of
- * the records and `named`), by provisional literal, source URL or logical
+ * the records, `named` and `shared`), by provisional literal, source URL or logical
  * reference, each holder and the record it names once (a
  * {@link Referral}), which gives `referrers`, each record's holders in plan
  * order, each once; and group the logical references the records hold that
  * no record of the import carries the identifier of, each once by its
  * first-seen value, which gives `external`. A reference whose identifier
- * several records carry and none is named by is neither: it is linked to
- * none, and the server is not asked about it. A record's referrers are the
+ * several records share names none and is not external: the server is not
+ * asked about it, and it lands once those records go into one. A record's referrers are the
  * holders of a reference naming it other than itself, so a record that only
  * names itself is not referenced. Only each record's own resource is read,
  * never a copy of it that did not prevail. The record references hold the
@@ -164,15 +160,18 @@ const locateReferences = (records: readonly IncomingRecord.Type[]): RecordRefere
         key,
         {
           logicalReference: Arr.headNonEmpty(carrying).logicalReference,
-          named: namedRecordKeyOf(carrying),
+          contenders: contendingRecordKeysOf(carrying),
         } satisfies Identified,
       ] as const
   )
   const byIdentifier = HashMap.fromIterable(identified)
-  const named = Arr.filterMap(identified, ([, { logicalReference, named: namedKey }]) =>
-    Option.map(namedKey, (key): RecordReferences.NamedRecord => ({ logicalReference, key }))
+  const [shared, named] = Arr.partitionMap(identified, ([, { logicalReference, contenders }]) =>
+    Option.match(onlyElement(contenders), {
+      onNone: () => Either.left({ logicalReference, keys: contenders }),
+      onSome: (key) => Either.right({ logicalReference, key }),
+    })
   )
-  const recordKeyIndex = RecordKeyIndex.make(records, named)
+  const recordKeyIndex = RecordKeyIndex.make(records, named, shared)
   const distinctReferrals = dedupeInOrderBy(
     records.flatMap((record) => referralsBy(recordKeyIndex, record)),
     identity
@@ -188,6 +187,7 @@ const locateReferences = (records: readonly IncomingRecord.Type[]): RecordRefere
       )
     ),
     named,
+    shared,
     external,
     recordKeyIndex,
   })
