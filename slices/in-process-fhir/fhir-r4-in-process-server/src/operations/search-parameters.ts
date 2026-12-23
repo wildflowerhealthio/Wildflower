@@ -37,7 +37,7 @@ const PATIENT = SearchParameter.reference('patient', ['patient'], 'Patient')
 const PATIENT_AS_SUBJECT = SearchParameter.reference('patient', ['subject'], 'Patient')
 /** A resource's `status`, a `code` bound to `system`. */
 const statusIn = (system: string): SearchParameter.Type =>
-  SearchParameter.code('status', ['status'], system)
+  SearchParameter.tokenOverCode('status', ['status'], system)
 const SUBJECT = SearchParameter.reference('subject', ['subject'], null)
 
 /**
@@ -49,7 +49,7 @@ const SUBJECT = SearchParameter.reference('subject', ['subject'], null)
  */
 const BY_RESOURCE_TYPE: Readonly<Record<string, readonly SearchParameter.Type[]>> = {
   AllergyIntolerance: [
-    SearchParameter.code(
+    SearchParameter.tokenOverCode(
       'category',
       ['category'],
       'http://hl7.org/fhir/allergy-intolerance-category'

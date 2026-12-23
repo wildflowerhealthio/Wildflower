@@ -6458,6 +6458,261 @@
           "entry": []
         }
       }
+    },
+    {
+      "name": "store Observation/march-30",
+      "request": {
+        "method": "PUT",
+        "target": "Observation/march-30",
+        "json": {
+          "resourceType": "Observation",
+          "id": "march-30",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "height"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/eli"
+          },
+          "effectiveDateTime": "2024-03-30T10:00:00Z"
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Observation/march-30/_history/1",
+        "body": {
+          "resourceType": "Observation",
+          "id": "march-30",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "height"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/eli"
+          },
+          "effectiveDateTime": "2024-03-30T10:00:00Z",
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "height in late March, about 2024-02",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=eli&date=ap2024-02"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=eli&date=ap2024-02"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/march-30",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "march-30",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/eli"
+                },
+                "effectiveDateTime": "2024-03-30T10:00:00Z",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "height in late March, about 2024-03-30T09:49Z",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=eli&date=ap2024-03-30T09:49Z"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=eli&date=ap2024-03-30T09%3A49Z"
+            }
+          ],
+          "entry": []
+        }
+      }
+    },
+    {
+      "name": "height in late March, about 2024-03-30T09:50Z",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=eli&date=ap2024-03-30T09:50Z"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=eli&date=ap2024-03-30T09%3A50Z"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/march-30",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "march-30",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/eli"
+                },
+                "effectiveDateTime": "2024-03-30T10:00:00Z",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "height in late March, about 2024-03-30T09:59:49Z",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=eli&date=ap2024-03-30T09:59:49Z"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=eli&date=ap2024-03-30T09%3A59%3A49Z"
+            }
+          ],
+          "entry": []
+        }
+      }
+    },
+    {
+      "name": "height in late March, about 2024-03-30T09:59:50Z",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=eli&date=ap2024-03-30T09:59:50Z"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=eli&date=ap2024-03-30T09%3A59%3A50Z"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/march-30",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "march-30",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/eli"
+                },
+                "effectiveDateTime": "2024-03-30T10:00:00Z",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
     }
   ]
 }

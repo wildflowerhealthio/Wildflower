@@ -24,12 +24,16 @@ import {
 const foldedText = (text: string): string =>
   text.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase()
 
+/** What may follow the last or second-last `/` of a canonical URL: `squats`, `PlanDefinition/squats`. */
+const ID_MAYBE_WITH_TYPE = /^(?:[A-Za-z]+\/)?[^/]+$/u
+
 /**
  * Whether `reference`, as a query writes it, names `value`: a bare id names
  * a resource of that id of the parameter's target type (any type, when it
  * has none); `Type/id` names that resource, and an absolute URL ending in
- * one doesn't; a canonical URL names a canonical written the same, version and
- * all, so one that pins no version misses one that does, as on HFS.
+ * one doesn't; a canonical is named by its URL, or as HFS has it by the id or
+ * `Type/id` the URL ends in, each with the version the canonical pins or not
+ * at all.
  */
 const referenceNames = (
   targetType: string | null,
@@ -42,7 +46,8 @@ const referenceNames = (
         ? reference === `${literalReference.resourceType}/${literalReference.id}`
         : reference === literalReference.id &&
           (targetType === null || targetType === literalReference.resourceType),
-    Canonical: ({ url }) => url === reference,
+    Canonical: ({ url }) =>
+      url === reference || (ID_MAYBE_WITH_TYPE.test(reference) && url.endsWith(`/${reference}`)),
   })
 
 /** A date prefix's comparison of the searched period with a resource's (R4 § search.html#prefix). */

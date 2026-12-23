@@ -10214,6 +10214,114 @@
       }
     },
     {
+      "name": "Procedure by instantiates-canonical, the id its URL ends in",
+      "request": {
+        "method": "GET",
+        "target": "Procedure?instantiates-canonical=squats"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Procedure?instantiates-canonical=squats"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Procedure/instance",
+              "resource": {
+                "resourceType": "Procedure",
+                "id": "instance",
+                "instantiatesCanonical": [
+                  "http://example.org/PlanDefinition/squats"
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Procedure by instantiates-canonical, the type and id its URL ends in",
+      "request": {
+        "method": "GET",
+        "target": "Procedure?instantiates-canonical=PlanDefinition/squats"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Procedure?instantiates-canonical=PlanDefinition%2Fsquats"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Procedure/instance",
+              "resource": {
+                "resourceType": "Procedure",
+                "id": "instance",
+                "instantiatesCanonical": [
+                  "http://example.org/PlanDefinition/squats"
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Procedure by instantiates-canonical, more of the end of its URL",
+      "request": {
+        "method": "GET",
+        "target": "Procedure?instantiates-canonical=example.org/PlanDefinition/squats"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Procedure?instantiates-canonical=example.org%2FPlanDefinition%2Fsquats"
+            }
+          ],
+          "entry": []
+        }
+      }
+    },
+    {
       "name": "Procedure by part-of",
       "request": {
         "method": "GET",

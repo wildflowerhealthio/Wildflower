@@ -51,7 +51,7 @@ const token = (name: string, elements: Array.NonEmptyReadonlyArray<string>): Sea
 })
 
 /** A `token` parameter named `name`, reading `elements` that are each a `code` bound to `impliedSystem`. */
-const code = (
+const tokenOverCode = (
   name: string,
   elements: Array.NonEmptyReadonlyArray<string>,
   impliedSystem: string
@@ -85,4 +85,4 @@ const date = (name: string, elements: Array.NonEmptyReadonlyArray<string>): Sear
   impliedSystem: null,
 })
 
-export { code, date, type Kind, reference, string, type SearchParameter as Type, token }
+export { date, type Kind, reference, string, type SearchParameter as Type, token, tokenOverCode }
