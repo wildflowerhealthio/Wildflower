@@ -86,6 +86,10 @@ offers the same choices; this package re-exports its preset groups.
     patient's record for its own page (the Assistant's chat) reads the same
     cache entry rather than a second `fetchPatient`.
 
+- `./test-helpers` — `openDemoFromMenu(renderAppRoot)`: opens an app's
+  in-browser demo from its connect menu and loads the page that sends it to,
+  for the test each app with a demo has.
+
 Consumers: `apps/medications/medications-web`, `apps/plots/plots-web`, `apps/strength/strength-web`,
 `apps/assistant/assistant-web`,
 `apps/importer-web` and `apps/synthetic-data/synthetic-data-web` mount

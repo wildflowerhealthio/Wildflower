@@ -24,6 +24,9 @@ React-side SMART packages.
   `SmartRuntime` of a demo over `PUBLISHED_DEMO_PEOPLE`, for an app to pass
   `smart-app-react`'s `SmartAppRoot` as `openDemo`. Each call makes a new
   server.
+- `src/test-helpers.ts`, the `./test-helpers` entry — `stubPublishedSnapshot`:
+  a `fetch` that serves a small snapshot of everyone published, for a test that
+  opens a demo, and the URLs it was asked for besides.
 
 ## Rules
 
