@@ -4,6 +4,7 @@ import type { MedicationDispense } from '@wildflowerhealthio/fhir-r4/resources'
 
 import { promoteContained } from './contained-medication.ts'
 import { withCanonicalDinOnMedicationConcept } from './din.ts'
+import { labelExternalIds } from './external-ids.ts'
 import { promoteDispensePharmacy } from './pharmacy-location.ts'
 import { withDayUnit } from './supply-days.ts'
 
@@ -13,8 +14,9 @@ import { withDayUnit } from './supply-days.ts'
  * `medication-processor` → `location`, `external-system-source` +
  * `external-store-id` → the store-locator URL on `location.reference`
  * (mirroring the request's `dispenseRequest.performer`), a canonical DIN coding
- * beside the vendor one, the UCUM day unit onto `daysSupply`, and the same
- * contained-Medication promotions the request path performs.
+ * beside the vendor one, the UCUM day unit onto `daysSupply`, the external ids
+ * labelled and in no system, and the same contained-Medication promotions the
+ * request path performs.
  *
  * @remarks
  * The `contained` pass is symmetry with the request path rather than an
@@ -29,7 +31,8 @@ const promoteMedicationDispense = (dispense: MedicationDispense.Type): Medicatio
       medicationCodeableConcept: withCanonicalDinOnMedicationConcept,
       daysSupply: (daysSupply) =>
         Option.fromNullable(daysSupply).pipe(Option.map(withDayUnit), Option.getOrNull),
-    })
+    }),
+    labelExternalIds
   )
 
 export { promoteMedicationDispense }

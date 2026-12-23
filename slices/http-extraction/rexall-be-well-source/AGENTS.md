@@ -56,8 +56,9 @@ rather than a copy, and what it writes is what the response kinds read.
   with `fhir-r4-source`'s
   `ServerRecord.withServerIdsAsKeys(REXALL_STU3_BASE_URL)`: a
   `MedicationRequest` keyed in `<base>/MedicationRequest`, its
-  `Patient/<uid>` subject naming the profile's Patient by key. Carebook's own
-  `medicationrequest-external-id` identifiers stay behind the key.
+  `Patient/<uid>` subject naming the profile's Patient by key. Carebook's
+  external ids stay behind the key, in no system (see
+  [Extension Promotion](#extension-promotion)).
 - `src/source.ts` — `rexallBeWellSource`, the package's primary export.
 - `src/fixtures/` — anonymized `web-trace` capture fixtures the bundle,
   promotion, and response-kind suites decode against (`prescriptions-searchset.json`,
@@ -144,7 +145,8 @@ points. Every other module is one concern that exports only its pipeline steps
 schemas and helpers private: `pharmacy-location.ts` (processor
 and store link), `contained-medication.ts` (the contained Medication's own
 promotions and its link from `medication[x]`), `din.ts`, `prescriber.ts`,
-`repeats-available.ts` and `supply-days.ts`. The shared plumbing underneath
+`repeats-available.ts`, `supply-days.ts` and `external-ids.ts` (carebook's
+external ids, labelled and in no system). The shared plumbing underneath
 them is `extension-lift.ts` (`atUrl` and `promoteExtension`), `decoded-r4.ts`,
 `wire.ts` and `strength-ratio.ts`. Knowledge a reader needs too lives in
 `fhir-r4`, not here: the narrative codec (`Narrative.TextFromDiv`), `#fragment`
@@ -179,7 +181,7 @@ No dispense in the capture inlines a Medication, but the slot is identical, and
 one that did would otherwise be stored differently from the same drug on the
 request beside it.
 
-Three things ride along, none of them moving an extension:
+Four things ride along, none of them moving an extension:
 
 - **The contained `Medication` is linked.** The dialect populates
   `medicationCodeableConcept` and leaves `contained[0]` unreferenced, so its
@@ -205,6 +207,15 @@ Three things ride along, none of them moving an extension:
   source is another record of the plan. A `display`-only requester with a blank
   or absent name is dropped; one carrying a literal or an identifier is left
   alone.
+- **The external ids are labelled and lose their system.** A request and its
+  dispense both carry `medicationrequest-external-id` and
+  `medicationrequest-external-authorizing-id` behind the key. The authorizing
+  id is the authorizing prescription's, so an original and its refill can
+  share it; nothing says the external id is unique across people or stores. Any
+  `system` and `value` two records share makes the import plan take them for
+  one, with nobody asked, so each is kept as a `type.text` ("External id",
+  "External authorizing id") and a `value`, which nothing matches on. A
+  carebook record with no `id` is therefore keyless.
 
 ### Traps
 
@@ -350,7 +361,9 @@ Observed, not acted on — worth knowing before trusting a field:
   `…-type-refill`). `PrescriptionOrder` is no R4 resource type, so detaching
   leaves these links exactly as carebook spelled them, identifier included, and
   Place leaves them too: they pass through as the source wrote
-  them, not as references to the request.
+  them, not as references to the request. A reference with a literal is never
+  matched by its identifier, so these keep their systems, which say which
+  entry is which.
 - `whenPrepared` / `whenHandedOver` are byte-equal to the `when-requested` /
   `estimated-pick-up` extensions — so for a `completed` dispense,
   `whenHandedOver` may be an _estimate_, not an actual hand-over.
