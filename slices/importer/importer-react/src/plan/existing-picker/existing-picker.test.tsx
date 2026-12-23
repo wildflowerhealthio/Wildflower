@@ -26,7 +26,7 @@ import {
   CHOOSE_A_RECORD_LABEL,
   EXISTING_NEXT_PAGE_FAILED_MESSAGE,
   EXISTING_SEARCH_FAILED_MESSAGE,
-  existingRecordsCutOffLine,
+  EXISTING_RECORDS_CUT_OFF_LINE,
   noExistingRecords,
   noRecordsMatch,
   SEARCH_LABEL,
@@ -265,7 +265,7 @@ describe('ExistingPicker', () => {
 
     renderPicker()
 
-    expect(await screen.findByText(existingRecordsCutOffLine(6))).toBeDefined()
+    expect(await screen.findByText(EXISTING_RECORDS_CUT_OFF_LINE)).toBeDefined()
     const others = screen.getByRole('radiogroup', { name: 'Other existing records' })
     expect(within(others).getAllByRole('radio')).toHaveLength(6)
     expect(reads()).toEqual([
@@ -273,6 +273,24 @@ describe('ExistingPicker', () => {
       'search Patient?_count&_cursor',
       'search Patient?_count&_cursor',
     ])
+  })
+
+  it('lists the first page and says there is more when the server names its next page some other way than _cursor', async () => {
+    // Arrange — four Patients, two to a page, on a server that names its pages as SmartHealthIT does
+    vi.stubGlobal('IntersectionObserver', InViewIntersectionObserver)
+    currentRunAuthed = routingServer({
+      stored: Arr.makeBy(4, storedPatient),
+      namesPagesWithoutCursors: true,
+    })
+
+    // Act
+    renderPicker()
+
+    // Assert
+    expect(await screen.findByText(EXISTING_RECORDS_CUT_OFF_LINE)).toBeDefined()
+    expect(listedTitles()).toEqual(['Given Family0', 'Given Family1'])
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(reads()).toEqual(['search Patient?_count'])
   })
 
   it('says the page limit cut a search off, though none of what it read holds every word', async () => {
@@ -295,7 +313,7 @@ describe('ExistingPicker', () => {
     await waitFor(() => {
       expect(screen.queryAllByRole('radio')).toEqual([])
     })
-    expect(screen.getByText(existingRecordsCutOffLine(6))).toBeDefined()
+    expect(screen.getByText(EXISTING_RECORDS_CUT_OFF_LINE)).toBeDefined()
     expect(screen.queryByText(noRecordsMatch('tyra zed'))).toBeNull()
   })
 

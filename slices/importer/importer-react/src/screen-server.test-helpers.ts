@@ -12,6 +12,7 @@
  */
 import {
   type FhirRequest,
+  type FhirResponse,
   RequestBody,
   Server,
   StoredResource,
@@ -168,6 +169,8 @@ interface RoutingServerConfig {
     readonly resourceType: string
     readonly form: URLSearchParams
   }) => boolean
+  /** Whether its `next` links name pages some other way than `_cursor`, as SmartHealthIT's do. */
+  readonly namesPagesWithoutCursors?: boolean
   /** A transaction is answered once this settles. */
   readonly transactionsHeldUntil?: Promise<void>
 }
@@ -196,9 +199,20 @@ const refusalOf = (
 const isTransaction = (request: FhirRequest): boolean =>
   Option.exists(SubmittedBundle.ofRequest(request), ({ type }) => type === 'transaction')
 
+/** `response` with every `_cursor` in it under a name the typed client doesn't know. */
+const withoutCursors = (response: FhirResponse): FhirResponse => ({
+  ...response,
+  body: JSON.parse(JSON.stringify(response.body).replaceAll('_cursor=', '_getpagesoffset=')),
+})
+
 /** A runner over a server that holds `config`'s resources, and refuses and holds what it says. */
 const routingServer = (config: RoutingServerConfig): RunSmart => {
-  const { sourceFiles = [], stored = [], transactionsHeldUntil = Promise.resolve() } = config
+  const {
+    sourceFiles = [],
+    stored = [],
+    namesPagesWithoutCursors = false,
+    transactionsHeldUntil = Promise.resolve(),
+  } = config
   const server = Server.make({
     baseUrl: IN_PROCESS_BASE_URL,
     seedResources: decodeSeed([...sourceFiles.map(({ wire }) => wire), ...stored]),
@@ -213,7 +227,15 @@ const routingServer = (config: RoutingServerConfig): RunSmart => {
     Effect.runSync
   )
   servers.push(server)
-  return inProcessSmartRuntime({ server, launchPatientId: Option.none() }).runSmart
+  return inProcessSmartRuntime({
+    server: namesPagesWithoutCursors
+      ? {
+          ...server,
+          handle: (request) => Effect.map(server.handle(request), withoutCursors),
+        }
+      : server,
+    launchPatientId: Option.none(),
+  }).runSmart
 }
 
 export {

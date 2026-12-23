@@ -68,6 +68,9 @@ const READING_LABEL = 'Reading…'
  *   (`MatchingFailed`): it refused, did not answer, or answered with what
  *   this app cannot read.
  * - The server did not answer the searches in time (`MatchingTimedOut`).
+ * - A search has more matches than this app can ask the server for
+ *   (`MatchesOutOfReach`), which sending the same files again does not
+ *   change.
  * - The server holds a record this app cannot read
  *   (`StoredRecordUnreadable`), named by its type and id, which may be a
  *   record of the same person or thing as one of the files' records.
@@ -79,6 +82,8 @@ const readFailedMessage: (failure: PlanningFailure.Type) => string = PlanningFai
     "These files' records could not be matched against the server. Nothing was imported.",
   MatchingTimedOut: () =>
     "The server did not answer in time, so these files' records could not be matched against it. Nothing was imported.",
+  MatchesOutOfReach: () =>
+    "The server found more records than this app can read from it, so these files' records could not be matched against it. Nothing was imported. Continuing again with the same files will fail the same way.",
   StoredRecordUnreadable: ({ storedLiteral }) =>
     `The server holds a record this app cannot read, ${storedLiteral}, so these files' records could not be matched against it. Nothing was imported. Correct that record on the server, then continue again.`,
 })

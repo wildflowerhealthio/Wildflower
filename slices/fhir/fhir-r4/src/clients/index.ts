@@ -19,6 +19,7 @@ export * as ResourceWrite from './resource-write.ts'
 export {
   matchesIn,
   MatchWithoutResource,
+  NextLinkWithoutCursor,
   nextPageToken,
   CURSOR_PARAM,
   type PageLink,

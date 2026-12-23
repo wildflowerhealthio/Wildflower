@@ -230,10 +230,30 @@ describe('searchPageOfType', () => {
     expect(result).toEqual({
       matches: [expect.objectContaining({ id: 'p-1' })],
       nextPageToken: Option.some('page-2'),
+      truncated: true,
     })
     expect(requests.map(({ url, form }) => ({ url, form }))).toEqual([
       { url: `${TEST_ORIGIN}/Patient/_search`, form: { _count: '2' } },
     ])
+  })
+
+  it('should say there are more matches when the next link names its page some other way than _cursor', async () => {
+    // Act — SmartHealthIT's next link
+    const { result } = await runWith(
+      searchPageOfType('Patient', { pageSize: 1, pageToken: Option.none() }),
+      () =>
+        searchsetLinkingTo(
+          [storedPatient('p-1')],
+          `${TEST_ORIGIN}?_getpages=1&_getpagesoffset=1&_count=1`
+        )
+    )
+
+    // Assert
+    expect(result).toEqual({
+      matches: [expect.objectContaining({ id: 'p-1' })],
+      nextPageToken: Option.none(),
+      truncated: true,
+    })
   })
 
   it('should send the type’s own search parameters with the page', async () => {
@@ -261,7 +281,7 @@ describe('searchPageOfType', () => {
     )
 
     // Assert
-    expect(result).toEqual({ matches: [], nextPageToken: Option.none() })
+    expect(result).toEqual({ matches: [], nextPageToken: Option.none(), truncated: false })
     expect(requests.map(({ url, form }) => ({ url, form }))).toEqual([
       { url: `${TEST_ORIGIN}/Observation/_search`, form: { _count: '2', _cursor: 'page-2' } },
     ])

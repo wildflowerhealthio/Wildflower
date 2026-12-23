@@ -1,4 +1,4 @@
-import { Array, Effect, Option } from 'effect'
+import { Array, Effect, Either, Option } from 'effect'
 
 import type { IdentifierAndReference } from '../data-types/index.ts'
 import { type FhirResourceWithId, literalReferenceOf } from '../resources/index.ts'
@@ -8,8 +8,10 @@ import {
   type FhirR4ResourcesClientShape,
 } from './fhir-r4-resources-http-api-client.ts'
 import {
+  hasMoreMatches,
   matchesIn,
   type MatchWithoutResource,
+  type NextLinkWithoutCursor,
   nextPageToken,
   type PageTokenRepeated,
   searchAllPages,
@@ -175,7 +177,8 @@ const distinctByReference = <TResource extends FhirResourceWithId>(
  * @remarks
  * The chunks are searched one after another, and a resource two chunks find
  * is given once, by its `Type/id`. A match without its resource fails the
- * search (`MatchWithoutResource`), as does any failed page: a failed search
+ * search (`MatchWithoutResource`), as do any failed page and a `next` link
+ * that can't be followed (`NextLinkWithoutCursor`): a failed search
  * is not "no match".
  *
  * @param resourceType - The type of the resources searched
@@ -193,7 +196,7 @@ const searchAnyOf = <ResourceType extends SearchableResourceType, Value>(
   ) => Effect.Effect<SearchsetPage<SearchableResource<ResourceType>>, SearchFailure>
 ): Effect.Effect<
   readonly SearchableResource<ResourceType>[],
-  SearchFailure | MatchWithoutResource | PageTokenRepeated,
+  SearchFailure | MatchWithoutResource | PageTokenRepeated | NextLinkWithoutCursor,
   FhirR4ResourcesHttpApiClient
 > =>
   Effect.flatMap(FhirR4ResourcesHttpApiClient, (client) =>
@@ -223,7 +226,7 @@ const searchByIdentifiers = <ResourceType extends SearchableResourceType>(
   identifiers: Array.NonEmptyReadonlyArray<IdentifierAndReference.QualifiedIdentifierType>
 ): Effect.Effect<
   readonly SearchableResource<ResourceType>[],
-  SearchFailure | MatchWithoutResource | PageTokenRepeated,
+  SearchFailure | MatchWithoutResource | PageTokenRepeated | NextLinkWithoutCursor,
   FhirR4ResourcesHttpApiClient
 > =>
   searchAnyOf(resourceType, identifiers, (client, chunk, paging) =>
@@ -248,7 +251,7 @@ const searchAllOfType = <ResourceType extends SearchableResourceType>(
   options: { readonly pageSize: number }
 ): Effect.Effect<
   readonly SearchableResource<ResourceType>[],
-  SearchFailure | MatchWithoutResource | PageTokenRepeated,
+  SearchFailure | MatchWithoutResource | PageTokenRepeated | NextLinkWithoutCursor,
   FhirR4ResourcesHttpApiClient
 > =>
   Effect.flatMap(FhirR4ResourcesHttpApiClient, (client) =>
@@ -273,15 +276,16 @@ type ListedWhere<ResourceType extends SearchableResourceType> = Omit<
 /**
  * The stored resources of `resourceType` that `where` finds (every one
  * without it), `pageSize` to a page, read page after page up to `pageLimit`
- * pages (`searchAllPages`), and whether the limit left pages unread: a list
- * offered as it is, said to be cut off.
+ * pages (`searchAllPages`) or a `next` link that can't be followed, and
+ * whether there are more matches than were read: a list offered as it is,
+ * said to be cut off.
  *
  * @param resourceType - The type of the resources listed
  * @param options - `pageSize`: how many resources one page asks for;
  *   `pageLimit`: how many pages are read at most; `where`: the type's own
  *   search parameters, the same on every page
  * @returns The resources of the pages read, in page order, and whether the
- *   limit cut the list off
+ *   list was cut off (`truncated`)
  */
 const searchPagesOfType = <ResourceType extends SearchableResourceType>(
   resourceType: ResourceType,
@@ -308,10 +312,13 @@ const searchPagesOfType = <ResourceType extends SearchableResourceType>(
     )
   )
 
-/** One page of a list: its matches, and the token that continues it, `None` on the last page. */
+/** One page of a list: its matches, and what follows it. */
 interface SearchPage<TResource> {
   readonly matches: readonly TResource[]
+  /** The token of the page after it: `None` on the last page, and when the `next` link can't be followed. */
   readonly nextPageToken: Option.Option<string>
+  /** Whether there are more matches than these, with a token to read them by or without one. */
+  readonly truncated: boolean
 }
 
 /**
@@ -326,7 +333,8 @@ interface SearchPage<TResource> {
  *   `pageToken`: the token a previous page's {@link SearchPage.nextPageToken}
  *   gave, `None` for the first page; `where`: the type's own search
  *   parameters
- * @returns The page's matches and the token of the page after it
+ * @returns The page's matches, the token of the page after it, and whether
+ *   there are more matches than the page's (`truncated`)
  */
 const searchPageOfType = <ResourceType extends SearchableResourceType>(
   resourceType: ResourceType,
@@ -348,10 +356,14 @@ const searchPageOfType = <ResourceType extends SearchableResourceType>(
     })
   ).pipe(
     Effect.flatMap((page) =>
-      Effect.map(matchesIn(resourceType, page), (matches) => ({
-        matches,
-        nextPageToken: Option.fromNullable(nextPageToken(page.link)),
-      }))
+      Effect.map(matchesIn(resourceType, page), (matches) => {
+        const nextToken = nextPageToken(page.link)
+        return {
+          matches,
+          nextPageToken: Option.flatten(Either.getRight(nextToken)),
+          truncated: hasMoreMatches(nextToken),
+        }
+      })
     )
   )
 
