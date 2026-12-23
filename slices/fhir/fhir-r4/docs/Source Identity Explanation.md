@@ -4,8 +4,8 @@ Why an imported resource is not stored under the id its source gave it, what
 replaces that id, and how an import decides which of the records already on
 the server each record its sources name is. The derivation
 (`fhir-r4/identity`) is `fhir-r4`'s; detaching a FHIR server's record
-(`ServerRecord.withServerIdsAsKeys`) is `fhir-r4-source`'s; resolving a
-detached resource's references by a file set's literal reference map is
+(`ServerRecord.withServerIdsAsKeys`) is `fhir-r4-source`'s; giving each
+record of a file set its provisional id and adding its implied records is
 `importer-fundamentals`'; the import plan is `importer-core`'s, stated here as
 a model.
 
@@ -219,15 +219,13 @@ types this package models), like carebook's `PrescriptionOrder/<id>`: nothing
 says which namespace such an id is in, and the identifier the source put on
 it is what says what it links to. An R4 type this package does not model
 (`Encounter/1`) is detached like any other. A reference that is
-already identifier-only (Shoppers' `priorPrescription` by prescription
-number) is kept exactly as the source wrote it.
+already identifier-only (Shoppers' `priorPrescription`, a prescription
+number in no system) is kept exactly as the source wrote it.
 
 **An identifier the source also put on a literal reference it detaches is
 replaced** by the target's key. `Reference.identifier` is 0..1 and the logical
 reference needs it; the target carries its own identifiers, so what it knows
-of itself is not lost when it is decoded too. Shoppers' history feed writes the
-prescription number on a fill's `MedicationRequest/<id>` link, and the number
-stays on the request.
+of itself is not lost when it is decoded too.
 
 ## Resolving a detached resource's references
 
@@ -249,79 +247,53 @@ kept beside its record.
 
 It then adds the records the set's references name and none of its records
 is, each given its provisional id from the reference that calls for it ([Implied records](#implied-records), below).
-From those provisional ids Place (`DecodedFileSet.recordsWithProvisionalIdsOf`) builds
-the set's **literal reference map** (`importer-fundamentals`' `LiteralReferenceMap`): for each
-logical reference (`fhir-r4`'s `LogicalReference`, a resource type and one
-qualified identifier), the literal reference it resolves to, and for each source
-URL, the literal reference a literal reference or an `Attachment.url` spelling
-it resolves to. The literal reference map is a plain data structure that holds
-what it is given; which identifiers go in is the caller's choice, and
-`DecodedFileSet.recordsWithProvisionalIdsOf` puts in every qualified identifier of each
-keyed record, its key and every other, each resolving to its record's
-provisional literal, as a FHIR conditional reference matches a record by any
-of its identifiers. A keyless record's id is minted at import, so it puts no identifier
-in for one, whatever identifiers it carries; a keyless record a source served at
-a URL (a FHIR server's `Binary` or `Provenance`) gets a source URL entry instead, resolving to
-its provisional literal. A keyed record is named by its identifiers alone.
+Place resolves no reference between the set's records. The import plan lands
+each one where the record it names is written or linked, through its own
+reference table (`importer-core`'s `ReferenceTable`), over every file set of
+the batch at once: a literal reference or an `Attachment.url` that spells a
+record's source URL (matched on the URL's `href`, so two spellings of one URL
+match), and a logical reference by its type and its identifier's `system` and
+`value`, as a FHIR conditional reference matches a record by any of its
+identifiers. `use`, `type`, `period` and the rest do not name what an
+identifier identifies. A decoded record owns an identifier before any implied
+one does, so an identifier is **ambiguous** when several decoded records carry
+it, or several implied ones and no decoded one: a FHIR conditional reference
+that matches several records is an error, but here the reference stays logical rather than failing the import. A logical
+reference to a **keyless** record stays logical too, whichever of its
+identifiers it names it by. A reference to a `Binary` the source never served
+keeps the source's absolute URL for it: it points at the server's real record
+rather than at a local id nothing is stored under.
 
-`DecodedFileSet.recordsWithProvisionalIdsOf` puts that literal reference map in force
-(`LiteralReferenceMap.InForce`) while it files the set's dispenses, and asks
-it which references call for an implied record; it resolves no reference. The
-import plan lands references through its own reference table
-(`importer-core`'s `ReferenceTable`), which reads the plan's record key index
-rather than a literal reference map. The map resolves a reference
-(`LiteralReferenceMap.literalReferenceIfResolved`) as follows. A literal
-reference or an `Attachment.url` that spells a record's source URL (matched
-on the URL's `href`, so two spellings of one URL match) resolves to the
-literal reference that record is written under; one that spells none, such
-as the server's URL for a record the set does not hold, resolves to nothing.
-A logical reference resolves by its type and its own qualified identifier:
+### Who a fill is for
 
-- **A logical reference the literal reference map resolves** becomes the literal
-  reference the map gives it, its `type` and `identifier` kept:
+A source can know who a prescription is for and not who one of its fills was
+for: Shoppers' history feed names only the account, so its fills have no
+`subject`. The import plan's Group step (`importer-core`'s `settleMedicationDispenseSubjects`)
+puts each `MedicationDispense` on the person the import says it is for,
+reading every file set of the batch:
 
-```text
-reference.reference is null, type is an R4 resource type, identifier has a
-system and a value, and the literal reference map names exactly one literal
-reference for that type, system and value → reference := that literal reference
-otherwise                                 → unchanged
-```
+1. The one the fill's own copies name. A fill in Shoppers' status feed names
+   the person, and its copy in the history feed, in another file, takes the
+   name from it. A fill's own statement comes before its prescription's.
+2. When no copy names anyone, the one its prescriptions agree on, as the
+   prescription spells it: every `authorizingPrescription` naming a
+   `MedicationRequest` of the import has a copy naming someone, and all of
+   those name the same Patient. A prescription the import does not hold is left
+   out, and so is a copy that names no one. A prescription named by an
+   ambiguous identifier is not left out: it could be anyone's, so they do not
+   agree.
+3. When they do not agree, whatever a copy does state, such as a `display`
+   alone.
 
-The literal reference map matches on the type and the identifier's `system` and
-`value` alone; `use`, `type`, `period` and the rest do not name what an
-identifier identifies. It reads a literal reference it already holds, so a
-reference whose target is not in the set costs no hash. Two entries for one
-type and identifier with different literal references make that identifier
-**ambiguous**, and it resolves to nothing: as a FHIR conditional reference
-that matches several records is an error, except that here the reference
-stays logical rather than failing the import. The same entry given twice is
-not ambiguous.
+A fill whose copy names a contained resource, and no one else, is left as it
+is: that resource may be someone other than the prescription's Patient.
 
-This is a FHIR server processing a transaction bundle: a conditional reference
-resolves against the bundle's own entries, and one that matches none of them
-stays as it is. So a reference to a record the set neither holds nor
-adds an implied record for — a FHIR `Observation`'s `Encounter/1`, a fill's
-`authorizingPrescription` by a prescription number the set lacks — stays
-logical, and so does one by an identifier two of its records share. They are
-left for the import plan (below), which lands a reference to a record of
-another file set, or of the server, where that record is written or linked,
-and nothing is written that points at an id nothing is stored under. A logical reference to a
-**keyless** record stays logical too, whichever of its identifiers it names
-it by. A reference to a `Binary` the source never served keeps the source's
-absolute URL for it: it points at the server's real record rather than at a
-local id nothing is stored under.
-
-One record is filed as it is placed. A source can know who a
-prescription is for and not who one of its fills was for: Shoppers' history
-feed names only the account, so its fills have no `subject`. A
-`MedicationDispense` with no `subject` takes the `subject` of its
-`authorizingPrescription`, as the prescription spells it, when its
-prescriptions agree: every prescription it names that resolves to a
-`MedicationRequest` of the set has a record whose `subject` names a Patient of
-the set (a record that names none is skipped), and every record that names one
-names the same Patient. Otherwise it is left with no `subject`. A dispense
-that has a `subject` keeps it, whatever it names and whether or not it
-resolves: it is the source's own statement of who received the fill.
+Copies that name different people give the fill no `subject`, and prescriptions
+that disagree put it on no one: an account can manage several people, so nothing
+chooses between them. Two references name one person when they name one record
+of the import, however each spells it, or, when the import holds no such
+record, when their type and identifier or their literal are the same. Which
+file is picked first never decides the person.
 
 ### Implied records
 
@@ -337,7 +309,7 @@ implied record
 - Every logical reference of the set (`ResourceReferences.collect`, then
   `LogicalReference.tryFromReference`: typed, by a qualified identifier and
   with no literal) that carries a `display` and whose target no record of
-  the set holds by any of its identifiers (`LiteralReferenceMap.holds`) calls for
+  the set holds by any of its identifiers calls for
   one implied record per distinct logical reference, built from the first reference
   to name it.
 - `importer-fundamentals`' `ImpliedRecord.tryFromLogicalReference` reads an

@@ -898,9 +898,8 @@ const EXISTING_SEARCH_FAILED_MESSAGE = 'The existing records could not be search
 /** Said at the end of the picker's list when its next page could not be read. */
 const EXISTING_NEXT_PAGE_FAILED_MESSAGE = 'More records could not be read from the server.'
 
-/** Said under a list the page limit cut off: "Only the first 500 records found are listed.". */
-const existingRecordsCutOffLine = (listed: number): string =>
-  `Only the first ${countOf(listed, 'record')} found are listed.`
+/** Said under a list that was cut off, every record of the type or a search's: the server found more than were read. */
+const EXISTING_RECORDS_CUT_OFF_LINE = 'The server found more records than are listed here.'
 
 /** Said in the picker when merging into the record selected would change no field. */
 const NO_FIELDS_DIFFER = 'No fields differ'
@@ -976,6 +975,11 @@ const settingsNotAppliedTo = (fileSetTitles: Arr.NonEmptyReadonlyArray<FileSetTi
  *   server (`MatchingFailed`, `StoredRecordUnreadable`): "The files were
  *   read again under the new settings for chest.dcm, but their records
  *   could not be matched against the server."
+ * - They were read again, and a search has more matches than this app can
+ *   ask the server for (`MatchesOutOfReach`): "The files were read again
+ *   under the new settings for chest.dcm, but the server found more records
+ *   than this app can read from it, so their records could not be matched
+ *   against it."
  * - They were read again, and the server did not answer the plan's
  *   searches in time (`MatchingTimedOut`): "The files were read again under
  *   the new settings for chest.dcm, but the server did not answer in time,
@@ -999,6 +1003,8 @@ const settingsNotAppliedMessage = (
       MatchingFailed: () => notMatched,
       MatchingTimedOut: () =>
         `The files were read again under the new settings for ${appliedTo}, but the server did not answer in time, so their records could not be matched against it.`,
+      MatchesOutOfReach: () =>
+        `The files were read again under the new settings for ${appliedTo}, but the server found more records than this app can read from it, so their records could not be matched against it.`,
       StoredRecordUnreadable: () => notMatched,
     }),
   })
@@ -1266,7 +1272,7 @@ export {
   existingKicker,
   existingRecordConsequence,
   existingRecordLabel,
-  existingRecordsCutOffLine,
+  EXISTING_RECORDS_CUT_OFF_LINE,
   fileSetLine,
   GAINS_WORD,
   GRADED_ON_LINES,

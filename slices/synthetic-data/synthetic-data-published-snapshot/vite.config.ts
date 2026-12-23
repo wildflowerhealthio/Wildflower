@@ -13,6 +13,7 @@ export default defineConfig({
       index: 'src/snapshot-files.ts',
       'demo-seed': 'src/demo-seed.ts',
       'open-demo': 'src/open-demo.ts',
+      'test-helpers': 'src/test-helpers.ts',
     },
   },
   test: {

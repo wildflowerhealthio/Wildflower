@@ -33,6 +33,7 @@ What each area runs, and how to run it locally. `vp run ready` covers the TypeSc
 - **actionlint** (`lint-actions.yml`) on `.github/` — workflow and action wiring, plus shellcheck (warnings and up) over `run:` scripts; settings in `.github/actionlint.yaml`.
 - **shellcheck** (`lint-shell.yml`, warnings and up) on every tracked `*.sh` and `.vite-hooks/`, pinned via `shellcheck-py` — run locally with `shellcheck --severity=warning -x <file>`.
 - **OpenAPI Rust↔TS drift** (`api-sync.yml`) — a committed snapshot per slice. Regenerate a stale one with `UPDATE_OPENAPI=1 cargo test -p wildflowerhealthio-<slice> openapi_spec_snapshot_is_up_to_date`; the TS half is `vp test openapi-drift`.
+- **HFS recordings** — what HFS answers a set of requests, committed under `fhir-r4-in-process-server`'s `src/test/snapshots/hfs/`. The Rust tests fail when HFS answers differently, as after a version bump. Record them again with `UPDATE_HFS_RECORDINGS=1 cargo test -p wildflowerhealthio-fhir-r4 --test hfs_recordings`.
 
 ## Why one check and not one per job
 

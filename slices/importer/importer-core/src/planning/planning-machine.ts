@@ -223,8 +223,8 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
  * The answer to `sideEffect` when it failed or never ran:
  * `ReadingFilesFailed` for `ReadFiles` or `ReadFilesAgain`, as
  * `FilesNotRead`, and `PlanningBatchFailed` for `PlanBatch`, as
- * `MatchingFailed`, since nothing says it ran out of time or that a stored
- * record was unreadable.
+ * `MatchingFailed`, since nothing says it ran out of time, that a stored
+ * record was unreadable or that matches were out of reach.
  */
 const failedAnswerTo = (sideEffect: SideEffect): Event =>
   SideEffect.$match(sideEffect, {

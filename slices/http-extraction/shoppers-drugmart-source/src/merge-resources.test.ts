@@ -144,7 +144,7 @@ describe('shoppersDrugMartSource', () => {
 
   // One wording per fact: the family says what a Shoppers id is, so the key is
   // written once and the prescription keeps its number beside it.
-  it('should carry each key once, the prescription its number behind it', () => {
+  it('should carry each key once, the prescription its number behind it, in no system', () => {
     const [person] = customers()
     const request = extract(prescriptionStatusUrlOf(PRESCRIPTION_ID), statusPayload()).find(
       (resource) => resource.resourceType === 'MedicationRequest'
@@ -156,7 +156,10 @@ describe('shoppersDrugMartSource', () => {
     expect(request?.resourceType === 'MedicationRequest' ? request.identifier : null).toStrictEqual(
       [
         identifierIn(ShoppersIdentifierSystem.PrescriptionId, PRESCRIPTION_ID),
-        identifierIn(ShoppersIdentifierSystem.PrescriptionNumber, '9534360'),
+        Schema.decodeUnknownSync(IdentifierAndReference.IdentifierSchema)({
+          type: { text: 'Prescription number' },
+          value: '9534360',
+        }),
       ]
     )
     expect(historyFeedDispense().identifier).toStrictEqual([
@@ -174,7 +177,7 @@ describe('shoppersDrugMartSource', () => {
     expect(historyFeedDispense().subject).toBeNull()
   })
 
-  it("should name the prescription of the history feed's dispense by its key, which replaces the number on the reference", () => {
+  it("should name the prescription of the history feed's dispense by its key", () => {
     expect(historyFeedDispense().authorizingPrescription).toStrictEqual([
       decodeReference({
         type: 'MedicationRequest',

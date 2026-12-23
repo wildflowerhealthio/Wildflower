@@ -1,0 +1,514 @@
+{
+  "about": "Reading, creating and updating one resource at a time.",
+  "exchanges": [
+    {
+      "name": "read what is not stored",
+      "request": {
+        "method": "GET",
+        "target": "Patient/ana"
+      },
+      "answer": {
+        "status": 404,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "not-found",
+              "details": {
+                "text": "Could not find the resource 'Patient/ana'."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "create at an address",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/ana",
+        "json": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Patient/ana/_history/1",
+        "body": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "read what was created",
+      "request": {
+        "method": "GET",
+        "target": "Patient/ana"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": null,
+        "body": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "update",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/ana",
+        "json": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "active": true
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": "W/\"2\"",
+        "lastModified": "<time>",
+        "location": null,
+        "body": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "active": true,
+          "meta": {
+            "versionId": "2",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "update with nothing changed",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/ana",
+        "json": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "active": true
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": "W/\"3\"",
+        "lastModified": "<time>",
+        "location": null,
+        "body": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "active": true,
+          "meta": {
+            "versionId": "3",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "create with a meta of its own",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/tagged",
+        "json": {
+          "resourceType": "Patient",
+          "id": "tagged",
+          "meta": {
+            "versionId": "9",
+            "lastUpdated": "2001-01-01T00:00:00Z",
+            "tag": [
+              {
+                "system": "urn:example:tags",
+                "code": "kept"
+              }
+            ]
+          }
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Patient/tagged/_history/1",
+        "body": {
+          "resourceType": "Patient",
+          "id": "tagged",
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>",
+            "tag": [
+              {
+                "system": "urn:example:tags",
+                "code": "kept"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "create under a new id",
+      "request": {
+        "method": "POST",
+        "target": "Patient",
+        "json": {
+          "resourceType": "Patient",
+          "id": "not-this-id",
+          "gender": "male"
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Patient/<id 1>/_history/1",
+        "body": {
+          "resourceType": "Patient",
+          "gender": "male",
+          "id": "<id 1>",
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "create a type other than the address's",
+      "request": {
+        "method": "POST",
+        "target": "Patient",
+        "json": {
+          "resourceType": "Observation",
+          "status": "final",
+          "code": {
+            "text": "Weight"
+          }
+        }
+      },
+      "answer": {
+        "status": 400,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "invalid",
+              "details": {
+                "text": "Resource type in body (Observation) does not match URL (Patient)"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "create from a body naming no type",
+      "request": {
+        "method": "POST",
+        "target": "Patient",
+        "json": {
+          "gender": "male"
+        }
+      },
+      "answer": {
+        "status": 400,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "invalid",
+              "details": {
+                "text": "Resource must contain resourceType"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "update from a body naming no id",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/no-id-in-body",
+        "json": {
+          "resourceType": "Patient"
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Patient/no-id-in-body/_history/1",
+        "body": {
+          "resourceType": "Patient",
+          "id": "no-id-in-body",
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "update from a body with another id",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/addressed",
+        "json": {
+          "resourceType": "Patient",
+          "id": "another"
+        }
+      },
+      "answer": {
+        "status": 400,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "invalid",
+              "details": {
+                "text": "Resource ID in body (another) does not match URL (addressed)"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "update from a body of another type",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/addressed",
+        "json": {
+          "resourceType": "Observation",
+          "id": "addressed",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          }
+        }
+      },
+      "answer": {
+        "status": 400,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "invalid",
+              "details": {
+                "text": "Resource type in body (Observation) does not match URL (Patient)"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "read a type R4 lacks",
+      "request": {
+        "method": "GET",
+        "target": "Foo/1"
+      },
+      "answer": {
+        "status": 404,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "not-supported",
+              "details": {
+                "text": "'Foo' is not a resource type this server supports for FHIR R4. Resource type names are case-sensitive; see the CapabilityStatement at [base]/metadata for the supported types."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "search a type R4 lacks",
+      "request": {
+        "method": "GET",
+        "target": "Foo"
+      },
+      "answer": {
+        "status": 404,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "not-supported",
+              "details": {
+                "text": "'Foo' is not a resource type this server supports for FHIR R4. Resource type names are case-sensitive; see the CapabilityStatement at [base]/metadata for the supported types."
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
