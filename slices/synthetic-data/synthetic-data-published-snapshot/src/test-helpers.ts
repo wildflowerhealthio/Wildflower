@@ -27,7 +27,7 @@ interface PublishedSnapshotStub {
  *
  * @param recordsOf - A person's other records, as FHIR JSON, by their key
  */
-const stubPublishedSnapshot = (
+const publishedSnapshotStub = (
   recordsOf: (memberKey: string) => readonly unknown[] = () => []
 ): PublishedSnapshotStub => {
   const files = Snapshot.assemble(
@@ -55,4 +55,4 @@ const stubPublishedSnapshot = (
   }
 }
 
-export { type PublishedSnapshotStub, stubPublishedSnapshot }
+export { type PublishedSnapshotStub, publishedSnapshotStub }

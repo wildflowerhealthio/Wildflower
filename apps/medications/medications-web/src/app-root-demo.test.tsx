@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { stubRouteTabsBrowserApis } from '@wildflowerhealthio/react-tundraish/test-helpers'
 import { openDemoFromMenu } from '@wildflowerhealthio/smart-app-react/test-helpers'
-import { stubPublishedSnapshot } from '@wildflowerhealthio/synthetic-data-published-snapshot/test-helpers'
+import { publishedSnapshotStub } from '@wildflowerhealthio/synthetic-data-published-snapshot/test-helpers'
 import { afterEach, expect, it, onTestFinished, vi } from 'vite-plus/test'
 
 import { AppRoot } from './app-root.tsx'
@@ -30,7 +30,7 @@ const renderAppRoot = (): void => {
 
 it('should open a published person’s medications as a demo, with no FHIR server', async () => {
   onTestFinished(stubRouteTabsBrowserApis())
-  const snapshot = stubPublishedSnapshot((key) => [
+  const snapshot = publishedSnapshotStub((key) => [
     {
       resourceType: 'MedicationRequest',
       id: `${key}-prescription`,

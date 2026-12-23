@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { PUBLISHED_DEMO_PEOPLE } from './demo-seed.ts'
 import { openPublishedDemo } from './open-demo.ts'
-import { stubPublishedSnapshot } from './test-helpers.ts'
+import { publishedSnapshotStub } from './test-helpers.ts'
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', stubPublishedSnapshot().fetch)
+  vi.stubGlobal('fetch', publishedSnapshotStub().fetch)
 })
 
 afterEach(() => {
