@@ -13,6 +13,7 @@ import {
   type MatchWithoutResource,
   type PageTokenRepeated,
   type SearchFailure,
+  type SearchPage,
   searchPageOfType,
   type SearchPages,
   searchPagesOfType,
@@ -46,8 +47,8 @@ const SEARCH_DELAY_MS = 300
  * Where the list ends: at its last record (`Complete`), before pages read
  * as it scrolls (`MorePages`, with how many pages are read and whether the
  * next is being read), before a next page that failed to be read
- * (`NextPageFailed`, read again by `readNextPage`), or cut off by the page
- * limit (`CutOff`).
+ * (`NextPageFailed`, read again by `readNextPage`), or cut off (`CutOff`) by
+ * the page limit or a server whose next page the client can't ask for.
  */
 type ListEnd = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -88,15 +89,11 @@ type ExistingRecordSearch = Data.TaggedEnum<{
 const ExistingRecordSearch = Data.taggedEnum<ExistingRecordSearch>()
 
 /**
- * One page as the picker reads it: its records, the token of the page after
- * it, and whether the page limit left pages unread. A search on the server is
- * read whole, as one page with no token after it.
+ * One page as the picker reads it. A search on the server is read whole, as
+ * one page with no token after it, `truncated` when it has more matches than
+ * were read.
  */
-interface ReadPage {
-  readonly matches: readonly FhirResourceWithId[]
-  readonly nextPageToken: Option.Option<string>
-  readonly truncated: boolean
-}
+type ReadPage = SearchPage<FhirResourceWithId>
 
 /** A search's failures: the typed client's and its pager's. */
 type ReadFailure = SearchFailure | MatchWithoutResource | PageTokenRepeated
@@ -153,11 +150,7 @@ const readPageOf = (
   pageToken: Option.Option<string>
 ): Effect.Effect<ReadPage, ReadFailure, FhirR4ResourcesHttpApiClient> => {
   return ExistingRecordQuery.match(query, {
-    Everything: () =>
-      Effect.map(
-        searchPageOfType(resourceType, { pageSize: paging.pageSize, pageToken }),
-        (page): ReadPage => ({ ...page, truncated: false })
-      ),
+    Everything: () => searchPageOfType(resourceType, { pageSize: paging.pageSize, pageToken }),
     BornOn: ({ birthdate, identifier }) =>
       Effect.all([
         searchPagesOfType('Patient', { ...paging, where: { birthdate: [birthdate] } }),
@@ -185,8 +178,8 @@ const readPageOf = (
 /**
  * Where a list read so far ends: before a next page that failed while it is
  * not being read again, else before more pages while there is a next one to
- * read, else cut off when its last page read left pages unread (the
- * page limit), else at its last record.
+ * read, else cut off when its last page read left matches unread, else at its
+ * last record.
  */
 const listEndOf = ({
   pages,
@@ -209,10 +202,7 @@ const listEndOf = ({
       pagesRead: pages.length,
     })
   }
-  const lastPage = pages.at(-1)
-  const isCutOff =
-    lastPage !== undefined && (lastPage.truncated || Option.isSome(lastPage.nextPageToken))
-  return isCutOff ? ListEnd.CutOff() : ListEnd.Complete()
+  return pages.at(-1)?.truncated === true ? ListEnd.CutOff() : ListEnd.Complete()
 }
 
 /** What {@link useExistingRecordSearch} gives the picker: the field's text, its change, and what it finds. */
@@ -235,11 +225,11 @@ interface ExistingRecordSearchField {
  *
  * @remarks
  * Blank text lists every server record of the type a page at a time, the
- * next page read as the list's end scrolls into view, up to the page limit,
- * then said to be cut off. Any other text is searched on the server
- * (`ExistingRecordQuery`: born on a date, by name, by identifier), each
- * search up to the page limit. While a search is
- * read, the last one's records stay listed. Every read is keyed under
+ * next page read as the list's end scrolls into view, up to the page limit or
+ * a next page the client can't ask for, then said to be cut off. Any other
+ * text is searched on the server (`ExistingRecordQuery`: born on a date, by
+ * name, by identifier), each search read up to the same end and said to be
+ * cut off alike. While a search is read, the last one's records stay listed. Every read is keyed under
  * `SERVER_RESOURCES_QUERY_KEY`, so a write that lands invalidates it, and is
  * never stale on its own: nothing else changes the server under a review.
  */

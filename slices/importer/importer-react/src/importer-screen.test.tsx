@@ -1948,11 +1948,12 @@ describe('ImporterScreen', () => {
     })
 
     it('adds a server record picked for a card as one of its options, selected', async () => {
-      // Arrange — two stored namesakes, and Tyra Ashford
+      // Arrange — two stored namesakes, the last updated first by id too, and
+      // Tyra Ashford
       currentRunAuthed = routingServer({
         stored: [
-          namesake('s-1', '2025-02-11T09:30:00Z'),
-          namesake('s-2', '2026-06-02T14:00:00Z'),
+          namesake('s-1', '2026-06-02T14:00:00Z'),
+          namesake('s-2', '2025-02-11T09:30:00Z'),
           ashford,
         ],
       })
@@ -1973,8 +1974,8 @@ describe('ImporterScreen', () => {
           .getAllByRole('radio')
           .map((radio) => radio.closest('label')?.textContent)
       ).toEqual([
-        'Tyra BanksProbable1990-01-02updated 2025-02-11',
         'Tyra BanksProbable1990-01-02updated 2026-06-02',
+        'Tyra BanksProbable1990-01-02updated 2025-02-11',
       ])
       expect(within(picker).getByText('Graded on name, birthDate and identifier.')).toBeDefined()
       const others = await within(picker).findByRole('radiogroup', {

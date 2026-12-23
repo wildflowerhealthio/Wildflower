@@ -65,7 +65,13 @@ const outcomeResponse = ({ status, diagnostics }: RefusalAnswer): FhirResponse =
   status,
   body: {
     resourceType: 'OperationOutcome',
-    issue: [{ severity: 'error', code: 'processing', ...Rec.getSomes({ diagnostics }) }],
+    issue: [
+      {
+        severity: 'error',
+        code: 'processing',
+        ...Rec.getSomes({ details: Option.map(diagnostics, (text) => ({ text })) }),
+      },
+    ],
   },
   eTag: Option.none(),
   lastModified: Option.none(),
@@ -183,10 +189,6 @@ const answer = (
         : answerTransaction(server, refusalOf, request, bundle),
   })
 
-/** One stored version of a resource: `Patient/p-1/_history/2`. */
-const versionedReferenceOf = (resource: StoredResource.Type): string =>
-  `${StoredResource.literalReferenceOf(resource)}/_history/${resource.meta.versionId}`
-
 /**
  * `server`, watched, and refusing and holding what `refusalOf` and
  * `holdUntil` say; with neither, every request is answered as `server`
@@ -198,7 +200,9 @@ const make = (
 ): Effect.Effect<InstrumentedServer> =>
   Effect.gen(function* () {
     const log = yield* Ref.make<readonly LoggedRequest[]>([])
-    const versionsAtStart = new Set((yield* server.storedResources).map(versionedReferenceOf))
+    const versionsAtStart = new Set(
+      (yield* server.storedResources).map(StoredResource.versionedReferenceOf)
+    )
     return {
       baseUrl: server.baseUrl,
       handle: (request) =>
@@ -218,7 +222,9 @@ const make = (
       storedResources: server.storedResources,
       loggedRequests: Ref.get(log),
       writtenResources: Effect.map(server.storedResources, (stored) =>
-        stored.filter((resource) => !versionsAtStart.has(versionedReferenceOf(resource)))
+        stored.filter(
+          (resource) => !versionsAtStart.has(StoredResource.versionedReferenceOf(resource))
+        )
       ),
     }
   })

@@ -104,8 +104,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
 - `src/sectioned-list.ts` — the **`SectionedList`** namespace: the
   container a binding's decode carries a file set's records in, through Place's
   placing, linking and stamping. **`Type<E>`** is `{ sections }`, each a
-  `Section.Type<E>`. **`map`** and
-  **`forEach`** (the `Effect` traversal) work row by row;
+  `Section.Type<E>`. **`map`** works row by row;
   **`rows`** flattens; **`groupBy`** sections rows by title in the order each
   first appears; **`make`**, **`empty`** and **`append`** build. Section order
   is meaning (a set's records in section order, its implied records last), so
@@ -180,7 +179,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   (`impliedSectionOf`, a pipeline over the records' references,
   `ResourceReferences.collect`: each logical reference,
   `LogicalReference.tryFromReference`, that has a `display` and whose target
-  no record of the set holds by any identifier, `LiteralReferenceMap.holds`,
+  no record of the set holds by any identifier,
   calls for one implied record per distinct logical reference, built by
   `ImpliedRecord.tryFromLogicalReference` from the first reference to name
   it, under the file-set-scoped key `ImpliedRecord.fileSetScopedKeyOf` gives, its provisional id
@@ -188,59 +187,13 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   in a section of their own titled `Implied records`, the last of the set's
   sections, added only when the set calls for an implied record. So a provider a
   source names only by a printed name, or a Rexall prescriber carebook names
-  as `Practitioner/<id>` and never serves, is a row of its own. It builds the
-  set's
-  `LiteralReferenceMap` from the `Derived` provisional ids
-  (`literalReferenceMapOf`; one entry for each qualified identifier of a keyed
-  record, its key and every other, each resolving to its provisional literal;
-  a keyless record's identifiers stay out) and from the `Minted` provisional
-  ids of records with a `sourceUrl` (`sourceUrlEntryOf`; one source URL entry
-  each), and puts it in force (`Effect.provideService` of
-  `LiteralReferenceMap.InForce`) for the last step of placing
-  (`fileDispenses`), which files each
-  `MedicationDispense` with no `subject` (`takeSubjectFromPrescription`): it
-  takes its authorizing prescriptions' `subject`, as they spell it, when
-  they agree: every
-  `authorizingPrescription` resolving (`LiteralReferenceMap.literalReferenceIfResolved`)
-  to a keyed `MedicationRequest` of the set has a record whose `subject` names a
-  Patient of the set (records naming none are skipped), and every record that
-  names one names the same Patient; otherwise it is left with no `subject`.
-  A dispense that has a `subject` keeps it, whatever it names: it is the
-  source's own statement of who received the fill. It is how a source that
-  knows who a prescription is for, but not who a fill was for, files the
-  fill. No reference is resolved: where each lands is the import plan's
-  Resolve. The format decode tests read a decode through it, each record
-  detached beside its provisional id, its references as decoded.
-- `src/literal-reference-map.ts` — the **`LiteralReferenceMap`** namespace, a plain data
-  structure `DecodedFileSet` alone reads (the index does not export it): for each logical reference (`fhir-r4`'s **`LogicalReference`**,
-  a resource type and one qualified identifier), the literal reference it
-  resolves to, and for each source URL, the literal reference a literal
-  reference or an `Attachment.url` spelling it resolves to.
-  **`of(entries, sourceUrlEntries)`** holds each
-  `{ logicalReference, literalReference }` and each **`SourceUrlEntry`**
-  `{ sourceUrl, literalReference }` it is given and decides nothing about
-  which go in; its builder does.
-  **`literalReferenceFor(literalReferenceMap, logicalReference)`** matches on the type and
-  the identifier's `system` and `value` alone (`LogicalReference.key`), and
-  is `None` for one the map does not hold or holds with two different
-  literal references: as a FHIR conditional reference matching several
-  records, it is ambiguous, so the reference stays logical (the same entry
-  given twice is no clash). **`literalReferenceForSourceUrl(literalReferenceMap, url)`**
-  matches an absolute URL on its `href`, so two spellings of one URL are one
-  source URL, and is `None` for a relative URL, one the map does not hold, or
-  one it holds with two different literal references; a map with no source
-  URL entries parses nothing. **`holds(literalReferenceMap, logicalReference)`** is whether
-  the map has any entry for it, one or several that disagree: a record the
-  set holds, which Place adds no implied record for.
-  **`literalReferenceIfResolved(literalReferenceMap, reference)`** is what a reference
-  resolves to: for a literal reference, what `literalReferenceForSourceUrl`
-  resolves its literal to; otherwise `None` unless it is a logical reference
-  (`LogicalReference.tryFromReference`) `literalReferenceFor` resolves; Place
-  reads it to ask whether a reference names a record of the set.
-  Its literal references are keyed by
-  `LogicalReference.Key`. **`InForce`** is the `Context.Tag` of the map of
-  the file set being placed: Place builds the map once and provides it, and
-  its implied-record and dispense steps read it from the environment.
+  as `Practitioner/<id>` and never serves, is a row of its own. A
+  record of the set is named by any qualified identifier of a keyed record,
+  its key and every other (`heldLogicalReferencesOf`); a keyless record's
+  identifiers name it nowhere. No reference is resolved: where each lands is
+  the import plan's Resolve. The format decode tests read a decode through
+  it, each record detached beside its provisional id, its references as
+  decoded.
 - `src/implied-record.ts` — the **`ImpliedRecord`** namespace: the record a
   reference names when no record of its file set is that record, built from
   what the reference says of it.
@@ -364,7 +317,7 @@ Depends on `effect`, `kitchen-sink` (its test helpers alone), and `fhir-r4`
 as, `fhir-r4/resources` for `FhirResourceWithoutId` and `identifiersOf` (a
 `DecodedRecord`'s resource, `DecodedResource`'s key readers, `ProvisionalId`'s keys,
 `DecodedFileSet.recordsWithProvisionalIdsOf` and the records `ImpliedRecord` builds), for
-`LogicalReference`, which `LiteralReferenceMap` is keyed by, for
+`LogicalReference`, which the records a set holds are known by, for
 `FhirResourceWithId`, the resource a format's hooks read and return under
 its provisional id (concrete, not generic — every format binds it, so there
 is no `TParsed` left to abstract over), for the `Patient` and `Practitioner` schemas an implied record decodes through, and for
