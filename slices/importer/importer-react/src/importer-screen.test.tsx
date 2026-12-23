@@ -615,6 +615,32 @@ describe('ImporterScreen', () => {
     ])
   })
 
+  it('asks about a twin’s results under the numbers of her sister’s, her own Patient saved as new', async () => {
+    // Arrange — Tyra and a result of hers stored; Tia, born the same day, is a possible name match of her
+    currentRunAuthed = routingServer({ stored: [storedTyraOffB, tyrasResultOffB] })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act
+    await readFiles(
+      harOf(
+        tyraBanksHar(
+          SERVER_A,
+          { name: [{ family: 'Banks', given: ['Tia'] }] },
+          { identifier: [SHARED_RESULT_NUMBER] }
+        ),
+        'tia.har'
+      )
+    )
+
+    // Assert
+    expect(await openCardTitles()).toEqual([
+      'Select an Observation record for Weight from tia.har',
+      'Select an Observation record for Height from tia.har',
+    ])
+    expect(selectedLabelOf(await findRowChoice('Tia Banks'))).toBe(SAVE_AS_NEW_LABEL)
+    expect(writeButton().disabled).toBe(true)
+  })
+
   it('asks about the Patient and the order of a second person whose chart and order numbers a first person’s study states', async () => {
     // Arrange — John Doe's study imported, then Jane Roe's under the same numbers
     const studyOf = (family: string, birthDate: string, studyUid: string): File =>

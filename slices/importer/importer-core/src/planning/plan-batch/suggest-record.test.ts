@@ -517,7 +517,8 @@ describe('suggestRecord, an identity match of another person', () => {
   /** A stored Tyra keyed by another source, under `p-1`. */
   const namesakeWire = { ...tyraWire('tyra-at-other', {}, OTHER_SOURCE), id: 'p-1' }
   const namesake = stored(namesakeWire)
-  const matchedByName = tyraFoundAs(fuzzyMatches([namesake, 'possible']))
+  const matchedByName = tyraFoundAs(fuzzyMatches([namesake, 'probable']))
+  const matchedPossibly = tyraFoundAs(fuzzyMatches([namesake, 'possible']))
   const matchedByIdentifier = tyraFoundAs(exactMatches(storedTyra))
   const bornAnotherDay = tyraFoundAs(
     exactMatches(stored({ ...tyraWire('tyra', { birthDate: '1950-06-07' }), id: 'p-1' }))
@@ -555,6 +556,8 @@ describe('suggestRecord, an identity match of another person', () => {
         reference: 'Patient/p-1',
       },
     ],
+    ['the literal of a match only possible by name', matchedPossibly, { reference: 'Patient/p-1' }],
+    ['an identifier a match only possible by name carries', matchedPossibly, namesakeByIdentifier],
     ['her match born another day', bornAnotherDay, { reference: 'Patient/p-1' }],
     [
       'her match born another day, by the identifier the two share',

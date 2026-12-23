@@ -1349,8 +1349,9 @@ Suggest:
   (`is-about-another-person.ts`) is whether a record and its identity match
   are about two people. Two Patients are when both state a birth date and
   the two differ. Two records that both name a patient (`fhir-r4`'s
-  `namesPatient`) are told by the server records found for `patient`, of any
-  grade: the server record's patient is another person when it is none of
+  `namesPatient`) are told by `patient`'s identity matches and probable
+  fuzzy matches (a twin is only a `possible` one): the server record's
+  patient is another person when it is none of
   them, or is one born another day. When `patient` is `None`, or its matches
   cannot tell, they are when the patient field is one of the `differences`.
   It reads the candidates found for `patient`, never its suggestion, so it

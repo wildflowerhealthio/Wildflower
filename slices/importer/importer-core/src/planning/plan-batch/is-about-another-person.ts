@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { MatchQuery, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
@@ -42,16 +42,20 @@ const namesStored = (heldReference: ReferenceType, stored: FhirResourceWithId): 
       )
     : heldReference.reference === literalReferenceOf(stored)
 
-/** Every server record found for `patient`: its identity matches, then its fuzzy matches of any grade. */
+/**
+ * The server records that may be the same person as `patient`: its identity
+ * matches, then its probable fuzzy matches. A `possible` match is not one:
+ * a twin, born the same day with the same family name, is graded so.
+ */
 const matchesOf = (patient: RecordWithCandidates.Type): readonly FhirResourceWithId[] => [
   ...RecordWithCandidates.identityMatchesOf(patient),
-  ...ResourceMatch.fuzzyMatchesOf(patient.searchResult).map(({ resource }) => resource),
+  ...RecordWithCandidates.probableFuzzyMatchesOf(patient),
 ]
 
 /**
  * Whether `existingPatient`, the reference the server record names its
- * patient by, names another person than `patient`, by the server records
- * found for `patient` ({@link matchesOf}):
+ * patient by, names another person than `patient`, by `patient`'s matches
+ * ({@link matchesOf}):
  *
  * - it names one of them: whether the two are born on different days;
  * - its literal names none of them: another person;

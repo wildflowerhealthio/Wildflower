@@ -1816,7 +1816,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   number a stored Patient with another birth date carries, each on a card
   saying so, nothing chosen and Import waiting, the stranger's records not
   written over; a stranger's Patient and results asked about together when both
-  share a number; and the Patient and order of a second person whose study
+  share a number; a twin's results asked about while her
+  Patient is saved as new; and the Patient and order of a second person whose study
   states the first's chart and order numbers), a person's capture, and results
   two sources number alike or a study stored with a literal subject alone,
   imported again once her Patient is merged into a stored one asking nothing
