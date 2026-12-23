@@ -9,7 +9,14 @@ import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { AS_OF, extractorReadingPrintedText, LATER_AS_OF, rexallPick } from './generated-picks.ts'
+import {
+  AS_OF,
+  dicomPick,
+  extractorReadingPrintedText,
+  LATER_AS_OF,
+  lifeLabsPick,
+  rexallPick,
+} from './generated-picks.ts'
 
 /**
  * Covers two files of one format imported together: the record both hold is
@@ -37,6 +44,16 @@ describe('two files holding one person, a month apart', () => {
       name: 'export of a Rexall account',
       earlier: rexallPick('rexall.har', AS_OF),
       later: rexallPick('rexall-later.har', LATER_AS_OF),
+    },
+    {
+      name: 'LifeLabs report PDF',
+      earlier: lifeLabsPick(),
+      later: lifeLabsPick(LATER_AS_OF),
+    },
+    {
+      name: 'DICOM study',
+      earlier: dicomPick(),
+      later: dicomPick('chest-x-ray-later.dcm', 'chest-x-ray-later', LATER_AS_OF),
     },
   ])(
     'should write the Patient of the later $name, whichever is picked first',

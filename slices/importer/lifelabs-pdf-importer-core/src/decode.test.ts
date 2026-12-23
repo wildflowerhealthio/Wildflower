@@ -281,6 +281,23 @@ describe('decodeLifeLabsPdfDocument', () => {
     ])
   })
 
+  it('is as of each report’s readable “Reported on”, in the settings’ zone', () => {
+    const document = layoutDocument(
+      ['Aug 14 2026 18:21', 'Xxx 00 0000', 'Aug 20 2026 09:00'].map((reportedOn, index) => ({
+        ...headerOnly,
+        labNo: LabNumber.make(`2024-JJ000000${index}`),
+        reportedOn,
+      }))
+    )
+
+    const { asOfTimes } = Effect.runSync(decodeLifeLabsPdfDocument(document, SETTINGS))
+
+    expect(asOfTimes.map(DateTime.formatIso)).toEqual([
+      '2026-08-15T01:21:00.000Z',
+      '2026-08-20T16:00:00.000Z',
+    ])
+  })
+
   it('fails with a ParseError for a document with no LifeLabs report markers', () => {
     // A well-formed positioned-text document with no page runs — no `Lab No`,
     // no grid heading — is rejected as an unrecognized LifeLabs document.

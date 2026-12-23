@@ -60,7 +60,9 @@ interface Type<P extends PickedFile.Type = PickedFile.Type> {
   readonly notes: readonly FileSetNote.Type[]
   /**
    * Every time the files state that part of what they hold is as of, in any
-   * order: when each response of a HAR began. Empty when they state none.
+   * order: when each response of a HAR began, each LifeLabs report's
+   * "Reported on", each DICOM file's study date and time. Empty when they
+   * state none.
    */
   readonly asOfTimes: readonly DateTime.Utc[]
 }

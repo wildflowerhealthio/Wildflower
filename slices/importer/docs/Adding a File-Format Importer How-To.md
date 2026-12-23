@@ -197,8 +197,9 @@ Five obligations:
   sections by URL, LifeLabs by report. A set's records come into the plan in
   section order.
 - **Every time it is as of.** `asOfTimes` lists every time your files state
-  that part of what they hold is as of (HAR: when each response began), as
-  instants, and is empty when they state none. Leave out one you cannot read,
+  that part of what they hold is as of (HAR: when each response began;
+  LifeLabs: each report's "Reported on"; DICOM: each file's study date and
+  time), as instants, and is empty when they state none. Leave out one you cannot read,
   and do not choose between them: when two file sets hold one record, the
   import takes it from the set whose latest time is newest
   (`DecodedFileSet.asOf`).

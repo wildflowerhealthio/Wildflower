@@ -466,6 +466,42 @@ describe('decodeStudy', () => {
       expect(values).not.toContain('ACC001')
     })
 
+    it.each([
+      {
+        case: 'the latest instant its files state',
+        stated: [
+          { StudyDate: '20240316', StudyTime: '080000' },
+          { StudyDate: '20240315', StudyTime: '143022' },
+        ],
+        expected: Option.some('2024-03-16T12:00:00.000Z'),
+      },
+      {
+        case: 'the start of a day stated with no readable time',
+        stated: [{ StudyDate: '20240316', StudyTime: '9999' }, { StudyDate: '20240315' }],
+        expected: Option.some('2024-03-16T04:00:00.000Z'),
+      },
+      {
+        case: 'a readable date when another file’s names no real day',
+        stated: [{ StudyDate: '20240230', StudyTime: '080000' }, { StudyDate: '20240115' }],
+        expected: Option.some('2024-01-15T05:00:00.000Z'),
+      },
+      {
+        case: 'no time when no file states a readable date',
+        stated: [{ StudyDate: '20240230' }, { StudyTime: '080000' }],
+        expected: Option.none(),
+      },
+    ])('is as of $case', async ({ stated: [first, second], expected }) => {
+      const { StudyDate: _date, StudyTime: _time, ...undated } = SAMPLE_TAGS
+      const files: Arr.NonEmptyReadonlyArray<PickedFile.Type> = [
+        studyFile({ ...undated, SOPInstanceUID: 'I1', ...first }, { fileName: 'a.dcm', index: 0 }),
+        studyFile({ ...undated, SOPInstanceUID: 'I2', ...second }, { fileName: 'b.dcm', index: 1 }),
+      ]
+
+      const decoded = await Effect.runPromise(decodeStudy(files, defaultDicomSettings))
+
+      expect(Option.map(DecodedFileSet.asOf(decoded), DateTime.formatIso)).toEqual(expected)
+    })
+
     it('says nothing per file when the study is one file', async () => {
       const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
       expect(result.notes).toEqual([])

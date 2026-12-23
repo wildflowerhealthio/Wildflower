@@ -261,9 +261,9 @@ const shoppersPick = (
 /** What a picked LifeLabs "PDF" starts with, ahead of the positioned text it prints. */
 const PDF_HEADER = '%PDF-1.7\n'
 
-/** The person's LifeLabs report PDF: the reports of their lab draws, printed. */
-const lifeLabsPick = (): Effect.Effect<PickedFile.NamedBytes> =>
-  Effect.map(Effect.orDie(LifeLabs.reportsOf(AS_OF, STORY, LABORATORY, REQUISITION)), (reports) =>
+/** The person's LifeLabs report PDF: the reports of their lab draws, printed at `asOf`. */
+const lifeLabsPick = (asOf: DateTime.Utc = AS_OF): Effect.Effect<PickedFile.NamedBytes> =>
+  Effect.map(Effect.orDie(LifeLabs.reportsOf(asOf, STORY, LABORATORY, REQUISITION)), (reports) =>
     textPick('lifelabs-report.pdf', `${PDF_HEADER}${JSON.stringify(layoutDocument(reports))}`)
   )
 
@@ -278,17 +278,18 @@ const extractorReadingPrintedText = Layer.succeed(PositionedTextExtractor, {
 })
 
 /**
- * The chest film re-identified as the person, taken a year before the as-of,
+ * The chest film re-identified as the person, taken a year before `asOf`,
  * picked as `fileName`. Another `imageKey` makes another study of it.
  */
 const dicomPick = (
   fileName = 'chest-x-ray.dcm',
-  imageKey = 'chest-x-ray'
+  imageKey = 'chest-x-ray',
+  asOf: DateTime.Utc = AS_OF
 ): Effect.Effect<PickedFile.NamedBytes> =>
   Effect.map(
     Effect.orDie(
       DicomImage.reidentify(
-        AS_OF,
+        asOf,
         withElementsSpliced(writeDicom(DEIDENTIFIED_TAGS), DEIDENTIFIED_EXPORT_ELEMENTS),
         {
           person: PERSON,
