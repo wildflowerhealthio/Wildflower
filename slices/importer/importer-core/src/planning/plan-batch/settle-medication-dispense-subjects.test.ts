@@ -510,6 +510,85 @@ describe('groupFileSetRecords, who a fill is for', () => {
     ).toEqual(Option.some([request?.key, dispense?.key]))
   })
 
+  it('property: whatever the copies of the fills, prescriptions and Patients say, the order they come in never decides who a fill is for', () => {
+    const TYRA_BY_HEALTH_CARD = {
+      type: 'Patient',
+      identifier: { system: HEALTH_CARD, value: '1234' },
+    }
+    /** Every way a subject here names Tyra: which is kept may depend on the order, and is one person. */
+    const tyrasNames: readonly (string | null)[] = ['tyra', '1234', TYRA_LITERAL]
+    const personsOf = (fileSetRecords: readonly FileSetRecord.Type[]): object =>
+      Object.fromEntries(
+        Object.entries(fillSubjectsOf(fileSetRecords)).map(([key, name]) => [
+          key,
+          tyrasNames.includes(name) ? 'tyra' : name,
+        ])
+      )
+
+    const fileName = fc.constantFrom('a.har', 'b.har', 'c.har')
+    // One display only, and no contained Patient: which of those is kept does depend on the order.
+    const subject = fc.constantFrom(
+      TYRA,
+      TYRA_BY_HEALTH_CARD,
+      { reference: TYRA_LITERAL },
+      AVERY,
+      named('Group', 'household'),
+      { display: 'Someone' }
+    )
+    const prescriptionKey = fc.constantFrom('rx-1', 'rx-2', 'rx-3')
+    const prescriptionNumber = fc.constantFrom('number-1', 'number-2')
+    const prescriptionReference = fc.oneof(
+      prescriptionKey.map(rx),
+      prescriptionNumber.map((value) => ({
+        type: 'MedicationRequest',
+        identifier: { system: RX_NUMBER, value },
+      }))
+    )
+    const fileSetRecord = fc.oneof(
+      {
+        weight: 3,
+        arbitrary: fc
+          .tuple(
+            fc.constantFrom('fill-1', 'fill-2'),
+            fc.option(subject),
+            fc.array(prescriptionReference, { maxLength: 2 }),
+            fileName
+          )
+          .map((parts) => fill(...parts)),
+      },
+      {
+        weight: 3,
+        arbitrary: fc
+          .tuple(prescriptionKey, subject, fileName, prescriptionNumber)
+          .map((parts) => prescription(...parts)),
+      },
+      {
+        weight: 1,
+        arbitrary: fc
+          .tuple(
+            fc.constant('tyra'),
+            fileName,
+            fc.constantFrom([], [{ system: HEALTH_CARD, value: '1234' }])
+          )
+          .map((parts) => patient(...parts)),
+      }
+    )
+
+    fc.assert(
+      fc.property(
+        fc
+          .array(fileSetRecord, { minLength: 2, maxLength: 8 })
+          .chain((listed) =>
+            fc.tuple(fc.constant(listed), fc.shuffledSubarray(listed, { minLength: listed.length }))
+          ),
+        ([listed, shuffled]) => {
+          expect(personsOf(shuffled)).toEqual(personsOf(listed))
+        }
+      ),
+      { numRuns: numRunsFor({ base: 500 }) }
+    )
+  })
+
   it('property: whatever files are picked in whatever order, a fill is on its own person or no one the import knows, and the order never decides', () => {
     const tyrasPrescription = prescription('rx-tyra', TYRA, 'status.har')
     const averysPrescription = prescription('rx-avery', AVERY, 'status.har')
