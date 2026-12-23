@@ -2,7 +2,7 @@
 
 Recurring PR-review findings, distilled into first-pass rules. The point of this doc is to get these right **before** pushing, not after.
 
-Every PR is reviewed by `ruths-machine` running `/code-review`, and the maintainer (`ruths-machine`'s human, `ruthmarks151`) reads the threads. The classes below get caught on essentially every AI-authored PR — fixing them up front is far cheaper than a review round-trip. If your diff touches any of these surfaces, self-check against the matching rule first.
+A PR that touches the maintainer's files is reviewed by her (`ruthmarks151`, `ruths-machine`'s human); one that touches only files [CODEOWNERS](../../.github/CODEOWNERS) gives no owner is reviewed by [Claude Review](../CI/Claude%20Review%20Explanation.md). The classes below get caught on essentially every AI-authored PR — fixing them up front is far cheaper than a review round-trip. If your diff touches any of these surfaces, self-check against the matching rule first.
 
 Testing specifics are out of scope here — see [Testing Reference](../Testing/Testing%20Reference.md) and the `/javascript-testing-expert` skill for how to write the tests these rules ask for. The tests-required rule this doc leans on is in [CLAUDE.md](../../CLAUDE.md) ("Changes MUST include corresponding test updates").
 

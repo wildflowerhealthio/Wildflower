@@ -1,7 +1,6 @@
 import type { SupplyDuration } from '@wildflowerhealthio/fhir-utility'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Either } from 'effect'
-import * as fc from 'fast-check'
+import { Either, FastCheck as fc } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { nextFillDate, type NextFillDateFailure } from './supply.ts'

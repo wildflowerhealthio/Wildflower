@@ -55,13 +55,13 @@ class TokenExchangeFailed extends Data.TaggedError('TokenExchangeFailed')<{
  * record cannot complete a sign-in, and treating it as one would send a request
  * with `undefined` in it.
  */
-const PendingAuthorization = Schema.Struct({
+const RetainedSignInRequest = Schema.Struct({
   state: Schema.NonEmptyString,
   codeVerifier: Schema.NonEmptyString,
-  serverUrl: Schema.NonEmptyString,
   /**
-   * The kind of server discovery found at `serverUrl`, and its FHIR base: the
-   * return leg hands it to the `Session`, since only the outbound leg asked.
+   * The kind of server discovery found where the sign-in started, and its
+   * FHIR base: the return leg hands it to the `Session`, since only the
+   * outbound leg asked.
    */
   smartServer: SmartServer,
   tokenEndpoint: Schema.NonEmptyString,
@@ -72,26 +72,26 @@ const PendingAuthorization = Schema.Struct({
    */
   returnTo: Schema.optional(Schema.NonEmptyString),
 })
-type PendingAuthorization = Schema.Schema.Type<typeof PendingAuthorization>
+type RetainedSignInRequest = Schema.Schema.Type<typeof RetainedSignInRequest>
 
 /**
- * The pending record as the string form stored under the `sessionStorage` key
- * the app names in its `SignInEnvironment` (`sign-in.ts`).
+ * The retained request as the string form the `RetainedSignInRequestStore`
+ * keeps (`sign-in-services.ts`).
  */
-const serializePendingAuthorization = (pending: PendingAuthorization): string =>
-  JSON.stringify(pending)
+const serializeRetainedSignInRequest = (retained: RetainedSignInRequest): string =>
+  JSON.stringify(retained)
 
-const decodePendingAuthorization = Schema.decodeUnknownOption(
-  Schema.parseJson(PendingAuthorization)
+const decodeRetainedSignInRequest = Schema.decodeUnknownOption(
+  Schema.parseJson(RetainedSignInRequest)
 )
 
 /**
- * `raw` read back as a pending record, or `None` when it is absent or not one.
+ * `raw` read back as a retained request, or `None` when it is absent or not one.
  * Absence is not an error here — most page loads have no record — so the caller
  * decides whether a missing one matters.
  */
-const parsePendingAuthorization = (raw: string | null): Option.Option<PendingAuthorization> =>
-  Option.flatMap(Option.fromNullable(raw), decodePendingAuthorization)
+const parseRetainedSignInRequest = (raw: string | null): Option.Option<RetainedSignInRequest> =>
+  Option.flatMap(Option.fromNullable(raw), decodeRetainedSignInRequest)
 
 /**
  * An OAuth error: what the authorization server redirects back with instead of
@@ -139,6 +139,14 @@ interface AuthorizationRequestParameters {
    * an empty one counts as absent, as `arrivingSmartLaunchFrom` reads it.
    */
   readonly launch?: string
+  /**
+   * OpenID Connect's `prompt`, sent as `consent` only. A Wildflower server
+   * reads it as "show the limited page again": a browser whose session holds
+   * less than the app asks for stops there even after it went on past it for
+   * this app before, so it can ask the Owner to widen its session. Absent for
+   * an ordinary sign-in.
+   */
+  readonly prompt?: 'consent'
 }
 
 /**
@@ -146,7 +154,8 @@ interface AuthorizationRequestParameters {
  *
  * Parameters are appended to whatever the discovery document advertised, so an
  * `authorization_endpoint` that already carries a query keeps it. `launch` is
- * sent only when the request carries a non-empty one.
+ * sent only when the request carries a non-empty one, and `prompt` only when
+ * it carries one.
  */
 const authorizationRequestUrl = (
   authorizationEndpoint: string,
@@ -164,6 +173,9 @@ const authorizationRequestUrl = (
   if (parameters.launch !== undefined && parameters.launch !== '') {
     url.searchParams.set('launch', parameters.launch)
   }
+  if (parameters.prompt !== undefined) {
+    url.searchParams.set('prompt', parameters.prompt)
+  }
   return url.toString()
 }
 
@@ -178,7 +190,7 @@ const decodeReturnedCode = Schema.decodeUnknownOption(ReturnedCode)
 /** A code that passed the `state` check, with the request it belongs to. */
 interface RedeemableCode {
   readonly code: string
-  readonly pending: PendingAuthorization
+  readonly retained: RetainedSignInRequest
 }
 
 /**
@@ -193,7 +205,7 @@ interface RedeemableCode {
  */
 const authorizationRedirectOutcome = (
   search: string,
-  pending: Option.Option<PendingAuthorization>
+  retained: Option.Option<RetainedSignInRequest>
 ): Either.Either<Option.Option<RedeemableCode>, AuthorizationRejected> => {
   const params = Object.fromEntries(new URLSearchParams(search))
   const refusal = decodeOAuthError(params)
@@ -206,7 +218,7 @@ const authorizationRedirectOutcome = (
   }
   const returned = decodeReturnedCode(params)
   if (Option.isNone(returned)) return Either.right(Option.none())
-  if (Option.isNone(pending)) {
+  if (Option.isNone(retained)) {
     return Either.left(
       new AuthorizationRejected({
         reason:
@@ -215,14 +227,14 @@ const authorizationRedirectOutcome = (
       })
     )
   }
-  if (returned.value.state !== pending.value.state) {
+  if (returned.value.state !== retained.value.state) {
     return Either.left(
       new AuthorizationRejected({
         reason: 'The sign-in came back with the wrong state parameter, so it was discarded.',
       })
     )
   }
-  return Either.right(Option.some({ code: returned.value.code, pending: pending.value }))
+  return Either.right(Option.some({ code: returned.value.code, retained: retained.value }))
 }
 
 /**
@@ -303,7 +315,7 @@ const tokenRequestBody = (input: {
 const BearerTokenResponse = Schema.Struct({
   access_token: Schema.NonEmptyString,
   token_type: Schema.String.pipe(Schema.filter((type) => type.toLowerCase() === 'bearer')),
-  scope: Schema.optionalWith(Schema.String, { nullable: true, default: () => '' }),
+  scope: Schema.optionalWith(Schema.String, { nullable: true }),
   expires_in: Schema.optionalWith(Schema.Finite, { nullable: true }),
   patient: Schema.optionalWith(Schema.String, { nullable: true }),
 })
@@ -313,8 +325,12 @@ const decodeBearerTokenResponse = Schema.decodeUnknownEither(BearerTokenResponse
 /** A usable token response, reduced to what the client keeps. */
 interface AccessGrant {
   readonly accessToken: string
-  /** The scopes actually granted — the Owner's narrowing, not what was asked. */
-  readonly scope: string
+  /**
+   * The scopes actually granted — the Owner's narrowing, not what was asked —
+   * or `undefined` when the response left `scope` out, which RFC 6749 §5.1
+   * allows only when the grant is the requested scope.
+   */
+  readonly scope: string | undefined
   /** Seconds the token is good for, when the server said. */
   readonly expiresInSeconds: number | undefined
   /**
@@ -358,8 +374,8 @@ const parseTokenResponse = (body: unknown): Either.Either<AccessGrant, TokenExch
 export {
   AuthorizationRejected,
   TokenExchangeFailed,
-  serializePendingAuthorization,
-  parsePendingAuthorization,
+  serializeRetainedSignInRequest,
+  parseRetainedSignInRequest,
   authorizationRequestUrl,
   authorizationRedirectOutcome,
   searchWithoutAuthorizationResponse,
@@ -367,4 +383,4 @@ export {
   tokenRequestBody,
   parseTokenResponse,
 }
-export type { PendingAuthorization, AuthorizationRequestParameters, RedeemableCode, AccessGrant }
+export type { RetainedSignInRequest, AuthorizationRequestParameters, RedeemableCode, AccessGrant }

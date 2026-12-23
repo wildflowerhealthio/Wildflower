@@ -5,8 +5,7 @@ import {
   type MedicationRequestWithId,
   medicationRequestsToDoseRegimens,
 } from '@wildflowerhealthio/medication-core/fhir'
-import { Schema } from 'effect'
-import * as fc from 'fast-check'
+import { FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { MEDICATIONS_GROUP } from './medication-groups.ts'

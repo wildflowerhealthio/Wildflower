@@ -85,4 +85,44 @@ describe('SegmentedToggle', () => {
 
     expect(onChange).toHaveBeenCalledExactlyOnceWith('interactions')
   })
+
+  it('disables an option marked disabled, so pressing it changes nothing', async () => {
+    const onChange = vi.fn<(value: View) => void>()
+    const user = userEvent.setup()
+    render(
+      <SegmentedToggle
+        value="medications"
+        options={[twoOptions[0], { ...twoOptions[1], disabled: true }]}
+        onChange={onChange}
+        aria-label="View"
+      />
+    )
+    const interactions = screen.getByRole('button', { name: 'Interactions' })
+    expect(interactions).toHaveProperty('disabled', true)
+    expect(screen.getByRole('button', { name: 'Medications' })).toHaveProperty('disabled', false)
+
+    await user.click(interactions)
+
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('passes other props to its group, adding a class to its own', () => {
+    // Arrange / Act
+    render(
+      <SegmentedToggle
+        value="medications"
+        options={twoOptions}
+        onChange={vi.fn()}
+        aria-label="View"
+        className="extra"
+        data-walkthrough="view"
+      />
+    )
+
+    // Assert
+    const group = screen.getByRole('group', { name: 'View' })
+    expect(group.getAttribute('data-walkthrough')).toBe('view')
+    expect(group.classList.contains('extra')).toBe(true)
+    expect(group.classList.length).toBe(2)
+  })
 })

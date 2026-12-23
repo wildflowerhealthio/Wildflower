@@ -54,6 +54,8 @@ export default defineConfig({
     // settings (e.g. `environment: 'jsdom'` in react-tundraish) instead of
     // running everything under a single root config.
     projects: [
+      'apps/app-catalog/*/vite.config.ts',
+      'apps/assistant/*/vite.config.ts',
       'apps/authorization/*/vite.config.ts',
       'apps/fhir-sync-pebble/fhir-sync-pebble-watchapp/pkjs/vite.config.ts',
       'apps/fhir-sync-pebble/fhir-sync-pebble-watchapp/test/vite.config.ts',
@@ -131,6 +133,13 @@ export default defineConfig({
       // collapse its short arrays onto one line and break the test on the next
       // `vp fmt` — so leave its formatting to the serde_json emitter.
       '**/openapi/*.openapi.json',
+      // The import golden pin's goldens (`synthetic-data-core-js`), written by
+      // `vp test -u` as `JSON.stringify` indents them and compared byte for
+      // byte, so oxfmt must not collapse their short arrays either.
+      '**/__golden__/*.json',
+      // HARs the synthetic-data generators write into `har-importer-core`
+      // (`fixtures:importer`), compared byte for byte by their own tests.
+      'slices/importer/har-importer-core/src/fixtures/*.generated.har.json',
       // The SMART discovery document `fhir-r4-rust` serves, committed the same
       // way by its `smart_configuration_snapshot_is_up_to_date` test.
       'apps/host/wildflower-server/fhir-r4-rust/snapshots/*.json',
@@ -195,7 +204,7 @@ export default defineConfig({
       'import/namespace': 'off',
 
       // Configured rules
-      'eslint/no-underscore-dangle': ['error', { allow: ['_tag', '_count', '_pageToken'] }],
+      'eslint/no-underscore-dangle': ['error', { allow: ['_tag', '_count', '_cursor'] }],
       // Render props (`fallback={(error) => ...}`, `errorComponent={...}`) are
       // invoked by the receiving component, not mounted as component types, so
       // they don't remount on every render; only inline definitions used AS
@@ -214,6 +223,9 @@ export default defineConfig({
       'react/only-export-components': [
         'error',
         {
+          // Vite's fast refresh keeps a module that exports literal constants
+          // (the UI strings tests import) beside its components.
+          allowConstantExport: true,
           allowExportNames: [
             'loader',
             'clientLoader',
@@ -234,6 +246,8 @@ export default defineConfig({
       '@typescript-eslint/no-unsafe-type-assertion': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/ban-ts-comment': 'error',
+      'no-console': 'error',
       '@typescript-eslint/no-unsafe-assignment': 'error',
       '@typescript-eslint/explicit-function-return-type': [
         'error',
@@ -258,7 +272,6 @@ export default defineConfig({
       'import/group-exports': 'warn',
       'react/jsx-curly-brace-presence': ['error', { propElementValues: 'always' }],
       'react/jsx-filename-extension': ['error', { extensions: ['.jsx', '.tsx'] }],
-      'no-console': 'warn',
       'no-nested-ternary': 'warn',
     },
     overrides: [

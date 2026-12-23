@@ -1,8 +1,7 @@
 import type { HttpArchive } from '@wildflowerhealthio/http-archive'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { contentTypeOf } from '@wildflowerhealthio/web-trace-core/capture'
-import { DateTime, Encoding } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, Encoding, FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { isOmittedFromRecording } from './omitted.ts'

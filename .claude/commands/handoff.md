@@ -45,7 +45,7 @@ Hand off the current task to a future agent session. Finishes immediate work, wr
 
    **Discovered during**: [task or branch name]
    **Learning**: [the actionable insight]
-   **Suggested destination**: Strategies | [path to a specific reference doc] | unsure
+   **Suggested destination**: [path to the AGENTS.md or doc for its area] | unsure
    ```
 
    Append below the `<!-- Append new entries below this line -->` marker. Never edit or delete existing entries. If there are no learnings worth recording, skip this step.

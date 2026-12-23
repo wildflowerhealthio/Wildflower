@@ -3,8 +3,8 @@
 //! the authorization server's.
 //!
 //! A server's authorization server publishes the newest of the consents
-//! waiting for the Owner, device-code and authorization-code requests and
-//! browser pairings alike, as the run's
+//! waiting for the Owner, device-code and authorization-code requests,
+//! browser pairings and session widenings alike, as the run's
 //! [`ServerDetail::pending_consent`](crate::ServerDetail). On the wire,
 //! camelCase:
 //!
@@ -12,11 +12,12 @@
 //! {"kind": "device", "userCode": "ABCD-EFGH", "requesterName": "Lifting"}
 //! | {"kind": "oauth", "id": "…", "requesterName": "Lifting"}
 //! | {"kind": "browser", "userCode": "ABCD-EFGH", "requesterName": "Firefox on Linux"}
+//! | {"kind": "widening", "id": "…", "requesterName": "Firefox on Linux"}
 //! ```
 
 use serde::Serialize;
 pub use wildflowerhealthio_authorization_server::ConsentKey;
-use wildflowerhealthio_authorization_server::NewestPendingConsent;
+use wildflowerhealthio_authorization_server::OwnerPrompt;
 use wildflowerhealthio_unit_runner::UnitStatus;
 
 use crate::domain::ServerDetail;
@@ -33,13 +34,13 @@ pub struct PendingConsent {
     pub key: ConsentKey,
     /// The name of what asks: for a device or an app, its client's
     /// registered name, or its `client_id` while it has no registration; for
-    /// a browser pairing, the browser's name. Which it is, the key's kind
-    /// says.
+    /// a browser pairing or a session widening, the browser's name. Which it
+    /// is, the key's kind says.
     pub requester_name: String,
     /// Whether the request can be decided in the browser that made it, which
     /// carried a browser session that can decide consents, so it shows the
-    /// request's consent card itself. Always `false` for a device request or
-    /// a browser pairing.
+    /// request's consent card itself. Always `false` for a device request, a
+    /// browser pairing or a session widening.
     /// Not on the wire: the base shows the request either way.
     #[serde(skip)]
     pub decidable_in_requesting_browser: bool,
@@ -59,31 +60,36 @@ impl PendingConsent {
     }
 }
 
-impl From<NewestPendingConsent> for PendingConsent {
-    fn from(newest: NewestPendingConsent) -> Self {
+impl From<OwnerPrompt> for PendingConsent {
+    fn from(newest: OwnerPrompt) -> Self {
         match newest {
-            NewestPendingConsent::Device {
+            OwnerPrompt::DeviceCode {
                 user_code,
                 client_name,
             } => Self {
-                key: ConsentKey::Device { user_code },
+                key: ConsentKey::DeviceCode { user_code },
                 requester_name: client_name,
                 decidable_in_requesting_browser: false,
             },
-            NewestPendingConsent::OAuth {
+            OwnerPrompt::AuthorizationCode {
                 id,
                 client_name,
                 decidable_in_requesting_browser,
             } => Self {
-                key: ConsentKey::OAuth { id },
+                key: ConsentKey::AuthorizationCode { id },
                 requester_name: client_name,
                 decidable_in_requesting_browser,
             },
-            NewestPendingConsent::BrowserPairing {
+            OwnerPrompt::BrowserPairing {
                 user_code,
                 browser_name,
             } => Self {
-                key: ConsentKey::Browser { user_code },
+                key: ConsentKey::BrowserPairing { user_code },
+                requester_name: browser_name,
+                decidable_in_requesting_browser: false,
+            },
+            OwnerPrompt::SessionWidening { id, browser_name } => Self {
+                key: ConsentKey::SessionWidening { id },
                 requester_name: browser_name,
                 decidable_in_requesting_browser: false,
             },
@@ -98,21 +104,25 @@ mod tests {
 
     #[test]
     fn the_wire_is_as_the_golden_file_says() {
-        let device = PendingConsent::from(NewestPendingConsent::Device {
+        let device = PendingConsent::from(OwnerPrompt::DeviceCode {
             user_code: "ABCD-EFGH".to_owned(),
             client_name: "Lifting".to_owned(),
         });
-        let oauth = PendingConsent::from(NewestPendingConsent::OAuth {
+        let oauth = PendingConsent::from(OwnerPrompt::AuthorizationCode {
             id: "req-1".to_owned(),
             client_name: "app-client-id".to_owned(),
             decidable_in_requesting_browser: false,
         });
-        let browser = PendingConsent::from(NewestPendingConsent::BrowserPairing {
+        let browser = PendingConsent::from(OwnerPrompt::BrowserPairing {
             user_code: "WXYZ-BCDF".to_owned(),
             browser_name: "Firefox on Linux".to_owned(),
         });
+        let widening = PendingConsent::from(OwnerPrompt::SessionWidening {
+            id: "widen-1".to_owned(),
+            browser_name: "Firefox on Linux".to_owned(),
+        });
         assert_eq!(
-            serde_json::to_value([device, oauth, browser]).unwrap(),
+            serde_json::to_value([device, oauth, browser, widening]).unwrap(),
             golden()["pendingConsents"]
         );
     }

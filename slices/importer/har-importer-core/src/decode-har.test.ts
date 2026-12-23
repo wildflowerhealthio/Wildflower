@@ -1,5 +1,5 @@
-import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
-import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+// oxlint-disable import/max-dependencies -- a committed fixture per source the FHIR pool registers, and that source's constants
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { HarFromJson, emitHar } from '@wildflowerhealthio/http-archive'
 import { type Extraction, SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import {
@@ -7,6 +7,8 @@ import {
   runExtraction,
 } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { REXALL_STU3_PATIENT_SYSTEM } from '@wildflowerhealthio/rexall-be-well-source'
+import { ShoppersIdentifierSystem } from '@wildflowerhealthio/shoppers-drugmart-source'
 import { type TraceBody, type TraceExchange } from '@wildflowerhealthio/web-trace-core'
 import {
   CAPTURE_FLOOR,
@@ -14,19 +16,29 @@ import {
   jsonBody,
   traceExchange,
 } from '@wildflowerhealthio/web-trace-core/test-helpers'
-import { Effect, type ParseResult, Schema } from 'effect'
-import * as fc from 'fast-check'
+import {
+  Array as Arr,
+  Effect,
+  FastCheck as fc,
+  type ParseResult,
+  Record as Rec,
+  Schema,
+} from 'effect'
 import { describe, expect, it, test } from 'vite-plus/test'
 
 import { decodeHar } from './decode-har.ts'
 import { fhirSources } from './fhir-pool.ts'
 import chromeHar from './fixtures/chrome-fhir-capture.har.json' with { type: 'json' }
-import { defaultHarSettings } from './har-settings.ts'
+import rexallHar from './fixtures/rexall-be-well.generated.har.json' with { type: 'json' }
+import shoppersHar from './fixtures/shoppers-drugmart.generated.har.json' with { type: 'json' }
 
 /**
  * Covers the HAR binding's read half: `decodeHar` in, the FHIR pool run over it
- * (`runExtraction`). Two fixture routes reach the same assertions — an `emitHar`
- * archive shaped like ours and a committed foreign Chrome DevTools export. Also
+ * (`runExtraction`), each resource keyed as the importer detaches it. Two fixture routes reach the same assertions — an `emitHar`
+ * archive shaped like ours and a committed foreign Chrome DevTools export. The
+ * portal sources run over whole sessions their synthetic-data generators
+ * wrote (`fixtures/*.generated.har.json`, kept current by each generator's
+ * `importer-fixture.test.ts`). Also
  * asserts the structural property that `decodeHar` requires no services (the
  * FHIR write client is unreachable from a decode), at the type level and at runtime.
  */
@@ -88,25 +100,68 @@ const harBytesOf = (exchanges: readonly TraceExchange[]): Uint8Array =>
 const fhirPool = SourceDescriptor.poolOf(fhirSources)
 
 /** The five-way extraction of running the FHIR pool over a decoded HAR. */
-const extract = (harBytes: Uint8Array): ExtractionResult<FhirResource> =>
+const extract = (harBytes: Uint8Array): ExtractionResult<DetachedResource.Type> =>
   Effect.runSync(
-    decodeHar(harBytes, defaultHarSettings).pipe(
-      Effect.flatMap((inputs) => runExtraction(fhirPool, inputs))
-    )
+    decodeHar(harBytes).pipe(Effect.flatMap((inputs) => runExtraction(fhirPool, inputs)))
   )
 
-/** Every decoded resource of one `resourceType`, in batch order. */
+/** Every decoded resource of one `resourceType`, in the extraction's order. */
 const ofType = (
-  extraction: ExtractionResult<FhirResource>,
+  extraction: ExtractionResult<DetachedResource.Type>,
   resourceType: string
-): readonly FhirResource[] =>
+): readonly DetachedResource.Type[] =>
   extraction.batches
     .flatMap((batch) => batch.resources)
     .filter((resource) => resource.resourceType === resourceType)
 
+/** The key of every decoded resource of one `resourceType`, in the extraction's order. */
+const keysOfType = (
+  extraction: ExtractionResult<DetachedResource.Type>,
+  resourceType: string
+): readonly DetachedResource.Key[] =>
+  Arr.filterMap(ofType(extraction, resourceType), DetachedResource.keyOf)
+
+/** How many decoded resources of each `resourceType` the extraction holds. */
+const countsByType = (
+  extraction: ExtractionResult<DetachedResource.Type>
+): Readonly<Record<string, number>> =>
+  Rec.map(
+    Arr.groupBy(
+      extraction.batches.flatMap(({ resources }) => resources),
+      ({ resourceType }) => resourceType
+    ),
+    Arr.length
+  )
+
+/** Which response each batch came from, and the kind that claimed it, in order. */
+const claimsOf = (
+  extraction: ExtractionResult<DetachedResource.Type>
+): readonly { readonly url: string; readonly responseKindName: string }[] =>
+  extraction.batches.map(({ url, responseKindName }) => ({ url, responseKindName }))
+
+/** The shape of a Chrome DevTools export this file reads: each entry's request URL and DevTools resource type. */
+interface ChromeExport {
+  readonly log: {
+    readonly entries: readonly {
+      readonly _resourceType: string
+      readonly request: { readonly url: string }
+    }[]
+  }
+}
+
+/**
+ * The request URLs of a Chrome export's entries of one DevTools
+ * `_resourceType` (`document` for a page navigation, `xhr` for a call a page
+ * made), in archive order.
+ */
+const urlsOfResourceType = (har: ChromeExport, resourceType: string): readonly string[] =>
+  har.log.entries
+    .filter(({ _resourceType }) => _resourceType === resourceType)
+    .map(({ request }) => request.url)
+
 describe('decodeHar + runExtraction', () => {
   describe('a Patient read + Observation searchset', () => {
-    it('should decode re-keyed resources from an emitHar archive', () => {
+    it("should decode the server's resources from an emitHar archive, each keyed by its id", () => {
       const root = 'https://r4.example.org/baseR4'
       const extraction = extract(
         harBytesOf([
@@ -130,12 +185,12 @@ describe('decodeHar + runExtraction', () => {
       expect(extraction.unmatched).toHaveLength(0)
       expect(extraction.bodyAbsent).toHaveLength(0)
       expect(extraction.parseFailures).toEqual([])
-      expect(ofType(extraction, 'Patient').map((resource) => resource.id)).toEqual([
-        localResourceId(root, 'Patient', 'pat-7'),
+      expect(keysOfType(extraction, 'Patient')).toEqual([
+        { system: `${root}/Patient`, value: 'pat-7' },
       ])
-      expect(ofType(extraction, 'Observation').map((resource) => resource.id)).toEqual([
-        localResourceId(root, 'Observation', 'obs-1'),
-        localResourceId(root, 'Observation', 'obs-2'),
+      expect(keysOfType(extraction, 'Observation')).toEqual([
+        { system: `${root}/Observation`, value: 'obs-1' },
+        { system: `${root}/Observation`, value: 'obs-2' },
       ])
     })
 
@@ -170,18 +225,18 @@ describe('decodeHar + runExtraction', () => {
         ])
       )
 
-      // Each Patient is keyed under its own server's root, so the two ids differ
+      // Each Patient is keyed in its own server's system, so the two keys differ
       // even though both are `pat-*` — no collision across servers.
-      expect(ofType(extraction, 'Patient').map((resource) => resource.id)).toEqual([
-        localResourceId(rootA, 'Patient', 'pat-7'),
-        localResourceId(rootB, 'Patient', 'pat-9'),
+      expect(keysOfType(extraction, 'Patient')).toEqual([
+        { system: `${rootA}/Patient`, value: 'pat-7' },
+        { system: `${rootB}/Patient`, value: 'pat-9' },
       ])
-      expect(ofType(extraction, 'Observation').map((resource) => resource.id)).toEqual([
-        localResourceId(rootB, 'Observation', 'obs-b1'),
+      expect(keysOfType(extraction, 'Observation')).toEqual([
+        { system: `${rootB}/Observation`, value: 'obs-b1' },
       ])
     })
 
-    it('should decode re-keyed resources from a committed Chrome DevTools export', () => {
+    it('should decode keyed resources from a committed Chrome DevTools export', () => {
       const root = 'https://ehr.example.com/interconnect-fhir-oauth/api/FHIR/R4'
       const extraction = extract(bytesOf(JSON.stringify(chromeHar)))
 
@@ -190,97 +245,133 @@ describe('decodeHar + runExtraction', () => {
       expect(extraction.unmatched).toHaveLength(3)
       expect(extraction.bodyAbsent).toHaveLength(0)
       expect(extraction.parseFailures).toEqual([])
-      expect(ofType(extraction, 'Patient').map((resource) => resource.id)).toEqual([
-        localResourceId(root, 'Patient', 'eXYZ123'),
+      expect(keysOfType(extraction, 'Patient')).toEqual([
+        { system: `${root}/Patient`, value: 'eXYZ123' },
       ])
-      expect(ofType(extraction, 'Observation').map((resource) => resource.id)).toEqual([
-        localResourceId(root, 'Observation', 'obs-a'),
-        localResourceId(root, 'Observation', 'obs-b'),
+      expect(keysOfType(extraction, 'Observation')).toEqual([
+        { system: `${root}/Observation`, value: 'obs-a' },
+        { system: `${root}/Observation`, value: 'obs-b' },
       ])
     })
   })
 
-  describe('a Shoppers Drug Mart prescription-history archive', () => {
-    // A hand-built history payload, not a real capture. Replace this synthetic
-    // exchange with an anonymized `.har` fixture — see #562.
-    it('should decode re-keyed MedicationDispense resources from a portal capture', () => {
-      const extraction = extract(
-        harBytesOf([
-          traceExchange({
-            requestId: 'req-0',
-            url: 'https://mypharmacy.shoppersdrugmart.ca/api/v1/prescription-history?customerId=acct-1',
-            headers: [['content-type', 'application/json']],
-            body: storedJson({
-              dispenses: [
-                {
-                  prescriptionId: 'rx-1',
-                  dispenseId: 'disp-1',
-                  prescriptionNumber: 9534360,
-                  dispenseDate: '2033-05-13',
-                  chemicalName: 'Amoxicillin 500mg',
-                  brandName: 'Amoxil',
-                  quantityDispensed: 30,
-                  din: '51480840',
-                  isArchive: false,
-                  store: { id: 9000, storeName: 'SDM #9000' },
-                },
-              ],
-            }),
-            startedAtMillis: CAPTURE_FLOOR,
-          }),
-        ])
-      )
+  describe('a generated Shoppers Drug Mart session', () => {
+    // The household account `synthetic-data-shoppers-drugmart`'s
+    // `importer-fixture.test.ts` writes this archive from: a holder and one
+    // dependant, two prescriptions each, filled 2 + 1 and 1 + 2 times.
+    const extraction = extract(bytesOf(JSON.stringify(shoppersHar)))
+    const xhrUrls = urlsOfResourceType(shoppersHar, 'xhr')
 
-      expect(extraction.unmatched).toHaveLength(0)
-      expect(extraction.bodyAbsent).toHaveLength(0)
+    it('should leave only the four page navigations unmatched', () => {
+      expect(extraction.unmatched.map(({ url }) => url)).toEqual(
+        urlsOfResourceType(shoppersHar, 'document')
+      )
+      expect(extraction.unmatched).toHaveLength(4)
+      expect(extraction.bodyAbsent).toEqual([])
       expect(extraction.parseFailures).toEqual([])
-      expect(ofType(extraction, 'MedicationDispense')).toHaveLength(1)
-      const [dispense] = ofType(extraction, 'MedicationDispense')
-      expect(dispense?.id).toBe(
-        localResourceId(
-          'https://wildflowerhealth.io/fhir/sid/shoppers-drugmart',
-          'MedicationDispense',
-          'disp-1'
+    })
+
+    it('should claim each prescription-status XHR, then the history, then the customers', () => {
+      expect(claimsOf(extraction)).toEqual(
+        Arr.zipWith(
+          xhrUrls,
+          [
+            ...Arr.replicate('PrescriptionResponseKind', 4),
+            'PrescriptionHistoryResponseKind',
+            'CustomerResponseKind',
+          ],
+          (url, responseKindName) => ({ url, responseKindName })
         )
       )
     })
+
+    it('should decode a Patient per person, a request per prescription, and its fills from both feeds', () => {
+      // Patient: 2 people. MedicationRequest: 2 + 2 prescriptions, one per
+      // status XHR. MedicationDispense: each status XHR's latest fill (4), and
+      // every fill on the account in the history (2 + 1 + 1 + 2 = 6).
+      expect(countsByType(extraction)).toEqual({
+        Patient: 2,
+        MedicationRequest: 4,
+        MedicationDispense: 10,
+      })
+    })
+
+    it("should key each person's Patient by their patientId", () => {
+      expect(keysOfType(extraction, 'Patient')).toEqual([
+        {
+          system: ShoppersIdentifierSystem.PatientId,
+          value: '00000000-0000-4000-8000-000000000011',
+        },
+        {
+          system: ShoppersIdentifierSystem.PatientId,
+          value: '00000000-0000-4000-8000-000000000012',
+        },
+      ])
+    })
+
+    it("should key each prescription's latest fill alike in its status XHR and in the history", () => {
+      // What `mergeSharedResources` relies on to make the two copies one.
+      const dispenseKeysFrom = (urls: readonly string[]): readonly DetachedResource.Key[] =>
+        Arr.filterMap(
+          extraction.batches
+            .filter(({ url }) => urls.includes(url))
+            .flatMap(({ resources }) => resources)
+            .filter(({ resourceType }) => resourceType === 'MedicationDispense'),
+          DetachedResource.keyOf
+        )
+      const statusKeys = dispenseKeysFrom(
+        xhrUrls.filter((url) => url.endsWith('/prescription-status'))
+      )
+      const historyKeys = dispenseKeysFrom(
+        xhrUrls.filter((url) => url.includes('/prescription-history?'))
+      )
+
+      expect(statusKeys).toHaveLength(4)
+      expect(new Set(statusKeys.map(({ value }) => value)).size).toBe(4)
+      expect(historyKeys).toHaveLength(6)
+      expect(historyKeys).toEqual(expect.arrayContaining([...statusKeys]))
+    })
   })
 
-  describe('a Rexall Be Well profile archive', () => {
-    // A hand-built carebook profile payload, not a real capture. Replace this
-    // synthetic exchange with an anonymized `.har` fixture — see #562.
-    it('should synthesize a re-keyed Patient from a carebook profile capture', () => {
-      const extraction = extract(
-        harBytesOf([
-          traceExchange({
-            requestId: 'req-0',
-            url: 'https://rexall-prd-tunnel.letsbewell.ca/enduser/profile/v2/me',
-            headers: [['content-type', 'application/json']],
-            body: storedJson({
-              data: {
-                identifiers: { uid: 'uid-abc-123', email: 'jordan.rivera@example.com' },
-                names: { firstName: 'Jordan', lastName: 'Rivera' },
-                birthDate: '1985-07-14',
-                zipPostalCode: 'M5V 2T6',
-              },
-            }),
-            startedAtMillis: CAPTURE_FLOOR,
-          }),
-        ])
-      )
+  describe('a generated Rexall Be Well session', () => {
+    // The story and account `synthetic-data-rexall-be-well`'s
+    // `importer-fixture.test.ts` writes this archive from: one person, two
+    // prescriptions, the first filled twice.
+    const extraction = extract(bytesOf(JSON.stringify(rexallHar)))
 
-      expect(extraction.unmatched).toHaveLength(0)
-      expect(extraction.bodyAbsent).toHaveLength(0)
+    it('should leave only the two page navigations unmatched', () => {
+      expect(extraction.unmatched.map(({ url }) => url)).toEqual(
+        urlsOfResourceType(rexallHar, 'document')
+      )
+      expect(extraction.unmatched).toHaveLength(2)
+      expect(extraction.bodyAbsent).toEqual([])
       expect(extraction.parseFailures).toEqual([])
-      expect(ofType(extraction, 'Patient')).toHaveLength(1)
-      const [synthesizedPatient] = ofType(extraction, 'Patient')
-      expect(synthesizedPatient?.id).toBe(
-        localResourceId(
-          'https://wildflowerhealth.io/fhir/sid/rexall-carebook',
-          'Patient',
-          'uid-abc-123'
+    })
+
+    it('should claim the profile XHR and the prescriptions searchset XHR', () => {
+      expect(claimsOf(extraction)).toEqual(
+        Arr.zipWith(
+          urlsOfResourceType(rexallHar, 'xhr'),
+          ['ProfileResponseKind', 'MedicationListResponseKind'],
+          (url, responseKindName) => ({ url, responseKindName })
         )
       )
+    })
+
+    it('should decode the Patient, a request per prescription and its latest fill', () => {
+      // Patient: the profile. MedicationRequest: 2 prescriptions.
+      // MedicationDispense: the searchset carries each one's latest fill only.
+      expect(countsByType(extraction)).toEqual({
+        Patient: 1,
+        MedicationRequest: 2,
+        MedicationDispense: 2,
+      })
+    })
+
+    it("should key the Patient by the profile's uid", () => {
+      expect(keysOfType(extraction, 'Patient')).toEqual([
+        { system: REXALL_STU3_PATIENT_SYSTEM, value: '00000000-0000-4000-8000-000000000001' },
+      ])
     })
   })
 
@@ -370,9 +461,7 @@ describe('decodeHar + runExtraction', () => {
 
   describe('failures', () => {
     it('should fail with a ParseError for bytes that are not a well-formed HAR', () => {
-      const result = Effect.runSync(
-        Effect.either(decodeHar(bytesOf('{ not a har }'), defaultHarSettings))
-      )
+      const result = Effect.runSync(Effect.either(decodeHar(bytesOf('{ not a har }'))))
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left._tag).toBe('ParseError')
@@ -387,7 +476,7 @@ describe('decodeHar + runExtraction', () => {
     const decode: (
       fileBytes: Uint8Array
     ) => Effect.Effect<readonly Extraction.Input[], ParseResult.ParseError, never> = (fileBytes) =>
-      decodeHar(fileBytes, defaultHarSettings)
+      decodeHar(fileBytes)
     // Runtime: run with NO layers provided at all — a missing requirement would
     // surface as a defect here.
     const inputs = await Effect.runPromise(

@@ -2,8 +2,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platf
 import { makeBearerAuthStateStore } from '@wildflowerhealthio/authorization-react'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Layer } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc, Layer } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { buildRunAuthed } from '../runtime-layer.ts'

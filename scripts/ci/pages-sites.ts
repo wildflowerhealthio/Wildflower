@@ -4,20 +4,26 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // The sites this repository publishes on GitHub Pages, and the plans the
-// deploy workflows fan out over. Each hosted app is published from the
+// deploy workflows build and publish. Each hosted app is published from the
 // `gh-pages` branch of its own repository, `wildflowerhealthio/<slug>-web`,
 // at `https://<slug>.wildflowerhealth.io/` (`APP_SLUGS`), and its PR previews
 // under `pr-<n>/` of that same branch; the marketing site is published at the
 // apex by this repository's Pages, and its PR previews under `pr-<n>/` of
-// `wildflowerhealthio/staging`. deploy-pages-site.yml publishes one site.
+// `wildflowerhealthio/staging`. scripts/ci/deploy-pages-sites.sh builds and
+// publishes a plan's sites.
 //
 //   node scripts/ci/pages-sites.ts plan production   # every app (the apex deploys on its own)
 //   node scripts/ci/pages-sites.ts plan preview      # the sites a branch's changes can affect
-//   node scripts/ci/pages-sites.ts plan teardown     # every site with previews
+//   node scripts/ci/pages-sites.ts plan teardown     # every site with previews (a close's teardown, and the sweep)
+//   node scripts/ci/pages-sites.ts groups preview    # the preview plan, split for its jobs
+//   node scripts/ci/pages-sites.ts groups teardown   # the teardown plan, split for its jobs
 //   node scripts/ci/pages-sites.ts check <name>      # fail unless its build holds its required files
 //
 // A plan is a JSON array of sites, written to stdout; a summary goes to
-// stderr.
+// stderr. `groups` writes the GitHub Actions matrix pr-preview.yml's deploy
+// and teardown jobs fan out over, `{ include: [{ group, name, sites }, ...] }`:
+// the plan's sites in at most `PREVIEW_GROUP_COUNT` groups, each a job of its
+// own (see `previewGroups`).
 import { Console, Effect } from 'effect'
 
 import {
@@ -26,12 +32,18 @@ import {
   type HostedAppId,
   type SectionId,
 } from '../../slices/branding/branding-core/src/site.ts'
-import { loadAffectedPackages, type AffectedPackages, type Pkg } from '../affected-packages.ts'
+import { loadAffectedPackages, type AffectedPackages } from '../affected-packages.ts'
 import { isEntrypoint } from '../entrypoint.ts'
-import { selectionFor } from './test-shards.ts'
+import { packUnits } from './test-shards.ts'
 
 /** scripts/ci/ sits two levels under the repo root. */
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+
+/**
+ * The book (apps/wildflower-site/book-web), which the marketing site's build
+ * carries at `book/`.
+ */
+const BOOK_PACKAGE = '@wildflowerhealthio/book-web'
 
 /** The GitHub organization every Pages repository belongs to. */
 const PAGES_OWNER = 'wildflowerhealthio'
@@ -60,6 +72,12 @@ interface PagesSite {
   readonly pagesBranch: string
   /** The slash-terminated URL the branch's root is served at; a preview is `<siteUrl>pr-<n>/`. */
   readonly siteUrl: string
+  /**
+   * Whether the site's preview carries the book at `book/`, built from
+   * {@link BOOK_PACKAGE} after the site's own build, so a change reaching the
+   * book previews the site too. (The apex deploy adds the book itself.)
+   */
+  readonly includesBook: boolean
 }
 
 /** What differs between the hosted apps' sites. */
@@ -67,6 +85,8 @@ interface AppSite {
   readonly packageName: string
   readonly buildDir: string
   readonly sentryDsnVariable: string
+  /** The site's {@link PagesSite.requiredFiles}, when more than its `index.html`. */
+  readonly requiredFiles?: readonly string[]
 }
 
 const APP_SITES: Readonly<Record<HostedAppId, AppSite>> = {
@@ -103,6 +123,11 @@ const APP_SITES: Readonly<Record<HostedAppId, AppSite>> = {
     buildDir: 'apps/plots/plots-web/dist',
     sentryDsnVariable: 'VITE_SENTRY_DSN_PLOTS_WEB',
   },
+  assistant: {
+    packageName: '@wildflowerhealthio/assistant-web',
+    buildDir: 'apps/assistant/assistant-web/dist',
+    sentryDsnVariable: 'VITE_SENTRY_DSN_ASSISTANT_WEB',
+  },
   syntheticData: {
     packageName: '@wildflowerhealthio/synthetic-data-web',
     buildDir: 'apps/synthetic-data/synthetic-data-web/dist',
@@ -129,6 +154,16 @@ const APP_SITES: Readonly<Record<HostedAppId, AppSite>> = {
     buildDir: 'apps/authorization/authorization-web/dist',
     sentryDsnVariable: 'VITE_SENTRY_DSN_AUTHORIZATION_WEB',
   },
+  appCatalog: {
+    packageName: '@wildflowerhealthio/app-catalog-web',
+    buildDir: 'apps/app-catalog/app-catalog-web/dist',
+    sentryDsnVariable: '',
+    // The HALO catalog at `/apps`, and the same bytes at `/apps.json`, which
+    // Pages serves as `application/json`: `app-catalog-core-js`'s
+    // `CATALOG_PATH` and `CATALOG_JSON_PATH`, which pages-sites.test.ts holds
+    // these to.
+    requiredFiles: ['index.html', 'apps', 'apps.json'],
+  },
 }
 
 /** Every hosted app, in {@link APP_SLUGS} order. */
@@ -146,10 +181,11 @@ const APP_PAGES_SITES: readonly PagesSite[] = HOSTED_APP_IDS.map((app) => ({
   section: app,
   name: APP_SLUGS[app],
   ...APP_SITES[app],
-  requiredFiles: ['index.html'],
+  requiredFiles: APP_SITES[app].requiredFiles ?? ['index.html'],
   pagesRepository: `${APP_SLUGS[app]}-web`,
   pagesBranch: 'gh-pages',
   siteUrl: sectionUrl(app),
+  includesBook: false,
 }))
 
 /**
@@ -184,26 +220,109 @@ const MARKETING_PAGES_SITE: PagesSite = {
   pagesRepository: 'staging',
   pagesBranch: 'main',
   siteUrl: `https://${PAGES_OWNER}.github.io/staging/`,
+  includesBook: true,
 }
 
 /** Every site, apps first. */
 const PAGES_SITES: readonly PagesSite[] = [...APP_PAGES_SITES, MARKETING_PAGES_SITE]
 
 /**
- * The sites a branch's changes can affect: every site when `selectionFor`
- * (the TypeScript test shards' rule) would run every area — a root config or
- * lockfile change, or a change outside every package, such as this script or
- * the deploy workflows — and otherwise the sites whose package the changes
+ * The sites a branch's changes can affect: every site for a root config or
+ * lockfile change, or any change outside every package, such as this script,
+ * the deploy workflows, or a book chapter and the Rust it excerpts — Markdown
+ * included, unlike the test plan's rule, since the marketing site carries the
+ * book — and otherwise the sites whose package, or whose book, the changes
  * reach through the workspace dependency graph. Pure — exported for unit
  * testing.
  */
-const affectedSites = (
-  affected: AffectedPackages,
-  packages: readonly Pkg[]
-): readonly PagesSite[] =>
-  selectionFor(affected, packages)._tag === 'AllAreas'
+const affectedSites = (affected: AffectedPackages): readonly PagesSite[] =>
+  affected.rootConfigChanges.length > 0 || affected.unownedChanges.length > 0
     ? PAGES_SITES
-    : PAGES_SITES.filter((site) => affected.affected.has(site.packageName))
+    : PAGES_SITES.filter(
+        (site) =>
+          affected.affected.has(site.packageName) ||
+          (site.includesBook && affected.affected.has(BOOK_PACKAGE))
+      )
+
+/**
+ * The most jobs pr-preview.yml's deploy, and its teardown, split the sites
+ * among. Every job pays about 50 seconds of setup (checkout, Vite+, install)
+ * and the account shares 20 concurrent runners across every workflow, so the
+ * sites share two jobs rather than taking one each.
+ */
+const PREVIEW_GROUP_COUNT = 2
+
+/**
+ * Rough seconds each site's preview takes to build and publish on a CI
+ * runner, by site name: the weights the groups balance. Read off the
+ * per-site job history in October 2026, less each job's setup, and rounded;
+ * they only need to rank the sites, so re-measure when the groups drift well
+ * out of balance rather than on every change. The marketing site's includes
+ * the book and installing mdbook.
+ */
+const PREVIEW_SITE_SECONDS: ReadonlyMap<string, number> = new Map([
+  ['app-catalog', 10],
+  ['assistant', 50],
+  ['authorization', 70],
+  ['fhir-sync-pebble', 50],
+  ['importer', 80],
+  ['launcher', 80],
+  ['marketing', 55],
+  ['medications', 75],
+  ['ohif-viewer', 20],
+  ['plots', 75],
+  ['server-docs', 20],
+  ['strength', 55],
+  ['synthetic-data', 85],
+  ['watch-lifts', 10],
+])
+
+/** The weight of a site missing from {@link PREVIEW_SITE_SECONDS}: about the median site's. */
+const DEFAULT_PREVIEW_SITE_SECONDS = 55
+
+/** Rough seconds a site's preview takes: {@link PREVIEW_SITE_SECONDS}, else the default. */
+const previewSiteSeconds = (site: PagesSite): number =>
+  PREVIEW_SITE_SECONDS.get(site.name) ?? DEFAULT_PREVIEW_SITE_SECONDS
+
+/** One of pr-preview.yml's deploy or teardown jobs: a matrix entry. */
+interface PreviewGroup {
+  /** The group's number, from 1: fixed per site, it names the job's concurrency group. */
+  readonly group: number
+  /** `<group>/<count>`, shown in the job name. */
+  readonly name: string
+  readonly sites: readonly PagesSite[]
+}
+
+/**
+ * Every site's group: {@link PAGES_SITES} packed by
+ * {@link PREVIEW_SITE_SECONDS} onto {@link PREVIEW_GROUP_COUNT} groups,
+ * heaviest first onto the lightest (the TypeScript test shards' packing).
+ * Packed over every site, not over a plan's, so a site is in the same group
+ * whatever else a branch changes: a preview's deploy and the PR's teardown
+ * then hold the same per-group concurrency lock for each site, and never
+ * touch a site's `pr-<n>/` at once.
+ */
+const SITE_GROUPS: ReadonlyMap<string, number> = new Map(
+  packUnits(
+    PAGES_SITES.map((site) => ({ label: site.name, seconds: previewSiteSeconds(site) })),
+    PREVIEW_GROUP_COUNT
+  ).flatMap((units, index) => units.map(({ label }) => [label, index + 1] as const))
+)
+
+/**
+ * A plan's sites in their groups ({@link SITE_GROUPS}), leaving out a group
+ * none of them is in: none for no sites, one when they all fall in one group.
+ * Each group lists its sites in {@link PAGES_SITES} order. Balanced for every
+ * site, so a plan of some sites can fall unevenly, never slower than one job
+ * for them all. Pure — exported for unit testing.
+ */
+const previewGroups = (sites: readonly PagesSite[]): readonly PreviewGroup[] =>
+  Array.from({ length: PREVIEW_GROUP_COUNT }, (_, index) => index + 1).flatMap((group) => {
+    const groupSites = sites.filter((site) => SITE_GROUPS.get(site.name) === group)
+    return groupSites.length === 0
+      ? []
+      : [{ group, name: `${group}/${PREVIEW_GROUP_COUNT}`, sites: groupSites }]
+  })
 
 /** The required files of `site` missing from its build, as repo-root-relative paths. */
 const missingRequiredFiles = (
@@ -224,8 +343,8 @@ const plan = (which: string): Effect.Effect<readonly PagesSite[], Error> => {
     case 'teardown':
       return Effect.succeed(PAGES_SITES)
     case 'preview':
-      return Effect.map(loadAffectedPackages(REPO_ROOT), ({ packages, affectedPackages }) =>
-        affectedSites(affectedPackages, packages)
+      return Effect.map(loadAffectedPackages(REPO_ROOT), ({ affectedPackages }) =>
+        affectedSites(affectedPackages)
       )
     default:
       return Effect.fail(new Error(`Unknown plan "${which}": production, preview or teardown`))
@@ -255,20 +374,41 @@ const main = (args: readonly string[]): Effect.Effect<void, Error> => {
       yield* Console.log(JSON.stringify(sites))
     })
   }
+  if (command === 'groups') {
+    // Production runs a job per app (deploy-github-pages.yml), not groups.
+    if (argument === 'production') {
+      return Effect.fail(new Error('Only the preview and teardown plans have groups'))
+    }
+    return Effect.gen(function* () {
+      const groups = previewGroups(yield* plan(argument))
+      if (groups.length === 0) yield* Console.error(formatPlan(argument, []))
+      for (const { name, sites } of groups) {
+        yield* Console.error(formatPlan(`${argument} ${name}`, sites))
+      }
+      yield* Console.log(JSON.stringify({ include: groups }))
+    })
+  }
   return Effect.fail(
-    new Error('Usage: pages-sites.ts plan <production|preview|teardown> | check <name>')
+    new Error(
+      'Usage: pages-sites.ts plan <production|preview|teardown> | groups <preview|teardown> | check <name>'
+    )
   )
 }
 
 if (isEntrypoint(import.meta.url))
   await Effect.runPromise(Effect.orDie(main(process.argv.slice(2))))
 
-export type { PagesSite }
+export type { PagesSite, PreviewGroup }
 export {
   affectedSites,
   APP_PAGES_SITES,
+  BOOK_PACKAGE,
   MARKETING_PAGES_SITE,
   missingRequiredFiles,
   PAGES_OWNER,
   PAGES_SITES,
+  PREVIEW_GROUP_COUNT,
+  PREVIEW_SITE_SECONDS,
+  previewGroups,
+  previewSiteSeconds,
 }

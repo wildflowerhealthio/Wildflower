@@ -8,7 +8,7 @@ import {
 } from '@wildflowerhealthio/react-tundraish'
 import { Grant, GrantDraft, ScopeRequest } from '@wildflowerhealthio/scopes-core'
 import type { PatientOption } from '@wildflowerhealthio/scopes-react'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 import { type JSX, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
@@ -540,7 +540,7 @@ describe('OAuthConsentCard — registration warning', () => {
     const lastCall = mutate.mock.calls.at(-1)?.[0]
     expect(lastCall).toMatchObject({
       kind: 'approve',
-      payload: { acknowledgedRegistration: false },
+      payload: { acknowledgedRegistrationChange: false },
     })
   })
 
@@ -571,7 +571,7 @@ describe('OAuthConsentCard — registration warning', () => {
     const lastCall = mutate.mock.calls.at(-1)?.[0]
     expect(lastCall).toMatchObject({
       kind: 'approve',
-      payload: { acknowledgedRegistration: true },
+      payload: { acknowledgedRegistrationChange: true },
     })
   })
 

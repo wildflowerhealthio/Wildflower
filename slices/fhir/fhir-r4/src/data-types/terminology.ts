@@ -1,12 +1,20 @@
 /**
  * Canonical coding-system and extension URLs that more than one
  * source maps vendor data onto, defined once here so neither a source nor a
- * reader spells them.
+ * reader spells them, and the bases the shared Wildflower-minted URLs are built
+ * from.
  *
  * @remarks
  * Every value here is part of the persisted wire format: a resource written
  * with one of these URLs is only found again by the same URL. Changing a value
  * orphans already-stored data, so treat this file as append-mostly.
+ *
+ * Every stored Wildflower URL no single package owns is defined here or built
+ * from a base defined here: the extensions and code systems below, and the
+ * canonical urls of definitional resources. A URL one package owns lives
+ * with it and is exported from there for its readers: the system a source
+ * keys its own ids under (`…/fhir/sid/<source>`), a source's
+ * practitioner-name system, and `web-trace-core`'s codec systems.
  */
 
 /**

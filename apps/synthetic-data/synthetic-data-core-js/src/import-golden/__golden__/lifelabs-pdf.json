@@ -1,0 +1,773 @@
+{
+  "excluded": [],
+  "notes": {
+    "lifelabs-pdf": []
+  },
+  "review": [
+    {
+      "disposition": "Included",
+      "group": "lifelabs-pdf",
+      "key": "0:lifelabs-report.pdf/source-file/lifelabs-report.pdf",
+      "resource": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
+      "title": "lifelabs-report.pdf"
+    },
+    {
+      "disposition": "Included",
+      "group": "lifelabs-pdf",
+      "key": "0:lifelabs-report.pdf/Patient/3648223849",
+      "resource": "Patient/wf-e228b627f40a6955c6e07aa14f07612a",
+      "title": "Patient/wf-e228b627f40a6955c6e07aa14f07612a"
+    },
+    {
+      "disposition": "Included",
+      "group": "lifelabs-pdf",
+      "key": "0:lifelabs-report.pdf/Observation/2026-PF2780400/Chemistry/Sodium/0",
+      "resource": "Observation/wf-55898962516ff63010257b19082a04f9",
+      "title": "Observation/wf-55898962516ff63010257b19082a04f9"
+    },
+    {
+      "disposition": "Included",
+      "group": "lifelabs-pdf",
+      "key": "0:lifelabs-report.pdf/Observation/2026-PF2780400/Chemistry/Potassium/1",
+      "resource": "Observation/wf-ff37617ab308f3a4c8df60851d8112bb",
+      "title": "Observation/wf-ff37617ab308f3a4c8df60851d8112bb"
+    },
+    {
+      "disposition": "Included",
+      "group": "lifelabs-pdf",
+      "key": "0:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400",
+      "resource": "DiagnosticReport/wf-489d0b0ef4d940bf67ed10a1ca5bc3ac",
+      "title": "DiagnosticReport/wf-489d0b0ef4d940bf67ed10a1ca5bc3ac"
+    },
+    {
+      "disposition": "Included",
+      "group": "lifelabs-pdf",
+      "key": "0:lifelabs-report.pdf/Observation/2026-NN6198463/Chemistry/ALT/0",
+      "resource": "Observation/wf-475d03604c043bab5175cc5795e53040",
+      "title": "Observation/wf-475d03604c043bab5175cc5795e53040"
+    },
+    {
+      "disposition": "Included",
+      "group": "lifelabs-pdf",
+      "key": "0:lifelabs-report.pdf/DiagnosticReport/2026-NN6198463",
+      "resource": "DiagnosticReport/wf-6e6d2d373433481f7c09b7c537483184",
+      "title": "DiagnosticReport/wf-6e6d2d373433481f7c09b7c537483184"
+    },
+    {
+      "disposition": "Included",
+      "group": "lifelabs-pdf",
+      "key": "0:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400#implied:Practitioner|https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name|ROY DR. ANNE",
+      "resource": "Practitioner/wf-80ba24ff7137298b01b47eb3d87d11ba",
+      "title": "Practitioner/wf-80ba24ff7137298b01b47eb3d87d11ba"
+    },
+    {
+      "disposition": "Included",
+      "group": "lifelabs-pdf",
+      "key": "0:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400#implied:Practitioner|https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name|OSEI DR. KWAME",
+      "resource": "Practitioner/wf-73e25200c0e79e7282a9d7a406660c77",
+      "title": "Practitioner/wf-73e25200c0e79e7282a9d7a406660c77"
+    }
+  ],
+  "sourceFileRePicks": [
+    {
+      "rePicked": [
+        "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b"
+      ],
+      "written": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b"
+    }
+  ],
+  "written": [
+    {
+      "basedOn": [],
+      "category": [
+        {
+          "coding": [
+            {
+              "code": "LAB",
+              "display": "Laboratory",
+              "extension": [],
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0074"
+            }
+          ],
+          "extension": []
+        }
+      ],
+      "code": {
+        "coding": [
+          {
+            "code": "11502-2",
+            "display": "Laboratory report",
+            "extension": [],
+            "system": "http://loinc.org/"
+          }
+        ],
+        "extension": [],
+        "text": "Chemistry"
+      },
+      "conclusionCode": [],
+      "contained": [],
+      "effectiveDateTime": "2026-09-01T13:09:00.000Z",
+      "extension": [],
+      "id": "wf-489d0b0ef4d940bf67ed10a1ca5bc3ac",
+      "identifier": [
+        {
+          "extension": [],
+          "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/lab-number",
+          "value": "2026-PF2780400"
+        }
+      ],
+      "imagingStudy": [],
+      "issued": "2026-09-01T20:38:00.000Z",
+      "media": [],
+      "meta": {
+        "profile": [],
+        "security": [],
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
+        "tag": []
+      },
+      "modifierExtension": [],
+      "performer": [
+        {
+          "display": "Lab Lic. #5687 · 1 Example Blvd., Toronto, Ontario, Canada M0M 0M0",
+          "extension": []
+        }
+      ],
+      "presentedForm": [],
+      "resourceType": "DiagnosticReport",
+      "result": [
+        {
+          "extension": [],
+          "identifier": {
+            "extension": [],
+            "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/observation",
+            "value": "2026-PF2780400/Chemistry/Sodium/0"
+          },
+          "reference": "Observation/wf-55898962516ff63010257b19082a04f9",
+          "type": "Observation"
+        },
+        {
+          "extension": [],
+          "identifier": {
+            "extension": [],
+            "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/observation",
+            "value": "2026-PF2780400/Chemistry/Potassium/1"
+          },
+          "reference": "Observation/wf-ff37617ab308f3a4c8df60851d8112bb",
+          "type": "Observation"
+        }
+      ],
+      "resultsInterpreter": [
+        {
+          "display": "ROY DR. ANNE",
+          "extension": [],
+          "identifier": {
+            "extension": [],
+            "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name",
+            "value": "ROY DR. ANNE"
+          },
+          "reference": "Practitioner/wf-80ba24ff7137298b01b47eb3d87d11ba",
+          "type": "Practitioner"
+        },
+        {
+          "display": "OSEI DR. KWAME",
+          "extension": [],
+          "identifier": {
+            "extension": [],
+            "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name",
+            "value": "OSEI DR. KWAME"
+          },
+          "reference": "Practitioner/wf-73e25200c0e79e7282a9d7a406660c77",
+          "type": "Practitioner"
+        }
+      ],
+      "specimen": [],
+      "status": "final",
+      "subject": {
+        "extension": [],
+        "identifier": {
+          "extension": [],
+          "system": "https://fhir.infoway-inforoute.ca/NamingSystem/ca-on-patient-hcn",
+          "value": "3648223849"
+        },
+        "reference": "Patient/wf-e228b627f40a6955c6e07aa14f07612a",
+        "type": "Patient"
+      }
+    },
+    {
+      "basedOn": [],
+      "category": [
+        {
+          "coding": [
+            {
+              "code": "LAB",
+              "display": "Laboratory",
+              "extension": [],
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0074"
+            }
+          ],
+          "extension": []
+        }
+      ],
+      "code": {
+        "coding": [
+          {
+            "code": "11502-2",
+            "display": "Laboratory report",
+            "extension": [],
+            "system": "http://loinc.org/"
+          }
+        ],
+        "extension": [],
+        "text": "Chemistry"
+      },
+      "conclusionCode": [],
+      "contained": [],
+      "effectiveDateTime": "2026-10-21T12:26:00.000Z",
+      "extension": [],
+      "id": "wf-6e6d2d373433481f7c09b7c537483184",
+      "identifier": [
+        {
+          "extension": [],
+          "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/lab-number",
+          "value": "2026-NN6198463"
+        }
+      ],
+      "imagingStudy": [],
+      "issued": "2026-10-21T17:52:00.000Z",
+      "media": [],
+      "meta": {
+        "profile": [],
+        "security": [],
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
+        "tag": []
+      },
+      "modifierExtension": [],
+      "performer": [
+        {
+          "display": "Lab Lic. #5687 · 1 Example Blvd., Toronto, Ontario, Canada M0M 0M0",
+          "extension": []
+        }
+      ],
+      "presentedForm": [],
+      "resourceType": "DiagnosticReport",
+      "result": [
+        {
+          "extension": [],
+          "identifier": {
+            "extension": [],
+            "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/observation",
+            "value": "2026-NN6198463/Chemistry/ALT/0"
+          },
+          "reference": "Observation/wf-475d03604c043bab5175cc5795e53040",
+          "type": "Observation"
+        }
+      ],
+      "resultsInterpreter": [
+        {
+          "display": "ROY DR. ANNE",
+          "extension": [],
+          "identifier": {
+            "extension": [],
+            "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name",
+            "value": "ROY DR. ANNE"
+          },
+          "reference": "Practitioner/wf-80ba24ff7137298b01b47eb3d87d11ba",
+          "type": "Practitioner"
+        },
+        {
+          "display": "OSEI DR. KWAME",
+          "extension": [],
+          "identifier": {
+            "extension": [],
+            "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name",
+            "value": "OSEI DR. KWAME"
+          },
+          "reference": "Practitioner/wf-73e25200c0e79e7282a9d7a406660c77",
+          "type": "Practitioner"
+        }
+      ],
+      "specimen": [],
+      "status": "final",
+      "subject": {
+        "extension": [],
+        "identifier": {
+          "extension": [],
+          "system": "https://fhir.infoway-inforoute.ca/NamingSystem/ca-on-patient-hcn",
+          "value": "3648223849"
+        },
+        "reference": "Patient/wf-e228b627f40a6955c6e07aa14f07612a",
+        "type": "Patient"
+      }
+    },
+    {
+      "author": [],
+      "category": [
+        {
+          "coding": [
+            {
+              "code": "lifelabs-pdf-archive",
+              "extension": [],
+              "system": "https://wildflowerhealth.io/fhir/sid/lifelabs"
+            }
+          ],
+          "extension": []
+        }
+      ],
+      "contained": [],
+      "content": [
+        {
+          "attachment": {
+            "contentType": "application/pdf",
+            "data": "JVBERi0xLjcKeyJmb3JtYXQiOiJ3aWxkZmxvd2VyLXBvc2l0aW9uZWQtdGV4dCIsInZlcnNpb24iOjEsImZpbGVOYW1lIjoiUmVwb3J0cy5wZGYiLCJwYWdlcyI6W3sicGFnZU51bWJlciI6MSwid2lkdGgiOjYxMiwiaGVpZ2h0Ijo3OTIsInJ1bnMiOlt7InRleHQiOiJQYXRpZW50OiIsIngiOjAsInkiOjE1LCJ3aWR0aCI6MzYuMzIsImZvbnRTaXplIjo5LjA4fSx7InRleHQiOiJPS0FGT1IsIEFWRVJZIiwieCI6MzcsInkiOjEzLCJ3aWR0aCI6NjQuNjEsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJMYWIgTm86IiwieCI6MjEzLCJ5IjoxNSwid2lkdGgiOjMxLjc4LCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiMjAyNi1QRjI3ODA0MDAiLCJ4IjoyNTAsInkiOjEzLCJ3aWR0aCI6NjkuNTgsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJSZWZlcmVuY2UgIzoiLCJ4IjoyMTMsInkiOjMwLCJ3aWR0aCI6NTQuNDgwMDAwMDAwMDAwMDA0LCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiIiwieCI6MjcxLCJ5IjoyOCwid2lkdGgiOjAsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJBZ2U6IiwieCI6MCwieSI6NDUsIndpZHRoIjoxOC4xNiwiZm9udFNpemUiOjkuMDh9LHsidGV4dCI6IjUxIHllYXJzIiwieCI6MjUsInkiOjQzLCJ3aWR0aCI6MzkuNzYsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJTZXg6IiwieCI6MTEzLCJ5Ijo0NSwid2lkdGgiOjE4LjE2LCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiRiIsIngiOjEzNywieSI6NDMsIndpZHRoIjo0Ljk3LCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiUGF0aWVudCBJRDoiLCJ4IjoyMTMsInkiOjQ1LCJ3aWR0aCI6NDkuOTQsImZvbnRTaXplIjo5LjA4fSx7InRleHQiOiIiLCJ4IjoyNjEsInkiOjQzLCJ3aWR0aCI6MCwiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6IkRhdGUgb2YgQmlydGg6IiwieCI6MCwieSI6NTcsIndpZHRoIjo2My41NiwiZm9udFNpemUiOjkuMDh9LHsidGV4dCI6IlNlcCAyMSAxOTc0IiwieCI6NTksInkiOjU1LCJ3aWR0aCI6NTQuNjY5OTk5OTk5OTk5OTk1LCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiUmVmZXJyaW5nIFNpdGUgSUQ6IiwieCI6MjEzLCJ5Ijo1Nywid2lkdGgiOjgxLjcyLCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiIiwieCI6MjkwLCJ5Ijo1NSwid2lkdGgiOjAsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJBZGRyZXNzOiIsIngiOjQ4NCwieSI6NjQsIndpZHRoIjozNi4zMiwiZm9udFNpemUiOjkuMDh9LHsidGV4dCI6IkhDICM6IiwieCI6MCwieSI6NzIsIndpZHRoIjoyMi43LCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiMzY0ODIyMzg0OSBUUyIsIngiOjI5LCJ5Ijo3MSwid2lkdGgiOjY0LjYxLCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiUGF0aWVudCdzIFBob25lOiIsIngiOjAsInkiOjg3LCJ3aWR0aCI6NzIuNjQsImZvbnRTaXplIjo5LjA4fSx7InRleHQiOiIiLCJ4Ijo3MiwieSI6ODMsIndpZHRoIjowLCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiRGF0ZSBvZiBTZXJ2aWNlOiIsIngiOjIxMywieSI6ODcsIndpZHRoIjo3Mi42NCwiZm9udFNpemUiOjkuMDh9LHsidGV4dCI6IlNlcCAxIDIwMjYgMDk6MDkiLCJ4IjoyODQsInkiOjgzLCJ3aWR0aCI6NzkuNTIsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJUZWxlcGhvbmU6IiwieCI6NDg0LCJ5Ijo5Niwid2lkdGgiOjQ1LjQsImZvbnRTaXplIjo5LjA4fSx7InRleHQiOiIiLCJ4Ijo1NTYsInkiOjk2LCJ3aWR0aCI6MCwiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6IlJlcG9ydGVkIG9uOiIsIngiOjIxMywieSI6OTksIndpZHRoIjo1NC40ODAwMDAwMDAwMDAwMDQsImZvbnRTaXplIjo5LjA4fSx7InRleHQiOiJTZXAgMSAyMDI2IDE2OjM4IiwieCI6MjcxLCJ5Ijo5OSwid2lkdGgiOjc5LjUyLCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiVG9sbCBGcmVlOiIsIngiOjQ4NCwieSI6MTA1LCJ3aWR0aCI6NDUuNCwiZm9udFNpemUiOjkuMDh9LHsidGV4dCI6IiIsIngiOjU1NiwieSI6MTA1LCJ3aWR0aCI6MCwiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6Ik9yZGVyZWQgYnk6IiwieCI6MCwieSI6MTE0LCJ3aWR0aCI6NDkuOTQsImZvbnRTaXplIjo5LjA4fSx7InRleHQiOiJST1kgRFIuIEFOTkUiLCJ4Ijo2MCwieSI6MTExLCJ3aWR0aCI6NTkuNjQsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJGYXg6IiwieCI6NDg0LCJ5IjoxMTcsIndpZHRoIjoxOC4xNiwiZm9udFNpemUiOjkuMDh9LHsidGV4dCI6IiIsIngiOjU1NiwieSI6MTE3LCJ3aWR0aCI6MCwiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6IkNvcHkgVG86IiwieCI6MCwieSI6MTI2LCJ3aWR0aCI6MzYuMzIsImZvbnRTaXplIjo5LjA4fSx7InRleHQiOiJPU0VJIERSLiBLV0FNRSIsIngiOjYwLCJ5IjoxMjYsIndpZHRoIjo2OS41OCwiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6IlRlc3QiLCJ4IjoxMTAsInkiOjE0MSwid2lkdGgiOjE4LjE2LCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiRmxhZyIsIngiOjI1MSwieSI6MTQxLCJ3aWR0aCI6MTguMTYsImZvbnRTaXplIjo5LjA4fSx7InRleHQiOiJSZXN1bHQiLCJ4IjoyODMsInkiOjE0MSwid2lkdGgiOjI3LjI0MDAwMDAwMDAwMDAwMiwiZm9udFNpemUiOjkuMDh9LHsidGV4dCI6IlJlZmVyZW5jZSBSYW5nZSAtIFVuaXRzIiwieCI6MzkxLCJ5IjoxNDEsIndpZHRoIjoxMDQuNDIsImZvbnRTaXplIjo5LjA4fSx7InRleHQiOiJMYWIgTGljLiAjIiwieCI6NTY5LCJ5IjoxNDEsIndpZHRoIjo0NS40LCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiMSBFeGFtcGxlIEJsdmQuIiwieCI6NTI3LCJ5Ijo2NCwid2lkdGgiOjc0LjU1LCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiVG9yb250bywgT250YXJpbyIsIngiOjUyNywieSI6NzMsIndpZHRoIjo3OS41MiwiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6IkNhbmFkYSBNME0gME0wIiwieCI6NTI3LCJ5Ijo4Miwid2lkdGgiOjY5LjU4LCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiQ2hlbWlzdHJ5IiwieCI6MCwieSI6MTU5LCJ3aWR0aCI6NDQuNzMsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJFbGVjdHJvbHl0ZXMiLCJ4IjoxNCwieSI6MTcxLCJ3aWR0aCI6NTkuNjQsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJTb2RpdW0iLCJ4IjoyOCwieSI6MTgzLCJ3aWR0aCI6MjkuODIsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiIxMzkiLCJ4IjoyODMsInkiOjE4Mywid2lkdGgiOjE0LjkxLCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiMTM1IC0gMTQ1IiwieCI6MzkxLCJ5IjoxODMsIndpZHRoIjo0NC43MywiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6Im1tb2wvTCIsIngiOjQ4NSwieSI6MTgzLCJ3aWR0aCI6MjkuODIsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiIjNTY4NyIsIngiOjU4NiwieSI6MTgzLCJ3aWR0aCI6MjQuODQ5OTk5OTk5OTk5OTk4LCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiUG90YXNzaXVtIiwieCI6MjgsInkiOjE5NSwid2lkdGgiOjQ0LjczLCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiSEkiLCJ4IjoyNTUsInkiOjE5NSwid2lkdGgiOjkuOTQsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiI1LjQiLCJ4IjoyODMsInkiOjE5NSwid2lkdGgiOjE0LjkxLCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiMy41IC0gNS4wIiwieCI6MzkxLCJ5IjoxOTUsIndpZHRoIjo0NC43MywiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6Im1tb2wvTCIsIngiOjQ4NSwieSI6MTk1LCJ3aWR0aCI6MjkuODIsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJWZXJpZmllZCBieSByZXBlYXQgYW5hbHlzaXMuIiwieCI6MjgzLCJ5IjoyMDcsIndpZHRoIjoxMzkuMTYsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJMYWIgLSA1Njg3OiBMaWZlTGFicywgMTAwIEludGVybmF0aW9uYWwgQmx2ZC4sIFRvcm9udG8sIE9udGFyaW8uIiwieCI6MTQsInkiOjcyMywid2lkdGgiOjMxOC4wOCwiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6IlBhZ2UiLCJ4IjoyNjksInkiOjczNSwid2lkdGgiOjE5Ljg4LCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiMSIsIngiOjI5NywieSI6NzM1LCJ3aWR0aCI6NC45NywiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6Im9mIiwieCI6MzEyLCJ5Ijo3MzUsIndpZHRoIjo5Ljk0LCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiMSIsIngiOjMyNiwieSI6NzM1LCJ3aWR0aCI6NC45NywiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6IkZJTkFMIFJFU1VMVFMiLCJ4IjoxNCwieSI6NzM4LCJ3aWR0aCI6NjQuNjEsImZvbnRTaXplIjo5Ljk0fV19LHsicGFnZU51bWJlciI6Miwid2lkdGgiOjYxMiwiaGVpZ2h0Ijo3OTIsInJ1bnMiOlt7InRleHQiOiJQYXRpZW50OiIsIngiOjAsInkiOjE1LCJ3aWR0aCI6MzYuMzIsImZvbnRTaXplIjo5LjA4fSx7InRleHQiOiJPS0FGT1IsIEFWRVJZIiwieCI6MzcsInkiOjEzLCJ3aWR0aCI6NjQuNjEsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJMYWIgTm86IiwieCI6MjEzLCJ5IjoxNSwid2lkdGgiOjMxLjc4LCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiMjAyNi1OTjYxOTg0NjMiLCJ4IjoyNTAsInkiOjEzLCJ3aWR0aCI6NjkuNTgsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJSZWZlcmVuY2UgIzoiLCJ4IjoyMTMsInkiOjMwLCJ3aWR0aCI6NTQuNDgwMDAwMDAwMDAwMDA0LCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiIiwieCI6MjcxLCJ5IjoyOCwid2lkdGgiOjAsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJBZ2U6IiwieCI6MCwieSI6NDUsIndpZHRoIjoxOC4xNiwiZm9udFNpemUiOjkuMDh9LHsidGV4dCI6IjUyIHllYXJzIiwieCI6MjUsInkiOjQzLCJ3aWR0aCI6MzkuNzYsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJTZXg6IiwieCI6MTEzLCJ5Ijo0NSwid2lkdGgiOjE4LjE2LCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiRiIsIngiOjEzNywieSI6NDMsIndpZHRoIjo0Ljk3LCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiUGF0aWVudCBJRDoiLCJ4IjoyMTMsInkiOjQ1LCJ3aWR0aCI6NDkuOTQsImZvbnRTaXplIjo5LjA4fSx7InRleHQiOiIiLCJ4IjoyNjEsInkiOjQzLCJ3aWR0aCI6MCwiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6IkRhdGUgb2YgQmlydGg6IiwieCI6MCwieSI6NTcsIndpZHRoIjo2My41NiwiZm9udFNpemUiOjkuMDh9LHsidGV4dCI6IlNlcCAyMSAxOTc0IiwieCI6NTksInkiOjU1LCJ3aWR0aCI6NTQuNjY5OTk5OTk5OTk5OTk1LCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiUmVmZXJyaW5nIFNpdGUgSUQ6IiwieCI6MjEzLCJ5Ijo1Nywid2lkdGgiOjgxLjcyLCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiIiwieCI6MjkwLCJ5Ijo1NSwid2lkdGgiOjAsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJBZGRyZXNzOiIsIngiOjQ4NCwieSI6NjQsIndpZHRoIjozNi4zMiwiZm9udFNpemUiOjkuMDh9LHsidGV4dCI6IkhDICM6IiwieCI6MCwieSI6NzIsIndpZHRoIjoyMi43LCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiMzY0ODIyMzg0OSBUUyIsIngiOjI5LCJ5Ijo3MSwid2lkdGgiOjY0LjYxLCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiUGF0aWVudCdzIFBob25lOiIsIngiOjAsInkiOjg3LCJ3aWR0aCI6NzIuNjQsImZvbnRTaXplIjo5LjA4fSx7InRleHQiOiIiLCJ4Ijo3MiwieSI6ODMsIndpZHRoIjowLCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiRGF0ZSBvZiBTZXJ2aWNlOiIsIngiOjIxMywieSI6ODcsIndpZHRoIjo3Mi42NCwiZm9udFNpemUiOjkuMDh9LHsidGV4dCI6Ik9jdCAyMSAyMDI2IDA4OjI2IiwieCI6Mjg0LCJ5Ijo4Mywid2lkdGgiOjg0LjQ5LCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiVGVsZXBob25lOiIsIngiOjQ4NCwieSI6OTYsIndpZHRoIjo0NS40LCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiIiwieCI6NTU2LCJ5Ijo5Niwid2lkdGgiOjAsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJSZXBvcnRlZCBvbjoiLCJ4IjoyMTMsInkiOjk5LCJ3aWR0aCI6NTQuNDgwMDAwMDAwMDAwMDA0LCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiT2N0IDIxIDIwMjYgMTM6NTIiLCJ4IjoyNzEsInkiOjk5LCJ3aWR0aCI6ODQuNDksImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJUb2xsIEZyZWU6IiwieCI6NDg0LCJ5IjoxMDUsIndpZHRoIjo0NS40LCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiIiwieCI6NTU2LCJ5IjoxMDUsIndpZHRoIjowLCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiT3JkZXJlZCBieToiLCJ4IjowLCJ5IjoxMTQsIndpZHRoIjo0OS45NCwiZm9udFNpemUiOjkuMDh9LHsidGV4dCI6IlJPWSBEUi4gQU5ORSIsIngiOjYwLCJ5IjoxMTEsIndpZHRoIjo1OS42NCwiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6IkZheDoiLCJ4Ijo0ODQsInkiOjExNywid2lkdGgiOjE4LjE2LCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiIiwieCI6NTU2LCJ5IjoxMTcsIndpZHRoIjowLCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiQ29weSBUbzoiLCJ4IjowLCJ5IjoxMjYsIndpZHRoIjozNi4zMiwiZm9udFNpemUiOjkuMDh9LHsidGV4dCI6Ik9TRUkgRFIuIEtXQU1FIiwieCI6NjAsInkiOjEyNiwid2lkdGgiOjY5LjU4LCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiVGVzdCIsIngiOjExMCwieSI6MTQxLCJ3aWR0aCI6MTguMTYsImZvbnRTaXplIjo5LjA4fSx7InRleHQiOiJGbGFnIiwieCI6MjUxLCJ5IjoxNDEsIndpZHRoIjoxOC4xNiwiZm9udFNpemUiOjkuMDh9LHsidGV4dCI6IlJlc3VsdCIsIngiOjI4MywieSI6MTQxLCJ3aWR0aCI6MjcuMjQwMDAwMDAwMDAwMDAyLCJmb250U2l6ZSI6OS4wOH0seyJ0ZXh0IjoiUmVmZXJlbmNlIFJhbmdlIC0gVW5pdHMiLCJ4IjozOTEsInkiOjE0MSwid2lkdGgiOjEwNC40MiwiZm9udFNpemUiOjkuMDh9LHsidGV4dCI6IkxhYiBMaWMuICMiLCJ4Ijo1NjksInkiOjE0MSwid2lkdGgiOjQ1LjQsImZvbnRTaXplIjo5LjA4fSx7InRleHQiOiIxIEV4YW1wbGUgQmx2ZC4iLCJ4Ijo1MjcsInkiOjY0LCJ3aWR0aCI6NzQuNTUsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJUb3JvbnRvLCBPbnRhcmlvIiwieCI6NTI3LCJ5Ijo3Mywid2lkdGgiOjc5LjUyLCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiQ2FuYWRhIE0wTSAwTTAiLCJ4Ijo1MjcsInkiOjgyLCJ3aWR0aCI6NjkuNTgsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJDaGVtaXN0cnkiLCJ4IjowLCJ5IjoxNTksIndpZHRoIjo0NC43MywiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6IkxpdmVyIEZ1bmN0aW9uIiwieCI6MTQsInkiOjE3MSwid2lkdGgiOjY5LjU4LCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiQUxUIiwieCI6MjgsInkiOjE4Mywid2lkdGgiOjE0LjkxLCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiMjIiLCJ4IjoyODMsInkiOjE4Mywid2lkdGgiOjkuOTQsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiI8NDEiLCJ4IjozOTEsInkiOjE4Mywid2lkdGgiOjE0LjkxLCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiVS9MIiwieCI6NDg1LCJ5IjoxODMsIndpZHRoIjoxNC45MSwiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6IiM1Njg3IiwieCI6NTg2LCJ5IjoxODMsIndpZHRoIjoyNC44NDk5OTk5OTk5OTk5OTgsImZvbnRTaXplIjo5Ljk0fSx7InRleHQiOiJMYWIgLSA1Njg3OiBMaWZlTGFicywgMTAwIEludGVybmF0aW9uYWwgQmx2ZC4sIFRvcm9udG8sIE9udGFyaW8uIiwieCI6MTQsInkiOjcyMywid2lkdGgiOjMxOC4wOCwiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6IlBhZ2UiLCJ4IjoyNjksInkiOjczNSwid2lkdGgiOjE5Ljg4LCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiMSIsIngiOjI5NywieSI6NzM1LCJ3aWR0aCI6NC45NywiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6Im9mIiwieCI6MzEyLCJ5Ijo3MzUsIndpZHRoIjo5Ljk0LCJmb250U2l6ZSI6OS45NH0seyJ0ZXh0IjoiMSIsIngiOjMyNiwieSI6NzM1LCJ3aWR0aCI6NC45NywiZm9udFNpemUiOjkuOTR9LHsidGV4dCI6IkZJTkFMIFJFU1VMVFMiLCJ4IjoxNCwieSI6NzM4LCJ3aWR0aCI6NjQuNjEsImZvbnRTaXplIjo5Ljk0fV19XX0=",
+            "extension": [],
+            "hash": "jkZWtTV+enQ06whMjZzrlOYinYdgiSm8ogbUudhsFhw=",
+            "size": 8081,
+            "title": "lifelabs-report.pdf"
+          },
+          "extension": [],
+          "modifierExtension": []
+        }
+      ],
+      "description": "LifeLabs report: lifelabs-report.pdf",
+      "extension": [],
+      "id": "wf-ec282d1c84b38036e5abf9eb3e58296b",
+      "identifier": [],
+      "modifierExtension": [],
+      "relatesTo": [],
+      "resourceType": "DocumentReference",
+      "securityLabel": [],
+      "status": "current",
+      "type": {
+        "coding": [
+          {
+            "code": "lifelabs-pdf-archive",
+            "extension": [],
+            "system": "https://wildflowerhealth.io/fhir/sid/lifelabs"
+          }
+        ],
+        "extension": []
+      }
+    },
+    {
+      "basedOn": [],
+      "category": [
+        {
+          "coding": [
+            {
+              "code": "laboratory",
+              "display": "Laboratory",
+              "extension": [],
+              "system": "http://terminology.hl7.org/CodeSystem/observation-category"
+            }
+          ],
+          "extension": [],
+          "text": "Chemistry · Liver Function"
+        }
+      ],
+      "code": {
+        "coding": [],
+        "extension": [],
+        "text": "ALT"
+      },
+      "component": [],
+      "contained": [],
+      "derivedFrom": [],
+      "effectiveDateTime": "2026-10-21T12:26:00.000Z",
+      "extension": [],
+      "focus": [],
+      "hasMember": [],
+      "id": "wf-475d03604c043bab5175cc5795e53040",
+      "identifier": [
+        {
+          "extension": [],
+          "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/observation",
+          "value": "2026-NN6198463/Chemistry/ALT/0"
+        }
+      ],
+      "interpretation": [],
+      "issued": "2026-10-21T17:52:00.000Z",
+      "meta": {
+        "profile": [],
+        "security": [],
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
+        "tag": []
+      },
+      "modifierExtension": [],
+      "note": [],
+      "partOf": [],
+      "performer": [
+        {
+          "display": "Lab Lic. #5687 · 1 Example Blvd., Toronto, Ontario, Canada M0M 0M0",
+          "extension": []
+        }
+      ],
+      "referenceRange": [
+        {
+          "appliesTo": [],
+          "extension": [],
+          "high": {
+            "code": "U/L",
+            "extension": [],
+            "system": "http://unitsofmeasure.org",
+            "unit": "U/L",
+            "value": 41
+          },
+          "modifierExtension": [],
+          "text": "<41"
+        }
+      ],
+      "resourceType": "Observation",
+      "status": "final",
+      "subject": {
+        "extension": [],
+        "identifier": {
+          "extension": [],
+          "system": "https://fhir.infoway-inforoute.ca/NamingSystem/ca-on-patient-hcn",
+          "value": "3648223849"
+        },
+        "reference": "Patient/wf-e228b627f40a6955c6e07aa14f07612a",
+        "type": "Patient"
+      },
+      "valueQuantity": {
+        "code": "U/L",
+        "extension": [],
+        "system": "http://unitsofmeasure.org",
+        "unit": "U/L",
+        "value": 22
+      }
+    },
+    {
+      "basedOn": [],
+      "category": [
+        {
+          "coding": [
+            {
+              "code": "laboratory",
+              "display": "Laboratory",
+              "extension": [],
+              "system": "http://terminology.hl7.org/CodeSystem/observation-category"
+            }
+          ],
+          "extension": [],
+          "text": "Chemistry · Electrolytes"
+        }
+      ],
+      "code": {
+        "coding": [],
+        "extension": [],
+        "text": "Sodium"
+      },
+      "component": [],
+      "contained": [],
+      "derivedFrom": [],
+      "effectiveDateTime": "2026-09-01T13:09:00.000Z",
+      "extension": [],
+      "focus": [],
+      "hasMember": [],
+      "id": "wf-55898962516ff63010257b19082a04f9",
+      "identifier": [
+        {
+          "extension": [],
+          "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/observation",
+          "value": "2026-PF2780400/Chemistry/Sodium/0"
+        }
+      ],
+      "interpretation": [],
+      "issued": "2026-09-01T20:38:00.000Z",
+      "meta": {
+        "profile": [],
+        "security": [],
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
+        "tag": []
+      },
+      "modifierExtension": [],
+      "note": [],
+      "partOf": [],
+      "performer": [
+        {
+          "display": "Lab Lic. #5687 · 1 Example Blvd., Toronto, Ontario, Canada M0M 0M0",
+          "extension": []
+        }
+      ],
+      "referenceRange": [
+        {
+          "appliesTo": [],
+          "extension": [],
+          "high": {
+            "code": "mmol/L",
+            "extension": [],
+            "system": "http://unitsofmeasure.org",
+            "unit": "mmol/L",
+            "value": 145
+          },
+          "low": {
+            "code": "mmol/L",
+            "extension": [],
+            "system": "http://unitsofmeasure.org",
+            "unit": "mmol/L",
+            "value": 135
+          },
+          "modifierExtension": [],
+          "text": "135 - 145"
+        }
+      ],
+      "resourceType": "Observation",
+      "status": "final",
+      "subject": {
+        "extension": [],
+        "identifier": {
+          "extension": [],
+          "system": "https://fhir.infoway-inforoute.ca/NamingSystem/ca-on-patient-hcn",
+          "value": "3648223849"
+        },
+        "reference": "Patient/wf-e228b627f40a6955c6e07aa14f07612a",
+        "type": "Patient"
+      },
+      "valueQuantity": {
+        "code": "mmol/L",
+        "extension": [],
+        "system": "http://unitsofmeasure.org",
+        "unit": "mmol/L",
+        "value": 139
+      }
+    },
+    {
+      "basedOn": [],
+      "category": [
+        {
+          "coding": [
+            {
+              "code": "laboratory",
+              "display": "Laboratory",
+              "extension": [],
+              "system": "http://terminology.hl7.org/CodeSystem/observation-category"
+            }
+          ],
+          "extension": [],
+          "text": "Chemistry · Electrolytes"
+        }
+      ],
+      "code": {
+        "coding": [],
+        "extension": [],
+        "text": "Potassium"
+      },
+      "component": [],
+      "contained": [],
+      "derivedFrom": [],
+      "effectiveDateTime": "2026-09-01T13:09:00.000Z",
+      "extension": [],
+      "focus": [],
+      "hasMember": [],
+      "id": "wf-ff37617ab308f3a4c8df60851d8112bb",
+      "identifier": [
+        {
+          "extension": [],
+          "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/observation",
+          "value": "2026-PF2780400/Chemistry/Potassium/1"
+        }
+      ],
+      "interpretation": [
+        {
+          "coding": [
+            {
+              "code": "H",
+              "display": "High",
+              "extension": [],
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation"
+            }
+          ],
+          "extension": [],
+          "text": "HI"
+        }
+      ],
+      "issued": "2026-09-01T20:38:00.000Z",
+      "meta": {
+        "profile": [],
+        "security": [],
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
+        "tag": []
+      },
+      "modifierExtension": [],
+      "note": [
+        {
+          "extension": [],
+          "text": "Verified by repeat analysis."
+        }
+      ],
+      "partOf": [],
+      "performer": [
+        {
+          "display": "Lab Lic. #5687 · 1 Example Blvd., Toronto, Ontario, Canada M0M 0M0",
+          "extension": []
+        }
+      ],
+      "referenceRange": [
+        {
+          "appliesTo": [],
+          "extension": [],
+          "high": {
+            "code": "mmol/L",
+            "extension": [],
+            "system": "http://unitsofmeasure.org",
+            "unit": "mmol/L",
+            "value": 5
+          },
+          "low": {
+            "code": "mmol/L",
+            "extension": [],
+            "system": "http://unitsofmeasure.org",
+            "unit": "mmol/L",
+            "value": 3.5
+          },
+          "modifierExtension": [],
+          "text": "3.5 - 5.0"
+        }
+      ],
+      "resourceType": "Observation",
+      "status": "final",
+      "subject": {
+        "extension": [],
+        "identifier": {
+          "extension": [],
+          "system": "https://fhir.infoway-inforoute.ca/NamingSystem/ca-on-patient-hcn",
+          "value": "3648223849"
+        },
+        "reference": "Patient/wf-e228b627f40a6955c6e07aa14f07612a",
+        "type": "Patient"
+      },
+      "valueQuantity": {
+        "code": "mmol/L",
+        "extension": [],
+        "system": "http://unitsofmeasure.org",
+        "unit": "mmol/L",
+        "value": 5.4
+      }
+    },
+    {
+      "address": [],
+      "birthDate": "1974-09-21",
+      "communication": [],
+      "contact": [],
+      "contained": [],
+      "extension": [],
+      "gender": "female",
+      "generalPractitioner": [],
+      "id": "wf-e228b627f40a6955c6e07aa14f07612a",
+      "identifier": [
+        {
+          "extension": [
+            {
+              "extension": [],
+              "url": "http://ontariohealth.ca/fhir/StructureDefinition/ca-on-setp-ext-health-card-version-code",
+              "valueString": "TS"
+            }
+          ],
+          "system": "https://fhir.infoway-inforoute.ca/NamingSystem/ca-on-patient-hcn",
+          "value": "3648223849"
+        }
+      ],
+      "link": [],
+      "meta": {
+        "profile": [],
+        "security": [],
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
+        "tag": []
+      },
+      "modifierExtension": [],
+      "name": [
+        {
+          "extension": [],
+          "family": "OKAFOR",
+          "given": [
+            "AVERY"
+          ],
+          "prefix": [],
+          "suffix": [],
+          "text": "OKAFOR, AVERY"
+        }
+      ],
+      "photo": [],
+      "resourceType": "Patient",
+      "telecom": []
+    },
+    {
+      "address": [],
+      "communication": [],
+      "contained": [],
+      "extension": [],
+      "id": "wf-73e25200c0e79e7282a9d7a406660c77",
+      "identifier": [
+        {
+          "extension": [],
+          "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name",
+          "value": "OSEI DR. KWAME"
+        }
+      ],
+      "meta": {
+        "profile": [],
+        "security": [],
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
+        "tag": []
+      },
+      "modifierExtension": [],
+      "name": [
+        {
+          "extension": [],
+          "family": "OSEI",
+          "given": [
+            "KWAME"
+          ],
+          "prefix": [
+            "DR."
+          ],
+          "suffix": [],
+          "text": "OSEI DR. KWAME"
+        }
+      ],
+      "photo": [],
+      "qualification": [],
+      "resourceType": "Practitioner",
+      "telecom": []
+    },
+    {
+      "address": [],
+      "communication": [],
+      "contained": [],
+      "extension": [],
+      "id": "wf-80ba24ff7137298b01b47eb3d87d11ba",
+      "identifier": [
+        {
+          "extension": [],
+          "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name",
+          "value": "ROY DR. ANNE"
+        }
+      ],
+      "meta": {
+        "profile": [],
+        "security": [],
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
+        "tag": []
+      },
+      "modifierExtension": [],
+      "name": [
+        {
+          "extension": [],
+          "family": "ROY",
+          "given": [
+            "ANNE"
+          ],
+          "prefix": [
+            "DR."
+          ],
+          "suffix": [],
+          "text": "ROY DR. ANNE"
+        }
+      ],
+      "photo": [],
+      "qualification": [],
+      "resourceType": "Practitioner",
+      "telecom": []
+    }
+  ]
+}

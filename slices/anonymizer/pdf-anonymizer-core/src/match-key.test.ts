@@ -1,5 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { keyedText, matchKey } from './match-key.ts'
@@ -21,6 +21,11 @@ describe('matchKey', () => {
   it('should key both sigmas alike', () => {
     expect(matchKey('ς')).toBe(matchKey('Σ'))
     expect(matchKey('σ')).toBe(matchKey('Σ'))
+  })
+
+  it('should key both sharp s letters as ss', () => {
+    expect(matchKey('ß')).toBe('ss')
+    expect(matchKey('ẞ')).toBe('ss')
   })
 
   it('should key compatibility variants as their plain letters', () => {

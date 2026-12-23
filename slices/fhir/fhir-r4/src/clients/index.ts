@@ -1,11 +1,12 @@
 export {
   classifyAgainstServer,
+  compareWithStoredCopy,
   type DiffStatus,
-  diffKey,
   normalizedEncode,
   resetFieldToServer,
   SERVER_MANAGED_META_FIELDS,
   type ServerComparison,
+  withoutServerManagedMeta,
 } from './classify-against-server.ts'
 export {
   diffJson,
@@ -16,6 +17,39 @@ export {
   type PathSegment,
 } from './field-diff.ts'
 export { trimTrailingSlashes } from './fhir-base-url.ts'
+export { operationOutcomeTextOf } from './operation-outcome-text.ts'
+export * as ResourceWrite from './resource-write.ts'
+export {
+  matchesIn,
+  MatchWithoutResource,
+  NEXT_RELATION,
+  nextPageToken,
+  CURSOR_PARAM,
+  type PageLink,
+  PageTokenRepeated,
+  searchAllPages,
+  searchEveryPage,
+  type SearchPages,
+  type SearchsetEntry,
+  type SearchsetPage,
+} from './search-pages.ts'
+export {
+  distinctByReference,
+  searchAllOfType,
+  type SearchableResource,
+  type SearchableResourceType,
+  searchByIdentifiers,
+  type SearchFailure,
+  searchPagesOfType,
+  type SearchParamsByType,
+} from './search-by-type.ts'
+export {
+  type BatchSearch,
+  type BatchSearchFailure,
+  BatchSearchRejected,
+  type BatchSubmitFailure,
+  searchInBatch,
+} from './search-in-batch.ts'
 export {
   FhirR4ResourcesHttpApiClient,
   type FhirR4ResourcesHttpApiClientShape,
@@ -23,11 +57,11 @@ export {
 export {
   BatchEntriesRejected,
   type BatchEntryOutcome,
-  entryUrl,
   groupByStatus,
   NO_RESPONSE_STATUS,
   persistBatchBundle,
   persistBatchBundleOrFail,
+  persistTransactionBundle,
   statusOk,
   type StatusGroup,
   type WriteIssue,
@@ -40,3 +74,6 @@ export {
   WRITE_CONCURRENCY,
 } from './persist-resources.ts'
 export { upsertResource, UnsupportedFhirResourceTypeError } from './upsert-resource.ts'
+export * as MatchGrade from './match-grade.ts'
+export * as MatchQuery from './match-query.ts'
+export * as ResourceMatch from './resource-match.ts'

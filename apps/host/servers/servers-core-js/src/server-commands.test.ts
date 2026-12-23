@@ -12,6 +12,7 @@ import * as RunPolicyChoice from './run-policy-choice.ts'
 import * as RunPolicy from './run-policy.ts'
 import {
   addServer,
+  asksForClaimCodeDetails,
   denyNotifiedConsent,
   listServers,
   openNotifiedConsent,
@@ -96,6 +97,15 @@ describe('ServerStatus', () => {
       Option.some({ kind: 'unreachable', error: 'the relay answered 502' })
     )
   })
+
+  it.each(Object.entries(golden.serverStatuses))(
+    'should say whether %s is unreachable while it orders a certificate',
+    (name, status) => {
+      expect(ServerStatus.isUnreachableWhileOrdering(decode(status))).toBe(
+        name === 'runningCacheFailed'
+      )
+    }
+  )
 
   it('should decode a server that never ran as stopped with no last stop', () => {
     const status = decode(golden.serverStatuses.neverRun)
@@ -264,10 +274,11 @@ describe('EnteredCredentials', () => {
     expect(credentials).toEqual(Object.values(golden.enteredCredentials))
   })
 
-  it('should refuse a claim code without its code, and a token without its tunnel name', () => {
+  it('should refuse a claim code without its code, details without their email, and a token without its tunnel name', () => {
     // Arrange
     const malformed = [
       { kind: 'claimCode' },
+      { kind: 'claimCode', code: golden.enteredCredentials.claimCode.code, details: {} },
       { kind: 'token', token: golden.enteredCredentials.token.token },
       { kind: 'claim', code: golden.enteredCredentials.claimCode.code },
     ]
@@ -344,6 +355,26 @@ describe('addServer', () => {
       const failure = failureOf(exit)
       const refusal = failure instanceof HostCommandFailed ? failure.refusal : Option.none()
       expect(refusal).toEqual(Option.some(error))
+    }
+  )
+
+  it.each(Object.values(golden.enrolmentErrors))(
+    'should ask for claim code details only for the $kind refusal that says so',
+    async (error) => {
+      // Act
+      const { exit } = await runAgainstHostAnswering(
+        addServer({
+          relay: { kind: 'wildflowerOfficial' },
+          credentials: { kind: 'claimCode', code: 'ABCD-EFGH' },
+        }),
+        () => Promise.reject(error)
+      )
+
+      // Assert
+      const failure = failureOf(exit)
+      expect(failure !== undefined && asksForClaimCodeDetails(failure)).toBe(
+        error.kind === 'claimCodeNeedsDetails'
+      )
     }
   )
 })

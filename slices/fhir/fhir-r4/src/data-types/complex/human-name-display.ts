@@ -44,12 +44,19 @@ const useRank = (use: string | null | undefined): number => {
   return 3
 }
 
-/** `name` as `given family` (each part trimmed, blanks dropped), else its trimmed `text`. */
+/**
+ * `name` as its `text`, the best guess at how the name is shown, trimmed and
+ * single-spaced; else, when the text is blank, as `given family`, each part
+ * trimmed and blanks dropped.
+ */
 const renderName = (name: Displayable): string => {
-  const parts = [...(name.given ?? []), name.family ?? '']
-    .map((part) => part.trim())
-    .filter(Str.isNonEmpty)
-  return parts.length > 0 ? parts.join(' ') : (name.text ?? '').trim()
+  const text = (name.text ?? '').split(/\s+/u).filter(Str.isNonEmpty).join(' ')
+  return Str.isNonEmpty(text)
+    ? text
+    : [...(name.given ?? []), name.family ?? '']
+        .map((part) => part.trim())
+        .filter(Str.isNonEmpty)
+        .join(' ')
 }
 
 /**
@@ -88,19 +95,42 @@ const isCurrentAt =
     !FORMER_USES.has(name.use ?? '') && !hasEndedAt(name, now)
 
 /** One name alongside what it renders to. */
-interface RenderedName {
-  readonly name: Displayable
+interface RenderedName<TName extends Displayable> {
+  readonly name: TName
   readonly text: string
 }
 
-const byUseRank: Order.Order<RenderedName> = Order.mapInput(
+const byUseRank: Order.Order<RenderedName<Displayable>> = Order.mapInput(
   Order.number,
-  (rendered: RenderedName) => useRank(rendered.name.use)
+  (rendered: RenderedName<Displayable>) => useRank(rendered.name.use)
 )
 
 /**
+ * The name of `names` a person goes by at `now`: the one {@link displayName}
+ * shows, by the rule it states, as the name itself; `None` when no name
+ * renders to anything.
+ *
+ * @param names - The person's names in record order, e.g. `Patient.name`
+ * @param now - The instant "current" is judged at
+ */
+const currentName = <TName extends Displayable>(
+  names: readonly TName[],
+  now: DateTime.DateTime
+): Option.Option<TName> => {
+  const rendered = names
+    .map((name): RenderedName<TName> => ({ name, text: renderName(name) }))
+    .filter((candidate) => Str.isNonEmpty(candidate.text))
+  const isCurrent = isCurrentAt(now)
+  const current = Arr.sort(
+    rendered.filter((candidate) => isCurrent(candidate.name)),
+    byUseRank
+  )
+  return Option.fromNullable((current[0] ?? rendered[0])?.name)
+}
+
+/**
  * The text to show for a person with `names` — the name they go by now,
- * rendered as `given family` (else its `text`) — or `null` when no name
+ * rendered as its `text` (else `given family`) — or `null` when no name
  * renders to anything.
  *
  * @param names - The person's names in record order, e.g. `Patient.name`
@@ -112,9 +142,10 @@ const byUseRank: Order.Order<RenderedName> = Order.mapInput(
  * one to show: a record that kept a maiden name first would otherwise greet the
  * person by it. So the choice runs in three steps:
  *
- * 1. Every name is rendered — its non-blank `given` parts and `family`, each
- *    trimmed and joined by single spaces, else its trimmed `text` — and a name
- *    that renders blank is never chosen.
+ * 1. Every name is rendered — its `text`, the best guess at how the name is
+ *    shown, trimmed and single-spaced, else its non-blank `given` parts and
+ *    `family`, each trimmed and joined by single spaces — and a name that
+ *    renders blank is never chosen.
  * 2. Of the rest, a name still in use at `now` is preferred: not `old` or
  *    `maiden`, and without a `period.end` that has passed — an `end` counts to
  *    the end of the day, month or year it names, and one that does not parse
@@ -130,17 +161,7 @@ const byUseRank: Order.Order<RenderedName> = Order.mapInput(
 const displayName = (
   names: readonly Displayable[],
   now: DateTime.DateTime = DateTime.unsafeNow()
-): string | null => {
-  const rendered = names
-    .map((name): RenderedName => ({ name, text: renderName(name) }))
-    .filter((candidate) => Str.isNonEmpty(candidate.text))
-  const isCurrent = isCurrentAt(now)
-  const current = Arr.sort(
-    rendered.filter((candidate) => isCurrent(candidate.name)),
-    byUseRank
-  )
-  return (current[0] ?? rendered[0])?.text ?? null
-}
+): string | null => Option.getOrNull(Option.map(currentName(names, now), renderName))
 
-export { displayName }
+export { currentName, displayName }
 export type { Displayable }

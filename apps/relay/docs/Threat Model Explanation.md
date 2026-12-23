@@ -35,10 +35,19 @@ assumes.
   name, writes a PROXY v2 header with the visitor's address and copies bytes.
   A local hostname always wins over a tunnel of the same name; `admin` is
   reserved.
-- **Claim codes.** 8 characters, one outstanding per tunnel, 15 minutes by
-  default, single use, hashed at rest. Every failure answers the same `422`.
+- **Claim codes.** 8 characters, one outstanding per tunnel, ten days by
+  default, single use, hashed at rest. Every failure of the code answers the
+  same `422`, whatever came with it.
   `POST /claim` is limited per client address (5, then 1 per 12 s) and
-  globally (60, then 1 per s), before the body is parsed.
+  globally (60, then 1 per s), before the body is parsed: ten days at the global
+  rate is under a million guesses against 31⁸ (about 8.5 × 10¹¹) codes.
+- **Claim codes that name no tunnel.** The same format, lifetime, hashing
+  and limits, but whoever holds one creates a tunnel, under an email and
+  subdomain they choose, so an outstanding one is a standing invitation, and
+  the operator issues one only for someone they would create a tunnel for.
+  Only a code that would redeem learns that it needs an email and subdomain,
+  and whether they are acceptable, and it stays unspent until they are.
+  Both kinds share one table and one budget of guesses.
 - **Signed requests.** The token is never sent; the signature covers method,
   target URI and body digest. Verification is constant-time and every failure
   is a bare `401`.
@@ -75,11 +84,18 @@ assumes.
 
 ## Logging
 
-The relay keeps no request log. At info it logs tunnels going up and down by
-name, tunnel creation, deletion and re-tokening, and claim codes issued and
-redeemed. Visitor addresses appear only in debug-level claim rate-limit
-refusals; the rathole library logs the address each control channel comes
-from.
+The relay keeps no request log, and logs nothing of a connection that
+reaches a device. At info it logs tunnels going up and down by name, tunnel
+creation, deletion and re-tokening, claim codes issued and redeemed, and
+every refused `:443` connection, with the visitor's address, how long the
+connection lasted, and what it sent: the tunnel or server name it asked
+for; for a ClientHello without a server name, the IP address it sent in
+place of one and the first four protocols it offered (ALPN), each cut to 16
+bytes; how many bytes arrived before the hello deadline; or the first 32
+bytes it sent if they were not a ClientHello. Claim rate-limit refusals log the client's address at
+debug, and the rathole library logs the address each control channel comes
+from. All of these go to the connection log, which the relay deletes after
+24 hours; the journal names no tunnel or address.
 
 ## See also
 

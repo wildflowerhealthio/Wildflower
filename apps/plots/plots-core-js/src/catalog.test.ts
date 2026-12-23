@@ -1,7 +1,6 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { LevelSeries, PointSeries, SpanSeries } from '@wildflowerhealthio/plots-fundamentals'
-import { DateTime } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, FastCheck as fc } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { type CatalogRow, groupForPanel, matchesSearch } from './catalog.ts'

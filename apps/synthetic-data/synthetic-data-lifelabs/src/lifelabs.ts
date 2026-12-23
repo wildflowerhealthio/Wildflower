@@ -1,12 +1,15 @@
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, withSubject } from '@wildflowerhealthio/fhir-r4/resources'
+import { DecodedFileSet, SectionedList } from '@wildflowerhealthio/importer-fundamentals'
 import {
-  adoptedResourcesOf,
+  decodedReportsOf,
+  LabNumber,
   type LifeLabsReport,
   type ReportPatient,
   type ReportRow,
   type ReportSection,
-} from '@wildflowerhealthio/lifelabs-pdf-importer/synthesis'
+  type SynthesisOptions,
+} from '@wildflowerhealthio/lifelabs-pdf-importer-core/synthesis'
 import * as Seeding from '@wildflowerhealthio/synthetic-data-fundamentals/seeding'
 import {
   type LabDraw,
@@ -24,26 +27,28 @@ import { type LabRequisition, Laboratory, PrintedRange } from './story/index.ts'
  *
  * @remarks
  * Each day's draws are one report ({@link reportsOf}) — a `Report` as
- * `lifelabs-pdf-importer` reads one off a printed PDF: a `Lab No`, the
+ * `lifelabs-pdf-importer-core` reads one off a printed PDF: a `Lab No`, the
  * date of service and report, the patient block, the requisition's clinicians,
  * the laboratory's block, and the results grid with each test's printed name,
  * result, `HI`/`LO` flag, reference range, unit, lab licence and comments, as
  * the {@link Laboratory.Laboratory} prints them. Nothing here names a person or
  * a value: the story, laboratory and requisition carry them.
- * {@link render} runs those reports through the importer's own synthesis and
- * adoption (`adoptedResourcesOf`, what its decode yields), then:
+ * {@link render} runs those reports through the importer's own synthesis
+ * (`decodedReportsOf`, what its decode yields of their print) and adopts them
+ * with `DecodedFileSet.adopt`, the adoption the import stage runs, then:
  *
  * - drops the `Patient` the report's patient block makes — the person already
  *   has one, from their pharmacy — and points every `Observation` and
  *   `DiagnosticReport` `subject` at that pharmacy Patient instead;
  * - keeps the `Practitioner`s the requisition names.
  *
- * Nothing is PDF-shaped: the synthesis writes no source-file
- * `DocumentReference` and no `meta.source`, and none is added.
+ * Nothing is PDF-shaped: no PDF is printed, so there is no source-file
+ * `DocumentReference` and no `meta.source`.
  *
  * Specimens are collected in the morning (fasting) and reported the same
  * evening, at minutes hashed from the person and day; the report's printed
- * clock is in the laboratory's zone.
+ * clock is in the laboratory's zone. The patient block prints the person's
+ * Ontario health card number, hashed from the person.
  */
 
 const FINAL_RESULTS = 'FINAL RESULTS'
@@ -70,6 +75,19 @@ const LATEST_COLLECTION_MINUTE = 10 * 60 + 45
 /** Minutes from collection to the report: five to ten hours, the same evening. */
 const EARLIEST_REPORT_AFTER_MINUTES = 5 * 60
 const LATEST_REPORT_AFTER_MINUTES = 10 * 60
+
+/**
+ * The key prefix {@link render} adopts the reports' records under: no PDF is
+ * printed, so no picked file gives one, and nothing reads the review keys.
+ */
+const REVIEW_KEY_PREFIX = 'unprinted-lifelabs-report/'
+
+/**
+ * The province that issued every person's health card: the `HC #` a report
+ * prints is an Ontario number and version code ({@link healthCardNumberOf}),
+ * so the reports are read with Ontario chosen.
+ */
+const HEALTH_CARD_PROVINCE: SynthesisOptions['healthCardProvince'] = 'ON'
 
 /** A story draws a test the laboratory prints no row for. */
 class UncataloguedLabTest extends Data.TaggedError('UncataloguedLabTest')<{
@@ -110,6 +128,21 @@ const yearsBetween = (birthDate: DateTime.Utc, date: DateTime.Utc): number => {
   return on.year - born.year - (beforeBirthday ? 1 : 0)
 }
 
+/** Two capital letters, the same for the same `keys`. */
+const capitalLettersOf = (keys: readonly string[]): string => {
+  const letters = Seeding.integerOf(keys, 0, 26 * 26 - 1)
+  return String.fromCodePoint(65 + Math.floor(letters / 26), 65 + (letters % 26))
+}
+
+/**
+ * The person's Ontario health card number as the report prints it: ten digits
+ * and a two-letter version code (`1234567890 AB`).
+ */
+const healthCardNumberOf = (person: Person.Person): string => {
+  const keys = [person.key, 'health-card']
+  return `${Seeding.digitsOf([...keys, 'number'], 10)} ${capitalLettersOf([...keys, 'version-code'])}`
+}
+
 /** The patient block on the report of the draws on `day`. */
 const patientBlockOf = (
   asOf: DateTime.Utc,
@@ -122,7 +155,7 @@ const patientBlockOf = (
     age: `${yearsBetween(birthDate, StoryDay.toDateTime(asOf, day))} years`,
     sex: SEX_PRINTED[person.gender],
     dateOfBirth: printedDateOf(birthDate),
-    healthCardNumber: '',
+    healthCardNumber: healthCardNumberOf(person),
     phone: '',
     patientId: '',
   }
@@ -133,12 +166,15 @@ const printedUnitOf = (unit: string | null): string =>
   unit === null ? '' : unit.replaceAll('µ', 'u')
 
 /** The `Lab No` of the draws on `day`: the year of service, two letters and seven digits. */
-const labNumberOf = (asOf: DateTime.Utc, person: Person.Person, day: StoryDay.StoryDay): string => {
+const labNumberOf = (
+  asOf: DateTime.Utc,
+  person: Person.Person,
+  day: StoryDay.StoryDay
+): LabNumber.Type => {
   const keys = [person.key, 'lifelabs', 'lab-no', String(day)]
-  const letters = Seeding.integerOf([...keys, 'letters'], 0, 26 * 26 - 1)
-  const prefix = String.fromCodePoint(65 + Math.floor(letters / 26), 65 + (letters % 26))
+  const prefix = capitalLettersOf([...keys, 'letters'])
   const { year } = DateTime.toPartsUtc(StoryDay.toDateTime(asOf, day))
-  return `${year}-${prefix}${Seeding.digitsOf(keys, 7)}`
+  return LabNumber.make(`${year}-${prefix}${Seeding.digitsOf(keys, 7)}`)
 }
 
 /**
@@ -293,11 +329,15 @@ const render = (
 ): Effect.Effect<readonly FhirResource[], UncataloguedLabTest | ParseResult.ParseError> =>
   Effect.gen(function* () {
     const reports = yield* reportsOf(asOf, story, laboratory, requisition)
-    const groups = yield* adoptedResourcesOf(reports, { timeZone: laboratory.timeZone })
-    return groups
-      .flatMap((group) => group.resources)
+    const decoded = yield* decodedReportsOf(reports, {
+      timeZone: laboratory.timeZone,
+      healthCardProvince: HEALTH_CARD_PROVINCE,
+    })
+    const adopted = yield* DecodedFileSet.adopt(decoded, REVIEW_KEY_PREFIX)
+    return SectionedList.rows(adopted.sectionedList)
+      .map((row) => row.resource)
       .filter((resource) => resource.resourceType !== 'Patient')
       .map(withSubject(pharmacyPatient))
   })
 
-export { render, reportsOf, UncataloguedLabTest }
+export { HEALTH_CARD_PROVINCE, render, reportsOf, UncataloguedLabTest }

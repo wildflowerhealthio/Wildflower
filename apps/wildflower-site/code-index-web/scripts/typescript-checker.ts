@@ -308,7 +308,10 @@ const typescriptIndex = (
               declSf.getLineAndCharacterOfPosition(decl.getStart()).line
             )
             if (!target) return
-            if (declPkg !== pkg) return states.get(declPkg)!.uses.externalUse(target, pkg)
+            if (declPkg !== pkg) {
+              states.get(declPkg)!.uses.externalUse(target, pkg)
+              return
+            }
             const from =
               itemAt(path, sf.getLineAndCharacterOfPosition(id.getStart(sf)).line) ?? `${rel}#`
             if (from === target) return

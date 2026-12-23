@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Option, Schema } from 'effect'
 
 import {
   OrNullAsOptional,
@@ -147,5 +147,84 @@ const PractitionerSchema: Schema.Schema<
 /** A decoded `Practitioner` — the type {@link PractitionerSchema} produces. */
 type Type = typeof PractitionerSchema.Type
 
-export { PractitionerSchema as Schema }
-export type { Type }
+/**
+ * The identifier for a provider a source knows only by its printed `name`:
+ * the name, trimmed and with each run of whitespace inside it collapsed to one
+ * space, under `system`, the source's name system for its providers; `None`
+ * for a blank name, which identifies nobody.
+ *
+ * @param system - The source's practitioner-name system, an absolute URI
+ *   (`<source system>/practitioner-name`)
+ *
+ * @remarks
+ * A source with no id for a provider, only a name on a label or a report,
+ * names them by that name, so a reference to them carries an identity
+ * (`system` and `value`) and not just a `display`. The system is the
+ * source's own: the same name from two sources is two providers until they
+ * are merged.
+ */
+const nameIdentifier = (
+  system: string,
+  name: string
+): Option.Option<IdentifierAndReference.IdentifierType> => {
+  const value = name.trim().replaceAll(/\s+/g, ' ')
+  return value.length === 0
+    ? Option.none()
+    : Option.some({
+        id: null,
+        extension: [],
+        assigner: null,
+        period: null,
+        system: new URL(system),
+        type: null,
+        use: null,
+        value,
+      })
+}
+
+/**
+ * The logical reference to a provider a source knows only by its printed
+ * `name`: `type` `Practitioner`, {@link nameIdentifier} under `system` as the
+ * `identifier`, and that identifier's value, the name trimmed with its
+ * whitespace collapsed, for `display`; `None` for a blank name.
+ *
+ * @param system - The source's practitioner-name system
+ *
+ * @remarks
+ * A reference that names its target by identifier alone must say what type
+ * it names, or an importer reading it cannot tell a provider's name from a
+ * patient's account number. With a `display` beside the identifier, the
+ * import stage implies the Practitioner it names when no record of the
+ * import holds one, named by the `display`; one name spelt two ways is one
+ * key, so it shows as one name too.
+ */
+const tryReferenceFromName = (
+  system: string,
+  name: string
+): Option.Option<IdentifierAndReference.ReferenceType> =>
+  Option.map(nameIdentifier(system, name), (identifier) => ({
+    ...IdentifierAndReference.emptyReference,
+    type: 'Practitioner',
+    identifier,
+    display: identifier.value,
+  }))
+
+const encodeReference = Schema.encodeSync(IdentifierAndReference.ReferenceSchema)
+
+/**
+ * {@link tryReferenceFromName} as wire, for a source that builds its resources
+ * as JSON before decoding them (the Shoppers kinds, the DICOM study).
+ */
+const tryReferenceWireFromName = (system: string, name: string): Option.Option<FhirR4.Reference> =>
+  Option.map(tryReferenceFromName(system, name), encodeReference)
+
+/** A `Practitioner` on, or bound for, the device: one with an `id`. */
+type WithId = Type & { readonly id: string }
+
+export {
+  nameIdentifier,
+  PractitionerSchema as Schema,
+  tryReferenceFromName,
+  tryReferenceWireFromName,
+}
+export type { Type, WithId }

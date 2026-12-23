@@ -47,6 +47,13 @@ const HumanNameSchema: Schema.Schema<typeof HumanNameStruct.Type, FhirR4.HumanNa
 
 registerDatatypeSchema('HumanName', HumanNameSchema)
 
-export { displayName } from './human-name-display.ts'
+export { currentName, displayName } from './human-name-display.ts'
 export type { Displayable } from './human-name-display.ts'
+export {
+  comparableWordOf,
+  isTitleCredentialOrSuffix,
+  partsOf,
+  partsOfText,
+} from './human-name-parts.ts'
+export type { Parts } from './human-name-parts.ts'
 export { HumanNameSchema as Schema }

@@ -10,15 +10,6 @@
 # why. Yanked crates are treated as errors so the lockfile stays installable.
 yanked = "deny"
 ignore = [
-  # libgit2 < 1.7.2 (via `libgit2-sys` <- `git2` <- `vergen`) — three issues
-  # (revparse_single DoS, git_index_add heap corruption, smart-transport OOB
-  # read). `vergen` is a *build-dependency* of `rathole` (it stamps git/build
-  # info into the binary at compile time); the vulnerable runtime methods
-  # (`Repository::revparse_single`, `Index::add`, smart-transport negotiation)
-  # are never called by us — vergen only reads `HEAD`/describe at build time.
-  # The dep is transitive through rathole and outside our control until rathole
-  # bumps `vergen`/`git2`. Reviewed, build-time-only, low-risk, temporary.
-  "RUSTSEC-2024-0013",
   # rsa 0.9.x — "Marvin Attack": the crate's RSA private-key operation is not
   # constant-time, leaking key bits through timing observable to an attacker who
   # can submit ciphertexts and measure decryption timing over the network. There
@@ -43,16 +34,61 @@ ignore = [
   # `advisory-not-detected` once these stop matching, which is the cue to drop.
   "RUSTSEC-2026-0194",
   "RUSTSEC-2026-0195",
-  # zip — upstream yanked every release but the latest 9.x ahead of publishing
-  # security advisories (zip-rs/zip2#1075), so no semver-compatible version is
-  # left for helios 0.2.4 (the newest release), which asks for `zip = "0.6"`
-  # and `zip = "2.2"`. helios-fhir's 0.6 is a build-dependency whose build
-  # script only touches it with the `R6` feature, which we don't enable.
-  # helios-sof's 2.x only *writes* zips (`ZipWriter` over bulk-export Parquet
-  # buffers it built itself) and never parses an archive. Reviewed, low-risk,
-  # temporary until helios moves to zip 9.
-  { crate = "zip@0.6.6", reason = "yanked; helios-fhir R6-only build-dependency, unused for R4" },
-  { crate = "zip@2.4.2", reason = "yanked; helios-sof only writes zips from its own buffers" },
+  # crypto-bigint < 0.7.6 — several operations meant to be constant-time could
+  # branch on secret values (subtraction, division, Montgomery multiplication),
+  # a timing side channel. The fix is only in 0.7.6+, but 0.5.5 is pinned by
+  # `elliptic-curve` 0.13, which `p256`/`p384` 0.13 pull in for
+  # `jsonwebtoken` 10 (`rust_crypto` backend) in the authorization server. Our
+  # JWT code signs and verifies only RS256, so the elliptic-curve path is never
+  # exercised with our keys. Reviewed, temporary — drop once jsonwebtoken moves
+  # to `p256`/`p384` 0.14.
+  "RUSTSEC-2026-0387",
+  # libsqlite3-sys < 0.39 — bundled SQLite before 3.54.0 can return
+  # uninitialized page-cache memory when it opens a database together with a
+  # crafted `-wal` file of a different page size. The fix is libsqlite3-sys
+  # 0.39 (rusqlite 0.41), but `helios-persistence`/`-rest`/`-sof` ask for
+  # `rusqlite ^0.33` (still so in helios 0.2.8), which holds libsqlite3-sys at
+  # 0.31, and diesel 2.3 accepts only `< 0.39`. Exposure needs a database and
+  # `-wal` pair that a less trusted party wrote; every SQLite file we open is
+  # one the server created in its own data directory, and nothing imports a
+  # database file from outside. Reviewed, temporary — drop once helios moves
+  # to rusqlite 0.41.
+  "RUSTSEC-2026-0459",
+  # chrono — unmaintained; no patched release exists. Most host crates use it
+  # directly (FHIR dates, request logs, token expiry, recordings), and so do
+  # diesel, arrow/parquet and the helios crates, so leaving it means moving
+  # all of those to `time` or `jiff`. The notice names no flaw. Drop once the
+  # tree is off chrono.
+  "RUSTSEC-2026-0543",
+  # curve25519-dalek < 5.1 — wrong scalar multiplication results on the
+  # AVX-512 backend. The 4.1.3 copy comes through `ed25519-dalek` 2 for
+  # `jsonwebtoken` 10 (authorization server) and through `snow` 0.9 for
+  # rathole; neither has a release on dalek 5. In 4.x the AVX-512 backend
+  # exists only on a nightly compiler, and rust-toolchain.toml pins stable, so
+  # our builds use the serial/AVX2 backends the advisory calls unaffected. Our
+  # own dalek 5 dependency (the relay's noise key) is on the patched 5.1. Drop
+  # once jsonwebtoken and snow move to dalek 5.
+  "RUSTSEC-2026-0620",
+  # serde_json < 1.0.157 — (0649) a `RawValue` deserialized from a `Map`
+  # skips validation; (0650) a crafted `$serde_json::private::RawValue` key in
+  # untrusted JSON nests past the depth limit when parsed as a `Value`, and
+  # overflows the stack. The helios crates pin `serde_json = "=1.0.144"` (see
+  # "The helios serde pin" in docs/Dependencies/Rust Dependency Alerts
+  # Explanation.md), and the lockfile holds one serde_json for the workspace.
+  # 0649 does not reach us: the only `RawValue` we deserialize
+  # (browser-sniffer-tauri) comes from a string, not a `Map`. 0650 does:
+  # axum, tauri and helios-fhir turn on `raw_value`, and helios-rest parses
+  # batch and patch bodies as `Value`, so an authorized client of the host's
+  # FHIR server can crash it. The relay parses request bodies only into typed
+  # structs. Accepted until helios relaxes its pin (#1072); drop then.
+  "RUSTSEC-2026-0649",
+  "RUSTSEC-2026-0650",
+  # serde_json < 1.0.156 — parsing JSON text straight into a map with `bool`
+  # keys can build an error message that is not valid UTF-8 (undefined
+  # behaviour). Held back by the same helios pin as the two above. No
+  # Wildflower crate declares a `bool`-keyed map, and the only ones in our
+  # dependencies' sources are in their own tests. Drop with 0649 and 0650.
+  "RUSTSEC-2026-0659",
 ]
 # Only fail on "unmaintained" advisories for crates we depend on directly; deep
 # transitive ones (e.g. the gtk3/atk chain pulled in by Tauri, or unic-* and
@@ -80,17 +116,13 @@ allow = [
   "CC0-1.0",
   "MPL-2.0",
   "CDLA-Permissive-2.0",
-  # The original bzip2/libbzip2 license (Julian Seward), carried by the Rust
-  # translation in `libbz2-rs-sys` <- `bzip2` <- `zip` <- `apps-rust`. It is a
-  # hybrid of two licenses already allowed above: retain-the-notice and
-  # no-endorsement from BSD-3-Clause, don't-misrepresent-the-origin and
-  # mark-altered-sources from Zlib. Permissive — no copyleft, no
-  # source-disclosure obligation, and the two Zlib-derived clauses only bind
-  # someone redistributing *modified source*, which we do not do.
-  "bzip2-1.0.6",
 ]
 confidence-threshold = 0.8
-exceptions = []
+exceptions = [
+  # bzip2's own permissive BSD-style license, carried by the Rust port of
+  # libbzip2. It arrives through `zip` 9's bzip2 feature, which helios enables.
+  { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
+]
 
 [bans]
 # Multiple versions of one crate are common in large trees and only bloat the

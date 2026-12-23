@@ -100,5 +100,3 @@ observer is cheap to leave running.
 
 - [dicom-react AGENTS.md](../../../slices/file-formats/dicom-react/AGENTS.md) — the package these notes
   describe
-- [Learnings Inbox](../../../docs/Agents/Learnings%20Inbox.md) — where these
-  started

@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the home screen composes its tiles, their arranging, launching and the launcher's walkthrough
 import {
   DndContext,
   KeyboardSensor,
@@ -13,16 +14,18 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { createFileRoute, useRouteContext } from '@tanstack/react-router'
-import { cn } from '@wildflowerhealthio/react-kitchen-sink'
+import { cn, usePreviousDistinctValue } from '@wildflowerhealthio/react-kitchen-sink'
 import {
   AsyncErrorView,
   ErrorBanner,
   PageHeader,
   SettingsLink,
 } from '@wildflowerhealthio/react-tundraish'
-import { useEffect, useState, type JSX } from 'react'
+import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
+import { Walkthrough } from '@wildflowerhealthio/walkthrough-react'
+import { useState, type JSX } from 'react'
 
-import { Either } from 'effect'
+import { Either, Schema } from 'effect'
 import {
   appsListQueryOptions,
   useAppsListQuery,
@@ -30,6 +33,12 @@ import {
   type AppRegistration,
 } from '../../../queries.ts'
 import type { RouterContext } from '../../../router-context.ts'
+import {
+  LAUNCHER_WALKTHROUGH_STEPS,
+  LauncherWalkthroughAnchor,
+  ShowWalkthroughAgain,
+  useHomeWalkthrough,
+} from './-home-walkthrough.ts'
 import { launchBannerError } from './-launch-error.ts'
 import { launchApp, type LaunchContext } from './-launch.ts'
 import { reorderApps } from './-reorder.ts'
@@ -48,17 +57,27 @@ export interface HomeSearch {
    * Done drops it.
    */
   readonly edit?: true
+  /**
+   * Present (`?walkthrough=show`) to show the launcher's walkthrough over its
+   * record: Settings' "Show walkthrough again" row links here with it
+   * (`settings-fragments.ts`), and the walkthrough drops it once it closes.
+   */
+  readonly walkthrough?: typeof ShowWalkthroughAgain.Type
 }
 
+const isShowWalkthroughAgain = Schema.is(ShowWalkthroughAgain)
+
 /** Validate `/home`'s search: keep a string `launchError` param (the base64 error
- * body both arms set — see the Rust launch middleware and `-launch.ts`) and an
- * `edit` param of `true` (the router parses `?edit=true` to the boolean), drop
- * anything else. */
+ * body both arms set — see the Rust launch middleware and `-launch.ts`), an
+ * `edit` param of `true` (the router parses `?edit=true` to the boolean) and a
+ * `walkthrough` param of `show`, drop anything else. */
 const validateHomeSearch = (search: Record<string, unknown>): HomeSearch => {
   const launchError = search['launchError']
+  const walkthrough = search['walkthrough']
   return {
     ...(typeof launchError === 'string' ? { launchError } : {}),
     ...(search['edit'] === true ? { edit: true } : {}),
+    ...(isShowWalkthroughAgain(walkthrough) ? { walkthrough } : {}),
   }
 }
 
@@ -67,44 +86,60 @@ const validateHomeSearch = (search: Record<string, unknown>): HomeSearch => {
  * against the shared `QueryClient`; by the time the component renders,
  * `useAppsListQuery` resolves synchronously from cache. The router's own
  * pending UI covers the load window — no inline `<Suspense>` fallback, no
- * `<CatchBoundary>`; read failures propagate to the route's `errorComponent`.
+ * `<CatchBoundary>`; read failures propagate to the route's `errorComponent`,
+ * {@link AppsHomeError}.
  * The home-screen `PUT`s (reorder + hide) auto-invalidate the list query;
  * catalogue management (add / remove / configure / re-enable) lives under
  * `/settings/apps`.
  *
- * Both search params live in the URL, not in component state, so each change
- * to one keeps the other: a launch outcome arriving while the screen is being
+ * The search params live in the URL, not in component state, so each change
+ * to one keeps the others: a launch outcome arriving while the screen is being
  * arranged leaves `?edit` alone, and Done leaves a launch banner up.
+ *
+ * The launcher's walkthrough (`useHomeWalkthrough`) points at the tiles and
+ * the Settings gear on a first visit, and when Settings asks for it again;
+ * the loader has read the apps by then, and it waits while the screen is
+ * being arranged, when the gear gives way to Done.
  */
 const AppsHomeScreen = (): JSX.Element => {
   const { data: apps } = useAppsListQuery()
   const { launchError, edit } = Route.useSearch()
   const navigate = Route.useNavigate()
+  const walkthrough = useHomeWalkthrough()
   return (
-    <AppsHomeBody
-      apps={apps}
-      launchError={launchError}
-      editing={edit === true}
-      onDoneEditing={() => {
-        // Replace rather than push: Back from the home screen then returns to
-        // wherever arranging began (Settings), not into arranging again.
-        void navigate({ search: (previous) => ({ ...previous, edit: undefined }), replace: true })
-      }}
-      onLaunchResult={(launchResult) => {
-        // Reflect the outcome into the `?launchError` param: a failure shows the
-        // banner; a later success clears a stale one.
-        Either.match(launchResult, {
-          onLeft: (errorBody) => {
-            void navigate({ search: (previous) => ({ ...previous, launchError: errorBody }) })
-          },
-          onRight: () => {
-            if (launchError !== undefined) {
-              void navigate({ search: (previous) => ({ ...previous, launchError: undefined }) })
-            }
-          },
-        })
-      }}
-    />
+    <>
+      <AppsHomeBody
+        apps={apps}
+        launchError={launchError}
+        editing={edit === true}
+        onDoneEditing={() => {
+          // Replace rather than push: Back from the home screen then returns to
+          // wherever arranging began (Settings), not into arranging again.
+          void navigate({ search: (previous) => ({ ...previous, edit: undefined }), replace: true })
+        }}
+        onLaunchResult={(launchResult) => {
+          // Reflect the outcome into the `?launchError` param: a failure shows the
+          // banner; a later success clears a stale one.
+          Either.match(launchResult, {
+            onLeft: (errorBody) => {
+              void navigate({ search: (previous) => ({ ...previous, launchError: errorBody }) })
+            },
+            onRight: () => {
+              if (launchError !== undefined) {
+                void navigate({ search: (previous) => ({ ...previous, launchError: undefined }) })
+              }
+            },
+          })
+        }}
+      />
+      <Walkthrough
+        steps={LAUNCHER_WALKTHROUGH_STEPS}
+        open={walkthrough.open && edit !== true}
+        onFinish={walkthrough.finish}
+        onSkip={walkthrough.skip}
+        onPostpone={walkthrough.postpone}
+      />
+    </>
   )
 }
 
@@ -192,15 +227,15 @@ const AppsHomeBody = ({
   // home-screen PUT invalidates the list query — so an enable/disable made in
   // the editor is reflected here too.
   const [order, setOrder] = useState<readonly AppRegistration[]>(apps)
-  useEffect(() => {
-    setOrder(apps)
-    // `apps` is a fresh array each render; key the resync on the stable id +
-    // onHomescreen sequence so it runs only when the server list actually
-    // changes, not on every render. Content-only changes (name/subtitle)
-    // deliberately don't re-seed — they'd clobber an in-flight optimistic
-    // reorder/hide — and don't need to: `visible` reads content from `apps`.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [apps.map((app) => `${app.id}:${app.onHomescreen ? 1 : 0}`).join(' ')])
+  // `apps` is a fresh array each render; key the resync on the stable id +
+  // onHomescreen sequence so it runs only when the server list actually
+  // changes, not on every render. Content-only changes (name/subtitle)
+  // deliberately don't re-seed — they'd clobber an in-flight optimistic
+  // reorder/hide — and don't need to: `visible` reads content from `apps`.
+  // Re-seeded during render, so the changed list never paints with the old order.
+  const resyncKey = apps.map((app) => `${app.id}:${app.onHomescreen ? 1 : 0}`).join(' ')
+  const previousResyncKey = usePreviousDistinctValue(resyncKey)
+  if (resyncKey !== previousResyncKey) setOrder(apps)
 
   // The enabled subset to render, in `order`'s sequence but with each tile's
   // content taken from the live `apps` row so a background refetch's name/
@@ -301,7 +336,11 @@ const AppsHomeBody = ({
               Done
             </button>
           ) : (
-            <SettingsLink href="/settings" label="Settings" />
+            <SettingsLink
+              href="/settings"
+              label="Settings"
+              {...walkthroughAnchor(LauncherWalkthroughAnchor.settings)}
+            />
           )
         }
       />
@@ -319,7 +358,10 @@ const AppsHomeBody = ({
             items={visible.map((app) => app.id)}
             strategy={verticalListSortingStrategy}
           >
-            <ul className={tileStyles['app-tiles']}>
+            <ul
+              className={tileStyles['app-tiles']}
+              {...walkthroughAnchor(LauncherWalkthroughAnchor.appTiles)}
+            >
               {visible.map((app) => (
                 <SortableAppTile
                   key={app.id}
@@ -337,15 +379,29 @@ const AppsHomeBody = ({
   )
 }
 
+/**
+ * Home when the apps list can't be read: the header, so Settings stays in
+ * reach, over the error body. A `403` because the session lacks
+ * `wildflower/Apps.r` (a browser the Owner paired with less than the launcher
+ * asks for) renders through the app's ambient error renderer, which says this
+ * browser isn't allowed to list apps and offers to sign in again.
+ */
+const AppsHomeError = ({ error }: { readonly error: unknown }): JSX.Element => (
+  <>
+    <PageHeader title="Apps" actions={<SettingsLink href="/settings" label="Settings" />} />
+    <AsyncErrorView error={error} />
+  </>
+)
+
 const Route = createFileRoute('/_auth/home/')({
   validateSearch: validateHomeSearch,
   loader: ({ context }) =>
     context.queryClient.query({ ...appsListQueryOptions(context.runAuthed), staleTime: 'static' }),
   component: AppsHomeScreen,
-  errorComponent: ({ error }) => <AsyncErrorView error={error} title="Apps" />,
+  errorComponent: AppsHomeError,
 })
 
-// `AppsHomeBody` and `validateHomeSearch` are exported for unit tests (the body
-// renders independently of the route loader); grouped with `Route` into one
-// declaration for `import/group-exports`.
-export { AppsHomeBody, Route, validateHomeSearch }
+// `AppsHomeBody`, `AppsHomeError` and `validateHomeSearch` are exported for
+// unit tests (the body renders independently of the route loader); grouped
+// with `Route` into one declaration for `import/group-exports`.
+export { AppsHomeBody, AppsHomeError, Route, validateHomeSearch }

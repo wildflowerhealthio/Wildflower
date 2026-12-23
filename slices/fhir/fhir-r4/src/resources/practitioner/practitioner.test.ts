@@ -3,8 +3,7 @@ import {
   TimelessDateFromString,
 } from '@wildflowerhealthio/kitchen-sink/schema'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { Code } from '../../data-types/base/code.ts'
@@ -144,5 +143,99 @@ describe('FhirR4Practitioner', () => {
       ),
       { numRuns: numRunsFor({ base: 100 }) }
     )
+  })
+})
+
+/** A source's practitioner-name system, as a source spells one. */
+const NAME_SYSTEM = 'https://source.example/fhir/identifier/practitioner-name'
+
+describe('Practitioner.nameIdentifier', () => {
+  const decodeIdentifier = Schema.decodeUnknownSync(IdentifierAndReference.IdentifierSchema)
+
+  test("names a provider by their printed name under the source's name system", () => {
+    expect(
+      Option.getOrThrow(Practitioner.nameIdentifier(NAME_SYSTEM, 'Dr. A Prescriber'))
+    ).toSchemaEqual(
+      IdentifierAndReference.IdentifierSchema,
+      decodeIdentifier({ system: NAME_SYSTEM, value: 'Dr. A Prescriber' })
+    )
+  })
+
+  test('trims the name and collapses each run of whitespace inside it to one space', () => {
+    expect(
+      Option.getOrThrow(Practitioner.nameIdentifier(NAME_SYSTEM, ' \tDr.  A\n Prescriber  ')).value
+    ).toBe('Dr. A Prescriber')
+  })
+
+  test('is None for a blank name, which identifies nobody', () => {
+    expect(Option.isNone(Practitioner.nameIdentifier(NAME_SYSTEM, ' \t '))).toBe(true)
+  })
+
+  const whitespaceArbitrary = fc.constantFrom(' ', '  ', '\t', '\n ')
+
+  test('property: one name spelled with different spacing is one identifier', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.stringMatching(/^\S+$/), { minLength: 1, maxLength: 4 }),
+        fc.tuple(whitespaceArbitrary, whitespaceArbitrary, whitespaceArbitrary),
+        (words, [before, between, after]) => {
+          const spaced = `${before}${words.join(between)}${after}`
+          expect(Option.getOrThrow(Practitioner.nameIdentifier(NAME_SYSTEM, spaced))).toSchemaEqual(
+            IdentifierAndReference.IdentifierSchema,
+            Option.getOrThrow(Practitioner.nameIdentifier(NAME_SYSTEM, words.join(' ')))
+          )
+        }
+      ),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+})
+
+describe('Practitioner.tryReferenceFromName', () => {
+  test('names the provider by type and name identifier, and shows the name as keyed', () => {
+    const reference = Option.getOrThrow(
+      Practitioner.tryReferenceFromName(NAME_SYSTEM, ' Dr.  A Prescriber')
+    )
+    expect([reference.type, reference.reference, reference.display]).toEqual([
+      'Practitioner',
+      null,
+      'Dr. A Prescriber',
+    ])
+    expect(reference.identifier).toStrictEqual(
+      Option.getOrThrow(Practitioner.nameIdentifier(NAME_SYSTEM, 'Dr. A Prescriber'))
+    )
+  })
+
+  test('is None for a blank name', () => {
+    expect(Option.isNone(Practitioner.tryReferenceFromName(NAME_SYSTEM, '  '))).toBe(true)
+  })
+})
+
+describe('Practitioner.tryReferenceWireFromName', () => {
+  test('is the wire tryReferenceFromName encodes to', () => {
+    expect(
+      Option.getOrThrow(Practitioner.tryReferenceWireFromName(NAME_SYSTEM, 'Jane  Smith'))
+    ).toEqual({
+      extension: [],
+      type: 'Practitioner',
+      display: 'Jane Smith',
+      identifier: { extension: [], system: NAME_SYSTEM, value: 'Jane Smith' },
+    })
+  })
+
+  test('property: decodes back to tryReferenceFromName', () => {
+    const decodeReference = Schema.decodeSync(IdentifierAndReference.ReferenceSchema)
+    fc.assert(
+      fc.property(fc.string(), (name) => {
+        expect(
+          Option.map(Practitioner.tryReferenceWireFromName(NAME_SYSTEM, name), decodeReference)
+        ).toEqual(Practitioner.tryReferenceFromName(NAME_SYSTEM, name))
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
+  test('is None for a blank name', () => {
+    expect(Option.isNone(Practitioner.tryReferenceWireFromName(NAME_SYSTEM, '   '))).toBe(true)
   })
 })

@@ -1,18 +1,19 @@
-//! `clients` query bodies — the `pub(super)` free functions the
-//! [`SqliteGrantStore`](super::SqliteGrantStore) port impl delegates
-//! to for [`Client`] lookup and registration/seeding upserts, each running on a
-//! connection the store has already checked out of the pool. They return the
-//! port's primitive shapes and raise only
-//! [`AuthorizationServerError::Infrastructure`](crate::domain::authorization_server_error::AuthorizationServerError::Infrastructure)
-//! on a real db failure.
+//! `clients` — the registered OAuth clients, loaded and stored as
+//! [`Client`]: the [`ClientsTx`] primitives on [`SqliteGrantTx`].
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
+use diesel::expression::AsExpression;
 use diesel::prelude::*;
-use diesel::sqlite::SqliteConnection;
+use diesel::sql_types::{BigInt, Nullable};
+use diesel::sqlite::Sqlite;
 
+use crate::db::grant_store::SqliteGrantTx;
 use crate::db::shared::{json_text_column, text_enum_column};
 use crate::domain::authorization_server_error::AuthorizationServerError;
-use crate::domain::client::{AllowedGrantType, Client, ClientKind};
+use crate::domain::client::{
+    AllowedGrantType, Client, ClientKind, RefreshPolicy, RegistrationSource,
+};
+use crate::domain::grant_store::ClientsTx;
 
 diesel::table! {
     clients (client_id) {
@@ -25,6 +26,10 @@ diesel::table! {
         secret_hash -> Nullable<Text>,
         registered_at -> TimestamptzSqlite,
         disabled_at -> Nullable<TimestamptzSqlite>,
+        registration_source -> Text,
+        refresh_idle_ttl_seconds -> Nullable<BigInt>,
+        refresh_max_ttl_seconds -> Nullable<BigInt>,
+        refresh_ends_with_browser_session -> Bool,
     }
 }
 
@@ -45,72 +50,159 @@ json_text_column!(
 // client binds it, so its mapping lives here rather than in `db::shared`.
 text_enum_column!(ClientKind);
 
-/// Look up a registered client by its `client_id`, or `None` when absent.
-pub(super) fn client_by_id(
-    conn: &mut SqliteConnection,
-    client_id: &str,
-) -> Result<Option<Client>, AuthorizationServerError> {
-    clients::table
-        .find(client_id)
-        .select(Client::as_select())
-        .first(conn)
-        .optional()
-        .map_err(|e| AuthorizationServerError::infrastructure("client_by_id failed", e))
+// Who defines the registration, stored as its strum wire string.
+text_enum_column!(RegistrationSource);
+
+/// An optional length of time as a nullable INTEGER column of whole seconds:
+/// a [`RefreshPolicy`](crate::domain::client::RefreshPolicy) limit, `NULL`
+/// for none. A stored count too large for a [`Duration`] is a read error, not
+/// a panic.
+#[derive(Debug)]
+pub struct OptionalSeconds(Option<Duration>);
+
+impl From<Option<Duration>> for OptionalSeconds {
+    fn from(limit: Option<Duration>) -> Self {
+        Self(limit)
+    }
 }
 
-/// Every registered client, ordered by `client_id`.
-pub(super) fn list_clients(
-    conn: &mut SqliteConnection,
-) -> Result<Vec<Client>, AuthorizationServerError> {
-    clients::table
-        .order(clients::client_id.asc())
-        .select(Client::as_select())
-        .load(conn)
-        .map_err(|e| AuthorizationServerError::infrastructure("list_clients failed", e))
+impl From<OptionalSeconds> for Option<Duration> {
+    fn from(column: OptionalSeconds) -> Self {
+        column.0
+    }
 }
 
-/// Set or clear a client's `disabled_at`, returning whether a row matched. Only
-/// the one column is written, so the client's registration (redirects, scopes,
-/// secret, `registered_at`) survives a disable → enable round trip unchanged.
-pub(super) fn set_client_disabled(
-    conn: &mut SqliteConnection,
-    client_id: &str,
-    disabled_at: Option<DateTime<Utc>>,
-) -> Result<bool, AuthorizationServerError> {
-    let updated = diesel::update(clients::table.find(client_id))
-        .set(clients::disabled_at.eq(disabled_at))
-        .execute(conn)
-        .map_err(|e| AuthorizationServerError::infrastructure("set_client_disabled failed", e))?;
-    Ok(updated > 0)
+impl AsExpression<Nullable<BigInt>> for OptionalSeconds {
+    type Expression = <Option<i64> as AsExpression<Nullable<BigInt>>>::Expression;
+
+    fn as_expression(self) -> Self::Expression {
+        AsExpression::<Nullable<BigInt>>::as_expression(self.0.map(|limit| limit.num_seconds()))
+    }
 }
 
-/// Insert a client, or update its policy fields if one with the same
-/// `client_id` already exists. Used by first-boot seeding so a seeded
-/// client's definition always matches the code, even on a store created by
-/// an older build. Uses `ON CONFLICT … DO UPDATE`, so it never deletes the
-/// row and preserves `registered_at` and `disabled_at` — an upgrade keeps
-/// the original registration time and any admin disable rather than
-/// resurrecting the client.
-pub(super) fn upsert_client(
-    conn: &mut SqliteConnection,
-    client: &Client,
-) -> Result<(), AuthorizationServerError> {
-    use diesel::upsert::excluded;
-    diesel::insert_into(clients::table)
-        .values(client.clone())
-        .on_conflict(clients::client_id)
-        .do_update()
-        .set((
-            clients::name.eq(excluded(clients::name)),
-            clients::kind.eq(excluded(clients::kind)),
-            clients::redirect_uris.eq(excluded(clients::redirect_uris)),
-            clients::allowed_scopes.eq(excluded(clients::allowed_scopes)),
-            clients::allowed_grant_types.eq(excluded(clients::allowed_grant_types)),
-            clients::secret_hash.eq(excluded(clients::secret_hash)),
-        ))
-        .execute(conn)
-        .map_err(|e| AuthorizationServerError::infrastructure("upsert_client failed", e))?;
-    Ok(())
+impl Queryable<Nullable<BigInt>, Sqlite> for OptionalSeconds {
+    type Row = Option<i64>;
+
+    fn build(seconds: Option<i64>) -> diesel::deserialize::Result<Self> {
+        seconds
+            .map(|seconds| {
+                Duration::try_seconds(seconds)
+                    .ok_or_else(|| format!("{seconds} seconds is out of range").into())
+            })
+            .transpose()
+            .map(Self)
+    }
+}
+
+impl ClientsTx for SqliteGrantTx<'_> {
+    /// Look up a registered client by its `client_id`, or `None` when absent.
+    fn client_by_id(
+        &mut self,
+        client_id: &str,
+    ) -> Result<Option<Client>, AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        clients::table
+            .find(client_id)
+            .select(Client::as_select())
+            .first(conn)
+            .optional()
+            .map_err(|e| AuthorizationServerError::infrastructure("client_by_id failed", e))
+    }
+
+    /// One read of the client's `disabled_at`; a client with no row reads as
+    /// enabled.
+    fn is_client_disabled(&mut self, client_id: &str) -> Result<bool, AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        let disabled_at = clients::table
+            .find(client_id)
+            .select(clients::disabled_at)
+            .first::<Option<DateTime<Utc>>>(conn)
+            .optional()
+            .map_err(|e| {
+                AuthorizationServerError::infrastructure("is_client_disabled failed", e)
+            })?;
+        Ok(disabled_at.flatten().is_some())
+    }
+
+    /// Every registered client, ordered by `client_id`.
+    fn list_clients(&mut self) -> Result<Vec<Client>, AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        clients::table
+            .order(clients::client_id.asc())
+            .select(Client::as_select())
+            .load(conn)
+            .map_err(|e| AuthorizationServerError::infrastructure("list_clients failed", e))
+    }
+
+    /// Set or clear a client's `disabled_at`, returning whether a row matched. Only
+    /// the one column is written, so the client's registration (redirects, scopes,
+    /// secret, `registered_at`) survives a disable → enable round trip unchanged.
+    fn set_client_disabled(
+        &mut self,
+        client_id: &str,
+        disabled_at: Option<DateTime<Utc>>,
+    ) -> Result<bool, AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        let updated = diesel::update(clients::table.find(client_id))
+            .set(clients::disabled_at.eq(disabled_at))
+            .execute(conn)
+            .map_err(|e| {
+                AuthorizationServerError::infrastructure("set_client_disabled failed", e)
+            })?;
+        Ok(updated > 0)
+    }
+
+    /// Write a client's three refresh columns, returning whether a row matched.
+    /// Only those columns are written.
+    fn set_client_refresh_policy(
+        &mut self,
+        client_id: &str,
+        refresh_policy: &RefreshPolicy,
+    ) -> Result<bool, AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        let updated = diesel::update(clients::table.find(client_id))
+            .set((
+                clients::refresh_idle_ttl_seconds
+                    .eq(OptionalSeconds::from(refresh_policy.idle_ttl)),
+                clients::refresh_max_ttl_seconds.eq(OptionalSeconds::from(refresh_policy.max_ttl)),
+                clients::refresh_ends_with_browser_session
+                    .eq(refresh_policy.ends_with_browser_session),
+            ))
+            .execute(conn)
+            .map_err(|e| {
+                AuthorizationServerError::infrastructure("set_client_refresh_policy failed", e)
+            })?;
+        Ok(updated > 0)
+    }
+
+    /// Insert a client, or update its registration fields if one with the
+    /// same `client_id` already exists. Used by the seeding every boot runs,
+    /// so a seeded client's definition always matches the code, and by the
+    /// grant recorder's trust-on-first-use registration. Uses `ON CONFLICT …
+    /// DO UPDATE`, so it never deletes the row and preserves `registered_at`,
+    /// `disabled_at` and the refresh policy — the original registration time,
+    /// any admin disable and the Owner's refresh limits survive rather than
+    /// being reset.
+    fn upsert_client(&mut self, client: &Client) -> Result<(), AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        use diesel::upsert::excluded;
+        diesel::insert_into(clients::table)
+            .values(client.clone())
+            .on_conflict(clients::client_id)
+            .do_update()
+            .set((
+                clients::name.eq(excluded(clients::name)),
+                clients::kind.eq(excluded(clients::kind)),
+                clients::redirect_uris.eq(excluded(clients::redirect_uris)),
+                clients::allowed_scopes.eq(excluded(clients::allowed_scopes)),
+                clients::allowed_grant_types.eq(excluded(clients::allowed_grant_types)),
+                clients::secret_hash.eq(excluded(clients::secret_hash)),
+                clients::registration_source.eq(excluded(clients::registration_source)),
+            ))
+            .execute(conn)
+            .map_err(|e| AuthorizationServerError::infrastructure("upsert_client failed", e))?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -119,9 +211,11 @@ mod tests {
     use crate::db::test_support::{arb_opt_timestamp, arb_timestamp, arb_url};
     use crate::db::SqliteGrantStore;
     use crate::domain::client::{AllowedGrantType, ClientKind};
-    use crate::domain::GrantStore as _;
+    use crate::domain::grant_store::*;
     use proptest::prelude::*;
 
+    /// A client with every field drawn independently: public or confidential,
+    /// server-defined or trusted on first use, disabled or not.
     fn arb_client() -> impl Strategy<Value = Client> {
         (
             "[a-zA-Z0-9_-]{1,32}",
@@ -132,6 +226,11 @@ mod tests {
             prop::option::of("[0-9a-f]{64}"),
             arb_timestamp(),
             arb_opt_timestamp(),
+            prop_oneof![
+                Just(RegistrationSource::ServerDefined),
+                Just(RegistrationSource::TrustedOnFirstUse)
+            ],
+            arb_refresh_policy(),
         )
             .prop_map(
                 |(
@@ -143,6 +242,8 @@ mod tests {
                     secret_hash,
                     registered_at,
                     disabled_at,
+                    registration_source,
+                    refresh_policy,
                 )| Client {
                     client_id,
                     name,
@@ -153,19 +254,41 @@ mod tests {
                     secret_hash,
                     registered_at,
                     disabled_at,
+                    registration_source,
+                    refresh_policy,
                 },
             )
+    }
+
+    /// A refresh policy with each limit present or not, in whole seconds from
+    /// one second up to the ceiling.
+    fn arb_refresh_policy() -> impl Strategy<Value = RefreshPolicy> {
+        let arb_limit = || {
+            prop::option::of(
+                (1..=crate::domain::refresh_token::REFRESH_TOKEN_FAMILY_CEILING.num_seconds())
+                    .prop_map(Duration::seconds),
+            )
+        };
+        (arb_limit(), arb_limit(), any::<bool>()).prop_map(
+            |(idle_ttl, max_ttl, ends_with_browser_session)| RefreshPolicy {
+                idle_ttl,
+                max_ttl,
+                ends_with_browser_session,
+            },
+        )
     }
 
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(48))]
 
+        /// Any client upserted into a fresh store reads back by its id exactly as
+        /// written.
         #[test]
         fn upsert_and_fetch_round_trip(client in arb_client()) {
             let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
-            store.upsert_client(&client).expect("upsert");
+            store.write(|tx| tx.upsert_client(&client)).expect("upsert");
             let fetched = store
-                .client_by_id(&client.client_id)
+                .read(|tx| tx.client_by_id(&client.client_id))
                 .expect("query")
                 .expect("row present");
             prop_assert_eq!(fetched, client);
@@ -176,7 +299,7 @@ mod tests {
     /// properties run against the delta the test itself upserts.
     fn seeded_client_ids(store: &SqliteGrantStore) -> Vec<String> {
         store
-            .list_clients()
+            .read(|tx| tx.list_clients())
             .expect("list seeded clients")
             .into_iter()
             .map(|c| c.client_id)
@@ -195,7 +318,7 @@ mod tests {
         ) {
             let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
             let mut expected: std::collections::BTreeMap<String, Client> = store
-                .list_clients()
+                .read(|tx| tx.list_clients())
                 .expect("list seeds")
                 .into_iter()
                 .map(|c| (c.client_id.clone(), c))
@@ -205,12 +328,12 @@ mod tests {
                 // `registered_at` / `disabled_at` by design, which is
                 // `upsert_client`'s property, not this one's.
                 if !expected.contains_key(&client.client_id) {
-                    store.upsert_client(client).expect("upsert");
+                    store.write(|tx| tx.upsert_client(client)).expect("upsert");
                     expected.insert(client.client_id.clone(), client.clone());
                 }
             }
 
-            let listed = store.list_clients().expect("list");
+            let listed = store.read(|tx| tx.list_clients()).expect("list");
             prop_assert_eq!(listed, expected.into_values().collect::<Vec<_>>());
         }
 
@@ -225,14 +348,14 @@ mod tests {
             let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
             // A seeded id would keep the seed's policy on upsert; use a fresh one.
             prop_assume!(!seeded_client_ids(&store).contains(&client.client_id));
-            store.upsert_client(&client).expect("upsert");
+            store.write(|tx| tx.upsert_client(&client)).expect("upsert");
 
-            prop_assert!(store.set_client_disabled(&client.client_id, Some(stamp)).expect("disable"));
-            let disabled = store.client_by_id(&client.client_id).expect("query").expect("row");
+            prop_assert!(store.write(|tx| tx.set_client_disabled(&client.client_id, Some(stamp))).expect("disable"));
+            let disabled = store.read(|tx| tx.client_by_id(&client.client_id)).expect("query").expect("row");
             prop_assert_eq!(&disabled, &Client { disabled_at: Some(stamp), ..client.clone() });
 
-            prop_assert!(store.set_client_disabled(&client.client_id, None).expect("enable"));
-            let enabled = store.client_by_id(&client.client_id).expect("query").expect("row");
+            prop_assert!(store.write(|tx| tx.set_client_disabled(&client.client_id, None)).expect("enable"));
+            let enabled = store.read(|tx| tx.client_by_id(&client.client_id)).expect("query").expect("row");
             prop_assert_eq!(enabled, Client { disabled_at: None, ..client });
         }
 
@@ -245,13 +368,16 @@ mod tests {
             let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
             let before = seeded_client_ids(&store);
             prop_assume!(!before.contains(&client_id));
-            prop_assert!(!store.set_client_disabled(&client_id, stamp).expect("update"));
+            prop_assert!(!store.write(|tx| tx.set_client_disabled(&client_id, stamp)).expect("update"));
             prop_assert_eq!(seeded_client_ids(&store), before);
         }
     }
 
+    /// Upserting an existing client updates its name and registration in
+    /// place but keeps its first `registered_at`, the Owner's disable and its
+    /// refresh policy.
     #[test]
-    fn upsert_updates_policy_but_preserves_registration_and_disable() {
+    fn upsert_updates_registration_but_preserves_registered_at_disable_and_refresh_policy() {
         let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
         let registered_at = chrono::DateTime::from_timestamp(1_000, 0).unwrap();
         let disabled_at = chrono::DateTime::from_timestamp(1_500, 0).unwrap();
@@ -265,8 +391,15 @@ mod tests {
             secret_hash: None,
             registered_at,
             disabled_at: Some(disabled_at),
+            registration_source: RegistrationSource::TrustedOnFirstUse,
+            refresh_policy: RefreshPolicy {
+                idle_ttl: Some(Duration::minutes(30)),
+                max_ttl: None,
+                ends_with_browser_session: true,
+            },
         };
-        store.upsert_client(&client).expect("insert");
+        let first_refresh_policy = client.refresh_policy;
+        store.write(|tx| tx.upsert_client(&client)).expect("insert");
 
         // Re-seed with drifted policy, a newer registered_at, and disabled_at
         // cleared: the policy fields update, but registration time and the admin
@@ -275,16 +408,69 @@ mod tests {
         client.allowed_scopes = vec!["system/*.cruds".to_string()];
         client.registered_at = chrono::DateTime::from_timestamp(2_000, 0).unwrap();
         client.disabled_at = None;
-        store.upsert_client(&client).expect("update");
+        client.registration_source = RegistrationSource::ServerDefined;
+        client.refresh_policy = RefreshPolicy {
+            idle_ttl: None,
+            max_ttl: Some(Duration::days(1)),
+            ends_with_browser_session: false,
+        };
+        store.write(|tx| tx.upsert_client(&client)).expect("update");
 
         let fetched = store
-            .client_by_id("c1")
+            .read(|tx| tx.client_by_id("c1"))
             .expect("query")
             .expect("row present");
         assert_eq!(fetched.name, "Renamed");
         assert_eq!(fetched.allowed_scopes, vec!["system/*.cruds".to_string()]);
         assert_eq!(fetched.registered_at, registered_at);
         assert_eq!(fetched.disabled_at, Some(disabled_at));
+        assert_eq!(
+            fetched.registration_source,
+            RegistrationSource::ServerDefined,
+            "seeding marks the rows it owns server-defined"
+        );
+        assert_eq!(
+            fetched.refresh_policy, first_refresh_policy,
+            "only the Owner changes a refresh policy"
+        );
+    }
+
+    /// Setting a refresh policy writes exactly the three refresh columns,
+    /// clearing a limit to `NULL`, and reports a miss for an unknown id.
+    #[test]
+    fn set_client_refresh_policy_writes_only_the_policy() {
+        let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
+        let registered = Client {
+            refresh_policy: RefreshPolicy {
+                idle_ttl: Some(Duration::hours(2)),
+                max_ttl: Some(Duration::days(7)),
+                ends_with_browser_session: false,
+            },
+            registered_at: chrono::DateTime::from_timestamp(1_000, 0).unwrap(),
+            ..crate::domain::test_fake::client("app", &["openid"])
+        };
+        store
+            .write(|tx| tx.upsert_client(&registered))
+            .expect("insert");
+        let changed_policy = RefreshPolicy {
+            idle_ttl: None,
+            max_ttl: Some(Duration::days(30)),
+            ends_with_browser_session: true,
+        };
+
+        assert!(store
+            .write(|tx| tx.set_client_refresh_policy("app", &changed_policy))
+            .expect("update"));
+        assert!(!store
+            .write(|tx| tx.set_client_refresh_policy("ghost", &changed_policy))
+            .expect("update"));
+        assert_eq!(
+            store.read(|tx| tx.client_by_id("app")).expect("read"),
+            Some(Client {
+                refresh_policy: changed_policy,
+                ..registered
+            })
+        );
     }
 
     /// Every SMART client is seeded by a migration (not Rust) — the sample apps by
@@ -299,7 +485,7 @@ mod tests {
     /// launcher, `0029` does the OHIF viewer and `0030` FHIR Sync for Pebble), and
     /// Wildflower Authorization by `0031` (the launcher's scopes are narrowed by
     /// `0032`), and `0037` puts each hosted app's own origin in front of the
-    /// redirect on `wildflowerhealth.io` it held — so a
+    /// redirect on `wildflowerhealth.io` it held, and the Assistant by `0051` — so a
     /// freshly-migrated store has them all, and every hand-written row decodes
     /// back to a valid `Client`. This is the guard that the SQL seeds' JSON
     /// columns and `registered_at` text stay in the exact shape the store's read
@@ -322,9 +508,10 @@ mod tests {
             "474e103de61f9141c4b640d59bfa130e",
             "225ba6af034a3acec6be7ff8010df67f",
             "7277e898bee8ac81ea44788236e619a5",
+            "9883d102933b1561e343cae5fd9f26eb",
         ] {
             let client = store
-                .client_by_id(client_id)
+                .read(|tx| tx.client_by_id(client_id))
                 .expect("query (a decode failure surfaces here)")
                 .unwrap_or_else(|| panic!("{client_id} is seeded by a clients migration"));
             assert_eq!(client.client_id, client_id);
@@ -340,7 +527,10 @@ mod tests {
 
         // `my_web_app` (the Medication Viewer registration) carries the exact
         // scope + redirect from the review comment.
-        let mwa = store.client_by_id("my_web_app").unwrap().unwrap();
+        let mwa = store
+            .read(|tx| tx.client_by_id("my_web_app"))
+            .unwrap()
+            .unwrap();
         assert_eq!(
             mwa.allowed_scopes,
             vec![
@@ -377,14 +567,14 @@ mod tests {
             "health-viewer-app",
         ] {
             assert!(
-                store.client_by_id(retired).unwrap().is_none(),
+                store.read(|tx| tx.client_by_id(retired)).unwrap().is_none(),
                 "{retired} must no longer be registered",
             );
         }
 
         // Medications carries the published-site redirect it launches from.
         let medications = store
-            .client_by_id("9769f8b274370708d0d3ebb2e3e59b7c")
+            .read(|tx| tx.client_by_id("9769f8b274370708d0d3ebb2e3e59b7c"))
             .unwrap()
             .unwrap();
         assert_eq!(
@@ -421,7 +611,7 @@ mod tests {
         // *known* scope no wildcard covers, and the FHIR and Wildflower resource
         // grammars are disjoint.
         let docs = store
-            .client_by_id("664a01e8614050cd82ffe90350b81413")
+            .read(|tx| tx.client_by_id("664a01e8614050cd82ffe90350b81413"))
             .unwrap()
             .unwrap();
         assert_eq!(
@@ -472,7 +662,7 @@ mod tests {
         // are pinned to the app by
         // `migrations_narrow_the_launcher_client_to_the_apps_own_scopes`.
         let web_client = store
-            .client_by_id("03a513940b52f8c2649a5366d1a26d19")
+            .read(|tx| tx.client_by_id("03a513940b52f8c2649a5366d1a26d19"))
             .unwrap()
             .unwrap();
         assert_eq!(web_client.name, "Wildflower Launcher");
@@ -516,7 +706,7 @@ mod tests {
         // Rust-side mirror of that pin, and a scope added on one side alone fails
         // `/authorize` on a real device.
         let importer = store
-            .client_by_id("165cd26573e5ac72378e6ad2d2198330")
+            .read(|tx| tx.client_by_id("165cd26573e5ac72378e6ad2d2198330"))
             .unwrap()
             .unwrap();
         assert_eq!(
@@ -556,7 +746,7 @@ mod tests {
         // pin, and a scope added on one side alone fails `/authorize` on a real
         // device.
         let ohif = store
-            .client_by_id("941de68e6b59eb9dcc32df8ede89e636")
+            .read(|tx| tx.client_by_id("941de68e6b59eb9dcc32df8ede89e636"))
             .unwrap()
             .unwrap();
         assert_eq!(
@@ -588,7 +778,7 @@ mod tests {
         // in `apps/fhir-sync-pebble/fhir-sync-pebble-web/src/config.ts` — nothing spans the
         // TS/Rust boundary to check it.
         let pebble = store
-            .client_by_id("6847df97d54c31936d54ca1b36b3bb09")
+            .read(|tx| tx.client_by_id("6847df97d54c31936d54ca1b36b3bb09"))
             .unwrap()
             .unwrap();
         assert_eq!(
@@ -620,7 +810,7 @@ mod tests {
         // `seeds_the_strength_dev_client_with_the_apps_own_scopes` reads that
         // file and pins this client to it.
         let strength = store
-            .client_by_id("bdf9fc5cb5a28c6683b49896b0ef8a75")
+            .read(|tx| tx.client_by_id("bdf9fc5cb5a28c6683b49896b0ef8a75"))
             .unwrap()
             .unwrap();
         assert_eq!(
@@ -657,7 +847,7 @@ mod tests {
         // scopes are pinned to `apps/plots/plots-web/src/config.ts` by
         // `seeding.rs`'s `seeds_the_plots_dev_client_with_the_apps_own_scopes`.
         let plots = store
-            .client_by_id("474e103de61f9141c4b640d59bfa130e")
+            .read(|tx| tx.client_by_id("474e103de61f9141c4b640d59bfa130e"))
             .unwrap()
             .unwrap();
         assert_eq!(
@@ -681,7 +871,7 @@ mod tests {
         // `apps/synthetic-data/synthetic-data-web/src/config.ts` by `seeding.rs`'s
         // `seeds_the_synthetic_data_dev_client_with_the_apps_own_scopes`.
         let synthetic_data = store
-            .client_by_id("225ba6af034a3acec6be7ff8010df67f")
+            .read(|tx| tx.client_by_id("225ba6af034a3acec6be7ff8010df67f"))
             .unwrap()
             .unwrap();
         assert_eq!(synthetic_data.name, "Synthetic Data Loader");
@@ -701,6 +891,36 @@ mod tests {
                 AllowedGrantType::RefreshToken,
             ],
         );
+        // The Assistant carries only its own origin's redirect, seeded by
+        // `0051` after the apps left `wildflowerhealth.io`, and the data apps'
+        // refresh policy. Its scopes are pinned to
+        // `apps/assistant/assistant-web/src/config.ts` by `seeding.rs`'s
+        // `seeds_the_assistant_dev_client_with_the_apps_own_scopes`.
+        let assistant = store
+            .read(|tx| tx.client_by_id("9883d102933b1561e343cae5fd9f26eb"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(assistant.name, "Wildflower Assistant");
+        assert_eq!(
+            assistant.redirect_uris,
+            vec![url::Url::parse("https://assistant.wildflowerhealth.io/")
+                .expect("a valid absolute redirect")],
+        );
+        assert_eq!(
+            assistant.allowed_grant_types,
+            vec![
+                AllowedGrantType::AuthorizationCode,
+                AllowedGrantType::RefreshToken,
+            ],
+        );
+        assert_eq!(
+            assistant.refresh_policy,
+            RefreshPolicy {
+                idle_ttl: Some(Duration::days(7)),
+                max_ttl: Some(Duration::days(30)),
+                ends_with_browser_session: false,
+            },
+        );
     }
 
     /// Wildflower Authorization's client (`0031`) is a public PKCE client
@@ -719,7 +939,7 @@ mod tests {
         const AUTHORIZATION_WEB_CLIENT_ID: &str = "7277e898bee8ac81ea44788236e619a5";
         let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
         let client = store
-            .client_by_id(AUTHORIZATION_WEB_CLIENT_ID)
+            .read(|tx| tx.client_by_id(AUTHORIZATION_WEB_CLIENT_ID))
             .expect("query (a decode failure surfaces here)")
             .expect("0031 seeds the Wildflower Authorization client");
 
@@ -764,58 +984,95 @@ mod tests {
         );
     }
 
-    /// The marketing site publishes each first-party app's public OAuth client
-    /// registration in `suggested_apps.json`, for a server that registers the
-    /// app itself. Every entry with an `oauthClient` must match its seeded row:
-    /// a public client with no secret, the same scopes and grant types, and
-    /// every redirect it lists registered. The row is the source of truth, so a
-    /// migration that changes one fails here until the file follows.
+    /// The fields of an App Catalog entry that
+    /// `app_catalog_preassigns_wildflower_health_clients_as_seeded` reads.
+    /// The catalog's own test (`app-catalog-web`'s `src/catalog.test.ts`)
+    /// holds the whole entry to its schema, unknown keys included.
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct AppCatalogEntry {
+        name: String,
+        publisher: AppCatalogPublisher,
+        launch_url: Option<url::Url>,
+        scopes: Vec<String>,
+        preassigned_credentials: Option<AppCatalogPreassignedCredentials>,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct AppCatalogPublisher {
+        id: String,
+    }
+
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct AppCatalogPreassignedCredentials {
+        client_id: String,
+        grant_types: Vec<AllowedGrantType>,
+        token_endpoint_auth_method: String,
+        redirect_uris: Vec<url::Url>,
+    }
+
+    /// The App Catalog publishes each Wildflower Health app's OAuth client
+    /// registration as its HALO `preassignedCredentials`, for a server that
+    /// registers the app itself. Every Wildflower Health entry carrying the
+    /// object must match its seeded client: a public client with no secret,
+    /// the same scopes and grant types, every redirect it lists registered,
+    /// and a smart-app's `launchUrl` among them, since its launch page is
+    /// where it returns to. The seeded row is the source of truth, so a
+    /// migration that changes one fails here until the catalog follows.
     #[test]
-    fn suggested_apps_json_publishes_the_seeded_first_party_clients() {
-        const SUGGESTED_APPS_JSON: &str = include_str!(concat!(
+    fn app_catalog_preassigns_wildflower_health_clients_as_seeded() {
+        const APP_CATALOG_JSON: &str = include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../../apps/wildflower-site/marketing-site-web/public/suggested_apps.json"
+            "/../../../../apps/app-catalog/app-catalog-web/public/apps.json"
         ));
-        let document: serde_json::Value =
-            serde_json::from_str(SUGGESTED_APPS_JSON).expect("suggested_apps.json is JSON");
+        // The catalog's id for Wildflower Health, the publisher of every app
+        // whose client the migrations seed. Another publisher's credentials are
+        // that publisher's to keep, so they are not checked here.
+        const WILDFLOWER_HEALTH_PUBLISHER_ID: &str = "5a3385ad-9a2b-4dc6-85a0-5b874da0b019";
+        let catalog: Vec<AppCatalogEntry> =
+            serde_json::from_str(APP_CATALOG_JSON).expect("apps.json decodes as catalog entries");
         let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
         let mut checked = 0;
-        for app in document["apps"].as_array().expect("an apps array") {
-            let Some(published) = app.get("oauthClient") else {
-                continue;
-            };
-            if app["publisher"]["kind"] != "first-party" {
+        for entry in catalog {
+            if entry.publisher.id != WILDFLOWER_HEALTH_PUBLISHER_ID {
                 continue;
             }
-            let id = app["id"].as_str().expect("an id");
-            let client_id = published["clientId"].as_str().expect("a clientId");
+            let Some(credentials) = entry.preassigned_credentials else {
+                continue;
+            };
+            let name = entry.name;
+            let client_id = credentials.client_id;
             let client = store
-                .client_by_id(client_id)
+                .read(|tx| tx.client_by_id(&client_id))
                 .expect("query (a decode failure surfaces here)")
-                .unwrap_or_else(|| panic!("{id}: {client_id} is seeded by a clients migration"));
+                .unwrap_or_else(|| panic!("{name}: {client_id} is seeded by a clients migration"));
 
-            assert_eq!(client.kind, ClientKind::Public, "{id}");
-            assert!(client.secret_hash.is_none(), "{id}");
-            assert_eq!(published["tokenEndpointAuthMethod"], "none", "{id}");
-            let scopes: Vec<String> =
-                serde_json::from_value(app["scopes"].clone()).expect("scopes are strings");
-            assert_eq!(scopes, client.allowed_scopes, "{id}: scopes");
-            let grant_types: Vec<AllowedGrantType> =
-                serde_json::from_value(published["grantTypes"].clone()).expect("grant types");
-            assert_eq!(grant_types, client.allowed_grant_types, "{id}: grantTypes");
-            for redirect in published["redirectUris"].as_array().expect("redirectUris") {
-                let redirect = url::Url::parse(redirect.as_str().expect("a string"))
-                    .expect("an absolute redirect");
+            assert_eq!(client.kind, ClientKind::Public, "{name}");
+            assert!(client.secret_hash.is_none(), "{name}");
+            assert_eq!(credentials.token_endpoint_auth_method, "none", "{name}");
+            assert_eq!(entry.scopes, client.allowed_scopes, "{name}: scopes");
+            assert_eq!(
+                credentials.grant_types, client.allowed_grant_types,
+                "{name}: grantTypes"
+            );
+            for redirect in &credentials.redirect_uris {
                 assert!(
-                    client.redirect_uris.contains(&redirect),
-                    "{id}: {redirect} is not registered for {client_id}",
+                    client.redirect_uris.contains(redirect),
+                    "{name}: {redirect} is not registered for {client_id}",
+                );
+            }
+            if let Some(launch_url) = &entry.launch_url {
+                assert!(
+                    client.redirect_uris.contains(launch_url),
+                    "{name}: its launchUrl {launch_url} is not registered for {client_id}",
                 );
             }
             checked += 1;
         }
         assert!(
             checked > 0,
-            "suggested_apps.json lists no first-party OAuth client"
+            "apps.json preassigns none of Wildflower Health's seeded clients"
         );
     }
 
@@ -833,7 +1090,7 @@ mod tests {
         const LAUNCHER_CLIENT_ID: &str = "03a513940b52f8c2649a5366d1a26d19";
         let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
         let client = store
-            .client_by_id(LAUNCHER_CLIENT_ID)
+            .read(|tx| tx.client_by_id(LAUNCHER_CLIENT_ID))
             .expect("query (a decode failure surfaces here)")
             .expect("0012 seeds the launcher client");
 
@@ -892,7 +1149,7 @@ mod tests {
             .expect("tamper the stored row");
             drop(conn);
             assert!(
-                store.client_by_id("growth_chart").is_err(),
+                store.read(|tx| tx.client_by_id("growth_chart")).is_err(),
                 "a corrupt `{column}` must surface as a typed read error",
             );
         }

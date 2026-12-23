@@ -2,19 +2,27 @@ import { existsSync, globSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import {
+  CATALOG_JSON_PATH,
+  CATALOG_PATH,
+} from '../../apps/app-catalog/app-catalog-core-js/src/location.ts'
 import { APP_SLUGS, sectionUrl } from '../../slices/branding/branding-core/src/site.ts'
 import { findAffectedPackages, loadPackages, type Pkg } from '../affected-packages.ts'
 import {
   affectedSites,
   APP_PAGES_SITES,
+  BOOK_PACKAGE,
   MARKETING_PAGES_SITE,
   missingRequiredFiles,
   PAGES_SITES,
   type PagesSite,
+  PREVIEW_GROUP_COUNT,
+  PREVIEW_SITE_SECONDS,
+  previewGroups,
+  previewSiteSeconds,
 } from './pages-sites.ts'
 
 // scripts/ci/ sits two levels under the repo root.
@@ -108,6 +116,14 @@ describe('pages-sites / the sites', () => {
     expect(MARKETING_PAGES_SITE.requiredFiles).toContain('health-viewer/index.html')
   })
 
+  it('should require the App Catalog at both its HALO path and its .json name', () => {
+    const site = APP_PAGES_SITES.find(({ section }) => section === 'appCatalog')
+    if (site === undefined) throw new Error('No App Catalog site')
+    expect(site.requiredFiles).toEqual(['index.html', CATALOG_PATH, CATALOG_JSON_PATH])
+    const dir = join(repoRoot, packageOf(site).relDir)
+    expect(existsSync(join(dir, 'public', CATALOG_JSON_PATH))).toBe(true)
+  })
+
   it('should name a Sentry DSN variable only for an app whose build reads it', () => {
     for (const site of PAGES_SITES.filter(({ sentryDsnVariable }) => sentryDsnVariable !== '')) {
       const dir = join(repoRoot, packageOf(site).relDir)
@@ -136,25 +152,37 @@ describe('pages-sites / affectedSites', () => {
     sites.map(({ name }) => name).toSorted()
 
   it('should preview every site a change to a shared slice reaches', () => {
-    // A change to branding-core reaches every site: each one depends on it.
+    // A change to branding-core reaches every site but the OHIF viewer, which
+    // serves a prebuilt bundle and imports nothing of branding-core.
     const affected = findAffectedPackages(
       ['slices/branding/branding-core/src/site.ts'],
       workspacePackages
     )
 
-    expect(siteNames(affectedSites(affected, workspacePackages))).toEqual(siteNames(PAGES_SITES))
+    expect(siteNames(affectedSites(affected))).toEqual(
+      siteNames(PAGES_SITES).filter((name) => name !== 'ohif-viewer')
+    )
   })
 
   it('should preview only the app a change to its own package reaches', () => {
     const affected = findAffectedPackages(['apps/plots/plots-web/src/main.tsx'], workspacePackages)
 
-    expect(siteNames(affectedSites(affected, workspacePackages))).toEqual(['plots'])
+    expect(siteNames(affectedSites(affected))).toEqual(['plots'])
+  })
+
+  it('should preview the marketing site, which carries the book, for a change to the book', () => {
+    const affected = findAffectedPackages(
+      ['apps/wildflower-site/book-web/scripts/directives.ts'],
+      workspacePackages
+    )
+
+    expect(siteNames(affectedSites(affected))).toEqual(['marketing'])
   })
 
   it('should preview no site for a change no site depends on', () => {
     const affected = findAffectedPackages(['apps/host/host-app/src/main.tsx'], workspacePackages)
 
-    expect(affectedSites(affected, workspacePackages)).toEqual([])
+    expect(affectedSites(affected)).toEqual([])
   })
 
   it('should preview every site for a root config or unowned change', () => {
@@ -169,9 +197,7 @@ describe('pages-sites / affectedSites', () => {
         ),
         (file) => {
           const affected = findAffectedPackages([file], workspacePackages)
-          expect(siteNames(affectedSites(affected, workspacePackages))).toEqual(
-            siteNames(PAGES_SITES)
-          )
+          expect(siteNames(affectedSites(affected))).toEqual(siteNames(PAGES_SITES))
         }
       ),
       { numRuns: numRunsFor({ base: 10 }) }
@@ -185,11 +211,12 @@ describe('pages-sites / affectedSites', () => {
           dirs.map((dir) => `${dir}/src/x.ts`),
           workspacePackages
         )
-        const previewed = new Set(
-          affectedSites(affected, workspacePackages).map(({ name }) => name)
-        )
+        const previewed = new Set(affectedSites(affected).map(({ name }) => name))
         for (const site of PAGES_SITES) {
-          expect(previewed.has(site.name)).toBe(affected.affected.has(site.packageName))
+          expect(previewed.has(site.name)).toBe(
+            affected.affected.has(site.packageName) ||
+              (site.includesBook && affected.affected.has(BOOK_PACKAGE))
+          )
         }
       }),
       { numRuns: numRunsFor({ base: 30 }) }
@@ -197,24 +224,78 @@ describe('pages-sites / affectedSites', () => {
   })
 })
 
-describe('pages-sites / the deploy workflows', () => {
-  const workflow = (name: string): string =>
-    readFileSync(join(repoRoot, '.github', 'workflows', name), 'utf8')
+describe('pages-sites / previewGroups', () => {
+  const groupSeconds = (sites: readonly PagesSite[]): number =>
+    sites.reduce((sum, site) => sum + previewSiteSeconds(site), 0)
 
-  it.each(['deploy-github-pages.yml', 'pr-preview.yml'])(
-    "should read only a planned site's own fields in %s",
-    (name) => {
-      // The matrices fan out over `pages-sites.ts plan …`, whose sites' keys
-      // are the only fields a `matrix.site.<field>` can name.
-      const fields = [...workflow(name).matchAll(/matrix\.site\.(\w+)/g)].map(([, field]) => field)
-      expect(fields.length).toBeGreaterThan(0)
-      const known: readonly string[] = Object.keys(MARKETING_PAGES_SITE)
-      for (const field of fields) expect(known).toContain(field)
-    }
-  )
+  it('should weigh only sites that exist', () => {
+    const names = new Set(PAGES_SITES.map(({ name }) => name))
+    for (const name of PREVIEW_SITE_SECONDS.keys()) expect(names).toContain(name)
+  })
+
+  it('should split every site into the groups, numbered from 1', () => {
+    const groups = previewGroups(PAGES_SITES)
+
+    expect(groups.map(({ group, name }) => [group, name])).toEqual(
+      Array.from({ length: PREVIEW_GROUP_COUNT }, (_, index) => [
+        index + 1,
+        `${index + 1}/${PREVIEW_GROUP_COUNT}`,
+      ])
+    )
+    expect(groups.flatMap(({ sites }) => sites.map(({ name }) => name)).toSorted()).toEqual(
+      PAGES_SITES.map(({ name }) => name).toSorted()
+    )
+  })
+
+  it("should balance every site's groups within the heaviest site", () => {
+    const seconds = previewGroups(PAGES_SITES).map(({ sites }) => groupSeconds(sites))
+    const heaviestSite = Math.max(...PAGES_SITES.map(previewSiteSeconds))
+
+    expect(Math.max(...seconds) - Math.min(...seconds)).toBeLessThanOrEqual(heaviestSite)
+  })
+
+  it('should have no group for no sites, and one for one site', () => {
+    const [site] = PAGES_SITES
+    if (site === undefined) throw new Error('No sites')
+
+    expect(previewGroups([])).toEqual([])
+    expect(previewGroups([site]).map(({ sites }) => sites)).toEqual([[site]])
+  })
+
+  it('should keep each site in the group it has among every site, so a deploy and the teardown share its lock', () => {
+    const groupOf = (groups: ReturnType<typeof previewGroups>): ReadonlyMap<string, number> =>
+      new Map(groups.flatMap(({ group, sites }) => sites.map(({ name }) => [name, group] as const)))
+    const everySite = groupOf(previewGroups(PAGES_SITES))
+
+    fc.assert(
+      fc.property(fc.subarray([...PAGES_SITES]), (sites) => {
+        const groups = previewGroups(sites)
+        expect(groups.flatMap((group) => group.sites)).toHaveLength(sites.length)
+        for (const [name, group] of groupOf(groups)) expect(group).toBe(everySite.get(name))
+        for (const { sites: groupSites } of groups) {
+          expect(groupSites).not.toHaveLength(0)
+          expect(groupSites).toEqual(sites.filter((site) => groupSites.includes(site)))
+        }
+      }),
+      { numRuns: numRunsFor({ base: 30 }) }
+    )
+  })
+})
+
+describe('pages-sites / the deploy script', () => {
+  const script = readFileSync(join(repoRoot, 'scripts', 'ci', 'deploy-pages-sites.sh'), 'utf8')
+
+  it("should read only a planned site's own fields", () => {
+    // The script builds and publishes the sites of `pages-sites.ts plan …`,
+    // whose sites' keys are the only fields its `$(field <name>)` can read.
+    const fields = [...script.matchAll(/\$\(field (\w+)\)/g)].map(([, field]) => field)
+    expect(fields.length).toBeGreaterThan(0)
+    const known: readonly string[] = Object.keys(MARKETING_PAGES_SITE)
+    for (const field of fields) expect(known).toContain(field)
+  })
 
   it('should publish the 404 page branding-core holds', () => {
-    const declared = /not_found_page=(\S+)/.exec(workflow('deploy-pages-site.yml'))?.[1] ?? ''
+    const declared = /not_found_page=(\S+)/.exec(script)?.[1] ?? ''
     expect(declared).toMatch(/^slices\/branding\/branding-core\//)
     expect(existsSync(join(repoRoot, declared))).toBe(true)
   })

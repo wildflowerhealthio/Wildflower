@@ -44,17 +44,31 @@ Whoever runs the relay sees routing metadata:
 - **The hostname of each connection.** SNI is cleartext, so the relay sees
   which server every connection is for.
 - **Visitors' IP addresses, and the timing and volume of their connections.**
-  wildflower-relay doesn't log visitor addresses or byte counts, but it
-  handles both, and a modified relay could record them.
+  wildflower-relay doesn't log the address or byte count of a connection
+  that reaches a device, but it handles both, and a modified relay could
+  record them. It logs each connection it refuses to its connection log,
+  with the visitor's address, how long the connection lasted, and what the
+  visitor sent: the hostname or IP address asked for, the first few
+  protocols offered, how many bytes arrived, or the first bytes sent if
+  they weren't TLS.
 - **When each device is online.** wildflower-relay logs each tunnel going up
   and down, and the rathole library logs the IP address each device's control
-  channel comes from.
+  channel comes from. Both go to its connection log, which it deletes after
+  24 hours; its other log, the journal, names no tunnel or address.
+- **How connections fare.** The relay counts, per hour, how many connections
+  reached a device and how many it refused and why, and keeps the counts for
+  30 days. It also keeps each tunnel's last connection outcome in memory.
+  Neither holds any visitor data: a count holds only an hour, an outcome and
+  a number, and the last outcome has no time, count or address.
 - **Each tunnel's name, token and owner's email.** The relay keeps them in its
   SQLite database, the token in plain text because rathole and request
   signing both need it. The email is whatever the operator recorded when
   creating the tunnel. A tunnel's one outstanding claim code is kept only as
   its SHA-256, until it is redeemed, replaced by a newer code, or dropped
-  when a code is issued after it expires.
+  when a code is issued after it expires. A claim code that names no tunnel
+  is kept the same way until it is redeemed or dropped once expired;
+  redeeming one creates a tunnel under the email and name its holder enters,
+  so for such a tunnel the email is whatever they entered.
 
 Holding the token, the operator can impersonate the device's tunnel to
 rathole. Without a certificate for the device's domain, visitors' TLS still

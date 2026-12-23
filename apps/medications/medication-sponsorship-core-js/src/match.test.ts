@@ -1,7 +1,6 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { normalizeName } from '@wildflowerhealthio/medication-core'
-import { Arbitrary } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, FastCheck as fc } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { matchDrug, matchMedication } from './match.ts'

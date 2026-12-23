@@ -1,89 +1,110 @@
+import type { HttpClient } from '@effect/platform'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type * as SmartReads from '@wildflowerhealthio/fhir-r4-react/smart'
-import type { SmartHandshake } from '@wildflowerhealthio/fhir-r4-react/smart'
+import {
+  CallbackStateMismatch,
+  RootArrival,
+  SmartHandshake,
+  type SignInLanding,
+  type SmartConnection,
+} from '@wildflowerhealthio/fhir-r4-react/smart'
+import {
+  answerJson,
+  answerStatus,
+  bundleOf,
+  neverAnswer,
+  STUB_FHIR_BASE,
+  stubConnection,
+  stubFhirServer,
+  type StubAnswer,
+  type StubAnswers,
+  type StubFhirServer,
+} from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
 import { withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { MedicationRequest, Observation } from '@wildflowerhealthio/fhir-r4/resources'
 import { SERIES_PARAM, decodeSelection, readRecord } from '@wildflowerhealthio/plots-core-js'
-import { Schema } from 'effect'
+import { PlotsWalkthroughAnchor, seriesColors } from '@wildflowerhealthio/plots-react'
+import { SignInLandingContext } from '@wildflowerhealthio/smart-app-react'
+import {
+  readSeenWalkthrough,
+  WALKTHROUGH_ANCHOR_ATTRIBUTE,
+  writeSeenWalkthrough,
+} from '@wildflowerhealthio/walkthrough-core'
+import { DateTime, Effect, type Layer, Option, Schema } from 'effect'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import type { SmartClient } from './smart-client.ts'
+import {
+  PLOTS_WALKTHROUGH_ID,
+  PLOTS_WALKTHROUGH_STEPS,
+  PLOTS_WALKTHROUGH_VERSION,
+  PlotsPageWalkthroughAnchor,
+} from './plots-walkthrough.ts'
 
 // Only the handshake is stubbed: the page reads are the real `fhir-r4-react/smart`
-// ones, issued through a stub client whose `request` answers from a table of
-// FHIR responses. So decoding — an Observation, a MedicationRequest without
-// its id — is exercised end to end rather than assumed.
-const { handshakeMock, launchFailureRedirectMock } = vi.hoisted(() => ({
+// ones, on the runtime the real gate builds, over a stub transport that answers
+// from a table of FHIR responses. So decoding — an Observation, a
+// MedicationRequest without its id — is exercised end to end rather than
+// assumed.
+const { handshakeMock, launchFailureRedirectMock, launchTransport } = vi.hoisted(() => ({
   handshakeMock: vi.fn<() => SmartHandshake>(),
   launchFailureRedirectMock: vi.fn<(handshake: SmartHandshake) => void>(),
+  launchTransport: { current: undefined as Layer.Layer<HttpClient.HttpClient> | undefined },
 }))
 vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
   const actual: typeof SmartReads = await importOriginal()
   return {
     ...actual,
     useSmartHandshake: () => handshakeMock(),
-    useLaunchFailureRedirect: (handshake: SmartHandshake) => {
+    useRedirectToRootOnFailure: (handshake: SmartHandshake) => {
       launchFailureRedirectMock(handshake)
     },
+    smartRuntimeFor: (connection: SmartConnection, transport = launchTransport.current) =>
+      actual.smartRuntimeFor(connection, transport),
   }
 })
 
 const { App } = await import('./app.tsx')
 
-/** The FHIR server behind the stub client: response by request-URL prefix. */
-type FhirResponses = Readonly<Record<string, () => Promise<unknown>>>
+/** The stub servers the test's launches read from, each recording what it was sent. */
+const stubServers: StubFhirServer[] = []
 
-/** A request no entry in the table answers — a test that forgot a response. */
-class UnexpectedRequestError extends Error {}
-
-/** Every URL the stub clients were asked for, in order. */
-const requestedUrls: string[] = []
-
-/** A SMART client whose reads answer from `responses`, launched with `patientId` in context. */
-const stubClient = (patientId: string | null, responses: FhirResponses): SmartClient => {
-  const request = (url: string): Promise<unknown> => {
-    requestedUrls.push(url)
-    const prefix = Object.keys(responses)
-      .filter((candidate) => url.startsWith(candidate))
-      .toSorted((left, right) => right.length - left.length)[0]
-    const respond = prefix === undefined ? undefined : responses[prefix]
-    return respond === undefined
-      ? Promise.reject(new UnexpectedRequestError(`unexpected request ${url}`))
-      : respond()
-  }
-  // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion -- test-only stub: the reads touch only `request` and `patient.id`
-  return { patient: { id: patientId }, request } as unknown as SmartClient
+/** A launch: the connection it made, and the transport its reads go out over. */
+interface StubLaunch {
+  readonly connection: SmartConnection
+  readonly transport: Layer.Layer<HttpClient.HttpClient>
 }
 
-/** A search-result bundle holding `resources`, pointing on to `nextUrl` when given. */
-const bundleOf = (resources: readonly unknown[], nextUrl?: string): unknown => ({
-  resourceType: 'Bundle',
-  type: 'searchset',
-  entry: resources.map((resource) => ({ resource })),
-  link: nextUrl === undefined ? [] : [{ relation: 'next', url: nextUrl }],
-})
-
-const answer =
-  (body: unknown): (() => Promise<unknown>) =>
-  () =>
-    Promise.resolve(body)
-
-/** A response that never arrives — a page still in flight. */
-const pending = (): Promise<unknown> => new Promise(() => {})
+/**
+ * A launch with `patientId` in context, whose reads answer from `responses`.
+ * A request no entry answers dies, as a test that forgot a response.
+ */
+const stubLaunch = (patientId: string | null, responses: StubAnswers): StubLaunch => {
+  const server = stubFhirServer(responses)
+  stubServers.push(server)
+  return {
+    connection: stubConnection({ launchPatientId: Option.fromNullable(patientId) }),
+    transport: server.transport,
+  }
+}
 
 /** A response that arrives when the test says, for asserting what holds before it does. */
 const deferredAnswer = (
   body: unknown
-): { readonly respond: () => Promise<unknown>; readonly release: () => void } => {
+): { readonly respond: StubAnswer; readonly release: () => void } => {
   let release = (): void => undefined
-  const arrived = new Promise<unknown>((resolve) => {
-    release = () => {
-      resolve(body)
-    }
+  const arrived = new Promise<void>((resolve) => {
+    release = resolve
   })
-  return { respond: () => arrived, release: () => release() }
+  return {
+    respond: (request) =>
+      Effect.flatMap(
+        Effect.promise(() => arrived),
+        () => answerJson(body)(request)
+      ),
+    release: () => release(),
+  }
 }
 
 const patientWire = {
@@ -168,25 +189,39 @@ const NEXT_OBSERVATIONS = 'https://fhir.example/next/observations'
 const NEXT_MEDICATION_REQUESTS = 'https://fhir.example/next/medication-requests'
 
 /** A launch with `p1` in context whose record holds glucose and metformin, one page each. */
-const recordResponses = (overrides: FhirResponses = {}): FhirResponses => ({
-  'Patient/p1': answer(patientWire),
-  'Observation?': answer(bundleOf([glucoseWire])),
-  'MedicationRequest?': answer(bundleOf([metforminWire])),
+const recordResponses = (overrides: StubAnswers = {}): StubAnswers => ({
+  'Patient/p1': answerJson(patientWire),
+  'Observation?': answerJson(bundleOf([glucoseWire])),
+  'MedicationRequest?': answerJson(bundleOf([metforminWire])),
   ...overrides,
 })
 
-const launchWith = (client: SmartClient): void => {
-  handshakeMock.mockReturnValue({ kind: 'ready', client })
+const launchWith = ({ connection, transport }: StubLaunch): void => {
+  launchTransport.current = transport
+  handshakeMock.mockReturnValue(SmartHandshake.Ready({ connection }))
 }
 
-/** Render `App` under StrictMode over a retry-free client (fast failures). */
+/** The sign-in the app root hands the app: a return to the app root. */
+const SIGN_IN_LANDING: SignInLanding = {
+  arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz' }),
+  registration: { clientId: 'plots', scope: 'launch' },
+  appRootRedirectUri: `${window.location.origin}/health-viewer/`,
+  onSignedIn: () => undefined,
+}
+
+/**
+ * Render `App` under StrictMode over a retry-free client (fast failures), on
+ * the sign-in landing the app root would hand it.
+ */
 const renderApp = (): void => {
   render(
     <StrictMode>
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <App />
+        <SignInLandingContext value={SIGN_IN_LANDING}>
+          <App />
+        </SignInLandingContext>
       </QueryClientProvider>
     </StrictMode>
   )
@@ -205,13 +240,14 @@ const selectionInUrl = (): ReturnType<typeof decodeSelection> =>
 
 /** The query of each record read the app issued for `resourceType`, in order. */
 const recordReadQueries = (resourceType: string): readonly URLSearchParams[] =>
-  requestedUrls
-    .filter((url) => url.startsWith(`${resourceType}?`))
+  stubServers
+    .flatMap((server) => server.urls)
+    .filter((url) => url.startsWith(`${STUB_FHIR_BASE}/${resourceType}?`))
     .map((url) => new URLSearchParams(url.slice(url.indexOf('?') + 1)))
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/health-viewer/')
-  requestedUrls.length = 0
+  stubServers.length = 0
 })
 
 afterEach(() => {
@@ -221,33 +257,39 @@ afterEach(() => {
 })
 
 describe('App', () => {
-  it('should say Loading… while the handshake is still connecting', () => {
+  it('should say Loading… under the title while the handshake is still connecting', () => {
     // Arrange
-    handshakeMock.mockReturnValue({ kind: 'connecting' })
+    handshakeMock.mockReturnValue(SmartHandshake.Connecting())
 
     // Act
     renderApp()
 
     // Assert
+    expect(screen.getByRole('heading', { level: 1, name: 'Plots' })).toBeDefined()
     expect(screen.getByText('Loading…')).toBeDefined()
   })
 
-  it('should surface a failed token exchange and carry it to the app root', () => {
+  it('should surface a failed token exchange under the title and carry it to the app root', () => {
     // Arrange
-    handshakeMock.mockReturnValue({ kind: 'error', error: new Error('token exchange failed') })
+    handshakeMock.mockReturnValue(
+      SmartHandshake.Failed({
+        error: new CallbackStateMismatch({ reason: 'token exchange failed' }),
+      })
+    )
 
     // Act
     renderApp()
 
     // Assert
+    expect(screen.getByRole('heading', { level: 1, name: 'Plots' })).toBeDefined()
     expect(screen.getByRole('alert').textContent).toContain('token exchange failed')
     const [carried] = launchFailureRedirectMock.mock.calls[0] ?? []
-    expect(carried?.kind).toBe('error')
+    expect(carried?._tag).toBe('Failed')
   })
 
   it('should name the patient in context under the title', async () => {
     // Arrange
-    launchWith(stubClient('p1', recordResponses()))
+    launchWith(stubLaunch('p1', recordResponses()))
 
     // Act
     renderApp()
@@ -259,9 +301,9 @@ describe('App', () => {
   it('should offer a patient picker with no patient in context, and write the choice to the URL', async () => {
     // Arrange
     launchWith(
-      stubClient(null, {
+      stubLaunch(null, {
         ...recordResponses(),
-        'Patient?': answer(bundleOf([patientWire])),
+        'Patient?': answerJson(bundleOf([patientWire])),
       })
     )
     renderApp()
@@ -279,9 +321,9 @@ describe('App', () => {
   it("should chart every patient's records together for All patients, read unscoped", async () => {
     // Arrange — the two series belong to different patients
     launchWith(
-      stubClient(null, {
+      stubLaunch(null, {
         ...recordResponses(),
-        'Patient?': answer(bundleOf([patientWire, otherPatientWire])),
+        'Patient?': answerJson(bundleOf([patientWire, otherPatientWire])),
       })
     )
     renderApp()
@@ -304,10 +346,10 @@ describe('App', () => {
   it("should open on the launch's patient, and change to another from the picker", async () => {
     // Arrange
     launchWith(
-      stubClient('p1', {
+      stubLaunch('p1', {
         ...recordResponses(),
-        'Patient/p2': answer(otherPatientWire),
-        'Patient?': answer(bundleOf([patientWire, otherPatientWire])),
+        'Patient/p2': answerJson(otherPatientWire),
+        'Patient?': answerJson(bundleOf([patientWire, otherPatientWire])),
       })
     )
     renderApp()
@@ -331,9 +373,9 @@ describe('App', () => {
     // Arrange
     window.history.replaceState(null, '', '/health-viewer/?patient=p2')
     launchWith(
-      stubClient('p1', {
+      stubLaunch('p1', {
         ...recordResponses(),
-        'Patient/p2': answer(otherPatientWire),
+        'Patient/p2': answerJson(otherPatientWire),
       })
     )
 
@@ -347,7 +389,7 @@ describe('App', () => {
 
   it('should list an observation category group and a Medications group, and plot a selected dose', async () => {
     // Arrange
-    launchWith(stubClient('p1', recordResponses()))
+    launchWith(stubLaunch('p1', recordResponses()))
     renderApp()
     const metforminRow = await waitFor(() => seriesCheckbox(metforminSeries?.label ?? ''))
 
@@ -365,11 +407,11 @@ describe('App', () => {
   it('should say Loading more… while either read still has a next page', async () => {
     // Arrange — observations point on to a page still in flight
     launchWith(
-      stubClient(
+      stubLaunch(
         'p1',
         recordResponses({
-          'Observation?': answer(bundleOf([glucoseWire], NEXT_OBSERVATIONS)),
-          [NEXT_OBSERVATIONS]: pending,
+          'Observation?': answerJson(bundleOf([glucoseWire], NEXT_OBSERVATIONS)),
+          [NEXT_OBSERVATIONS]: neverAnswer,
         })
       )
     )
@@ -386,10 +428,10 @@ describe('App', () => {
   it('should not plot a MedicationRequest without an id, and count it as unreadable', async () => {
     // Arrange
     launchWith(
-      stubClient(
+      stubLaunch(
         'p1',
         recordResponses({
-          'MedicationRequest?': answer(
+          'MedicationRequest?': answerJson(
             bundleOf([metforminWire, medicationRequestWire(undefined, 'Lisinopril 10 mg tablet')])
           ),
         })
@@ -408,11 +450,11 @@ describe('App', () => {
   it('should keep every loaded series listed when a later page of either read fails', async () => {
     // Arrange
     launchWith(
-      stubClient(
+      stubLaunch(
         'p1',
         recordResponses({
-          'MedicationRequest?': answer(bundleOf([metforminWire], NEXT_MEDICATION_REQUESTS)),
-          [NEXT_MEDICATION_REQUESTS]: () => Promise.reject(new Error('page two failed')),
+          'MedicationRequest?': answerJson(bundleOf([metforminWire], NEXT_MEDICATION_REQUESTS)),
+          [NEXT_MEDICATION_REQUESTS]: answerStatus(500),
         })
       )
     )
@@ -429,12 +471,7 @@ describe('App', () => {
 
   it('should replace the body when the first page of either read fails', async () => {
     // Arrange
-    launchWith(
-      stubClient(
-        'p1',
-        recordResponses({ 'Observation?': () => Promise.reject(new Error('search failed')) })
-      )
-    )
+    launchWith(stubLaunch('p1', recordResponses({ 'Observation?': answerStatus(500) })))
 
     // Act
     renderApp()
@@ -451,7 +488,7 @@ describe('App', () => {
     params.append(SERIES_PARAM, metforminSeries?.id ?? '')
     params.set('r', '1y')
     window.history.replaceState(null, '', `/health-viewer/?${params.toString()}`)
-    launchWith(stubClient('p1', recordResponses()))
+    launchWith(stubLaunch('p1', recordResponses()))
     renderApp()
     const glucoseRow = await waitFor(() => seriesCheckbox(glucoseSeries?.label ?? ''))
 
@@ -468,7 +505,120 @@ describe('App', () => {
     expect(selectionInUrl()).toEqual({
       series: [metforminSeries?.id],
       range: '90d',
+      view: 'chart',
     })
+  })
+
+  it('should restore the view from the URL, switch it, and fall back to the chart when Scatter is disabled', async () => {
+    // Arrange — two value series, so a scatter can be drawn
+    const params = new URLSearchParams()
+    params.append(SERIES_PARAM, glucoseSeries?.id ?? '')
+    params.append(SERIES_PARAM, metforminSeries?.id ?? '')
+    params.set('v', 'scatter')
+    window.history.replaceState(null, '', `/health-viewer/?${params.toString()}`)
+    launchWith(stubLaunch('p1', recordResponses()))
+    renderApp()
+    const glucoseRow = await waitFor(() => seriesCheckbox(glucoseSeries?.label ?? ''))
+
+    // Assert — restored
+    const viewButton = (name: string): HTMLElement => screen.getByRole('button', { name })
+    expect(viewButton('Scatter').getAttribute('aria-pressed')).toBe('true')
+    expect(
+      document.querySelector(
+        `svg[aria-label="${metforminSeries?.label} against ${glucoseSeries?.label}"]`
+      )
+    ).not.toBeNull()
+
+    // Act
+    fireEvent.click(viewButton('Table'))
+
+    // Assert
+    expect(screen.getByRole('table', { name: 'Readings' })).toBeDefined()
+    expect(selectionInUrl().view).toBe('table')
+
+    // Act — back to the scatter, then leave it one series
+    fireEvent.click(viewButton('Scatter'))
+    fireEvent.click(glucoseRow)
+
+    // Assert — the scatter can't be drawn, so the chart shows and the note above says why
+    expect(viewButton('Scatter')).toHaveProperty('disabled', true)
+    expect(viewButton('Chart').getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText('Scatter needs one more value series selected')).toBeDefined()
+    expect(selectionInUrl().view).toBe('scatter')
+  })
+
+  it('should show the chart while a scatter’s series are not in the record yet', async () => {
+    // Arrange — potassium's page is held back, so the scatter can't be drawn yet
+    const secondObservationPage = deferredAnswer(bundleOf([potassiumWire]))
+    const params = new URLSearchParams()
+    params.append(SERIES_PARAM, glucoseSeries?.id ?? '')
+    params.append(SERIES_PARAM, potassiumSeries?.id ?? '')
+    params.set('v', 'scatter')
+    window.history.replaceState(null, '', `/health-viewer/?${params.toString()}`)
+    launchWith(
+      stubLaunch(
+        'p1',
+        recordResponses({
+          'Observation?': answerJson(bundleOf([glucoseWire], NEXT_OBSERVATIONS)),
+          [NEXT_OBSERVATIONS]: secondObservationPage.respond,
+        })
+      )
+    )
+    renderApp()
+    await screen.findByText('Loading more…')
+    const scatterFigure = (): Element | null =>
+      document.querySelector(
+        `svg[aria-label="${potassiumSeries?.label} against ${glucoseSeries?.label}"]`
+      )
+
+    // Assert — the chart, with glucose in its legend
+    expect(screen.getByRole('button', { name: 'Chart' }).getAttribute('aria-pressed')).toBe('true')
+    expect(within(screen.getByRole('list', { name: 'Series' })).getByText(/^Glucose/)).toBeDefined()
+    expect(scatterFigure()).toBeNull()
+
+    // Act
+    secondObservationPage.release()
+
+    // Assert — the scatter, once both series are in
+    await waitFor(() => {
+      expect(scatterFigure()).not.toBeNull()
+    })
+    expect(screen.getByRole('button', { name: 'Scatter' }).getAttribute('aria-pressed')).toBe(
+      'true'
+    )
+  })
+
+  it('should keep each series its colour across a change of view', async () => {
+    // Arrange — three value series in slots 0, 1 and 2, then the first deselected
+    const params = new URLSearchParams()
+    params.append(SERIES_PARAM, potassiumSeries?.id ?? '')
+    params.append(SERIES_PARAM, glucoseSeries?.id ?? '')
+    params.append(SERIES_PARAM, metforminSeries?.id ?? '')
+    window.history.replaceState(null, '', `/health-viewer/?${params.toString()}`)
+    launchWith(
+      stubLaunch(
+        'p1',
+        recordResponses({ 'Observation?': answerJson(bundleOf([potassiumWire, glucoseWire])) })
+      )
+    )
+    renderApp()
+    const potassiumRow = await waitFor(() => seriesCheckbox(potassiumSeries?.label ?? ''))
+    const legendKeys = (): readonly (string | null)[] =>
+      [...document.querySelectorAll('ul[aria-label="Series"] > li > span[style]')].map((key) =>
+        key.getAttribute('style')
+      )
+    fireEvent.click(potassiumRow)
+    const keptKeys = legendKeys()
+    expect(keptKeys).toHaveLength(2)
+    expect(keptKeys[0]).toContain(seriesColors(1).mark)
+    expect(keptKeys[1]).toContain(seriesColors(2).mark)
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Table' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Chart' }))
+
+    // Assert
+    expect(legendKeys()).toEqual(keptKeys)
   })
 
   it('should drop a selected series the record does not hold, once both reads have finished paging', async () => {
@@ -480,10 +630,10 @@ describe('App', () => {
     params.append(SERIES_PARAM, potassiumSeries?.id ?? '')
     window.history.replaceState(null, '', `/health-viewer/?${params.toString()}`)
     launchWith(
-      stubClient(
+      stubLaunch(
         'p1',
         recordResponses({
-          'Observation?': answer(bundleOf([glucoseWire], NEXT_OBSERVATIONS)),
+          'Observation?': answerJson(bundleOf([glucoseWire], NEXT_OBSERVATIONS)),
           [NEXT_OBSERVATIONS]: secondObservationPage.respond,
         })
       )
@@ -507,9 +657,9 @@ describe('App', () => {
   it('should say how many records were left out of the chart', async () => {
     // Arrange
     launchWith(
-      stubClient(
+      stubLaunch(
         'p1',
-        recordResponses({ 'Observation?': answer(bundleOf([glucoseWire, undatedWire])) })
+        recordResponses({ 'Observation?': answerJson(bundleOf([glucoseWire, undatedWire])) })
       )
     )
 
@@ -518,5 +668,139 @@ describe('App', () => {
 
     // Assert
     expect(await screen.findByText('1 undated record skipped')).toBeDefined()
+  })
+})
+
+/** The anchors on the page that a step of the Plots walkthrough points at, in step order. */
+const walkthroughAnchorsOnPage = (): readonly string[] =>
+  PLOTS_WALKTHROUGH_STEPS.map(({ anchor }) => anchor).filter(
+    (anchor) => document.querySelector(`[${WALKTHROUGH_ANCHOR_ATTRIBUTE}="${anchor}"]`) !== null
+  )
+
+/** The walkthrough's popover while it shows the step titled `title`. */
+const findWalkthroughPopover = (title: string): Promise<HTMLElement> =>
+  screen.findByRole('dialog', { name: title })
+
+/** Keeps a record of the Plots walkthrough, as a returning visitor has. */
+const recordWalkthroughSeen = (): void => {
+  writeSeenWalkthrough(window.localStorage, PLOTS_WALKTHROUGH_ID, {
+    version: PLOTS_WALKTHROUGH_VERSION,
+    outcome: 'Skipped',
+    decidedAt: DateTime.unsafeMake('2026-10-22T12:00:00.000Z'),
+  })
+}
+
+const recordedWalkthroughOutcome = (): string | undefined =>
+  readSeenWalkthrough(window.localStorage, PLOTS_WALKTHROUGH_ID, PLOTS_WALKTHROUGH_VERSION)?.outcome
+
+const [firstWalkthroughStep] = PLOTS_WALKTHROUGH_STEPS
+if (firstWalkthroughStep === undefined) {
+  throw new Error('the walkthrough has no steps')
+}
+
+describe('the Plots walkthrough', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    // jsdom lays nothing out, so every element reads as unrendered, and the
+    // walkthrough would drop every step. Give each element a box.
+    vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(() => {
+      const boxes = [DOMRect.fromRect({ x: 0, y: 0, width: 40, height: 20 })]
+      return Object.assign(boxes, { item: (index: number) => boxes[index] ?? null })
+    })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    window.localStorage.clear()
+    // driver.js leaves its overlay on `body`, outside what `cleanup` unmounts.
+    document.body.innerHTML = ''
+  })
+
+  it("should find every step's control on a record with no plottable series", async () => {
+    // Arrange
+    recordWalkthroughSeen()
+    launchWith(
+      stubLaunch(
+        'p1',
+        recordResponses({
+          'Observation?': answerJson(bundleOf([])),
+          'MedicationRequest?': answerJson(bundleOf([])),
+        })
+      )
+    )
+
+    // Act
+    renderApp()
+    await screen.findByText('No plottable series in this record.')
+    await screen.findByText('Ada Lovelace · born 1815-12-10')
+
+    // Assert
+    expect(walkthroughAnchorsOnPage()).toStrictEqual(
+      PLOTS_WALKTHROUGH_STEPS.map(({ anchor }) => anchor)
+    )
+  })
+
+  it('should leave out the chart step while the view is the table', async () => {
+    // Arrange
+    recordWalkthroughSeen()
+    const params = new URLSearchParams({ v: 'table' })
+    params.append(SERIES_PARAM, glucoseSeries?.id ?? '')
+    window.history.replaceState(null, '', `/health-viewer/?${params.toString()}`)
+    launchWith(stubLaunch('p1', recordResponses()))
+
+    // Act
+    renderApp()
+    await screen.findByRole('table', { name: 'Readings' })
+    await screen.findByText('Ada Lovelace · born 1815-12-10')
+
+    // Assert
+    expect(walkthroughAnchorsOnPage()).toStrictEqual([
+      PlotsPageWalkthroughAnchor.patientLine,
+      PlotsWalkthroughAnchor.seriesPanel,
+      PlotsWalkthroughAnchor.rangePresets,
+      PlotsWalkthroughAnchor.viewSwitch,
+    ])
+  })
+
+  it('should open on a first visit once the record loads, and stay closed once skipped', async () => {
+    // Arrange
+    launchWith(stubLaunch('p1', recordResponses()))
+    renderApp()
+
+    // Act
+    const popover = await findWalkthroughPopover(firstWalkthroughStep.title)
+    fireEvent.click(within(popover).getByRole('button', { name: 'Skip' }))
+
+    // Assert
+    await waitFor(() => {
+      expect(recordedWalkthroughOutcome()).toBe('Skipped')
+    })
+    expect(screen.queryByRole('dialog', { name: firstWalkthroughStep.title })).toBeNull()
+  })
+
+  it('should show again from Show walkthrough again, record Done, and leave the selection in the URL alone', async () => {
+    // Arrange
+    recordWalkthroughSeen()
+    const params = new URLSearchParams({ patient: 'p1', r: '1y', v: 'chart' })
+    params.append(SERIES_PARAM, glucoseSeries?.id ?? '')
+    window.history.replaceState(null, '', `/health-viewer/?${params.toString()}`)
+    launchWith(stubLaunch('p1', recordResponses()))
+    renderApp()
+    await waitFor(() => seriesCheckbox(glucoseSeries?.label ?? ''))
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Show walkthrough again' }))
+    const lastPopover = await PLOTS_WALKTHROUGH_STEPS.slice(1).reduce(async (shown, { title }) => {
+      fireEvent.click(within(await shown).getByRole('button', { name: 'Next' }))
+      return findWalkthroughPopover(title)
+    }, findWalkthroughPopover(firstWalkthroughStep.title))
+    fireEvent.click(within(lastPopover).getByRole('button', { name: 'Done' }))
+
+    // Assert
+    await waitFor(() => {
+      expect(recordedWalkthroughOutcome()).toBe('Finished')
+    })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(window.location.search).toBe(`?${params.toString()}`)
   })
 })

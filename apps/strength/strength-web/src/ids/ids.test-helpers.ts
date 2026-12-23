@@ -1,5 +1,5 @@
 import { ExerciseConcept } from '@wildflowerhealthio/strength-core-js'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 
 /** FHIR R4's `id` grammar. */
 const FHIR_ID = /^[A-Za-z0-9\-.]{1,64}$/

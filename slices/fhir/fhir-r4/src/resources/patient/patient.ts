@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { DateTime, Effect, Option, Schema } from 'effect'
 
 import {
   OrNullAsOptional,
@@ -217,5 +217,53 @@ const PatientSchema: Schema.Schema<typeof PatientStruct.Type, FhirR4.Patient, ne
 /** A decoded `Patient` — the type {@link PatientSchema} produces. */
 type Type = typeof PatientSchema.Type
 
-export { PatientSchema as Schema }
-export type { Type }
+/**
+ * A name part in Unicode NFC, lower-cased, trimmed, and with every run of
+ * whitespace collapsed to one space, so an accented letter spelled as one code
+ * point or as a letter plus a combining mark reads as the same part.
+ */
+const normalizeNamePart = (namePart: string): string =>
+  namePart.normalize('NFC').trim().replaceAll(/\s+/g, ' ').toLowerCase()
+
+/**
+ * A patient's demographics as one person is told from another: the family
+ * and given names of the name they go by (`HumanName.currentName`, among the
+ * names that state a family or a given name: a `text`-only name shows but
+ * tells no one apart), each normalised as {@link normalizeNamePart} does, and
+ * the birth date; each `None` when the patient does not state it.
+ */
+interface Demographics {
+  readonly family: Option.Option<string>
+  /** The given names joined by a space. */
+  readonly given: Option.Option<string>
+  readonly birthDate: Option.Option<typeof TimelessDateFromString.Type>
+}
+
+/** Whether `name` states a family or a given name, the parts demographics are read from. */
+const hasNameParts = (name: typeof HumanName.Schema.Type): boolean =>
+  name.family !== null || name.given.length > 0
+
+/**
+ * The {@link Demographics} of `patient`: what a review compares two records
+ * of one person by. Which name is current is judged at the clock's now, so
+ * an Effect.
+ */
+const demographics = (patient: Type): Effect.Effect<Demographics> =>
+  Effect.map(DateTime.now, (now) => {
+    const currentName = HumanName.currentName(patient.name.filter(hasNameParts), now)
+    return {
+      family: currentName.pipe(
+        Option.flatMapNullable((name) => name.family),
+        Option.map(normalizeNamePart),
+        Option.filter((namePart) => namePart.length > 0)
+      ),
+      given: currentName.pipe(
+        Option.map((name) => normalizeNamePart(name.given.join(' '))),
+        Option.filter((namePart) => namePart.length > 0)
+      ),
+      birthDate: Option.fromNullable(patient.birthDate),
+    }
+  })
+
+export { demographics, PatientSchema as Schema }
+export type { Demographics, Type }

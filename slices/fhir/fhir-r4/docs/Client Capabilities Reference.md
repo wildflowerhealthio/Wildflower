@@ -16,11 +16,52 @@ The typed client emits **base-relative** paths (`/Patient`, `/DocumentReference/
 
 - **The launcher** (`apps/launcher/launcher-web`'s `runtime-layer.ts`) sends the FHIR slice's requests through the same API transport as every other slice: a Wildflower server serves FHIR at its root, so `{origin}/Patient` is its FHIR API.
 - **OpenAPI generation** (`http-api-definition/openapi-drift.test.ts`) writes the paths as the `HttpApi` declares them, so the committed `fhir-r4/openapi/fhir-r4.openapi.json` — the source of the FHIR R4 group in the published [server-docs console](../../../../apps/server-docs-web/README.md) — shows the root paths a Wildflower server serves.
-- **SMART apps** (`fhir-r4-react/smart`'s `smartHttpClientLayer`) prepend the `iss`/picked server URL verbatim.
+- **SMART apps** (`fhir-r4-react/smart`'s `smartHttpClientLayer`) resolve the paths under the `iss`/picked server URL.
 
 ## Choice element at-most-one rule
 
-FHIR R4 choice elements (`Patient.deceased[x]`, `Patient.multipleBirth[x]`, `Observation.value[x]`, `Observation.effective[x]`, `Observation.component.value[x]`, `Extension.value[x]`, `MedicationRequest.medication[x]`, `MedicationRequest.reported[x]`, `MedicationRequest.substitution.allowed[x]`, `MedicationDispense.medication[x]`, `MedicationDispense.statusReason[x]`, `DiagnosticReport.effective[x]`, `Dosage.asNeeded[x]`, `ServiceRequest.quantity[x]`, `ServiceRequest.occurrence[x]`, `ServiceRequest.asNeeded[x]`, `CarePlan.activity.detail.scheduled[x]`, `CarePlan.activity.detail.product[x]`, `Goal.start[x]`, `Goal.target.detail[x]`, `Goal.target.due[x]`, `PlanDefinition.subject[x]`, `PlanDefinition.action.subject[x]`, `PlanDefinition.action.timing[x]`, `PlanDefinition.action.definition[x]`, `Procedure.performed[x]`) allow at most one populated slot. Each is modeled as one independent optional field per variant (`choiceElementSetPassthroughFields(prefix, variants)`), and the containing struct is piped through `filterForExclusiveChoiceElementSet(prefix, variants)` — a `Schema.filter` that counts the non-null `${prefix}*` slots and fails when there are two or more. The STU3-as-R4 `MedicationRequest.medication[x]` and `MedicationDispense.medication[x]` schemas in `fhir-stu3-as-r4` carry the same guard.
+These FHIR R4 choice elements allow at most one populated slot:
+
+- `AllergyIntolerance.onset[x]`
+- `CarePlan.activity.detail.product[x]`
+- `CarePlan.activity.detail.scheduled[x]`
+- `Condition.abatement[x]`
+- `Condition.onset[x]`
+- `Consent.source[x]`
+- `DiagnosticReport.effective[x]`
+- `Dosage.asNeeded[x]`
+- `Extension.value[x]`
+- `Goal.start[x]`
+- `Goal.target.detail[x]`
+- `Goal.target.due[x]`
+- `Immunization.occurrence[x]`
+- `Immunization.protocolApplied.doseNumber[x]`
+- `Immunization.protocolApplied.seriesDoses[x]`
+- `MedicationAdministration.effective[x]`
+- `MedicationAdministration.medication[x]`
+- `MedicationDispense.medication[x]`
+- `MedicationDispense.statusReason[x]`
+- `MedicationRequest.medication[x]`
+- `MedicationRequest.reported[x]`
+- `MedicationRequest.substitution.allowed[x]`
+- `MedicationStatement.effective[x]`
+- `MedicationStatement.medication[x]`
+- `Observation.component.value[x]`
+- `Observation.effective[x]`
+- `Observation.value[x]`
+- `Patient.deceased[x]`
+- `Patient.multipleBirth[x]`
+- `PlanDefinition.action.definition[x]`
+- `PlanDefinition.action.subject[x]`
+- `PlanDefinition.action.timing[x]`
+- `PlanDefinition.subject[x]`
+- `Procedure.performed[x]`
+- `Provenance.occurred[x]`
+- `ServiceRequest.asNeeded[x]`
+- `ServiceRequest.occurrence[x]`
+- `ServiceRequest.quantity[x]`
+
+Each is modeled as one independent optional field per variant (`choiceElementSetPassthroughFields(prefix, variants)`), and the containing struct is piped through `filterForExclusiveChoiceElementSet(prefix, variants)` — a `Schema.filter` that counts the non-null `${prefix}*` slots and fails when there are two or more. The STU3-as-R4 `MedicationRequest.medication[x]` and `MedicationDispense.medication[x]` schemas in `fhir-stu3-as-r4` carry the same guard.
 
 The rule is enforced on both sides of the wire:
 
@@ -32,8 +73,15 @@ The per-slot field types are unchanged: the decoded resource still carries every
 Remaining gaps:
 
 - **Unregistered slots are invisible to the check.** A slot whose datatype has no fhir-r4 wire schema decodes to `null` (see [Unregistered choice-element datatypes](#unregistered-choice-element-datatypes-valuex--effectivex)), so a wire payload pairing, say, `valueMoney` with `valueString` decodes with only `valueString` set. Encoding a non-null unregistered slot still fails.
-- **`Dosage.doseAndRate` `dose[x]` / `rate[x]` are not guarded.** Their `SimpleQuantity` variant is named `…Quantity` on the wire, so they are modeled as explicit `doseRange`/`doseQuantity`/`rateRatio`/`rateRange`/`rateQuantity` fields rather than through the choice-element helpers, and a payload setting two of them validates.
-- **Required choice elements are not required.** FHIR marks `MedicationRequest.medication[x]` and `MedicationDispense.medication[x]` as 1..1; with every variant optional, a payload with no medication slot set also validates.
+- **`Dosage.doseAndRate` `dose[x]` / `rate[x]` and `MedicationAdministration.dosage.rate[x]` are not guarded.** Their `SimpleQuantity` variant is named `…Quantity` on the wire, so they are modeled as explicit `doseRange`/`doseQuantity`/`rateRatio`/`rateRange`/`rateQuantity` fields (`rateRatio`/`rateQuantity` on `MedicationAdministration.dosage`) rather than through the choice-element helpers, and a payload setting two of them validates.
+- **Required choice elements are not required.** With every variant optional, a payload with none of the element's slots set validates, including for these, which FHIR marks as 1..1:
+  - `MedicationRequest.medication[x]`
+  - `MedicationDispense.medication[x]`
+  - `MedicationStatement.medication[x]`
+  - `MedicationAdministration.medication[x]`
+  - `MedicationAdministration.effective[x]`
+  - `Immunization.occurrence[x]`
+  - `Immunization.protocolApplied.doseNumber[x]`
 - **`Schema.omit` / `Schema.pick` drop the guard.** Effect rebuilds the struct without its refinements. `withMandatoryId` — the `id`-narrowing wrapper the HTTP API definition applies to every resource — and `narrowFields`, which narrows any fields the same way, re-apply them; any other schema derived that way from a guarded resource has no guard.
 
 ## `string` / `markdown`: blank reads as absent
@@ -81,29 +129,29 @@ widens a `SimpleQuantity` to a full `Quantity` (brands `code`, adds a null
 
 Per FHIR R4 § Reference, every `Reference` element is constrained to specific target types — e.g. `Patient.managingOrganization → Reference(Organization)`, `Observation.subject → Reference(Patient|Group|Device|Location)`. We currently use a single shared `ReferenceSchema` for every reference field, so a payload putting `"reference": "Practitioner/123"` into `Patient.managingOrganization` validates.
 
-To fix: parameterise `Reference` by allowed target types and apply a regex on `reference`. The shared schema also leaves `Reference.type` typed as plain `string` rather than `uri` because conventional FHIR values are bare resource type names ("Patient", "Practitioner") that don't parse as URLs. Identifier.system/Coding.system/Attachment.url are tightened to `Schema.URL` (always absolute URIs in the wild).
+To fix: parameterise `Reference` by allowed target types and apply a regex on `reference`. The shared schema also leaves `Reference.type` typed as plain `string` rather than `uri` because conventional FHIR values are bare resource type names ("Patient", "Practitioner") that don't parse as URLs. Identifier.system/Coding.system are tightened to `Schema.URL` (always absolute URIs in the wild); `Attachment.url` stays a string, since R4 lets it be relative (`Binary/<id>`).
 
 ## Patient search parameters (subset declared)
 
-Per FHIR R4 § Patient.search, the standard parameters include `_id`, `_lastUpdated`, `name`, `family`, `given`, `identifier`, `address`, `address-city/state/postalcode/country`, `telecom`, `email`, `phone`, `birthdate` (with date prefixes), `gender`, `active`, `deceased`, `general-practitioner`, `organization`, `link`. The `HttpApi` description (and therefore the typed client) declares only: `_count`, `_pageToken`, `gender`, `active`, `birthdate` (the shared `DateSearchParam` value — see "Date search parameter modelling" below). HFS may support more server-side, but the typed client can't express them.
+Per FHIR R4 § Patient.search, the standard parameters include `_id`, `_lastUpdated`, `name`, `family`, `given`, `identifier`, `address`, `address-city/state/postalcode/country`, `telecom`, `email`, `phone`, `birthdate` (with date prefixes), `gender`, `active`, `deceased`, `general-practitioner`, `organization`, `link`. The `HttpApi` description (and therefore the typed client) declares only: `_count`, `_cursor`, `identifier` (a `token`, passed through as written — built with `TokenSearchParam`, which escapes the reserved characters and comma-joins alternatives; the importer finds the stored Patient an identity names with `identifier=system|value`), `name`, `family`, `given` (FHIR `string` parameters, passed through as written so `a,b` matches either — a literal value is escaped with `StringSearchParam.escape` first: `name` matched against any part of the patient's names, `family` and `given` against that part alone), `gender`, `active`, `birthdate` (one or more of the shared `DateSearchParam` values, comma-joined to match any of them: `DateSearchParam.AnyOf` — see "Date search parameter modelling" below). HFS may support more server-side, but the typed client can't express them.
 
-Implication: SMART apps that search by name or MRN through the typed client will not work. Add `_id`, `name`, `family`, `given`, and `identifier` for a baseline US Core / SMART experience (`birthdate` already carries date prefixes via `DateSearchParam`).
+Implication: a client that looks a patient up by `_id` through the typed client cannot; it reads `Patient/{id}` instead (`GetById`). The string parameters take no modifier (`:exact`, `:contains`), since a key carries its parameter name only.
 
-The SMART apps do not hit this gap, because they do not use the typed client: `fhir-r4-react/smart`'s `fetchPatientPage` / `fetchPatient` issue raw fhirclient requests (`Patient?_sort=family&_count=200`, `Patient/{id}`) and decode the answer with `Patient.Schema`. Anything they need beyond what the `HttpApi` declares — here `_sort` — is expressible there without touching this description. The gap above is still real for every consumer that does go through the typed client.
+The SMART apps do not hit this gap, because they do not use the typed client: `fhir-r4-react/smart`'s `fetchPatientPage` / `fetchPatient` issue raw SMART client requests (`Patient?_sort=family&_count=200`, `Patient/{id}`) and decode the answer with `Patient.Schema`. Anything they need beyond what the `HttpApi` declares — here `_sort` — is expressible there without touching this description. The gap above is still real for every consumer that does go through the typed client.
 
 ## Observation search parameters (subset declared)
 
-Per FHIR R4 § Observation.search, the standard parameters include `_id`, `_lastUpdated`, `code`, `subject`, `patient`, `encounter`, `date` (with prefixes), `status`, `category`, `identifier`, `performer`, `based-on`, `part-of`, `value-quantity`, `value-string`, `value-concept`, `code-value-quantity`, `component-code`, `component-value-quantity`, etc. The `HttpApi` description declares: `_count`, `_pageToken`, `_id`, `identifier`, `status`, `category`, `code`, `subject`, `patient`, `date`, `based-on`, `part-of`.
+Per FHIR R4 § Observation.search, the standard parameters include `_id`, `_lastUpdated`, `code`, `subject`, `patient`, `encounter`, `date` (with prefixes), `status`, `category`, `identifier`, `performer`, `based-on`, `part-of`, `value-quantity`, `value-string`, `value-concept`, `code-value-quantity`, `component-code`, `component-value-quantity`, etc. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `category`, `code`, `subject`, `patient`, `date`, `based-on`, `part-of`.
 
 `status` is narrowed to the `Observation.status` value set (`registered | preliminary | final | amended | corrected | cancelled | entered-in-error | unknown`). `date` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" below), matched by the server against `Observation.effective[x]`. `identifier`, `category`, `code`, `subject`, `patient`, `based-on`, and `part-of` are plain strings passed through as written.
 
 Notably absent: `encounter`, `performer`, and the `value-*` / `component-*` parameters. Every parameter is single-valued.
 
-The SMART viewer reads Observations around the typed client rather than through it: `fhir-r4-react/smart`'s `fetchObservationPage` issues a raw fhirclient `Observation?patient=<id>&_sort=date&_count=200` and decodes each entry with `Observation.Schema`, because `_sort` is not declared here. Its sibling `fetchObservationBasedOnOrPartOfPage` does the same narrowed by `based-on` and/or `part-of` (literal `Type/id` references the caller passes), for the observations made against one request or during one event.
+The SMART viewer reads Observations around the typed client rather than through it: `fhir-r4-react/smart`'s `fetchObservationPage` issues a raw SMART client `Observation?patient=<id>&_sort=date&_count=200` and decodes each entry with `Observation.Schema`, because `_sort` is not declared here. Its sibling `fetchObservationBasedOnOrPartOfPage` does the same narrowed by `based-on` and/or `part-of` (literal `Type/id` references the caller passes), for the observations made against one request or during one event.
 
 ## DocumentReference search parameters (subset declared)
 
-Per FHIR R4 § DocumentReference.search, the standard parameters include `_id`, `_lastUpdated`, `patient`, `subject`, `type`, `category`, `status`, `date`, `period`, `author`, `custodian`, `encounter`, `facility`, `setting`, `identifier`, `relatesto`, `relation`, `security-label`, `format`, `contenttype`, `language`, `location`, etc. The `HttpApi` description (and therefore the typed client) declares: `_count`, `_pageToken`, `_id`, `identifier`, `category`, `type`, `status`, `date`.
+Per FHIR R4 § DocumentReference.search, the standard parameters include `_id`, `_lastUpdated`, `patient`, `subject`, `type`, `category`, `status`, `date`, `period`, `author`, `custodian`, `encounter`, `facility`, `setting`, `identifier`, `relatesto`, `relation`, `security-label`, `format`, `contenttype`, `language`, `location`, etc. The `HttpApi` description (and therefore the typed client) declares: `_count`, `_cursor`, `_id`, `identifier`, `category`, `type`, `status`, `date`.
 
 `status` is narrowed to the `DocumentReference.status` value set (`current | superseded | entered-in-error`), so an out-of-set code fails to typecheck. `date` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" below).
 
@@ -133,6 +181,8 @@ The schema models exactly that. Every value — prefixed or not, complete or par
 - `value` is the literal exactly as authored, so no precision is invented on the wire: `date=2026-07` is sent as `2026-07`, leaving the server its own range interpretation.
 - `lowerBound`/`upperBound` are the period the literal denotes, filled per the spec's rule — the lower bound takes the lowest possible value of every unspecified level (first month, first day, zero-filled time), the upper bound the highest (last month, last day _allowing for leap years_, `23:59:59.999`). So `2026-07` bounds `[2026-07-01T00:00:00.000Z, 2026-07-31T23:59:59.999Z]`, and `2024-02` correctly ends on the 29th.
 
+`Patient.birthdate` takes a list of these values, `DateSearchParam.AnyOf`: each decoded as above, comma-joined on the wire (`1980-02-03,1990-05-06`) to match a resource any one of them matches. Every other `date` parameter takes one value.
+
 Grammar accepted: a 4-digit year, optionally narrowed to year-month, then full date, then a time. Following § search.html#date, **seconds are optional** (`2026-07-27T14:27Z` is valid — the search section departs from the XML Schema dateTime type here), while a timezone stays **required** once a time is present, as in the underlying `dateTime` datatype.
 
 Normalizations and deviations:
@@ -148,21 +198,45 @@ Normalizations and deviations:
 
 ## DiagnosticReport search parameters (subset declared)
 
-Per FHIR R4 § DiagnosticReport.search, the standard parameters include `_id`, `_lastUpdated`, `patient`, `subject`, `encounter`, `code`, `category`, `status`, `date` (with prefixes), `issued`, `identifier`, `performer`, `result`, `results-interpreter`, `specimen`, `conclusion`, `media`, `based-on`. The `HttpApi` description (and therefore the typed client) declares: `_count`, `_pageToken`, `_id`, `identifier`, `category`, `code`, `status`, `subject`, `date`.
+Per FHIR R4 § DiagnosticReport.search, the standard parameters include `_id`, `_lastUpdated`, `patient`, `subject`, `encounter`, `code`, `category`, `status`, `date` (with prefixes), `issued`, `identifier`, `performer`, `result`, `results-interpreter`, `specimen`, `conclusion`, `media`, `based-on`. The `HttpApi` description (and therefore the typed client) declares: `_count`, `_cursor`, `_id`, `identifier`, `category`, `code`, `status`, `subject`, `date`.
 
 `status` is narrowed to the `DiagnosticReport.status` value set, so an out-of-set code fails to typecheck. `date` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" below) and maps to `effective[x]`, as the spec defines it. `subject` is the one reference-typed parameter declared on any resource here — the literal `Patient/<id>` string a patient's lab reports are gathered by (the same `subject=` search the server's `$everything` runs). `patient`, `performer`, `result` and the rest of the reference parameters are not declared, and every parameter is single-valued (see the DocumentReference narrowings above).
 
 ## Practitioner search parameters (subset declared)
 
-Per FHIR R4 § Practitioner.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `name`, `family`, `given`, `phonetic`, `telecom`, `email`, `phone`, `address` and its parts, `gender`, `active`, `communication`. The `HttpApi` description declares: `_count`, `_pageToken`, `_id`, `identifier`, `name`. `name` is a FHIR `string` parameter matched against any part of the practitioner's names; the rest are not declared, so a client looking a practitioner up by licence number goes through `identifier` (the `system|value` form) rather than a dedicated parameter.
+Per FHIR R4 § Practitioner.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `name`, `family`, `given`, `phonetic`, `telecom`, `email`, `phone`, `address` and its parts, `gender`, `active`, `communication`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `name`, `family`, `given`. `name` is a FHIR `string` parameter matched against any part of the practitioner's names, and `family` and `given` against that part alone, each passed through as written (a literal value is escaped with `StringSearchParam.escape` first); the rest are not declared, so a client looking a practitioner up by licence number goes through `identifier` (the `system|value` form) rather than a dedicated parameter.
+
+## Organization search parameters (subset declared)
+
+Per FHIR R4 § Organization.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `name`, `phonetic`, `active`, `type`, `address` and its parts (`address-city`, `address-state`, `address-postalcode`, `address-country`, `address-use`), `partof`, `endpoint`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `name`, `address`. `name` is a FHIR `string` parameter matched against the organization's `name` and each `alias`, and `address` against any part of any of its addresses, each passed through as written (a literal value is escaped with `StringSearchParam.escape` first). `identifier` is a `token`, passed through as written, so a pharmacy or lab is looked up by its store or licence number in the `system|value` form.
+
+Notably absent: `active`, `type`, `partof`, `endpoint`, `phonetic` and the `address-*` parts.
+
+## Organization choice / required / backbone modeling
+
+`Organization` has no choice elements and no required fields beyond `resourceType`. Typed: `identifier` (Identifier[]), `active` (boolean), `type` (CodeableConcept[]), `name` (`FhirString`), `alias` (`FhirString` array), `telecom` (ContactPoint[]), `address` (Address[]), `partOf` (Reference), `endpoint` (Reference[]). `Organization.contact` is a backbone element (`organization-contact.ts`) with optional `purpose` (CodeableConcept), `name` (HumanName), `telecom` (ContactPoint[]) and `address` (Address).
+
+None of the resource's invariants is enforced: `org-1` (an organization has a `name` or an `identifier`) validates a payload with neither, and `org-2` / `org-3` (no `home` use on an `address` or `telecom`) validate one with it.
 
 ## DiagnosticReport / Practitioner choice / required modeling
 
 `DiagnosticReport.effective[x]` is `dateTime | Period`, modeled the same way as `Observation.effective[x]` (both slots optional, at most one populated — see above). Its required `status` (the ten-code `DiagnosticReport.status` value set) and `code` are modeled as plain required fields, with no `unknown`-default rescue for `status`: an absent status fails the decode. `media.link` is likewise required. `Practitioner` has no choice elements and no required fields beyond `resourceType`; its `qualification.code` is modeled as required, per the spec's 1..1.
 
-## MedicationRequest / MedicationDispense search parameters (only paging declared)
+## MedicationRequest / MedicationDispense search parameters (paging and identifier declared)
 
-Per FHIR R4, `MedicationRequest.search` and `MedicationDispense.search` define parameters such as `_id`, `_lastUpdated`, `code`, `subject`, `patient`, `encounter`/`context`, `status`, `intent` (request only), `authoredon` / `whenprepared` / `whenhandedover` (with date prefixes), `identifier`, `medication`, and `prescription` (dispense only). The `HttpApi` description declares `_count` and `_pageToken` only. HFS indexes the full R4 parameter set server-side (e.g. `MedicationRequest.subject` feeds Patient `$everything`), but the typed client can't express those filters. Adding `subject`/`patient`/`code`/`status` would unlock the canonical medication workflows.
+Per FHIR R4, `MedicationRequest.search` and `MedicationDispense.search` define parameters such as `_id`, `_lastUpdated`, `code`, `subject`, `patient`, `encounter`/`context`, `status`, `intent` (request only), `authoredon` / `whenprepared` / `whenhandedover` (with date prefixes), `identifier`, `medication`, and `prescription` (dispense only). The `HttpApi` description declares `_count`, `_cursor` and `identifier` (a `token`, passed through as written) only. HFS indexes the full R4 parameter set server-side (e.g. `MedicationRequest.subject` feeds Patient `$everything`), but the typed client can't express the other filters. Adding `subject`/`patient`/`code`/`status` would unlock the canonical medication workflows.
+
+## MedicationStatement search parameters (subset declared)
+
+Per FHIR R4 § MedicationStatement.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `status`, `category`, `code`, `medication`, `subject`, `patient`, `context`, `effective` (with date prefixes), `part-of`, and `source`. The `HttpApi` description (and therefore the typed client) declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `category`, `code`, `medication`, `subject`, `patient`, `effective`, `source`.
+
+`status` is narrowed to the `MedicationStatement.status` value set (`active | completed | entered-in-error | intended | stopped | on-hold | unknown | not-taken`). `effective` is one shared **`DateSearchParam`** value (see "Date search parameter modelling" above), matched by the server against `effective[x]`. `identifier`, `category` and `code` (tokens) and `medication`, `subject`, `patient` and `source` (references) are plain strings passed through as written, so several values comma-joined reach the server as one parameter matching any of them. Following the spec's expressions, `code` matches only `medicationCodeableConcept` and `medication` only `medicationReference`, so `code` does not find a statement that names its drug through a `Medication`. `source` matches `informationSource`, which tells a statement the patient made themselves (`source=Patient/<id>`) from one a clinician recorded.
+
+Notably absent: `context` (the encounter, which no other resource here declares either) and `part-of`.
+
+## MedicationStatement choice / required modeling
+
+Required `status` and `subject` are modeled as plain required fields, with no `unknown`-default rescue for `status`. `medication[x]` (CodeableConcept | Reference) and `effective[x]` (dateTime | Period) are choice elements with at most one populated slot each (see "Choice element at-most-one rule" above), and `medication[x]` is not required (see its remaining gaps there). Typed: `identifier` (Identifier[]); `basedOn`, `partOf`, `derivedFrom`, `reasonReference` (Reference[]); `statusReason`, `reasonCode` (CodeableConcept[]); `category` (CodeableConcept); `context`, `informationSource` (Reference); `dateAsserted` (a `dateTime`, decoded to a `DateTime.Utc`); `note` (Annotation[]); `dosage` (Dosage[]). `MedicationStatement` has no backbone elements.
 
 ## `POST /` batch bundle (endpoint + persist client)
 
@@ -170,16 +244,22 @@ The `HttpApi` declares the FHIR `POST /` bundle-submit endpoint (`Bundle.Submit`
 
 Only **batch** semantics are exercised by this client's helpers today:
 
-- **`persistBatchBundle(resources)`** (in `fhir-r4/clients`) is the batch counterpart of `persistResources`: one `POST /` submission carrying N PUT entries, one round trip per batch. It reports the **whole** per-entry result as `BatchEntryOutcome[]` — one per submitted resource, in submit order, carrying the echoed status, whether it succeeded (`ok`), and any diagnostics parsed from the entry's `response.outcome` OperationOutcome (`WriteIssue[]`: `severity`/`code`/`text`). A whole-bundle failure attributes every resource to that one cause under the `NO_RESPONSE_STATUS` sentinel; a truncated response yields the same sentinel with no issues. Null-id resources are skipped defensively (a PUT needs an id). It is the write sink of the importer and of the synthetic data loader, whose results views group the outcomes with `groupByStatus` (one `StatusGroup` per echoed status: failures first, then ascending code, the sentinel last in its band). `persistResources` (one PUT per resource with per-resource retries) reports only failures, as `ResourceWriteFailure[]`.
-- **`persistBatchBundleOrFail(resources)`** (same package) is the same write for a caller with no results view: it succeeds with every `BatchEntryOutcome` when each entry is a 2xx, and otherwise fails with `BatchEntriesRejected` — `rejected` (each non-2xx entry's outcome: target, status and issues, in submit order), `submittedCount`, and a `message` naming each rejected entry as `Type/id (status)`. A whole-bundle failure (transport included) rejects every entry under `NO_RESPONSE_STATUS`. Entries are PUT to the ids they carry, so a caller that mints ids once and resubmits the same resources on failure overwrites what landed rather than duplicating it. A SMART app reaches it through `fhir-r4-react/smart`'s `smartHttpClientLayer`.
-- **`classifyAgainstServer(resources)`** (same package) pre-fetches the FHIR store's current copy of each id in one `POST /` batch of GET entries and classifies each as `new` (absent), `unchanged` (server holds a wire-equal copy after dropping the server-managed `meta.versionId` / `meta.lastUpdated` / `meta.source`), or `changed` (present + differs). Never fails — a whole-bundle failure attributes every id to `new` so the caller's writes still attempt. The importer's shell runs it at preview mount and pre-excludes `unchanged` rows so a re-import writes nothing by default.
+- **`persistBatchBundle(resources)`** (in `fhir-r4/clients`) is the batch counterpart of `persistResources`: one `POST /` submission carrying N PUT entries, one round trip per batch. It reports the **whole** per-entry result as `BatchEntryOutcome[]` — one per resource handed in, at its position, carrying the echoed status, whether it succeeded (`ok`), and any diagnostics parsed from the entry's `response.outcome` OperationOutcome (`WriteIssue[]`: `severity`/`code`/`text`). The bundle carries one entry per `Type/id`: a resource named twice is submitted once, as its last occurrence (what two PUTs in turn would leave), and both positions get that entry's outcome. An error answer to the whole bundle (a refused transaction, a proxy's `502`, an auth layer's `401`) gives every submitted resource that answer's `"NNN Text"` status and its body's issues: the OperationOutcome's when the body is one, else one issue carrying the body as text. The endpoint declares no refusal statuses, only its success, `Forbidden`, `ServiceUnavailable` and a `400` whose body it reads as text (every `HttpApi` already claims `400` for Effect's `HttpApiDecodeError`, which a FHIR server's body would fail), so every non-2xx reaches the sink with its status; a declared error whose body did not decode would lose it. When the server said nothing readable (a resource that does not encode, a request that got no answer, a `2xx` whose body is not a response bundle), every resource is attributed to that one cause under the `NO_RESPONSE_STATUS` sentinel; a truncated response yields the same sentinel with no issues. Every resource handed in carries an id (`FhirResourceWithId`), the one its entry is PUT to. Since the outcomes are aligned with the input, a caller handing in several groups' resources splits them back by each group's length. It is the write sink of the synthetic data loader, whose results view groups the outcomes with `groupByStatus` (one `StatusGroup` per echoed status: failures first, then ascending code, the sentinel last in its band). `persistResources` (one PUT per resource with per-resource retries) reports only failures, as `ResourceWriteFailure[]`.
+- **`persistTransactionBundle(resources)`** (same package) is the same submission as a `transaction` Bundle: the server applies every entry or none (HFS on SQLite runs it in one `BEGIN IMMEDIATE` transaction; `fhir-r4-rust`'s `batch_bundle_at_base` tests pin a refused entry landing nothing), and it reports the same `BatchEntryOutcome[]`, every entry failed under the refusal's status and issues when the bundle did not land (HFS refuses a transaction with a refused entry as a `400` and one OperationOutcome, which the same tests pin). It is the importer's confirm: a batch whose resources reference each other across formats and whose linked records must land with the rows that point at them. The span both share, `fhir.persist.bundle`, is tagged `fhir.persist.bundle_type` with `batch` or `transaction`.
+- **`persistBatchBundleOrFail(resources)`** (same package) is the same write for a caller with no results view: it succeeds with every `BatchEntryOutcome` when each entry is a 2xx, and otherwise fails with `BatchEntriesRejected` — `rejected` (each non-2xx resource's outcome: target, status and issues, in the order handed in), `submittedCount` (how many resources it was handed), and a `message` naming each rejected entry as `Type/id (status)`. An error answer to the whole bundle, a refusal included, rejects every entry under that answer's status, and a round trip with nothing readable (transport included) under `NO_RESPONSE_STATUS`. Entries are PUT to the ids they carry, so a caller that mints ids once and resubmits the same resources on failure overwrites what landed rather than duplicating it. A SMART app reaches it through `fhir-r4-react/smart`'s `smartHttpClientLayer`.
+- **`searchInBatch(searches)`** (same package) runs several searches in one `POST /` batch of GET entries, each `<Type>?<query>` with its query encoded through the type's own search parameters schema, and gives each search's answer (`SearchPages`: its matches, decoded through `StoredResourceSchema`, and `truncated` when its searchset carries a `next` link) or its own failure at its position: `BatchSearchRejected` for a non-2xx entry, or for one the response holds no entry for (`NO_RESPONSE_STATUS`), carrying the entry's OperationOutcome; a `ParseError` for an answer that is not a searchset or a match that is not a stored resource; `MatchWithoutResource` for a match that carries no resource. A searchset's `outcome` entries (the OperationOutcome HFS adds when it ignores a parameter) are left out before the matches are decoded. A failed search is not "no match", and a failure to submit the batch at all fails the whole call. Each search answers with its first page only, sized by its own `_count`; `truncated` says more exist. Its parameters are sent as written, so a literal `string` value goes through `StringSearchParam.escape` first.
+- **`compareWithStoredCopy(resource, storedCopy)`** (same package) compares a resource with the stored copy it matches by content: both encoded, each without its `id` and the server-managed `meta.versionId` / `meta.lastUpdated` / `meta.source` (`normalizedEncode`), so a copy stored under another id compares too; `unchanged` when wire-equal, else `changed` with the leaves that differ (`FieldDiff`s, server value → incoming value) and the normalized copy to reset a leaf to. **`classifyAgainstServer(resources)`** is the same compare against the copy under each resource's own id, fetched in one `POST /` batch of GET entries: `new` when absent. Never fails — a whole-bundle failure attributes every id to `new` so the caller's writes still attempt. The importer's shell compares each row with its stored copy, the one stored resource `ResourceMatch` finds by its identifiers. It reads every other row by id. It pre-excludes `unchanged` rows so a re-import writes nothing by default.
 
 Two shape narrowings on this client:
 
-- **The endpoint's entry `resource` type is `Schema.Any`, not the FHIR union.** Modeling `Bundle{entry.resource}` as `FhirResourceSchema` (the discriminated union of the eight domain resources) exploded the inferred client type past TS's serialize limit ("inferred type … exceeds the maximum length" on `FhirR4ResourcesHttpApiClient`). Every in-slice caller inspects a response by `entry.response.status` and decodes any returned `entry.resource` through `FhirResourceSchema` separately when it needs the typed shape, so the loose entry-body type never reaches a caller as truth.
+- **The endpoint's entry `resource` type is `Schema.Any`, not the FHIR union.** Modeling `Bundle{entry.resource}` as `FhirResourceSchema` (the discriminated union of every domain resource) exploded the inferred client type past TS's serialize limit ("inferred type … exceeds the maximum length" on `FhirR4ResourcesHttpApiClient`). Every in-slice caller inspects a response by `entry.response.status` and decodes any returned `entry.resource` through `FhirResourceSchema` separately when it needs the typed shape, so the loose entry-body type never reaches a caller as truth.
 - **Transaction semantics (atomic all-or-nothing) is not implemented.** The `Bundle.Submit` endpoint accepts a `transaction`-typed bundle at the type level, but no client helper builds one; a caller that wanted transaction semantics would raise both `entry.request` and the response-parsing side (a `500` on the whole bundle fails the transaction as a unit). Batch is enough for the importer's needs today (the reviewed set is preview-confirmed, so per-entry failure is the observability the user wants).
 
 The server (HFS) supports both batch and transaction bundles at `POST /` per its capability statement — the client-side narrowing is the only asymmetry.
+
+## Create and versioned update of any type (`ResourceWrite`, outside the `HttpApi`)
+
+The `HttpApi` declares a per-type `Create` (`POST`, only a `503` error declared) and `Update` (`PUT /:id`, `200 | 201`), with no headers and no `412`. `fhir-r4/clients`' `ResourceWrite` writes one resource of **any** R4 type as the JSON it is, over the `HttpClient` in the context, with base-relative URLs: `create` is `POST <type>`, `update` is `PUT <type>/<id>` with `If-Match: W/"<versionId>"` (FHIR R4 §3.1.0.5.1, version-aware updates), both with `Prefer: return=representation` and a `application/fhir+json` body. The answer's `id` and `meta.versionId` are read through `Resource.fields` narrowed to a record with an id; a `412` fails as `precondition-failed`, any other error status as `error-status` with its `OperationOutcome`'s text (`operationOutcomeTextOf`), no answer as `unreachable`, and a `2xx` whose body is not such a record as `accepted-unreadable`. A server that ignores `Prefer` and answers a write with no body is reported that way even though the write landed. `fhir-r4-react/smart`'s `SmartClient` exposes both as `create` and `update`.
 
 ## `$everything` declared for Patient only (matches the server)
 
@@ -191,19 +271,53 @@ What the server actually returns for `Patient/{id}/$everything` — which relate
 
 FHIR R4 invariant `pat-1` on `Patient.contact` requires at least one of `name`, `telecom`, `address`, `organization` to be present. We do not enforce this; an empty contact backbone validates.
 
+## `Age` and `Duration` invariants not enforced
+
+FHIR R4 invariant `drt-1` on `Duration` reads "There SHALL be a code if there is a value and it SHALL be an expression of time. If system is present, it SHALL be UCUM."; `age-1` on `Age` reads the same and adds "If value is present, it SHALL be positive." We enforce neither: `Age.Schema` is `Quantity.Schema` under Age's name and `Duration.Schema` has Quantity's shape, so any Quantity decodes as either. Both are reachable through choice slots, where a refinement failure fails the whole enclosing resource (see `positiveInt` under "Unregistered choice-element datatypes").
+
 ## Patient.communication / Patient.contact wire shape (fixed)
 
 These are now serialized as "absent or non-empty array" matching every other `0..*` field on Patient (was previously `null` or array).
 
 ## Bundle entry sub-elements (typed)
 
-`Bundle.entry.request`, `Bundle.entry.response`, `Bundle.entry.search`, `Bundle.entry.link`, and top-level `Bundle.link` are now typed as proper BackboneElement structs (`request.method` is the HTTP-verb enum, `search.mode` is `match|include|outcome`, etc.). `Bundle.signature` remains `Schema.Any`.
+`Bundle.entry.request`, `Bundle.entry.response`, `Bundle.entry.search`, `Bundle.entry.link`, and top-level `Bundle.link` are now typed as proper BackboneElement structs (`request.method` is the HTTP-verb enum, `search.mode` is `match|include|outcome`, etc.). `Bundle.signature` passes through unread (`PermissivePassthrough`).
 
-`Bundle.entry.response.outcome` is typed as a **minimal `OperationOutcome`** — `resourceType` plus `issue[]` (`severity`/`code`/`diagnostics`/`details.text`), the fields a batch-response's per-entry diagnostics carry. It is modeled only as far as `persistBatchBundle` needs to render those messages; the spec's coded value sets for `severity`/`code` stay `Schema.String` (the server's exact token), and `OperationOutcome` is **not** a member of `FhirResourceSchema` — it exists only inside an entry response, never as a standalone resource. This matches FHIR R4, which types `Bundle.entry.response.outcome` as any `Resource`.
+`Bundle.entry.response.outcome` is typed as a **minimal `OperationOutcome`** — `resourceType` plus `issue[]` (`severity`/`code`/`diagnostics`/`details.text`), the fields a batch-response's per-entry diagnostics carry, and the body a refused Bundle is answered with, which `persistBatchBundle` decodes from the error response itself. It is modeled only as far as `persistBatchBundle` needs to render those messages; the spec's coded value sets for `severity`/`code` stay `Schema.String` (the server's exact token), and `OperationOutcome` is **not** a member of `FhirResourceSchema` — it is never stored on its own. This matches FHIR R4, which types `Bundle.entry.response.outcome` as any `Resource`.
 
-## Page tokens are opaque server state
+## Searches indexed by resource type
 
-`_pageToken` is declared as a plain string in every resource's `SearchParams`; the server (HFS) mints and interprets it. The client treats it as opaque and never constructs one.
+`fhir-r4/clients`' `search-by-type.ts` holds one table, keyed by every resource type whose search parameters declare `identifier` (`SearchableResourceType`: every domain group but `Binary` and `Provenance`, which R4 gives no `identifier` element, derived from the typed client, so a type that gains `identifier` fails to compile until it has its row), of each type's search parameters schema and its `POST <Type>/_search`. A caller names the type rather than matching over types, and the matches come back as that type:
+
+- **`searchAnyOf(resourceType, values, searchPage)`** — every stored resource any of the values finds, each once: one search per chunk of 500 values (`OR_VALUES_PER_SEARCH`), the chunks one after another, each the page `searchPage` builds from the chunk with `_count=1000`, the most HFS gives in one page, followed page by page to the last (`searchEveryPage`). The chunks keep each comma-joined value well under the 1000 values HFS's SQLite backend fails at: it nests one `OR` per value, and SQLite refuses an expression deeper than 1000. A resource two chunks find is given once, by its `Type/id`.
+- **`searchByIdentifiers(resourceType, identifiers)`** — every stored resource carrying any of the qualified identifiers: a `searchAnyOf` whose every search is a `POST <Type>/_search` with `identifier` the chunk's identifiers as one `TokenSearchParam.anyOf` value. It posts rather than gets because a search for hundreds of identifiers does not fit in a URL.
+- **`searchAllOfType(resourceType, { pageSize })`** — every stored resource of the type, `pageSize` to a page, followed page by page to the last (`searchEveryPage`).
+- **`searchPagesOfType(resourceType, { pageSize, pageLimit })`** — the same list read up to `pageLimit` pages (`searchAllPages`), with `truncated` when the limit left pages unread: what a picker offers as it is, said to be cut off.
+
+Each later page is the same `POST` with the `_cursor` the previous page's `next` link carries (see "Cursors are opaque server state" below).
+
+## Record matching (`$match`, client side)
+
+HFS has no `$match` operation, so `fhir-r4/clients`' `ResourceMatch.findCandidates(queries, options)` implements one behind the same shape, for every searchable type rather than Patient alone: queries in (`MatchQuery`: a resource's type, its qualified identifiers, and the resource itself when the query is built from a decoded resource rather than a logical reference), and for each query, in the order given, every candidate found for it, each a stored resource with a grade from the `match-grade` extension's value set and what found it (`by: 'identifier'` or `'name'`). Candidates come best grade first; `count` (the operation's own parameter) then cuts each query's list. `onlyCertainMatches` stops the match after the identifier stage.
+
+A match runs in two stages:
+
+1. **By identifier**, for every searchable type: one `searchByIdentifiers` per resource type carries every identifier of every query of that type, the types four at a time. A stored resource carrying one of a query's qualified identifiers (`system` and `value` equal) is its `certain` candidate; a hit goes to every query whose identifiers it carries, and to no query when it carries none of them. When a query's identifiers name several stored resources, each is `probable` instead, since a record has one stored copy and the store cannot say which it is. A query with no qualified identifier, and a type with no identifier search (`Binary`, `Provenance`), has no candidate here and sends nothing. A query with any candidate here stops here.
+2. **By name**, for a query that carries its resource, of a type with a name rule that can grade by that resource, nothing was found for by identifier. Each type with a rule is a row of `resource-match.ts`' `nameRulesByType`: how the stage searches the type's stored resources (`searchGradable`), whether a query's resource can grade any (a Patient needs a birth date and a family name, a Practitioner a family name), and how it grades one against the query's resource. One search set per type covers every query of the type that reached this stage, through `searchAnyOf` (a chunk of values at a time, every page), the types four at a time; every resource found is graded client side against each such query, and one that grades as no match is dropped. Only Patient and Practitioner have a row; every other type is matched by identifier only.
+   - **Patient**: `birthdate` ORing the queries' distinct birth dates (`DateSearchParam.AnyOf`), no name sent. Every Patient grade needs equal birth dates, so this finds every stored Patient that can grade, however its names are written.
+   - **Practitioner**: `name` ORing the distinct words of the queries' family names, as the grading reads them (lower-cased, without diacritics; `MatchGrade.familySearchWordsOf`), without doctor's titles, credentials, generational suffixes and one-letter words, each escaped (`StringSearchParam.anyOf`). Given names are not sent: every Practitioner grade needs equal family names. A query with no such word sends nothing for itself, and is graded only against what the other queries' words find. HFS indexes a name's family, each given name and its text as separate values, folded to lower case without accents, and a `name` value finds a resource when any of them starts with it: `brown` finds the family names "Brown" and "Browning", but not a stored practitioner whose name is written only as text ("DR J BROWN"), which the stage then does not grade unless another of its names is found.
+
+The grades by name:
+
+- **Patient** (`MatchGrade.patientGradeOf`), only when both resources state the same birth date: `probable` when the family names are equal and the query has at least one given name, every one among the stored resource's; `possible` when the family names are equal and the given names are not so covered (or the query has none), or when the family names differ and any given name of the query is among the stored resource's.
+- **Practitioner** (`MatchGrade.practitionerGradeOf`): `probable` when the family names are equal and the query has at least one given name, every one among the stored resource's; `possible` when the family names are equal and the query has no given name ("Dr. Smith"), or the first given names share an initial (`J` and `Jonathan`).
+- **`certainly-not`** is in the grade type for fidelity to the value set; nothing gives it.
+
+Names compare as `HumanName.partsOf` reads them, then decomposed to NFD with combining marks dropped and lower-cased; any name of the query may match any name of the stored resource, the best grade winning. Only the family and given names compare: the titles, credentials and suffixes `partsOf` reads into `prefix` and `suffix` do not, and neither do the name's own `prefix` and `suffix`. `partsOf` reads a name's `family` and `given` when it states either, its whitespace collapsed and the `Dr`, `Dr.` or `Doctor` titles leading each read as prefix, else its `text` (`HumanName.partsOfText`), keeping each word as written. Titles, credentials and suffixes are recognised whatever their case: a title with or without the dot ending it (the dotted initials "D.R." are not one), a credential (`MD`, `RPh`, `PharmD` and the like) or a generational suffix (`Jr`, `Sr`, `II`, `III`, `IV`) whatever its dots (`M.D.`). A name with only `text` first loses the parts trailing it after a comma that hold only titles, credentials and suffixes: "John Smith, MD, PhD" and "John Smith, Dr." read as "John Smith", "Smith, John, RPh" and "Smith, John, Jr" as "Smith, John". An empty part ("John Smith,") is dropped too. What is left is read family first when it has exactly one comma, the titles leading either side and the titles, credentials and suffixes trailing the given names dropped: "Schmitt, John Jacob", "Schmitt, Dr. John", "Schmitt, John Jr", "Smith, John Dr."; the comma, not a title, ends the family name there. Any other text has its commas read as spaces, its leading titles and its trailing titles, credentials and suffixes dropped ("DR J BROWN MD", "John Smith Dr"), and is split by the first title left among its words: the family name before it, the given names after it ("OSEI DR. KWAME" has family name "OSEI" and given name "KWAME"). Text with no such title is read as given names then a family name, its last word ("John Smith Jr" has family name "Smith"). A name with no family name is not compared. There is no fuzzy or phonetic matching. Any failed search fails the match: it is never "no match".
+
+## Cursors are opaque server state
+
+`_cursor` is declared as a plain string in every resource's `SearchParams`; the server (HFS) mints and interprets it, writing it into a searchset's `next` link. The client treats it as opaque and never constructs one.
 
 ## Binary inherits DomainResource (TODO)
 
@@ -211,7 +325,7 @@ Per FHIR R4 § Binary, the resource explicitly _does not_ extend `DomainResource
 
 ## Unregistered choice-element datatypes (`value[x]` / `effective[x]`)
 
-The fhir-r4 datatype registry (`slices/fhir/fhir-r4/src/data-types/base/datatype-registry.ts`) ships wire schemas for a subset of FHIR R4 `Datatype.Name` — primitives (`boolean`, `canonical`, `date`, `dateTime`, `decimal`, `id`, `instant`, `integer`, `positiveInt`, `string`, `time`, `uri`, `url`) plus complex (`Address`, `Annotation`, `Attachment`, `CodeableConcept`, `Coding`, `ContactPoint`, `Duration`, `HumanName`, `Identifier`, `Meta`, `Period`, `Quantity`, `Range`, `Ratio`, `Reference`, `SampledData`, `SimpleQuantity`, `Timing`). Any `value[x]` or `effective[x]` slot whose datatype is **not** registered (e.g. `valueMoney`, `valueAge`, `valueSignature`, `valueDistance`, `valueCount`, `valueBase64Binary`, `valueCode`, `valueMarkdown`, `valueOid`, `valueUuid`, `valueUnsignedInt`, …) behaves as follows on the wire:
+The fhir-r4 datatype registry (`slices/fhir/fhir-r4/src/data-types/base/datatype-registry.ts`) ships wire schemas for a subset of FHIR R4 `Datatype.Name` — primitives (`boolean`, `canonical`, `date`, `dateTime`, `decimal`, `id`, `instant`, `integer`, `positiveInt`, `string`, `time`, `uri`, `url`) plus complex (`Address`, `Age`, `Annotation`, `Attachment`, `CodeableConcept`, `Coding`, `ContactPoint`, `Duration`, `HumanName`, `Identifier`, `Meta`, `Period`, `Quantity`, `Range`, `Ratio`, `Reference`, `SampledData`, `SimpleQuantity`, `Timing`). Any `value[x]` or `effective[x]` slot whose datatype is **not** registered (e.g. `valueMoney`, `valueSignature`, `valueDistance`, `valueCount`, `valueBase64Binary`, `valueCode`, `valueMarkdown`, `valueOid`, `valueUuid`, `valueUnsignedInt`, …) behaves as follows on the wire:
 
 - **Decode**: any wire content for an unregistered slot decodes to `null` (the slot exists at the type level so the in-memory shape still matches the decoded resource type).
 - **Encode**: a non-null in-memory value at an unregistered slot **fails encoding** with a `ParseResult.Type` issue naming the unregistered datatype (`UnregisteredDatatype` tagged error in `datatype-registry.ts`). This is intentional — silent drops were the previous (pre-PR-#61) behavior and masked data loss.
@@ -249,13 +363,13 @@ Note: a single collation block (e.g. inside `choice-element-passthrough-fields.t
 
 ## ServiceRequest search parameters (subset declared)
 
-Per FHIR R4 § ServiceRequest.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `status`, `intent`, `code`, `subject`, `patient`, `encounter`, `authored`, `requester`, `performer`, `category`, `priority`, `body-site`, `occurrence`, `based-on`, `replaces`, `instantiates-canonical`, `instantiates-uri`, `requisition`, `specimen`. The `HttpApi` description (and therefore the typed client) declares: `_count`, `_pageToken`, `_id`, `identifier`, `status`, `intent`, `code`, `subject`, `patient`, `authored`, `category`, `instantiates-canonical`, `based-on`.
+Per FHIR R4 § ServiceRequest.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `status`, `intent`, `code`, `subject`, `patient`, `encounter`, `authored`, `requester`, `performer`, `category`, `priority`, `body-site`, `occurrence`, `based-on`, `replaces`, `instantiates-canonical`, `instantiates-uri`, `requisition`, `specimen`. The `HttpApi` description (and therefore the typed client) declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `intent`, `code`, `subject`, `patient`, `authored`, `category`, `instantiates-canonical`, `based-on`.
 
 `status` is narrowed to the `ServiceRequest.status` value set (`draft | active | on-hold | revoked | completed | entered-in-error | unknown`). `intent` is narrowed to the `ServiceRequest.intent` value set (`proposal | plan | directive | order | original-order | reflex-order | filler-order | instance-order | option`). `authored` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above). `identifier`, `code`, `subject`, `patient`, `category`, `instantiates-canonical`, and `based-on` are plain strings passed through as written.
 
 Notably absent: `encounter`, `requester`, `performer`, `priority`, `replaces`, `instantiates-uri`. Every parameter is single-valued (see the DocumentReference narrowings above).
 
-SMART apps read ServiceRequests around the typed client: `fhir-r4-react/smart`'s `fetchActiveServiceRequestPage` issues a raw fhirclient `ServiceRequest?patient=<id>&category=<token>&instantiates-canonical=<url>&status=active&_sort=authored&_count=200` (`patient` and `instantiates-canonical` dropped when the caller passes `null`, so an app can find which definitions a patient follows before it knows a url) and decodes each entry with `withMandatoryId(ServiceRequest.Schema)`; `fetchServiceRequestPage` is the same search without `status=active`, for a caller that reads closed requests too.
+SMART apps read ServiceRequests around the typed client: `fhir-r4-react/smart`'s `fetchActiveServiceRequestPage` issues a raw SMART client `ServiceRequest?patient=<id>&category=<token>&instantiates-canonical=<url>&status=active&_sort=authored&_count=200` (`patient` and `instantiates-canonical` dropped when the caller passes `null`, so an app can find which definitions a patient follows before it knows a url) and decodes each entry with `withMandatoryId(ServiceRequest.Schema)`; `fetchServiceRequestPage` is the same search without `status=active`, for a caller that reads closed requests too.
 
 ## ServiceRequest choice / required modeling
 
@@ -263,9 +377,9 @@ SMART apps read ServiceRequests around the typed client: `fhir-r4-react/smart`'s
 
 ## ImagingStudy search parameters (subset declared)
 
-Per FHIR R4 § ImagingStudy.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `status`, `subject`, `patient`, `encounter`, `started`, `modality`, `bodysite`, `dicom-class`, `instance`, `performer`, `reason`, `series`, `endpoint`, `basedon`. The `HttpApi` description declares: `_count`, `_pageToken`, `_id`, `identifier`, `status`, `subject`, `started`, `modality`, `basedOn`.
+Per FHIR R4 § ImagingStudy.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `status`, `subject`, `patient`, `encounter`, `started`, `modality`, `bodysite`, `dicom-class`, `instance`, `performer`, `reason`, `series`, `endpoint`, `basedon`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `subject`, `started`, `modality`, `basedon`.
 
-`status` is narrowed to the `ImagingStudy.status` value set (`registered | available | cancelled | entered-in-error | unknown`). `started` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above). `modality` and `basedOn` are plain strings — `modality` carries the DICOM modality code (e.g. `CT`, `MR`), and `basedOn` a literal reference string.
+`status` is narrowed to the `ImagingStudy.status` value set (`registered | available | cancelled | entered-in-error | unknown`). `started` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above). `modality` and `basedon` are plain strings — `modality` carries the DICOM modality code (e.g. `CT`, `MR`), and `basedon` a literal reference string, the `ServiceRequest/<id>` a study was ordered by. R4 spells this parameter without the hyphen that `Observation`'s `based-on` has.
 
 Notably absent: `patient`, `encounter`, `bodysite`, `dicom-class`, `instance`, `performer`, `reason`, `series`, `endpoint`. Every parameter is single-valued.
 
@@ -284,11 +398,11 @@ Notably absent: `patient`, `encounter`, `bodysite`, `dicom-class`, `instance`, `
 
 ## CarePlan search parameters (subset declared)
 
-Per FHIR R4 § CarePlan.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `status`, `intent`, `category`, `subject`, `patient`, `encounter`, `date`, `based-on`, `replaces`, `part-of`, `instantiates-canonical`, `instantiates-uri`, `care-team`, `performer`, `goal`, `condition`, `activity-code`, `activity-date`, `activity-reference`. The `HttpApi` description declares: `_count`, `_pageToken`, `_id`, `status`, `intent`, `subject`, `patient`, `category`, `date`.
+Per FHIR R4 § CarePlan.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `status`, `intent`, `category`, `subject`, `patient`, `encounter`, `date`, `based-on`, `replaces`, `part-of`, `instantiates-canonical`, `instantiates-uri`, `care-team`, `performer`, `goal`, `condition`, `activity-code`, `activity-date`, `activity-reference`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `intent`, `subject`, `patient`, `category`, `date`.
 
-`status` is narrowed to the `CarePlan.status` value set (`draft | active | on-hold | revoked | completed | entered-in-error | unknown`). `intent` is narrowed to the `CarePlan.intent` value set (`proposal | plan | order | option`). `date` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above), matched by the server against `CarePlan.period`. `subject`, `patient`, and `category` are plain strings passed through as written.
+`status` is narrowed to the `CarePlan.status` value set (`draft | active | on-hold | revoked | completed | entered-in-error | unknown`). `intent` is narrowed to the `CarePlan.intent` value set (`proposal | plan | order | option`). `date` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above), matched by the server against `CarePlan.period`. `identifier`, `subject`, `patient`, and `category` are plain strings passed through as written.
 
-Notably absent: `identifier`, `encounter`, `based-on`, `replaces`, `part-of`, `care-team`, `performer`, `goal`, `condition`, and the `activity-*` parameters. Every parameter is single-valued.
+Notably absent: `encounter`, `based-on`, `replaces`, `part-of`, `care-team`, `performer`, `goal`, `condition`, and the `activity-*` parameters. Every parameter is single-valued.
 
 ## CarePlan choice / required / backbone modeling
 
@@ -300,11 +414,11 @@ Notably absent: `identifier`, `encounter`, `based-on`, `replaces`, `part-of`, `c
 
 ## Goal search parameters (subset declared)
 
-Per FHIR R4 § Goal.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `lifecycle-status`, `achievement-status`, `category`, `subject`, `patient`, `start-date`, `target-date`. The `HttpApi` description declares: `_count`, `_pageToken`, `_id`, `lifecycle-status`, `subject`, `patient`.
+Per FHIR R4 § Goal.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `lifecycle-status`, `achievement-status`, `category`, `subject`, `patient`, `start-date`, `target-date`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `lifecycle-status`, `subject`, `patient`.
 
-`lifecycle-status` is narrowed to the `Goal.lifecycleStatus` value set (`proposed | planned | accepted | active | on-hold | completed | cancelled | entered-in-error | rejected`). `subject` and `patient` are plain strings passed through as written.
+`lifecycle-status` is narrowed to the `Goal.lifecycleStatus` value set (`proposed | planned | accepted | active | on-hold | completed | cancelled | entered-in-error | rejected`). `identifier`, `subject` and `patient` are plain strings passed through as written.
 
-Notably absent: `identifier`, `achievement-status`, `category`, `start-date`, `target-date`. Every parameter is single-valued.
+Notably absent: `achievement-status`, `category`, `start-date`, `target-date`. Every parameter is single-valued.
 
 ## Goal choice / required / backbone modeling
 
@@ -316,39 +430,183 @@ Required `lifecycleStatus`, `description` (CodeableConcept), and `subject` are m
 
 ## PlanDefinition search parameters (subset declared)
 
-Per FHIR R4 § PlanDefinition.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `url`, `version`, `name`, `title`, `status`, `date`, `description`, `publisher`, `jurisdiction`, `topic`, `context`, `context-type`, `context-quantity`, `effective`, `type`, `definition`, `composed-of`, `depends-on`, `derived-from`, `predecessor`, `successor`. The `HttpApi` description declares: `_count`, `_pageToken`, `_id`, `identifier`, `url`, `name`, `title`, `status`, `date`, `topic`.
+Per FHIR R4 § PlanDefinition.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `url`, `version`, `name`, `title`, `status`, `date`, `description`, `publisher`, `jurisdiction`, `topic`, `context`, `context-type`, `context-quantity`, `effective`, `type`, `definition`, `composed-of`, `depends-on`, `derived-from`, `predecessor`, `successor`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `url`, `name`, `title`, `status`, `date`, `topic`.
 
 `status` is narrowed to the `PlanDefinition.status` value set (`draft | active | retired | unknown`). `date` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above). `identifier`, `url`, `name`, `title`, and `topic` are plain strings passed through as written.
 
 Notably absent: `version`, `description`, `publisher`, `jurisdiction`, the `context*` parameters, `effective`, `type`, and the related-artifact parameters. Every parameter is single-valued.
 
-SMART apps read PlanDefinitions around the typed client: `fhir-r4-react/smart`'s `fetchPlanDefinitionPage` issues a raw fhirclient `PlanDefinition?topic=<token>&_count=200` (not patient-scoped — a `PlanDefinition` names no patient) and decodes each entry with `withMandatoryId(PlanDefinition.Schema)`.
+SMART apps read PlanDefinitions around the typed client: `fhir-r4-react/smart`'s `fetchPlanDefinitionPage` issues a raw SMART client `PlanDefinition?topic=<token>&_count=200` (not patient-scoped — a `PlanDefinition` names no patient) and decodes each entry with `withMandatoryId(PlanDefinition.Schema)`.
 
 ## PlanDefinition choice / required / backbone modeling
 
 Required `status` (the `publication-status` value set) is a plain required field; every other element is optional. `PlanDefinition.subject[x]` (CodeableConcept | Reference) is a choice element with at most one populated slot. Typed: `url`, `version`, `name`, `title`, `subtitle`, `publisher`, `description`, `purpose`, `usage`, `copyright` (strings); `date`, `approvalDate`, `lastReviewDate` (plain wire strings, not decoded to a `DateTime`, as with `CarePlan.created`); `experimental` (boolean); `identifier` (Identifier[]); `type` (CodeableConcept); `jurisdiction` and `topic` (CodeableConcept[]); `effectivePeriod` (Period); `library` (string[] — `canonical` in the spec, not narrowed). Passed through as `Schema.Array(Schema.Any)`: `contact`, `useContext`, `author`, `editor`, `reviewer`, `endorser`, `relatedArtifact` (ContactDetail / UsageContext / RelatedArtifact are not modeled), and `goal` (the `PlanDefinition.goal` backbone, so `goal.target.detail[x]` carries no at-most-one guard).
 
-`PlanDefinition.action` is a recursive backbone element (`plan-definition-action.ts`): its own `action` field holds further `PlanDefinitionAction`s, typed all the way down. Typed: `prefix`, `title`, `description`, `textEquivalent`, `transform` (strings; `transform` is `canonical` in the spec, not narrowed), `priority` (`routine | urgent | asap | stat`), `code` and `reason` (CodeableConcept[]), `goalId` (string[]), `type` (CodeableConcept), and the five behaviors narrowed to their R4 value sets — `groupingBehavior` (`visual-group | logical-group | sentence-group`), `selectionBehavior` (`any | all | all-or-none | exactly-one | at-most-one | one-or-more`), `requiredBehavior` (`must | could | must-unless-documented`), `precheckBehavior` (`yes | no`), `cardinalityBehavior` (`single | multiple`). Three choice elements each allow at most one populated slot: `subject[x]` (CodeableConcept | Reference), `timing[x]` (dateTime | Age | Period | Duration | Range | Timing — `Age` is unregistered, so `timingAge` always decodes to `null`; see "Unregistered choice-element datatypes" above), and `definition[x]` (canonical | uri). Passed through as `Schema.Array(Schema.Any)`: `documentation`, `trigger`, `condition`, `input`, `output`, `relatedAction`, `participant`, `dynamicValue` — so `relatedAction.offset[x]` carries no at-most-one guard.
+`PlanDefinition.action` is a recursive backbone element (`plan-definition-action.ts`): its own `action` field holds further `PlanDefinitionAction`s, typed all the way down. Typed: `prefix`, `title`, `description`, `textEquivalent`, `transform` (strings; `transform` is `canonical` in the spec, not narrowed), `priority` (`routine | urgent | asap | stat`), `code` and `reason` (CodeableConcept[]), `goalId` (string[]), `type` (CodeableConcept), and the five behaviors narrowed to their R4 value sets — `groupingBehavior` (`visual-group | logical-group | sentence-group`), `selectionBehavior` (`any | all | all-or-none | exactly-one | at-most-one | one-or-more`), `requiredBehavior` (`must | could | must-unless-documented`), `precheckBehavior` (`yes | no`), `cardinalityBehavior` (`single | multiple`). Three choice elements each allow at most one populated slot: `subject[x]` (CodeableConcept | Reference), `timing[x]` (dateTime | Age | Period | Duration | Range | Timing), and `definition[x]` (canonical | uri). Passed through as `Schema.Array(Schema.Any)`: `documentation`, `trigger`, `condition`, `input`, `output`, `relatedAction`, `participant`, `dynamicValue` — so `relatedAction.offset[x]` carries no at-most-one guard.
 
 The recursive `action` array's arbitrary is pinned to `[]`, so property tests never generate nested actions; nesting is covered by explicit fixtures. The decoded action type is written out as `PlanDefinitionActionType` (TypeScript cannot infer a self-referential schema's type) and re-exported flat from `fhir-r4/resources` for consumers' declaration emit (see the [Consumer Gotchas Reference](./Consumer%20Gotchas%20Reference.md)).
 
 ## Procedure search parameters (subset declared)
 
-Per FHIR R4 § Procedure.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `code`, `patient`, `subject`, `encounter`, `date`, `performer`, `location`, `reason-code`, `reason-reference`, `based-on`, `part-of`, `category`, `status`, `instantiates-canonical`, `instantiates-uri`. The `HttpApi` description declares: `_count`, `_pageToken`, `_id`, `identifier`, `status`, `code`, `subject`, `patient`, `date`, `based-on`, `part-of`, `category`, `instantiates-canonical`.
+Per FHIR R4 § Procedure.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `code`, `patient`, `subject`, `encounter`, `date`, `performer`, `location`, `reason-code`, `reason-reference`, `based-on`, `part-of`, `category`, `status`, `instantiates-canonical`, `instantiates-uri`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `code`, `subject`, `patient`, `date`, `based-on`, `part-of`, `category`, `instantiates-canonical`.
 
 `status` is narrowed to the `Procedure.status` value set (`preparation | in-progress | not-done | on-hold | stopped | completed | entered-in-error | unknown`). `date` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above), matched by the server against `Procedure.performed[x]`. `identifier`, `code`, `subject`, `patient`, `based-on`, `part-of`, `category`, and `instantiates-canonical` are plain strings passed through as written.
 
 Notably absent: `encounter`, `performer`, `location`, `reason-code`, `reason-reference`, `instantiates-uri`. Every parameter is single-valued.
 
-SMART apps read Procedures around the typed client: `fhir-r4-react/smart`'s `fetchProcedurePage` issues a raw fhirclient `Procedure?patient=<id>&category=<token>&instantiates-canonical=<url>&_sort=date&_count=200` (`patient` and `instantiates-canonical` dropped when `null`), every `status`, and decodes each entry with `withMandatoryId(Procedure.Schema)`.
+SMART apps read Procedures around the typed client: `fhir-r4-react/smart`'s `fetchProcedurePage` issues a raw SMART client `Procedure?patient=<id>&category=<token>&instantiates-canonical=<url>&_sort=date&_count=200` (`patient` and `instantiates-canonical` dropped when `null`), every `status`, and decodes each entry with `withMandatoryId(Procedure.Schema)`.
 
 ## Procedure choice / required / backbone modeling
 
-Required `status` (the `event-status` value set) and `subject` are modeled as plain required fields; every other element is optional. `Procedure.performed[x]` (dateTime | Period | string | Age | Range) is a choice element with at most one populated slot — `Age` is unregistered, so `performedAge` always decodes to `null` (see "Unregistered choice-element datatypes" above). Typed: `identifier` (Identifier[]); `instantiatesCanonical` and `instantiatesUri` (string[] — `canonical` / `uri` in the spec, not narrowed); `basedOn`, `partOf`, `reasonReference`, `report`, `complicationDetail`, `usedReference` (Reference[]); `statusReason`, `category`, `code`, `outcome` (CodeableConcept — `category` is 0..1 in R4); `reasonCode`, `bodySite`, `complication`, `followUp`, `usedCode` (CodeableConcept[]); `encounter`, `recorder`, `asserter`, `location` (Reference); `note` (Annotation[]).
+Required `status` (the `event-status` value set) and `subject` are modeled as plain required fields; every other element is optional. `Procedure.performed[x]` (dateTime | Period | string | Age | Range) is a choice element with at most one populated slot. Typed: `identifier` (Identifier[]); `instantiatesCanonical` and `instantiatesUri` (string[] — `canonical` / `uri` in the spec, not narrowed); `basedOn`, `partOf`, `reasonReference`, `report`, `complicationDetail`, `usedReference` (Reference[]); `statusReason`, `category`, `code`, `outcome` (CodeableConcept — `category` is 0..1 in R4); `reasonCode`, `bodySite`, `complication`, `followUp`, `usedCode` (CodeableConcept[]); `encounter`, `recorder`, `asserter`, `location` (Reference); `note` (Annotation[]).
 
 `Procedure.performer` is a backbone element (`procedure-performer.ts`) with required `actor` (Reference) and optional `function` (CodeableConcept) and `onBehalfOf` (Reference). `Procedure.focalDevice` is a backbone element (`procedure-focal-device.ts`) with required `manipulated` (Reference) and optional `action` (CodeableConcept).
 
 A workout fits this shape as one `Procedure`: `basedOn` names the exercise `ServiceRequest`s it carries out, `performedPeriod` spans the session, and each set's `Observation` points back at the workout through `Observation.partOf`.
+
+## Immunization search parameters (subset declared)
+
+Per FHIR R4 § Immunization.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `patient`, `date`, `status`, `status-reason`, `vaccine-code`, `target-disease`, `series`, `lot-number`, `manufacturer`, `location`, `performer`, `reaction`, `reaction-date`, `reason-code`, `reason-reference`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `patient`, `date`, `vaccine-code`, `target-disease`, `lot-number`.
+
+`status` is narrowed to the `Immunization.status` value set (`completed | entered-in-error | not-done`). `date` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above), matched by the server against `Immunization.occurrence[x]`. `identifier`, `vaccine-code` and `target-disease` are `token` parameters and `patient` a reference, each a plain string passed through as written; `lot-number` is a `string` parameter, so a literal value goes through `StringSearchParam.escape` first.
+
+Notably absent: `status-reason`, `series`, `manufacturer`, `location`, `performer`, `reaction`, `reaction-date`, `reason-code`, `reason-reference`.
+
+## Immunization choice / required / backbone modeling
+
+Required `status` (the `immunization-status` value set), `vaccineCode` (CodeableConcept) and `patient` (Reference) are modeled as plain required fields. The patient is `patient`, not `subject`, so `withSubject` leaves an `Immunization` as it is. `Immunization.occurrence[x]` (dateTime | string) is a choice element with at most one populated slot, and is not required (see "Choice element at-most-one rule" above); `occurrenceDateTime` decodes to a `DateTime.Utc`, so a date-only occurrence (`2021-05-03`) re-encodes as midnight UTC (see the [Consumer Gotchas Reference](./Consumer%20Gotchas%20Reference.md)). Typed: `identifier` (Identifier[]); `statusReason`, `reportOrigin`, `site`, `route`, `fundingSource` (CodeableConcept); `reasonCode`, `subpotentReason`, `programEligibility` (CodeableConcept[]); `encounter`, `location`, `manufacturer` (Reference); `reasonReference` (Reference[]); `recorded` (`DateTime.Utc`); `primarySource`, `isSubpotent` (boolean); `lotNumber` (string); `expirationDate` (the wire `date` string, `DateSchema`, kept byte for byte as the `date` choice slots are); `doseQuantity` (Quantity — `SimpleQuantity` in the spec, not narrowed); `note` (Annotation[]).
+
+`Immunization.performer` is a backbone element (`immunization-performer.ts`) with required `actor` (Reference) and optional `function` (CodeableConcept). `Immunization.education` (`immunization-education.ts`) carries `documentType` (string), `reference` (uri, a string), `publicationDate` and `presentationDate` (`DateTime.Utc`); the spec's `imm-1` invariant — `documentType` or `reference` is present — is not enforced. `Immunization.reaction` (`immunization-reaction.ts`) carries `date` (`DateTime.Utc`), `detail` (Reference) and `reported` (boolean). `Immunization.protocolApplied` (`immunization-protocol-applied.ts`) carries `series` (string), `authority` (Reference), `targetDisease` (CodeableConcept[]) and two choice elements, each with at most one populated slot: `doseNumber[x]` and `seriesDoses[x]` (positiveInt | string; `positiveInt` accepts any integer, see "Unregistered choice-element datatypes" above).
+
+## Location search parameters (subset declared)
+
+Per FHIR R4 § Location.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `name`, `status`, `operational-status`, `type`, `address` and its parts (`address-city`, `address-state`, `address-postalcode`, `address-country`, `address-use`), `organization`, `partof`, `endpoint`, and the `special` parameter `near`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `name`, `address`, `address-city`, `address-postalcode`, `type`. `identifier` and `type` are `token`s, passed through as written, so a pharmacy is looked up by its store number in the `system|value` form, and the pharmacies among a record's locations by their `type` code. `name` is a FHIR `string` parameter matched against the location's `name` and each `alias`, `address` against any part of its address, and `address-city` and `address-postalcode` against that part alone, which tell apart the stores of a chain that names them all alike; each is passed through as written (a literal value is escaped with `StringSearchParam.escape` first).
+
+Notably absent: `status`, `operational-status`, `organization`, `partof`, `endpoint`, `address-state`, `address-country`, `address-use`, and `near`, whose `latitude|longitude|distance|units` value the client has no schema for.
+
+## Location choice / required / backbone modeling
+
+`Location` has no choice elements and no required fields beyond `resourceType`. `status` is narrowed to the `location-status` value set (`active | suspended | inactive`) and `mode` to `location-mode` (`instance | kind`), both nullable-optional. Typed: `identifier` (Identifier[]), `operationalStatus` (Coding — its preferred `v2-0116` bed-status value set is not narrowed), `name`, `description` and `availabilityExceptions` (`FhirString`), `alias` (`FhirString` array), `type` (CodeableConcept[]), `telecom` (ContactPoint[]), `address` (one Address, 0..1 in R4), `physicalType` (CodeableConcept), `managingOrganization` and `partOf` (Reference), `endpoint` (Reference[]).
+
+`Location.position` is a backbone element (`location-position.ts`) with required `longitude` and `latitude` and optional `altitude`, each an R4 `decimal` decoded as a finite number. `Location.hoursOfOperation` is a backbone element (`location-hours-of-operation.ts`) with `daysOfWeek` narrowed to the `days-of-week` value set (`DaysOfWeek`, which `Timing.repeat.dayOfWeek` is bound to as well), `allDay` (boolean), and `openingTime` / `closingTime`, R4 `time` strings (`hh:mm:ss`) kept as written; a value of another shape (`9am`) fails the decode.
+
+## Condition search parameters (subset declared)
+
+Per FHIR R4 § Condition.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `clinical-status`, `verification-status`, `category`, `code`, `severity`, `body-site`, `subject`, `patient`, `encounter`, `onset-date`, `onset-age`, `onset-info`, `abatement-date`, `abatement-age`, `abatement-string`, `recorded-date`, `asserter`, `stage`, `evidence`, `evidence-detail`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `clinical-status`, `verification-status`, `category`, `code`, `subject`, `patient`, `onset-date`.
+
+`onset-date` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above), matched by the server against `onset[x]` as a `dateTime` or `Period`. `identifier`, `clinical-status`, `verification-status`, `category`, `code`, `subject`, and `patient` are plain strings passed through as written, so a comma-joined list (`category=problem-list-item,encounter-diagnosis`) reaches the server as FHIR's OR of its values. The two statuses are not narrowed to their value sets: they are tokens on `CodeableConcept`s, so `active` and `http://terminology.hl7.org/CodeSystem/condition-clinical|active` are both values a caller may send.
+
+Notably absent: `severity`, `body-site`, `encounter`, the `onset-age` / `onset-info` / `abatement-*` parameters, `recorded-date`, `asserter`, `stage`, `evidence`, `evidence-detail`.
+
+## Condition choice / required / backbone modeling
+
+Required `subject` is modeled as a plain required field; every other element is optional. `Condition.onset[x]` and `Condition.abatement[x]` (each dateTime | Age | Period | Range | string) are choice elements with at most one populated slot each. Typed: `identifier` (Identifier[]); `clinicalStatus`, `verificationStatus`, `severity`, `code` (CodeableConcept); `category`, `bodySite` (CodeableConcept[]); `encounter`, `recorder`, `asserter` (Reference); `recordedDate` (a `DateTime.Utc`, as the `…DateTime` slots are); `note` (Annotation[]).
+
+`clinicalStatus` and `verificationStatus` have required bindings in R4 (`condition-clinical`: `active | recurrence | relapse | inactive | remission | resolved`; `condition-ver-status`: `unconfirmed | provisional | differential | confirmed | refuted | entered-in-error`), but are typed as any `CodeableConcept`, as every other `CodeableConcept` here is, so a code outside either value set decodes. The invariants relating them to each other, to `category` and to `abatement[x]` are not enforced either:
+
+- `con-3` (a guideline): "Condition.clinicalStatus SHALL be present if verificationStatus is not entered-in-error and category is problem-list-item"
+- `con-4`: "If condition is abated, then clinicalStatus must be either inactive, resolved, or remission"
+- `con-5`: "Condition.clinicalStatus SHALL NOT be present if verification Status is entered-in-error"
+
+`Condition.stage` is a backbone element (`condition-stage.ts`) with optional `summary` and `type` (CodeableConcept) and `assessment` (Reference[]). `Condition.evidence` is a backbone element (`condition-evidence.ts`) with optional `code` (CodeableConcept[]) and `detail` (Reference[]). Their invariants are not enforced, so an empty stage or evidence entry decodes: `con-1` ("Stage SHALL have summary or assessment") and `con-2` ("evidence SHALL have code or details").
+
+## AllergyIntolerance search parameters (subset declared)
+
+Per FHIR R4 § AllergyIntolerance.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `patient`, `clinical-status`, `verification-status`, `type`, `category`, `criticality`, `code`, `date`, `last-date`, `onset`, `manifestation`, `severity`, `route`, `recorder`, `asserter`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `patient`, `clinical-status`, `verification-status`, `category`, `code`, `criticality`, `date`.
+
+`category` is narrowed to the `AllergyIntolerance.category` value set (`food | medication | environment | biologic`) and `criticality` to the `AllergyIntolerance.criticality` value set (`low | high | unable-to-assess`). `date` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above), matched by the server against `AllergyIntolerance.recordedDate`. `identifier`, `patient`, `clinical-status`, `verification-status` and `code` are plain strings passed through as written; `clinical-status` and `verification-status` search a `CodeableConcept`, so they take a bare code (`active`) or the `system|code` form. The server matches `code` against both `AllergyIntolerance.code` and `reaction.substance`.
+
+Notably absent: `type`, `last-date`, `onset`, the reaction parameters `manifestation`, `severity` and `route`, and the reference parameters `recorder` and `asserter`. `category` and `criticality` take one code each; every other filter is passed through as written, so a comma-joined value (`clinical-status=active,inactive`) reaches the server as an OR.
+
+## AllergyIntolerance choice / required / backbone modeling
+
+Required `patient` is a plain required field; every other element is optional. AllergyIntolerance names its patient `patient`, not `subject`, so `withSubject` leaves it unchanged. `AllergyIntolerance.onset[x]` (dateTime | Age | Period | Range | string) is a choice element with at most one populated slot. Typed: `identifier` (Identifier[]); `clinicalStatus`, `verificationStatus`, `code` (CodeableConcept); `type` (`allergy | intolerance`), `category` (an array of `food | medication | environment | biologic`) and `criticality` (`low | high | unable-to-assess`), each a `code` narrowed to its R4 value set; `encounter`, `recorder`, `asserter` (Reference); `recordedDate` and `lastOccurrence` (each a `DateTime.Utc`, as the `…DateTime` slots are); `note` (Annotation[]).
+
+`clinicalStatus` and `verificationStatus` are bound **required** to `allergyintolerance-clinical` (`active | inactive | resolved`) and `allergyintolerance-verification` (`unconfirmed | confirmed | refuted | entered-in-error`), but are modeled as any `CodeableConcept`, as every CodeableConcept here is: a coding from another system, or text alone, validates. The invariants relating them are not enforced either: `ait-1` (`clinicalStatus` SHALL be present unless `verificationStatus` is `entered-in-error`) and `ait-2` (`clinicalStatus` SHALL NOT be present when it is), so a resource with neither status, or with both and an `entered-in-error` verification, validates.
+
+`AllergyIntolerance.reaction` is a backbone element (`allergy-intolerance-reaction.ts`) with required `manifestation` (CodeableConcept[], 1..* in the spec; the array's presence is required, its non-emptiness is not enforced, as with `DocumentReference.content`) and optional `substance` and `exposureRoute` (CodeableConcept), `description` (string), `onset` (a `DateTime.Utc`, as `recordedDate`), `severity` (`mild | moderate | severe`) and `note` (Annotation[]).
+
+## MedicationAdministration search parameters (subset declared)
+
+Per FHIR R4 § MedicationAdministration.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `status`, `code`, `medication`, `subject`, `patient`, `context`, `device`, `effective-time`, `performer`, `reason-given`, `reason-not-given`, `request`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `code`, `medication`, `subject`, `patient`, `effective-time`, `request`.
+
+`status` is narrowed to the `MedicationAdministration.status` value set (`in-progress | not-done | on-hold | completed | entered-in-error | stopped | unknown`), so it takes one code. `effective-time` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above), matched by the server against `effective[x]`. `_id`, `identifier`, `code` (a token over `medicationCodeableConcept`), `medication` (a reference over `medicationReference`), `subject`, `patient` and `request` are plain strings passed through as written, so a comma-joined value reaches the server as one parameter matching any of its parts.
+
+Notably absent: `context`, `device`, `performer`, `reason-given`, `reason-not-given`.
+
+## MedicationAdministration choice / required / backbone modeling
+
+Required `status` and `subject` are modeled as plain required fields; every other element is optional, the 1..1 `medication[x]` (CodeableConcept | Reference) and `effective[x]` (dateTime | Period) included (see "Choice element at-most-one rule" above). Each choice element allows at most one populated slot. `effectiveDateTime` decodes to a `DateTime.Utc`. Typed: `identifier` (Identifier[]); `instantiates` (string[] — `uri` in the spec, not narrowed); `partOf`, `supportingInformation`, `reasonReference`, `device`, `eventHistory` (Reference[]); `statusReason`, `reasonCode` (CodeableConcept[]); `category` (CodeableConcept); `context`, `request` (Reference); `note` (Annotation[]).
+
+`MedicationAdministration.performer` is a backbone element (`medication-administration-performer.ts`) with required `actor` (Reference) and optional `function` (CodeableConcept).
+
+`MedicationAdministration.dosage` is its own backbone element (`medication-administration-dosage.ts`), not the `Dosage` datatype: `text`, `site`, `route`, `method` (CodeableConcept), `dose` (SimpleQuantity) and `rate[x]` (Ratio | SimpleQuantity) as the explicit `rateRatio` and `rateQuantity` fields, which carry no at-most-one guard (see above). The spec's `mad-1` invariant — a dosage states a `dose` or a rate — is not enforced: a dosage with only `text` decodes.
+
+## Provenance search parameters (subset declared)
+
+Per FHIR R4 § Provenance.search, the standard parameters are `_id`, `_lastUpdated`, `target`, `patient`, `entity`, `agent`, `agent-type`, `agent-role`, `recorded`, `when`, `location`, `signature-type`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `target`, `patient`, `entity`, `agent`, `recorded`.
+
+`target` finds the Provenance of a record (where did this record come from), `patient` the Provenance whose targets include the Patient, `entity` the Provenance of an activity that used a record (what came from this file), and `agent` the Provenance someone or something took part in; each is a `reference` parameter passed through as written, so a comma-joined value (`Observation/1,DiagnosticReport/2`) reaches the server as an OR. `recorded` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above). There is no `identifier` parameter: R4 gives `Provenance` no `identifier` element, so it has no row among the [searches indexed by resource type](#searches-indexed-by-resource-type).
+
+Notably absent: `when` (matches `occurred[x]` only as a `dateTime`, not a `Period`; `recorded` is the date a client asks by), `location`, `agent-type` and `agent-role` (refinements of `agent` a client can apply to what `agent` finds), and `signature-type` (`signature` is passed through unread, below).
+
+## Provenance choice / required / backbone modeling
+
+A `Provenance` is a record about other records: `target` names them, of any resource type, and it has no `subject`. Required `target` and `agent` are plain (non-optional) arrays, so their presence is required on both the decoded and wire sides, but, as with `DocumentReference.content`, their non-emptiness (`1..*`) is **not** enforced: `target: []` validates. `recorded` (an R4 `instant`) is required and decodes to a `DateTime.Utc`, as `Observation.issued` and `Meta.lastUpdated` do, so it re-encodes in UTC (`2026-12-01T04:30:00-05:00` → `2026-12-01T09:30:00.000Z`). `occurred[x]` (Period | dateTime) is a choice element with at most one populated slot. Typed: `policy` (string[] — `uri` in the spec, not narrowed); `location` (Reference); `reason` (CodeableConcept[]); `activity` (CodeableConcept).
+
+`Provenance.agent` is a backbone element (`provenance-agent.ts`) with required `who` (Reference) and optional `type` (CodeableConcept), `role` (CodeableConcept[]) and `onBehalfOf` (Reference). `Provenance.entity` is a backbone element (`provenance-entity.ts`) with required `role`, narrowed to its required value set (`derivation | revision | quotation | source | removal`), required `what` (Reference, any resource type) and `agent`, typed through the same `ProvenanceAgent` schema as the top-level `agent`.
+
+`signature` is an array passed through unread (`PermissivePassthrough`), as `Bundle.signature` is: the `Signature` datatype is not modelled. A signature's `who` and `onBehalfOf` references are therefore invisible to `ResourceReferences` and are not rewritten on import; every other reference of a Provenance, `target` and `entity.what` included, is.
+
+R4 defines no invariant of its own on `Provenance`.
+
+## Endpoint search parameters (subset declared)
+
+Per FHIR R4 § Endpoint.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `name`, `status`, `connection-type`, `payload-type`, `organization`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `name`, `status`, `connection-type`.
+
+`status` is narrowed to the `Endpoint.status` value set (`active | suspended | error | off | entered-in-error | test`), so an out-of-set code fails to typecheck. `_id`, `identifier` and `connection-type` are `token` parameters and `name` a `string` parameter, each passed through as written: a comma-joined value reaches the server as an OR (`name=Lifting,Plots`), so a literal value goes through `TokenSearchParam` or `StringSearchParam.escape` first.
+
+Notably absent: `payload-type` and `organization` (a reference parameter).
+
+## Endpoint choice / required modeling
+
+`Endpoint` has no choice and no backbone elements. Required `status` (the `EndpointStatus` value set), `connectionType` (a single `Coding`) and `address` are plain required fields. `payloadType` is `1..*` in the spec; as with `DocumentReference.content`, it is a plain (non-optional) array, so its presence is required on both sides, but its non-emptiness is **not** enforced: `payloadType: []` decodes. `connectionType`'s extensible binding and `payloadType`'s example binding are not narrowed. `payloadMimeType` is `code[]` (MIME types, BCP 13, not an enumerable value set); `header` is `string[]`. `managingOrganization` is a `Reference` with no target-type check (see "Reference target-type enforcement" above).
+
+`address` is an R4 `url` read through the registry's `url` schema, as `Attachment.url` is: a string with no whitespace, kept byte for byte, not a `URL`. The spec lets it be relative to the server's base, and a launch URL template carrying `{origin}` / `{launch}` placeholders (`http://localhost:5173/?launch={launch}&iss={origin}`) round-trips unchanged. An empty `address` decodes, though the spec forbids an empty primitive: the blank rule above covers `string` and `markdown` only, and a required `uri`, `url` or `code` (`Extension.url`, `Binary.contentType`) accepts `''` too.
+
+## Consent search parameters (subset declared)
+
+Per FHIR R4 § Consent.search, the standard parameters include `_id`, `_lastUpdated`, `action`, `actor`, `category`, `consentor`, `data`, `date`, `identifier`, `organization`, `patient`, `period`, `purpose`, `scope`, `security-label`, `source-reference`, `status`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `patient`, `actor`, `scope`, `category`, `date`, `period` — what a list of a person's grants is filtered by: their state, the patient, the client a provision names (`actor`, matched against `provision.actor.reference`), the kind of consent, and when it was made (`date`, against `dateTime`) or is in force (`period`, against `provision.period`).
+
+`status` is narrowed to the `Consent.status` value set (`draft | proposed | active | rejected | inactive | entered-in-error`) and takes one code. `date` and `period` are each one **`DateSearchParam`** value (see "Date search parameter modelling" above). `identifier`, `scope` and `category` (tokens) and `patient` and `actor` (references) are plain strings passed through as written, so a comma-joined value reaches the server as written and matches a consent any of its parts matches.
+
+Notably absent: `action`, `consentor`, `data`, `organization`, `purpose`, `security-label`, `source-reference`.
+
+## Consent choice / required / backbone modeling
+
+Required `status` (the `consent-state-codes` value set) and `scope` (CodeableConcept) are plain required fields. `category` is `1..*` in the spec; like `DocumentReference.content` it is a plain (non-optional) array, so its presence is required on both sides, but its non-emptiness is **not** enforced — a payload with `category: []` validates. `Consent.source[x]` (Attachment | Reference) is a choice element with at most one populated slot. Typed: `identifier` (Identifier[]); `patient` (Reference — the patient is `patient`, not `subject`, so `withSubject` leaves a Consent unchanged); `dateTime` (a `DateTime.Utc`, re-encoded as a UTC instant — see the [Consumer Gotchas Reference](./Consumer%20Gotchas%20Reference.md)); `performer`, `organization` (Reference[]); `policyRule` (CodeableConcept).
+
+`Consent.policy` is a backbone element (`consent-policy.ts`) with optional `authority` and `uri` (strings — `uri` in the spec, not narrowed). `Consent.verification` (`consent-verification.ts`) has required `verified` (boolean) and optional `verifiedWith` (Reference) and `verificationDate` (a `DateTime.Utc`).
+
+`Consent.provision` is a recursive backbone element (`consent-provision.ts`): its own `provision` field holds further `ConsentProvision`s, the exceptions to it, typed all the way down. Typed: `type` (`deny | permit`), `period` and `dataPeriod` (Period), `action` and `code` (CodeableConcept[]), `securityLabel`, `purpose` and `class` (Coding[]). `provision.actor` (`consent-provision-actor.ts`) has required `role` (CodeableConcept) and `reference`; `provision.data` (`consent-provision-data.ts`) has required `meaning` (`instance | related | dependents | authoredby`) and `reference`. The recursive `provision` array's arbitrary is pinned to `[]`, as `PlanDefinition.action`'s is, so property tests never generate nested provisions; nesting is covered by explicit fixtures. The decoded provision type is written out as `ConsentProvisionType` and re-exported flat from `fhir-r4/resources` for consumers' declaration emit (see the [Consumer Gotchas Reference](./Consumer%20Gotchas%20Reference.md)).
+
+The extensible bindings (`scope`, `category`, `policyRule`, `provision.actor.role`, `provision.securityLabel`, `provision.purpose`, `provision.class`) are not checked; any code decodes. None of the R4 invariants is enforced: `ppc-1` (a `policy` or a `policyRule`), and `ppc-2` to `ppc-5` (a `patient` when the scope is privacy, research, advanced care directive or treatment). A consent breaking them decodes. (R4's own FHIRPath for `ppc-2` to `ppc-5` names the scope system as `'something'`, so even a validator running them as written never fires.)
+
+## List search parameters (subset declared)
+
+Per FHIR R4 § List.search, the standard parameters include `_id`, `_lastUpdated`, `identifier`, `status`, `code`, `subject`, `patient`, `item`, `source`, `title`, `date`, `empty-reason`, `encounter`, `notes`. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `code`, `subject`, `patient`, `item`, `title`, `date`.
+
+`status` is narrowed to the `List.status` value set (`current | retired | entered-in-error`). `date` is the shared **`DateSearchParam`** value (see "Date search parameter modelling" above), matched by the server against `List.date`. `identifier`, `code`, `subject`, `patient`, `item` (the lists with an entry referencing the given resource) and `title` are plain strings passed through as written, so a comma-joined value reaches the server as several values, any of which matches; a literal value goes through `TokenSearchParam.escape` or `StringSearchParam.escape` first.
+
+Notably absent: `source`, `encounter`, `empty-reason`, `notes`.
+
+## List choice / required / backbone modeling
+
+`List` has no choice elements. Required `status` (the `list-status` value set) and `mode` (the `list-mode` value set: `working | snapshot | changes`) are modeled as plain required fields; every other element is optional, `subject` included, so a list about no one decodes. `date` is decoded to a `DateTime.Utc` (see the [Consumer Gotchas Reference](./Consumer%20Gotchas%20Reference.md)). `title` is a plain string; `code`, `orderedBy` and `emptyReason` are CodeableConcepts with their bindings (example, preferred, preferred) not checked; `note` is typed as `Annotation[]`.
+
+`List.entry` is a backbone element (`list-entry.ts`) with required `item` (a Reference to a resource of any type) and optional `flag` (CodeableConcept), `deleted` (boolean) and `date` (decoded to a `DateTime.Utc`). Entries keep the order they were written in through decode and encode.
+
+The spec's invariants are not enforced, so a list violating any of them decodes: `lst-1` ("A list can only have an emptyReason if it is empty"), `lst-2` ("The deleted flag can only be used if the mode of the list is "changes"") and `lst-3` ("An entry date can only be used if the mode of the list is "working"").
 
 ## Post-merge audit (TODO)
 

@@ -2,8 +2,7 @@ import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime, Either, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, Either, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import type * as SnapshotFile from './snapshot-file.ts'
@@ -331,9 +330,11 @@ describe('Snapshot.assemble', () => {
           resources: other.resources,
         },
       ])
+      // The first path they differ at: the HAR, or a prescriber both name, which
+      // each import implies under one id from a different source file.
       expect(Either.getLeft(result)).toMatchObject({
         _tag: 'Some',
-        value: { _tag: 'ConflictingFiles', path: 'har/family.har' },
+        value: { _tag: 'ConflictingFiles' },
       })
     },
     IMPORT_TIMEOUT_MILLIS

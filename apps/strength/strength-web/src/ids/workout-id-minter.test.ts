@@ -5,7 +5,7 @@ import {
   StrongLifts5x5,
 } from '@wildflowerhealthio/strength-core-js'
 import { AUTHORED_ON, made, SUBJECT } from '@wildflowerhealthio/strength-core-js/test-helpers'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { FHIR_ID } from './ids.test-helpers.ts'

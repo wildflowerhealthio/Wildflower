@@ -11,18 +11,15 @@
  *
  * @remarks
  * These system URIs are best-guess namespaces under the portal host, *not*
- * captured from a canonical registry. In particular:
+ * captured from a canonical registry. `PatientId`, `PrescriptionId` and
+ * `DispenseId` are the namespaces of the portal's own ids for the three types
+ * this source writes, so they are what its records are keyed in
+ * (`identifier[0]`): **persisted wire format**, the hash domain of every id
+ * a Shoppers import stores under. In particular:
  *
- * - `PcId` vs `PatientId` are **two distinct identifier systems**: `pcId` names
- *   the account (the `customer.pcid`, the `customerId` in every query string),
- *   `patientId` names a person the account manages (a `customer.patients[].id`,
- *   the id a prescription's `patientId` references). Unlike the earlier design,
- *   the relationship is now **known and joinable**: the customers payload carries
- *   both — `customer.pcid` alongside each `customer.patients[].id` — so the
- *   account `Patient` links to each demographic `Patient` via `link.seealso`
- *   (see {@link CustomerResponseKind}). The two systems stay distinct because they
- *   identify different things (an account vs a person), not because the join is
- *   unknown.
+ * - `PatientId` names a person the account manages (a
+ *   `customer.patients[].id`, the id a prescription's `patientId` references).
+ *   No Patient stands for the account itself, and no record names it.
  * - There is deliberately **no** Shoppers DIN system: the portal does not
  *   namespace DINs, so a DIN is coded under `fhir-r4`'s canonical
  *   `CanadianCodingSystem.Din` only.
@@ -31,24 +28,37 @@
 /** Base URL every Shoppers identifier/coding system is built from. */
 const SYSTEM_BASE = 'https://mypharmacy.shoppersdrugmart.ca/fhir'
 
-/** Shoppers identifier systems for the ids the portal JSON carries. */
+/**
+ * Shoppers identifier systems for the ids the portal JSON carries.
+ *
+ * @remarks
+ * **Persisted wire format.** `PatientId`, `PrescriptionId` and `DispenseId`
+ * are the systems the kinds key a person, prescription and dispense in
+ * (`identifier[0]`), and so the hash domain of every id a Shoppers import
+ * stores under; changing one orphans everything already imported.
+ */
 const ShoppersIdentifierSystem = {
   /**
-   * The account's `pcid` (PC Health id, `== customer.id == the customerId` query
-   * param). Names the account, not a managed person — distinct from
-   * {@link ShoppersIdentifierSystem.PatientId}.
-   */
-  PcId: `${SYSTEM_BASE}/identifier/pc-id`,
-  /**
    * A managed person's `patientId` (a `customer.patients[].id`, the id a
-   * prescription's `patientId` references). Joinable to `pcId` through the
-   * customers payload, but a different kind of thing — see the module remarks.
+   * prescription's `patientId` references). A person, not the account — see
+   * the module remarks.
    */
   PatientId: `${SYSTEM_BASE}/identifier/patient-id`,
+  /**
+   * A prescription's own id: the prescription-status payload's `id` (the
+   * `<uuid>` of its XHR path), which a history fill names as its
+   * `prescriptionId`.
+   */
+  PrescriptionId: `${SYSTEM_BASE}/identifier/prescription-id`,
   /** A prescription's human-facing `prescriptionNumber`. */
   PrescriptionNumber: `${SYSTEM_BASE}/identifier/prescription-number`,
   /** A dispense's `dispenseId`. */
   DispenseId: `${SYSTEM_BASE}/identifier/dispense-id`,
+  /**
+   * A prescriber the portal knows only by `prescriberName`: the name, trimmed
+   * and its whitespace collapsed (`fhir-r4`'s `Practitioner.nameIdentifier`).
+   */
+  PractitionerName: `${SYSTEM_BASE}/identifier/practitioner-name`,
 } as const
 
 /**

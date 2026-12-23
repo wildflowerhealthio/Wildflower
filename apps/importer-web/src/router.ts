@@ -1,4 +1,4 @@
-import { createRouter, type Router } from '@tanstack/react-router'
+import { createRouter } from '@tanstack/react-router'
 import type { FhirR4ResourcesRouterContext } from '@wildflowerhealthio/fhir-r4-react'
 import type { SmartAppPage } from '@wildflowerhealthio/smart-app-react'
 
@@ -11,10 +11,10 @@ import { routeTree } from './routeTree.gen.ts'
 type RouterContext = FhirR4ResourcesRouterContext.RouterContext
 
 /** The app's router. */
-type ImporterRouter = Router<typeof routeTree, 'never', false>
+type ImporterRouter = ReturnType<typeof createRouter<typeof routeTree>>
 
 /**
- * The app's router over `page` (its history, under the served directory: one
+ * The app's router over `page` (its history, under its basepath: one
  * build serves its origin's root and a PR preview's `/pr-<n>/`), giving every
  * route `context`.
  */

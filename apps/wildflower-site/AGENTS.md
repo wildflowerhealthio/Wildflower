@@ -21,6 +21,11 @@ only what the apex serves.
   extracted from rust-analyzer's SCIP index and the TypeScript checker. Built
   on `main` only, by `deploy-github-pages.yml`'s `code-index` job, into the
   marketing build.
+- [`book-web`](./book-web/README.md) — the book at `/book/`: the code read in
+  domain order, mdbook chapters kept in `docs/Book/` beside the code they
+  explain, with `{{#code}}` directives that inline source by file and symbol
+  at build time. Built by `deploy-github-pages.yml`'s `book` job into the
+  marketing build, and into the marketing site's PR previews.
 - [`suggested-apps-core-js`](./suggested-apps-core-js/) — the schema of
   `suggested_apps.json`. The site is its only consumer, decoding its file
   with it in a test.
@@ -34,7 +39,8 @@ repository, `wildflowerhealthio/<slug>-web`, through the reusable
 repository's Pages. `pr-preview.yml` previews each site a PR affects in
 `pr-<n>/` of the same branch (`https://<slug>.wildflowerhealth.io/pr-<n>/`;
 this site's in `pr-<n>/` of `wildflowerhealthio/staging`) and removes the
-previews when the PR closes. `scripts/ci/pages-sites.ts` names the sites,
+previews when the PR closes; `sweep-pr-previews.yml` removes, daily, any a
+close left behind. `scripts/ci/pages-sites.ts` names the sites,
 and `scripts/ci/publish-pages-branch.sh` writes a branch without touching the
 other deploys' parts of it. The `404.html` every site serves is
 `branding-core`'s `github-pages/404.html`.
@@ -42,7 +48,9 @@ other deploys' parts of it. The `404.html` every site serves is
 ## Rules
 
 - **An app's slug lives in `APP_SLUGS`.** A new app gets a key there, an
-  `APP_SITES` entry in `scripts/ci/pages-sites.ts`, an `APEX_REDIRECT_PATHS`
+  `APP_SITES` entry in `scripts/ci/pages-sites.ts` (with `requiredFiles` when
+  its build must hold more than `index.html`, as the App Catalog's `apps` and
+  `apps.json`), an `APEX_REDIRECT_PATHS`
   entry (its slug) in `marketing-site-web`, and the one-time setup of its
   `wildflowerhealthio/<slug>-web` repository (Pages from `gh-pages` at `/`,
   its custom domain, the DNS record and the deploy App's access). The tests

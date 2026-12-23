@@ -1,15 +1,23 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Arbitrary, Effect, FastCheck as fc, Layer, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { Patient, type FhirResource } from '../resources/index.ts'
+import {
+  type FhirResource,
+  type FhirResourceWithId,
+  literalReferenceOf,
+  Patient,
+} from '../resources/index.ts'
 import {
   classifyAgainstServer,
-  diffKey,
+  compareWithStoredCopy,
+  normalizedEncode,
   resetFieldToServer,
   SERVER_MANAGED_META_FIELDS,
   type DiffStatus,
   type ServerComparison,
+  withoutServerManagedMeta,
 } from './classify-against-server.ts'
 import { FhirR4ResourcesHttpApiClient } from './fhir-r4-resources-http-api-client.ts'
 import { formatPath, present } from './field-diff.ts'
@@ -31,7 +39,7 @@ describe('classifyAgainstServer', () => {
       [patient],
       perEntry(() => ({ status: '404 Not Found' }))
     )
-    expect(result.classifications.get(diffKey(patient))?.status).toBe<DiffStatus>('new')
+    expect(result.classifications.get(literalReferenceOf(patient))?.status).toBe<DiffStatus>('new')
   })
 
   it('classifies an id as unchanged when the server returns a byte-equal resource (minus server-managed meta)', async () => {
@@ -45,7 +53,7 @@ describe('classifyAgainstServer', () => {
       [patient],
       perEntry(() => ({ status: '200 OK', resource: echoed }))
     )
-    const comparison = result.classifications.get(diffKey(patient))
+    const comparison = result.classifications.get(literalReferenceOf(patient))
     expect(comparison?.status).toBe<DiffStatus>('unchanged')
     // The server copy is carried even when nothing differs, so a later edit
     // to this resource can be diffed against it.
@@ -59,7 +67,9 @@ describe('classifyAgainstServer', () => {
       [patient],
       perEntry(() => ({ status: '200 OK', resource: encodePatient(drifted) }))
     )
-    expect(result.classifications.get(diffKey(patient))?.status).toBe<DiffStatus>('changed')
+    expect(result.classifications.get(literalReferenceOf(patient))?.status).toBe<DiffStatus>(
+      'changed'
+    )
   })
 
   it('carries the leaf-level field diffs (server value) for a changed resource', async () => {
@@ -75,7 +85,7 @@ describe('classifyAgainstServer', () => {
     )
 
     // Assert: the changed status names the gender leaf, showing the server's value.
-    const comparison = result.classifications.get(diffKey(patient))
+    const comparison = result.classifications.get(literalReferenceOf(patient))
     expect(comparison?.status).toBe<DiffStatus>('changed')
     const genderDiff = comparison?.fields.find((field) => formatPath(field.path) === 'gender')
     expect(genderDiff?.server).toEqual(present(serverGender))
@@ -84,7 +94,7 @@ describe('classifyAgainstServer', () => {
   it('classifies as new when the whole submission fails, so writes still attempt', async () => {
     const patient = makePatient('svc-out')
     const result = await runWith([patient], rawResponse(new Response('', { status: 503 })))
-    expect(result.classifications.get(diffKey(patient))?.status).toBe<DiffStatus>('new')
+    expect(result.classifications.get(literalReferenceOf(patient))?.status).toBe<DiffStatus>('new')
   })
 
   it('classifies as changed when the server returns 2xx with no body', async () => {
@@ -93,7 +103,9 @@ describe('classifyAgainstServer', () => {
       [patient],
       perEntry(() => ({ status: '200 OK' }))
     )
-    expect(result.classifications.get(diffKey(patient))?.status).toBe<DiffStatus>('changed')
+    expect(result.classifications.get(literalReferenceOf(patient))?.status).toBe<DiffStatus>(
+      'changed'
+    )
   })
 
   it('classifies as changed when the returned resource is not decodable through the FHIR union', async () => {
@@ -103,19 +115,12 @@ describe('classifyAgainstServer', () => {
       perEntry(() => ({
         status: '200 OK',
         // Not a supported resource type in FhirResourceSchema.
-        resource: { resourceType: 'Organization', id: 'nope' },
+        resource: { resourceType: 'PrescriptionOrder', id: 'nope' },
       }))
     )
-    expect(result.classifications.get(diffKey(patient))?.status).toBe<DiffStatus>('changed')
-  })
-
-  it('skips null-id resources and returns nothing for them', async () => {
-    const result = await runWith(
-      [makePatient(null)],
-      perEntry(() => ({ status: '200 OK' }))
+    expect(result.classifications.get(literalReferenceOf(patient))?.status).toBe<DiffStatus>(
+      'changed'
     )
-    expect(result.requests).toEqual([])
-    expect(result.classifications.size).toBe(0)
   })
 
   it('never issues a request for an empty batch', async () => {
@@ -142,15 +147,57 @@ describe('classifyAgainstServer', () => {
   })
 })
 
-describe('SERVER_MANAGED_META_FIELDS', () => {
-  it('lists the three fields the classifier drops before comparing', () => {
-    expect(SERVER_MANAGED_META_FIELDS).toEqual(['versionId', 'lastUpdated', 'source'])
+describe('compareWithStoredCopy', () => {
+  it('should find a resource unchanged against a wire-equal copy stored under another id', () => {
+    // Arrange
+    const patient = makePatient('imported-1')
+    const storedCopy = { ...patient, id: 'stored-9' }
+
+    // Act
+    const comparison = compareWithStoredCopy(patient, storedCopy)
+
+    // Assert
+    expect(comparison.status).toBe<DiffStatus>('unchanged')
+    expect(comparison.fields).toEqual([])
+  })
+
+  it('should name only the content leaves that differ, never the id', () => {
+    // Arrange
+    const patient = makePatient('imported-2')
+    const serverGender = patient.gender === 'female' ? 'male' : 'female'
+    const storedCopy = { ...patient, id: 'stored-8', gender: serverGender } as const
+
+    // Act
+    const comparison = compareWithStoredCopy(patient, storedCopy)
+
+    // Assert
+    expect(comparison.status).toBe<DiffStatus>('changed')
+    expect(comparison.fields.map(({ path }) => formatPath(path))).toEqual(['gender'])
+  })
+
+  it('property: should find every resource unchanged against itself under any id', () => {
+    fc.assert(
+      fc.property(Arbitrary.make(Patient.Schema), fc.string({ minLength: 1 }), (patient, id) => {
+        expect(compareWithStoredCopy(patient, { ...patient, id }).status).toBe<DiffStatus>(
+          'unchanged'
+        )
+      }),
+      { numRuns: numRunsFor({ base: 20 }) }
+    )
   })
 })
 
-describe('diffKey', () => {
-  it('joins resourceType and logical id with a slash', () => {
-    expect(diffKey(makePatient('p-1'))).toBe('Patient/p-1')
+describe('normalizedEncode', () => {
+  it('should drop the id, so a server copy carries none', () => {
+    const encoded = Option.getOrThrow(normalizedEncode(makePatient('dropped-1')))
+
+    expect(encoded).not.toHaveProperty('id')
+  })
+})
+
+describe('SERVER_MANAGED_META_FIELDS', () => {
+  it('lists the three fields the classifier drops before comparing', () => {
+    expect(SERVER_MANAGED_META_FIELDS).toEqual(['versionId', 'lastUpdated', 'source'])
   })
 })
 
@@ -220,16 +267,16 @@ const parseBody = (raw: string): RecordedBundle => {
 
 const genWithId = <A extends FhirResource, I>(
   schema: Schema.Schema<A, I>,
-  id: string | null
-): A => {
+  id: string
+): A & { readonly id: string } => {
   const value = fc.sample(Arbitrary.make(schema), { numRuns: 1, seed: 11 })[0]
   if (value === undefined) throw new Error('unreachable: one sample requested')
   return { ...value, id }
 }
 
-type PatientType = Extract<FhirResource, { readonly resourceType: 'Patient' }>
+type PatientType = Extract<FhirResourceWithId, { readonly resourceType: 'Patient' }>
 
-const makePatient = (id: string | null): PatientType => genWithId(Patient.Schema, id)
+const makePatient = (id: string): PatientType => genWithId(Patient.Schema, id)
 
 const encodePatient = Schema.encodeSync(Patient.Schema)
 
@@ -294,7 +341,7 @@ const recordingHttpClientLayer = (
   )
 
 const runWith = async (
-  resources: ReadonlyArray<FhirResource>,
+  resources: ReadonlyArray<FhirResourceWithId>,
   responder: Responder
 ): Promise<{
   readonly requests: ReadonlyArray<RecordedRequest>
@@ -309,3 +356,22 @@ const runWith = async (
   )
   return { requests: records, classifications }
 }
+
+describe('withoutServerManagedMeta', () => {
+  it("should drop only the server-managed fields from a record's meta", () => {
+    expect(
+      withoutServerManagedMeta({
+        resourceType: 'Observation',
+        id: 'o1',
+        meta: { versionId: '3', lastUpdated: '2026-01-01T00:00:00Z', source: 'x', tag: [] },
+      })
+    ).toEqual({ resourceType: 'Observation', id: 'o1', meta: { tag: [] } })
+  })
+
+  it.each([
+    ['a record with no meta', { resourceType: 'Patient' }],
+    ['a string', 'Patient'],
+  ])('should leave %s as it is', (_case, value) => {
+    expect(withoutServerManagedMeta(value)).toEqual(value)
+  })
+})

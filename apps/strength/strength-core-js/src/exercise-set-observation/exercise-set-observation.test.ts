@@ -1,8 +1,7 @@
 import { CodeableConcept, IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, DateTime, Either, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, DateTime, Either, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as ExerciseRequest from '../exercise-request/exercise-request.ts'

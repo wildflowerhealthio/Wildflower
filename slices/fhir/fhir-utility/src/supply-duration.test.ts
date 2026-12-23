@@ -1,6 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { type DateTime, Either } from 'effect'
-import * as fc from 'fast-check'
+import { type DateTime, Either, FastCheck as fc } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import {

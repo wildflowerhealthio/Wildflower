@@ -1,7 +1,6 @@
 import { HarFromJson, HttpArchive, harToJson } from '@wildflowerhealthio/http-archive'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime, Effect, Encoding, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, Effect, Encoding, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { Recording } from './recording.ts'

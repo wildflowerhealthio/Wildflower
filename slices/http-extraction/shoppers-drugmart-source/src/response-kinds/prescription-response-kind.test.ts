@@ -1,9 +1,12 @@
-import { CanadianCodingSystem, CodeableConcept } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  CanadianCodingSystem,
+  CodeableConcept,
+  IdentifierAndReference,
+} from '@wildflowerhealthio/fhir-r4/data-types'
 import { MedicationDispense, MedicationRequest } from '@wildflowerhealthio/fhir-r4/resources'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor, utilityExpectations } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, type Either, Option, type ParseResult, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, type Either, FastCheck as fc, Option, type ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { type HttpResponse, Specificity } from '@wildflowerhealthio/http-extraction-fundamentals'
@@ -14,7 +17,6 @@ import {
   ShoppersIdentifierSystem,
   shoppersStoreLocatorUrl,
 } from '../shoppers.ts'
-import { SHOPPERS_DRUGMART_SYSTEM } from '../source-system.ts'
 import { PrescriptionResponseKind } from './prescription-response-kind.ts'
 
 const { expectLeftToEqual } = utilityExpectations(expect)
@@ -33,6 +35,7 @@ const STATUS_URL =
 
 const decodeRequest = Schema.decodeUnknownSync(MedicationRequest.Schema)
 const decodeDispense = Schema.decodeUnknownSync(MedicationDispense.Schema)
+const decodeReference = Schema.decodeUnknownSync(IdentifierAndReference.ReferenceSchema)
 /** `medication[x]` is loosely typed on the decoded resource; read it as a concept. */
 const decodeConcept = Schema.decodeUnknownSync(Schema.typeSchema(CodeableConcept.Schema))
 
@@ -103,16 +106,25 @@ const prescriptionJson = (
 /** The MedicationRequest the base fixture is expected to synthesize. */
 const expectedRequest = decodeRequest({
   resourceType: 'MedicationRequest',
-  id: 'rx-uuid-1',
+  identifier: [
+    { system: ShoppersIdentifierSystem.PrescriptionId, value: 'rx-uuid-1' },
+    { system: ShoppersIdentifierSystem.PrescriptionNumber, value: '998877' },
+  ],
   status: 'active',
   intent: 'order',
-  subject: { reference: 'Patient/pt-uuid-1' },
-  identifier: [{ system: ShoppersIdentifierSystem.PrescriptionNumber, value: '998877' }],
+  subject: {
+    type: 'Patient',
+    identifier: { system: ShoppersIdentifierSystem.PatientId, value: 'pt-uuid-1' },
+  },
   medicationCodeableConcept: {
     coding: [{ system: CanadianCodingSystem.Din, code: '02123456', display: 'atorvastatin 20mg' }],
     text: 'Atorvastatin',
   },
-  requester: { display: 'Dr. A Prescriber' },
+  requester: {
+    type: 'Practitioner',
+    identifier: { system: ShoppersIdentifierSystem.PractitionerName, value: 'Dr. A Prescriber' },
+    display: 'Dr. A Prescriber',
+  },
   statusReason: {
     coding: [{ system: PRESCRIPTION_STATUS_TYPE_SYSTEM, code: 'UNABLE_TO_RENEW_ONLINE' }],
     text: 'Unable to renew online',
@@ -137,11 +149,18 @@ const expectedRequest = decodeRequest({
 /** The MedicationDispense the base fixture's single dispense is expected to synthesize. */
 const expectedDispense = decodeDispense({
   resourceType: 'MedicationDispense',
-  id: 'disp-1',
   identifier: [{ system: ShoppersIdentifierSystem.DispenseId, value: 'disp-1' }],
   status: 'completed',
-  subject: { reference: 'Patient/pt-uuid-1' },
-  authorizingPrescription: [{ reference: 'MedicationRequest/rx-uuid-1' }],
+  subject: {
+    type: 'Patient',
+    identifier: { system: ShoppersIdentifierSystem.PatientId, value: 'pt-uuid-1' },
+  },
+  authorizingPrescription: [
+    {
+      type: 'MedicationRequest',
+      identifier: { system: ShoppersIdentifierSystem.PrescriptionId, value: 'rx-uuid-1' },
+    },
+  ],
   medicationCodeableConcept: {
     coding: [{ system: CanadianCodingSystem.Din, code: '02123456', display: 'atorvastatin 20mg' }],
     text: 'Atorvastatin',
@@ -189,12 +208,9 @@ describe('PrescriptionResponseKind', () => {
       expect(Option.isSome(PrescriptionResponseKind.tryRecognize(url, Option.none()))).toBe(match)
     })
 
-    it('mints the portal source (system only, no baseUrl) at portal specificity', () => {
+    it('claims at portal specificity', () => {
       expect(PrescriptionResponseKind.tryRecognize(STATUS_URL, Option.none())).toStrictEqual(
-        Option.some({
-          specificity: Specificity.PORTAL,
-          source: { system: SHOPPERS_DRUGMART_SYSTEM },
-        })
+        Option.some({ specificity: Specificity.PORTAL })
       )
     })
   })
@@ -385,6 +401,32 @@ describe('PrescriptionResponseKind', () => {
       expect(request?.dispenseRequest?.validityPeriod?.end).not.toBeNull()
     })
 
+    it("names the prescriber by a name identifier in Shoppers' practitioner-name system, and shows the name as keyed", () => {
+      const [request] = byType(
+        parse(prescriptionJson({ prescriberName: ' Dr.  A Prescriber' })),
+        'MedicationRequest'
+      )
+
+      expect(request?.requester).toStrictEqual(
+        decodeReference({
+          type: 'Practitioner',
+          identifier: {
+            system: ShoppersIdentifierSystem.PractitionerName,
+            value: 'Dr. A Prescriber',
+          },
+          display: 'Dr. A Prescriber',
+        })
+      )
+    })
+
+    it.each([undefined, '', '  '])(
+      'omits the requester when the payload names no prescriber (%j)',
+      (prescriberName) => {
+        const [request] = byType(parse(prescriptionJson({ prescriberName })), 'MedicationRequest')
+        expect(request?.requester).toBeNull()
+      }
+    )
+
     it('omits priorPrescription when the payload carries no previousPrescription', () => {
       const [request] = byType(
         parse(prescriptionJson({ previousPrescription: undefined })),
@@ -400,7 +442,10 @@ describe('PrescriptionResponseKind', () => {
           resourceType: 'MedicationRequest',
           status: 'active',
           intent: 'order',
-          subject: { reference: 'Patient/x' },
+          subject: {
+            type: 'Patient',
+            identifier: { system: ShoppersIdentifierSystem.PatientId, value: 'x' },
+          },
           dispenseRequest: {
             validityPeriod: { start: '2026-01-10T00:00:00Z', end: '2027-01-01T00:00:00Z' },
           },
@@ -420,7 +465,10 @@ describe('PrescriptionResponseKind', () => {
           resourceType: 'MedicationRequest',
           status: 'active',
           intent: 'order',
-          subject: { reference: 'Patient/x' },
+          subject: {
+            type: 'Patient',
+            identifier: { system: ShoppersIdentifierSystem.PatientId, value: 'x' },
+          },
           dispenseRequest: {
             validityPeriod: { start: '2026-01-10T00:00:00Z', end: '2026-03-15T00:00:00Z' },
           },

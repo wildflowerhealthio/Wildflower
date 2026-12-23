@@ -101,7 +101,7 @@ impl AnnouncedConsents {
 
 #[cfg(test)]
 mod tests {
-    use wildflowerhealthio_authorization_server::NewestPendingConsent;
+    use wildflowerhealthio_authorization_server::OwnerPrompt;
 
     use super::*;
     use crate::domain::golden;
@@ -110,7 +110,7 @@ mod tests {
     fn request(domain: &str, id: &str) -> ConsentRequest {
         ConsentRequest {
             domain: domain.to_owned(),
-            pending_consent: NewestPendingConsent::OAuth {
+            pending_consent: OwnerPrompt::AuthorizationCode {
                 id: id.to_owned(),
                 client_name: "Lifting".to_owned(),
                 decidable_in_requesting_browser: false,

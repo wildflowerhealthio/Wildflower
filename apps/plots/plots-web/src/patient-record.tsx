@@ -1,23 +1,34 @@
 import {
+  type PlotView,
   type RangePreset,
+  type ScatterAxes,
   type Selection,
   groupForPanel,
+  scatterAxesOf,
+  shownViewOf,
   xDomain,
 } from '@wildflowerhealthio/plots-core-js'
-import { Series, ValueAxis } from '@wildflowerhealthio/plots-fundamentals'
+import { Series } from '@wildflowerhealthio/plots-fundamentals'
 import {
   PlotsLayout,
   MultiAxisChart,
   RangePresets,
+  ScatterChart,
+  ScatterUnavailableNote,
   SeriesPanel,
+  SeriesTable,
+  ViewSwitch,
+  useColourSlots,
 } from '@wildflowerhealthio/plots-react'
+import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { LoadingLine, LoadingMoreLine, ReadFailureLine } from '@wildflowerhealthio/smart-app-react'
+import { Walkthrough } from '@wildflowerhealthio/walkthrough-react'
 import type { DateTime } from 'effect'
-import { Match } from 'effect'
+import { Match, Option } from 'effect'
 import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo } from 'react'
 
-import type { SmartClient } from './smart-client.ts'
+import { PLOTS_WALKTHROUGH_STEPS, usePlotsWalkthrough } from './plots-walkthrough.ts'
 import { type RecordRead, useRecordRead } from './use-record-read.ts'
 import type { SelectionUpdate } from './use-url-selection.ts'
 import styles from './app.module.css'
@@ -49,18 +60,73 @@ interface RecordViewProps extends SelectionProps {
 }
 
 /**
- * The record as the reader sees it: the series panel, the range presets and
- * the chart of the selected series, with the read's status beside them and
- * what the chart left out under it.
+ * What {@link useShownView} decides about the view the selection asks for:
+ * the view on screen, carrying the scatter's series when it is the scatter.
+ */
+type ShownView = {
+  /** Which series a scatter of the selection plots, or why it can't be drawn. */
+  readonly scatterAxes: ScatterAxes
+} & (
+  | { readonly view: 'chart' | 'table' }
+  | {
+      readonly view: 'scatter'
+      readonly x: Series.ValueSeries
+      readonly y: Series.ValueSeries
+    }
+)
+
+/**
+ * The view to show for `selection`: core's `shownViewOf` over
+ * `scatterAxesOf`, with the scatter's series looked up in the record.
  *
  * @remarks
- * The page only composes: `groupForPanel` for the panel, `ValueAxis.assign`
- * for the chart's axes over the selected point and level series, the selected
- * span series as its lanes, `xDomain` for its window.
+ * A scatter whose series the record doesn't hold — a source still paging,
+ * or a link shared from another patient's record — shows the chart, as a
+ * scatter the selection can't make does.
+ */
+const useShownView = (
+  selection: Selection,
+  seriesById: ReadonlyMap<string, Series.Series>
+): ShownView => {
+  const scatterAxes = useMemo(() => scatterAxesOf(selection.series), [selection.series])
+  const scatterSeries = useMemo(() => {
+    if (scatterAxes.kind !== 'paired') return Option.none()
+    const valueSeriesOf = (seriesId: string): Option.Option<Series.ValueSeries> =>
+      Option.fromNullable(seriesById.get(seriesId)).pipe(Option.filter(Series.isValueSeries))
+    return Option.all({
+      x: valueSeriesOf(scatterAxes.xSeriesId),
+      y: valueSeriesOf(scatterAxes.ySeriesId),
+    })
+  }, [scatterAxes, seriesById])
+  const view = shownViewOf(selection.view, scatterAxes)
+  if (view !== 'scatter') return { view, scatterAxes }
+  return Option.match(scatterSeries, {
+    onNone: (): ShownView => ({ view: 'chart', scatterAxes }),
+    onSome: ({ x, y }): ShownView => ({ view: 'scatter', x, y, scatterAxes }),
+  })
+}
+
+/**
+ * The record as the reader sees it: the series panel, the range presets, the
+ * view switch and the selected series in the shown view — the chart, the
+ * table or the scatter — with the read's status beside them and what the
+ * read left out under the view.
+ *
+ * @remarks
+ * The page only composes: `groupForPanel` for the panel, the selected point
+ * and level series as the chart's series, the selected span series as its
+ * lanes, `xDomain` for every view's window, {@link useShownView} for which
+ * view is on screen, and `useColourSlots` for the colour each value series
+ * keeps across views.
  *
  * Once the record is complete, selected ids it holds no series for — a link
  * shared from another patient's record — are dropped from the selection; not
  * before, or a series on a later page would be lost.
+ *
+ * The Plots walkthrough ({@link usePlotsWalkthrough}) mounts here, once every
+ * source has its first page, so it doesn't start over the loading line. It
+ * shows on a first visit, and again from Show walkthrough again in the footer
+ * under the view; the app has no settings or menu to hold that button.
  */
 const RecordView = ({
   record,
@@ -95,12 +161,12 @@ const RecordView = ({
       }),
     [selection.series, seriesById]
   )
-  const axes = useMemo(
-    () => ValueAxis.assign(selectedSeries.filter(Series.isValueSeries)),
-    [selectedSeries]
-  )
+  const valueSeries = useMemo(() => selectedSeries.filter(Series.isValueSeries), [selectedSeries])
+  // Kept here, above the view switch, so changing views never repaints a series.
+  const colours = useColourSlots(valueSeries)
+  const shownView = useShownView(selection, seriesById)
   const lanes = useMemo(() => selectedSeries.filter(Series.isSpanSeries), [selectedSeries])
-  const chartTimeDomain = useMemo(
+  const viewTimeDomain = useMemo(
     () => xDomain(selection.range, openedAt, Series.extentOfAll(selectedSeries)),
     [selection.range, openedAt, selectedSeries]
   )
@@ -108,6 +174,12 @@ const RecordView = ({
   const changeSelectedSeries = useCallback(
     (selectedSeriesIds: readonly string[]) => {
       onSelectionUpdate((latestSelection) => ({ ...latestSelection, series: selectedSeriesIds }))
+    },
+    [onSelectionUpdate]
+  )
+  const changeView = useCallback(
+    (view: PlotView) => {
+      onSelectionUpdate((latestSelection) => ({ ...latestSelection, view }))
     },
     [onSelectionUpdate]
   )
@@ -125,30 +197,69 @@ const RecordView = ({
     )),
   ]
   const leftOutNotes = leftOutNotesOf(record.undatedCount, record.unreadableCount)
+  const walkthrough = usePlotsWalkthrough()
 
   return (
-    <PlotsLayout
-      seriesPanel={
-        <SeriesPanel
-          catalogGroups={catalogGroups}
-          selectedSeriesIds={selection.series}
-          onSelectionChange={changeSelectedSeries}
-        />
-      }
-      selectedSeriesCount={selection.series.length}
-      rangePresets={<RangePresets selectedPreset={selection.range} onPresetChange={changeRange} />}
-      status={statusLines.length === 0 ? null : statusLines}
-    >
-      <MultiAxisChart axes={axes} lanes={lanes} xDomain={chartTimeDomain} />
-      {leftOutNotes.length > 0 && <p className={styles.note}>{leftOutNotes.join(' · ')}</p>}
-    </PlotsLayout>
+    <>
+      <PlotsLayout
+        seriesPanel={
+          <SeriesPanel
+            catalogGroups={catalogGroups}
+            selectedSeriesIds={selection.series}
+            onSelectionChange={changeSelectedSeries}
+          />
+        }
+        selectedSeriesCount={selection.series.length}
+        rangePresets={
+          <RangePresets selectedPreset={selection.range} onPresetChange={changeRange} />
+        }
+        viewSwitch={
+          <ViewSwitch
+            shownView={shownView.view}
+            scatterAxes={shownView.scatterAxes}
+            onViewChange={changeView}
+          />
+        }
+        toolbarNote={<ScatterUnavailableNote scatterAxes={shownView.scatterAxes} />}
+        status={statusLines.length === 0 ? null : statusLines}
+      >
+        {Match.value(shownView).pipe(
+          Match.when({ view: 'chart' }, () => (
+            <MultiAxisChart
+              series={valueSeries}
+              colours={colours}
+              lanes={lanes}
+              xDomain={viewTimeDomain}
+            />
+          )),
+          Match.when({ view: 'table' }, () => (
+            <SeriesTable series={selectedSeries} timeWindow={viewTimeDomain} />
+          )),
+          Match.when({ view: 'scatter' }, ({ x, y }) => (
+            <ScatterChart x={x} y={y} timeWindow={viewTimeDomain} colours={colours} />
+          )),
+          Match.exhaustive
+        )}
+        {leftOutNotes.length > 0 && <p className={styles.note}>{leftOutNotes.join(' · ')}</p>}
+      </PlotsLayout>
+      <footer className={styles.footer}>
+        <LinkButton className="text-body-3" onClick={walkthrough.reopen}>
+          Show walkthrough again
+        </LinkButton>
+      </footer>
+      <Walkthrough
+        steps={PLOTS_WALKTHROUGH_STEPS}
+        open={walkthrough.open}
+        onFinish={walkthrough.finish}
+        onSkip={walkthrough.skip}
+        onPostpone={walkthrough.postpone}
+      />
+    </>
   )
 }
 
 /** Props for {@link PatientRecord}. */
 interface PatientRecordProps extends SelectionProps {
-  /** The SMART client the record is read through. */
-  readonly client: SmartClient
   /** The patient whose record is read, or `null` for every patient's together. */
   readonly patientId: string | null
 }
@@ -159,12 +270,8 @@ interface PatientRecordProps extends SelectionProps {
  * if a first page fails, and {@link RecordView} from then on, re-rendering as
  * later pages land.
  */
-const PatientRecord = ({
-  client,
-  patientId,
-  ...selectionProps
-}: PatientRecordProps): JSX.Element => {
-  const recordRead = useRecordRead(client, patientId)
+const PatientRecord = ({ patientId, ...selectionProps }: PatientRecordProps): JSX.Element => {
+  const recordRead = useRecordRead(patientId)
   return Match.value(recordRead).pipe(
     Match.when({ kind: 'loading' }, () => <LoadingLine />),
     Match.when({ kind: 'failed' }, ({ failure }) => (

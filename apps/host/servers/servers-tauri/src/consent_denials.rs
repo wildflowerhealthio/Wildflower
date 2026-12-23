@@ -93,7 +93,7 @@ mod tests {
     use std::time::Duration;
 
     use wildflowerhealthio_authorization_server::domain::authorization_request::RequestStatus;
-    use wildflowerhealthio_authorization_server::NewestPendingConsent;
+    use wildflowerhealthio_authorization_server::OwnerPrompt;
     use wildflowerhealthio_servers::ServerConsentDenier;
     use wildflowerhealthio_tauri_unit_runner::{RunState, UnitStatus};
 
@@ -107,7 +107,7 @@ mod tests {
     fn request(id: &str) -> ConsentRequest {
         ConsentRequest {
             domain: DOMAIN.to_owned(),
-            pending_consent: NewestPendingConsent::OAuth {
+            pending_consent: OwnerPrompt::AuthorizationCode {
                 id: id.to_owned(),
                 client_name: "Lifting".to_owned(),
                 decidable_in_requesting_browser: false,
@@ -127,6 +127,7 @@ mod tests {
             launch_minter: None,
             sign_in_code_minter: None,
             consent_watcher: None,
+            certificate_control: None,
             consent_denier: Some(ServerConsentDenier::new(
                 authorization_server.pending_consent_denier.clone(),
             )),
@@ -191,7 +192,7 @@ mod tests {
     #[tokio::test]
     async fn the_deny_leaves_a_request_already_approved_approved() {
         let authorization_server = test_authorization_server();
-        authorization_server.park_decided_consent("a", RequestStatus::Approved);
+        authorization_server.park_approved_consent("a");
         let (_statuses_tx, statuses_rx) = watch::channel(reporting(&authorization_server));
 
         deny_consent_once_reporting(statuses_rx, &request("a")).await;

@@ -1,11 +1,10 @@
+import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type {
   CodeableConcept,
   IdentifierAndReference,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { FhirResource, MedicationDispense } from '@wildflowerhealthio/fhir-r4/resources'
+import type { MedicationDispense } from '@wildflowerhealthio/fhir-r4/resources'
 import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
-
-import { ShoppersIdentifierSystem } from './shoppers.ts'
 
 /**
  * The Shoppers source's `mergeResources`: one dispense seen in both the
@@ -19,20 +18,17 @@ type Reference = IdentifierAndReference.ReferenceType
 type Concept = typeof CodeableConcept.Schema.Type
 
 /**
- * Whether `dispense` is the history feed's copy: its `subject` names the
- * account, by a `pcid` identifier.
+ * Whether `dispense` is the history feed's copy: it names no `subject`.
  *
  * @remarks
- * The two copies are told apart by this marker because it is the difference
- * the merge is about: the history feed knows only the account, the status
- * feed knows the person. The history kind writes it on every dispense, and
- * adoption keeps a reference's own `identifier`, so it survives. Reading it
- * off the resource, rather than asking which kind emitted it, keeps the merge
- * a function of the two resources alone, with the same answer in either
- * arrival order.
+ * The two copies are told apart by this because it is the difference the
+ * merge is about: the history feed knows only the account, so its copy names
+ * no one, and the status feed knows the person, whom it names by the logical
+ * reference to their `patientId` key. Reading it off the resource, rather
+ * than asking which kind emitted it, keeps the merge a function of the two
+ * resources alone, with the same answer in either arrival order.
  */
-const isAccountCopy = (dispense: MedicationDispense.Type): boolean =>
-  dispense.subject?.identifier?.system?.href === ShoppersIdentifierSystem.PcId
+const isHistoryCopy = (dispense: MedicationDispense.Type): boolean => dispense.subject === null
 
 /**
  * The status copy's store link, labelled with the history copy's store name
@@ -69,10 +65,10 @@ const medicationOf = (
  * history copy has: the store's name and, when the status copy has none, the
  * DIN coding.
  */
-const mergeDispenseCopies = (
-  statusCopy: MedicationDispense.Type,
+const mergeDispenseCopies = <TDispense extends MedicationDispense.Type>(
+  statusCopy: TDispense,
   historyCopy: MedicationDispense.Type
-): MedicationDispense.Type => ({
+): TDispense => ({
   ...statusCopy,
   location: locationOf(statusCopy.location, historyCopy.location),
   medicationCodeableConcept: medicationOf(
@@ -81,22 +77,28 @@ const mergeDispenseCopies = (
   ),
 })
 
+/** Whether `resource` is a `MedicationDispense`, keeping whatever else its type says of it. */
+const isDispense = (
+  resource: DetachedResource.Type
+): resource is DetachedResource.Detached<MedicationDispense.Type> =>
+  resource.resourceType === 'MedicationDispense'
+
 /**
- * Two Shoppers resources under one id, as the one to write. A dispense with
+ * Two Shoppers resources under one key, as the one to keep. A dispense with
  * one copy from each feed merges through {@link mergeDispenseCopies}, in
  * either order. Anything else keeps the later copy, as the store would: two
  * copies from one feed, and every other resource type.
  */
-const mergeShoppersResources: SourceDescriptor.ResourceMerge<FhirResource> = (earlier, later) => {
-  if (
-    earlier.resourceType !== 'MedicationDispense' ||
-    later.resourceType !== 'MedicationDispense'
-  ) {
+const mergeShoppersResources: SourceDescriptor.ResourceMerge<DetachedResource.Type> = (
+  earlier,
+  later
+) => {
+  if (!isDispense(earlier) || !isDispense(later)) {
     return later
   }
-  const earlierIsAccountCopy = isAccountCopy(earlier)
-  if (earlierIsAccountCopy === isAccountCopy(later)) return later
-  return earlierIsAccountCopy
+  const earlierIsHistoryCopy = isHistoryCopy(earlier)
+  if (earlierIsHistoryCopy === isHistoryCopy(later)) return later
+  return earlierIsHistoryCopy
     ? mergeDispenseCopies(later, earlier)
     : mergeDispenseCopies(earlier, later)
 }

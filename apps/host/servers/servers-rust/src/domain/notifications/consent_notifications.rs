@@ -34,21 +34,27 @@ pub struct ConsentRequest {
 
 impl ConsentRequest {
     /// The notification for this request, under the server's own id
-    /// (`consent-request:<domain>`): "‹client› wants access to ‹domain›", or
+    /// (`consent-request:<domain>`): "‹client› wants access to ‹domain›";
     /// for a browser pairing "‹browser›, a remote browser, wants to sign in
-    /// to ‹domain›". A tap opens the consent waiting on the server.
+    /// to ‹domain›"; for a session widening "‹browser›, a remote browser,
+    /// wants more access to ‹domain›". A tap opens the consent waiting on the
+    /// server.
     #[must_use]
     pub fn notification(&self) -> LocalNotification {
         let domain = &self.domain;
         let requester_name = &self.pending_consent.requester_name;
         let (title, body) = match self.pending_consent.key {
-            ConsentKey::Device { .. } | ConsentKey::OAuth { .. } => (
+            ConsentKey::DeviceCode { .. } | ConsentKey::AuthorizationCode { .. } => (
                 "Access request",
                 format!("{requester_name} wants access to {domain}"),
             ),
-            ConsentKey::Browser { .. } => (
+            ConsentKey::BrowserPairing { .. } => (
                 "Sign-in request",
                 format!("{requester_name}, a remote browser, wants to sign in to {domain}"),
+            ),
+            ConsentKey::SessionWidening { .. } => (
+                "Access request",
+                format!("{requester_name}, a remote browser, wants more access to {domain}"),
             ),
         };
         LocalNotification {
@@ -538,7 +544,7 @@ impl ConsentNotificationCoalescer {
 
 #[cfg(test)]
 mod tests {
-    use wildflowerhealthio_authorization_server::NewestPendingConsent;
+    use wildflowerhealthio_authorization_server::OwnerPrompt;
     use wildflowerhealthio_unit_runner::{RunStop, StopReason, UnitStatus};
 
     use super::*;
@@ -552,7 +558,7 @@ mod tests {
     }
 
     /// A status reporting `pending_consent` as the newest request waiting.
-    fn running_with(pending_consent: Option<NewestPendingConsent>) -> UnitStatus<ServerDetail> {
+    fn running_with(pending_consent: Option<OwnerPrompt>) -> UnitStatus<ServerDetail> {
         UnitStatus {
             run_state: RunState::Running,
             running_since: None,
@@ -565,20 +571,21 @@ mod tests {
                 sign_in_code_minter: None,
                 consent_watcher: None,
                 consent_denier: None,
+                certificate_control: None,
             }),
         }
     }
 
-    fn oauth(id: &str) -> NewestPendingConsent {
-        NewestPendingConsent::OAuth {
+    fn oauth(id: &str) -> OwnerPrompt {
+        OwnerPrompt::AuthorizationCode {
             id: id.to_owned(),
             client_name: "Lifting".to_owned(),
             decidable_in_requesting_browser: false,
         }
     }
 
-    fn device(user_code: &str) -> NewestPendingConsent {
-        NewestPendingConsent::Device {
+    fn device(user_code: &str) -> OwnerPrompt {
+        OwnerPrompt::DeviceCode {
             user_code: user_code.to_owned(),
             client_name: "Pebble".to_owned(),
         }
@@ -593,11 +600,11 @@ mod tests {
     }
 
     fn oauth_key(id: &str) -> ConsentKey {
-        ConsentKey::OAuth { id: id.to_owned() }
+        ConsentKey::AuthorizationCode { id: id.to_owned() }
     }
 
     fn device_key(user_code: &str) -> ConsentKey {
-        ConsentKey::Device {
+        ConsentKey::DeviceCode {
             user_code: user_code.to_owned(),
         }
     }
@@ -739,8 +746,8 @@ mod tests {
         assert_eq!(removed.withdrawn, [RUTH]);
     }
 
-    fn oauth_decidable_in_requesting_browser(id: &str) -> NewestPendingConsent {
-        NewestPendingConsent::OAuth {
+    fn oauth_decidable_in_requesting_browser(id: &str) -> OwnerPrompt {
+        OwnerPrompt::AuthorizationCode {
             id: id.to_owned(),
             client_name: "Lifting".to_owned(),
             decidable_in_requesting_browser: true,
@@ -1357,7 +1364,7 @@ mod tests {
     fn a_browser_pairing_s_notification_names_the_remote_browser() {
         let request = ConsentRequest {
             domain: RUTH.to_owned(),
-            pending_consent: NewestPendingConsent::BrowserPairing {
+            pending_consent: OwnerPrompt::BrowserPairing {
                 user_code: "WXYZ-BCDF".to_owned(),
                 browser_name: "Firefox on Linux".to_owned(),
             }
@@ -1369,6 +1376,28 @@ mod tests {
                 id: format!("consent-request:{RUTH}"),
                 title: "Sign-in request".to_owned(),
                 body: format!("Firefox on Linux, a remote browser, wants to sign in to {RUTH}"),
+            }
+        );
+    }
+
+    /// A session widening's notification says a remote browser wants more
+    /// access, by its name, under the same per-server id.
+    #[test]
+    fn a_session_widening_s_notification_names_the_remote_browser() {
+        let request = ConsentRequest {
+            domain: RUTH.to_owned(),
+            pending_consent: OwnerPrompt::SessionWidening {
+                id: "widen-1".to_owned(),
+                browser_name: "Firefox on Linux".to_owned(),
+            }
+            .into(),
+        };
+        assert_eq!(
+            request.notification(),
+            LocalNotification {
+                id: format!("consent-request:{RUTH}"),
+                title: "Access request".to_owned(),
+                body: format!("Firefox on Linux, a remote browser, wants more access to {RUTH}"),
             }
         );
     }

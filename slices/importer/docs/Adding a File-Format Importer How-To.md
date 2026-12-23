@@ -4,14 +4,15 @@ The end-to-end checklist for adding a new file format the importer can turn into
 FHIR resources — a `.csv`, a `.json` export, another imaging archive. For _why_
 the slice is layered the way it is, read
 [slices/importer/AGENTS.md](../AGENTS.md) first; this doc is the recipe. HAR
-(`har-importer-core` + `har-importer-react`), LifeLabs PDF, and DICOM are the
-worked examples throughout.
+(`har-importer-core`, a format with no settings), LifeLabs PDF, and DICOM are
+the worked examples throughout.
 
 A format is registered with exactly **two static edits** — its importer entry in
-`importer-core`'s closed `formatRegistry`, and its `SettingsPicker` in
-`importer-react`'s registry on top of it — because the slice has no runtime
-registry. Everything before those edits lives in a new `*-importer-core` binding
-(and its `*-importer-react` settings UI) built on `importer-fundamentals`'
+`importer-core`'s closed `formatRegistry`, and its entry in `importer-react`'s
+registry on top of it (with its `SettingsPicker`, when it has settings) —
+because the slice has no runtime registry. Everything before those edits lives
+in a new `*-importer-core` binding (and, for a format with settings, its
+`*-importer-react` settings UI) built on `importer-fundamentals`'
 `DecodeFunction.make`.
 
 ## What you're building
@@ -24,18 +25,18 @@ registry entries; it touches neither `importer-fundamentals` nor
 `http-extraction`. There is **no per-format review UI**: the shell renders every
 format's decoded sections through one generalized per-resource review (include
 checkboxes, inline JSON edit, diagnostic notes). A format's whole review surface
-is what its `decodeFileSet` puts in a `DecodedFile` — sections of labeled
-resources, plus a note per thing that did not become a resource.
+is what its `decodeFileSet` returns — sections of records, each under a local
+key, plus a note per thing that did not become a resource.
 
 | Piece           | Where                                          | Contract                                                      |
 | --------------- | ---------------------------------------------- | ------------------------------------------------------------- |
 | Decode dialect  | a pure dialect package (below both transports) | the format's document → structural records                    |
 | Response kinds  | `slices/http-extraction/*-source/`             | `HttpResponseKind` — recognize + parse (only if HTTP-shaped)  |
 | Importer        | `*-importer-core/src/<format>-importer.ts`     | one `FileImporter.Type` literal over `DecodeFunction.make`    |
-| Settings        | `*-importer-core/src/settings.ts`              | `TSettings` + `defaultSettings` (an empty record if none)     |
-| Persistence     | shell-owned                                    | one shared `persistBatchBundle` — write no sink               |
-| Source file     | the `sourceFileFormat` you state               | minted inside `decode` by `DecodeFunction.make`               |
-| Settings picker | `*-importer-react/src/settings-picker.tsx`     | `SettingsPickerProps<TSettings>` (`importer-fundamentals`)    |
+| Settings        | `*-importer-core/src/settings.ts`              | `TSettings` + `defaultSettings` (both `null` if none)         |
+| Persistence     | shell-owned                                    | one shared `persistTransactionBundle` — write no sink         |
+| Source file     | the `sourceFileFormat` you state               | minted by `importer-core`'s import stage                      |
+| Settings picker | `*-importer-react/src/settings-picker.tsx`     | `SettingsPickerProps<TSettings>` (only if it has settings)    |
 | Registry entry  | `importer-core/src/registry.ts`                | `FormatSettings` + `formatRegistry` + `defaultFormatSettings` |
 | Picker entry    | `importer-react/src/registry.ts`               | the same key's `SettingsPicker`                               |
 
@@ -54,64 +55,157 @@ the graph acyclic. Do **not** widen HAR's binding to cover it.
 
 ## 1. The decode
 
-You write **one file set at a time**. `decodeFileSet(members, settings)` takes
-the picks that are decoded together — each a `PickedFile.Type`
-(`{ id, fileName, bytes }`, the `id` being the slot the batch read gave it) plus
-the `sourceFile` minted for it — and yields a `DecodedFile`: titled sections of
-labeled resources, plus diagnostic notes.
+You write **one file set at a time**. `decodeFileSet(pickedFiles, settings)` takes
+the picked files that are decoded together — each a `PickedFile.Type`
+(`{ id, fileName, bytes }`, the `id` being the slot the batch read gave it) —
+and yields one `DecodedFileSet.Type`: its `pickedFiles` (§1, below), titled
+sections (`SectionedList`) of records, each a `FileSetRecord`
+`{ localKey, resource, sourceUrl }` with its resource **detached**, and
+diagnostic notes. `sourceUrl` is `Option.none()` unless a source served the
+record at a URL that is the only thing naming it (a FHIR server's `Binary`).
 
 ```ts
 const decodeMyFormat = (
-  members: Arr.NonEmptyReadonlyArray<DecodeFunction.WithSourceFile>,
+  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>,
   settings: MySettings
-): Effect.Effect<DecodedFile.DecodedFile, ParseResult.ParseError> => …
+): Effect.Effect<DecodedFileSet.Type, ParseResult.ParseError> => …
+// { pickedFiles: pickedFiles.map(DecodedFileSet.unidentified), sectionedList, notes }
+// each section:
+//   Section.make(
+//     title,
+//     resources.map((resource): FileSetRecord.Type => ({
+//       localKey,
+//       resource,
+//       sourceUrl: Option.none(),
+//     }))
+//   )
 ```
 
-A format whose files stand alone reads `members[0]` and says nothing more: each
-pick is its own set by default, in pick order. A format whose files must be read
-**together** — a multi-part archive, a manifest naming its siblings, a DICOM
-study — states a `groupBy` instead (see §5).
+Write each resource detached (`fhir-r4-adoption`'s `DetachedResource`): no
+`id`, keyed by its `identifier[0]` (`DetachedResource.keyIdentifierWire`), and
+linked to your other resources by logical reference by their key
+(`DetachedResource.logicalReferenceWire`). Key a record by a real identifier
+the file prints, in that identifier's own system (LifeLabs keys a report by
+its `Lab No`, a Patient by its `Patient ID` or health card number, the latter
+decoded with `fhir-ca-infoway`'s `HealthCardIdentifier.FromPrinted` rather
+than in a system of your own, so a number that is not its province's shape
+fails the decode); where the
+file prints none for a record that must be referenced, use a Wildflower-minted
+system with a readable value made of what it does print (LifeLabs' result rows
+and providers), never a digest (DICOM keys a Patient by its Patient ID under its
+issuer). A record nothing references may stay keyless.
+Decode each wire with `DetachedResource.decodeUnknown(<Type>.Schema)`, which
+fails a wire that carries an `id`. A section carries no source base URL or
+system: everything the import stage needs is on the records. A record's
+`localKey` is your stable name for it within the set: it only has to be unique
+within the set, and the import stage builds the record's review key from it;
+for a format with settings it must be stable across a settings re-decode. The
+import stage titles every row by the
+reference it will be written under (`DecodedFileSet.writtenReferenceTitle`), and
+makes every `wf-` id; the decode makes neither.
 
-`DecodeFunction.make` lifts that into the batch `decode(files, settings)` the
-shell runs across every file the format claimed. That lifted decode is what:
+A format whose files stand alone reads `pickedFiles[0]` and says nothing more:
+each picked file is its own set by default, in the order the files were picked.
+A format whose files must be read **together** — a multi-part archive, a
+manifest naming its siblings, a DICOM study — states a `groupBy` instead (see
+§5).
 
-- mints a source file for **every** pick and hands each member its own before the
-  decode runs;
-- lets the format finish each source file off the decode (`linkSourceFile`, §4) and
-  prepends them as their own **"Source file"** / **"Source files"** section;
+`DecodeFunction.make` lifts that into the format's `decode(files, settings)`
+the shell runs across the picks the format claimed. That lifted decode:
+
+- folds a `ParseError` into one `unreadableFiles` row per picked file of the
+  failing set;
+- returns each set apart, as your `decodeFileSet` returned it.
+
+`importer-core`'s import stage (`importDecoded`, which `readBatch` runs over
+every format's `decode`) then, per set:
+
+- mints a source file for **every** picked file, its `masterIdentifier` what
+  the picked file identified itself as (§1);
+- adopts the set's records (`DecodedFileSet.adopt(decoded, keyPrefix)`): each
+  row's review key is the set's first picked file's prefix
+  (`FormatDecode.keyPrefix`) before the record's local key, so two sets cannot
+  collide on a key (see the obligations below); a keyed record lands under the
+  `wf-` id its key derives, a keyless one under a random id, and each logical
+  reference to a record of the set is resolved to a literal one (a reference
+  to anything else stays logical, for the identity map), and each literal
+  reference or `Attachment.url` spelling a keyless record's source URL
+  (`FileSetRecord.sourceUrl`) to that record, so every record has its id
+  before the hooks below run;
+- lets the format link each source file to the set's adopted records
+  (`linkSourceFile`, §4) and each record to the source files it was read from
+  (`linkToSourceFiles`, §4), and prepends the source files as their own
+  **"Source file"** / **"Source files"** section;
 - stamps every extracted resource's `meta.source` with the set's representative
   source file — the one with the lexicographically smallest id, which is a content
   hash, so the stamp is the same however the files were picked;
-- **namespaces every review key** with the set's first picked file, so two sets
-  cannot collide on a key (see the obligations below);
-- folds a `ParseError` into one `unreadableFiles` row per pick of the failing
-  set.
+- reports every picked file of a set as an `unreadableFiles` row when its
+  source files cannot be built or `linkToSourceFiles` fails
+  (`FileImporter.SourceFileNotFound`), leaving the other sets reviewable.
 
-The resulting `decode` **never fails**, requires **no services**, and writes
-nothing — so a preview can never reach the write client by construction, and one
-bad file in a batch of five leaves the other four reviewable. The whole opt-in
-seam rests on this.
+The decode and the import **never fail**, require **nothing but what your
+`decodeFileSet` requires**, and write nothing — so a preview can never reach the
+write client by construction, and one bad file in a batch of five leaves the
+other four reviewable. The whole opt-in seam rests on this.
 
-A member's `sourceFile.id` is where a format whose synthesized resources name the
-stored file (DICOM's `ImagingStudy` `gridfsFileId` extension) reads it, rather
-than recomputing it.
+A format that needs a platform library to read its bytes keeps its binding
+pure by requiring that library as an Effect service rather than importing it.
+LifeLabs' `decodeFileSet` requires `positioned-text`'s
+`PositionedTextExtractor`, so its importer is a
+`FileImporter.Type<LifeLabsPdfSettings, 'lifelabs-pdf', PositionedTextExtractor>`.
+The requirement surfaces at `importer-core`'s `readBatch` as part of
+`DecodeRequirements`, and `importer-react` provides the adapter's layer
+(`positioned-text-web`'s `positionedTextExtractorPdfjs`) where it runs the read.
+A new service of this kind is one more `Effect.provide` there. Tests provide a
+fake layer built from hand-written fixtures.
 
-Three obligations:
+A format whose records name the stored file they were read from (DICOM's
+`ImagingStudy` `gridfsFileId` extension) does not name it at decode: a decode
+never sees a source file. Its `decodeFileSet` instead says what each picked
+file's own content identifies it as: beside its sections it returns
+`pickedFiles`, each picked file it was handed paired with a FHIR `Identifier`
+as `identifiedAs` (`DecodedFileSet.PickedFileIdentity`; DICOM: the SOP Instance
+UID as `urn:oid:<uid>` under `urn:ietf:rfc:3986`). The import stage writes that
+onto the file's source file as `masterIdentifier`, and the format's
+`linkToSourceFiles` (§4) matches each record to a source file by it. A format
+whose files name nothing returns `pickedFiles.map(DecodedFileSet.unidentified)`,
+each picked file identifying as nothing.
 
-- **Stable resource keys.** A `DecodedFile.Resource`'s `key` must be stable
-  across settings changes where the underlying resource is unchanged (HAR keys
-  by `responseId:index`, DICOM by the resource's role), because the reviewer's
-  per-resource exclusions and inline edits are keyed by it and must survive a
-  settings re-decode. Key **within one set** and do not try to make keys unique
-  across the batch yourself — `DecodeFunction.make` prefixes each set's keys
-  with its first picked file (`FormatDecode.keyPrefix`), which is what makes
-  a fixed key like `patient` safe when the reviewer picked eight images at once.
+Four obligations:
+
+- **Stable local keys.** A record's `localKey` becomes its review key at
+  adopt (`ReviewRow`'s `reviewKey`), so it must be unique within one decode of
+  a set (HAR uses `<response id>:<index>`). For a format with settings it must
+  also be stable across settings changes where the underlying resource is
+  unchanged (DICOM names it by the resource's role), because the reviewer's
+  per-resource exclusions and inline edits are keyed by it and must survive
+  a settings re-decode. Name records **within one set** and do not try to
+  make them unique across the format's other sets yourself — the import stage
+  prefixes each set's local keys with its first picked file
+  (`FormatDecode.keyPrefix`, in `DecodedFileSet.adopt`), which is what makes a
+  fixed local key like `patient` safe when the reviewer picked eight images
+  at once.
 - **Sections are the display.** Pick a sectioning that means something to the
   reviewer: HAR sections by URL, LifeLabs by report. A section's `title` is the
   heading the shell renders.
 - **Notes, not silence.** Anything the decode dropped (a response no kind
   matched, a body the archive never captured, a duplicate) becomes one note
   string, so the reviewer's opt-in stays informed.
+- **Every patient and provider names its identity.** The shell's identity map
+  links the people and providers a batch names to the device's; it can only
+  link what a resource identifies. A `subject`, `requester` or `performer`
+  carries a literal to a `Patient` or `Practitioner` the same decode emits, or
+  is a logical reference: `type` stated, and an `identifier` with both
+  `system` and `value`. A provider known only by a printed name is `fhir-r4`'s
+  `Practitioner.tryReferenceFromName(<system>, <name>)` (or its
+  `tryReferenceWireFromName`), `<system>` the format's own practitioner-name
+  system, the name identifier beside
+  the `display`, as the Shoppers and Rexall prescribers, LifeLabs' providers
+  and DICOM's referring physician are. The format emits no Practitioner for
+  such a name: `DecodedFileSet.adopt` implies one per name across the set,
+  named by the display. A `display`-only reference, or an identifier-only one
+  that states no type, names nobody the map can link. See the
+  [Source Identity Explanation](../../http-extraction/fhir-r4-adoption/docs/Source%20Identity%20Explanation.md#the-identity-map).
 
 ## 2. The settings
 
@@ -120,19 +214,25 @@ Three obligations:
 shell mounts the format's `SettingsPicker` above its sections in the preview, and
 a change re-runs `decode` on that format's files from their retained bytes.
 Anything the user should be able to change about _how_ a file decodes is a
-setting — HAR's response-kind toggles (`disabledKinds`), the LifeLabs report time
-zone, and DICOM's equipment time zone all live here. There is no post-decode
-review state besides the shell's per-resource selection.
+setting — the LifeLabs report time zone and health card province, and DICOM's
+equipment time zone, live here. There is no post-decode review state besides
+the shell's per-resource selection.
+
+A format with nothing to set (HAR) has `null` settings: its `TSettings` and
+`defaultSettings` are `null`, its `decodeFileSet` ignores the argument, it
+has no `*-importer-react` package, and the shell renders no settings form for
+it, so it is never re-decoded.
 
 ## 3. Persistence — nothing to write
 
 There is no `persist` field. Every FHIR-targeting importer writes through the
-shell's one shared `persistBatchBundle` (`fhir-r4/clients`), so a binding brings
-no write sink and names no write client — `FileImporter` takes no `R` parameter.
-`importer-core`'s `planFormatWrite` turns a format's reviewed selection into the
-exact list of resources to write, and the shell sends them as one `POST /` batch
-bundle per format. The confirm adds nothing to any resource: the `meta.source`
-links are already there, stamped by the decode.
+shell's one shared `persistTransactionBundle` (`fhir-r4/clients`), so a binding
+brings no write sink and names no write client — `FileImporter`'s `R` is only
+what its decode requires to read its bytes (§1). `importer-core`'s `planWrite` turns the batch's reviewed selections
+into a `WriteDecision` per reviewed resource, and the shell sends the
+`Included` ones, every format's and the batch's linked records, as one
+`POST /` transaction bundle. The confirm adds nothing to any resource: the
+`meta.source` links are already there, set by the import stage.
 
 ## 4. The source file
 
@@ -141,9 +241,8 @@ the bytes verbatim. It is **the format's**, not the shell's — but a binding do
 not write the encoding. You state one **`sourceFileFormat`** — a
 `PickedFile.FormatValue`: a `coding` (`{ system, code }`), a `contentType`, a
 `descriptionPrefix` (conventionally `` `${display.title}: ` ``), and optionally
-a `securityLabel` — on the importer and hand the same constant to
-`DecodeFunction.make`. Everything else is `PickedFile`'s, read under those
-constants:
+a `securityLabel` — on the importer, and the import stage mints under it.
+Everything else is `PickedFile`'s, read under those constants:
 
 | What you need                           | How to get it                                         |
 | --------------------------------------- | ----------------------------------------------------- |
@@ -151,8 +250,8 @@ constants:
 | the disjoint predicate for a server row | `PickedFile.isSourceFile(sourceFileFormat)(resource)` |
 | the name-and-bytes reader               | `Schema.decode(PickedFile.FromDocumentReference)`     |
 
-That schema requires the `PickedFile.Format` service. `DecodeFunction.make`
-provides it internally from the `sourceFileFormat` you handed it, so nothing
+That schema requires the `PickedFile.Format` service. The import stage
+provides it internally from your importer's `sourceFileFormat`, so nothing
 your binding exports carries the requirement; a reader above the binding — the
 shell's server source-file list, or your binding's own test — provides it from
 the importer's own constants:
@@ -173,31 +272,47 @@ what the file _is_, and when it reached the device is the server's own
 `meta.lastUpdated`. The encode ignores the value's own `id`, and reading an
 source file back yields the stored one, so decode-then-encode is the identity on it.
 
-Pass **`linkSourceFile`** when the format's source files point at what was read out of
-them. It runs after the decode, once per member, with that member's minted
-source file and the set's whole decode, so it reads the links off the resources
-already produced rather than parsing the files a second time:
+State **`linkSourceFile`** on the importer when the format's source files should
+point at what was read out of them. The import stage calls it once for each
+picked file, with that file's source-file `DocumentReference` as built and
+the set's records, adopted (an `AdoptedFileSet`), and stores the
+`DocumentReference` it returns. It reads the links off the records already produced rather than
+parsing the files a second time:
 
 ```ts
 const linkToPatientAndStudy = (
-  minted: DocumentReference.Type,
-  decoded: DecodedFile.DecodedFile
-): DocumentReference.Type => ({
-  ...minted,
-  subject: patientReferenceOf(decoded),
-  context: { ...(minted.context ?? emptyContext), related: relatedOf(decoded) },
+  sourceFile: PickedFile.SourceFile,
+  adopted: AdoptedFileSet.Type
+): PickedFile.SourceFile => ({
+  ...sourceFile,
+  subject: patientReferenceOf(adopted),
+  context: { ...(sourceFile.context ?? emptyContext), related: relatedOf(adopted) },
 })
 ```
 
-**Do not change the `id`.** The row that is listed for review and the reference
-every resource's `meta.source` names are both read back off what you return.
-The default is the source file exactly as minted — no `subject`, no `related` —
+**Do not change the `id`.** It is a hash of the file's bytes and name, which is
+what makes importing the same file again update the one stored copy instead of
+adding a second; the review row and every record's `meta.source` use whatever
+id you return. The default is the source file as built — no `subject`, no `related` —
 which keeps an engineering artifact out of `Patient/$everything`; DICOM opts in
 because its header names the patient, and its `related` is what tells a reader
 of the server list which study a source file was read into. The source file is reviewed
 like any other resource. The reviewer can exclude its row, in which case it is
 simply not written — and the extracted resources keep their `meta.source`,
-because the decode stamped them and nothing downstream rewrites them.
+because the import stamped them and nothing downstream rewrites them.
+
+State **`linkToSourceFiles`** on the importer when a record should name the
+file it was read from. The import stage calls it once for each record of a
+set, after `linkSourceFile` has run, with the record and each picked file of
+the set beside its source file (`FileImporter.PickedSourceFile`), and stores
+the record its effect returns. It finds a record's file by the source file's
+`masterIdentifier` (§1), reading only FHIR. DICOM's `addGridfsFileIds` sets
+each `ImagingStudy` instance's `gridfsFileId` to the id of the source file
+whose `masterIdentifier` is the instance's SOP Instance UID, so the OHIF viewer
+can fetch the instance's image. A record that names a file no source file of
+the set identifies as fails with `FileImporter.SourceFileNotFound`, which
+reports that set's picked files as unreadable. Left out, every record is
+stored as it is.
 
 ## 5. Assemble the importer
 
@@ -220,31 +335,31 @@ const myImporter: FileImporter.Type<MySettings, typeof format> = {
   detect: (bytes, fileName) => fileName.toLowerCase().endsWith('.myfmt') || myMagic(bytes),
   defaultSettings: defaultMySettings,
   sourceFileFormat,
+  // only when your source files link to what was read out of them:
+  linkSourceFile: linkMySourceFile,
+  // only when a record names the file it was read from:
+  linkToSourceFiles: linkMyRecordToSourceFiles,
   decode: DecodeFunction.make({
     format,
-    sourceFileFormat,
     decodeFileSet: decodeMyFormat,
     // only when your files are read together:
     groupBy: myGroupKey,
-    // only when your source files link to what was read out of them:
-    linkSourceFile: linkMySourceFile,
   }),
 }
 ```
 
 The importer is a **literal**, not a constructor call: every field is either a
 constant you state or a function you already have. `sourceFileFormat` is spelled
-once and appears twice in that one object — on the importer, where a reader of
-the server list projects it, and in the `DecodeFunction.make` config, where the
-mint uses it — so the two cannot disagree.
+once, on the importer, where both the import stage's mint and a reader of the
+server list read it, so the two cannot disagree.
 
 **A format whose files are read together states a `groupBy`.** It is called per
 picked file and returns the key that file shares with its set-mates, or a `Left`
 when the file states none — which reports it as its own `unreadableFiles` row,
-ahead of any failing set, in pick order. Sets come out in the order the picks
-that opened them arrived. Nothing else changes — the mint, the source file section,
-the key namespacing, the `meta.source` stamp and the failure folding are the
-constructor's either way.
+ahead of any failing set, in the order the files were picked. Sets come out in
+the order the picked files that opened them arrived. Nothing else changes — the
+failure folding is the constructor's, and the key namespacing, the mint, the
+source file section and the `meta.source` stamp the import stage's, either way.
 
 `dicom-importer-core` is the worked example. What decodes together there is a
 **study**: the files of one `StudyInstanceUID` (and patient) make up one
@@ -253,11 +368,11 @@ states. Its `studyGroupKey` parses the header and returns `studyKey(header)`.
 Parsing there and again in `decodeStudy` is deliberate: there is no parsed-value
 passthrough, and the second parse buys a constructor with one less concept in
 it. Nothing about the set depends on the order it was picked in — the
-representative whose source file stamps `meta.source` is the member with the
+representative whose source file stamps `meta.source` is the picked file with the
 smallest source file id, and a source file id is a content hash. `meta.source` holds
 one reference, so a set spanning files keeps per-file provenance some other way:
-DICOM stamps each `ImagingStudy.instance` with its own source file's id
-(`gridfsFileId`).
+DICOM's `linkToSourceFiles` sets on each `ImagingStudy.instance` its own
+source file's id (`gridfsFileId`).
 
 Do not smuggle cross-file state through `settings`: `groupBy` is where "these
 files belong together" is said.
@@ -268,7 +383,7 @@ with nothing on a prototype to lose.
 
 `detect` is the routing decision at the picker: the shell tries every registered
 format's `detect` on the picked bytes, and the first match wins
-(`FormatDetector.claiming` in `importer-fundamentals`, `groupByFormat` in
+(`FormatDetector.claiming` in `importer-fundamentals`, `claimPicks` in
 `importer-core`). Keep it syntactic — an extension or a magic-bytes sniff — so
 the full parse still runs only in `decodeFileSet`. Your `format` and `detect`
 together are all `FormatDetector.Type` asks for, which is how the picker sniffs
@@ -277,7 +392,7 @@ a file without naming your settings type.
 ## 6. Register
 
 **The importer half, in `importer-core`.** Add the binding package as a
-dependency of `importer-core`, run `vp install`, and extend four constructs —
+dependency of `importer-core`, run `vp install`, and extend three constructs —
 all mapped or exhaustive types over `FormatKind`, so a format missed in any of
 them **fails to compile**:
 
@@ -285,15 +400,12 @@ them **fails to compile**:
    settings type.
 2. **`formatRegistry`** (`registry.ts`) — the literal registry of importers.
 3. **`defaultFormatSettings`** (`registry.ts`) — the default settings record.
-4. **`collectFormats`** (`read-batch.ts`) — the one place that names every
-   format literally, because TypeScript drops the correlation between a
-   computed union key and its value (its remarks explain why).
 
 `formatKinds` does **not** need an entry — it is derived from `formatRegistry`.
 
 ```ts
 type FormatSettings = {
-  har: HarSettings
+  har: null
   'lifelabs-pdf': LifeLabsPdfSettings
   dicom: DicomSettings
   'my-format': MySettings
@@ -307,11 +419,9 @@ const formatRegistry: { readonly [K in FormatKind]: BoundFormat<K> } = {
 }
 ```
 
-**The UI half, in `importer-react/src/registry.ts`.** Add the
-`*-importer-react` package as a dependency of `importer-react`, run
-`vp install`, and add the React parts a format contributes — its settings
-picker, and optionally a `FilePreview` the server source file list's preview
-dialog renders in place of its content-type dispatch:
+**The UI half, in `importer-react/src/registry.ts`.** For a format with
+settings, add the `*-importer-react` package as a dependency of
+`importer-react`, run `vp install`, and add its settings picker:
 
 ```ts
 const formatRegistry: { readonly [K in FormatKind]: BoundFormat<K> } = {
@@ -322,30 +432,46 @@ const formatRegistry: { readonly [K in FormatKind]: BoundFormat<K> } = {
 }
 ```
 
-`BoundFormat<K>` requires every part typed against the format's `FormatSettings`
-entry, so a format missing its settings picker **fails to compile** rather than
-at runtime. The read and write halves need no new branch: `importer-core`
-dispatches generically (`<K extends FormatKind>(kind: K)` keeps `registry[kind]`
-and `settings[kind]` correlated), and the confirm is format-blind.
+A format with no settings takes its core importer as it is
+(`har: coreRegistry.har`). The picker slot is conditional on the format's
+`FormatSettings` entry: forbidden where it is `null`, required and typed
+against it everywhere else, so a format with settings that is missing its
+settings picker **fails to compile** rather than at runtime. The read and write
+halves need no new branch: `importer-core` dispatches generically
+(`<K extends FormatKind>(kind: K)` keeps `registry[kind]` and `settings[kind]` correlated),
+and the confirm is format-blind.
 
 ## 7. Tests per layer
 
 Changes must include tests (see [AGENTS.md](../../../AGENTS.md) and the
 `/javascript-testing-expert` command). Cover each layer where it lives:
 
-- **Decode** — a fixture file decodes to the expected sections and notes; keys
-  are stable across a settings change. Pin the source file contract too: a pick
-  yields a "Source file" first section and `meta.source` on every extracted
-  resource, the minted id is the same for the same bytes and name, and malformed
-  bytes yield an `unreadableFiles` entry rather than a failed Effect. A format
-  with a `groupBy` also pins the grouping itself: which picks share a key, which
-  are `Left`, and that the resources are identical whatever order the files were
-  picked in.
-- **Settings picker** — a change reports the next settings value verbatim.
+- **Decode** — a fixture file decodes to the expected sections and notes; for
+  a format with settings, local keys are stable across a settings change. Pin the
+  source file contract too: a pick yields a "Source file" first section and
+  `meta.source` on every extracted resource, the minted id is the same for the
+  same bytes and name, and malformed bytes yield an `unreadableFiles` entry
+  rather than a failed Effect. A format with a `groupBy` also pins the grouping
+  itself: which picks share a key, which are `Left`, and that the resources are
+  identical whatever order the files were picked in.
+- **Settings picker** (a format with settings) — a change reports the next
+  settings value verbatim.
 - **Shell** — the end-to-end flow: zero writes to reach a review, the confirm
   (the source file and the resources in one bundle, `meta.source` on every
   write), and a partial result. The existing `importer-screen.test.tsx` is the
   pattern.
+- **Import golden pin** — `synthetic-data-core-js`'s
+  `src/import-golden/import-golden.test.ts` imports a fixed file of every source
+  kind, and one batch of several, headless through `importer-core` with every
+  default accepted onto an empty device. It compares what the confirm would
+  write — every resource's JSON, and that of every row the review leaves
+  out, the review rows with their keys and dispositions, the decode notes,
+  and the id each written source file mints when it is picked again — byte
+  for byte with its golden under `src/import-golden/__golden__/`. Add a case
+  for a new format. A golden that changes is a change to what an import
+  writes, so a refactor's diff carries none; when a change is meant to alter
+  the output, regenerate with `vp test -u` in that package and review the
+  golden diff with the rest.
 
 ## 8. Verify
 
@@ -366,7 +492,7 @@ is a no-op here.
   the batch machinery the two registry edits feed.
 - [har-importer-core AGENTS.md](../har-importer-core/AGENTS.md) — the worked HAR
   binding this recipe generalizes.
-- [lifelabs-pdf-importer AGENTS.md](../lifelabs-pdf-importer/AGENTS.md)
+- [lifelabs-pdf-importer-core AGENTS.md](../lifelabs-pdf-importer-core/AGENTS.md)
   — the worked document-format binding.
 - [dicom-importer-core AGENTS.md](../dicom-importer-core/AGENTS.md) — the worked
   binding that states a `groupBy`, links its source files, and reads each source file's

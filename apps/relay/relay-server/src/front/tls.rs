@@ -10,6 +10,16 @@
 //! live connection is the device's HTTP server's to close. The front never
 //! decrypts a tunnel's traffic. Every step that fails logs why and drops the
 //! visitor's socket, which closes it without a byte written.
+//!
+//! Each connection not for a local hostname is recorded in the
+//! [`ConnectionOutcomes`](crate::outcomes::ConnectionOutcomes) once, where
+//! its outcome is known: a refusal before routing as an
+//! [`Outcome`](crate::domain::Outcome), and a routed connection as its
+//! tunnel's [`TunnelOutcome`], `ok` once the PROXY header and hello are
+//! written. Each refusal is also logged to the connection log, with the
+//! visitor's address and what it sent or asked for (see `refusal`). A
+//! connection that reaches its tunnel is not logged: its visitor's address
+//! goes only into the PROXY header.
 
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -22,44 +32,68 @@ use tokio::sync::broadcast;
 
 use wildflowerhealthio_rathole_settings::proxy_header::proxy_header;
 
-use super::hello::{read_client_hello, ClientHello};
+use super::hello::{read_client_hello, ClientHello, HelloParser};
+use super::refusal::{FirstBytes, NotAHello, Refusal, TunnelRefusal, Visitor};
 use super::Front;
+use crate::domain::TunnelOutcome;
 use crate::route::{Destination, Route};
 use crate::tunnels::TunnelDown;
 
 impl Front {
-    /// Route one `:443` connection.
+    /// Route one `:443` connection, from `visitor`.
     pub(super) async fn handle_tls(
         &self,
         mut client: TcpStream,
+        visitor: Visitor,
         shutdown_rx: broadcast::Receiver<bool>,
     ) {
-        let (Ok(visitor), Ok(relay)) = (client.peer_addr(), client.local_addr()) else {
-            return;
+        let relay = match client.local_addr() {
+            Ok(relay) => relay,
+            Err(error) => {
+                // The socket failed before a byte was read from it.
+                let refusal = Refusal::NotAHello {
+                    first_bytes: FirstBytes::of(&[]),
+                    ended: NotAHello::ReadFailed(error),
+                };
+                self.refuse(&visitor, refusal);
+                return;
+            }
         };
-        let Some((hello_bytes, server_name)) = self.read_server_name(&mut client).await else {
-            return;
+        let (hello_bytes, server_name) = match self.read_server_name(&mut client).await {
+            Ok(read) => read,
+            Err(refusal) => {
+                self.refuse(&visitor, refusal);
+                return;
+            }
         };
         let route = match self.router.resolve(&server_name) {
             Some(Destination::Tunnel(route)) => route,
             Some(Destination::Local(_)) => {
-                self.serve_site(client, visitor, hello_bytes, shutdown_rx)
+                self.serve_site(client, visitor.address, hello_bytes, shutdown_rx)
                     .await;
                 return;
             }
             None => {
-                tracing::debug!(%server_name, "refused: unknown tunnel");
+                self.refuse(&visitor, Refusal::UnknownTunnel { server_name });
                 return;
             }
         };
-        let Some(mut backend) = self.connect_to_tunnel(&route).await else {
-            return;
+        let mut backend = match self.connect_to_tunnel(&route).await {
+            Ok(backend) => backend,
+            Err(refusal) => {
+                self.refuse(&visitor, Refusal::at(route, refusal));
+                return;
+            }
         };
         tune(&client);
-        if !send_preface(&mut backend, visitor, relay, &hello_bytes, &route).await {
+        if let Err(refusal) = send_preface(&mut backend, visitor.address, relay, &hello_bytes).await
+        {
+            self.refuse(&visitor, Refusal::at(route, refusal));
             return;
         }
-        self.pipe(client, backend, &route, shutdown_rx).await;
+        self.outcomes
+            .record_for_tunnel(&route.tunnel_name, TunnelOutcome::Ok);
+        self.pipe(client, backend, shutdown_rx).await;
     }
 
     /// Hand the connection from `visitor` to the relay's own site. The site's
@@ -83,28 +117,34 @@ impl Front {
             .await;
     }
 
-    /// The ClientHello's bytes (to replay) and its server name, or `None`
-    /// if the visitor sent no usable hello in time.
-    async fn read_server_name(&self, client: &mut TcpStream) -> Option<(Vec<u8>, String)> {
-        let read = tokio::time::timeout(self.limits.hello_timeout, read_client_hello(client)).await;
-        let (bytes, hello) = match read {
-            Ok(Ok(read)) => read,
-            Ok(Err(e)) => {
-                tracing::debug!("refused: reading ClientHello failed: {e}");
-                return None;
-            }
-            Err(_) => {
-                tracing::debug!("refused: no ClientHello within the deadline");
-                return None;
-            }
+    /// The ClientHello's bytes (to replay) and its server name, or, if the
+    /// visitor sent no usable hello in time, the refusal, with what it did
+    /// send.
+    async fn read_server_name(&self, client: &mut TcpStream) -> Result<(Vec<u8>, String), Refusal> {
+        let mut parser = HelloParser::default();
+        let read = tokio::time::timeout(
+            self.limits.hello_timeout,
+            read_client_hello(client, &mut parser),
+        )
+        .await;
+        let not_a_hello = |ended| Refusal::NotAHello {
+            first_bytes: FirstBytes::of(parser.received()),
+            ended,
         };
-        match hello {
-            ClientHello::ServerName(name) => Some((bytes, name)),
-            other => {
-                tracing::debug!(hello = ?other, "refused: no usable server name");
-                None
+        let refusal = match read {
+            Ok(Ok(ClientHello::ServerName(name))) => return Ok((parser.into_received(), name)),
+            Ok(Ok(ClientHello::NoServerName(hello))) => Refusal::NoServerName(hello),
+            // `read_client_hello` gives a verdict, so never `Incomplete`.
+            Ok(Ok(ClientHello::Incomplete | ClientHello::Invalid)) => {
+                not_a_hello(NotAHello::Invalid)
             }
-        }
+            Ok(Ok(ClientHello::Closed)) => not_a_hello(NotAHello::Closed),
+            Ok(Err(e)) => not_a_hello(NotAHello::ReadFailed(e)),
+            Err(_) => Refusal::HelloTimeout {
+                bytes_received: parser.received().len(),
+            },
+        };
+        Err(refusal)
     }
 
     /// Hand rathole one end of a pipe as a visitor of the tunnel, and return
@@ -114,22 +154,13 @@ impl Front {
     /// to tell the device (wake-up push, #918). It waits only while the
     /// tunnel's queue of visitors is full, so running out of time means the
     /// device is connected but not taking visitors, not that it is down.
-    async fn connect_to_tunnel(&self, route: &Route) -> Option<DuplexStream> {
+    async fn connect_to_tunnel(&self, route: &Route) -> Result<DuplexStream, TunnelRefusal> {
         let (backend, visitor) = tokio::io::duplex(PIPE_BUFFER_SIZE);
         let connect = self.tunnels.connect(&route.tunnel_name, visitor);
         match tokio::time::timeout(self.limits.hello_timeout, connect).await {
-            Ok(Ok(())) => Some(backend),
-            Ok(Err(TunnelDown)) => {
-                tracing::info!(tunnel = %route.tunnel_name, "refused: tunnel is down");
-                None
-            }
-            Err(_) => {
-                tracing::warn!(
-                    tunnel = %route.tunnel_name,
-                    "refused: the tunnel's visitor queue stayed full past the deadline"
-                );
-                None
-            }
+            Ok(Ok(())) => Ok(backend),
+            Ok(Err(TunnelDown)) => Err(TunnelRefusal::Down),
+            Err(_) => Err(TunnelRefusal::Busy),
         }
     }
 
@@ -139,13 +170,12 @@ impl Front {
         &self,
         mut client: TcpStream,
         mut backend: DuplexStream,
-        route: &Route,
         mut shutdown_rx: broadcast::Receiver<bool>,
     ) {
         tokio::select! {
             result = tokio::io::copy_bidirectional(&mut client, &mut backend) => {
                 if let Err(e) = result {
-                    tracing::debug!(tunnel = %route.tunnel_name, "pipe ended: {e}");
+                    tracing::debug!("pipe ended: {e}");
                 }
             }
             _ = shutdown_rx.recv() => {}
@@ -180,27 +210,17 @@ fn tune(stream: &TcpStream) {
 }
 
 /// Write the PROXY header and then the visitor's hello bytes to the tunnel,
-/// as one write. `false` if that failed.
+/// as one write, or say why that failed.
 async fn send_preface(
     backend: &mut (impl AsyncWrite + Unpin),
     visitor: SocketAddr,
     relay: SocketAddr,
     hello_bytes: &[u8],
-    route: &Route,
-) -> bool {
-    let mut preface = match proxy_header(visitor, relay) {
-        Ok(header) => header,
-        Err(e) => {
-            tracing::warn!("refused: building PROXY header failed: {e}");
-            return false;
-        }
-    };
+) -> Result<(), TunnelRefusal> {
+    let mut preface = proxy_header(visitor, relay).map_err(TunnelRefusal::ProxyHeaderFailed)?;
     preface.extend_from_slice(hello_bytes);
-    match backend.write_all(&preface).await {
-        Ok(()) => true,
-        Err(e) => {
-            tracing::debug!(tunnel = %route.tunnel_name, "tunnel closed before the hello was sent: {e}");
-            false
-        }
-    }
+    backend
+        .write_all(&preface)
+        .await
+        .map_err(TunnelRefusal::Closed)
 }

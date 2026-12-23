@@ -17,12 +17,12 @@ pub(crate) mod grants;
 pub(crate) mod tokens;
 
 pub(crate) use browser_sessions::{
-    BrowserSessionView, BrowserSessionsReader, BrowserSessionsRevoker,
+    revoke_browser_session, BrowserSessionView, BrowserSessionsReader, BrowserSessionsRevoker,
 };
-pub(crate) use clients::{ClientView, ClientsDisabler, ClientsReader};
+pub(crate) use clients::{ClientView, ClientsReader, ClientsUpdater};
 pub use consents::{
     ApproveDeviceConsentInput, ApproveOAuthConsentInput, ConsentOutcome, DeviceConsentView,
-    OAuthConsentView,
+    OAuthConsentView, SessionWideningConsentView,
 };
 pub(crate) use consents::{ConsentDecider, ConsentRaiser, ConsentReader, OwnerRaising};
 pub(crate) use grants::{GrantsReader, GrantsRevoker};
@@ -45,7 +45,7 @@ pub fn grantable_admin_scopes() -> Vec<Scope> {
         grants::grants_reader_scopes(),
         grants::grants_revoker_scopes(),
         clients::clients_reader_scopes(),
-        clients::clients_disabler_scopes(),
+        clients::clients_updater_scopes(),
         consents::consent_reader_scopes(),
         consents::consent_decider_scopes(),
         consents::grant_creating_approval_scopes(),
@@ -66,6 +66,8 @@ pub fn grantable_admin_scopes() -> Vec<Scope> {
 mod tests {
     use super::*;
 
+    /// The grantable vocabulary is exactly the eleven `wildflower/*` admin
+    /// scopes the surface checks, in declaration order with no duplicates.
     #[test]
     fn grantable_admin_scopes_are_the_expected_wildflower_scopes() {
         let rendered: Vec<String> =
@@ -88,6 +90,8 @@ mod tests {
         );
     }
 
+    /// Every scope a capability requires parses as a Wildflower resource scope,
+    /// so an Owner's `wildflower/*.cruds` covers it.
     #[test]
     fn every_required_scope_is_a_known_wildflower_resource_not_unknown() {
         // A typo in a required-scope spelling would fall to `Scope::Unknown`,

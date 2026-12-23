@@ -1,5 +1,6 @@
-//! The **wait page**: the page `/oauth/authorize` parks a browser that isn't
-//! signed in as the Owner on while the Owner decides. Served by the
+//! The **wait page**: the page `/oauth/authorize` parks a browser on while the
+//! Owner decides, when its browser session can't approve the request itself.
+//! Served by the
 //! authorization server itself, on the server's origin, so the only address a
 //! sign-in ever leaves the authorization server for is the one the status poll
 //! hands back — a redirect built from the client's allowlisted (or
@@ -27,8 +28,12 @@ use super::pages::{
 use crate::http::state::AuthorizationServerState;
 use crate::http::wire_representations::CacheSuppressed;
 
+/// The wait page's markup, the same bytes for every request.
 const WAIT_PAGE_HTML: &str = include_str!("wait_page/wait.html");
+/// The wait page's script: it reads the request id from the page's path,
+/// polls the status, and follows the redirect the poll hands back.
 const WAIT_PAGE_SCRIPT: &str = include_str!("wait_page/wait.js");
+/// The wait page's stylesheet.
 const WAIT_PAGE_STYLESHEET: &str = include_str!("wait_page/wait.css");
 
 /// The wait page's routes, relative to the `/oauth` mount. The page references
@@ -54,20 +59,23 @@ pub(crate) fn router() -> Router<Arc<AuthorizationServerState>> {
 }
 
 /// The `Location` `/oauth/authorize` parks a browser at for pending request
-/// `request_id` when it isn't signed in as the Owner: relative, so the browser
+/// `request_id` when its session can't approve it: relative, so the browser
 /// resolves it against the `…/oauth/authorize` it just requested.
 pub(crate) fn wait_page_location(request_id: &str) -> String {
     request_page_location(request_id, "wait")
 }
 
+/// `GET /oauth/authorize/{id}/wait`: the page itself, whatever the id.
 fn wait_page(policy: &HeaderValue) -> Response {
     page_file("text/html; charset=utf-8", WAIT_PAGE_HTML, policy)
 }
 
+/// `GET /oauth/authorize/wait.js`: the page's script.
 fn wait_page_script(policy: &HeaderValue) -> Response {
     page_file("text/javascript; charset=utf-8", WAIT_PAGE_SCRIPT, policy)
 }
 
+/// `GET /oauth/authorize/wait.css`: the page's stylesheet.
 fn wait_page_stylesheet(policy: &HeaderValue) -> Response {
     page_file("text/css; charset=utf-8", WAIT_PAGE_STYLESHEET, policy)
 }

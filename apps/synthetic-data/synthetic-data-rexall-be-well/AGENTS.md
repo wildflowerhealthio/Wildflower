@@ -18,8 +18,8 @@ The root entry exports `RexallHar`, the `RexallAccount` type and
   `CarebookProfile`'s identifiers), the store number, the carebook pharmacy
   location id, and the `StoryDay`s the account was created and last updated.
   `rexallPatientReferenceOf` is the reference to the Patient the Rexall
-  import makes of the profile (`fhir-r4/identity`'s `adoptedReferenceOf`
-  under `REXALL_CAREBOOK_SYSTEM`), for a result from another source to be
+  import makes of the profile (`fhir-r4-adoption`'s `adoptedReferenceOf`
+  under `REXALL_STU3_PATIENT_SYSTEM`), for a result from another source to be
   filed on.
 - `src/carebook-profile.ts` — `profileOf`: the `…/enduser/profile/v2/me` body
   as a `typeof CarebookProfile.Encoded`, from the story's `Person` and the
@@ -51,7 +51,8 @@ Depends on `synthetic-data-fundamentals` (the story model and `StoryDay` from
 `carebookTimestampOf`, the tunnel URLs, and the `CarebookProfile` /
 `MedicationBundle` / `MedicationResource` schemas whose encoded types the
 bodies are written as), and `fhir-r4` / `fhir-stu3-as-r4` for the encoded
-datatype types those schemas are built on. The round-trip test also uses
+datatype types those schemas are built on, and `fhir-r4-adoption`
+(`adoptedReferenceOf`). The round-trip test also uses
 `har-importer-core`, `importer-fundamentals` and `medication-core`, as
 dev dependencies only. Never imports a `-react`, `-node` or `-tauri` package.
 
@@ -72,6 +73,14 @@ dev dependencies only. Never imports a `-react`, `-node` or `-tauri` package.
   result the way the medication views do; every expectation is
   `storyCaseArbitrary`'s own reckoning, not the model functions the generator
   calls.
+- **Importer fixture.** `importer-fixture.test.ts` renders one hand-written
+  story and account at a fixed as-of and checks the result, byte for byte,
+  against `har-importer-core`'s committed
+  `src/fixtures/rexall-be-well.generated.har.json`, which that package's
+  decode test reads (a slice cannot depend on this app). After a change to
+  what the generator writes, rewrite the file with
+  `vp run -F @wildflowerhealthio/synthetic-data-rexall-be-well fixtures:importer`
+  (the test, under `UPDATE_FIXTURES=1`) and commit it.
 
 ## Traps
 

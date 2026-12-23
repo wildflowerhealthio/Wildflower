@@ -10,7 +10,8 @@
         "tags": [
           "Discovery"
         ],
-        "summary": "`GET /.well-known/jwks.json` — serve the active public signing keys.",
+        "summary": "`GET /.well-known/jwks.json` — serve every stored signing key's public half.",
+        "description": "Active and rotated-out verify-only keys alike.",
         "operationId": "handle_jwks_request",
         "responses": {
           "200": {
@@ -22,6 +23,91 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/authorization/browser-sessions": {
+      "get": {
+        "tags": [
+          "Access management"
+        ],
+        "summary": "`GET /authorization/browser-sessions` — every live browser session (neither revoked nor\nexpired), newest first, with the caller's own marked by the `sid` its token\ncarries. Acquired through [`LiveBrowserSessionsReader`] (scope\n`wildflower/BrowserSession.r`); the caller's `sid` comes from its own\nsession through [`LiveSessionReader`].",
+        "operationId": "handle_list_browser_sessions",
+        "responses": {
+          "200": {
+            "description": "Every live browser session, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrowserSessionBody"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller's token doesn't cover the scope this operation requires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/browser-sessions/{sid}": {
+      "delete": {
+        "tags": [
+          "Access management"
+        ],
+        "summary": "`DELETE /authorization/browser-sessions/{sid}` — revoke a browser session, which ends\neverything minted under it: the browser's own token, and every access\ntoken and refresh family an app it signed in to holds. The caller's own\nsession may be revoked, which signs that browser out. Acquired through\n[`LiveBrowserSessionsRevoker`] (scope `wildflower/BrowserSession.d`).",
+        "operationId": "handle_revoke_browser_session",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "description": "The browser session's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The session is revoked, with everything minted under it"
+          },
+          "403": {
+            "description": "The caller's token doesn't cover the scope this operation requires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No unrevoked browser session has that `sid`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserSessionNotFoundBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
           }
         }
       }
@@ -56,6 +142,9 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
           }
         }
       }
@@ -65,7 +154,8 @@
         "tags": [
           "Access management"
         ],
-        "summary": "`PATCH /authorization/clients/{clientId}` — disable (stamped with the server's now,\nwhatever time is sent) or re-enable a client by writing its `disabledAt`;\nanswers with the client as stored. A disabled client is refused at\n`/oauth/authorize` and `/oauth/token`. Idempotent (a client that already\nhas a `disabledAt` keeps it). Disabling an essential client — the host\napp's or the browser-session client — is refused with `409 EssentialClient`.\nAcquired through [`LiveClientsDisabler`] (scope `wildflower/Client.u`).",
+        "summary": "`PATCH /authorization/clients/{clientId}` — disable or re-enable a client,\nor replace its refresh policy; answers with the client as stored.",
+        "description": "- A disable is stamped with the server's now, whatever time is sent. A\n  disabled client is refused at `/oauth/authorize` and `/oauth/token`.\n  Idempotent (a client that already has a `disabledAt` keeps it).\n  Disabling an essential client — the host app's or the browser-session\n  client — is refused with `409 EssentialClient`.\n- A new `refreshPolicy` applies to the client's refresh-token families on\n  their next refresh.\n\nAcquired through [`LiveClientsUpdater`] (scope `wildflower/Client.u`).",
         "operationId": "handle_update_client",
         "parameters": [
           {
@@ -128,6 +218,827 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/devices/{userCode}": {
+      "get": {
+        "tags": [
+          "Owner consent"
+        ],
+        "summary": "`GET /authorization/devices/{userCode}` — load a pending device-code consent prompt for\nthe launcher to render (scope `wildflower/AuthorizationRequest.r`).",
+        "operationId": "handle_get_device_consent",
+        "parameters": [
+          {
+            "name": "userCode",
+            "in": "path",
+            "description": "The code the device page shows",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pending device or pairing request, for the device page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceConsent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller's token doesn't cover the scope this operation requires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pending device or pairing request has that user code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceConsentNotFoundBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/devices/{userCode}/approve": {
+      "post": {
+        "tags": [
+          "Owner consent"
+        ],
+        "summary": "`POST /authorization/devices/{userCode}/approve` — the Owner approves a device-code\nconsent prompt, granting the (expanded) scope set and leaving a standing\ndevice grant. Gated by [`LiveConsentDecider`] (scope\n`wildflower/AuthorizationRequest.u`), which also carries the approver's own\nscopes: an approval delegating a resource scope beyond them is rejected with\na `403`. The write scope lives in the consent capability's `approve_device_consent`.",
+        "operationId": "handle_approve_device_consent",
+        "parameters": [
+          {
+            "name": "userCode",
+            "in": "path",
+            "description": "The code the device page shows",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The request is decided: `approved`, or `denied` when nothing was left to grant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolledConsentResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller's token lacks an approval scope, or a ticked resource scope is beyond the approver's own grant; nothing is written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pending device or pairing request has that user code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceConsentNotFoundBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/devices/{userCode}/deny": {
+      "post": {
+        "tags": [
+          "Owner consent"
+        ],
+        "summary": "`POST /authorization/devices/{userCode}/deny` — the Owner declines a device-code consent\nprompt (scope `wildflower/AuthorizationRequest.u`).",
+        "operationId": "handle_deny_device_consent",
+        "parameters": [
+          {
+            "name": "userCode",
+            "in": "path",
+            "description": "The code the device page shows",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request is declined: always `denied`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolledConsentResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller's token doesn't cover the scope this operation requires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pending device or pairing request has that user code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceConsentNotFoundBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/grants": {
+      "get": {
+        "tags": [
+          "Access management"
+        ],
+        "summary": "`GET /authorization/grants` — every standing grant, of both kinds, in the\norder they were granted: what each app or device has been allowed and\nkeeps. Acquired through [`LiveGrantsReader`] (scope `wildflower/Grant.r`):\nthe read capability *is* the extractor, so the scope check can't be\nskipped.",
+        "operationId": "handle_list_grants",
+        "responses": {
+          "200": {
+            "description": "Every standing grant, in the order granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Grant"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller's token doesn't cover the scope this operation requires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/grants/{id}": {
+      "get": {
+        "tags": [
+          "Access management"
+        ],
+        "summary": "`GET /authorization/grants/{id}` — one standing grant, or `404` when no\ngrant has the id. Through `Scoped<LiveGrantsReader>`\n(`wildflower/Grant.r`).",
+        "operationId": "handle_get_grant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The grant's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The grant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Grant"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller's token doesn't cover the scope this operation requires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No grant has that id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantNotFoundBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Access management"
+        ],
+        "summary": "`DELETE /authorization/grants/{id}` — revoke a grant, expire the\nrefresh-token families minted under its client, and bump the client's\nrevocation epoch so any still-live *access* tokens die too — no\n`offline_access` client (or a leaked live bearer) outlives the revocation.\nAcquired through [`LiveGrantsRevoker`] (scope `wildflower/Grant.d`), which\nowns the whole cascade, so it doesn't also take `wildflower/Token.d`.\n`204 No Content`, or `404` when no grant has the id.",
+        "operationId": "handle_revoke_grant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The grant's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The grant is revoked, with every token its client holds"
+          },
+          "403": {
+            "description": "The caller's token doesn't cover the scope this operation requires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No grant has that id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantNotFoundBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/logout": {
+      "post": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "`POST /authorization/logout`: denylist the presented token's `jti`\nthrough `Authenticated<LiveSessionEnder>`, then answer `303 See Other` to\nthe hosted launcher's root. No scope gates it.",
+        "operationId": "handle_logout",
+        "responses": {
+          "303": {
+            "description": "The token is revoked, best-effort: a store failure is logged and the logout goes ahead",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The hosted launcher's root"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/authorization/oauth-consents/{id}": {
+      "get": {
+        "tags": [
+          "Owner consent"
+        ],
+        "summary": "`GET /authorization/oauth-consents/{id}` — load a pending authorization-code consent\nprompt for the launcher to render (scope `wildflower/AuthorizationRequest.r`).",
+        "operationId": "handle_get_oauth_consent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The authorization request's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pending request, for its consent card",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthConsent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller's token doesn't cover the scope this operation requires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pending code-flow request the card may load has that id: unknown, decided, expired, still waiting on its browser's limited page, or for a client disabled since",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthConsentNotFoundBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/oauth-consents/{id}/approve": {
+      "post": {
+        "tags": [
+          "Owner consent"
+        ],
+        "summary": "`POST /authorization/oauth-consents/{id}/approve` — the Owner approves a\nconsent prompt, granting a (narrowed) scope set and minting the authorization code the\npolling endpoint hands back to the client. Gated by [`LiveConsentDecider`]\n(scope `wildflower/AuthorizationRequest.u`), which also carries the approver's\nown scopes: an approval delegating a resource scope beyond them is rejected\nwith a `403`. Approving a prompt whose client, redirect, or scopes are\noutside the current registration without\n[`acknowledged_registration_change`](ApproveOAuthConsentBody::acknowledged_registration_change)\nis rejected with a `409` and writes nothing, as is an approval naming a\npatient other than the one the request's SMART launch binds. The write\nscope lives in the consent capability's `approve_oauth_consent`.",
+        "description": "The answers:\n\n- `200`, `\"status\":\"approved\"`: the code is issued; `redirect` is the\n  app's callback carrying it and the app's `state`, for the card to leave\n  for.\n- `200`, `\"status\":\"denied\"`: nothing was granted, the requesting\n  browser's session has ended, or the app was disabled since; the request\n  is denied and `redirect` carries `access_denied`.\n- `403`: the approver lacks an approval scope, or a ticked resource scope\n  is beyond their own grant. Nothing is written.\n- `409`: the registration change wasn't acknowledged, or the body names a\n  patient other than the one the launch bound. Nothing is written.\n- `404`: no live code-flow prompt has this id.",
+        "operationId": "handle_approve_oauth_consent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The authorization request's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveOAuthConsentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The request is decided: `approved` with the app's callback carrying the code, or `denied` with the callback carrying `access_denied` when nothing was granted, the requesting browser's session has ended or the app was disabled since",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller's token lacks an approval scope, or a ticked resource scope is beyond the approver's own grant; nothing is written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pending code-flow request has that id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthConsentNotFoundBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The registration change wasn't acknowledged, or the body names a patient other than the one the launch bound; nothing is written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthConsentApprovalConflictBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/oauth-consents/{id}/ask-owner": {
+      "post": {
+        "tags": [
+          "Owner consent"
+        ],
+        "summary": "`POST /authorization/oauth-consents/{id}/ask-owner` — a browser that can read a consent\nprompt but not approve it hands it to the server's Owner (scope\n`wildflower/AuthorizationRequest.r`, as reading it takes): the request no\nlonger counts as decidable in the browser that made it, so the host\nnotifies the Owner. Decides nothing. Raising a request spends from the\nauthorization start limit, as starting one the Owner is asked about does:\n`429 Too Many Requests` when refused, the request left as it was. Raising\none already raised spends nothing. `204 No Content`, or `404` once the\nrequest is no longer pending.",
+        "operationId": "handle_ask_owner",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The authorization request's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The request is raised for the Owner, by this call or an earlier one"
+          },
+          "403": {
+            "description": "The caller's token doesn't cover the scope this operation requires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pending code-flow request has that id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthConsentNotFoundBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The authorization start limit refused raising the request; it is left as it was"
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/oauth-consents/{id}/deny": {
+      "post": {
+        "tags": [
+          "Owner consent"
+        ],
+        "summary": "`POST /authorization/oauth-consents/{id}/deny` — the Owner declines a consent prompt (scope\n`wildflower/AuthorizationRequest.u`). The answer carries the client callback\nwith `error=access_denied`, for the consent card to leave for.",
+        "operationId": "handle_deny_oauth_consent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The authorization request's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request is declined: `denied`, with the app's callback carrying `access_denied`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller's token doesn't cover the scope this operation requires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pending code-flow request has that id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthConsentNotFoundBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/revocations": {
+      "post": {
+        "tags": [
+          "Access management"
+        ],
+        "summary": "`POST /authorization/revocations`, through `Scoped<LiveTokenRevoker>`\n(`wildflower/Token.d`): denylist one token or bump a subject's epoch.\n`204 No Content` on success; `400` with `error` and `detail` for a body that\nnames neither mode, both, a `jti` without `expiresAt`, or an `expiresAt`\nalready past.",
+        "operationId": "handle_create_revocation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevocationRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The token is denylisted, or the subject's tokens are revoked"
+          },
+          "400": {
+            "description": "The body names neither mode, both, a `jti` without `expiresAt`, or an `expiresAt` already past",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevocationRefusedBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller's token doesn't cover the scope this operation requires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The revocation store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/session": {
+      "get": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "`GET /authorization/session`: the caller's own scopes and its browser\nsession's expiry, read from its claims through\n`Authenticated<LiveSessionReader>`, which no scope gates.",
+        "operationId": "handle_get_session",
+        "responses": {
+          "200": {
+            "description": "The caller's own scopes and its browser session's expiry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The browser session store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/session-widenings/{id}": {
+      "get": {
+        "tags": [
+          "Owner consent"
+        ],
+        "summary": "`GET /authorization/session-widenings/{id}` — load a pending session\nwidening for its card (scope `wildflower/AuthorizationRequest.r`).",
+        "operationId": "handle_get_session_widening_consent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The session widening's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pending widening, for its card",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionWideningConsent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller's token doesn't cover the scope this operation requires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pending widening has that id: unknown, decided or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionWideningNotFoundBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/session-widenings/{id}/approve": {
+      "post": {
+        "tags": [
+          "Owner consent"
+        ],
+        "summary": "`POST /authorization/session-widenings/{id}/approve` — the Owner approves\na session widening, and the browser's session grows by what was granted.\nGated by [`LiveConsentDecider`] (scope\n`wildflower/AuthorizationRequest.u`), which also carries the approver's\nown scopes: granting a scope beyond them is a `403`.",
+        "operationId": "handle_approve_session_widening",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The session widening's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveSessionWideningBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The widening is decided: `approved` when the session grew, `denied` when nothing was left to grant or the browser's session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolledConsentResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller's token lacks `wildflower/AuthorizationRequest.u`, or a ticked scope is beyond the approver's own grant; nothing is written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pending widening has that id: unknown, decided or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionWideningNotFoundBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/session-widenings/{id}/deny": {
+      "post": {
+        "tags": [
+          "Owner consent"
+        ],
+        "summary": "`POST /authorization/session-widenings/{id}/deny` — the Owner declines a\nsession widening, leaving the browser's session as it was (scope\n`wildflower/AuthorizationRequest.u`).",
+        "operationId": "handle_deny_session_widening",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The session widening's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The widening is declined: always `denied`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolledConsentResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller's token doesn't cover the scope this operation requires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pending widening has that id: unknown, decided or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionWideningNotFoundBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
           }
         }
       }
@@ -137,13 +1048,14 @@
         "tags": [
           "OAuth 2.0"
         ],
-        "summary": "The authorization endpoint (RFC 6749 §3.1), the public front door of the\nOAuth flow. Validates the request, then either auto-issues an authorization\ncode (when an existing grant pre-approves every requested scope) or parks\nthe user-agent on the authorization server's wait page while the Owner decides.",
-        "description": "Nothing in-process calls this route. Registered clients (e.g.\nSMART-on-FHIR apps) discover it via the FHIR server's\n`.well-known/smart-configuration` (`authorization_endpoint`) and send the\n*user's browser* here with PKCE params to start an authorization-code\nflow:\n\n1. Browser lands here; the request is parked as an `AuthorizationRequest`\n   (5-minute TTL). A SMART App Launch's `aud` and `launch` are checked\n   first (see their fields), and the launch is consumed onto the request.\n2. Unless every requested scope is pre-approved by an existing grant for\n   this (client, `redirect_uri`) pair, the request joins the pending-consent\n   queue (raising the host webview's popup) and the browser is 302'd to a\n   page this authorization server serves beside the endpoint, on the origin\n   the browser used. A browser signed in as the Owner (it carries a live\n   browser session that can decide consents, and holds the request's\n   approval scopes) goes to the consent card at\n   `/oauth/authorize/{id}/consent`, where the Owner decides in place; the\n   request records that it can be decided there\n   (`decidable_in_requesting_browser`), and the browser session it was made\n   in (`sid`), which the code is issued under.\n   Any other goes to the wait page at `/oauth/authorize/{id}/wait`, which polls\n   `GET /oauth/authorize/{id}` (a custom extension, not part of any RFC)\n   until the Owner decides — in the popup, in a signed-in launcher, or on\n   the consent card once that browser signs in.\n   RFC 6749 leaves the owner-interaction mechanism unspecified, so both\n   pages are spec-legal; likewise §4.1 explicitly allows skipping consent\n   on a previously established authorization decision, which is what the\n   grant fast path implements.\n3. Approval 302s the browser back to the client's `redirect_uri` with\n   `code` + `state` (§4.1.2); the client then redeems the short-lived\n   code at `POST /oauth/token` (§4.1.3) with its PKCE verifier.\n\nClients other than the host app's are **trusted on first use**: an\nunknown `client_id`, an unregistered `redirect_uri`, and scopes outside the\nregistration are all carried to the Owner's prompt as a registration warning\nrather than rejected here, and nothing is written to the `clients` table\nuntil the Owner approves. Such a request never takes the grant fast path,\nand while its redirect is untrusted every other failure renders the local\nHTML page instead of redirecting. The host app's client keeps the strict\ntreatment, and a disabled client is rejected either way.",
+        "summary": "The authorization endpoint (RFC 6749 §3.1), the public front door of the\nOAuth flow. It issues nothing to a browser without a browser session: such\na browser is sent to the pairing page first. For a browser with one it\nvalidates the request, then either auto-issues an authorization code (when\nan existing grant pre-approves every requested scope) or parks the\nuser-agent on the consent card or the wait page while the Owner decides.",
+        "description": "Nothing in-process calls this route. Registered clients (e.g.\nSMART-on-FHIR apps) discover it via the FHIR server's\n`.well-known/smart-configuration` (`authorization_endpoint`) and send the\n*user's browser* here with PKCE params to start an authorization-code\nflow:\n\n1. Browser lands here. The browser session cookie is read before anything\n   else: a browser without a live browser session is 302'd to the pairing\n   page, `/oauth/pair?next=<this request's path and query>`, and nothing is\n   parked, notified or consumed. Once the Owner approves the pairing, the\n   page sends the browser back here with its new session. A browser with a\n   session has its request parked as an `AuthorizationRequest` (5-minute\n   TTL), made in that session (`sid`). A SMART App Launch's `aud` and\n   `launch` are checked first (see their fields), and the launch is\n   consumed onto the request.\n2. A request asking for more than the browser's session holds (scopes a\n   code issued in that session would not carry in full) waits on the\n   limited page at `/oauth/authorize/{id}/limited`, which says what the\n   session lacks and offers Continue or Cancel:\n   `POST /oauth/authorize/{id}/continue` goes on as below,\n   `POST /oauth/authorize/{id}/cancel` answers the client\n   `access_denied`. Until then the Owner isn't asked about it. Once a\n   browser session has pressed Continue for a client, its later requests\n   for that client skip the page, whatever the session then lacks, unless\n   the request carries `prompt=consent`. From the page the browser can\n   also ask the Owner to widen its session\n   (`POST /oauth/authorize/{id}/ask-to-widen`). What the session holds is\n   read from its row, which an approved widening has grown.\n3. Unless every requested scope is pre-approved by an existing grant for\n   this (client, `redirect_uri`) pair, the request joins the pending-consent\n   queue and the browser is 302'd to a page this authorization server\n   serves beside the endpoint, on the origin the browser used. A browser\n   whose session can decide consents and holds the request's approval\n   scopes goes to the consent card at `/oauth/authorize/{id}/consent`, where\n   it decides in place; the request records that it can be decided there\n   (`decidable_in_requesting_browser`). Any other goes to the wait page at\n   `/oauth/authorize/{id}/wait`, and the Owner is notified (the host\n   webview's popup). The wait page polls `GET /oauth/authorize/{id}` (a\n   custom extension, not part of any RFC), which answers the browser\n   session the request was made in and a session that can decide it on\n   the consent card, until the Owner decides — in the\n   popup, in a signed-in launcher, or on the consent card once that\n   browser can decide it. Either way the code is issued under the session\n   the request was made in, not the approver's.\n   RFC 6749 leaves the owner-interaction mechanism unspecified, so both\n   pages are spec-legal; likewise §4.1 explicitly allows skipping consent\n   on a previously established authorization decision, which is what the\n   grant fast path implements.\n4. Approval 302s the browser back to the client's `redirect_uri` with\n   `code` + `state` (§4.1.2); the client then redeems the short-lived\n   code at `POST /oauth/token` (§4.1.3) with its PKCE verifier.\n\nClients without a server-defined registration are **trusted on first use**: an\nunknown `client_id`, an unregistered `redirect_uri`, and scopes outside the\nregistration are all carried to the Owner's prompt as a registration warning\nrather than rejected here, and nothing is written to the `clients` table\nuntil the Owner approves. Such a request never takes the grant fast path,\nand while its redirect is untrusted every other failure renders the local\nHTML page instead of redirecting. A server-defined registration (the host\napp's, the FHIR server UI's) keeps the strict treatment, and a disabled\nclient is rejected either way. Once the redirect is trusted, a failure goes\nback to the client's `redirect_uri` with `error`, `error_description` and\n`state` (RFC 6749 §4.1.2.1) instead.\n\nThe start limit is asked only when it must be: its layer defers a request\nfrom a browser that can decide consents, and one carrying no session, and\nthe starter asks the deferred limit only before it raises the request for\nthe Owner or parks it for the limited page.",
         "operationId": "handle_authorize_request",
         "parameters": [
           {
             "name": "response_type",
             "in": "query",
+            "description": "The response the client wants; only `code` is supported, anything else\nis `unsupported_response_type`.",
             "required": true,
             "schema": {
               "type": "string"
@@ -152,6 +1064,7 @@
           {
             "name": "code_challenge_method",
             "in": "query",
+            "description": "The PKCE transform (RFC 7636 §4.3); only `S256` is accepted.",
             "required": true,
             "schema": {
               "type": "string"
@@ -160,6 +1073,7 @@
           {
             "name": "client_id",
             "in": "query",
+            "description": "The client asking. An unknown one is trusted on first use and carried\nto the Owner's prompt as a registration warning; a disabled one is\nrefused on a local page.",
             "required": true,
             "schema": {
               "type": "string"
@@ -168,6 +1082,7 @@
           {
             "name": "scope",
             "in": "query",
+            "description": "The scopes asked for, space-separated (RFC 6749 §3.3). Scopes outside a\ntrusted-on-first-use client's registration are carried to the Owner's\nprompt; outside a server-defined registration they are refused.",
             "required": true,
             "schema": {
               "type": "string"
@@ -176,6 +1091,7 @@
           {
             "name": "code_challenge",
             "in": "query",
+            "description": "The PKCE challenge, `BASE64URL(SHA256(code_verifier))`, which the code\nremembers so `POST /oauth/token` can check the verifier (RFC 7636 §4.2).",
             "required": true,
             "schema": {
               "type": "string"
@@ -184,6 +1100,7 @@
           {
             "name": "redirect_uri",
             "in": "query",
+            "description": "Where the browser goes back to with the code or the error. It must be\nan http(s) URL; until it is trusted (registered for this client), a\nfailure renders the local page rather than redirecting there.",
             "required": true,
             "schema": {
               "type": "string"
@@ -192,6 +1109,7 @@
           {
             "name": "state",
             "in": "query",
+            "description": "The client's opaque value, carried back unchanged on every redirect to\nit. Required here, though RFC 6749 only recommends it.",
             "required": true,
             "schema": {
               "type": "string"
@@ -200,7 +1118,7 @@
           {
             "name": "launch",
             "in": "query",
-            "description": "SMART App Launch `launch` value, handed to the app in its launch URL\nand forwarded here. It must name a launch this server minted for this\n`client_id` that is unused and unexpired (five minutes); it is consumed,\nso it works once, and the request carries the launch's context\n(including any patient it binds) to the consent. Any other value is\n`invalid_request`. Absent, the request is plain OAuth.",
+            "description": "SMART App Launch `launch` value, handed to the app in its launch URL\nand forwarded here. It must name a launch this server minted for this\n`client_id` that is unused and unexpired (five minutes); it is consumed,\nso it works once, and the request carries the launch's context\n(including any patient it binds) to the consent. Any other value is\n`invalid_request`, its `error_description` saying why. A browser\nwithout a session is sent to pairing before the launch is\nread, so pairing never spends it. Absent, the request is plain OAuth.",
             "required": false,
             "schema": {
               "type": "string"
@@ -214,11 +1132,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "prompt",
+            "in": "query",
+            "description": "OpenID Connect `prompt`, space-separated. Only `consent` means\nanything here: a request whose browser session holds less than it asks\nfor stops at the limited page even when that session has gone on past\nthe page for this client before, so the browser can ask the Owner to\nwiden its session. Any other value, and `consent` for a request the\nsession holds all of, changes nothing.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "302": {
-            "description": "Redirect to the client redirect_uri, or to the authorization server's consent card (a browser signed in as the Owner) or wait page"
+            "description": "Redirect to the pairing page (a browser without a browser session), the limited page (a session holding less than the request asks for), the client redirect_uri, or the authorization server's consent card (a session that can approve the request) or wait page"
           },
           "400": {
             "description": "Local HTML error page (untrusted redirect_uri)"
@@ -237,8 +1164,8 @@
         "tags": [
           "OAuth 2.0"
         ],
-        "summary": "Return the current status of the pending authorization request, including\nthe final redirect URL once approved.",
-        "description": "The error side is `axum::response::ErrorResponse` because two error shapes\nshare the handler: the Owner-surface `AuthorizationServerError` (its\n`AuthorizationRequestNotFound` 404 / logged 500) and the OAuth-shaped\n`OAuthErrorResponse` `server_error` — `?` converts either through its\n`IntoResponse`.",
+        "summary": "Return the current status of the pending authorization request, including\nthe final redirect URL once approved. The caller's browser session (its\n`__Host-browser_session` cookie) is answered when the request was made in\nit, or when its grant covers `wildflower/AuthorizationRequest.r` and `.u`,\nthe scopes that decide the request on the consent card. Any other caller,\nwith another session or none, gets the same `404` as an unknown id, so a\nleaked request id can't collect the code.",
+        "description": "The answers, by where the request stands:\n\n- pending: `200` [`AuthorizationStatus::Pending`];\n- pending past its expiry: `200` [`AuthorizationStatus::Error`];\n- denied: `200` [`AuthorizationStatus::Denied`], with the client's\n  `access_denied` callback;\n- approved: `200` [`AuthorizationStatus::Approved`], with the client's\n  callback carrying the code;\n- unknown, or not readable by this caller: `404`\n  `AuthorizationRequestNotFound`;\n- approved but with no code: `500` `server_error`, an invariant the store\n  broke.\n\nOnly code requests are answered here; a device and a pairing have polls of\ntheir own.\n\nThe error side is `axum::response::ErrorResponse` because two error shapes\nshare the handler: the Owner-surface `AuthorizationServerError` (its\n`AuthorizationRequestNotFound` 404 / logged 500) and the OAuth-shaped\n`OAuthErrorResponse` `server_error` — `?` converts either through its\n`IntoResponse`.",
         "operationId": "handle_authorization_status_request",
         "parameters": [
           {
@@ -263,7 +1190,7 @@
             }
           },
           "404": {
-            "description": "No authorization request with that id",
+            "description": "No authorization request with that id the caller's browser session may read",
             "content": {
               "application/json": {
                 "schema": {
@@ -285,12 +1212,190 @@
         }
       }
     },
+    "/oauth/authorize/{id}/ask-to-widen": {
+      "post": {
+        "tags": [
+          "OAuth 2.0"
+        ],
+        "summary": "Ask the Owner to widen this browser's session by what it lacks of request\n`id`, which waits on this browser's limited page, and raise the Owner's\nnotification. The widening asks for exactly what the session lacks of the\nrequest, and the request keeps waiting on the page until the widening's\napproval can no longer be collected. Asking again while that widening\nstill waits for the Owner answers it, and notifies no one. A new widening\nspends from the authorization start limit, as a request raised for the\nOwner does; a refusal is the limit's `429`, nothing filed.",
+        "operationId": "handle_session_widening_ask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Authorization request id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The widening waiting for the Owner: filed by this ask, or by an earlier one for the same request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskedSessionWideningBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No request with that id waits on this browser's limited page, or this browser's session lacks nothing it could be widened by",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationRequestNotFound"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The authorization start limit refused a new widening"
+          },
+          "500": {
+            "description": "A store failed, or the browser's session couldn't be verified; logged, with no body"
+          }
+        }
+      }
+    },
+    "/oauth/authorize/{id}/cancel": {
+      "post": {
+        "tags": [
+          "OAuth 2.0"
+        ],
+        "summary": "Cancel request `id`: deny it and send the browser back to the app with\n`error=access_denied`. Cancel isn't remembered: this session's next request\nfor the app stops at the limited page again.",
+        "operationId": "handle_session_shortfall_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Authorization request id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The client callback carrying error=access_denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionShortfallNextBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No request with that id waits on this browser's limited page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationRequestNotFound"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/authorize/{id}/continue": {
+      "post": {
+        "tags": [
+          "OAuth 2.0"
+        ],
+        "summary": "Go on with request `id` although this browser's session holds less than it\nasks for: issue a code under a standing grant that covers it, or else ask\nthe Owner, on the consent card when this browser can decide it and on the\nwait page otherwise, with the request's five minutes started again. The\nrequest spent from the authorization start limit when `/oauth/authorize`\nparked it, so going on spends nothing. This browser session's later\nrequests for the same app skip the limited page. A client disabled since\nthe request parked ends it: the request is denied and the app is sent\n`access_denied`.",
+        "operationId": "handle_session_shortfall_continue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Authorization request id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where the browser goes next: the client callback (with a code, or with error=access_denied when the client was disabled since), the consent card or the wait page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionShortfallNextBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No request with that id waits on this browser's limited page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationRequestNotFound"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No active signing key"
+          }
+        }
+      }
+    },
+    "/oauth/authorize/{id}/session-shortfall": {
+      "get": {
+        "tags": [
+          "OAuth 2.0"
+        ],
+        "summary": "What this browser's session lacks of request `id`, and the app asking.",
+        "operationId": "handle_session_shortfall_read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Authorization request id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The app and the scopes this browser's session lacks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionShortfallBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No request with that id waits on this browser's limited page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationRequestNotFound"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/oauth/device_authorization": {
       "post": {
         "tags": [
           "OAuth 2.0"
         ],
         "summary": "Issue a `(device_code, user_code)` pair for the client to poll on while the\nuser pairs the device. `Ok` carries the §5.1 cache suppression via\n[`DeviceAuthorizationResponse`], `Err` via [`TokenError`].",
+        "description": "The extractors run in order: the start limit first, before the body is\nread, since every device request is raised for the Owner whoever sends it\n(a refusal is the `429`); then the `User-Agent`; then [`TokenRequest`],\nlast because it consumes the body, which checks the content type, parses\nthe payload and authenticates the client.",
         "operationId": "handle_device_authorization_request",
         "requestBody": {
           "content": {
@@ -341,7 +1446,7 @@
         "tags": [
           "Browser pairing"
         ],
-        "summary": "Poll a browser pairing. The poll that finds it approved starts the\nbrowser's approved session and sets it as the browser's\n`__Host-browser_session` cookie.",
+        "summary": "Poll a browser pairing. The poll that finds it approved starts the\nbrowser's paired session and sets it as the browser's\n`__Host-browser_session` cookie. A blank `browser_name` keeps the name the\npairing has. An unknown pairing code is a `404`; a store failure, a session\nthat couldn't be stored, and a token that couldn't be minted are each a\nlogged `500`.",
         "operationId": "handle_browser_pairing_poll",
         "requestBody": {
           "content": {
@@ -356,6 +1461,14 @@
         "responses": {
           "200": {
             "description": "Where the pairing stands",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The browser's paired session token as its `__Host-browser_session` cookie, set only when the status is `approved`"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -373,6 +1486,9 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "A store failed, the paired session couldn't be stored, or its token couldn't be minted; logged, with no body"
           }
         }
       }
@@ -382,7 +1498,8 @@
         "tags": [
           "Browser pairing"
         ],
-        "summary": "Start a browser pairing for this browser, named after its `User-Agent`,\nand raise the Owner's notification.",
+        "summary": "Start a browser pairing for this browser, named after its `User-Agent`,\nand raise the Owner's notification. The body's `next` is where the browser\ngoes once paired, in practice the `/oauth/authorize` request it was sent\naway from.",
+        "description": "The answer's pairing code is the page's secret, and the user code is for\nthe Owner, who confirms it on the device page: only the page that started\nthe pairing can collect the session. The refusals:\n\n- `next` is no path on this server: `400`, `BrowserPairingNextNotAllowed`.\n- The browser-session client is disabled: `403`,\n  `BrowserSessionClientDisabled`.\n- No unused user code could be generated, or a store failed: a logged\n  `500`.",
         "operationId": "handle_browser_pairing_start",
         "requestBody": {
           "content": {
@@ -424,6 +1541,9 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "No unused user code could be generated, or a store failed; logged, with no body"
           }
         }
       }
@@ -482,12 +1602,66 @@
         }
       }
     },
+    "/oauth/session-widenings/{id}/poll": {
+      "post": {
+        "tags": [
+          "OAuth 2.0"
+        ],
+        "summary": "Poll the widening `id`, asked in this browser's session. The poll that\nfinds it approved collects the wider session: it sets the session's new\ntoken as the browser's `__Host-browser_session` cookie and revokes the\ntoken it replaces. A widening of another session's, or none, is a `404`; a\nstore failure, or a token that couldn't be minted, is a logged `500`.",
+        "operationId": "handle_session_widening_poll",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Session widening id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where the widening stands",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The browser's wider session token as its `__Host-browser_session` cookie, set only when the status is `widened`"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionWideningStatusBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No widening asked in this browser's session has that id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionWideningNotFound"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed, the browser's session couldn't be verified, or the wider session's token couldn't be minted; logged, with no body"
+          }
+        }
+      }
+    },
     "/oauth/token": {
       "post": {
         "tags": [
           "OAuth 2.0"
         ],
-        "summary": "Render the dispatch outcome — `Ok` carries the §5.1 cache suppression via\n[`TokenResponse`], `Err` via [`TokenError`].",
+        "summary": "`POST /oauth/token` (RFC 6749 §3.2, RFC 8628 §3.4): hand the body's grant\nto the matching exchange for the authenticated client, an authorization\ncode with its PKCE verifier, a device code while the device polls, or a\nrefresh token for an access token and its successor. A `grant_type` the\nendpoint doesn't take fails to parse, so it is the extractor's\n`400 invalid_request`, \"Malformed payload\".",
+        "description": "Either outcome is uncached (§5.1): `Ok` through [`TokenResponse`], `Err`\nthrough [`TokenError`].",
         "operationId": "handle_token_request",
         "requestBody": {
           "content": {
@@ -546,19 +1720,162 @@
   },
   "components": {
     "schemas": {
+      "ApproveBody": {
+        "type": "object",
+        "description": "Body the device page's consent card posts to\n`POST /authorization/devices/{userCode}/approve` to approve a device-code\nprompt or a browser pairing: the scopes the Owner ticked, plus an optional\npatient context to bind to the grant, and an optional new name for the\ndevice. The card pins a device grant to all patients, so it sends no\n`patient` and the field deserializes to `None`.\n\nThe code flow posts its own\n`ApproveOAuthConsentBody` instead — only that surface can show a\nregistration warning, and only its body carries the acknowledgement.",
+        "required": [
+          "approvedScopes"
+        ],
+        "properties": {
+          "approvedScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The scopes the approver ticked. They are clamped to what the prompt\nmay grant and to the approver's own grant; a resource scope beyond the\napprover's grant is a `403`, and nothing left to grant is a deny."
+          },
+          "patient": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The FHIR `Patient` id to bind a device's grant to; `None` leaves it\nunbound. A pairing ignores it: a browser session binds no patient."
+          },
+          "deviceName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The approver's name for the device or browser, when they changed it\nbefore approving. A device's grant is named after it, else the\ndevice's own name; a pairing names the browser with it. `None` keeps\nthe name the request carries rather than erasing it."
+          }
+        }
+      },
+      "ApproveOAuthConsentBody": {
+        "type": "object",
+        "description": "Body posted by the launcher to approve an authorization-code consent prompt.\n\nIts own shape rather than the device flow's\n[`ApproveBody`](crate::http::wire_representations::ApproveBody): only this\nsurface carries a registration warning, so only this body demands the\nacknowledgement, and the device flow keeps no field it would always have to\nsend.",
+        "required": [
+          "approvedScopes",
+          "acknowledgedRegistrationChange"
+        ],
+        "properties": {
+          "approvedScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The scopes the Owner ticked."
+          },
+          "patient": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional SMART-on-FHIR patient context to bind to the grant. When the\nrequest's SMART launch bound a patient, it must be that patient."
+          },
+          "acknowledgedRegistrationChange": {
+            "type": "boolean",
+            "description": "The Owner's acknowledgement that they recognise this app and its\nredirect address. Required (not defaulted) so a client that has not been\nupdated to show the warning cannot approve a `new` or `changed` prompt by\nomission; it is ignored when the prompt carries no warning."
+          }
+        }
+      },
+      "ApproveSessionWideningBody": {
+        "type": "object",
+        "description": "`POST /authorization/session-widenings/{id}/approve` body.",
+        "required": [
+          "approvedScopes"
+        ],
+        "properties": {
+          "approvedScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The scopes the Owner left ticked. They are clamped to what the browser\nasked for and to the approver's own grant; a scope beyond the\napprover's grant is a `403`, and nothing left to grant is a deny."
+          }
+        }
+      },
+      "AskedSessionWideningBody": {
+        "type": "object",
+        "description": "The widening an ask filed, which the page polls.",
+        "required": [
+          "wideningId"
+        ],
+        "properties": {
+          "wideningId": {
+            "type": "string",
+            "description": "The widening's id."
+          }
+        }
+      },
+      "AuthorizationCodeGrant": {
+        "type": "object",
+        "description": "A standing authorization-code consent: client X may have scopes Y at\nredirect URI Z. A later request from the client at that redirect gets its\ncode without asking the Owner only when it changes nothing in the\nclient's registration, this grant covers every requested scope, its\nbrowser session is live and holds what it asks for (or its browser has\ngone on past the limited page for this client), and a launch's patient,\nif any, is this grant's. A grant covering only some scopes pre-ticks them\non the consent card.\n\nOne grant per `(client_id, redirect_uri)`. Diesel-mapped 1:1 to the\n`authorization_code_grants` table; on the wire it rides inside\n[`Grant::AuthorizationCode`].",
+        "required": [
+          "id",
+          "clientId",
+          "scopes",
+          "grantedAt",
+          "lastUsedAt",
+          "patient",
+          "redirectUri"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Primary key — a UUID minted at first upsert, unique across BOTH grant\ntables (so a bare grant id read through the `grants` view is\nunambiguous)."
+          },
+          "clientId": {
+            "type": "string",
+            "description": "`client_id` the Owner approved this grant for."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Everything the Owner has approved for this client at this redirect,\nacross every approval; consent is cumulative (see\n[`CumulativeConsent`])."
+          },
+          "grantedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the Owner gave (or last re-confirmed) consent: the latest\napproval."
+          },
+          "lastUsedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When this grant last let a code be issued without asking the Owner,\nat `/oauth/authorize` or at the limited page's Continue; `None` until\nit first does. A re-approval keeps it."
+          },
+          "patient": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The SMART patient the latest approval named, carried forward to the\ncodes this grant lets be issued without asking the Owner."
+          },
+          "redirectUri": {
+            "type": "string",
+            "description": "The exact redirect URI this grant covers — `/authorize` keys the\nconsent-skip fast path on `(client_id, redirect_uri)`."
+          }
+        }
+      },
       "AuthorizationRequestNotFound": {
         "type": "object",
-        "description": "The JSON 404 body `not_found(\"AuthorizationRequestNotFound\", \"id\", ...)`\nrenders for an unknown authorization request.",
+        "description": "The JSON 404 body an unknown authorization request gets, from the status\npoll and from the limited page's calls: also the answer to a caller whose\nbrowser session may not read the request, so the two can't be told apart.",
         "required": [
           "error",
           "id"
         ],
         "properties": {
           "error": {
-            "type": "string"
+            "type": "string",
+            "description": "Always `AuthorizationRequestNotFound`."
           },
           "id": {
-            "type": "string"
+            "type": "string",
+            "description": "The request id the caller asked about."
           }
         }
       },
@@ -566,6 +1883,7 @@
         "oneOf": [
           {
             "type": "object",
+            "description": "`{\"status\":\"pending\"}`: undecided and unexpired, whether it waits for\nthe Owner or still sits on its browser's limited page. The wait page\nkeeps polling.",
             "required": [
               "status"
             ],
@@ -580,6 +1898,7 @@
           },
           {
             "type": "object",
+            "description": "`{\"status\":\"denied\",\"redirect\":…}`: the Owner declined, or the\nbrowser session the request was made in was revoked; the poll can't\ntell the two apart, so every denial reads as declined.",
             "required": [
               "status"
             ],
@@ -589,7 +1908,7 @@
                   "string",
                   "null"
                 ],
-                "description": "Client callback URL carrying `error=access_denied`, an\n`error_description` and `state` for code-flow requests (RFC 6749\n§4.1.2.1) so the wait page can complete the flow. Absent for\ndevice-flow denials, which have no client `redirect_uri`."
+                "description": "Client callback URL carrying `error=access_denied`, an\n`error_description` and `state` for code-flow requests (RFC 6749\n§4.1.2.1) so the wait page can complete the flow. Always set: only\ncode-flow requests are polled here."
               },
               "status": {
                 "type": "string",
@@ -601,13 +1920,15 @@
           },
           {
             "type": "object",
+            "description": "`{\"status\":\"approved\",\"redirect\":…}`: the request was approved and\nits code issued.",
             "required": [
               "redirect",
               "status"
             ],
             "properties": {
               "redirect": {
-                "type": "string"
+                "type": "string",
+                "description": "Client callback URL carrying the redeemable `code` and `state`\n(RFC 6749 §4.1.2). The wait page follows it."
               },
               "status": {
                 "type": "string",
@@ -619,13 +1940,15 @@
           },
           {
             "type": "object",
+            "description": "`{\"status\":\"error\",\"message\":…}`: the request passed its expiry\nundecided, so it can't be decided any more. The wait page stops and\nshows the message.",
             "required": [
               "message",
               "status"
             ],
             "properties": {
               "message": {
-                "type": "string"
+                "type": "string",
+                "description": "What the wait page shows: \"Authorization request expired\"."
               },
               "status": {
                 "type": "string",
@@ -636,7 +1959,7 @@
             }
           }
         ],
-        "description": "Polling response for the launcher watching an authorization request as it\nmoves from `Pending` toward approval or denial."
+        "description": "Polling response for the wait page watching an authorization request as it\nmoves from `Pending` toward approval or denial: where the request stands,\nand once it is decided, where to send the browser."
       },
       "BrowserPairingNotFound": {
         "type": "object",
@@ -646,7 +1969,8 @@
         ],
         "properties": {
           "error": {
-            "type": "string"
+            "type": "string",
+            "description": "Always `BrowserPairingNotFound`."
           }
         }
       },
@@ -676,7 +2000,8 @@
         ],
         "properties": {
           "error": {
-            "type": "string"
+            "type": "string",
+            "description": "Which refusal: `BrowserPairingNextNotAllowed` or\n`BrowserSessionClientDisabled`."
           }
         }
       },
@@ -768,9 +2093,76 @@
         ],
         "description": "Where a pairing stands. `approved` carries the browser's session as its\n`Set-Cookie`; the page then goes on to its `next`. `slow_down` means the\npage polled sooner than its interval."
       },
+      "BrowserSessionBody": {
+        "type": "object",
+        "description": "A live browser session as the Owner's \"Browsers\" list reads it. Every\ncolumn of the `browser_sessions` row but its `scopes` and `revoked_at`\n(always `null` on a live one), plus `heldByCaller`: whether the caller's\nown token was minted under it.",
+        "required": [
+          "sid",
+          "kind",
+          "name",
+          "createdAt",
+          "expiresAt",
+          "lastSeenAt",
+          "heldByCaller"
+        ],
+        "properties": {
+          "sid": {
+            "type": "string",
+            "description": "The session's id, which a revoke names."
+          },
+          "kind": {
+            "type": "string",
+            "description": "How the browser got its session: `same_device` or `paired`."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name the browser was given; `null` for a same-device session."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the browser signed in or was paired."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the session stops letting the browser start things."
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the session was last in use, to the nearest\n`LAST_SEEN_RESOLUTION`."
+          },
+          "heldByCaller": {
+            "type": "boolean",
+            "description": "Whether the caller's own token was minted under this session: revoking\nit signs the caller's browser out."
+          }
+        }
+      },
+      "BrowserSessionNotFoundBody": {
+        "type": "object",
+        "description": "Wire shape for `BrowserSessionNotFound` (404) — no standing browser\nsession has this `sid`.",
+        "required": [
+          "error",
+          "sid"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Always `\"BrowserSessionNotFound\"`."
+          },
+          "sid": {
+            "type": "string",
+            "description": "The session id the caller asked for: unknown, or already revoked."
+          }
+        }
+      },
       "ClientBody": {
         "type": "object",
-        "description": "A registered OAuth client as the Owner's \"Trusted apps\" list reads it. Every\ncolumn of the `clients` row **except `secret_hash`**, which never leaves the\nserver, plus `essential` — whether this is the host app's client or the\nbrowser-session client, which can't be disabled.",
+        "description": "A registered OAuth client as the Owner's \"Trusted apps\" list reads it. Every\ncolumn of the `clients` row **except `secret_hash`**, which never leaves the\nserver, and `registration_source`, with the three refresh columns as one\n`refreshPolicy`, plus `essential` — whether this is the\nhost app's client or the browser-session client, which can't be disabled,\nso the list offers no switch for them.",
         "required": [
           "clientId",
           "name",
@@ -780,14 +2172,17 @@
           "allowedGrantTypes",
           "registeredAt",
           "disabledAt",
-          "essential"
+          "essential",
+          "refreshPolicy"
         ],
         "properties": {
           "clientId": {
-            "type": "string"
+            "type": "string",
+            "description": "The public identifier the app sends on every OAuth request."
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "The app's display name, shown on the consent card and in this list."
           },
           "kind": {
             "type": "string",
@@ -804,7 +2199,8 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "The scopes the app may request; a request outside them is refused or,\nfor an app trusted on first use, shown to the Owner as a change."
           },
           "allowedGrantTypes": {
             "type": "array",
@@ -815,7 +2211,8 @@
           },
           "registeredAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "When the app was registered: seeded, or first approved by the Owner."
           },
           "disabledAt": {
             "type": [
@@ -826,7 +2223,12 @@
             "description": "Set while the client is disabled; `null` when it is enabled."
           },
           "essential": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Whether the Owner needs this app to get in (the host app's client or\nthe browser-session client); disabling it is refused."
+          },
+          "refreshPolicy": {
+            "$ref": "#/components/schemas/RefreshPolicyBody",
+            "description": "How long the app's refresh-token families last once it has signed in."
           }
         }
       },
@@ -843,9 +2245,116 @@
             "description": "Always `\"ClientNotFound\"`."
           },
           "clientId": {
-            "type": "string"
+            "type": "string",
+            "description": "The `client_id` the caller asked for."
           }
         }
+      },
+      "ClientRegistrationBody": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The redirect is registered and every scope is covered: nothing new\nfor the Owner to acknowledge.",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "registered"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The Owner has never approved this app; nothing about it is stored\nuntil they do.",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "new"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The app is known, but the request steps outside its registration: a\nnew redirect, new scopes, or both.",
+            "required": [
+              "redirectUriIsNew",
+              "newScopes",
+              "status"
+            ],
+            "properties": {
+              "redirectUriIsNew": {
+                "type": "boolean",
+                "description": "The presented `redirect_uri` is on no allowlist entry."
+              },
+              "newScopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The requested scopes the registration does not cover, in request\norder."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "changed"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Wire shape of [`OAuthConsent::registration`] — the\n[`PresentedClientChange`], `status`-tagged.\n\n`{\"status\":\"registered\"}` for a request that matches the registration,\n`{\"status\":\"new\"}` for a client this authorization server has never seen, and\n`{\"status\":\"changed\",\"redirectUriIsNew\":…,\"newScopes\":[…]}` when a known\nclient steps outside its registration."
+      },
+      "ConsentResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The request was approved: a code-flow request's code is issued, a\ndevice's grant stands, a pairing's browser may now sign in.",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "redirect": {
+                "type": "string",
+                "description": "The app's callback carrying the code and the app's `state`, for\nthe consent card to leave for; absent for a device-page decision,\nwhose device or browser polls for its result."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "approved"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The request was denied: declined, or an approval that granted\nnothing. A code-flow approval is a deny too when the requesting\nbrowser's session has ended or the app was disabled since.",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "redirect": {
+                "type": "string",
+                "description": "The app's callback carrying `error=access_denied` and the app's\n`state`; absent for a device-page decision."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "denied"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Result the approving surface sees after approving or denying a consent\nprompt: `{\"status\":\"approved\"}` or `{\"status\":\"denied\"}`, with a\n`redirect` for a code-flow decision.\n\nA code-flow decision carries the client callback URL (`code` + `state`, or\n`error=access_denied` + `state`, appended to the client's `redirect_uri`) so\nthe approving surface can complete the flow directly when it is the\nrequesting browser (the consent card) — no separate poll of\n`/oauth/authorize/{id}` needed. Device-flow decisions have no client\n`redirect_uri`, so `redirect` is `None` and (thanks to\n`skip_serializing_if`) omitted from the wire entirely."
       },
       "DeviceAuthorizationRequest": {
         "type": "object",
@@ -855,25 +2364,29 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "The client's id, for `client_secret_post` or a public client; omitted\nwhen it authenticates by `Authorization: Basic`."
           },
           "client_secret": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "A confidential client's secret, for `client_secret_post`; never beside\na Basic header."
           },
           "scope": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "The scopes the device asks for, space-separated; each must be one the\nclient may ask for."
           },
           "device_name": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Non-standard: a name for the device, shown to the approver. Without\none, the device is named from its `User-Agent` when that names a\nbrowser or a system."
           }
         }
       },
@@ -890,10 +2403,12 @@
         ],
         "properties": {
           "device_code": {
-            "type": "string"
+            "type": "string",
+            "description": "The secret the device polls `/oauth/token` with until the Owner\ndecides. Only the device holds it."
           },
           "user_code": {
-            "type": "string"
+            "type": "string",
+            "description": "The short code the device shows its user, which the Owner confirms on\nthe device page before deciding."
           },
           "verification_uri": {
             "type": "string",
@@ -905,13 +2420,172 @@
           },
           "expires_in": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Seconds until the request expires; a poll after that is\n`expired_token`."
           },
           "interval": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Seconds the device waits between polls; polling sooner is answered\n`slow_down` (RFC 8628 §3.5)."
           }
         }
+      },
+      "DeviceConsent": {
+        "type": "object",
+        "description": "Body returned to the launcher when it loads a pending device-page consent\nprompt — what asks, the requesting client, the device's or browser's\nname, the scopes the approver's ticks start from, and the *expansion\nenvelope* the approver may grant up to (device consent is expandable): a\ndevice client's full allowed-scope set, a browser's the Owner's scopes.\nLocal to this one route (its only reader).",
+        "required": [
+          "kind",
+          "userCode",
+          "clientId",
+          "clientName",
+          "startingScopes",
+          "allowedScopes",
+          "missingApprovalScopes"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/DeviceConsentKind",
+            "description": "What asks: `device` for a device's request, `browser` for a pairing."
+          },
+          "userCode": {
+            "type": "string",
+            "description": "The code the Owner entered or confirmed, which approve and deny name."
+          },
+          "clientId": {
+            "type": "string",
+            "description": "The requesting client: the device's app, or the browser-session client\nfor a pairing."
+          },
+          "clientName": {
+            "type": "string",
+            "description": "The client's registered name, or its `client_id` when it has no row."
+          },
+          "deviceName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The browser's name for a pairing; for a device, the name it gave or\nwas inferred from its `User-Agent`, if any."
+          },
+          "startingScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The scopes the approver's ticks start from: a device's requested\nscopes, or for a browser everything the caller may delegate."
+          },
+          "allowedScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "How far the approver may expand: the app's whole registered scope\nlist for a device, the Owner's scopes for a pairing. Device consent is\nexpandable."
+          },
+          "missingApprovalScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The approval scopes the caller's own token lacks to approve this\nrequest (`wildflower/AuthorizationRequest.u`, and `wildflower/Grant.c`\nfor a device's standing grant). Empty when it may approve; otherwise\nthe device page sends the Owner to the device running the server."
+          }
+        }
+      },
+      "DeviceConsentKind": {
+        "type": "string",
+        "description": "What asks at the device page: a device, through the RFC 8628 device-code\nflow, or a browser pairing for a browser session. On the wire, `\"device\"`\nor `\"browser\"`.",
+        "enum": [
+          "device",
+          "browser"
+        ]
+      },
+      "DeviceConsentNotFoundBody": {
+        "type": "object",
+        "description": "Wire shape for `DeviceConsentNotFound` (404) — no pending device-code consent\nhas this user code. Keyed by `userCode`, unlike the id-keyed siblings.",
+        "required": [
+          "error",
+          "userCode"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Always `\"DeviceConsentNotFound\"`."
+          },
+          "userCode": {
+            "type": "string",
+            "description": "The user code the caller asked for: unknown, decided or expired, or a\ncode-flow request's, which the device page never shows."
+          }
+        }
+      },
+      "DeviceGrant": {
+        "type": "object",
+        "description": "A standing device pairing: the durable record of an approved device-code\nflow, keyed on the client and the human-facing device name. It is the\nOwner's record of which devices they have paired; it never skips a prompt.\nA refresh family begun by the device's poll records the grant's `id`.\nDiesel-mapped 1:1 to the\n`device_grants` table; on the wire it rides inside [`Grant::DeviceCode`].",
+        "required": [
+          "id",
+          "clientId",
+          "scopes",
+          "grantedAt",
+          "lastUsedAt",
+          "patient",
+          "deviceName"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Primary key — a UUID minted at first upsert, unique across BOTH grant\ntables."
+          },
+          "clientId": {
+            "type": "string",
+            "description": "`client_id` the Owner approved this pairing for."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Scopes the Owner approved; consent is cumulative (see\n[`CumulativeConsent`])."
+          },
+          "grantedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the Owner gave (or last re-confirmed) consent: the latest\napproval."
+          },
+          "lastUsedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When a refresh-token family this pairing earned last rotated; `None`\nuntil one first does. A re-pairing keeps it."
+          },
+          "patient": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The SMART patient the latest approval named, if any."
+          },
+          "deviceName": {
+            "type": "string",
+            "description": "The human-facing device name this pairing is keyed on. Defaults to\nthe client's name when the device didn't name itself."
+          }
+        }
+      },
+      "DisabledAtChange": {
+        "type": "object",
+        "description": "Disable or re-enable a client.",
+        "required": [
+          "disabledAt"
+        ],
+        "properties": {
+          "disabledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Any time to disable the client now, or `null` to re-enable it. The\nserver stamps its own now whatever time is sent, so a disable can't be\nscheduled or backdated. Required, `null` included."
+          }
+        },
+        "additionalProperties": false
       },
       "EssentialClientBody": {
         "type": "object",
@@ -926,7 +2600,77 @@
             "description": "Always `\"EssentialClient\"`."
           },
           "clientId": {
-            "type": "string"
+            "type": "string",
+            "description": "The essential client the caller tried to disable: the host app's or\nthe browser-session client."
+          }
+        }
+      },
+      "Grant": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthorizationCodeGrant",
+                "description": "A standing consent for a client at one redirect, tagged\n`authorization_code`."
+              },
+              {
+                "type": "object",
+                "required": [
+                  "grantType"
+                ],
+                "properties": {
+                  "grantType": {
+                    "type": "string",
+                    "enum": [
+                      "authorization_code"
+                    ]
+                  }
+                }
+              }
+            ],
+            "description": "A standing consent for a client at one redirect, tagged\n`authorization_code`."
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeviceGrant",
+                "description": "A standing device pairing, tagged `device_code`."
+              },
+              {
+                "type": "object",
+                "required": [
+                  "grantType"
+                ],
+                "properties": {
+                  "grantType": {
+                    "type": "string",
+                    "enum": [
+                      "device_code"
+                    ]
+                  }
+                }
+              }
+            ],
+            "description": "A standing device pairing, tagged `device_code`."
+          }
+        ],
+        "description": "The wire/list seam over the two concrete grant kinds — what cross-kind\nreads (`all_grants`, `grant_by_id`) return and what the `/authorization/grants`\nendpoints serialize. Internally-tagged on `grantType` with the snake_case\nkind names, so each variant serializes as its struct's camelCase fields\nwith the tag alongside — the exact `grantType`-tagged union the TS\n`access-management` `GrantSchema` decodes (pinned by the tests below)."
+      },
+      "GrantNotFoundBody": {
+        "type": "object",
+        "description": "Wire shape for `GrantNotFound` (404) — no standing grant has this id.",
+        "required": [
+          "error",
+          "id"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Always `\"GrantNotFound\"`."
+          },
+          "id": {
+            "type": "string",
+            "description": "The grant id the caller asked for."
           }
         }
       },
@@ -962,30 +2706,180 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PublicJwk"
-            }
+            },
+            "description": "Every stored signing key's public half, the active key and the\nrotated-out keys kept to verify tokens they signed alike."
+          }
+        }
+      },
+      "LaunchPatientMismatchBody": {
+        "type": "object",
+        "description": "Wire shape for `LaunchPatientMismatch` (409) — the approval named a patient\nother than the one the request's SMART launch binds.",
+        "required": [
+          "error",
+          "id"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Always `\"LaunchPatientMismatch\"`."
+          },
+          "id": {
+            "type": "string",
+            "description": "The id of the request whose approval was refused; nothing was written."
+          }
+        }
+      },
+      "OAuthConsent": {
+        "type": "object",
+        "description": "Body returned to the launcher when it loads an authorization-code consent\nprompt — describes the client, scopes, and any pre-approved subset. Local to\nthis one route (its only reader); the shapes two consent surfaces share live\nin [`crate::http::wire_representations`].",
+        "required": [
+          "id",
+          "clientId",
+          "clientName",
+          "scopes",
+          "redirectUri",
+          "preApprovedScopes",
+          "registration",
+          "missingApprovalScopes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The request's id, which the card approves or denies by."
+          },
+          "clientId": {
+            "type": "string",
+            "description": "The app's public `client_id`."
+          },
+          "clientName": {
+            "type": "string",
+            "description": "The client's registered display name, so the consent UI can name the\napp instead of showing a raw `client_id`. Falls back to the\n`client_id` when the registration lookup misses."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Everything the app asked for, in request order."
+          },
+          "redirectUri": {
+            "type": "string",
+            "description": "Where the app will be sent back to with the code."
+          },
+          "preApprovedScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The requested scopes a standing grant already covers, ticked to start\nwith."
+          },
+          "patient": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The patient on the request's approval. A request the card can load is\npending, so it carries no approval and this is `null`; the patient a\nSMART launch bound is not sent. The field stays on the wire so the card\ncan be told of a patient a request asks for, once a launch can."
+          },
+          "registration": {
+            "$ref": "#/components/schemas/ClientRegistrationBody",
+            "description": "How this request compares against the client's registration **right\nnow** — the warning the consent UI leads with, and the flag that makes\nits acknowledgement checkbox mandatory."
+          },
+          "missingApprovalScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The approval scopes the caller's own token lacks to approve this\nrequest (`wildflower/Grant.c`, and `wildflower/Client.c` or\n`wildflower/Client.u` when approving would register or widen the\nclient). Empty when it may approve; otherwise the consent UI asks the\nserver's Owner in place of Allow."
+          }
+        }
+      },
+      "OAuthConsentApprovalConflictBody": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RegistrationNotAcknowledgedBody",
+            "description": "The approval steps outside the app's registration without the\nOwner's acknowledgement."
+          },
+          {
+            "$ref": "#/components/schemas/LaunchPatientMismatchBody",
+            "description": "The approval names a patient other than the one the request's SMART\nlaunch binds."
+          }
+        ],
+        "description": "The `409` an approval is refused with, writing nothing: either body, told\napart by its `error`. Only the spec reads it; each is rendered from its\nown [`AuthorizationServerError`] variant."
+      },
+      "OAuthConsentNotFoundBody": {
+        "type": "object",
+        "description": "Wire shape for `OAuthConsentNotFound` (404) — no pending authorization-code\nconsent has this id.",
+        "required": [
+          "error",
+          "id"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Always `\"OAuthConsentNotFound\"`."
+          },
+          "id": {
+            "type": "string",
+            "description": "The request id the caller asked for: unknown, decided, expired, still\nwaiting on its browser's limited page, or for a client disabled since."
           }
         }
       },
       "OAuthError": {
         "type": "object",
-        "description": "RFC 6749 §5.2 token-endpoint error body.",
+        "description": "RFC 6749 §5.2 error body: the token, revocation and device-authorization\nendpoints, the wait page's status poll, and client authentication all\nanswer with it.",
         "required": [
           "error"
         ],
         "properties": {
           "error": {
-            "type": "string"
+            "type": "string",
+            "description": "The standard error code, such as `invalid_request` or\n`invalid_client` (an [`OAuthErrorCode`]'s wire string)."
           },
           "error_description": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "A sentence for the app's developer saying what was wrong; omitted when\nthe code says enough."
           }
         }
       },
+      "PolledConsentResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "approved"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "denied"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "[`ConsentResult`] as a polled flow's decision answers it, for the spec: a\ndevice's, a browser pairing's or a session widening's requester polls for\nits result, so the decision carries no `redirect`. Only the spec reads it;\nthe routes render a [`ConsentResult`] with none."
+      },
       "PublicJwk": {
         "type": "object",
+        "description": "One signing key's public half, as served at the JWKS endpoint. Resource\nservers fetch it to verify the access tokens the server signs.",
         "required": [
           "kid",
           "kty",
@@ -1023,6 +2917,333 @@
             "description": "RSA public exponent `e`, base64url-encoded."
           }
         }
+      },
+      "RefreshPolicyBody": {
+        "type": "object",
+        "description": "A client's refresh policy on the wire, each limit in whole seconds. Every\nfield is required, `null` included.",
+        "required": [
+          "idleTtlSeconds",
+          "maxTtlSeconds",
+          "endsWithBrowserSession"
+        ],
+        "properties": {
+          "idleTtlSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How long a family may go unrefreshed, from its last rotation, in\nseconds; `null` for no idle limit."
+          },
+          "maxTtlSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How long a family may last from when it was issued, in seconds;\n`null` for only the 365-day ceiling."
+          },
+          "endsWithBrowserSession": {
+            "type": "boolean",
+            "description": "Whether a family ends when the browser session it was minted under\nexpires."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RefreshPolicyChange": {
+        "type": "object",
+        "description": "Replace a client's refresh policy.",
+        "required": [
+          "refreshPolicy"
+        ],
+        "properties": {
+          "refreshPolicy": {
+            "$ref": "#/components/schemas/RefreshPolicyBody",
+            "description": "The whole new policy. Each limit is at least a second and at most the\n365-day ceiling; a body outside that is refused."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RegistrationNotAcknowledgedBody": {
+        "type": "object",
+        "description": "Wire shape for `RegistrationNotAcknowledged` (409) — the approval named a\nclient, redirect, or scope outside the current registration and did not carry\nthe Owner's acknowledgement.",
+        "required": [
+          "error",
+          "id"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Always `\"RegistrationNotAcknowledged\"`."
+          },
+          "id": {
+            "type": "string",
+            "description": "The id of the request whose approval was refused; nothing was written."
+          }
+        }
+      },
+      "RevocationRefusedBody": {
+        "type": "object",
+        "description": "The `400` a malformed revocation body gets.",
+        "required": [
+          "error",
+          "detail"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "The refusal's name: `MissingExpiresAt`, `AmbiguousRevocation`,\n`EmptyRevocation` or `ExpiresAtInPast`."
+          },
+          "detail": {
+            "type": "string",
+            "description": "A sentence saying what the body should have been."
+          }
+        }
+      },
+      "RevocationRequestBody": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Bulk-revoke every token the subject holds that was issued up to now.",
+            "required": [
+              "subject"
+            ],
+            "properties": {
+              "subject": {
+                "type": "string",
+                "description": "The `sub` claim (the `client_id`) whose tokens die."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Denylist one token until its own expiry.",
+            "required": [
+              "jti",
+              "expiresAt"
+            ],
+            "properties": {
+              "jti": {
+                "type": "string",
+                "description": "The token's `jti` claim."
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "The token's own expiry (RFC 3339), in the future."
+              }
+            }
+          }
+        ],
+        "description": "`POST /authorization/revocations` body as the spec describes it: exactly\none of the two modes. Only the spec reads it; the route reads the looser\n[`RevocationRequest`] so it can answer each malformed body with its own\n`400`."
+      },
+      "SessionResponse": {
+        "type": "object",
+        "description": "What the caller's current access token carries: its scopes, and when the\nbrowser session it was minted under expires. The rest of the claim set\n(`jti`/`iss`/`aud`/`patient`) is session plumbing no caller has asked for,\nand leaving it off keeps this from drifting into a general introspection\nendpoint. Widen it when something actually needs a field.",
+        "required": [
+          "scopes",
+          "browserSessionExpiresAt"
+        ],
+        "properties": {
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The `scope` claim split on whitespace — the scopes this session actually\nholds. Empty when the token carries no `scope` claim at all."
+          },
+          "browserSessionExpiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the browser session the token was minted under (its `sid`)\nexpires; `null` for a token under no browser session."
+          }
+        }
+      },
+      "SessionShortfallBody": {
+        "type": "object",
+        "description": "What the limited page says: the app, and the scopes this browser's session\nlacks of what the app asked for.",
+        "required": [
+          "clientName",
+          "missingScopes"
+        ],
+        "properties": {
+          "clientName": {
+            "type": "string",
+            "description": "The app's registered name, or its `client_id` when it has none yet."
+          },
+          "missingScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The requested scopes, as the app asked for them, that a code issued in\nthis browser's session would not carry in full, in the request's order."
+          }
+        }
+      },
+      "SessionShortfallNextBody": {
+        "type": "object",
+        "description": "Where the limited page sends the browser next.",
+        "required": [
+          "location"
+        ],
+        "properties": {
+          "location": {
+            "type": "string",
+            "description": "The client callback (with a code, or with `error=access_denied`), or a\npath on this server: the consent card or the wait page."
+          }
+        }
+      },
+      "SessionWideningConsent": {
+        "type": "object",
+        "description": "Body returned when the card loads a pending session widening: the browser\nthat asks, the app it asks for, and the scopes the Owner may grant, which\nthe Owner may only untick.",
+        "required": [
+          "id",
+          "browserName",
+          "clientId",
+          "clientName",
+          "requestedScopes",
+          "startingScopes",
+          "missingApprovalScopes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The widening's id, which approve and deny name."
+          },
+          "browserName": {
+            "type": "string",
+            "description": "The name of the browser that asks: its session's."
+          },
+          "clientId": {
+            "type": "string",
+            "description": "The app whose request the browser's session fell short of."
+          },
+          "clientName": {
+            "type": "string",
+            "description": "The app's registered name, or its `client_id` when it has no row."
+          },
+          "requestedScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the browser's session lacked of the app's request: the most the\nOwner may grant."
+          },
+          "startingScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The scopes the card's ticks start from: those of the requested ones\nthe caller may pass on."
+          },
+          "missingApprovalScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The approval scopes the caller's own token lacks to approve the\nwidening (`wildflower/AuthorizationRequest.u`). Empty when it may\napprove."
+          }
+        }
+      },
+      "SessionWideningNotFound": {
+        "type": "object",
+        "description": "The JSON 404 body a session widening the caller may not see gets: from the\nlimited page's poll, one asked in another browser session, or none.",
+        "required": [
+          "error",
+          "id"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Always `SessionWideningNotFound`."
+          },
+          "id": {
+            "type": "string",
+            "description": "The widening id the caller asked about."
+          }
+        }
+      },
+      "SessionWideningNotFoundBody": {
+        "type": "object",
+        "description": "Wire shape for `SessionWideningNotFound` (404) — no session widening the\ncaller may see has this id.",
+        "required": [
+          "error",
+          "id"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Always `\"SessionWideningNotFound\"`."
+          },
+          "id": {
+            "type": "string",
+            "description": "The widening id the caller asked for: unknown, decided or expired for\nthe Owner's card; another session's for the limited page's poll."
+          }
+        }
+      },
+      "SessionWideningStatusBody": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "declined"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "widened"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "expired"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Where a widening stands. `widened` carries the browser's wider session as\nits `Set-Cookie`; the page then goes on with the app's request."
       },
       "StartedBrowserPairingBody": {
         "type": "object",
@@ -1068,6 +3289,7 @@
         "oneOf": [
           {
             "type": "object",
+            "description": "Redeem an authorization code with its PKCE verifier (RFC 6749 §4.1.3).",
             "required": [
               "code",
               "code_verifier",
@@ -1079,22 +3301,27 @@
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "description": "The client's id, for `client_secret_post` or a public client;\nomitted when it authenticates by `Authorization: Basic`."
               },
               "client_secret": {
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "description": "A confidential client's secret, for `client_secret_post`; never\nbeside a Basic header."
               },
               "code": {
-                "type": "string"
+                "type": "string",
+                "description": "The code `/oauth/authorize` sent to the client's redirect."
               },
               "code_verifier": {
-                "type": "string"
+                "type": "string",
+                "description": "The PKCE verifier whose S256 hash is the request's\n`code_challenge` (RFC 7636 §4.5)."
               },
               "redirect_uri": {
-                "type": "string"
+                "type": "string",
+                "description": "The same `redirect_uri` the authorization request named."
               },
               "grant_type": {
                 "type": "string",
@@ -1106,6 +3333,7 @@
           },
           {
             "type": "object",
+            "description": "Poll with a device code until the Owner decides (RFC 8628 §3.4).",
             "required": [
               "device_code",
               "grant_type"
@@ -1115,16 +3343,19 @@
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "description": "The client's id, for `client_secret_post` or a public client;\nomitted when it authenticates by `Authorization: Basic`."
               },
               "client_secret": {
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "description": "A confidential client's secret, for `client_secret_post`; never\nbeside a Basic header."
               },
               "device_code": {
-                "type": "string"
+                "type": "string",
+                "description": "The `device_code` `/oauth/device_authorization` answered with."
               },
               "grant_type": {
                 "type": "string",
@@ -1136,6 +3367,7 @@
           },
           {
             "type": "object",
+            "description": "Trade a live refresh token for a fresh access token and the refresh\ntoken's successor (RFC 6749 §6).",
             "required": [
               "refresh_token",
               "grant_type"
@@ -1145,16 +3377,19 @@
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "description": "The client's id, for `client_secret_post` or a public client;\nomitted when it authenticates by `Authorization: Basic`."
               },
               "client_secret": {
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "description": "A confidential client's secret, for `client_secret_post`; never\nbeside a Basic header."
               },
               "refresh_token": {
-                "type": "string"
+                "type": "string",
+                "description": "The refresh token being rotated; it is spent by the trade."
               },
               "grant_type": {
                 "type": "string",
@@ -1169,7 +3404,7 @@
       },
       "TokenResponse": {
         "type": "object",
-        "description": "RFC 6749 §5.1 successful token-endpoint response.",
+        "description": "RFC 6749 §5.1 successful token-endpoint response: what the token endpoint\ngives an app for an authorization code, a refresh token or a device code.",
         "required": [
           "access_token",
           "token_type",
@@ -1178,17 +3413,21 @@
         ],
         "properties": {
           "access_token": {
-            "type": "string"
+            "type": "string",
+            "description": "The signed access token (a JWT) the app presents as its bearer."
           },
           "token_type": {
-            "type": "string"
+            "type": "string",
+            "description": "The access token's type: always `Bearer`."
           },
           "expires_in": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "How many seconds the access token lives from issue."
           },
           "scope": {
-            "type": "string"
+            "type": "string",
+            "description": "The scopes the access token holds, space-separated: the grant's, which\nmay be narrower than the app asked for."
           },
           "refresh_token": {
             "type": [
@@ -1201,7 +3440,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "The SMART patient context: the FHIR `Patient` id the grant is bound\nto. Present only when the grant binds one."
           }
         }
       },
@@ -1216,16 +3456,19 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "The client's id, for `client_secret_post` or a public client; omitted\nwhen it authenticates by `Authorization: Basic`."
           },
           "client_secret": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "A confidential client's secret, for `client_secret_post`; never beside\na Basic header."
           },
           "token": {
-            "type": "string"
+            "type": "string",
+            "description": "The client's own access or refresh token to revoke. A token that is\nunknown, already dead or another client's is answered `200` alike\n(RFC 7009 §2.2)."
           },
           "token_type_hint": {
             "type": [
@@ -1237,22 +3480,17 @@
         }
       },
       "UpdateClientBody": {
-        "type": "object",
-        "description": "Body of `PATCH /authorization/clients/{clientId}` — the one client field the Owner\ncan edit.",
-        "required": [
-          "disabledAt"
-        ],
-        "properties": {
-          "disabledAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time",
-            "description": "Any time to disable the client now, or `null` to re-enable it. The\nserver stamps its own now whatever time is sent, so a disable can't be\nscheduled or backdated. Required, `null` included."
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/DisabledAtChange",
+            "description": "Disable or re-enable the client."
+          },
+          {
+            "$ref": "#/components/schemas/RefreshPolicyChange",
+            "description": "Replace the client's refresh policy."
           }
-        },
-        "additionalProperties": false
+        ],
+        "description": "Body of `PATCH /authorization/clients/{clientId}` — one of the two things\nthe Owner can change about a client, each its own shape: whether it is\ndisabled, or its refresh policy."
       }
     }
   }

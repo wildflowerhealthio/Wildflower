@@ -27,7 +27,7 @@ tower-http.workspace = true
 # The FHIR web UI's login sessions, which the host builds and shares between
 # fhir-r4-rust and the middleware that presents a session's bearer to the gate.
 # Exact-pinned with the other HFS crates (see fhir-r4-rust's Cargo.toml).
-helios-auth = "=0.2.4"
+helios-auth = "=0.2.8"
 # `sync` carries the host's pending-consent, server-health and certificate
 # `watch` channels and the tunnel's visitor streams; `time` and `macros` pace and bound the reachability
 # monitor's probes and the `/health` checks, wait for a certificate's renewal
@@ -50,6 +50,8 @@ rustls-acme = { version = "0.15", default-features = false, features = [
 ] }
 # The tunnel listener's TLS (see `src/http/tunnel_listener/tls.rs`), with the
 # `ring` provider rustls-acme uses.
+# rustls 0.23.48 deprecates the ring provider for its lack of post-quantum
+# key exchange; each call site `expect`s that warning.
 rustls = { version = "0.23", default-features = false, features = [
   "std",
   "ring",
@@ -62,6 +64,11 @@ futures-util = { version = "0.3", default-features = false }
 x509-parser = "0.18"
 # A certificate's SHA-256 fingerprint. Already in the tree.
 sha2 = "0.10"
+# `CertificateControlError`. Already in the tree.
+thiserror = "2"
+# The name rustls-acme's `DirCache` gives a cached certificate's file (see
+# `src/adapters/acme_certificate.rs`).
+base64.workspace = true
 # A cache entry's PEM sections, split as rustls-acme splits them (see
 # `src/adapters/acme_certificate.rs`); the version rustls-acme already builds.
 pem = "4"

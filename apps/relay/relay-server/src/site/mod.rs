@@ -12,8 +12,8 @@
 //! - `routes`: the axum router.
 //! - `admin`: the admin API on `admin.<domain>`.
 //! - `admin_ui`: the admin UI's static files on `admin.<domain>`.
-//! - `claim`: `POST /claim`, redeeming a claim code, and `claim_limiter`, its
-//!   rate limits.
+//! - `claim`: `POST /claim`, redeeming a claim code, and `claim_limiter`,
+//!   its rate limits.
 //! - `acme`: ordering and renewing the certificate.
 //! - `signature`: verifying signed requests (RFC 9421).
 
@@ -75,6 +75,10 @@ impl Site {
         verifier: Arc<Verifier>,
         admin: Option<Arc<TunnelRegistry>>,
     ) -> Self {
+        #[expect(
+            deprecated,
+            reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+        )]
         let mut config =
             ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
                 .with_safe_default_protocol_versions()
@@ -187,6 +191,10 @@ mod tests {
                 .await;
         });
 
+        #[expect(
+            deprecated,
+            reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+        )]
         let config =
             ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
                 .with_safe_default_protocol_versions()

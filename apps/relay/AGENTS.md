@@ -9,12 +9,15 @@ admin screen.
 
 ## Packages
 
-- `relay-core-js` — no React. Four entries:
+- `relay-core-js` — no React. Five entries:
   - `relay-core-js/http-api-definition`: `RelayAdminApi`, the admin API as the
     relay serves it (`relay-server/src/site/admin.rs`): `CreateTunnel`,
-    `ListTunnels`, `DeleteTunnel`, `IssueClaimCode` and `ReissueToken`, with
-    the relay's snake_case JSON field names. `created_at` and a claim code's
-    `expires_at` decode from unix seconds to a `DateTime.Utc`. The
+    `ListTunnels`, `DeleteTunnel`, `IssueClaimCode`, `IssueOpenClaimCode`,
+    `ReissueToken` and `ListConnectionTotals`, with the relay's snake_case
+    JSON field names. `created_at`, a claim code's `expires_at` and
+    a totals row's `hour`
+    decode from unix seconds to a `DateTime.Utc`, and a listed tunnel's
+    `last_outcome` is a `TunnelOutcome` literal or `null`. The
     relay's refusals are plain text, decoded into tagged errors carrying it as
     `reason` (`TunnelNameConflict` `409`, `TunnelRejected` `422`,
     `TunnelNotFound` `404`, `TunnelNamesExhausted` `503`); its `401` is
@@ -25,15 +28,24 @@ admin screen.
     relay's verifier (`site/signature.rs`) expects, and `signingHttpClient`,
     an `HttpClient` layer that signs every request with the stored key and
     sends it to the absolute URL it signed.
+  - `relay-core-js/invitations`: `invitationMailtoOf`, the `mailto:` link
+    (no recipient) whose subject and body invite someone to install
+    Wildflower and redeem a just-issued claim code, by its `ClaimCodeTarget`
+    (`Preset` for a tunnel, `Open` for a new one), dated in the sender's
+    time zone.
   - `relay-core-js/key-store`: `importAdminKey`, which turns the pasted
     `WILDFLOWER_RELAY_ADMIN_KEY` into a non-extractable HMAC SHA-256
     `CryptoKey`, and `AdminKeyStore`, the port that key lives behind, with an
     in-memory layer for tests (`layerMemory`). No browser API: the core runs
     on Web Crypto alone.
-    The relay's unauthenticated `POST /claim`, which a device calls to redeem
-    a claim code, is not part of `RelayAdminApi`; its wire shapes are
-    `ClaimRequest` and `ClaimedTunnel` in `slices/rathole-settings-rust`.
-- `relay-react` — the admin screen (`RelayAdminScreen`) under a
+    The relay's unauthenticated `POST /claim`, which a device calls to
+    redeem a claim code, is not part of `RelayAdminApi`; its wire shapes are
+    `ClaimRequest`, with the `ClaimDetails` a code that names no tunnel
+    needs, and `ClaimedTunnel` in `slices/rathole-settings-rust`.
+- `relay-react` — the admin screen (`RelayAdminScreen`): create a tunnel,
+  issue a claim code for a new tunnel (`OpenClaimCodes`), the tunnel list and the connection
+  totals, each issued code shown once in an `IssuedCodePanel` (Copy code,
+  Email code, Done), under a
   `RelayAdminProvider`, the TanStack Query hooks it is built from, and the
   browser's `AdminKeyStore`, one IndexedDB record
   (`adminKeyStoreIndexedDb`). CSS modules use BEM, the block named after the
@@ -49,6 +61,13 @@ admin screen.
   accepts it. A change to the signer regenerates it with
   `UPDATE_FIXTURES=1 vp test` (in `relay-core-js`); if the relay then rejects
   it, the signer is wrong.
+- **The list bodies are pinned by a fixture too.**
+  `relay-core-js/src/http-api-definition/fixtures/admin-wire.json` holds a
+  `ListTunnels` and a `ListConnectionTotals` body. `relay-server`'s
+  `the_admin_wire_fixture_matches_what_the_relay_serializes` serializes the
+  same values and asserts the exact JSON, and `tunnels.test.ts` decodes it.
+  A change to either shape changes the fixture, the Rust test's values and
+  the TS test's expectations together.
 - **What is signed:** one signature labelled `sig`, covering `@method`,
   `@target-uri` and, with a body, `content-digest` (`sha-256`), with
   `created`, `nonce` (16 random bytes, base64url), `keyid="admin"` and

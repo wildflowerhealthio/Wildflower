@@ -3,8 +3,16 @@ import {
   TimelessDateFromString,
 } from '@wildflowerhealthio/kitchen-sink/schema'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, Schema } from 'effect'
-import * as fc from 'fast-check'
+import {
+  Arbitrary,
+  DateTime,
+  Effect,
+  FastCheck as fc,
+  Option,
+  Schema,
+  TestClock,
+  TestContext,
+} from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { atMostOnePopulatedSlot } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'
@@ -23,6 +31,13 @@ import * as PatientCommunication from './patient-communication.ts'
 import * as PatientContact from './patient-contact.ts'
 import * as PatientLink from './patient-link.ts'
 import * as Patient from './patient.ts'
+
+/** `effect` run on the test clock, which `Patient.demographics` reads to tell a current name. */
+const runOnTestClock = <A>(effect: Effect.Effect<A>): A =>
+  Effect.runSync(Effect.provide(effect, TestContext.TestContext))
+
+const demographicsOnTestClock = (patient: typeof Patient.Schema.Type): Patient.Demographics =>
+  runOnTestClock(Patient.demographics(patient))
 
 // ---------------------------------------------------------------------------
 // Decomposed wire-format proof.
@@ -278,6 +293,198 @@ describe('FhirR4Patient', () => {
     })
     fc.assert(
       fc.property(multipleBirthArb, (override) => roundTrip({ ...samplePatient, ...override })),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+})
+
+describe('Patient.demographics', () => {
+  const humanName = ({
+    family,
+    given,
+  }: {
+    readonly family: string | null
+    readonly given: readonly string[]
+  }): typeof HumanName.Schema.Type => ({
+    id: null,
+    extension: [],
+    family,
+    given,
+    period: null,
+    prefix: [],
+    suffix: [],
+    text: null,
+    use: null,
+  })
+
+  const decodeBirthDate = Schema.decodeSync(TimelessDateFromString)
+
+  const patientNamed = ({
+    names,
+    birthDate,
+  }: {
+    readonly names: readonly (typeof HumanName.Schema.Type)[]
+    readonly birthDate: string | null
+  }): typeof Patient.Schema.Type => ({
+    ...samplePatient,
+    name: names,
+    birthDate: birthDate === null ? null : decodeBirthDate(birthDate),
+  })
+
+  /** One word of a name: letters whose case round-trips, an apostrophe or a hyphen. */
+  const nameWordArb = fc.stringMatching(/^[A-Za-zéÉ'-]{1,8}$/)
+  /** A name part of one to three words, each separated by a single space. */
+  const namePartArb = fc
+    .array(nameWordArb, { minLength: 1, maxLength: 3 })
+    .map((words) => words.join(' '))
+  const fullNameArb = fc.record({
+    family: namePartArb,
+    given: fc.array(namePartArb, { minLength: 1, maxLength: 3 }),
+    birthDate: Arbitrary.make(TimelessDateFromString),
+  })
+
+  const whitespaceRunArb = fc.stringMatching(/^[ \t\n]{1,3}$/)
+  /** `word` with each letter in either case. */
+  const recasedArb = (word: string): fc.Arbitrary<string> =>
+    fc
+      .tuple(...word.split('').map((letter) => fc.constantFrom(letter, letter.toUpperCase())))
+      .map((letters) => letters.join(''))
+  /** `namePart` re-spelled in mixed case, with runs of whitespace before, between and after its words. */
+  const respelledArb = (namePart: string): fc.Arbitrary<string> =>
+    fc
+      .tuple(
+        fc.tuple(
+          ...namePart
+            .split(' ')
+            .map((word) =>
+              fc
+                .tuple(whitespaceRunArb, recasedArb(word))
+                .map(([whitespaceRun, recased]) => `${whitespaceRun}${recased}`)
+            )
+        ),
+        whitespaceRunArb
+      )
+      .map(([words, trailingWhitespace]) => `${words.join('')}${trailingWhitespace}`)
+
+  const patientOf = (wire: object): typeof Patient.Schema.Type =>
+    Schema.decodeUnknownSync(Patient.Schema)({ resourceType: 'Patient', ...wire })
+
+  test('should read the first name’s family and given names, normalised, and the birth date', () => {
+    const demographics = demographicsOnTestClock(
+      patientOf({
+        name: [
+          { family: '  Van  Der Berg ', given: ['Tyra', 'Lynne'] },
+          { family: 'Other', given: ['X'] },
+        ],
+        birthDate: '1990-01-02',
+      })
+    )
+
+    expect(demographics).toEqual({
+      family: Option.some('van der berg'),
+      given: Option.some('tyra lynne'),
+      birthDate: Option.some('1990-01-02'),
+    })
+  })
+
+  test('should read the name the patient goes by now, not the first in record order', async () => {
+    const renamed = patientOf({
+      name: [
+        { use: 'maiden', family: 'Banks', given: ['Tyra'] },
+        { use: 'official', family: 'Doe', given: ['Tyra'] },
+      ],
+      birthDate: '1990-01-02',
+    })
+    const endedName = patientOf({
+      name: [
+        { family: 'Banks', given: ['Tyra'], period: { end: '2020-06-01' } },
+        { family: 'Doe', given: ['Tyra'] },
+      ],
+      birthDate: '1990-01-02',
+    })
+
+    const textOnlyOfficial = patientOf({
+      name: [
+        { use: 'usual', family: 'Smith', given: ['Jo'] },
+        { use: 'official', text: 'Joanna Smith' },
+      ],
+      birthDate: '1990-01-02',
+    })
+
+    expect(demographicsOnTestClock(renamed).family).toEqual(Option.some('doe'))
+    // A text-only name shows, but the parts are read from the name that states them.
+    expect(demographicsOnTestClock(textOnlyOfficial)).toEqual({
+      family: Option.some('smith'),
+      given: Option.some('jo'),
+      birthDate: Option.some('1990-01-02'),
+    })
+    // At the test clock's start the first name's period has not ended.
+    expect(demographicsOnTestClock(endedName).family).toEqual(Option.some('banks'))
+    const familyAfterTheEnd = await Effect.runPromise(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.unsafeMake('2021-01-01')))
+        return (yield* Patient.demographics(endedName)).family
+      }).pipe(Effect.provide(TestContext.TestContext))
+    )
+    expect(familyAfterTheEnd).toEqual(Option.some('doe'))
+  })
+
+  test('should read None for each part the patient does not state', () => {
+    expect(demographicsOnTestClock(patientOf({ name: [{ family: 'Banks' }] }))).toEqual({
+      family: Option.some('banks'),
+      given: Option.none(),
+      birthDate: Option.none(),
+    })
+    expect(demographicsOnTestClock(patientOf({ birthDate: '1990-01-02' }))).toEqual({
+      family: Option.none(),
+      given: Option.none(),
+      birthDate: Option.some('1990-01-02'),
+    })
+  })
+
+  test('should read a name in composed and decomposed Unicode as the same parts', () => {
+    // Arrange
+    const patientWithFamily = (family: string): typeof Patient.Schema.Type =>
+      patientNamed({
+        names: [humanName({ family, given: ['Tyra'] })],
+        birthDate: '1990-04-02',
+      })
+
+    // Act
+    const composed = demographicsOnTestClock(patientWithFamily('Jos\u00e9'))
+    const decomposed = demographicsOnTestClock(patientWithFamily('Jose\u0301'))
+
+    // Assert
+    expect(decomposed).toEqual(composed)
+  })
+
+  test('property: should read the same parts whatever the case and whitespace of the name', () => {
+    const fullNameWithRespellingArb = fullNameArb.chain((fullName) =>
+      fc.record({
+        fullName: fc.constant(fullName),
+        respelledFamily: respelledArb(fullName.family),
+        respelledGiven: fc.tuple(...fullName.given.map(respelledArb)),
+      })
+    )
+    fc.assert(
+      fc.property(fullNameWithRespellingArb, ({ fullName, respelledFamily, respelledGiven }) => {
+        // Arrange
+        const birthDate = Schema.encodeSync(TimelessDateFromString)(fullName.birthDate)
+        const respelled = patientNamed({
+          names: [humanName({ family: respelledFamily, given: respelledGiven })],
+          birthDate,
+        })
+
+        // Act
+        const demographics = demographicsOnTestClock(respelled)
+
+        // Assert
+        expect(demographics).toEqual({
+          family: Option.some(fullName.family.toLowerCase()),
+          given: Option.some(fullName.given.join(' ').toLowerCase()),
+          birthDate: Option.some(birthDate),
+        })
+      }),
       { numRuns: numRunsFor({ base: 100 }) }
     )
   })

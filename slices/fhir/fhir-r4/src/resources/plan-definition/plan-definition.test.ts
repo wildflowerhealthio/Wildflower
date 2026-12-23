@@ -1,7 +1,6 @@
 import { AnnotateArrayWithArbitrary } from '@wildflowerhealthio/kitchen-sink/schema'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import {
@@ -13,6 +12,7 @@ import { Code } from '../../data-types/base/code.ts'
 import * as FhirString from '../../data-types/base/fhir-string.ts'
 import { UriSchema } from '../../data-types/base/primitives.ts'
 import {
+  Age,
   CodeableConcept,
   Duration,
   IdentifierAndReference,
@@ -451,14 +451,12 @@ describe('FhirR4PlanDefinition', () => {
       )
     })
 
-    // `timingAge` is left out: `Age` is an unregistered datatype, so its slot
-    // only ever decodes to `null` (see "Unregistered choice-element datatypes"
-    // in the Client Capabilities Reference).
     test('property: timing[x] choice field round-trips', () => {
       fc.assert(
         fc.property(
           atMostOnePopulatedSlot({
             timingDateTime: Schema.NullOr(Schema.DateTimeUtc),
+            timingAge: Schema.NullOr(Age.Schema),
             timingPeriod: Schema.NullOr(Period.Schema),
             timingDuration: Schema.NullOr(Duration.Schema),
             timingRange: Schema.NullOr(Range.Schema),
@@ -543,6 +541,7 @@ describe('FhirR4PlanDefinition', () => {
       prefix: 'timing',
       slots: atLeastTwoPopulatedSlots({
         timingDateTime: Schema.DateTimeUtc,
+        timingAge: Age.Schema,
         timingPeriod: Period.Schema,
         timingDuration: Duration.Schema,
         timingRange: Range.Schema,
@@ -604,7 +603,7 @@ describe('PlanDefinitionSearchParams', () => {
     // Arrange
     const query = {
       _count: '20',
-      _pageToken: 'opaque-server-token',
+      _cursor: 'opaque-server-token',
       _id: 'pd-1',
       identifier: 'http://example.com/plans|pd-1',
       url: 'http://example.com/PlanDefinition/starting-strength',

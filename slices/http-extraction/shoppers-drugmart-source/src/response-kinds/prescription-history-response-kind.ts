@@ -1,5 +1,5 @@
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { MedicationDispense } from '@wildflowerhealthio/fhir-r4/resources'
-import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
   extractJson,
@@ -9,7 +9,6 @@ import {
   Array as Arr,
   Effect,
   Option,
-  type ParseResult,
   pipe,
   RegExp as EffectRegExp,
   Schema,
@@ -24,7 +23,6 @@ import {
   shoppersStoreDisplay,
   shoppersStoreLocatorUrl,
 } from '../shoppers.ts'
-import { SHOPPERS_DRUGMART_SYSTEM } from '../source-system.ts'
 import { medicationWire } from './medication-wire.ts'
 
 /** The dispensing store as a history entry carries it (all parts optional; `null` reads as absent). */
@@ -66,53 +64,47 @@ const HistoryPayload = Schema.Struct({
 })
 
 const decodeHistory = Schema.decode(Schema.parseJson(HistoryPayload))
-const decodeCustomerId = Schema.decodeUnknown(Schema.NonEmptyString)
-const decodeDispense = Schema.decodeUnknown(MedicationDispense.Schema)
+const decodeDispense = DetachedResource.decodeUnknown(MedicationDispense.Schema)
 
 /**
- * The account a history XHR is for: its `customerId` query parameter, which
- * is the account's `pcid`. A `ParseError` when the URL carries none.
- */
-const customerIdOf = (url: string): Effect.Effect<string, ParseResult.ParseError> =>
-  decodeCustomerId(URL.parse(url)?.searchParams.get('customerId'))
-
-/**
- * The `subject` wire: the **account** `Patient`, `Patient/<pcid>`, which is
- * the id `CustomerResponseKind` keys the account under, so adoption lands both
- * on one local id. The feed names no managed person, so the account is the
- * most it can say. The `pcid` rides as the reference's own `identifier`, under
- * `ShoppersIdentifierSystem.PcId`, so the reference says it names an account.
- */
-const accountReferenceWire = (customerId: string): Record<string, unknown> => ({
-  reference: `Patient/${customerId}`,
-  identifier: { system: ShoppersIdentifierSystem.PcId, value: customerId },
-})
-
-/**
- * The `authorizingPrescription` wire linking a dispense to its request: a
- * relative `MedicationRequest/<prescriptionId>` reference carrying
- * `prescriptionNumber` as the reference's own `identifier`. `undefined` when
- * neither is present.
+ * The `authorizingPrescription` wire linking a dispense to its request: the
+ * logical reference to the `MedicationRequest` keyed by `prescriptionId`, else
+ * the logical reference to the `MedicationRequest` carrying its
+ * `prescriptionNumber`. `undefined` when neither is present.
+ *
+ * @remarks
+ * The slot holds one identifier, so a fill with a `prescriptionId` names the
+ * request by its key alone: the request carries its number itself.
  */
 const authorizingPrescriptionWire = (
   dispense: SourceHistoryDispense
 ): ReadonlyArray<Record<string, unknown>> | undefined => {
-  const wire: Record<string, unknown> = {}
   if (dispense.prescriptionId != null) {
-    wire['reference'] = `MedicationRequest/${dispense.prescriptionId}`
+    return [
+      {
+        ...DetachedResource.logicalReferenceWire('MedicationRequest', {
+          system: ShoppersIdentifierSystem.PrescriptionId,
+          value: dispense.prescriptionId,
+        }),
+      },
+    ]
   }
   if (dispense.prescriptionNumber != null) {
-    wire['identifier'] = {
-      system: ShoppersIdentifierSystem.PrescriptionNumber,
-      value: String(dispense.prescriptionNumber),
-    }
+    return [
+      {
+        ...DetachedResource.logicalReferenceWire('MedicationRequest', {
+          system: ShoppersIdentifierSystem.PrescriptionNumber,
+          value: String(dispense.prescriptionNumber),
+        }),
+      },
+    ]
   }
-  return Object.keys(wire).length > 0 ? [wire] : undefined
+  return undefined
 }
 
 /**
  * The `location` wire: a `Reference` to the public store-locator URL for the
- * store id (absolute, so adoption leaves it untouched), with the store name as
+ * store id (absolute, so import leaves it as it is), with the store name as
  * `display`, else one made from the store number. `undefined` when no store id
  * is present.
  */
@@ -133,22 +125,22 @@ const locationWire = (
 }
 
 /**
- * Build the R4 `MedicationDispense` **wire** for one history entry; `undefined`
- * when it has no `dispenseId` (so it drops-and-counts). `status` is a flat
- * `'completed'`, and the `subject` is the account the history is for — the
- * payload carries no `patientId`.
+ * Build the detached R4 `MedicationDispense` **wire** for one history entry,
+ * keyed by its `dispenseId` in `ShoppersIdentifierSystem.DispenseId`;
+ * `undefined` when it has no `dispenseId` (so it drops-and-counts). `status` is a flat
+ * `'completed'`, and there is no `subject`: the payload carries no `patientId`.
  */
-const dispenseWire = (
-  dispense: SourceHistoryDispense,
-  customerId: string
-): Record<string, unknown> | undefined => {
+const dispenseWire = (dispense: SourceHistoryDispense): Record<string, unknown> | undefined => {
   if (dispense.dispenseId == null) return undefined
   const wire: Record<string, unknown> = {
     resourceType: 'MedicationDispense',
-    id: dispense.dispenseId,
-    identifier: [{ system: ShoppersIdentifierSystem.DispenseId, value: dispense.dispenseId }],
+    identifier: [
+      DetachedResource.keyIdentifierWire({
+        system: ShoppersIdentifierSystem.DispenseId,
+        value: dispense.dispenseId,
+      }),
+    ],
     status: 'completed',
-    subject: accountReferenceWire(customerId),
   }
   const medication = medicationWire(dispense)
   if (medication != null) wire['medicationCodeableConcept'] = medication
@@ -177,30 +169,31 @@ const historyUrl = new RegExp(
  * Entity for the Shoppers prescription-history XHR: one payload carrying **every**
  * dispense across all prescriptions of an account. Each entry synthesizes one
  * **`MedicationDispense`** (no Patient, no MedicationRequest), linked to its
- * request via `authorizingPrescription`. Its `subject` is the **account**
- * `Patient` named by the URL's `customerId`, not the managed person the fill
- * was for: the payload does not say which person that is. A prescription's
- * latest fill also appears in the status feed under the same `dispenseId`,
- * which names the person; the source's `mergeResources` combines the two
- * copies wherever one extraction holds both (`merge-resources.ts`). A
- * dispense entry that does not decode as a {@link SourceHistoryDispense} (a
- * `quantityDispensed` sent as a string, say, or an entry that is not an
- * object), and one with no `dispenseId` (absent or `null`), drops-and-counts
- * via `Effect.logInfo`; its siblings are still emitted. A URL with no
- * `customerId` fails the parse.
+ * request via `authorizingPrescription`. It has no `subject`: the payload
+ * names only the account, not the managed person the fill was for, and no
+ * Patient stands for the account. The import stage files the fill on the
+ * person its prescription is for when that `MedicationRequest` is in the
+ * same import (`importer-fundamentals`' `DecodedFileSet.adopt`). A
+ * prescription's latest fill also appears in the status feed under the same
+ * `dispenseId`, which names the person; the source's `mergeResources`
+ * combines the two copies wherever one extraction holds both
+ * (`merge-resources.ts`). A dispense entry that does not decode as a
+ * {@link SourceHistoryDispense} (a `quantityDispensed` sent as a string, say,
+ * or an entry that is not an object), and one with no `dispenseId` (absent or
+ * `null`), drops-and-counts via `Effect.logInfo`; its siblings are still
+ * emitted.
  */
-const PrescriptionHistoryResponseKind: HttpResponseKind.HttpResponseKind<FhirResource> =
+const PrescriptionHistoryResponseKind: HttpResponseKind.HttpResponseKind<DetachedResource.Type> =
   HttpResponseKind.make({
     name: 'PrescriptionHistoryResponseKind',
-    tryRecognize: recognizePortal(portalGetMatcher(historyUrl), SHOPPERS_DRUGMART_SYSTEM),
+    tryRecognize: recognizePortal(portalGetMatcher(historyUrl)),
     parse: (response) =>
       Effect.gen(function* () {
-        const customerId = yield* customerIdOf(response.url)
         const { dispenses: entries } = yield* decodeHistory(extractJson(response.text()))
         const { decoded, undecodable } = entries ?? { decoded: [], undecodable: 0 }
 
         const dispenseWires = Arr.filterMap(decoded, (dispense) =>
-          Option.fromNullable(dispenseWire(dispense, customerId))
+          Option.fromNullable(dispenseWire(dispense))
         )
         const withoutId = decoded.length - dispenseWires.length
         const dispenses = yield* Effect.forEach(dispenseWires, (wire) => decodeDispense(wire))

@@ -65,6 +65,7 @@ describe('App', () => {
     expect(hrefs).toStrictEqual([
       'https://medications.wildflowerhealth.io/',
       'https://plots.wildflowerhealth.io/',
+      'https://assistant.wildflowerhealth.io/',
       'https://ohif-viewer.wildflowerhealth.io/',
       'https://importer.wildflowerhealth.io/',
       'https://launcher.wildflowerhealth.io/',
@@ -72,6 +73,7 @@ describe('App', () => {
       'https://fhir-sync-pebble.wildflowerhealth.io/',
       'https://watch-lifts.wildflowerhealth.io/',
       'https://strength.wildflowerhealth.io/',
+      'https://app-catalog.wildflowerhealth.io/',
       'https://server-docs.wildflowerhealth.io/',
       'https://synthetic-data.wildflowerhealth.io/',
     ])

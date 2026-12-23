@@ -9,17 +9,17 @@ which this doc assumes rather than repeats.
 
 ## Credentials, in order of power
 
-| Credential                          | Who holds it                                    | Lifetime                        | Power                                                                             |
-| ----------------------------------- | ----------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------- |
-| The signing key                     | `wildflower.sqlite`, plaintext                  | Forever; never rotated          | Mint any token for this origin.                                                   |
-| Same-device sign-in code            | The host app, in a URL, briefly                 | 60 s, single use                | Becomes an Owner session.                                                         |
-| Owner browser session               | `__Host-browser_session` on the Owner's browser | 8 h                             | `OWNER_SCOPES`: all records, all approvals, all client management.                |
-| Launcher / Authorization app bearer | Page memory                                     | 15 min, refreshed under a `sid` | `system/*.cruds` + `wildflower/*.cruds`: Owner-equivalent for data and approvals. |
-| Approved browser session            | A paired browser                                | 24 h                            | Exactly the scopes the Owner ticked, `wildflower/launch` by default.              |
-| A SMART app's access token          | The app                                         | 15 min                          | The granted resource scopes, on this origin only.                                 |
-| A refresh token                     | The app, if granted `offline_access`            | Family 90 days, rotating        | New access tokens for the same grant.                                             |
-| An authorization code               | The redirect                                    | 60 s, single use                | One token exchange, with the PKCE verifier.                                       |
-| A pairing or request id             | The requesting page                             | 5 min                           | Polls one request's state.                                                        |
+| Credential                          | Who holds it                                    | Lifetime                        | Power                                                                         |
+| ----------------------------------- | ----------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------- |
+| The signing key                     | `wildflower.sqlite`, plaintext                  | Forever; never rotated          | Mint any token for this origin.                                               |
+| Same-device sign-in code            | The host app, in a URL, briefly                 | 60 s, single use                | Becomes a same-device session.                                                |
+| Same-device browser session         | `__Host-browser_session` on the Owner's browser | 8 h                             | `OWNER_SCOPES`: all records, all approvals, all client management.            |
+| Launcher / Authorization app bearer | Page memory                                     | 15 min, refreshed under a `sid` | Owner-equivalent for data and approvals, less what its browser session lacks. |
+| Paired browser session              | A paired browser                                | 24 h                            | Exactly the scopes the Owner ticked, all of `OWNER_SCOPES` unless unticked.   |
+| A SMART app's access token          | The app                                         | 15 min                          | The granted resource scopes its browser session holds, on this origin only.   |
+| A refresh token                     | The app, if granted `offline_access`            | App's policy, ≤ 365 d, rotating | New access tokens for the same grant.                                         |
+| An authorization code               | The redirect                                    | 60 s, single use                | One token exchange, with the PKCE verifier.                                   |
+| A pairing or request id             | The requesting page                             | 5 min                           | Polls one request's state.                                                    |
 
 ## What the server enforces
 
@@ -36,6 +36,24 @@ which this doc assumes rather than repeats.
   to the client's registration or `OWNER_SCOPES`; every approval needs the
   approval scopes, and a client trusted on first use needs an explicit
   acknowledgment plus `Client.c` and `Client.u`.
+- **Codes carry no more than the browser's session.** An authorization code
+  holds its approval's resource scopes narrowed to what the session of the
+  browser that made the request holds, and `wildflower/launch` only if that
+  session holds it, whoever approved, fast path included
+  ([Jargon Explanation](../../../../../slices/authorization/docs/Jargon%20Explanation.md#browser-session)).
+  A request asking for more stops at that browser's limited page: nothing is
+  issued and the Owner isn't asked until it presses Continue, and only the
+  session that made the request can read, continue or cancel it. Once a
+  session has pressed Continue for an app, its later requests for that app
+  skip the page, unless they carry `prompt=consent`; the bound on the code
+  still applies.
+- **A session grows only by the Owner's approval.** From the limited page a
+  browser can ask the Owner to widen its session by exactly what it lacks of
+  the request; the Owner may only untick, can grant no more than they hold,
+  and the session keeps its `sid` and expiry. Only that session can poll for
+  the answer, and its wider token replaces the narrower one, which is
+  revoked thirty seconds later. Filing a widening spends from the
+  authorization start limit; asking again while one waits files nothing.
 - **Codes and refresh tokens resist theft.** PKCE S256 only, constant-time
   compares, codes bound to client and redirect; refresh families rotate and a
   replay revokes the family; only hashes are stored.
@@ -50,7 +68,7 @@ which this doc assumes rather than repeats.
 - **Authorization starts are rate-limited** per visitor address and globally,
   deferred for a browser that can decide its own requests
   (`wildflower-server-rust`'s `authorization_start_limit.rs`).
-- **Rows expire and are swept** ([Retention Explanation](./Retention%20Explanation.md)).
+- **Rows expire and are swept** ([Retention](./Book/Domain/Retention%20Explanation.md)).
 
 ## What the server relies on others for
 
@@ -78,7 +96,8 @@ which this doc assumes rather than repeats.
 | Disabled client keeps calling           | Its live access tokens work until they expire (up to 15 min); the verifier does not consult the client row. Refresh and new grants are refused.                                         |
 | Revoke one grant, lose another          | Revocation is per client: it bumps the client's epoch and expires all its refresh families.                                                                                             |
 | Pairing spam                            | `/oauth/pair/start` is not rate-limited and each pairing notifies the Owner.                                                                                                            |
-| Request-id guessing on the wait page    | A UUID is the only secret; the code it leads to still needs the PKCE verifier.                                                                                                          |
+| Request-id guessing on the wait page    | The status poll and the limited page answer only the request's own session; the code still needs the PKCE verifier.                                                                     |
+| Widening-id guessing                    | The widening's poll answers only the session it widens; the Owner's card needs `wildflower/AuthorizationRequest.r`.                                                                     |
 | Store read failure                      | Verification fails closed (500), never open.                                                                                                                                            |
 
 ## Not in scope here

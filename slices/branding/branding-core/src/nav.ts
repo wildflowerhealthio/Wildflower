@@ -93,6 +93,7 @@ const HEADER_NAV_GROUPS: readonly NavGroup[] = [
     links: [
       { kind: 'section', label: 'Wildflower Medications', section: 'medications' },
       { kind: 'section', label: 'Wildflower Plots', section: 'plots' },
+      { kind: 'section', label: 'Wildflower Assistant', section: 'assistant' },
       { kind: 'section', label: 'Wildflower Imaging', section: 'ohifViewer' },
     ],
   },
@@ -115,6 +116,7 @@ const HEADER_NAV_GROUPS: readonly NavGroup[] = [
   {
     label: 'Developer',
     links: [
+      { kind: 'section', label: 'Wildflower App Catalog', section: 'appCatalog' },
       { kind: 'section', label: 'Wildflower Server Docs', section: 'serverDocs' },
       { kind: 'section', label: 'Wildflower Synthetic Data Loader', section: 'syntheticData' },
     ],

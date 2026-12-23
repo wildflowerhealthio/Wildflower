@@ -1,3 +1,4 @@
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import {
   CanadianCodingSystem,
   IdentifierAndReference,
@@ -7,12 +8,10 @@ import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { type HttpResponse, Specificity } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Logger, Option, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc, Logger, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ShoppersIdentifierSystem, shoppersStoreLocatorUrl } from '../shoppers.ts'
-import { SHOPPERS_DRUGMART_SYSTEM } from '../source-system.ts'
 import { PrescriptionHistoryResponseKind } from './prescription-history-response-kind.ts'
 
 const BASE = 'https://mypharmacy.shoppersdrugmart.ca'
@@ -25,12 +24,6 @@ const HISTORY_URL = `${BASE}/api/v1/prescription-history?customerId=${ACCOUNT_ID
 
 const makeResponse = (body: string, url: string = HISTORY_URL): HttpResponse.HttpResponse =>
   makeHttpResponse({ url, body })
-
-/** The account `Patient` every history dispense names as its subject. */
-const accountSubject = {
-  reference: `Patient/${ACCOUNT_ID}`,
-  identifier: { system: ShoppersIdentifierSystem.PcId, value: ACCOUNT_ID },
-}
 
 const parse = (payload: unknown): readonly FhirResource[] =>
   Effect.runSync(PrescriptionHistoryResponseKind.parse(makeResponse(JSON.stringify(payload))))
@@ -99,18 +92,13 @@ describe('PrescriptionHistoryResponseKind', () => {
       )
     })
 
-    it('mints the portal source (system only, no baseUrl) at portal specificity', () => {
+    it('claims at portal specificity', () => {
       expect(
         PrescriptionHistoryResponseKind.tryRecognize(
           `${BASE}/api/v1/prescription-history?customerId=${ACCOUNT_ID}`,
           Option.none()
         )
-      ).toStrictEqual(
-        Option.some({
-          specificity: Specificity.PORTAL,
-          source: { system: SHOPPERS_DRUGMART_SYSTEM },
-        })
-      )
+      ).toStrictEqual(Option.some({ specificity: Specificity.PORTAL }))
     })
   })
 
@@ -123,10 +111,8 @@ describe('PrescriptionHistoryResponseKind', () => {
       expect(result).toStrictEqual([
         decodeDispense({
           resourceType: 'MedicationDispense',
-          id: 'disp-1',
           identifier: [{ system: ShoppersIdentifierSystem.DispenseId, value: 'disp-1' }],
           status: 'completed',
-          subject: accountSubject,
           medicationCodeableConcept: {
             coding: [
               { system: CanadianCodingSystem.Din, code: '51480840', display: 'Amoxicillin 500mg' },
@@ -135,8 +121,8 @@ describe('PrescriptionHistoryResponseKind', () => {
           },
           authorizingPrescription: [
             {
-              reference: 'MedicationRequest/rx-uuid-1',
-              identifier: { system: ShoppersIdentifierSystem.PrescriptionNumber, value: '9534360' },
+              type: 'MedicationRequest',
+              identifier: { system: ShoppersIdentifierSystem.PrescriptionId, value: 'rx-uuid-1' },
             },
           ],
           quantity: { value: 30 },
@@ -145,10 +131,8 @@ describe('PrescriptionHistoryResponseKind', () => {
         }),
         decodeDispense({
           resourceType: 'MedicationDispense',
-          id: 'disp-2',
           identifier: [{ system: ShoppersIdentifierSystem.DispenseId, value: 'disp-2' }],
           status: 'completed',
-          subject: accountSubject,
           medicationCodeableConcept: {
             coding: [
               { system: CanadianCodingSystem.Din, code: '80717730', display: 'Amoxicillin 500mg' },
@@ -157,8 +141,8 @@ describe('PrescriptionHistoryResponseKind', () => {
           },
           authorizingPrescription: [
             {
-              reference: 'MedicationRequest/rx-uuid-1',
-              identifier: { system: ShoppersIdentifierSystem.PrescriptionNumber, value: '9534360' },
+              type: 'MedicationRequest',
+              identifier: { system: ShoppersIdentifierSystem.PrescriptionId, value: 'rx-uuid-1' },
             },
           ],
           quantity: { value: 30 },
@@ -182,34 +166,30 @@ describe('PrescriptionHistoryResponseKind', () => {
       expect(dispense.location?.display).toBe('Shoppers Drug Mart (store 9000)')
     })
 
-    it("names the account from the URL's customerId as every dispense's subject", () => {
-      // Arrange — customerId need not be the first query parameter.
-      const url = `${BASE}/api/v1/prescription-history?lang=en&customerId=${ACCOUNT_ID}`
-
-      // Act
-      const result = Effect.runSync(
-        PrescriptionHistoryResponseKind.parse(makeResponse(JSON.stringify(historyPayload()), url))
-      )
-
-      // Assert
-      const accountReference = decodeReference(accountSubject)
+    // The payload names only the account, which no Patient stands for.
+    it('names no subject on any fill', () => {
       expect(
-        result.map((resource) =>
-          resource.resourceType === 'MedicationDispense' ? resource.subject : null
+        parse(historyPayload()).map((resource) =>
+          resource.resourceType === 'MedicationDispense' ? resource.subject : undefined
         )
-      ).toStrictEqual([accountReference, accountReference])
+      ).toStrictEqual([null, null])
     })
 
-    it('fails with ParseError when the URL names no customerId', () => {
-      const url = `${BASE}/api/v1/prescription-history?customerId=`
+    it('names the prescription of a fill with no prescriptionId by its number, as a MedicationRequest', () => {
+      // Arrange
+      const payload = { dispenses: [{ dispenseId: 'disp-1', prescriptionNumber: 9534360 }] }
 
-      const result = Effect.runSync(
-        Effect.either(
-          PrescriptionHistoryResponseKind.parse(makeResponse(JSON.stringify(historyPayload()), url))
-        )
-      )
+      // Act
+      const [dispense] = parse(payload)
 
-      expect(result).toMatchObject({ _tag: 'Left', left: { _tag: 'ParseError' } })
+      // Assert
+      if (dispense?.resourceType !== 'MedicationDispense') throw new Error('expected a dispense')
+      expect(dispense.authorizingPrescription).toStrictEqual([
+        decodeReference({
+          type: 'MedicationRequest',
+          identifier: { system: ShoppersIdentifierSystem.PrescriptionNumber, value: '9534360' },
+        }),
+      ])
     })
 
     it('drops a dispense with no dispenseId and keeps the rest', () => {
@@ -228,14 +208,17 @@ describe('PrescriptionHistoryResponseKind', () => {
       expect(result).toStrictEqual([
         decodeDispense({
           resourceType: 'MedicationDispense',
-          id: 'disp-9',
           identifier: [{ system: ShoppersIdentifierSystem.DispenseId, value: 'disp-9' }],
           status: 'completed',
-          subject: accountSubject,
           medicationCodeableConcept: {
             coding: [{ system: CanadianCodingSystem.Din, code: '51480840' }],
           },
-          authorizingPrescription: [{ reference: 'MedicationRequest/rx-uuid-1' }],
+          authorizingPrescription: [
+            {
+              type: 'MedicationRequest',
+              identifier: { system: ShoppersIdentifierSystem.PrescriptionId, value: 'rx-uuid-1' },
+            },
+          ],
         }),
       ])
     })
@@ -267,7 +250,11 @@ describe('PrescriptionHistoryResponseKind', () => {
 
       // Assert — only the decodable entry with a dispenseId survives, and the
       // four others are counted.
-      expect(result.map((resource) => resource.id)).toStrictEqual(['disp-9'])
+      expect(
+        result.map((resource) =>
+          Option.getOrNull(Option.map(DetachedResource.keyOf(resource), ({ value }) => value))
+        )
+      ).toStrictEqual(['disp-9'])
       expect(logged).toStrictEqual([
         [
           'PrescriptionHistoryResponseKind: dropped 4 of 5 dispense entries (3 undecodable, 1 with no dispenseId)',

@@ -3,6 +3,8 @@ import {
   type DocumentReference,
   type FhirResource,
   FhirResourceSchema,
+  ResourceType,
+  StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
@@ -115,10 +117,8 @@ const attachmentPathOf = (format: Format, fileName: string): string => `${format
 /** A resource with an id in FHIR's id grammar, as a snapshot stores it. */
 type StoredResource = FhirResource & { readonly id: string }
 
-const StoredResourceSchema = Schema.typeSchema(FhirResourceSchema).pipe(
-  Schema.filter((resource): resource is StoredResource => resource.id !== null, {
-    message: () => 'A resource in a snapshot has an id.',
-  }),
+/** A stored resource whose id is in FHIR's id grammar: what a snapshot's {@link Resource} holds. */
+const SnapshotResourceSchema = Schema.typeSchema(StoredResourceSchema).pipe(
   Schema.filter((resource) => FHIR_ID.test(resource.id), {
     message: () => `A resource in a snapshot has an id in FHIR's id grammar (${FHIR_ID_PATTERN}).`,
   })
@@ -140,9 +140,29 @@ const isUnlinkedSourceFile = (resource: FhirResource): boolean => {
   )
 }
 
+/**
+ * Whether an attachment `url` would be read as a file in the snapshot: a
+ * relative URL whose first segment is no FHIR resource type. `har/a.har`,
+ * `./har/a.har` and `har/../index.json` are; an absolute `https://…` and
+ * `Binary/<id>` (the imported Binary a DocumentReference points at) are not.
+ */
+const isSnapshotPath = (url: string): boolean =>
+  !URL.canParse(url) && !ResourceType.is(url.split('/')[0])
+
+/**
+ * Whether one of a resource's own attachment `url`s points at a file in the
+ * snapshot ({@link isSnapshotPath}). Only a resource's `attachmentPath` may
+ * do that: its file writes the path as the link to an {@link Attachment}, so
+ * a path the resource held itself would be written as a link it does not
+ * make.
+ */
+const namesSnapshotPath = (resource: FhirResource): boolean =>
+  resource.resourceType === 'DocumentReference' &&
+  resource.content.some(({ attachment: { url } }) => url !== null && isSnapshotPath(url))
+
 /** A resource in the store, as its import wrote it. */
 const ResourceSchema = Schema.TaggedStruct('Resource', {
-  resource: StoredResourceSchema,
+  resource: SnapshotResourceSchema,
   /**
    * For a source-file `DocumentReference`, the path of the {@link Attachment}
    * holding the file it read. Its one attachment then carries neither `data`
@@ -156,6 +176,13 @@ const ResourceSchema = Schema.TaggedStruct('Resource', {
         attachmentPath === undefined ||
         isUnlinkedSourceFile(resource) ||
         'A resource linking an attachment is a DocumentReference whose one attachment carries neither data nor url.'
+    ),
+    // A path in the resource itself would be written into its file as a link
+    // it does not make: `har/a.har` beside `data`, or `har/../index.json`.
+    Schema.filter(
+      ({ resource }) =>
+        !namesSnapshotPath(resource) ||
+        'A resource names a path into the snapshot only through its attachmentPath.'
     )
   )
   .annotations({ identifier: 'SnapshotResourceEntry' })
@@ -188,11 +215,7 @@ type ResourceJson = Schema.Schema.Encoded<typeof FhirResourceSchema>
 
 type DocumentReferenceJson = Extract<ResourceJson, { readonly resourceType: 'DocumentReference' }>
 
-/**
- * A resource file's JSON, checked for shape but not read into `fhir-r4`'s
- * decoded values, so a linked source file's relative `url` decodes
- * (`FhirResourceSchema` reads a `url` as an absolute `URL`).
- */
+/** A resource file's JSON, checked for shape but not read into `fhir-r4`'s decoded values. */
 const ResourceJsonSchema: Schema.Schema<ResourceJson> = Schema.encodedSchema(FhirResourceSchema)
 
 const isAttachmentPath = Schema.is(AttachmentPathSchema)
@@ -212,13 +235,8 @@ const attachmentPathLinkedBy = (json: ResourceJson): string | undefined => {
 
 /**
  * A source file's JSON with its attachment linking to `attachmentPath`: `url`
- * is the path, where `fhir-r4` encodes an attachment's `url`, and there is no
- * `data`.
- *
- * @remarks
- * Rewritten on the JSON rather than the decoded resource because `fhir-r4`'s
- * `Attachment.url` decodes to an absolute `URL`, and the link is relative to
- * the snapshot's root.
+ * is the path, relative to the snapshot's root, where `fhir-r4` encodes an
+ * attachment's `url`, and there is no `data`.
  */
 const withAttachmentUrl = (
   json: DocumentReferenceJson,

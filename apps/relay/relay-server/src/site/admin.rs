@@ -4,7 +4,11 @@
 //! - `POST /api/tunnels` `{"email": "…", "name": "…"}` (`name` optional):
 //!   `201 {"name", "token", "public_host"}`. The token is shown only here.
 //! - `GET /api/tunnels`: `200 [{"name", "email", "public_host",
-//!   "created_at"}]`. No tokens.
+//!   "created_at", "last_outcome"}]`. No tokens. `last_outcome` is what
+//!   became of the last connection to the tunnel since the relay started
+//!   (`"ok"`, `"tunnel_down"`, `"tunnel_busy"`, `"tunnel_closed"` or
+//!   `"proxy_header_failed"`, see [`TunnelOutcome`]), or `null` before the
+//!   first.
 //! - `DELETE /api/tunnels/{name}`: `204` once the tunnel is gone, with its
 //!   claim code.
 //! - `POST /api/tunnels/{name}/claim-codes` (no body): `201 {"code",
@@ -12,11 +16,22 @@
 //!   `ABCD-EFGH`, and the Unix epoch second it stops redeeming at (see
 //!   `super::claim`). It replaces the tunnel's earlier code, which stops
 //!   redeeming.
+//! - `POST /api/claim-codes` (no body): `201 {"code", "expires_at"}`, a
+//!   claim code that names no tunnel, shown only here, as for a tunnel's. It
+//!   redeems once, at `POST /claim` with an email and a name, for a new
+//!   tunnel under the ones the redeemer chooses (see `super::claim`).
 //! - `POST /api/tunnels/{name}/token` (no body): `200 {"name", "token",
 //!   "public_host"}`, a new token for the tunnel, shown only here. The old
 //!   token stops signing and connecting at once, and a device connected
 //!   with it drops. The tunnel's claim code, if any, redeems for the new
 //!   token.
+//! - `GET /api/connection-totals`: `200 [{"hour", "ok",
+//!   "over_connection_limit", "hello_timeout", "not_a_hello",
+//!   "no_server_name", "unknown_tunnel", "tunnel_down", "tunnel_busy",
+//!   "tunnel_closed", "proxy_header_failed"}]`, one object per UTC hour of
+//!   the last 30 days with any connection, oldest first: the hour's start in
+//!   Unix epoch seconds and how many connections had each outcome (see
+//!   [`Outcome`]), zeros included. Stored and not yet stored counts alike.
 //!
 //! On any other `Host` these paths are `404`, before the signature is
 //! looked at, so `@target-uri` always names the admin hostname. A request
@@ -41,11 +56,14 @@ use axum::Json;
 use serde::{Deserialize, Serialize, Serializer};
 
 use super::signature::{authority, require_signature, Verifier};
-use crate::domain::{IssuedClaimCode, StoredTunnel, TunnelError};
+use crate::domain::{
+    ClaimCodeTarget, HourlyTotals, IssuedClaimCode, Outcome, StoredTunnel, TunnelError,
+    TunnelOutcome,
+};
 use crate::live_bindings::state::TunnelRegistry;
 use crate::live_bindings::{
-    Admin, LiveClaimCodesIssuer, LiveTunnelTokensReissuer, LiveTunnelsCreator, LiveTunnelsDeleter,
-    LiveTunnelsReader,
+    Admin, LiveClaimCodesIssuer, LiveConnectionTotalsReader, LiveTunnelTokensReissuer,
+    LiveTunnelsCreator, LiveTunnelsDeleter, LiveTunnelsReader,
 };
 use crate::settings::Secret;
 
@@ -58,6 +76,8 @@ pub(super) fn router(registry: Arc<TunnelRegistry>, verifier: Arc<Verifier>) -> 
         .route("/api/tunnels/{name}", delete(remove))
         .route("/api/tunnels/{name}/claim-codes", post(issue_claim_code))
         .route("/api/tunnels/{name}/token", post(reissue_token))
+        .route("/api/claim-codes", post(issue_open_claim_code))
+        .route("/api/connection-totals", get(list_connection_totals))
         .route_layer(middleware::from_fn_with_state(verifier, require_signature))
         // The outer layer: the host is checked before the signature.
         .route_layer(middleware::from_fn_with_state(
@@ -96,15 +116,55 @@ struct TunnelInfo {
     public_host: String,
     /// Unix epoch seconds.
     created_at: i64,
+    /// What became of the last connection to the tunnel since the relay
+    /// started, by its [`Outcome::as_str`] name; `null` before the first.
+    last_outcome: Option<&'static str>,
 }
 
 impl TunnelInfo {
-    fn new(stored: StoredTunnel, public_host: String) -> Self {
+    fn new(stored: StoredTunnel, public_host: String, last_outcome: Option<TunnelOutcome>) -> Self {
         Self {
             name: stored.tunnel.name,
             email: stored.email,
             public_host,
             created_at: stored.created_at,
+            last_outcome: last_outcome.map(|outcome| Outcome::from(outcome).as_str()),
+        }
+    }
+}
+
+/// One hour as `GET /api/connection-totals` lists it: every outcome's
+/// count, zeros included, by its [`Outcome::as_str`] name.
+#[derive(Debug, Serialize)]
+struct ConnectionTotalsBody {
+    /// The UTC hour's start, Unix epoch seconds.
+    hour: i64,
+    ok: u64,
+    over_connection_limit: u64,
+    hello_timeout: u64,
+    not_a_hello: u64,
+    no_server_name: u64,
+    unknown_tunnel: u64,
+    tunnel_down: u64,
+    tunnel_busy: u64,
+    tunnel_closed: u64,
+    proxy_header_failed: u64,
+}
+
+impl From<&HourlyTotals> for ConnectionTotalsBody {
+    fn from(totals: &HourlyTotals) -> Self {
+        Self {
+            hour: totals.hour,
+            ok: totals.count(Outcome::Ok),
+            over_connection_limit: totals.count(Outcome::OverConnectionLimit),
+            hello_timeout: totals.count(Outcome::HelloTimeout),
+            not_a_hello: totals.count(Outcome::NotAHello),
+            no_server_name: totals.count(Outcome::NoServerName),
+            unknown_tunnel: totals.count(Outcome::UnknownTunnel),
+            tunnel_down: totals.count(Outcome::TunnelDown),
+            tunnel_busy: totals.count(Outcome::TunnelBusy),
+            tunnel_closed: totals.count(Outcome::TunnelClosed),
+            proxy_header_failed: totals.count(Outcome::ProxyHeaderFailed),
         }
     }
 }
@@ -131,8 +191,8 @@ impl TunnelWithToken {
     }
 }
 
-/// A claim code just issued, as `POST /api/tunnels/{name}/claim-codes`
-/// answers. The only place the code is ever shown.
+/// A claim code just issued, as `POST /api/tunnels/{name}/claim-codes` and
+/// `POST /api/claim-codes` answer. The only place the code is ever shown.
 #[derive(Debug, Serialize)]
 struct IssuedClaimCodeBody {
     /// `ABCD-EFGH`.
@@ -182,9 +242,20 @@ async fn list(Admin(reader): Admin<LiveTunnelsReader>) -> Response {
                 .into_iter()
                 .map(|stored| {
                     let public_host = reader.public_host(&stored.tunnel.name);
-                    TunnelInfo::new(stored, public_host)
+                    let last_outcome = reader.last_outcome(&stored.tunnel.name);
+                    TunnelInfo::new(stored, public_host, last_outcome)
                 })
                 .collect();
+            Json(listed).into_response()
+        }
+        Err(error) => error.into_response(),
+    }
+}
+
+async fn list_connection_totals(Admin(reader): Admin<LiveConnectionTotalsReader>) -> Response {
+    match reader.list().await {
+        Ok(totals) => {
+            let listed: Vec<_> = totals.iter().map(ConnectionTotalsBody::from).collect();
             Json(listed).into_response()
         }
         Err(error) => error.into_response(),
@@ -202,7 +273,16 @@ async fn issue_claim_code(
     Admin(issuer): Admin<LiveClaimCodesIssuer>,
     Path(name): Path<String>,
 ) -> Response {
-    match issuer.issue(name).await {
+    issued_claim_code(&issuer, ClaimCodeTarget::Preset { tunnel_name: name }).await
+}
+
+async fn issue_open_claim_code(Admin(issuer): Admin<LiveClaimCodesIssuer>) -> Response {
+    issued_claim_code(&issuer, ClaimCodeTarget::Open).await
+}
+
+/// What both issue routes answer for a code `issuer` issues for `target`.
+async fn issued_claim_code(issuer: &LiveClaimCodesIssuer, target: ClaimCodeTarget) -> Response {
+    match issuer.issue(target).await {
         Ok(issued) => {
             (StatusCode::CREATED, Json(IssuedClaimCodeBody::from(issued))).into_response()
         }
@@ -223,31 +303,26 @@ async fn reissue_token(
     }
 }
 
+/// The status for each refusal, with its [`Display`](std::fmt::Display)
+/// reason as the plain-text body; an
+/// [`Infrastructure`](TunnelError::Infrastructure) failure is logged and
+/// answers an empty `500`.
 impl IntoResponse for TunnelError {
     fn into_response(self) -> Response {
-        let (status, reason) = match self {
-            Self::InvalidName => (
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "the name is not a lowercase DNS label",
-            ),
-            Self::InvalidEmail => (
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "the email is not an email address",
-            ),
-            Self::Reserved => (StatusCode::CONFLICT, "the name is reserved"),
-            Self::Taken => (StatusCode::CONFLICT, "a tunnel already has the name"),
-            Self::NotFound => (StatusCode::NOT_FOUND, "no tunnel has the name"),
-            Self::Exhausted(reason) => (StatusCode::SERVICE_UNAVAILABLE, reason),
-            Self::ClaimCodeRejected => (
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "the claim code is unknown, used or expired",
-            ),
-            Self::Infrastructure { context, source } => {
-                tracing::error!("tunnel change failed: {context}: {source}");
+        let status = match self {
+            Self::InvalidName
+            | Self::InvalidEmail
+            | Self::ClaimCodeRejected
+            | Self::ClaimCodeNamesTunnel => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::Reserved | Self::Taken | Self::ClaimCodeNeedsDetails => StatusCode::CONFLICT,
+            Self::NotFound => StatusCode::NOT_FOUND,
+            Self::Exhausted(_) => StatusCode::SERVICE_UNAVAILABLE,
+            Self::Infrastructure { .. } => {
+                tracing::error!("{self}");
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
             }
         };
-        (status, reason).into_response()
+        (status, self.to_string()).into_response()
     }
 }
 
@@ -259,11 +334,13 @@ mod tests {
     use tower::ServiceExt;
 
     use super::*;
+    use crate::domain::RedeemedClaimCode;
     use crate::domain::{ClaimCode, TunnelStore};
     use crate::live_bindings::{LiveClaimCodesRedeemer, LiveTunnelsCreator};
     use crate::site::signature::tests::signed_request;
     use crate::site::signature::unix_now;
     use crate::test_support::{admin, registry, Fixture};
+    use wildflowerhealthio_rathole_settings::ClaimDetails;
 
     const ADMIN_KEY: &str = "an-admin-key-of-thirty-two-bytes";
     const ADMIN: &str = "https://admin.relay.example.com";
@@ -316,6 +393,81 @@ mod tests {
         let router = router(Arc::clone(&registry), registry.verifier());
         let token = alice.tunnel.token.expose().to_owned();
         (router, registry, token, fixture)
+    }
+
+    /// Each refusal answers its status and its reason as plain text; an
+    /// infrastructure failure answers an empty `500`, its cause unsaid.
+    #[tokio::test]
+    async fn each_tunnel_error_answers_its_status_and_reason() {
+        for (error, expected) in [
+            (
+                TunnelError::InvalidName,
+                (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "the name is not a lowercase DNS label",
+                ),
+            ),
+            (
+                TunnelError::InvalidEmail,
+                (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "the email is not an email address",
+                ),
+            ),
+            (
+                TunnelError::Reserved,
+                (StatusCode::CONFLICT, "the name is reserved"),
+            ),
+            (
+                TunnelError::Taken,
+                (StatusCode::CONFLICT, "a tunnel already has the name"),
+            ),
+            (
+                TunnelError::NotFound,
+                (StatusCode::NOT_FOUND, "no tunnel has the name"),
+            ),
+            (
+                TunnelError::Exhausted("no unused tunnel name was drawn"),
+                (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "no unused tunnel name was drawn",
+                ),
+            ),
+            (
+                TunnelError::ClaimCodeRejected,
+                (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "the claim code is unknown, used or expired",
+                ),
+            ),
+            (
+                TunnelError::ClaimCodeNeedsDetails,
+                (
+                    StatusCode::CONFLICT,
+                    "the claim code names no tunnel: send it with an email and, optionally, a name",
+                ),
+            ),
+            (
+                TunnelError::ClaimCodeNamesTunnel,
+                (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "the claim code names its tunnel: send it without an email or a name",
+                ),
+            ),
+            (
+                TunnelError::infrastructure("reading the clock failed", "the clock is broken"),
+                (StatusCode::INTERNAL_SERVER_ERROR, ""),
+            ),
+        ] {
+            let response = error.clone().into_response();
+            let status = response.status();
+            let body = response.into_body().collect().await.unwrap().to_bytes();
+            assert_eq!(
+                (status, body.as_ref()),
+                (expected.0, expected.1.as_bytes()),
+                "{error:?}"
+            );
+        }
     }
 
     #[tokio::test]
@@ -375,6 +527,7 @@ mod tests {
                 "email": "bob@example.com",
                 "public_host": "bob.relay.example.com",
                 "created_at": created_at,
+                "last_outcome": null,
             })
         );
         assert!(listed.iter().all(|t| t.get("token").is_none()));
@@ -499,8 +652,8 @@ mod tests {
         assert_eq!(issued.as_object().unwrap().len(), 2, "{issued}");
 
         let redeemer = LiveClaimCodesRedeemer::new(&tunnels);
-        let redeemed = redeemer.redeem(code.to_owned()).await.unwrap();
-        assert_eq!(redeemed, bob.tunnel);
+        let redeemed = redeemer.redeem(code.to_owned(), None).await.unwrap();
+        assert_eq!(redeemed, RedeemedClaimCode::Preset(bob.tunnel));
     }
 
     #[tokio::test]
@@ -540,13 +693,69 @@ mod tests {
         );
     }
 
+    /// An admin-signed issue answers a grouped code that names no tunnel,
+    /// and its expiry; the code redeems at `POST /claim` for a new tunnel.
+    /// Unsigned and tunnel-signed issues are `401`.
+    #[tokio::test]
+    async fn an_issued_open_claim_code_redeems_for_a_new_tunnel() {
+        let (router, tunnels, alice, _fixture) = router_with_alice().await;
+        let uri = format!("{ADMIN}/api/claim-codes");
+        let now = unix_now().unwrap();
+        for request in [
+            signed_request("POST", &uri, b"", "admin", "not-the-admin-key", now, "a"),
+            signed_request("POST", &uri, b"", "alice", &alice, now, "b"),
+        ] {
+            let (status, body) = send(&router, request).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED);
+            assert!(body.is_empty(), "a 401 carries no detail");
+        }
+
+        let before = unix_now().unwrap();
+        let (status, body) = send(
+            &router,
+            admin_request("POST", &uri, &serde_json::Value::Null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let issued = json(&body);
+        let code = issued["code"].as_str().unwrap();
+        assert!(ClaimCode::parse(code).is_some(), "{code}");
+        let expires_at = issued["expires_at"].as_i64().unwrap();
+        let ttl = i64::try_from(tunnels.claim_code_ttl.as_secs()).unwrap();
+        assert!((before + ttl..=unix_now().unwrap() + ttl).contains(&expires_at));
+        assert_eq!(issued.as_object().unwrap().len(), 2, "{issued}");
+
+        let redeemer = LiveClaimCodesRedeemer::new(&tunnels);
+        let redeemed = redeemer
+            .redeem(
+                code.to_owned(),
+                Some(ClaimDetails {
+                    email: "bob@example.com".to_owned(),
+                    tunnel_name: None,
+                }),
+            )
+            .await
+            .unwrap();
+        assert_eq!(tunnels.store.list_tunnels().unwrap().len(), 2);
+        let RedeemedClaimCode::Open { stored, .. } = redeemed else {
+            panic!("redeemed {redeemed:?}");
+        };
+        assert_eq!(stored.email, "bob@example.com");
+    }
+
     /// An admin-signed reissue answers the tunnel with a new token, which is
     /// what is stored, and an outstanding claim code redeems for it.
     #[tokio::test]
     async fn a_reissued_token_is_shown_once_and_claim_codes_redeem_for_it() {
         let (router, tunnels, alice, _fixture) = router_with_alice().await;
         let issuer: LiveClaimCodesIssuer = admin(&tunnels);
-        let code = issuer.issue("alice".to_owned()).await.unwrap().code;
+        let code = issuer
+            .issue(ClaimCodeTarget::Preset {
+                tunnel_name: "alice".to_owned(),
+            })
+            .await
+            .unwrap()
+            .code;
 
         let (status, body) = send(
             &router,
@@ -574,8 +783,8 @@ mod tests {
         assert_eq!(stored[0].tunnel.token.expose(), token);
 
         let redeemer = LiveClaimCodesRedeemer::new(&tunnels);
-        let redeemed = redeemer.redeem(code.to_string()).await.unwrap();
-        assert_eq!(redeemed.token.expose(), token);
+        let redeemed = redeemer.redeem(code.to_string(), None).await.unwrap();
+        assert_eq!(redeemed.tunnel().token.expose(), token);
     }
 
     #[tokio::test]
@@ -645,5 +854,139 @@ mod tests {
             let (status, _) = send(&router, request).await;
             assert_eq!(status, StatusCode::NOT_FOUND, "{method}");
         }
+    }
+
+    /// A tunnel's last outcome is `null` until a connection to it is
+    /// recorded, then that outcome's name.
+    #[tokio::test]
+    async fn lists_each_tunnels_last_outcome() {
+        let (router, tunnels, _, _fixture) = router_with_alice().await;
+        let list = || {
+            admin_request(
+                "GET",
+                &format!("{ADMIN}/api/tunnels"),
+                &serde_json::Value::Null,
+            )
+        };
+        let (status, body) = send(&router, list()).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(json(&body)[0]["last_outcome"], serde_json::Value::Null);
+
+        tunnels
+            .outcomes()
+            .record_for_tunnel("alice", TunnelOutcome::TunnelDown);
+
+        let (_, body) = send(&router, list()).await;
+        assert_eq!(json(&body)[0]["last_outcome"], "tunnel_down");
+    }
+
+    #[tokio::test]
+    async fn connection_totals_need_the_admin_signature_and_the_admin_host() {
+        let (router, _tunnels, alice, _fixture) = router_with_alice().await;
+        let uri = format!("{ADMIN}/api/connection-totals");
+        let unsigned = Request::builder()
+            .uri("/api/connection-totals")
+            .header(header::HOST, "admin.relay.example.com")
+            .body(Body::empty())
+            .unwrap();
+        let now = unix_now().unwrap();
+        for request in [
+            unsigned,
+            signed_request("GET", &uri, b"", "alice", &alice, now, "a"),
+        ] {
+            let (status, body) = send(&router, request).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED);
+            assert!(body.is_empty(), "a 401 carries no detail");
+        }
+        let off_host = admin_request(
+            "GET",
+            "https://relay.example.com/api/connection-totals",
+            &serde_json::Value::Null,
+        );
+        let (status, _) = send(&router, off_host).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    /// Counts already flushed and counts still pending are listed together,
+    /// every outcome present.
+    #[tokio::test]
+    async fn connection_totals_merge_flushed_and_pending_counts() {
+        let (router, tunnels, _, _fixture) = router_with_alice().await;
+        let outcomes = tunnels.outcomes();
+        outcomes.record_for_tunnel("alice", TunnelOutcome::Ok);
+        outcomes.record(Outcome::UnknownTunnel);
+        tunnels.flush_connection_totals_once().await;
+        outcomes.record_for_tunnel("alice", TunnelOutcome::Ok);
+        let before = crate::domain::hour_start(unix_now().unwrap());
+
+        let (status, body) = send(
+            &router,
+            admin_request(
+                "GET",
+                &format!("{ADMIN}/api/connection-totals"),
+                &serde_json::Value::Null,
+            ),
+        )
+        .await;
+
+        assert_eq!(status, StatusCode::OK);
+        let listed = json(&body);
+        let listed = listed.as_array().unwrap();
+        // One hour, unless the hour turned while the test ran.
+        assert!((1..=2).contains(&listed.len()), "{listed:?}");
+        assert!(listed[0]["hour"].as_i64().unwrap() <= before);
+        let sum = |field: &str| -> u64 {
+            listed
+                .iter()
+                .map(|hour| hour[field].as_u64().unwrap())
+                .sum()
+        };
+        assert_eq!(sum("ok"), 2);
+        assert_eq!(sum("unknown_tunnel"), 1);
+        assert_eq!(sum("tunnel_down"), 0);
+        for hour in listed {
+            assert_eq!(hour.as_object().unwrap().len(), 11, "{hour}");
+        }
+    }
+
+    /// `apps/relay/relay-core-js/src/http-api-definition/fixtures/admin-wire.json`
+    /// holds the admin API's list bodies as relay-core-js decodes them
+    /// (`tunnels.test.ts`). These are the same values, serialized as the
+    /// relay does.
+    #[test]
+    fn the_admin_wire_fixture_matches_what_the_relay_serializes() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../relay-core-js/src/http-api-definition/fixtures/admin-wire.json"
+        )))
+        .unwrap();
+        let tunnel = |name: &str, last_outcome| {
+            let mut stored = crate::domain::test_fake::stored_tunnel(name);
+            stored.created_at = 1_700_000_000;
+            TunnelInfo::new(stored, format!("{name}.relay.example.com"), last_outcome)
+        };
+        let list_tunnels = [
+            tunnel("alice", Some(TunnelOutcome::TunnelDown)),
+            tunnel("bob", None),
+        ];
+        let mut first = HourlyTotals::new(crate::domain::hour_start(1_700_000_000));
+        first.add(Outcome::Ok, 12);
+        first.add(Outcome::UnknownTunnel, 3);
+        first.add(Outcome::TunnelDown, 1);
+        let mut second = HourlyTotals::new(first.hour + 3600);
+        for (index, outcome) in Outcome::ALL.into_iter().enumerate() {
+            second.add(outcome, u64::try_from(index).unwrap() + 1);
+        }
+        let list_connection_totals: Vec<_> = [first, second]
+            .iter()
+            .map(ConnectionTotalsBody::from)
+            .collect();
+        assert_eq!(
+            serde_json::json!({
+                "ListTunnels": list_tunnels,
+                "ListConnectionTotals": list_connection_totals,
+            }),
+            fixture
+        );
     }
 }

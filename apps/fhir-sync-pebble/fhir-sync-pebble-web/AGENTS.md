@@ -14,10 +14,10 @@ SMART-built context). What differs is below.
 
 ## Layout
 
-- `app.tsx` — `App` is the only component that holds the fhirclient `Client`.
-  It completes the handshake and turns it into two things: a router context
-  (`buildSmartRouterContext`), and the `PebbleSettings.Connection` the grant
-  carried (token, server).
+- `app.tsx` — `App` is the only component that holds the SMART runtime.
+  It completes the handshake and turns the runtime it hands over into two
+  things: a router context (`buildSmartRouterContext`), and the
+  `PebbleSettings.Connection` the grant carried (token, server).
   `SettingsApp` mounts the router over that context, so the patient search
   takes its authed runner from route context (`fhir-r4-react`'s
   `useRunAuthed`), like every other first-party SMART app's reads.
@@ -94,7 +94,7 @@ parses — flat, with `null` for what the record lacks:
 confirmation on-device; `patientName` is the same string the settings page
 shows — `fhir-r4`'s `HumanName.displayName`, the name the patient goes by now
 (`official` over `usual`, former and ended names passed over), rendered
-`given family`, else the name's text. `patientBirthDate` is the string the
+as its text, else `given family`. `patientBirthDate` is the string the
 server wrote, partial dates (`1970`, `1970-05`) included. The settings are built
 in two steps because the facts arrive separately: the grant gives a
 `Connection` (token, server), and the save adds the patient the user picked
@@ -169,6 +169,6 @@ jsdom.
 - [slices/smart-app-react/AGENTS.md](../../../slices/smart-app-react/AGENTS.md) — the shell this
   app boots through
 - [slices/fhir/AGENTS.md](../../../slices/fhir/AGENTS.md) — the SMART primitives
-  (`useSmartHandshake`, `buildSmartRouterContext`)
+  (`useSmartHandshake`, which `SmartHandshakeGate` runs, and `buildSmartRouterContext`)
 - [apps/wildflower-site AGENTS.md](../../wildflower-site/AGENTS.md) — how the sites are
   published

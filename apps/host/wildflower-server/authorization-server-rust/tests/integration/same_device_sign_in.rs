@@ -1,8 +1,10 @@
-use crate::common::*;
+//! Same-device sign-in, `GET /oauth/sign-in?code=…&next=…`: a code the base
+//! minted in-process signs a browser in as the Owner, once, starting a
+//! same-device browser session whose token, holding the Owner's scopes, it
+//! hands the browser as its `__Host-browser_session` cookie, and sending it
+//! on to an allowed `next`.
 
-// `GET /oauth/sign-in?code=…&next=…`: a code the base minted in-process signs
-// a browser in as the Owner, once, handing it an Owner token as its
-// `__Host-browser_session` cookie and sending it on to an allowed `next`.
+use crate::common::*;
 
 /// A token's payload claims, unverified.
 fn claims_of(token: &str) -> Value {
@@ -25,19 +27,24 @@ async fn assert_refused(res: axum::response::Response, what: &str) {
     );
 }
 
+/// A sign-in code signs a browser in once: the first use answers a `303`,
+/// uncached, with the browser session cookie, and a second use gets the error
+/// page.
 #[tokio::test]
 async fn a_code_signs_in_once() {
     let (g, _owner_token, _db) = spin_up();
     let code = g.same_device_sign_in_code_minter.mint();
 
-    let signed_in = sign_in(&g, &code, "/").await;
+    let signed_in = sign_in(&g, code.as_str(), "/").await;
     assert_eq!(signed_in.status(), StatusCode::SEE_OTHER);
     assert_cache_suppressed(&signed_in, "the sign-in");
     browser_session_token(&signed_in);
 
-    assert_refused(sign_in(&g, &code, "/").await, "a spent code").await;
+    assert_refused(sign_in(&g, code.as_str(), "/").await, "a spent code").await;
 }
 
+/// A code the base never minted, or no code at all, gets the error page: no
+/// cookie and no redirect.
 #[tokio::test]
 async fn an_unknown_code_signs_nobody_in() {
     let (g, _owner_token, _db) = spin_up();
@@ -54,6 +61,10 @@ async fn an_unknown_code_signs_nobody_in() {
     .await;
 }
 
+/// After signing in, the browser is sent on to `next` when it is a path on
+/// this server, or under the hosted launcher or Authorization app, or under
+/// this server's own launcher or Authorization app as its host configures
+/// them.
 #[tokio::test]
 async fn the_browser_goes_on_to_an_allowed_next() {
     let (g, _owner_token, _db) = spin_up();
@@ -82,7 +93,7 @@ async fn the_browser_goes_on_to_an_allowed_next() {
         ),
     ] {
         let code = g.same_device_sign_in_code_minter.mint();
-        let res = sign_in(&g, &code, next).await;
+        let res = sign_in(&g, code.as_str(), next).await;
         assert_eq!(res.status(), StatusCode::SEE_OTHER, "{next}");
         assert_eq!(
             res.headers()
@@ -94,6 +105,9 @@ async fn the_browser_goes_on_to_an_allowed_next() {
     }
 }
 
+/// A `next` anywhere else (protocol-relative, another origin, outside the
+/// allowed bases, the bare server origin, or empty) gets the error page and
+/// leaves the code unspent, so it still signs in with an allowed `next`.
 #[tokio::test]
 async fn a_next_anywhere_else_is_refused_and_leaves_the_code_redeemable() {
     let (g, _owner_token, _db) = spin_up();
@@ -108,10 +122,10 @@ async fn a_next_anywhere_else_is_refused_and_leaves_the_code_redeemable() {
         SERVER_ORIGIN,
         "",
     ] {
-        assert_refused(sign_in(&g, &code, next).await, next).await;
+        assert_refused(sign_in(&g, code.as_str(), next).await, next).await;
     }
     assert_eq!(
-        sign_in(&g, &code, "/").await.status(),
+        sign_in(&g, code.as_str(), "/").await.status(),
         StatusCode::SEE_OTHER,
         "the code is still redeemable"
     );
@@ -123,7 +137,7 @@ async fn a_next_anywhere_else_is_refused_and_leaves_the_code_redeemable() {
 #[tokio::test]
 async fn the_cookie_holds_an_eight_hour_owner_token() {
     let (g, _owner_token, _db) = spin_up();
-    let res = sign_in(&g, &g.same_device_sign_in_code_minter.mint(), "/").await;
+    let res = sign_in(&g, g.same_device_sign_in_code_minter.mint().as_str(), "/").await;
     let cookies = set_cookie_values(&res);
     let owner_token = browser_session_token(&res);
     assert_eq!(
@@ -181,10 +195,12 @@ async fn a_browser_session_is_revoked_by_its_jti() {
                 .expect("oneshot")
         }
     };
-    let first =
-        browser_session_token(&sign_in(&g, &g.same_device_sign_in_code_minter.mint(), "/").await);
-    let second =
-        browser_session_token(&sign_in(&g, &g.same_device_sign_in_code_minter.mint(), "/").await);
+    let first = browser_session_token(
+        &sign_in(&g, g.same_device_sign_in_code_minter.mint().as_str(), "/").await,
+    );
+    let second = browser_session_token(
+        &sign_in(&g, g.same_device_sign_in_code_minter.mint().as_str(), "/").await,
+    );
     assert_ne!(jti_of(&first), jti_of(&second));
 
     let res = session(first.clone()).await;
@@ -214,14 +230,17 @@ async fn a_browser_session_is_revoked_by_its_jti() {
 
 /// Revoking the browser-session client's subject is a `204`
 /// that signs every browser out at once, while a token issued to
-/// another client keeps working.
+/// another client keeps working. The epoch is second-granular, so a token
+/// issued in the revoking second is revoked too.
 #[tokio::test]
 async fn revoking_the_browser_session_client_s_subject_signs_every_browser_out() {
     let (g, owner_token, _db) = spin_up();
-    let first =
-        browser_session_token(&sign_in(&g, &g.same_device_sign_in_code_minter.mint(), "/").await);
-    let second =
-        browser_session_token(&sign_in(&g, &g.same_device_sign_in_code_minter.mint(), "/").await);
+    let first = browser_session_token(
+        &sign_in(&g, g.same_device_sign_in_code_minter.mint().as_str(), "/").await,
+    );
+    let second = browser_session_token(
+        &sign_in(&g, g.same_device_sign_in_code_minter.mint().as_str(), "/").await,
+    );
     let grants_status = |token: String| {
         let router = g.router.clone();
         async move {
@@ -270,9 +289,9 @@ async fn a_disabled_browser_session_client_signs_nobody_in_until_re_enabled() {
     let code = g.same_device_sign_in_code_minter.mint();
 
     assert!(store_handle(&db)
-        .set_client_disabled(browser_session_client_id, Some(Utc::now()))
+        .write(|tx| tx.set_client_disabled(browser_session_client_id, Some(Utc::now())))
         .expect("disable the client out of band"));
-    let refused = sign_in(&g, &code, "/").await;
+    let refused = sign_in(&g, code.as_str(), "/").await;
     assert_cache_suppressed(&refused, "the refusal");
     assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
     assert!(set_cookie_values(&refused).is_empty(), "no cookie");
@@ -289,7 +308,7 @@ async fn a_disabled_browser_session_client_signs_nobody_in_until_re_enabled() {
             .status(),
         StatusCode::OK
     );
-    let signed_in = sign_in(&g, &code, "/").await;
+    let signed_in = sign_in(&g, code.as_str(), "/").await;
     assert_eq!(signed_in.status(), StatusCode::SEE_OTHER);
     browser_session_token(&signed_in);
 }

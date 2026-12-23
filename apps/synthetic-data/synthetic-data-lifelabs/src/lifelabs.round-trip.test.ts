@@ -1,6 +1,7 @@
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResource, Patient } from '@wildflowerhealthio/fhir-r4/resources'
-import { defaultHarSettings, harImporter } from '@wildflowerhealthio/har-importer-core'
+import { harImporter } from '@wildflowerhealthio/har-importer-core'
+import { importDecoded } from '@wildflowerhealthio/importer-core'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { Story } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
@@ -19,8 +20,7 @@ import {
 } from '@wildflowerhealthio/synthetic-data-shoppers-drugmart'
 import { shoppersCaseArbitrary } from '@wildflowerhealthio/synthetic-data-shoppers-drugmart/test-helpers'
 // oxlint-disable import/max-dependencies -- a round trip through both pharmacy generators, their importer and this generator
-import { type DateTime, Effect } from 'effect'
-import * as fc from 'fast-check'
+import { type DateTime, Effect, FastCheck as fc } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { LifeLabs } from './index.ts'
@@ -34,7 +34,7 @@ import { labDrawsArbitrary, laboratoryArbitrary, requisitionArbitrary } from './
  * generator on their pharmacy generator's patient reference, and every result's
  * subject must name the Patient the import produced for that person —
  * reference and source identifier as the import's own MedicationRequests
- * spell them, and never the Shoppers account (`pcid`) Patient.
+ * spell them.
  */
 
 const RUNS = numRunsFor({ base: 10 })
@@ -59,10 +59,14 @@ const importHar = async (har: string): Promise<readonly FhirResource[]> => {
     fileName: 'pharmacy.har',
     bytes: new TextEncoder().encode(har),
   }
-  const result = await Effect.runPromise(harImporter.decode([picked], defaultHarSettings))
-  return result.decoded.sections
+  const result = await Effect.runPromise(
+    harImporter
+      .decode([picked], null)
+      .pipe(Effect.flatMap((decoded) => importDecoded(harImporter, decoded)))
+  )
+  return result.sectionedList.sections
     .filter((section) => section.title !== 'Source file')
-    .flatMap((section) => section.resources.map((entry) => entry.resource))
+    .flatMap((section) => section.rows.map((row) => row.resource))
 }
 
 const patientsIn = (resources: readonly FhirResource[]): readonly Patient.Type[] =>
@@ -138,7 +142,7 @@ describe('LifeLabs results on a Rexall Patient', () => {
 })
 
 describe('LifeLabs results on a Shoppers Patient', () => {
-  test("property: every managed person's results name their own Patient, not the account's", async () => {
+  test("property: every managed person's results name their own Patient", async () => {
     await fc.assert(
       fc.asyncProperty(
         fc
@@ -160,13 +164,8 @@ describe('LifeLabs results on a Shoppers Patient', () => {
             await Effect.runPromise(ShoppersHar.render(asOf, account))
           )
           const patients = patientsIn(imported)
-          const accountPatientIds = patients
-            .filter((patient) => patient.link.length > 0)
-            .map((patient) => `Patient/${patient.id}`)
-          const personPatientIds = patients
-            .filter((patient) => patient.link.length === 0)
-            .map((patient) => `Patient/${patient.id}`)
-          expect(accountPatientIds).toHaveLength(1)
+          const personPatientIds = patients.map((patient) => `Patient/${patient.id}`)
+          expect(personPatientIds).toHaveLength(account.patients.length)
           const requestSubjects = requestSubjectsIn(imported)
           for (const [index, managed] of account.patients.entries()) {
             const story: Story.Story = {
@@ -187,7 +186,6 @@ describe('LifeLabs results on a Shoppers Patient', () => {
             expect(subjects.length).toBeGreaterThan(0)
             for (const subject of subjects) {
               expect(spelled(subject)).toEqual(spelled(asImported))
-              expect(accountPatientIds).not.toContain(subject?.reference)
             }
           }
         }

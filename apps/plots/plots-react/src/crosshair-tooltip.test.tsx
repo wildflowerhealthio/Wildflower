@@ -1,7 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { DateTime } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, FastCheck as fc } from 'effect'
 import { afterEach, describe, expect, test } from 'vite-plus/test'
 
 import {
@@ -49,7 +48,7 @@ const renderRow = (
   render(
     <CrosshairTooltip
       axes={axes}
-      colours={[0]}
+      colours={new Map(axes.flatMap((axis) => axis.series).map((series) => [series.id, 0]))}
       lanes={[]}
       bucketsBySeriesId={bucketsBySeriesId}
       time={time}
@@ -168,7 +167,7 @@ describe('CrosshairTooltip span lanes', () => {
     render(
       <CrosshairTooltip
         axes={[]}
-        colours={[]}
+        colours={new Map()}
         lanes={[lane]}
         bucketsBySeriesId={new Map()}
         time={time}

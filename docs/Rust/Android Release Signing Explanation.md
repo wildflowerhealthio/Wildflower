@@ -117,6 +117,25 @@ builds and uploads the bundle, alongside the desktop, iOS and Pebble builds of
 the same release tag. To build it again for an existing tag, dispatch Tauri
 Release — Publish with that `tag` and `platforms` set to `android`.
 
+The build itself is the `.github/actions/build-android-bundle` action, which
+`.github/workflows/ci-android.yml`'s `bundle` job runs too: on pull requests
+that change how the bundle is packaged (the Gradle projects' build files and R8
+rules, the Tauri config, the Tauri CLI's version, the toolchain, or the
+actions), on pushes to `main` that change those or the dependency graph, and on
+demand for any branch. Without the `android-play` environment there is no
+`keystore.properties`, so that build is unsigned, but it is otherwise the
+release's, symbol table check included.
+
+Every other pull request that can change what compiles for Android runs the
+same workflow's `check` job instead, in minutes rather than the bundle's forty:
+any crate the host app depends on, `Cargo.lock`, or the root `Cargo.toml`. It
+runs `cargo check` of the host crate for `aarch64-linux-android` alone, then
+compiles the release variant's Kotlin, the app's and each Tauri plugin's,
+through Gradle without building the Rust library. Packaging, linking and R8 are
+the bundle's alone, so a break there from a pull request that leaves the
+bundle's inputs alone shows up in the next bundle built on `main`, or in the
+release.
+
 **Which version Play sees.** `tauri android build` writes
 `gen/android/app/tauri.properties`, which `build.gradle.kts` reads, from the
 `version` in `tauri.conf.json`:
@@ -145,8 +164,27 @@ the Play upload fails with Play's own reason.
 **Where it lands.** The bundle is uploaded to the `internal` testing track as
 a **draft** release, which a person rolls out to the track's testers from Play
 Console. Draft is also the only status the API accepts until the app has been
-published once. R8's `mapping.txt` goes with it, so Play can deobfuscate crash
-reports. The bundle is attached to the tag's GitHub Release first, before the
+published once. The upload commits its edit without sending it for review
+(`changesNotSentForReview`), since Play refuses to send one automatically
+while the app has other changes pending in Play Console; the person rolling
+the draft out sends the changes for review from there. R8's `mapping.txt` goes with it, so Play can deobfuscate crash
+reports. The Rust library's symbol table travels inside the bundle, from the
+release build type's `debugSymbolLevel`, so Play can symbolicate native
+crashes and ANRs. Gradle finds the NDK it extracts the table with through
+`NDK_HOME`, the same NDK the Tauri CLI builds with, and takes its version from
+that NDK's `source.properties`: given a path alone, the Android Gradle plugin
+still expects its own default NDK version and drops the table when they
+differ. The job fails if a bundle comes out without one, and says why as best it
+can: an init script reports each Gradle task with "native", "symbol" or
+"jnilib" in its name (scheduled or not, how it ended, its files) and the NDK
+the plugin resolved, and the failing step lists the bundle's metadata and
+libraries and the symbol sections each library still has. The table also
+depends on the release strip: the plugin extracts it only from a library
+stripping changed, and reports one it left alone as already stripped, at
+`--info` only (`tauri android build -v`). So `build.gradle.kts` keeps debug
+symbols, which skips stripping, for the debug variant alone, through
+`androidComponents`: a build type has no `packaging`, and a `packaging {}`
+inside `getByName("debug")` sets the one every variant uses. The bundle is attached to the tag's GitHub Release first, before the
 Play upload, so it is there even when that upload fails.
 
 **What it builds.** One bundle for `aarch64` and `armv7`, the ABIs phones run;
@@ -190,7 +228,8 @@ store, and stores nothing when it fails.
 - [Android Signing Sync How-To](./Android%20Signing%20Sync%20How-To.md) — the one-time Play Console setup, and creating and storing the upload key
 - [Apple Release Signing Explanation](./Apple%20Release%20Signing%20Explanation.md) — the macOS and iOS channels of the same release
 - [CI Build Cache Explanation](./CI%20Build%20Cache%20Explanation.md) — the `release-android` cache key the Android job uses
-- `.github/workflows/tauri-release-publish.yml` — the `build-android` job, the build and upload
+- `.github/workflows/tauri-release-publish.yml` — the `build-android` job, the signing and upload
+- `.github/actions/build-android-bundle/action.yml` — the build and the symbol table check, shared with `ci-android.yml`
 - `apps/host/host-app/src-tauri/gen/android/app/build.gradle.kts` — the `release` signing configuration
 - `scripts/checks/android-play-preflight.sh` — the check, and its tests beside it
 - `scripts/release/android-signing-sync.sh` — creates the upload key and fills the environment

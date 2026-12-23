@@ -3,6 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { RETURN_TO_STORAGE_KEY } from './config.ts'
 
 /**
+ * Every test imports the entry afresh, loading its whole module graph cold,
+ * which takes several seconds alone and well past Vitest's 5 s default beside
+ * other suites: generous, so a loaded runner fits.
+ */
+const IMPORT_TIMEOUT_MILLIS = 30_000
+
+/**
  * The entry module's URL work, which must happen before anything reads the URL
  * or navigates away. The assertions are on the address bar and session storage
  * after import — `main.tsx` mounts React only when `#root` exists, and these
@@ -34,17 +41,25 @@ describe('main.tsx', () => {
     stubMatchMedia()
   })
 
-  it('should restore a 404 redirect into the address bar, dropping the redirect parameter', async () => {
-    await importEntry('/fhir-sync-pebble/?redirect=/settings&iss=https%3A%2F%2Fexample.com')
+  it(
+    'should restore a 404 redirect into the address bar, dropping the redirect parameter',
+    async () => {
+      await importEntry('/fhir-sync-pebble/?redirect=/settings&iss=https%3A%2F%2Fexample.com')
 
-    expect(window.location.pathname).toBe('/fhir-sync-pebble/settings')
-    expect(new URLSearchParams(window.location.search).has('redirect')).toBe(false)
-    expect(new URLSearchParams(window.location.search).get('iss')).toBe('https://example.com')
-  })
+      expect(window.location.pathname).toBe('/fhir-sync-pebble/settings')
+      expect(new URLSearchParams(window.location.search).has('redirect')).toBe(false)
+      expect(new URLSearchParams(window.location.search).get('iss')).toBe('https://example.com')
+    },
+    IMPORT_TIMEOUT_MILLIS
+  )
 
-  it("should keep the Pebble app's return_to for after the SMART login", async () => {
-    await importEntry('/fhir-sync-pebble/?return_to=pebblejs%3A%2F%2Fclose%23')
+  it(
+    "should keep the Pebble app's return_to for after the SMART login",
+    async () => {
+      await importEntry('/fhir-sync-pebble/?return_to=pebblejs%3A%2F%2Fclose%23')
 
-    expect(window.sessionStorage.getItem(RETURN_TO_STORAGE_KEY)).toBe('pebblejs://close#')
-  })
+      expect(window.sessionStorage.getItem(RETURN_TO_STORAGE_KEY)).toBe('pebblejs://close#')
+    },
+    IMPORT_TIMEOUT_MILLIS
+  )
 })

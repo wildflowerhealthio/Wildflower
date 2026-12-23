@@ -8,7 +8,8 @@ import type {
   MedicationDispense,
   Patient,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { defaultHarSettings, harImporter } from '@wildflowerhealthio/har-importer-core'
+import { harImporter } from '@wildflowerhealthio/har-importer-core'
+import { importDecoded } from '@wildflowerhealthio/importer-core'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
@@ -19,7 +20,7 @@ import {
   repeatsAvailableOf,
   type MedicationRequestWithId,
 } from '@wildflowerhealthio/medication-core/fhir'
-import { REXALL_CAREBOOK_SYSTEM } from '@wildflowerhealthio/rexall-be-well-source'
+import { REXALL_STU3_BASE_URL } from '@wildflowerhealthio/rexall-be-well-source'
 import {
   ageOn,
   asOfArbitrary,
@@ -27,8 +28,7 @@ import {
   type StoryCase,
   storyCaseArbitrary,
 } from '@wildflowerhealthio/synthetic-data-fundamentals/test-helpers'
-import { DateTime, Effect, Option, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { type RexallAccount, rexallPatientReferenceOf } from './rexall-account.ts'
@@ -39,7 +39,8 @@ import { rexallAccountArbitrary } from './test-helpers.ts'
  * Generated stories' Rexall HARs through the real HAR importer
  * (`har-importer-core`'s `harImporter.decode`, which recognizes the traffic
  * through `rexall-be-well-source`, decodes the carebook STU3 dialect to R4,
- * promotes its extensions and adopts the resources), then read the way the
+ * promotes its extensions and detaches the resources) and the import stage
+ * (`importer-core`'s `importDecoded`, which adopts them), then read the way the
  * medication views read them (`medication-core`).
  *
  * @remarks
@@ -65,19 +66,23 @@ interface Imported {
   readonly patients: readonly Patient.Type[]
 }
 
-/** `har` through `harImporter.decode`, as one picked file. */
+/** `har` through the HAR importer and the import stage, as one picked file. */
 const importHar = async (har: string): Promise<Imported> => {
   const picked: PickedFile.Type = {
     id: '0:rexall.har',
     fileName: 'rexall.har',
     bytes: new TextEncoder().encode(har),
   }
-  const result = await Effect.runPromise(harImporter.decode([picked], defaultHarSettings))
-  const resources = result.decoded.sections
+  const result = await Effect.runPromise(
+    harImporter
+      .decode([picked], null)
+      .pipe(Effect.flatMap((decoded) => importDecoded(harImporter, decoded)))
+  )
+  const resources = result.sectionedList.sections
     .filter((section) => section.title !== 'Source file')
-    .flatMap((section) => section.resources.map((entry) => entry.resource))
+    .flatMap((section) => section.rows.map((row) => row.resource))
   return {
-    notes: result.decoded.notes,
+    notes: result.notes,
     unreadableFiles: result.unreadableFiles,
     resources,
     requests: resources.flatMap((resource) =>
@@ -156,7 +161,8 @@ const dispensesAuthorizedBy = (
 ): readonly MedicationDispense.Type[] => {
   const carebookIds = new Set(
     request.identifier.flatMap((identifier) =>
-      identifier.system?.href === REXALL_CAREBOOK_SYSTEM && typeof identifier.value === 'string'
+      identifier.system?.href === `${REXALL_STU3_BASE_URL}/MedicationRequest` &&
+      typeof identifier.value === 'string'
         ? [identifier.value]
         : []
     )
@@ -181,12 +187,26 @@ describe(
           'Matched no importer: https://app.letsbewell.ca/health/prescriptions',
         ])
         const count = storyCase.expected.length
+        // carebook names each prescriber by `Practitioner/<id>` and never
+        // serves one, so the import implies one Practitioner per prescriber.
+        const prescriberCount = new Set(
+          storyCase.story.prescriptions.map(({ prescriber }) => prescriber.key)
+        ).size
         expect({
           patients: imported.patients.length,
           requests: imported.requests.length,
           dispenses: imported.dispenses.length,
+          practitioners: imported.resources.filter(
+            ({ resourceType }) => resourceType === 'Practitioner'
+          ).length,
           resources: imported.resources.length,
-        }).toEqual({ patients: 1, requests: count, dispenses: count, resources: 1 + 2 * count })
+        }).toEqual({
+          patients: 1,
+          requests: count,
+          dispenses: count,
+          practitioners: prescriberCount,
+          resources: 1 + 2 * count + prescriberCount,
+        })
       })
     })
 

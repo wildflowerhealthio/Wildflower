@@ -82,6 +82,35 @@ impl WildflowerResourceScope {
         self.resource.covers(&other.resource) && self.permission.contains(other.permission)
     }
 
+    /// The part of `self` (a requested scope) none of the `held` scopes grants
+    /// between them, or `None` when together they grant all of it: each held
+    /// scope whose resource covers `self`'s counts for its interactions.
+    pub(in crate::scope) fn uncovered_part<'a>(
+        &self,
+        held: impl IntoIterator<Item = &'a WildflowerResourceScope>,
+    ) -> Option<Self> {
+        let held_permissions = held
+            .into_iter()
+            .filter(|held| held.resource.covers(&self.resource))
+            .map(|held| held.permission);
+        self.permission
+            .not_granted_by(held_permissions)
+            .map(|permission| WildflowerResourceScope {
+                permission,
+                ..*self
+            })
+    }
+
+    /// The broadest scope both `self` and `other` cover, or `None` when they
+    /// share no access: the named resource under a wildcard, and the shared
+    /// interactions.
+    pub(in crate::scope) fn intersection(&self, other: &WildflowerResourceScope) -> Option<Self> {
+        Some(WildflowerResourceScope {
+            resource: self.resource.intersection(&other.resource)?,
+            permission: self.permission.intersection(other.permission)?,
+        })
+    }
+
     /// The single scope granting everything `self` and `other` do, or `None`
     /// when they name different resources. The FHIR counterpart's context check
     /// has no analogue here — the `wildflower` context is fixed — and the
@@ -118,6 +147,16 @@ impl WildflowerResourceType {
     /// A wildcard covers any resource; otherwise resources must match exactly.
     pub(in crate::scope) fn covers(&self, other: &WildflowerResourceType) -> bool {
         *self == WildflowerResourceType::Wildcard || self == other
+    }
+
+    /// The resource both `self` and `other` cover — the named one under a
+    /// wildcard — or `None` for two different named resources.
+    pub(in crate::scope) fn intersection(&self, other: &WildflowerResourceType) -> Option<Self> {
+        if self.covers(other) {
+            Some(*other)
+        } else {
+            other.covers(self).then_some(*self)
+        }
     }
 }
 

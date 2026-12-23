@@ -12,6 +12,7 @@ use super::AdminCapability;
 use crate::db::SqliteTunnelStore;
 use crate::domain::capabilities::TunnelsCreator;
 use crate::domain::{StoredTunnel, TunnelError};
+use crate::logging::IDENTIFYING;
 use crate::site::signature::unix_now;
 
 /// Create a tunnel — `Admin<LiveTunnelsCreator>` in the create handler.
@@ -27,7 +28,7 @@ impl AdminCapability for LiveTunnelsCreator {
         Self {
             creator: Arc::new(TunnelsCreator::new(
                 state.store.clone(),
-                state.front.clone(),
+                state.hostnames.clone(),
             )),
             registry: state,
         }
@@ -64,7 +65,7 @@ impl LiveTunnelsCreator {
                 "tunnel stored but not served",
             )
             .await?;
-        tracing::info!(tunnel = %created.tunnel.name, "tunnel created");
+        tracing::info!(target: IDENTIFYING, tunnel = %created.tunnel.name, "tunnel created");
         Ok(created)
     }
 

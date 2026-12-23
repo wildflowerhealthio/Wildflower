@@ -20,7 +20,9 @@ changing how servers run or what the host notifies about them.
   `ServerLaunchMinter` included,
   through which the host mints a running server's launches, and its
   `ServerSignInCodeMinter`, through which it mints the codes that sign the
-  browser in as the server's Owner; launching (`ensure_launchable`,
+  browser in as the server's Owner, and its run's `RunningCertificateControl`;
+  ordering certificates (`running_certificate_control`,
+  `ensure_limit_not_used_up`, `CertificateOrderRequestError`); launching (`ensure_launchable`,
   `launch_url`, `authorization_app_url`, `sign_in_url`,
   `consent_sign_in_url`, `LaunchError`); `ServerStatus`, a server's status on
   `UnitRunner` as the base receives it, and `ListedServer`, with the
@@ -30,8 +32,9 @@ changing how servers run or what the host notifies about them.
   notification for each new request waiting on a server, with the count of
   servers with a request pending that the app icon's badge shows, the
   ongoing notification Android shows while one is pending that no server's
-  own notification shows, and the request each notification posted names, which its Open and Deny act on; and `ConsentViews`, the consents showing in
-  a view of the in-app browser, so each opens in one.
+  own notification shows, and the request each notification posted names, which its Open and Deny act on; `ConsentViews`, the consents showing in
+  a view of the in-app browser, so each opens in one; and `LaunchViewSignIns`,
+  the sign-in codes of each server's launch views until its last one closes.
   - Layout: `domain/` the record (`ServerRecord`, `RelayKind`, `TunnelToken`),
     `RegistryError`, enrolment (`add_server`, `set_server_credentials`,
     `EnteredRelay`, `EnteredCredentials`, `RelayIdentity`, `EnrolmentError`),
@@ -40,7 +43,9 @@ changing how servers run or what the host notifies about them.
     `ServerUpdate`, `remove_server`, `ServerChangeError`), `ServerDetail`,
     `ServerStatus` with `ServerStatusTracker`, `ListedServer`, the
     certificate state's wire shape (`certificate_state_wire`),
-    `PendingConsent` with `ConsentKey`, launching (`ensure_launchable`,
+    `PendingConsent` with `ConsentKey`, ordering certificates
+    (`running_certificate_control`, `ensure_limit_not_used_up`,
+    `CertificateOrderRequestError`), launching (`ensure_launchable`,
     `launch_url`, `authorization_app_url`, `sign_in_url`,
     `consent_sign_in_url`, `LaunchError`), and `notifications/`
     (`LocalNotification` with its `fnv1a` id hash,
@@ -74,7 +79,10 @@ changing how servers run or what the host notifies about them.
   commands' `ServersState`. The base's Tauri commands: `servers_list`, `server_add`,
   `server_set_credentials`, `server_set_run_policy`, `server_update` and
   `server_remove`, each writing the registry and then pushing what it wrote;
-  and `server_launch`, `server_open_authorization_app`,
+  `server_duplicate_certificate_limit`, `server_order_certificate` and
+  `server_force_new_certificate`, which read how much of a server's
+  duplicate-certificate limit it has used and order a running server's
+  certificate if needed or forced; and `server_launch`, `server_open_authorization_app`,
   `server_open_pending_consent` and `server_open_notified_consent`, which open
   a server's launcher, its Authorization app and the consent waiting on it in
   the in-app browser, signed in as the Owner, behind the `LaunchBrowser` port,
@@ -88,11 +96,17 @@ changing how servers run or what the host notifies about them.
   Schema: the server commands (`listServers`, `addServer`,
   `setServerCredentials`, `setServerRunPolicy`, `updateServer`,
   `removeServer`, `launchServer`, `openServerAuthorizationApp`,
-  `openPendingConsent`, `openNotifiedConsent`, `denyNotifiedConsent`), the background session's
+  `openPendingConsent`, `openNotifiedConsent`,
+  `denyNotifiedConsent`) and the certificate commands
+  (`readDuplicateCertificateLimit`, `orderServerCertificate`,
+  `forceNewServerCertificate`), the background session's
   recovery (`enableBackgroundSessionRecovery`), and the app's version and the
   notification permission; and the wire's namespaces, `ListedServer`,
-  `ServerStatus` (with the `server-status` event's name and decoder, and
-  `pendingConsentOf`), `RunPolicy`, `RunPolicyChoice`, `PendingConsent`, the
+  `ServerStatus` (with the `server-status` event's name and decoder,
+  `pendingConsentOf` and `isUnreachableWhileOrdering`), `DuplicateCertificateLimit`,
+  how much of its CA's duplicate-certificate limit a server has used
+  (`isUsedUp`), `CertificateOrderRequestError`, the certificate commands' refusal
+  kinds (`refusalOf`), `RunPolicy`, `RunPolicyChoice`, `PendingConsent`, the
   newest consent waiting on a server, `EnteredRelay` and
   `EnteredCredentials`, `server_add`'s relay and credentials, each a
   `Schema` and its `Type` with getters; and `LaunchError`'s
@@ -126,9 +140,14 @@ changing how servers run or what the host notifies about them.
   server list, `/servers/new` Add server and `/servers/$domain` a server's
   page; and `routes/settings.tsx`, `/settings` Host Settings, in its own
   `BaseLayout`, for the app on this device rather than any one
-  server (Notifications, Telemetry, Legal — the privacy policy, consumer health data
-  policy, terms of use and deletion page on the canonical site, opened in the system browser — and
-  About). `/servers` and `/settings` each carry `BASE_SCREEN_STATIC_DATA`
+  server (Notifications, Telemetry, Help's Show walkthrough again, Legal — the privacy policy,
+  consumer health data policy, terms of use and deletion page on the canonical site, opened in
+  the system browser — and About). The server list shows the Host's walkthrough
+  (`server-list-walkthrough.ts`, on `walkthrough-react`) on a first visit, once the servers are
+  read, and again when Show walkthrough again opens it with `?walkthrough=show`; its steps point
+  at the controls carrying `walkthroughAnchor`. A list with no servers and a list with servers
+  each have their own walkthrough and record, so the first server's card gets its steps once it
+  is added. `/servers` and `/settings` each carry `BASE_SCREEN_STATIC_DATA`
   in their route's `staticData`, which the app's bar reads (`isBaseScreen`)
   to tell the base's screens from its own. The server list is a card per
   server, kept current by the `server-status` event: its domain and a status
@@ -149,7 +168,9 @@ changing how servers run or what the host notifies about them.
   seconds, then only in short spells iOS allows); under it, what the
   status says beyond plain Running or Stopped, with the host's reason a
   running server isn't reachable, why its tunnel is reconnecting, or what to
-  do about a relay that rejected its token or has no tunnel of its name; why its latest run stopped; the latest failure of Launch or
+  do about a relay that rejected its token or has no tunnel of its name; why its latest run stopped; while a running server orders a
+  certificate with none held (`ServerStatus.isUnreachableWhileOrdering`), that it can't be reached until its
+  certificate arrives, the Certificate tab's wording too; the latest failure of Launch or
   Authorization, then why Launch can't launch when nothing above says, each
   across the card; then, in three equal columns, Launch, labelled Apps
   (`useLaunch` and `LaunchButton`);
@@ -200,14 +221,27 @@ changing how servers run or what the host notifies about them.
   App Launcher URL and Save Authorization Manager URL save unchanged), and the one the state is for (its `issuer`) when
   that differs, the held certificate's validity and SHA-256 fingerprint, and
   the latest error, described by its kind, a rate limit's retry time saying
-  so once it has passed (one timer, set for it). With no servers it says what
+  so once it has passed (one timer, set for it); under the list, while the
+  server runs, the card's warning that it can't be reached until its
+  certificate arrives, and its one certificate order (`useCertificateOrder`,
+  beside the route): Order certificate (if needed) while it holds none,
+  Replace certificate (forced) while it holds one, each behind a confirm,
+  the latter's saying the server can't be reached until the new one
+  arrives. While it runs, the tab reads its CA's duplicate-certificate
+  limit (`server_duplicate_certificate_limit`), keyed by the certificate
+  held; for Let's Encrypt's production CA, once the limit is used up the
+  order is disabled, a note above it saying when the CA issues another. The
+  host's refusal, `limitUsedUp` included, shows above the button. With no servers it says what
   a server is, beside Add new server; with servers, Add new server is under
   the cards, across the page. Add server goes a step at a time, in component state rather than
   the URL, so the token never reaches it: the relay, under what it can and
   can't see (the Wildflower official relay, a self-hosted Wildflower relay
   by URL with an Advanced pin, or a different reverse proxy, a rathole
   server by its address, key and tunnel domain); the tunnel: for a
-  Wildflower relay a claim code, uppercased as typed, by default, or, through
+  Wildflower relay a claim code, uppercased as typed, by default (a code the
+  host answers `claimCodeNeedsDetails` for comes back to this step, kept,
+  with Your email and an optional Subdomain, lowercased as typed, whose
+  address it gives, and is sent again with them as its details), or, through
   the link-styled "I have a tunnel name and full length token" above the
   buttons, the tunnel name and token, with "I have a claim code" back; for a
   rathole relay only the tunnel name, lowercased as typed as is a rathole
@@ -347,9 +381,25 @@ changing how servers run or what the host notifies about them.
   settings are already tied to the relay's `GET /rathole`. The code
   is stored nowhere, and `server_set_credentials` takes a token only. A `422`
   is `EnrolmentError::ClaimCodeRejected` (unknown, used or expired: the relay
-  gives one answer for all), a `429` `ClaimRateLimited`, and a `404`, a relay
-  site run without its admin API, `ClaimCodesNotOffered`, as is a claim code
-  entered for a rathole relay, refused before anything is asked.
+  gives one answer for all), a `409` `ClaimCodeNeedsDetails` (the code names
+  no tunnel, and the relay leaves it unspent), a `429` `ClaimRateLimited`,
+  and a `404`, a relay site run without its admin API, `ClaimCodesNotOffered`,
+  as is a claim code entered for a rathole relay, refused before anything is
+  asked.
+- **A claim code that names no tunnel is spent once, for a new one.**
+  Entered again with its `EnteredClaimDetails`, an email and an optional
+  tunnel name, the email is trimmed (`EmptyEmail` when blank) and the name
+  parsed as a `TunnelName` before anything is asked. After the same
+  `GET /rathole` checks, it is sent to the relay's `POST /claim` with them as
+  the `ClaimRequest`'s `ClaimDetails` (`rathole-settings-rust`), and the
+  relay creates the tunnel, under the name or one it picks, and answers with
+  its `ClaimedTunnel`, held to `GET /rathole` as any claim's is. No signed
+  `GET /me` follows. For a request with details, the relay's `422`, `409`
+  and `503` are `EnrolmentError::ClaimRefused`, carrying its own plain-text
+  reason (cut to 200 bytes): an unknown, used or expired code, a code that
+  names its own tunnel, or an email or name it refuses, which leaves the
+  code unspent; `429` is `ClaimRateLimited` and `404`
+  `ClaimCodesNotOffered`.
 - **A relay's identity is pinned when the server is added.** Its
   `RelayIdentity`, the `remoteAddr` its rathole client dials and its noise
   `publicKey`, is kept in the record's `public_settings`. When
@@ -403,8 +453,8 @@ changing how servers run or what the host notifies about them.
   relay one of `{kind: "wildflowerOfficial"}`,
   `{kind: "selfHostedWildflower", baseUrl, pin?}` with `pin`
   `{remoteAddr, publicKey}`, or `{kind: "rathole", remoteAddr, publicKey,
-  domain}`, and the credentials `{kind: "claimCode", code}` or
-  `{kind: "token", tunnelName, token}`; and
+  domain}`, and the credentials `{kind: "claimCode", code, details?:
+  {email, tunnelName?}}` or `{kind: "token", tunnelName, token}`; and
   `invoke('server_set_credentials', { domain, token })`. An
   `EnrolmentError`'s `kind` is camelCase (`signedRequestRejected`,
   `relayIdentityChanged`, `alreadyRegistered`, ...), and so is every field of
@@ -420,7 +470,7 @@ changing how servers run or what the host notifies about them.
   server's domain and `server_set_credentials` with nothing; a failure the
   command reaches is the `EnrolmentError` as `{"kind", "message"}`, and their
   logs name the domain, never a parameter. `EnteredCredentials`'s `Debug`
-  prints neither the claim code nor the token. `servers_list` lists a server's
+  prints neither a code nor the token. `servers_list` lists a server's
   domain, relay, tunnel name, launcher, Authorization app, certificate
   authority, run policy, status and certificate state, never its token or the relay's dial
   settings.
@@ -548,7 +598,26 @@ changing how servers run or what the host notifies about them.
   Android, where the view moves the app to the background, an open view keeps
   the app present for `WhileOpen`, and a background session keeps it alive
   under the view until the browser reports it keeps the app alive itself
-  (`KeptAlive`, `launch_view_kept_alive`). It never changes the run policy. Errors are
+  (`KeptAlive`, `launch_view_kept_alive`). Each view's sign-in code counts
+  among the server's `LaunchViewSignIns` (`servers-rust`) while it is open,
+  across the server's runs. Once the browser reports a view closed, its code
+  is withdrawn (`SameDeviceSignInCode::withdraw`), and once the server's last
+  open launch view closes, the host ends the Owner sessions the codes of its
+  views signed in since they last all closed, through the run up then
+  (`ServerSignInCodeMinter::end_signed_in_sessions`, on a blocking thread), so
+  a Custom Tab's session doesn't outlive the views in Chrome. Not sooner: a
+  server's views share one cookie jar on iOS and Android, so a stacked consent
+  view's sign-in replaces the cookie of the launch view under it. With no run
+  up, or a failed ending, the codes are dropped, and the server's next start
+  ends their sessions. Moving to the background and back doesn't end a
+  session, nor does a run's restart (as iOS's return from a suspend brings):
+  `ServerUnits::push` hands each run the codes of the views still open
+  (`LaunchViewSignIns::carried_over_at_run_start`), whose sessions its start carries
+  over while it ends every other Owner session. A
+  desktop hears no close, so its views' codes count until the app exits: a
+  restart for a rename, a run-policy change or a certificate renewal keeps the
+  desktop browser signed in, and the first run after the app's next start ends
+  its sessions. It never changes the run policy. Errors are
   `{kind, message}`: `serverNotRunning`, `tokenRejected`, `tunnelUnknown`,
   `notYetProbed`, `unreachable`, `noValidCertificate`, `untrustedCertificate` (a valid certificate from
   Let's Encrypt's staging CA), `authorizationServer`, `openingBrowser`, or the registry's
@@ -638,6 +707,24 @@ changing how servers run or what the host notifies about them.
   it deploys that the history doesn't record already to `certificates/history.json`
   (`wildflowerhealthio_wildflower_server::read_certificate_history`), so it is deleted with
   the server.
+- **A certificate order restarts a running server's ordering.**
+  `server_order_certificate` and `server_force_new_certificate` (`{domain}`)
+  read the record, count the history's certificates from the record's CA in
+  its duplicate-certificate window and refuse once the CA's limit looks used
+  up (`ensure_limit_not_used_up`, kind `limitUsedUp`), then find the run's
+  `RunningCertificateControl` in its detail (`running_certificate_control`,
+  `serverNotRunning` for a server not running or not reporting yet) and
+  restart its ordering as a `CertificateOrderKind`: `IfNeeded`, or `Forced`,
+  which first drops the cached certificate (`cachedCertificateNotRemoved`
+  when it can't, after which the run orders again from it). They answer
+  once the new ordering has started; its progress is the run's certificate
+  state. The run reorders from the CA the record names, as the run's config
+  does. `server_duplicate_certificate_limit` (`{domain}`) answers
+  `{allowed, used, oldestLeavesWindowAt?}`, or `null` for a CA with no limit
+  (staging): an estimate from this device's history, the CA's refusal being
+  the authority. Errors are `CertificateOrderRequestError`s, `{kind, message}`,
+  `historyUnreadable` and the registry's included. The golden file pins the
+  errors and the limits.
 - **Notification decisions are pure.** A new rule goes in `servers-rust`'s
   `domain/notifications/` with its tests; `servers-tauri` only posts.
 - **Configuration only.** `ServerRecord::run_policy` is when the user wants
@@ -742,6 +829,10 @@ changing how servers run or what the host notifies about them.
   server it runs is `wildflower-server-rust`, Tauri-free too.
   `servers-tauri` depends on `tauri-unit-runner-rust` and is in the Tauri
   partition.
+- **`ReqwestRelayClient`'s tests fail behind an HTTPS proxy.** They resolve
+  `relay.test` to loopback, but reqwest honours `HTTPS_PROXY`; in a cloud
+  session run them as
+  `env -u HTTPS_PROXY -u https_proxy cargo test -p wildflowerhealthio-servers`.
 
 ## References
 
@@ -755,7 +846,8 @@ changing how servers run or what the host notifies about them.
 - [slices/AGENTS.md](../../../slices/AGENTS.md) — slice layering rules these packages follow.
 - `slices/rathole-settings-rust` — `PublicRatholeSettings`, the
   `GET /rathole` response a record keeps as `public_settings`,
-  `TunnelHost`, the `GET /me` response, `ClaimRequest` and `ClaimedTunnel`,
-  `POST /claim`'s, and `TunnelName`.
+  `TunnelHost`, the `GET /me` response, `ClaimRequest`, `ClaimDetails` and
+  `ClaimedTunnel`, `POST /claim`'s, and `TunnelName`.
 - `apps/relay/relay-server` — the relay whose `GET /rathole`, `GET /me` and
-  `POST /claim` enrolment calls; its crate docs give the signing rules.
+  `POST /claim` enrolment calls; its crate docs give the
+  signing rules.

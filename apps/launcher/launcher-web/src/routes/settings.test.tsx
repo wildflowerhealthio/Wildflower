@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the settings screen mounts every row, each with its own source
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
@@ -7,6 +8,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { BrowserSignIn } from '@wildflowerhealthio/authorization-core/smart-client'
 import {
   authorizationLogoutSettingsItem,
   makeBearerAuthStateStore,
@@ -119,11 +121,14 @@ describe('SettingsScreen', () => {
     })
   })
 
-  test('every slice row but Arrange home screen links into /settings/<slice>/', async () => {
+  test('every slice row but the two to the home screen links into /settings/<slice>/', async () => {
     renderSettingsScreen()
     await findSettingsHeading()
-    const arrange = screen.getByRole('link', { name: /Arrange home screen/ })
-    const links = sliceRowLinks().filter((link) => link !== arrange)
+    const toHome = [
+      screen.getByRole('link', { name: /Arrange home screen/ }),
+      screen.getByRole('link', { name: 'Show walkthrough again' }),
+    ]
+    const links = sliceRowLinks().filter((link) => !toHome.includes(link))
     expect(links.length).toBeGreaterThanOrEqual(2)
     for (const link of links) {
       const href = link.getAttribute('href') ?? ''
@@ -142,6 +147,13 @@ describe('SettingsScreen', () => {
     await findSettingsHeading()
     const arrange = screen.getByRole('link', { name: /Arrange home screen/ })
     expect(arrange.getAttribute('href')).toBe('/home?edit=true')
+  })
+
+  test("links Show walkthrough again to the home screen, asking for the launcher's walkthrough", async () => {
+    renderSettingsScreen()
+    await findSettingsHeading()
+    const showAgain = screen.getByRole('link', { name: 'Show walkthrough again' })
+    expect(showAgain.getAttribute('href')).toBe('/home?walkthrough=show')
   })
 
   test('ends on the Legal rows, each opening a policy page on the canonical site in a new tab', async () => {
@@ -352,11 +364,13 @@ describe('the settings route’s Manage access row', () => {
     const requested: string[] = []
     renderWithSource({
       serverUrl: () => 'https://ruth.wildflowerhealth.io',
-      fetch: (input) => {
-        requested.push(input instanceof Request ? input.url : input.toString())
-        return Promise.resolve(Response.json(smartConfiguration))
-      },
-      pageIsSecure: true,
+      discovery: BrowserSignIn.discoveryLayerFromWindow({
+        fetch: (input) => {
+          requested.push(input instanceof Request ? input.url : input.toString())
+          return Promise.resolve(Response.json(smartConfiguration))
+        },
+        location: { protocol: 'https:' },
+      }),
     })
 
     // Act
@@ -373,7 +387,13 @@ describe('the settings route’s Manage access row', () => {
     const fetch = vi.fn<typeof globalThis.fetch>()
 
     // Act
-    renderWithSource({ serverUrl: () => undefined, fetch, pageIsSecure: true })
+    renderWithSource({
+      serverUrl: () => undefined,
+      discovery: BrowserSignIn.discoveryLayerFromWindow({
+        fetch,
+        location: { protocol: 'https:' },
+      }),
+    })
 
     // Assert
     await findSettingsHeading()

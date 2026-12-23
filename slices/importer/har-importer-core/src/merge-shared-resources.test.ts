@@ -1,4 +1,5 @@
-import { type FhirResource, Patient } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
   SourceDescriptor,
@@ -11,34 +12,50 @@ import type { PreviewedResponse } from './review.ts'
 
 const decodePatient = Schema.decodeUnknownSync(Patient.Schema)
 
-/** A Patient whose one given name says which copy it is. */
-const patientNamed = (id: string, given: string): FhirResource =>
-  decodePatient({ resourceType: 'Patient', id, name: [{ given: [given] }] })
+const detachSample = DetachedResource.fromServerRecord('https://example.org/fhir')
+
+/**
+ * A Patient its source calls `id`, or gave no id when `null`, detached, whose
+ * one given name says which copy it is.
+ */
+const patientNamed = (id: string | null, given: string): DetachedResource.Type =>
+  detachSample(
+    decodePatient({
+      resourceType: 'Patient',
+      ...(id === null ? {} : { id }),
+      name: [{ given: [given] }],
+    })
+  )
 
 /** A kind that only its name matters for: the fold matches a pick to its source by it. */
-const kindNamed = (name: string): HttpResponseKind.HttpResponseKind<FhirResource> =>
+const kindNamed = (name: string): HttpResponseKind.HttpResponseKind<DetachedResource.Type> =>
   HttpResponseKind.make({
     name,
     tryRecognize: () => Option.none(),
     parse: () => Effect.succeed([]),
   })
 
+/** Whether `resource` is a Patient, keeping whatever else its type says of it. */
+const isPatient = (
+  resource: DetachedResource.Type
+): resource is DetachedResource.Detached<Patient.Type> => resource.resourceType === 'Patient'
+
 /** Joins the two copies' names, earlier first, so the result shows what merged. */
-const joinNames: SourceDescriptor.ResourceMerge<FhirResource> = (earlier, later) =>
-  earlier.resourceType === 'Patient' && later.resourceType === 'Patient'
+const joinNames: SourceDescriptor.ResourceMerge<DetachedResource.Type> = (earlier, later) =>
+  isPatient(earlier) && isPatient(later)
     ? { ...later, name: [...earlier.name, ...later.name] }
     : later
 
 const display = { title: 'Sample', description: 'A sample source.' }
 
-const mergingSource = SourceDescriptor.make<FhirResource>({
+const mergingSource = SourceDescriptor.make<DetachedResource.Type>({
   name: 'merging',
   display,
   responseKinds: [kindNamed('MergingKind')],
   mergeResources: joinNames,
 })
 
-const plainSource = SourceDescriptor.make<FhirResource>({
+const plainSource = SourceDescriptor.make<DetachedResource.Type>({
   name: 'plain',
   display,
   responseKinds: [kindNamed('PlainKind')],
@@ -48,12 +65,10 @@ const plainSource = SourceDescriptor.make<FhirResource>({
 const previewOf = (
   responseId: string,
   kindName: string,
-  resources: readonly FhirResource[]
-): PreviewedResponse<never, FhirResource> => {
-  const ref = { id: responseId, url: `https://example.org/${responseId}` }
+  resources: readonly DetachedResource.Type[]
+): PreviewedResponse<DetachedResource.Type> => {
   return {
-    ref,
-    recognized: { ref, candidates: [] },
+    ref: { id: responseId, url: `https://example.org/${responseId}` },
     pickKindName: Option.some(kindName),
     outcome: {
       _tag: 'resources',
@@ -64,7 +79,7 @@ const previewOf = (
 
 /** Each response's resources as `key given…` lines, to read a result at a glance. */
 const heldBy = (
-  previews: readonly PreviewedResponse<never, FhirResource>[]
+  previews: readonly PreviewedResponse<DetachedResource.Type>[]
 ): readonly (readonly string[])[] =>
   previews.map((preview) =>
     preview.outcome._tag === 'resources'
@@ -98,7 +113,33 @@ describe('mergeSharedResources', () => {
     expect(mergeSharedResources([mergingSource, plainSource], previews)).toEqual(previews)
   })
 
-  it("should never merge one source's resource with another's under the same id", () => {
+  it('should never merge two keyless records, which are each their own', () => {
+    const previews = [
+      previewOf('req-0', 'MergingKind', [patientNamed(null, 'first')]),
+      previewOf('req-1', 'MergingKind', [patientNamed(null, 'second')]),
+    ]
+
+    expect(heldBy(mergeSharedResources([mergingSource, plainSource], previews))).toEqual([
+      ['req-0:0 first'],
+      ['req-1:0 second'],
+    ])
+  })
+
+  it('should keep the merged record detached', () => {
+    const previews = [
+      previewOf('req-0', 'MergingKind', [patientNamed('p1', 'first')]),
+      previewOf('req-1', 'MergingKind', [patientNamed('p1', 'second')]),
+    ]
+    const [first] = mergeSharedResources([mergingSource], previews)
+
+    expect(
+      first?.outcome._tag === 'resources'
+        ? first.outcome.resources.map(({ resource }) => resource.id)
+        : []
+    ).toEqual([null])
+  })
+
+  it("should never merge one source's resource with another's under the same key", () => {
     const previews = [
       previewOf('req-0', 'MergingKind', [patientNamed('p1', 'merging')]),
       previewOf('req-1', 'PlainKind', [patientNamed('p1', 'plain')]),

@@ -23,6 +23,18 @@ bundler dedupes a stylesheet by module id, so an app that still imports
 while an `@import` would be inlined and ship twice. `tundra-css` and the two
 `@fontsource-variable` packages are peers, so the app lists them.
 
+## Root props pass through
+
+A component's props extend those of its outermost element, less the ones it
+sets itself, and it spreads the rest onto that element: `SettingsLink` takes
+`<Link>` props, `PageHeader` `<header>` props and `SegmentedToggle` `<div>`
+props, so a caller puts an `id`, `aria-*`, a `data-*` attribute (a
+`walkthroughAnchor(...)`), or a `ref` on it directly. The rest go first and
+the component's own attributes after, so a caller adds but never overrides;
+a caller's `className` joins the component's own through `cn`. Every prop the
+component sets is `Omit`ted from the type, so TypeScript rejects it rather
+than the component dropping it.
+
 ## Testing a page around `RouteTabs`
 
 `RouteTabs` observes its strip with a `ResizeObserver`, asks `matchMedia`
@@ -115,6 +127,15 @@ node <dataviz-skill>/scripts/validate_palette.js \
 `src/colors-custom.test.ts` holds the same structural half for them: a literal
 hex in each mode, distinct within a mode and from the series slots, and never
 a status value.
+
+## Success tint
+
+`--color-success-tint` is a faint wash of `--color-success` over the card
+surface (`--color-background`), for a surface that is about to add something:
+a picked `RadioCard`'s tray while it takes fields. It is a backdrop under
+ordinary text, quieter than `--color-success-background` (the badge fill), and
+mixed rather than a literal so it follows the status colour and the surface in
+each mode.
 
 ## References
 

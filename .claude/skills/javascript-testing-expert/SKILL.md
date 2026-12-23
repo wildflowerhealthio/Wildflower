@@ -13,7 +13,7 @@ model: opus
 3. avoid regressions
 4. challenge the code
 
-**🔧 Recommended tooling:** the test API from `vite-plus/test`, raw `fast-check`, the repo's `numRunsFor` helper from `kitchen-sink/test`, `@testing-library/*`, `@vitest/browser-playwright`, `msw`.  
+**🔧 Recommended tooling:** the test API from `vite-plus/test`, raw fast-check taken from `effect` (`import { FastCheck as fc } from 'effect'`, never from `'fast-check'` in a package that depends on `effect`: see `docs/Testing/Property Testing Reference.md`), the repo's `numRunsFor` helper from `kitchen-sink/test`, `@testing-library/*`, `@vitest/browser-playwright`, `msw`.  
 **⛔ Do NOT** use or install `@fast-check/vitest` or `@effect/vitest` in this repo. Their `it.prop` / `it.effect` register tests against the standalone `vitest` package's runner instance — a *different* module instance than `vite-plus/test`'s — so collection dies with `Error: Vitest failed to find the current suite. This is a bug in Vitest.` Zero files import either package; keep it that way. Use raw `fast-check` inside a normal `it(...)`/`test(...)` from `vite-plus/test` instead (see examples below).  
 **✅ Do** adapt yourself to missing tools.
 
@@ -115,8 +115,8 @@ const age = computeAge(user)
 **👍 Prefer** driving unused/variable fields from `fast-check` arbitraries via `fc.assert`/`fc.property`
 
 ```ts
-import * as fc from 'fast-check'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 describe('computeAge', () => {
@@ -141,7 +141,7 @@ describe('computeAge', () => {
 })
 ```
 
-Why `numRunsFor`? It lets `vp run test:changed` scale the run count down for packages unchanged vs `origin/main`. Hardcoding `numRuns` defeats that — always route the count through `numRunsFor({ base: N })`.
+Why `numRunsFor`? It lets the test plan scale the run count down (FC_RUN_SCALE) for a branch whose changes reach no package. Hardcoding `numRuns` defeats that — always route the count through `numRunsFor({ base: N })`.
 
 **👎 Avoid** writing tests depending on unstable values  
 Eg.: in the example above `computeAge` depends on the current date  
@@ -320,7 +320,7 @@ If using `faker` to fake data, we recommend wiring any fake data generation with
 ```ts
 // Source: https://fast-check.dev/blog/2024/07/18/integrating-faker-with-fast-check/
 import { Faker, Randomizer, base } from '@faker-js/faker'
-import fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 
 class FakerBuilder<TValue> extends fc.Arbitrary<TValue> {
   constructor(private readonly generator: (faker: Faker) => TValue) {
@@ -368,8 +368,8 @@ fc.assert(
 Synchronous property — wrap `fc.property` in `fc.assert`:
 
 ```ts
-import * as fc from 'fast-check'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { FastCheck as fc } from 'effect'
 import { it } from 'vite-plus/test'
 
 it('...', () => {
@@ -385,8 +385,8 @@ it('...', () => {
 Asynchronous property — use `fc.asyncProperty` and **await** `fc.assert`:
 
 ```ts
-import * as fc from 'fast-check'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { FastCheck as fc } from 'effect'
 import { it } from 'vite-plus/test'
 
 it('...', async () => {
@@ -403,10 +403,10 @@ it('...', async () => {
 
 ### Running tests for a specific package
 
-Drive tests through `vp` (never invoke `pnpm`/`npm`/`npx`/`vitest` directly — Vite+ owns the toolchain). `vp test` runs the suite across all packages via the root `vite.config.ts` `test.projects` wiring. To target a single package, pass its config explicitly:
+Drive tests through `vp` (never invoke `pnpm`/`npm`/`npx`/`vitest` directly — Vite+ owns the toolchain). `vp test` runs the suite across all packages via the root `vite.config.ts` `test.projects` wiring. To target a single package, run from its directory (`--config <pkg>/vite.config.ts` from the root resolves the package's relative `test.include` against the root and finds no tests):
 
 ```bash
-vp test --config apps/launcher/request-log/request-log-core-js/vite.config.ts --reporter=verbose
+cd apps/launcher/request-log/request-log-core-js && vp test --reporter=verbose
 ```
 
 Each package has its own **`vite.config.ts`** (there is no `vitest.config.ts` / `vitest.unit.config.ts`). These per-package configs are wired into the root `vite.config.ts` via Vitest's `test.projects` mode. Check the package directory for its `vite.config.ts` (its `test.include`/`test.exclude` govern which files run).
@@ -417,18 +417,18 @@ This project uses `.test.ts` colocated with source files (e.g., `foo.ts` → `fo
 
 ### Canonical property-test convention in this repo
 
-Property tests import the test API from `vite-plus/test`, import fast-check as a namespace, and run properties inside a normal `it(...)`/`test(...)`:
+Property tests import the test API from `vite-plus/test`, import fast-check from `effect` as `FastCheck as fc`, and run properties inside a normal `it(...)`/`test(...)`:
 
 ```ts
-import * as fc from 'fast-check'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 ```
 
 - Synchronous: `fc.assert(fc.property(...arbs, (...values) => { ... }), { numRuns: numRunsFor({ base: 100 }) })`
 - Asynchronous: `await fc.assert(fc.asyncProperty(...arbs, async (...values) => { ... }), { numRuns: numRunsFor({ base: 100 }) })`
 
-Always route the run count through `numRunsFor({ base: N })` (from `kitchen-sink/test`) rather than a hardcoded `numRuns`, so `vp run test:changed` can scale it down for packages unchanged vs `origin/main`. `base` is the full run count used when the package *has* changed. This is the convention used by ~91 test files. Canonical example to mirror: `slices/browser-sniffer/browser-sniffer-core/src/bridge.test.ts`.
+Always route the run count through `numRunsFor({ base: N })` (from `kitchen-sink/test`) rather than a hardcoded `numRuns`, so the test plan can scale it down (FC_RUN_SCALE) for a branch whose changes reach no package. `base` is the full run count, what every other run uses. This is the convention used by ~91 test files. Canonical example to mirror: `slices/browser-sniffer/browser-sniffer-core/src/bridge.test.ts`.
 
 ### Do NOT use `@effect/vitest` or `@fast-check/vitest`
 

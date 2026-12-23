@@ -1,5 +1,5 @@
+import { adoptedReferenceOf } from '@wildflowerhealthio/fhir-r4-adoption'
 import { Quantity } from '@wildflowerhealthio/fhir-r4/data-types'
-import { adoptedReferenceOf } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   DiagnosticReport,
   type FhirResource,
@@ -7,13 +7,13 @@ import {
   Observation,
   Practitioner,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import { DecodedFileSet, SectionedList } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { decodeLifeLabsPdfDocument, Report } from '@wildflowerhealthio/lifelabs-pdf-importer'
-import { layoutDocument } from '@wildflowerhealthio/lifelabs-pdf-importer/test-helpers'
+import { decodeLifeLabsPdfDocument, Report } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
+import { layoutDocument } from '@wildflowerhealthio/lifelabs-pdf-importer-core/test-helpers'
 import { type Story, StoryDay } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
 import { asOfArbitrary } from '@wildflowerhealthio/synthetic-data-fundamentals/test-helpers'
-import { DateTime, Effect, Option, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import * as LifeLabs from './lifelabs.ts'
@@ -30,16 +30,19 @@ import { labStoryArbitrary, requisitionArbitrary } from './test-helpers.ts'
 
 const RUNS = numRunsFor({ base: 25 })
 
+/** The key prefix the tests adopt a decode under: nothing here reads a review key. */
+const KEY_PREFIX = 'test/'
+
 /** A Patient some other source's import adopted, keyed by a uuid. */
 const pharmacyPatientArbitrary = fc
   .record({
     system: fc.constantFrom(
-      'https://wildflowerhealth.io/fhir/sid/rexall-carebook',
+      'https://rexall-prd-tunnel.letsbewell.ca/enduser/health/v1/fhir/stu3/Patient',
       'https://wildflowerhealth.io/fhir/sid/shoppers-drugmart'
     ),
     originalId: fc.uuid(),
   })
-  .map(({ system, originalId }) => adoptedReferenceOf({ system }, 'Patient', originalId))
+  .map(({ system, originalId }) => adoptedReferenceOf(system, 'Patient', originalId))
 
 const inputsArbitrary = fc.record({
   asOf: asOfArbitrary,
@@ -272,16 +275,21 @@ describe('LifeLabs.reportsOf', () => {
         )
         const printed = layoutDocument(reports)
         const readBack = Effect.runSync(Report.tryFromDocument(printed))
-        expect(readBack.map((report) => ({ ...report, pageNumbers: [] }))).toEqual(
+        expect(readBack.reports.map((report) => ({ ...report, pageNumbers: [] }))).toEqual(
           reports.map((report) => ({ ...report, pageNumbers: [] }))
         )
+        expect(readBack.pagesWithoutLabNo).toEqual([])
 
         const decoded = Effect.runSync(
-          decodeLifeLabsPdfDocument(printed, { timeZone: laboratory.timeZone })
+          decodeLifeLabsPdfDocument(printed, {
+            timeZone: laboratory.timeZone,
+            healthCardProvince: LifeLabs.HEALTH_CARD_PROVINCE,
+          })
         )
-        const imported = decoded.sections.flatMap((section) =>
-          section.resources.map((entry) => entry.resource)
-        )
+        // Adopted as the import stage adopts them, without its source file.
+        const imported = SectionedList.rows(
+          Effect.runSync(DecodedFileSet.adopt(decoded, KEY_PREFIX)).sectionedList
+        ).map((row) => row.resource)
         const withoutSubject = (resource: FhirResource): FhirResource =>
           resource.resourceType === 'Observation' || resource.resourceType === 'DiagnosticReport'
             ? { ...resource, subject: null }
@@ -289,6 +297,43 @@ describe('LifeLabs.reportsOf', () => {
         expect(renderOf(inputs).map(withoutSubject)).toEqual(
           imported.filter((resource) => resource.resourceType !== 'Patient').map(withoutSubject)
         )
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
+  test("property: print the person's one Ontario health card number, read back as its number and version code", () => {
+    fc.assert(
+      fc.property(inputsArbitrary, (inputs) => {
+        const { laboratory, story } = inputs.storyWithLaboratory
+        const reports = Effect.runSync(
+          LifeLabs.reportsOf(inputs.asOf, story, laboratory, inputs.requisition)
+        )
+        const printedNumbers = [
+          ...new Set(reports.map((report) => report.patient.healthCardNumber)),
+        ]
+        expect(printedNumbers).toHaveLength(1)
+        const [number, versionCode] = printedNumbers[0]?.split(' ') ?? []
+        expect(number).toMatch(/^\d{10}$/)
+        expect(versionCode).toMatch(/^[A-Z]{2}$/)
+
+        const decoded = Effect.runSync(
+          decodeLifeLabsPdfDocument(layoutDocument(reports), {
+            timeZone: laboratory.timeZone,
+            healthCardProvince: LifeLabs.HEALTH_CARD_PROVINCE,
+          })
+        )
+        const patients = SectionedList.rows(
+          Effect.runSync(DecodedFileSet.adopt(decoded, KEY_PREFIX)).sectionedList
+        ).flatMap(({ resource }) => (resource.resourceType === 'Patient' ? [resource] : []))
+        expect(
+          patients.map((patient) =>
+            patient.identifier.map((identifier) => ({
+              value: identifier.value,
+              versionCodes: identifier.extension.map((extension) => extension.valueString),
+            }))
+          )
+        ).toEqual([[{ value: number, versionCodes: [versionCode] }]])
       }),
       { numRuns: RUNS }
     )

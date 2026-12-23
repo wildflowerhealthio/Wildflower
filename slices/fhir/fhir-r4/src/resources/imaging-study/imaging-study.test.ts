@@ -1,7 +1,6 @@
 import { AnnotateArrayWithArbitrary } from '@wildflowerhealthio/kitchen-sink/schema'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { Code } from '../../data-types/base/code.ts'
@@ -9,6 +8,7 @@ import * as FhirString from '../../data-types/base/fhir-string.ts'
 import { CodeableConcept, Coding, IdentifierAndReference, Meta } from '../../data-types/index.ts'
 import * as ImagingStudySeries from './imaging-study-series.ts'
 import * as ImagingStudy from './imaging-study.ts'
+import { SearchParams } from './search-params.ts'
 
 const sampleImagingStudy: typeof ImagingStudy.Schema.Type = {
   resourceType: 'ImagingStudy',
@@ -237,5 +237,28 @@ describe('FhirR4ImagingStudy', () => {
       ],
     }
     roundTrip(studyWithOidModality)
+  })
+})
+
+describe('ImagingStudySearchParams', () => {
+  test('carries every declared parameter through the wire unchanged', () => {
+    // Arrange
+    const query = {
+      _count: '20',
+      _cursor: 'opaque-server-token',
+      _id: 'study-1',
+      identifier: 'urn:dicom:uid|urn:oid:1.2.840.113619.2.55',
+      status: 'available',
+      subject: 'Patient/p-1',
+      started: 'ge2026-01-01',
+      modality: 'CT',
+      basedon: 'ServiceRequest/sr-1',
+    }
+
+    // Act
+    const reEncoded = Schema.encodeSync(SearchParams)(Schema.decodeUnknownSync(SearchParams)(query))
+
+    // Assert
+    expect(reEncoded).toEqual(query)
   })
 })

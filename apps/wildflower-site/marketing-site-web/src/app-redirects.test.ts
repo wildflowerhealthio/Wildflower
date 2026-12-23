@@ -6,7 +6,7 @@ import {
   type HostedAppId,
 } from '@wildflowerhealthio/branding-core'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { APP_REDIRECTS, APEX_REDIRECT_PATHS, redirectPageHtml } from './app-redirects.ts'
@@ -31,6 +31,8 @@ describe('APP_REDIRECTS', () => {
   it('should pin the apex redirect paths', () => {
     expect(Object.values(APEX_REDIRECT_PATHS).toSorted()).toEqual(
       [
+        'app-catalog',
+        'assistant',
         'authorization',
         'fhir-sync-pebble',
         'health-viewer',

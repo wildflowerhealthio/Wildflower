@@ -42,11 +42,13 @@ const HOSTED_APP_SLUGS = [
   'ohif-viewer',
   'fhir-sync-pebble',
   'plots',
+  'assistant',
   'synthetic-data',
   'strength',
   'watch-lifts',
   'launcher',
   'authorization',
+  'app-catalog',
 ] as const
 
 /**

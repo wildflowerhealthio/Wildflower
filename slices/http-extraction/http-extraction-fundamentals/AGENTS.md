@@ -17,12 +17,8 @@ and functions read in the namespace's context (`Extraction.routeTo`, not
 - **`HttpResponseKind`** (`src/http-response-kind.ts`) — the recipe for
   recognizing and decoding one response shape: `name` / `tryRecognize` /
   `parse`. `tryRecognize(url)` returns `Option<RecognizedUrlData>` — `None` when
-  the kind does not claim the URL, `Some { specificity, source? }` when it does,
-  where each kind constructs its **own** identity: recognition, root, and
-  confidence are one read. `source` (structurally `fhir-r4/identity`'s
-  `SourceIdentity`, on purpose) is the namespace this response's resources key
-  under, and is **absent** for a kind that recognizes but mints no identity (a
-  recorder records, it does not import). `parse` takes an `HttpResponse` and
+  the kind does not claim the URL, `Some { specificity }` when it does:
+  recognition and confidence are one read. `parse` takes an `HttpResponse` and
   returns `Effect<readonly TParsed[], ParseError>` — a pure decode, never
   navigation. `make` shallow-clones and deep-freezes.
 - **`UrlMatch`** (`src/url-match.ts`) — the declarative URL-recognition regex
@@ -32,7 +28,7 @@ and functions read in the namespace's context (`Extraction.routeTo`, not
   **and** root are one read of one `^`-anchored, scheme-required pattern (group 1
   captures `https?://<authority><base path>`), so they can never disagree. A
   non-`http(s)` or scheme-less URL is `None` (a deliberate tightening — a root
-  must be a URL a `SourceIdentity` can key under).
+  must be a URL a FHIR server's identifier systems can be built on).
 - **`HttpResponse`** (`src/http-response.ts`) — what a `parse` sees: `id` /
   `url` / `status` / `statusText` / `headers` (`Headers`) / `startedAt` /
   `bytes()` / `text()`. An interface, not a class, so an acquisition path can
@@ -57,9 +53,10 @@ and functions read in the namespace's context (`Extraction.routeTo`, not
   stay on each kind's `tryRecognize`; this must never grow back the deleted
   recognition-carrying `Source`'s role. `make` shallow-clones and deep-freezes.
 - **`SourceDescriptor.ResourceMerge`** — the `mergeResources` hook,
-  `(earlier, later) => TParsed`: how a source combines two resources its kinds
-  emitted in one extraction under one identity (for FHIR, one `resourceType`
-  and `id`), for a source whose feeds each know part of one record. It spans
+  `(earlier, later) => TParsed`: how a source combines two resources its
+  kinds emitted in one extraction under one identity (for FHIR, one
+  `resourceType` and key), for a source whose feeds each know part of one
+  record. It spans
   kinds, which is why it sits on the source and not on a kind. Only a consumer
   that holds a whole extraction before writing applies it: `har-importer-core`
   does, over the whole preview. A source without one keeps every copy.

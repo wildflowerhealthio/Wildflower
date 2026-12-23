@@ -20,11 +20,13 @@ const hostedAppIdArb = fc.constantFrom<HostedAppId>(
   'ohifViewer',
   'fhirSyncPebble',
   'plots',
+  'assistant',
   'syntheticData',
   'strength',
   'watchLifts',
   'launcher',
-  'authorization'
+  'authorization',
+  'appCatalog'
 )
 
 describe('APP_SLUGS', () => {
@@ -36,11 +38,13 @@ describe('APP_SLUGS', () => {
       ohifViewer: 'ohif-viewer',
       fhirSyncPebble: 'fhir-sync-pebble',
       plots: 'plots',
+      assistant: 'assistant',
       syntheticData: 'synthetic-data',
       strength: 'strength',
       watchLifts: 'watch-lifts',
       launcher: 'launcher',
       authorization: 'authorization',
+      appCatalog: 'app-catalog',
     })
   })
 

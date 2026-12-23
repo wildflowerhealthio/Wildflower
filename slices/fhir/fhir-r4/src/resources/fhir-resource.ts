@@ -1,18 +1,30 @@
+// oxlint-disable import/max-dependencies -- the union names each resource type's schema, each its own module
 import { Schema } from 'effect'
 
+import * as AllergyIntolerance from './allergy-intolerance/allergy-intolerance.ts'
 import * as Binary from './binary/binary.ts'
 import * as CarePlan from './care-plan/care-plan.ts'
+import * as Condition from './condition/condition.ts'
+import * as Consent from './consent/consent.ts'
 import * as DiagnosticReport from './diagnostic-report/diagnostic-report.ts'
 import * as DocumentReference from './document-reference/document-reference.ts'
+import * as Endpoint from './endpoint/endpoint.ts'
 import * as Goal from './goal/goal.ts'
 import * as ImagingStudy from './imaging-study/imaging-study.ts'
+import * as Immunization from './immunization/immunization.ts'
+import * as List from './list/list.ts'
+import * as Location from './location/location.ts'
+import * as MedicationAdministration from './medication-administration/medication-administration.ts'
 import * as MedicationDispense from './medication-dispense/medication-dispense.ts'
 import * as MedicationRequest from './medication-request/medication-request.ts'
+import * as MedicationStatement from './medication-statement/medication-statement.ts'
 import * as Observation from './observation/observation.ts'
+import * as Organization from './organization/organization.ts'
 import * as Patient from './patient/patient.ts'
 import * as PlanDefinition from './plan-definition/plan-definition.ts'
 import * as Practitioner from './practitioner/practitioner.ts'
 import * as Procedure from './procedure/procedure.ts'
+import * as Provenance from './provenance/provenance.ts'
 import * as ServiceRequest from './service-request/service-request.ts'
 
 /**
@@ -29,20 +41,31 @@ import * as ServiceRequest from './service-request/service-request.ts'
  * is felt at every call site rather than drifting silently.
  */
 const FhirResourceSchema = Schema.Union(
+  AllergyIntolerance.Schema,
   Binary.Schema,
-  Patient.Schema,
-  Observation.Schema,
-  MedicationRequest.Schema,
-  MedicationDispense.Schema,
-  DocumentReference.Schema,
-  DiagnosticReport.Schema,
-  Practitioner.Schema,
-  ServiceRequest.Schema,
-  ImagingStudy.Schema,
   CarePlan.Schema,
+  Condition.Schema,
+  Consent.Schema,
+  DiagnosticReport.Schema,
+  DocumentReference.Schema,
+  Endpoint.Schema,
   Goal.Schema,
+  ImagingStudy.Schema,
+  Immunization.Schema,
+  List.Schema,
+  Location.Schema,
+  MedicationAdministration.Schema,
+  MedicationDispense.Schema,
+  MedicationRequest.Schema,
+  MedicationStatement.Schema,
+  Observation.Schema,
+  Organization.Schema,
+  Patient.Schema,
   PlanDefinition.Schema,
-  Procedure.Schema
+  Practitioner.Schema,
+  Procedure.Schema,
+  Provenance.Schema,
+  ServiceRequest.Schema
 )
 
 /**

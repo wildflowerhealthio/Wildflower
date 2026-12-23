@@ -1,7 +1,6 @@
 import { HttpClient, HttpClientResponse, type HttpClientRequest } from '@effect/platform'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { buildSmartRouterContext } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
   HAR_ARCHIVE_CODE,
   WEB_TRACE_CODE_SYSTEM,
@@ -17,8 +16,12 @@ import {
 import { DateTime, Effect, Layer, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { ImporterApp } from './app.tsx'
-import { currentRoute, pageAt, stubPageBrowserApis } from './importer-app.test-helpers.ts'
+import {
+  currentRoute,
+  pageAt,
+  renderImporterApp,
+  stubPageBrowserApis,
+} from './importer-app.test-helpers.ts'
 
 /**
  * The app's own wiring, end to end: its router context satisfies
@@ -27,7 +30,7 @@ import { currentRoute, pageAt, stubPageBrowserApis } from './importer-app.test-h
  * mounts walks all the way from a picked HAR to a completed import.
  *
  * Only the transport is a stub. Everything above it — the real
- * `buildSmartRouterContext`, the router over the address bar, the queries, the typed FHIR client, the
+ * `smartRuntimeFor` and `buildSmartRouterContext`, the router over the address bar, the queries, the typed FHIR client, the
  * HAR parser and the source file codec — is the production path, so a break in any
  * of them fails here rather than only on a device.
  *
@@ -357,7 +360,8 @@ const searchsetOf = (...resources: readonly unknown[]): Record<string, unknown> 
 /**
  * A HAR the `fhir-r4` source recognizes: a Patient read and an Observation
  * searchset off one server, built through `web-trace-core`'s own `emitHar` so it
- * is shaped exactly like a real capture. Previews to 1 Patient + 2 Observations.
+ * is shaped exactly like a real capture. Previews to 1 Patient + 2 Observations
+ * about that Patient, so none is left out as naming no patient.
  */
 const RECOGNIZED_HAR: string = Effect.runSync(
   Schema.encode(HarFromJson)(
@@ -381,12 +385,14 @@ const RECOGNIZED_HAR: string = Effect.runSync(
                 id: 'obs-1',
                 status: 'final',
                 code: { text: 'Weight' },
+                subject: { reference: 'Patient/pat-7' },
               },
               {
                 resourceType: 'Observation',
                 id: 'obs-2',
                 status: 'final',
                 code: { text: 'Height' },
+                subject: { reference: 'Patient/pat-7' },
               }
             )
           ),
@@ -511,10 +517,30 @@ const recordingServer = (
         }
       }
 
-      const params = Object.fromEntries(request.urlParams)
+      // A `POST <Type>/_search` is the typed client's search, its parameters
+      // a form body: the import's match and the stored lists. The server
+      // holds nothing, so it finds nothing. Recorded as a search, not a write.
+      if (request.method === 'POST' && request.url.endsWith('/_search')) {
+        recorded.push({
+          method: 'SEARCH',
+          url: request.url,
+          urlParams: Object.fromEntries(new URLSearchParams(body)),
+          authorization,
+          body: '',
+        })
+        return Effect.succeed(HttpClientResponse.fromWeb(request, jsonResponse(searchsetOf())))
+      }
+
+      // Recorded split, as a batch entry is: the source list carries its
+      // search in its URL, the typed client its own as `urlParams`.
+      const [path = '', query = ''] = request.url.split('?', 2)
+      const params = {
+        ...Object.fromEntries(new URLSearchParams(query)),
+        ...Object.fromEntries(request.urlParams),
+      }
       recorded.push({
         method: request.method,
-        url: request.url,
+        url: path,
         urlParams: params,
         authorization,
         body,
@@ -573,9 +599,9 @@ interface MountedApp {
 }
 
 /**
- * Mount the app through the **real** `buildSmartRouterContext`, so the URL
- * prefixing and the bearer header under test are the production ones, at
- * `route` under the test basepath (the app root unless told otherwise).
+ * Mount the app through the **real** SMART runtime, so the URL prefixing and
+ * the bearer header under test are the production ones, at `route` under the
+ * test basepath (the app root unless told otherwise).
  */
 const mount = (config: {
   readonly sourceFiles?: readonly ServerSourceFile[]
@@ -583,11 +609,11 @@ const mount = (config: {
 }): MountedApp => {
   const page = pageAt(config.route ?? '')
   const historyLengthAtMount = window.history.length
-  const context = buildSmartRouterContext(
-    { serverUrl: SERVER_URL, accessToken: ACCESS_TOKEN },
-    recordingServer(config.sourceFiles ?? [])
-  )
-  render(<ImporterApp page={page} context={context} />)
+  renderImporterApp(page, {
+    fhirBaseUrl: SERVER_URL,
+    accessToken: ACCESS_TOKEN,
+    transport: recordingServer(config.sourceFiles ?? []),
+  })
   return { historyLengthAtMount }
 }
 

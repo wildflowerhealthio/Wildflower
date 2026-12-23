@@ -164,7 +164,7 @@ describe('the access page', () => {
     ).toBeNull()
   })
 
-  it('lists the signed-in browsers, this one marked, an unnamed Owner session as the Owner browser and an approved one by its name', async () => {
+  it('lists the signed-in browsers, this one marked, an unnamed same-device session as the On-device browser and a paired one by its name', async () => {
     // Arrange
     const server = stubServer()
 
@@ -175,16 +175,16 @@ describe('the access page', () => {
     const browsers = await sectionTitled('Browsers')
     const rows = within(browsers).getAllByRole('listitem')
     expect(rows).toHaveLength(3)
-    const [thisRow, otherRow, approvedRow] = rows
-    expect(within(thisRow).getByText('Owner browser')).toBeTruthy()
+    const [thisRow, otherRow, pairedRow] = rows
+    expect(within(thisRow).getByText('On-device browser')).toBeTruthy()
     expect(within(thisRow).getByText('This browser')).toBeTruthy()
     expect(
-      within(thisRow).getByText(/^Owner · Signed in .+ · Expires .+ · Last seen .+$/)
+      within(thisRow).getByText(/^On-device · Signed in .+ · Expires .+ · Last seen .+$/)
     ).toBeTruthy()
-    expect(within(otherRow).getByText('Owner browser')).toBeTruthy()
+    expect(within(otherRow).getByText('On-device browser')).toBeTruthy()
     expect(within(otherRow).queryByText('This browser')).toBeNull()
-    expect(within(approvedRow).getByText(approvedBrowserSession.name)).toBeTruthy()
-    expect(within(approvedRow).getByText(/^Approved · Signed in /)).toBeTruthy()
+    expect(within(pairedRow).getByText(pairedBrowserSession.name)).toBeTruthy()
+    expect(within(pairedRow).getByText(/^Paired · Signed in /)).toBeTruthy()
     expect(
       server.requests.find((request) => request.url.endsWith('/authorization/browser-sessions'))
         ?.authorization
@@ -212,7 +212,7 @@ describe('the access page', () => {
     mountAccessPages(server)
     const browsers = await sectionTitled('Browsers')
     const [, otherRow] = within(browsers).getAllByRole('listitem')
-    fireEvent.click(within(otherRow).getByRole('button', { name: 'Actions for Owner browser' }))
+    fireEvent.click(within(otherRow).getByRole('button', { name: 'Actions for On-device browser' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Revoke' }))
     const listReads = (): number =>
       server.requests.filter((request) => request.url.endsWith('/authorization/browser-sessions'))
@@ -247,8 +247,8 @@ describe('the access page', () => {
       () =>
         Response.json(
           otherSessionEnded
-            ? [thisBrowserSession, approvedBrowserSession]
-            : [thisBrowserSession, otherBrowserSession, approvedBrowserSession]
+            ? [thisBrowserSession, pairedBrowserSession]
+            : [thisBrowserSession, otherBrowserSession, pairedBrowserSession]
         ),
       () => {
         otherSessionEnded = true
@@ -261,7 +261,7 @@ describe('the access page', () => {
     mountAccessPages(server)
     const browsers = await sectionTitled('Browsers')
     const [, otherRow] = within(browsers).getAllByRole('listitem')
-    fireEvent.click(within(otherRow).getByRole('button', { name: 'Actions for Owner browser' }))
+    fireEvent.click(within(otherRow).getByRole('button', { name: 'Actions for On-device browser' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Revoke' }))
 
     // Act
@@ -288,7 +288,7 @@ describe('the access page', () => {
     mountAccessPages(server)
     const browsers = await sectionTitled('Browsers')
     const [, otherRow] = within(browsers).getAllByRole('listitem')
-    fireEvent.click(within(otherRow).getByRole('button', { name: 'Actions for Owner browser' }))
+    fireEvent.click(within(otherRow).getByRole('button', { name: 'Actions for On-device browser' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Revoke' }))
 
     // Act
@@ -309,7 +309,7 @@ describe('the access page', () => {
     const [thisRow] = within(browsers).getAllByRole('listitem')
 
     // Act
-    fireEvent.click(within(thisRow).getByRole('button', { name: 'Actions for Owner browser' }))
+    fireEvent.click(within(thisRow).getByRole('button', { name: 'Actions for On-device browser' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Revoke' }))
 
     // Assert
@@ -364,6 +364,182 @@ describe('the access page', () => {
     expect(screen.getByText(medicationsGrant.redirectUri)).toBeTruthy()
     expect(router.state.location.search).toEqual({ iss: SERVER_URL })
   })
+
+  it('changes the grant’s app’s session lifetime from its detail', async () => {
+    // Arrange
+    const server = stubServer()
+    mountAccessPages(server)
+    const approvedApps = await sectionTitled('Approved Apps')
+    fireEvent.click(await within(approvedApps).findByText(medicationsClient.name))
+    const sessionLifetime = await sectionTitled('Session lifetime')
+    expect(
+      within(sessionLifetime).getByText(/These limits belong to the app, so they cover every/)
+    ).toBeTruthy()
+    const save = within(sessionLifetime).getByRole('button', { name: 'Save' })
+    expect(save).toHaveProperty('disabled', true)
+
+    // Act
+    fireEvent.change(within(sessionLifetime).getByLabelText('Sign out after unused for'), {
+      target: { value: '1800' },
+    })
+    fireEvent.click(
+      within(sessionLifetime).getByLabelText(
+        'Sign out when the browser session that signed it in ends'
+      )
+    )
+    fireEvent.click(save)
+
+    // Assert — one PATCH of the client's whole refresh policy.
+    await waitFor(() => {
+      expect(server.writes()).toEqual([
+        {
+          method: 'PATCH',
+          url: `https://ruth.wildflowerhealth.io/authorization/clients/${medicationsClient.clientId}`,
+          authorization: 'Bearer tok_owner',
+          body: {
+            refreshPolicy: {
+              idleTtlSeconds: 1800,
+              maxTtlSeconds: 2592000,
+              endsWithBrowserSession: true,
+            },
+          },
+        },
+      ])
+    })
+  })
+
+  it('offers no session lifetime for the browser-session client, which never refreshes, but does for the host app', async () => {
+    // Arrange
+    const server = stubServer(undefined, undefined, undefined, () =>
+      Response.json([hostClient, browsersClient, medicationsClient])
+    )
+    const { router } = mountAccessPages(server)
+    await sectionTitled('Approved Apps')
+
+    // Act
+    await router.navigate({
+      to: '/approved/$id',
+      params: { id: hostGrant.id },
+      search: { iss: SERVER_URL },
+    })
+
+    // Assert — the host app's grant has the section.
+    expect(await sectionTitled('Session lifetime')).toBeTruthy()
+
+    // Act
+    await router.navigate({
+      to: '/approved/$id',
+      params: { id: browsersGrant.id },
+      search: { iss: SERVER_URL },
+    })
+
+    // Assert — the browser-session client's grant, its name loaded, has none.
+    expect(await screen.findByText(browsersClient.name)).toBeTruthy()
+    expect(screen.getByText(browsersGrant.clientId)).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Session lifetime' })).toBeNull()
+  })
+
+  it('shows a session lifetime changed elsewhere until the Owner edits it', async () => {
+    // Arrange — stored with an idle limit no preset has, then changed elsewhere.
+    let storedIdleTtlSeconds = 2700
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const server = stubServer(undefined, undefined, undefined, () =>
+      Response.json([
+        hostClient,
+        {
+          ...medicationsClient,
+          refreshPolicy: {
+            ...medicationsClient.refreshPolicy,
+            idleTtlSeconds: storedIdleTtlSeconds,
+          },
+        },
+      ])
+    )
+    mountAccessPages(server, queryClient)
+    const approvedApps = await sectionTitled('Approved Apps')
+    fireEvent.click(await within(approvedApps).findByText(medicationsClient.name))
+    const sessionLifetime = await sectionTitled('Session lifetime')
+    const idleTtl = within(sessionLifetime).getByLabelText('Sign out after unused for')
+    expect(idleTtl).toHaveProperty('value', '2700')
+
+    // Act
+    storedIdleTtlSeconds = 7200
+    await queryClient.invalidateQueries()
+
+    // Assert — the untouched form follows the stored policy.
+    await waitFor(() => {
+      expect(idleTtl).toHaveProperty('value', '7200')
+    })
+    expect(within(sessionLifetime).getByRole('button', { name: 'Save' })).toHaveProperty(
+      'disabled',
+      true
+    )
+  })
+
+  it('keeps the Owner’s edit, and shows what Save sends, when the stored lifetime changes, then follows it once saved', async () => {
+    // Arrange — stored with an idle limit no preset has; the Owner edits another field.
+    let stored: { readonly name: string; readonly idleTtlSeconds: number } = {
+      name: medicationsClient.name,
+      idleTtlSeconds: 2700,
+    }
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const server = stubServer(undefined, undefined, undefined, () =>
+      Response.json([
+        hostClient,
+        {
+          ...medicationsClient,
+          name: stored.name,
+          refreshPolicy: {
+            ...medicationsClient.refreshPolicy,
+            idleTtlSeconds: stored.idleTtlSeconds,
+          },
+        },
+      ])
+    )
+    mountAccessPages(server, queryClient)
+    const approvedApps = await sectionTitled('Approved Apps')
+    fireEvent.click(await within(approvedApps).findByText(medicationsClient.name))
+    const sessionLifetime = await sectionTitled('Session lifetime')
+    fireEvent.click(
+      within(sessionLifetime).getByLabelText(
+        'Sign out when the browser session that signed it in ends'
+      )
+    )
+
+    // Act — changed elsewhere, renamed too so the refetch shows.
+    stored = { name: 'Medications', idleTtlSeconds: 7200 }
+    await queryClient.invalidateQueries()
+    expect(await within(sessionLifetime).findByText(/How long Medications stays/)).toBeTruthy()
+
+    // Assert — the drafted 45 minutes is still offered, and selected.
+    const idleTtl = within(sessionLifetime).getByLabelText<HTMLSelectElement>(
+      'Sign out after unused for'
+    )
+    expect(idleTtl.value).toBe('2700')
+    expect(idleTtl.selectedOptions[0]?.textContent).toBe('45 minutes')
+    fireEvent.click(within(sessionLifetime).getByRole('button', { name: 'Save' }))
+    await waitFor(() => {
+      expect(server.writes().map(({ body }) => body)).toEqual([
+        {
+          refreshPolicy: {
+            idleTtlSeconds: 2700,
+            maxTtlSeconds: 2592000,
+            endsWithBrowserSession: true,
+          },
+        },
+      ])
+    })
+
+    // Assert — once saved, the form follows the stored policy again, which
+    // this stub didn't keep.
+    await waitFor(() => {
+      expect(idleTtl.value).toBe('7200')
+    })
+    expect(within(sessionLifetime).getByRole('button', { name: 'Save' })).toHaveProperty(
+      'disabled',
+      true
+    )
+  })
 })
 
 // Helpers
@@ -417,7 +593,7 @@ const pebbleGrant = {
 /** The browser session this page is signed in through. */
 const thisBrowserSession = {
   sid: 'session-this',
-  kind: 'owner',
+  kind: 'same_device',
   name: null,
   createdAt: '2026-10-17T08:00:00.000Z',
   expiresAt: '2026-10-17T16:00:00.000Z',
@@ -434,10 +610,10 @@ const otherBrowserSession = {
 } as const
 
 /** A browser that paired, under the name it was given. */
-const approvedBrowserSession = {
+const pairedBrowserSession = {
   ...otherBrowserSession,
-  sid: 'session-approved',
-  kind: 'approved',
+  sid: 'session-paired',
+  kind: 'paired',
   name: 'Kitchen tablet',
   createdAt: '2026-10-17T06:00:00.000Z',
 } as const
@@ -448,10 +624,11 @@ const medicationsClient = {
   kind: 'public',
   redirectUris: ['https://medications.wildflowerhealth.io/'],
   allowedScopes: ['system/MedicationRequest.rs'],
-  allowedGrantTypes: ['authorization_code'],
+  allowedGrantTypes: ['authorization_code', 'refresh_token'],
   registeredAt: '2026-01-15T09:30:00.000Z',
   disabledAt: null,
   essential: false,
+  refreshPolicy: { idleTtlSeconds: 604800, maxTtlSeconds: 2592000, endsWithBrowserSession: false },
 } as const
 
 const hostClient = {
@@ -460,6 +637,22 @@ const hostClient = {
   name: 'Wildflower Host',
   redirectUris: [],
   essential: true,
+} as const
+
+/** A paired browser's grant, held by the browser-session client. */
+const browsersGrant = {
+  ...pebbleGrant,
+  id: 'grant-browsers',
+  clientId: 'cb9bbe139845cae9654b7909d60d274f',
+  deviceName: 'Kitchen tablet',
+} as const
+
+/** The browser-session client: its tokens are never refreshed, so it has no grant type. */
+const browsersClient = {
+  ...hostClient,
+  clientId: browsersGrant.clientId,
+  name: 'Wildflower Browsers',
+  allowedGrantTypes: [],
 } as const
 
 /** One request as the stub server saw it; `body` is the parsed JSON, if any. */
@@ -485,8 +678,9 @@ const stubServer = (
   answerGrants: () => Response = () =>
     Response.json([medicationsGrant, hostGrant, ownGrant, pebbleGrant]),
   answerBrowserSessions: () => Response = () =>
-    Response.json([thisBrowserSession, otherBrowserSession, approvedBrowserSession]),
-  answerRevokeBrowserSession: () => Response = () => new Response(null, { status: 204 })
+    Response.json([thisBrowserSession, otherBrowserSession, pairedBrowserSession]),
+  answerRevokeBrowserSession: () => Response = () => new Response(null, { status: 204 }),
+  answerClients: () => Response = () => Response.json([hostClient, medicationsClient])
 ): StubServer => {
   const requests: RecordedRequest[] = []
   const answer = (method: string, url: string): Response => {
@@ -494,11 +688,14 @@ const stubServer = (
     if (method === 'GET' && path === '/authorization/grants') {
       return answerGrants()
     }
-    if (method === 'GET' && path === `/authorization/grants/${medicationsGrant.id}`) {
-      return Response.json(medicationsGrant)
+    const grantById = [medicationsGrant, hostGrant, browsersGrant].find(
+      ({ id }) => path === `/authorization/grants/${id}`
+    )
+    if (method === 'GET' && grantById !== undefined) {
+      return Response.json(grantById)
     }
     if (method === 'GET' && path === '/authorization/clients') {
-      return Response.json([hostClient, medicationsClient])
+      return answerClients()
     }
     if (method === 'GET' && path === '/authorization/browser-sessions') {
       return answerBrowserSessions()

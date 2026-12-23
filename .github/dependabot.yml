@@ -9,6 +9,15 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # helios stays on 0.2.8. From 0.2.9 helios-persistence needs rusqlite 0.41,
+      # whose libsqlite3-sys only diesel 2.4 accepts; diesel_migrations 2.4 reads
+      # toml 1, which needs serde >= 1.0.225, and helios pins `=1.0.224`. Dependabot
+      # can then bump only some helios crates, and a split helios doesn't
+      # compile (#1072).
+      - dependency-name: 'helios-*'
+        versions:
+          - '>0.2.8'
     groups:
       # Bundle routine version bumps into one PR to cut review noise.
       cargo-minor-patch:
@@ -27,9 +36,9 @@ updates:
     ignore:
       # Bare `typescript` stays on 5.x: the `typescript` 7 npm package is the Go
       # port with no JS compiler API, which typescript-eslint, the editor's
-      # tsserver and the ES5 lowering in fhir-sync-pebble-watchapp/pkjs need. The
-      # catalog's `typescript-7` alias takes minor and patch updates. See
-      # docs/TypeScript/Versions Reference.md.
+      # tsserver and the ES5 lowering in fhir-sync-pebble-watchapp/pkjs need.
+      # Dependabot doesn't update the catalog's `npm:` alias entries, so the
+      # `typescript-7` alias moves by hand. See docs/TypeScript/Versions Reference.md.
       - dependency-name: typescript
         update-types:
           - version-update:semver-major
@@ -40,6 +49,11 @@ updates:
         update-types:
           - version-update:semver-major
       - dependency-name: '@effect/*'
+        update-types:
+          - version-update:semver-major
+      # `effect` 3 depends on `fast-check` 3, and `Arbitrary.make` hands its copy's
+      # arbitraries to ours, so the two stay on one major until Effect 4 (#1070).
+      - dependency-name: fast-check
         update-types:
           - version-update:semver-major
       # Sentry 11 removed `SentrySampler`, `SentrySpanProcessor` and
@@ -54,6 +68,19 @@ updates:
       - dependency-name: '@tauri-apps/*'
         update-types:
           - version-update:semver-minor
+      # OpenTelemetry JS 3.0 moves as one set: `resources` 3 and the 0.300
+      # exporters peer `api` 1.10, which `sdk-trace-base` 2.x refuses. And
+      # `@effect/opentelemetry` (0.64 and 4.x alike) still peers the 2.x SDK, so the
+      # set waits for an `@effect/opentelemetry` release that accepts 3.0.
+      - dependency-name: '@opentelemetry/*'
+        update-types:
+          - version-update:semver-major
+      - dependency-name: '@opentelemetry/api'
+        versions:
+          - '>=1.10.0'
+      - dependency-name: '@opentelemetry/exporter-trace-otlp-http'
+        versions:
+          - '>=0.300.0'
     groups:
       js-minor-patch:
         update-types:

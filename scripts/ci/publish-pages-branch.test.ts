@@ -175,6 +175,39 @@ describe('publish-pages-branch.sh', () => {
     ])
   })
 
+  it('should tear down several previews in one commit', () => {
+    publish('production', build('prod', app), 'x.example', notFoundPage('a'))
+    for (const pr of ['7', '12', '30']) {
+      publish('preview', pr, build(`build-${pr}`, app), notFoundPage('a'))
+    }
+
+    const result = publish('teardown', '7', '30')
+
+    expect(result.status).toBe(0)
+    expect(branchFiles().filter((file) => file.startsWith('pr-'))).toEqual([
+      'pr-12/assets/app.js',
+      'pr-12/index.html',
+    ])
+    expect(git('rev-list', '--count', 'gh-pages')).toBe('1')
+  })
+
+  it('should list the PR numbers of the previews the branch holds', () => {
+    expect(publish('previews')).toEqual({ status: 0, output: '' })
+    publish(
+      'production',
+      build('prod', { ...app, 'pr-notes/index.html': 'notes' }),
+      'x.example',
+      notFoundPage('a')
+    )
+    publish('preview', '7', build('seven', app), notFoundPage('a'))
+    publish('preview', '12', build('twelve', app), notFoundPage('a'))
+
+    const result = publish('previews')
+
+    expect(result.status).toBe(0)
+    expect(result.output.trim().split('\n').toSorted()).toEqual(['12', '7'])
+  })
+
   it('should succeed without pushing when there is nothing to tear down', () => {
     expect(publish('teardown', '7').status).toBe(0)
     publish('production', build('prod', app), 'x.example', notFoundPage('a'))

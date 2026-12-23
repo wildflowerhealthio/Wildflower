@@ -1,27 +1,36 @@
 import { writeDicom } from '@wildflowerhealthio/dicom/test-helpers'
-import { type FhirResource, Patient } from '@wildflowerhealthio/fhir-r4/resources'
-import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { DecodedFile, FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { type FhirResourceWithId, Patient } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  DecodedFileSet,
+  DecodeFunction,
+  type PickedFile,
+  type ReviewRow,
+  Section,
+  SectionedList,
+} from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, ParseResult, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
+import { Array as Arr, Effect, FastCheck as fc, Layer, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  claimedFormats,
-  groupByFormat,
+  claimPicks,
+  type DecodedBatch,
   readBatch,
   type ReadRegistry,
   redecodeFormat,
 } from './read-batch.ts'
 import { defaultFormatSettings, type FormatKind, formatKinds, formatRegistry } from './registry.ts'
+import { isSourceFileOf } from './resolve-mentions.ts'
+import * as ReviewGroup from './review-group.ts'
 
 /**
  * The batch read over a fake registry whose formats claim files by name
- * prefix and decode by a settings-driven rule — enough to pin the grouping,
+ * prefix and decode by a settings-driven rule — enough to pin the claiming,
  * the deterministic ids, and the settings re-decode without any real
- * format — plus one pass over the real registry to show the grouping holds
- * with a genuine DICOM file beside an unrecognized one.
+ * format — plus one pass over the real registry to show the claiming holds
+ * with a genuine DICOM file and a PDF beside an unrecognized one.
  */
 
 /** A pick claimed by the fake format named in its file name (`har-…`, `pdf-…`, `dcm-…`), or by none. */
@@ -48,76 +57,90 @@ const kindOf = (fileName: string): FormatKind | undefined => {
   return undefined
 }
 
-/** Every review key a format's result offers, in review order. */
-const reviewKeys = (result: FormatDecode.Result<FormatKind>): readonly string[] =>
-  DecodedFile.resources(result.decoded).map((resource) => resource.key)
+/** `kind`'s group of `batch`, failing the test when the format took no part. */
+const groupOf = (batch: DecodedBatch, kind: FormatKind): ReviewGroup.Type => {
+  const group = batch.groups[kind]
+  if (group === undefined) throw expect.fail(`expected ${kind} to take part`)
+  return group
+}
 
-const fakeResource = (id: string): FhirResource =>
-  Schema.decodeUnknownSync(Patient.Schema)({ resourceType: 'Patient', id })
+/** Every review key a format's group offers, in review order. */
+const reviewKeys = (group: ReviewGroup.Type): readonly string[] =>
+  ReviewGroup.rows(group).map((row) => row.reviewKey)
 
-/** A fake decode: aggregates files into one FormatDecodeResult. A file whose first byte is 0 is unreadable. */
-const fakeDecode =
-  <K extends FormatKind>(kind: K) =>
-  (files: readonly PickedFile.Type[], settings: unknown): Effect.Effect<FormatDecode.Result<K>> =>
-    Effect.succeed({
-      id: FormatDecode.makeId(kind, files),
-      title: files.map((f) => f.fileName).join(', '),
-      files,
-      format: kind,
-      decoded: {
-        sections: files
-          .filter((file) => file.bytes[0] !== 0)
-          .map((file) => ({
-            title: `${kind}:${JSON.stringify(settings)}`,
-            resources: [
-              {
-                key: `r:${file.fileName}`,
-                title: `Patient/${kind}-${file.fileName}`,
-                resource: fakeResource(`${kind}-${file.fileName}`),
-              },
-            ],
-          })),
-        notes: [],
-      },
-      unreadableFiles: files
-        .filter((file) => file.bytes[0] === 0)
-        .map((file) => ({
-          id: FormatDecode.makeId(kind, [file]),
-          title: file.fileName,
-          pickedFile: file,
-          error: new ParseResult.ParseError({
-            issue: new ParseResult.Type(Schema.Unknown.ast, file.fileName, 'zero'),
+/** A Patient its source calls `id`, detached as a decoder hands it over. */
+const fakeResource = (id: string): DetachedResource.Type =>
+  DetachedResource.fromServerRecord('https://example.test/fhir')(
+    Schema.decodeUnknownSync(Patient.Schema)({ resourceType: 'Patient', id })
+  )
+
+/** A fake decode: one section per file, under the settings. A file whose first byte is 0 is unreadable. */
+const fakeDecode = <K extends FormatKind>(kind: K): DecodeFunction.Type<unknown, K> =>
+  DecodeFunction.make({
+    format: kind,
+    decodeFileSet: ([file], settings) =>
+      file.bytes[0] === 0
+        ? Effect.fail(
+            new ParseResult.ParseError({
+              issue: new ParseResult.Type(Schema.Unknown.ast, file.fileName, 'zero'),
+            })
+          )
+        : Effect.succeed({
+            pickedFiles: [DecodedFileSet.unidentified(file)],
+            sectionedList: SectionedList.make([
+              Section.make(`${kind}:${JSON.stringify(settings)}`, [
+                {
+                  localKey: `r:${file.fileName}`,
+                  resource: fakeResource(`${kind}-${file.fileName}`),
+                  sourceUrl: Option.none(),
+                },
+              ]),
+            ]),
+            notes: [],
           }),
-        })),
-    })
+  })
 
-const fakeRegistry: ReadRegistry = {
+/** Source-file constants for a fake format. */
+const sourceFileFormatOf = (kind: FormatKind): PickedFile.FormatValue => ({
+  coding: { system: 'https://example.test/fhir/CodeSystem/source-file', code: kind },
+  contentType: 'application/octet-stream',
+  descriptionPrefix: `${kind}: `,
+})
+
+/** The sections a format's decode read out of its files, its source file sections left out. */
+const extractedSections = (group: ReviewGroup.Type): readonly Section.Type<ReviewRow.Type>[] =>
+  group.sectionedList.sections.filter((section) => section.title !== 'Source file')
+
+const fakeRegistry: ReadRegistry<never> = {
   har: {
     format: 'har',
     detect: (_b: Uint8Array, name: string) => kindOf(name) === 'har',
     decode: fakeDecode('har'),
+    sourceFileFormat: sourceFileFormatOf('har'),
   },
   'lifelabs-pdf': {
     format: 'lifelabs-pdf',
     detect: (_b: Uint8Array, name: string) => kindOf(name) === 'lifelabs-pdf',
     decode: fakeDecode('lifelabs-pdf'),
+    sourceFileFormat: sourceFileFormatOf('lifelabs-pdf'),
   },
   dicom: {
     format: 'dicom',
     detect: (_b: Uint8Array, name: string) => kindOf(name) === 'dicom',
     decode: fakeDecode('dicom'),
+    sourceFileFormat: sourceFileFormatOf('dicom'),
   },
 }
 
-describe('groupByFormat', () => {
-  it('property: every pick lands in exactly one group (or unrecognized), pick order kept within each', () => {
+describe('claimPicks', () => {
+  it('property: every pick is claimed by exactly one format (or unrecognized), pick order kept within each', () => {
     fc.assert(
       fc.property(fc.array(pickArbitrary), (picks) => {
         const stamped = withIds(picks)
-        const { groups, unrecognized } = groupByFormat(fakeRegistry, picks)
-        const regrouped = [...groups.values()].flat().concat(unrecognized)
-        expect(regrouped.length).toBe(picks.length)
-        for (const [kind, files] of groups) {
+        const { claimed, unrecognized } = claimPicks(fakeRegistry, picks)
+        const reclaimed = Object.values(claimed).flat().concat(unrecognized)
+        expect(reclaimed.length).toBe(picks.length)
+        for (const [kind, files] of Object.entries(claimed)) {
           expect(files).toEqual(stamped.filter((pick) => kindOf(pick.fileName) === kind))
         }
         expect(unrecognized).toEqual(stamped.filter((pick) => kindOf(pick.fileName) === undefined))
@@ -129,8 +152,8 @@ describe('groupByFormat', () => {
   it('property: the id it stamps is the slot in the whole batch, whatever format claimed it', () => {
     fc.assert(
       fc.property(fc.array(pickArbitrary, { maxLength: 8 }), (picks) => {
-        const { groups, unrecognized } = groupByFormat(fakeRegistry, picks)
-        const everyPick = [...groups.values()].flat().concat(unrecognized)
+        const { claimed, unrecognized } = claimPicks(fakeRegistry, picks)
+        const everyPick = Object.values(claimed).flat().concat(unrecognized)
         const ids = new Map(everyPick.map((pick) => [pick.id, pick]))
         expect(ids.size).toBe(picks.length)
         for (const [index, pick] of picks.entries()) {
@@ -149,14 +172,16 @@ describe('readBatch', () => {
         const batch = await Effect.runPromise(readBatch(fakeRegistry, defaultFormatSettings, picks))
         const stamped = withIds(picks)
         for (const kind of formatKinds) {
-          const result = batch[kind]
           const expectedFiles = stamped.filter((pick) => kindOf(pick.fileName) === kind)
-          expect(result.files).toEqual(expectedFiles)
-          expect(result.format).toBe(kind)
+          expect(batch.groups[kind] === undefined).toBe(expectedFiles.length === 0)
+        }
+        for (const [kind, group] of ReviewGroup.entries(batch.groups, formatKinds)) {
+          const expectedFiles = stamped.filter((pick) => kindOf(pick.fileName) === kind)
+          expect(group.files).toEqual(expectedFiles)
           const expectedReadable = expectedFiles.filter((f) => f.bytes[0] !== 0)
           const expectedUnreadable = expectedFiles.filter((f) => f.bytes[0] === 0)
-          expect(result.decoded.sections.length).toBe(expectedReadable.length)
-          expect(result.unreadableFiles.length).toBe(expectedUnreadable.length)
+          expect(extractedSections(group).length).toBe(expectedReadable.length)
+          expect(group.unreadableFiles.length).toBe(expectedUnreadable.length)
         }
         const expectedUnrecognized = picks.filter((pick) => kindOf(pick.fileName) === undefined)
         expect(batch.unrecognizedFiles.length).toBe(expectedUnrecognized.length)
@@ -169,11 +194,16 @@ describe('readBatch', () => {
   })
 
   it('should decode each format under its own settings', async () => {
-    const settings = { ...defaultFormatSettings, har: { disabledKinds: ['X'] } }
+    const settings = {
+      ...defaultFormatSettings,
+      'lifelabs-pdf': { ...defaultFormatSettings['lifelabs-pdf'], timeZone: 'America/Vancouver' },
+    }
     const batch = await Effect.runPromise(
-      readBatch(fakeRegistry, settings, [{ fileName: 'har-a', bytes: new Uint8Array([1]) }])
+      readBatch(fakeRegistry, settings, [{ fileName: 'pdf-a', bytes: new Uint8Array([1]) }])
     )
-    expect(batch.har.decoded.sections[0]?.title).toBe(`har:${JSON.stringify(settings.har)}`)
+    expect(extractedSections(groupOf(batch, 'lifelabs-pdf'))[0]?.title).toBe(
+      `lifelabs-pdf:${JSON.stringify(settings['lifelabs-pdf'])}`
+    )
   })
 })
 
@@ -193,17 +223,23 @@ describe('redecodeFormat', () => {
           )
           for (const kind of formatKinds) {
             if (kind !== changed) {
-              expect(after[kind]).toBe(before[kind])
+              expect(after.groups[kind]).toBe(before.groups[kind])
               continue
             }
+            const groupAfter = after.groups[kind]
+            const groupBefore = before.groups[kind]
+            if (groupBefore === undefined) {
+              expect(after).toBe(before)
+              continue
+            }
+            if (groupAfter === undefined) throw expect.fail(`expected ${kind} to keep its group`)
             // The ids the reviewer's selection is keyed by survive the re-decode.
-            expect(after[kind].id).toBe(before[kind].id)
-            expect(after[kind].files).toEqual(before[kind].files)
-            expect(after[kind].unreadableFiles.map((file) => file.id)).toEqual(
-              before[kind].unreadableFiles.map((file) => file.id)
+            expect(groupAfter.files).toBe(groupBefore.files)
+            expect(groupAfter.unreadableFiles.map((file) => file.id)).toEqual(
+              groupBefore.unreadableFiles.map((file) => file.id)
             )
-            expect(reviewKeys(after[kind])).toEqual(reviewKeys(before[kind]))
-            for (const section of after[kind].decoded.sections) {
+            expect(reviewKeys(groupAfter)).toEqual(reviewKeys(groupBefore))
+            for (const section of extractedSections(groupAfter)) {
               expect(section.title).toBe(`${changed}:${JSON.stringify(settings[changed])}`)
             }
           }
@@ -215,8 +251,18 @@ describe('redecodeFormat', () => {
   })
 })
 
+/** An extractor that reads every PDF as one blank Letter page — a PDF that is no LifeLabs report. */
+const extractorReadingBlankPage = Layer.succeed(PositionedTextExtractor, {
+  extract: () =>
+    Effect.succeed({
+      format: 'wildflower-positioned-text',
+      version: 1,
+      pages: [{ pageNumber: 1, width: 612, height: 792, runs: [] }],
+    }),
+})
+
 describe('readBatch over the real registry', () => {
-  it('should read a DICOM file into a decoded result with its Source file section, and leave a text file unrecognized', async () => {
+  it('should read a DICOM file into a decoded result with its Source file section, run a PDF through the extractor, and leave a text file unrecognized', async () => {
     const dicomBytes = writeDicom({
       StudyInstanceUID: '1.2.3.4.5',
       SeriesInstanceUID: '1.2.3.4.5.1',
@@ -229,37 +275,119 @@ describe('readBatch over the real registry', () => {
     const picks: readonly PickedFile.NamedBytes[] = [
       { fileName: 'notes.txt', bytes: new TextEncoder().encode('hello') },
       { fileName: 'scan.dcm', bytes: dicomBytes },
+      { fileName: 'blank.pdf', bytes: new TextEncoder().encode('%PDF-1.7 stand-in') },
     ]
-    const batch = await Effect.runPromise(readBatch(formatRegistry, defaultFormatSettings, picks))
-    expect(batch.dicom.files.length).toBe(1)
-    expect(batch.dicom.decoded.sections[0]?.title).toBe('Source file')
-    expect(batch.dicom.decoded.sections.length).toBeGreaterThan(1)
+    const batch = await Effect.runPromise(
+      readBatch(formatRegistry, defaultFormatSettings, picks).pipe(
+        Effect.provide(extractorReadingBlankPage)
+      )
+    )
+    const dicom = groupOf(batch, 'dicom')
+    const lifeLabs = groupOf(batch, 'lifelabs-pdf')
+    expect(lifeLabs.files.map((file) => file.fileName)).toEqual(['blank.pdf'])
+    expect(lifeLabs.unreadableFiles.map((file) => file.title)).toEqual(['blank.pdf'])
+    expect(dicom.files.length).toBe(1)
+    expect(dicom.sectionedList.sections[0]?.title).toBe('Source file')
+    expect(dicom.sectionedList.sections.length).toBeGreaterThan(1)
     expect(batch.unrecognizedFiles.length).toBe(1)
     expect(batch.unrecognizedFiles[0]?.title).toBe('notes.txt')
   })
 })
 
-describe('claimedFormats', () => {
-  it('property: names exactly the formats a pick gave files to, in registry order', async () => {
+/** One file of a two-file DICOM study, named by its instance. */
+const studyFile = (instance: number): PickedFile.NamedBytes => ({
+  fileName: `scan-${instance}.dcm`,
+  bytes: writeDicom({
+    StudyInstanceUID: '1.2.3.4.5',
+    SeriesInstanceUID: '1.2.3.4.5.1',
+    SOPInstanceUID: `1.2.3.4.5.1.${instance}`,
+    InstanceNumber: instance,
+    SOPClassUID: '1.2.840.10008.5.1.4.1.1.2',
+    PatientName: { family: 'Doe', given: 'John', text: 'Doe John' },
+    PatientID: 'P001',
+    Modality: 'CT',
+  }),
+})
+
+describe('a DICOM study read over the real registry', () => {
+  const readStudy = async (
+    picks: readonly PickedFile.NamedBytes[]
+  ): Promise<readonly FhirResourceWithId[]> => {
+    const batch = await Effect.runPromise(
+      readBatch(formatRegistry, defaultFormatSettings, picks).pipe(
+        Effect.provide(extractorReadingBlankPage)
+      )
+    )
+    const dicom = groupOf(batch, 'dicom')
+    expect(dicom.unreadableFiles).toEqual([])
+    return ReviewGroup.rows(dicom).map((row) => row.resource)
+  }
+
+  it("files every source file under the study's patient, each instance naming its own, every record stamped with the smallest", async () => {
+    const resources = await readStudy([studyFile(1), studyFile(2)])
+    const sourceFiles = resources.filter((one) => isSourceFileOf('dicom', one))
+    const [patient] = resources.filter((one) => one.resourceType === 'Patient')
+    const [study] = resources.filter((one) => one.resourceType === 'ImagingStudy')
+    if (study?.resourceType !== 'ImagingStudy') throw expect.fail('expected an ImagingStudy')
+    const sourceFileIdByName = new Map(
+      sourceFiles.map((one) => [
+        one.resourceType === 'DocumentReference' ? one.content[0]?.attachment.title : null,
+        one.id,
+      ])
+    )
+
+    expect(
+      sourceFiles.map((one) =>
+        one.resourceType === 'DocumentReference'
+          ? [one.subject?.reference, one.context?.related.map((related) => related.reference)]
+          : []
+      )
+    ).toEqual(Arr.makeBy(2, () => [`Patient/${patient?.id}`, [`ImagingStudy/${study.id}`]]))
+    expect(study.series[0]?.instance.map((instance) => instance.extension[0]?.valueString)).toEqual(
+      [sourceFileIdByName.get('scan-1.dcm'), sourceFileIdByName.get('scan-2.dcm')]
+    )
+    const [smallest] = sourceFiles.map((one) => one.id).toSorted()
+    expect(
+      new Set(
+        resources.filter((one) => !isSourceFileOf('dicom', one)).map((one) => one.meta?.source)
+      )
+    ).toEqual(new Set([`DocumentReference/${smallest}`]))
+  })
+
+  it('reads the same study, picked in any order, to the same records', async () => {
+    const recordsOf = async (
+      picks: readonly PickedFile.NamedBytes[]
+    ): Promise<readonly FhirResourceWithId[]> =>
+      (await readStudy(picks)).filter((one) => !isSourceFileOf('dicom', one))
+    expect(await recordsOf([studyFile(2), studyFile(1)])).toEqual(
+      await recordsOf([studyFile(1), studyFile(2)])
+    )
+  })
+})
+
+describe('readBatch, the formats that take part', () => {
+  it('property: gives a group to exactly the formats a pick gave files to, in registry order', async () => {
     await fc.assert(
       fc.asyncProperty(batchArbitrary(6), async (picks) => {
         const batch = await Effect.runPromise(readBatch(fakeRegistry, defaultFormatSettings, picks))
         const expected = formatKinds.filter((kind) =>
           picks.some((pick) => kindOf(pick.fileName) === kind)
         )
-        expect(claimedFormats(batch)).toEqual(expected)
+        expect(ReviewGroup.entries(batch.groups, formatKinds).map(([kind]) => kind)).toEqual(
+          expected
+        )
       }),
       { numRuns: numRunsFor({ base: 40 }) }
     )
   })
 
-  it('names no format for a batch of unrecognized picks only', async () => {
+  it('gives no format a group for a batch of unrecognized picks only', async () => {
     const batch = await Effect.runPromise(
       readBatch(fakeRegistry, defaultFormatSettings, [
         { fileName: 'txt-a', bytes: new Uint8Array([1]) },
       ])
     )
-    expect(claimedFormats(batch)).toEqual([])
+    expect(batch.groups).toEqual({})
   })
 })
 

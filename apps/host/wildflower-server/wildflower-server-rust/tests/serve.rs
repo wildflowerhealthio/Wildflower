@@ -18,7 +18,9 @@
 //! through the relay is answered there, and logged.
 //!
 //! A SMART app's launch carries a `launch` the apps slice mints through
-//! the authorization server, which the app's `/oauth/authorize` consumes once.
+//! the authorization server, which the app's `/oauth/authorize` consumes once,
+//! from a browser with a browser session; a browser without one is sent to
+//! pairing first, leaving the launch unspent.
 //! A visitor that starts authorization requests faster than its allowance is
 //! answered `429`, and the request log records it.
 //! The FHIR API takes a browser session cookie as its bearer, which
@@ -44,7 +46,10 @@ use tokio_rustls::client::TlsStream;
 use tokio_rustls::TlsConnector;
 use tokio_util::sync::CancellationToken;
 use url::Url;
-use wildflowerhealthio_authorization_server::domain::token::{mint_access_token, NewJwtArgs};
+use wildflowerhealthio_authorization_server::domain::access_token::{
+    mint_access_token, NewAccessTokenArgs,
+};
+use wildflowerhealthio_authorization_server::domain::grant_store::SigningKeysTx as _;
 use wildflowerhealthio_authorization_server::{GrantStore, SqliteGrantStore};
 use wildflowerhealthio_request_log::domain::request_log::RequestLogFilter;
 use wildflowerhealthio_request_log::domain::RequestLogStore;
@@ -100,8 +105,6 @@ fn server_config(server_dir: PathBuf) -> WildflowerServerConfig {
             .expect("authorization URL"),
         host_app_client_scopes:
             wildflowerhealthio_authorization_server::default_host_app_client_scopes(),
-        wildflower_host_app_client_id:
-            wildflowerhealthio_authorization_server::WILDFLOWER_HOST_APP_CLIENT_ID.to_owned(),
         // A relay nothing listens at: the tunnel dials and retries in the
         // background, which the server's lifecycle doesn't wait on, and the
         // domain below never answers.
@@ -207,7 +210,7 @@ async fn start_serving(
     let certificate = cache_self_signed_certificate(&certificate_dir(server_dir)).await;
     let server = tokio::time::timeout(
         LIFECYCLE_TIMEOUT,
-        set_up(server_config(server_dir.to_owned()), observers),
+        set_up(server_config(server_dir.to_owned()), observers, &[]),
     )
     .await
     .expect("the server sets up in time")
@@ -261,6 +264,10 @@ impl TunnelClient {
     ) -> Self {
         let mut roots = rustls::RootCertStore::empty();
         roots.add(certificate).expect("a root");
+        #[expect(
+            deprecated,
+            reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+        )]
         let mut config = rustls::ClientConfig::builder_with_provider(Arc::new(
             rustls::crypto::ring::default_provider(),
         ))
@@ -348,6 +355,13 @@ fn request(method: Method, path: &str) -> http::request::Builder {
         .method(method)
         .uri(path)
         .header(header::HOST, DOMAIN)
+}
+
+/// An empty, and so malformed, `POST /oauth/device_authorization`.
+fn device_authorization() -> Request<Full<Bytes>> {
+    request(Method::POST, "/oauth/device_authorization")
+        .body(Full::default())
+        .expect("a request")
 }
 
 /// `GET path` with no body.
@@ -654,12 +668,12 @@ fn client_token(server_dir: &Path, server_origin: &str, scopes: &[String]) -> St
         .expect("open the server's database");
     let signing_key = SqliteGrantStore::new(pool)
         .expect("grant store")
-        .active_signing_key()
+        .read(|tx| tx.active_signing_key())
         .expect("signing-key query")
         .expect("an active signing key");
     mint_access_token(
         &signing_key,
-        &NewJwtArgs {
+        &NewAccessTokenArgs {
             client_id: "request-log-reader",
             scopes,
             ttl: chrono::Duration::minutes(5),
@@ -983,9 +997,14 @@ async fn the_tunnel_listener_serves_remote_requests_as_the_public_origin() {
     shut_down(&shutdown, serving).await;
 }
 
-/// `GET /oauth/authorize` for the seeded Plots client with `launch`,
-/// as the app's browser would reach it; the `Location` it redirects to.
-async fn authorize_plots_launch(tunnel: &TunnelClient, launch: &str, aud: &str) -> String {
+/// `GET /oauth/authorize` for the seeded Plots client with `launch`, as the
+/// app's browser would reach it, carrying `session_cookie` when there is one.
+async fn authorize_plots_launch(
+    tunnel: &TunnelClient,
+    session_cookie: Option<&str>,
+    launch: &str,
+    aud: &str,
+) -> TunnelResponse {
     let mut authorize_url = Url::parse(SERVER_ORIGIN)
         .and_then(|origin| origin.join("oauth/authorize"))
         .expect("authorize URL");
@@ -1003,23 +1022,28 @@ async fn authorize_plots_launch(tunnel: &TunnelClient, launch: &str, aud: &str) 
         .append_pair("state", "xyz")
         .append_pair("launch", launch)
         .append_pair("aud", aud);
-    let response = tunnel.send(get(&path_of(authorize_url.as_str()))).await;
-    assert_eq!(response.status, StatusCode::FOUND);
-    response.location()
+    let request = request(Method::GET, &path_of(authorize_url.as_str()));
+    let request = match session_cookie {
+        Some(session_cookie) => request.header(header::COOKIE, session_cookie),
+        None => request,
+    };
+    tunnel
+        .send(request.body(Full::default()).expect("a request"))
+        .await
 }
 
 /// The composition root's launch wiring: `POST /apps/{id}` for a SMART app
 /// answers its launch URL with the FHIR base as `iss` and a `launch` the authorization server
-/// minted for the app's client, and that `launch` parks one authorization
-/// request at `/oauth/authorize`, then is refused.
+/// minted for the app's client. A browser without a session is sent to
+/// pairing and leaves the launch unspent; the signed-in browser's request
+/// parks one authorization request with it, and a second use goes back to
+/// the app, told the launch was already used.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_smart_launch_is_minted_for_its_client_and_consumed_once() {
-    let server_dir = tempfile::tempdir().expect("temp server folder");
-    let shutdown = CancellationToken::new();
-    let (tunnel, _handles, serving) =
-        start_serving(server_dir.path(), observers(), shutdown.clone()).await;
+    let server = UiServer::start().await;
+    let tunnel = &server.tunnel;
     let launcher = client_token(
-        server_dir.path(),
+        server.server_dir.path(),
         SERVER_ORIGIN,
         &[
             "system/*.cruds".to_owned(),
@@ -1050,19 +1074,32 @@ async fn a_smart_launch_is_minted_for_its_client_and_consumed_once() {
     assert_eq!(iss, SERVER_ORIGIN);
     assert!(!launch.is_empty());
 
-    let parked = authorize_plots_launch(&tunnel, &launch, &iss).await;
+    let sessionless = authorize_plots_launch(tunnel, None, &launch, &iss).await;
+    assert_eq!(sessionless.status, StatusCode::FOUND);
     assert!(
-        parked.ends_with("/wait"),
-        "the launch parks a request for the Owner, got {parked}"
+        sessionless.location().starts_with("pair?next="),
+        "a browser without a session pairs first, got {}",
+        sessionless.location()
     );
+
+    let owner_cookie = server.sign_in_as_the_owner().await;
+    let parked = authorize_plots_launch(tunnel, Some(&owner_cookie), &launch, &iss).await;
+    assert_eq!(parked.status, StatusCode::FOUND);
+    assert!(
+        parked.location().ends_with("/consent"),
+        "the launch parks a request for the Owner, got {}",
+        parked.location()
+    );
+    let replayed = authorize_plots_launch(tunnel, Some(&owner_cookie), &launch, &iss).await;
+    assert_eq!(replayed.status, StatusCode::FOUND);
     assert_eq!(
-        authorize_plots_launch(&tunnel, &launch, &iss).await,
+        replayed.location(),
         "https://plots.wildflowerhealth.io/?error=invalid_request\
          &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz",
         "the launch works once"
     );
 
-    shut_down(&shutdown, serving).await;
+    server.shut_down().await;
 }
 
 /// Every URL the SMART discovery document advertises is on the server's
@@ -1157,7 +1194,10 @@ impl UiServer {
             .expect("sign-in URL");
         sign_in_url
             .query_pairs_mut()
-            .append_pair("code", &self.handles.same_device_sign_in_code_minter.mint())
+            .append_pair(
+                "code",
+                self.handles.same_device_sign_in_code_minter.mint().as_str(),
+            )
             .append_pair("next", "/ui");
         let signed_in = self.tunnel.send(get(&path_of(sign_in_url.as_str()))).await;
         assert_eq!(signed_in.status, StatusCode::SEE_OTHER);
@@ -1212,22 +1252,26 @@ impl UiServer {
 /// The FHIR web UI's sign-in through the composed server, as far as a test
 /// reaches: its assets are served without a session, the UI sends the
 /// browser to the authorization server's authorize endpoint on the server's
-/// origin as its seeded client, the Owner approves, and the browser is sent
-/// back to the UI's callback there. A FHIR read without a session is refused
-/// at the gate.
+/// origin as its seeded client, which sends a browser without a browser
+/// session to pairing first. The Owner's signed-in browser parks the request,
+/// the Owner approves, and the browser is sent back to the UI's callback
+/// there. A FHIR read without a session is refused at the gate.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_fhir_ui_sends_its_sign_in_through_the_authorization_server() {
     let server = UiServer::start().await;
 
-    // The UI's assets are served before sign-in, past the gate; a `/ui` path
-    // the UI doesn't serve falls through to the gate.
+    // The UI's assets are served before sign-in, past the gate; any other
+    // `/ui` path is the UI's own, an unknown one included, so a browser
+    // without a session is sent to its sign-in.
     assert_eq!(
         server.tunnel.send(get("/ui/assets/app.css")).await.status,
         StatusCode::OK
     );
+    let unknown_page = server.tunnel.send(get("/ui/no-such-page")).await;
+    assert_eq!(unknown_page.status, StatusCode::SEE_OTHER);
     assert_eq!(
-        server.tunnel.send(get("/ui/no-such-page")).await.status,
-        StatusCode::UNAUTHORIZED
+        unknown_page.location(),
+        "/ui/login?next=%2Fui%2Fno-such-page"
     );
 
     let login = server.tunnel.send(get("/ui/login")).await;
@@ -1237,12 +1281,29 @@ async fn the_fhir_ui_sends_its_sign_in_through_the_authorization_server() {
         "sent to the authorization server's authorize endpoint, got {authorize_url}"
     );
 
-    let parked = server.tunnel.send(get(&path_of(&authorize_url))).await;
-    let wait_page = parked.location();
-    let request_id = wait_page
+    let sessionless = server.tunnel.send(get(&path_of(&authorize_url))).await;
+    assert_eq!(sessionless.status, StatusCode::FOUND);
+    assert!(
+        sessionless.location().starts_with("pair?next="),
+        "a browser without a session pairs first, got {}",
+        sessionless.location()
+    );
+
+    let owner_cookie = server.sign_in_as_the_owner().await;
+    let parked = server
+        .tunnel
+        .send(
+            request(Method::GET, &path_of(&authorize_url))
+                .header(header::COOKIE, &owner_cookie)
+                .body(Full::default())
+                .expect("a request"),
+        )
+        .await;
+    let consent_card = parked.location();
+    let request_id = consent_card
         .strip_prefix("authorize/")
-        .and_then(|rest| rest.strip_suffix("/wait"))
-        .unwrap_or_else(|| panic!("parked for the Owner, got {wait_page}"));
+        .and_then(|rest| rest.strip_suffix("/consent"))
+        .unwrap_or_else(|| panic!("parked for the Owner, got {consent_card}"));
     let owner_scopes: Vec<String> =
         wildflowerhealthio_authorization_server::WILDFLOWER_WIDEST_SCOPES
             .iter()
@@ -1260,7 +1321,7 @@ async fn the_fhir_ui_sends_its_sign_in_through_the_authorization_server() {
             &serde_json::json!({
                 "approvedScopes": ["user/*.cruds"],
                 "patient": null,
-                "acknowledgedRegistration": true,
+                "acknowledgedRegistrationChange": true,
             }),
         ))
         .await
@@ -1607,9 +1668,9 @@ fn walk_files(dir: &Path) -> Vec<PathBuf> {
 const AUTHORIZATION_STARTS_PER_VISITOR_BURST: usize = 10;
 
 /// The tunnel router's limit on starting authorization requests: one visitor
-/// over its burst of `GET /oauth/authorize` is answered `429`, which the
-/// request log records with the visitor's address, while another visitor
-/// still gets through.
+/// over its burst of `POST /oauth/device_authorization` is answered `429`,
+/// which the request log records with the visitor's address, while another
+/// visitor still gets through.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_visitor_over_its_burst_of_authorization_starts_is_refused_and_reported() {
     let server_dir = tempfile::tempdir().expect("temp server folder");
@@ -1622,7 +1683,7 @@ async fn a_visitor_over_its_burst_of_authorization_starts_is_refused_and_reporte
     // Malformed, so each admitted one is a `400`: the limit counts it anyway.
     for _ in 0..AUTHORIZATION_STARTS_PER_VISITOR_BURST {
         let response = tunnel
-            .send_from(Some(&visitor), get("/oauth/authorize"))
+            .send_from(Some(&visitor), device_authorization())
             .await;
         assert_eq!(response.status, StatusCode::BAD_REQUEST);
         assert_eq!(
@@ -1632,7 +1693,7 @@ async fn a_visitor_over_its_burst_of_authorization_starts_is_refused_and_reporte
     }
 
     let refused = tunnel
-        .send_from(Some(&visitor), get("/oauth/authorize"))
+        .send_from(Some(&visitor), device_authorization())
         .await;
     assert_eq!(refused.status, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(refused.header(header::CACHE_CONTROL), Some("no-store"));
@@ -1654,7 +1715,7 @@ async fn a_visitor_over_its_burst_of_authorization_starts_is_refused_and_reporte
     let other_visitor = tunnel
         .send_from(
             Some(&proxy_header("198.51.100.9:4711")),
-            get("/oauth/authorize"),
+            device_authorization(),
         )
         .await;
     assert_eq!(other_visitor.status, StatusCode::BAD_REQUEST);

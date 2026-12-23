@@ -40,7 +40,7 @@ const INTERACTIONS: [(u8, char); 5] = [
 
 /// A non-empty set of interactions — the permission half of every resource scope.
 ///
-/// Coverage ([`contains`](Permission::contains)) compares by interaction bit set,
+/// Coverage (its `contains`) compares by interaction bit set,
 /// with one asymmetry across grammars: a v2 *letter* grant covers both letter and
 /// v1 *word* requests (`cruds` ⊇ `read`), but a v1 *word* grant never covers a
 /// letter request. Tokens are minted in the letter grammar, so a letter grant
@@ -172,6 +172,53 @@ impl Permission {
             (true, true) => Self::word_form_for_bits(bits),
             (false, false) => Some(Permission(PermissionRepr::InteractionSet(bits))),
             _ => None,
+        }
+    }
+
+    /// The permission granting only the interactions both `self` and `other`
+    /// grant, spelled so that each of them covers it
+    /// ([`contains`](Permission::contains)), or `None` when they share no
+    /// interaction or no such spelling exists.
+    ///
+    /// Two letter bags intersect to the letter bag of their shared
+    /// interactions. A v1 word covers only word requests, so when either side
+    /// is a word the result is the word spelling the shared interactions
+    /// exactly: `*` ∩ `read` = `read`, `rs` ∩ `read` = `read`, but `r` ∩
+    /// `read` has no word spelling and is `None`.
+    pub(in crate::scope) fn intersection(self, other: Permission) -> Option<Self> {
+        let shared_bits = self.bits() & other.bits();
+        if shared_bits == 0 {
+            None
+        } else if self.is_word_form() || other.is_word_form() {
+            Self::word_form_for_bits(shared_bits)
+        } else {
+            Some(Permission(PermissionRepr::InteractionSet(shared_bits)))
+        }
+    }
+
+    /// The interactions in `self` that none of the `held` permissions grants
+    /// between them, or `None` when together they grant every one. Each held
+    /// permission counts as far as [`contains`](Permission::contains) would let
+    /// it: a letter bag toward any request, a v1 word only toward a word
+    /// request, so `r` and `s` held apart grant all of `read`, but `read` held
+    /// grants nothing of `rs`. What is left is spelled as a letter bag (`read`
+    /// against a held `r` leaves `s`), since a word rarely spells it; when the
+    /// held permissions grant nothing of `self`, it is `self` as spelled.
+    pub(in crate::scope) fn not_granted_by(
+        self,
+        held: impl IntoIterator<Item = Permission>,
+    ) -> Option<Self> {
+        let granted_bits = held
+            .into_iter()
+            .filter(|held| !held.is_word_form() || self.is_word_form())
+            .fold(0, |bits, held| bits | held.bits());
+        let left_bits = self.bits() & !granted_bits;
+        if left_bits == 0 {
+            None
+        } else if left_bits == self.bits() {
+            Some(self)
+        } else {
+            Some(Permission(PermissionRepr::InteractionSet(left_bits)))
         }
     }
 
@@ -386,6 +433,86 @@ mod tests {
                 assert!(union.contains(b));
             }
         }
+    }
+
+    #[test]
+    fn intersection_keeps_the_shared_interactions_in_a_spelling_both_cover() {
+        let segment = |perms: &str| Permission::parse_segment(perms).unwrap();
+        assert_eq!(segment("rs").intersection(segment("r")), Some(segment("r")));
+        assert_eq!(
+            Permission::ALL.intersection(segment("cud")),
+            Some(segment("cud"))
+        );
+        assert_eq!(segment("c").intersection(segment("r")), None);
+        assert_eq!(
+            segment("*").intersection(segment("read")),
+            Some(segment("read"))
+        );
+        assert_eq!(segment("read").intersection(segment("write")), None);
+        // Across grammars the result is a word, since a word covers no letter
+        // bag; where no word spells the shared interactions there is none.
+        assert_eq!(
+            segment("cruds").intersection(segment("read")),
+            Some(segment("read"))
+        );
+        assert_eq!(segment("r").intersection(segment("read")), None);
+    }
+
+    /// An intersection is covered by both sides and is commutative.
+    #[test]
+    fn intersection_is_covered_by_both_sides() {
+        let all = [
+            "c", "r", "u", "d", "s", "rs", "cud", "cruds", "read", "write", "*",
+        ]
+        .map(|p| Permission::parse_segment(p).unwrap());
+        for a in all {
+            for b in all {
+                assert_eq!(a.intersection(b), b.intersection(a));
+                let Some(intersection) = a.intersection(b) else {
+                    continue;
+                };
+                assert!(a.contains(intersection), "{a} ∩ {b} = {intersection}");
+                assert!(b.contains(intersection), "{a} ∩ {b} = {intersection}");
+            }
+        }
+    }
+
+    /// Held permissions grant a request between them, each counting only as
+    /// far as `contains` lets it, and what none grants is left as letters.
+    #[test]
+    fn not_granted_by_unions_the_held_permissions_by_the_contains_rule() {
+        let segment = |perms: &str| Permission::parse_segment(perms).unwrap();
+        assert_eq!(
+            segment("rs").not_granted_by([segment("r"), segment("s")]),
+            None
+        );
+        assert_eq!(
+            segment("rs").not_granted_by([segment("cud"), segment("r")]),
+            Some(segment("s"))
+        );
+        assert_eq!(segment("rs").not_granted_by([]), Some(segment("rs")));
+        // Letters held apart grant a word request; what they leave is letters.
+        assert_eq!(
+            segment("read").not_granted_by([segment("r"), segment("s")]),
+            None
+        );
+        assert_eq!(
+            segment("read").not_granted_by([segment("r")]),
+            Some(segment("s"))
+        );
+        assert_eq!(
+            segment("*").not_granted_by([segment("read"), segment("write")]),
+            None
+        );
+        // A held word grants no letter request, so it leaves it whole.
+        assert_eq!(
+            segment("rs").not_granted_by([segment("read")]),
+            Some(segment("rs"))
+        );
+        assert_eq!(
+            segment("rs").not_granted_by([segment("read"), segment("r")]),
+            Some(segment("s"))
+        );
     }
 
     #[test]

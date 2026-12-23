@@ -1,7 +1,6 @@
 import { AnnotateArrayWithArbitrary } from '@wildflowerhealthio/kitchen-sink/schema'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, DateTime, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, DateTime, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import {
@@ -12,6 +11,7 @@ import {
 import { Code } from '../../data-types/base/code.ts'
 import * as FhirString from '../../data-types/base/fhir-string.ts'
 import {
+  Age,
   Annotation,
   CodeableConcept,
   IdentifierAndReference,
@@ -212,12 +212,26 @@ describe('FhirR4Procedure', () => {
     ).toBe('Left')
   })
 
-  test('performedAge decodes to null — Age is an unregistered datatype', () => {
-    const decoded = Schema.decodeUnknownSync(Procedure.Schema)({
+  test('performedAge decodes the wire Age', () => {
+    // Arrange
+    const wire = {
       ...Schema.encodeSync(Procedure.Schema)(sampleProcedure),
       performedAge: { value: 30, unit: 'a', system: 'http://unitsofmeasure.org', code: 'a' },
+    }
+
+    // Act
+    const decoded = Schema.decodeUnknownSync(Procedure.Schema)(wire)
+
+    // Assert
+    expect(decoded.performedAge).toEqual({
+      id: null,
+      extension: [],
+      value: 30,
+      comparator: null,
+      unit: 'a',
+      system: 'http://unitsofmeasure.org',
+      code: 'a',
     })
-    expect(decoded.performedAge).toBeNull()
   })
 
   test('performedPeriod bounds re-encode as UTC instants, not the wire literal', () => {
@@ -352,9 +366,6 @@ describe('FhirR4Procedure', () => {
     )
   })
 
-  // `performedAge` is left out: `Age` is an unregistered datatype, so its slot
-  // only ever decodes to `null` (see "Unregistered choice-element datatypes"
-  // in the Client Capabilities Reference).
   test('property: performed[x] choice field round-trips', () => {
     fc.assert(
       fc.property(
@@ -362,6 +373,7 @@ describe('FhirR4Procedure', () => {
           performedDateTime: Schema.NullOr(Schema.DateTimeUtc),
           performedPeriod: Schema.NullOr(Period.Schema),
           performedString: Schema.NullOr(FhirString.Schema),
+          performedAge: Schema.NullOr(Age.Schema),
           performedRange: Schema.NullOr(Range.Schema),
         }),
         (override) => roundTrip({ ...sampleProcedure, ...override })
@@ -377,6 +389,7 @@ describe('FhirR4Procedure', () => {
         performedDateTime: Schema.DateTimeUtc,
         performedPeriod: Period.Schema,
         performedString: FhirString.Schema,
+        performedAge: Age.Schema,
         performedRange: Range.Schema,
       }),
     },
@@ -425,7 +438,7 @@ describe('ProcedureSearchParams', () => {
     // Arrange
     const query = {
       _count: '20',
-      _pageToken: 'opaque-server-token',
+      _cursor: 'opaque-server-token',
       _id: 'workout-1',
       identifier: 'http://example.com/workouts|w-1',
       status: 'completed',

@@ -1,13 +1,19 @@
-import type { DocumentReference, FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { type FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { HarFromJson, HttpArchive, emitHar } from '@wildflowerhealthio/http-archive'
-import { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
+import type { AdoptedFileSet } from '@wildflowerhealthio/importer-fundamentals'
 import {
-  MetaSource,
-  PickedFile,
+  DecodedFileSet,
   FormatDecode,
-  type DecodedFile,
+  PickedFile,
+  Referent,
+  SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import {
+  REXALL_STU3_BASE_URL,
+  REXALL_STU3_PATIENT_SYSTEM,
+} from '@wildflowerhealthio/rexall-be-well-source'
 import {
   customerUrlOf,
   prescriptionHistoryUrlOf,
@@ -28,21 +34,17 @@ import {
   jsonBody,
   traceExchange,
 } from '@wildflowerhealthio/web-trace-core/test-helpers'
-import { Effect, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it, test } from 'vite-plus/test'
 
-import { fhirSources } from './fhir-pool.ts'
 import { harImporter } from './har-importer.ts'
-import { defaultHarSettings, type HarSettings } from './har-settings.ts'
 
 /**
- * Covers the importer's whole read half: `decode` folds each picked HAR's
- * recognized responses into per-URL sections of labeled resources plus one
- * diagnostic note per response that yielded nothing, with the settings' kind
- * toggles deciding which kinds parse — and owns the source file, minting one
- * per `local` pick, listing it as its own section, and stamping every
- * extracted resource's `meta.source` with it.
+ * Covers the importer's decode: it folds each picked HAR's recognized
+ * responses into per-URL sections of labeled resources plus one diagnostic
+ * note per response that yielded nothing, each response routed to its
+ * top-ranked kind. The source file it is stored as is minted by
+ * `importer-core`'s import stage, and tested there.
  */
 
 /** A base64 SHA-256; the importer never reads it, so any valid digest serves. */
@@ -119,12 +121,6 @@ const RECOGNIZED_WITH_NOISE = harBytesOf([
   }),
 ])
 
-/** The kind names the settings can turn off — the whole pool recognition routes against. */
-const POOL_KIND_NAMES: string[] = SourceDescriptor.poolOf(fhirSources).map((kind) => kind.name)
-
-/** The two kinds that claim the source file's Observation response. */
-const OBSERVATION_KINDS = ['ObservationListResponseKind', 'ObservationResponseKind']
-
 /** The fixture source file, as the batch read hands it over. */
 const pickedHar = (): PickedFile.Type => ({
   id: '0:archive.har',
@@ -132,80 +128,111 @@ const pickedHar = (): PickedFile.Type => ({
   bytes: RECOGNIZED_WITH_NOISE,
 })
 
-/**
- * Decode one pick and take the single result it yields, which must have been
- * read. Asynchronous because minting a pick's source file hashes its bytes through
- * Web Crypto.
- */
-const readOne = async (
-  file: PickedFile.Type,
-  settings: HarSettings = defaultHarSettings
-): Promise<FormatDecode.Result<string>> => {
-  const result = await Effect.runPromise(harImporter.decode([file], settings))
-  if (result.unreadableFiles.length > 0) {
+/** Decode one pick, which must have been read, into its one file set. */
+const decodeOne = async (file: PickedFile.Type): Promise<DecodedFileSet.Type> => {
+  const result = await Effect.runPromise(harImporter.decode([file], null))
+  const [fileSet] = result.fileSets
+  if (result.unreadableFiles.length > 0 || fileSet === undefined) {
     throw new Error(
       `Expected a readable result, got ${result.unreadableFiles.length} unreadable files`
     )
   }
-  return result
+  return fileSet
 }
 
-/** The format's own sections — everything but the minted source file's. */
-const extractedSections = (
-  sections: readonly DecodedFile.Section[]
-): readonly DecodedFile.Section[] => sections.filter((section) => section.title !== 'Source file')
-
-/** Every `meta.source` across the given sections, in section order. */
-const metaSourcesOf = (
-  sections: readonly DecodedFile.Section[]
-): readonly (string | null | undefined)[] =>
-  sections.flatMap((section) => section.resources.map((entry) => entry.resource.meta?.source))
+/**
+ * Decode one pick into its one file set's sections and notes, every record
+ * adopted as the import stage adopts it.
+ */
+const readOne = async (file: PickedFile.Type): Promise<AdoptedFileSet.Type> =>
+  Effect.runSync(DecodedFileSet.adopt(await decodeOne(file), FormatDecode.keyPrefix(file)))
 
 describe('harImporter.decode', () => {
   it('should fold a recognized source file into one section per URL, in first-seen order', async () => {
-    const decoded = (await readOne(pickedHar())).decoded
+    const decoded = await readOne(pickedHar())
 
-    expect(decoded.sections.map((section) => section.title)).toEqual([
-      'Source file',
+    expect(decoded.sectionedList.sections.map((section) => section.title)).toEqual([
       PATIENT_URL,
       OBSERVATION_URL,
     ])
-    expect(extractedSections(decoded.sections)[0]?.resources.map((entry) => entry.title)).toEqual([
+    expect(decoded.sectionedList.sections[0]?.rows.map((row) => row.title)).toEqual([
       expect.stringMatching(/^Patient\//),
     ])
-    expect(extractedSections(decoded.sections)[1]?.resources.map((entry) => entry.title)).toEqual([
+    expect(decoded.sectionedList.sections[1]?.rows.map((row) => row.title)).toEqual([
       expect.stringMatching(/^Observation\//),
       expect.stringMatching(/^Observation\//),
+    ])
+  })
+
+  it("should hand every record over detached, keyed by the server's own id", async () => {
+    const fileSet = await decodeOne(pickedHar())
+    const records = SectionedList.rows(fileSet.sectionedList)
+
+    expect(records.map(({ resource }) => resource.id)).toEqual([null, null, null])
+    expect(records.map(({ resource }) => DetachedResource.keyOf(resource))).toEqual([
+      Option.some({ system: `${ROOT}/Patient`, value: 'pat-7' }),
+      Option.some({ system: `${ROOT}/Observation`, value: 'obs-1' }),
+      Option.some({ system: `${ROOT}/Observation`, value: 'obs-2' }),
+    ])
+  })
+
+  it('should title each record by the reference the import stage writes it under', async () => {
+    const decoded = await readOne(pickedHar())
+
+    for (const { title, resource } of decoded.sectionedList.sections.flatMap(
+      (section) => section.rows
+    )) {
+      expect(title).toBe(`${resource.resourceType}/${resource.id}`)
+    }
+  })
+
+  it('should hold every record of one URL in its one section, whichever response brought it', async () => {
+    const observationsWith = (...ids: readonly string[]): unknown => ({
+      resourceType: 'Bundle',
+      type: 'searchset',
+      entry: ids.map((id) => ({
+        resource: { resourceType: 'Observation', id, status: 'final', code: { text: 'Weight' } },
+      })),
+    })
+    const decoded = await readOne({
+      id: '0:one-url.har',
+      fileName: 'one-url.har',
+      bytes: harBytesOf(
+        [
+          { url: OBSERVATION_URL, body: observationsWith('obs-1', 'obs-2') },
+          { url: PATIENT_URL, body: { resourceType: 'Patient', id: 'pat-7' } },
+          { url: OBSERVATION_URL, body: observationsWith('obs-3') },
+        ].map(({ url, body }, index) =>
+          traceExchange({
+            requestId: `req-${index}`,
+            url,
+            headers: [['content-type', 'application/fhir+json']],
+            body: storedJson(body),
+            startedAtMillis: CAPTURE_FLOOR + index * 1000,
+          })
+        )
+      ),
+    })
+
+    expect(
+      decoded.sectionedList.sections.map((section) => [
+        section.title,
+        section.rows.map(({ resource }) =>
+          resource.resourceType === 'Observation' || resource.resourceType === 'Patient'
+            ? resource.identifier[0]?.value
+            : null
+        ),
+      ])
+    ).toEqual([
+      [OBSERVATION_URL, ['obs-1', 'obs-2', 'obs-3']],
+      [PATIENT_URL, ['pat-7']],
     ])
   })
 
   it('should note the response no kind claimed instead of dropping it silently', async () => {
-    const decoded = (await readOne(pickedHar())).decoded
+    const decoded = await readOne(pickedHar())
 
     expect(decoded.notes).toEqual([`Matched no importer: ${NOISE_URL}`])
-  })
-
-  it("should fold a disabled kind's responses into notes instead of sections", async () => {
-    const decoded = (await readOne(pickedHar(), { disabledKinds: OBSERVATION_KINDS })).decoded
-
-    expect(extractedSections(decoded.sections).map((section) => section.title)).toEqual([
-      PATIENT_URL,
-    ])
-    expect(decoded.notes).toContain(
-      `Excluded — every matching kind is turned off in the settings: ${OBSERVATION_URL}`
-    )
-  })
-
-  it('should keep the surviving resource keys identical across a settings change', async () => {
-    const file = pickedHar()
-    const withAll = extractedSections((await readOne(file)).decoded.sections)
-    const withoutObservations = extractedSections(
-      (await readOne(file, { disabledKinds: OBSERVATION_KINDS })).decoded.sections
-    )
-
-    expect(withoutObservations[0]?.resources.map((entry) => entry.key)).toEqual(
-      withAll[0]?.resources.map((entry) => entry.key)
-    )
   })
 
   it('should note each duplicate, unparseable, and body-less response exactly once', async () => {
@@ -215,52 +242,47 @@ describe('harImporter.decode', () => {
     const fhirJson: readonly (readonly [string, string])[] = [
       ['content-type', 'application/fhir+json'],
     ]
-    const decoded = (
-      await readOne({
-        id: '0:accounting.har',
-        fileName: 'accounting.har',
-        bytes: harBytesOf(
-          [
-            {
-              url: duplicatePatientUrl,
-              body: storedJson({ resourceType: 'Patient', id: 'pat-8' }),
-            },
-            {
-              url: duplicatePatientUrl,
-              body: storedJson({ resourceType: 'Patient', id: 'pat-8' }),
-            },
-            {
-              url: unparseableUrl,
-              body: storedJson({ resourceType: 'Patient', id: 'pat-9', gender: 42 }),
-            },
-            {
-              url: bodylessUrl,
-              body: {
-                _tag: 'SkippedBody',
-                contentType: 'application/fhir+json',
-                size: 118,
-                hash: ANY_HASH,
-                reason: 'Content type outside the allowlist',
-              } satisfies TraceBody,
-            },
-          ].map(({ url, body }, index) =>
-            traceExchange({
-              requestId: `req-${index}`,
-              url,
-              headers: fhirJson,
-              body,
-              startedAtMillis: CAPTURE_FLOOR + index * 1000,
-            })
-          )
-        ),
-      })
-    ).decoded
+    const decoded = await readOne({
+      id: '0:accounting.har',
+      fileName: 'accounting.har',
+      bytes: harBytesOf(
+        [
+          {
+            url: duplicatePatientUrl,
+            body: storedJson({ resourceType: 'Patient', id: 'pat-8' }),
+          },
+          {
+            url: duplicatePatientUrl,
+            body: storedJson({ resourceType: 'Patient', id: 'pat-8' }),
+          },
+          {
+            url: unparseableUrl,
+            body: storedJson({ resourceType: 'Patient', id: 'pat-9', gender: 42 }),
+          },
+          {
+            url: bodylessUrl,
+            body: {
+              _tag: 'SkippedBody',
+              contentType: 'application/fhir+json',
+              size: 118,
+              hash: ANY_HASH,
+              reason: 'Content type outside the allowlist',
+            } satisfies TraceBody,
+          },
+        ].map(({ url, body }, index) =>
+          traceExchange({
+            requestId: `req-${index}`,
+            url,
+            headers: fhirJson,
+            body,
+            startedAtMillis: CAPTURE_FLOOR + index * 1000,
+          })
+        )
+      ),
+    })
 
     expect(
-      extractedSections(decoded.sections).map((section) => [
-        section.title,
-        section.resources.length,
-      ])
+      decoded.sectionedList.sections.map((section) => [section.title, section.rows.length])
     ).toEqual([[duplicatePatientUrl, 1]])
     expect(decoded.notes).toEqual([
       `Duplicate of an earlier response — not imported: ${duplicatePatientUrl}`,
@@ -269,44 +291,15 @@ describe('harImporter.decode', () => {
     ])
   })
 
-  it("should list a pick's minted source file as its own first section", async () => {
-    const decoded = (await readOne(pickedHar())).decoded
-    const sourceSection = decoded.sections[0]
-
-    expect(sourceSection?.title).toBe('Source file')
-    // The key is namespaced by the file's slot in the batch, so two source files
-    // in one pick cannot collide on it.
-    expect(sourceSection?.resources.map((entry) => entry.key)).toEqual([
-      `${FormatDecode.keyPrefix(pickedHar())}source-file/archive.har`,
-    ])
-    expect(sourceSection?.resources[0]?.resource.resourceType).toBe('DocumentReference')
-  })
-
-  test('property: every extracted resource names the minted source file, under any kind toggles', async () => {
-    await fc.assert(
-      fc.asyncProperty(fc.subarray(POOL_KIND_NAMES), async (disabledKinds) => {
-        const decoded = (await readOne(pickedHar(), { disabledKinds })).decoded
-        const minted = decoded.sections[0]?.resources[0]?.resource
-
-        expect(decoded.sections[0]?.title).toBe('Source file')
-        expect(minted?.id).toEqual(expect.any(String))
-        for (const source of metaSourcesOf(extractedSections(decoded.sections))) {
-          expect(source).toBe(MetaSource.makeReference(minted?.id ?? ''))
-        }
-      }),
-      { numRuns: numRunsFor({ base: 25 }) }
-    )
-  })
-
   it('should report bytes that are not a well-formed HAR as one unreadable file', async () => {
     const file: PickedFile.Type = {
       id: '0:archive.har',
       fileName: 'archive.har',
       bytes: new TextEncoder().encode('{ not a har }'),
     }
-    const result = await Effect.runPromise(harImporter.decode([file], defaultHarSettings))
+    const result = await Effect.runPromise(harImporter.decode([file], null))
 
-    expect(result.decoded.sections).toHaveLength(0)
+    expect(result.fileSets).toHaveLength(0)
     expect(result.unreadableFiles).toHaveLength(1)
     expect(result.unreadableFiles[0]?.title).toBe('archive.har')
     expect(result.unreadableFiles[0]?.error._tag).toBe('ParseError')
@@ -319,16 +312,17 @@ const SHOPPERS_PERSON_ID = 'c0ffee00-0000-4000-8000-000000000001'
 const SHOPPERS_PRESCRIPTION_ID = 'rx-uuid-1'
 const SHOPPERS_STORE_NAME = 'SDM Pharmacy #9000'
 
-/** The Shoppers portal's three XHRs for that account, in the portal's page order. */
-const shoppersExchanges = (): readonly TraceExchange[] =>
+/**
+ * The Shoppers portal's three XHRs for that account, in the portal's page
+ * order, the history also holding an earlier fill of the prescription for
+ * each of `historyOnlyFillIds`.
+ */
+const shoppersExchanges = (historyOnlyFillIds: readonly string[] = []): readonly TraceExchange[] =>
   [
     {
       url: customerUrlOf(SHOPPERS_ACCOUNT_ID),
       body: {
-        customer: {
-          pcid: SHOPPERS_ACCOUNT_ID,
-          patients: [{ id: SHOPPERS_PERSON_ID, firstName: 'Ada' }],
-        },
+        customer: { patients: [{ id: SHOPPERS_PERSON_ID, firstName: 'Ada' }] },
       },
     },
     {
@@ -350,6 +344,10 @@ const shoppersExchanges = (): readonly TraceExchange[] =>
             din: '80717730',
             store: { id: 9000, storeName: SHOPPERS_STORE_NAME },
           },
+          ...historyOnlyFillIds.map((dispenseId) => ({
+            prescriptionId: SHOPPERS_PRESCRIPTION_ID,
+            dispenseId,
+          })),
         ],
       },
     },
@@ -362,19 +360,135 @@ const shoppersExchanges = (): readonly TraceExchange[] =>
     })
   )
 
-/** Every extracted resource of a Shoppers capture of `exchanges`, source file excluded. */
+/** Every extracted resource of a Shoppers capture of `exchanges`. */
 const shoppersResourcesOf = async (
   exchanges: readonly TraceExchange[]
 ): Promise<readonly FhirResource[]> =>
-  extractedSections(
-    (
-      await readOne({
-        id: '0:shoppers.har',
-        fileName: 'shoppers.har',
-        bytes: harBytesOf(exchanges),
-      })
-    ).decoded.sections
-  ).flatMap((section) => section.resources.map((entry) => entry.resource))
+  (
+    await readOne({
+      id: '0:shoppers.har',
+      fileName: 'shoppers.har',
+      bytes: harBytesOf(exchanges),
+    })
+  ).sectionedList.sections.flatMap((section) => section.rows.map((row) => row.resource))
+
+const BINARY_URL = `${ROOT}/Binary/bin-1`
+
+/**
+ * A capture of a DocumentReference whose attachments name the Binary
+ * `bin-1`, read twice (with and without a query string), and `bin-9`, never
+ * read; its `context.related` names `bin-1` too.
+ */
+const DOCUMENT_WITH_BINARY = harBytesOf(
+  [
+    {
+      url: `${ROOT}/DocumentReference/doc-1`,
+      body: {
+        resourceType: 'DocumentReference',
+        id: 'doc-1',
+        status: 'current',
+        content: [
+          { attachment: { contentType: 'application/pdf', url: 'Binary/bin-1' } },
+          { attachment: { contentType: 'application/pdf', url: 'Binary/bin-9' } },
+        ],
+        context: { related: [{ reference: 'Binary/bin-1' }] },
+      },
+    },
+    ...[`${BINARY_URL}?_format=json`, BINARY_URL].map((url) => ({
+      url,
+      body: {
+        resourceType: 'Binary',
+        id: 'bin-1',
+        contentType: 'application/pdf',
+        data: 'JVBERi0=',
+      },
+    })),
+  ].map(({ url, body }, index) =>
+    traceExchange({
+      requestId: `req-${index}`,
+      url,
+      headers: [['content-type', 'application/fhir+json']],
+      body: storedJson(body),
+      startedAtMillis: CAPTURE_FLOOR + index * 1000,
+    })
+  )
+)
+
+const pickedDocumentWithBinary = (): PickedFile.Type => ({
+  id: '0:document.har',
+  fileName: 'document.har',
+  bytes: DOCUMENT_WITH_BINARY,
+})
+
+describe('harImporter.decode over a capture of a DocumentReference and its Binary', () => {
+  it("should hold a Binary read twice once, at the server's URL for it, and note the second read", async () => {
+    const fileSet = await decodeOne(pickedDocumentWithBinary())
+
+    expect(fileSet.notes).toEqual([
+      `Duplicate of an earlier response — not imported: ${BINARY_URL}`,
+    ])
+
+    expect(
+      SectionedList.rows(fileSet.sectionedList).map(({ localKey, resource, sourceUrl }) => [
+        resource.resourceType,
+        localKey,
+        Option.getOrNull(sourceUrl)?.href ?? null,
+      ])
+    ).toEqual([
+      ['DocumentReference', 'har-entry-0:0', null],
+      ['Binary', 'har-entry-1:0', BINARY_URL],
+    ])
+  })
+
+  it('should point the attachment and the reference at the imported Binary, and a Binary it never read at the server', async () => {
+    const resources = SectionedList.rows(
+      (await readOne(pickedDocumentWithBinary())).sectionedList
+    ).map(({ resource }) => resource)
+    const binary = resources.find((resource) => resource.resourceType === 'Binary')
+    const document = resources.find((resource) => resource.resourceType === 'DocumentReference')
+    if (binary === undefined || document?.resourceType !== 'DocumentReference') {
+      throw new Error('expected a Binary and a DocumentReference')
+    }
+
+    expect({
+      attachments: document.content.map(({ attachment }) => attachment.url),
+      related: document.context?.related.map(({ reference }) => reference),
+    }).toEqual({
+      attachments: [`Binary/${binary.id}`, `${ROOT}/Binary/bin-9`],
+      related: [`Binary/${binary.id}`],
+    })
+  })
+})
+
+describe('harImporter.decode over a Binary read served as its raw content', () => {
+  it('should note the read as a raw Binary, not imported', async () => {
+    const pdf = '%PDF-1.7'
+    const decoded = await readOne({
+      id: '0:raw-binary.har',
+      fileName: 'raw-binary.har',
+      bytes: harBytesOf([
+        traceExchange({
+          requestId: 'req-0',
+          url: BINARY_URL,
+          headers: [['content-type', 'application/pdf']],
+          body: {
+            _tag: 'StoredBody',
+            contentType: 'application/pdf',
+            data: btoa(pdf),
+            size: pdf.length,
+            hash: ANY_HASH,
+          },
+          startedAtMillis: CAPTURE_FLOOR,
+        }),
+      ]),
+    })
+
+    expect({ rows: SectionedList.rows(decoded.sectionedList), notes: decoded.notes }).toEqual({
+      rows: [],
+      notes: [`A Binary served as its raw content, not as FHIR JSON — not imported: ${BINARY_URL}`],
+    })
+  })
+})
 
 describe('harImporter.decode over a Shoppers capture', () => {
   it.each([
@@ -384,9 +498,7 @@ describe('harImporter.decode over a Shoppers capture', () => {
     'should import a fill in both feeds as one dispense naming the person ($order)',
     async ({ exchanges }) => {
       const resources = await shoppersResourcesOf(exchanges)
-      const person = resources.find(
-        (resource) => resource.resourceType === 'Patient' && resource.link.length === 0
-      )
+      const person = resources.find((resource) => resource.resourceType === 'Patient')
       const dispenses = resources.flatMap((resource) =>
         resource.resourceType === 'MedicationDispense' ? [resource] : []
       )
@@ -399,18 +511,30 @@ describe('harImporter.decode over a Shoppers capture', () => {
       ).toEqual([{ subject: `Patient/${person?.id}`, store: SHOPPERS_STORE_NAME }])
     }
   )
+
+  // The history feed names only the account; the prescription names the person.
+  it('should file a fill only the history feed holds on the person its prescription is for', async () => {
+    const resources = await shoppersResourcesOf(shoppersExchanges(['disp-0']))
+    const person = resources.find((resource) => resource.resourceType === 'Patient')
+
+    expect(
+      resources.flatMap((resource) =>
+        resource.resourceType === 'MedicationDispense' ? [resource.subject?.reference] : []
+      )
+    ).toEqual([`Patient/${person?.id}`, `Patient/${person?.id}`])
+  })
 })
 
 // ---------------------------------------------------------------------------
-// The source file this format's importer mints — the schema driven under
-// `harImporter`'s own format constants, which is the same context its batch
-// `decode` mints under.
+// The source file the import stage mints for this format — the schema driven
+// under `harImporter`'s own format constants, which is what `importDecoded`
+// provides it under.
 // ---------------------------------------------------------------------------
 
 const mintSourceFile = (
   bytes: Uint8Array,
   fileName = 'portal-session.har'
-): Promise<DocumentReference.Type> =>
+): Promise<PickedFile.SourceFile> =>
   Effect.runPromise(
     Schema.encode(PickedFile.FromDocumentReference)({
       id: `0:${fileName}`,
@@ -419,7 +543,7 @@ const mintSourceFile = (
     }).pipe(Effect.provideService(PickedFile.Format, harImporter.sourceFileFormat))
   )
 
-const readSourceFile = (resource: DocumentReference.Type): Promise<PickedFile.Type> =>
+const readSourceFile = (resource: PickedFile.SourceFile): Promise<PickedFile.Type> =>
   Effect.runPromise(
     Schema.decode(PickedFile.FromDocumentReference)(resource).pipe(
       Effect.provideService(PickedFile.Format, harImporter.sourceFileFormat)
@@ -429,6 +553,144 @@ const readSourceFile = (resource: DocumentReference.Type): Promise<PickedFile.Ty
 const isHarSourceFile = PickedFile.isSourceFile(harImporter.sourceFileFormat)
 
 const { exchange: exchangeArbitrary } = arbitraries(fc)
+
+/** The Rexall carebook profile uid of the one person a Rexall capture is about. */
+const REXALL_PROFILE_UID = 'uid-abc-123'
+
+/** The tunnel host the Rexall portal's XHRs go to. */
+const REXALL_TUNNEL = 'https://rexall-prd-tunnel.letsbewell.ca/enduser'
+
+/**
+ * The Rexall portal's two XHRs: the profile, and the prescription list with a
+ * fill and its dispense, the request naming its prescriber the way carebook
+ * does, by `requester.agent.display` behind an empty `reference`.
+ */
+const rexallExchanges = (
+  requester: Record<string, unknown> = { agent: { reference: '', display: 'DR PATEL' } }
+): readonly TraceExchange[] =>
+  [
+    {
+      url: `${REXALL_TUNNEL}/profile/v2/me`,
+      body: {
+        data: {
+          identifiers: { uid: REXALL_PROFILE_UID },
+          names: { firstName: 'Jordan', lastName: 'Rivera' },
+          birthDate: '1985-07-14',
+        },
+      },
+    },
+    {
+      url: `${REXALL_TUNNEL}/health/v1/fhir/stu3/pharmacy/Location?subject=Patient/${REXALL_PROFILE_UID}`,
+      body: {
+        resourceType: 'Bundle',
+        type: 'searchset',
+        entry: [
+          { resourceType: 'MedicationRequest', status: 'active', intent: 'order' },
+          { resourceType: 'MedicationDispense', status: 'completed' },
+        ].map((resource) => ({
+          resource: {
+            ...resource,
+            id: 'rx-1',
+            medicationCodeableConcept: { text: 'Atorvastatin 20 mg tablet' },
+            subject: { reference: `Patient/${REXALL_PROFILE_UID}`, display: '' },
+            ...(resource.resourceType === 'MedicationRequest' ? { requester } : {}),
+          },
+        })),
+      },
+    },
+  ].map(({ url, body }, index) =>
+    traceExchange({
+      requestId: `req-${index}`,
+      url,
+      body: storedJson(body),
+      startedAtMillis: CAPTURE_FLOOR + index * 1000,
+    })
+  )
+
+/** The system Rexall's import names a prescriber known only by printed name in. */
+const REXALL_PRACTITIONER_NAME_SYSTEM =
+  'https://wildflowerhealth.io/fhir/sid/rexall-be-well/practitioner-name'
+
+/** The referents of `result`, as `[type, system, value]`. */
+const referentKeysOf = (result: AdoptedFileSet.Type): readonly (readonly string[])[] =>
+  Effect.runSync(Referent.discover(SectionedList.rows(result.sectionedList))).map(
+    ({ logicalReference }) => [
+      logicalReference.resourceType,
+      logicalReference.identifier[0].system.href,
+      logicalReference.identifier[0].value,
+    ]
+  )
+
+/** The `requester` of `result`'s MedicationRequest. */
+const requesterIn = (result: AdoptedFileSet.Type): unknown => {
+  const request = SectionedList.rows(result.sectionedList).find(
+    ({ resource }) => resource.resourceType === 'MedicationRequest'
+  )?.resource
+  return request?.resourceType === 'MedicationRequest' ? request.requester : undefined
+}
+
+describe('harImporter.decode over a Rexall capture', () => {
+  it('should imply the prescriber carebook names by printed name, and name it and the Patient as its referents', async () => {
+    const result = await readOne({
+      id: '0:rexall.har',
+      fileName: 'rexall.har',
+      bytes: harBytesOf(rexallExchanges()),
+    })
+
+    expect(referentKeysOf(result)).toEqual([
+      ['Patient', REXALL_STU3_PATIENT_SYSTEM, REXALL_PROFILE_UID],
+      ['Practitioner', REXALL_PRACTITIONER_NAME_SYSTEM, 'DR PATEL'],
+    ])
+    const prescriber = SectionedList.rows(result.sectionedList).find(
+      ({ resource }) => resource.resourceType === 'Practitioner'
+    )?.resource
+    expect(requesterIn(result)).toMatchObject({
+      reference: `Practitioner/${prescriber?.id}`,
+      display: 'DR PATEL',
+    })
+  })
+})
+
+describe('harImporter.decode over a Rexall capture naming a prescriber carebook does not serve', () => {
+  // The import holds no Practitioner keyed by that id, so it implies one,
+  // keyed by the carebook id and named by the display.
+  it('should imply the prescriber, keyed by its carebook id, and point the request at it', async () => {
+    const result = await readOne({
+      id: '0:rexall.har',
+      fileName: 'rexall.har',
+      bytes: harBytesOf(
+        rexallExchanges({
+          agent: { reference: 'Practitioner/dr-1', display: 'Dr. Jonathan Brown' },
+        })
+      ),
+    })
+
+    const prescriber = SectionedList.rows(result.sectionedList).find(
+      ({ resource }) => resource.resourceType === 'Practitioner'
+    )?.resource
+    expect(
+      prescriber?.resourceType === 'Practitioner' ? prescriber.name.map(({ text }) => text) : []
+    ).toEqual(['Dr. Jonathan Brown'])
+    expect(requesterIn(result)).toMatchObject({ reference: `Practitioner/${prescriber?.id}` })
+    expect(referentKeysOf(result)).toEqual([
+      ['Patient', REXALL_STU3_PATIENT_SYSTEM, REXALL_PROFILE_UID],
+      ['Practitioner', `${REXALL_STU3_BASE_URL}/Practitioner`, 'dr-1'],
+    ])
+  })
+
+  it('should leave a prescriber it names with no display as carebook wrote it', async () => {
+    const result = await readOne({
+      id: '0:rexall.har',
+      fileName: 'rexall.har',
+      bytes: harBytesOf(rexallExchanges({ agent: { reference: 'Practitioner/dr-1' } })),
+    })
+
+    expect(requesterIn(result)).toMatchObject({ reference: null, type: 'Practitioner' })
+    expect(referentKeysOf(result)).toEqual([
+      ['Patient', REXALL_STU3_PATIENT_SYSTEM, REXALL_PROFILE_UID],
+    ])
+  })
+})
 
 describe('HAR archive coding', () => {
   it('carries the web-trace har-archive coding on type and category, the raw label, and json content', async () => {
@@ -481,7 +743,7 @@ describe('HAR archive vs captured trace', () => {
       fc.asyncProperty(exchangeArbitrary, async (exchange) => {
         const outcome = await Effect.runPromise(
           Effect.either(
-            Schema.decode(PickedFile.FromDocumentReference)(
+            Schema.decodeUnknown(PickedFile.FromDocumentReference)(
               await Effect.runPromise(toDocumentReference(exchange))
             ).pipe(Effect.provideService(PickedFile.Format, harImporter.sourceFileFormat))
           )

@@ -22,12 +22,13 @@ because the wire schemas in this package mirror their rows.
   authorization-code flow registers or widens a row when the Owner approves
   a `new` or `changed` consent prompt (trust on first use — see the
   [Jargon Explanation](../docs/Jargon%20Explanation.md#trust-on-first-use)).
-- `authorizationRequests` — pending OAuth grants. A `grantType`
-  discriminator (matching the wire `grant_type` parameter) splits
-  between `'authorization_code'` (browser-side OAuth code grant) and
-  `'device_code'` (RFC 8628). `status: 'pending' | 'approved' | 'denied'
-  | 'expired'`. Device-grant rows carry a `userCode` and `lastPolledAt`
-  (for `slow_down`).
+- `codeAuthorizationRequests` — requests of the browser-side OAuth code
+  grant, waiting for the Owner. `status: 'awaiting_limited_page' |
+  'pending' | 'approved' | 'denied'`.
+- `userCodeRequests` — device requests (RFC 8628) and browser pairings,
+  told apart by `flow: 'device_code' | 'browser_pairing'`. `status:
+  'pending' | 'approved' | 'denied' | 'claimed'`. Each carries a `userCode`
+  and `lastPolledAt` (for `slow_down`).
 - `authorizationCodes` — single-use codes issued when a code-flow
   request is approved; consumed at `/oauth/token`.
 - `launchContexts` — the SMART App Launch `launch` values an in-process
@@ -57,11 +58,11 @@ because the wire schemas in this package mirror their rows.
 - `httpRequests` — observability/gating ledger for inbound proxied
   requests.
 
-`authorizationRequests`, `authorizationCodes`, and the refresh-token
-lineage are the three that would otherwise only grow — a background sweep
-reclaims them a fixed window past their own `expires_at` (7 days, 7 days,
-and 90 days respectively). See the
-[Retention Explanation](../../../apps/host/wildflower-server/authorization-server-rust/docs/Retention%20Explanation.md).
+The two request tables, `authorizationCodes`, and the refresh-token lineage
+are the ones that would otherwise only grow — a background sweep reclaims
+them a fixed window past their own `expires_at` (7 days for the requests and
+codes, 90 days for the lineage). See the
+[Retention](../../../apps/host/wildflower-server/authorization-server-rust/docs/Book/Domain/Retention%20Explanation.md) page of the authorization server book.
 
 ## Routes
 
@@ -109,7 +110,7 @@ and 90 days respectively). See the
 - `/authorization/oauth-consents/:id` (+ `/approve`, `/deny`) — Owner actions
   on a pending OAuth code-flow request. The consent carries a `registration`
   verdict (`registered` / `new` / `changed`); approving a `new` or `changed`
-  one requires `acknowledgedRegistration: true`. A decision answers with the
+  one requires `acknowledgedRegistrationChange: true`. A decision answers with the
   client's callback (`redirect`: the code on an approval, `access_denied` on a
   denial), for the consent card to leave for.
 - `/authorization/devices/:userCode` (+ `/approve`, `/deny`) — Owner actions
@@ -142,51 +143,90 @@ up on the way home (`authorization-flow.ts`, `sign-in.ts`).
 
 `arrivingSmartLaunchFrom` (`arriving-launch.ts`) reads the SMART launch a page
 was opened with, `iss` and the EHR's `launch` (`SMART_LAUNCH_PARAMS`), off its
-query string. The fhirclient-based SMART apps read it through
+query string. The SMART apps read it through
 `fhir-r4-react/smart`, which re-exports both. A page that signs in with this package turns a launch into its
 `?server=` with `searchAfterArrivingLaunch` (`server-target.ts`): `iss` and
 `launch` leave the URL, and `?server=` becomes the server `iss` names, in
 `normalizeServerUrl`'s canonical form: a Wildflower server serves FHIR at its
 root, so its `iss` is its address.
 
-A sign-in is a SMART standalone launch unless the app hands `beginSignIn` a
-non-empty `launch`: the EHR launch value it was opened with (the launching system's
-`?launch=`). That value goes into the authorization request as `launch`, beside
-the discovered `aud`, and nowhere else — the return leg does not need it, so the
-pending record does not carry it.
+`beginSignIn(serverUrl, registration, { launch, prompt, returnTo })` takes the
+app's `ClientRegistration` (its `client_id`, the requested `scope` and the
+redirect URI) as plain data, and the options one sign-in adds. A sign-in is a
+SMART standalone launch unless the options carry a non-empty `launch`: the EHR
+launch value the app was opened with (the launching system's `?launch=`). That
+value goes into the authorization request as `launch`, beside the discovered
+`aud`, and nowhere else — the return leg does not need it, so the retained
+sign-in request does not carry it. `returnTo`, the in-app path to land on, rides
+the retained request and comes back on the `Session`.
 
-It stays inside the `-core` layering rule by taking every impure edge — `fetch`,
-Web Crypto, `sessionStorage` — as an injected `SignInEnvironment`. That
-environment also carries everything app-specific: the `client_id`, the requested
-`scope`, the redirect URI and the `sessionStorage` key the pending record lives
-at. The key in particular is the app's to choose and should be namespaced with
-the app's name, because these pages share an origin and an unqualified key would
-let one page's return leg consume another's pending request.
+It stays inside the `-core` layering rule by reading every impure part of the
+page from the Effect context, as four services (`sign-in-services.ts`):
+`@effect/platform`'s `HttpClient`, which discovery and the token request go
+through with trace propagation off, so each stays a CORS-simple request;
+`SignInCrypto`, the `randomBytes` and SHA-256 `digest` PKCE needs;
+`RetainedSignInRequestStore`, which keeps the `RetainedSignInRequest` across the
+redirect; and `PageSecurity`, whether the page is served over https, shaped as
+the `{ pageIsSecure }` options the endpoint checks take. The store's
+`sessionStorageBackedLayer` takes the key the request lives at. The key is the
+app's to choose. `sessionStorage` is per origin and per tab, and each Wildflower
+app is served from its own origin, so the key only has to tell apart the sign-in
+flows one app runs in a tab: one key per flow. Its `memoryBackedLayer` is for
+tests. Both are built from a store implementation the package exports
+(`sessionStorageBackedRetainedRequestStore`, `memoryBackedRetainedRequestStore`,
+of `RetainedRequestStoreShape`), so a page that retains a request of its own
+across the redirect keeps it under a tag of its own the same way, as
+fhir-r4-react's self-addressed sign-in does. The store's `read` leaves the
+request in place, for `peekRetainedSignInRequest`: a page reads which server a
+return leg was for before `completeSignIn` takes the request.
 
-What each page supplies, it supplies once. `browserSignInEnvironment(page,
-registration)` does the wiring every browser caller would otherwise repeat —
-including calling `fetch` as a method, since an unbound `Window.fetch` throws
-`Illegal invocation` — and takes `page` structurally, so a test passes a plain
-object instead of a `Window`. `STANDALONE_LAUNCH_SCOPES` is the requested
-`scope` for the server-docs console's seeded public client (migration 0007).
+What each page supplies, it supplies once.
+`BrowserSignIn.layerFromWindow(page, key)` provides all four services from a
+browser page — including calling `fetch` as a method, since an unbound `Window.fetch` throws `Illegal invocation` — and
+takes `page` structurally (`SignInWindow`), so a test passes a plain object
+instead of a `Window`, or provides only the service it is about.
+`BrowserSignIn.discoveryLayerFromWindow(page)` is its discovery half, the
+`HttpClient` and `PageSecurity` alone, for a page that reads a server's SMART
+configuration without signing in to it. `STANDALONE_LAUNCH_SCOPES` is the
+requested `scope` for the server-docs console's seeded public client (migration
+0007).
 
 The server URL a sign-in starts from is its FHIR base — the SMART `iss`, which
 the authorization request also names as its `aud`: a Wildflower server serves
-FHIR at its root (or at the root of the path prefix it is published behind),
-and a plain SMART server's URL is its FHIR base (the SmartHealthIT demo's).
-`discoverSmartEndpoints(serverUrl, …)` reads
-`{serverUrl}/.well-known/smart-configuration`, and the document says which kind
-of server it is: a Wildflower server lists `WILDFLOWER_SERVER_CAPABILITY`
-(`wildflower-server`, advertised by `fhir-r4-rust`'s discovery override) among
-its `capabilities`. Any failure — unreachable, blocked by CORS, a 404 or another
-status — is reported as it is. It returns the `SmartServer` the document
-describes — `WildflowerServer` or `PlainSmartServer`, each carrying its
-`fhirBaseUrl` — with the endpoints, and `beginSignIn` names that base as the
-`aud`. The discovered token endpoint, `serverUrl` and the
-`SmartServer` ride the pending record, so the return leg is the same either way
-and the redeemed `Session` says which kind of server it signed in to. The
-`Session` also carries the token response's `patient`, the launch context a
-plain SMART server names once the reader picks a patient.
+FHIR at its root (or at the root of the path prefix it is published behind), and
+a plain SMART server's URL is its FHIR base (the SmartHealthIT demo's).
+`discoverSmartServer(serverUrl)` reads
+`{serverUrl}/.well-known/smart-configuration`, fetched by
+`fetchSmartConfiguration`, which says what came back (`Unreachable`, `NotOk`,
+`NotJson` or the `Document`) and leaves its reading to the caller;
+fhir-r4-react's SMART probe reads the same fetch its own way. The document says
+which kind of server it is: a Wildflower server lists
+`WILDFLOWER_SERVER_CAPABILITY` (`wildflower-server`, advertised by
+`fhir-r4-rust`'s discovery override) among its `capabilities`. Any failure —
+unreachable, blocked by CORS, a 404 or another status — is reported as it is. It
+returns the `SmartServer` the document describes — `WildflowerServer` or
+`PlainSmartServer`, each carrying its `fhirBaseUrl` — with the endpoints, and
+`beginSignIn` names that base as the `aud`. `beginSignIn` is
+`discoverSmartServer` followed by `beginSignInAt`, which starts a sign-in at a
+`DiscoveredSmartServer` the caller already holds, so a page that probed the
+configuration itself fetches it once. The discovered token endpoint and the
+`SmartServer` ride the retained request, so the return leg is the same either
+way, and the redeemed `Session` says which kind of server it signed in to and,
+in its `smartServer.fhirBaseUrl`, which server that is. The `Session` also
+carries the token response's `patient`, the launch context a plain SMART server
+names once the reader picks a patient.
+
+Any authorization-response parameter (`code`, `state`, `error`, …) makes a page
+load a return leg, and `completeSignIn(search, registration)` takes the
+retained request on every return leg — reads it and drops it — before it
+redeems anything. A storage that refuses fails the sign-in with
+`RetainedRequestUnusable`, and a record that does not decode (one a different
+version of the page wrote) with `RetainedRequestUnrecognised`; only an absent
+record means there is no sign-in to complete. A token endpoint that cannot be
+reached fails it with `TokenEndpointUnreachable`, and one that answers with
+something other than JSON with `TokenExchangeFailed`. A load that is no return
+leg leaves storage alone. A page that completes some other flow on its return
+leg drops this one's record with `forgetRetainedSignInRequest`.
 
 `internal/pkce.ts`'s `computeCodeChallenge` is a thin wrapper that binds
 `codeChallengeS256`'s digest argument to the ambient Web Crypto; there is one
@@ -195,7 +235,7 @@ S256 implementation here, and a property test pins the two together.
 ### Deriving the redirect URI
 
 `redirectUriForPage(href)` returns the page's own directory URL — the
-derivation the fhirclient-based apps use through `fhir-r4-react/smart`'s
+derivation the SMART apps use through `fhir-r4-react/smart`'s
 `appRootRedirectUri` — or `undefined`
 when the page is served somewhere a sign-in must not return to (a non-http(s)
 origin, or plaintext http off loopback).
@@ -210,7 +250,7 @@ construction: the outbound string and the one derived again on the callback
 An address the client has not registered is not a dead end. For every client but
 the host app's, `authorization-server-rust` carries an unregistered `redirect_uri`
 to the Owner's consent prompt as a warning and adds it to the row on approval
-(`domain/client_registration.rs`), so the Owner is the gate rather than a list
+(`domain/client/presented_change.rs`), so the Owner is the gate rather than a list
 inside the page.
 
 The host app's client is the exception, in both directions: its registration
@@ -259,17 +299,30 @@ exempt in both:
 browsers treat `http://127.0.0.1` as trustworthy, which is what lets an HTTPS
 page drive a desktop host.
 
-### Not the other SMART client
+### The SMART apps
 
-This is **not** the fhirclient-based standalone launch in
-`slices/fhir/fhir-r4-react/src/smart/*`, which the React SMART apps use.
-The two share this package's helpers — `normalizeServerUrl`,
-`insecureTargetReason` and `arrivingSmartLaunchFrom`, which `fhir-r4-react`
-re-exports, and the endpoint checks: its probe runs a configuration through
-`smartIssuerFrom`, and its authorize navigation runs fhirclient's authorize URL
-through `endpointUrlFrom`, the reason-carrying form of `usableEndpointUrl` —
-but not the launch itself: the launch here is hand-rolled and Effect-native,
-and the one there delegates to `fhirclient`.
+The React SMART apps sign in through this client too, by way of
+`slices/fhir/fhir-r4-react/src/smart/*`. Its `redirectToSignIn` runs
+`beginSignInAt` at the endpoints its probe discovered, for an EHR launch's
+`iss` and a picked server alike, and its
+`completeSignInAfterRedirectHere` runs `completeSignIn` on the redirect
+target, under the app's own registration, which the app root's
+`SignInLanding` hands it, and on the sign-in services the page's edges provide
+(`smartSignInLayer`: `BrowserSignIn.layerFromWindow` at the package's own key,
+and a store of its own for the self-addressed request). What it adds is what
+the apps need beyond a token:
+
+- **Open servers.** A FHIR server whose SMART configuration names no
+  authorization endpoint is signed in to by a self-addressed redirect: the
+  page retains the server and an expected `state`, goes straight back to its
+  own redirect target, and reads the server with no token.
+- **A FHIR client.** The redeemed `Session` becomes a `SmartConnection`, and
+  the `SmartClient` built from it reads the FHIR server, sending the bearer
+  token only to the FHIR base the connection names.
+
+`normalizeServerUrl`, `insecureTargetReason` and `arrivingSmartLaunchFrom` are
+re-exported there, and the standalone probe runs a configuration through
+`discoveredSmartServerFrom` to explain an unusable server before it connects.
 
 ## Bootstrap URL (dev-mode workaround)
 

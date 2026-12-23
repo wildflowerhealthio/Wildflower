@@ -12,18 +12,17 @@ use axum::Router;
 use helios_auth::SessionStore;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
-use wildflowerhealthio_apps::ports::{AppLaunchScopes, LaunchContextMinter};
+use wildflowerhealthio_apps::ports::LaunchContextMinter;
 use wildflowerhealthio_apps::{setup_apps, AppsConfig};
 use wildflowerhealthio_authorization_server::{
     authorization_server_auth_middleware, setup_authorization_server, AuthorizationServerConfig,
-    PendingConsentDenier, PendingConsentWatcher, SameDeviceSignInCodeMinter,
+    PendingConsentDenier, PendingConsentWatcher, SameDeviceSignInCode, SameDeviceSignInCodeMinter,
 };
 use wildflowerhealthio_fhir_r4::{setup_fhir_r4, ui_login_config, BulkExportWorker, FhirR4Config};
 use wildflowerhealthio_tunnel::{TunnelDaemon, TunnelStream};
 
 use crate::adapters::access_token_verifier::AuthorizationServerAccessTokenVerifier;
-use crate::adapters::acme_certificate::DeviceCertificate;
-use crate::adapters::app_launch_scopes::AuthorizationServerAppLaunchScopes;
+use crate::adapters::acme_certificate::{RunningCertificate, RunningCertificateControl};
 use crate::adapters::authorization_start_limit::AuthorizationStartLimit;
 use crate::adapters::health_probe::ReqwestHealthProbe;
 use crate::adapters::launch_context_minter::AuthorizationServerLaunchContextMinter;
@@ -86,7 +85,7 @@ pub struct WildflowerServer {
     pending_consent_denier: PendingConsentDenier,
     /// The tunnel listener's certificate, ordered and renewed until it's
     /// dropped. Held for the same reason.
-    device_certificate: DeviceCertificate,
+    running_certificate: RunningCertificate,
     /// Runs the FHIR API's bulk `$export` jobs and deletes expired ones, for
     /// as long as the server serves.
     bulk_export_worker: BulkExportWorker,
@@ -132,6 +131,15 @@ impl WildflowerServer {
         self.pending_consent_denier.clone()
     }
 
+    /// A handle to the host's control of the server's certificate: restart
+    /// its ordering, ordering if needed or forced (see
+    /// [`RunningCertificateControl`]). Clone it before [`serve`](Self::serve);
+    /// it controls the certificate for as long as this run serves.
+    #[must_use]
+    pub fn certificate_control(&self) -> RunningCertificateControl {
+        self.running_certificate.control()
+    }
+
     /// A sender onto the tunnel listener, as the tunnel holds: each stream
     /// sent is served as a visitor's connection through the tunnel. Test
     /// support only (the `test-support` feature).
@@ -157,10 +165,12 @@ impl WildflowerServer {
             tunnel_router,
             tunnel_daemon,
             reachability_monitor,
-            device_certificate,
+            running_certificate,
             bulk_export_worker,
             // The launch context and sign-in code minters, the pending consent
             // watcher, and the `test-support` feature's `tunnel_stream_tx`.
+            // The certificate control handed out stops working once
+            // `running_certificate` drops.
             ..
         } = self;
         let tunnel = axum::serve(
@@ -175,7 +185,7 @@ impl WildflowerServer {
         tokio::try_join!(tunnel.into_future(), bulk_export)?;
         drop(reachability_monitor);
         drop(tunnel_daemon);
-        drop(device_certificate);
+        drop(running_certificate);
         Ok(())
     }
 }
@@ -184,7 +194,11 @@ impl WildflowerServer {
 /// listener, ready to [`serve`](WildflowerServer::serve).
 ///
 /// `config` is what the host derived at build time or from its paths;
-/// `observers` carries the channels the host watches the server through.
+/// `observers` carries the channels the host watches the server through;
+/// `open_views_sign_in_codes` are the sign-in codes of the host's launch
+/// views still open on the server, whose Owner sessions the start keeps while
+/// it ends every other same-device session (see
+/// [`setup_authorization_server`]).
 ///
 /// # Errors
 ///
@@ -205,6 +219,7 @@ impl WildflowerServer {
 pub async fn set_up(
     config: WildflowerServerConfig,
     observers: ServerObservers,
+    open_views_sign_in_codes: &[SameDeviceSignInCode],
 ) -> anyhow::Result<WildflowerServer> {
     let WildflowerServerConfig {
         runtime,
@@ -214,7 +229,6 @@ pub async fn set_up(
         launcher_url,
         authorization_url,
         host_app_client_scopes,
-        wildflower_host_app_client_id,
         relay_settings,
         domain,
         device_certificate,
@@ -253,7 +267,6 @@ pub async fn set_up(
     let authorization_server_config = AuthorizationServerConfig {
         server_origin: public_origin.clone(),
         host_app_client_scopes,
-        wildflower_host_app_client_id,
         fhir_ui_client_id: FHIR_UI_CLIENT_ID.to_string(),
         launcher_base: launcher_base.clone(),
         authorization_app_base,
@@ -331,6 +344,7 @@ pub async fn set_up(
         &authorization_server_config,
         observers.pending_consent_tx,
         Arc::new(AuthorizationStartLimit::new()),
+        open_views_sign_in_codes,
     )
     .context("failed to set up the authorization server")?;
 
@@ -385,9 +399,9 @@ pub async fn set_up(
     // first; one that can't be fails the setup. It publishes its state on the
     // host's channel, and records each new certificate in the server's
     // certificate history.
-    let device_certificate =
-        DeviceCertificate::start(&domain, &device_certificate, observers.certificate_tx)?;
-    let tunnel_tls_acceptor = TunnelTlsAcceptor::new(&domain, device_certificate.resolver());
+    let running_certificate =
+        RunningCertificate::start(&domain, &device_certificate, observers.certificate_tx)?;
+    let tunnel_tls_acceptor = TunnelTlsAcceptor::new(&domain, running_certificate.resolver());
     #[cfg(feature = "test-support")]
     let tunnel_stream_tx = tunnel_config.tunnel_stream_tx;
     // Whether a remote app can reach the server: once the tunnel is
@@ -417,19 +431,12 @@ pub async fn set_up(
     // `GET /apps` (list), the admin surface (`POST /apps`,
     // `GET`/`PUT`/`DELETE /apps/{id}`), and `PUT /home-screen` are scope-gated on
     // `wildflower/Apps.*`. The launch route `POST /apps/{id}` is scope-gated on the
-    // `wildflower/launch` umbrella, with a per-app SMART check in the handler.
+    // `wildflower/launch` umbrella alone: a SMART app's code is bounded at its
+    // own `/oauth/authorize`, by the launching browser's session.
     // Every launch resolves `{origin}` to the server's public origin.
     let apps_config = AppsConfig {
         public_origin: public_origin.clone(),
     };
-    // The per-app SMART launch-scope seam: resolves a SMART app's OAuth client
-    // scopes so the launch handler can require the caller's grant to cover them.
-    // The launch umbrella (`wildflower/launch`) is enforced separately by the
-    // bearer gate + `Scoped<AppLauncher>` on the launch route (below).
-    let launch_scopes: Arc<dyn AppLaunchScopes> = Arc::new(AuthorizationServerAppLaunchScopes {
-        state: authorization_server.state.clone(),
-    });
-
     // A SMART app's launch URL carries a `launch` value minted through
     // the authorization server, which its `/oauth/authorize` then consumes.
     let launch_context_minter: Arc<dyn LaunchContextMinter> =
@@ -437,16 +444,10 @@ pub async fn set_up(
             launch_context_minter: authorization_server.launch_context_minter.clone(),
         });
 
-    let apps = setup_apps(
-        diesel_pool.clone(),
-        &apps_config,
-        launch_scopes,
-        launch_context_minter,
-    )
-    .context("failed to set up apps")?;
+    let apps = setup_apps(diesel_pool.clone(), &apps_config, launch_context_minter)
+        .context("failed to set up apps")?;
     // The bearer gate gives every `Scoped<…>` extractor the caller's scope claims,
-    // the launch's `Scoped<AppLauncher>` included (the per-app SMART check then
-    // runs in-handler).
+    // the launch's `Scoped<AppLauncher>` included.
     let gated_apps = apps.router.layer(authorization_server_auth_layer.clone());
 
     // The server's `/health`: the shared database pool and the tunnel's
@@ -577,7 +578,7 @@ pub async fn set_up(
         same_device_sign_in_code_minter: authorization_server.same_device_sign_in_code_minter,
         pending_consent_watcher: authorization_server.pending_consent_watcher,
         pending_consent_denier: authorization_server.pending_consent_denier,
-        device_certificate,
+        running_certificate,
         bulk_export_worker: fhir_routers.bulk_export_worker,
     })
 }

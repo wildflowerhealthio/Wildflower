@@ -13,6 +13,10 @@
       "source": "./src/smart/index.ts",
       "default": "./dist/smart/index.js"
     },
+    "./smart/test-helpers": {
+      "source": "./src/smart/test-helpers.ts",
+      "default": "./dist/smart/test-helpers.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -21,24 +25,22 @@
     "dev": "vp pack --watch",
     "test": "vp test"
   },
-  "dependencies": {
-    "fhirclient": "^2.5.4"
-  },
   "devDependencies": {
     "@effect/platform": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@testing-library/dom": "catalog:",
     "@testing-library/react": "catalog:",
-    "@testing-library/user-event": "catalog:",
+    "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@wildflowerhealthio/authorization-core": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
+    "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
+    "@wildflowerhealthio/scopes-core": "workspace:*",
     "@wildflowerhealthio/shared-structures-react": "workspace:*",
     "effect": "catalog:",
-    "fast-check": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -53,6 +55,8 @@
     "@wildflowerhealthio/authorization-core": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
+    "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
+    "@wildflowerhealthio/scopes-core": "workspace:*",
     "@wildflowerhealthio/shared-structures-react": "workspace:*",
     "effect": "catalog:",
     "react": "catalog:"

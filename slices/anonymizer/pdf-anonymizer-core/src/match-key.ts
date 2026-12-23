@@ -1,16 +1,18 @@
 /**
  * The match key of one code point: compatibility-decomposed (NFKD), combining
- * marks dropped, then case-folded by an upper-then-lower round trip. So `é`,
+ * marks dropped, then case-folded by a lower-upper-lower round trip. So `é`,
  * `e` + U+0301 and `E` share the key `e`; `İ` (U+0130) and `ı` key as `i`;
- * `ſ` keys as `s`; `ς` and `Σ` key as `σ`; `ﬁ` keys as `fi`; a lone combining
- * mark keys as the empty string.
+ * `ſ` keys as `s`; `ς` and `Σ` key as `σ`; `ﬁ` keys as `fi`; `ß` and `ẞ`
+ * (U+1E9E) key as `ss`; a lone combining mark keys as the empty string. The
+ * leading lower step is for `ẞ`, whose upper-then-lower is `ß` rather than
+ * `ss`; with it every key is its own key.
  *
  * Keyed one code point at a time, never over a whole string: whole-string case
  * mapping is context-sensitive (final sigma), and per-code-point keys are what
  * let a match in the key be mapped back to the code points that produced it.
  */
 const codePointKey = (ch: string): string =>
-  ch.normalize('NFKD').replace(/\p{M}/gu, '').toUpperCase().toLowerCase()
+  ch.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().toUpperCase().toLowerCase()
 
 // Keying runs per code point, per run, per rule, on every edit of a rule — so
 // remember each code point's key. Bounded by the distinct code points seen.

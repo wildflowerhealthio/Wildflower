@@ -5,16 +5,18 @@ import {
   PageLoading,
   type ItemListItem,
 } from '@wildflowerhealthio/react-tundraish'
+import { ClaimCodeTarget } from '@wildflowerhealthio/relay-core-js/invitations'
 import { DateTime, Option } from 'effect'
 import { useState, type JSX } from 'react'
 
-import { IssuedClaimCodePanel } from './issued-claim-code-panel.tsx'
+import { IssuedCodePanel } from './issued-code-panel.tsx'
 import {
   useDeleteTunnelMutation,
   useIssueClaimCodeMutation,
   useReissueTokenMutation,
   useTunnelsQuery,
   type TunnelInfo,
+  type TunnelOutcome,
 } from './queries/index.ts'
 import { TunnelTokenPanel } from './tunnel-token-panel.tsx'
 import styles from './tunnel-list.module.css'
@@ -28,7 +30,19 @@ interface TunnelRowActions {
   readonly onDelete: (name: string) => void
 }
 
-/** One row: the name, where visitors reach it, whose it is and since when. */
+/** What became of a tunnel's last connection, in words. */
+const LAST_OUTCOME_WORDS: Readonly<Record<TunnelOutcome, string>> = {
+  ok: 'Last connection reached the device',
+  tunnel_down: 'Last connection refused: device offline',
+  tunnel_busy: 'Last connection refused: device not taking connections',
+  tunnel_closed: 'Last connection refused: closed by the tunnel',
+  proxy_header_failed: 'Last connection refused: relay error',
+}
+
+/**
+ * One row: the name, where visitors reach it, whose it is, what became of its
+ * last connection and since when it exists.
+ */
 const tunnelRow = (tunnel: TunnelInfo, actions: TunnelRowActions): ItemListItem => ({
   id: tunnel.name,
   title: tunnel.name,
@@ -36,6 +50,12 @@ const tunnelRow = (tunnel: TunnelInfo, actions: TunnelRowActions): ItemListItem 
     <span className={styles['tunnel-list__details']}>
       <span>{tunnel.public_host}</span>
       <span>{tunnel.email}</span>
+      <span>
+        {Option.fromNullable(tunnel.last_outcome).pipe(
+          Option.map((outcome) => LAST_OUTCOME_WORDS[outcome]),
+          Option.getOrElse(() => 'No connections since the relay started')
+        )}
+      </span>
     </span>
   ),
   meta: (
@@ -108,14 +128,19 @@ const TunnelList = (): JSX.Element => {
         tunnelName: Option.fromNullable(issue.variables),
       }).pipe(
         Option.map(({ issued, tunnelName }) => (
-          <IssuedClaimCodePanel
+          <IssuedCodePanel
             key="issued-claim-code"
-            tunnelName={tunnelName}
+            title={`Claim code for ${tunnelName}`}
             issued={issued}
+            target={ClaimCodeTarget.Preset({ tunnelName })}
+            recipient="the tunnel’s owner"
             onDone={() => {
               issue.reset()
             }}
-          />
+          >
+            Its device redeems it once for the tunnel’s name and token. Any code issued for this
+            tunnel before it no longer works.
+          </IssuedCodePanel>
         )),
         Option.getOrNull
       )}

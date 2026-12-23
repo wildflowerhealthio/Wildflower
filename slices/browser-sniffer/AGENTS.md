@@ -11,6 +11,7 @@ Page-sniffing primitive: shims `fetch`/`XHR` inside arbitrary third-party pages 
 
 - There are **two bootstrap variants** (Tauri desktop vs native/mobile) built from separate entries — a change to the sniffer body usually affects both.
 - The Rust host adapter lives with the host, in `apps/host/browser-sniffer-tauri`. Its `src/events.rs` is a drift guard pinning the TS event names — keep it in sync when renaming events.
+- **No runtime Effect `Schema` in a bootstrap.** It doesn't tree-shake: one `Schema.parseJson` in `native-bridge.ts` grew `dist/native-bootstrap.js` from ~58 K to ~832 K characters. `Match`/`Predicate` are cheap; check the size after adding any runtime `effect` import.
 - The control-tag vs data-plane capability split is enforced at the transport layer, not by event naming — see the [Tauri Host Explanation](./docs/Tauri%20Host%20Explanation.md).
 
 ## References

@@ -442,6 +442,11 @@
       "kind": "browser",
       "userCode": "WXYZ-BCDF",
       "requesterName": "Firefox on Linux"
+    },
+    {
+      "kind": "widening",
+      "id": "widen-1",
+      "requesterName": "Firefox on Linux"
     }
   ],
   "consentNotificationActions": {
@@ -480,6 +485,21 @@
       "kind": "token",
       "tunnelName": "ruth",
       "token": "tunnel-token"
+    },
+    "claimCodeWithDetails": {
+      "kind": "claimCode",
+      "code": "ABCD-EFGH",
+      "details": {
+        "email": "ruth@example.com",
+        "tunnelName": "ruth"
+      }
+    },
+    "claimCodeWithDetailsWithoutTunnelName": {
+      "kind": "claimCode",
+      "code": "ABCD-EFGH",
+      "details": {
+        "email": "ruth@example.com"
+      }
     }
   },
   "enrolmentErrors": {
@@ -522,6 +542,18 @@
     "claimRateLimited": {
       "kind": "claimRateLimited",
       "message": "the relay has had too many claim attempts: try again in a few minutes"
+    },
+    "emptyEmail": {
+      "kind": "emptyEmail",
+      "message": "the email is empty"
+    },
+    "claimCodeNeedsDetails": {
+      "kind": "claimCodeNeedsDetails",
+      "message": "that code is for a new server: enter your email and choose a subdomain"
+    },
+    "claimRefused": {
+      "kind": "claimRefused",
+      "message": "the relay refused the claim code: a tunnel already has the name"
     },
     "signedRequestRejected": {
       "kind": "signedRequestRejected",
@@ -604,5 +636,43 @@
   "browserTrustedCertificateAuthorities": {
     "letsEncrypt": true,
     "letsEncryptStaging": false
+  },
+  "certificateOrderRequestErrors": [
+    {
+      "kind": "serverNotRunning",
+      "message": "the server ruth.relay.example.com isn't running"
+    },
+    {
+      "kind": "cachedCertificateNotRemoved",
+      "message": "the server ruth.relay.example.com's cached certificate couldn't be removed: permission denied"
+    },
+    {
+      "kind": "limitUsedUp",
+      "message": "the certificate authority has issued all 5 certificates it allows ruth.relay.example.com in 7 days; it issues another after 2026-10-20T17:00:00Z"
+    },
+    {
+      "kind": "historyUnreadable",
+      "message": "the server ruth.relay.example.com's certificate history couldn't be read: permission denied"
+    },
+    {
+      "kind": "notRegistered",
+      "message": "no server with the domain ruth.relay.example.com is registered"
+    }
+  ],
+  "duplicateCertificateLimit": {
+    "noneInTheWindow": {
+      "allowed": 5,
+      "used": 0
+    },
+    "oneBelowTheLimit": {
+      "allowed": 5,
+      "used": 4,
+      "oldestLeavesWindowAt": "2026-10-20T17:00:00Z"
+    },
+    "atTheLimit": {
+      "allowed": 5,
+      "used": 5,
+      "oldestLeavesWindowAt": "2026-10-20T17:00:00Z"
+    }
   }
 }

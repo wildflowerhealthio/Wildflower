@@ -29,6 +29,19 @@ val keystoreProperties = Properties().apply {
 android {
     compileSdk = 36
     namespace = "io.wildflowerhealth.hostapp"
+    // The NDK the Tauri CLI compiled the Rust library with. Without it the
+    // plugin looks for its own default NDK version, and where that is not
+    // installed it packs the library unstripped and leaves out the release
+    // symbol table below, without failing the build. The version has to be
+    // named too: given only a path, the plugin still expects its default
+    // version, rejects an NDK at that path whose version differs (CXX1100),
+    // and drops the symbol table the same silent way.
+    System.getenv("NDK_HOME")?.let { ndkHome ->
+        ndkPath = ndkHome
+        ndkVersion = Properties().apply {
+            file("$ndkHome/source.properties").inputStream().use { load(it) }
+        }.getProperty("Pkg.Revision")
+    }
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "io.wildflowerhealth.hostapp"
@@ -53,11 +66,6 @@ android {
             isDebuggable = true
             isJniDebuggable = true
             isMinifyEnabled = false
-            packaging {                jniLibs.keepDebugSymbols.add("*/arm64-v8a/*.so")
-                jniLibs.keepDebugSymbols.add("*/armeabi-v7a/*.so")
-                jniLibs.keepDebugSymbols.add("*/x86/*.so")
-                jniLibs.keepDebugSymbols.add("*/x86_64/*.so")
-            }
         }
         getByName("release") {
             signingConfigs.findByName("release")?.let { signingConfig = it }
@@ -80,6 +88,19 @@ android {
     }
     buildFeatures {
         buildConfig = true
+    }
+}
+
+// Debug builds keep the Rust library's debug info. A build type has no
+// `packaging`, so `packaging {}` inside `getByName("debug")` would set the
+// android block's and keep it in release too, where the release strip task
+// then copies the library through untouched and the symbol table task, seeing
+// nothing stripped, extracts nothing.
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.packaging.jniLibs.keepDebugSymbols.addAll(
+            "*/arm64-v8a/*.so", "*/armeabi-v7a/*.so", "*/x86/*.so", "*/x86_64/*.so"
+        )
     }
 }
 

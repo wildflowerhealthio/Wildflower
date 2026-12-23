@@ -3,8 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { WILDFLOWER_HOST_TELEMETRY_CONSENT_COPY } from '@wildflowerhealthio/branding-core'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { HostPlatform } from '@wildflowerhealthio/servers-core-js'
-import { DateTime } from 'effect'
-import * as fc from 'fast-check'
+import { DateTime, FastCheck as fc } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import golden from '../../servers-wire-golden.json' with { type: 'json' }
@@ -374,6 +373,52 @@ describe('the server list', () => {
       .map((paragraph) => paragraph.textContent)
     expect(notes).toEqual(note === null ? [] : [note])
   })
+
+  /** `golden.serverStatuses[statusName]` with its certificate's status set to `certificateStatus` and none held. */
+  const withNoCertificateHeld = (
+    statusName: 'runningAndReachable' | 'neverRun',
+    certificateStatus: string
+  ): unknown => {
+    const status = golden.serverStatuses[statusName]
+    return {
+      ...status,
+      certificate: { status: certificateStatus, issuer: status.certificate.issuer },
+    }
+  }
+
+  it.each([
+    [
+      'running, ordering with no certificate held',
+      withNoCertificateHeld('runningAndReachable', 'ordering'),
+      true,
+    ],
+    [
+      'running, its order failing',
+      withNoCertificateHeld('runningAndReachable', 'orderFailing'),
+      false,
+    ],
+    ['running, holding a valid certificate', golden.serverStatuses.runningAndReachable, false],
+    ['stopped, holding none', withNoCertificateHeld('neverRun', 'notIssued'), false],
+  ] as const)(
+    "should warn above the buttons that a server can't be reached until its certificate arrives only while it runs ordering with none held: %s",
+    async (_, status, warns) => {
+      // Act
+      renderListed([{ ...golden.listedServers[0], status }, golden.listedServers[1]])
+
+      // Assert
+      const ruth = await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })
+      const warning = within(ruth).queryByText(
+        "This server can't be reached until its certificate arrives."
+      )
+      expect(warning !== null).toBe(warns)
+      if (warning !== null) {
+        const apps = within(ruth).getByRole('button', { name: 'Apps' })
+        expect(
+          warning.compareDocumentPosition(apps) & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy()
+      }
+    }
+  )
 
   it.each([
     [{ kind: 'off' }, /^Off$/],
@@ -1819,6 +1864,69 @@ describe('Add server', () => {
     expect(document.body.textContent).not.toContain(CLAIM_CODE)
   })
 
+  it('should ask for an email and subdomain when the code names no tunnel, then add the server with them', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    let add: AddAnswer = () => Promise.reject(golden.enrolmentErrors.claimCodeNeedsDetails)
+    const host = renderAddServer({ add: () => add() })
+    await enterRelay(user)
+    await enterClaimCode(user, CLAIM_CODE)
+
+    // Assert
+    const tunnel = await screen.findByText(/That code is for a new server/)
+    const step = tunnel.closest('form')
+    if (!(step instanceof HTMLElement)) throw new Error('no tunnel step')
+    expect(within(step).getByLabelText('Claim code')).toHaveProperty('value', CLAIM_CODE)
+    const addButton = within(step).getByRole('button', { name: 'Add server' })
+    expect(addButton).toHaveProperty('disabled', true)
+    expect(within(step).getByText('Left empty, the relay picks one.')).toBeDefined()
+
+    // Act
+    add = () => Promise.resolve('kit.relay.wildflowerhealth.io')
+    await user.type(within(step).getByLabelText('Your email'), 'kit@example.com')
+    await user.type(within(step).getByLabelText('Subdomain (optional)'), 'Kit')
+    expect(
+      within(step).getByText('Your server will be available at kit.relay.wildflowerhealth.io')
+    ).toBeDefined()
+    await user.click(addButton)
+
+    // Assert
+    await stepTitled('Server added')
+    expect(invokesOf(host, 'server_add').map((invoke) => invoke.args?.['credentials'])).toEqual([
+      { kind: 'claimCode', code: CLAIM_CODE },
+      {
+        kind: 'claimCode',
+        code: CLAIM_CODE,
+        details: { email: 'kit@example.com', tunnelName: 'kit' },
+      },
+    ])
+    expect(document.body.textContent).not.toContain(CLAIM_CODE)
+  })
+
+  it('should leave the subdomain out of the details when it is blank', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    let add: AddAnswer = () => Promise.reject(golden.enrolmentErrors.claimCodeNeedsDetails)
+    const host = renderAddServer({ add: () => add() })
+    await enterRelay(user)
+    await enterClaimCode(user, CLAIM_CODE)
+    const step = (await screen.findByText(/That code is for a new server/)).closest('form')
+    if (!(step instanceof HTMLElement)) throw new Error('no tunnel step')
+
+    // Act
+    add = () => Promise.resolve('drawn-name.relay.wildflowerhealth.io')
+    await user.type(within(step).getByLabelText('Your email'), 'kit@example.com')
+    await user.click(within(step).getByRole('button', { name: 'Add server' }))
+
+    // Assert
+    await stepTitled('Server added')
+    expect(invokesOf(host, 'server_add')[1]?.args?.['credentials']).toEqual({
+      kind: 'claimCode',
+      code: CLAIM_CODE,
+      details: { email: 'kit@example.com' },
+    })
+  })
+
   it('should add a server on the Wildflower relay from a tunnel name and token, and drop the token', async () => {
     // Arrange
     const user = userEvent.setup()
@@ -2212,7 +2320,10 @@ describe('Add server', () => {
   })
 
   it.each(
-    Object.values(golden.enrolmentErrors).filter((error) => error.kind !== 'relayIdentityChanged')
+    Object.values(golden.enrolmentErrors).filter(
+      // A code that names no tunnel goes back to the tunnel step for its details instead.
+      (error) => error.kind !== 'relayIdentityChanged' && error.kind !== 'claimCodeNeedsDetails'
+    )
   )("should stay on Checking with the host's $kind refusal", async (refusal) => {
     // Arrange
     const user = userEvent.setup()

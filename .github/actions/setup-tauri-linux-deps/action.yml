@@ -2,8 +2,8 @@ name: Install the Tauri Linux system libraries
 description: >-
   Installs the GTK/webkit development packages the Tauri crates link against.
   The .deb files the install downloads are cached under a key that names the
-  runner image, so a hit installs them with no mirror traffic at all. Linux
-  runners only. Key, paths and why: docs/Rust/CI Build Cache Explanation.md.
+  runner image, so a hit installs them with no mirror traffic, unless the
+  runner lacks a package the cached set does not hold. Linux runners only. Key, paths and why: docs/Rust/CI Build Cache Explanation.md.
 
 outputs:
   cache-hit:
@@ -42,12 +42,17 @@ runs:
         key: ${{ steps.paths.outputs.key }}
 
     # A hit holds every .deb the cold install downloaded, so installing those
-    # files is the whole install; --no-download fails loudly rather than
-    # falling back to the mirror if one is somehow missing. An empty entry
-    # means the image already had every package. apt fetches a local .deb
-    # whose version the image's package index also names from that index
+    # files is usually the whole install, with no mirror traffic. An empty
+    # entry means the image already had every package. apt fetches a local
+    # .deb whose version the image's package index also names from that index
     # instead, looking for it in the archives directory, so that directory
     # is pointed at the cache too.
+    #
+    # Runners of one image version do not all have the same packages
+    # installed: some lack libjson-glib-1.0-0, which the runner that saved
+    # the entry had. There --no-download fails before it installs anything,
+    # and the same install runs again with the mirror, which fetches only
+    # what the entry lacks.
     - name: Install from the cache
       if: steps.restore.outputs.cache-hit == 'true'
       shell: bash
@@ -59,9 +64,13 @@ runs:
         debs=("$ARCHIVES"/*.deb)
         if (( ${#debs[@]} )); then
           mkdir -p "$ARCHIVES/partial"
-          sudo apt-get install -y --no-download \
-            -o Dir::Cache::Archives="$ARCHIVES" \
-            "${debs[@]}"
+          install=(install -y -o Dir::Cache::Archives="$ARCHIVES" "${debs[@]}")
+          if ! sudo apt-get --no-download "${install[@]}"; then
+            echo "::warning::The cached Tauri packages lack some this runner needs; fetching those from the Ubuntu mirror"
+            apt_opts=(-o Acquire::Retries=5 -o Acquire::http::Timeout=30)
+            sudo apt-get "${apt_opts[@]}" update
+            sudo apt-get "${apt_opts[@]}" "${install[@]}"
+          fi
         fi
 
     # Downloads into the cached directory instead of /var/cache/apt/archives,

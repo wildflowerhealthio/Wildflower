@@ -17,11 +17,6 @@ use wildflowerhealthio_wildflower_server::WildflowerServerConfig;
 // the authorization server seeds the client's `allowed_scopes` from them.
 const HOST_APP_CLIENT_SCOPES: &str = env!("WILDFLOWER_HOST_APP_CLIENT_SCOPES");
 
-// The Wildflower host app's OAuth `client_id`, sourced from the same
-// `apps/host/host-app/tauri-shared-config.json` (re-emitted by `build.rs`):
-// the id the authorization server seeds the host app's client under.
-const WILDFLOWER_HOST_APP_CLIENT_ID: &str = env!("WILDFLOWER_HOST_APP_CLIENT_ID");
-
 // The hosted launcher (see `wildflowerhealthio_shared_structures::launcher`), sourced from the
 // same `tauri-shared-config.json` (re-emitted by `build.rs`). Debug builds use
 // the local `main-web` dev server, so a dev host's links open the UI being
@@ -203,7 +198,6 @@ fn server_config(
         launcher_url: server.launcher_url.clone(),
         authorization_url: server.authorization_url.clone(),
         host_app_client_scopes: host_app_client_scopes(),
-        wildflower_host_app_client_id: WILDFLOWER_HOST_APP_CLIENT_ID.to_owned(),
         relay_settings: relay_settings_of(server),
         domain: server.domain(),
         device_certificate: server.device_certificate_config(data_root),
@@ -253,9 +247,17 @@ pub fn run() {
             wildflowerhealthio_servers_tauri::server_open_pending_consent,
             wildflowerhealthio_servers_tauri::server_open_notified_consent,
             wildflowerhealthio_servers_tauri::server_deny_notified_consent,
-            // The Recorder page's save folder, granted to the `main` webview
-            // only (`allow-recorder`).
+            wildflowerhealthio_servers_tauri::server_duplicate_certificate_limit,
+            wildflowerhealthio_servers_tauri::server_order_certificate,
+            wildflowerhealthio_servers_tauri::server_force_new_certificate,
+            // The Recorder page's save folder and bookmarks, granted to the
+            // `main` webview only (`allow-recorder`).
             wildflowerhealthio_recorder_tauri::recorder_save_folder,
+            wildflowerhealthio_recorder_tauri::recorder_bookmarks,
+            wildflowerhealthio_recorder_tauri::recorder_bookmark_add,
+            wildflowerhealthio_recorder_tauri::recorder_bookmark_rename,
+            wildflowerhealthio_recorder_tauri::recorder_bookmark_remove,
+            wildflowerhealthio_recorder_tauri::recorder_bookmark_recorded,
         ])
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
@@ -349,8 +351,9 @@ pub fn run() {
 
             // Wire the Recorder's `SaveHar` listener, which writes a
             // finished recording into the platform's `Wildflower Recordings`
-            // folder, resolved there.
-            wildflowerhealthio_recorder_tauri::attach_recorder(app.handle());
+            // folder, resolved there, and manage its bookmarks, kept in
+            // `recorder-bookmarks.json` in the data root.
+            wildflowerhealthio_recorder_tauri::attach_recorder(app.handle(), &data_root);
 
             // Push every server in `servers.json`, in the same data root, to
             // `TauriUnitRunner`, and manage the registry the commands write,

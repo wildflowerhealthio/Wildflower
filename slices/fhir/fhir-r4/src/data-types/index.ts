@@ -4,7 +4,7 @@
 // here whenever a new datatype file lands.
 
 export { narrowFields } from './narrow-fields.ts'
-export { withMandatoryId } from './with-mandatory-id.ts'
+export { withMandatoryId, type WithMandatoryId } from './with-mandatory-id.ts'
 
 // Base
 export * as BackboneElement from './base/backbone-element.ts'
@@ -15,6 +15,7 @@ export * as DomainResource from './base/domain-resource.ts'
 export * as Element from './base/element.ts'
 export * as FhirString from './base/fhir-string.ts'
 export * as Meta from './base/meta.ts'
+export { IdSchema } from './base/primitives.ts'
 export * as Resource from './base/resource.ts'
 export {
   filterForExclusiveChoiceElementSet,
@@ -24,11 +25,13 @@ export {
 // Complex
 export * as Address from './complex/address.ts'
 export { AdministrativeGender } from './complex/administrative-gender.ts'
+export * as Age from './complex/age.ts'
 export * as Annotation from './complex/annotation.ts'
 export * as Attachment from './complex/attachment.ts'
 export * as CodeableConcept from './complex/codeable-concept.ts'
 export * as Coding from './complex/coding.ts'
 export * as ContactPoint from './complex/contact-point.ts'
+export * as DaysOfWeek from './complex/days-of-week.ts'
 export * as Dosage from './complex/dosage.ts'
 export * as Duration from './complex/duration.ts'
 export * as HumanName from './complex/human-name.ts'

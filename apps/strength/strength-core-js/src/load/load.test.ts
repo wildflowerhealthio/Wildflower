@@ -1,7 +1,6 @@
 import { Code, Quantity } from '@wildflowerhealthio/fhir-r4/data-types'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Either, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Either, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { amountArb, issuePathsOf, loadUnitArb, made, throughWire } from '../test-helpers.ts'

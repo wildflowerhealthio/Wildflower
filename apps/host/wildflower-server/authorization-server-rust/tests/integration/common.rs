@@ -1,3 +1,8 @@
+//! The fixtures every end-to-end test shares: a server spun up over a fresh
+//! in-memory database with an Owner token, second store handles onto that
+//! database for planting and reading rows, token minting, request builders,
+//! and the multi-step drivers for each flow.
+
 pub use axum::body::{to_bytes, Body};
 pub use axum::http::{Request, StatusCode};
 pub use std::sync::Arc;
@@ -6,6 +11,14 @@ pub use wildflowerhealthio_authorization_server::{
     setup_authorization_server, AdmitEveryAuthorizationStart, AuthorizationServer,
     AuthorizationServerConfig, AuthorizationStartGate, BROWSER_SESSION_CLIENT_ID,
     WILDFLOWER_HOST_APP_CLIENT_ID,
+};
+
+/// A refresh policy with no limit of its own and no tie to a browser
+/// session: only the ceiling ends its families.
+pub const CEILING_ONLY_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
+    idle_ttl: None,
+    max_ttl: None,
+    ends_with_browser_session: false,
 };
 
 /// The server's origin: the `iss` and `aud` of every token it mints, and the
@@ -36,19 +49,32 @@ pub use wildflowerhealthio_authorization_server::crypto_util::base64;
 pub use wildflowerhealthio_authorization_server::crypto_util::client_secret::hash_client_secret;
 pub use wildflowerhealthio_authorization_server::crypto_util::pkce::compute_code_challenge;
 pub use wildflowerhealthio_authorization_server::crypto_util::random_token::token_storage_hash;
-pub use wildflowerhealthio_authorization_server::domain::authorization_code::IssuedAuthorizationCode;
-pub use wildflowerhealthio_authorization_server::domain::authorization_request::{
-    AuthorizationRequest, GrantType, RequestStatus,
+pub use wildflowerhealthio_authorization_server::domain::access_token::{
+    mint_access_token, NewAccessTokenArgs,
 };
+pub use wildflowerhealthio_authorization_server::domain::authorization_code::AuthorizationCode;
+pub use wildflowerhealthio_authorization_server::domain::authorization_request::approval::Approval;
+pub use wildflowerhealthio_authorization_server::domain::authorization_request::code::{
+    CodeRequest, NewCodeRequestArgs,
+};
+pub use wildflowerhealthio_authorization_server::domain::authorization_request::device::{
+    DeviceRequest, NewDeviceRequestArgs,
+};
+pub use wildflowerhealthio_authorization_server::domain::authorization_request::polled::Polled;
+pub use wildflowerhealthio_authorization_server::domain::authorization_request::RequestStatus;
+pub use wildflowerhealthio_authorization_server::domain::browser_session::BrowserSession;
 pub use wildflowerhealthio_authorization_server::domain::client::{
-    AllowedGrantType, Client, ClientKind,
+    AllowedGrantType, Client, ClientKind, RefreshPolicy, RegistrationSource,
+};
+pub use wildflowerhealthio_authorization_server::domain::grant_store::{
+    AuthorizationCodesTx, AuthorizationRequestsTx, BrowserSessionsTx, ClientsTx, GrantsTx,
+    LaunchContextsTx, RefreshTokensTx, SigningKeysTx,
 };
 pub use wildflowerhealthio_authorization_server::domain::refresh_token::{
     RefreshToken, RefreshTokenFamily,
 };
-pub use wildflowerhealthio_authorization_server::domain::token::{mint_access_token, NewJwtArgs};
 pub use wildflowerhealthio_authorization_server::{
-    ConsentKey, GrantStore, NewestPendingConsent, SqliteGrantStore,
+    ConsentKey, GrantStore, OwnerPrompt, SameDeviceSignInCode, SqliteGrantStore,
 };
 pub use wildflowerhealthio_persistence::{Connection, DieselPool};
 pub use wildflowerhealthio_shared_structures::authorization_app::AuthorizationAppBase;
@@ -59,14 +85,25 @@ pub use wildflowerhealthio_shared_structures::launcher::LauncherBase;
 /// `SqliteGrantStore` and the rusqlite connection behind the shared
 /// `RevocationStore` (which stays rusqlite-backed — it is a separate crate).
 pub struct TestDb {
+    /// The diesel pool behind the router's `SqliteGrantStore`.
     pool: DieselPool,
+    /// The rusqlite connection behind the router's `RevocationStore`.
     revocation_conn: Connection,
-    /// Live receiver on the newest pending consent the slice publishes — the
+    /// Live receiver on the Owner prompt the server publishes — the
     /// same channel the Tauri host notifies from. Held (not dropped) so tests
     /// can assert *what the host would notify* after a request lands,
     /// which is the only observable difference between "parked a request" and
     /// "parked a request and asked the Owner about it".
-    pending_consent_rx: watch::Receiver<Option<NewestPendingConsent>>,
+    pending_consent_rx: watch::Receiver<Option<OwnerPrompt>>,
+    /// The browser session token of a browser the Owner paired, which holds
+    /// `wildflower/launch` and every FHIR scope (`system/*.cruds`): a browser
+    /// `/oauth/authorize` accepts, whose session falls short of no FHIR
+    /// request, but can't decide consents, so its requests park on the wait
+    /// page.
+    /// Every helper that makes a request in "the app's browser" uses it.
+    pub paired_browser_token: String,
+    /// The `sid` of [`TestDb::paired_browser_token`]'s browser session.
+    pub paired_browser_sid: String,
 }
 
 /// Set up the authorization server over a fresh in-memory database, and mint
@@ -81,17 +118,91 @@ pub fn spin_up() -> (AuthorizationServer, String, TestDb) {
 pub fn spin_up_with_authorization_start_gate(
     authorization_start_gate: Arc<dyn AuthorizationStartGate>,
 ) -> (AuthorizationServer, String, TestDb) {
-    // One shared in-memory diesel pool, built once and handed to the slice —
-    // mirrors how the host wires the app-wide `wildflowerhealthio_persistence::open_pool`
-    // pool into each diesel-backed slice. `db.pool` is that shared handle;
-    // `store_handle` clones it to reach the same database.
     let pool = wildflowerhealthio_persistence::open_in_memory_pool().expect("open in-memory pool");
+    spin_up_over(pool, authorization_start_gate)
+}
+
+/// [`spin_up`], over a database file in `database_dir`, as the host runs the
+/// server: for a test whose work runs on a blocking thread, beside the
+/// server's startup sweeps. SQLite waits for another connection's write to a
+/// file, but fails at once on the in-memory database's shared cache.
+pub fn spin_up_over_file(
+    database_dir: &tempfile::TempDir,
+) -> (AuthorizationServer, String, TestDb) {
+    let pool =
+        wildflowerhealthio_persistence::open_pool(&database_dir.path().join("authorization.db"))
+            .expect("open file pool");
+    spin_up_over(pool, Arc::new(AdmitEveryAuthorizationStart))
+}
+
+/// Set up the authorization server over `pool`, a fresh database, and mint an
+/// Owner token for it.
+fn spin_up_over(
+    pool: DieselPool,
+    authorization_start_gate: Arc<dyn AuthorizationStartGate>,
+) -> (AuthorizationServer, String, TestDb) {
+    // One shared diesel pool, handed to the slice — mirrors how the host wires
+    // the app-wide `wildflowerhealthio_persistence::open_pool` pool into each
+    // diesel-backed slice. `db.pool` is that shared handle; `store_handle`
+    // clones it to reach the same database.
+    let (pending_consent_tx, pending_consent_rx) = watch::channel::<Option<OwnerPrompt>>(None);
+    // The shared revocation store lives on the rusqlite connection the host
+    // wires into both the authorization server and the FHIR server (#269). A second handle on
+    // the same connection (see `revocation_store_handle`) lets tests
+    // plant/observe rows.
+    let revocation_conn = Connection::open_in_memory().expect("open revocation db");
+    let g = set_up_over(
+        pool.clone(),
+        revocation_conn.clone(),
+        pending_consent_tx,
+        authorization_start_gate,
+        &[],
+    );
+    let mut db = TestDb {
+        pool,
+        revocation_conn,
+        pending_consent_rx,
+        paired_browser_token: String::new(),
+        paired_browser_sid: String::new(),
+    };
+    (db.paired_browser_sid, db.paired_browser_token) = paired_browser_session(&db);
+    let owner_token = mint_owner_token(&db);
+    (g, owner_token, db)
+}
+
+/// Set up the authorization server again over `db`'s databases, as a
+/// restart of the server does, with the host's launch views opened with
+/// `open_views_sign_in_codes` still open: what a run keeps only in memory is
+/// gone.
+pub fn restart(
+    db: &TestDb,
+    open_views_sign_in_codes: &[SameDeviceSignInCode],
+) -> AuthorizationServer {
+    set_up_over(
+        db.pool.clone(),
+        db.revocation_conn.clone(),
+        watch::channel::<Option<OwnerPrompt>>(None).0,
+        Arc::new(AdmitEveryAuthorizationStart),
+        open_views_sign_in_codes,
+    )
+}
+
+/// Set up the authorization server over `pool` and the revocation database
+/// `revocation_conn`, publishing its Owner prompt on `pending_consent_tx`,
+/// asking `authorization_start_gate` whether a request may start an
+/// authorization request, and keeping the sessions
+/// `open_views_sign_in_codes` signed in.
+fn set_up_over(
+    pool: DieselPool,
+    revocation_conn: Connection,
+    pending_consent_tx: watch::Sender<Option<OwnerPrompt>>,
+    authorization_start_gate: Arc<dyn AuthorizationStartGate>,
+    open_views_sign_in_codes: &[SameDeviceSignInCode],
+) -> AuthorizationServer {
     let config = AuthorizationServerConfig {
         server_origin: Url::parse(SERVER_ORIGIN).expect("SERVER_ORIGIN is a valid URL"),
         host_app_client_scopes:
             wildflowerhealthio_authorization_server::default_host_app_client_scopes(),
-        wildflower_host_app_client_id:
-            wildflowerhealthio_authorization_server::default_wildflower_host_app_client_id(),
         fhir_ui_client_id: "fhir-ui-client".to_string(),
         launcher_base: LauncherBase::parse(LAUNCHER_BASE).expect("LAUNCHER_BASE is a valid URL"),
         authorization_app_base: AuthorizationAppBase::parse(AUTHORIZATION_APP_BASE)
@@ -99,31 +210,18 @@ pub fn spin_up_with_authorization_start_gate(
         launcher_url: Url::parse(LAUNCHER_URL).expect("LAUNCHER_URL is a valid URL"),
         authorization_url: Url::parse(AUTHORIZATION_URL).expect("AUTHORIZATION_URL is a valid URL"),
     };
-    let (pending_consent_tx, pending_consent_rx) =
-        watch::channel::<Option<NewestPendingConsent>>(None);
-    // The shared revocation store lives on the rusqlite connection the host
-    // wires into both the authorization server and the FHIR server (#269). A second handle on
-    // the same connection (see `revocation_store_handle`) lets tests
-    // plant/observe rows.
-    let revocation_conn = Connection::open_in_memory().expect("open revocation db");
     let revocation_store =
-        wildflowerhealthio_token_revocation::RevocationStore::new(revocation_conn.clone())
+        wildflowerhealthio_token_revocation::RevocationStore::new(revocation_conn)
             .expect("revocation store");
-    let g = setup_authorization_server(
-        pool.clone(),
+    setup_authorization_server(
+        pool,
         revocation_store,
         &config,
         pending_consent_tx,
         authorization_start_gate,
+        open_views_sign_in_codes,
     )
-    .expect("setup");
-    let db = TestDb {
-        pool,
-        revocation_conn,
-        pending_consent_rx,
-    };
-    let owner_token = mint_owner_token(&db);
-    (g, owner_token, db)
+    .expect("setup")
 }
 
 /// The `client_id` [`mint_owner_token`]'s tokens are issued to: a client the
@@ -160,6 +258,54 @@ pub fn mint_browser_session_token(db: &TestDb, sid: &str, scopes: &[&str]) -> St
     )
 }
 
+/// Start a browser session for a browser the Owner paired, holding
+/// `wildflower/launch` and `system/*.cruds` (no Wildflower resource scope, so
+/// it can't decide consents), and return its `sid` and a token minted under
+/// it.
+pub fn paired_browser_session(db: &TestDb) -> (String, String) {
+    paired_browser_session_holding(db, &["wildflower/launch", "system/*.cruds"])
+}
+
+/// Start a browser session for a browser the Owner paired, holding `scopes`,
+/// and return its `sid` and a token minted under it. Every authorization code
+/// a request made in it earns carries only what `scopes` also allow.
+pub fn paired_browser_session_holding(db: &TestDb, scopes: &[&str]) -> (String, String) {
+    let session = BrowserSession::new_paired_session(
+        "Firefox on Linux".to_owned(),
+        scopes.iter().map(|scope| (*scope).to_owned()).collect(),
+        Duration::hours(24),
+        Utc::now(),
+    );
+    store_handle(db)
+        .write(|tx| tx.insert_browser_session(&session))
+        .expect("insert the paired browser's session");
+    let token = mint_browser_session_token(db, &session.sid, scopes);
+    (session.sid, token)
+}
+
+/// Narrow the browser session `session_token` names to hold `scopes`, as its
+/// row records them, so it falls short of what the token minted for it also
+/// lacks: the server reads what a session holds from its row.
+pub fn narrow_browser_session_of(db: &TestDb, session_token: &str, scopes: &[&str]) {
+    let sid = decode_jwt_payload(session_token)["sid"]
+        .as_str()
+        .expect("a browser session's token names its sid")
+        .to_owned();
+    let scopes: Vec<String> = scopes.iter().map(|scope| (*scope).to_owned()).collect();
+    assert!(store_handle(db)
+        .write(|tx| tx.update_browser_session_scopes(&sid, &scopes))
+        .expect("narrow the browser session"));
+}
+
+/// The `Cookie` header a browser holding the browser session token
+/// `session_token` sends.
+pub fn browser_session_cookie(session_token: &str) -> String {
+    format!(
+        "{}={session_token}",
+        wildflowerhealthio_authorization_server::BROWSER_SESSION_COOKIE
+    )
+}
+
 /// [`mint_client_token`], minted under the browser session `sid` when given.
 fn mint_token_under_session(
     db: &TestDb,
@@ -168,13 +314,13 @@ fn mint_token_under_session(
     sid: Option<&str>,
 ) -> String {
     let key = store_handle(db)
-        .active_signing_key()
+        .read(|tx| tx.active_signing_key())
         .expect("signing-key query")
         .expect("a seeded active signing key");
     let scope: Vec<String> = scopes.iter().map(|s| (*s).to_owned()).collect();
     mint_access_token(
         &key,
-        &NewJwtArgs {
+        &NewAccessTokenArgs {
             client_id,
             scopes: &scope,
             ttl: Duration::minutes(15),
@@ -187,9 +333,9 @@ fn mint_token_under_session(
     .expect("mint token")
 }
 
-/// The pending consent the host would currently be showing — the latest value
-/// on the slice's pending-consent watch channel.
-pub fn newest_pending_consent(db: &TestDb) -> Option<NewestPendingConsent> {
+/// The Owner prompt the host would currently be showing: the latest value on
+/// the channel the server publishes it on.
+pub fn owner_prompt(db: &TestDb) -> Option<OwnerPrompt> {
     db.pending_consent_rx.borrow().clone()
 }
 
@@ -214,16 +360,20 @@ pub fn seed_client_with_redirect(
 ) {
     let store = store_handle(db);
     store
-        .upsert_client(&Client {
-            client_id: client_id.to_string(),
-            name: "Integration Test Client".to_string(),
-            kind: ClientKind::Public,
-            redirect_uris: vec![Url::parse(redirect_uri).expect("redirect url")],
-            allowed_scopes: scopes.iter().map(ToString::to_string).collect(),
-            allowed_grant_types: AllowedGrantType::ALL.to_vec(),
-            secret_hash: None,
-            registered_at: Utc::now(),
-            disabled_at: None,
+        .write(|tx| {
+            tx.upsert_client(&Client {
+                client_id: client_id.to_string(),
+                name: "Integration Test Client".to_string(),
+                kind: ClientKind::Public,
+                redirect_uris: vec![Url::parse(redirect_uri).expect("redirect url")],
+                allowed_scopes: scopes.iter().map(ToString::to_string).collect(),
+                allowed_grant_types: AllowedGrantType::ALL.to_vec(),
+                secret_hash: None,
+                registered_at: Utc::now(),
+                disabled_at: None,
+                registration_source: RegistrationSource::TrustedOnFirstUse,
+                refresh_policy: CEILING_ONLY_REFRESH_POLICY,
+            })
         })
         .expect("register client");
 }
@@ -241,16 +391,20 @@ pub const TEST_CLIENT_SCOPE: &str = "system/*.cruds";
 /// [`TEST_CLIENT_SCOPE`], with no redirect URI.
 pub fn seed_test_client(db: &TestDb) {
     store_handle(db)
-        .upsert_client(&Client {
-            client_id: TEST_CLIENT_ID.to_string(),
-            name: "Integration Test Client".to_string(),
-            kind: ClientKind::Public,
-            redirect_uris: vec![],
-            allowed_scopes: vec![TEST_CLIENT_SCOPE.to_string()],
-            allowed_grant_types: AllowedGrantType::ALL.to_vec(),
-            secret_hash: None,
-            registered_at: Utc::now(),
-            disabled_at: None,
+        .write(|tx| {
+            tx.upsert_client(&Client {
+                client_id: TEST_CLIENT_ID.to_string(),
+                name: "Integration Test Client".to_string(),
+                kind: ClientKind::Public,
+                redirect_uris: vec![],
+                allowed_scopes: vec![TEST_CLIENT_SCOPE.to_string()],
+                allowed_grant_types: AllowedGrantType::ALL.to_vec(),
+                secret_hash: None,
+                registered_at: Utc::now(),
+                disabled_at: None,
+                registration_source: RegistrationSource::TrustedOnFirstUse,
+                refresh_policy: CEILING_ONLY_REFRESH_POLICY,
+            })
         })
         .expect("register the test client");
 }
@@ -269,13 +423,13 @@ pub fn mint_scoped_token(db: &TestDb, scopes: &[&str]) -> String {
 /// didn't mint for itself.
 pub fn mint_token_naming(db: &TestDb, scopes: &[&str], issuer: &str, audience: &str) -> String {
     let key = store_handle(db)
-        .active_signing_key()
+        .read(|tx| tx.active_signing_key())
         .expect("signing-key query")
         .expect("a seeded active signing key");
     let scope: Vec<String> = scopes.iter().map(|s| (*s).to_owned()).collect();
     mint_access_token(
         &key,
-        &NewJwtArgs {
+        &NewAccessTokenArgs {
             client_id: "scoped-app",
             scopes: &scope,
             ttl: Duration::seconds(300),
@@ -293,11 +447,13 @@ pub fn build_request(builder: http::request::Builder, body: Body) -> Request<Bod
     builder.body(body).expect("build request")
 }
 
+/// A whole response body, read as JSON.
 pub async fn body_json(body: Body) -> Value {
     let bytes = to_bytes(body, usize::MAX).await.expect("body");
     serde_json::from_slice(&bytes).expect("json")
 }
 
+/// A whole response body, read as UTF-8 text.
 pub async fn body_string(body: Body) -> String {
     let bytes = to_bytes(body, usize::MAX).await.expect("body");
     String::from_utf8(bytes.to_vec()).expect("utf8")
@@ -326,11 +482,13 @@ pub async fn post_form(
 }
 
 /// Plant an `Approved` code-flow request plus its redeemable
-/// `AuthorizationCode` straight in the store, returning the `code`. `expires_at`
-/// (shared by both rows) lets a caller force an already-expired code without
-/// sleeping. The challenge is the real S256 digest of [`CODE_VERIFIER`].
+/// `AuthorizationCode` straight in the store, made in the browser session
+/// `sid`. `expires_at` (shared by both rows) lets a caller force an
+/// already-expired code without sleeping. The challenge is the real S256
+/// digest of [`CODE_VERIFIER`].
 pub fn plant_authorization_code(
     store: &SqliteGrantStore,
+    sid: &str,
     client_id: &str,
     redirect_uri: &Url,
     scopes: &[&str],
@@ -341,50 +499,59 @@ pub fn plant_authorization_code(
     let scope_vec: Vec<String> = scopes.iter().map(ToString::to_string).collect();
     let challenge = compute_code_challenge(CODE_VERIFIER);
     let now = Utc::now();
-    store
-        .insert_authorization_request(&AuthorizationRequest {
+    let requested_at = expires_at.min(now) - Duration::seconds(1);
+    let request = CodeRequest::new(
+        NewCodeRequestArgs {
             id: request_id.clone(),
-            grant_type: GrantType::AuthorizationCode,
             client_id: client_id.to_string(),
             requested_scopes: scope_vec.clone(),
-            code_challenge: Some(challenge.clone()),
-            code_challenge_method: Some("S256".to_string()),
-            redirect_uri: Some(redirect_uri.clone()),
-            client_state: Some("state".to_string()),
-            user_code: None,
-            pre_approved_scopes: Vec::new(),
-            requested_at: now,
-            expires_at,
-            last_polled_at: None,
-            status: RequestStatus::Approved,
-            granted_scopes: Some(scope_vec.clone()),
-            patient: None,
-            device_name: None,
+            ttl: expires_at - requested_at,
+            redirect_uri: redirect_uri.clone(),
+            code_challenge: challenge.clone(),
+            client_state: "state".to_string(),
+            sid: sid.to_owned(),
             launch: None,
             launch_bound_patient: None,
+            pre_approved_scopes: Vec::new(),
             decidable_in_requesting_browser: false,
-            sid: None,
-        })
+            awaits_limited_page: false,
+        },
+        requested_at,
+    )
+    .to_approved(
+        Approval {
+            granted_scopes: scope_vec.clone(),
+            patient: None,
+        },
+        requested_at,
+    )
+    .expect("a pending request approves");
+    store
+        .write(|tx| tx.insert_code_request(&request))
         .expect("insert request");
     store
-        .issue_authorization_code(&IssuedAuthorizationCode {
-            code: code.to_string(),
-            request_id,
-            client_id: client_id.to_string(),
-            redirect_uri: redirect_uri.clone(),
-            code_challenge: challenge,
-            granted_scopes: scope_vec,
-            patient: None,
-            issued_at: now,
-            expires_at,
-            sid: None,
+        .write(|tx| {
+            tx.issue_authorization_code(&AuthorizationCode {
+                code: code.to_string(),
+                request_id,
+                client_id: client_id.to_string(),
+                redirect_uri: redirect_uri.clone(),
+                code_challenge: challenge,
+                granted_scopes: scope_vec,
+                patient: None,
+                issued_at: now,
+                expires_at,
+                sid: sid.to_owned(),
+            })
         })
         .expect("issue code");
 }
 
-/// Plant a device-flow request directly, returning its `device_code`. `status`
-/// and `expires_at` are caller-controlled so the device state-machine tests can
-/// stand up Approved/expired rows the public surface can't mint on demand.
+/// Plant a device-flow request directly, keyed by `WILD-FLWR`. `status` and
+/// `expires_at` are caller-controlled so the device state-machine tests can
+/// stand up approved or expired rows the public surface can't mint on demand:
+/// the request starts pending just before it would expire (or now) and moves
+/// to `status`, an approval granting the requested `scopes`.
 pub fn plant_device_request(
     store: &SqliteGrantStore,
     client_id: &str,
@@ -394,31 +561,43 @@ pub fn plant_device_request(
     expires_at: chrono::DateTime<Utc>,
 ) {
     let scope_vec: Vec<String> = scopes.iter().map(ToString::to_string).collect();
-    let granted = matches!(status, RequestStatus::Approved).then(|| scope_vec.clone());
-    store
-        .insert_authorization_request(&AuthorizationRequest {
+    let requested_at = expires_at.min(Utc::now()) - Duration::seconds(1);
+    let pending = DeviceRequest::new(
+        NewDeviceRequestArgs {
             id: device_code.to_string(),
-            grant_type: GrantType::DeviceCode,
             client_id: client_id.to_string(),
-            requested_scopes: scope_vec,
-            code_challenge: None,
-            code_challenge_method: None,
-            redirect_uri: None,
-            client_state: None,
-            user_code: Some("WILD-FLWR".to_string()),
-            pre_approved_scopes: Vec::new(),
-            requested_at: Utc::now(),
-            expires_at,
-            last_polled_at: None,
-            status,
-            granted_scopes: granted,
-            patient: None,
+            requested_scopes: scope_vec.clone(),
+            ttl: expires_at - requested_at,
+            user_code: "WILD-FLWR".to_string(),
             device_name: None,
-            launch: None,
-            launch_bound_patient: None,
-            decidable_in_requesting_browser: false,
-            sid: None,
-        })
+        },
+        requested_at,
+    );
+    let approve = |request: &DeviceRequest| {
+        request
+            .to_approved(
+                Approval {
+                    granted_scopes: scope_vec.clone(),
+                    patient: None,
+                },
+                None,
+                requested_at,
+            )
+            .expect("a pending request approves")
+    };
+    let request = match status {
+        RequestStatus::Pending => pending,
+        RequestStatus::Approved => approve(&pending),
+        RequestStatus::Denied => pending
+            .to_denied(requested_at)
+            .expect("a pending request denies"),
+        RequestStatus::Claimed => approve(&pending)
+            .to_claimed(requested_at)
+            .expect("an approved request is claimed"),
+        RequestStatus::AwaitingLimitedPage => panic!("a device request has no limited page"),
+    };
+    store
+        .write(|tx| tx.insert_device_request(&request))
         .expect("insert device request");
 }
 
@@ -441,12 +620,52 @@ pub fn authorize_query(client_id: &str, scope_query: &str) -> String {
     )
 }
 
-/// `GET /oauth/authorize?{query}` on a fresh oneshot of `router`.
-pub async fn get_authorize(router: &axum::Router, query: &str) -> axum::response::Response {
+/// `GET /oauth/authorize?{query}` on a fresh oneshot of `router`, from a
+/// browser holding the browser session token `session_token` (usually
+/// [`TestDb::paired_browser_token`]).
+pub async fn get_authorize(
+    router: &axum::Router,
+    session_token: &str,
+    query: &str,
+) -> axum::response::Response {
+    router
+        .clone()
+        .oneshot(build_request(
+            Request::get(format!("/oauth/authorize?{query}"))
+                .header("cookie", browser_session_cookie(session_token)),
+            Body::empty(),
+        ))
+        .await
+        .expect("oneshot")
+}
+
+/// `GET /oauth/authorize?{query}` from a browser with no browser session.
+pub async fn get_authorize_without_session(
+    router: &axum::Router,
+    query: &str,
+) -> axum::response::Response {
     router
         .clone()
         .oneshot(build_request(
             Request::get(format!("/oauth/authorize?{query}")),
+            Body::empty(),
+        ))
+        .await
+        .expect("oneshot")
+}
+
+/// The wait page's status poll, `GET /oauth/authorize/{request_id}`, from a
+/// browser holding the browser session token `session_token`.
+pub async fn get_authorization_status(
+    router: &axum::Router,
+    session_token: &str,
+    request_id: &str,
+) -> axum::response::Response {
+    router
+        .clone()
+        .oneshot(build_request(
+            Request::get(format!("/oauth/authorize/{request_id}"))
+                .header("cookie", browser_session_cookie(session_token)),
             Body::empty(),
         ))
         .await
@@ -485,6 +704,74 @@ pub fn polling_request_id(wait_page_location: &str) -> String {
     let mut segments = url.path_segments().expect("an absolute path");
     assert_eq!(segments.next_back(), Some("wait"), "{url}");
     segments.next_back().expect("request id").to_string()
+}
+
+/// Assert `res` is a 302 to the limited page (`authorize/{id}/limited`,
+/// relative to `/oauth/authorize`) and return the request id it names: a
+/// request whose browser session holds less than it asks for.
+pub fn limited_request_id(res: &axum::response::Response) -> String {
+    assert_eq!(res.status(), StatusCode::FOUND);
+    let location = location_of(res);
+    let url = Url::parse(SERVER_ORIGIN)
+        .and_then(|origin| origin.join("/oauth/authorize"))
+        .and_then(|authorize| authorize.join(&location))
+        .expect("the limited-page location resolves");
+    let mut segments = url.path_segments().expect("an absolute path");
+    assert_eq!(segments.next_back(), Some("limited"), "{location}");
+    segments.next_back().expect("request id").to_string()
+}
+
+/// The limited page's read, `GET /oauth/authorize/{request_id}/session-shortfall`,
+/// from the browser holding `session_token`.
+pub async fn get_session_shortfall(
+    router: &axum::Router,
+    session_token: &str,
+    request_id: &str,
+) -> axum::response::Response {
+    router
+        .clone()
+        .oneshot(build_request(
+            Request::get(format!("/oauth/authorize/{request_id}/session-shortfall"))
+                .header("cookie", browser_session_cookie(session_token)),
+            Body::empty(),
+        ))
+        .await
+        .expect("oneshot")
+}
+
+/// The limited page's Continue or Cancel, `POST
+/// /oauth/authorize/{request_id}/{action}`, from the browser holding
+/// `session_token`.
+pub async fn post_session_shortfall(
+    router: &axum::Router,
+    session_token: &str,
+    request_id: &str,
+    action: &str,
+) -> axum::response::Response {
+    router
+        .clone()
+        .oneshot(build_request(
+            Request::post(format!("/oauth/authorize/{request_id}/{action}"))
+                .header("cookie", browser_session_cookie(session_token)),
+            Body::empty(),
+        ))
+        .await
+        .expect("oneshot")
+}
+
+/// Continue past the limited page for `request_id` from the browser holding
+/// `session_token`, and return the `location` it answers with.
+pub async fn continue_past_session_shortfall(
+    router: &axum::Router,
+    session_token: &str,
+    request_id: &str,
+) -> String {
+    let res = post_session_shortfall(router, session_token, request_id, "continue").await;
+    assert_eq!(res.status(), StatusCode::OK);
+    body_json(res.into_body()).await["location"]
+        .as_str()
+        .expect("a location")
+        .to_owned()
 }
 
 /// Load the Owner-facing consent prompt for `request_id` as JSON.
@@ -530,36 +817,30 @@ pub async fn approve_oauth_consent(
         .expect("oneshot")
 }
 
-/// Drive `/authorize` → Owner consent approve for one request, returning the
-/// pending request id. Callers assert on the *consequences* (grant rows,
-/// fast-path behaviour, refresh issuance); the flow itself is proven by
+/// Drive `/authorize` → Owner consent approve for one request, made in the
+/// browser holding `session_token`, returning the pending request id.
+/// Callers assert on the *consequences* (grant rows, fast-path behaviour,
+/// refresh issuance); the flow itself is proven by
 /// `auth_code_grant_happy_path_end_to_end`. Uses the shared
 /// `https://app.example/cb` redirect and [`CODE_VERIFIER`]'s challenge.
 ///
-/// `approve_body` carries `acknowledgedRegistration` like any real approval;
+/// `approve_body` carries `acknowledgedRegistrationChange` like any real approval;
 /// callers seed a client whose registration already covers the request, so the
 /// flag is ignored.
 pub async fn authorize_and_approve(
     g: &AuthorizationServer,
     owner_token: &str,
+    session_token: &str,
     client_id: &str,
     scope_query: &str,
     approve_body: &'static str,
 ) -> String {
-    let challenge = compute_code_challenge(CODE_VERIFIER);
-    let query = format!(
-        "response_type=code&code_challenge_method=S256&client_id={client_id}&scope={scope_query}&\
-         code_challenge={challenge}&redirect_uri=https%3A%2F%2Fapp.example%2Fcb&state=xyz"
-    );
-    let res = g
-        .router
-        .clone()
-        .oneshot(build_request(
-            Request::get(format!("/oauth/authorize?{query}")),
-            Body::empty(),
-        ))
-        .await
-        .expect("oneshot");
+    let res = get_authorize(
+        &g.router,
+        session_token,
+        &authorize_query(client_id, scope_query),
+    )
+    .await;
     assert_eq!(res.status(), StatusCode::FOUND);
     let polling = res
         .headers()
@@ -582,6 +863,8 @@ pub async fn authorize_and_approve(
     request_id
 }
 
+/// A desktop Chrome on macOS `User-Agent`, for the tests that name a device or
+/// browser from its user agent.
 pub const CHROME_MAC_USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) \
      AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 
@@ -595,24 +878,28 @@ pub fn plant_refresh_token(
 ) {
     let now = Utc::now();
     store
-        .insert_refresh_token_family_row(&RefreshTokenFamily {
-            family_id: format!("family-{plaintext}"),
-            client_id: client_id.to_string(),
-            scopes: vec!["read".to_string(), "offline_access".to_string()],
-            patient: None,
-            issued_at: now,
-            expires_at: family_expires_at,
-            authorization_code_hash: None,
-            grant_id: None,
-            sid: None,
+        .write(|tx| {
+            tx.insert_refresh_token_family_row(&RefreshTokenFamily {
+                family_id: format!("family-{plaintext}"),
+                client_id: client_id.to_string(),
+                scopes: vec!["read".to_string(), "offline_access".to_string()],
+                patient: None,
+                issued_at: now,
+                expires_at: family_expires_at,
+                authorization_code_hash: None,
+                grant_id: None,
+                sid: None,
+            })
         })
         .expect("insert refresh token family row");
     store
-        .insert_refresh_token(&RefreshToken {
-            token_hash: token_storage_hash(plaintext),
-            family_id: format!("family-{plaintext}"),
-            issued_at: now,
-            consumed_at: None,
+        .write(|tx| {
+            tx.insert_refresh_token(&RefreshToken {
+                token_hash: token_storage_hash(plaintext),
+                family_id: format!("family-{plaintext}"),
+                issued_at: now,
+                consumed_at: None,
+            })
         })
         .expect("insert first refresh token");
 }
@@ -633,16 +920,22 @@ pub fn seed_confidential_client(
 ) {
     let store = store_handle(db);
     store
-        .upsert_client(&Client {
-            client_id: client_id.to_string(),
-            name: "Integration Test Confidential Client".to_string(),
-            kind: ClientKind::Confidential,
-            redirect_uris: vec![],
-            allowed_scopes: scopes.iter().map(ToString::to_string).collect(),
-            allowed_grant_types: AllowedGrantType::ALL.to_vec(),
-            secret_hash: Some(hash_client_secret(client_secret_plaintext).expect("hash secret")),
-            registered_at: Utc::now(),
-            disabled_at: None,
+        .write(|tx| {
+            tx.upsert_client(&Client {
+                client_id: client_id.to_string(),
+                name: "Integration Test Confidential Client".to_string(),
+                kind: ClientKind::Confidential,
+                redirect_uris: vec![],
+                allowed_scopes: scopes.iter().map(ToString::to_string).collect(),
+                allowed_grant_types: AllowedGrantType::ALL.to_vec(),
+                secret_hash: Some(
+                    hash_client_secret(client_secret_plaintext).expect("hash secret"),
+                ),
+                registered_at: Utc::now(),
+                disabled_at: None,
+                registration_source: RegistrationSource::TrustedOnFirstUse,
+                refresh_policy: CEILING_ONLY_REFRESH_POLICY,
+            })
         })
         .expect("register confidential client");
 }
@@ -674,7 +967,10 @@ pub fn basic_authorization(client_id: &str, client_secret: &str) -> String {
     )
 }
 
+/// `conf-app`, the confidential client [`spin_up_with_confidential_client`]
+/// registers.
 pub const CONFIDENTIAL_CLIENT_ID: &str = "conf-app";
+/// That confidential client's secret.
 pub const CONFIDENTIAL_CLIENT_SECRET: &str = "shhh-integration-secret";
 
 /// Spin up an authorization server with a seeded confidential client and a live planted
@@ -859,7 +1155,8 @@ pub async fn sign_in(g: &AuthorizationServer, code: &str, next: &str) -> axum::r
         .expect("oneshot")
 }
 
-/// The Owner token a sign-in's `Set-Cookie` hands the browser.
+/// The same-device session token a sign-in's `Set-Cookie` hands
+/// the browser. Panics on any other number of cookies.
 pub fn browser_session_token(res: &axum::response::Response) -> String {
     let cookies = set_cookie_values(res);
     let [cookie] = cookies.as_slice() else {
@@ -872,24 +1169,33 @@ pub fn browser_session_token(res: &axum::response::Response) -> String {
         .to_owned()
 }
 
-/// Sign a browser in as the Owner, returning the Owner session token its
+/// Sign a browser in as the Owner, returning the same-device session token its
 /// `__Host-browser_session` cookie holds.
-pub async fn signed_in_owner_session_token(g: &AuthorizationServer) -> String {
+pub async fn signed_in_same_device_session_token(g: &AuthorizationServer) -> String {
     let code = g.same_device_sign_in_code_minter.mint();
-    browser_session_token(&sign_in(g, &code, "/").await)
+    browser_session_token(&sign_in(g, code.as_str(), "/").await)
 }
 
 /// The token of a signed-in browser whose session can't decide consents: it
 /// can read authorization requests but not update them, and deciding takes
-/// both.
+/// both. It holds `wildflower/launch` and every FHIR scope, so it falls short
+/// of no FHIR request.
 pub async fn signed_in_session_token_that_cannot_decide(
     g: &AuthorizationServer,
     db: &TestDb,
 ) -> String {
-    let owner_session_token = signed_in_owner_session_token(g).await;
-    let sid = decode_jwt_payload(&owner_session_token)["sid"]
+    let same_device_session_token = signed_in_same_device_session_token(g).await;
+    let sid = decode_jwt_payload(&same_device_session_token)["sid"]
         .as_str()
         .expect("a browser session's token names its sid")
         .to_owned();
-    mint_browser_session_token(db, &sid, &["wildflower/AuthorizationRequest.r"])
+    mint_browser_session_token(
+        db,
+        &sid,
+        &[
+            "wildflower/AuthorizationRequest.r",
+            "wildflower/launch",
+            "system/*.cruds",
+        ],
+    )
 }

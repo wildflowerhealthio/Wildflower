@@ -3,7 +3,8 @@
 //! on every boot — the signing key is inserted only when none exists (never
 //! rotated), and the two clients are *ensured* (re-applied as an upsert) so
 //! their definitions always match the host's granted scopes, correcting any
-//! drift in a store created by an older build.
+//! drift in the stored rows. Each client is inserted with its refresh policy,
+//! which the upsert leaves as the Owner set it.
 //!
 //! The bundled SMART sample-app clients (growth-chart, medication-viewer →
 //! `my_web_app`, PRECISE-HBR) are seeded in SQL instead — migration
@@ -12,18 +13,63 @@
 //! the generated signing key) stay here.
 
 use anyhow::Context;
-use chrono::Utc;
+use chrono::{Duration, Utc};
 use wildflowerhealthio_persistence::DieselPool;
 
 use wildflowerhealthio_scopes::{Permission, Scope};
 
 use crate::db::SqliteGrantStore;
-use crate::domain::client::{AllowedGrantType, Client, ClientKind};
+use crate::domain::client::{
+    AllowedGrantType, Client, ClientKind, RefreshPolicy, RegistrationSource,
+};
+use crate::domain::grant_store::{ClientsTx, SigningKeysTx};
 use crate::domain::signing_key::SigningKey;
-// The persistence port trait — brought into scope so the store's methods
-// (`active_signing_key`, `insert_signing_key`, `upsert_client`, …) resolve on
-// the concrete `SqliteGrantStore` this boot code holds directly.
 use crate::domain::GrantStore as _;
+
+/// The host app's client: a device paired once, so tied to no browser session
+/// and with no idle limit; only the ceiling ends its families.
+pub(crate) const HOST_APP_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
+    idle_ttl: None,
+    max_ttl: None,
+    ends_with_browser_session: false,
+};
+
+/// The browser-session client: its tokens are minted at sign-in and pairing,
+/// never refreshed, so its policy only says that nothing it holds outlives
+/// the browser session.
+pub(crate) const BROWSER_SESSION_CLIENT_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
+    idle_ttl: None,
+    max_ttl: None,
+    ends_with_browser_session: true,
+};
+
+/// The FHIR server UI's client: like the Launcher, it ends with the browser
+/// session that signed it in and lasts two hours unused.
+pub(crate) const FHIR_UI_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
+    idle_ttl: Some(Duration::hours(2)),
+    max_ttl: None,
+    ends_with_browser_session: true,
+};
+
+/// A data app's client (Medications, Plots, Strength, Importer, Synthetic
+/// Data, the OHIF viewer, the Assistant): a week unused, thirty days at most,
+/// outliving the browser session. Each dev twin gets its production client's
+/// policy, which migration `0050` seeds (`0051` the Assistant's).
+#[cfg(debug_assertions)]
+pub(crate) const DATA_APP_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
+    idle_ttl: Some(Duration::days(7)),
+    max_ttl: Some(Duration::days(30)),
+    ends_with_browser_session: false,
+};
+
+/// FHIR Sync for Pebble's client: it only writes, and nobody watches it, so
+/// thirty days unused and a year at most.
+#[cfg(debug_assertions)]
+pub(crate) const FHIR_SYNC_PEBBLE_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
+    idle_ttl: Some(Duration::days(30)),
+    max_ttl: Some(Duration::days(365)),
+    ends_with_browser_session: false,
+};
 
 /// Wrap the host-owned connection `pool` in a grant store (applying
 /// migrations, which includes the SQL seed of the SMART sample-app clients)
@@ -38,20 +84,29 @@ use crate::domain::GrantStore as _;
 pub fn open_and_seed_store(
     pool: DieselPool,
     host_app_client_scopes: &[String],
-    wildflower_host_app_client_id: &str,
     fhir_ui_client_id: &str,
     server_origin: &url::Url,
 ) -> anyhow::Result<SqliteGrantStore> {
     let store = SqliteGrantStore::new(pool).context("failed to open grant store")?;
-    ensure_some_active_signing_key(&store).context("failed to seed signing key")?;
-    ensure_essential_clients(
-        &store,
-        host_app_client_scopes,
-        wildflower_host_app_client_id,
-    )
-    .context("failed to seed the essential clients")?;
-    ensure_fhir_ui_client(&store, fhir_ui_client_id, server_origin)
-        .context("failed to seed the FHIR server UI client")?;
+    // RSA key generation is slow, so it runs before the write lock is taken,
+    // and only on a boot that finds no active key.
+    let candidate_signing_key = if store
+        .read(|tx| tx.active_signing_key())
+        .context("failed to read signing keys")?
+        .is_none()
+    {
+        Some(SigningKey::generate().context("failed to generate signing key")?)
+    } else {
+        None
+    };
+    store.write(|tx| -> anyhow::Result<()> {
+        ensure_some_active_signing_key(tx, candidate_signing_key)
+            .context("failed to seed signing key")?;
+        ensure_essential_clients(tx, host_app_client_scopes)
+            .context("failed to seed the essential clients")?;
+        ensure_fhir_ui_client(tx, fhir_ui_client_id, server_origin)
+            .context("failed to seed the FHIR server UI client")
+    })?;
     Ok(store)
 }
 
@@ -61,7 +116,7 @@ pub fn open_and_seed_store(
 /// across every resource type. Upserted on every boot, like
 /// [`ensure_essential_clients`], so it follows the server's origin.
 fn ensure_fhir_ui_client(
-    store: &SqliteGrantStore,
+    tx: &mut impl ClientsTx,
     fhir_ui_client_id: &str,
     server_origin: &url::Url,
 ) -> anyhow::Result<()> {
@@ -80,53 +135,53 @@ fn ensure_fhir_ui_client(
         secret_hash: None,
         registered_at: Utc::now(),
         disabled_at: None,
+        registration_source: RegistrationSource::ServerDefined,
+        refresh_policy: FHIR_UI_REFRESH_POLICY,
     };
-    store
-        .upsert_client(&client)
+    tx.upsert_client(&client)
         .context("seed the FHIR server UI client")?;
     Ok(())
 }
 
-/// Generate and insert an active signing key if the table is empty;
-/// otherwise leave the existing keys alone. Idempotent — safe to call on
-/// every boot.
-fn ensure_some_active_signing_key(store: &SqliteGrantStore) -> anyhow::Result<()> {
-    let existing = store.active_signing_key().context("read signing keys")?;
+/// Insert `candidate`, generated before the scope opened, as the active
+/// signing key if none is active; otherwise leave the existing keys alone.
+/// Idempotent — safe to call on every boot.
+fn ensure_some_active_signing_key(
+    tx: &mut impl SigningKeysTx,
+    candidate: Option<SigningKey>,
+) -> anyhow::Result<()> {
+    let existing = tx.active_signing_key().context("read signing keys")?;
     if existing.is_some() {
         return Ok(());
     }
-    let mut key = SigningKey::generate().context("generate signing key")?;
+    let mut key = candidate.context("the active signing key vanished during seeding")?;
     key.is_active = true;
-    store
-        .insert_signing_key(&key)
-        .context("insert signing key")?;
+    tx.insert_signing_key(&key).context("insert signing key")?;
     Ok(())
 }
 
-/// Ensure the essential clients — the host app's client and the browser-session
-/// client ([`crate::BROWSER_SESSION_CLIENT_ID`]) — match the code's definitions.
+/// Ensure the essential clients — the host app's client
+/// ([`crate::WILDFLOWER_HOST_APP_CLIENT_ID`]) and the browser-session client
+/// ([`crate::BROWSER_SESSION_CLIENT_ID`]) — match the code's definitions.
 /// Upserted on every boot so their policy always matches: the host app's
-/// client is allowed `host_app_client_scopes` under
-/// `wildflower_host_app_client_id` (the live app sources both from
-/// `tauri-shared-config.json`; see [`crate::default_host_app_client_scopes`] /
-/// [`crate::default_wildflower_host_app_client_id`]), and the browser-session
+/// client is allowed `host_app_client_scopes` (the live app sources them from
+/// `tauri-shared-config.json`; see [`crate::default_host_app_client_scopes`]),
+/// and the browser-session
 /// client the Owner's scopes ([`crate::OWNER_SCOPES`]), the most any browser
-/// session may hold. This corrects a store
-/// seeded by an older build (registration time and any admin disable are
-/// preserved).
+/// session may hold. This corrects stored rows that have drifted
+/// (registration time and any admin disable are preserved).
 ///
 /// Both are public with no redirect URIs. The host app's client is allowed
 /// every grant type; the browser-session client none, since its tokens are
-/// minted only at `/oauth/sign-in` (an Owner session) and by the pairing
-/// page's poll (an approved session), neither of them OAuth, so no OAuth flow
+/// minted only at `/oauth/sign-in` (a same-device session) and by the pairing
+/// page's poll (a paired session), neither of them OAuth, so no OAuth flow
 /// can be run as it and `/oauth/token` never mints its token.
 fn ensure_essential_clients(
-    store: &SqliteGrantStore,
+    tx: &mut impl ClientsTx,
     host_app_client_scopes: &[String],
-    wildflower_host_app_client_id: &str,
 ) -> anyhow::Result<()> {
     let wildflower_host_app_client = Client {
-        client_id: wildflower_host_app_client_id.to_string(),
+        client_id: crate::WILDFLOWER_HOST_APP_CLIENT_ID.to_string(),
         name: "Wildflower Host".to_string(),
         kind: ClientKind::Public,
         redirect_uris: vec![],
@@ -135,9 +190,10 @@ fn ensure_essential_clients(
         secret_hash: None,
         registered_at: Utc::now(),
         disabled_at: None,
+        registration_source: RegistrationSource::ServerDefined,
+        refresh_policy: HOST_APP_REFRESH_POLICY,
     };
-    store
-        .upsert_client(&wildflower_host_app_client)
+    tx.upsert_client(&wildflower_host_app_client)
         .context("seed the host app's client")?;
     let browser_session_client = Client {
         client_id: crate::BROWSER_SESSION_CLIENT_ID.to_string(),
@@ -149,9 +205,10 @@ fn ensure_essential_clients(
         secret_hash: None,
         registered_at: Utc::now(),
         disabled_at: None,
+        registration_source: RegistrationSource::ServerDefined,
+        refresh_policy: BROWSER_SESSION_CLIENT_REFRESH_POLICY,
     };
-    store
-        .upsert_client(&browser_session_client)
+    tx.upsert_client(&browser_session_client)
         .context("seed the browser-session client")?;
     Ok(())
 }
@@ -169,48 +226,79 @@ const DEV_APP_PORTS_JSON: &str = include_str!(concat!(
     "/../../../../dev-app-ports.json"
 ));
 
-/// The subset of [`DEV_APP_PORTS_JSON`] this seed needs — the seven first-party
+/// The subset of [`DEV_APP_PORTS_JSON`] this seed needs — the eight first-party
 /// apps that register an OAuth client. The file also carries `server-docs-dev`
 /// and `watch-lifts-dev`, which are not SMART apps and so have no client
 /// here; serde ignores them.
 #[cfg(debug_assertions)]
 #[derive(serde::Deserialize)]
 struct DevAppPorts {
+    /// The port the Medications vite dev server listens on, and its dev client's
+    /// loopback redirect names.
     #[serde(rename = "medications-dev")]
     medications_dev: u16,
+    /// The port the Importer vite dev server listens on, and its dev client's
+    /// loopback redirect names.
     #[serde(rename = "importer-dev")]
     importer_dev: u16,
+    /// The port the OHIF imaging viewer vite dev server listens on, and its dev client's
+    /// loopback redirect names.
     #[serde(rename = "ohif-viewer-dev")]
     ohif_viewer_dev: u16,
+    /// The port the FHIR Sync for Pebble vite dev server listens on, and its dev client's
+    /// loopback redirect names.
     #[serde(rename = "fhir-sync-pebble-dev")]
     fhir_sync_pebble_dev: u16,
+    /// The port the Plots vite dev server listens on, and its dev client's
+    /// loopback redirect names.
     #[serde(rename = "plots-dev")]
     plots_dev: u16,
+    /// The port the Synthetic Data Loader vite dev server listens on, and its dev client's
+    /// loopback redirect names.
     #[serde(rename = "synthetic-data-dev")]
     synthetic_data_dev: u16,
+    /// The port the Strength vite dev server listens on, and its dev client's
+    /// loopback redirect names.
     #[serde(rename = "strength-dev")]
     strength_dev: u16,
+    /// The port the Assistant vite dev server listens on, and its dev client's
+    /// loopback redirect names.
+    #[serde(rename = "assistant-dev")]
+    assistant_dev: u16,
 }
 
-/// The dev tiles' OAuth clients: random ids (`openssl rand -hex 16`), not the
-/// tile ids (`medications-dev` and so on). `wildflowerhealthio_apps::dev_seed` points each tile
-/// at its client, and each app's `src/config.ts` (the OHIF viewer's
-/// `config/app-config.js` and launch URL) launches as it under the dev server.
-/// FHIR Sync for Pebble has no tile; its `src/config.ts` alone names its client.
+/// The Medications dev server's client.
+///
+/// The dev tiles' OAuth clients have random ids (`openssl rand -hex 16`), not
+/// the tile ids (`medications-dev` and so on). `wildflowerhealthio_apps::dev_seed`
+/// points each tile at its client, and each app's `src/config.ts` (the OHIF
+/// viewer's `config/app-config.js` and launch URL) launches as it under the dev
+/// server. FHIR Sync for Pebble has no tile; its `src/config.ts` alone names its
+/// client.
 #[cfg(debug_assertions)]
-const MEDICATIONS_DEV_CLIENT_ID: &str = "4be2ee91360733fdcb99b43a3822de5f";
+pub(crate) const MEDICATIONS_DEV_CLIENT_ID: &str = "4be2ee91360733fdcb99b43a3822de5f";
+/// The Importer dev server's client.
 #[cfg(debug_assertions)]
-const IMPORTER_DEV_CLIENT_ID: &str = "57268ff88aea38d6a22de56ae53e2c28";
+pub(crate) const IMPORTER_DEV_CLIENT_ID: &str = "57268ff88aea38d6a22de56ae53e2c28";
+/// The Plots dev server's client.
 #[cfg(debug_assertions)]
-const PLOTS_DEV_CLIENT_ID: &str = "e7efc7c805f5f8f640bb3b3d48a2d7aa";
+pub(crate) const PLOTS_DEV_CLIENT_ID: &str = "e7efc7c805f5f8f640bb3b3d48a2d7aa";
+/// The Synthetic Data Loader dev server's client.
 #[cfg(debug_assertions)]
-const SYNTHETIC_DATA_DEV_CLIENT_ID: &str = "07a31e58db3367afda5c6480e03ed993";
+pub(crate) const SYNTHETIC_DATA_DEV_CLIENT_ID: &str = "07a31e58db3367afda5c6480e03ed993";
+/// The Strength dev server's client.
 #[cfg(debug_assertions)]
-const STRENGTH_DEV_CLIENT_ID: &str = "8467e680a05f1e92e22864e923144e5a";
+pub(crate) const STRENGTH_DEV_CLIENT_ID: &str = "8467e680a05f1e92e22864e923144e5a";
+/// The OHIF imaging viewer dev server's client.
 #[cfg(debug_assertions)]
-const OHIF_VIEWER_DEV_CLIENT_ID: &str = "f9866f7b1d0d8505dc65ef4f749664b5";
+pub(crate) const OHIF_VIEWER_DEV_CLIENT_ID: &str = "f9866f7b1d0d8505dc65ef4f749664b5";
+/// The Assistant dev server's client.
 #[cfg(debug_assertions)]
-const FHIR_SYNC_PEBBLE_DEV_CLIENT_ID: &str = "61e195d6b08bab6bf2cedb1ef3831fa7";
+pub(crate) const ASSISTANT_DEV_CLIENT_ID: &str = "17613ed083c9fded0178ed0c5ebf7cfe";
+/// The FHIR Sync for Pebble dev server's client. It has no dev tile: the app
+/// is standalone-only.
+#[cfg(debug_assertions)]
+pub(crate) const FHIR_SYNC_PEBBLE_DEV_CLIENT_ID: &str = "61e195d6b08bab6bf2cedb1ef3831fa7";
 
 /// The Plots dev client's scopes: exactly the scope string in
 /// `apps/plots/plots-web/src/config.ts`, which requests the same set for an EHR
@@ -288,6 +376,16 @@ const STRENGTH_DEV_SCOPES: &[&str] = &[
     "system/Observation.crus",
 ];
 
+/// The Assistant dev client's scopes: exactly `ASSISTANT_SCOPE` in
+/// `apps/assistant/assistant-web/src/config.ts`, which requests the same set for
+/// an EHR launch and a standalone connect, and the same set the production
+/// Assistant client allows (the authorization server migration
+/// `0051_seed_assistant_client`). A test below reads that file and pins all
+/// three together. Every interaction on every resource type: the grant the
+/// Owner approves, not this list, decides what the agent can do.
+#[cfg(debug_assertions)]
+const ASSISTANT_DEV_SCOPES: &[&str] = &["launch", "openid", "fhirUser", "system/*.cruds"];
+
 /// The loopback redirect route for a dev app served at its origin root — every
 /// first-party app but the OHIF viewer, whose launch targets a sub-route.
 #[cfg(debug_assertions)]
@@ -321,8 +419,9 @@ const DEV_ROOT_REDIRECT_PATH: &str = "/";
 /// is its single call site in the Tauri host.
 ///
 /// Upserted (not insert-if-missing) so a definition change lands on the next boot
-/// — the same treatment [`ensure_essential_clients`] gets, and safe here because
-/// nothing but this code owns these rows.
+/// — the same treatment `ensure_essential_clients` gets, and safe here because
+/// nothing but this code owns these rows. Each is inserted with its production
+/// client's refresh policy, which the upsert never rewrites.
 ///
 /// # Errors
 ///
@@ -343,6 +442,7 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
             MEDICATIONS_DEV_SCOPES,
             ports.medications_dev,
             DEV_ROOT_REDIRECT_PATH,
+            DATA_APP_REFRESH_POLICY,
         ),
         (
             IMPORTER_DEV_CLIENT_ID,
@@ -372,6 +472,7 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
             .as_slice(),
             ports.importer_dev,
             DEV_ROOT_REDIRECT_PATH,
+            DATA_APP_REFRESH_POLICY,
         ),
         (
             OHIF_VIEWER_DEV_CLIENT_ID,
@@ -397,6 +498,7 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
             // where OHIF's data source sends the browser back to and what it
             // passes as `redirect_uri`.
             "/fhir-viewer",
+            DATA_APP_REFRESH_POLICY,
         ),
         (
             FHIR_SYNC_PEBBLE_DEV_CLIENT_ID,
@@ -416,6 +518,7 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
             .as_slice(),
             ports.fhir_sync_pebble_dev,
             DEV_ROOT_REDIRECT_PATH,
+            FHIR_SYNC_PEBBLE_REFRESH_POLICY,
         ),
         (
             PLOTS_DEV_CLIENT_ID,
@@ -425,6 +528,7 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
             PLOTS_DEV_SCOPES,
             ports.plots_dev,
             DEV_ROOT_REDIRECT_PATH,
+            DATA_APP_REFRESH_POLICY,
         ),
         (
             SYNTHETIC_DATA_DEV_CLIENT_ID,
@@ -434,6 +538,7 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
             SYNTHETIC_DATA_DEV_SCOPES,
             ports.synthetic_data_dev,
             DEV_ROOT_REDIRECT_PATH,
+            DATA_APP_REFRESH_POLICY,
         ),
         (
             STRENGTH_DEV_CLIENT_ID,
@@ -443,9 +548,20 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
             STRENGTH_DEV_SCOPES,
             ports.strength_dev,
             DEV_ROOT_REDIRECT_PATH,
+            DATA_APP_REFRESH_POLICY,
+        ),
+        (
+            ASSISTANT_DEV_CLIENT_ID,
+            "Wildflower Assistant (Dev)",
+            // `apps/assistant/assistant-web/src/config.ts`'s `ASSISTANT_SCOPE` — see
+            // [`ASSISTANT_DEV_SCOPES`].
+            ASSISTANT_DEV_SCOPES,
+            ports.assistant_dev,
+            DEV_ROOT_REDIRECT_PATH,
+            DATA_APP_REFRESH_POLICY,
         ),
     ];
-    for (client_id, name, scopes, port, redirect_path) in dev_clients {
+    for (client_id, name, scopes, port, redirect_path, refresh_policy) in dev_clients {
         use url::Url;
 
         let client = Client {
@@ -456,9 +572,9 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
             // same file the apps dev seed and each `vite.config.ts` read — so it
             // is never a literal duplicated here, and the path is the route that
             // client's launch actually lands on (redirect matching is exact-URL).
-            redirect_uris: vec![
-                Url::parse(&format!("http://localhost:{port}{redirect_path}")).unwrap(),
-            ],
+            redirect_uris: vec![Url::parse(&format!(
+                "http://localhost:{port}{redirect_path}"
+            ))?],
             allowed_scopes: scopes.iter().map(|s| (*s).to_string()).collect(),
             allowed_grant_types: vec![
                 AllowedGrantType::AuthorizationCode,
@@ -467,9 +583,11 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
             secret_hash: None,
             registered_at: Utc::now(),
             disabled_at: None,
+            registration_source: RegistrationSource::TrustedOnFirstUse,
+            refresh_policy,
         };
         store
-            .upsert_client(&client)
+            .write(|tx| tx.upsert_client(&client))
             .with_context(|| format!("seed dev client {client_id}"))?;
     }
     Ok(())
@@ -485,6 +603,7 @@ mod tests {
     /// The app's scope string and both client ids are read out of `config.ts`
     /// itself, the one place the app writes them, so neither client can drift
     /// from it unnoticed.
+    #[cfg(debug_assertions)]
     #[test]
     fn seeds_the_plots_dev_client_with_the_apps_own_scopes() {
         const PLOTS_CONFIG_TS: &str = include_str!(concat!(
@@ -510,7 +629,7 @@ mod tests {
         seed_dev_app_clients(pool.clone()).expect("seed dev clients");
         let store = SqliteGrantStore::new(pool).expect("open grant store");
         let client = store
-            .client_by_id(PLOTS_DEV_CLIENT_ID)
+            .read(|tx| tx.client_by_id(PLOTS_DEV_CLIENT_ID))
             .expect("query client")
             .expect("plots dev client seeded");
         let ports: DevAppPorts = serde_json::from_str(DEV_APP_PORTS_JSON).expect("dev ports");
@@ -525,7 +644,7 @@ mod tests {
         );
 
         let production = store
-            .client_by_id(PLOTS_CLIENT_ID)
+            .read(|tx| tx.client_by_id(PLOTS_CLIENT_ID))
             .expect("query client")
             .expect("migration 0028 re-keys the Plots client");
         assert_eq!(production.allowed_scopes, PLOTS_DEV_SCOPES);
@@ -535,6 +654,7 @@ mod tests {
     /// loopback root with exactly the scopes the app requests, and the
     /// production client (the authorization server migration `0028`) allows the same set, read
     /// out of `config.ts` itself with both client ids, as Plots' are.
+    #[cfg(debug_assertions)]
     #[test]
     fn seeds_the_synthetic_data_dev_client_with_the_apps_own_scopes() {
         const SYNTHETIC_DATA_CONFIG_TS: &str = include_str!(concat!(
@@ -560,7 +680,7 @@ mod tests {
         seed_dev_app_clients(pool.clone()).expect("seed dev clients");
         let store = SqliteGrantStore::new(pool).expect("open grant store");
         let client = store
-            .client_by_id(SYNTHETIC_DATA_DEV_CLIENT_ID)
+            .read(|tx| tx.client_by_id(SYNTHETIC_DATA_DEV_CLIENT_ID))
             .expect("query client")
             .expect("synthetic data dev client seeded");
         let ports: DevAppPorts = serde_json::from_str(DEV_APP_PORTS_JSON).expect("dev ports");
@@ -581,6 +701,7 @@ mod tests {
     /// allows the same set. The app's `MEDICATIONS_SCOPE` and both client ids are
     /// read out of `config.ts` itself, the one place the app writes them, so
     /// neither client can drift from it unnoticed.
+    #[cfg(debug_assertions)]
     #[test]
     fn seeds_the_medications_dev_client_with_the_apps_own_scopes() {
         const MEDICATIONS_CONFIG_TS: &str = include_str!(concat!(
@@ -606,7 +727,7 @@ mod tests {
         seed_dev_app_clients(pool.clone()).expect("seed dev clients");
         let store = SqliteGrantStore::new(pool).expect("open grant store");
         let client = store
-            .client_by_id(MEDICATIONS_DEV_CLIENT_ID)
+            .read(|tx| tx.client_by_id(MEDICATIONS_DEV_CLIENT_ID))
             .expect("query client")
             .expect("medications dev client seeded");
         let ports: DevAppPorts = serde_json::from_str(DEV_APP_PORTS_JSON).expect("dev ports");
@@ -621,7 +742,7 @@ mod tests {
         );
 
         let production = store
-            .client_by_id(MEDICATIONS_CLIENT_ID)
+            .read(|tx| tx.client_by_id(MEDICATIONS_CLIENT_ID))
             .expect("query client")
             .expect("migration 0028 re-keys the Medications client");
         assert_eq!(production.allowed_scopes, MEDICATIONS_DEV_SCOPES);
@@ -633,6 +754,7 @@ mod tests {
     /// app's `STRENGTH_SCOPE` and both client ids are read out of `config.ts`
     /// itself, the one place the app writes them, so neither client can drift
     /// from it unnoticed.
+    #[cfg(debug_assertions)]
     #[test]
     fn seeds_the_strength_dev_client_with_the_apps_own_scopes() {
         const STRENGTH_CONFIG_TS: &str = include_str!(concat!(
@@ -658,7 +780,7 @@ mod tests {
         seed_dev_app_clients(pool.clone()).expect("seed dev clients");
         let store = SqliteGrantStore::new(pool).expect("open grant store");
         let client = store
-            .client_by_id(STRENGTH_DEV_CLIENT_ID)
+            .read(|tx| tx.client_by_id(STRENGTH_DEV_CLIENT_ID))
             .expect("query client")
             .expect("strength dev client seeded");
         let ports: DevAppPorts = serde_json::from_str(DEV_APP_PORTS_JSON).expect("dev ports");
@@ -673,48 +795,180 @@ mod tests {
         );
 
         let production = store
-            .client_by_id(STRENGTH_CLIENT_ID)
+            .read(|tx| tx.client_by_id(STRENGTH_CLIENT_ID))
             .expect("query client")
             .expect("migration 0025 re-keys the Strength client");
         assert_eq!(production.allowed_scopes, STRENGTH_DEV_SCOPES);
     }
 
-    /// The host app's client is seeded under the `client_id` and scopes threaded
-    /// through `open_and_seed_store` (from `AuthorizationServerConfig`, which the
-    /// live app sources from `tauri-shared-config.json`), NOT hardcoded
-    /// literals: a regression that re-hardcodes either here, letting it drift
-    /// from the config, fails this test.
+    /// The Assistant dev client is seeded on its dev server's loopback root
+    /// with exactly the scopes the app requests and the data apps' refresh
+    /// policy, and the production Assistant client (the authorization server
+    /// migration `0051`) allows the same set under the same policy. The app's
+    /// `ASSISTANT_SCOPE` and both client ids are read out of `config.ts` itself,
+    /// the one place the app writes them, so neither client can drift from it
+    /// unnoticed.
+    #[cfg(debug_assertions)]
     #[test]
-    fn seeds_the_host_app_s_client_under_the_configured_id() {
+    fn seeds_the_assistant_dev_client_with_the_apps_own_scopes() {
+        const ASSISTANT_CONFIG_TS: &str = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../../apps/assistant/assistant-web/src/config.ts"
+        ));
+        /// The production client `0051_seed_assistant_client` seeds.
+        const ASSISTANT_CLIENT_ID: &str = "9883d102933b1561e343cae5fd9f26eb";
+        let scope_string = format!(
+            "const ASSISTANT_SCOPE = '{}'",
+            ASSISTANT_DEV_SCOPES.join(" ")
+        );
+        assert!(
+            ASSISTANT_CONFIG_TS.contains(&scope_string),
+            "apps/assistant/assistant-web/src/config.ts must declare exactly {scope_string}",
+        );
+        for client_id in [ASSISTANT_DEV_CLIENT_ID, ASSISTANT_CLIENT_ID] {
+            assert!(
+                ASSISTANT_CONFIG_TS.contains(&format!("'{client_id}'")),
+                "apps/assistant/assistant-web/src/config.ts must launch as {client_id}",
+            );
+        }
+
+        let pool =
+            wildflowerhealthio_persistence::open_in_memory_pool().expect("open in-memory pool");
+        seed_dev_app_clients(pool.clone()).expect("seed dev clients");
+        let store = SqliteGrantStore::new(pool).expect("open grant store");
+        let client = store
+            .read(|tx| tx.client_by_id(ASSISTANT_DEV_CLIENT_ID))
+            .expect("query client")
+            .expect("assistant dev client seeded");
+        let ports: DevAppPorts = serde_json::from_str(DEV_APP_PORTS_JSON).expect("dev ports");
+        assert_eq!(client.name, "Wildflower Assistant (Dev)");
+        assert_eq!(client.kind, ClientKind::Public);
+        assert_eq!(client.allowed_scopes, ASSISTANT_DEV_SCOPES);
+        assert_eq!(
+            client.redirect_uris,
+            vec![
+                url::Url::parse(&format!("http://localhost:{}/", ports.assistant_dev))
+                    .expect("a valid absolute redirect")
+            ],
+        );
+        assert_eq!(client.refresh_policy, DATA_APP_REFRESH_POLICY);
+
+        let production = store
+            .read(|tx| tx.client_by_id(ASSISTANT_CLIENT_ID))
+            .expect("query client")
+            .expect("migration 0051 seeds the Assistant client");
+        assert_eq!(production.allowed_scopes, ASSISTANT_DEV_SCOPES);
+        assert_eq!(production.refresh_policy, DATA_APP_REFRESH_POLICY);
+    }
+
+    /// The host app's client is seeded under
+    /// [`crate::WILDFLOWER_HOST_APP_CLIENT_ID`] with the scopes threaded
+    /// through `open_and_seed_store` (from `AuthorizationServerConfig`, which
+    /// the live app sources from `tauri-shared-config.json`), NOT a hardcoded
+    /// scope list: a regression that re-hardcodes the scopes here, letting
+    /// them drift from the config, fails this test.
+    #[test]
+    fn seeds_the_host_app_s_client_with_the_configured_scopes() {
         let pool =
             wildflowerhealthio_persistence::open_in_memory_pool().expect("open in-memory pool");
         let scopes = vec!["openid".to_string(), "fhirUser".to_string()];
         let store = open_and_seed_store(
             pool,
             &scopes,
-            "custom-host-client",
             "fhir-ui-client",
             &url::Url::parse("https://ruth.relay.example").expect("origin"),
         )
         .expect("seed store");
 
         let seeded = store
-            .client_by_id("custom-host-client")
+            .read(|tx| tx.client_by_id(crate::WILDFLOWER_HOST_APP_CLIENT_ID))
             .expect("query client")
-            .expect("the host app's client seeded under the configured id");
-        assert_eq!(seeded.client_id, "custom-host-client");
+            .expect("the host app's client seeded under its constant id");
         assert_eq!(seeded.name, "Wildflower Host");
         assert_eq!(seeded.allowed_scopes, scopes);
+    }
 
-        // Nothing is seeded under the fallback const's literal — proving the id
-        // came from the argument, not `WILDFLOWER_HOST_APP_CLIENT_ID`.
-        assert!(
+    /// The three clients seeding owns are server-defined, so a request is held
+    /// to their registrations; every other client is trusted on first use.
+    #[test]
+    fn the_clients_seeding_owns_are_server_defined() {
+        let pool =
+            wildflowerhealthio_persistence::open_in_memory_pool().expect("open in-memory pool");
+        let store = open_and_seed_store(
+            pool,
+            &crate::default_host_app_client_scopes(),
+            "fhir-ui-client",
+            &url::Url::parse("https://ruth.relay.example").expect("origin"),
+        )
+        .expect("seed store");
+        let source_of = |client_id: &str| {
             store
-                .client_by_id(crate::WILDFLOWER_HOST_APP_CLIENT_ID)
-                .expect("query fallback id")
-                .is_none(),
-            "seeding must use the configured id, not the hardcoded fallback",
+                .read(|tx| tx.client_by_id(client_id))
+                .expect("query client")
+                .map(|client| client.registration_source)
+        };
+        for client_id in [
+            crate::WILDFLOWER_HOST_APP_CLIENT_ID,
+            crate::BROWSER_SESSION_CLIENT_ID,
+            "fhir-ui-client",
+        ] {
+            assert_eq!(
+                source_of(client_id),
+                Some(RegistrationSource::ServerDefined),
+                "{client_id}"
+            );
+        }
+        assert_eq!(
+            source_of("growth_chart"),
+            Some(RegistrationSource::TrustedOnFirstUse)
         );
+    }
+
+    /// Seeding inserts each client it owns with that client's refresh
+    /// policy, and a later boot keeps a policy the Owner changed since.
+    #[test]
+    fn seeding_inserts_each_owned_client_s_refresh_policy_and_keeps_the_owner_s() {
+        let pool =
+            wildflowerhealthio_persistence::open_in_memory_pool().expect("open in-memory pool");
+        let origin = url::Url::parse("https://ruth.relay.example").expect("origin");
+        let seed = || {
+            open_and_seed_store(
+                pool.clone(),
+                &crate::default_host_app_client_scopes(),
+                "fhir-ui-client",
+                &origin,
+            )
+            .expect("seed store")
+        };
+        let store = seed();
+        let policy_of = |store: &SqliteGrantStore, client_id: &str| {
+            store
+                .read(|tx| tx.client_by_id(client_id))
+                .expect("query client")
+                .map(|client| client.refresh_policy)
+        };
+        assert_eq!(
+            policy_of(&store, crate::WILDFLOWER_HOST_APP_CLIENT_ID),
+            Some(HOST_APP_REFRESH_POLICY)
+        );
+        assert_eq!(
+            policy_of(&store, crate::BROWSER_SESSION_CLIENT_ID),
+            Some(BROWSER_SESSION_CLIENT_REFRESH_POLICY)
+        );
+        assert_eq!(
+            policy_of(&store, "fhir-ui-client"),
+            Some(FHIR_UI_REFRESH_POLICY)
+        );
+
+        let owner_s_policy = RefreshPolicy {
+            idle_ttl: Some(Duration::minutes(15)),
+            ..FHIR_UI_REFRESH_POLICY
+        };
+        assert!(store
+            .write(|tx| tx.set_client_refresh_policy("fhir-ui-client", &owner_s_policy))
+            .expect("set the policy"));
+        let reseeded = seed();
+        assert_eq!(policy_of(&reseeded, "fhir-ui-client"), Some(owner_s_policy));
     }
 
     /// With the standalone defaults, the host app's client may be granted
@@ -726,14 +980,13 @@ mod tests {
         let store = open_and_seed_store(
             pool,
             &crate::default_host_app_client_scopes(),
-            &crate::default_wildflower_host_app_client_id(),
             "fhir-ui-client",
             &url::Url::parse("https://ruth.relay.example").expect("origin"),
         )
         .expect("seed store");
 
         let seeded = store
-            .client_by_id(crate::WILDFLOWER_HOST_APP_CLIENT_ID)
+            .read(|tx| tx.client_by_id(crate::WILDFLOWER_HOST_APP_CLIENT_ID))
             .expect("query client")
             .expect("the host app's client seeded");
         assert_eq!(seeded.allowed_scopes, vec!["openid".to_string()]);
@@ -749,14 +1002,13 @@ mod tests {
         let store = open_and_seed_store(
             pool,
             &["openid".to_string()],
-            "host-client",
             "fhir-ui-client",
             &url::Url::parse("https://ruth.relay.example").expect("origin"),
         )
         .expect("seed store");
 
         let seeded = store
-            .client_by_id(crate::BROWSER_SESSION_CLIENT_ID)
+            .read(|tx| tx.client_by_id(crate::BROWSER_SESSION_CLIENT_ID))
             .expect("query client")
             .expect("the browser-session client seeded");
         assert_eq!(seeded.kind, ClientKind::Public);
@@ -773,17 +1025,11 @@ mod tests {
         let pool =
             wildflowerhealthio_persistence::open_in_memory_pool().expect("open in-memory pool");
         let origin = url::Url::parse("https://ruth.relay.example").expect("origin");
-        let store = open_and_seed_store(
-            pool,
-            &["openid".to_string()],
-            "host-client",
-            "fhir-ui-client",
-            &origin,
-        )
-        .expect("seed store");
+        let store = open_and_seed_store(pool, &["openid".to_string()], "fhir-ui-client", &origin)
+            .expect("seed store");
 
         let seeded = store
-            .client_by_id("fhir-ui-client")
+            .read(|tx| tx.client_by_id("fhir-ui-client"))
             .expect("query client")
             .expect("the UI client is seeded under the configured id");
         assert_eq!(

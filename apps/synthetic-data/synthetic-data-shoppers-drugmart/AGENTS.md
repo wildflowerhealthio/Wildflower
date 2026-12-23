@@ -17,11 +17,11 @@ The root entry exports `ShoppersHar`, the account types and
   account's `pcid`, its phone and address, the `ShoppersStore` that fills for
   it, and the `ShoppersPatient`s it manages (each a `patientId`, a phone and a
   `Story`), the account holder first. The address is typed from
-  `CustomerPayload`'s. `shoppersPatientReferenceOf` is the reference to the
-  Patient the Shoppers import makes of one managed person (`fhir-r4/identity`'s
-  `adoptedReferenceOf` under `SHOPPERS_DRUGMART_SYSTEM`, keyed by their
-  `patientId`, never the account's `pcid`), for a result from another source
-  to be filed on.
+  `SourcePatient`'s. `shoppersPatientReferenceOf` is the reference to the
+  Patient the Shoppers import makes of one managed person (`fhir-r4-adoption`'s
+  `adoptedReferenceOf` of their key, their `patientId` in
+  `ShoppersIdentifierSystem.PatientId`), for a result from another source to be
+  filed on.
 - `src/shoppers-prescription.ts` — `shoppersPrescriptionsOf`: every
   prescription on the account with the ids the portal keys it by (its uuid,
   its seven-digit `prescriptionNumber`, each fill's `dispenseId`), the number
@@ -53,12 +53,12 @@ story from `synthetic-data-fundamentals/test-helpers`.
 
 Depends on `synthetic-data-fundamentals` (the story model and `StoryDay` from
 `/story`, `Seeding` from `/seeding`, `ChromeHar` from `/chrome-har`),
-`http-archive` (the Chrome HAR format), `fhir-r4` (`adoptedReferenceOf`) and
-`shoppers-drugmart-source` (the
-API URL builders and `SHOPPERS_PORTAL_ORIGIN`, and the `CustomerPayload` /
-`SourcePatient` / `SourcePrescription` / `SourceDispense` / `HistoryPayload` /
+`http-archive` (the Chrome HAR format), `fhir-r4-adoption`
+(`adoptedReferenceOf`) and `shoppers-drugmart-source` (the API URL builders
+and `SHOPPERS_PORTAL_ORIGIN`, and the `CustomerPayload` / `SourcePatient` /
+`SourcePrescription` / `SourceDispense` / `HistoryPayload` /
 `SourceHistoryDispense` schemas whose encoded types the bodies are written
-as, and `SHOPPERS_DRUGMART_SYSTEM`). The round-trip test also uses
+as, and `ShoppersIdentifierSystem`). The round-trip test also uses
 `har-importer-core`, `importer-fundamentals` and `medication-core`, as dev
 dependencies only. Never imports a `-react`, `-node` or `-tauri` package.
 
@@ -71,7 +71,8 @@ dependencies only. Never imports a `-react`, `-node` or `-tauri` package.
   renewal. Its `previousPrescription` is the number of the one before it for
   the same drug.
 - **The capture's extras are written, and listed.** The literals the source
-  never reads — each managed person's `userId` and `storeId`, the body's
+  never reads — the account's own `id`, `pcid`, name and address, each
+  managed person's `userId` and `storeId`, the body's
   `stores`, a history entry's `prescriberName`, `isArchive` and the store's
   phone, type and address, the customers XHR's `?expand=patients%2Cstores`,
   the page URLs and addresses — are typed as additions to the source's
@@ -81,6 +82,14 @@ dependencies only. Never imports a `-react`, `-node` or `-tauri` package.
   result the way the medication views do; every expectation is
   `storyCaseArbitrary`'s reckoning, or the portal's rules applied to it in the
   test, not the functions the generator calls.
+- **Importer fixture.** `importer-fixture.test.ts` renders one hand-written
+  household account (the holder and one dependant) at a fixed as-of and
+  checks the result, byte for byte, against `har-importer-core`'s committed
+  `src/fixtures/shoppers-drugmart.generated.har.json`, which that package's
+  decode test reads (a slice cannot depend on this app). After a change to
+  what the generator writes, rewrite the file with
+  `vp run -F @wildflowerhealthio/synthetic-data-shoppers-drugmart fixtures:importer`
+  (the test, under `UPDATE_FIXTURES=1`) and commit it.
 
 ## Traps
 

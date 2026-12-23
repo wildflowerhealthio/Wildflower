@@ -1,83 +1,95 @@
 import type { ServerComparison } from '@wildflowerhealthio/fhir-r4/clients'
-import { type FhirResource, Patient } from '@wildflowerhealthio/fhir-r4/resources'
-import type { BatchDecodeResult, FormatKind } from '@wildflowerhealthio/importer-core'
-import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
+import { withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { type FhirResourceWithId, Patient } from '@wildflowerhealthio/fhir-r4/resources'
+import { type FormatKind, type ResolvedBatch, ReviewGroup } from '@wildflowerhealthio/importer-core'
+import { LinkPlan, SectionedList } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Schema } from 'effect'
-import * as fc from 'fast-check'
+import { FastCheck as fc, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { byFormatAndKey, diffRowsOf, initialExclusionsFor } from './use-server-diff.ts'
+import { byGroupAndKey, diffRowsOf, unchangedKeysOf } from './use-server-diff.ts'
 
 /**
  * The pure folds behind the server diff: every previewed resource is probed
- * once with its format, and the verdicts come back scoped by format — so two
- * formats carrying the same resource key keep verdicts of their own.
+ * once with its group, and the verdicts come back scoped by group — so two
+ * formats carrying the same resource key keep verdicts of their own, and the
+ * batch's linked records, no format's, keep theirs.
  */
 
-const patient = (id: string): FhirResource =>
-  Schema.decodeUnknownSync(Patient.Schema)({ resourceType: 'Patient', id })
+const patient = (id: string): FhirResourceWithId =>
+  Schema.decodeUnknownSync(withMandatoryId(Patient.Schema))({ resourceType: 'Patient', id })
 
-/** A format result whose one section holds one resource per `[key, id]` pair. */
-const formatResult = <K extends FormatKind>(
-  format: K,
-  entries: readonly (readonly [string, string])[]
-): FormatDecode.Result<K> => ({
-  id: `${format}/test`,
-  title: 'test',
-  files: [{ id: '0:test', fileName: 'test', bytes: new Uint8Array([1]) }],
-  format,
-  decoded: {
-    sections: [
-      {
-        title: 's',
-        resources: entries.map(([key, rid]) => ({
-          key,
-          title: `Patient/${rid}`,
-          resource: patient(rid),
-        })),
-      },
-    ],
-    notes: [],
-  },
+/** A format's group of one pick whose one section holds one resource per `[key, id]` pair. */
+const formatGroup = (entries: readonly (readonly [string, string])[]): ReviewGroup.Type => ({
+  sectionedList: SectionedList.make([
+    {
+      title: 's',
+      rows: entries.map(([key, rid]) => ({
+        reviewKey: key,
+        title: `Patient/${rid}`,
+        isImplied: false,
+        resource: patient(rid),
+      })),
+    },
+  ]),
+  notes: [],
   unreadableFiles: [],
+  files: [{ id: '0:test', fileName: 'test', bytes: new Uint8Array([1]) }],
 })
 
-const makeBatch = (
-  results: Partial<{ [K in FormatKind]: FormatDecode.Result<K> }>
-): BatchDecodeResult => ({
-  har: FormatDecode.emptyResult('har'),
-  'lifelabs-pdf': FormatDecode.emptyResult('lifelabs-pdf'),
-  dicom: FormatDecode.emptyResult('dicom'),
-  ...results,
-  unrecognizedFiles: [],
+const makeBatch = (groups: ReviewGroup.Groups<FormatKind>): ResolvedBatch => ({
+  groups,
+  plan: LinkPlan.empty,
+  decoded: { groups, unrecognizedFiles: [] },
 })
 
 const UNCHANGED: ServerComparison = { status: 'unchanged', fields: [] }
 const CHANGED: ServerComparison = { status: 'changed', fields: [] }
 
-describe('diffRowsOf / byFormatAndKey', () => {
+describe('diffRowsOf / byGroupAndKey', () => {
+  it('should probe the linked records under their own group, after the formats', () => {
+    const formats = makeBatch({ har: formatGroup([['patient', 'p-har']]) })
+    const batch: ResolvedBatch = {
+      ...formats,
+      groups: {
+        ...formats.groups,
+        linked: ReviewGroup.linked([
+          {
+            reviewKey: 'linked:Patient/p-stored',
+            title: 'Patient/p-stored',
+            isImplied: false,
+            resource: patient('p-stored'),
+          },
+        ]),
+      },
+    }
+    const rows = diffRowsOf(batch)
+    const verdicts = byGroupAndKey(rows, new Map([['Patient/p-stored', CHANGED]]))
+
+    expect(rows.map((row) => [row.group, row.key])).toEqual([
+      ['har', 'patient'],
+      [ReviewGroup.LINKED, 'linked:Patient/p-stored'],
+    ])
+    expect(verdicts.get(ReviewGroup.LINKED)?.get('linked:Patient/p-stored')).toBe(CHANGED)
+    expect(verdicts.get('har')?.get('patient')?.status).toBe('new')
+  })
+
   it('should keep verdicts apart for two formats that share a resource key', () => {
     const batch = makeBatch({
-      har: formatResult('har', [['patient', 'p-new']]),
-      dicom: formatResult('dicom', [['patient', 'p-old']]),
+      har: formatGroup([['patient', 'p-new']]),
+      dicom: formatGroup([['patient', 'p-old']]),
     })
-    const verdicts = byFormatAndKey(diffRowsOf(batch), new Map([['Patient/p-old', UNCHANGED]]))
+    const verdicts = byGroupAndKey(diffRowsOf(batch), new Map([['Patient/p-old', UNCHANGED]]))
 
     expect(verdicts.get('har')?.get('patient')?.status).toBe('new')
     expect(verdicts.get('dicom')?.get('patient')?.status).toBe('unchanged')
   })
 
   it('property: every resource of every format gets exactly its own verdict, or `new` when unclassified', () => {
-    const formatArbitrary = <K extends FormatKind>(kind: K): fc.Arbitrary<FormatDecode.Result<K>> =>
+    const formatArbitrary = (kind: FormatKind): fc.Arbitrary<ReviewGroup.Type> =>
       fc
         .uniqueArray(fc.stringMatching(/^[a-z]{1,3}$/u), { minLength: 1, maxLength: 4 })
-        .map((keys) =>
-          formatResult(
-            kind,
-            keys.map((key) => [key, `${kind}-${key}`] as const)
-          )
-        )
+        .map((keys) => formatGroup(keys.map((key) => [key, `${kind}-${key}`] as const)))
     fc.assert(
       fc.property(
         formatArbitrary('har'),
@@ -91,9 +103,9 @@ describe('diffRowsOf / byFormatAndKey', () => {
             const verdict = verdictFor(row.resource.id)
             if (verdict !== undefined) classified.set(`Patient/${row.resource.id}`, verdict)
           }
-          const verdicts = byFormatAndKey(rows, classified)
+          const verdicts = byGroupAndKey(rows, classified)
           for (const row of rows) {
-            expect(verdicts.get(row.format)?.get(row.key)).toEqual(
+            expect(verdicts.get(row.group)?.get(row.key)).toEqual(
               verdictFor(row.resource.id) ?? { status: 'new', fields: [] }
             )
           }
@@ -104,17 +116,27 @@ describe('diffRowsOf / byFormatAndKey', () => {
   })
 })
 
-describe('initialExclusionsFor', () => {
-  it('should pre-exclude exactly the unchanged keys, and nothing without verdicts', () => {
+describe('unchangedKeysOf', () => {
+  it('should find exactly the unchanged keys, and nothing without verdicts', () => {
     const labeled = [
-      { key: 'a', title: 'Patient/a', resource: patient('a') },
-      { key: 'b', title: 'Patient/b', resource: patient('b') },
+      {
+        reviewKey: 'a',
+        title: 'Patient/a',
+        isImplied: false,
+        resource: patient('a'),
+      },
+      {
+        reviewKey: 'b',
+        title: 'Patient/b',
+        isImplied: false,
+        resource: patient('b'),
+      },
     ]
     const verdicts = new Map([
       ['a', UNCHANGED],
       ['b', CHANGED],
     ])
-    expect([...initialExclusionsFor(labeled, verdicts)]).toEqual(['a'])
-    expect(initialExclusionsFor(labeled, undefined).size).toBe(0)
+    expect(unchangedKeysOf(labeled, verdicts)).toEqual(new Set(['a']))
+    expect(unchangedKeysOf(labeled, undefined)).toEqual(new Set())
   })
 })

@@ -1,11 +1,12 @@
 //! [`ServerUnit`]: one server, as a unit `UnitRunner` runs.
 
 use tokio::sync::watch;
-use wildflowerhealthio_authorization_server::NewestPendingConsent;
+use wildflowerhealthio_authorization_server::{OwnerPrompt, SameDeviceSignInCode};
 use wildflowerhealthio_tunnel::TunnelState;
 use wildflowerhealthio_unit_runner::{RunContext, Unit};
 use wildflowerhealthio_wildflower_server::{
-    CertificateState, ServerHealth, ServerObservers, WildflowerServerConfig,
+    CertificateState, RunningCertificateControl, ServerHealth, ServerObservers,
+    WildflowerServerConfig,
 };
 
 use crate::domain::ServerDetail;
@@ -26,13 +27,24 @@ use crate::live_bindings::server_sign_in_code_minter::ServerSignInCodeMinter;
 /// The unit knows nothing of Tauri: the host hands it everything it reads.
 pub struct ServerUnit {
     config: WildflowerServerConfig,
+    /// The sign-in codes of the host's launch views still open on the
+    /// server, whose Owner sessions the run's start keeps.
+    open_views_sign_in_codes: Vec<SameDeviceSignInCode>,
 }
 
 impl ServerUnit {
-    /// A run of the server `config` describes.
+    /// A run of the server `config` describes, which keeps the Owner sessions
+    /// `open_views_sign_in_codes` signed in as it starts, and ends every other
+    /// same-device session.
     #[must_use]
-    pub fn new(config: WildflowerServerConfig) -> Self {
-        Self { config }
+    pub fn new(
+        config: WildflowerServerConfig,
+        open_views_sign_in_codes: Vec<SameDeviceSignInCode>,
+    ) -> Self {
+        Self {
+            config,
+            open_views_sign_in_codes,
+        }
     }
 }
 
@@ -41,10 +53,10 @@ impl Unit for ServerUnit {
 
     /// Set the server up, announce it running, and serve it until
     /// `UnitRunner` stops the run. Its health, its tunnel's state, its
-    /// certificate's state, its newest pending consent, and the
+    /// certificate's state, its newest pending consent, the
     /// [`ServerLaunchMinter`], [`ServerSignInCodeMinter`] and
-    /// [`ServerConsentWatcher`] over its authorization server go out as the
-    /// run's [`ServerDetail`].
+    /// [`ServerConsentWatcher`] over its authorization server, and its
+    /// [`RunningCertificateControl`] go out as the run's [`ServerDetail`].
     ///
     /// The run's authorization server publishes its newest pending consent on
     /// a channel of the run's own, so each server's is its own.
@@ -61,6 +73,7 @@ impl Unit for ServerUnit {
                 certificate_tx,
                 pending_consent_tx,
             },
+            &self.open_views_sign_in_codes,
         )
         .await?;
         tokio::spawn(report_detail(
@@ -71,6 +84,7 @@ impl Unit for ServerUnit {
                 ),
                 consent_watcher: ServerConsentWatcher::new(server.pending_consent_watcher()),
                 consent_denier: ServerConsentDenier::new(server.pending_consent_denier()),
+                certificate_control: server.certificate_control(),
                 channels: DetailChannels::new(
                     server_health_rx,
                     tunnel_state_rx,
@@ -95,6 +109,8 @@ struct DetailSources {
     consent_watcher: ServerConsentWatcher,
     /// The run's consent denier, the same in every detail the run sets.
     consent_denier: ServerConsentDenier,
+    /// The run's certificate control, the same in every detail the run sets.
+    certificate_control: RunningCertificateControl,
     /// The channels the rest of the detail is read from.
     channels: DetailChannels,
 }
@@ -112,7 +128,7 @@ struct DetailChannels {
     /// The run's certificate's state.
     certificate_rx: watch::Receiver<Option<CertificateState>>,
     /// The run's authorization server's newest pending consent.
-    pending_consent_rx: watch::Receiver<Option<NewestPendingConsent>>,
+    pending_consent_rx: watch::Receiver<Option<OwnerPrompt>>,
     health_open: bool,
     tunnel_open: bool,
     certificate_open: bool,
@@ -123,7 +139,7 @@ impl DetailChannels {
         server_health_rx: watch::Receiver<Option<ServerHealth>>,
         tunnel_state_rx: watch::Receiver<Option<TunnelState>>,
         certificate_rx: watch::Receiver<Option<CertificateState>>,
-        pending_consent_rx: watch::Receiver<Option<NewestPendingConsent>>,
+        pending_consent_rx: watch::Receiver<Option<OwnerPrompt>>,
     ) -> Self {
         Self {
             server_health_rx,
@@ -162,7 +178,7 @@ impl DetailChannels {
 /// The task each run spawns to report its [`ServerDetail`]: it merges the
 /// run's health, its tunnel's state, its certificate's state, its
 /// authorization server's newest pending consent, its launch minter, its
-/// sign-in code minter, its consent watcher and its consent denier into the detail, now and each time the health, the
+/// sign-in code minter, its consent watcher, its consent denier and its certificate control into the detail, now and each time the health, the
 /// tunnel state, the certificate state or the pending consent changes. The task dies with the run's runtime, and `UnitRunner` clears the
 /// detail when the run ends.
 async fn report_detail(mut sources: DetailSources, ctx: RunContext<ServerDetail>) {
@@ -177,6 +193,7 @@ async fn report_detail(mut sources: DetailSources, ctx: RunContext<ServerDetail>
             sign_in_code_minter: Some(sources.sign_in_code_minter.clone()),
             consent_watcher: Some(sources.consent_watcher.clone()),
             consent_denier: Some(sources.consent_denier.clone()),
+            certificate_control: Some(sources.certificate_control.clone()),
         });
         if !channels.changed().await {
             return;

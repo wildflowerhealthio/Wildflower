@@ -105,6 +105,8 @@ defineSpecDriftTest({
   Match a `Schema.NullOr` (required key, nullable value) with `Option<T>` +
   `#[schema(required)]`; match a `Schema.optionalWith` (optional key) with a
   plain `Option<T>` (utoipa's default).
+- **`DateTime<Utc>` needs `#[schema(value_type = String)]`**: the workspace's
+  utoipa has no `chrono` feature.
 - **Regenerate, don't hand-edit, the snapshot** — `UPDATE_OPENAPI=1 cargo test
   -p <slice>-rust openapi_spec_snapshot_is_up_to_date`. The committed JSON must
   stay byte-exact with `serde_json::to_string_pretty` (the Rust snapshot test

@@ -1,5 +1,4 @@
-import { Arbitrary, Schema } from 'effect'
-import * as fc from 'fast-check'
+import { Arbitrary, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
 
 import { numRunsFor } from '../test/num-runs-for.ts'

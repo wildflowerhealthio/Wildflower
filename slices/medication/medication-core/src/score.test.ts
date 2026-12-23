@@ -1,5 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { normalizeName, tokenize } from './normalize.ts'
@@ -16,6 +16,10 @@ describe('scoreName', () => {
 
   it('should score a medication name contained in a fuller candidate as partial', () => {
     expect(scoreName('risedronate', 'risedronate sodium')).toBe('partial')
+  })
+
+  it('should score the same tokens in another order as exact', () => {
+    expect(scoreName('sodium risedronate', 'Risedronate Sodium')).toBe('exact')
   })
 
   it('should return null when the names share no containment', () => {

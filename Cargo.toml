@@ -85,16 +85,27 @@ utoipa-axum = "0.3"
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
-# Our fork of `tauri-plugin-background-service` 1.0.1 with two fixes: Android
-# starts the foreground service with no native core (#886), and iOS stops a
+# Library code returns `Result` or `Option` and lets the caller choose to
+# panic; `clippy.toml` allows `unwrap()` in tests.
+[workspace.lints.clippy]
+unwrap_used = "warn"
+
+# Our fork of `tauri-plugin-background-service` 1.0.1 with these fixes: Android
+# starts the foreground service with no native core (#886); iOS stops a
 # running service gracefully, with `PlatformExpiration`, before suspending the
-# app in the background. Tracks the fixes' branch (fork PR #2, stacked on #1);
-# `deny.toml` allows this git source.
+# app in the background; and iOS registers its BGTask handlers before any
+# start can submit, and handles a BGTask expiration on the main queue. Tracks
+# the fixes' branch (fork PR #4, stacked on #2, stacked on #1); `deny.toml`
+# allows this git source.
 [patch.crates-io]
-tauri-plugin-background-service = { git = "https://github.com/wildflowerhealthio/tauri-background-service", branch = "fix/ios-background-grace-window" }
-# Our fork of `rathole` (wildflower/handoff), pinned to a commit while its
-# changes are reviewed upstream in wildflowerhealthio/rathole#1.
-rathole = { git = "https://github.com/wildflowerhealthio/rathole", rev = "50b5409a53cd7d0ae67baf7a66cd462118f3d8ea" }
+tauri-plugin-background-service = { git = "https://github.com/wildflowerhealthio/tauri-background-service", branch = "fix/ios-bgtask-registration-and-expiration-queue" }
+# Our fork of `rathole`, pinned to a commit while its changes are reviewed
+# upstream in wildflowerhealthio/rathole#1. The commit is on
+# `ruthmarks/security-deps`, stacked on `wildflower/handoff`: it swaps vergen 7
+# (git2/libgit2) for `vergen-gitcl` and clap 3 (atty) for clap 4. Keep
+# `vergen-gitcl`/`vergen`/`vergen-lib` locked at 10.0.1 — 10.0.2+ needs rustc
+# 1.96, past the pinned toolchain.
+rathole = { git = "https://github.com/wildflowerhealthio/rathole", rev = "e50036aa302b38f9a80257734ecc60d51ffccfe0" }
 
 # Optimise the RSA and argon2 maths even in dev and test builds. The
 # authorization server's tests generate a 2048-bit signing key each, and

@@ -6,11 +6,10 @@ import { Specificity } from './specificity.ts'
 import type { UrlMatcher } from './url-match.ts'
 
 /**
- * Build a portal-tier `tryRecognize` from a URL matcher and a constant source
- * system. The returned function yields
- * `{ specificity: PORTAL, source: { system } }` for any URL the matcher
- * claims, `None` otherwise — the portal counterpart of `fhir-r4-source`'s
- * `recognizeFhirRoot`, which derives `system` from the URL itself.
+ * Build a portal-tier `tryRecognize` from a URL matcher. The returned function
+ * yields `{ specificity: PORTAL }` for any URL the matcher claims, `None`
+ * otherwise — the portal counterpart of `fhir-r4-source`'s
+ * `recognizeFhirRoot`.
  *
  * Accepts either a {@link UrlMatcher} (which enforces its own `verb` list, so
  * the `method` argument is honoured) or a `RegExp` (tested against the URL
@@ -19,15 +18,12 @@ import type { UrlMatcher } from './url-match.ts'
  */
 const recognizePortal =
   (
-    matcher: UrlMatcher | RegExp,
-    system: string
+    matcher: UrlMatcher | RegExp
   ): ((url: string, method: Option.Option<HttpMethod>) => Option.Option<RecognizedUrlData>) =>
   (url, method) => {
     const matched =
       matcher instanceof RegExp ? matcher.test(url) : Option.isSome(matcher(url, method))
-    return matched
-      ? Option.some({ specificity: Specificity.PORTAL, source: { system } })
-      : Option.none()
+    return matched ? Option.some({ specificity: Specificity.PORTAL }) : Option.none()
   }
 
 export { recognizePortal }

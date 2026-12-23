@@ -2,9 +2,11 @@ import { DataElement, Part10 } from '@wildflowerhealthio/dicom'
 import { dicomImporter } from '@wildflowerhealthio/dicom-importer-core'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, withSubject } from '@wildflowerhealthio/fhir-r4/resources'
+import { importDecoded } from '@wildflowerhealthio/importer-core'
+import { type FormatDecode, SectionedList } from '@wildflowerhealthio/importer-fundamentals'
 import * as Seeding from '@wildflowerhealthio/synthetic-data-fundamentals/seeding'
 import { Person, StoryDay } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
-import { Data, DateTime, Effect, Either, type ParseResult } from 'effect'
+import { Data, DateTime, Effect, Either } from 'effect'
 
 /**
  * The DICOM generator: a real, already de-identified image re-identified as a
@@ -15,7 +17,11 @@ import { Data, DateTime, Effect, Either, type ParseResult } from 'effect'
  * image — a de-identified Part 10 file the data set carries under its own
  * licence — and changes only its header ({@link reidentify}):
  *
- * - the patient (`PatientID`, name, sex, birth date) is the person's;
+ * - the patient (`PatientID`, name, sex, birth date) is the person's, and the
+ *   source's issuers of the patient id and accession number (`IssuerOfPatientID`,
+ *   its qualifiers sequence, `IssuerOfAccessionNumberSequence`) are removed:
+ *   the numbers written are the generator's, which no issuer of the source's
+ *   issued, so the import keys them under its unstated-issuer systems;
  * - the study, series, acquisition and content dates are the story day, at a
  *   time of day hashed from the person and image; `AcquisitionDateTime` is
  *   rewritten to match when present, and every other top-level date or time,
@@ -48,7 +54,7 @@ class UnencodableValue extends Data.TaggedError('UnencodableValue')<{
 
 /** A re-identification the DICOM importer could not read back. */
 class UnreadableReidentifiedFile extends Data.TaggedError('UnreadableReidentifiedFile')<{
-  readonly error: ParseResult.ParseError
+  readonly error: FormatDecode.UnreadableFile['error']
 }> {}
 
 /** Who and when a de-identified image is re-identified as. */
@@ -140,8 +146,11 @@ const Tag = {
   AcquisitionTime: 0x0008_0032,
   ContentTime: 0x0008_0033,
   AccessionNumber: 0x0008_0050,
+  IssuerOfAccessionNumberSequence: 0x0008_0051,
   PatientName: 0x0010_0010,
   PatientID: 0x0010_0020,
+  IssuerOfPatientID: 0x0010_0021,
+  IssuerOfPatientIDQualifiersSequence: 0x0010_0024,
   PatientBirthDate: 0x0010_0030,
   PatientSex: 0x0010_0040,
   PatientAge: 0x0010_1010,
@@ -275,15 +284,23 @@ const rewrittenElementsOf = (
   return Either.all(written)
 }
 
+/** The source's issuers of the numbers this generator writes in place of the source's. */
+const SOURCE_ISSUER_TAGS: ReadonlySet<number> = new Set([
+  Tag.IssuerOfPatientID,
+  Tag.IssuerOfPatientIDQualifiersSequence,
+  Tag.IssuerOfAccessionNumberSequence,
+])
+
 /**
  * Whether an element is dropped: private, a data set group length (which the
- * edits would falsify), `PatientAge`, or a date or time this generator does not
- * write.
+ * edits would falsify), `PatientAge`, an issuer of the source's patient id or
+ * accession number, or a date or time this generator does not write.
  */
 const isDropped = (element: DataElement.Type): boolean =>
   DataElement.isPrivate(element) ||
   (element.tag & 0xffff) === 0 ||
   element.tag === Tag.PatientAge ||
+  SOURCE_ISSUER_TAGS.has(element.tag) ||
   element.vr === 'DA' ||
   element.vr === 'DT' ||
   element.vr === 'TM'
@@ -362,8 +379,9 @@ const reidentify = (
   })
 
 /**
- * Read a re-identified file as the DICOM importer does, and file what it
- * makes on a Patient another source's import made for the person.
+ * Read a re-identified file as an import of it does, through the DICOM
+ * importer and the import stage, and file what it makes on a Patient another
+ * source's import made for the person.
  *
  * @param reidentifiedFile - A file {@link reidentify} wrote
  * @param fileName - The name the file is picked under, which the source-file
@@ -371,10 +389,10 @@ const reidentify = (
  * @param subject - A reference to the person's Patient from another source's
  *   import (`rexallPatientReferenceOf`, `shoppersPatientReferenceOf`); every
  *   resource is filed on it
- * @returns What `dicomImporter.decode` makes of the file — the source-file
+ * @returns What the import makes of the file — the source-file
  *   `DocumentReference` carrying its bytes, the `ImagingStudy` and, when an
  *   accession number was written, the `ServiceRequest` — adopted under
- *   `DICOM_SYSTEM`, with no `Patient` and every `subject` replaced by
+ *   the identifiers its file carries, with no `Patient` and every `subject` replaced by
  *   `subject`; an {@link UnreadableReidentifiedFile} if the importer rejects it
  *
  * @remarks
@@ -387,16 +405,17 @@ const importWithSubject = (
   subject: ReferenceType
 ): Effect.Effect<readonly FhirResource[], UnreadableReidentifiedFile> =>
   Effect.gen(function* () {
-    const result = yield* dicomImporter.decode(
-      [{ id: `0:${fileName}`, fileName, bytes: reidentifiedFile }],
-      { timeZone: EQUIPMENT_TIME_ZONE }
-    )
+    const result = yield* dicomImporter
+      .decode([{ id: `0:${fileName}`, fileName, bytes: reidentifiedFile }], {
+        timeZone: EQUIPMENT_TIME_ZONE,
+      })
+      .pipe(Effect.flatMap((decoded) => importDecoded(dicomImporter, decoded)))
     const [unreadable] = result.unreadableFiles
     if (unreadable !== undefined) {
       return yield* new UnreadableReidentifiedFile({ error: unreadable.error })
     }
-    return result.decoded.sections
-      .flatMap((section) => section.resources.map((entry) => entry.resource))
+    return SectionedList.rows(result.sectionedList)
+      .map((row) => row.resource)
       .filter((resource) => resource.resourceType !== 'Patient')
       .map(withSubject(subject))
   })

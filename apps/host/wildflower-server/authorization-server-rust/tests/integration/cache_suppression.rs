@@ -1,4 +1,4 @@
-//! Every Owner `/authorization/*` response is cache-suppressed by one blanket layer —
+//! Every Owner `/authorization/*` response is cache-suppressed by one blanket layer:
 //! handler output, the session gate's 401, and 404s alike — so a shared or
 //! browser cache never retains a consent prompt, a device prompt, or the
 //! grants list.
@@ -15,6 +15,8 @@ fn owner_get(owner_token: &str, path: &str) -> Request<Body> {
     )
 }
 
+/// The Owner's view of a device request, which names its user code and
+/// scopes, is never cached.
 #[tokio::test]
 async fn device_prompt_is_cache_suppressed() {
     let (g, owner_token, db) = spin_up();
@@ -44,11 +46,17 @@ async fn device_prompt_is_cache_suppressed() {
     assert_cache_suppressed(&res, "the device prompt");
 }
 
+/// The Owner's consent prompt for an app's parked request is never cached.
 #[tokio::test]
 async fn oauth_consent_prompt_is_cache_suppressed() {
     let (g, owner_token, db) = spin_up();
     seed_client_with_redirect(&db, "test-app", "https://app.example/cb", &["read"]);
-    let res = get_authorize(&g.router, &authorize_query("test-app", "read")).await;
+    let res = get_authorize(
+        &g.router,
+        &db.paired_browser_token,
+        &authorize_query("test-app", "read"),
+    )
+    .await;
     let request_id = parked_request_id(&res);
 
     let res = g
@@ -64,6 +72,7 @@ async fn oauth_consent_prompt_is_cache_suppressed() {
     assert_cache_suppressed(&res, "the oauth-consent prompt");
 }
 
+/// The Owner's list of standing grants is never cached.
 #[tokio::test]
 async fn grants_list_is_cache_suppressed() {
     let (g, owner_token, _db) = spin_up();
@@ -113,19 +122,16 @@ async fn unknown_device_404_is_cache_suppressed() {
 /// `Pending` is pinned here, `Approved` in the auth-code happy path.
 #[tokio::test]
 async fn pending_authorization_status_is_cache_suppressed() {
-    let (g, _owner_token, _db) = spin_up();
-    let res = get_authorize(&g.router, &authorize_query("ghost", "read")).await;
+    let (g, _owner_token, db) = spin_up();
+    let res = get_authorize(
+        &g.router,
+        &db.paired_browser_token,
+        &authorize_query("ghost", "read"),
+    )
+    .await;
     let request_id = parked_request_id(&res);
 
-    let res = g
-        .router
-        .clone()
-        .oneshot(build_request(
-            Request::get(format!("/oauth/authorize/{request_id}")),
-            Body::empty(),
-        ))
-        .await
-        .expect("oneshot");
+    let res = get_authorization_status(&g.router, &db.paired_browser_token, &request_id).await;
     assert_eq!(res.status(), StatusCode::OK);
     assert_cache_suppressed(&res, "the pending status poll");
 }

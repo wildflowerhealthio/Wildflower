@@ -5,8 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Schema } from 'effect'
-import * as fc from 'fast-check'
+import { FastCheck as fc, Schema } from 'effect'
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 // The hook under test lives in `.claude/hooks/`, which is excluded from
@@ -74,7 +73,7 @@ describe('pack-before-check-reminder hook', () => {
     ['vp run pack'],
     ['vp build'],
     // The bare subcommand, as used by global/kitchen-sink/README.md and the
-    // `vp pack` references in vite.config.ts / docs/Agents/Strategies.md.
+    // `vp pack` references in vite.config.ts / CONTRIBUTING.md.
     ['vp pack'],
     ['vp run -r build'],
     ['vp run -F @wildflowerhealthio/kitchen-sink build'],

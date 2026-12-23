@@ -3,7 +3,7 @@
  * deals with:
  *
  *   - {@link file://./grants.ts}          — access-management grants (list + detail + revoke)
- *   - {@link file://./clients.ts}         — access-management clients (list + update)
+ *   - {@link file://./clients.ts}         — access-management clients (list, disable, refresh policy)
  *   - {@link file://./browser-sessions.ts} — access-management browser sessions (list + revoke)
  *   - {@link file://./device-consent.ts}  — RFC 8628 device-authorization consent decisions
  *   - {@link file://./oauth-consent.ts}   — OAuth authorization-code consent decisions
@@ -28,8 +28,17 @@ export {
 } from './grants.ts'
 export type { AppGrant, DeviceGrant, Grant, RevokeGrantVariables } from './grants.ts'
 
-export { clientsQueryOptions, useClientsQuery, useUpdateClientMutation } from './clients.ts'
-export type { ClientSwitch, UpdateClientVariables } from './clients.ts'
+export {
+  clientsQueryOptions,
+  useClientsQuery,
+  useUpdateClientMutation,
+  useUpdateRefreshPolicyMutation,
+} from './clients.ts'
+export type {
+  ClientSwitch,
+  UpdateClientVariables,
+  UpdateRefreshPolicyVariables,
+} from './clients.ts'
 
 export {
   browserSessionsQueryOptions,
@@ -40,6 +49,13 @@ export type { BrowserSession, RevokeBrowserSessionVariables } from './browser-se
 
 export { ExpiredDeviceConsent, deviceConsentMutationOptions } from './device-consent.ts'
 export type { DeviceConsent, DeviceConsentDecision, DeviceConsentResult } from './device-consent.ts'
+
+export { sessionWideningMutationOptions } from './session-widening.ts'
+export type {
+  SessionWideningConsent,
+  SessionWideningDecision,
+  SessionWideningResult,
+} from './session-widening.ts'
 
 export { oauthConsentMutationOptions } from './oauth-consent.ts'
 export type {

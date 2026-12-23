@@ -1,20 +1,25 @@
-import type { DicomHeader } from '@wildflowerhealthio/dicom'
+import { type DicomHeader, PersonName } from '@wildflowerhealthio/dicom'
 import { dicomHeaderArb } from '@wildflowerhealthio/dicom/test-helpers'
-import type { ImagingStudy } from '@wildflowerhealthio/fhir-r4/resources'
+import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  Practitioner,
+  type ImagingStudy,
+  type ServiceRequest,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect } from 'effect'
-import * as fc from 'fast-check'
+import { Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type { DicomSettings } from '../settings.ts'
+import { DICOM_PRACTITIONER_NAME_SYSTEM, DicomIdentifierSystem } from '../source-system.ts'
 import {
-  accessionNumbers,
   fhirDate,
   fhirDateTime,
-  imagingStudyOriginalId,
+  imagingStudyKeyOf,
   orderedInstances,
-  patientOriginalId,
-  serviceRequestOriginalId,
+  patientKeyOf,
+  studyIdentifiersOf,
   studySeries,
   toFhirResources,
   type StudyInstance,
@@ -33,6 +38,7 @@ const minimalHeader = (overrides: Partial<DicomHeader.Type> = {}): DicomHeader.T
   patientName: { family: 'Doe', given: 'John', text: 'Doe John' },
   patientId: 'P001',
   issuerOfPatientId: undefined,
+  issuerOfPatientIdQualifiers: undefined,
   patientBirthDate: '19800101',
   patientSex: 'M',
   studyInstanceUid: '1.2.3.4.5',
@@ -40,6 +46,7 @@ const minimalHeader = (overrides: Partial<DicomHeader.Type> = {}): DicomHeader.T
   studyTime: '143022',
   studyDescription: 'CT Chest',
   accessionNumber: 'ACC001',
+  issuerOfAccessionNumber: undefined,
   referringPhysicianName: { family: 'Smith', given: 'Jane', text: 'Smith Jane' },
   requestedProcedureDescription: 'CT of Chest',
   hasRequestAttributesSequence: false,
@@ -73,6 +80,7 @@ const minimalHeader = (overrides: Partial<DicomHeader.Type> = {}): DicomHeader.T
   manufacturerModelName: 'Discovery',
   institutionName: 'Test Hospital',
   parserWarnings: [],
+  undecodableIssuers: [],
   ...overrides,
 })
 
@@ -81,36 +89,40 @@ const minimalHeader = (overrides: Partial<DicomHeader.Type> = {}): DicomHeader.T
  * about one header's tags, which a one-instance study states exactly as a
  * single file used to; the study-level cases below build sets of several.
  */
-const oneFileStudy = (
-  header: DicomHeader.Type,
-  sourceFileId?: string
-): readonly StudyInstance[] => [{ header, sourceFileId }]
+const oneFileStudy = (header: DicomHeader.Type): readonly StudyInstance[] => [{ header }]
 
 describe('toFhirResources', () => {
-  it('produces deterministic ids from the same tags (property)', () => {
+  it('writes the same records under the same keys from the same tags (property)', () => {
     fc.assert(
       fc.property(
-        dicomHeaderArb().filter((h) => patientOriginalId(h) !== undefined),
+        dicomHeaderArb().filter((h) => Option.isSome(patientKeyOf(h))),
         (header) => {
           const run1 = Effect.runSync(toFhirResources(oneFileStudy(header), SETTINGS))
           const run2 = Effect.runSync(toFhirResources(oneFileStudy(header), SETTINGS))
-          expect(run1.map((r) => r.id)).toEqual(run2.map((r) => r.id))
+          expect(run1.map(DetachedResource.keyOf)).toEqual(run2.map(DetachedResource.keyOf))
+          expect(run1).toEqual(run2)
         }
       ),
       { numRuns: numRunsFor({ base: 40 }) }
     )
   })
 
-  it('gives two patients of one study and accession distinct ids (property)', () => {
+  it('keys two patients of one study and accession to one ImagingStudy and one ServiceRequest (property)', () => {
     fc.assert(
       fc.property(
         dicomHeaderArb().filter((h) => h.accessionNumber !== undefined),
-        fc.uniqueArray(fc.string({ minLength: 1, maxLength: 20 }), { minLength: 2, maxLength: 2 }),
+        fc.uniqueArray(fc.stringMatching(/^[A-Z0-9]{1,16}$/), { minLength: 2, maxLength: 2 }),
         (header, [firstPatientId, secondPatientId]) => {
-          const first = { ...header, patientId: firstPatientId }
-          const second = { ...header, patientId: secondPatientId }
-          expect(imagingStudyOriginalId(first)).not.toBe(imagingStudyOriginalId(second))
-          expect(serviceRequestOriginalId(first)).not.toBe(serviceRequestOriginalId(second))
+          const keysOf = (
+            patientId: string
+          ): readonly (readonly [string, Option.Option<DetachedResource.Key>])[] =>
+            Effect.runSync(toFhirResources(oneFileStudy({ ...header, patientId }), SETTINGS)).map(
+              (resource) => [resource.resourceType, DetachedResource.keyOf(resource)] as const
+            )
+          const [firstPatient, ...firstRest] = keysOf(firstPatientId)
+          const [secondPatient, ...secondRest] = keysOf(secondPatientId)
+          expect(firstPatient).not.toEqual(secondPatient)
+          expect(firstRest).toEqual(secondRest)
         }
       ),
       { numRuns: numRunsFor({ base: 40 }) }
@@ -163,20 +175,7 @@ describe('toFhirResources', () => {
     expect(study.basedOn).toEqual([])
   })
 
-  it('ImagingStudy instance carries a gridfsFileId extension when a source file id is given', async () => {
-    const resources = await Effect.runPromise(
-      toFhirResources(oneFileStudy(minimalHeader(), 'doc-ref-id-123'), SETTINGS)
-    )
-    const study = resources.find((r) => r.resourceType === 'ImagingStudy')
-    expect(study).toBeDefined()
-    if (study?.resourceType !== 'ImagingStudy') return
-    const instance = study.series[0].instance[0]
-    expect(instance.extension).toEqual([
-      expect.objectContaining({ url: 'gridfsFileId', valueString: 'doc-ref-id-123' }),
-    ])
-  })
-
-  it('ImagingStudy instance has no extension when no source file id is given', async () => {
+  it('ImagingStudy instance has no extension', async () => {
     const resources = await Effect.runPromise(
       toFhirResources(oneFileStudy(minimalHeader()), SETTINGS)
     )
@@ -249,6 +248,233 @@ describe('toFhirResources', () => {
     if (sr?.resourceType === 'ServiceRequest') {
       expect(sr.code?.text).toBe('CT Chest')
     }
+  })
+
+  /** The `ServiceRequest` the minimal header gives with `referringPhysicianName`. */
+  const requestReferredBy = async (
+    referringPhysicianName: DicomHeader.Type['referringPhysicianName']
+  ): Promise<ServiceRequest.Type> => {
+    const resources = await Effect.runPromise(
+      toFhirResources(oneFileStudy(minimalHeader({ referringPhysicianName })), SETTINGS)
+    )
+    const sr = resources.find((r) => r.resourceType === 'ServiceRequest')
+    if (sr?.resourceType !== 'ServiceRequest') throw new Error('expected a ServiceRequest')
+    return sr
+  }
+
+  it('ServiceRequest requester names the referring physician given names first', async () => {
+    const sr = await requestReferredBy(PersonName.tryFromPnString('Smith^Jane'))
+
+    expect(sr.requester).toEqual(
+      Option.getOrThrow(
+        Practitioner.tryReferenceFromName(DICOM_PRACTITIONER_NAME_SYSTEM, 'Jane Smith')
+      )
+    )
+    expect(sr.requester?.identifier).toEqual(
+      Option.getOrThrow(Practitioner.nameIdentifier(DICOM_PRACTITIONER_NAME_SYSTEM, 'Jane Smith'))
+    )
+  })
+
+  it.each([
+    { pn: 'Smith^Jane Ann', name: 'Jane Ann Smith' },
+    { pn: 'Smith^Jane^Q^Dr^Jr', name: 'Jane Smith' },
+    { pn: 'Smith', name: 'Smith' },
+    { pn: '^Jane', name: 'Jane' },
+  ])('ServiceRequest requester for the PN $pn is named $name', async ({ pn, name }) => {
+    const sr = await requestReferredBy(PersonName.tryFromPnString(pn))
+
+    expect(sr.requester).toEqual(
+      Option.getOrThrow(Practitioner.tryReferenceFromName(DICOM_PRACTITIONER_NAME_SYSTEM, name))
+    )
+  })
+
+  it('ServiceRequest has no requester when the PN has neither a given nor a family name', async () => {
+    const sr = await requestReferredBy(PersonName.tryFromPnString('^^^Dr'))
+
+    expect(sr.requester).toBeNull()
+  })
+
+  it('property: the requester is the name reference to the given names, then the family name', async () => {
+    const word = fc.stringMatching(/^[A-Za-z]{1,8}$/)
+    await fc.assert(
+      fc.asyncProperty(
+        word,
+        fc.array(word, { minLength: 1, maxLength: 3 }),
+        async (family, given) => {
+          const sr = await requestReferredBy(
+            PersonName.tryFromPnString(`${family}^${given.join(' ')}`)
+          )
+          expect(sr.requester).toEqual(
+            Option.getOrThrow(
+              Practitioner.tryReferenceFromName(
+                DICOM_PRACTITIONER_NAME_SYSTEM,
+                [...given, family].join(' ')
+              )
+            )
+          )
+        }
+      ),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
+  })
+
+  it('Patient name keeps the PN text, family first', async () => {
+    const resources = await Effect.runPromise(
+      toFhirResources(
+        oneFileStudy(minimalHeader({ patientName: PersonName.tryFromPnString('Doe^John') })),
+        SETTINGS
+      )
+    )
+    const patient = resources.find((r) => r.resourceType === 'Patient')
+    if (patient?.resourceType !== 'Patient') throw new Error('expected a Patient')
+    expect(patient.name.map(({ text, family, given }) => ({ text, family, given }))).toEqual([
+      { text: 'Doe John', family: 'Doe', given: ['John'] },
+    ])
+  })
+
+  it('ServiceRequest has no requester when ReferringPhysicianName is absent', async () => {
+    const resources = await Effect.runPromise(
+      toFhirResources(oneFileStudy(minimalHeader({ referringPhysicianName: undefined })), SETTINGS)
+    )
+    const sr = resources.find((r) => r.resourceType === 'ServiceRequest')
+    if (sr?.resourceType !== 'ServiceRequest') throw new Error('expected a ServiceRequest')
+    expect(sr.requester).toBeNull()
+  })
+})
+
+type Synthesized = Effect.Effect.Success<ReturnType<typeof toFhirResources>>[number]
+
+/** The resources one header synthesizes, by type. */
+const resourcesOfHeader = (
+  header: DicomHeader.Type
+): {
+  readonly patient: Extract<Synthesized, { resourceType: 'Patient' }> | undefined
+  readonly serviceRequest: Extract<Synthesized, { resourceType: 'ServiceRequest' }> | undefined
+  readonly imagingStudy: Extract<Synthesized, { resourceType: 'ImagingStudy' }> | undefined
+} => {
+  const resources = Effect.runSync(toFhirResources(oneFileStudy(header), SETTINGS))
+  const ofType = <T extends Synthesized['resourceType']>(
+    resourceType: T
+  ): Extract<Synthesized, { resourceType: T }> | undefined =>
+    resources.find(
+      (resource): resource is Extract<Synthesized, { resourceType: T }> =>
+        resource.resourceType === resourceType
+    )
+  return {
+    patient: ofType('Patient'),
+    serviceRequest: ofType('ServiceRequest'),
+    imagingStudy: ofType('ImagingStudy'),
+  }
+}
+
+/** The decoded `Identifier` a wire spells, to assert a whole synthesized one against. */
+const identifierOf = Schema.decodeSync(IdentifierAndReference.IdentifierSchema)
+
+/** The decoded `Reference` a wire spells. */
+const referenceOf = Schema.decodeSync(IdentifierAndReference.ReferenceSchema)
+
+const ISO_ISSUER = {
+  localNamespaceEntityId: undefined,
+  universalEntityId: '2.16.840.1.113883.3.42',
+  universalEntityIdType: 'ISO',
+} as const
+
+describe('record keys', () => {
+  it('keys a Patient by its Patient ID, a local issuer as its assigner', () => {
+    const { patient } = resourcesOfHeader(minimalHeader({ issuerOfPatientId: 'GENERAL HOSPITAL' }))
+    expect(patient?.identifier).toEqual([
+      identifierOf({
+        system: DicomIdentifierSystem.PatientId,
+        value: 'P001',
+        assigner: { display: 'GENERAL HOSPITAL' },
+      }),
+    ])
+  })
+
+  it('keys a Patient under the ISO OID its Issuer of Patient ID Qualifiers names', () => {
+    const { patient } = resourcesOfHeader(
+      minimalHeader({ issuerOfPatientId: 'GENERAL', issuerOfPatientIdQualifiers: ISO_ISSUER })
+    )
+    expect(patient?.identifier).toEqual([
+      identifierOf({
+        system: 'urn:oid:2.16.840.1.113883.3.42',
+        value: 'P001',
+        assigner: { display: 'GENERAL' },
+      }),
+    ])
+  })
+
+  it('keys a Patient named only by name under its name and birth date', () => {
+    const keyOf = (overrides: Partial<DicomHeader.Type>): Option.Option<DetachedResource.Key> =>
+      patientKeyOf(minimalHeader({ patientId: undefined, ...overrides }))
+    const system = DicomIdentifierSystem.PatientNameBirthDate
+    expect(keyOf({})).toEqual(Option.some({ system, value: 'Doe John, 1980-01-01' }))
+    expect(keyOf({ patientBirthDate: '19800230' })).toEqual(
+      Option.some({ system, value: 'Doe John' })
+    )
+    expect(keyOf({ patientBirthDate: undefined })).toEqual(
+      Option.some({ system, value: 'Doe John' })
+    )
+  })
+
+  it('keys a ServiceRequest by its Accession Number, typed ACSN, under the ISO OID its issuer names', () => {
+    const { serviceRequest } = resourcesOfHeader(
+      minimalHeader({ issuerOfAccessionNumber: ISO_ISSUER })
+    )
+    expect(serviceRequest?.identifier).toEqual([
+      identifierOf({
+        type: {
+          coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v2-0203', code: 'ACSN' }],
+        },
+        system: 'urn:oid:2.16.840.1.113883.3.42',
+        value: 'ACC001',
+      }),
+    ])
+  })
+
+  it('keys a ServiceRequest whose issuer is a local namespace alone under the fallback', () => {
+    const { serviceRequest } = resourcesOfHeader(
+      minimalHeader({
+        issuerOfAccessionNumber: {
+          localNamespaceEntityId: 'RADIOLOGY',
+          universalEntityId: undefined,
+          universalEntityIdType: undefined,
+        },
+      })
+    )
+    expect(serviceRequest?.identifier[0]?.system?.href).toBe(DicomIdentifierSystem.AccessionNumber)
+    expect(serviceRequest?.identifier[0]?.value).toBe('ACC001')
+    expect(serviceRequest?.identifier[0]?.assigner?.display).toBe('RADIOLOGY')
+  })
+
+  it('keys an ImagingStudy by its Study Instance UID and names the others by their keys', () => {
+    const header = minimalHeader({ issuerOfAccessionNumber: ISO_ISSUER })
+    const { imagingStudy } = resourcesOfHeader(header)
+    expect(imagingStudyKeyOf(header)).toEqual({
+      system: 'urn:dicom:uid',
+      value: 'urn:oid:1.2.3.4.5',
+    })
+    expect(imagingStudy?.identifier).toEqual([
+      identifierOf({ system: 'urn:dicom:uid', value: 'urn:oid:1.2.3.4.5' }),
+    ])
+    expect(imagingStudy?.subject).toEqual(
+      referenceOf({
+        type: 'Patient',
+        identifier: { system: DicomIdentifierSystem.PatientId, value: 'P001' },
+      })
+    )
+    expect(imagingStudy?.basedOn).toEqual([
+      referenceOf({
+        type: 'ServiceRequest',
+        identifier: { system: 'urn:oid:2.16.840.1.113883.3.42', value: 'ACC001' },
+      }),
+    ])
+  })
+
+  it('keys one Patient for one Patient ID under two local issuers', () => {
+    const keyOf = (issuerOfPatientId: string): Option.Option<DetachedResource.Key> =>
+      patientKeyOf(minimalHeader({ issuerOfPatientId }))
+    expect(keyOf('NORTH')).toEqual(keyOf('SOUTH'))
   })
 })
 
@@ -324,25 +550,30 @@ describe('fhirDateTime', () => {
  * A study spread across files: the same study and patient in every header,
  * differing only in what a file legitimately differs in.
  */
-const instanceOf = (
-  overrides: Partial<DicomHeader.Type>,
-  sourceFileId?: string
-): StudyInstance => ({ header: minimalHeader(overrides), sourceFileId })
+const instanceOf = (overrides: Partial<DicomHeader.Type>): StudyInstance => ({
+  header: minimalHeader(overrides),
+})
 
 describe('toFhirResources over a study of several files', () => {
   const twoSeries: readonly StudyInstance[] = [
-    instanceOf(
-      { seriesInstanceUid: 'S2', seriesNumber: 2, sopInstanceUid: 'I3', instanceNumber: 1 },
-      'doc-3'
-    ),
-    instanceOf(
-      { seriesInstanceUid: 'S1', seriesNumber: 1, sopInstanceUid: 'I2', instanceNumber: 2 },
-      'doc-2'
-    ),
-    instanceOf(
-      { seriesInstanceUid: 'S1', seriesNumber: 1, sopInstanceUid: 'I1', instanceNumber: 1 },
-      'doc-1'
-    ),
+    instanceOf({
+      seriesInstanceUid: 'S2',
+      seriesNumber: 2,
+      sopInstanceUid: 'I3',
+      instanceNumber: 1,
+    }),
+    instanceOf({
+      seriesInstanceUid: 'S1',
+      seriesNumber: 1,
+      sopInstanceUid: 'I2',
+      instanceNumber: 2,
+    }),
+    instanceOf({
+      seriesInstanceUid: 'S1',
+      seriesNumber: 1,
+      sopInstanceUid: 'I1',
+      instanceNumber: 1,
+    }),
   ]
 
   const studyOf = async (
@@ -368,18 +599,6 @@ describe('toFhirResources over a study of several files', () => {
     expect(study.series.map((one) => one.uid)).toEqual(['S1', 'S2'])
     expect(study.series[0].instance.map((one) => one.uid)).toEqual(['I1', 'I2'])
     expect(study.series[1].instance.map((one) => one.uid)).toEqual(['I3'])
-  })
-
-  it('gives each instance the gridfsFileId of its own file', async () => {
-    const study = await studyOf(twoSeries)
-    const extensionsByUid = study.series.flatMap((series) =>
-      series.instance.map((instance) => [instance.uid, instance.extension[0]?.valueString])
-    )
-    expect(extensionsByUid).toEqual([
-      ['I1', 'doc-1'],
-      ['I2', 'doc-2'],
-      ['I3', 'doc-3'],
-    ])
   })
 
   it('carries every distinct modality of the study', async () => {
@@ -455,15 +674,12 @@ describe('toFhirResources over a study of several files', () => {
         fc.uniqueArray(fc.integer({ min: 1, max: 6 }), { minLength: 2, maxLength: 6 }),
         async (instanceNumbers) => {
           const instances = instanceNumbers.map((number) =>
-            instanceOf(
-              {
-                seriesInstanceUid: `S${number % 2}`,
-                seriesNumber: number % 2,
-                sopInstanceUid: `I${number}`,
-                instanceNumber: number,
-              },
-              `doc-${number}`
-            )
+            instanceOf({
+              seriesInstanceUid: `S${number % 2}`,
+              seriesNumber: number % 2,
+              sopInstanceUid: `I${number}`,
+              instanceNumber: number,
+            })
           )
           const one = await Effect.runPromise(toFhirResources(instances, SETTINGS))
           const other = await Effect.runPromise(toFhirResources(instances.toReversed(), SETTINGS))
@@ -479,11 +695,28 @@ describe('toFhirResources over a study of several files', () => {
       instanceOf({ sopInstanceUid: 'I1', instanceNumber: 1, accessionNumber: 'ACC-A' }),
       instanceOf({ sopInstanceUid: 'I2', instanceNumber: 2, accessionNumber: 'ACC-B' }),
     ]
-    expect(accessionNumbers(instances)).toEqual(['ACC-A', 'ACC-B'])
+    expect(
+      studyIdentifiersOf(orderedInstances(instances)).accessions.map(({ key }) => key.value)
+    ).toEqual(['ACC-A', 'ACC-B'])
     const resources = await Effect.runPromise(toFhirResources(instances, SETTINGS))
     const requests = resources.filter((r) => r.resourceType === 'ServiceRequest')
     expect(requests).toHaveLength(1)
     expect(requests[0].identifier.map((one) => one.value)).toEqual(['ACC-A'])
+  })
+
+  it('counts one accession number under two issuers as a disagreement', () => {
+    const instances = [
+      instanceOf({ sopInstanceUid: 'I1', instanceNumber: 1, accessionNumber: 'ACC-A' }),
+      instanceOf({
+        sopInstanceUid: 'I2',
+        instanceNumber: 2,
+        accessionNumber: 'ACC-A',
+        issuerOfAccessionNumber: ISO_ISSUER,
+      }),
+    ]
+    expect(
+      studyIdentifiersOf(orderedInstances(instances)).accessions.map(({ key }) => key.system)
+    ).toEqual([DicomIdentifierSystem.AccessionNumber, 'urn:oid:2.16.840.1.113883.3.42'])
   })
 
   it('emits a ServiceRequest when only a later file states the accession', async () => {
@@ -515,9 +748,12 @@ describe('studySeries', () => {
 
   it('keeps every instance, including two files sharing a SOPInstanceUID', () => {
     const instances = [
-      instanceOf({ sopInstanceUid: 'I1', instanceNumber: 1 }, 'doc-b'),
-      instanceOf({ sopInstanceUid: 'I1', instanceNumber: 1 }, 'doc-a'),
+      instanceOf({ sopInstanceUid: 'I1', instanceNumber: 1, sopClassUid: '1.2.2' }),
+      instanceOf({ sopInstanceUid: 'I1', instanceNumber: 1, sopClassUid: '1.2.1' }),
     ]
-    expect(orderedInstances(instances).map((one) => one.sourceFileId)).toEqual(['doc-a', 'doc-b'])
+    expect(orderedInstances(instances).map((one) => one.header.sopClassUid)).toEqual([
+      '1.2.1',
+      '1.2.2',
+    ])
   })
 })

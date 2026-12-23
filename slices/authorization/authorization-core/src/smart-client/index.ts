@@ -1,10 +1,9 @@
 /**
  * The browser side of the SMART sign-in `authorization-server-rust` serves — a standalone
  * launch, or an EHR launch when the app was opened with one — shared by every
- * static Wildflower page that signs in to a reader-chosen server. See "The
- * SMART sign-in client" in the package README for the shape of the flow, what
- * the app supplies, and why this is not the fhirclient-based launch in
- * `slices/fhir/fhir-r4-react/src/smart/*`.
+ * static Wildflower page that signs in to a reader-chosen server, the SMART
+ * apps on `fhir-r4-react/smart` included. See "The SMART sign-in client" in the
+ * package README for the shape of the flow and what the app supplies.
  */
 
 export {
@@ -12,17 +11,17 @@ export {
   authorizationRedirectOutcome,
   authorizationRequestUrl,
   isAuthorizationResponse,
-  parsePendingAuthorization,
+  parseRetainedSignInRequest,
   parseTokenResponse,
   searchWithoutAuthorizationResponse,
-  serializePendingAuthorization,
+  serializeRetainedSignInRequest,
   TokenExchangeFailed,
   tokenRequestBody,
 } from './authorization-flow.ts'
 export type {
   AccessGrant,
   AuthorizationRequestParameters,
-  PendingAuthorization,
+  RetainedSignInRequest,
   RedeemableCode,
 } from './authorization-flow.ts'
 
@@ -49,30 +48,61 @@ export { redirectUriForPage, redirectUriForRoute } from './redirect-target.ts'
 export { arrivingSmartLaunchFrom, SMART_LAUNCH_PARAMS } from './arriving-launch.ts'
 export type { ArrivingSmartLaunch } from './arriving-launch.ts'
 
-export { browserSignInEnvironment } from './browser-environment.ts'
-export type { ClientRegistration, SignInPage } from './browser-environment.ts'
+export { BrowserSignIn } from './browser-sign-in.ts'
+export type { DiscoveryWindow, SignInWindow } from './browser-sign-in.ts'
+
+export {
+  memoryBackedRetainedRequestStore,
+  RetainedRequestUnusable,
+  RetainedSignInRequestStore,
+  sessionStorageBackedRetainedRequestStore,
+  SignInCrypto,
+  PageSecurity,
+} from './sign-in-services.ts'
+export type {
+  RetainedRequestStorage,
+  RetainedRequestStoreShape,
+  SignInServices,
+} from './sign-in-services.ts'
 
 export {
   STANDALONE_LAUNCH_SCOPES,
   standaloneLaunchScopeParameter,
 } from './standalone-launch-scopes.ts'
 
-export { beginSignIn, completeSignIn, PendingRequestUnusable } from './sign-in.ts'
-export type { PendingStore, Session, SignInEnvironment, SignInError } from './sign-in.ts'
+export {
+  beginSignIn,
+  beginSignInAt,
+  completeSignIn,
+  forgetRetainedSignInRequest,
+  peekRetainedSignInRequest,
+  retainedRequestUnrecognisedFromAnotherVersion,
+  RetainedRequestUnrecognised,
+  TokenEndpointUnreachable,
+} from './sign-in.ts'
+export type {
+  AuthorizationRequestExtras,
+  ClientRegistration,
+  Session,
+  SignInError,
+  SignInOptions,
+} from './sign-in.ts'
 
 export {
-  discoverSmartEndpoints,
+  discoverSmartServer,
   DiscoveryFailed,
   endpointUrlFrom,
+  fetchSmartConfiguration,
   insecureTargetReason,
   isLoopbackHost,
   PlainSmartServer,
   SMART_CONFIGURATION_PATH,
+  SmartConfigurationFetch,
   smartConfigurationUrl,
-  smartIssuerFrom,
+  discoveredSmartServerFrom,
   UnusableEndpointUrl,
   usableEndpointUrl,
   WILDFLOWER_SERVER_CAPABILITY,
   WildflowerServer,
 } from './smart-discovery.ts'
-export type { SmartEndpoints, SmartIssuer, SmartServer } from './smart-discovery.ts'
+export type { SmartEndpoints, DiscoveredSmartServer, SmartServer } from './smart-discovery.ts'

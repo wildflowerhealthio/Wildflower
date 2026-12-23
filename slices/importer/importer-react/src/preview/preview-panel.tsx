@@ -1,26 +1,35 @@
-import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { DecodedFile, StagedImport } from '@wildflowerhealthio/importer-fundamentals'
-import { Data } from 'effect'
-import { type JSX, useMemo, useState } from 'react'
+import type { ServerComparison } from '@wildflowerhealthio/fhir-r4/clients'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { StagedImport } from '@wildflowerhealthio/importer-fundamentals'
+import { Array, Data, Option } from 'effect'
+import { type JSX, type ReactNode, useMemo, useState } from 'react'
 
-import type {
-  BatchDecodeResult,
-  FormatKind,
-  FormatSettings,
+import {
+  type ExcludedByDefaultFor,
+  type FormatKind,
+  formatKinds,
+  type FormatSettings,
+  planWrite,
+  type ResolvedBatch,
+  ReviewGroup,
 } from '@wildflowerhealthio/importer-core'
-import { claimedFormats, formatKinds } from '@wildflowerhealthio/importer-core'
 
-import type { FormatWithComponents } from '../registry.ts'
-import { FormatReviewBody } from './format-review-body.tsx'
+import * as MentionLinkOptions from '../identity/mention-link-options.ts'
+import type { FormatSettingsPicker, FormatWithComponents, SettingsPickerSlot } from '../registry.ts'
+import { describeResource } from './describe-resource.ts'
+import { DiffBadge } from './diff-badge.tsx'
+import { type ChooseMention, FormatReviewBody } from './format-review-body.tsx'
 import {
   confirmLabel,
+  LINKED_RECORDS_HEADING,
+  LINKED_RECORDS_NOTE,
   NOTHING_TO_IMPORT_HEADING,
   plural,
   PREVIEW_HEADING,
   UNRECOGNIZED_FILE_MESSAGE,
 } from './preview-text.ts'
 import { ResourceEditor } from './resource-editor.tsx'
-import type { FormatComparisons } from './use-server-diff.ts'
+import type { GroupComparisons } from './use-server-diff.ts'
 import panelStyles from './preview-panel.module.css'
 
 /**
@@ -29,57 +38,72 @@ import panelStyles from './preview-panel.module.css'
  * confirming is an informed, opt-in act.
  *
  * @remarks
- * A pick is a *batch* of one or more files, grouped by format and decoded
- * into one `FormatDecode.Result` per format, rendered together under
+ * A batch is one or more picks, claimed by format and decoded
+ * into one review group per format, rendered together under
  * one confirm. The display is fully general — the same for every format:
- * formats shown under that format's settings form, each format showing its
- * decoded sections (title + per-resource rows with include/edit/revert)
- * and its diagnostic notes, with unreadable files reported rather than
- * sinking the batch. A settings change calls `onSettingsChange`; the shell
- * re-decodes that format. The confirm appears only when at least one
- * resource is included, and it does not write — it calls `onConfirm`;
- * the confirm step writes exactly the reviewed objects.
+ * formats shown under that format's settings form (when it has settings), each
+ * format showing its decoded sections (title + per-resource rows with
+ * include/edit/revert) and its diagnostic notes, with unreadable files reported
+ * rather than sinking the batch. Below the formats, the batch's linked records
+ * — the records it names but holds no copy of, as the referent rows link them —
+ * are shown with their server diff and no toggle: which are written is
+ * `importer-core`'s `planWrite`, which the confirm reads too — a stored copy
+ * whenever the server does not hold it unchanged, a new record only when a
+ * resource the batch writes names it. Each format's body lists what the
+ * referent links leave unlinked in it (`UnlinkedMention.leftByReferentLinks` on
+ * the batch's plan, of each row as decoded or edited) and offers a select per
+ * linkable mention (`mentionLinkOptions`, a pick calling `onChooseMention`). A
+ * settings change calls `onSettingsChange`; the shell re-decodes that format.
+ * The confirm appears only when that plan includes at least one resource, and
+ * it does not write — it calls `onConfirm`; the confirm step writes exactly the
+ * reviewed objects.
  *
  * @packageDocumentation
  */
 
 /**
  * The registry-shaped structure this panel reads per format: the display
- * strings for the group heading and the `SettingsPicker` for its form.
+ * strings for the group heading and, for a format with settings, the
+ * `SettingsPicker` for its form.
  */
 type SettingsRegistry = {
-  readonly [K in FormatKind]: Pick<FormatWithComponents<K>, 'display' | 'SettingsPicker'>
+  readonly [K in FormatKind]: Pick<FormatWithComponents<K>, 'display'> & SettingsPickerSlot<K>
 }
 
 type SettingsChangeHandler<K extends FormatKind> = (format: K, settings: FormatSettings[K]) => void
 
 /** Props for {@link PreviewPanel}. */
 interface PreviewPanelProps {
-  /** The batch decode result, one entry per format plus unrecognized files. */
-  readonly batch: BatchDecodeResult
+  /** The resolved batch: its review groups, its plan, and the batch as decoded, unrecognized files and all. */
+  readonly batch: ResolvedBatch
   /** The current per-format settings the decodes ran under. */
   readonly settings: FormatSettings
   /** The registered formats' display + settings pickers, indexed by kind. */
   readonly settingsRegistry: SettingsRegistry
-  /** The reviewed selection for a format (defaults to `StagedImport.initial()` before any edit). */
+  /** The reviewed selection for a format (`StagedImport.initial()` before the reviewer touches it). */
   readonly selectionFor: (format: FormatKind) => StagedImport.Selection
+  /** The keys of a format's rows that are out unless the reviewer ticks them. */
+  readonly excludedByDefaultFor: ExcludedByDefaultFor
+  /** The keys of the linked records the server diff found unchanged, which are not written. */
+  readonly unchangedLinked: ReadonlySet<string>
   /**
    * Each labeled resource's server comparison (`new` / `unchanged` /
-   * `changed`, and for `changed` the leaf-level field diffs), keyed by
-   * format kind and then by `DecodedFile.Resource`'s `key`. Rendered as a
-   * badge on each row — the `changed` badge opens to show
-   * `field "server" -> "import"` with a per-field reset. A key absent from
-   * the map (the pre-fetch is still in flight, or the resource is not
-   * covered by the classifier) renders no badge.
+   * `changed`, and for `changed` the leaf-level field diffs), keyed by the
+   * group it is reviewed in (a format, or the linked records) and then by
+   * its review key. Rendered as a badge on each row — the
+   * `changed` badge opens to show `field "server" -> "import"` with a
+   * per-field reset on a format's row. A key absent from the map (the
+   * pre-fetch is still in flight, or the resource is not covered by the
+   * classifier) renders no badge.
    */
-  readonly comparisons: FormatComparisons
+  readonly comparisons: GroupComparisons
   /** Called when a format's review changes its selection. */
   readonly onSelectionChange: (format: FormatKind, selection: StagedImport.Selection) => void
   /** Called when the user changes one format's settings; the caller re-decodes. */
   readonly onSettingsChange: <K extends FormatKind>(format: K, settings: FormatSettings[K]) => void
   /**
-   * Called when the user confirms the batch. Fires only when at least one
-   * resource is included; the panel gates the affordance, so a caller can
+   * Called when the user confirms the batch. Fires only when the batch writes
+   * at least one resource; the panel gates the affordance, so a caller can
    * treat this as "the user opted in to writing the batch".
    */
   readonly onConfirm: () => void
@@ -89,9 +113,18 @@ interface PreviewPanelProps {
   readonly confirming: boolean
   /** Whether the confirm button should be disabled (confirming or re-decoding). */
   readonly confirmDisabled?: boolean
+  /** The identity map's referent rows, rendered above the format groups. */
+  readonly referentRows?: ReactNode
+  /** What each row's mention selects offer; nothing without an identity map. */
+  readonly mentionLinkOptions?: MentionLinkOptions.Type
+  /** Called with the reviewer's choice for one mention of one resource. */
+  readonly onChooseMention?: ChooseMention
 }
 
-/** One format's settings form, picked out of the registry by kind. */
+/**
+ * One format's settings form, picked out of the registry by kind, in its
+ * box; nothing for a format with no settings picker.
+ */
 const FormatSettingsForm = <TFormat extends FormatKind>({
   kind,
   settings,
@@ -102,10 +135,18 @@ const FormatSettingsForm = <TFormat extends FormatKind>({
   readonly settings: FormatSettings
   readonly settingsRegistry: SettingsRegistry
   readonly onSettingsChange: SettingsChangeHandler<TFormat>
-}): JSX.Element => {
-  const Picker = settingsRegistry[kind].SettingsPicker
-
-  return <Picker settings={settings[kind]} onChange={(next) => onSettingsChange(kind, next)} />
+}): JSX.Element | null => {
+  // Widened to the slot either branch satisfies: the conditional slot stays
+  // deferred under a generic kind, so its picker could not be rendered as is.
+  const slot: { readonly SettingsPicker?: FormatSettingsPicker<TFormat> } = settingsRegistry[kind]
+  return Option.fromNullable(slot.SettingsPicker).pipe(
+    Option.map((Picker) => (
+      <div key="settings-form" className={panelStyles['preview-panel__settings-form']}>
+        <Picker settings={settings[kind]} onChange={(next) => onSettingsChange(kind, next)} />
+      </div>
+    )),
+    Option.getOrNull
+  )
 }
 
 /** The single action row for the whole batch: confirm (when anything is chosen) and cancel. */
@@ -146,6 +187,44 @@ const PreviewActions = ({
   </div>
 )
 
+/**
+ * The batch's linked records, read-only: each with its type, its one-line
+ * summary and its server diff. Nothing here toggles or edits: a linked record
+ * is written as the referent rows link it (`planWrite` decides which
+ * are), and changing it means choosing differently there.
+ */
+const LinkedRecords = ({
+  linked,
+  labels,
+  comparisons,
+}: {
+  /** The linked records' group. */
+  readonly linked: ReviewGroup.Type
+  /** The label of each record a subject may be redirected to, by its literal reference. */
+  readonly labels: ReadonlyMap<string, string>
+  readonly comparisons: ReadonlyMap<string, ServerComparison> | undefined
+}): JSX.Element => (
+  <section
+    className={panelStyles['preview-panel__format-group']}
+    aria-label={LINKED_RECORDS_HEADING}
+  >
+    <h3 className={panelStyles['preview-panel__format-heading']}>{LINKED_RECORDS_HEADING}</h3>
+    <p className={panelStyles['preview-panel__linked-note']}>{LINKED_RECORDS_NOTE}</p>
+    <ul className={panelStyles['preview-panel__linked-list']}>
+      {ReviewGroup.rows(linked).map((row) => {
+        const description = describeResource(row.resource, labels)
+        return (
+          <li key={row.reviewKey} className={panelStyles['preview-panel__linked-row']}>
+            <span className={panelStyles['preview-panel__linked-type']}>{description.type}</span>
+            <span>{description.summary}</span>
+            <DiffBadge comparison={comparisons?.get(row.reviewKey)} current={row.resource} />
+          </li>
+        )
+      })}
+    </ul>
+  </section>
+)
+
 /** The resource-editor dialog's state: closed, or open on one format's resource. */
 type EditorState = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -157,15 +236,17 @@ const { Closed: makeClosedEditor, Open: makeOpenEditor } = editorState
 
 /**
  * The preview surface. Renders the batch grouped by format — each format's
- * settings form over its decoded sections and per-resource reviews — and,
- * when at least one resource is included, the single confirm action that
- * opts into writing the whole batch.
+ * settings form over its decoded sections and per-resource reviews — then
+ * its linked records, and, when the batch writes at least one resource, the
+ * single confirm action that opts into writing the whole batch.
  */
 const PreviewPanel = ({
   batch,
   settings,
   settingsRegistry,
   selectionFor,
+  excludedByDefaultFor,
+  unchangedLinked,
   comparisons,
   onSelectionChange,
   onSettingsChange,
@@ -173,33 +254,36 @@ const PreviewPanel = ({
   onCancel,
   confirming,
   confirmDisabled = confirming,
+  referentRows,
+  mentionLinkOptions = MentionLinkOptions.empty,
+  onChooseMention,
 }: PreviewPanelProps): JSX.Element => {
   const [editing, setEditing] = useState<EditorState>(makeClosedEditor())
 
   const totalFiles = useMemo(
     () =>
-      formatKinds.reduce((sum, kind) => sum + batch[kind].files.length, 0) +
-      batch.unrecognizedFiles.length,
+      ReviewGroup.entries(batch.decoded.groups, formatKinds).reduce(
+        (sum, [, group]) => sum + group.files.length,
+        0
+      ) + batch.decoded.unrecognizedFiles.length,
     [batch]
   )
 
+  // What the confirm would write, one resource per `Type/id`, and what the
+  // reviewer toggled off: read off the plan the confirm submits.
   const { writableCount, excludedCount } = useMemo(() => {
-    let included = 0
-    let excluded = 0
-    for (const kind of claimedFormats(batch)) {
-      const labeled = DecodedFile.resources(batch[kind].decoded)
-      const selection = selectionFor(kind)
-      included += StagedImport.includedCount(labeled, selection)
-      excluded += StagedImport.excludedCount(labeled, selection)
+    const plan = planWrite(batch, selectionFor, excludedByDefaultFor, unchangedLinked)
+    return {
+      writableCount: Array.countBy(plan, ({ disposition }) => disposition === 'Included'),
+      excludedCount: Array.countBy(plan, ({ disposition }) => disposition === 'Excluded'),
     }
-    return { writableCount: included, excludedCount: excluded }
-  }, [batch, selectionFor])
+  }, [batch, selectionFor, excludedByDefaultFor, unchangedLinked])
 
   const openEditor = (format: FormatKind, key: string, resource: unknown): void => {
     setEditing(makeOpenEditor({ format, key, resource }))
   }
   const closeEditor = (): void => setEditing(makeClosedEditor())
-  const keepEdit = (resource: FhirResource): void => {
+  const keepEdit = (resource: FhirResourceWithId): void => {
     if (editing._tag !== 'Open') return
     onSelectionChange(
       editing.format,
@@ -207,8 +291,6 @@ const PreviewPanel = ({
     )
     setEditing(makeClosedEditor())
   }
-
-  const activeFormats = useMemo(() => claimedFormats(batch), [batch])
 
   return (
     <section aria-label="Import preview" className={panelStyles['preview-panel']}>
@@ -220,39 +302,58 @@ const PreviewPanel = ({
           {`${writableCount} ${plural(writableCount, 'resource')} across ${totalFiles} files`}
         </p>
       )}
+      {referentRows}
       <div className={panelStyles['preview-panel__format-groups']}>
-        {activeFormats.map((kind) => {
-          const result = batch[kind]
-          return (
-            <section
-              key={kind}
-              className={panelStyles['preview-panel__format-group']}
-              aria-label={settingsRegistry[kind].display.title}
-            >
-              <h3 className={panelStyles['preview-panel__format-heading']}>
-                {settingsRegistry[kind].display.title}
-              </h3>
-              <div className={panelStyles['preview-panel__settings-form']}>
+        {ReviewGroup.entries(batch.groups, formatKinds).map(([kind, resolvedGroup]) =>
+          // Always present: a resolved batch's format groups are its decoded batch's, resolved.
+          Option.fromNullable(batch.decoded.groups[kind]).pipe(
+            Option.map((decodedGroup) => (
+              <section
+                key={kind}
+                className={panelStyles['preview-panel__format-group']}
+                aria-label={settingsRegistry[kind].display.title}
+              >
+                <h3 className={panelStyles['preview-panel__format-heading']}>
+                  {settingsRegistry[kind].display.title}
+                </h3>
                 <FormatSettingsForm
                   kind={kind}
                   settings={settings}
                   settingsRegistry={settingsRegistry}
                   onSettingsChange={onSettingsChange}
                 />
-              </div>
-              <div className={panelStyles['preview-panel__file-sections']}>
-                <FormatReviewBody
-                  result={result}
-                  selection={selectionFor(kind)}
-                  comparisons={comparisons.get(kind)}
-                  onSelectionChange={(selection) => onSelectionChange(kind, selection)}
-                  onEditResource={(key, resource) => openEditor(kind, key, resource)}
-                />
-              </div>
-            </section>
+                <div className={panelStyles['preview-panel__file-sections']}>
+                  <FormatReviewBody
+                    resolvedGroup={resolvedGroup}
+                    selection={selectionFor(kind)}
+                    excludedByDefault={excludedByDefaultFor(kind)}
+                    comparisons={comparisons.get(kind)}
+                    mentionLinkOptions={mentionLinkOptions}
+                    onChooseMention={onChooseMention}
+                    kind={kind}
+                    decodedSectionedList={decodedGroup.sectionedList}
+                    plan={batch.plan}
+                    onSelectionChange={(selection) => onSelectionChange(kind, selection)}
+                    onEditResource={(key, resource) => openEditor(kind, key, resource)}
+                  />
+                </div>
+              </section>
+            )),
+            Option.getOrNull
           )
-        })}
-        {batch.unrecognizedFiles.map((file) => (
+        )}
+        {Option.fromNullable(batch.groups.linked).pipe(
+          Option.map((linked) => (
+            <LinkedRecords
+              key={ReviewGroup.LINKED}
+              linked={linked}
+              labels={mentionLinkOptions.labelsByLiteralReference}
+              comparisons={comparisons.get(ReviewGroup.LINKED)}
+            />
+          )),
+          Option.getOrNull
+        )}
+        {batch.decoded.unrecognizedFiles.map((file) => (
           <section
             key={file.id}
             className={panelStyles['preview-panel__file-section']}

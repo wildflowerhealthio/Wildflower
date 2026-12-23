@@ -19,7 +19,7 @@ pub struct FhirResourceScope {
 /// scope is bound to the launch patient (possibly a record outside the user's
 /// own access), so neither is a subset of the other. The three stay distinct
 /// *values* (a `user` scope renders as `user`, never silently `system`); only
-/// [`covers`](ContextLevel::covers) applies the rule.
+/// its `covers` applies the rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ContextLevel {
     Patient,
@@ -69,6 +69,39 @@ impl FhirResourceScope {
             && self.permission.contains(other.permission)
     }
 
+    /// The part of `self` (a requested scope) none of the `held` scopes grants
+    /// between them, or `None` when together they grant all of it. A held
+    /// scope counts when its context and resource type cover `self`'s, for the
+    /// interactions it grants ([`Permission::not_granted_by`](super::Permission::not_granted_by)).
+    pub(in crate::scope) fn uncovered_part<'a>(
+        &self,
+        held: impl IntoIterator<Item = &'a FhirResourceScope>,
+    ) -> Option<Self> {
+        let held_permissions = held
+            .into_iter()
+            .filter(|held| {
+                held.context.covers(self.context) && held.resource.covers(&self.resource)
+            })
+            .map(|held| held.permission);
+        self.permission
+            .not_granted_by(held_permissions)
+            .map(|permission| FhirResourceScope {
+                permission,
+                ..self.clone()
+            })
+    }
+
+    /// The broadest scope both `self` and `other` cover, or `None` when they
+    /// share no access: the narrower context, the narrower resource type, and
+    /// the shared interactions ([`Permission::intersection`](super::Permission::intersection)).
+    pub(in crate::scope) fn intersection(&self, other: &FhirResourceScope) -> Option<Self> {
+        Some(FhirResourceScope {
+            context: self.context.intersection(other.context)?,
+            resource: self.resource.intersection(&other.resource)?,
+            permission: self.permission.intersection(other.permission)?,
+        })
+    }
+
     /// The single scope granting everything `self` and `other` do, or `None`
     /// when they can't be stated as one. Both must name the **same** context and
     /// resource type — `system` covering `user` is subsumption, not a merge, and
@@ -109,6 +142,16 @@ impl ContextLevel {
     pub(in crate::scope) fn covers(self, other: ContextLevel) -> bool {
         self == ContextLevel::System || self == other
     }
+
+    /// The context both `self` and `other` cover — the narrower one — or
+    /// `None` for `user` and `patient`, which share none.
+    pub(in crate::scope) fn intersection(self, other: ContextLevel) -> Option<Self> {
+        if self.covers(other) {
+            Some(other)
+        } else {
+            other.covers(self).then_some(self)
+        }
+    }
 }
 
 impl ResourceType {
@@ -132,6 +175,16 @@ impl ResourceType {
     /// A wildcard covers any resource type; otherwise types must match exactly.
     pub(in crate::scope) fn covers(&self, other: &ResourceType) -> bool {
         *self == ResourceType::Wildcard || self == other
+    }
+
+    /// The resource type both `self` and `other` cover — the named one under
+    /// a wildcard — or `None` for two different named types.
+    pub(in crate::scope) fn intersection(&self, other: &ResourceType) -> Option<Self> {
+        if self.covers(other) {
+            Some(other.clone())
+        } else {
+            other.covers(self).then(|| self.clone())
+        }
     }
 }
 

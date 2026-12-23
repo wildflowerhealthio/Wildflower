@@ -1,0 +1,5 @@
+export * as Immunization from './immunization.ts'
+export * as ImmunizationEducation from './immunization-education.ts'
+export * as ImmunizationPerformer from './immunization-performer.ts'
+export * as ImmunizationProtocolApplied from './immunization-protocol-applied.ts'
+export * as ImmunizationReaction from './immunization-reaction.ts'

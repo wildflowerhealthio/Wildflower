@@ -4,9 +4,14 @@
 //! streams to the test in place of a device. The relay's own site is served
 //! with a self-signed certificate in place of the ACME one.
 
+// Helpers outside a `#[test]` fn, like the tests, unwrap their fixtures.
+#![allow(clippy::unwrap_used)]
+
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
+
+use std::sync::{Mutex, PoisonError};
 
 use rathole::{AsyncStream, ClientServiceEvent};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
@@ -20,8 +25,9 @@ use tokio_rustls::TlsConnector;
 use wildflowerhealthio_kitchen_sink::loopback_port::free_loopback_port;
 use wildflowerhealthio_rathole_settings::{NoisePattern, PublicRatholeSettings, Transport};
 use wildflowerhealthio_relay_server::{
-    Front, Limits, RelaySettings, Router, Secret, ServedTunnels, Site, SqliteTunnelStore,
-    StoredTunnel, Tunnel, TunnelRegistry, TunnelStore, Tunnels, Verifier,
+    ConnectionOutcomes, Front, Limits, Outcome, RelaySettings, Router, Secret, ServedTunnels, Site,
+    SqliteTunnelStore, StoredTunnel, Tunnel, TunnelOutcome, TunnelRegistry, TunnelStore, Tunnels,
+    Verifier,
 };
 
 /// The tunnel every test that pipes bytes routes to, and its token.
@@ -33,6 +39,10 @@ const WAIT: Duration = Duration::from_secs(5);
 
 /// The ClientHello a real rustls client sends for `host`.
 fn client_hello(host: &str) -> Vec<u8> {
+    #[expect(
+        deprecated,
+        reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+    )]
     let config =
         ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
             .with_safe_default_protocol_versions()
@@ -48,9 +58,15 @@ fn client_hello(host: &str) -> Vec<u8> {
     hello
 }
 
+/// What the front routes by, and records each connection's outcome into.
+struct Routing {
+    router: Arc<Router>,
+    outcomes: Arc<ConnectionOutcomes>,
+}
+
 /// A router with the relay's domain as its one local hostname, serving the
-/// tunnels named `tunnel_names`.
-fn router(tunnel_names: &[&str]) -> Arc<Router> {
+/// tunnels named `tunnel_names`, and outcomes for them.
+fn router(tunnel_names: &[&str]) -> Routing {
     let tunnels: Vec<_> = tunnel_names
         .iter()
         .map(|name| Tunnel {
@@ -59,7 +75,14 @@ fn router(tunnel_names: &[&str]) -> Arc<Router> {
         })
         .collect();
     let tunnels = Arc::new(ServedTunnels::new(&tunnels));
-    Arc::new(Router::new(DOMAIN, [DOMAIN.to_owned()], tunnels))
+    Routing {
+        router: Arc::new(Router::new(
+            DOMAIN,
+            [DOMAIN.to_owned()],
+            Arc::clone(&tunnels),
+        )),
+        outcomes: Arc::new(ConnectionOutcomes::new(tunnels)),
+    }
 }
 
 /// The relay's site with a self-signed certificate for [`DOMAIN`], and that
@@ -68,6 +91,10 @@ fn self_signed_site() -> (Site, CertificateDer<'static>) {
     let rcgen::CertifiedKey { cert, signing_key } =
         rcgen::generate_simple_self_signed(vec![DOMAIN.to_owned()]).expect("self-signed cert");
     let cert = cert.der().clone();
+    #[expect(
+        deprecated,
+        reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+    )]
     let key = CertifiedKey::from_der(
         vec![cert.clone()],
         PrivateKeyDer::Pkcs8(signing_key.serialize_der().into()),
@@ -99,6 +126,8 @@ struct Harness {
     http: SocketAddr,
     /// The site's certificate.
     site_cert: CertificateDer<'static>,
+    /// What the front recorded about each connection.
+    outcomes: Arc<ConnectionOutcomes>,
     shutdown_tx: broadcast::Sender<bool>,
 }
 
@@ -196,7 +225,19 @@ fn no_tunnels() -> Tunnels {
     Tunnels::default()
 }
 
-async fn start_front(router: Arc<Router>, tunnels: Tunnels) -> Harness {
+/// The limits the tests run the front with: a 2 s hello deadline.
+fn test_limits() -> Limits {
+    Limits {
+        hello_timeout: Duration::from_secs(2),
+        ..Limits::default()
+    }
+}
+
+async fn start_front(routing: Routing, tunnels: Tunnels) -> Harness {
+    start_front_with(routing, tunnels, test_limits()).await
+}
+
+async fn start_front_with(routing: Routing, tunnels: Tunnels, limits: Limits) -> Harness {
     let (shutdown_tx, shutdown_rx) = broadcast::channel(1);
     let https = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let http = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -205,17 +246,10 @@ async fn start_front(router: Arc<Router>, tunnels: Tunnels) -> Harness {
         https: https.local_addr().unwrap(),
         http: http.local_addr().unwrap(),
         site_cert,
+        outcomes: Arc::clone(&routing.outcomes),
         shutdown_tx,
     };
-    let front = Front::new(
-        router,
-        tunnels,
-        site,
-        Limits {
-            hello_timeout: Duration::from_secs(2),
-            ..Limits::default()
-        },
-    );
+    let front = Front::new(routing.router, tunnels, site, limits, routing.outcomes);
     tokio::spawn(Arc::clone(&front).serve_https(https, shutdown_rx.resubscribe()));
     tokio::spawn(front.serve_http(http, shutdown_rx));
     harness
@@ -255,6 +289,31 @@ async fn assert_closed_silently(mut stream: TcpStream) {
         // A reset (we sent bytes it never read) is also a silent close.
         Err(e) => assert_eq!(e.kind(), std::io::ErrorKind::ConnectionReset),
     }
+}
+
+/// How many connections `outcomes` has counted with `outcome`, not yet
+/// flushed.
+fn total(outcomes: &ConnectionOutcomes, outcome: Outcome) -> u64 {
+    outcomes
+        .pending()
+        .iter()
+        .filter(|counted| counted.outcome == outcome)
+        .map(|counted| counted.count)
+        .sum()
+}
+
+/// Wait until `holds` does, failing the test after [`WAIT`]. The front
+/// records a piped connection's outcome on its own task, as the bytes go
+/// through.
+async fn eventually(holds: impl Fn() -> bool) {
+    let waited = async {
+        while !holds() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(WAIT, waited)
+        .await
+        .expect("the condition should hold");
 }
 
 /// Connect a client, send the hello for `host` plus `extra`, and take the
@@ -299,6 +358,8 @@ async fn pipes_hello_and_bytes_both_ways_behind_a_proxy_header() {
 
     let (mut client, mut upstream) =
         pipe_through(&harness, &mut tunnel, "ABC.relay.example.com", b"early").await;
+    eventually(|| harness.outcomes.last_outcome(TUNNEL) == Some(TunnelOutcome::Ok)).await;
+    assert_eq!(total(&harness.outcomes, Outcome::Ok), 1);
 
     upstream.write_all(b"server bytes").await.unwrap();
     assert_eq!(read_exact(&mut client, 12).await, b"server bytes");
@@ -313,6 +374,8 @@ async fn pipes_hello_and_bytes_both_ways_behind_a_proxy_header() {
         .expect("client side should close")
         .unwrap();
     assert!(rest.is_empty());
+    // Bytes through the pipe are not counted.
+    assert_eq!(total(&harness.outcomes, Outcome::Ok), 1);
     let _ = harness.shutdown_tx.send(true);
 }
 
@@ -367,6 +430,8 @@ async fn unknown_tunnel_is_closed_without_a_byte_written() {
         client.write_all(&client_hello(host)).await.unwrap();
         assert_closed_silently(client).await;
     }
+    eventually(|| total(&harness.outcomes, Outcome::UnknownTunnel) == 3).await;
+    assert_eq!(harness.outcomes.last_outcome("nobody"), None);
 
     let mut garbage = TcpStream::connect(harness.https).await.unwrap();
     garbage
@@ -374,6 +439,36 @@ async fn unknown_tunnel_is_closed_without_a_byte_written() {
         .await
         .unwrap();
     assert_closed_silently(garbage).await;
+    eventually(|| total(&harness.outcomes, Outcome::NotAHello) == 1).await;
+}
+
+#[tokio::test]
+async fn a_hello_without_a_server_name_is_counted_and_closed() {
+    let harness = start_front(router(&[TUNNEL]), no_tunnels()).await;
+
+    // rustls sends no SNI for an IP literal.
+    let mut client = TcpStream::connect(harness.https).await.unwrap();
+    client.write_all(&client_hello("127.0.0.1")).await.unwrap();
+    assert_closed_silently(client).await;
+
+    eventually(|| total(&harness.outcomes, Outcome::NoServerName) == 1).await;
+    assert_eq!(harness.outcomes.last_outcome(TUNNEL), None);
+}
+
+#[tokio::test]
+async fn a_connection_over_the_limit_is_counted_and_closed() {
+    let limits = Limits {
+        max_connections: 1,
+        ..test_limits()
+    };
+    let harness = start_front_with(router(&[]), no_tunnels(), limits).await;
+
+    // The first connection holds the one slot until its hello deadline.
+    let _held = TcpStream::connect(harness.https).await.unwrap();
+    let over = TcpStream::connect(harness.https).await.unwrap();
+    assert_closed_silently(over).await;
+
+    eventually(|| total(&harness.outcomes, Outcome::OverConnectionLimit) == 1).await;
 }
 
 #[tokio::test]
@@ -387,6 +482,9 @@ async fn known_tunnel_that_is_down_is_closed_silently() {
         .await
         .unwrap();
     assert_closed_silently(client).await;
+
+    eventually(|| harness.outcomes.last_outcome(TUNNEL) == Some(TunnelOutcome::TunnelDown)).await;
+    assert_eq!(total(&harness.outcomes, Outcome::TunnelDown), 1);
 }
 
 #[tokio::test]
@@ -395,6 +493,7 @@ async fn silent_client_is_dropped_after_the_hello_deadline() {
     // Connect and send nothing; the 2 s test deadline closes it.
     let client = TcpStream::connect(harness.https).await.unwrap();
     assert_closed_silently(client).await;
+    eventually(|| total(&harness.outcomes, Outcome::HelloTimeout) == 1).await;
 }
 
 async fn http_get(addr: SocketAddr, request: &str) -> String {
@@ -448,6 +547,8 @@ async fn http_redirects_known_tunnels_and_404s_the_rest() {
             "unexpected response to {request:?}: {response}"
         );
     }
+    // `:80` is never counted.
+    assert!(harness.outcomes.pending().is_empty());
 }
 
 /// Complete a TLS handshake through the front for `host`, offering `alpn`
@@ -455,6 +556,10 @@ async fn http_redirects_known_tunnels_and_404s_the_rest() {
 async fn tls_connect(harness: &Harness, host: &str, alpn: &[&[u8]]) -> TlsStream<TcpStream> {
     let mut roots = RootCertStore::empty();
     roots.add(harness.site_cert.clone()).expect("site cert");
+    #[expect(
+        deprecated,
+        reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+    )]
     let mut config =
         ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
             .with_safe_default_protocol_versions()
@@ -495,6 +600,8 @@ async fn own_hostname_is_served_by_the_site_over_tls() {
         "{response}"
     );
     assert!(response.ends_with(r#"{"status":"pass"}"#), "{response}");
+    // The relay's own site is not counted.
+    assert!(harness.outcomes.pending().is_empty());
 
     // The tunnel still routes alongside the site.
     let (_client, _upstream) =
@@ -559,7 +666,11 @@ async fn stored_tunnels_route_on_the_front_once_their_device_connects() {
         rathole.changes,
         shutdown_rx.resubscribe(),
     ));
-    let harness = start_front(registry.router(), tunnels.clone()).await;
+    let routing = Routing {
+        router: registry.router(),
+        outcomes: registry.outcomes(),
+    };
+    let harness = start_front(routing, tunnels.clone()).await;
     let public_host = format!("alice.{DOMAIN}");
 
     let mut offline = TcpStream::connect(harness.https).await.unwrap();
@@ -587,4 +698,257 @@ async fn stored_tunnels_route_on_the_front_once_their_device_connects() {
     until_connected(&tunnel.tunnels, "alice", &mut tunnel.backend).await;
     let (_client, _upstream) = pipe_through(&harness, &mut tunnel, &public_host, b"").await;
     let _ = harness.shutdown_tx.send(true);
+}
+
+/// Lines a log layer writes, kept in memory.
+#[derive(Clone, Default)]
+struct Captured(Arc<Mutex<Vec<u8>>>);
+
+impl Captured {
+    fn text(&self) -> String {
+        self.text_since(0)
+    }
+
+    /// How many bytes have been written so far.
+    fn len(&self) -> usize {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).len()
+    }
+
+    /// What was written after the first `start` bytes.
+    fn text_since(&self, start: usize) -> String {
+        let bytes = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        String::from_utf8_lossy(&bytes[start..]).into_owned()
+    }
+}
+
+impl std::io::Write for Captured {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'writer> tracing_subscriber::fmt::MakeWriter<'writer> for Captured {
+    type Writer = Self;
+
+    fn make_writer(&'writer self) -> Self {
+        self.clone()
+    }
+}
+
+/// The ClientHello a rustls client offering `alpn` sends for the DNS name
+/// `stand_in`, with that name swapped for `ip`, which must be as long:
+/// rustls never sends an IP as the server name, but a scanner may.
+fn client_hello_naming_ip(stand_in: &str, ip: &str, alpn: &[&[u8]]) -> Vec<u8> {
+    assert_eq!(stand_in.len(), ip.len());
+    #[expect(
+        deprecated,
+        reason = "ring, not aws-lc-rs: see the rustls entry in Cargo.toml"
+    )]
+    let mut config =
+        ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+            .with_safe_default_protocol_versions()
+            .expect("protocol versions")
+            .with_root_certificates(RootCertStore::empty())
+            .with_no_client_auth();
+    config.alpn_protocols = alpn.iter().map(|protocol| protocol.to_vec()).collect();
+    let name = ServerName::try_from(stand_in.to_owned()).expect("dns name");
+    let mut conn = ClientConnection::new(Arc::new(config), name).expect("client");
+    let mut hello = Vec::new();
+    while conn.wants_write() {
+        conn.write_tls(&mut hello).expect("write hello");
+    }
+    let at = hello
+        .windows(stand_in.len())
+        .position(|window| window == stand_in.as_bytes())
+        .expect("the name is in the hello");
+    hello[at..at + ip.len()].copy_from_slice(ip.as_bytes());
+    hello
+}
+
+/// Each refusal the front can reach over a socket is one line in the
+/// connection log, naming the visitor's address, its outcome and its
+/// detail, and none of it reaches the journal. (A busy or closed tunnel and
+/// a PROXY header that cannot be built are covered by `front::refusal`'s
+/// unit tests.)
+///
+/// The subscriber is the process's global one, not one scoped to this test:
+/// with a single scoped subscriber, tracing works out which events are wanted
+/// from whichever thread first reaches an event, so another test's thread
+/// could switch this one's events off. Every other test in this file logs
+/// into it too, so the journal is checked across all of them.
+#[tokio::test]
+async fn each_refusal_names_the_visitor_only_in_the_connection_log() {
+    use tracing_subscriber::layer::SubscriberExt;
+
+    let (journal, connection_log) = (Captured::default(), Captured::default());
+    let subscriber =
+        tracing_subscriber::registry().with(wildflowerhealthio_relay_server::logging::layers(
+            "debug",
+            journal.clone(),
+            connection_log.clone(),
+        ));
+    tracing::subscriber::set_global_default(subscriber)
+        .expect("no other test sets a global subscriber");
+    let harness = start_front(router(&[TUNNEL]), no_tunnels()).await;
+    let limits = Limits {
+        max_connections: 1,
+        ..test_limits()
+    };
+    let full = start_front_with(router(&[]), no_tunnels(), limits).await;
+
+    // The connection log's line for the connection from `visitor`, once it
+    // is written: the last one written after the log was `start` bytes
+    // long. Other tests in this binary log to the same subscriber, and
+    // may have had a visitor on the same port earlier.
+    let line_for = |start: usize, visitor: SocketAddr| {
+        let connection_log = connection_log.clone();
+        async move {
+            let marker = format!("visitor={visitor} ");
+            let find = || {
+                connection_log
+                    .text_since(start)
+                    .lines()
+                    .rfind(|line| line.contains(&marker))
+                    .map(str::to_owned)
+            };
+            eventually(|| find().is_some()).await;
+            find().unwrap()
+        }
+    };
+    let mut visitors = Vec::new();
+    let mut check = |line: String, visitor: SocketAddr, outcome: &str, detail: &[&str]| {
+        assert!(line.contains(" INFO "), "{line}");
+        assert!(line.contains(&format!("outcome={outcome} ")), "{line}");
+        assert!(line.contains(" elapsed="), "{line}");
+        for detail in detail {
+            assert!(line.contains(detail), "{detail}: {line}");
+        }
+        visitors.push(visitor);
+    };
+
+    // A client that is not speaking TLS.
+    let start = connection_log.len();
+    let mut client = TcpStream::connect(harness.https).await.unwrap();
+    let visitor = client.local_addr().unwrap();
+    client
+        .write_all(b"GET / HTTP/1.1\r\nHost: abc.relay.example.com\r\n\r\n")
+        .await
+        .unwrap();
+    assert_closed_silently(client).await;
+    check(
+        line_for(start, visitor).await,
+        visitor,
+        "not_a_hello",
+        &[r#"first_bytes="GET / HTTP/1.1\r\nHost: abc.relay.""#],
+    );
+
+    // A client that closes without sending anything.
+    let start = connection_log.len();
+    let mut client = TcpStream::connect(harness.https).await.unwrap();
+    let visitor = client.local_addr().unwrap();
+    client.shutdown().await.unwrap();
+    assert_closed_silently(client).await;
+    check(
+        line_for(start, visitor).await,
+        visitor,
+        "not_a_hello",
+        &[r#"first_bytes="""#, "closed before a whole ClientHello"],
+    );
+
+    // A hello with an IP literal for its server name.
+    let start = connection_log.len();
+    let mut client = TcpStream::connect(harness.https).await.unwrap();
+    let visitor = client.local_addr().unwrap();
+    client
+        .write_all(&client_hello_naming_ip(
+            "abcdef.com",
+            "192.0.2.10",
+            &[b"h2", b"http/1.1"],
+        ))
+        .await
+        .unwrap();
+    assert_closed_silently(client).await;
+    check(
+        line_for(start, visitor).await,
+        visitor,
+        "no_server_name",
+        &["sni_ip=192.0.2.10 ", r#"alpn=["h2", "http/1.1"]"#],
+    );
+
+    // A name no tunnel has.
+    let start = connection_log.len();
+    let mut client = TcpStream::connect(harness.https).await.unwrap();
+    let visitor = client.local_addr().unwrap();
+    client
+        .write_all(&client_hello("nobody.relay.example.com"))
+        .await
+        .unwrap();
+    assert_closed_silently(client).await;
+    check(
+        line_for(start, visitor).await,
+        visitor,
+        "unknown_tunnel",
+        &["server_name=nobody.relay.example.com"],
+    );
+
+    // A tunnel whose device is not connected.
+    let start = connection_log.len();
+    let mut client = TcpStream::connect(harness.https).await.unwrap();
+    let visitor = client.local_addr().unwrap();
+    client
+        .write_all(&client_hello("abc.relay.example.com"))
+        .await
+        .unwrap();
+    assert_closed_silently(client).await;
+    check(
+        line_for(start, visitor).await,
+        visitor,
+        "tunnel_down",
+        &["tunnel=abc", "refused: tunnel is down"],
+    );
+
+    // Three bytes of a hello, and then nothing until the deadline.
+    let start = connection_log.len();
+    let mut client = TcpStream::connect(harness.https).await.unwrap();
+    let visitor = client.local_addr().unwrap();
+    client.write_all(&[0x16, 0x03, 0x01]).await.unwrap();
+    assert_closed_silently(client).await;
+    check(
+        line_for(start, visitor).await,
+        visitor,
+        "hello_timeout",
+        &["bytes_received=3"],
+    );
+
+    // A connection while the front's one slot is held.
+    let start = connection_log.len();
+    let held = TcpStream::connect(full.https).await.unwrap();
+    let over = TcpStream::connect(full.https).await.unwrap();
+    let visitor = over.local_addr().unwrap();
+    assert_closed_silently(over).await;
+    check(
+        line_for(start, visitor).await,
+        visitor,
+        "over_connection_limit",
+        &[],
+    );
+    drop(held);
+
+    let journal = journal.text();
+    for visitor in visitors {
+        assert!(!journal.contains(&visitor.to_string()), "{journal}");
+    }
+    for name in [TUNNEL, "nobody", "192.0.2.10", "127.0.0.1", "GET /"] {
+        assert!(!journal.contains(name), "{name}: {journal}");
+    }
+    let _ = harness.shutdown_tx.send(true);
+    let _ = full.shutdown_tx.send(true);
 }

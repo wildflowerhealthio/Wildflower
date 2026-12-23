@@ -15,8 +15,7 @@ import {
   SUBJECT,
   trainingPlanDefinitionArb,
 } from '@wildflowerhealthio/strength-core-js/test-helpers'
-import { Either } from 'effect'
-import * as fc from 'fast-check'
+import { Either, FastCheck as fc } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {

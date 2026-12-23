@@ -77,7 +77,7 @@ function StructNoContext<
   Fields extends FieldsNoContext,
   const Records extends IndexSignature.Records,
 >(fields: Fields, ...records: Records): TypeLiteralNoContext<Fields, Records> {
-  // @ts-expect-error
+  // @ts-expect-error -- the overloads give the result type; Schema.Struct cannot type this spread
   return Schema.Struct(fields, ...records)
 }
 

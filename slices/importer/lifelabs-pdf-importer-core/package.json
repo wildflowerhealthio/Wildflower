@@ -1,0 +1,65 @@
+{
+  "name": "@wildflowerhealthio/lifelabs-pdf-importer-core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The LifeLabs PDF binding of the importer slice: the positioned-text dialect that reads a LifeLabs patient report's pages into lab reports, the FHIR R4 synthesis, and the format's FileImporter. Its decode requires positioned-text's PositionedTextExtractor service, which the host provides, so it names no extraction library. No fs, no React.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wildflowerhealthio/Wildflower.git",
+    "directory": "slices/importer/lifelabs-pdf-importer-core"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./source-file": {
+      "source": "./src/source-file.ts",
+      "default": "./dist/source-file.js"
+    },
+    "./synthesis": {
+      "source": "./src/synthesis.ts",
+      "default": "./dist/synthesis.js"
+    },
+    "./test-helpers": {
+      "source": "./src/test-helpers.ts",
+      "default": "./dist/test-helpers.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "check": "vp check",
+    "dev": "vp pack --watch",
+    "test": "vp test"
+  },
+  "devDependencies": {
+    "@effect/platform": "catalog:",
+    "@types/node": "catalog:",
+    "@wildflowerhealthio/fhir-ca-infoway": "workspace:*",
+    "@wildflowerhealthio/fhir-r4": "workspace:*",
+    "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
+    "@wildflowerhealthio/importer-fundamentals": "workspace:*",
+    "@wildflowerhealthio/kitchen-sink": "workspace:*",
+    "@wildflowerhealthio/positioned-text": "workspace:*",
+    "effect": "catalog:",
+    "typescript": "catalog:",
+    "typescript-7": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "@wildflowerhealthio/fhir-ca-infoway": "workspace:*",
+    "@wildflowerhealthio/fhir-r4": "workspace:*",
+    "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
+    "@wildflowerhealthio/importer-fundamentals": "workspace:*",
+    "@wildflowerhealthio/kitchen-sink": "workspace:*",
+    "@wildflowerhealthio/positioned-text": "workspace:*",
+    "effect": "catalog:"
+  }
+}

@@ -73,10 +73,11 @@ vp build    # production build to dist/
   there until the file follows. Each first-party entry's `oauthClient`
   (client id, redirect URIs, grant types, `none` as its token endpoint
   authentication) and scopes are copied from the client the authorization
-  server's migrations seed for the app, and `authorization-server-rust`'s
-  `suggested_apps_json_publishes_the_seeded_first_party_clients` test holds
-  them to that row. A third-party entry's scopes are copied by hand from the
-  app.
+  server's migrations seed for the app; the App Catalog
+  (`apps/app-catalog/`) publishes the same registrations, which
+  `authorization-server-rust`'s
+  `app_catalog_preassigns_wildflower_health_clients_as_seeded` test holds to those
+  rows. A third-party entry's scopes are copied by hand from the app.
 
 ## Styling conventions
 
@@ -113,12 +114,16 @@ published to its own origin. It is served at the custom domain in
 `public/CNAME` (`wildflowerhealth.io`), which the build copies to the root of
 `dist/`, the only place Pages reads it from. Its links into the apps go to
 each app's published origin, from a preview too. The Vite `base` is relative
-(`./`) so the same build serves the apex and a PR preview's subpath.
+(`./`) so the same build serves the apex and a PR preview's subpath. The
+deploy adds two builds of other packages under `dist/`: the code index at
+`/code-index/` (`code-index-web`) and the book at `/book/` (`book-web`).
 
 A PR that changes this site gets a preview at
 `https://wildflowerhealthio.github.io/staging/pr-<n>/`, published by
 `pr-preview.yml` to `pr-<n>/` of `wildflowerhealthio/staging` and removed
-when the PR closes.
+when the PR closes (`sweep-pr-previews.yml` removes, daily, any a close left
+behind). The preview carries the book too, and a PR that changes
+only the book previews this site for it.
 
 One-time setup: repo Settings → Pages → Source = "GitHub Actions", then set the
 custom domain to `wildflowerhealth.io`.

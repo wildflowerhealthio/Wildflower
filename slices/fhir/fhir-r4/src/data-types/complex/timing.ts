@@ -14,6 +14,7 @@ import { registerDatatypeSchema } from '../base/datatype-registry.ts'
 import * as Datatype from '../base/datatype.ts'
 import * as Element from '../base/element.ts'
 import * as CodeableConcept from './codeable-concept.ts'
+import * as DaysOfWeek from './days-of-week.ts'
 import * as Period from './period.ts'
 import * as Range from './range.ts'
 
@@ -47,9 +48,6 @@ const UnitOfTimeSchema = Schema.Literal('s', 'min', 'h', 'd', 'wk', 'mo', 'a')
 
 /** One `UnitsOfTime` code — see {@link UnitOfTimeSchema}. */
 type UnitOfTime = typeof UnitOfTimeSchema.Type
-
-/** FHIR R4 `Timing.repeat.dayOfWeek`. */
-const DayOfWeekSchema = Schema.Literal('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')
 
 /** FHIR R4 `Timing.repeat.when` — the `EventTiming` value set (real-world
  * events the schedule is tied to, e.g. meals and sleep). */
@@ -100,8 +98,8 @@ const TimingRepeatStruct = mutableEncoded(
     period: OrNullAsOptional(Schema.Finite),
     periodMax: OrNullAsOptional(Schema.Finite),
     periodUnit: OrNullAsOptional(UnitOfTimeSchema),
-    dayOfWeek: Schema.optionalWith(mutableEncoded(Schema.Array(DayOfWeekSchema)), {
-      default: (): readonly (typeof DayOfWeekSchema.Type)[] => [],
+    dayOfWeek: Schema.optionalWith(mutableEncoded(Schema.Array(DaysOfWeek.Schema)), {
+      default: (): readonly DaysOfWeek.Type[] => [],
     }),
     timeOfDay: Schema.optionalWith(mutableEncoded(Schema.Array(TimeSchema)), {
       default: (): readonly string[] => [],
