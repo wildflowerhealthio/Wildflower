@@ -31,7 +31,7 @@ const refusalMessage = (
 
 /** Props for {@link SettingsPage}. */
 interface SettingsPageProps {
-  /** The connection the SMART grant carried, or why it carried none. */
+  /** The connection the SMART grant carried, or why there is none to give a watch. */
   readonly connection: Either.Either<
     PebbleSettings.Connection,
     PebbleSettings.MissingGrantError | ServerInsidePage
@@ -50,11 +50,13 @@ interface SettingsPageProps {
  *
  * @remarks
  * The hand-off needs both the connection and the return target, so the two are
- * combined with `Either.all`; the first refusal is matched on its tag in
- * {@link refusalMessage}.
+ * combined with `Either.all`; a demo's {@link ServerInsidePage} lists the
+ * patients, and any other reason is a refusal, worded by {@link refusalMessage}.
  */
 const SettingsPage = ({ connection, returnTargets, navigate }: SettingsPageProps): JSX.Element => {
   const handoff = Either.all({ connection, returnTarget: returnTargets.recall() })
+
+  const isDemo = Either.isLeft(connection) && connection.left._tag === 'ServerInsidePage'
 
   const confirmationOrError = Either.match(handoff, {
     // oxlint-disable-next-line react/no-unstable-nested-components
@@ -85,8 +87,9 @@ const SettingsPage = ({ connection, returnTargets, navigate }: SettingsPageProps
       <header className={styles['header']}>
         <h1 className="text-heading-3">FHIR Sync for Pebble</h1>
         <p className={cn(styles['subtitle'], 'text-body-3')}>
-          Pick the patient, then save to start syncing your Pebble&apos;s steps, sleep and heart
-          rate to their record.
+          {isDemo
+            ? 'Syncs your Pebble’s steps, sleep and heart rate to the record of the patient you pick.'
+            : 'Pick the patient, then save to start syncing your Pebble’s steps, sleep and heart rate to their record.'}
         </p>
       </header>
 

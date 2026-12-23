@@ -11,7 +11,7 @@ import styles from './patient-confirmation.module.css'
 
 /** Said where the save would be when the page is a demo. */
 const NO_SAVE_IN_A_DEMO =
-  "A watch can't reach this demo's server, so there is nothing to save. To set up your watch, open this page from the watchapp's settings and sign in to a FHIR server."
+  "A watch can't reach this demo's server, so there is nothing to save. To set up your watch, open this page from the watchapp's settings and sign in to a Wildflower server."
 
 /** Props for {@link PatientConfirmation}. */
 interface PatientConfirmationProps {

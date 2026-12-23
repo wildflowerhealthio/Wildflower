@@ -101,15 +101,16 @@ const SettingsApp = ({
  * @remarks
  * Only `ConnectedSettingsApp` sees the SMART runtime: it turns the handshake
  * into a router context (reads) and the connection the watch will get (the
- * grant), and nothing below it holds the runtime.
+ * grant; none in a demo), and nothing below it holds the runtime.
  *
  * The exchange runs under `smart-app-react`'s `SmartHandshakeGate`, so it
  * fires exactly once — a bare effect double-POSTs the single-use
  * authorization code under `React.StrictMode`. A failed exchange is carried
  * back to the app root, which can offer the connect menu again.
  *
- * The page's only outbound traffic is the FHIR base the handshake named and,
- * once the visitor consents in `SmartAppRoot`'s dialog, Sentry.
+ * The page's only outbound traffic is the FHIR base the handshake named (in a
+ * demo, the published snapshot's host instead) and, once the visitor consents
+ * in `SmartAppRoot`'s dialog, Sentry.
  */
 const App = (): JSX.Element => (
   <main className={styles['app']}>
