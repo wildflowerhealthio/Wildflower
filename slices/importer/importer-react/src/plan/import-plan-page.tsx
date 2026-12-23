@@ -9,6 +9,7 @@ import { type JSX, useRef } from 'react'
 
 import { AutomaticChoiceRecords } from './automatic-choice-records/automatic-choice-records.tsx'
 import { useImportActions } from './import-actions-context.ts'
+import { ImportDiagnosticsSection } from './import-diagnostics-section/import-diagnostics-section.tsx'
 import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
 import { RecordSheetHost } from './record-sheet/record-sheet-host.tsx'
 import { SummaryCard } from './summary-card/summary-card.tsx'
@@ -37,17 +38,18 @@ interface ImportPlanPageProps {
 /**
  * The import plan under review: the summary, the records that need a
  * decision, the Import these records section, the records decided
- * automatically with each file set's Settings, and a way to cancel, in one
- * column. While the write is in flight there is no Cancel import, since the
- * write lands whatever the page shows. While the files are read again under
- * changed settings the plan under review stays and Import waits; a file
- * set's action-required notes, settings that were not applied, choices a read again could not keep, and edits it
- * did not keep, are said in the Import these records section, above the
- * write bar. A card of a record that needs a decision and a row of a record
- * decided automatically each open their record's sheet, which the
- * {@link RecordSheetHost} around them holds and shows; when the sheet closes
- * and the card or row that opened it is no longer shown, the Decided
- * automatically heading takes focus.
+ * automatically with each file set's Settings, the batch's import
+ * diagnostics, folded, and a way to cancel, in one column. While the write
+ * is in flight there is no Cancel import, since the write lands whatever
+ * the page shows. While the files are read again under changed settings
+ * the plan under review stays and Import waits; a file set's
+ * action-required notes, settings that were not applied, choices a read
+ * again could not keep, and edits it did not keep, are said in the Import
+ * these records section, above the write bar. A card of a record that
+ * needs a decision and a row of a record decided automatically each open
+ * their record's sheet, which the {@link RecordSheetHost} around them
+ * holds and shows; when the sheet closes and the card or row that opened
+ * it is no longer shown, the Decided automatically heading takes focus.
  */
 const ImportPlanPage = ({
   review,
@@ -88,6 +90,7 @@ const ImportPlanPage = ({
           headingRef={automaticChoiceRecordsHeadingRef}
         />
       </RecordSheetHost>
+      <ImportDiagnosticsSection fileSets={review.fileSets} />
       {writeInFlight ? null : (
         <LinkButton className={styles['import-plan-page__cancel']} onClick={startOver}>
           {CANCEL_IMPORT_LABEL}
