@@ -1,3 +1,4 @@
+import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Effect, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -126,6 +127,53 @@ describe('Extraction.parseWith', () => {
     )
     expect(outcome._tag).toBe('bodyAbsent')
     expect(parseCalls).toBe(0)
+  })
+})
+
+describe('Extraction.askBodyQuestions', () => {
+  /** A kind whose one body question counts the keys of a JSON object body. */
+  const keyCountingKind = {
+    bodyQuestions: [
+      DiagnosticQuestion.answerable(
+        DiagnosticQuestion.make({ id: 'sample/keys', asks: 'Which keys?', tells: 'The keys.' }),
+        (json: unknown) =>
+          DiagnosticQuestion.countByWord(
+            typeof json === 'object' && json !== null ? Object.keys(json) : [],
+            (key) => key
+          )
+      ),
+    ],
+  }
+
+  /** Each answered question's id beside its answer's counts. */
+  const answersOf = (input: Extraction.Input): readonly (readonly [string, unknown])[] =>
+    Extraction.askBodyQuestions(keyCountingKind, input).map(({ id, answer }) => [id, [...answer]])
+
+  it('answers each body question from a JSON body, as parsed', () => {
+    expect(answersOf(makeExtractionInput({ body: '{"alpha":1,"beta":2}' }))).toEqual([
+      [
+        'sample/keys',
+        [
+          ['alpha', 1],
+          ['beta', 1],
+        ],
+      ],
+    ])
+  })
+
+  it('reads a body a browser wrapped in its JSON viewer as a kind’s parse does', () => {
+    const viewerPage = '<html><body><pre>{&quot;alpha&quot;:1}</pre></body></html>'
+
+    expect(answersOf(makeExtractionInput({ body: viewerPage }))).toEqual([
+      ['sample/keys', [['alpha', 1]]],
+    ])
+  })
+
+  it('asks nothing of a body that is not JSON, or of one the archive did not capture', () => {
+    expect([
+      answersOf(makeExtractionInput({ body: '%PDF-1.7' })),
+      answersOf(makeExtractionInput({ body: '{"alpha":1}', bodyAbsent: true })),
+    ]).toEqual([[], []])
   })
 })
 

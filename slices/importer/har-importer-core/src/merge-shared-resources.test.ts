@@ -5,6 +5,7 @@ import {
   HttpResponseKind,
   SourceDescriptor,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
+import { makeExtractionInput } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
 import { Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -34,6 +35,7 @@ const kindNamed = (name: string): HttpResponseKind.HttpResponseKind<FhirResource
     name,
     tryRecognize: () => Option.none(),
     parse: () => Effect.succeed([]),
+    bodyQuestions: [],
   })
 
 /** Whether `resource` is a Patient, keeping whatever else its type says of it. */
@@ -53,12 +55,14 @@ const mergingSource = SourceDescriptor.make<FhirResourceWithoutId>({
   display,
   responseKinds: [kindNamed('MergingKind')],
   mergeResources: joinNames,
+  questions: [],
 })
 
 const plainSource = SourceDescriptor.make<FhirResourceWithoutId>({
   name: 'plain',
   display,
   responseKinds: [kindNamed('PlainKind')],
+  questions: [],
 })
 
 /** One response's preview: `resources` parsed by the kind named `kindName`. */
@@ -68,12 +72,13 @@ const previewOf = (
   resources: readonly FhirResourceWithoutId[]
 ): PreviewedResponse<FhirResourceWithoutId> => {
   return {
-    ref: { id: responseId, url: `https://example.org/${responseId}` },
+    response: makeExtractionInput({ id: responseId, url: `https://example.org/${responseId}` }),
     pickKindName: Option.some(kindName),
     outcome: {
       _tag: 'resources',
       resources: resources.map((resource, index) => ({ key: `${responseId}:${index}`, resource })),
     },
+    bodyAnswers: [],
   }
 }
 
