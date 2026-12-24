@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { TELEMETRY_CONSENT_COPY } from '@wildflowerhealthio/branding-core'
 import type * as FhirSmart from '@wildflowerhealthio/fhir-r4-react/smart'
@@ -241,7 +241,7 @@ describe('SmartAppRoot’s servers inside the page', () => {
 
       await screen.findByText(picked.line)
 
-      expect(setLaunchTagMock).toHaveBeenCalledWith('demo')
+      await waitFor(() => expect(setLaunchTagMock).toHaveBeenCalledWith('demo'))
     })
 
     it('is left for a fresh app root', async () => {
