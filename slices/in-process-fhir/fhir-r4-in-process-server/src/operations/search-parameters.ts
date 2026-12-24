@@ -46,8 +46,8 @@ const SUBJECT = SearchParameter.reference('subject', ['subject'], null)
  * `name`, `family`, `birthdate`, `code`, `category`, `date`, `authoredon`
  * and `authored`, `status`, `based-on`, `part-of`, `topic` and
  * `instantiates-canonical`, each on the types that have it. MedicationDispense's
- * `prescription` is there for the HFS recording of `:identifier`, which no app
- * searches.
+ * `prescription` is there for the `by literal` search of the HFS `:identifier`
+ * recording; no app searches it.
  */
 const BY_RESOURCE_TYPE: Readonly<Record<string, readonly SearchParameter.Type[]>> = {
   AllergyIntolerance: [

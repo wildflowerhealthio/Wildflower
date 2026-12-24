@@ -15,7 +15,7 @@ import type { Array } from 'effect'
  * How a parameter's values are written and compared (R4 § search.html#ptypes):
  *
  * - `token`: a `code`, `Coding`, `CodeableConcept` or `Identifier`, as `system|code` or a bare `code`.
- * - `reference`: a `Reference`, as `Type/id` or a bare `id`, or a `canonical`, as its URL.
+ * - `reference`: a `Reference`, as `Type/id` or a bare `id`, or a `canonical`, as its URL or the `id` or `Type/id` its URL ends in.
  * - `string`: a string, a `HumanName` or an `Address`, by a case- and accent-folded prefix.
  * - `date`: a `date`, `dateTime`, `instant` or `Period`, by the period a prefixed date value names.
  */
