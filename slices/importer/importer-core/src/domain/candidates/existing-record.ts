@@ -4,22 +4,23 @@
  *
  * @packageDocumentation
  */
-import { MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchBasis, type MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { Data, Option } from 'effect'
+import { Data, Match, Option } from 'effect'
 
-/** How the plan comes to know of an existing record. */
+/**
+ * How the plan comes to know of an existing record: for a reason the
+ * matcher gives, or because someone chose it.
+ */
 type KnownBy = Data.TaggedEnum<{
-  /** A search matched it, on `basis`, which gives its grade (`MatchBasis.gradeOf`). */
-  FoundBySearch: { readonly basis: MatchBasis.Type }
-  /** The server holds it under the id Place derived for the record; no search found it. It is an identity match of the record on `basis`. */
-  FoundUnderDerivedId: { readonly basis: MatchBasis.Type }
+  /** It matches the incoming record, on `basis` (`MatchBasis.Type`): found by identifier, under the id derived for the record, or by name. */
+  Matched: { readonly basis: MatchBasis.Type }
   /** The reviewer chose it; nothing the plan read from the server offered it. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   ChosenByReviewer: Record<never, never>
 }>
 
-const { FoundBySearch, FoundUnderDerivedId, ChosenByReviewer, $match } = Data.taggedEnum<KnownBy>()
+const { Matched, ChosenByReviewer, $match } = Data.taggedEnum<KnownBy>()
 
 /** An existing record an incoming record could merge into: its server resource, and how the plan knows of it. */
 interface Type {
@@ -32,8 +33,7 @@ interface Type {
  * record on; `None` for one the reviewer chose, which nothing matched.
  */
 const basisOf: (knownBy: KnownBy) => Option.Option<MatchBasis.Type> = $match({
-  FoundBySearch: ({ basis }) => Option.some(basis),
-  FoundUnderDerivedId: ({ basis }) => Option.some(basis),
+  Matched: ({ basis }) => Option.some(basis),
   ChosenByReviewer: () => Option.none(),
 })
 
@@ -45,5 +45,27 @@ const basisOf: (knownBy: KnownBy) => Option.Option<MatchBasis.Type> = $match({
 const isOfAnotherPatient = (knownBy: KnownBy): boolean =>
   Option.exists(basisOf(knownBy), MatchBasis.$is('IdentifierSharedByRecordsOfDifferentPatients'))
 
-export { basisOf, ChosenByReviewer, FoundBySearch, FoundUnderDerivedId, isOfAnotherPatient }
+/**
+ * The grade a search gave a match on `basis`; `None` for one no search
+ * found, which only sits under the id derived for the record.
+ */
+const searchGradeOfBasis: (basis: MatchBasis.Type) => Option.Option<MatchGrade.Type> =
+  Match.type<MatchBasis.Type>().pipe(
+    Match.tag(
+      'StoredUnderIdDerivedFromIdentifier',
+      'StoredUnderIdDerivedFromIdentifierAmongSeveralRecords',
+      () => Option.none()
+    ),
+    Match.orElse((basis) => Option.some(MatchBasis.gradeOf(basis)))
+  )
+
+/**
+ * The grade a search gave an existing record known by `knownBy`
+ * ({@link searchGradeOfBasis}); `None` for one the reviewer chose, and for
+ * one no search found.
+ */
+const searchGradeOf = (knownBy: KnownBy): Option.Option<MatchGrade.Type> =>
+  Option.flatMap(basisOf(knownBy), searchGradeOfBasis)
+
+export { basisOf, ChosenByReviewer, isOfAnotherPatient, Matched, searchGradeOf }
 export type { KnownBy, Type }

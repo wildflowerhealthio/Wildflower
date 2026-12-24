@@ -582,17 +582,18 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   external reference.
 - **`ExistingRecord`** (`existing-record.ts`) — an existing record an incoming record could merge
   into: **`Type`** `{ resource, knownBy }`, its server resource and how the
-  plan knows of it, a **`KnownBy`**: **`FoundBySearch`**
-  `{ basis }` (for an exact match, the basis the entry holds for it as an
-  identity match, `RecordWithCandidates.Parts`' `gradedIdentityMatches`; a
-  fuzzy match's own; its grade is `MatchBasis.gradeOf`),
-  **`FoundUnderDerivedId`** `{ basis }` (the server holds it under the id Place derived
-  for the record; no search found it; its basis is the one the entry holds
-  for it as an identity match) or **`ChosenByReviewer`** (nothing
+  plan knows of it, a **`KnownBy`**: for a reason the matcher gives, or
+  because someone chose it. **`Matched`** `{ basis }` is the first (for an
+  identity match, the basis the entry holds for it,
+  `RecordWithCandidates.Parts`' `gradedIdentityMatches`, which says whether
+  it carries an identifier or only sits under the id Place derived for the
+  record; a fuzzy match's own). **`ChosenByReviewer`** is the second (nothing
   the plan read from the server offered it). **`basisOf(knownBy)`** is
-  what it is a match on, `None` for one the reviewer chose, and
+  what it is a match on, `None` for one the reviewer chose;
   **`isOfAnotherPatient(knownBy)`** whether that basis says it is a record
-  of another patient than the incoming record.
+  of another patient than the incoming record; and
+  **`searchGradeOf(knownBy)`** the grade a search gave it, `None` for one
+  the reviewer chose and for one that only sits under the derived id.
 
 #### `differences/` — where an incoming record differs from an existing one
 

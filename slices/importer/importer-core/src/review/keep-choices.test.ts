@@ -508,7 +508,7 @@ describe('keepChoices', () => {
     }).toEqual({
       choice: Option.some('Merge into p-9 taking [gender]'),
       knownBy: [
-        ['p-1', 'FoundBySearch'],
+        ['p-1', 'Matched'],
         ['p-9', 'ChosenByReviewer'],
       ],
     })

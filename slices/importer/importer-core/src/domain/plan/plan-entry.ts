@@ -221,12 +221,11 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
  * resource once (`sameStoredResource`, the first one listed), each with how
  * the plan knows of it:
  *
- * - what its search found, in the search's order (`FoundBySearch`): an
- *   exact match on its basis among the record's identity matches
- *   (`RecordWithCandidates.Parts`' `gradedIdentityMatches`), a fuzzy match
- *   on the basis the search gave it, `possible` matches included;
- * - then its identity match the search did not find, the record stored
- *   under its derived id (`FoundUnderDerivedId`), on its basis;
+ * - what matches it (`Matched`), each on its basis: what its search found,
+ *   in the search's order, exact matches among the record's identity
+ *   matches (`RecordWithCandidates.Parts`' `gradedIdentityMatches`) or
+ *   fuzzy matches, `possible` ones included; then its identity match no
+ *   search found, the record stored under its derived id;
  * - then the existing record the reviewer's own choice merges into
  *   (`ChosenByReviewer`), when none of those is it.
  *
@@ -242,15 +241,13 @@ const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] => {
   )
   return Arr.dedupeWith(
     [
-      ...[...exactMatches, ...ResourceMatch.fuzzyMatchesOf(entry.searchResult)].map(
-        ({ resource, basis }): ExistingRecord.Type => ({
-          resource,
-          knownBy: ExistingRecord.FoundBySearch({ basis }),
-        })
-      ),
-      ...underDerivedId.map(({ resource, basis }): ExistingRecord.Type => ({
+      ...[
+        ...exactMatches,
+        ...ResourceMatch.fuzzyMatchesOf(entry.searchResult),
+        ...underDerivedId,
+      ].map(({ resource, basis }): ExistingRecord.Type => ({
         resource,
-        knownBy: ExistingRecord.FoundUnderDerivedId({ basis }),
+        knownBy: ExistingRecord.Matched({ basis }),
       })),
       ...Option.toArray(
         Option.filter(entry.chosen, RecordChoice.is('MergeIntoExistingRecord'))

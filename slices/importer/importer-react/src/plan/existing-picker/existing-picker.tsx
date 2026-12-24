@@ -1,5 +1,5 @@
 // oxlint-disable import/max-dependencies -- the picker searches the server over the plan's values and the review's possible merges, each importer-core sub-path its own module
-import { MatchBasis, type MatchGrade, MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
+import { type MatchGrade, MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResource,
   type FhirResourceWithId,
@@ -7,7 +7,7 @@ import {
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type ExistingRecord,
+  ExistingRecord,
   type ImportPlan,
   PlanEntry,
   RecordChoice,
@@ -122,10 +122,7 @@ interface ListedRecord {
 /** `existing` as the picker lists it, graded when a search matched it. */
 const listedOf = ({ resource, knownBy }: ExistingRecord.Type): ListedRecord => ({
   resource,
-  grade: Match.value(knownBy).pipe(
-    Match.tag('FoundBySearch', ({ basis }) => Option.some(MatchBasis.gradeOf(basis))),
-    Match.orElse(() => Option.none())
-  ),
+  grade: ExistingRecord.searchGradeOf(knownBy),
 })
 
 /** The values of the qualified identifiers `resource` carries. */

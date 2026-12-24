@@ -7,7 +7,7 @@
  */
 import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
-import { type EntryOutcome, MatchBasis, type MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
+import type { EntryOutcome, MatchBasis, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
 import { ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import {
@@ -298,10 +298,8 @@ const existingKicker = ({
   ...Option.toArray(Option.map(updatedOn, updatedOnText)),
   ...(ExistingRecord.isOfAnotherPatient(knownBy)
     ? ['another patient']
-    : Match.value(knownBy).pipe(
-        Match.tag('FoundBySearch', ({ basis }) => [`${MatchBasis.gradeOf(basis)} match`]),
-        Match.tag('FoundUnderDerivedId', 'ChosenByReviewer', (): readonly string[] => []),
-        Match.exhaustive
+    : Option.toArray(
+        Option.map(ExistingRecord.searchGradeOf(knownBy), (grade) => `${grade} match`)
       )),
 ]
 

@@ -327,25 +327,36 @@ describe('decisionMetaLine', () => {
 })
 
 describe('existingKicker', () => {
+  it('says a Patient born on another day is a possible match, however it was found', () => {
+    expect(
+      existingKicker({
+        updatedOn: Option.none(),
+        knownBy: ExistingRecord.Matched({
+          basis: MatchBasis.IdentifierSharedByPatientsBornOnDifferentDays(),
+        }),
+      })
+    ).toEqual(['Existing', 'possible match'])
+  })
+
   it('gives the parts that say when the record was updated and how well it matches, each when known, or that it is another patient’s', () => {
     expect([
       existingKicker({
         updatedOn: Option.some('2026-06-02'),
-        knownBy: ExistingRecord.FoundBySearch({ basis: MatchBasis.FamilyAndGivenNamesAgree() }),
+        knownBy: ExistingRecord.Matched({ basis: MatchBasis.FamilyAndGivenNamesAgree() }),
       }),
       existingKicker({
         updatedOn: Option.none(),
-        knownBy: ExistingRecord.FoundBySearch({ basis: MatchBasis.OnlyFamilyNameAgrees() }),
+        knownBy: ExistingRecord.Matched({ basis: MatchBasis.OnlyFamilyNameAgrees() }),
       }),
       existingKicker({
         updatedOn: Option.some('2025-02-11'),
-        knownBy: ExistingRecord.FoundUnderDerivedId({
-          basis: MatchBasis.IdentifierCarriedByOneRecord(),
+        knownBy: ExistingRecord.Matched({
+          basis: MatchBasis.StoredUnderIdDerivedFromIdentifier(),
         }),
       }),
       existingKicker({
         updatedOn: Option.none(),
-        knownBy: ExistingRecord.FoundUnderDerivedId({
+        knownBy: ExistingRecord.Matched({
           basis: MatchBasis.IdentifierSharedByRecordsOfDifferentPatients(),
         }),
       }),
@@ -355,7 +366,7 @@ describe('existingKicker', () => {
       }),
       existingKicker({
         updatedOn: Option.none(),
-        knownBy: ExistingRecord.FoundBySearch({
+        knownBy: ExistingRecord.Matched({
           basis: MatchBasis.IdentifierSharedByRecordsOfDifferentPatients(),
         }),
       }),
