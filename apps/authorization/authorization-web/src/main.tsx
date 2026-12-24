@@ -28,8 +28,9 @@ restoreRedirectedUrl(window)
 addOsColorSchemeListener()
 
 /**
- * Redeem the sign-in this load returned with, if any, then build the page for
- * what came of it: the signed-in app, or the landing. Runs once the visitor has
+ * Open the server inside the page this load names, or redeem the sign-in it
+ * returned with, if any, then build the page for what came of it: the signed-in
+ * app, or the landing. Runs once the visitor has
  * answered the telemetry consent dialog.
  */
 const bootApp = async (): Promise<JSX.Element> => {

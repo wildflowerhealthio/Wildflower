@@ -3,10 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AccessManagement } from '@wildflowerhealthio/authorization-core/http-api-definition'
-import { Effect, Layer, Option, Schema } from 'effect'
+import { DateTime, Effect, Layer, Option, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { AUTHORIZATION_CLIENT_ID } from './config.ts'
+import { demoAccessRecordsAt } from './demo-access-records.ts'
 import { type AccessRecords, openAuthorizationServer } from './in-process-authorization-server.ts'
 import { buildRouterContext } from './router-context.ts'
 import { buildRouter } from './router.ts'
@@ -653,6 +654,31 @@ describe('the access page over an authorization server inside the page', () => {
       expect(within(browsers).queryByText(pairedBrowserSession.name)).toBeNull()
     })
     expect(within(browsers).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('shows the demo’s records in every list, with each thing the page can do on one of them', async () => {
+    // Act
+    mountAccessPages(
+      openInProcessServer(demoAccessRecordsAt(DateTime.unsafeMake('2026-12-23T12:00:00.000Z')))
+    )
+
+    // Assert
+    const approvedApps = await sectionTitled('Approved Apps')
+    const trustedApps = await sectionTitled('Trusted Apps')
+    expect(within(approvedApps).getAllByRole('button', { name: /^Actions for/ })).toHaveLength(2)
+    expect(within(await sectionTitled('Authorized Devices')).getAllByRole('listitem')).toHaveLength(
+      1
+    )
+    expect(within(trustedApps).getAllByText('Disabled')).toHaveLength(1)
+    expect(within(trustedApps).getAllByText(/ · Essential$/)).toHaveLength(1)
+    expect(within(await sectionTitled('Browsers')).getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.queryByText('This browser')).toBeNull()
+
+    // Act
+    fireEvent.click(within(approvedApps).getByText('Medication Reminders'))
+
+    // Assert
+    expect(await sectionTitled('Session lifetime')).toBeTruthy()
   })
 
   it('says nothing has access yet, on a server that holds no records', async () => {

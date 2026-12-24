@@ -1,19 +1,24 @@
 import { insecureTargetReason } from '@wildflowerhealthio/authorization-core/smart-client'
 import { AppLandingPage } from '@wildflowerhealthio/branding-react'
 import { withLocalNetworkAccessHint } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { ConnectMenu } from '@wildflowerhealthio/smart-app-react'
+import { serverPresetGroupsFor } from '@wildflowerhealthio/smart-app-core'
+import { ConnectMenu, IN_PROCESS_SERVER_PRESET_GROUPS } from '@wildflowerhealthio/smart-app-react'
 import type { JSX, ReactNode } from 'react'
 
 import type { SignInProblem, SignInStep } from './sign-in.ts'
 
 /** How the landing starts a sign-in and leaves for it — injected by tests. */
 interface LandingSignIn {
-  /** Begin a SMART standalone launch against `serverUrl`, yielding the authorization URL. */
+  /**
+   * Begin a SMART standalone launch against `serverUrl`, yielding the
+   * authorization URL. A server inside the page has no sign-in: it yields this
+   * page's own URL, naming that server.
+   */
   readonly start: (serverUrl: string) => Promise<SignInStep<string>>
   /** Point the page's `?iss=` at `serverUrl`, without reloading. */
   readonly rememberServer: (serverUrl: string) => void
-  /** Leave for the authorization server at `authorizationUrl`. */
-  readonly leave: (authorizationUrl: string) => void
+  /** Leave for the URL `start` yielded. */
+  readonly leave: (url: string) => void
 }
 
 interface LandingProps {
@@ -32,6 +37,9 @@ interface LandingProps {
   /** Rendered above the footer: the telemetry status control. */
   readonly aboveFooter?: ReactNode
 }
+
+/** The menu's servers: those inside the page, then those on the network. */
+const PRESET_GROUPS = [...IN_PROCESS_SERVER_PRESET_GROUPS, ...serverPresetGroupsFor('wildflower')]
 
 /**
  * Whether the landing signs in as soon as it opens: `?iss=` names a server
@@ -102,6 +110,7 @@ function Landing({
     <AppLandingPage app="authorization" aboveFooter={aboveFooter}>
       <ConnectMenu
         target="wildflower"
+        presetGroups={PRESET_GROUPS}
         connect={connect}
         arrivalProblem={
           bootSignInProblem === undefined ? undefined : arrivalProblemFor(bootSignInProblem)

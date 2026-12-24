@@ -66,7 +66,8 @@ const NO_AUTHORIZATION_API =
 /**
  * The page's session with the server it manages: the server, the base of its
  * authorization API as its SMART configuration advertises it, and the bearer
- * its requests carry.
+ * its requests carry. A server inside the page has a session too, though nobody
+ * signs in to it: `boot.ts` makes it up, with no bearer.
  */
 interface ServerSession {
   /** The server's SMART issuer, which `?iss=` names. */
