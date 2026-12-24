@@ -39,7 +39,7 @@ A `_sort` key sorts by the least value its parameter reads, or the greatest when
 
 - `DELETE`, `PATCH`, `_history`, conditional writes, `$` operations.
 - An `If-Match` of several entity tags, a Bundle entry whose url is absolute, and a Bundle inside another.
-- `_include`, `_revinclude`, `_summary`, `_elements`, `_total` and every modifier (`:exact`, `:missing`, `:not`).
+- `_include`, `_revinclude`, `_summary`, `_elements`, `_total` and every modifier (`:exact`, `:missing`, `:not`, `:identifier`). HFS answers `:identifier` on a reference parameter with the records whose literal reference names a stored record carrying that identifier, not those whose `Reference.identifier` holds it, so it never finds a reference that names its target by identifier alone (the recording `search-reference-identifier`).
 
 ## Recordings of HFS
 

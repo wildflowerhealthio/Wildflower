@@ -46,6 +46,26 @@ const DELIBERATE_DIFFERENCES: Readonly<Record<string, DeliberateDifference>> = {
     ownStatus: 400,
     ownIssueCodes: ['not-supported'],
   },
+  'search-reference-identifier / by identifier': {
+    why: 'this server has no modifiers, and refuses one',
+    ownStatus: 400,
+    ownIssueCodes: ['not-supported'],
+  },
+  'search-reference-identifier / by identifier with no system': {
+    why: 'this server has no modifiers, and refuses one',
+    ownStatus: 400,
+    ownIssueCodes: ['not-supported'],
+  },
+  'search-reference-identifier / by identifier that names nothing': {
+    why: 'this server has no modifiers, and refuses one',
+    ownStatus: 400,
+    ownIssueCodes: ['not-supported'],
+  },
+  'search-reference-identifier / by subject identifier, which no fill holds': {
+    why: 'this server has no modifiers, and refuses one',
+    ownStatus: 400,
+    ownIssueCodes: ['not-supported'],
+  },
   'batch / a read of a type R4 lacks': {
     why: 'HFS codes the 404 not-found in a batch and not-supported alone; this server has one code',
     ownStatus: 200,

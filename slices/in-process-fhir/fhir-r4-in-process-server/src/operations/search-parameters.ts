@@ -140,6 +140,7 @@ const BY_RESOURCE_TYPE: Readonly<Record<string, readonly SearchParameter.Type[]>
     MEDICATION_CODE,
     IDENTIFIER,
     PATIENT_AS_SUBJECT,
+    SearchParameter.reference('prescription', ['authorizingPrescription'], 'MedicationRequest'),
     statusIn('http://terminology.hl7.org/CodeSystem/medicationdispense-status'),
     SUBJECT,
   ],
