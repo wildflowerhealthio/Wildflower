@@ -2,10 +2,12 @@ import { HttpClient, HttpClientResponse } from '@effect/platform'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { Effect, Layer, Option } from 'effect'
+import { AccessManagement } from '@wildflowerhealthio/authorization-core/http-api-definition'
+import { Effect, Layer, Option, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { AUTHORIZATION_CLIENT_ID } from './config.ts'
+import { type AccessRecords, openAuthorizationServer } from './in-process-authorization-server.ts'
 import { buildRouterContext } from './router-context.ts'
 import { buildRouter } from './router.ts'
 import { buildSessionQueryClient } from './session-expiry.ts'
@@ -542,16 +544,121 @@ describe('the access page', () => {
   })
 })
 
+describe('the access page over an authorization server inside the page', () => {
+  it('drops a revoked grant from its list, and has it back on a new server', async () => {
+    // Arrange
+    mountAccessPages(openInProcessServer())
+    const approvedApps = await sectionTitled('Approved Apps')
+
+    // Act
+    await chooseAction(approvedApps, medicationsClient.name, 'Revoke')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke' }))
+
+    // Assert
+    await waitFor(() => {
+      expect(within(approvedApps).queryByText(medicationsClient.name)).toBeNull()
+    })
+    expect(within(approvedApps).getByText(hostClient.name)).toBeTruthy()
+
+    // Act — a reload opens a new server from the same records.
+    cleanup()
+    mountAccessPages(openInProcessServer())
+
+    // Assert
+    expect(
+      await within(await sectionTitled('Approved Apps')).findByText(medicationsClient.name)
+    ).toBeTruthy()
+  })
+
+  it('can’t open a grant once it is revoked', async () => {
+    // Arrange
+    const { router } = mountAccessPages(openInProcessServer())
+    const approvedApps = await sectionTitled('Approved Apps')
+    await chooseAction(approvedApps, medicationsClient.name, 'Revoke')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke' }))
+    await waitFor(() => {
+      expect(within(approvedApps).queryByText(medicationsClient.name)).toBeNull()
+    })
+
+    // Act
+    await router.navigate({
+      to: '/approved/$id',
+      params: { id: medicationsGrant.id },
+      search: { iss: SERVER_URL },
+    })
+
+    // Assert
+    expect(await screen.findByText('Error Loading Grant')).toBeTruthy()
+  })
+
+  it('marks a trusted app disabled, then enabled again', async () => {
+    // Arrange
+    mountAccessPages(openInProcessServer())
+    const trustedApps = await sectionTitled('Trusted Apps')
+    expect(within(trustedApps).queryByText('Disabled')).toBeNull()
+
+    // Act
+    await chooseAction(trustedApps, medicationsClient.name, 'Disable')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Disable' }))
+
+    // Assert
+    expect(await within(trustedApps).findByText('Disabled')).toBeTruthy()
+
+    // Act
+    await chooseAction(trustedApps, medicationsClient.name, 'Enable')
+
+    // Assert
+    await waitFor(() => {
+      expect(within(trustedApps).queryByText('Disabled')).toBeNull()
+    })
+    expect(within(trustedApps).getByText(medicationsClient.name)).toBeTruthy()
+  })
+
+  it('keeps a changed session lifetime', async () => {
+    // Arrange
+    const { router } = mountAccessPages(openInProcessServer())
+    fireEvent.click(
+      await within(await sectionTitled('Approved Apps')).findByText(medicationsClient.name)
+    )
+    const idleTtl = async (): Promise<HTMLElement> =>
+      within(await sectionTitled('Session lifetime')).getByLabelText('Sign out after unused for')
+    expect(await idleTtl()).toHaveProperty('value', '604800')
+
+    // Act
+    fireEvent.change(await idleTtl(), { target: { value: '1800' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert — nothing is left to save, and it is there on coming back.
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
+    })
+    await router.navigate({ to: '/', search: { iss: SERVER_URL } })
+    fireEvent.click(
+      await within(await sectionTitled('Approved Apps')).findByText(medicationsClient.name)
+    )
+    expect(await idleTtl()).toHaveProperty('value', '1800')
+  })
+
+  it('drops a revoked browser from its list', async () => {
+    // Arrange
+    mountAccessPages(openInProcessServer())
+    const browsers = await sectionTitled('Browsers')
+
+    // Act
+    await chooseAction(browsers, pairedBrowserSession.name, 'Revoke')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke' }))
+
+    // Assert
+    await waitFor(() => {
+      expect(within(browsers).queryByText(pairedBrowserSession.name)).toBeNull()
+    })
+    expect(within(browsers).getAllByRole('listitem')).toHaveLength(2)
+  })
+})
+
 // Helpers
 
 const SERVER_URL = 'https://ruth.wildflowerhealth.io'
-
-const session: ServerSession = {
-  serverUrl: SERVER_URL,
-  authorizationApiUrl: `${SERVER_URL}/authorization/`,
-  accessToken: Option.some('tok_owner'),
-  returnTo: undefined,
-}
 
 const medicationsGrant = {
   id: 'grant-medications',
@@ -655,6 +762,21 @@ const browsersClient = {
   allowedGrantTypes: [],
 } as const
 
+/** The grants, clients and browser sessions above, as a server inside the page holds them. */
+const accessRecords: AccessRecords = {
+  grants: Schema.decodeSync(AccessManagement.GrantsSchema)([
+    medicationsGrant,
+    hostGrant,
+    pebbleGrant,
+  ]),
+  clients: Schema.decodeSync(AccessManagement.ClientsSchema)([hostClient, medicationsClient]),
+  browserSessions: Schema.decodeSync(AccessManagement.BrowserSessionsSchema)([
+    thisBrowserSession,
+    otherBrowserSession,
+    pairedBrowserSession,
+  ]),
+}
+
 /** One request as the stub server saw it; `body` is the parsed JSON, if any. */
 interface RecordedRequest {
   readonly method: string
@@ -663,8 +785,20 @@ interface RecordedRequest {
   readonly body: unknown
 }
 
-interface StubServer {
+/** A server the access pages can be mounted over. */
+interface MountableServer {
   readonly transport: Layer.Layer<HttpClient.HttpClient>
+  /** The bearer a session with it carries. */
+  readonly accessToken: ServerSession['accessToken']
+}
+
+/** A new server inside the page, holding {@link accessRecords}. It is open, so its session has no bearer. */
+const openInProcessServer = (): MountableServer => ({
+  transport: openAuthorizationServer(accessRecords),
+  accessToken: Option.none(),
+})
+
+interface StubServer extends MountableServer {
   readonly requests: readonly RecordedRequest[]
   /** Every request that was not a read. */
   readonly writes: () => readonly RecordedRequest[]
@@ -727,6 +861,7 @@ const stubServer = (
   )
   return {
     transport,
+    accessToken: Option.some('tok_owner'),
     requests,
     writes: () => requests.filter((request) => request.method !== 'GET'),
   }
@@ -740,11 +875,27 @@ const sectionTitled = async (title: string): Promise<HTMLElement> => {
   return section
 }
 
+/** Choose `action` from the menu of the row named `rowName` in `section`. */
+const chooseAction = async (
+  section: HTMLElement,
+  rowName: string,
+  action: string
+): Promise<void> => {
+  fireEvent.click(await within(section).findByRole('button', { name: `Actions for ${rowName}` }))
+  fireEvent.click(screen.getByRole('menuitem', { name: action }))
+}
+
 /** Mount the signed-in router at the app root, `?iss=` naming the server. */
 const mountAccessPages = (
-  server: StubServer,
+  server: MountableServer,
   queryClient: QueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 ): { readonly router: ReturnType<typeof buildRouter> } => {
+  const session: ServerSession = {
+    serverUrl: SERVER_URL,
+    authorizationApiUrl: `${SERVER_URL}/authorization/`,
+    accessToken: server.accessToken,
+    returnTo: undefined,
+  }
   const router = buildRouter({
     history: createMemoryHistory({
       initialEntries: [`/?iss=${encodeURIComponent(SERVER_URL)}`],
