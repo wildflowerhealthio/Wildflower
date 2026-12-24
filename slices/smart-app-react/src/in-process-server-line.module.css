@@ -1,6 +1,6 @@
 /*
- * The line under the brand bar while the app is open as a demo: what the
- * reader is looking at beside the way out, wrapping on a narrow page.
+ * The line under the brand bar while the app is open on a server inside the
+ * page: which one, beside the way out, wrapping on a narrow page.
  */
 .in-process-server-line {
   display: flex;

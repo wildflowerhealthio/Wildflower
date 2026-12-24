@@ -1,7 +1,7 @@
 import { cleanup, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { TELEMETRY_CONSENT_COPY } from '@wildflowerhealthio/branding-core'
-import { DEMO_PRESET_LABEL } from '@wildflowerhealthio/smart-app-core'
+import { DEMO_COPY, EMPTY_SERVER_COPY } from '@wildflowerhealthio/smart-app-core'
 import { writeConsent } from '@wildflowerhealthio/telemetry-core'
 
 /**
@@ -20,17 +20,15 @@ const setPageLocation = (location: unknown): void => {
 }
 
 /**
- * Open an app's in-browser demo as a returning visitor does, who has answered
- * the telemetry consent dialog: press "Open the demo" on the connect menu,
- * then load the page it sends the browser to. jsdom cannot go there, so the
- * address is caught and the app root rendered again at it. The consent and the
- * address stay on the page, so a test's `afterEach` clears its storage and its
- * history.
- *
- * @param renderAppRoot - Renders the app's root on the page as it stands, with
- *   testing-library's `render`
+ * Press the connect menu's button labelled `presetLabel` as a returning
+ * visitor does, who has answered the telemetry consent dialog, then load the
+ * page it sends the browser to. jsdom cannot go there, so the address is caught
+ * and the app root rendered again at it.
  */
-const openDemoFromMenu = async (renderAppRoot: () => void): Promise<void> => {
+const openPresetFromMenu = async (
+  presetLabel: string,
+  renderAppRoot: () => void
+): Promise<void> => {
   writeConsent(window.localStorage, {
     version: TELEMETRY_CONSENT_COPY.version,
     crashReports: false,
@@ -45,11 +43,11 @@ const openDemoFromMenu = async (renderAppRoot: () => void): Promise<void> => {
   setPageLocation(Object.assign(new URL(pageLocation.href), { assign }))
   try {
     renderAppRoot()
-    await userEvent.click(screen.getByRole('button', { name: DEMO_PRESET_LABEL }))
+    await userEvent.click(screen.getByRole('button', { name: presetLabel }))
     await waitFor(() => {
       if (addressesSentTo.length !== 1) {
         throw new Error(
-          `The menu sent the page to ${addressesSentTo.length} addresses, not to the demo's alone: ${document.body.textContent}`
+          `The menu sent the page to ${addressesSentTo.length} addresses, not to one: ${document.body.textContent}`
         )
       }
     })
@@ -61,4 +59,25 @@ const openDemoFromMenu = async (renderAppRoot: () => void): Promise<void> => {
   renderAppRoot()
 }
 
-export { openDemoFromMenu }
+/**
+ * Open an app's in-browser demo from its connect menu. The consent this answers
+ * and the address it leaves stay on the page, so a test's `afterEach` clears
+ * its storage and its history.
+ *
+ * @param renderAppRoot - Renders the app's root on the page as it stands, with
+ *   testing-library's `render`
+ */
+const openDemoFromMenu = (renderAppRoot: () => void): Promise<void> =>
+  openPresetFromMenu(DEMO_COPY.presetLabel, renderAppRoot)
+
+/**
+ * Open an app on the empty server from its connect menu, as
+ * {@link openDemoFromMenu} opens its demo.
+ *
+ * @param renderAppRoot - Renders the app's root on the page as it stands, with
+ *   testing-library's `render`
+ */
+const openEmptyServerFromMenu = (renderAppRoot: () => void): Promise<void> =>
+  openPresetFromMenu(EMPTY_SERVER_COPY.presetLabel, renderAppRoot)
+
+export { openDemoFromMenu, openEmptyServerFromMenu }

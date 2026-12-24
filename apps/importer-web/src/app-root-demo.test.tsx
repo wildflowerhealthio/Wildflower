@@ -2,7 +2,7 @@ import { createBrowserHistory } from '@tanstack/react-router'
 import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { COMPLETE_HEADING } from '@wildflowerhealthio/importer-react'
-import { DEMO_LINE_TEXT } from '@wildflowerhealthio/smart-app-core'
+import { DEMO_COPY } from '@wildflowerhealthio/smart-app-core'
 import { openDemoFromMenu } from '@wildflowerhealthio/smart-app-react/test-helpers'
 import { publishedSnapshotStub } from '@wildflowerhealthio/synthetic-data-published-snapshot/test-helpers'
 import { afterEach, expect, it, onTestFinished, vi } from 'vite-plus/test'
@@ -36,7 +36,7 @@ it('should take an import to its end in the demo, with no FHIR server', async ()
   vi.stubGlobal('fetch', snapshot.fetch)
   await openDemoFromMenu(renderAppRoot)
 
-  expect(await screen.findByText(DEMO_LINE_TEXT, {}, { timeout: 10_000 })).not.toBeNull()
+  expect(await screen.findByText(DEMO_COPY.lineText, {}, { timeout: 10_000 })).not.toBeNull()
   await userEvent.upload(await screen.findByLabelText('Import file'), harFile('portal-session.har'))
   await userEvent.click(await screen.findByRole('button', { name: 'Continue with 1 file' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Import' }))

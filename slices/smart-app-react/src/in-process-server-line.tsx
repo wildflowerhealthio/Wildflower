@@ -1,8 +1,8 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
-import { DEMO_LINE_TEXT } from '@wildflowerhealthio/smart-app-core'
 import type { ComponentProps, JSX } from 'react'
 
+import type { InProcessServer } from './in-process-servers.ts'
 import styles from './in-process-server-line.module.css'
 
 /**
@@ -10,22 +10,25 @@ import styles from './in-process-server-line.module.css'
  * which go to the root `<div>`.
  */
 interface InProcessServerLineProps extends Omit<ComponentProps<'div'>, 'children'> {
+  /** The server the app is open on. */
+  readonly server: InProcessServer
   /** Leave the server for the connect menu. */
   readonly leaveServer: () => void
 }
 
 /**
- * Says the app is a demo, above it for as long as the demo runs, with the way
- * back out.
+ * Says which server inside the page the app is open on and how long changes
+ * last, above the app, with the way back out.
  */
 const InProcessServerLine = ({
+  server,
   leaveServer,
   className,
   ...rootProps
 }: InProcessServerLineProps): JSX.Element => (
   <div {...rootProps} className={cn(styles['in-process-server-line'], className)}>
-    <span>{DEMO_LINE_TEXT}</span>
-    <LinkButton onClick={leaveServer}>Leave the demo</LinkButton>
+    <span>{server.copy.lineText}</span>
+    <LinkButton onClick={leaveServer}>{server.copy.leaveLabel}</LinkButton>
   </div>
 )
 

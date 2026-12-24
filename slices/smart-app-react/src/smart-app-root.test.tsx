@@ -121,6 +121,9 @@ const REGISTRATION = {
   scope: 'launch openid fhirUser system/MedicationRequest.rs',
 }
 
+/** The demo every app has, which nothing here opens: `smart-app-root-demo.test.tsx` does. */
+const openDemo = (): Promise<never> => Promise.reject(new Error('no test here opens the demo'))
+
 const TELEMETRY: SmartAppTelemetry = {
   dsn: 'https://key@sentry.example/42',
   app: 'medications-web',
@@ -322,6 +325,7 @@ describe('SmartAppRoot', () => {
           registration={REGISTRATION}
           telemetry={TELEMETRY}
           search={SIGN_IN_RETURN}
+          openDemo={openDemo}
         >
           <HandshakeProbe seen={seen} />
         </SmartAppRoot>
@@ -334,6 +338,7 @@ describe('SmartAppRoot', () => {
           registration={REGISTRATION}
           telemetry={TELEMETRY}
           search={SIGN_IN_RETURN}
+          openDemo={openDemo}
         >
           <HandshakeProbe seen={seen} />
         </SmartAppRoot>
@@ -958,6 +963,7 @@ describe('SmartAppRoot telemetry consent', () => {
           registration={REGISTRATION}
           telemetry={{ dsn: appDsn, app: TELEMETRY.app }}
           search=""
+          openDemo={openDemo}
         >
           <div data-testid="app" />
         </SmartAppRoot>
@@ -1010,6 +1016,7 @@ function Shell({
       registration={registration}
       telemetry={TELEMETRY}
       search={search}
+      openDemo={openDemo}
     >
       <div data-testid="app" />
     </SmartAppRoot>
@@ -1039,6 +1046,7 @@ function renderShell({
         basepath={basepath}
         search={search}
         replaceLocation={replaceLocation}
+        openDemo={openDemo}
       >
         {children}
       </SmartAppRoot>
