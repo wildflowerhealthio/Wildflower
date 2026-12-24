@@ -126,8 +126,10 @@ carrying the one `ImagingStudy` its files make up.
   otherFileSets)`**, the importer's `notesAcrossFileSets`, gives
   **`sharedStudyNote(studyInstanceUid)`**, an `ActionRequired`
   `FileSetNote` naming the shared UID, to a file set whose `ImagingStudy`
-  key one of the batch's other read file sets carries too: whichever is
-  imported last replaces the others' series and patient. `importer-core`'s
+  key one of the batch's other read file sets carries too: the one with
+  the latest study date and time (its files' modified time when it states no
+  date), or the last picked when they are equal,
+  replaces the others' series and patient. `importer-core`'s
   `notesOf` asks it whenever a file set's notes are read, so a file set
   read again under other settings leaves no note stale. The note names its
   study, so two such collisions in one pick are two notes, while the sets of
@@ -162,8 +164,8 @@ carrying the one `ImagingStudy` its files make up.
   states a StudyDescription ("No StudyDescription — the study is named by its
   modality and date alone."); `Routine` for an absent
   `AccessionNumber` and — for a study of more than one file — what each file
-  contributed. Every `started` it emits is resolved against `settings.timeZone`,
-  which the settings type keeps to a zone the runtime resolves. A study that
+  contributed. Its `asOfTimes` are each file's StudyDate+Time (`dicomInstantOrStartOfDay`). Those and every
+  `started` it emits are resolved against `settings.timeZone`, which the settings type keeps to a zone the runtime resolves. A study that
   fails to decode is one `unreadableFileSets` entry, its files and why,
   leaving the other studies reviewable.
   **`linkToPatientAndStudy`**, the importer's `linkSourceFile`, links each

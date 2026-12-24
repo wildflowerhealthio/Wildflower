@@ -1,7 +1,7 @@
 import { chromeHarOf, chromeHarToJson, chromePageOf } from '@wildflowerhealthio/http-archive'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { REXALL_PROFILE_URL } from '@wildflowerhealthio/rexall-be-well-source'
-import { type Cause, DateTime, Effect, type ParseResult } from 'effect'
+import { type Cause, DateTime, Effect, Option, type ParseResult } from 'effect'
 
 import * as ChromeHar from '@wildflowerhealthio/synthetic-data-fundamentals/chrome-har'
 
@@ -23,6 +23,7 @@ import chromeFhirCapture from '../../../../importer/har-importer-core/src/fixtur
 const textPick = (fileName: string, text: string): PickedFile.NamedBytes => ({
   fileName,
   bytes: new TextEncoder().encode(text),
+  lastModified: Option.none(),
 })
 
 /** The committed Chrome capture of a FHIR server: a Patient read and an Observation search. */

@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import { DateTime, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as StagedBatch from '../staged-batch.ts'
@@ -14,9 +14,12 @@ import { identifyLocalFile, type ReadableFile } from './local-file.ts'
 
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text)
 
+const MODIFIED_AT = DateTime.unsafeMake('2026-10-31T12:00:00Z')
+
 /** A file that reads back `bytes`, without constructing a DOM `File`. */
 const fileOf = (name: string, bytes: Uint8Array): ReadableFile => ({
   name,
+  lastModified: MODIFIED_AT.epochMillis,
   arrayBuffer: (): Promise<ArrayBuffer> => {
     // Copy into a fresh ArrayBuffer so the promise resolves to a plain ArrayBuffer regardless of the underlying view.
     const copy = new ArrayBuffer(bytes.byteLength)
@@ -44,7 +47,7 @@ describe('identifyLocalFile', () => {
     for (let i = 0; i < expected.length; i += 1) expect(actual[i]).toBe(expected[i])
   }
 
-  it('should stage a HAR file whose bytes look like JSON as recognised, with its name and bytes', async () => {
+  it('should stage a HAR file whose bytes look like JSON as recognised, with its name, bytes and modified time', async () => {
     // Arrange
     const bytes = bytesOf('{"log":{"version":"1.2"}}')
 
@@ -54,6 +57,7 @@ describe('identifyLocalFile', () => {
     // Assert
     expect(staged.format).toBe('har')
     expect(staged.file.fileName).toBe('portal-session.har')
+    expect(staged.file.lastModified).toEqual(Option.some(MODIFIED_AT))
     sameBytes(staged.file.bytes, bytes)
   })
 

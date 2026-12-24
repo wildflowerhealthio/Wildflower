@@ -58,11 +58,13 @@ the graph acyclic. Do **not** widen HAR's binding to cover it.
 
 You write **one file set at a time**. `decodeFileSet(pickedFiles, settings)` takes
 the picked files that are decoded together — each a `PickedFile.Type`
-(`{ id, fileName, bytes }`, the `id` being the slot the batch read gave it) —
+(`{ id, fileName, bytes, lastModified }`, the `id` being the slot the batch
+read gave it) —
 and yields one `DecodedFileSet.Type`: its `pickedFiles` (§1, below), titled
 sections (`SectionedList`) of records, each a `DecodedRecord`
 `{ fileSetScopedKey, resource, sourceUrl }` with its resource **detached**,
-notes, each a `FileSetNote` (see **Notes, not silence** below), and the
+notes, each a `FileSetNote` (see **Notes, not silence** below),
+`asOfTimes` (see **Every time it is as of** below), and the
 answers to the format's own diagnostic questions (see **Diagnostic
 questions** below; `[]` for a format that states none). `sourceUrl` is `Option.none()` unless a source served the
 record at a URL that is the only thing naming it (a FHIR server's `Binary`).
@@ -75,7 +77,7 @@ const decodeMyFormat = <P extends PickedFile.Type>(
   pickedFiles: Arr.NonEmptyReadonlyArray<P>,
   settings: MySettings
 ): Effect.Effect<DecodedFileSet.Type<P>, ParseResult.ParseError> => …
-// { pickedFiles: pickedFiles.map(DecodedFileSet.unidentified), sectionedList, notes, answeredQuestions }
+// { pickedFiles: pickedFiles.map(DecodedFileSet.unidentified), sectionedList, notes, asOfTimes, answeredQuestions }
 // each section:
 //   Section.make(
 //     title,
@@ -180,7 +182,7 @@ onto the file's source file as `masterIdentifier`, and the format's
 whose files name nothing returns `pickedFiles.map(DecodedFileSet.unidentified)`,
 each picked file identifying as nothing.
 
-Four obligations:
+Five obligations:
 
 - **Stable file-set-scoped keys.** A record's `fileSetScopedKey` becomes its batch-scoped key when
   it is placed (`FileSetRecord`'s `batchScopedKey`), so it must be unique within one
@@ -197,6 +199,14 @@ Four obligations:
 - **Sections are the order.** Pick a sectioning that means something: HAR
   sections by URL, LifeLabs by report. A set's records come into the plan in
   section order.
+- **Every time it is as of.** `asOfTimes` lists every time your files state
+  that part of what they hold is as of (HAR: when each response began;
+  LifeLabs: each report's "Reported on"; DICOM: each file's study date and
+  time), as instants, and is empty when they state none. Leave out one you cannot read,
+  and do not choose between them: when two file sets hold one record, the
+  import takes it from the set whose latest time is newest. A set that gives
+  none is dated by its picked files' own modified times
+  (`DecodedFileSet.asOf`).
 - **Notes, not silence.** Anything the decode dropped (a response no kind
   matched, a body the archive never captured, a duplicate) becomes one note,
   so the reviewer's opt-in stays informed. A note is a `FileSetNote.Type`

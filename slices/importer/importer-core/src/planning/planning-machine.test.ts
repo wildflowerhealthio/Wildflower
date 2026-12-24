@@ -61,6 +61,7 @@ const SAMPLE_BATCH: Omit<BatchAsRead, 'readAt'> = {
             id: '0:a.har',
             fileName: 'a.har',
             bytes: new TextEncoder().encode('a.har'),
+            lastModified: Option.none(),
           })
         ),
       ],
@@ -432,8 +433,8 @@ describe('PlanningMachine.handleReadFilesSideEffect and handleReadFilesAgainSide
       },
     }
     const picks = [
-      { fileName: 'a.pdf', bytes: new TextEncoder().encode('a') },
-      { fileName: 'b.pdf', bytes: new TextEncoder().encode('b') },
+      { fileName: 'a.pdf', bytes: new TextEncoder().encode('a'), lastModified: Option.none() },
+      { fileName: 'b.pdf', bytes: new TextEncoder().encode('b'), lastModified: Option.none() },
     ]
     const read = await Effect.runPromise(
       PlanningMachine.handleReadFilesSideEffect(recording, SideEffect.ReadFiles({ picks })).pipe(

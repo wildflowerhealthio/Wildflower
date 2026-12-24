@@ -15,7 +15,7 @@ import {
   type ResourceType,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, FastCheck as fc, Option, Schema } from 'effect'
+import { DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as DecodedFileSet from './decoded-file-set.ts'
@@ -121,13 +121,19 @@ const sectionOf = (
   )
 
 /** The one picked file every set here was read from. */
-const PICKED_FILE: PickedFile.Type = { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }
+const PICKED_FILE: PickedFile.Type = {
+  id: '0:a.har',
+  fileName: 'a.har',
+  bytes: new Uint8Array(),
+  lastModified: Option.none(),
+}
 
 /** The file set of `sections`, read from {@link PICKED_FILE}, with no notes. */
 const fileSetOf = (sections: readonly Section.Type<DecodedRecord.Type>[]): DecodedFileSet.Type => ({
   pickedFiles: [DecodedFileSet.unidentified(PICKED_FILE)],
   sectionedList: SectionedList.make(sections),
   notes: [],
+  asOfTimes: [],
   answeredQuestions: [],
 })
 
@@ -156,6 +162,50 @@ const recordsWithProvisionalIdsIn = (
   sections: readonly Section.Type<DecodedRecord.Type>[]
 ): readonly DecodedFileSet.RecordWithProvisionalId[] =>
   SectionedList.rows(sectionsWithProvisionalIdsIn(sections))
+
+describe('DecodedFileSet.asOf', () => {
+  const [earliest, middle, latest] = [
+    DateTime.unsafeMake('2026-10-01T00:00:00Z'),
+    DateTime.unsafeMake('2026-10-02T00:00:00Z'),
+    DateTime.unsafeMake('2026-10-03T00:00:00Z'),
+  ]
+
+  it.each([
+    {
+      case: 'the latest time its files state, over a later modified time',
+      asOfTimes: [middle, earliest],
+      lastModified: Option.some(latest),
+      expected: Option.some(middle),
+    },
+    {
+      case: 'the latest modified time of its files when they state none',
+      asOfTimes: [],
+      lastModified: Option.some(latest),
+      expected: Option.some(latest),
+    },
+    {
+      case: 'the modified time of the files that have one',
+      asOfTimes: [],
+      lastModified: Option.none(),
+      expected: Option.some(earliest),
+    },
+  ])('is $case', ({ asOfTimes, lastModified, expected }) => {
+    const fileSet: DecodedFileSet.Type = {
+      ...fileSetOf([]),
+      pickedFiles: [
+        DecodedFileSet.unidentified({ ...PICKED_FILE, lastModified }),
+        DecodedFileSet.unidentified({ ...PICKED_FILE, lastModified: Option.some(earliest) }),
+      ],
+      asOfTimes,
+    }
+
+    expect(DecodedFileSet.asOf(fileSet)).toEqual(expected)
+  })
+
+  it('is none when its files state no time and have no modified time', () => {
+    expect(DecodedFileSet.asOf(fileSetOf([]))).toEqual(Option.none())
+  })
+})
 
 describe('DecodedFileSet.recordsWithProvisionalIdsOf, provisional ids', () => {
   it('gives a keyed record the id its key derives', () => {

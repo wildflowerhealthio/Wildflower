@@ -130,7 +130,9 @@ const rePickedIdsOf = (
 ): Effect.Effect<readonly string[], unknown, DecodeRequirements> =>
   Schema.decodeUnknown(PickedFile.FromDocumentReference)(sourceFile).pipe(
     Effect.provideService(PickedFile.Format, formatRegistry[kind].sourceFileFormat),
-    Effect.flatMap(({ fileName, bytes }) => suggestedImportOf([{ fileName, bytes }])),
+    Effect.flatMap(({ fileName, bytes, lastModified }) =>
+      suggestedImportOf([{ fileName, bytes, lastModified }])
+    ),
     Effect.map((rePicked) =>
       sourceFilesOf(rePicked).map(([, resource]) => literalReferenceOf(resource))
     )

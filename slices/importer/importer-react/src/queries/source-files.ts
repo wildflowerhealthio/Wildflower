@@ -246,7 +246,7 @@ const useSourceFilesQuery = (): UseInfiniteQueryResult<
  *   its listing is read over
  * @param row - The row a selection or preview identified — its id and its
  *   classified format
- * @returns The stored file's own name and raw bytes
+ * @returns The stored file's own name and raw bytes, with no modified time
  *
  * @remarks
  * Decodes through `PickedFile.FromDocumentReference` under the row's format's
@@ -268,10 +268,12 @@ const fetchSourceFile = (
     Effect.gen(function* () {
       const client = yield* FhirR4ResourcesHttpApiClient
       const resource = yield* client.DocumentReference.GetById({ path: { id: row.id } })
-      const { fileName, bytes } = yield* Schema.decode(PickedFile.FromDocumentReference)(
-        resource
-      ).pipe(Effect.provideService(PickedFile.Format, formatRegistry[row.format].sourceFileFormat))
-      return { fileName, bytes }
+      const { fileName, bytes, lastModified } = yield* Schema.decode(
+        PickedFile.FromDocumentReference
+      )(resource).pipe(
+        Effect.provideService(PickedFile.Format, formatRegistry[row.format].sourceFileFormat)
+      )
+      return { fileName, bytes, lastModified }
     })
   )
 

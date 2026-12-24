@@ -255,13 +255,14 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
 
 - **`FileSetRecord`** (`file-set-record.ts`) — one file set's record of an entity,
   as Place finished it: its file set's id (`fileSetId`, an
-  `importer-fundamentals` `FileSetId.Type`), batch-scoped key, designation,
+  `importer-fundamentals` `FileSetId.Type`) and the time that set is as of
+  (`fileSetAsOf`, `DecodedFileSet.asOf`), batch-scoped key, designation,
   `isImplied`, the resource detached, `sourceUrl` and its provisional id
   (`importer-fundamentals`' `ProvisionalId.Type`), the id Place gave it:
   **`Derived`**, the same on every import, from the key of a record keyed by
   identifier or from a source file's content, or **`Minted`** for a decoded
   record with no key identifier.
-  **`fromRecordWithProvisionalId(fileSetId, keyPrefix, placed, finishedResource)`**
+  **`fromRecordWithProvisionalId(fileSetId, fileSetAsOf, keyPrefix, placed, finishedResource)`**
   builds a record's from its `DecodedFileSet.RecordWithProvisionalId` and its resource
   as the format's hooks linked it and Place stamped it: its batch-scoped
   key is `keyPrefix` before the record's file-set-scoped key
@@ -270,7 +271,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   (`designationUnder`: `<Type>/<id>` for a `Derived` one, or
   `<Type> (<batchScopedKey>)` for a `Minted` one, whose id changes on
   every re-decode), so no decoder designates its records.
-  **`fromSourceFile(fileSetId, pickedSourceFile)`** builds a source file's.
+  **`fromSourceFile(fileSetId, fileSetAsOf, pickedSourceFile)`** builds a source file's.
   Each composes its batch-scoped key, which is unique within the batch;
   **`provisionalLiteralOf`**, `<Type>/<id>` under its
   provisional id. It is a class that holds an incoming resource
@@ -384,9 +385,10 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   first file-set record is. It is the only place a record is made of
   file-set records. It
   settles each record from the file-set records under its key, and owns which one the record is taken
-  from, the one that prevails (`lastDecodedElseLast`): the last decoded
-  one in plan order (one whose file set holds the record), else the last when every one is
-  implied. It gives
+  from, the one that prevails: the last in **`leastToMostPrevailing`**, which
+  puts implied ones before decoded ones (those whose file set holds the
+  record), then those with no `fileSetAsOf` first and the rest from
+  oldest to newest, equal ones in plan order. It gives
   `provisionalId`, `designation`, `sourceUrl`, `membership.takenFrom`
   (the id of the file set the plan lists the record under) and `resource`,
   which carries as well every qualified identifier of every decoded
@@ -1245,8 +1247,8 @@ server resources it names. Suggest gives each record its plan entry.
   has a file-set record naming someone, and all that do name the same
   Patient. A prescription reference by an identifier several records carry
   and none owns (`ambiguousIdentifiersAmong`) could be any of theirs, so it
-  counts as no agreement. With none, the fill keeps the last `subject` a
-  file-set record states, else has none. References are compared by who they name
+  counts as no agreement. With none, the fill keeps the `subject` the
+  most prevailing file-set record to state one gives (`IncomingRecord.leastToMostPrevailing`), else has none. References are compared by who they name
   (`PersonNamed`): `InImport`, the record of the import
   `RecordKeyIndex.recordKeyNamedBy` gives, or `OutsideImport`, by the text of
   the reference, its logical reference key or its literal. A `display`

@@ -194,20 +194,20 @@ const harImporter: FileImporter.Type<null, typeof format> = {
   decode: DecodeFunction.make({
     format,
     decodeFileSet: (pickedFiles) =>
-      decodeHar(pickedFiles[0].bytes).pipe(
-        Effect.flatMap((responses) => preview(fhirPool, responses)),
-        Effect.map((previews) => {
-          const heldPreviews = withRepeatedRecordsAsDuplicates(
-            mergeSharedResources(fhirSources, previews)
-          )
-          return {
-            pickedFiles: Arr.map(pickedFiles, DecodedFileSet.unidentified),
-            sectionedList: sectionsByUrl(heldPreviews),
-            notes: notesFor(heldPreviews),
-            answeredQuestions: askAboutArchive(fhirSources, previews),
-          }
-        })
-      ),
+      Effect.gen(function* () {
+        const responses = yield* decodeHar(pickedFiles[0].bytes)
+        const previews = yield* preview(fhirPool, responses)
+        const heldPreviews = withRepeatedRecordsAsDuplicates(
+          mergeSharedResources(fhirSources, previews)
+        )
+        return {
+          pickedFiles: Arr.map(pickedFiles, DecodedFileSet.unidentified),
+          sectionedList: sectionsByUrl(heldPreviews),
+          notes: notesFor(heldPreviews),
+          asOfTimes: responses.map(({ startedAt }) => startedAt),
+          answeredQuestions: askAboutArchive(fhirSources, previews),
+        }
+      }),
   }),
 }
 

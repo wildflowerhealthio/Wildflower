@@ -263,7 +263,14 @@ describe('the sample captures', () => {
   ])('earn no unexpected answer from %s', async (fileName, har) => {
     const { fileSets } = await Effect.runPromise(
       harImporter.decode(
-        [{ id: `0:${fileName}`, fileName, bytes: new TextEncoder().encode(JSON.stringify(har)) }],
+        [
+          {
+            id: `0:${fileName}`,
+            fileName,
+            bytes: new TextEncoder().encode(JSON.stringify(har)),
+            lastModified: Option.none(),
+          },
+        ],
         null
       )
     )

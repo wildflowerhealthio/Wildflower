@@ -13,15 +13,15 @@ import {
 } from '@wildflowerhealthio/importer-core/planning'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
+import type { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
 import type { ShoppersAccount } from '@wildflowerhealthio/synthetic-data-shoppers-drugmart'
-import { Effect, Layer, Schema } from 'effect'
+import { Effect, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { textPick } from './fixture-picks.ts'
 import {
+  extractorReadingPrintedText,
   lifeLabsPick,
-  printedDocumentOf,
   SHOPPERS_ACCOUNT,
   SHOPPERS_FAMILY_ACCOUNT,
   shoppersPick,
@@ -74,11 +74,6 @@ const harWithOnly = (
 
 const isCustomer = (url: string): boolean => url.includes('/customers/pcid/')
 const isHistory = (url: string): boolean => url.includes('/prescription-history?')
-
-/** An extractor that reads a picked "PDF" as the positioned text it carries. */
-const extractorReadingPrintedText = Layer.succeed(PositionedTextExtractor, {
-  extract: (bytes) => Effect.sync(() => printedDocumentOf(bytes)),
-})
 
 /** `effect` run with the printed-text extractor. */
 const run = <A>(effect: Effect.Effect<A, unknown, PositionedTextExtractor>): Promise<A> =>
