@@ -10298,6 +10298,72 @@
       }
     },
     {
+      "name": "Procedure by instantiates-canonical, the id its URL ends in, one version",
+      "request": {
+        "method": "GET",
+        "target": "Procedure?instantiates-canonical=squats|2"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Procedure?instantiates-canonical=squats%7C2"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Procedure/instance-of-2",
+              "resource": {
+                "resourceType": "Procedure",
+                "id": "instance-of-2",
+                "instantiatesCanonical": [
+                  "http://example.org/PlanDefinition/squats|2"
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Procedure by instantiates-canonical, the type and id its URL ends in, one version",
+      "request": {
+        "method": "GET",
+        "target": "Procedure?instantiates-canonical=PlanDefinition/squats|2"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Procedure?instantiates-canonical=PlanDefinition%2Fsquats%7C2"
+            }
+          ],
+          "entry": []
+        }
+      }
+    },
+    {
       "name": "Procedure by instantiates-canonical, more of the end of its URL",
       "request": {
         "method": "GET",
