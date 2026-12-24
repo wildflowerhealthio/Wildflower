@@ -12,7 +12,7 @@ import { areRecordsOfDifferentPatients } from './records-of-different-patients.t
 describe('areRecordsOfDifferentPatients', () => {
   it('should take a stored record for hers when it names the stored Patient she is certainly', () => {
     // Arrange
-    const tyra = knownAs([[stored(P_7), MatchBasis.IdentifierCarriedByOneRecord()]])
+    const tyra = knownAs([[stored(P_7), byIdentifier({})]])
 
     // Act
     const different = areRecordsOfDifferentPatients(
@@ -26,8 +26,8 @@ describe('areRecordsOfDifferentPatients', () => {
   })
 
   it.each([
-    { basis: MatchBasis.OnlyFamilyNameAgrees() },
-    { basis: MatchBasis.IdentifierSharedByPatientsBornOnDifferentDays() },
+    { basis: MatchBasis.ByNameOnly({ nameAgreement: 'family only' }) },
+    { basis: byIdentifier({ toldApartBy: Option.some('birth date') }) },
   ])(
     "should take a stored record for another patient's when the stored Patient it names is only possibly her ($basis._tag)",
     ({ basis }) => {
@@ -58,14 +58,20 @@ describe('areRecordsOfDifferentPatients', () => {
     // Act
     const different = {
       oneCarriesIt: areRecordsOfDifferentPatients(
-        knownAs([[stored(P_7), MatchBasis.IdentifierCarriedByOneRecord()]]),
+        knownAs([[stored(P_7), byIdentifier({})]]),
         incoming,
         namingByNumber
       ),
       oneOfTwoIsOnlyPossiblyHer: areRecordsOfDifferentPatients(
         knownAs([
-          [stored(P_7), MatchBasis.IdentifierCarriedBySeveralRecords()],
-          [p8, MatchBasis.IdentifierSharedByPatientsBornOnDifferentDays()],
+          [
+            stored(P_7),
+            byIdentifier({
+              recordsWithIdentifier: 2,
+              nameAgreement: Option.some('family and given'),
+            }),
+          ],
+          [p8, byIdentifier({ recordsWithIdentifier: 2, toldApartBy: Option.some('birth date') })],
         ]),
         incoming,
         namingByNumber
@@ -121,7 +127,7 @@ describe('areRecordsOfDifferentPatients', () => {
 
   it('should not take two records for different patients when either names no patient', () => {
     // Arrange
-    const tyra = knownAs([[stored(P_7), MatchBasis.OnlyFamilyNameAgrees()]])
+    const tyra = knownAs([[stored(P_7), MatchBasis.ByNameOnly({ nameAgreement: 'family only' })]])
     const { subject: _subject, ...noPatient } = weightOf('Patient/unused')
 
     // Act
@@ -147,17 +153,17 @@ describe('gradeExactMatches', () => {
   const basesOf = (
     exactMatches: readonly FhirResourceWithId[],
     patientOfQuery: Option.Option<PatientOfQuery>
-  ): readonly string[] =>
+  ): readonly MatchBasis.Type[] =>
     gradeExactMatches({
       query: MatchQuery.fromResource(stored(weightOf('Patient/tyra'))),
       exactMatches,
       storedUnderDerivedId: Option.none(),
       patientOfQuery,
-    }).map(({ basis }) => basis._tag)
+    }).map(({ basis }) => basis)
 
-  it("should say an exact match is another patient's record before it says how many carry the identifier", () => {
+  it("should say an exact match is another patient's record, and count it among those that answer", () => {
     // Arrange
-    const tyra = knownAs([[stored(P_7), MatchBasis.IdentifierCarriedByOneRecord()]])
+    const tyra = knownAs([[stored(P_7), byIdentifier({})]])
     const hers = stored(weightOf('Patient/p-7'))
     const strangers = stored({ ...weightOf('Patient/p-9'), id: 'w-2' })
 
@@ -170,9 +176,12 @@ describe('gradeExactMatches', () => {
 
     // Assert
     expect(bases).toEqual({
-      onlyHers: ['IdentifierCarriedByOneRecord'],
-      onlyStrangers: ['IdentifierSharedByRecordsOfDifferentPatients'],
-      both: ['IdentifierCarriedBySeveralRecords', 'IdentifierSharedByRecordsOfDifferentPatients'],
+      onlyHers: [byIdentifier({})],
+      onlyStrangers: [byIdentifier({ toldApartBy: Option.some('patient') })],
+      both: [
+        byIdentifier({ recordsWithIdentifier: 2 }),
+        byIdentifier({ recordsWithIdentifier: 2, toldApartBy: Option.some('patient') }),
+      ],
     })
   })
 
@@ -183,13 +192,13 @@ describe('gradeExactMatches', () => {
     const basesGiven = (
       exactMatches: readonly FhirResourceWithId[],
       storedUnderDerivedId: FhirResourceWithId
-    ): readonly string[] =>
+    ): readonly (readonly [string, MatchBasis.Type])[] =>
       gradeExactMatches({
         query: MatchQuery.fromResource(stored(weightOf('Patient/tyra'))),
         exactMatches,
         storedUnderDerivedId: Option.some(storedUnderDerivedId),
         patientOfQuery: Option.none(),
-      }).map(({ resource, basis }) => `${resource.id} ${basis._tag}`)
+      }).map(({ resource, basis }) => [resource.id, basis])
 
     // Act
     const bases = {
@@ -200,18 +209,18 @@ describe('gradeExactMatches', () => {
 
     // Assert
     expect(bases).toEqual({
-      alone: ['derived StoredUnderIdDerivedFromIdentifier'],
+      alone: [['derived', byIdentifier({ held: 'under derived id' })]],
       besideOneCarrying: [
-        'w-1 IdentifierCarriedBySeveralRecords',
-        'derived StoredUnderIdDerivedFromIdentifierAmongSeveralRecords',
+        ['w-1', byIdentifier({ recordsWithIdentifier: 2 })],
+        ['derived', byIdentifier({ held: 'under derived id', recordsWithIdentifier: 2 })],
       ],
-      alsoCarrying: ['w-1 IdentifierCarriedByOneRecord'],
+      alsoCarrying: [['w-1', byIdentifier({})]],
     })
   })
 
-  it("should say a stored resource under the derived id is another patient's record before it says how it answers", () => {
+  it("should say a stored resource under the derived id is another patient's record", () => {
     // Arrange
-    const tyra = knownAs([[stored(P_7), MatchBasis.IdentifierCarriedByOneRecord()]])
+    const tyra = knownAs([[stored(P_7), byIdentifier({})]])
     const strangersUnderDerivedId = stored({
       ...weightOf('Patient/p-9'),
       id: 'derived',
@@ -227,8 +236,8 @@ describe('gradeExactMatches', () => {
     })
 
     // Assert
-    expect(graded.map(({ basis }) => basis._tag)).toEqual([
-      'IdentifierSharedByRecordsOfDifferentPatients',
+    expect(graded.map(({ basis }) => basis)).toEqual([
+      byIdentifier({ held: 'under derived id', toldApartBy: Option.some('patient') }),
     ])
   })
 
@@ -240,7 +249,72 @@ describe('gradeExactMatches', () => {
     const bases = basesOf([strangers], Option.none())
 
     // Assert
-    expect(bases).toEqual(['IdentifierCarriedByOneRecord'])
+    expect(bases).toEqual([byIdentifier({})])
+  })
+
+  it('should say what the names of each of several Patients carrying one number agree with the query on, so only the one named as it is probable', () => {
+    // Arrange
+    const sharingNumber = (id: string, name: readonly object[]): FhirResourceWithId =>
+      stored({ ...P_7, id, name, birthDate: '1980-02-03' })
+    const ann = sharingNumber('ann', [{ family: 'Brown', given: ['Ann'] }])
+    const beth = sharingNumber('beth', [{ family: 'Brown', given: ['Beth'] }])
+    const unnamed = sharingNumber('unnamed', [])
+
+    // Act
+    const graded = gradeExactMatches({
+      query: MatchQuery.fromResource(ann),
+      exactMatches: [ann, beth, unnamed],
+      storedUnderDerivedId: Option.none(),
+      patientOfQuery: Option.none(),
+    })
+
+    // Assert
+    expect(
+      graded.map(({ resource, basis }) => [resource.id, basis, MatchBasis.gradeOf(basis)])
+    ).toEqual([
+      [
+        'ann',
+        byIdentifier({
+          recordsWithIdentifier: 3,
+          nameAgreement: Option.some('family and given'),
+        }),
+        'probable',
+      ],
+      [
+        'beth',
+        byIdentifier({ recordsWithIdentifier: 3, nameAgreement: Option.some('family only') }),
+        'possible',
+      ],
+      ['unnamed', byIdentifier({ recordsWithIdentifier: 3 }), 'possible'],
+    ])
+  })
+
+  it('should grade the only Patient carrying the number certain though its name agrees with the query on nothing', () => {
+    // Arrange
+    const query = stored({
+      ...P_7,
+      id: 'query',
+      name: [{ family: 'Brown', given: ['Ann'] }],
+      birthDate: '1980-02-03',
+    })
+    const renamed = stored({
+      ...P_7,
+      name: [{ family: 'Green', given: ['Zoe'] }],
+      birthDate: '1980-02-03',
+    })
+
+    // Act
+    const graded = gradeExactMatches({
+      query: MatchQuery.fromResource(query),
+      exactMatches: [renamed],
+      storedUnderDerivedId: Option.none(),
+      patientOfQuery: Option.none(),
+    })
+
+    // Assert
+    expect(graded.map(({ basis }) => [basis, MatchBasis.gradeOf(basis)])).toEqual([
+      [byIdentifier({}), 'certain'],
+    ])
   })
 })
 
@@ -279,3 +353,15 @@ const knownAs = (
   matches: matches.map(([resource, basis]) => ({ resource, basis })),
   equivalentLiteralReferences: EquivalentLiteralReferences.make([]),
 })
+
+/** A basis by identifier with `parts` over these: carried, the only stored resource that answers, the names agreeing on nothing, nothing telling the two apart. */
+const byIdentifier = (
+  parts: Partial<Extract<MatchBasis.Type, { readonly _tag: 'ByIdentifier' }>>
+): MatchBasis.Type =>
+  MatchBasis.ByIdentifier({
+    held: 'carried',
+    recordsWithIdentifier: 1,
+    nameAgreement: Option.none(),
+    toldApartBy: Option.none(),
+    ...parts,
+  })

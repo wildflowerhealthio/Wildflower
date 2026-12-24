@@ -1,8 +1,9 @@
 /**
  * What an exact match is a match on: the basis each stored resource that
  * answers to an identifier of a query takes, by carrying it or by sitting
- * under the id derived from it, by every rule that tells two such records
- * apart, in the one order they are tried.
+ * under the id derived from it. Every fact its grade is read off is found
+ * here: how many answer, what their names agree on, and what tells two such
+ * records apart.
  *
  * @packageDocumentation
  */
@@ -12,6 +13,7 @@ import { type FhirResourceWithId, sameStoredResource } from '../resources/fhir-r
 import * as MatchBasis from './match-basis.ts'
 import * as MatchGrade from './match-grade.ts'
 import type * as MatchQuery from './match-query.ts'
+import { nameAgreementBetween } from './name-matching-rules.ts'
 import {
   areRecordsOfDifferentPatients,
   type PatientOfQuery,
@@ -38,56 +40,25 @@ const isOfAnotherPatientThan = (
     areRecordsOfDifferentPatients(knownOfPatient, queryResource, stored)
   ).pipe(Option.getOrElse(() => false))
 
-/** How a stored resource answers to a query's identifiers: by carrying one, or by sitting under the id derived from one. */
-type HowFound = 'carries identifier' | 'stored under derived id'
-
 /**
- * What `stored`, a stored resource that answers to an identifier of
- * `query`, is a match of it on, the first of these that holds:
- *
- * - `IdentifierSharedByPatientsBornOnDifferentDays` (`possible`) for a
- *   Patient born another day than the query's ({@link isBornAnotherDayThan}).
- * - `IdentifierSharedByRecordsOfDifferentPatients` (`possible`) for a record
- *   of another patient than the query's resource ({@link isOfAnotherPatientThan}).
- * - When other stored resources answer to the query's identifiers too
- *   (`probable`): `IdentifierCarriedBySeveralRecords` for one that carries
- *   an identifier, `StoredUnderIdDerivedFromIdentifierAmongSeveralRecords`
- *   for the one under the derived id.
- * - Else (`certain`): `IdentifierCarriedByOneRecord`, or
- *   `StoredUnderIdDerivedFromIdentifier`.
+ * What tells `stored`, a stored resource that answers to an identifier of
+ * `query`, apart from `query`'s resource, the first of these that holds:
+ * their birth dates ({@link isBornAnotherDayThan}), or their patients
+ * ({@link isOfAnotherPatientThan}); `None` when neither does.
  */
-const exactMatchBasisOf = ({
-  query,
-  stored,
-  howFound,
-  isOnlyOne,
-  patientOfQuery,
-}: {
-  readonly query: MatchQuery.Type
-  readonly stored: FhirResourceWithId
-  readonly howFound: HowFound
-  readonly isOnlyOne: boolean
-  readonly patientOfQuery: Option.Option<PatientOfQuery>
-}): MatchBasis.Type => {
-  if (isBornAnotherDayThan(query, stored)) {
-    return MatchBasis.IdentifierSharedByPatientsBornOnDifferentDays()
-  }
-  if (isOfAnotherPatientThan(query, stored, patientOfQuery)) {
-    return MatchBasis.IdentifierSharedByRecordsOfDifferentPatients()
-  }
-  if (howFound === 'carries identifier') {
-    return isOnlyOne
-      ? MatchBasis.IdentifierCarriedByOneRecord()
-      : MatchBasis.IdentifierCarriedBySeveralRecords()
-  }
-  return isOnlyOne
-    ? MatchBasis.StoredUnderIdDerivedFromIdentifier()
-    : MatchBasis.StoredUnderIdDerivedFromIdentifierAmongSeveralRecords()
+const whatTellsApart = (
+  query: MatchQuery.Type,
+  stored: FhirResourceWithId,
+  patientOfQuery: Option.Option<PatientOfQuery>
+): Option.Option<MatchBasis.ToldApartBy> => {
+  if (isBornAnotherDayThan(query, stored)) return Option.some('birth date')
+  if (isOfAnotherPatientThan(query, stored, patientOfQuery)) return Option.some('patient')
+  return Option.none()
 }
 
 /**
  * Every stored resource that answers to an identifier of `query`, each
- * once, with what it is a match of it on ({@link exactMatchBasisOf}):
+ * once, with what it is a match of it on (`MatchBasis.ByIdentifier`):
  * `exactMatches`, those carrying one of its identifiers, in the order
  * given; then `storedUnderDerivedId`, the one under the id derived from its
  * identifier (`localResourceId`), when it is none of those
@@ -98,6 +69,13 @@ const exactMatchBasisOf = ({
  * @param patientOfQuery - What is known of the patient `query`'s resource
  *   names, by which a record of another patient is told apart; `None` when
  *   no match of `query` is to be told apart by its patient
+ *
+ * @remarks
+ * Each basis holds how many stored resources answer, what the names of this
+ * one agree with the query's resource on (`nameAgreementBetween`), and what
+ * tells the two apart ({@link whatTellsApart}). The grade those give is
+ * `MatchBasis.gradeOf`'s to say, so a rule that lowers an exact match's
+ * grade is a fact found here and a line there, never a caller's.
  */
 const gradeExactMatches = ({
   query,
@@ -114,16 +92,23 @@ const gradeExactMatches = ({
   const underDerivedIdOnly = Option.toArray(storedUnderDerivedId).filter(
     (stored) => !Array.containsWith(sameStoredResource)(carrying, stored)
   )
-  const isOnlyOne = carrying.length + underDerivedIdOnly.length === 1
+  const recordsWithIdentifier = carrying.length + underDerivedIdOnly.length
   const gradedAs =
-    (howFound: HowFound) =>
+    (held: MatchBasis.IdentifierHeld) =>
     (stored: FhirResourceWithId): GradedMatch => ({
       resource: stored,
-      basis: exactMatchBasisOf({ query, stored, howFound, isOnlyOne, patientOfQuery }),
+      basis: MatchBasis.ByIdentifier({
+        held,
+        recordsWithIdentifier,
+        nameAgreement: Option.flatMap(query.resource, (queryResource) =>
+          nameAgreementBetween(queryResource, stored)
+        ),
+        toldApartBy: whatTellsApart(query, stored, patientOfQuery),
+      }),
     })
   return [
-    ...carrying.map(gradedAs('carries identifier')),
-    ...underDerivedIdOnly.map(gradedAs('stored under derived id')),
+    ...carrying.map(gradedAs('carried')),
+    ...underDerivedIdOnly.map(gradedAs('under derived id')),
   ]
 }
 

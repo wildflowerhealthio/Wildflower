@@ -122,7 +122,9 @@ const exactMatches = (
 
 /** A basis a match found by name takes at `grade`: every name agreeing for `probable`, the family name only for `possible`. */
 const nameBasisGraded = (grade: 'probable' | 'possible'): MatchBasis.Type =>
-  grade === 'probable' ? MatchBasis.FamilyAndGivenNamesAgree() : MatchBasis.OnlyFamilyNameAgrees()
+  MatchBasis.ByNameOnly({
+    nameAgreement: grade === 'probable' ? 'family and given' : 'family only',
+  })
 
 /** A search that found each of `matches`, a resource and its grade, by name, in that order. */
 const fuzzyMatches = (
@@ -410,9 +412,9 @@ const tyraSearchResultArbitrary: fc.Arbitrary<ResourceMatch.SearchResult> = fc.o
     fc.record({
       resource: storedTyraArbitrary,
       basis: fc.constantFrom(
-        MatchBasis.FamilyAndGivenNamesAgree(),
-        MatchBasis.OnlyFamilyNameAgrees(),
-        MatchBasis.OnlyGivenNameAgrees()
+        MatchBasis.ByNameOnly({ nameAgreement: 'family and given' }),
+        MatchBasis.ByNameOnly({ nameAgreement: 'family only' }),
+        MatchBasis.ByNameOnly({ nameAgreement: 'given only' })
       ),
     }),
     5

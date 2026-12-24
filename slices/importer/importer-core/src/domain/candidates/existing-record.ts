@@ -6,7 +6,7 @@
  */
 import { MatchBasis, type MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { Data, Match, Option } from 'effect'
+import { Data, Option } from 'effect'
 
 /**
  * How the plan comes to know of an existing record: for a reason the
@@ -39,33 +39,20 @@ const basisOf: (knownBy: KnownBy) => Option.Option<MatchBasis.Type> = $match({
 
 /**
  * Whether an existing record known by `knownBy` is a record of another
- * patient than the incoming record: it is a match of it on
- * `IdentifierSharedByRecordsOfDifferentPatients` ({@link basisOf}).
+ * patient than the incoming record: what it is a match of it on
+ * ({@link basisOf}) tells the two apart by their patient
+ * (`MatchBasis.toldApartByOf`).
  */
 const isOfAnotherPatient = (knownBy: KnownBy): boolean =>
-  Option.exists(basisOf(knownBy), MatchBasis.$is('IdentifierSharedByRecordsOfDifferentPatients'))
+  basisOf(knownBy).pipe(Option.flatMap(MatchBasis.toldApartByOf), Option.contains('patient'))
 
 /**
- * The grade a search gave a match on `basis`; `None` for one no search
- * found, which only sits under the id derived for the record.
+ * The grade of an existing record known by `knownBy`: the one what it is a
+ * match on gives (`MatchBasis.gradeOf`); `None` for one the reviewer chose,
+ * which nothing matched.
  */
-const searchGradeOfBasis: (basis: MatchBasis.Type) => Option.Option<MatchGrade.Type> =
-  Match.type<MatchBasis.Type>().pipe(
-    Match.tag(
-      'StoredUnderIdDerivedFromIdentifier',
-      'StoredUnderIdDerivedFromIdentifierAmongSeveralRecords',
-      () => Option.none()
-    ),
-    Match.orElse((basis) => Option.some(MatchBasis.gradeOf(basis)))
-  )
+const gradeIfMatched = (knownBy: KnownBy): Option.Option<MatchGrade.Type> =>
+  Option.map(basisOf(knownBy), MatchBasis.gradeOf)
 
-/**
- * The grade a search gave an existing record known by `knownBy`
- * ({@link searchGradeOfBasis}); `None` for one the reviewer chose, and for
- * one no search found.
- */
-const searchGradeOf = (knownBy: KnownBy): Option.Option<MatchGrade.Type> =>
-  Option.flatMap(basisOf(knownBy), searchGradeOfBasis)
-
-export { basisOf, ChosenByReviewer, isOfAnotherPatient, Matched, searchGradeOf }
+export { basisOf, ChosenByReviewer, gradeIfMatched, isOfAnotherPatient, Matched }
 export type { KnownBy, Type }

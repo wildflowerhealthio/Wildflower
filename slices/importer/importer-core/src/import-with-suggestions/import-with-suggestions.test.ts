@@ -127,7 +127,7 @@ const namesake = (id: string): ResourceMatch.GradedMatch => ({
     name: [{ family: 'Ashford', given: ['Tyra'] }],
     birthDate: '1990-01-02',
   }),
-  basis: MatchBasis.FamilyAndGivenNamesAgree(),
+  basis: MatchBasis.ByNameOnly({ nameAgreement: 'family and given' }),
 })
 
 /** A server in which two Patients match every Patient of the import by name, and nothing else matches. */

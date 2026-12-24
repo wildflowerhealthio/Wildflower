@@ -101,7 +101,7 @@ describe('ResourceMatch.search: the identifier stage', () => {
     ])
   })
 
-  it('should grade each exact match of a query whose identifiers name several stored resources probable', async () => {
+  it('should grade each exact match of a query whose identifiers name several stored resources possible when no name says which', async () => {
     // Arrange
     const query = queryOf(patientWire({ identifier: [SHOPPERS_1, SHOPPERS_2] }))
     const server = inMemoryServer([
@@ -117,7 +117,7 @@ describe('ResourceMatch.search: the identifier stage', () => {
       found: Array.zipWith([query], result, foundRefs),
       urls: requests.map(({ url }) => url),
     }).toEqual({
-      found: [['Patient/p-1 probable exact', 'Patient/p-2 probable exact']],
+      found: [['Patient/p-1 possible exact', 'Patient/p-2 possible exact']],
       urls: ['/Patient/_search'],
     })
   })
@@ -439,12 +439,31 @@ describe('gradeExactMatches', () => {
     })
   })
 
-  it('should grade each of several probable, but for one born another day', async () => {
+  it('should grade each of several possible, one born another day among them, when no name says which', async () => {
     // Act
     const found = await foundFor(BORN, [storedBorn('p-1', BORN), storedBorn('p-2', '1950-06-07')])
 
     // Assert
-    expect(found).toEqual(['Patient/p-1 probable exact', 'Patient/p-2 possible exact'])
+    expect(found).toEqual(['Patient/p-1 possible exact', 'Patient/p-2 possible exact'])
+  })
+
+  it('should grade the one of several whose family and given names agree with the query probable', async () => {
+    // Arrange
+    const query = queryOf(
+      patientWire({ identifier: [SHOPPERS_1], name: [ANN_BROWN], birthDate: BORN })
+    )
+    const server = inMemoryServer([
+      patientWire({ id: 'p-1', identifier: [SHOPPERS_1], name: [ANN_BROWN], birthDate: BORN }),
+      patientWire({ id: 'p-2', identifier: [SHOPPERS_1], birthDate: BORN }),
+    ])
+
+    // Act
+    const { result } = await runWith(ResourceMatch.search([query], CERTAIN_ONLY), server)
+
+    // Assert
+    expect(Array.zipWith([query], result, foundRefs)).toEqual([
+      ['Patient/p-1 probable exact', 'Patient/p-2 possible exact'],
+    ])
   })
 
   it('should grade the one match of a query that carries no resource certain', async () => {

@@ -1,4 +1,4 @@
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchBasis, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { FastCheck as fc, Option } from 'effect'
@@ -83,8 +83,8 @@ const ofAnotherPatient = (
     incomingWithCandidates,
     patientOfRecord(importWithCandidates, incomingWithCandidates)
   )
-    .gradedIdentityMatches.filter(
-      ({ basis }) => basis._tag === 'IdentifierSharedByRecordsOfDifferentPatients'
+    .gradedIdentityMatches.filter(({ basis }) =>
+      Option.contains(MatchBasis.toldApartByOf(basis), 'patient')
     )
     .map(({ resource }) => literalReferenceOf(resource))
 }

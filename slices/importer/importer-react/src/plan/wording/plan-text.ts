@@ -7,7 +7,7 @@
  */
 import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
-import type { EntryOutcome, MatchBasis, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
+import { type EntryOutcome, MatchBasis, type MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
 import { ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import {
@@ -208,26 +208,27 @@ type DecisionReason = Data.TaggedEnum<{
 
 const DecisionReason = Data.taggedEnum<DecisionReason>()
 
+/** What a card says tells a record's match apart from it, after "identifier match, but". */
+const TOLD_APART_TEXT: { readonly [By in MatchBasis.ToldApartBy]: string } = {
+  patient: 'another patient',
+  'birth date': 'another birth date',
+}
+
 /**
  * What a card says of a record's one match, by what it is a match on:
  * "identifier match, but another patient" for a record of another patient,
  * "identifier match, but another birth date" for a Patient born on another
- * day, "identifier match" on a basis that tells the two apart by nothing,
- * and "name match" for one found by name.
+ * day, "identifier match" for one by identifier that nothing tells apart,
+ * and "name match" for one found by name only.
  */
-const matchToldApartText: (basis: MatchBasis.Type) => string = Match.type<MatchBasis.Type>().pipe(
-  Match.tagsExhaustive({
-    IdentifierSharedByRecordsOfDifferentPatients: () => 'identifier match, but another patient',
-    IdentifierSharedByPatientsBornOnDifferentDays: () => 'identifier match, but another birth date',
-    IdentifierCarriedByOneRecord: () => 'identifier match',
-    IdentifierCarriedBySeveralRecords: () => 'identifier match',
-    StoredUnderIdDerivedFromIdentifier: () => 'identifier match',
-    StoredUnderIdDerivedFromIdentifierAmongSeveralRecords: () => 'identifier match',
-    FamilyAndGivenNamesAgree: () => 'name match',
-    OnlyFamilyNameAgrees: () => 'name match',
-    OnlyGivenNameAgrees: () => 'name match',
-  })
-)
+const matchToldApartText: (basis: MatchBasis.Type) => string = MatchBasis.$match({
+  ByIdentifier: ({ toldApartBy }) =>
+    Option.match(toldApartBy, {
+      onNone: () => 'identifier match',
+      onSome: (by) => `identifier match, but ${TOLD_APART_TEXT[by]}`,
+    }),
+  ByNameOnly: () => 'name match',
+})
 
 /**
  * A Needs a decision card's meta line: "Not selected · 2 possible matches ·
@@ -282,9 +283,10 @@ const updatedOnText = (date: string): string => `updated ${date}`
  * The parts of an existing record's option's kicker, shown joined by " · "
  * and never broken inside one: "Existing", "updated 2026-06-02", "probable
  * match", the date only when the record says when it was last updated, the
- * grade only when a search matched it. A record of another patient than
- * the incoming record (`ExistingRecord.isOfAnotherPatient`) says that in
- * the grade's place, however it was found.
+ * grade only when it matches the incoming record
+ * (`ExistingRecord.gradeIfMatched`), so not for one the reviewer chose. A
+ * record of another patient than the incoming record
+ * (`ExistingRecord.isOfAnotherPatient`) says that in the grade's place.
  */
 const existingKicker = ({
   updatedOn,
@@ -299,7 +301,7 @@ const existingKicker = ({
   ...(ExistingRecord.isOfAnotherPatient(knownBy)
     ? ['another patient']
     : Option.toArray(
-        Option.map(ExistingRecord.searchGradeOf(knownBy), (grade) => `${grade} match`)
+        Option.map(ExistingRecord.gradeIfMatched(knownBy), (grade) => `${grade} match`)
       )),
 ]
 

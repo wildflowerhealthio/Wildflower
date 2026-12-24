@@ -1,4 +1,4 @@
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchBasis, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option, Record } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -292,15 +292,17 @@ describe('RecordWithCandidates, its matches graded', () => {
     )
 
     // Assert
-    const basesOf = (withCandidates: RecordWithCandidates.Type): readonly string[] =>
-      withCandidates.gradedIdentityMatches.map(({ basis }) => basis._tag)
+    const toldApartByOf = (
+      withCandidates: RecordWithCandidates.Type
+    ): readonly Option.Option<MatchBasis.ToldApartBy>[] =>
+      withCandidates.gradedIdentityMatches.map(({ basis }) => MatchBasis.toldApartByOf(basis))
     expect({
-      knowingNothing: basesOf(found),
-      knowingPatient: basesOf(knowingPatient),
+      knowingNothing: toldApartByOf(found),
+      knowingPatient: toldApartByOf(knowingPatient),
       certain: RecordWithCandidates.certainIdentityMatchOf(knowingPatient),
     }).toEqual({
-      knowingNothing: ['IdentifierCarriedByOneRecord'],
-      knowingPatient: ['IdentifierSharedByRecordsOfDifferentPatients'],
+      knowingNothing: [Option.none()],
+      knowingPatient: [Option.some('patient')],
       certain: Option.none(),
     })
   })

@@ -1,4 +1,4 @@
-import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchBasis, MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, FastCheck as fc, Match, Option } from 'effect'
@@ -12,7 +12,7 @@ import {
   tyraWithCandidatesArbitrary,
   tyraRecord,
 } from '../../testing/import-plan.test-helpers.ts'
-import * as ExistingRecord from '../candidates/existing-record.ts'
+import type * as ExistingRecord from '../candidates/existing-record.ts'
 import * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
@@ -55,11 +55,10 @@ const summaryOf = ({ resource, knownBy }: ExistingRecord.Type): unknown => ({
   resource: literalReferenceOf(resource),
   knownBy: Match.value(knownBy).pipe(
     Match.tagsExhaustive({
-      Matched: () =>
-        Option.match(ExistingRecord.searchGradeOf(knownBy), {
-          onNone: () => 'under derived id',
-          onSome: (grade) => `${grade} match`,
-        }),
+      Matched: ({ basis }) =>
+        basis._tag === 'ByIdentifier' && basis.held === 'under derived id'
+          ? 'under derived id'
+          : `${MatchBasis.gradeOf(basis)} match`,
       ChosenByReviewer: () => 'chosen',
     })
   ),

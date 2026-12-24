@@ -6,19 +6,23 @@ import { HumanName } from '../data-types/index.ts'
 import { Patient, Practitioner } from '../resources/index.ts'
 import { MatchBasis, MatchGrade } from './index.ts'
 
-/** The grade of what the stored Patient is a match of `query` on. */
+/** The grade a match by name only takes on `nameAgreement`. */
+const gradeByNameOnly = (nameAgreement: MatchBasis.NameAgreement): MatchGrade.Type =>
+  MatchBasis.gradeOf(MatchBasis.ByNameOnly({ nameAgreement }))
+
+/** The grade the stored Patient takes as a match of `query` by name only. */
 const patientGradeOf = (
   query: Patient.Type,
   stored: Patient.Type
 ): Option.Option<MatchGrade.Type> =>
-  Option.map(MatchGrade.patientBasisOf(query, stored), MatchBasis.gradeOf)
+  Option.map(MatchGrade.nameAgreementOfPatients(query, stored), gradeByNameOnly)
 
-/** The grade of what the stored Practitioner is a match of `query` on. */
+/** The grade the stored Practitioner takes as a match of `query` by name only. */
 const practitionerGradeOf = (
   query: Practitioner.Type,
   stored: Practitioner.Type
 ): Option.Option<MatchGrade.Type> =>
-  Option.map(MatchGrade.practitionerBasisOf(query, stored), MatchBasis.gradeOf)
+  Option.map(MatchGrade.nameAgreementOfPractitioners(query, stored), gradeByNameOnly)
 
 describe('MatchGrade.mayNotNeedAdditionalReview', () => {
   it.each([
@@ -31,7 +35,7 @@ describe('MatchGrade.mayNotNeedAdditionalReview', () => {
   })
 })
 
-describe('MatchGrade.patientBasisOf', () => {
+describe('MatchGrade.nameAgreementOfPatients: the grade it gives by name only', () => {
   it.each([
     {
       rule: 'family, every given and birth date equal is probable',
@@ -123,55 +127,57 @@ describe('MatchGrade.patientBasisOf', () => {
   })
 })
 
-describe('MatchGrade.patientBasisOf: what the names agree on', () => {
+describe('MatchGrade.nameAgreementOfPatients', () => {
   it.each([
     {
       agreeing: 'family and every given name',
       stored: patient([{ family: 'Brown', given: ['Ann', 'Marie'] }], '1980-02-03'),
-      basis: MatchBasis.FamilyAndGivenNamesAgree(),
+      nameAgreement: 'family and given',
     },
     {
       agreeing: 'the family name only',
       stored: patient([{ family: 'Brown', given: ['Beth'] }], '1980-02-03'),
-      basis: MatchBasis.OnlyFamilyNameAgrees(),
+      nameAgreement: 'family only',
     },
     {
       agreeing: 'a given name only',
       stored: patient([{ family: 'Green', given: ['Ann'] }], '1980-02-03'),
-      basis: MatchBasis.OnlyGivenNameAgrees(),
+      nameAgreement: 'given only',
     },
-  ])('should name $agreeing', ({ stored, basis }) => {
+  ] as const)('should name $agreeing', ({ stored, nameAgreement }) => {
     const query = patient([{ family: 'Brown', given: ['Ann'] }], '1980-02-03')
 
-    expect(MatchGrade.patientBasisOf(query, stored)).toEqual(Option.some(basis))
+    expect(MatchGrade.nameAgreementOfPatients(query, stored)).toEqual(Option.some(nameAgreement))
   })
 })
 
-describe('MatchGrade.practitionerBasisOf: what the names agree on', () => {
+describe('MatchGrade.nameAgreementOfPractitioners', () => {
   it.each([
     {
       agreeing: 'family and every given name',
       query: [{ family: 'Brown', given: ['Jonathan'] }],
-      basis: MatchBasis.FamilyAndGivenNamesAgree(),
+      nameAgreement: 'family and given',
     },
     {
       agreeing: 'the family name only, for a query with no given name',
       query: [{ family: 'Brown' }],
-      basis: MatchBasis.OnlyFamilyNameAgrees(),
+      nameAgreement: 'family only',
     },
     {
       agreeing: 'the family name only, for first initials that agree',
       query: [{ family: 'Brown', given: ['J'] }],
-      basis: MatchBasis.OnlyFamilyNameAgrees(),
+      nameAgreement: 'family only',
     },
-  ])('should name $agreeing', ({ query, basis }) => {
+  ] as const)('should name $agreeing', ({ query, nameAgreement }) => {
     const stored = practitioner([{ family: 'Brown', given: ['Jonathan', 'Q'] }])
 
-    expect(MatchGrade.practitionerBasisOf(practitioner(query), stored)).toEqual(Option.some(basis))
+    expect(MatchGrade.nameAgreementOfPractitioners(practitioner(query), stored)).toEqual(
+      Option.some(nameAgreement)
+    )
   })
 })
 
-describe('MatchGrade.practitionerBasisOf', () => {
+describe('MatchGrade.nameAgreementOfPractitioners: the grade it gives by name only', () => {
   it.each([
     {
       rule: 'family and every given equal is probable',

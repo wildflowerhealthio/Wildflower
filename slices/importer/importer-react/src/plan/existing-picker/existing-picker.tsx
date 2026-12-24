@@ -113,16 +113,16 @@ const GRADE_TONES: Readonly<Record<MatchGrade.Type, StatusTone>> = {
   'certainly-not': 'neutral',
 }
 
-/** One existing record as the picker lists it: the stored resource, and its grade when a search matched it. */
+/** One existing record as the picker lists it: the stored resource, and its grade when it matches the incoming record. */
 interface ListedRecord {
   readonly resource: FhirResourceWithId
   readonly grade: Option.Option<MatchGrade.Type>
 }
 
-/** `existing` as the picker lists it, graded when a search matched it. */
+/** `existing` as the picker lists it, graded when it matches the incoming record (`ExistingRecord.gradeIfMatched`). */
 const listedOf = ({ resource, knownBy }: ExistingRecord.Type): ListedRecord => ({
   resource,
-  grade: ExistingRecord.searchGradeOf(knownBy),
+  grade: ExistingRecord.gradeIfMatched(knownBy),
 })
 
 /** The values of the qualified identifiers `resource` carries. */

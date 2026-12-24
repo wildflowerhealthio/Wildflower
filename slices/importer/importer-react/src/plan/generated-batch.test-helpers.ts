@@ -199,7 +199,10 @@ const generatedBatchOf = (
                 gender: 'male',
               })
             ),
-            (resource) => ({ resource, basis: MatchBasis.FamilyAndGivenNamesAgree() })
+            (resource) => ({
+              resource,
+              basis: MatchBasis.ByNameOnly({ nameAgreement: 'family and given' }),
+            })
           ),
         }),
       },

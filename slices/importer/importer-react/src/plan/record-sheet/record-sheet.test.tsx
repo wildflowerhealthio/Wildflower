@@ -252,7 +252,7 @@ const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): R
       record: tyra,
       searchResult: fuzzyMatches({
         resource: fuzzyMatchTyra,
-        basis: MatchBasis.OnlyFamilyNameAgrees(),
+        basis: MatchBasis.ByNameOnly({ nameAgreement: 'family only' }),
       }),
       serverRecordUnderDerivedId: Option.some(storedTyra),
     }),

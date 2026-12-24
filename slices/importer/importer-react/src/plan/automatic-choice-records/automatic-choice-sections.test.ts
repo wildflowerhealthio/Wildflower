@@ -175,7 +175,9 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
     shape
   )
   const fuzzyMatch = ResourceMatch.FuzzyMatches({
-    matches: [{ resource: existing, basis: MatchBasis.FamilyAndGivenNamesAgree() }],
+    matches: [
+      { resource: existing, basis: MatchBasis.ByNameOnly({ nameAgreement: 'family and given' }) },
+    ],
   })
   const linkExisting = RecordChoice.mergeTakingNoField(existing)
   const differences = shape.differs ? [Difference.FillsGap({ field: 'language' })] : []
