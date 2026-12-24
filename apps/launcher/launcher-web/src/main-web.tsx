@@ -28,13 +28,13 @@ import {
   finishSignIn,
   postSignInUrl,
   scheduleExpiry,
-  serverSessionFor,
   unsentEhrLaunch,
 } from './sign-in.ts'
 import {
   chosenServerUrl,
   ehrLaunchIn,
   searchAfterReturnLeg,
+  serverSessionAtBoot,
   SIGNED_IN_SERVER_KEY,
 } from './web-entry.ts'
 
@@ -80,7 +80,8 @@ const settleUrlOn = (returnTo: string): void => {
 
 /**
  * Redeem an authorization code, if this load is a return leg, or read the SMART
- * launch it was opened with, if it is one, and only then build the app.
+ * launch it was opened with, if it is one, then open the server inside the page
+ * it is pointed at, if it is, and only then build the app.
  *
  * The order is the point. The flow returns to the app root and settles on the
  * return path (`/home` by default), which sits behind the `_auth` gate, and the
@@ -99,8 +100,6 @@ const bootApp = async (): Promise<JSX.Element> => {
   // The same `basepath` the router gets, so the callback re-derives the exact
   // `redirect_uri` the outbound leg sent from the app root — see `sign-in.ts`.
   const completed = await finishSignIn(returnSearch, window, basepath)
-  const serverSession =
-    completed.tag === 'Ok' ? Option.map(completed.value, serverSessionFor) : Option.none()
 
   // The response leaves the URL whatever came of it, or a reload would replay a
   // code that is already spent. A failed one points `?server=` back at its
@@ -125,6 +124,13 @@ const bootApp = async (): Promise<JSX.Element> => {
   if (settledSearch !== arrivalSearch) replaceSearch(settledSearch)
   const arrivingEhrLaunch = ehrLaunchIn(arrivalSearch)
 
+  // Read once the URL names the server a failed sign-in or a launch was to, so
+  // that one beats a server inside the page the tab remembers.
+  const serverSession = serverSessionAtBoot(
+    completed,
+    window.location.search,
+    window.sessionStorage
+  )
   // The page's session: its server, kept in the tab's `sessionStorage` for a
   // reload or the expiry bounce back to the landing, and its bearer, in page
   // memory only.
@@ -181,7 +187,7 @@ const bootApp = async (): Promise<JSX.Element> => {
     ...(completed.tag === 'Failed' ? { signInProblem: completed.problem } : {}),
     // When this load's sign-in redeemed, so a 401 on its fresh token stops on
     // the landing rather than signing straight back in to the same 401.
-    ...(Option.isNone(serverSession) ? {} : { signedInAt: Date.now() }),
+    ...(completed.tag === 'Ok' && Option.isSome(completed.value) ? { signedInAt: Date.now() } : {}),
     // The EHR launch the landing signs in with on arrival, when this load
     // was opened with one: held once for the page load, so a landing that
     // mounts again cannot offer it twice.
