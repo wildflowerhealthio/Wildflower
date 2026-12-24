@@ -4942,6 +4942,9 @@ importers:
       '@wildflowerhealthio/shoppers-drugmart-source':
         specifier: workspace:*
         version: link:../../http-extraction/shoppers-drugmart-source
+      '@wildflowerhealthio/synthetic-data-core-js':
+        specifier: workspace:*
+        version: link:../../synthetic-data/synthetic-data-core-js
       '@wildflowerhealthio/walkthrough-core':
         specifier: workspace:*
         version: link:../../walkthrough/walkthrough-core

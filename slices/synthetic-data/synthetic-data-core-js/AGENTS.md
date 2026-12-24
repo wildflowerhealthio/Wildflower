@@ -137,7 +137,11 @@ positioned text it prints, as JSON, which the test's fake
 tests, so the test mints them in order (`crypto.randomUUID` replaced); only
 the document case holds one, its `Binary`. A golden diff is a change to
 what an import writes; `vp test -u` regenerates them. See the importer's
-[Adding a File-Format Importer How-To](../../importer/docs/Adding%20a%20File-Format%20Importer%20How-To.md#7-tests-per-layer).
+[Adding a File-Format Importer How-To](../../importer/docs/Adding%20a%20File-Format%20Importer%20How-To.md#7-tests-per-layer). The
+cases are `golden-cases.ts`'s `GOLDEN_CASES`, which `./test-helpers` exports
+with `extractorReadingPrintedText` for `importer-react`'s
+`import-again.test.ts`: it imports each case's picks again onto what their
+first import wrote.
 
 ## Layering
 

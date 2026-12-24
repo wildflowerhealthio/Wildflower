@@ -192,3 +192,5 @@ export {
   shoppersFamilyCaseArbitrary,
 }
 export type { ImportedPerson, RexallPersonCase, ShoppersFamilyCase }
+export { extractorReadingPrintedText } from './import-golden/generated-picks.ts'
+export { GOLDEN_CASES, type GoldenCase } from './import-golden/golden-cases.ts'
