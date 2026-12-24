@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider, type RouterHistory } from '@tanstack/react-router'
 import { TELEMETRY_CONSENT_COPY } from '@wildflowerhealthio/branding-core'
 import { BrandBar } from '@wildflowerhealthio/branding-react'
+import { type InProcessServer, InProcessServerLine } from '@wildflowerhealthio/smart-app-react'
 import {
   CrashReportingBoundary,
   TelemetryConsentGate,
@@ -11,7 +12,7 @@ import {
   useTelemetryConsentControls,
   type TelemetryConsentGateProps,
 } from '@wildflowerhealthio/telemetry-react'
-import type { Layer } from 'effect'
+import { type Layer, Option } from 'effect'
 import { Suspense, use, useRef, useState, type JSX, type ReactNode } from 'react'
 
 import { authorizationWebTelemetry } from './config.ts'
@@ -38,14 +39,19 @@ interface SignedInAppProps {
   readonly basepath: string
   /** The transport every API request goes out over: the boot's, or a stub in tests. */
   readonly transport: Layer.Layer<HttpClient.HttpClient>
+  /** The server inside the page the session is with, if it is; the line above the pages says which. */
+  readonly inProcessServer: Option.Option<InProcessServer>
   /** Called when a request ends in a 401: the bearer expired or was revoked. */
   readonly onSessionExpired: () => void
+  /** Leave a server inside the page for the connect menu. */
+  readonly leaveServer: () => void
 }
 
 /**
  * The signed-in app: `BrandBar`, with the telemetry status control at its
  * end, over the access pages, whose requests go to the session's server with
- * its bearer. The query client and router are built once, for the page's one
+ * its bearer. On a server inside the page, the line between them says which one
+ * and offers the way out. The query client and router are built once, for the page's one
  * session; a 401 on any request calls `onSessionExpired`.
  */
 function SignedInApp({
@@ -53,7 +59,9 @@ function SignedInApp({
   history,
   basepath,
   transport,
+  inProcessServer,
   onSessionExpired,
+  leaveServer,
 }: SignedInAppProps): JSX.Element {
   const [{ router, queryClient }] = useState(() => {
     const context = buildRouterContext(
@@ -66,6 +74,16 @@ function SignedInApp({
   return (
     <QueryClientProvider client={queryClient}>
       <BrandBar trailing={<ConsentStatusControl />} />
+      {inProcessServer.pipe(
+        Option.map((server) => (
+          <InProcessServerLine
+            key="in-process-server-line"
+            server={server}
+            leaveServer={leaveServer}
+          />
+        )),
+        Option.getOrNull
+      )}
       <CrashReportingBoundary extraContext={{ app: authorizationWebTelemetry.app }}>
         <RouterProvider router={router} />
       </CrashReportingBoundary>

@@ -48,6 +48,9 @@ interface AccessPageBodyProps {
  *
  * No Revoke is offered for this app's own grant, which would revoke the
  * bearer the page is signed in with.
+ *
+ * A server that has let nothing in, as the empty server inside the page has
+ * not, lists nothing, and the page says so.
  */
 const AccessPageBody = ({ serverUrl, grants }: AccessPageBodyProps): JSX.Element => {
   const navigate = useNavigate()
@@ -108,6 +111,10 @@ const AccessPageBody = ({ serverUrl, grants }: AccessPageBodyProps): JSX.Element
       <p className={styles['access-page__server']}>
         Managing <span className={styles['access-page__server-url']}>{serverUrl}</span>
       </p>
+
+      {grants.length === 0 && clients?.length === 0 ? (
+        <p>No app or device has access yet.</p>
+      ) : null}
 
       <ErrorBanner error={revokeMutation.error} />
 

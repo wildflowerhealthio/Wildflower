@@ -654,6 +654,22 @@ describe('the access page over an authorization server inside the page', () => {
     })
     expect(within(browsers).getAllByRole('listitem')).toHaveLength(2)
   })
+
+  it('says nothing has access yet, on a server that holds no records', async () => {
+    // Act
+    mountAccessPages(openInProcessServer({ grants: [], clients: [], browserSessions: [] }))
+
+    // Assert
+    expect(await screen.findByText('No app or device has access yet.')).toBeTruthy()
+
+    // Act
+    cleanup()
+    mountAccessPages(openInProcessServer())
+
+    // Assert
+    expect(await sectionTitled('Trusted Apps')).toBeTruthy()
+    expect(screen.queryByText('No app or device has access yet.')).toBeNull()
+  })
 })
 
 // Helpers
@@ -792,9 +808,9 @@ interface MountableServer {
   readonly accessToken: ServerSession['accessToken']
 }
 
-/** A new server inside the page, holding {@link accessRecords}. It is open, so its session has no bearer. */
-const openInProcessServer = (): MountableServer => ({
-  transport: openAuthorizationServer(accessRecords),
+/** A new server inside the page, holding `records`. It is open, so its session has no bearer. */
+const openInProcessServer = (records: AccessRecords = accessRecords): MountableServer => ({
+  transport: openAuthorizationServer(records),
   accessToken: Option.none(),
 })
 
