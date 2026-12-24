@@ -199,8 +199,8 @@ jobs:
             A finding is `blocking` only when you can name the input or state that goes wrong:
             - a bug the change adds or makes worse, a security hole, or lost or wrong health data;
             - a test weakened or removed so that it can no longer catch what it was for;
-            - in a path .github/CODEOWNERS lists with no owner, a change to what another package
-              can see, which AGENTS.md's "Code owners" leaves to the maintainer.
+            - in a path .github/CODEOWNERS lists with no owner, a change that AGENTS.md's
+              "Code owners" leaves to the maintainer, such as to what another package can see.
             Everything else worth saying is a `note`: naming, style, simplification, a bug that
             was there before. When unsure whether a problem is real, check it; if you still
             can't tell, make it a `note` and say what is uncertain.
