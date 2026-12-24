@@ -28,7 +28,7 @@ import {
   finishSignIn,
   postSignInUrl,
   scheduleExpiry,
-  serverKindForSession,
+  serverSessionFor,
   unsentEhrLaunch,
 } from './sign-in.ts'
 import {
@@ -69,17 +69,12 @@ const replaceSearch = (search: string): void => {
 }
 
 /**
- * Land on where the reader was headed and take the authorization response out
- * of the address bar, in one rewrite.
- *
- * `returnTo` is the sanitised path the auth gate bounced (or `/home`). The URL
- * is rebuilt from it rather than from the address the browser arrived on, which
- * drops the callback's single-use `?code=`/`?state=`. Left in the URL, they
- * would sit in history and in anything the reader copies out of the bar. The
- * settled URL names no server: the bearer store keeps the session's server in
- * the tab's `sessionStorage` instead (see `postSignInUrl`).
+ * Land on where the reader was headed: `returnTo`, the sanitised path the auth
+ * gate bounced (or `/home`). The settled URL names no server: the bearer store
+ * keeps the session's server in the tab's `sessionStorage` instead (see
+ * `postSignInUrl`).
  */
-const settleUrlAfterSignIn = (returnTo: string): void => {
+const settleUrlOn = (returnTo: string): void => {
   window.history.replaceState(null, '', postSignInUrl(returnTo, window.location.origin))
 }
 
@@ -104,33 +99,13 @@ const bootApp = async (): Promise<JSX.Element> => {
   // The same `basepath` the router gets, so the callback re-derives the exact
   // `redirect_uri` the outbound leg sent from the app root — see `sign-in.ts`.
   const completed = await finishSignIn(returnSearch, window, basepath)
-  const session = completed.tag === 'Ok' ? Option.getOrUndefined(completed.value) : undefined
-  // The page's session: the server a sign-in signed in to, kept in the tab's
-  // `sessionStorage` for a reload or the expiry bounce back to the landing,
-  // and the bearer it issued, in page memory only.
-  const bearerStore = makeBearerAuthStateStore(window.sessionStorage, SIGNED_IN_SERVER_KEY)
+  const serverSession =
+    completed.tag === 'Ok' ? Option.map(completed.value, serverSessionFor) : Option.none()
 
-  if (session !== undefined) {
-    // The server and the bearer are held together first and the signal set
-    // second: the store publishes nothing on a write, because a token response
-    // that reported no lifetime has no honest `exp`. See
-    // `authStateForSession`.
-    bearerStore.writeSession({
-      serverUrl: session.smartServer.fhirBaseUrl,
-      bearer: session.accessToken,
-    })
-    bearerStore.setAuthState(authStateForSession(session, Math.floor(Date.now() / 1000)))
-    // Drop the session back to `Unauthed` when the reported lifetime lapses, so
-    // the next authed request redirects to the landing rather than 401-looping.
-    scheduleExpiry(bearerStore.setAuthState, session.expiresInSeconds)
-    // Honour the gate's `?returnTo=`, carried across the redirect in the
-    // retained sign-in request, sanitised against an open redirect.
-    settleUrlAfterSignIn(sanitizeReturnTo(session.returnTo ?? null))
-  } else if (isAuthorizationResponse(returnSearch)) {
-    // A return leg that resolved to nothing usable: the response still has to
-    // leave the URL, or a reload would replay a code that is already spent. A
-    // failed one points `?server=` back at its server, so the landing offers
-    // it beside the problem.
+  // The response leaves the URL whatever came of it, or a reload would replay a
+  // code that is already spent. A failed one points `?server=` back at its
+  // server, so the landing offers it beside the problem.
+  if (isAuthorizationResponse(returnSearch)) {
     replaceSearch(
       searchAfterReturnLeg(
         returnSearch,
@@ -144,19 +119,41 @@ const bootApp = async (): Promise<JSX.Element> => {
   // `iss` names, and the launch leaves the URL, read once: a reload must not
   // offer the authorization server a launch it has already spent. The landing signs in to
   // that server on arrival, with the EHR launch. A return leg is never a
-  // launch too, so this leaves its settled URL as it is.
+  // launch too.
   const arrivalSearch = window.location.search
   const settledSearch = searchAfterArrivingLaunch(arrivalSearch)
   if (settledSearch !== arrivalSearch) replaceSearch(settledSearch)
   const arrivingEhrLaunch = ehrLaunchIn(arrivalSearch)
 
+  // The page's session: its server, kept in the tab's `sessionStorage` for a
+  // reload or the expiry bounce back to the landing, and its bearer, in page
+  // memory only.
+  const bearerStore = makeBearerAuthStateStore(window.sessionStorage, SIGNED_IN_SERVER_KEY)
+  if (Option.isSome(serverSession)) {
+    const { serverUrl, bearer, expiresInSeconds, returnTo } = serverSession.value
+    // The server and the bearer are held together first and the signal set
+    // second: the store publishes nothing on a write, because a session with no
+    // reported lifetime has no honest `exp`. See `authStateForSession`.
+    bearerStore.writeSession({ serverUrl, bearer })
+    bearerStore.setAuthState(
+      authStateForSession({ expiresInSeconds }, Math.floor(Date.now() / 1000))
+    )
+    // Drop the session back to `Unauthed` when the reported lifetime lapses, so
+    // the next authed request redirects to the landing rather than 401-looping.
+    scheduleExpiry(bearerStore.setAuthState, expiresInSeconds)
+    // Honour the gate's `?returnTo=`, carried across the redirect in the
+    // retained sign-in request, sanitised against an open redirect. With none
+    // it is `/home`, whose gate sends any but a Wildflower server's session on
+    // to `/fhir-home`.
+    settleUrlOn(sanitizeReturnTo(returnTo ?? null))
+  }
+
   // Every server this load names is one the reader chose, so its host is
-  // redacted from telemetry wherever an event names it: the one signed in to,
-  // the one a failed sign-in was to, the one the launch was opened for, and
-  // the one the landing is pointed at. The landing redacts any other it signs
-  // in to.
+  // redacted from telemetry wherever an event names it: the one a failed
+  // sign-in was to, the one the launch was opened for, and the one the session
+  // is with or the landing is pointed at. The landing redacts any other it
+  // signs in to.
   for (const serverUrl of [
-    session?.smartServer.fhirBaseUrl,
     completed.tag === 'Failed' ? completed.problem.serverUrl : undefined,
     arrivingEhrLaunch?.serverUrl,
     chosenServerUrl(window.location.search, window.sessionStorage),
@@ -174,15 +171,17 @@ const bootApp = async (): Promise<JSX.Element> => {
     // Empty until the visitor's answer turns performance on: this page never
     // starts telemetry from the build's env.
     effectTelemetryLayer: consentedTelemetryLayer,
-    // What the sign-in redeemed on this load found. With none, the load starts
-    // signed out and the auth-gated routes are out of reach. A reload drops
-    // the bearer, and the landing signs back in on arrival, so the kind is
-    // found again rather than remembered.
-    serverKind: session === undefined ? ServerKind.Wildflower() : serverKindForSession(session),
+    // With no session the load starts signed out and the auth-gated routes are
+    // out of reach. A reload drops the session, and boot or the landing opens
+    // it again, so the kind is found again rather than remembered.
+    serverKind: serverSession.pipe(
+      Option.map(({ serverKind }) => serverKind),
+      Option.getOrElse(() => ServerKind.Wildflower())
+    ),
     ...(completed.tag === 'Failed' ? { signInProblem: completed.problem } : {}),
     // When this load's sign-in redeemed, so a 401 on its fresh token stops on
     // the landing rather than signing straight back in to the same 401.
-    ...(session === undefined ? {} : { signedInAt: Date.now() }),
+    ...(Option.isNone(serverSession) ? {} : { signedInAt: Date.now() }),
     // The EHR launch the landing signs in with on arrival, when this load
     // was opened with one: held once for the page load, so a landing that
     // mounts again cannot offer it twice.
