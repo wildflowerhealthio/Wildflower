@@ -139,6 +139,8 @@ const matchesValue = (
             system
           )
       ),
+    // Only a coding that names its system: as HFS answers it, `system|`
+    // never finds a `code` by the system its binding implies.
     AnyCodeInSystem: ({ system }) =>
       readCodings(parameter, resource).some((coding) => Option.contains(coding.system, system)),
     Reference: ({ reference }) =>
