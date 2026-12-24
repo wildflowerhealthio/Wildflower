@@ -2,7 +2,7 @@ import { ServerKind } from './server-kind.ts'
 
 /**
  * Where a session on a {@link ServerKind} lands: `/home`, the apps home, on a
- * Wildflower server; `/fhir-home` on a plain SMART server, since every other
+ * Wildflower server; `/fhir-home` on any other, since every other
  * surface calls Wildflower-only endpoints and `/home`'s apps list is the
  * Wildflower server's.
  *
@@ -18,6 +18,7 @@ const homePathFor = (serverKind: ServerKind): HomePath =>
   ServerKind.$match(serverKind, {
     Wildflower: (): HomePath => '/home',
     PlainSmart: (): HomePath => '/fhir-home',
+    InProcess: (): HomePath => '/fhir-home',
   })
 
 export { homePathFor }
