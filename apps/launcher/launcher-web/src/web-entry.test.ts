@@ -3,19 +3,27 @@ import {
   arrivingSmartLaunchFrom,
   normalizeServerUrl,
   PageSecurity,
+  type Session,
+  WildflowerServer,
 } from '@wildflowerhealthio/authorization-core/smart-client'
 import { makeBearerAuthStateStore } from '@wildflowerhealthio/authorization-react'
+import {
+  EMPTY_IN_PROCESS_BASE_URL,
+  IN_PROCESS_BASE_URL,
+} from '@wildflowerhealthio/fhir-r4-react/smart'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Effect, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { RETAINED_SIGN_IN_REQUEST_KEY } from './sign-in.ts'
+import { ServerKind } from './session/server-kind.ts'
+import { type FinishedSignIn, RETAINED_SIGN_IN_REQUEST_KEY } from './sign-in.ts'
 import {
   chosenServerUrl,
   ehrLaunchIn,
   logoutSettingsItem,
   manageAccessSource,
   searchAfterReturnLeg,
+  serverSessionAtBoot,
   SIGNED_IN_SERVER_KEY,
 } from './web-entry.ts'
 
@@ -70,6 +78,88 @@ describe('chosenServerUrl', () => {
       }),
       { numRuns: numRunsFor({ base: 100 }) }
     )
+  })
+})
+
+describe('serverSessionAtBoot', () => {
+  it.each([IN_PROCESS_BASE_URL.href, EMPTY_IN_PROCESS_BASE_URL.href])(
+    'should open %s with no bearer, whether ?server= names it or the tab was using it',
+    (serverUrl) => {
+      // Arrange — a press on the menu, then a reload of the Home it opened.
+      const search = `?server=${encodeURIComponent(serverUrl)}`
+      const reloadedTab = memoryStore()
+      signInTo(reloadedTab, serverUrl)
+
+      // Act
+      const pressed = serverSessionAtBoot(NO_SIGN_IN, search, memoryStore())
+      const reloaded = serverSessionAtBoot(NO_SIGN_IN, '', reloadedTab)
+
+      // Assert
+      expect(pressed).toEqual(reloaded)
+      expect(Option.getOrThrow(pressed)).toMatchObject({
+        serverUrl,
+        bearer: undefined,
+        serverKind: { _tag: 'InProcess', fhirBaseUrl: serverUrl },
+      })
+    }
+  )
+
+  it('should open none for a server on the network, though the tab was on the demo', () => {
+    // Act
+    const session = serverSessionAtBoot(
+      NO_SIGN_IN,
+      `?server=${encodeURIComponent(RUTH_SERVER_URL)}`,
+      tabOnTheDemo()
+    )
+
+    // Assert — the landing signs in to it.
+    expect(session).toEqual(Option.none())
+  })
+
+  it('should open what a sign-in redeemed, though the tab was on the demo', () => {
+    // Arrange
+    const signedIn: Session = {
+      accessToken: 'tok_hosted',
+      scope: 'system/*.cruds',
+      smartServer: WildflowerServer.make({ fhirBaseUrl: RUTH_SERVER_URL }),
+      expiresInSeconds: 3600,
+      patient: undefined,
+      returnTo: '/settings',
+    }
+
+    // Act
+    const session = serverSessionAtBoot(
+      { tag: 'Ok', value: Option.some(signedIn) },
+      '',
+      tabOnTheDemo()
+    )
+
+    // Assert
+    expect(session).toEqual(
+      Option.some({
+        serverUrl: RUTH_SERVER_URL,
+        bearer: 'tok_hosted',
+        expiresInSeconds: 3600,
+        returnTo: '/settings',
+        serverKind: ServerKind.Wildflower(),
+      })
+    )
+  })
+
+  it('should open none when a sign-in failed, so the landing can say why', () => {
+    // Arrange — a reload mid-redemption: the failure names no server.
+    const failed: FinishedSignIn = {
+      tag: 'Failed',
+      problem: { reason: 'Sign in again.', serverUrl: undefined },
+    }
+
+    // Act / Assert
+    expect(serverSessionAtBoot(failed, '', tabOnTheDemo())).toEqual(Option.none())
+    expect(Option.isSome(serverSessionAtBoot(NO_SIGN_IN, '', tabOnTheDemo()))).toBe(true)
+  })
+
+  it('should open none when nothing names a server', () => {
+    expect(serverSessionAtBoot(NO_SIGN_IN, '', memoryStore())).toEqual(Option.none())
   })
 })
 
@@ -208,6 +298,16 @@ const memoryStore = (): Pick<Storage, 'getItem' | 'setItem' | 'clear'> => {
       items.clear()
     },
   }
+}
+
+/** What boot finds of a sign-in on a load that is no return from one. */
+const NO_SIGN_IN: FinishedSignIn = { tag: 'Ok', value: Option.none() }
+
+/** The storage of a tab that was on the demo. */
+const tabOnTheDemo = (): Pick<Storage, 'getItem' | 'setItem'> => {
+  const store = memoryStore()
+  signInTo(store, IN_PROCESS_BASE_URL.href)
+  return store
 }
 
 /** Sign in to `serverUrl` in `store`, as a redeemed sign-in does. */
