@@ -377,9 +377,9 @@ launch patient, if any, this package knows nothing about.
   module, which `scripts/demo-loads-when-opened.test.ts` checks for every app
   with a demo.
 - **A demo lasts as long as the page.** Once the app is connected to the
-  server inside the page, the root shows `DemoLine` above it and tags
-  telemetry `launch: demo`. "Leave the demo" loads the app root afresh, as a
-  refresh does, which is what discards the server and everything written to
+  server inside the page, the root shows `InProcessServerLine` above it and
+  tags telemetry `launch: demo`. "Leave the demo" loads the app root afresh, as
+  a refresh does, which is what discards the server and everything written to
   it.
 
 ## The patient choice

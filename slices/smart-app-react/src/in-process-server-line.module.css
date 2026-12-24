@@ -2,7 +2,7 @@
  * The line under the brand bar while the app is open as a demo: what the
  * reader is looking at beside the way out, wrapping on a narrow page.
  */
-.demo-line {
+.in-process-server-line {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;

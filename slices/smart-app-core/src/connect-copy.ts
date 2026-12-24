@@ -43,7 +43,7 @@ const DEMO_GROUP_NOTICE = 'Try this app with made-up records, with no server to 
 /** The label of the demo group's one pick. */
 const DEMO_PRESET_LABEL = 'Open the demo'
 
-/** What `DemoLine` says above the app for as long as a demo runs: that it is one, and how long changes last. */
+/** What `InProcessServerLine` says above the app for as long as a demo runs: that it is one, and how long changes last. */
 const DEMO_LINE_TEXT =
   'This is a demo with made-up records. Changes are kept until this tab closes or refreshes.'
 

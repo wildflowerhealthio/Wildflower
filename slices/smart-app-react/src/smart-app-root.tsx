@@ -24,7 +24,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 
 import { ConnectMenuPage } from './connect-menu-page.tsx'
-import { DemoLine } from './demo-line.tsx'
+import { InProcessServerLine } from './in-process-server-line.tsx'
 import { LaunchedApp } from './launched-app.tsx'
 import { LaunchingApp } from './launching-app.tsx'
 import { type OpenDemo, type PendingConnection, pendingSignIn } from './pending-connection.ts'
@@ -151,8 +151,8 @@ const replaceWindowLocation = (url: string): void => {
  * to the server inside the page (`IN_PROCESS_BASE_URL`), which the menu offers
  * as a server to pick and a `?iss=` can name. It comes back as any open
  * server's does, and the runtime that reaches that one server is the demo's.
- * {@link DemoLine} shows above the app once it is connected to it, and leaving
- * the demo loads the app root afresh.
+ * {@link InProcessServerLine} shows above the app once it is connected to it,
+ * and leaving the demo loads the app root afresh.
  *
  * @remarks
  * **Nothing starts before the visitor answers the consent dialog.** Every
@@ -201,7 +201,7 @@ function SmartAppRoot({
   }, [])
 
   const demoIsOpen = Option.exists(connection, ({ fhirBaseUrl }) => isInProcessBaseUrl(fhirBaseUrl))
-  const leaveDemo = (): void => {
+  const leaveServer = (): void => {
     replaceLocation(redirectUri)
   }
 
@@ -321,7 +321,9 @@ function SmartAppRoot({
                 <LaunchedApp
                   key="launched"
                   pendingConnection={pending}
-                  belowBrandBar={demoIsOpen ? <DemoLine leaveDemo={leaveDemo} /> : null}
+                  belowBrandBar={
+                    demoIsOpen ? <InProcessServerLine leaveServer={leaveServer} /> : null
+                  }
                   telemetryApp={telemetry.app}
                 >
                   {children}
