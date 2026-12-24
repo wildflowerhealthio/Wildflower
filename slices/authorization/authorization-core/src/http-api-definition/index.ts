@@ -4,6 +4,7 @@ import * as Devices from './devices.ts'
 import * as Jwks from './jwks.ts'
 import * as OAuthConsent from './oauth-consent.ts'
 import * as OAuth from './oauth.ts'
+import { RequireAuthMiddleware } from './require-auth.ts'
 import * as SessionWidenings from './session-widenings.ts'
 
 const AuthorizationServerApi = HttpApi.make('AuthorizationServerApi')
@@ -21,5 +22,6 @@ export {
   Jwks,
   OAuth,
   OAuthConsent,
+  RequireAuthMiddleware,
   SessionWidenings,
 }

@@ -25,6 +25,18 @@ that.
   signed-in router keeps it on every navigation
   (`retainSearchParams`), so a reload or a bookmark signs back in to the same
   server.
+- **Two servers inside the page.** The menu lists the shared demo and empty
+  server (`smart-app-react`'s `IN_PROCESS_SERVER_PRESET_GROUPS`) first. Neither
+  has a sign-in: a pick loads the app root again with `?iss=` set to its
+  reserved address, and `src/boot.ts`'s `browserBoot` opens it, with no token. The access
+  API is not FHIR, so what answers is this app's own
+  `src/in-process-authorization-server.ts`, over the made-up records of
+  `src/demo-access-records.ts` or over none. It is new on every load: changes
+  last until the tab closes or refreshes, and the demo's ids are fixed so a
+  grant's address opens again.
+- **Nothing of a server inside the page loads until it is opened.** Only the
+  boot reaches those two files, by `import(…)`, which
+  `scripts/demo-loads-when-opened.test.ts` checks.
 - **Configured from discovery.** `src/sign-in.ts` reads the server's SMART
   configuration (`authorization-core/smart-client`'s
   `discoverSmartServer`) before a sign-in starts and again once it is

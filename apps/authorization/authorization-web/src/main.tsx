@@ -6,7 +6,6 @@ import { createRoot } from 'react-dom/client'
 import '@wildflowerhealthio/react-tundraish/styles'
 import '@wildflowerhealthio/branding-react/styles.css'
 
-import { FetchHttpClient } from '@effect/platform'
 import { createBrowserHistory } from '@tanstack/react-router'
 import { basenameOf, restoreRedirectedUrl } from '@wildflowerhealthio/branding-core'
 import { addOsColorSchemeListener } from '@wildflowerhealthio/react-tundraish'
@@ -29,8 +28,9 @@ restoreRedirectedUrl(window)
 addOsColorSchemeListener()
 
 /**
- * Redeem the sign-in this load returned with, if any, then build the page for
- * what came of it: the signed-in app, or the landing. Runs once the visitor has
+ * Open the server inside the page this load names, or redeem the sign-in it
+ * returned with, if any, then build the page for what came of it: the signed-in
+ * app, or the landing. Runs once the visitor has
  * answered the telemetry consent dialog.
  */
 const bootApp = async (): Promise<JSX.Element> => {
@@ -40,12 +40,18 @@ const bootApp = async (): Promise<JSX.Element> => {
       session={boot.session}
       history={createBrowserHistory()}
       basepath={basepath}
-      transport={FetchHttpClient.layer}
+      transport={boot.transport}
+      inProcessServer={boot.inProcessServer}
       // The bearer is short-lived and there is no refresh token. Reloading
       // lands on the landing at this route's `?iss=` address, which signs in
       // again straight away and returns here.
       onSessionExpired={() => {
         window.location.reload()
+      }}
+      // The app root with no `?iss=`, so the landing offers its menu rather
+      // than opening the same server again.
+      leaveServer={() => {
+        window.location.assign(basepath)
       }}
     />
   ) : (
