@@ -644,6 +644,30 @@ describe('SmartAppRoot on a launch', () => {
       expect(redirectForLaunchRequestSpy).toHaveBeenCalledTimes(1)
     })
 
+    it('should leave for the bare app root, starting no launch, when loaded afresh by Back', async () => {
+      // Arrange — Back from the app loads the spent launch page, not from the cache
+      const loadedByBack = {
+        name: window.location.href,
+        entryType: 'navigation',
+        startTime: 0,
+        duration: 0,
+        toJSON: () => ({}),
+        type: 'back_forward',
+      }
+      vi.spyOn(window.performance, 'getEntriesByType').mockReturnValue([loadedByBack])
+      const replaceLocation = vi.fn<(url: string) => void>()
+      setUrl(`/importer/${EHR_LAUNCH}`)
+
+      // Act
+      renderShell({ replaceLocation })
+
+      // Assert — a plain visit to the app root, and the spent launch not reused
+      await waitFor(() => {
+        expect(replaceLocation.mock.calls).toStrictEqual([[`${window.location.origin}/importer/`]])
+      })
+      expect(redirectForLaunchRequestSpy).not.toHaveBeenCalled()
+    })
+
     it.each([
       { case: 'a callback', search: `${EHR_LAUNCH}&code=abc&state=xyz`, expectApp: true },
       {

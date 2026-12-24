@@ -10,6 +10,12 @@ import { useEffect, useRef, type JSX } from 'react'
 import { LaunchPage } from './launch-page.tsx'
 import { redirectForLaunchRequest } from './redirect-for-launch-request.ts'
 
+/** Whether the browser loaded this page by Back or Forward, not by opening its URL. */
+const isLoadedByBackOrForward = (): boolean =>
+  window.performance
+    .getEntriesByType('navigation')
+    .some((entry) => 'type' in entry && entry.type === 'back_forward')
+
 /**
  * The launch page, and the sign-in for the launch the page arrived with,
  * once: mounted only under the consent gate, so the sign-in starts once the
@@ -17,9 +23,10 @@ import { redirectForLaunchRequest } from './redirect-for-launch-request.ts'
  * and the launch works only once. A launch that fails before it leaves
  * replaces the page with the app root carrying `?launchError`.
  *
- * A page restored from the back-forward cache after leaving for the
- * authorization server holds a launch that is already spent, so it replaces
- * itself with the bare app root: a plain visit, with the connect menu.
+ * A page reached again by Back or Forward after leaving to sign in holds a
+ * launch that is already spent, so it replaces itself with the bare app root:
+ * a plain visit, with the connect menu. That holds whether the browser
+ * restores it from the back-forward cache or loads it afresh.
  */
 function LaunchingApp({
   app,
@@ -42,6 +49,10 @@ function LaunchingApp({
   useEffect(() => {
     if (launchAuthorized.current) return
     launchAuthorized.current = true
+    if (isLoadedByBackOrForward()) {
+      replaceLocation(appRootRedirectUri(window.location.href, basepath))
+      return
+    }
     void redirectForLaunchRequest(registration, launchRequest, window.location.href, basepath).then(
       Option.map(replaceLocation)
     )

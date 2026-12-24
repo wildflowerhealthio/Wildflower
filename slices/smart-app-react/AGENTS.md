@@ -223,10 +223,10 @@ package, in an order that is load-bearing:
   launch starts at once. A launch older than 5 minutes is refused, and the
   failure lands on the connect menu. A ref guards the authorize, as
   `ConnectMenu`'s `autoConnect` is guarded, so StrictMode's second effect run
-  cannot spend the launch twice. A page restored from the back-forward cache
-  after leaving for the authorization server does not re-run the authorize:
-  it replaces itself with the bare app root (`appRootRedirectUri`), a plain
-  visit with the connect menu. A launch that fails before it leaves replaces
+  cannot spend the launch twice. A page reached again by Back or Forward
+  after leaving to sign in, restored from the back-forward cache or loaded
+  afresh, does not re-run the authorize: it replaces itself with the bare
+  app root (`appRootRedirectUri`), a plain visit with the connect menu. A launch that fails before it leaves replaces
   the page with the app root carrying `?launchError`. Both navigations go
   through `SmartAppRoot`'s `replaceLocation` prop, which defaults to
   `window.location.replace` and lets the tests observe them.
