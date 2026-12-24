@@ -62,6 +62,7 @@ const serverPatientsMatchedTo = (
             externalReferenceExactMatches,
             externalReference
           ),
+          storedUnderDerivedId: Option.none(),
           patientOfQuery: Option.none(),
         })
       )

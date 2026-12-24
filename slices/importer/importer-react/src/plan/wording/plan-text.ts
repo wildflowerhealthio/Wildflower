@@ -221,6 +221,8 @@ const matchToldApartText: (basis: MatchBasis.Type) => string = Match.type<MatchB
     IdentifierSharedByPatientsBornOnDifferentDays: () => 'identifier match, but another birth date',
     IdentifierCarriedByOneRecord: () => 'identifier match',
     IdentifierCarriedBySeveralRecords: () => 'identifier match',
+    StoredUnderIdDerivedFromIdentifier: () => 'identifier match',
+    StoredUnderIdDerivedFromIdentifierAmongSeveralRecords: () => 'identifier match',
     FamilyAndGivenNamesAgree: () => 'name match',
     OnlyFamilyNameAgrees: () => 'name match',
     OnlyGivenNameAgrees: () => 'name match',

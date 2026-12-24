@@ -151,6 +151,7 @@ describe('gradeExactMatches', () => {
     gradeExactMatches({
       query: MatchQuery.fromResource(stored(weightOf('Patient/tyra'))),
       exactMatches,
+      storedUnderDerivedId: Option.none(),
       patientOfQuery,
     }).map(({ basis }) => basis._tag)
 
@@ -173,6 +174,62 @@ describe('gradeExactMatches', () => {
       onlyStrangers: ['IdentifierSharedByRecordsOfDifferentPatients'],
       both: ['IdentifierCarriedBySeveralRecords', 'IdentifierSharedByRecordsOfDifferentPatients'],
     })
+  })
+
+  it('should say which stored resource sits under the derived id without carrying the identifier, alone or among several', () => {
+    // Arrange
+    const carrying = stored(weightOf('Patient/tyra'))
+    const underDerivedId = stored({ ...weightOf('Patient/tyra'), id: 'derived', identifier: [] })
+    const basesGiven = (
+      exactMatches: readonly FhirResourceWithId[],
+      storedUnderDerivedId: FhirResourceWithId
+    ): readonly string[] =>
+      gradeExactMatches({
+        query: MatchQuery.fromResource(stored(weightOf('Patient/tyra'))),
+        exactMatches,
+        storedUnderDerivedId: Option.some(storedUnderDerivedId),
+        patientOfQuery: Option.none(),
+      }).map(({ resource, basis }) => `${resource.id} ${basis._tag}`)
+
+    // Act
+    const bases = {
+      alone: basesGiven([], underDerivedId),
+      besideOneCarrying: basesGiven([carrying], underDerivedId),
+      alsoCarrying: basesGiven([carrying], carrying),
+    }
+
+    // Assert
+    expect(bases).toEqual({
+      alone: ['derived StoredUnderIdDerivedFromIdentifier'],
+      besideOneCarrying: [
+        'w-1 IdentifierCarriedBySeveralRecords',
+        'derived StoredUnderIdDerivedFromIdentifierAmongSeveralRecords',
+      ],
+      alsoCarrying: ['w-1 IdentifierCarriedByOneRecord'],
+    })
+  })
+
+  it("should say a stored resource under the derived id is another patient's record before it says how it answers", () => {
+    // Arrange
+    const tyra = knownAs([[stored(P_7), MatchBasis.IdentifierCarriedByOneRecord()]])
+    const strangersUnderDerivedId = stored({
+      ...weightOf('Patient/p-9'),
+      id: 'derived',
+      identifier: [],
+    })
+
+    // Act
+    const graded = gradeExactMatches({
+      query: MatchQuery.fromResource(stored(weightOf('Patient/tyra'))),
+      exactMatches: [],
+      storedUnderDerivedId: Option.some(strangersUnderDerivedId),
+      patientOfQuery: Option.some(tyra),
+    })
+
+    // Assert
+    expect(graded.map(({ basis }) => basis._tag)).toEqual([
+      'IdentifierSharedByRecordsOfDifferentPatients',
+    ])
   })
 
   it('should tell no exact match apart by its patient when nothing is known of the patient of the query', () => {

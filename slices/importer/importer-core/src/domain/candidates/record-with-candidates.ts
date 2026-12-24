@@ -14,10 +14,9 @@ import {
 } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResourceWithId,
-  literalReferenceOf,
   type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { dedupeInOrderBy, onlyElement } from '@wildflowerhealthio/kitchen-sink'
+import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Data, Option } from 'effect'
 
 import * as FileSetMember from '../records/file-set-member.ts'
@@ -113,13 +112,8 @@ const gradeIdentityMatches = (
 ): readonly ResourceMatch.GradedMatch[] =>
   gradeExactMatches({
     query: MatchQuery.fromResource(IncomingResource.resourceOf(record)),
-    exactMatches: dedupeInOrderBy(
-      [
-        ...ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult),
-        ...Option.toArray(serverRecordUnderDerivedId),
-      ],
-      literalReferenceOf
-    ),
+    exactMatches: ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult),
+    storedUnderDerivedId: serverRecordUnderDerivedId,
     patientOfQuery: patientOfRecord,
   })
 

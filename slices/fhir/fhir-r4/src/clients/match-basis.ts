@@ -15,17 +15,25 @@ import type * as MatchGrade from './match-grade.ts'
  * Why a stored resource is a match of a query.
  *
  * @remarks
- * Found by identifier (`gradeExactMatches`), the stored
- * resource carries an identifier of the query:
- * - `IdentifierCarriedByOneRecord`: it is the only stored resource that
- *   does, and nothing tells the two apart.
- * - `IdentifierCarriedBySeveralRecords`: other stored resources carry the
- *   query's identifiers too. An entity has one record in the store, and the
- *   store cannot say which of them it is.
- * - `IdentifierSharedByPatientsBornOnDifferentDays`: the two are Patients
- *   who each state a birth date, and the dates differ.
- * - `IdentifierSharedByRecordsOfDifferentPatients`: the two are records of
- *   different patients (`areRecordsOfDifferentPatients`).
+ * Found by identifier (`gradeExactMatches`), the stored resource answers to
+ * an identifier of the query: it carries one, or it sits under the id
+ * derived from one (`localResourceId`) and no longer carries it.
+ * - `IdentifierCarriedByOneRecord`: it carries one, it is the only stored
+ *   resource that answers to the query's identifiers, and nothing tells the
+ *   two apart.
+ * - `IdentifierCarriedBySeveralRecords`: it carries one, and other stored
+ *   resources answer to the query's identifiers too. An entity has one
+ *   record in the store, and the store cannot say which of them it is.
+ * - `StoredUnderIdDerivedFromIdentifier`: it sits under the derived id
+ *   without carrying an identifier of the query, it is the only stored
+ *   resource that answers to them, and nothing tells the two apart.
+ * - `StoredUnderIdDerivedFromIdentifierAmongSeveralRecords`: it sits under
+ *   the derived id without carrying one, and other stored resources answer
+ *   to the query's identifiers too.
+ * - `IdentifierSharedByPatientsBornOnDifferentDays`: however it answers,
+ *   the two are Patients who each state a birth date, and the dates differ.
+ * - `IdentifierSharedByRecordsOfDifferentPatients`: however it answers, the
+ *   two are records of different patients (`areRecordsOfDifferentPatients`).
  *
  * Sources reuse numbers, so an identifier in common does not make two
  * people, or two people's records, one.
@@ -45,6 +53,10 @@ type Type = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   IdentifierCarriedBySeveralRecords: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  StoredUnderIdDerivedFromIdentifier: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  StoredUnderIdDerivedFromIdentifierAmongSeveralRecords: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   IdentifierSharedByPatientsBornOnDifferentDays: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   IdentifierSharedByRecordsOfDifferentPatients: Record<never, never>
@@ -59,6 +71,8 @@ type Type = Data.TaggedEnum<{
 const {
   IdentifierCarriedByOneRecord,
   IdentifierCarriedBySeveralRecords,
+  StoredUnderIdDerivedFromIdentifier,
+  StoredUnderIdDerivedFromIdentifierAmongSeveralRecords,
   IdentifierSharedByPatientsBornOnDifferentDays,
   IdentifierSharedByRecordsOfDifferentPatients,
   FamilyAndGivenNamesAgree,
@@ -71,6 +85,8 @@ const {
 const GRADES: Readonly<Record<Type['_tag'], MatchGrade.Type>> = {
   IdentifierCarriedByOneRecord: 'certain',
   IdentifierCarriedBySeveralRecords: 'probable',
+  StoredUnderIdDerivedFromIdentifier: 'certain',
+  StoredUnderIdDerivedFromIdentifierAmongSeveralRecords: 'probable',
   IdentifierSharedByPatientsBornOnDifferentDays: 'possible',
   IdentifierSharedByRecordsOfDifferentPatients: 'possible',
   FamilyAndGivenNamesAgree: 'probable',
@@ -91,5 +107,7 @@ export {
   IdentifierSharedByRecordsOfDifferentPatients,
   OnlyFamilyNameAgrees,
   OnlyGivenNameAgrees,
+  StoredUnderIdDerivedFromIdentifier,
+  StoredUnderIdDerivedFromIdentifierAmongSeveralRecords,
 }
 export type { Type }

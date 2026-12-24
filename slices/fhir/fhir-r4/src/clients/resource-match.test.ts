@@ -600,9 +600,12 @@ const foundRefs = (
       `${literalReferenceOf(gradedMatch.resource)} ${ResourceMatch.gradeOf(gradedMatch)} ${howFound}`
   const exactMatches = ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult)
   return [
-    ...gradeExactMatches({ query, exactMatches, patientOfQuery: Option.none() }).map(
-      lineOf('exact')
-    ),
+    ...gradeExactMatches({
+      query,
+      exactMatches,
+      storedUnderDerivedId: Option.none(),
+      patientOfQuery: Option.none(),
+    }).map(lineOf('exact')),
     ...ResourceMatch.fuzzyMatchesOf(searchResult).map(lineOf('fuzzy')),
   ]
 }

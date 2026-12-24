@@ -6,6 +6,11 @@ describe('MatchBasis.gradeOf', () => {
   it.each([
     { basis: MatchBasis.IdentifierCarriedByOneRecord(), grade: 'certain' },
     { basis: MatchBasis.IdentifierCarriedBySeveralRecords(), grade: 'probable' },
+    { basis: MatchBasis.StoredUnderIdDerivedFromIdentifier(), grade: 'certain' },
+    {
+      basis: MatchBasis.StoredUnderIdDerivedFromIdentifierAmongSeveralRecords(),
+      grade: 'probable',
+    },
     { basis: MatchBasis.IdentifierSharedByPatientsBornOnDifferentDays(), grade: 'possible' },
     { basis: MatchBasis.IdentifierSharedByRecordsOfDifferentPatients(), grade: 'possible' },
     { basis: MatchBasis.FamilyAndGivenNamesAgree(), grade: 'probable' },
