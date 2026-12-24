@@ -45,7 +45,9 @@ const SUBJECT = SearchParameter.reference('subject', ['subject'], null)
  * apps search and sort by today: `patient` and `subject`, `identifier`,
  * `name`, `family`, `birthdate`, `code`, `category`, `date`, `authoredon`
  * and `authored`, `status`, `based-on`, `part-of`, `topic` and
- * `instantiates-canonical`, each on the types that have it.
+ * `instantiates-canonical`, each on the types that have it. MedicationDispense's
+ * `prescription` is there for the HFS recording of `:identifier`, which no app
+ * searches.
  */
 const BY_RESOURCE_TYPE: Readonly<Record<string, readonly SearchParameter.Type[]>> = {
   AllergyIntolerance: [

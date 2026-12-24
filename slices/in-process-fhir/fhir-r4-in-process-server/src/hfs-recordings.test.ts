@@ -61,7 +61,7 @@ const DELIBERATE_DIFFERENCES: Readonly<Record<string, DeliberateDifference>> = {
     ownStatus: 400,
     ownIssueCodes: ['not-supported'],
   },
-  'search-reference-identifier / by subject identifier, which no fill holds': {
+  'search-reference-identifier / by subject identifier': {
     why: 'this server has no modifiers, and refuses one',
     ownStatus: 400,
     ownIssueCodes: ['not-supported'],
