@@ -34,39 +34,23 @@
 
 # Strength, the lifting app.
 /apps/strength/**/src/
-/apps/strength/**/docs/
-/apps/strength/**/AGENTS.md
-/apps/strength/**/README.md
+/apps/strength/**/*.md
 
-# WatchLifts. `pkjs/src/` also holds a tsconfig.json, so only its code is listed,
-# and the watchapp's tests of its C and its PebbleKit JS sit outside `src/`.
-/apps/watch-lifts/watch-lifts-core-js/src/
-/apps/watch-lifts/watch-lifts-web/src/
-/apps/watch-lifts/watch-lifts-watchapp/src/
-/apps/watch-lifts/watch-lifts-watchapp/pkjs/src/**/*.ts
-/apps/watch-lifts/watch-lifts-watchapp/pkjs/*.test.ts
-/apps/watch-lifts/watch-lifts-watchapp/test/*.test.ts
-/apps/watch-lifts/watch-lifts-watchapp/test/*.c
-/apps/watch-lifts/watch-lifts-watchapp/test/pebble-stand-in/
-/apps/watch-lifts/**/docs/
-/apps/watch-lifts/**/AGENTS.md
-/apps/watch-lifts/**/README.md
-
-# FHIR Sync for Pebble, laid out as WatchLifts is, and its core.
-/apps/fhir-sync-pebble/fhir-sync-pebble-web/src/
-/apps/fhir-sync-pebble/fhir-sync-pebble-watchapp/src/
-/apps/fhir-sync-pebble/fhir-sync-pebble-watchapp/pkjs/src/**/*.ts
-/apps/fhir-sync-pebble/fhir-sync-pebble-watchapp/pkjs/*.test.ts
-/apps/fhir-sync-pebble/fhir-sync-pebble-watchapp/test/*.test.ts
-/apps/fhir-sync-pebble/fhir-sync-pebble-watchapp/test/*.c
-/apps/fhir-sync-pebble/fhir-sync-pebble-watchapp/test/pebble-stand-in/
-/apps/fhir-sync-pebble/**/docs/
-/apps/fhir-sync-pebble/**/AGENTS.md
-/apps/fhir-sync-pebble/**/README.md
-/slices/fhir-sync-pebble-core/src/
+# The Pebble watchapps, WatchLifts and FHIR Sync for Pebble. Their tests, and the
+# C those drive, sit outside `src/`.
+/apps/watch-lifts/**/src/
+/apps/watch-lifts/**/*.test.ts
+/apps/watch-lifts/**/*.c
+/apps/watch-lifts/**/*.h
+/apps/watch-lifts/**/*.md
+/apps/fhir-sync-pebble/**/src/
+/apps/fhir-sync-pebble/**/*.test.ts
+/apps/fhir-sync-pebble/**/*.c
+/apps/fhir-sync-pebble/**/*.h
+/apps/fhir-sync-pebble/**/*.md
+/slices/fhir-sync-pebble-core/**/src/
+/slices/fhir-sync-pebble-core/**/*.md
 
 # The Pebble packages both watchapps are built on.
 /global/pebble/**/src/
-/global/pebble/**/docs/
-/global/pebble/**/AGENTS.md
-/global/pebble/**/README.md
+/global/pebble/**/*.md
