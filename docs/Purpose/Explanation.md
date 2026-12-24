@@ -1,6 +1,40 @@
 # Purpose Explanation
 
-What Wildflower is for, what would make a person stop trusting it, and how to weigh a piece of work against both. Read it before deciding what matters in a ticket, a review or a design. The people it is for are in the [Use Cases Explanation](./Use%20Cases%20Explanation.md).
+What is important in Wildflower, what it is for, what would make a person stop trusting it, and how to weigh a piece of work against all three. Read it before deciding what matters in a ticket, a review or a design. The people it is for are in the [Use Cases Explanation](./Use%20Cases%20Explanation.md).
+
+## What is important
+
+Three things, and the rest of this page follows from them.
+
+### People
+
+The person the record is about is who it is for. They know their own life best, they deserve to be cared about, and what we build must not harm them.
+
+- Wildflower does not replace clinical judgement, and it does not replace the person's own. It gives both more to work with.
+- It gives people the information and the explanation they deserve to have about their own health.
+- People often arrive worried, about a lab result they cannot judge or for someone they love. They are owed clarity without alarm, and without reassurance the record cannot back.
+- The record is held in trust. Parts of it cannot be re-created and some failures have no repair, so avoiding those weighs more than any feature.
+
+### Honesty
+
+What Wildflower says is true, and a person can check that it is.
+
+- The code is open source and written to be read. It is a tool for understanding what Wildflower does, as well as the thing that does it.
+- Every computation and suggestion shows its working.
+- The record is an honest foundation for anything built on it: each fact traces to where it came from, a guess is shown as a guess, and nothing is filled in silently.
+
+### Freedom
+
+The person chooses what goes into their record, who and what can read it, and what to do with what they learn.
+
+- The record is kept in an open standard, so information can move freely into Wildflower and out of it.
+- SMART on FHIR lets a person pick their own app for anything, and approve exactly what it sees.
+- The record runs on the person's own device, so using it or leaving it needs no company's permission.
+
+### When they pull against each other
+
+- Honesty is not traded for comfort. Care decides how a hard fact is said, never whether it is said.
+- Avoiding harm limits what we build, not what the person may choose. They may approve an app we would not; our part is that they can see exactly what they are approving.
 
 ## A health record of your own
 
