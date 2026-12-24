@@ -100,12 +100,28 @@ const underBasepath = (basepath: string, route: string): string =>
   `${basepath.replace(/\/$/, '')}${route}`
 
 /**
+ * Forget the tab's server and load the bare landing page at `basepath`.
+ *
+ * @remarks
+ * Clears all of the tab's `sessionStorage`: the server, and any half-finished
+ * sign-in's retained sign-in request. Nothing then names a server, so the
+ * reader picks one rather than being signed straight back in.
+ */
+const leaveServer = (
+  page: {
+    readonly location: Pick<Location, 'assign'>
+    readonly sessionStorage: Pick<Storage, 'clear'>
+  },
+  basepath: string
+): void => {
+  page.sessionStorage.clear()
+  page.location.assign(underBasepath(basepath, '/'))
+}
+
+/**
  * The settings screen's Logout row: the authorization server's, over `bearerStore`. It
  * forgets the bearer, revokes it at the session's server's `/authorization/logout`,
- * clears the tab's `sessionStorage` (the session's server and any
- * half-finished sign-in's retained sign-in request), and reloads the bare landing page
- * at `basepath`. Nothing then names a server, so the reader picks one rather
- * than being signed straight back in.
+ * and leaves the server ({@link leaveServer}).
  *
  * `page` is the slice of `window` the row navigates; a real `Window`
  * satisfies it, and a test passes a stub.
@@ -122,10 +138,7 @@ const logoutSettingsItem = (
   authorizationLogoutSettingsItem({
     bearerStore,
     fetch: (input, init) => page.fetch(input, init),
-    leave: () => {
-      page.sessionStorage.clear()
-      page.location.assign(underBasepath(basepath, '/'))
-    },
+    leave: () => leaveServer(page, basepath),
   })
 
 /**
@@ -143,6 +156,7 @@ const manageAccessSource = (
 export {
   chosenServerUrl,
   ehrLaunchIn,
+  leaveServer,
   logoutSettingsItem,
   manageAccessSource,
   searchAfterReturnLeg,
