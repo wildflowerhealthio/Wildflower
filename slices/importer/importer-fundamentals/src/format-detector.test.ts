@@ -1,5 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { FastCheck as fc } from 'effect'
+import { FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as FormatDetector from './format-detector.ts'
@@ -20,6 +20,7 @@ const byMagic = (format: string, magic: number): FormatDetector.Type => ({
 const named = (fileName: string, bytes: Uint8Array = new Uint8Array()): PickedFile.NamedBytes => ({
   fileName,
   bytes,
+  lastModified: Option.none(),
 })
 
 describe('FormatDetector.claiming', () => {

@@ -3,7 +3,7 @@ import { writeDicom } from '@wildflowerhealthio/dicom/test-helpers'
 import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
-import { Array as Arr, DateTime, Effect, Layer, ParseResult, Schema } from 'effect'
+import { Array as Arr, DateTime, Effect, Layer, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { formatRegistry } from '../../formats/index.ts'
@@ -32,6 +32,7 @@ const studyPick = (fileName: string, patientId: string): PickedFile.NamedBytes =
     PatientID: patientId,
     Modality: 'CT',
   }),
+  lastModified: Option.none(),
 })
 
 /** The extractor no DICOM read asks for. */

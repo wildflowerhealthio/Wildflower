@@ -5,8 +5,8 @@ import {
 } from '@wildflowerhealthio/dicom/test-helpers'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { layoutDocument } from '@wildflowerhealthio/lifelabs-pdf-importer-core/test-helpers'
-import { Document } from '@wildflowerhealthio/positioned-text'
-import { DateTime, Effect, Schema } from 'effect'
+import { Document, PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
+import { DateTime, Effect, Layer, Option, Schema } from 'effect'
 
 import { DicomImage } from '@wildflowerhealthio/synthetic-data-dicom'
 import { DEIDENTIFIED_EXPORT_ELEMENTS } from '@wildflowerhealthio/synthetic-data-dicom/test-helpers'
@@ -32,9 +32,9 @@ import { textPick } from './fixture-picks.ts'
  * so a change to one never moves a golden.
  *
  * A picked LifeLabs "PDF" is {@link PDF_HEADER} and then the positioned text
- * it prints, as JSON, which {@link printedDocumentOf} reads back: the test's
- * fake `PositionedTextExtractor` returns it in place of pdfjs extraction, so
- * the LifeLabs import runs as registered from the extracted text on.
+ * it prints, as JSON, which {@link extractorReadingPrintedText} reads back in
+ * place of pdfjs extraction, so the LifeLabs import runs as registered from
+ * the extracted text on.
  *
  * @packageDocumentation
  */
@@ -261,30 +261,35 @@ const shoppersPick = (
 /** What a picked LifeLabs "PDF" starts with, ahead of the positioned text it prints. */
 const PDF_HEADER = '%PDF-1.7\n'
 
-/** The person's LifeLabs report PDF: the reports of their lab draws, printed. */
-const lifeLabsPick = (): Effect.Effect<PickedFile.NamedBytes> =>
-  Effect.map(Effect.orDie(LifeLabs.reportsOf(AS_OF, STORY, LABORATORY, REQUISITION)), (reports) =>
+/** The person's LifeLabs report PDF: the reports of their lab draws, printed at `asOf`. */
+const lifeLabsPick = (asOf: DateTime.Utc = AS_OF): Effect.Effect<PickedFile.NamedBytes> =>
+  Effect.map(Effect.orDie(LifeLabs.reportsOf(asOf, STORY, LABORATORY, REQUISITION)), (reports) =>
     textPick('lifelabs-report.pdf', `${PDF_HEADER}${JSON.stringify(layoutDocument(reports))}`)
   )
 
-/** The positioned text a picked LifeLabs "PDF" ({@link lifeLabsPick}) prints. */
-const printedDocumentOf = (bytes: Uint8Array): Document.Type =>
-  Schema.decodeUnknownSync(Document.FromJson)(
-    new TextDecoder().decode(bytes).slice(PDF_HEADER.length)
-  )
+/** An extractor that reads a picked "PDF" ({@link lifeLabsPick}) as the positioned text it carries. */
+const extractorReadingPrintedText = Layer.succeed(PositionedTextExtractor, {
+  extract: (bytes) =>
+    Effect.sync(() =>
+      Schema.decodeUnknownSync(Document.FromJson)(
+        new TextDecoder().decode(bytes).slice(PDF_HEADER.length)
+      )
+    ),
+})
 
 /**
- * The chest film re-identified as the person, taken a year before the as-of,
+ * The chest film re-identified as the person, taken a year before `asOf`,
  * picked as `fileName`. Another `imageKey` makes another study of it.
  */
 const dicomPick = (
   fileName = 'chest-x-ray.dcm',
-  imageKey = 'chest-x-ray'
+  imageKey = 'chest-x-ray',
+  asOf: DateTime.Utc = AS_OF
 ): Effect.Effect<PickedFile.NamedBytes> =>
   Effect.map(
     Effect.orDie(
       DicomImage.reidentify(
-        AS_OF,
+        asOf,
         withElementsSpliced(writeDicom(DEIDENTIFIED_TAGS), DEIDENTIFIED_EXPORT_ELEMENTS),
         {
           person: PERSON,
@@ -295,15 +300,15 @@ const dicomPick = (
         }
       )
     ),
-    (bytes): PickedFile.NamedBytes => ({ fileName, bytes })
+    (bytes): PickedFile.NamedBytes => ({ fileName, bytes, lastModified: Option.none() })
   )
 
 export {
   AS_OF,
   dicomPick,
+  extractorReadingPrintedText,
   LATER_AS_OF,
   lifeLabsPick,
-  printedDocumentOf,
   rexallPick,
   SHOPPERS_ACCOUNT,
   SHOPPERS_FAMILY_ACCOUNT,

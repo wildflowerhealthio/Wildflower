@@ -11,7 +11,7 @@ import {
   SectionedList,
   FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Effect, Option, Schema } from 'effect'
+import { Array as Arr, DateTime, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { fileSetRecordsOf, FileSet, type FileSetRecord } from '../../domain/index.ts'
@@ -52,6 +52,31 @@ describe('fileSetsOf', () => {
       formats: ['har'],
       fileSetIds: Arr.replicate(FileSetId.make('har', [PICKED_FILE]), 2),
     })
+  })
+
+  it('should put the latest of its `asOfTimes` on every file-set record of a file set, and none when it has none', async () => {
+    // Arrange
+    const undated = decodedOf([['tyra', detached(sampleTyraWire)]])
+    const latest = DateTime.unsafeMake('2026-11-30T15:00:00Z')
+    const dated = {
+      ...undated,
+      fileSets: undated.fileSets.map((fileSet) => ({
+        ...fileSet,
+        asOfTimes: [
+          DateTime.unsafeMake('2026-10-31T15:00:00Z'),
+          latest,
+          DateTime.unsafeMake('2026-11-01T15:00:00Z'),
+        ],
+      })),
+    }
+    const asOfsOf = async (decoded: typeof undated): Promise<readonly unknown[]> =>
+      (await Effect.runPromise(placedFileSetRecordsOf({ sourceFileFormat }, decoded))).map(
+        ({ fileSetAsOf }) => fileSetAsOf
+      )
+
+    // Act and assert — its source file, then its Patient
+    expect(await asOfsOf(dated)).toEqual([Option.some(latest), Option.some(latest)])
+    expect(await asOfsOf(undated)).toEqual([Option.none(), Option.none()])
   })
 
   it('should read a file set as its source file, then its records, then its implied records, all detached', async () => {
@@ -141,6 +166,7 @@ describe('fileSetsOf', () => {
         id: '0:good.test',
         fileName: 'good.test',
         bytes: new Uint8Array([1]),
+        lastModified: Option.none(),
       })
     )
     const badFile = await Effect.runPromise(
@@ -148,6 +174,7 @@ describe('fileSetsOf', () => {
         id: '1:bad.test',
         fileName: 'bad.test',
         bytes: new Uint8Array([2]),
+        lastModified: Option.none(),
       })
     )
     const setOf = (
@@ -163,6 +190,7 @@ describe('fileSetsOf', () => {
         ]),
       ]),
       notes: [FileSetNote.routine(note)],
+      asOfTimes: [],
       answeredQuestions: [],
     })
     const decoded: FormatDecode.Decoded<'har', PickedFile.WithContentHash> = {
@@ -231,6 +259,7 @@ const studyFile = (instance: number): Effect.Effect<PickedFile.WithContentHash> 
       PatientID: 'P001',
       Modality: 'CT',
     }),
+    lastModified: Option.none(),
   })
 
 /** The file-set record of `resourceType` among `fileSetRecords`. */

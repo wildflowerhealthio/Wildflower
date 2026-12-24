@@ -86,6 +86,7 @@ const decodeOneEach = <K extends FormatKind>(kind: K): DecodeFunction.Type<unkno
               ]),
             ]),
             notes: [FileSetNote.routine(`read ${file.fileName}`)],
+            asOfTimes: [],
             answeredQuestions: [],
           }),
   })
@@ -110,6 +111,7 @@ const registry: ReadRegistry<never> = fakeRegistryOf({
 const pick = (fileName: string): PickedFile.NamedBytes => ({
   fileName,
   bytes: new TextEncoder().encode(fileName),
+  lastModified: Option.none(),
 })
 
 /** `fileSet` as these tests read it: its format, its picked files' ids, and its records' keys and notes' texts, or the tag of why it could not be read. */
@@ -153,6 +155,7 @@ const decodeInZone = DecodeFunction.make({
             ]),
           ]),
           notes: [FileSetNote.routine(`read ${file.fileName} in ${settings.timeZone.id}`)],
+          asOfTimes: [],
           answeredQuestions: [],
         }),
 })
@@ -424,9 +427,17 @@ describe('readPickedFiles over the real registry', () => {
       Modality: 'CT',
     })
     const picks: readonly PickedFile.NamedBytes[] = [
-      { fileName: 'notes.txt', bytes: new TextEncoder().encode('hello') },
-      { fileName: 'scan.dcm', bytes: dicomBytes },
-      { fileName: 'blank.pdf', bytes: new TextEncoder().encode('%PDF-1.7 stand-in') },
+      {
+        fileName: 'notes.txt',
+        bytes: new TextEncoder().encode('hello'),
+        lastModified: Option.none(),
+      },
+      { fileName: 'scan.dcm', bytes: dicomBytes, lastModified: Option.none() },
+      {
+        fileName: 'blank.pdf',
+        bytes: new TextEncoder().encode('%PDF-1.7 stand-in'),
+        lastModified: Option.none(),
+      },
     ]
     const batch = await Effect.runPromise(
       readPickedFiles(formatRegistry, picks).pipe(Effect.provide(extractorReadingBlankPage))
@@ -456,6 +467,7 @@ const studyFile = (instance: number): PickedFile.NamedBytes => ({
     PatientID: 'P001',
     Modality: 'CT',
   }),
+  lastModified: Option.none(),
 })
 
 describe('a DICOM study read over the real registry', () => {
@@ -498,7 +510,9 @@ describe('readPickedFiles, the formats that take part', () => {
 
   it('reads no format for a batch of unrecognized picks only', async () => {
     const batch = await Effect.runPromise(
-      readPickedFiles(fakeRegistry, [{ fileName: 'txt-a', bytes: new Uint8Array([1]) }])
+      readPickedFiles(fakeRegistry, [
+        { fileName: 'txt-a', bytes: new Uint8Array([1]), lastModified: Option.none() },
+      ])
     )
     expect(batch.fileSets).toEqual([])
   })
@@ -509,6 +523,7 @@ describe('unrecognized picks', () => {
     const sameNamed = (byte: number): PickedFile.NamedBytes => ({
       fileName: 'txt-same',
       bytes: new Uint8Array([byte]),
+      lastModified: Option.none(),
     })
     const batch = await Effect.runPromise(
       readPickedFiles(fakeRegistry, [sameNamed(1), sameNamed(2)])

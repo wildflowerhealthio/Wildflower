@@ -166,10 +166,13 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `decodeFileSet` returns: its `pickedFiles` (read together, in the order
   they were picked, never empty), its **`sectionedList`**, a
   `SectionedList.Type` of `DecodedRecord`, its `notes`, each a
-  `FileSetNote`, and its **`answeredQuestions`**, what the decode's
+  `FileSetNote`, its `asOfTimes`, every time its files state that part of
+  what they hold is as of, and its **`answeredQuestions`**, what the decode's
   diagnostic questions answered about it (`DiagnosticQuestion.Answered`):
   its format's own, as `decodeFileSet` gives them, then the content
-  questions, which `DecodeFunction.make` appends.
+  questions, which `DecodeFunction.make` appends. **`asOf(fileSet)`** is the
+  one time the whole set is as of: the latest of its `asOfTimes`, else the
+  latest `lastModified` of its picked files, or `None`.
   Each picked file is a **`PickedFileIdentity`**: the file beside
   `identifiedAs`, the FHIR `Identifier` its own content names it by (DICOM's
   SOP Instance UID as `urn:oid:`), or `None` for a format whose files do not
@@ -270,8 +273,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   (the picked files of one set in, a `DecodedFileSet.Type` out, as Place
   receives it: its `pickedFiles`, each paired with what it identifies as,
   `DecodedFileSet.unidentified` for a format whose files do not name themselves;
-  its records in sections under their file-set-scoped keys; its notes; and
-  what its format's own diagnostic questions answered), and —
+  its records in sections under their file-set-scoped keys; its notes; its
+  `asOfTimes`; and what its format's own diagnostic questions answered), and —
   optionally — a `groupBy`. **`groupBy`** is called per file and returns the key
   it shares with its set-mates, or a `Left` that reports it as its own
   `unreadableFiles` row (in the order the files were picked); left out, every file is its own set, keyed by its own id. A
@@ -290,11 +293,14 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
 
 - `src/picked-file.ts` — the **`PickedFile`** namespace: the picked file
   vocabulary _and_ the codec that source files one. **`Type`**
-  (`{ id, fileName, bytes }`) is the one value every `decode` receives, and
-  **`NamedBytes`** (`{ fileName, bytes }`) the id-free half it extends — one
+  (`{ id, fileName, bytes, lastModified }`) is the one value every `decode`
+  receives, and **`NamedBytes`** (`{ fileName, bytes, lastModified }`) the
+  id-free half it extends — one
   name for the shape a picker source, `FormatDetector.claiming` and the read of
   a stored source file all take, instead of three structural copies of it. Bytes
-  rather than text so the picker stays format-blind. The `id` is the batch slot
+  rather than text so the picker stays format-blind. `lastModified` is the
+  file's modified time on the reviewer's device, `None` for a stored source
+  file, which keeps none. The `id` is the batch slot
   `importer-core`'s `claimPicks` stamped, and **the picker never mints one**.
   The codec is one schema over one format's **`FormatValue`**, which reaches it
   as the **`Format`** `Context.Tag`: **`FromDocumentReference`**, whose read leg
