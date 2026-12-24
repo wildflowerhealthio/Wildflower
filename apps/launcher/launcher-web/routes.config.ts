@@ -25,11 +25,11 @@ import { index, layout, physical, rootRoute, route } from '@tanstack/virtual-fil
  * `wildflowerRouteOptions`, so the runtime behavior (settings requires
  * auth, on a Wildflower server) is preserved.
  *
- * `/fhir-home`, a plain SMART server's Home, is a sibling of `_auth` for
+ * `/fhir-home`, the Home of any other server, is a sibling of `_auth` for
  * the same reason the other way round: everything under `_auth` calls
- * Wildflower-only endpoints, so `_auth` redirects a plain SMART server's
+ * Wildflower-only endpoints, so `_auth` redirects any other server's
  * session to `/fhir-home`, which gates itself with
- * `plainSmartRouteOptions`.
+ * `fhirHomeRouteOptions`.
  *
  * Paths passed to `physical()` are resolved relative to
  * `routesDirectory` (`src/routes`), so `../../..` reaches this app's

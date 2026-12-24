@@ -2,28 +2,27 @@ import { redirect } from '@tanstack/react-router'
 
 import type { RouterContext } from '../router-context.ts'
 import { AuthGatedErrorComponent } from './auth-gated-error.tsx'
-import { homePathFor } from './home-path.ts'
-import type { ServerKind } from './server-kind.ts'
+import { type HomePath, homePathFor } from './home-path.ts'
 
 /**
  * Shared `beforeLoad` + `errorComponent` pair for top-level routes that
- * need the bearer-token gate and serve one {@link ServerKind}. Routes spread
+ * need the bearer-token gate and serve only the servers whose Home is one
+ * {@link HomePath}. Routes spread
  * one of the two below into their `createFileRoute(...)` options so the gate
  * and its matching retry-screen `errorComponent` stay paired — adding a
  * future auth-gated sibling can't silently drop the `errorComponent` half.
  *
- * Past the gate, a route for the other kind of server redirects to that
- * kind's Home (`homePathFor`): the Wildflower routes call endpoints a plain
- * SMART server doesn't have, and the plain SMART Home says the server is not
- * a Wildflower one. The redirect is in `beforeLoad`, so the route's loader
- * never runs for the other kind.
+ * Past the gate, a route for the other servers redirects to the session's own
+ * Home (`homePathFor`): the Wildflower routes call endpoints no other server
+ * has, and the other Home says the server is not a Wildflower one. The redirect
+ * is in `beforeLoad`, so the route's loader never runs for the other servers.
  *
  * `errorComponent` is `AuthGatedErrorComponent`, a retry screen in the
  * shared `.page` shell. It lives in a separate `.tsx` file so this options
  * module stays JSX-free and the React Fast-Refresh `only-export-components`
  * rule has no qualm.
  */
-const authGatedRouteOptionsFor = (servedKind: ServerKind['_tag']) =>
+const authGatedRouteOptionsFor = (servedHome: HomePath) =>
   ({
     beforeLoad: async ({
       context,
@@ -33,17 +32,16 @@ const authGatedRouteOptionsFor = (servedKind: ServerKind['_tag']) =>
       readonly location: { readonly href: string }
     }): Promise<void> => {
       await context.awaitAuthReady(location.href)
-      if (context.serverKind._tag !== servedKind) {
-        throw redirect({ to: homePathFor(context.serverKind) })
-      }
+      const home = homePathFor(context.serverKind)
+      if (home !== servedHome) throw redirect({ to: home })
     },
     errorComponent: AuthGatedErrorComponent,
   }) as const
 
 /** The gate for the routes only a Wildflower server serves: `_auth` and `/settings`. */
-const wildflowerRouteOptions = authGatedRouteOptionsFor('Wildflower')
+const wildflowerRouteOptions = authGatedRouteOptionsFor('/home')
 
-/** The gate for the plain SMART server's Home, `/fhir-home`. */
-const plainSmartRouteOptions = authGatedRouteOptionsFor('PlainSmart')
+/** The gate for `/fhir-home`, the Home of every other server. */
+const fhirHomeRouteOptions = authGatedRouteOptionsFor('/fhir-home')
 
-export { plainSmartRouteOptions, wildflowerRouteOptions }
+export { fhirHomeRouteOptions, wildflowerRouteOptions }

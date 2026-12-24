@@ -8,7 +8,12 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { cleanup, render, screen } from '@testing-library/react'
-import { Layer } from 'effect'
+import {
+  decodeFhirBaseUrl,
+  EMPTY_IN_PROCESS_BASE_URL,
+} from '@wildflowerhealthio/fhir-r4-react/smart'
+import { inProcessServerAt } from '@wildflowerhealthio/smart-app-react'
+import { Layer, Option } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 
@@ -16,7 +21,7 @@ import type { RouterContext } from '../router-context.ts'
 import { Route as AuthRoute } from '../routes/_auth.tsx'
 import { Route as FhirHomeRoute } from '../routes/fhir-home.tsx'
 import { Route as SettingsRoute } from '../routes/settings.tsx'
-import { plainSmartRouteOptions, wildflowerRouteOptions } from './auth-gated-route-options.ts'
+import { fhirHomeRouteOptions, wildflowerRouteOptions } from './auth-gated-route-options.ts'
 import { ServerKind } from './server-kind.ts'
 
 /**
@@ -37,6 +42,10 @@ const PLAIN_SMART_SERVER = ServerKind.PlainSmart({
   fhirBaseUrl: 'https://launcher.smarthealthit.org/v/r4/fhir',
   patient: undefined,
 })
+
+const EMPTY_SERVER = Option.getOrThrow(
+  inProcessServerAt(decodeFhirBaseUrl(EMPTY_IN_PROCESS_BASE_URL.href))
+)
 
 const renderGatedAt = (
   initialPath: string,
@@ -67,7 +76,7 @@ const renderGatedAt = (
   const fhirHomeRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/fhir-home',
-    ...plainSmartRouteOptions,
+    ...fhirHomeRouteOptions,
     component: page('plain smart home'),
   })
   const context: RouterContext = {
@@ -108,10 +117,18 @@ describe('wildflowerRouteOptions', () => {
   })
 })
 
-describe('plainSmartRouteOptions', () => {
+describe('fhirHomeRouteOptions', () => {
   test('lets a plain SMART server’s session through to its Home', async () => {
     // Act
     renderGatedAt('/fhir-home', PLAIN_SMART_SERVER)
+
+    // Assert
+    await screen.findByText('plain smart home')
+  })
+
+  test('lets a server inside the page through to the same Home', async () => {
+    // Act
+    renderGatedAt('/fhir-home', ServerKind.InProcess(EMPTY_SERVER))
 
     // Assert
     await screen.findByText('plain smart home')
@@ -132,6 +149,6 @@ describe('route wiring', () => {
     // Assert — the real routes spread the options this file exercises above.
     expect(AuthRoute.options.beforeLoad).toBe(wildflowerRouteOptions.beforeLoad)
     expect(SettingsRoute.options.beforeLoad).toBe(wildflowerRouteOptions.beforeLoad)
-    expect(FhirHomeRoute.options.beforeLoad).toBe(plainSmartRouteOptions.beforeLoad)
+    expect(FhirHomeRoute.options.beforeLoad).toBe(fhirHomeRouteOptions.beforeLoad)
   })
 })

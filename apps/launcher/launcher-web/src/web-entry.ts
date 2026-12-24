@@ -11,19 +11,27 @@ import {
   type BearerAuthStateStore,
   authorizationLogoutSettingsItem,
 } from '@wildflowerhealthio/authorization-react'
+import { decodeFhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { SettingsItem } from '@wildflowerhealthio/shared-structures-react'
+import { inProcessServerAt } from '@wildflowerhealthio/smart-app-react'
 import { Option } from 'effect'
 
 import type { ManageAccessSource } from './session/manage-access-settings-item.ts'
-import type { EhrLaunch } from './sign-in.ts'
+import {
+  type EhrLaunch,
+  type FinishedSignIn,
+  inProcessServerSession,
+  type ServerSession,
+  serverSessionFor,
+} from './sign-in.ts'
 
 /**
- * The `sessionStorage` key holding the server this tab last signed in to.
+ * The `sessionStorage` key holding the server this tab is using.
  *
- * The settled URL after a sign-in names no server (see `postSignInUrl`), so a
+ * The URL boot settles on names no server (see `postSignInUrl`), so a
  * reload, or the expiry bounce back to the landing, would otherwise have
- * forgotten which server the tab was using. A sign-in writes it with the
- * bearer (`BearerAuthStateStore.writeSession`) and logout clears it. It holds
+ * forgotten which server the tab was using. Boot writes it with the
+ * bearer (`BearerAuthStateStore.writeSession`) and {@link leaveServer} clears it. It holds
  * no credential, and is namespaced like the retained sign-in request because the
  * server-docs console shares this origin.
  */
@@ -33,8 +41,8 @@ const SIGNED_IN_SERVER_KEY = 'launcher-web.signed-in-server'
 type SignedInServerStore = Pick<Storage, 'getItem'>
 
 /**
- * The server the landing page signs in to without asking the reader: the one
- * `search`'s `?server=` names, else the one this tab last signed in to.
+ * The server this tab is pointed at, opened without asking the reader: the one
+ * `search`'s `?server=` names, else the one the tab was last using.
  * `undefined` when neither names a server this page would accept: there is no
  * default server, so the reader picks one on the landing page.
  */
@@ -44,6 +52,30 @@ const chosenServerUrl = (search: string, store: SignedInServerStore): string | u
   const stored = store.getItem(SIGNED_IN_SERVER_KEY)
   return stored === null ? undefined : normalizeServerUrl(stored)
 }
+
+/**
+ * The session a page load opens the app with: the one `finished` redeemed, or,
+ * on a load that is no return from a sign-in, one on the server inside the page
+ * that {@link chosenServerUrl} names. `None` leaves the reader on the landing,
+ * which signs in to a server on the network or shows why a sign-in failed.
+ */
+const serverSessionAtBoot = (
+  finished: FinishedSignIn,
+  search: string,
+  store: SignedInServerStore
+): Option.Option<ServerSession> =>
+  finished.tag === 'Failed'
+    ? Option.none()
+    : finished.value.pipe(
+        Option.map(serverSessionFor),
+        Option.orElse(() =>
+          Option.fromNullable(chosenServerUrl(search, store)).pipe(
+            Option.map(decodeFhirBaseUrl),
+            Option.flatMap(inProcessServerAt),
+            Option.map(inProcessServerSession)
+          )
+        )
+      )
 
 /**
  * The {@link EhrLaunch} a page load arriving on `search` was opened with: the
@@ -100,12 +132,28 @@ const underBasepath = (basepath: string, route: string): string =>
   `${basepath.replace(/\/$/, '')}${route}`
 
 /**
+ * Forget the tab's server and load the bare landing page at `basepath`.
+ *
+ * @remarks
+ * Clears all of the tab's `sessionStorage`: the server, and any half-finished
+ * sign-in's retained sign-in request. Nothing then names a server, so the
+ * reader picks one rather than being signed straight back in.
+ */
+const leaveServer = (
+  page: {
+    readonly location: Pick<Location, 'assign'>
+    readonly sessionStorage: Pick<Storage, 'clear'>
+  },
+  basepath: string
+): void => {
+  page.sessionStorage.clear()
+  page.location.assign(underBasepath(basepath, '/'))
+}
+
+/**
  * The settings screen's Logout row: the authorization server's, over `bearerStore`. It
  * forgets the bearer, revokes it at the session's server's `/authorization/logout`,
- * clears the tab's `sessionStorage` (the session's server and any
- * half-finished sign-in's retained sign-in request), and reloads the bare landing page
- * at `basepath`. Nothing then names a server, so the reader picks one rather
- * than being signed straight back in.
+ * and leaves the server ({@link leaveServer}).
  *
  * `page` is the slice of `window` the row navigates; a real `Window`
  * satisfies it, and a test passes a stub.
@@ -122,10 +170,7 @@ const logoutSettingsItem = (
   authorizationLogoutSettingsItem({
     bearerStore,
     fetch: (input, init) => page.fetch(input, init),
-    leave: () => {
-      page.sessionStorage.clear()
-      page.location.assign(underBasepath(basepath, '/'))
-    },
+    leave: () => leaveServer(page, basepath),
   })
 
 /**
@@ -143,9 +188,11 @@ const manageAccessSource = (
 export {
   chosenServerUrl,
   ehrLaunchIn,
+  leaveServer,
   logoutSettingsItem,
   manageAccessSource,
   searchAfterReturnLeg,
+  serverSessionAtBoot,
   SIGNED_IN_SERVER_KEY,
   underBasepath,
 }

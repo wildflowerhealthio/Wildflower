@@ -14,10 +14,14 @@ import {
   makeBearerAuthStateStore,
   type BearerAuthStateStore,
 } from '@wildflowerhealthio/authorization-react'
+import {
+  EMPTY_IN_PROCESS_BASE_URL,
+  IN_PROCESS_BASE_URL,
+} from '@wildflowerhealthio/fhir-r4-react/smart'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { AuthedUntil, AuthStateProvider } from '@wildflowerhealthio/react-kitchen-sink'
 import type * as TelemetryWeb from '@wildflowerhealthio/telemetry-web'
-import { FastCheck as fc } from 'effect'
+import { FastCheck as fc, Option } from 'effect'
 import { StrictMode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 
@@ -28,7 +32,7 @@ import {
   type SignInStep,
   type UnsentEhrLaunch,
 } from '../sign-in.ts'
-import { SIGNED_IN_SERVER_KEY } from '../web-entry.ts'
+import { serverSessionAtBoot, SIGNED_IN_SERVER_KEY } from '../web-entry.ts'
 import { Landing, shouldSignInOnArrival, type LandingSignIn } from './index.tsx'
 
 // Which server hosts the landing redacts from telemetry; the rest of the
@@ -381,6 +385,52 @@ describe('Landing', () => {
       expect(discovery.requested).toEqual([demoDiscovery, demoDiscovery])
     })
   })
+
+  test('offers the demo, then the empty server, before the other presets', async () => {
+    // Act
+    await mountLanding('/')
+
+    // Assert
+    const groupHeadings = await screen.findAllByRole('heading', { level: 3 })
+    expect(groupHeadings.map((heading) => heading.textContent)).toEqual([
+      RELAY_GROUP_NAME,
+      'Demo in this browser',
+      'Empty server in this browser',
+      DEMO_GROUP_NAME,
+      'Another Wildflower server',
+    ])
+  })
+
+  test.each([
+    { how: 'Open the demo', fhirBaseUrl: IN_PROCESS_BASE_URL.href },
+    { how: 'Start on an empty server', fhirBaseUrl: EMPTY_IN_PROCESS_BASE_URL.href },
+    { how: 'its typed address', fhirBaseUrl: EMPTY_IN_PROCESS_BASE_URL.href },
+  ])(
+    'loads the page again on a server inside it, by $how, and that load opens Home on it',
+    async ({ how, fhirBaseUrl }) => {
+      // Arrange — the real sign-in start, over a page whose requests are recorded.
+      const discovery = discoveringStart('/pr-7/')
+      const signIn = recordingSignIn(discovery.start)
+      await mountLanding('/pr-7/', { basepath: '/pr-7/', signIn: signIn.stub })
+
+      // Act
+      if (how === 'its typed address') await pickFreeEntry(`${fhirBaseUrl}/`)
+      else fireEvent.click(await screen.findByRole('button', { name: how }))
+
+      // Assert
+      await waitFor(() => {
+        expect(signIn.left).toEqual([`/pr-7/?server=${encodeURIComponent(fhirBaseUrl)}`])
+      })
+      expect(discovery.requested).toEqual([])
+      const { search } = new URL(signIn.left[0] ?? '', window.location.origin)
+      const opened = serverSessionAtBoot(
+        { tag: 'Ok', value: Option.none() },
+        search,
+        window.sessionStorage
+      )
+      expect(Option.getOrThrow(opened).serverKind).toMatchObject({ _tag: 'InProcess', fhirBaseUrl })
+    }
+  )
 
   test('shows why a pick failed once, in the menu, with the menu ready for a retry', async () => {
     // Arrange
@@ -768,9 +818,11 @@ const pendingStart = (): Promise<SignInStep<string>> => new Promise(() => {})
  * The real sign-in start, `startSignIn`, run against a published page whose
  * `fetch` records each URL asked for — so a test sees where discovery went.
  * Every request fails as an unreachable server's would, so the start fails
- * there.
+ * there. The page is served under `basepath`.
  */
-const discoveringStart = (): {
+const discoveringStart = (
+  basepath = '/'
+): {
   readonly start: (target: string) => Promise<SignInStep<string>>
   readonly requested: string[]
 } => {
@@ -794,7 +846,7 @@ const discoveringStart = (): {
     },
     location: { href: 'https://launcher.wildflowerhealth.io/', protocol: 'https:' },
   }
-  return { start: (target) => startSignIn(target, page, '/'), requested }
+  return { start: (target) => startSignIn(target, page, basepath), requested }
 }
 
 /**

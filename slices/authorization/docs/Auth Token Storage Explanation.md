@@ -25,14 +25,15 @@ written together by `writeSession`.
 - **The bearer is in memory only** — never `localStorage`, `sessionStorage` or
   a cookie — so it dies with the tab, and `setAuthState(Unauthed())` drops it.
   The store publishes `AuthedUntil(exp)` for the held bearer (`AuthedExpiryUnknown`
-  when the token response reported no lifetime).
+  when the token response reported no lifetime). A session on an open server,
+  which issues no bearer, holds `undefined` in its place.
 - **The server is in the tab's `sessionStorage`.** It is no credential, and a
   reload or the expiry bounce back to the landing signs back in to it.
 
 The launcher's transport reads both on every request: it addresses the
 request to the session's server and stamps `Authorization: Bearer` on it.
-Logout forgets the bearer, asks the session's server to revoke it
-(`POST /authorization/logout`), and clears the tab's `sessionStorage`.
+Logout forgets the bearer, asks the session's server to revoke it if there was
+one (`POST /authorization/logout`), and clears the tab's `sessionStorage`.
 
 ## Why authed loaders gate on `beforeLoad`, not a component or a loader
 

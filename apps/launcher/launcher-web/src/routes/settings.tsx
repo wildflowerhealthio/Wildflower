@@ -17,7 +17,7 @@ import { wildflowerRouteOptions } from '../session/auth-gated-route-options.ts'
  * top-level `settings/` folder. To preserve auth-gating, this layout
  * re-applies the shared `wildflowerRouteOptions` (same `beforeLoad` +
  * `errorComponent` pair the `_auth` layout uses), which also redirects a
- * session on a plain SMART server, which has none of these settings, to
+ * session on any other server, which has none of these settings, to
  * its own Home.
  */
 function SettingsLayout(): JSX.Element {

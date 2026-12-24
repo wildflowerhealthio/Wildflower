@@ -66,8 +66,7 @@ interface WildflowerConnectMenuProps {
    * the free entry, and the preset's URL for a preset. The sign-in's
    * discovery reads which kind of server it is.
    * Resolves to a problem to show in the menu's error banner, or `undefined`
-   * once the page is leaving for the authorization server; a rejection is
-   * shown as its message.
+   * once the page is leaving; a rejection is shown as its message.
    */
   readonly connect: (url: string) => Promise<string | undefined>
   /**
