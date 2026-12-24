@@ -67,8 +67,7 @@ const MergeIntoThisExistingOptionCard = ({
   readonly referrers: number
   readonly onChoose: (choice: RecordChoice.Type) => void
 }): JSX.Element => {
-  const { existing, knownBy, isOfAnotherPatient, existingWithContributionsApplied, differences } =
-    possibleMerge
+  const { existing, knownBy, existingWithContributionsApplied, differences } = possibleMerge
   const taken = Option.map(fieldsTaken, (fieldsTakenNow) =>
     MergeDifferences.takenAmong(differences, fieldsTakenNow)
   )
@@ -104,7 +103,6 @@ const MergeIntoThisExistingOptionCard = ({
         kicker={existingKicker({
           updatedOn: RecordText.updatedOnOf(existing),
           knownBy,
-          isOfAnotherPatient,
         })}
         title={RowText.existingRecordTitleOf(now, existingWithContributionsApplied)}
         rows={existingRowsFromPossibleMerge(now, fields, incoming, possibleMerge)}

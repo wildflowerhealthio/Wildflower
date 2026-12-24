@@ -332,34 +332,38 @@ describe('existingKicker', () => {
       existingKicker({
         updatedOn: Option.some('2026-06-02'),
         knownBy: ExistingRecord.FoundBySearch({ basis: MatchBasis.FamilyAndGivenNamesAgree() }),
-        isOfAnotherPatient: false,
       }),
       existingKicker({
         updatedOn: Option.none(),
         knownBy: ExistingRecord.FoundBySearch({ basis: MatchBasis.OnlyFamilyNameAgrees() }),
-        isOfAnotherPatient: false,
       }),
       existingKicker({
         updatedOn: Option.some('2025-02-11'),
-        knownBy: ExistingRecord.FoundUnderDerivedId(),
-        isOfAnotherPatient: false,
+        knownBy: ExistingRecord.FoundUnderDerivedId({
+          basis: MatchBasis.IdentifierCarriedByOneRecord(),
+        }),
+      }),
+      existingKicker({
+        updatedOn: Option.none(),
+        knownBy: ExistingRecord.FoundUnderDerivedId({
+          basis: MatchBasis.IdentifierSharedByRecordsOfDifferentPatients(),
+        }),
       }),
       existingKicker({
         updatedOn: Option.none(),
         knownBy: ExistingRecord.ChosenByReviewer(),
-        isOfAnotherPatient: false,
       }),
       existingKicker({
         updatedOn: Option.none(),
         knownBy: ExistingRecord.FoundBySearch({
           basis: MatchBasis.IdentifierSharedByRecordsOfDifferentPatients(),
         }),
-        isOfAnotherPatient: true,
       }),
     ]).toEqual([
       ['Existing', 'updated 2026-06-02', 'probable match'],
       ['Existing', 'possible match'],
       ['Existing', 'updated 2025-02-11'],
+      ['Existing', 'another patient'],
       ['Existing'],
       ['Existing', 'another patient'],
     ])

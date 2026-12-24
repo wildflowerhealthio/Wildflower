@@ -111,7 +111,7 @@ describe('suggestRecord', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'OneIdentityMatch',
+      reason: 'IdentityMatchCertain',
       needsDecision: false,
       choice: Option.some({ use: 'Patient/p-1', fieldsTaken: [] }),
     })
@@ -128,7 +128,7 @@ describe('suggestRecord', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'OneIdentityMatch',
+      reason: 'IdentityMatchCertain',
       needsDecision: false,
       choice: Option.some({ use: 'Patient/p-1', fieldsTaken: ['gender'] }),
     })
@@ -144,7 +144,7 @@ describe('suggestRecord', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'OneIdentityMatch',
+      reason: 'IdentityMatchCertain',
       needsDecision: false,
       choice: Option.some({ use: 'Patient/p-1', fieldsTaken: ['gender'] }),
     })
@@ -301,7 +301,7 @@ describe('suggestRecord', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'OneIdentityMatch',
+      reason: 'IdentityMatchCertain',
       needsDecision: false,
       choice: Option.some({ use: 'Patient/p-1', fieldsTaken: ['gender'] }),
     })
@@ -326,7 +326,7 @@ describe('suggestRecord', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'OneIdentityMatch',
+      reason: 'IdentityMatchCertain',
       needsDecision: false,
       choice: Option.some({ use: 'Patient/p-1', fieldsTaken: [] }),
     })
@@ -358,7 +358,7 @@ describe('suggestRecord, a clinical record that names no patient', () => {
 
     // Assert
     expect(summaryOf(suggestion)).toEqual({
-      reason: 'OneIdentityMatch',
+      reason: 'IdentityMatchCertain',
       needsDecision: false,
       choice: Option.some({ use: 'Observation/o-1', fieldsTaken: [] }),
     })
@@ -442,7 +442,7 @@ describe('suggestRecord, an identity match of another patient', () => {
 
 /** A reason's tag, and for one identity match the differences and the values of the identifiers its merge adds. */
 const changesOf = (reason: Suggestion.Reason): unknown =>
-  reason._tag === 'OneIdentityMatch'
+  reason._tag === 'IdentityMatchCertain'
     ? {
         tag: reason._tag,
         differences: reason.differences,
@@ -474,7 +474,7 @@ describe('suggestRecord, one reason per rule', () => {
       ['tyra-chart'],
     ],
   ])(
-    'should give rule 1, a certain identity match, the reason OneIdentityMatch holding what the merge changes when %s',
+    'should give rule 1, a certain identity match, the reason IdentityMatchCertain holding what the merge changes when %s',
     (_, resource, differences, identifiersAdded) => {
       // Arrange
       const facts = factsFor(resource, exactMatches(storedTyra))
@@ -483,7 +483,11 @@ describe('suggestRecord, one reason per rule', () => {
       const { reason } = suggestRecord(facts)
 
       // Assert
-      expect(changesOf(reason)).toEqual({ tag: 'OneIdentityMatch', differences, identifiersAdded })
+      expect(changesOf(reason)).toEqual({
+        tag: 'IdentityMatchCertain',
+        differences,
+        identifiersAdded,
+      })
     }
   )
 
@@ -512,7 +516,7 @@ describe('suggestRecord, one reason per rule', () => {
 
     // Assert
     expect(changesOf(reason)).toEqual({
-      tag: 'OneIdentityMatch',
+      tag: 'IdentityMatchCertain',
       differences: [],
       identifiersAdded: [],
     })

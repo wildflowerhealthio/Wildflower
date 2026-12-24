@@ -27,7 +27,7 @@ describe('Suggestion.isAskedOfReviewer', () => {
     // Arrange
     const reasons: readonly Suggestion.Reason[] = [
       Suggestion.IdentityMatchNotCertain(),
-      Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] }),
+      Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] }),
       Suggestion.NamesNoPatient(),
       Suggestion.NoMatch(),
       Suggestion.NameMatchReferenced(),
@@ -43,7 +43,7 @@ describe('Suggestion.isAskedOfReviewer', () => {
     // Assert
     expect(needsDecision).toEqual([
       ['IdentityMatchNotCertain', true],
-      ['OneIdentityMatch', false],
+      ['IdentityMatchCertain', false],
       ['NamesNoPatient', true],
       ['NoMatch', false],
       ['NameMatchReferenced', true],

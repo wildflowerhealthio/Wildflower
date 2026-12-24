@@ -54,7 +54,7 @@ const reviewOfTyra = (choice: RecordChoice.Type): Review =>
         }),
         Suggestion.make(
           Option.some(choice),
-          Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
+          Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] })
         )
       ),
     ])

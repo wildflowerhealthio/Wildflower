@@ -8,7 +8,7 @@
 import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import { type EntryOutcome, MatchBasis, type MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
-import { type ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import { ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import {
   type PlanResolution,
@@ -280,23 +280,21 @@ const updatedOnText = (date: string): string => `updated ${date}`
  * The parts of an existing record's option's kicker, shown joined by " · "
  * and never broken inside one: "Existing", "updated 2026-06-02", "probable
  * match", the date only when the record says when it was last updated, the
- * grade only when a search matched it. A record filed under another patient
- * says that in the grade's place, however it was found.
+ * grade only when a search matched it. A record of another patient than
+ * the incoming record (`ExistingRecord.isOfAnotherPatient`) says that in
+ * the grade's place, however it was found.
  */
 const existingKicker = ({
   updatedOn,
   knownBy,
-  isOfAnotherPatient,
 }: {
   /** The date it was last updated, `YYYY-MM-DD`. */
   readonly updatedOn: Option.Option<string>
   readonly knownBy: ExistingRecord.KnownBy
-  /** Whether it is filed under another patient than the incoming record. */
-  readonly isOfAnotherPatient: boolean
 }): readonly string[] => [
   'Existing',
   ...Option.toArray(Option.map(updatedOn, updatedOnText)),
-  ...(isOfAnotherPatient
+  ...(ExistingRecord.isOfAnotherPatient(knownBy)
     ? ['another patient']
     : Match.value(knownBy).pipe(
         Match.tag('FoundBySearch', ({ basis }) => [`${MatchBasis.gradeOf(basis)} match`]),

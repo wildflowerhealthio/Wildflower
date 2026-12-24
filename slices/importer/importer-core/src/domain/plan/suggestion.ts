@@ -17,7 +17,7 @@ import type * as RecordChoice from './record-choice.ts'
  * @remarks
  * The record has identity matches. Is one of them certain
  * (`RecordWithCandidates.certainIdentityMatchOf`)?
- * - `OneIdentityMatch`: yes, and the record merges into it. It holds what
+ * - `IdentityMatchCertain`: yes, and the record merges into it. It holds what
  *   that merge changes of the server record, found as the record is
  *   suggested: the `differences` of the record's resource from it, and the
  *   `identifiersAdded` that the resource carries and it lacks
@@ -47,7 +47,7 @@ import type * as RecordChoice from './record-choice.ts'
  * record. A fuzzy match is never one.
  */
 type Reason = Data.TaggedEnum<{
-  OneIdentityMatch: {
+  IdentityMatchCertain: {
     readonly differences: readonly Difference.Type[]
     readonly identifiersAdded: readonly IdentifierAndReference.QualifiedIdentifierType[]
   }
@@ -64,7 +64,7 @@ type Reason = Data.TaggedEnum<{
 }>
 
 const {
-  OneIdentityMatch,
+  IdentityMatchCertain,
   IdentityMatchNotCertain,
   NamesNoPatient,
   NoMatch,
@@ -101,6 +101,6 @@ export {
   NameMatchReferenced,
   NamesNoPatient,
   NoMatch,
-  OneIdentityMatch,
+  IdentityMatchCertain,
 }
 export type { Reason, Type }

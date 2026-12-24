@@ -564,9 +564,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   **`withIdentityMatchesGraded(recordWithCandidates, patientOfRecord)`**
   grades them again knowing it, which `suggestPlan` does for every record
   before any is suggested. **`identityMatchesOf`** is those matches without
-  their bases, **`identityMatchBasisOf`** the basis of one,
-  **`isIdentityMatchOfAnotherPatient`** whether one is a record of another
-  patient by its basis,
+  their bases,
   **`certainIdentityMatchOf`** the only one when it is graded `certain`, and
   **`gradedMatchesOf`** every server record matched to the record with its
   basis, identity matches then fuzzy matches.
@@ -588,9 +586,13 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `{ basis }` (for an exact match, the basis the entry holds for it as an
   identity match, `RecordWithCandidates.Parts`' `gradedIdentityMatches`; a
   fuzzy match's own; its grade is `MatchBasis.gradeOf`),
-  **`FoundUnderDerivedId`** (the server holds it under the id Place derived
-  for the record; no search found it) or **`ChosenByReviewer`** (nothing
-  the plan read from the server offered it).
+  **`FoundUnderDerivedId`** `{ basis }` (the server holds it under the id Place derived
+  for the record; no search found it; its basis is the one the entry holds
+  for it as an identity match) or **`ChosenByReviewer`** (nothing
+  the plan read from the server offered it). **`basisOf(knownBy)`** is
+  what it is a match on, `None` for one the reviewer chose, and
+  **`isOfAnotherPatient(knownBy)`** whether that basis says it is a record
+  of another patient than the incoming record.
 
 #### `differences/` — where an incoming record differs from an existing one
 
@@ -679,9 +681,9 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
 - **`Suggestion`** (`suggestion.ts`) — **`Type`** `{ choice, reason }`, the choice `None`
   when the record is left undecided; **`Reason`**, a closed tagged enum
   with one reason per rule of `suggestRecord`, in rule order
-  (`OneIdentityMatch`, `IdentityMatchNotCertain`, `NamesNoPatient`,
+  (`IdentityMatchCertain`, `IdentityMatchNotCertain`, `NamesNoPatient`,
   `NoMatch`, `NameMatchReferenced`, `NameMatchNotReferenced`), with its constructors.
-  Only `OneIdentityMatch` has a payload: what the merge it suggests changes
+  Only `IdentityMatchCertain` has a payload: what the merge it suggests changes
   of the server record, found as the record is suggested, its
   `differences` and the `identifiersAdded` the server record lacks, each
   against the server record with what has accumulated into it applied. A
@@ -1221,7 +1223,7 @@ server resources it names. Suggest gives each record its plan entry.
   if saved as new, and every other entry its provisional id. They pin that
   a re-import is the same as existing.
   Replaying what a first import through the plan wrote (`resolvePlan`,
-  then `ImportWrite.of`), every entry's reason is `OneIdentityMatch`,
+  then `ImportWrite.of`), every entry's reason is `IdentityMatchCertain`,
   and `possibleMergeIntoPicked` finds no difference from the server record it merges
   into.
 - **`groupFileSetRecords(fileSetRecords)`** (`group-file-set-records.ts`)
@@ -1382,7 +1384,7 @@ Suggest:
   memo it is applied through (`contributionsMemo`). One identity match
   graded `certain` (`RecordWithCandidates.certainIdentityMatchOf`) is merged
   into, taking the fields whose difference fills a
-  gap (`RecordChoice.mergeFillingGaps`), for a `OneIdentityMatch` holding
+  gap (`RecordChoice.mergeFillingGaps`), for a `IdentityMatchCertain` holding
   the merge's differences and the identifiers it adds
   (`IdentifierUnion.missingFrom`). Any other identity match leaves the
   record undecided (`IdentityMatchNotCertain`): several, one that is a
@@ -1605,10 +1607,10 @@ Beside it:
   writes something.
 - `possible-merges.ts` — the existing records each entry could merge
   into, and what merging into each would change. A **`PossibleMerge`**
-  `{ existing, knownBy, isOfAnotherPatient, existingWithContributionsApplied,
+  `{ existing, knownBy, existingWithContributionsApplied,
   differences }` holds the server record as the server holds it, which is what a choice
-  names, how the plan knows of it, and whether it is a record of another
-  patient (`RecordWithCandidates.isIdentityMatchOfAnotherPatient`), when the patient is always
+  names, and how the plan knows of it. When that says it is a record of
+  another patient (`ExistingRecord.isOfAnotherPatient`), the patient is always
   one of the differences but for an edit. It holds that record with what has
   accumulated into it when the entry's record's turn comes applied. Each
   record before it in merge order contributes by its entry's effective
@@ -2261,7 +2263,7 @@ indexes, and names no machine. Exports `importWithSuggestions`,
   **`UndecidedRecord`** by its key and designation. A second run against a server holding the first run's writes
   has nothing to import, but for a `Binary`, which has no key identifier
   and is new on every import; its tests pin that the second run's every
-  record is `OneIdentityMatch` with no difference (`possibleMergeIntoPicked`)
+  record is `IdentityMatchCertain` with no difference (`possibleMergeIntoPicked`)
   from the server record it merges into. The import golden pin in
   `synthetic-data-core-js` runs `importWithSuggestions` with the two `nothingFound` finders,
   over a registry whose DICOM default time zone is fixed; the

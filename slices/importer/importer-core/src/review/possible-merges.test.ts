@@ -19,7 +19,6 @@ import {
   RecordChoice,
   RecordReviewed,
   RecordKeyed,
-  RecordWithCandidates,
 } from '../domain/index.ts'
 import { MergeSequencesByExistingRecord } from '../merging/index.ts'
 import {
@@ -113,7 +112,6 @@ describe('possibleMergeIntoPicked', () => {
     expect(possibleMerge).toEqual({
       existing: storedTyra,
       knownBy: ExistingRecord.ChosenByReviewer(),
-      isOfAnotherPatient: false,
       existingWithContributionsApplied: storedTyra,
       differences: [
         Difference.Overwrites({ field: 'birthDate' }),
@@ -373,7 +371,6 @@ const possibleMergeBuiltWhole = (
   return {
     existing,
     knownBy,
-    isOfAnotherPatient: RecordWithCandidates.isIdentityMatchOfAnotherPatient(entry, existing),
     existingWithContributionsApplied,
     differences: differencesOf(
       incoming,

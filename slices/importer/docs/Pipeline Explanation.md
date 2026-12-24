@@ -230,7 +230,7 @@ Two independent finders, one for the records and one for the references that poi
 - **Folder**: `planning/plan-batch/`, `suggestPlan` and `suggestRecord`. `planImport` runs Group, Find on server and Suggest together.
 - **Rule**: `suggestRecord` gives every record one reason: the strongest kind of match it has, then one question within that kind.
   - It has identity matches. Is one of them certain?
-    1. Yes: merge into it, taking the fields that fill a gap (`OneIdentityMatch`).
+    1. Yes: merge into it, taking the fields that fill a gap (`IdentityMatchCertain`).
     2. No: undecided (`IdentityMatchNotCertain`). That is several, one that is a record of another patient, or a Patient born on another day.
   - Else it has fuzzy matches that count (probable ones). Does another record reference this one (it has a referrer)?
     1. Yes: merge into the one fuzzy match, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).

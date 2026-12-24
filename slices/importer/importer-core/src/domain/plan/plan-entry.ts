@@ -217,41 +217,40 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
   )
 
 /**
- * The existing records `entry`'s search found, in the search's order, each
- * with what it is a match on: an exact match on its basis among the record's
- * identity matches (`RecordWithCandidates.Parts`' `gradedIdentityMatches`),
- * a fuzzy match on the basis the search gave it.
- */
-const existingRecordsFoundBySearchOf = (entry: Type): readonly ExistingRecord.Type[] => {
-  const foundExactly = RecordWithCandidates.resourcesFoundExactlyByIdentifier(entry)
-  return [
-    ...entry.gradedIdentityMatches.filter(({ resource }) => foundExactly.includes(resource)),
-    ...ResourceMatch.fuzzyMatchesOf(entry.searchResult),
-  ].map(({ resource, basis }): ExistingRecord.Type => ({
-    resource,
-    knownBy: ExistingRecord.FoundBySearch({ basis }),
-  }))
-}
-
-/**
- * Every existing record `entry`'s record could merge into, each stored resource once
- * (`sameStoredResource`, the first one listed): what its search found
- * ({@link existingRecordsFoundBySearchOf}), `possible` matches included; then the record
- * stored under its derived id, when the search did not find that stored resource;
- * then the existing record the reviewer's own choice merges into, when
- * none of those is it.
+ * Every existing record `entry`'s record could merge into, each stored
+ * resource once (`sameStoredResource`, the first one listed), each with how
+ * the plan knows of it:
+ *
+ * - what its search found, in the search's order (`FoundBySearch`): an
+ *   exact match on its basis among the record's identity matches
+ *   (`RecordWithCandidates.Parts`' `gradedIdentityMatches`), a fuzzy match
+ *   on the basis the search gave it, `possible` matches included;
+ * - then its identity match the search did not find, the record stored
+ *   under its derived id (`FoundUnderDerivedId`), on its basis;
+ * - then the existing record the reviewer's own choice merges into
+ *   (`ChosenByReviewer`), when none of those is it.
  *
  * @remarks
  * A `possible` match is listed though no suggestion counts it
  * (`RecordWithCandidates.probableFuzzyMatchesOf`).
  */
-const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
-  Arr.dedupeWith(
+const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] => {
+  const foundExactly = RecordWithCandidates.resourcesFoundExactlyByIdentifier(entry)
+  const [underDerivedId, exactMatches] = Arr.partition(
+    entry.gradedIdentityMatches,
+    ({ resource }) => foundExactly.includes(resource)
+  )
+  return Arr.dedupeWith(
     [
-      ...existingRecordsFoundBySearchOf(entry),
-      ...Option.toArray(entry.serverRecordUnderDerivedId).map((resource): ExistingRecord.Type => ({
+      ...[...exactMatches, ...ResourceMatch.fuzzyMatchesOf(entry.searchResult)].map(
+        ({ resource, basis }): ExistingRecord.Type => ({
+          resource,
+          knownBy: ExistingRecord.FoundBySearch({ basis }),
+        })
+      ),
+      ...underDerivedId.map(({ resource, basis }): ExistingRecord.Type => ({
         resource,
-        knownBy: ExistingRecord.FoundUnderDerivedId(),
+        knownBy: ExistingRecord.FoundUnderDerivedId({ basis }),
       })),
       ...Option.toArray(
         Option.filter(entry.chosen, RecordChoice.is('MergeIntoExistingRecord'))
@@ -262,6 +261,7 @@ const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
     ],
     (left, right) => sameStoredResource(left.resource, right.resource)
   )
+}
 
 export {
   existingRecordsOf,

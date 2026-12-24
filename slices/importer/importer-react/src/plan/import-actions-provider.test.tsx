@@ -87,7 +87,7 @@ const laterEditedIntoSharedPlan = (): {
       }),
       Suggestion.make(
         Option.some(RecordChoice.mergeTakingNoField(shared)),
-        Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
+        Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] })
       )
     )
   const earlierEntry = entryFrom('a.har')

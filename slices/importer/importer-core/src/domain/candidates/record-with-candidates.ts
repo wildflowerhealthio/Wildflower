@@ -7,7 +7,6 @@
  */
 import {
   gradeExactMatches,
-  MatchBasis,
   MatchGrade,
   MatchQuery,
   type PatientOfQuery,
@@ -17,10 +16,9 @@ import {
   type FhirResourceWithId,
   literalReferenceOf,
   type FhirResourceWithoutId,
-  sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy, onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, Option } from 'effect'
+import { Data, Option } from 'effect'
 
 import * as FileSetMember from '../records/file-set-member.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
@@ -176,32 +174,6 @@ const identityMatchesOf = (
 ): readonly FhirResourceWithId[] =>
   recordWithCandidates.gradedIdentityMatches.map(({ resource }) => resource)
 
-/**
- * What `identityMatch` is a match of the record on, when it is one of the
- * record's identity matches.
- */
-const identityMatchBasisOf = (
-  recordWithCandidates: Pick<Parts, 'gradedIdentityMatches'>,
-  identityMatch: FhirResourceWithId
-): Option.Option<MatchBasis.Type> =>
-  Arr.findFirst(recordWithCandidates.gradedIdentityMatches, ({ resource }) =>
-    sameStoredResource(resource, identityMatch)
-  ).pipe(Option.map(({ basis }) => basis))
-
-/**
- * Whether `identityMatch` is an identity match of the record that is a
- * record of another patient than it: its basis
- * ({@link identityMatchBasisOf}) is
- * `IdentifierSharedByRecordsOfDifferentPatients`.
- */
-const isIdentityMatchOfAnotherPatient = (
-  recordWithCandidates: Pick<Parts, 'gradedIdentityMatches'>,
-  identityMatch: FhirResourceWithId
-): boolean =>
-  identityMatchBasisOf(recordWithCandidates, identityMatch).pipe(
-    Option.exists(MatchBasis.$is('IdentifierSharedByRecordsOfDifferentPatients'))
-  )
-
 /** The record's only identity match, when it is graded `certain`. */
 const certainIdentityMatchOf = (
   recordWithCandidates: Pick<Parts, 'gradedIdentityMatches'>
@@ -257,9 +229,7 @@ const probableFuzzyMatchesOf = (
 export {
   certainIdentityMatchOf,
   gradedMatchesOf,
-  identityMatchBasisOf,
   identityMatchesOf,
-  isIdentityMatchOfAnotherPatient,
   make,
   nothingFound,
   probableFuzzyMatchesOf,

@@ -136,7 +136,7 @@ describe('AutomaticChoiceRecordRow', () => {
           Option.some(
             RecordChoice.mergeFillingGaps(stored, [Difference.FillsGap({ field: 'gender' })])
           ),
-          Suggestion.OneIdentityMatch({
+          Suggestion.IdentityMatchCertain({
             differences: [Difference.FillsGap({ field: 'gender' })],
             identifiersAdded: [],
           })

@@ -260,7 +260,7 @@ const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): R
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+      Suggestion.IdentityMatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
     )
   )
   return reviewedPlanOf(
@@ -390,7 +390,7 @@ describe('RecordSheet', () => {
           Option.some(
             RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
           ),
-          Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+          Suggestion.IdentityMatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
         )
       ),
       'Tyra'
@@ -651,7 +651,7 @@ describe('RecordSheet', () => {
         storedWeight,
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedWeight)),
-          Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
+          Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] })
         )
       ),
       'Weight'
@@ -718,7 +718,7 @@ const reviewOfTyraFillingGaps = (): Review =>
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+      Suggestion.IdentityMatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
     )
   )
 
@@ -1095,7 +1095,7 @@ describe('RecordSheet edit', () => {
             Difference.FillsGap({ field: 'gender' }),
           ])
         ),
-        Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+        Suggestion.IdentityMatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
       )
     )
 
@@ -1270,7 +1270,7 @@ describe('RecordSheet edit', () => {
         storedAsRead,
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedAsRead)),
-          Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
+          Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] })
         )
       ),
       'Tyra'

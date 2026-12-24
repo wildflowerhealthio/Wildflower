@@ -87,7 +87,7 @@ const suggestIdentityMatch = (
   const differences = differencesFor(facts, existing)
   return Suggestion.make(
     Option.some(RecordChoice.mergeFillingGaps(existing, differences)),
-    Suggestion.OneIdentityMatch({
+    Suggestion.IdentityMatchCertain({
       differences,
       identifiersAdded: identifiersAddedTo(facts, existing),
     })

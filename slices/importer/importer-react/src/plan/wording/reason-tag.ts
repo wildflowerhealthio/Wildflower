@@ -62,7 +62,7 @@ const isDecidedEntry = (entry: PlanEntry.Type): entry is DecidedEntry =>
  * and no identifier is added. Its tag says "same as existing".
  */
 const isSameAsExisting = (reason: Suggestion.Reason): boolean =>
-  reason._tag === 'OneIdentityMatch' &&
+  reason._tag === 'IdentityMatchCertain' &&
   reason.differences.length === 0 &&
   reason.identifiersAdded.length === 0
 
@@ -105,7 +105,7 @@ const isAskedRecordReview = (recordReview: RecordReview): recordReview is AskedR
 const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
   Match.value(reason).pipe(
     Match.tagsExhaustive({
-      OneIdentityMatch: ({ differences, identifiersAdded }) =>
+      IdentityMatchCertain: ({ differences, identifiersAdded }) =>
         differences.length === 0 && identifiersAdded.length > 0
           ? IDENTITY_MATCH_ADDS_TAG
           : identityMatchTag(differences.length),
