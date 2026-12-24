@@ -61,7 +61,7 @@ interface PossibleMerge {
   /** The existing record as the server holds it: what a choice names. */
   readonly existing: FhirResourceWithId
   readonly knownBy: ExistingRecord.KnownBy
-  /** Whether it is filed under another patient than the entry's record, as the entry holds it (`RecordWithCandidates.isIdentityMatchOfAnotherPatient`). */
+  /** Whether it is a record of another patient than the entry's record, as the entry's identity matches say (`RecordWithCandidates.isIdentityMatchOfAnotherPatient`). */
   readonly isOfAnotherPatient: boolean
   /** `existing` with what has accumulated into it when the entry's record's turn comes applied. */
   readonly existingWithContributionsApplied: FhirResourceWithId

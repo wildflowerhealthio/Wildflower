@@ -119,37 +119,37 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
   Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), reason)
 
 /**
- * The suggestion for one record, from its identity matches
- * (`RecordWithCandidates.identityMatchesOf`):
+ * The suggestion for one record, by the strongest kind of match it has and
+ * one question within each kind (`Suggestion.Reason`):
  *
- * 1. One identity match graded `certain`
- *    (`RecordWithCandidates.certainIdentityMatchOf`): merge into it, taking
- *    the fields that fill a gap (none when no difference fills one), the
- *    reason holding what the merge changes.
- * 2. Any other identity match: Needs a decision, undecided, whether or not
- *    anything references it. That is several server records found by
- *    identifier, or one found by identifier and another under the id Place
- *    derived for it; or one filed under another patient; or a Patient's
- *    born another day.
- * 3. A record missing its patient (`isMissingPatient`): Needs a decision,
- *    Don't add pre-selected. A type that is never one patient's record
- *    is never missing one, and a source file (`isSourceFile`) is not asked
- *    about.
- * 4. No fuzzy match that may not need more review: save as new (no match).
- *    Only `possible` matches count as none.
- * 5. Fuzzy matches, and another incoming record references it: Needs a
- *    decision, the one match pre-selected, undecided when there are several.
- * 6. Fuzzy matches, and nothing references it: save as new (fuzzy match not
- *    referenced).
+ * - It has identity matches (`RecordWithCandidates.Parts`'
+ *   `gradedIdentityMatches`). Is one of them certain
+ *   (`RecordWithCandidates.certainIdentityMatchOf`)?
+ *   1. Yes: merge into it, taking the fields that fill a gap (none when no
+ *      difference fills one), the reason holding what the merge changes.
+ *   2. No: Needs a decision, undecided, whether or not anything references
+ *      it. Why none is certain is each match's basis to say.
+ * - Else it has no match that counts. Is it missing its patient
+ *   (`isMissingPatient`)?
+ *   3. Yes: Needs a decision, Don't add pre-selected. A type that is never
+ *      one patient's record is never missing one, so no record matched by
+ *      name is, and a source file (`isSourceFile`) is not asked about.
+ *   4. No, and it has no fuzzy match that may not need more review: save as
+ *      new (no match). Only `possible` matches count as none.
+ * - Else it has fuzzy matches. Does another incoming record reference it?
+ *   5. Yes: Needs a decision, the one match pre-selected, undecided when
+ *      there are several.
+ *   6. No: save as new (fuzzy match not referenced).
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
   const { recordWithCandidates } = facts
-  const certainIdentityMatch = RecordWithCandidates.certainIdentityMatchOf(recordWithCandidates)
-  if (Option.isSome(certainIdentityMatch)) {
-    return suggestIdentityMatch(facts, certainIdentityMatch.value)
-  }
-  if (RecordWithCandidates.identityMatchesOf(recordWithCandidates).length > 0) {
-    return Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain())
+  if (recordWithCandidates.gradedIdentityMatches.length > 0) {
+    return RecordWithCandidates.certainIdentityMatchOf(recordWithCandidates).pipe(
+      Option.match({
+        onSome: (certainIdentityMatch) => suggestIdentityMatch(facts, certainIdentityMatch),
+        onNone: () => Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain()),
+      })
+    )
   }
 
   const resource = IncomingResource.resourceOf(recordWithCandidates.record)

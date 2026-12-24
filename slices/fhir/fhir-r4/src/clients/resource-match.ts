@@ -9,6 +9,7 @@ import * as DateSearchParam from '../resources/search/date-search-param.ts'
 import * as StringSearchParam from '../resources/search/string-search-param.ts'
 import * as TokenSearchParam from '../resources/search/token-search-param.ts'
 import type { FhirR4ResourcesHttpApiClient } from './fhir-r4-resources-http-api-client.ts'
+import * as MatchBasis from './match-basis.ts'
 import * as MatchGrade from './match-grade.ts'
 import * as MatchQuery from './match-query.ts'
 import {
@@ -32,14 +33,18 @@ import type {
  */
 
 /**
- * A stored resource a search found, and its grade as a match of the query's
- * resource: a fuzzy match's from its type's rule, an exact match's from
- * {@link gradeExactMatches}.
+ * A stored resource a search found, and what it is a match of the query's
+ * resource on, which gives its grade ({@link gradeOf}): a fuzzy match's
+ * basis is from its type's rule, an exact match's from
+ * `gradeExactMatches`.
  */
 interface GradedMatch {
   readonly resource: FhirResourceWithId
-  readonly grade: MatchGrade.Type
+  readonly basis: MatchBasis.Type
 }
+
+/** The grade of `gradedMatch`: the one its basis gives (`MatchBasis.gradeOf`). */
+const gradeOf = ({ basis }: GradedMatch): MatchGrade.Type => MatchBasis.gradeOf(basis)
 
 /**
  * What a match found for one query: stored resources carrying one of its
@@ -93,11 +98,11 @@ interface NameRule<TResourceType extends NameRuledResourceType> {
   ) => NameStageSearch
   /** Whether `queryResource` can grade any stored resource: when not, nothing is fetched for it. */
   readonly canGrade: (queryResource: MatchQuery.ResourceOf<TResourceType>) => boolean
-  /** The grade `storedResource` takes as a match of `queryResource`; `None` when it is no match. */
-  readonly grade: (
+  /** What `storedResource` is a match of `queryResource` on; `None` when it is no match. */
+  readonly basis: (
     queryResource: MatchQuery.ResourceOf<TResourceType>,
     storedResource: MatchQuery.ResourceOf<TResourceType>
-  ) => Option.Option<MatchGrade.Type>
+  ) => Option.Option<MatchBasis.Type>
 }
 
 /**
@@ -153,7 +158,9 @@ const searchPractitionersByFamily = (
     Array.dedupe(queryResources.flatMap(({ name }) => MatchGrade.familySearchWordsOf(name))),
     (familyWords) =>
       searchAnyOf('Practitioner', familyWords, (client, words, paging) =>
-        client.Practitioner.Search({ payload: { name: StringSearchParam.anyOf(words), ...paging } })
+        client.Practitioner.Search({
+          payload: { name: StringSearchParam.anyOf(words), ...paging },
+        })
       )
   )
 
@@ -167,12 +174,12 @@ const nameRulesByType: {
   Patient: {
     searchGradable: searchPatientsBornOn,
     canGrade: MatchGrade.canGradePatient,
-    grade: MatchGrade.patientGradeOf,
+    basis: MatchGrade.patientBasisOf,
   },
   Practitioner: {
     searchGradable: searchPractitionersByFamily,
     canGrade: MatchGrade.canGradePractitioner,
-    grade: MatchGrade.practitionerGradeOf,
+    basis: MatchGrade.practitionerBasisOf,
   },
 }
 
@@ -255,52 +262,6 @@ const indexByIdentifier = (stored: readonly FhirResourceWithId[]): IdentifierInd
     Record.map(Array.map(([, resource]) => resource))
   )
 
-/** Whether `query` carries its resource, and it and `stored` are Patients born on different days (`MatchGrade.arePatientsBornOnDifferentDays`). */
-const isBornAnotherDayThan = (query: MatchQuery.Type, stored: FhirResourceWithId): boolean =>
-  Option.exists(query.resource, (queryResource) =>
-    MatchGrade.arePatientsBornOnDifferentDays(queryResource, stored)
-  )
-
-/**
- * The grade `exactMatch`, a stored resource carrying an identifier of
- * `query`, takes as a match of it:
- *
- * - `possible` for a Patient born another day than the query's
- *   ({@link isBornAnotherDayThan}): sources reuse numbers, so an identifier
- *   in common does not make two people one.
- * - else `probable` when other stored resources carry the query's
- *   identifiers too, since an entity has one record on the server and the
- *   store cannot say which of them it is.
- * - else `certain`.
- */
-const exactMatchGradeOf = ({
-  query,
-  exactMatch,
-  isOnlyExactMatch,
-}: {
-  readonly query: MatchQuery.Type
-  readonly exactMatch: FhirResourceWithId
-  readonly isOnlyExactMatch: boolean
-}): MatchGrade.Type => {
-  if (isBornAnotherDayThan(query, exactMatch)) return 'possible'
-  if (!isOnlyExactMatch) return 'probable'
-  return 'certain'
-}
-
-/** Each of `exactMatches` at the grade it takes as a match of `query` ({@link exactMatchGradeOf}), in the order given. */
-const gradeExactMatches = (
-  query: MatchQuery.Type,
-  exactMatches: readonly FhirResourceWithId[]
-): readonly GradedMatch[] =>
-  exactMatches.map((exactMatch) => ({
-    resource: exactMatch,
-    grade: exactMatchGradeOf({
-      query,
-      exactMatch,
-      isOnlyExactMatch: exactMatches.length === 1,
-    }),
-  }))
-
 /** The stored resources of `index` carrying any of `query`'s identifiers, each once. */
 const exactMatchesOf = (
   query: MatchQuery.Type,
@@ -318,19 +279,19 @@ const exactMatchesOf = (
   )
 
 /**
- * The grade `storedResource` takes as a match of `queryResource` by the rule of
+ * What `storedResource` is a match of `queryResource` on by the rule of
  * `resourceType`; `None` when either is not of that type, or the rule finds
  * no match.
  */
 // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- one type, not the union, so the row read and the resources narrowed to its type agree
-const nameGradeOf = <TResourceType extends NameRuledResourceType>(
+const nameBasisOf = <TResourceType extends NameRuledResourceType>(
   resourceType: TResourceType,
   queryResource: FhirResource,
   storedResource: FhirResource
-): Option.Option<MatchGrade.Type> => {
+): Option.Option<MatchBasis.Type> => {
   const isOfRuledType = isOfType(resourceType)
   return isOfRuledType(queryResource) && isOfRuledType(storedResource)
-    ? nameRulesByType[resourceType].grade(queryResource, storedResource)
+    ? nameRulesByType[resourceType].basis(queryResource, storedResource)
     : Option.none()
 }
 
@@ -413,11 +374,11 @@ const fuzzyMatchesAmong = (
       isNameRuledResourceType(resourceType)
         ? pipe(
             Array.filterMap(storedOfType.filter(isOfType(resourceType)), (resource) =>
-              nameGradeOf(resourceType, queryResource, resource).pipe(
-                Option.map((grade) => ({ resource, grade }))
+              nameBasisOf(resourceType, queryResource, resource).pipe(
+                Option.map((basis) => ({ resource, basis }))
               )
             ),
-            Array.sortWith(({ grade }) => grade, MatchGrade.bestFirst)
+            Array.sortWith(gradeOf, MatchGrade.bestFirst)
           )
         : [],
   })
@@ -478,9 +439,10 @@ const searchExactly = (
  * The identifier stage ({@link searchExactly}) takes one `searchByIdentifiers` per resource type for
  * the whole batch, every qualified identifier of every query of the type in
  * it. A stored resource carrying any of a query's identifiers is one of its
- * exact matches, whatever grade it then takes ({@link gradeExactMatches}):
+ * exact matches, whatever grade it then takes (`gradeExactMatches`):
  * one exact match is `certain`, each of several is `probable`, and a Patient
- * born another day than the query's is `possible`. A query with no qualified identifier, and a
+ * born another day than the query's, or a record of another patient than
+ * its resource, is `possible`. A query with no qualified identifier, and a
  * type with no identifier search (`Binary`, `Provenance`), has no exact
  * match and sends nothing.
  *
@@ -549,7 +511,7 @@ export {
   ExactMatches,
   FuzzyMatches,
   fuzzyMatchesOf,
-  gradeExactMatches,
+  gradeOf,
   search,
   searchExactly,
   NothingFound,

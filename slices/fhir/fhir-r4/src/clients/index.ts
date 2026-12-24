@@ -68,7 +68,10 @@ export {
   WRITE_CONCURRENCY,
 } from './persist-resources.ts'
 export { upsertResource, UnsupportedFhirResourceTypeError } from './upsert-resource.ts'
+export { gradeExactMatches } from './exact-match-basis.ts'
+export * as MatchBasis from './match-basis.ts'
 export * as MatchGrade from './match-grade.ts'
+export type { PatientOfQuery } from './records-of-different-patients.ts'
 export * as IdentifierUnion from './identifier-union.ts'
 export * as MatchQuery from './match-query.ts'
 export * as ResourceMatch from './resource-match.ts'

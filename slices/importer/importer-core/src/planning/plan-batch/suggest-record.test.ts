@@ -1,4 +1,4 @@
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch, type PatientOfQuery } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResourceWithId,
   type FhirResourceWithoutId,
@@ -31,37 +31,38 @@ import {
   stored,
   tyraWithCandidatesArbitrary,
   tyraWire,
+  PATIENT_MATCHED_TO_NONE,
 } from '../../testing/import-plan.test-helpers.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
 import { type SuggestionFacts, suggestRecord } from './suggest-record.ts'
 
 /**
  * The facts of the record of `resource` with `searchResult`, nothing under
- * its derived id, no identity match of another patient and no reference to
- * it unless given, nothing taken earlier.
+ * its derived id, nothing known of its patient and no reference to it
+ * unless given, nothing taken earlier.
  */
 const factsFor = (
   resource: Parameters<typeof fileSetRecordOf>[0],
   searchResult: ResourceMatch.SearchResult,
   {
     serverRecordUnderDerivedId = Option.none(),
-    identityMatchesOfAnotherPatient = [],
+    patientOfRecord = Option.none(),
     ...overrides
   }: Partial<Omit<SuggestionFacts, 'recordWithCandidates'>> & {
     readonly serverRecordUnderDerivedId?: Option.Option<FhirResourceWithId>
-    readonly identityMatchesOfAnotherPatient?: readonly FhirResourceWithId[]
+    readonly patientOfRecord?: Option.Option<PatientOfQuery>
   } = {}
 ): SuggestionFacts => {
   const [record] = groupFileSetRecords([fileSetRecordOf(resource, 'record')]).records
   if (record === undefined) throw new Error('A resource makes a record')
   return {
-    recordWithCandidates: RecordWithCandidates.withIdentityMatchesOfAnotherPatient(
+    recordWithCandidates: RecordWithCandidates.withIdentityMatchesGraded(
       RecordWithCandidates.make(countingMinter(), {
         record,
         searchResult,
         serverRecordUnderDerivedId,
       }),
-      identityMatchesOfAnotherPatient
+      patientOfRecord
     ),
     isReferenced: false,
     accumulatedIntoExisting: MergeSequencesByExistingRecord.empty,
@@ -418,13 +419,19 @@ describe('suggestRecord, a clinical record that names no patient', () => {
 })
 
 describe('suggestRecord, an identity match of another patient', () => {
-  const storedWeight = stored({ ...weightWire, id: 'o-1' })
+  it('should leave the record undecided, though it is the only server record that carries its identifier', () => {
+    // Arrange
+    const weightOfTyra = detached({ ...weightWire, subject: { reference: 'Patient/tyra' } })
+    const storedWeightOfStranger = stored({
+      ...weightWire,
+      id: 'o-1',
+      subject: { reference: 'Patient/stranger' },
+    })
 
-  it('should leave the record undecided, though the matcher grades the match certain', () => {
     // Act
     const suggestion = suggestRecord(
-      factsFor(weightNamingNoPatient, exactMatches(storedWeight), {
-        identityMatchesOfAnotherPatient: [storedWeight],
+      factsFor(weightOfTyra, exactMatches(storedWeightOfStranger), {
+        patientOfRecord: Option.some(PATIENT_MATCHED_TO_NONE),
       })
     )
 

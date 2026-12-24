@@ -1,4 +1,4 @@
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResourceWithId,
@@ -127,7 +127,7 @@ const namesake = (id: string): ResourceMatch.GradedMatch => ({
     name: [{ family: 'Ashford', given: ['Tyra'] }],
     birthDate: '1990-01-02',
   }),
-  grade: 'probable',
+  basis: MatchBasis.FamilyAndGivenNamesAgree(),
 })
 
 /** A server in which two Patients match every Patient of the import by name, and nothing else matches. */

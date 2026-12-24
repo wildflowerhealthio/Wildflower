@@ -4,14 +4,14 @@
  *
  * @packageDocumentation
  */
-import type { MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
+import type { MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data } from 'effect'
 
 /** How the plan comes to know of an existing record. */
 type KnownBy = Data.TaggedEnum<{
-  /** A search matched it, at the search's grade. */
-  FoundBySearch: { readonly grade: MatchGrade.Type }
+  /** A search matched it, on `basis`, which gives its grade (`MatchBasis.gradeOf`). */
+  FoundBySearch: { readonly basis: MatchBasis.Type }
   /** The server holds it under the id Place derived for the record; no search found it. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   FoundUnderDerivedId: Record<never, never>

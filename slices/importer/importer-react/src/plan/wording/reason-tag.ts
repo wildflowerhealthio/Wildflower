@@ -8,13 +8,13 @@
  */
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
-  RecordWithCandidates,
   type PlanEntry,
   Suggestion,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type PossibleMerge, type RecordReview } from '@wildflowerhealthio/importer-core/review'
-import { Match } from 'effect'
+import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
+import { Match, Option } from 'effect'
 
 import * as MergeDifferences from '../merge-differences.ts'
 import {
@@ -116,19 +116,17 @@ const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
 
 /**
  * Why `entry`, none of whose identity matches is certain, needs a decision:
- * how many it has when there are several; else what tells its one apart
- * from it, the patient it is filed under
- * (`RecordWithCandidates.Parts`' `identityMatchesOfAnotherPatient`) or, the
- * one other thing that grades a lone identity match lower, a Patient's
- * birth date.
+ * how many it has when there are several; else what its one is a match on
+ * (`RecordWithCandidates.Parts`' `gradedIdentityMatches`), which says what
+ * tells the two apart.
  */
-const identityMatchesReasonOf = (entry: AskedEntry): DecisionReason => {
-  const count = RecordWithCandidates.identityMatchesOf(entry).length
-  if (count > 1) return DecisionReason.IdentityMatches({ count })
-  return DecisionReason.IdentityMatchToldApart({
-    toldApartBy: entry.identityMatchesOfAnotherPatient.length > 0 ? 'patient' : 'birth date',
-  })
-}
+const identityMatchesReasonOf = ({ gradedIdentityMatches }: AskedEntry): DecisionReason =>
+  onlyElement(gradedIdentityMatches).pipe(
+    Option.match({
+      onNone: () => DecisionReason.IdentityMatches({ count: gradedIdentityMatches.length }),
+      onSome: ({ basis }) => DecisionReason.IdentityMatchToldApart({ basis }),
+    })
+  )
 
 /**
  * Why `entry` needs a decision, for its card's meta line: how many identity

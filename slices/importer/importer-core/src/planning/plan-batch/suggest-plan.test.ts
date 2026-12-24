@@ -130,13 +130,13 @@ describe('suggestPlan', () => {
           searchResult,
           serverRecordUnderDerivedId,
           idIfSavedAsNew,
-          identityMatchesOfAnotherPatient,
+          gradedIdentityMatches,
         }) => ({
           record,
           searchResult,
           serverRecordUnderDerivedId,
           idIfSavedAsNew,
-          identityMatchesOfAnotherPatient,
+          gradedIdentityMatches,
         })
       ),
       equivalentLiteralReferences: plan.differencesMemo.equivalentLiteralReferences,

@@ -1,5 +1,5 @@
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
-import type { EntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
+import { type EntryOutcome, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
 import {
   ExistingRecord,
@@ -264,12 +264,15 @@ describe('decisionMetaLine', () => {
     ).toEqual(['names no Patient record', 'names no Patient record · referenced by 2 records'])
   })
 
-  it('says an identity match is about another patient, or has another birth date', () => {
+  it('says an identity match is about another patient, or has another birth date, by what it is a match on', () => {
     expect(
-      (['patient', 'birth date'] as const).map((toldApartBy) =>
+      [
+        MatchBasis.IdentifierSharedByRecordsOfDifferentPatients(),
+        MatchBasis.IdentifierSharedByPatientsBornOnDifferentDays(),
+      ].map((basis) =>
         decisionMetaLine({
           isOpen: true,
-          reason: DecisionReason.IdentityMatchToldApart({ toldApartBy }),
+          reason: DecisionReason.IdentityMatchToldApart({ basis }),
           referrers: 1,
         })
       )
@@ -328,12 +331,12 @@ describe('existingKicker', () => {
     expect([
       existingKicker({
         updatedOn: Option.some('2026-06-02'),
-        knownBy: ExistingRecord.FoundBySearch({ grade: 'probable' }),
+        knownBy: ExistingRecord.FoundBySearch({ basis: MatchBasis.FamilyAndGivenNamesAgree() }),
         isOfAnotherPatient: false,
       }),
       existingKicker({
         updatedOn: Option.none(),
-        knownBy: ExistingRecord.FoundBySearch({ grade: 'possible' }),
+        knownBy: ExistingRecord.FoundBySearch({ basis: MatchBasis.OnlyFamilyNameAgrees() }),
         isOfAnotherPatient: false,
       }),
       existingKicker({
@@ -348,7 +351,9 @@ describe('existingKicker', () => {
       }),
       existingKicker({
         updatedOn: Option.none(),
-        knownBy: ExistingRecord.FoundBySearch({ grade: 'certain' }),
+        knownBy: ExistingRecord.FoundBySearch({
+          basis: MatchBasis.IdentifierSharedByRecordsOfDifferentPatients(),
+        }),
         isOfAnotherPatient: true,
       }),
     ]).toEqual([

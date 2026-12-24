@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { userEvent } from '@testing-library/user-event'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
+import { MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   Difference,
   ImportPlan,
@@ -249,7 +250,10 @@ const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): R
   const suggested = PlanEntry.make(
     RecordWithCandidates.make(countingMinter(), {
       record: tyra,
-      searchResult: fuzzyMatches({ resource: fuzzyMatchTyra, grade: 'possible' }),
+      searchResult: fuzzyMatches({
+        resource: fuzzyMatchTyra,
+        basis: MatchBasis.OnlyFamilyNameAgrees(),
+      }),
       serverRecordUnderDerivedId: Option.some(storedTyra),
     }),
     Suggestion.make(

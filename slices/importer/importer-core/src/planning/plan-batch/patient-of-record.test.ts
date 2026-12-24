@@ -4,7 +4,13 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { DifferencesMemo, FileSetRecord, OnePerRecord, RecordKeyed } from '../../domain/index.ts'
+import * as EquivalentLiteralReferences from '../../domain/differences/equivalent-literal-references.ts'
+import {
+  FileSetRecord,
+  OnePerRecord,
+  RecordKeyed,
+  RecordWithCandidates,
+} from '../../domain/index.ts'
 import { formatRegistry } from '../../formats/index.ts'
 import {
   detached,
@@ -21,7 +27,7 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
-import { identityMatchesOfAnotherPatient } from './identity-matches-of-another-patient.ts'
+import { type ImportWithCandidates, patientOfRecord } from './patient-of-record.ts'
 
 /**
  * Covers whose a server record is that shares a number with an incoming
@@ -64,15 +70,23 @@ const ofAnotherPatient = (
     ),
   ])(records)
   const onePerRecord = OnePerRecord.fromValues(recordsWithCandidates)
-  return identityMatchesOfAnotherPatient(
-    {
-      recordsWithCandidates: onePerRecord,
-      recordKeyIndex: recordReferences.recordKeyIndex,
-      externalReferenceExactMatches: noExternalReferenceTargets(recordReferences.external),
-      differencesMemo: DifferencesMemo.make(recordsWithCandidates),
-    },
-    Option.getOrThrow(OnePerRecord.get(onePerRecord, RecordKeyed.keyOf(incomingRecord)))
-  ).map(literalReferenceOf)
+  const importWithCandidates: ImportWithCandidates = {
+    recordsWithCandidates: onePerRecord,
+    recordKeyIndex: recordReferences.recordKeyIndex,
+    externalReferenceExactMatches: noExternalReferenceTargets(recordReferences.external),
+    equivalentLiteralReferences: EquivalentLiteralReferences.make(recordsWithCandidates),
+  }
+  const incomingWithCandidates = Option.getOrThrow(
+    OnePerRecord.get(onePerRecord, RecordKeyed.keyOf(incomingRecord))
+  )
+  return RecordWithCandidates.withIdentityMatchesGraded(
+    incomingWithCandidates,
+    patientOfRecord(importWithCandidates, incomingWithCandidates)
+  )
+    .gradedIdentityMatches.filter(
+      ({ basis }) => basis._tag === 'IdentifierSharedByRecordsOfDifferentPatients'
+    )
+    .map(({ resource }) => literalReferenceOf(resource))
 }
 
 /** Whether the server's weight, whose subject is `storedSubject`, is another patient's than the import's, whose subject is `incomingSubject`. */
@@ -94,7 +108,7 @@ const tyraBornOn = (birthDate: string, id: string): FhirResourceWithId =>
 /** A stored Tyra keyed by another source, under `p-1`. */
 const namesake = stored({ ...tyraWire('tyra-at-other', {}, OTHER_SOURCE), id: 'p-1' })
 
-describe('identityMatchesOfAnotherPatient, the import holding the record’s Patient', () => {
+describe('patientOfRecord, the import holding the record’s Patient', () => {
   const byName = fuzzyMatches([namesake, 'probable'])
   const possiblyByName = fuzzyMatches([namesake, 'possible'])
   const byIdentifier = exactMatches(storedTyra)
@@ -196,7 +210,7 @@ describe('identityMatchesOfAnotherPatient, the import holding the record’s Pat
   })
 })
 
-describe('identityMatchesOfAnotherPatient, the two references as written', () => {
+describe('patientOfRecord, the two references as written', () => {
   it.each([
     ['the server’s names none', patientNamedBy('tyra'), undefined],
     ['the server’s holds a display alone', patientNamedBy('tyra'), { display: 'Tyra Ashford' }],

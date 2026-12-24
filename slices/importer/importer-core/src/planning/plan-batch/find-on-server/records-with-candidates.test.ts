@@ -26,7 +26,7 @@ describe('RecordsWithCandidates.nothingFound', () => {
         searchResult: ResourceMatch.NothingFound(),
         serverRecordUnderDerivedId: Option.none(),
         idIfSavedAsNew: IncomingRecord.provisionalIdOf(tyraRecord).id,
-        identityMatchesOfAnotherPatient: [],
+        gradedIdentityMatches: [],
       },
     ])
   })

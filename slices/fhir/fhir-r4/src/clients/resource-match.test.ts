@@ -5,7 +5,12 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { IdentifierAndReference } from '../data-types/index.ts'
 import { FhirResourceSchema, literalReferenceOf, LogicalReference } from '../resources/index.ts'
-import { FhirR4ResourcesHttpApiClient, MatchQuery, ResourceMatch } from './index.ts'
+import {
+  FhirR4ResourcesHttpApiClient,
+  gradeExactMatches,
+  MatchQuery,
+  ResourceMatch,
+} from './index.ts'
 import { OR_VALUES_PER_SEARCH } from './search-by-type.ts'
 
 const RUNS = numRunsFor({ base: 50 })
@@ -400,7 +405,7 @@ describe('ResourceMatch.search: failures', () => {
   })
 })
 
-describe('ResourceMatch.gradeExactMatches', () => {
+describe('gradeExactMatches', () => {
   /** What the query of a Patient carrying `SHOPPERS_1`, born `queryBirthDate`, finds among `stored`, graded. */
   const foundFor = async (
     queryBirthDate: string | undefined,
@@ -591,11 +596,13 @@ const foundRefs = (
 ): readonly string[] => {
   const lineOf =
     (howFound: 'exact' | 'fuzzy') =>
-    ({ resource, grade }: ResourceMatch.GradedMatch): string =>
-      `${literalReferenceOf(resource)} ${grade} ${howFound}`
+    (gradedMatch: ResourceMatch.GradedMatch): string =>
+      `${literalReferenceOf(gradedMatch.resource)} ${ResourceMatch.gradeOf(gradedMatch)} ${howFound}`
   const exactMatches = ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult)
   return [
-    ...ResourceMatch.gradeExactMatches(query, exactMatches).map(lineOf('exact')),
+    ...gradeExactMatches({ query, exactMatches, patientOfQuery: Option.none() }).map(
+      lineOf('exact')
+    ),
     ...ResourceMatch.fuzzyMatchesOf(searchResult).map(lineOf('fuzzy')),
   ]
 }

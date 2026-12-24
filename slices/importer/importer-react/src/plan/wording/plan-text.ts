@@ -7,7 +7,7 @@
  */
 import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
-import type { EntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
+import { type EntryOutcome, MatchBasis, type MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
 import { type ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import {
@@ -191,8 +191,8 @@ const NAMES_NO_PATIENT = 'names no Patient record'
 /**
  * Why a record needs a decision, as its card's meta line says it: it has
  * several identity matches (`IdentityMatches`), its one identity match is
- * told apart from it (`IdentityMatchToldApart`, by the patient named or by
- * a Patient's birth date), it is a
+ * told apart from it (`IdentityMatchToldApart`, holding what that match is
+ * a match on, which says by what), it is a
  * clinical record that names no patient (`NoPatientNamed`), or existing
  * records match it by name and other records reference it (`NameMatches`,
  * with the identity fields the incoming record states that no match
@@ -200,13 +200,32 @@ const NAMES_NO_PATIENT = 'names no Patient record'
  */
 type DecisionReason = Data.TaggedEnum<{
   IdentityMatches: { readonly count: number }
-  IdentityMatchToldApart: { readonly toldApartBy: 'patient' | 'birth date' }
+  IdentityMatchToldApart: { readonly basis: MatchBasis.Type }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoPatientNamed: Record<never, never>
   NameMatches: { readonly count: number; readonly sameFields: readonly string[] }
 }>
 
 const DecisionReason = Data.taggedEnum<DecisionReason>()
+
+/**
+ * What a card says of a record's one match, by what it is a match on:
+ * "identifier match, but another patient" for a record of another patient,
+ * "identifier match, but another birth date" for a Patient born on another
+ * day, "identifier match" on a basis that tells the two apart by nothing,
+ * and "name match" for one found by name.
+ */
+const matchToldApartText: (basis: MatchBasis.Type) => string = Match.type<MatchBasis.Type>().pipe(
+  Match.tagsExhaustive({
+    IdentifierSharedByRecordsOfDifferentPatients: () => 'identifier match, but another patient',
+    IdentifierSharedByPatientsBornOnDifferentDays: () => 'identifier match, but another birth date',
+    IdentifierCarriedByOneRecord: () => 'identifier match',
+    IdentifierCarriedBySeveralRecords: () => 'identifier match',
+    FamilyAndGivenNamesAgree: () => 'name match',
+    OnlyFamilyNameAgrees: () => 'name match',
+    OnlyGivenNameAgrees: () => 'name match',
+  })
+)
 
 /**
  * A Needs a decision card's meta line: "Not selected · 2 possible matches ·
@@ -235,10 +254,7 @@ const decisionMetaLine = ({
         countOf(count, 'identifier match', 'identifier matches'),
         referredText(referrers),
       ],
-      IdentityMatchToldApart: ({ toldApartBy }) => [
-        `identifier match, but another ${toldApartBy}`,
-        referredText(referrers),
-      ],
+      IdentityMatchToldApart: ({ basis }) => [matchToldApartText(basis), referredText(referrers)],
       NoPatientNamed: () => [NAMES_NO_PATIENT, referredText(referrers)],
       NameMatches: ({ count, sameFields }) => [
         countOf(count, 'possible match', 'possible matches'),
@@ -283,7 +299,7 @@ const existingKicker = ({
   ...(isOfAnotherPatient
     ? ['another patient']
     : Match.value(knownBy).pipe(
-        Match.tag('FoundBySearch', ({ grade }) => [`${grade} match`]),
+        Match.tag('FoundBySearch', ({ basis }) => [`${MatchBasis.gradeOf(basis)} match`]),
         Match.tag('FoundUnderDerivedId', 'ChosenByReviewer', (): readonly string[] => []),
         Match.exhaustive
       )),

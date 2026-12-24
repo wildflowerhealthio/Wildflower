@@ -1,4 +1,4 @@
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Difference,
@@ -175,7 +175,7 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
     shape
   )
   const fuzzyMatch = ResourceMatch.FuzzyMatches({
-    matches: [{ resource: existing, grade: 'probable' }],
+    matches: [{ resource: existing, basis: MatchBasis.FamilyAndGivenNamesAgree() }],
   })
   const linkExisting = RecordChoice.mergeTakingNoField(existing)
   const differences = shape.differs ? [Difference.FillsGap({ field: 'language' })] : []

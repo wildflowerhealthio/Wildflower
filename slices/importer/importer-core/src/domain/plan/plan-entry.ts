@@ -95,7 +95,7 @@ const make = (
     searchResult,
     serverRecordUnderDerivedId,
     idIfSavedAsNew,
-    identityMatchesOfAnotherPatient,
+    gradedIdentityMatches,
   }: RecordWithCandidates.Parts,
   suggestion: Suggestion.Type
 ): Type =>
@@ -104,7 +104,7 @@ const make = (
     searchResult,
     serverRecordUnderDerivedId,
     idIfSavedAsNew,
-    identityMatchesOfAnotherPatient,
+    gradedIdentityMatches,
     suggestion,
     chosen: Option.none(),
     edit: Option.none(),
@@ -123,7 +123,7 @@ const withChanges = (
     searchResult: entry.searchResult,
     serverRecordUnderDerivedId: entry.serverRecordUnderDerivedId,
     idIfSavedAsNew: changes.idIfSavedAsNew ?? entry.idIfSavedAsNew,
-    identityMatchesOfAnotherPatient: entry.identityMatchesOfAnotherPatient,
+    gradedIdentityMatches: entry.gradedIdentityMatches,
     suggestion: entry.suggestion,
     chosen: changes.chosen ?? entry.chosen,
     edit: changes.edit ?? entry.edit,
@@ -218,20 +218,18 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
 
 /**
  * The existing records `entry`'s search found, in the search's order, each
- * at its grade: an exact match at its grade among the record's identity
- * matches (`RecordWithCandidates.gradedIdentityMatchesOf`), a fuzzy match at
- * the grade the search gave it.
+ * with what it is a match on: an exact match on its basis among the record's
+ * identity matches (`RecordWithCandidates.Parts`' `gradedIdentityMatches`),
+ * a fuzzy match on the basis the search gave it.
  */
 const existingRecordsFoundBySearchOf = (entry: Type): readonly ExistingRecord.Type[] => {
   const foundExactly = RecordWithCandidates.resourcesFoundExactlyByIdentifier(entry)
   return [
-    ...RecordWithCandidates.gradedIdentityMatchesOf(entry).filter(({ resource }) =>
-      foundExactly.includes(resource)
-    ),
+    ...entry.gradedIdentityMatches.filter(({ resource }) => foundExactly.includes(resource)),
     ...ResourceMatch.fuzzyMatchesOf(entry.searchResult),
-  ].map(({ resource, grade }): ExistingRecord.Type => ({
+  ].map(({ resource, basis }): ExistingRecord.Type => ({
     resource,
-    knownBy: ExistingRecord.FoundBySearch({ grade }),
+    knownBy: ExistingRecord.FoundBySearch({ basis }),
   }))
 }
 

@@ -10,32 +10,37 @@ import type * as Difference from '../differences/difference.ts'
 import type * as RecordChoice from './record-choice.ts'
 
 /**
- * Why a record is suggested what it is: one reason per rule of
- * `suggestRecord`, in the order the rules are tried.
+ * Why a record is suggested what it is. Every record has exactly one
+ * reason: the strongest kind of match it has, then one question within
+ * that kind.
  *
  * @remarks
- * - `OneIdentityMatch`: one server record is an identity match of the record,
- *   graded `certain`, and the record
- *   merges into it. It holds what that merge changes of the server record,
- *   found as the record is suggested: the `differences` of the record's
- *   resource from it, and the `identifiersAdded` that the resource carries
- *   and it lacks (`IdentifierUnion.missingFrom`), each with what has
- *   accumulated into it by then applied. A choice or an edit the reviewer
- *   makes since changes neither.
- * - `IdentityMatchNotCertain`: the record has identity matches, and no one
- *   of them is certain (`RecordWithCandidates.certainIdentityMatchOf`).
- *   Several server records are identity matches of it: several carry its
- *   identifiers, or one does and another sits under the id Place derived
- *   for it. Or its one is filed under another patient, or is a Patient born
- *   another day.
- * - `NamesNoPatient`: the record has no identity match, is missing its
- *   patient (`isMissingPatient`), and is not a source file.
- * - `NoMatch`: the record has no identity match, and no fuzzy match but
- *   `possible` ones.
- * - `NameMatchReferenced`: server records match it by name, and other
- *   incoming records reference it.
- * - `NameMatchNotReferenced`: server records match it by name, and no other
- *   incoming record references it.
+ * The record has identity matches. Is one of them certain
+ * (`RecordWithCandidates.certainIdentityMatchOf`)?
+ * - `OneIdentityMatch`: yes, and the record merges into it. It holds what
+ *   that merge changes of the server record, found as the record is
+ *   suggested: the `differences` of the record's resource from it, and the
+ *   `identifiersAdded` that the resource carries and it lacks
+ *   (`IdentifierUnion.missingFrom`), each with what has accumulated into it
+ *   by then applied. A choice or an edit the reviewer makes since changes
+ *   neither.
+ * - `IdentityMatchNotCertain`: no. Why not is each identity match's basis
+ *   to say (`MatchBasis.Type`): several server records are identity matches
+ *   of it, or its one is a record of another patient, or is a Patient born
+ *   on another day.
+ *
+ * The record has no identity match, and server records match it by name
+ * (fuzzy matches that may not need more review). Do other incoming records
+ * reference it?
+ * - `NameMatchReferenced`: yes.
+ * - `NameMatchNotReferenced`: no.
+ *
+ * The record has neither: no identity match, and no fuzzy match but
+ * `possible` ones. Is it missing its patient (`isMissingPatient`), and not
+ * a source file?
+ * - `NamesNoPatient`: yes. A type matched by name is never missing a
+ *   patient, so such a record has no fuzzy match.
+ * - `NoMatch`: no.
  *
  * An identity match (`RecordWithCandidates.identityMatchesOf`) is a server
  * record found by identifier, or sitting under the id Place derived for the
@@ -49,13 +54,13 @@ type Reason = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   IdentityMatchNotCertain: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  NamesNoPatient: Record<never, never>
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  NoMatch: Record<never, never>
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NameMatchReferenced: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NameMatchNotReferenced: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  NamesNoPatient: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  NoMatch: Record<never, never>
 }>
 
 const {
