@@ -20,11 +20,12 @@ import styles from './-workout-due.module.css'
 
 /**
  * What one submission writes from, fixed at its first attempt so a retry
- * writes the same resources: the planned workout submitted, and the `mintId`
- * that names its resources.
+ * writes the same resources: the planned workout submitted, the sets entered
+ * and the workout's span, and the `mintId` that names its resources.
  */
 interface WorkoutAttempt {
   readonly plannedWorkout: PlannedWorkout.Type
+  readonly workoutSubmission: WorkoutSubmission
   readonly mintId: (idToMint: PlannedWorkout.IdToMint) => string
 }
 
@@ -44,11 +45,13 @@ interface WorkoutDueProps {
  * `SubmittedWorkoutView` until the lifter moves on.
  *
  * @remarks
- * The first attempt at a submission fixes the planned workout and its ids
- * ({@link WorkoutAttempt}); while it is unwritten the view keeps showing that
- * planned workout — not the one a refetch after a partly landed write would
- * plan — and a retry submits it again under the same ids, overwriting what
- * landed.
+ * The first attempt at a submission fixes the planned workout, the sets
+ * entered, the workout's span and its ids ({@link WorkoutAttempt}); while it
+ * is unwritten the view keeps showing that planned workout — not the one a
+ * refetch after a partly landed write would plan — with its sets fixed, and a
+ * retry submits it again under the same ids, overwriting what landed. An
+ * attempt is fixed once its write starts, so a submission
+ * `PlannedWorkout.submit` refuses leaves the sets open to change.
  *
  * When the program has an exercise of the day due with no active
  * `ExerciseRequest`, or several, the refusal is shown above a restart of the
@@ -83,11 +86,10 @@ const WorkoutDue = ({
     )
   }
 
-  const submit = (
-    attempt: WorkoutAttempt,
-    { setRepsByExerciseId, start, end }: WorkoutSubmission
-  ): void => {
-    setWorkoutAttempt(Option.some(attempt))
+  const submit = (attempt: WorkoutAttempt): void => {
+    const {
+      workoutSubmission: { setRepsByExerciseId, start, end },
+    } = attempt
     Either.match(
       PlannedWorkout.submit({
         plannedWorkout: attempt.plannedWorkout,
@@ -101,6 +103,7 @@ const WorkoutDue = ({
         onLeft: setSubmitRefusal,
         onRight: (submittedWorkout) => {
           setSubmitRefusal(null)
+          setWorkoutAttempt(Option.some(attempt))
           workoutWrite.mutate(submittedWorkoutResources(submittedWorkout), {
             onSuccess: () => {
               setWorkoutAttempt(Option.none())
@@ -139,12 +142,13 @@ const WorkoutDue = ({
         submit(
           Option.getOrElse(workoutAttempt, (): WorkoutAttempt => ({
             plannedWorkout: shownPlannedWorkout.right,
+            workoutSubmission,
             mintId: workoutIdMinter(shownPlannedWorkout.right),
-          })),
-          workoutSubmission
+          }))
         )
       }}
       pending={writing}
+      setsFixed={Option.isSome(workoutAttempt)}
       error={submitRefusal ?? workoutWrite.error}
     />
   )

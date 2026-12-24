@@ -140,6 +140,22 @@ describe('PlannedWorkoutView', () => {
     for (const button of buttons) expect(button).toHaveProperty('disabled', true)
   })
 
+  it('should disable every set button but keep the submit action while the sets are fixed', async () => {
+    const user = userEvent.setup()
+    const props = plannedWorkoutProps()
+    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    await user.click(screen.getByRole('button', { name: 'Squat set 1: not done' }))
+
+    rerender(<PlannedWorkoutView {...props} setsFixed />)
+
+    const setButtons = ['Squat', 'Bench Press', 'Barbell Row'].flatMap((exerciseName) =>
+      within(setGroup(exerciseName)).getAllByRole('button')
+    )
+    expect(setButtons.length).toBe(5 + 5 + 5)
+    for (const setButton of setButtons) expect(setButton).toHaveProperty('disabled', true)
+    expect(screen.getByRole('button', { name: 'Submit workout' })).toHaveProperty('disabled', false)
+  })
+
   it('should show a failed write in an alert', () => {
     render(<PlannedWorkoutView {...plannedWorkoutProps({ error: 'The server is unreachable' })} />)
 

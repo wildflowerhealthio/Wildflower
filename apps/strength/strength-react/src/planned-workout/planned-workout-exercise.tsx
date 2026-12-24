@@ -28,14 +28,14 @@ const exerciseNameOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): string
 const PlannedWorkoutExercise = ({
   plannedWorkoutExercise,
   enteredSetReps,
-  pending,
+  setsDisabled,
   onTapSet,
 }: {
   readonly plannedWorkoutExercise: PlannedWorkout.Exercise
   /** The reps entered for each of its sets so far. */
   readonly enteredSetReps: EnteredSetReps
-  /** The workout is being written: the set buttons are disabled. */
-  readonly pending: boolean
+  /** The set buttons are disabled: the workout is being written, or its sets are fixed. */
+  readonly setsDisabled: boolean
   /** Called with the index of the set tapped. */
   readonly onTapSet: (setIndex: number) => void
 }): JSX.Element => {
@@ -73,7 +73,7 @@ const PlannedWorkoutExercise = ({
             setIndex={setIndex}
             setReps={setReps}
             repsAskedFor={repsAskedFor}
-            disabled={pending}
+            disabled={setsDisabled}
             onTap={() => {
               onTapSet(setIndex)
             }}
