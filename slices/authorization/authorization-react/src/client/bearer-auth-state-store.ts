@@ -1,11 +1,11 @@
 /**
  * {@link AuthStateStore} factory for a page that holds its credential as a
- * **bearer token in page memory**, beside the server that issued it. The
+ * **bearer token in page memory**, beside the server it is using. The
  * launcher (`apps/launcher/launcher-web`) is the page that does.
  *
  * The page runs cross-origin to its API server, so no host authenticates for
- * it: a sign-in's session — the server it signed in to and the token
- * response's `access_token` — is held here, and the transport wrapper in
+ * it: the page's session — its server, and the `access_token` of the sign-in to
+ * it, if the server asked for one — is held here, and the transport wrapper in
  * `apps/launcher/launcher-web` reads both to address and authenticate every
  * API request. A page reload returns to `Unauthed`: the bearer is in memory
  * only, no `localStorage`, which is the policy
@@ -29,34 +29,34 @@ import {
 } from '@wildflowerhealthio/react-kitchen-sink'
 import { Equal } from 'effect'
 
-/** A sign-in's session: the server the page signed in to, and the bearer it issued. */
+/** The server a page is using, and the bearer that server issued. */
 interface BearerSession {
   readonly serverUrl: string
-  readonly bearer: string
+  /** `undefined` on an open server, which asks for no sign-in and so issues none. */
+  readonly bearer: string | undefined
 }
 
 interface BearerAuthStateStore extends AuthStateStore {
   /**
-   * The server this tab last signed in to, or `undefined` before any sign-in
-   * in it. Kept across a reload and across the session lapsing, so a lapsed
+   * The server this tab is using, or `undefined` before its first session.
+   * Kept across a reload and across the session lapsing, so a lapsed
    * session signs back in to the same server. Read by the transport wrapper,
    * which addresses every relative request to it.
    */
   readonly serverUrl: () => string | undefined
   /**
-   * The current bearer token, or `undefined` when unauthed. Read by the
-   * transport wrapper to attach `Authorization: Bearer <token>`.
+   * The current bearer token, or `undefined` when unauthed or when the
+   * session's server issued none. Read by the transport wrapper to attach
+   * `Authorization: Bearer <token>`.
    */
   readonly bearer: () => string | undefined
   /**
    * Hold `session` as this page's session: its server and its bearer, written
    * together. The only way either enters the store, and it publishes nothing:
-   * the auth signal is the caller's to set, because only the caller knows what
-   * the token response reported. Both callers follow it with `setAuthState` —
-   * the device flow with `AuthedUntil({ exp })` from `expires_in`, the
-   * redirect flow with whatever `authStateForSession` makes of a response that
-   * may report no lifetime at all. A writer that published `AuthedUntil`
-   * itself would have to invent an `exp` in that second case.
+   * the auth signal is the caller's to set, because only the caller knows how
+   * long the session lasts. It follows with `setAuthState`: `AuthedUntil` when
+   * the server reported a lifetime, `AuthedExpiryUnknown` when it reported none
+   * or issued no bearer.
    */
   readonly writeSession: (session: BearerSession) => void
 }
