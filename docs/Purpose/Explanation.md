@@ -8,7 +8,7 @@ This project has three broad values that should guide its development.
 
 ### People
 
-An EMR knows a patient: the part of a person that one organisation sees. Wildflower is for the whole person.
+Most records systems store a patient: the part of a person that one organisation sees. Wildflower is for the whole person.
 People know their own lives best, they deserve to be cared about, and what we build must not harm them.
 
 - Wildflower tools give people the information and the explanation they deserve to have about their own health.
