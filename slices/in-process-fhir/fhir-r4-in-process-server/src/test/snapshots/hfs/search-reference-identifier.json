@@ -1,0 +1,553 @@
+{
+  "about": "Which records a reference parameter's `:identifier` modifier finds: a reference that names its target by identifier alone, by literal, or by both.",
+  "exchanges": [
+    {
+      "name": "store Patient/ana",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/ana",
+        "json": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana"
+              ]
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Patient/ana/_history/1",
+        "body": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana"
+              ]
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store MedicationRequest/rx-1",
+      "request": {
+        "method": "PUT",
+        "target": "MedicationRequest/rx-1",
+        "json": {
+          "resourceType": "MedicationRequest",
+          "id": "rx-1",
+          "status": "active",
+          "intent": "order",
+          "medicationCodeableConcept": {
+            "text": "Examplazole 5 mg"
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "identifier": [
+            {
+              "system": "urn:example:rx",
+              "value": "RX1"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/MedicationRequest/rx-1/_history/1",
+        "body": {
+          "resourceType": "MedicationRequest",
+          "id": "rx-1",
+          "status": "active",
+          "intent": "order",
+          "medicationCodeableConcept": {
+            "text": "Examplazole 5 mg"
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "identifier": [
+            {
+              "system": "urn:example:rx",
+              "value": "RX1"
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store a fill naming its prescription by identifier alone",
+      "request": {
+        "method": "PUT",
+        "target": "MedicationDispense/fill-by-identifier",
+        "json": {
+          "resourceType": "MedicationDispense",
+          "id": "fill-by-identifier",
+          "status": "completed",
+          "medicationCodeableConcept": {
+            "text": "Examplazole 5 mg"
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "authorizingPrescription": [
+            {
+              "type": "MedicationRequest",
+              "identifier": {
+                "system": "urn:example:rx",
+                "value": "RX1"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/MedicationDispense/fill-by-identifier/_history/1",
+        "body": {
+          "resourceType": "MedicationDispense",
+          "id": "fill-by-identifier",
+          "status": "completed",
+          "medicationCodeableConcept": {
+            "text": "Examplazole 5 mg"
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "authorizingPrescription": [
+            {
+              "type": "MedicationRequest",
+              "identifier": {
+                "system": "urn:example:rx",
+                "value": "RX1"
+              }
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store a fill naming its prescription by literal",
+      "request": {
+        "method": "PUT",
+        "target": "MedicationDispense/fill-by-literal",
+        "json": {
+          "resourceType": "MedicationDispense",
+          "id": "fill-by-literal",
+          "status": "completed",
+          "medicationCodeableConcept": {
+            "text": "Examplazole 5 mg"
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "authorizingPrescription": [
+            {
+              "reference": "MedicationRequest/rx-1"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/MedicationDispense/fill-by-literal/_history/1",
+        "body": {
+          "resourceType": "MedicationDispense",
+          "id": "fill-by-literal",
+          "status": "completed",
+          "medicationCodeableConcept": {
+            "text": "Examplazole 5 mg"
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "authorizingPrescription": [
+            {
+              "reference": "MedicationRequest/rx-1"
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store a fill naming it by literal and identifier",
+      "request": {
+        "method": "PUT",
+        "target": "MedicationDispense/fill-by-both",
+        "json": {
+          "resourceType": "MedicationDispense",
+          "id": "fill-by-both",
+          "status": "completed",
+          "medicationCodeableConcept": {
+            "text": "Examplazole 5 mg"
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "authorizingPrescription": [
+            {
+              "reference": "MedicationRequest/rx-1",
+              "identifier": {
+                "system": "urn:example:rx",
+                "value": "RX1"
+              }
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/MedicationDispense/fill-by-both/_history/1",
+        "body": {
+          "resourceType": "MedicationDispense",
+          "id": "fill-by-both",
+          "status": "completed",
+          "medicationCodeableConcept": {
+            "text": "Examplazole 5 mg"
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "authorizingPrescription": [
+            {
+              "reference": "MedicationRequest/rx-1",
+              "identifier": {
+                "system": "urn:example:rx",
+                "value": "RX1"
+              }
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "by identifier",
+      "request": {
+        "method": "GET",
+        "target": "MedicationDispense?prescription:identifier=urn:example:rx|RX1"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/MedicationDispense?prescription:identifier=urn%3Aexample%3Arx%7CRX1"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/MedicationDispense/fill-by-both",
+              "resource": {
+                "resourceType": "MedicationDispense",
+                "id": "fill-by-both",
+                "status": "completed",
+                "medicationCodeableConcept": {
+                  "text": "Examplazole 5 mg"
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "authorizingPrescription": [
+                  {
+                    "reference": "MedicationRequest/rx-1",
+                    "identifier": {
+                      "system": "urn:example:rx",
+                      "value": "RX1"
+                    }
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/MedicationDispense/fill-by-literal",
+              "resource": {
+                "resourceType": "MedicationDispense",
+                "id": "fill-by-literal",
+                "status": "completed",
+                "medicationCodeableConcept": {
+                  "text": "Examplazole 5 mg"
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "authorizingPrescription": [
+                  {
+                    "reference": "MedicationRequest/rx-1"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "by identifier with no system",
+      "request": {
+        "method": "GET",
+        "target": "MedicationDispense?prescription:identifier=RX1"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/MedicationDispense?prescription:identifier=RX1"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/MedicationDispense/fill-by-both",
+              "resource": {
+                "resourceType": "MedicationDispense",
+                "id": "fill-by-both",
+                "status": "completed",
+                "medicationCodeableConcept": {
+                  "text": "Examplazole 5 mg"
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "authorizingPrescription": [
+                  {
+                    "reference": "MedicationRequest/rx-1",
+                    "identifier": {
+                      "system": "urn:example:rx",
+                      "value": "RX1"
+                    }
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/MedicationDispense/fill-by-literal",
+              "resource": {
+                "resourceType": "MedicationDispense",
+                "id": "fill-by-literal",
+                "status": "completed",
+                "medicationCodeableConcept": {
+                  "text": "Examplazole 5 mg"
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "authorizingPrescription": [
+                  {
+                    "reference": "MedicationRequest/rx-1"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "by identifier that names nothing",
+      "request": {
+        "method": "GET",
+        "target": "MedicationDispense?prescription:identifier=urn:example:rx|RX2"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/MedicationDispense?prescription:identifier=urn%3Aexample%3Arx%7CRX2"
+            }
+          ],
+          "entry": []
+        }
+      }
+    },
+    {
+      "name": "by literal",
+      "request": {
+        "method": "GET",
+        "target": "MedicationDispense?prescription=MedicationRequest/rx-1"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/MedicationDispense?prescription=MedicationRequest%2Frx-1"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/MedicationDispense/fill-by-both",
+              "resource": {
+                "resourceType": "MedicationDispense",
+                "id": "fill-by-both",
+                "status": "completed",
+                "medicationCodeableConcept": {
+                  "text": "Examplazole 5 mg"
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "authorizingPrescription": [
+                  {
+                    "reference": "MedicationRequest/rx-1",
+                    "identifier": {
+                      "system": "urn:example:rx",
+                      "value": "RX1"
+                    }
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/MedicationDispense/fill-by-literal",
+              "resource": {
+                "resourceType": "MedicationDispense",
+                "id": "fill-by-literal",
+                "status": "completed",
+                "medicationCodeableConcept": {
+                  "text": "Examplazole 5 mg"
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "authorizingPrescription": [
+                  {
+                    "reference": "MedicationRequest/rx-1"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "by subject identifier, which no fill holds",
+      "request": {
+        "method": "GET",
+        "target": "MedicationDispense?subject:identifier=urn:example:mrn|V1"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/MedicationDispense?subject:identifier=urn%3Aexample%3Amrn%7CV1"
+            }
+          ],
+          "entry": []
+        }
+      }
+    }
+  ]
+}
