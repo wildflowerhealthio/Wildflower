@@ -40,8 +40,9 @@ owner can share the answers without sharing the files.
 `effect` and `kitchen-sink` (`groupInOrder`). It knows nothing of FHIR,
 HTTP or the import plan, and sits below both: `importer-fundamentals`
 writes the content questions and a file set's answers in it, and
-`importer-core` sums them into the batch's import diagnostics. No HTTP
-source and no format binding states questions of its own yet.
+`importer-core` sums them into the batch's import diagnostics. A format
+binding states its own questions in its package (`dicom-importer-core`'s
+`StudyDiagnostics`).
 
 ## An answer holds no value from a file
 

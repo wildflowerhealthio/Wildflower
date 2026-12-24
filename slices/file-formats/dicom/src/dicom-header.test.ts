@@ -455,3 +455,65 @@ describe('DicomHeader.tryFromDicomFile text under SpecificCharacterSet (0008,000
     )
   })
 })
+
+describe('DicomHeader.tryFromDicomFile text beyond ASCII', () => {
+  it('names no field when every text value is ASCII, under the default repertoire', () => {
+    const bytes = writeDicom({
+      ...MINIMAL_UIDS,
+      PatientName: { family: 'Doe', given: 'Jane', text: 'Doe Jane' },
+      InstitutionName: 'General',
+    })
+    expect(headerOf(bytes)).toMatchObject({
+      specificCharacterSetTerm: 'ISO_IR 6',
+      fieldsWithNonAsciiText: [],
+    })
+  })
+
+  it('names each field holding a byte beyond ASCII, read as Latin-1 when no set is declared', () => {
+    const bytes = withElementsSpliced(writeDicom(MINIMAL_UIDS), [
+      { tag: INSTITUTION_NAME, vr: 'LO', value: new Uint8Array([0x4d, 0xfc, 0x6e]) },
+      { tag: PATIENT_NAME, vr: 'PN', value: new Uint8Array([0x4d, 0xfc, 0x5e, 0x48]) },
+    ])
+    expect(headerOf(bytes)).toMatchObject({
+      specificCharacterSetTerm: 'ISO_IR 6',
+      fieldsWithNonAsciiText: ['patientName', 'institutionName'],
+    })
+  })
+
+  it('reads an explicit ISO_IR 6 as the same term as none declared', () => {
+    const bytes = writeDicom({ ...MINIMAL_UIDS, SpecificCharacterSet: 'ISO_IR 6' })
+    expect(headerOf(bytes).specificCharacterSetTerm).toBe('ISO_IR 6')
+  })
+
+  it('names them whatever set the file declares, beside the term it declares', () => {
+    const bytes = writeDicom({
+      ...MINIMAL_UIDS,
+      SpecificCharacterSet: 'ISO_IR 192',
+      PatientName: { family: 'Müller', given: 'Hans', text: 'Müller Hans' },
+    })
+    expect(headerOf(bytes)).toMatchObject({
+      specificCharacterSetTerm: 'ISO_IR 192',
+      fieldsWithNonAsciiText: ['patientName'],
+    })
+  })
+
+  it('reads no byte after a NUL', () => {
+    const bytes = fileWithText(undefined, {
+      tag: INSTITUTION_NAME,
+      vr: 'LO',
+      bytes: [0x41, 0x00, 0xfc, 0x20],
+    })
+    expect(headerOf(bytes)).toMatchObject({ institutionName: 'A', fieldsWithNonAsciiText: [] })
+  })
+})
+
+describe('DicomHeader.tryFromDicomFile Timezone Offset From UTC (0008,0201)', () => {
+  it('reads the offset the file states', () => {
+    const bytes = writeDicom({ ...MINIMAL_UIDS, TimezoneOffsetFromUTC: '-0500' })
+    expect(headerOf(bytes).timezoneOffsetFromUtc).toBe('-0500')
+  })
+
+  it('is undefined when the file states none', () => {
+    expect(headerOf(writeDicom(MINIMAL_UIDS)).timezoneOffsetFromUtc).toBeUndefined()
+  })
+})

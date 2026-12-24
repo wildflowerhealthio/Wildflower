@@ -43,6 +43,7 @@ import {
 import { dicomImporter } from './dicom-importer.ts'
 import { type DicomSettings, makeDicomSettings } from './settings.ts'
 import { DICOM_PRACTITIONER_NAME_SYSTEM, DicomIdentifierSystem } from './source-system.ts'
+import * as StudyDiagnostics from './study-diagnostics.ts'
 
 /**
  * A fixed zone rather than the default, whose `timeZone` is the runtime's own:
@@ -341,6 +342,40 @@ describe('decodeStudy', () => {
         'No patient identity in the DICOM header (no PatientID or PatientName).'
       ),
     ])
+  })
+
+  it('answers each DICOM question about the study’s files', async () => {
+    const result = await Effect.runPromise(
+      decodeStudy(
+        [
+          studyFile(SAMPLE_TAGS),
+          studyFile(
+            { ...SAMPLE_TAGS, SOPInstanceUID: '1.2.3.4.5.1.2', TimezoneOffsetFromUTC: '+0100' },
+            { fileName: 'second.dcm', index: 1 }
+          ),
+        ],
+        defaultDicomSettings
+      )
+    )
+    expect(result.answeredQuestions.map(({ id }) => id)).toEqual(
+      StudyDiagnostics.questions.map(({ id }) => id)
+    )
+    expect(
+      result.answeredQuestions.find(({ id }) => id === 'dicom/stated-offsets-match-the-chosen-zone')
+        ?.answer
+    ).toEqual(new Map([['no', 1]]))
+  })
+
+  it('answers the DICOM questions of a study naming no patient', async () => {
+    const result = await Effect.runPromise(
+      decodeStudy(
+        sample({ PatientID: undefined, PatientName: undefined, TimezoneOffsetFromUTC: '+0100' }),
+        defaultDicomSettings
+      )
+    )
+    expect(
+      result.answeredQuestions.find(({ id }) => id === 'dicom/files-stating-a-utc-offset')?.answer
+    ).toEqual(new Map([['yes', 1]]))
   })
 
   it('treats a delimiters-only PatientName as no patient identity', async () => {

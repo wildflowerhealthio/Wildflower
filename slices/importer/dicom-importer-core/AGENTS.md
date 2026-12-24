@@ -59,9 +59,22 @@ carrying the one `ImagingStudy` its files make up.
   (`20240230`, which `DateTime.make` would otherwise roll forward to `Mar 1`);
   `dicomInstant` is `None` for an absent or hour-only `TM`, for one naming no
   clock time (`1275`, which would otherwise roll forward to `13:15`), and for a
-  zone the runtime cannot resolve. `TM`'s `FFFFFF` fraction is read by its own
-  width, so `.5` is 500ms, and truncated to the millisecond.
-- `src/fhir/to-fhir.ts` — **`toFhirResources`**: synthesizes `Patient`
+  zone the runtime cannot resolve; **`readsAsClockTime`** says whether a `TM`
+  is one it reads. `TM`'s `FFFFFF` fraction is read by its own
+  width, so `.5` is 500ms, and truncated to the millisecond. The header
+  reader reads a file's own Timezone Offset From UTC (0008,0201) and the
+  decode does not use it; **`statedOffsetMatchesZone`** says whether it is
+  the offset the chosen zone has at the study's date and time (midday when
+  the time does not read).
+- `src/fhir/to-fhir.ts` — what a header writes is stated once, for the
+  synthesis and the diagnostic questions alike: **`patientDetailsWireOf`**
+  (the `Patient`'s name parts, gender and birth date, as written),
+  **`seriesDetailsWireOf`** (a series' modality, description and body
+  part), **`representativeOf`** (the study's first file in study order, the
+  one the `Patient` is written from), **`seriesRepresentativeOf`** (a series'
+  first file) and **`isWrittenTextField`** (which text fields of a header
+  any resource holds; every field is placed, so one the header gains must
+  be). **`toFhirResources`**: synthesizes `Patient`
   (name, identifier, birthDate, gender from M/F/O), `ServiceRequest` (emitted
   only when `AccessionNumber` is present: status completed, intent order,
   identifier = the accession typed `ACSN` (v2-0203, `fhir-r4`'s
@@ -164,8 +177,12 @@ carrying the one `ImagingStudy` its files make up.
   states a StudyDescription ("No StudyDescription — the study is named by its
   modality and date alone."); `Routine` for an absent
   `AccessionNumber` and — for a study of more than one file — what each file
-  contributed. Its `asOfTimes` are each file's StudyDate+Time (`dicomInstantOrStartOfDay`). Those and every
-  `started` it emits are resolved against `settings.timeZone`, which the settings type keeps to a zone the runtime resolves. A study that
+  contributed. Its `asOfTimes` are each file's StudyDate+Time
+  (`dicomInstantOrStartOfDay`). Its `answeredQuestions` are the DICOM
+  questions (`study-diagnostics.ts`) asked of the study's files in study
+  order and its settings, whether or not they name a patient. Those times
+  and every `started` it emits are resolved against `settings.timeZone`,
+  which the settings type keeps to a zone the runtime resolves. A study that
   fails to decode is one `unreadableFileSets` entry, its files and why,
   leaving the other studies reviewable.
   **`linkToPatientAndStudy`**, the importer's `linkSourceFile`, links each
@@ -179,6 +196,24 @@ carrying the one `ImagingStudy` its files make up.
   `meta.source` names are both read back off what it returns. The study-level
   resources' `meta.source` names the set's smallest source file id; per-file
   provenance is the per-instance `gridfsFileId` (`dicom-importer.ts`).
+- `src/study-diagnostics.ts` — **`StudyDiagnostics.questions`**, the DICOM
+  format's own diagnostic questions (`import-diagnostics`'
+  `DiagnosticQuestion.Answerable` over one study's files in study order and
+  the settings it is decoded under), answered from the parsed headers the
+  synthesis reads and drops, and the header reader's own findings: how many
+  files state a Timezone Offset From UTC, and whether each stated offset is
+  the chosen zone's on the study's date; who issues the Patient ID
+  (`universal issuer`, `local issuer`, `none`); whether the files write one
+  `Patient`, and each series' files one description of it, compared through
+  `to-fhir.ts`' projections; whether the text the import writes is ASCII in
+  files under the default repertoire; how each file writes its study time
+  (code words, never the time); whether a SOP Instance UID is picked twice;
+  files by modality (a modality shown only when `dicom`'s
+  `Modality.isDefinedTerm`, else `other`); gaps in a series' instance
+  numbers; and parser warnings. Six have an expectation, and three of those a
+  reviewer's note (offset against the chosen zone, patient agreement, ASCII
+  text); the issuer question has none, since most studies name no universal
+  issuer.
 - `src/source-file.ts` — the `/source-file` subpath: a narrowing of
   `source-system.ts` to just the coding constants (`DICOM_SYSTEM`,
   `DICOM_SOURCE_FILE_CODE`, `DICOM_SOURCE_FILE_CONTENT_TYPE`), so a reader
@@ -212,7 +247,8 @@ carrying the one `ImagingStudy` its files make up.
 
 ## Layering
 
-- **Depends on**: `dicom` (DICOM tag parsing), `importer-fundamentals`
+- **Depends on**: `dicom` (DICOM tag parsing), `import-diagnostics`
+  (`DiagnosticQuestion`, `CopiedName`), `importer-fundamentals`
   (`DecodeFunction.make`, the `FileImporter` contract, the `PickedFile`
   vocabulary, `DecodedFileSet`, `DecodedResource.keyOf`), `fhir-r4` (resource
   types, `LogicalReference` and identity), `effect`

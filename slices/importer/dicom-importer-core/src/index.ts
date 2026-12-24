@@ -17,6 +17,7 @@ export {
   type StudyFile,
 } from './decode.ts'
 export { detectDicom } from './detect.ts'
+export * as StudyDiagnostics from './study-diagnostics.ts'
 export { dicomImporter } from './dicom-importer.ts'
 export {
   imagingStudyKeyOf,
