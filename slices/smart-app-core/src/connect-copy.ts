@@ -42,8 +42,8 @@ interface InProcessServerCopy {
   readonly groupNotice: string
   /** The label of the group's one pick. */
   readonly presetLabel: string
-  /** What `InProcessServerLine` says above the app for as long as the server is open. */
-  readonly lineText: string
+  /** What it is, once it is picked. */
+  readonly description: string
   /** The label of the line's way back to the menu. */
   readonly leaveLabel: string
   /** The start of the sentence that says why it did not open. */
@@ -53,10 +53,9 @@ interface InProcessServerCopy {
 /** The server an app's in-browser demo runs on. */
 const DEMO_COPY: InProcessServerCopy = {
   groupName: 'Demo in this browser',
-  groupNotice: 'Try this app with made-up records, with no server to sign in to.',
+  groupNotice: 'Starts with made-up records, with no server to sign in to.',
   presetLabel: 'Open the demo',
-  lineText:
-    'This is a demo with made-up records. Changes are kept until this tab closes or refreshes.',
+  description: 'This is a demo with made-up records.',
   leaveLabel: 'Leave the demo',
   didNotOpen: 'The demo did not open',
 }
@@ -64,11 +63,9 @@ const DEMO_COPY: InProcessServerCopy = {
 /** The server that starts with no records. Once it is open it may hold some, so nothing said then calls it empty. */
 const EMPTY_SERVER_COPY: InProcessServerCopy = {
   groupName: 'Empty server in this browser',
-  groupNotice:
-    'Starts with no records, with no server to sign in to. Changes are kept until this tab closes or refreshes.',
+  groupNotice: 'Starts with no records, with no server to sign in to.',
   presetLabel: 'Start on an empty server',
-  lineText:
-    'This server started with no records. Changes are kept until this tab closes or refreshes.',
+  description: 'This server started with no records.',
   leaveLabel: 'Leave this server',
   didNotOpen: 'The empty server did not open',
 }

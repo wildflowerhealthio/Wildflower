@@ -45,7 +45,7 @@ it('should take an import to its end in the demo, with no FHIR server', async ()
   vi.stubGlobal('fetch', snapshot.fetch)
   await openDemoFromMenu(renderAppRoot)
 
-  expect(await screen.findByText(DEMO_COPY.lineText, {}, { timeout: 10_000 })).not.toBeNull()
+  await screen.findByRole('button', { name: DEMO_COPY.leaveLabel }, { timeout: 10_000 })
   await planImportOf(harFile('portal-session.har'))
   await userEvent.click(await screen.findByRole('button', { name: 'Import' }))
 

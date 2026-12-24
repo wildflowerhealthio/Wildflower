@@ -27,7 +27,7 @@ const InProcessServerLine = ({
   ...rootProps
 }: InProcessServerLineProps): JSX.Element => (
   <div {...rootProps} className={cn(styles['in-process-server-line'], className)}>
-    <span>{server.copy.lineText}</span>
+    <span>{server.copy.description} Changes are kept until this tab closes or refreshes.</span>
     <LinkButton onClick={leaveServer}>{server.copy.leaveLabel}</LinkButton>
   </div>
 )
