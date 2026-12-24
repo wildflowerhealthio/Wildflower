@@ -1,40 +1,42 @@
 # Purpose Explanation
 
-What is important in Wildflower, what it is for, what would make a person stop trusting it, and how to weigh a piece of work against all three. Read it before deciding what matters in a ticket, a review or a design. The people it is for are in the [Use Cases Explanation](./Use%20Cases%20Explanation.md).
+The project's values, what Wildflower is for, what would make a person stop trusting it, and how to weigh a piece of work against all three. Read it before deciding what matters in a ticket, a review or a design. The people it is for are in the [Use Cases Explanation](./Use%20Cases%20Explanation.md).
 
-## What is important
+## Project Values
 
-Three things, and the rest of this page follows from them.
+This project has three broad values that should guide its development.
 
 ### People
 
-The person the record is about is who it is for. They know their own life best, they deserve to be cared about, and what we build must not harm them.
+An EMR knows a patient: the part of a person that one organisation sees. Wildflower is for the whole person.
+People know their own lives best, they deserve to be cared about, and what we build must not harm them.
 
-- Wildflower does not replace clinical judgement, and it does not replace the person's own. It gives both more to work with.
-- It gives people the information and the explanation they deserve to have about their own health.
-- People often arrive worried, about a lab result they cannot judge or for someone they love. They are owed clarity without alarm, and without reassurance the record cannot back.
+- Wildflower tools give people the information and the explanation they deserve to have about their own health.
+- Wildflower tools do not replace clinical or personal judgement.
+- People with health questions are often worried, about a lab result they cannot judge or for someone they love. They are owed clarity without alarm, and without reassurance the record cannot back.
 - The record is held in trust. Parts of it cannot be re-created and some failures have no repair, so avoiding those weighs more than any feature.
 
 ### Honesty
 
-What Wildflower says is true, and a person can check that it is.
+People show great trust when they put their health information into Wildflower. We earn and keep it by being honest.
 
+- The record we store must be an honest foundation for anything built on it: each fact traces to where it came from, a guess is shown as a guess, and nothing is filled in silently.
+- Every computation and suggestion in a Wildflower app must show its workings.
 - The code is open source and written to be read. It is a tool for understanding what Wildflower does, as well as the thing that does it.
-- Every computation and suggestion shows its working.
-- The record is an honest foundation for anything built on it: each fact traces to where it came from, a guess is shown as a guess, and nothing is filled in silently.
 
 ### Freedom
 
+Health information should go wherever the person it is about wants it, and nowhere else.
 The person chooses what goes into their record, who and what can read it, and what to do with what they learn.
 
 - The record is kept in an open standard, so information can move freely into Wildflower and out of it.
 - SMART on FHIR lets a person pick their own app for anything, and approve exactly what it sees.
-- The record runs on the person's own device, so using it or leaving it needs no company's permission.
 
-### When they pull against each other
+### What we're willing to accept
 
-- Honesty is not traded for comfort. Care decides how a hard fact is said, never whether it is said.
-- Avoiding harm limits what we build, not what the person may choose. They may approve an app we would not; our part is that they can see exactly what they are approving.
+- We give no judgement or direction of our own. That would sometimes help, and it is still not ours to give.
+- Honest communication is worth appearing noncommittal and too nerdy.
+- We don't hold people's data, lock them in or close the code, which rules out the usual ways to make money. It will be hard for this project to reward its developers.
 
 ## A health record of your own
 
