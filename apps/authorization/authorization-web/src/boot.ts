@@ -4,6 +4,7 @@ import {
   searchWithoutAuthorizationResponse,
   type SignInWindow,
 } from '@wildflowerhealthio/authorization-core/smart-client'
+import type { InProcessServer } from '@wildflowerhealthio/smart-app-react'
 import { type Layer, Option } from 'effect'
 
 import type { LandingProps, LandingSignIn } from './landing.tsx'
@@ -23,6 +24,8 @@ type Boot =
       readonly session: ServerSession
       /** What answers the session's requests. */
       readonly transport: Layer.Layer<HttpClient.HttpClient>
+      /** The server inside the page the session is with; `None` for one on the network. */
+      readonly inProcessServer: Option.Option<InProcessServer>
     }
   | { readonly tag: 'SignedOut'; readonly landing: Omit<LandingProps, 'aboveFooter'> }
 
@@ -91,7 +94,12 @@ const browserBoot = async (page: BootPage, basepath: string): Promise<Boot> => {
       '',
       `${underBasepath(basepath, inAppReturnPath(session.returnTo))}${searchWithServerUrl('', session.serverUrl)}`
     )
-    return { tag: 'SignedIn', session, transport: FetchHttpClient.layer }
+    return {
+      tag: 'SignedIn',
+      session,
+      transport: FetchHttpClient.layer,
+      inProcessServer: Option.none(),
+    }
   }
 
   const bootSignInProblem = finished.tag === 'Failed' ? finished.problem : undefined

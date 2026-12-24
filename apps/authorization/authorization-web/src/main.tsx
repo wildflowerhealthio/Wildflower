@@ -40,11 +40,17 @@ const bootApp = async (): Promise<JSX.Element> => {
       history={createBrowserHistory()}
       basepath={basepath}
       transport={boot.transport}
+      inProcessServer={boot.inProcessServer}
       // The bearer is short-lived and there is no refresh token. Reloading
       // lands on the landing at this route's `?iss=` address, which signs in
       // again straight away and returns here.
       onSessionExpired={() => {
         window.location.reload()
+      }}
+      // The app root with no `?iss=`, so the landing offers its menu rather
+      // than opening the same server again.
+      leaveServer={() => {
+        window.location.assign(basepath)
       }}
     />
   ) : (
