@@ -36,7 +36,7 @@ interface SignedInAppProps {
   readonly history: RouterHistory
   /** The served directory, the router's basepath. */
   readonly basepath: string
-  /** The transport every API request goes out over: `FetchHttpClient.layer`, or a stub in tests. */
+  /** The transport every API request goes out over: the boot's, or a stub in tests. */
   readonly transport: Layer.Layer<HttpClient.HttpClient>
   /** Called when a request ends in a 401: the bearer expired or was revoked. */
   readonly onSessionExpired: () => void

@@ -1,3 +1,4 @@
+import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { browserBoot, deepRouteOf, type BootPage } from './boot.ts'
@@ -32,7 +33,9 @@ describe('browserBoot', () => {
 
     // Assert
     expect(returned.tag).toBe('SignedIn')
-    expect(returned.tag === 'SignedIn' ? returned.session.accessToken : undefined).toBe('tok_owner')
+    expect(returned.tag === 'SignedIn' ? returned.session.accessToken : undefined).toEqual(
+      Option.some('tok_owner')
+    )
     expect(page.url()).toBe(`/authorization/approved/grant-1?iss=${encodeURIComponent(SERVER_URL)}`)
   })
 

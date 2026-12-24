@@ -6,7 +6,6 @@ import { createRoot } from 'react-dom/client'
 import '@wildflowerhealthio/react-tundraish/styles'
 import '@wildflowerhealthio/branding-react/styles.css'
 
-import { FetchHttpClient } from '@effect/platform'
 import { createBrowserHistory } from '@tanstack/react-router'
 import { basenameOf, restoreRedirectedUrl } from '@wildflowerhealthio/branding-core'
 import { addOsColorSchemeListener } from '@wildflowerhealthio/react-tundraish'
@@ -40,7 +39,7 @@ const bootApp = async (): Promise<JSX.Element> => {
       session={boot.session}
       history={createBrowserHistory()}
       basepath={basepath}
-      transport={FetchHttpClient.layer}
+      transport={boot.transport}
       // The bearer is short-lived and there is no refresh token. Reloading
       // lands on the landing at this route's `?iss=` address, which signs in
       // again straight away and returns here.

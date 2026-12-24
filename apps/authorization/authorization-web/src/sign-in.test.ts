@@ -63,7 +63,7 @@ describe('finishSignIn', () => {
       value: Option.some({
         serverUrl: SERVER_URL,
         authorizationApiUrl: `${SERVER_URL}/authorization/`,
-        accessToken: 'tok_owner',
+        accessToken: Option.some('tok_owner'),
         returnTo: '/approved/grant-1',
       }),
     })
