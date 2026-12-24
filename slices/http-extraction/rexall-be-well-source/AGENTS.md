@@ -145,7 +145,8 @@ points. Every other module is one concern that exports only its pipeline steps
 schemas and helpers private: `pharmacy-location.ts` (processor
 and store link), `contained-medication.ts` (the contained Medication's own
 promotions and its link from `medication[x]`), `din.ts`, `prescriber.ts`,
-`repeats-available.ts`, `supply-days.ts` and `external-ids.ts` (carebook's
+`repeats-available.ts`, `supply-days.ts`, `authorizing-prescription.ts` (a
+dispense's link to its request) and `external-ids.ts` (carebook's
 external ids, labelled and in no system). The shared plumbing underneath
 them is `extension-lift.ts` (`atUrl` and `promoteExtension`), `decoded-r4.ts`,
 `wire.ts` and `strength-ratio.ts`. Knowledge a reader needs too lives in
@@ -207,6 +208,16 @@ Four things ride along, none of them moving an extension:
   source is another record of the plan. A `display`-only requester with a blank
   or absent name is dropped; one carrying a literal or an identifier is left
   alone.
+- **A dispense links to the request it fills.** Carebook writes the link as
+  two `authorizingPrescription` entries holding the same
+  `PrescriptionOrder/<id>`, a type it never serves and R4 does not define,
+  marked `medication-request-type-order` and `…-type-refill`, each with the
+  request's carebook id as its value. Every dispense carries both marks, so
+  they say nothing about the dispense. `authorizing-prescription.ts` makes
+  each marked entry the literal `MedicationRequest/<that id>` and keeps one
+  copy, so detaching turns it into the logical reference by the request's
+  key, which Place resolves to the request in the same import. An entry
+  without either mark is left as it is.
 - **The external ids are labelled and lose their system.** A request and its
   dispense both carry `medicationrequest-external-id` and
   `medicationrequest-external-authorizing-id` behind the key. The authorizing
@@ -354,16 +365,6 @@ Observed, not acted on — worth knowing before trusting a field:
   the same identifier pair. Anything keying on id alone rather than
   (resourceType, id) collapses the two; detached, each is keyed in its own
   type's system, `<base>/MedicationRequest` and `<base>/MedicationDispense`.
-- `authorizingPrescription[].reference` does **not** resolve to any bundle
-  entry (it names a `PrescriptionOrder` carebook does not serve); the working
-  link is `identifier.value`, the request's id. The two entries are the same
-  reference twice, differing only in `identifier.system` (`…-type-order` /
-  `…-type-refill`). `PrescriptionOrder` is no R4 resource type, so detaching
-  leaves these links exactly as carebook spelled them, identifier included, and
-  Place leaves them too: they pass through as the source wrote
-  them, not as references to the request. A reference with a literal is never
-  matched by its identifier, so these keep their systems, which say which
-  entry is which.
 - `whenPrepared` / `whenHandedOver` are byte-equal to the `when-requested` /
   `estimated-pick-up` extensions — so for a `completed` dispense,
   `whenHandedOver` may be an _estimate_, not an actual hand-over.
