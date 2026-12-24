@@ -19,8 +19,9 @@ it under `PatientChoiceLine`; its props are in the
   to a `FhirWriteFailed`.
 - `src/assistant-environment.ts` — `AssistantEnvironment` (the storage, a
   layer of `BrowserStorage.Local` and `BrowserStorage.Session`, and the
-  Claude layer for a key) and `BROWSER_ENVIRONMENT` (`BrowserStorage.layer`,
-  `Claude.layerForApiKey`); a test passes `memoryStorage()`'s layer and a
+  Claude layer for a key) and `browserEnvironmentFor(fhirBaseUrl)` (`BrowserStorage.layer`
+  and `Claude.layerForApiKey`; chats about a server inside the page stay in
+  memory, since the next such server has the same address); a test passes `memoryStorage()`'s layer and a
   stub.
 - `src/use-claude-access.ts` — `useClaudeAccess`, the page logic for the key
   and the models: the kept key tried by listing its models on mount, a new
