@@ -1,9 +1,10 @@
+import { FetchHttpClient, type HttpClient } from '@effect/platform'
 import {
   isAuthorizationResponse,
   searchWithoutAuthorizationResponse,
   type SignInWindow,
 } from '@wildflowerhealthio/authorization-core/smart-client'
-import { Option } from 'effect'
+import { type Layer, Option } from 'effect'
 
 import type { LandingProps, LandingSignIn } from './landing.tsx'
 import { searchWithServerUrl, serverUrlFromSearch } from './server-param.ts'
@@ -17,7 +18,12 @@ interface BootPage extends SignInWindow {
 
 /** What the page shows once booted: the signed-in app, or the landing. */
 type Boot =
-  | { readonly tag: 'SignedIn'; readonly session: ServerSession }
+  | {
+      readonly tag: 'SignedIn'
+      readonly session: ServerSession
+      /** What answers the session's requests. */
+      readonly transport: Layer.Layer<HttpClient.HttpClient>
+    }
   | { readonly tag: 'SignedOut'; readonly landing: Omit<LandingProps, 'aboveFooter'> }
 
 /**
@@ -85,7 +91,7 @@ const browserBoot = async (page: BootPage, basepath: string): Promise<Boot> => {
       '',
       `${underBasepath(basepath, inAppReturnPath(session.returnTo))}${searchWithServerUrl('', session.serverUrl)}`
     )
-    return { tag: 'SignedIn', session }
+    return { tag: 'SignedIn', session, transport: FetchHttpClient.layer }
   }
 
   const bootSignInProblem = finished.tag === 'Failed' ? finished.problem : undefined

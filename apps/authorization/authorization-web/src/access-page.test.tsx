@@ -2,7 +2,7 @@ import { HttpClient, HttpClientResponse } from '@effect/platform'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { Effect, Layer } from 'effect'
+import { Effect, Layer, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { AUTHORIZATION_CLIENT_ID } from './config.ts'
@@ -549,7 +549,7 @@ const SERVER_URL = 'https://ruth.wildflowerhealth.io'
 const session: ServerSession = {
   serverUrl: SERVER_URL,
   authorizationApiUrl: `${SERVER_URL}/authorization/`,
-  accessToken: 'tok_owner',
+  accessToken: Option.some('tok_owner'),
   returnTo: undefined,
 }
 
