@@ -13,7 +13,7 @@ import {
   identifiersOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
-import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'effect'
+import { Array as Arr, DateTime, Effect, Either, Option, type ParseResult, pipe } from 'effect'
 
 import type * as DecodedRecord from './decoded-record.ts'
 import * as DecodedResource from './decoded-resource.ts'
@@ -41,9 +41,10 @@ interface PickedFileIdentity<P extends PickedFile.Type = PickedFile.Type> {
 }
 
 /**
- * One file set's decode: its picked files, in the order they were picked,
- * each with what it identifies itself as, its records in sections, each
- * under its file-set-scoped key, its notes, and its answered questions.
+ * One file set's decode, exactly as a format's `decodeFileSet` returns it: its
+ * picked files, in the order they were picked, each with what it identifies
+ * itself as, its records in sections, each under its file-set-scoped key, its
+ * notes, the times it is as of, and its answered questions.
  *
  * @remarks
  * A decoder builds one section per report, study or response URL: LifeLabs
@@ -60,12 +61,39 @@ interface Type<P extends PickedFile.Type = PickedFile.Type> {
   readonly sectionedList: SectionedList.Type<DecodedRecord.Type>
   readonly notes: readonly FileSetNote.Type[]
   /**
+   * Every time the files state that part of what they hold is as of, in any
+   * order: when each response of a HAR began, each LifeLabs report's
+   * "Reported on", each DICOM file's study date and time. Empty when they
+   * state none.
+   */
+  readonly asOfTimes: readonly DateTime.Utc[]
+  /**
    * What the decode's diagnostic questions answered about this file set:
    * its format's own, as its `decodeFileSet` gives them, then the content
    * questions, which `DecodeFunction.make` answers and appends.
    */
   readonly answeredQuestions: readonly DiagnosticQuestion.Answered[]
 }
+
+/**
+ * The time `fileSet` as a whole is as of: the latest of its `asOfTimes`, else
+ * the latest modified time of its picked files; `None` when it has neither.
+ *
+ * @remarks
+ * One time for the set, however many its files state, so an old part of it
+ * counts as being as new as its newest part. A modified time dates the copy
+ * of the file, not what it holds, so it counts only when the files state none.
+ */
+const asOf = ({ asOfTimes, pickedFiles }: Type): Option.Option<DateTime.Utc> =>
+  Arr.match(
+    Arr.isNonEmptyReadonlyArray(asOfTimes)
+      ? asOfTimes
+      : Arr.filterMap(pickedFiles, ({ pickedFile }) => pickedFile.lastModified),
+    {
+      onEmpty: () => Option.none(),
+      onNonEmpty: (times) => Option.some(Arr.max(times, DateTime.Order)),
+    }
+  )
 
 /** `pickedFile`, identifying as nothing: a picked file of a format whose files do not name themselves. */
 const unidentified = <P extends PickedFile.Type>(pickedFile: P): PickedFileIdentity<P> => ({
@@ -273,5 +301,5 @@ const recordsWithProvisionalIdsOf = (
     })
   })
 
-export { heldLogicalReferencesOf, recordsWithProvisionalIdsOf, unidentified }
+export { asOf, heldLogicalReferencesOf, recordsWithProvisionalIdsOf, unidentified }
 export type { PickedFileIdentity, RecordWithProvisionalId, Type }

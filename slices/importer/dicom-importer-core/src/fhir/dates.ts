@@ -157,6 +157,18 @@ const dicomInstant = (
   )
 
 /**
+ * {@link dicomInstant}, or the start of `da`'s day in `timeZone` when `tm` is
+ * absent or malformed. For telling which study is newer, never for a record:
+ * the file states no such time of day.
+ */
+const dicomInstantOrStartOfDay = (
+  da: string | undefined,
+  tm: string | undefined,
+  timeZone: DateTime.TimeZone.Named
+): Option.Option<DateTime.Utc> =>
+  Option.orElse(dicomInstant(da, tm, timeZone), () => dicomInstant(da, '0000', timeZone))
+
+/**
  * `&ZZXX` — DICOM's Timezone Offset From UTC (PS3.3 C.12.1.1.8): a sign, then
  * the offset's hours and minutes.
  */
@@ -209,4 +221,10 @@ const statedOffsetMatchesZone = (
       )
   )
 
-export { dicomCalendarDate, dicomInstant, readsAsClockTime, statedOffsetMatchesZone }
+export {
+  dicomCalendarDate,
+  dicomInstant,
+  dicomInstantOrStartOfDay,
+  readsAsClockTime,
+  statedOffsetMatchesZone,
+}

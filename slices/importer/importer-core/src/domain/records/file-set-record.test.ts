@@ -8,7 +8,7 @@ import {
   SectionedList,
   FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Effect, Option, Schema } from 'effect'
+import { DateTime, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { detached, tyraWire } from '../../testing/import-plan.test-helpers.ts'
@@ -20,9 +20,16 @@ import * as FileSetRecord from './file-set-record.ts'
  * detached resource each gives a file-set record.
  */
 
-const PICKED_FILE: PickedFile.Type = { id: '0:a.har', fileName: 'a.har', bytes: new Uint8Array() }
+const PICKED_FILE: PickedFile.Type = {
+  id: '0:a.har',
+  fileName: 'a.har',
+  bytes: new Uint8Array(),
+  lastModified: Option.none(),
+}
 
 const FILE_SET_ID = FileSetId.make('har', [PICKED_FILE])
+
+const FILE_SET_AS_OF = Option.some(DateTime.unsafeMake('2026-10-31T15:00:00Z'))
 
 const KEY_PREFIX = FileSet.keyPrefixOf([PICKED_FILE])
 
@@ -70,6 +77,7 @@ describe('FileSetRecord.fromRecordWithProvisionalId', () => {
     // Act
     const fileSetRecord = FileSetRecord.fromRecordWithProvisionalId(
       FILE_SET_ID,
+      FILE_SET_AS_OF,
       KEY_PREFIX,
       placed,
       underProvisionalId(placed)
@@ -78,6 +86,7 @@ describe('FileSetRecord.fromRecordWithProvisionalId', () => {
     // Assert
     expect(fileSetRecord).toEqual({
       fileSetId: FILE_SET_ID,
+      fileSetAsOf: FILE_SET_AS_OF,
       batchScopedKey: '0:a.har/record-0',
       designation: `Patient/${placed.provisionalId.id}`,
       isImplied: false,
@@ -97,6 +106,7 @@ describe('FileSetRecord.fromRecordWithProvisionalId', () => {
     // Act
     const fileSetRecord = FileSetRecord.fromRecordWithProvisionalId(
       FILE_SET_ID,
+      FILE_SET_AS_OF,
       KEY_PREFIX,
       placed,
       underProvisionalId(placed)
@@ -128,6 +138,7 @@ describe('FileSetRecord.fromRecordWithProvisionalId, the resource', () => {
     // Act
     const fileSetRecord = FileSetRecord.fromRecordWithProvisionalId(
       FILE_SET_ID,
+      FILE_SET_AS_OF,
       KEY_PREFIX,
       placed,
       stamped
@@ -149,7 +160,7 @@ describe('FileSetRecord.fromSourceFile', () => {
     })
 
     // Act
-    const fileSetRecord = FileSetRecord.fromSourceFile(FILE_SET_ID, {
+    const fileSetRecord = FileSetRecord.fromSourceFile(FILE_SET_ID, FILE_SET_AS_OF, {
       pickedFile: PICKED_FILE,
       sourceFile,
     })
@@ -157,6 +168,7 @@ describe('FileSetRecord.fromSourceFile', () => {
     // Assert
     expect(fileSetRecord).toEqual({
       fileSetId: FILE_SET_ID,
+      fileSetAsOf: FILE_SET_AS_OF,
       batchScopedKey: '0:a.har/source-file/a.har',
       designation: 'a.har',
       isImplied: false,

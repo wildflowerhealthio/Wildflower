@@ -126,7 +126,11 @@ const rejectingRunner: RunSmart = () => Promise.reject(RUNNER_DOWN)
 
 /** The recognized HAR, as one pick. */
 const harPicks = (): readonly PickedFile.NamedBytes[] => [
-  { fileName: 'portal-session.har', bytes: new TextEncoder().encode(RECOGNIZED_HAR) },
+  {
+    fileName: 'portal-session.har',
+    bytes: new TextEncoder().encode(RECOGNIZED_HAR),
+    lastModified: Option.none(),
+  },
 ]
 
 /** The query keys `invalidate` was asked to invalidate, in order. */

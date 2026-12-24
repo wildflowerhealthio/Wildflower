@@ -65,6 +65,7 @@ const pickedReport: PickedFile.Type = {
   id: '0:Reports.pdf',
   fileName: 'Reports.pdf',
   bytes: new TextEncoder().encode('%PDF-1.7 stand-in'),
+  lastModified: Option.none(),
 }
 
 /** `characters` printed with a run of spaces and hyphens before, between and after each. */
@@ -123,6 +124,7 @@ describe('lifeLabsPdfImporter decode', () => {
             id: '0:Reports.pdf',
             fileName: 'Reports.pdf',
             bytes: new TextEncoder().encode('%PDF-1.7 stand-in'),
+            lastModified: Option.none(),
           }
 
           const decoded = await Effect.runPromise(
@@ -228,6 +230,7 @@ describe('lifeLabsPdfImporter decode', () => {
       id: '0:not-a-report.pdf',
       fileName: 'not-a-report.pdf',
       bytes: new TextEncoder().encode('this is not a PDF at all'),
+      lastModified: Option.none(),
     }
 
     const result = await Effect.runPromise(
@@ -259,6 +262,7 @@ const mintSourceFile = (
       id: `0:${fileName}`,
       fileName,
       bytes,
+      lastModified: Option.none(),
     }).pipe(Effect.provideService(PickedFile.Format, lifeLabsPdfImporter.sourceFileFormat))
   )
 

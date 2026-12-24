@@ -2,7 +2,7 @@ import { writeDicom } from '@wildflowerhealthio/dicom/test-helpers'
 import { CopiedName, DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
-import { Effect, Layer, ParseResult, Schema } from 'effect'
+import { Effect, Layer, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { formatRegistry } from '../../formats/index.ts'
@@ -47,6 +47,7 @@ const distinctivePick: PickedFile.NamedBytes = {
     InstitutionName: FILE_VALUES.institution,
     Modality: 'CT',
   }),
+  lastModified: Option.none(),
 }
 
 /** A question whose words are status words copied from a file through `CopiedName`. */

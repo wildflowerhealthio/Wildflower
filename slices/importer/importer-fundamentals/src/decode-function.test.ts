@@ -46,6 +46,7 @@ const pickedFile = (index: number, fileName: string, bytes: number[]): PickedFil
   id: `${index}:${fileName}`,
   fileName,
   bytes: new Uint8Array(bytes),
+  lastModified: Option.none(),
 })
 
 /** Files grouped by the prefix before their `-`; a set with an empty file rejects whole. */
@@ -72,6 +73,7 @@ const decode = DecodeFunction.make({
             ),
           ]),
           notes: [FileSetNote.routine(`${pickedFiles.length} files`)],
+          asOfTimes: [],
           answeredQuestions: [DiagnosticQuestion.ask(FILE_IS_READ, pickedFiles)],
         }),
 })
@@ -102,6 +104,7 @@ describe('DecodeFunction.make', () => {
             ),
           ]),
           notes: [FileSetNote.routine('2 files')],
+          asOfTimes: [],
           answeredQuestions: [
             DiagnosticQuestion.ask(FILE_IS_READ, [a1, a2]),
             ...contentAnswersOf([fakeResource('1'), fakeResource('3')]),
@@ -119,6 +122,7 @@ describe('DecodeFunction.make', () => {
             ]),
           ]),
           notes: [FileSetNote.routine('1 files')],
+          asOfTimes: [],
           answeredQuestions: [
             DiagnosticQuestion.ask(FILE_IS_READ, [b1]),
             ...contentAnswersOf([fakeResource('2')]),
@@ -163,6 +167,7 @@ describe('DecodeFunction.make', () => {
           })),
           sectionedList: SectionedList.empty(),
           notes: [],
+          asOfTimes: [],
           answeredQuestions: [],
         }),
     })

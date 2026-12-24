@@ -24,7 +24,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effect'
 
-import { dicomCalendarDate } from './fhir/dates.ts'
+import { dicomCalendarDate, dicomInstantOrStartOfDay } from './fhir/dates.ts'
 import type { IssuedIdentifier } from './fhir/issuer.ts'
 import {
   orderedInstances,
@@ -305,7 +305,7 @@ const linkToPatientAndStudy = (
  * @param pickedFiles - Every picked `.dcm` of one study, in the order they were
  *   picked
  * @param settings - The import's settings; its `timeZone` is what
- *   `ImagingStudy.started` is resolved against
+ *   `ImagingStudy.started` and the `asOfTimes` are resolved against
  * @returns One section when the study carries a patient, plus notes for what
  *   could not be extracted and what each file contributed, the answers to the
  *   DICOM questions (`study-diagnostics.ts`), asked of the study's headers
@@ -340,6 +340,9 @@ const decodeStudy = <P extends PickedFile.Type>(
       pickedFile,
       identifiedAs: Option.some(sopInstanceIdentifier(header.sopInstanceUid)),
     }))
+    const asOfTimes = Arr.filterMap(files, ({ header: { studyDate, studyTime } }) =>
+      dicomInstantOrStartOfDay(studyDate, studyTime, settings.timeZone)
+    )
     const ordered = orderedInstances(files)
     const answeredQuestions = StudyDiagnostics.questions.map((question) =>
       DiagnosticQuestion.ask(question, { files: ordered, settings })
@@ -349,6 +352,7 @@ const decodeStudy = <P extends PickedFile.Type>(
         pickedFiles: identifiedPickedFiles,
         sectionedList: SectionedList.empty(),
         notes: [],
+        asOfTimes,
         answeredQuestions,
       }
     }
@@ -363,6 +367,7 @@ const decodeStudy = <P extends PickedFile.Type>(
             'No patient identity in the DICOM header (no PatientID or PatientName).'
           ),
         ],
+        asOfTimes,
         answeredQuestions,
       }
     }
@@ -376,7 +381,13 @@ const decodeStudy = <P extends PickedFile.Type>(
         : []
     )
 
-    return { pickedFiles: identifiedPickedFiles, sectionedList, notes, answeredQuestions }
+    return {
+      pickedFiles: identifiedPickedFiles,
+      sectionedList,
+      notes,
+      asOfTimes,
+      answeredQuestions,
+    }
   })
 
 /**
@@ -388,7 +399,7 @@ const decodeStudy = <P extends PickedFile.Type>(
  */
 const sharedStudyNote = (studyInstanceUid: string): FileSetNote.Type =>
   FileSetNote.actionRequired(
-    `These file sets state the same StudyInstanceUID, ${studyInstanceUid}, under different PatientIDs or issuers — they are read apart but key one ImagingStudy, so whichever is imported last replaces the others' series and patient. Import only one of them.`
+    `These file sets state the same StudyInstanceUID, ${studyInstanceUid}, under different PatientIDs or issuers — they are read apart but key one ImagingStudy, so the one with the latest study date and time (file modified time, if it states no date), or the last picked when they are equal, replaces the others' series and patient. Import only one of them.`
   )
 
 /** The Study Instance UIDs a file set's `ImagingStudy` records are keyed by: one per study, so at most one. */

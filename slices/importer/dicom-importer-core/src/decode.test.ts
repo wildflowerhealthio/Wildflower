@@ -78,6 +78,7 @@ const studyFile = (
   id: `${index}:${fileName}`,
   fileName,
   bytes: writeDicom(tags),
+  lastModified: Option.none(),
 })
 
 const SAMPLE_TAGS: DicomTagMap = {
@@ -501,6 +502,42 @@ describe('decodeStudy', () => {
       expect(values).not.toContain('ACC001')
     })
 
+    it.each([
+      {
+        case: 'the latest instant its files state',
+        stated: [
+          { StudyDate: '20240316', StudyTime: '080000' },
+          { StudyDate: '20240315', StudyTime: '143022' },
+        ],
+        expected: Option.some('2024-03-16T12:00:00.000Z'),
+      },
+      {
+        case: 'the start of a day stated with no readable time',
+        stated: [{ StudyDate: '20240316', StudyTime: '9999' }, { StudyDate: '20240315' }],
+        expected: Option.some('2024-03-16T04:00:00.000Z'),
+      },
+      {
+        case: 'a readable date when another file’s names no real day',
+        stated: [{ StudyDate: '20240230', StudyTime: '080000' }, { StudyDate: '20240115' }],
+        expected: Option.some('2024-01-15T05:00:00.000Z'),
+      },
+      {
+        case: 'no time when no file states a readable date',
+        stated: [{ StudyDate: '20240230' }, { StudyTime: '080000' }],
+        expected: Option.none(),
+      },
+    ])('is as of $case', async ({ stated: [first, second], expected }) => {
+      const { StudyDate: _date, StudyTime: _time, ...undated } = SAMPLE_TAGS
+      const files: Arr.NonEmptyReadonlyArray<PickedFile.Type> = [
+        studyFile({ ...undated, SOPInstanceUID: 'I1', ...first }, { fileName: 'a.dcm', index: 0 }),
+        studyFile({ ...undated, SOPInstanceUID: 'I2', ...second }, { fileName: 'b.dcm', index: 1 }),
+      ]
+
+      const decoded = await Effect.runPromise(decodeStudy(files, defaultDicomSettings))
+
+      expect(Option.map(DecodedFileSet.asOf(decoded), DateTime.formatIso)).toEqual(expected)
+    })
+
     it('says nothing per file when the study is one file', async () => {
       const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
       expect(result.notes).toEqual([])
@@ -658,7 +695,8 @@ const sharedStudyNotesOfDecode = (
 }
 
 /** A study fixture's files, ready to pick. */
-const picksOf = (fixture: StudyFixture): readonly PickedFile.NamedBytes[] => writeStudy(fixture)
+const picksOf = (fixture: StudyFixture): readonly PickedFile.NamedBytes[] =>
+  writeStudy(fixture).map((written) => ({ ...written, lastModified: Option.none() }))
 
 const TAGS = {
   StudyInstanceUID: '1.2.3.4.5',
@@ -677,6 +715,7 @@ const file = (fileName: string, overrides: DicomTagMap = {}): PickedFile.NamedBy
     SOPInstanceUID: `1.2.3.4.5.1.${fileName}`,
     ...overrides,
   }),
+  lastModified: Option.none(),
 })
 
 describe('the DICOM decode', () => {
@@ -836,7 +875,11 @@ describe('the DICOM decode', () => {
   it('reports an unparsable file on its own, leaving the study readable', async () => {
     const result = await run([
       file('1', { SOPInstanceUID: 'I1' }),
-      { fileName: 'junk.dcm', bytes: new Uint8Array([0x00, 0x01, 0x02]) },
+      {
+        fileName: 'junk.dcm',
+        bytes: new Uint8Array([0x00, 0x01, 0x02]),
+        lastModified: Option.none(),
+      },
     ])
     expect(result.unreadableFiles.map(({ pickedFile }) => pickedFile.fileName)).toEqual([
       'junk.dcm',
@@ -887,7 +930,7 @@ describe('the DICOM decode', () => {
     )
     const result = await run([
       file('1', { SOPInstanceUID: 'I1' }),
-      { fileName: 'yamada.dcm', bytes: yamada },
+      { fileName: 'yamada.dcm', bytes: yamada, lastModified: Option.none() },
     ])
     expect(result.unreadableFiles.map(({ pickedFile }) => pickedFile.fileName)).toEqual([
       'yamada.dcm',
@@ -984,7 +1027,11 @@ describe('studyGroupKey', () => {
   })
 
   it('leaves a file whose header does not parse out of every set', () => {
-    const outcome = keyOf({ fileName: 'junk.dcm', bytes: new Uint8Array([0, 1, 2]) })
+    const outcome = keyOf({
+      fileName: 'junk.dcm',
+      bytes: new Uint8Array([0, 1, 2]),
+      lastModified: Option.none(),
+    })
     expect(Either.isLeft(outcome)).toBe(true)
   })
 

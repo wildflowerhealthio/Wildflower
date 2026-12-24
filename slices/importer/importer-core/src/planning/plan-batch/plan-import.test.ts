@@ -84,6 +84,7 @@ const decodedOfFileSets = async (
         id: `${index + 1}:${fileName}`,
         fileName,
         bytes: new Uint8Array([index + 1]),
+        lastModified: Option.none(),
       })
     )
   )
@@ -97,6 +98,7 @@ const decodedOfFileSets = async (
         pickedFiles: [DecodedFileSet.unidentified(pickedFile)],
         sectionedList: SectionedList.make([Section.make('records', records)]),
         notes: [],
+        asOfTimes: [],
         answeredQuestions: [],
       })
     ),

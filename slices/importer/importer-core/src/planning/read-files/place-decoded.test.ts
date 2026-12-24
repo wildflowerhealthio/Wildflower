@@ -64,6 +64,7 @@ const pickedFile = (index: number, fileName: string, bytes: Uint8Array): PickedF
   id: `${index}:${fileName}`,
   fileName,
   bytes,
+  lastModified: Option.none(),
 })
 
 /** One pick, in slot 0 — what a single-file decode is handed. */
@@ -94,6 +95,7 @@ const decodeBytes = <P extends PickedFile.Type>(
           ),
         ]),
         notes: [],
+        asOfTimes: [],
         answeredQuestions: [],
       })
 
@@ -556,6 +558,7 @@ const decodeGroup = <P extends PickedFile.Type>(
             `${groupOf(pickedFiles[0].fileName) ?? '?'}: ${pickedFiles.length} files`
           ),
         ],
+        asOfTimes: [],
         answeredQuestions: [],
       })
 
@@ -764,6 +767,7 @@ const decodedOf = (
       pickedFiles: [DecodedFileSet.unidentified(scan)],
       sectionedList: SectionedList.make(sections),
       notes: [],
+      asOfTimes: [],
       answeredQuestions: [],
     },
   ],

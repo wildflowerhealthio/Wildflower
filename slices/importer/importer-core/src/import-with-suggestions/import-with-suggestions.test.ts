@@ -97,6 +97,7 @@ const decodeHar = DecodeFunction.make({
         ]),
       ]),
       notes: [],
+      asOfTimes: [],
       answeredQuestions: [],
     }),
 })
@@ -116,6 +117,7 @@ const registry: ReadRegistry<never> = fakeRegistryOf({
 const pick = (fileName: string): PickedFile.NamedBytes => ({
   fileName,
   bytes: new TextEncoder().encode(fileName),
+  lastModified: Option.none(),
 })
 
 /** A stored Patient that matches Tyra by name, under `id`. */
