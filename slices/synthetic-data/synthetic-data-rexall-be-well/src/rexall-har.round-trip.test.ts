@@ -4,10 +4,11 @@ import {
   CodeableConcept,
   Coding,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import type {
-  FhirResource,
-  MedicationDispense,
-  Patient,
+import {
+  type FhirResource,
+  literalReferenceOf,
+  type MedicationDispense,
+  type Patient,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import { fileSetRecordsOf, FileSet, notesOf } from '@wildflowerhealthio/importer-core/domain'
@@ -28,7 +29,6 @@ import {
   repeatsAvailableOf,
   type MedicationRequestWithId,
 } from '@wildflowerhealthio/medication-core/fhir'
-import { REXALL_STU3_BASE_URL } from '@wildflowerhealthio/rexall-be-well-source'
 import {
   ageOn,
   asOfArbitrary,
@@ -175,26 +175,16 @@ const dispenseConceptOf = (
   )
 }
 
-/** The dispenses whose `authorizingPrescription` names one of `request`'s carebook identifiers. */
+/** The dispenses whose written `authorizingPrescription` is a reference to `request`. */
 const dispensesAuthorizedBy = (
   imported: Imported,
   request: MedicationRequestWithId
-): readonly MedicationDispense.Type[] => {
-  const carebookIds = new Set(
-    request.identifier.flatMap((identifier) =>
-      identifier.system?.href === `${REXALL_STU3_BASE_URL}/MedicationRequest` &&
-      typeof identifier.value === 'string'
-        ? [identifier.value]
-        : []
+): readonly MedicationDispense.Type[] =>
+  imported.dispenses.filter((dispense) =>
+    dispense.authorizingPrescription.some(
+      ({ reference }) => reference === literalReferenceOf(request)
     )
   )
-  return imported.dispenses.filter((dispense) =>
-    dispense.authorizingPrescription.some((reference) => {
-      const value = reference.identifier?.value
-      return typeof value === 'string' && carebookIds.has(value)
-    })
-  )
-}
 
 describe(
   'RexallHar.render through the HAR importer',
