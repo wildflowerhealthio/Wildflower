@@ -1,0 +1,44 @@
+{
+  "name": "@wildflowerhealthio/fhir-r4-in-process-server-test-helpers",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A wrapper over any in-process FHIR server, for tests and development-only pages: it logs every request, refuses the ones it is told to, holds others until released, and says what was written.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wildflowerhealthio/Wildflower.git",
+    "directory": "slices/in-process-fhir/fhir-r4-in-process-server-test-helpers"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "check": "vp check",
+    "dev": "vp pack --watch",
+    "test": "vp test"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@wildflowerhealthio/fhir-r4": "workspace:*",
+    "@wildflowerhealthio/fhir-r4-in-process-server": "workspace:*",
+    "effect": "catalog:",
+    "typescript": "catalog:",
+    "typescript-7": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "@wildflowerhealthio/fhir-r4": "workspace:*",
+    "@wildflowerhealthio/fhir-r4-in-process-server": "workspace:*",
+    "effect": "catalog:"
+  }
+}

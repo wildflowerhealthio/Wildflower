@@ -69,21 +69,51 @@ registerDatatypeSchema('Identifier', IdentifierSchema)
 registerDatatypeSchema('Reference', ReferenceSchema)
 
 /**
- * A decoded `Identifier` that names something in particular: one carrying
- * both a `system` and a non-empty `value`, the value qualified by the
- * namespace it is drawn from. An identifier missing either names nothing, so
- * anything that links records by identifier keeps only these.
+ * An `Identifier` that names something in particular: one carrying both a
+ * `system` and a non-empty `value`, the value qualified by the namespace it
+ * is drawn from. An identifier missing either names nothing, so anything
+ * that links records by identifier keeps only these.
  */
-const QualifiedIdentifierSchema = narrowFields(Schema.typeSchema(IdentifierSchema), {
-  system: Schema.instanceOf(URL),
+const QualifiedIdentifierSchema = narrowFields(IdentifierSchema, {
+  system: Schema.URL,
   value: Schema.NonEmptyString,
 })
 
 type QualifiedIdentifierType = typeof QualifiedIdentifierSchema.Type
 
-/** Whether a decoded `Identifier` is a {@link QualifiedIdentifierSchema}. */
-const isQualifiedIdentifier: (identifier: IdentifierType) => identifier is QualifiedIdentifierType =
-  Schema.is(QualifiedIdentifierSchema)
+/**
+ * A qualified identifier as the wire carries it: an `Identifier` wire whose
+ * `system` and `value` are both present.
+ *
+ * @remarks
+ * A bare `{ system, value }` is one, and one is an `Identifier` wire as it
+ * stands, so a caller writing a resource's wire puts it in the resource's
+ * `identifier` list, or in a reference's `identifier`, with no conversion.
+ */
+type QualifiedIdentifierEncoded = typeof QualifiedIdentifierSchema.Encoded
+
+/**
+ * Whether a decoded `Identifier` is a {@link QualifiedIdentifierSchema}.
+ *
+ * @remarks
+ * `identifier` is decoded, so only the two fields the schema narrows are
+ * read: an import asks this of every identifier and reference it holds, many
+ * times over, and `Schema.is` would check every field each time.
+ */
+const isQualifiedIdentifier = (identifier: IdentifierType): identifier is QualifiedIdentifierType =>
+  identifier.system !== null && identifier.value !== null && identifier.value.length > 0
+
+/** The decoded `Identifier` holding `value` in `system`, every other element empty. */
+const makeIdentifier = (system: URL, value: string): IdentifierType => ({
+  id: null,
+  extension: [],
+  assigner: null,
+  period: null,
+  system,
+  type: null,
+  use: null,
+  value,
+})
 
 /** An all-empty `Reference`; a placeholder for required-reference slots. */
 const emptyReference: ReferenceType = {
@@ -163,11 +193,13 @@ export {
   IdentifierSchema,
   identifierEquivalence,
   isQualifiedIdentifier,
+  makeIdentifier,
   QualifiedIdentifierSchema,
   emptyReference,
   fragmentIdOf,
   fragmentReferenceTo,
   type ReferenceType,
   type IdentifierType,
+  type QualifiedIdentifierEncoded,
   type QualifiedIdentifierType,
 }

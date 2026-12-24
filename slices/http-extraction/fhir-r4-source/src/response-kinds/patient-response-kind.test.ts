@@ -1,4 +1,4 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor, utilityExpectations } from '@wildflowerhealthio/kitchen-sink/test'
 import { Effect, type Either, FastCheck as fc, Option, type ParseResult } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -40,7 +40,7 @@ const wrappedHtml = (rawJson: string): string => {
 /** Run `parse` (now Effect-returning) and convert to an Either for the `expectRight/LeftToEqual` helpers. */
 const runParse = (
   r: HttpResponse.HttpResponse
-): Either.Either<readonly DetachedResource.Type[], ParseResult.ParseError> =>
+): Either.Either<readonly FhirResourceWithoutId[], ParseResult.ParseError> =>
   Effect.runSync(Effect.either(PatientResponseKind.parse(r)))
 
 describe('PatientResponseKind', () => {

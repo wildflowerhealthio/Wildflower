@@ -68,15 +68,18 @@ rather than a copy, and what it writes is what the response kinds read.
   `PatientId`, `PrescriptionId` and `DispenseId` are the portal's own
   namespaces for each type's ids, and the systems the kinds key their records
   in: a `Patient` has no identifier but its key, a dispense none but its key,
-  and a `MedicationRequest` its key and then its `PrescriptionNumber`.
+  and a `MedicationRequest` its key and then its `prescriptionNumber`.
+  `prescriptionNumberIdentifier` writes that number labelled
+  (`type.text`) and with no `system`, for a reader and never matched on (see
+  [Traps](#traps)).
 - `src/dates.ts` — `decodesAsDateTime` / `firstDateTime` date-validation helpers
   shared across entities.
 - `src/response-kinds.ts` — `shoppersDrugMartResponseKinds` (internal, the
   descriptor's `responseKinds`): the three kinds as
-  `HttpResponseKind<DetachedResource.Type>`, each writing its records detached:
-  no `id`, keyed by the portal's id (`DetachedResource.keyIdentifierWire`),
+  `HttpResponseKind<FhirResourceWithoutId>`, each writing its records detached:
+  no `id`, keyed by the portal's id (its `identifier[0]`),
   linking one another by logical reference by key
-  (`DetachedResource.logicalReferenceWire`). A module-level
+  (`LogicalReference.makeEncodedReference`). A module-level
   constant, stable by identity.
 - `src/merge-resources.ts` — `mergeShoppersResources`, the source's
   `mergeResources`: a fill seen in both prescription feeds, as one
@@ -89,8 +92,7 @@ rather than a copy, and what it writes is what the response kinds read.
 
 Pure like a `-core`: no DOM, no `fs`, no React. Depends on
 `http-extraction-fundamentals` (`HttpResponseKind`, `UrlMatch`, `Specificity`,
-`RecognizedUrlData`), `fhir-r4` (resources), `fhir-r4-adoption`
-(`DetachedResource`), `effect`, and `kitchen-sink` — nothing else. In
+`RecognizedUrlData`), `fhir-r4` (resources and `LogicalReference`), `effect`, and `kitchen-sink` — nothing else. In
 particular it must **never** import anything from `slices/importer` (whose
 `har-importer-core` consumes this package's
 `shoppersDrugMartSource.responseKinds`).
@@ -104,22 +106,22 @@ and `rexall-be-well-source` alike:
   the managed **person** (the logical reference by their `patientId` key). A
   history-feed `MedicationDispense` has no `subject`: the history payload
   names only the account, not which managed person a fill was for, and no
-  Patient stands for the account. The import stage files it on the person its
-  `authorizingPrescription` is for when that `MedicationRequest` is in the
-  same import and its `subject` names a Patient there
-  (`importer-fundamentals`' `DecodedFileSet.adopt`). An
+  Patient stands for the account. The import files it on the person another copy
+  of the fill names, else on the one its `authorizingPrescription` is for,
+  when any file of the import holds that `MedicationRequest`
+  (`importer-core`'s `settleMedicationDispenseSubjects`). An
   `authorizingPrescription` naming a prescription the import does not hold
   stays logical: a `MedicationRequest` needs a `subject` a reference cannot
-  supply, so the import stage implies none.
+  supply, so Place adds no implied record for it.
 - **Prescriber** — a status-feed `MedicationRequest.requester` is
   `fhir-r4`'s `Practitioner.tryReferenceWireFromName` of `prescriberName` in
   `ShoppersIdentifierSystem.PractitionerName`, since the portal knows the
   prescriber only by that name: a logical reference stating `type`
   Practitioner, the name identifier and its value, the name as keyed, in `display`. No
-  Practitioner is synthesized; the import stage implies one per name
-  (`DecodedFileSet.adopt`), named by that display. The system is Shoppers'
-  own, so the same name from another source is another referent until the
-  reviewer links them. A blank or absent name writes no `requester`.
+  Practitioner is synthesized; Place adds one implied record per name
+  (`DecodedFileSet.recordsWithProvisionalIdsOf`), named by that display. The system is
+  Shoppers' own, so the same name from another source is another record of
+  the import plan. A blank or absent name writes no `requester`.
 - **DIN** — one coding on `medicationCodeableConcept` under `fhir-r4`'s
   canonical `CanadianCodingSystem.Din`
   (`http://hl7.org/fhir/NamingSystem/ca-hc-din`). The portal does not namespace
@@ -149,20 +151,26 @@ and `rexall-be-well-source` alike:
 ## Traps
 
 - **A prescription's latest fill is in both feeds under one `dispenseId`,**
-  so under one key, and each copy knows something the other does not.
-  `mergeShoppersResources` makes them one: the status copy's `subject`,
+  so under one key, and each feed's dispense knows something the other's does not.
+  `mergeShoppersResources` makes them one: the status feed's `subject`,
   `status`, `authorizingPrescription` and `location.reference`, with the
-  history copy's store name as `location.display`, and its DIN coding when the
-  status copy has none. It tells the copies apart by the history copy having
+  history feed's store name as `location.display`, and its DIN coding when the
+  status feed's dispense has none. It tells them apart by the history feed's dispense having
   no `subject`, so the result is the same in either arrival order. Only a consumer that
-  holds both copies applies it (the HAR import).
+  holds both applies it (the HAR import).
 - **A history fill's link to its prescription is by the prescription's key.**
   `authorizingPrescription` is the logical reference to the
-  `MedicationRequest` keyed by `prescriptionId`. The slot holds one
-  identifier, so the `prescriptionNumber` survives only on the
-  `MedicationRequest` itself, and only where the status feed was captured. A
-  fill with no `prescriptionId` names its prescription by the number, as the
-  logical reference to the `MedicationRequest` carrying it.
+  `MedicationRequest` keyed by `prescriptionId`. The `prescriptionNumber` is
+  only on the `MedicationRequest` itself, and only where the status feed was
+  captured. A fill with no `prescriptionId` has no `authorizingPrescription`,
+  whatever its number.
+- **A prescription number names no one prescription.** Another person's
+  prescription can carry the same number, and any `system` and `value` two
+  records share makes the import plan take them for one, with nobody asked.
+  So the number, on `identifier` and on `priorPrescription`, never gets a
+  `system`, and no link is made by it. An identifier with no `system` is not
+  added to another record by a merge, so the number stays on the
+  `MedicationRequest` it was read onto.
 - **`responseKinds` order is not load-bearing, and should stay that way.** The
   three recognizers are disjoint by construction (different path segments:
   `customers/pcid/<uuid>`, `prescriptions/<uuid>/prescription-status`,
@@ -183,5 +191,5 @@ and `rexall-be-well-source` alike:
   — the vocabulary this package is written against.
 - [har-importer-core AGENTS.md](../../importer/har-importer-core/AGENTS.md)
   — the archive importer that runs these kinds.
-- [Source Identity Explanation](../fhir-r4-adoption/docs/Source%20Identity%20Explanation.md)
+- [Source Identity Explanation](../../fhir/fhir-r4/docs/Source%20Identity%20Explanation.md)
   — why a resource is detached, keyed, and stored under a derived local id.

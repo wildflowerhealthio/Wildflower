@@ -1,4 +1,4 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import type { HttpResponseKind } from '@wildflowerhealthio/http-extraction-fundamentals'
 
 import { BinaryResponseKind } from './response-kinds/binary-response-kind.ts'
@@ -20,7 +20,7 @@ import { PatientResponseKind } from './response-kinds/patient-response-kind.ts'
  * kinds disjoint, so the order is not load-bearing; it only fixes the sequence
  * both surfaces route by.
  */
-const fhirR4ResponseKinds: readonly HttpResponseKind.HttpResponseKind<DetachedResource.Type>[] = [
+const fhirR4ResponseKinds: readonly HttpResponseKind.HttpResponseKind<FhirResourceWithoutId>[] = [
   PatientResponseKind,
   ObservationResponseKind,
   ObservationListResponseKind,

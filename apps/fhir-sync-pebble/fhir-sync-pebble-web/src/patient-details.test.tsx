@@ -20,7 +20,7 @@ describe('PatientDetails', () => {
           name: [{ given: ['Ada'], family: 'Lovelace' }],
           birthDate: '1815-12-10',
         })}
-        connection={connection}
+        fhirBaseUrl={connection.fhirBaseUrl}
       />
     )
 
@@ -33,7 +33,7 @@ describe('PatientDetails', () => {
 
   it('should say so when the patient has no name on record', () => {
     // Act
-    render(<PatientDetails patient={patient({})} connection={connection} />)
+    render(<PatientDetails patient={patient({})} fhirBaseUrl={connection.fhirBaseUrl} />)
 
     // Assert
     expect(screen.getByText('No name on record')).toBeDefined()
@@ -42,7 +42,10 @@ describe('PatientDetails', () => {
   it('should leave out the birth date when the record has none', () => {
     // Act
     render(
-      <PatientDetails patient={patient({ name: [{ text: 'Ada' }] })} connection={connection} />
+      <PatientDetails
+        patient={patient({ name: [{ text: 'Ada' }] })}
+        fhirBaseUrl={connection.fhirBaseUrl}
+      />
     )
 
     // Assert

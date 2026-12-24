@@ -1,27 +1,27 @@
 # AGENTS.md — slices/importer/importer-react
 
 The browser UI adapter of the importer slice, and its **shell**: the whole
-pick-review-confirm flow, plus the React half of the closed format registry.
-One surface a host app mounts, reading the authed runner out of router context:
+flow from choosing files to writing their import plan, plus the React half of
+the closed format registry. One surface a host app mounts, reading the authed
+runner out of router context:
 
-- **`ImporterScreen`** — pick one or more files (local files dropped or
-  chosen, or source files already on the device's FHIR server), review
-  exactly what every format would write in one combined, **generalized**
-  view — each format's decoded sections with per-resource include/edit, under
-  its own settings form when it has settings — confirm once to write the
-  reviewed, included resources across the batch (every file's source file among
-  them), and read the per-format results. Every source picks a **batch**:
-  several local files, several folder entries, several server rows.
+- **`ImporterScreen`** — gather a **staged batch** at Choose files (files
+  from this device dropped or chosen over as many drops and dialogs as the
+  reviewer likes, and source files already on the FHIR server ticked), read
+  it into an **import plan** against the existing records with Continue,
+  review the plan on the import plan page, and write it as one transaction.
 
-The whole read half — splitting a batch by the format that claims each pick, running each format's
-`decode`, re-decoding under new settings, and planning a format's write — is
-`importer-core`'s, and pure. This package is the React state, the views, and
-the two authed actions around it.
+The read and the plan — splitting a batch by the format that claims each
+pick, running each format's `decode`, finding the records' candidates on the server,
+suggesting a choice per record and resolving the plan — are `importer-core`'s,
+and pure but for the server's searches and reads. This
+package is the React state, the views, and the write around them.
 
 The anonymize surface is the anonymizer's shell
 ([anonymizer-react](../../anonymizer/anonymizer-react/AGENTS.md)), not part of
 this package. This package exports `ServerSourceFileList` — the
-uploaded-source-files pick source, spanning every registered format's source
+uploaded-source-files pick source with its own selection and **Use as
+source** action, spanning every registered format's source
 files (HAR, LifeLabs PDF, DICOM) — which a host passes into that shell's
 `serverSource` slot. It also exports `ImporterWalkthroughAnchor`, the
 `data-walkthrough` values (`walkthrough-core`'s `walkthroughAnchor`) on the
@@ -32,32 +32,42 @@ walkthrough itself is the host's.
 
 `importer-react` is an adapter and follows the rule in
 [slices/AGENTS.md](../../../slices/AGENTS.md): it depends on its sources, never the reverse.
-It depends on `importer-core` (the importer registry, `readBatch` /
-`redecodeFormat` / `planWrite`, and the
-`DecodedBatch` and `ReviewGroup` model), `importer-fundamentals` (the `PickedFile`
-vocabulary, the `FormatDecode`, `ReviewRow` and `SectionedList` shapes, the
-identity map, and the pure
-`StagedImport` model), each format's
-React package for its settings picker only (`lifelabs-pdf-importer-react`,
-`dicom-importer-react`; HAR has no settings and no React package), `fhir-r4`
-(the typed client, `persistTransactionBundle`, and the server-diff classifier),
-`fhir-r4-react` (the authed runner and the slice runtime layer),
+It depends on `importer-core` (the importer registry, `FindCandidates.findCandidatesOnServer`,
+the import and its machines, `ImportMachine`, `ReviewMachine`,
+`PlanningMachine.Environment`, `Review`,
+`SettingsStatus` and `settingsStatusOf`, the match's `FindCandidates.Failure`, why
+planning failed (`PlanningFailure`), the write's
+`WriteFailure`, and the import
+plan the components read: `ImportPlan`, `PlanTotals`, `ImportWrite`,
+`IncomingRecord`, `RecordChoice`, `RecordReview` and `recordReviewOf`,
+`possibleMergesOfRecord`, `possibleMergeIntoPicked`; its tests build records,
+plans and record reviews with `importer-core/testing`), `importer-fundamentals` (the `PickedFile` vocabulary and
+`FormatDecode`),
+each format's React package for its settings picker only
+(`lifelabs-pdf-importer-react`, `dicom-importer-react`; HAR has no settings and
+no React package), the settings types of `lifelabs-pdf-importer-core` and
+`dicom-importer-core` and `fhir-ca-infoway`'s province names, which the line
+beside a file set's Settings words, `fhir-r4` (the typed client,
+`HumanName` and `FhirResourceSchema`, which the JSON editor encodes and decodes through), `fhir-r4-react` (the authed runner and the slice runtime layer),
 `positioned-text-web` (the pdfjs `PositionedTextExtractor` layer the read runs
-under), and `react-tundraish`. It names no format's core package and no
-`web-trace-core` at runtime — HAR fixtures in `importer-screen.test.tsx` are the
+under), `react-kitchen-sink` (`cn`, `prefersReducedMotion`, `afterNextPaint`, `useLatestAsRef`, and
+`useSubscribable`, which reads the machine's state), `kitchen-sink`
+(`Machine`, which runs the import's machine) and
+`react-tundraish`. It names no format's core package and no
+`web-trace-core` at runtime — HAR fixtures in `screen-fixtures.ts` are the
 only place `http-archive` and `web-trace-core` appear at all.
 
 The seam between this package and a format is its **`FileImporter`** (reached
-through `importer-core`'s registry) and the `StagedImport` model: the read half
-runs `readBatch` (no writes) into one result per format — sections + notes —
-the review drives `StagedImport`'s pure per-resource transitions over the
-flattened sections, and the write half runs the resources `planWrite`
-includes, the batch's linked records among them, through one
-`persistTransactionBundle`. If a component needs more than those expose, widen them
-rather than reaching around them.
+through `importer-core`'s registry) and the import's machines: their side
+effects, run by `ImportMachine.handleSideEffect`, read the picks (no writes) into each
+claimed format's file-set records, match them against the server and plan
+them, and send the review's `ImportWrite.Ready` resources as one
+`persistTransactionBundle`. If a
+component needs more than those expose, widen them rather than reaching around
+them.
 
 **Presentation and interaction only.** Nothing here parses a file, mints or
-encodes a source file, runs entities, or writes resources. The parsers, the
+encodes a source file, runs response kinds, or writes resources. The parsers, the
 source-file mint, `decode` (including each format's recognition),
 and the batch machinery all live below this package; it drives them and
 reimplements none.
@@ -65,314 +75,1494 @@ reimplements none.
 ## The registry
 
 `src/registry.ts` is `importer-core`'s closed `format → FileImporter` registry
-with the React part a format contributes — its `SettingsPicker`, for a format
-that has settings — attached to each entry by `withComponents`, a
+with the React part a format contributes — its `SettingsPicker` and
+`settingsLineOf`, what its settings say on one line, for a format that has
+settings (both words in `plan/wording/plan-text.ts`) — attached to each entry by `withComponents`, a
 **spread**, not a subclass: a
 `FileImporter` is a plain record with no prototype, so the spread is total and
 a field added to it cannot be silently dropped on the way through. The importer
-half is registered in `importer-core/src/registry.ts`; this file is the single
+half is registered in `importer-core/src/formats/registry.ts`; this file is the single
 edit point for a format's UI. **`FormatWithComponents<K>`** — named for what it
-adds, and defined as `importer-core`'s `BoundFormat<K>` intersected with the
-picker slot rather than restating it — keeps per-format concrete types against
+adds, and defined as `importer-core`'s `BoundFormat<K>` intersected with the settings slot rather than restating it — keeps per-format concrete types against
 `FormatSettings[K]`, so a picker typed against another format's settings fails
-to compile here. The slot is conditional per format (`SettingsPickerSlot<K>`):
+to compile here. The slot is conditional per format (`SettingsSlot<K>`):
 forbidden for a format whose `FormatSettings` entry is `null`, required for
-every other, so a format with settings that is missing its picker fails to
-compile too. `har`, `lifelabs-pdf`, and `dicom` are registered; `har` has no
-settings, so its entry is `importer-core`'s importer as it is.
-This module exports **only what it adds**: `defaultFormatSettings`,
-`formatKinds`, `FormatKind` and `FormatSettings` are `importer-core`'s and are
-imported from there directly, since re-exporting them here gave the package two
-routes to the same symbol and it used both. There is no format-specific review UI slot: the
-`PreviewPanel` renders every format the same way, from its decoded sections.
+every other, so a format with settings that is missing its picker or its line
+fails to compile too. `har`, `lifelabs-pdf`, and `dicom` are registered; `har` has no
+settings, so its entry is core's, unchanged.
+This module exports **only what it adds**: `formatKinds`, `FormatKind`
+and `FormatSettings` are `importer-core`'s and are
+imported from there directly, so each has one route. There is no format-specific review UI slot: the
+import plan page shows every format the same way, from its records.
 The importer has no HTTP wire union to derive, so there is no separate
 `importer-registry` package.
 
 ## Module layout
 
-- **`src/importer-screen.tsx`** — the flow, top to bottom. Reads everything from
-  router context (no props): `SourcePicker` → `useImportRun` → `PreviewPanel` →
-  `useConfirmImport` → `ImportResults`. It holds each format's
-  `StagedImport.Selection`, keyed by format kind (absent = untouched), which
-  holds only what the reviewer did. What a row they never ticked or unticked
-  does is the default, derived afresh from the batch, its verdicts and the
-  edits on every change (`formatExcludedByDefault`): every `unchanged`
-  resource and every one left without a patient as it will be written (its
-  edit, else its resolved resource; `importer-core`'s
-  `keysWithoutPatientOf`) is out, so an untouched format imports
-  what its decode yielded that is new and has a patient, and a link that
-  gives a row its patient takes it back in. The panel and the confirm read
-  the same `excludedByDefaultFor`. A referent's link change reverts the edit
-  override on every row holding a copy of the referent's resource, in every
-  format, since that row now writes another record. A cancel or "import
-  another" discards the read, every review edit, and any confirm outcome, and
-  returns to the picker; the per-format settings persist across it.
+- **`src/importer-screen.tsx`** — the flow, top to bottom: one exhaustive
+  `Match` over the import's state, its phase (`useImportMachine`), under
+  react-tundraish's `StepIndicator`, which marks the step the phase is a
+  part of (`stepOf`, one exhaustive match: Picking, Planning and Failed are
+  Choose files, Reviewing is Plan, Writing and Done are Import). Its words
+  are `src/importer-screen-text.ts`'s. When the step changes, and not on
+  first render, focus moves to the current step (the indicator's
+  `currentStepRef`, through react-kitchen-sink's `useValueChangeEffect`),
+  so a screen reader announces it and focus is not left on the Continue
+  or Import that the change took away or disabled. Focusing it scrolls it
+  into view when it is out of view. Back at the plan from a write that
+  failed (Reviewing holding `lastWriteFailure`, `isBackFromFailedWrite`)
+  the step is not focused: the write failure notice takes focus as it
+  mounts. The plan page otherwise moves no focus and scrolls nowhere of its
+  own on arrival: it opens at the window's scroll position from Choose
+  files.
+  Picking, Planning and Failed are one `ImportFilePicker`, Choose files,
+  told where the read of its batch is (`readStatusOf`: `NotAsked`,
+  `Reading`, or `Failed` with its `PlanningFailure`): while reading, its Continue is
+  busy, with **Cancel import** (`startOver`, its `onCancelImport`) before
+  it, the way out of a read that does not answer, which it aborts; a
+  failed read is a danger `Notice` above its lists, worded by the
+  `PlanningFailure` (`readFailedMessage`): the files could not be read,
+  took too long to read on this device, their records could not be
+  matched against the server, the server did not answer in time, the server
+  found more records than this app can read from it, or the
+  server holds a record this app cannot read, named by its `Type/id`. The batch
+  is still there to fix and send again. Reviewing, Writing and Done are
+  one `ReviewedPlan`, at
+  the same place for all three, under the import's actions
+  (`ImportActionsContext`). Every message of the flow that is a notice is
+  react-tundraish's `Notice`, so it looks and announces as an
+  `ErrorBanner` does. The screen holds the **staged batch**
+  (`sources/staged-batch.ts`, React state only: the import's machine never
+  sees it), so it outlives the picker. **Cancel import**, at the plan or
+  while its batch is read, is `startOver` and comes back to the batch that
+  was read; **Import more files**, after a
+  write, empties the batch and then starts over, and is the screen's
+  handler, passed to `ReviewedPlan` and on to `WriteCompleteNotice`.
+  It reads everything from router context (no props).
+- **`src/use-import-machine.ts`** — `useImportMachine`, the import the
+  screen holds, beside its one caller. It runs `importer-core`'s
+  `ImportMachine` in a kitchen-sink `Machine`. What every event does at
+  every phase is `ImportMachine.apply`'s, described in importer-core's
+  AGENTS.md. The hook makes one machine for as long as the screen is
+  mounted, from `ImportMachine.initial`, in a lazy `useState`. Making it
+  runs nothing, so StrictMode's second call of the initialiser handles no
+  side effect. It reads the state with `useSubscribable(machine.state)`.
+  - **Actions** (`ImportActions`). Each is named for the event it
+    delivers, and delivers it with `useEffectAction`'s runner (below).
+    The reviewer's deliver the Review machine's events, wrapped in
+    `ImportMachine.Event.ReviewMachine`, and are taken only at Reviewing:
+    `makeChoice(keys, choice)` `ChoiceMade`, `resetChoices(keys)`
+    `ChoicesReset`, `pickExistingRecord(key, existing)`
+    `ExistingRecordPicked`, `setRecordEdit(key, edit)` `RecordEditSet` (an
+    edit, or `None` to take the record's edit away) and `askToWrite()`
+    `WriteAsked`. The three choice actions are `choiceActionsOf`'s, the
+    one place their arguments become an event (`ChoiceChangeEvent`): each
+    builds its event and delivers it through `changeChoices(change)`,
+    which the actions also expose so the provider can deliver the event it
+    asked about. They return a
+    `Promise<ChoiceChangeOutcome>`: `Changed` once the change is
+    delivered, or `Cancelled` when the reviewer cancelled the page's
+    confirm. A control the change takes away moves focus on `Changed`;
+    every other caller ignores it with `void`. The rest
+    deliver the import's own: `pickFiles(picks)` `FilesPicked`,
+    `changeSettings(format, fileSetIds, formatSettings)` `SettingsChanged`
+    (the settings of the file sets of `fileSetIds`, each of `format`; a
+    section's picker passes its own file set's id alone),
+    `askToReadAgain()` (the not-applied notice's Try again)
+    `ReadAgainAsked` and `startOver()` `StartedOver`. The screen provides
+    them to the review on screen through `plan/import-actions-provider.tsx`'s
+    `ImportActionsProvider` (into `plan/import-actions-context.ts`'s
+    `ImportActionsContext`), whose choice actions ask first when a change
+    removes edits (below), and every
+    component of the review that calls an action reads it there with
+    `useImportActions()`, which throws outside the screen's review: a row,
+    a card, a group's menu, the existing-record picker's pick, the record
+    sheet's choice, the write bar, a file set's Settings and the page's Cancel
+    import. What changes with a
+    choice or a phase stays a prop: the review, the plan, the rows, groups
+    and entries, the possible merges, the settings, their status, the
+    choices and edits not kept and the write's failure. Rows and cards are memoised over props equal in value, and a
+    context whose value changed with a choice would render every row and
+    card that reads it again; the actions object is the same from render to
+    render, so reading it renders none again. Whether the write is in
+    flight changes with the phase alone: `ReviewedPlan` provides it
+    (`plan/write-in-flight-context.ts`'s `WriteInFlightContext`, `true` at
+    Writing), and each component that is disabled, busy or gone while the
+    write is in flight reads it with `useWriteInFlight()`, which throws
+    outside the screen's review: the summary's kicker, a card, the records
+    decided automatically, the write bar's Import, the record sheet's
+    choice, changed fields and edit links, the settings-not-applied
+    notice's Try again, and the page's Cancel import. `ImportFilePicker`, before the
+    review, takes `pickFiles` as its `onContinue`.
+    An action returns before its event is applied: the
+    event is applied after the action returns, never inside it. The
+    machine applies its events one at a time, so two actions in one tick
+    compose, each seeing what the one before left. A delivery that dies
+    is logged with `Effect.logError`, and the hook throws what it died of
+    on its next render (`Cause.squash`), so the nearest error boundary
+    shows it. An app that mounts the screen puts a crash-reporting
+    boundary around it, as `importer-web`'s Import tab does, so it is
+    reported too. A delivery dies when an apply throws, as resolving a plan
+    does on a defect, or when a side effect's handler dies. The machine's
+    state then stays where the last apply left it, which can be a state
+    that waits on an answer that will not come.
+  - **Side effects.** The machine's handler
+    (`handleSideEffectThroughAuthedRunner`) requires `SideEffectServices`,
+    a `Context.Tag` holding the authed runner and the query client. Each
+    action provides the `runAuthed` and query client of the render that
+    built it (the actions are a `useMemo` keyed on the machine and the
+    runner, whose layer is keyed on `runAuthed` and the query client), so a new runner or query client makes no new
+    machine, and the actions built with it provide it from then on. A
+    chain of side effects runs on the services of the action that began
+    it. The handler runs each side effect with
+    `ImportMachine.handleSideEffect` over this package's `formatRegistry`
+    and `FindCandidates.findCandidatesOnServer` and `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` (`PLANNING_ENVIRONMENT`), under the pdfjs
+    layer and the reader's own time zone (`DateTime.layerCurrentZoneLocal`),
+    through `runAuthed`. The machine gives each side effect once,
+    so each is run once. When the runner's promise rejects, the rejection
+    is logged as the cause (`Effect.logError`) and the side effect is
+    answered with `ImportMachine.failedAnswerTo`: a read ends at Failed, a
+    read again ends with the import at Reviewing and the review as it was,
+    and a write goes back to Reviewing as `Unanswered`. A run that outlasts
+    its time limit is answered as failed by `importer-core`'s handlers
+    (`PlanningMachine.READING_FILES_TIME_LIMIT`, `PLANNING_BATCH_TIME_LIMIT`
+    and `WritingMachine.WRITING_RESOURCES_TIME_LIMIT`), a read or a plan
+    as timed out (`ReadingTimedOut`, `MatchingTimedOut`) and a write as
+    `Unanswered`, so a server that never answers does not hold the screen. After a write,
+    answered or rejected, the handler invalidates the
+    source-file list and the server records, since it may have landed.
+    Each action delivers its event through `react-kitchen-sink`'s
+    `useEffectAction` with `interruptOnUnmount`, over a layer of the
+    render's `SideEffectServices`, and the handler passes the run's abort
+    signal to `runAuthed` (`{ signal }`).
+  - **Aborting work in flight.** An event that replaces or drops a read
+    or a plan under way gives `Machine.AbortRunning` (`ImportMachine.apply`
+    decides which). The machine interrupts every handler still running,
+    without waiting for any, and the run's abort signal stops its
+    requests, so it sends the server nothing more. A write's run is
+    uninterruptible, so no abort stops one: a write in flight when the
+    import starts over lands, and the queries are invalidated. An answer
+    that comes in anyway changes nothing, as the import no longer waits on
+    it.
+  - **Unmount.** When the screen unmounts, every delivery in flight is
+    interrupted, and no answer is applied after it. A read or a plan in
+    flight is stopped, its run aborted through its signal, so a read is
+    followed by no plan against the server. A write's run is
+    uninterruptible: a write in flight lands, and the source-file list and
+    the server records are invalidated; the interruption takes effect
+    after it. StrictMode's unmount and mount again, before any action, has
+    nothing in flight to interrupt.
+  - The hook returns `{ state, actions }`: the state itself
+    (`ImportMachine.State`: its phase), and the actions, one object while the authed runner and
+    the query client stay the same from render to render, so the context
+    that holds them gives a memoised row or card nothing new. A choice
+    still renders every row and card again, since it gives a new plan. It builds no review. Its tests, under
+    StrictMode, pin one actions object through a choice, a settings
+    change, a read again and an import, an edit put on the record under
+    its key and taken away again, one transaction
+    for one Write asked (a new runner while the write is held), the
+    machine kept and the next action run through a new runner, the queries
+    invalidated on the query client of the render whose action started the
+    write, one read for one pick, a rejected run logged, a rejected read
+    ending at Failed, a rejected read again leaving the review as it was,
+    a rejected write back at Reviewing as `Unanswered`, the queries
+    invalidated after a write either way, a read the unmount interrupted
+    aborted with no search after it, a write in flight at the unmount
+    landed with the queries invalidated, and a delivery whose apply
+    throws logged and thrown once to the nearest error boundary.
+- **`src/plan/`** — the import plan page. Its files sit in a folder per part
+  of the page, each named for what it holds: `summary-card/`,
+  `manual-inspection-records/` (the records a person inspects, as cards: those with no choice, or a choice that needs their eyes, one
+  `manual-inspection-record-card/` each), `write-bar/` (the Import these records section and its write bar), `automatic-choice-records/` (the records the importer chose
+  for, as rows: `people-section/`, `file-set-section/`,
+  `resource-type-group/` and `automatic-choice-record-row/`), `record-sheet/`
+  (one folder per section of the sheet, `details/` among them),
+  `existing-picker/` (the existing-record picker, its search, its query and
+  the hook three parts open it with) and `wording/` (the words shared across
+  them). Logic or a component more than one folder reads sits in the nearest
+  folder over them, so `merge-differences.ts`, `manual-inspection-record-card-ids.ts`,
+  `file-set-lines.ts`, `file-set-title.ts`,
+  `plan-page-memo.ts`, `use-plan-page-memo.ts`, `use-referenced-records.ts`,
+  `differences-tray.tsx`, `field-value.tsx`
+  and `row-detail-text.tsx` sit in `plan/`. A big part splits into small
+  components, each owning its piece, and a small component keeps its UI
+  logic (its state, handlers and labels) inline. A hook sits beside a
+  component only for page-sized logic or model thinking, and returns data
+  only: no hook returns JSX. A model rule a part reads (grouping, ordering,
+  paging) sits in a pure `.ts` module beside it, named for what it holds,
+  exported for its test.
+  - `plan-page-memo.ts` — the `PlanPageMemo` namespace: what the page has
+    already made of each record of one batch (each record's referenced
+    record, and each row of Decided automatically), in kitchen-sink
+    `WeakTupleMap`s, so after a choice only the rows that show something new
+    are made again. `emptyWithReadAt(readAt)` makes one, nothing held yet. `rowOf(memo, review,
+    referencedRecords, decided)` is a decided record's row
+    (`rowFromResolved`), looked up by its dependencies key
+    (`RowDependenciesKey`, made by `makeRowDependenciesKey`), what the row
+    shows that a choice can change: its `ResolvedRecord`, then its possible merges, then what it
+    shows of each record its references name (its reference display: the
+    title, and whether the reference as resolved is display only). The key compares by
+    identity, and a review makes a new possible merge for every record on
+    every choice and a new referenced record for every record resolved
+    again, so the memo gives each back as one canonical object while it
+    says the same thing: a reference display is the one kept for every
+    display that shows the same (`wording/row-text.ts`' `displayOfRecord`,
+    a `Data` value); a possible merge is the one kept for its own content
+    (`CanonicalPossibleMergeKey`: its existing record, that record
+    with what has accumulated into it applied, and its differences). So an edit or a choice on a record that leaves its title
+    and what a reference to it lands on as they were, a merge taking other fields or
+    none, makes again its own row and no row that references it.
+    `referencedRecordsOf(memo, resolution)` is every record of the
+    resolution by its key, each held by its `ResolvedRecord`
+    (`referencedRecordOf`, titled at the memo's `readAt`), which the sheet
+    reads too. A row's file sets, how many records reference it and
+    `readAt` are in no key: a choice changes none of them, and a read again
+    resolves every record as a new object, so nothing held before it is
+    given back.
+  - `use-plan-page-memo.ts` — `usePlanPageMemo`, the plan page memo of the batch under
+    review, made once per `readAt`, so a read again keeps it. The page holds
+    it and hands it to `useReferencedRecords` and the automatic-choice
+    records.
+  - `use-referenced-records.ts` — `useReferencedRecords`, every record of
+    the review's resolution titled once, through the plan page memo
+    (`PlanPageMemo.referencedRecordsOf`). The page works it out once per review and hands
+    it, as a prop, to the automatic-choice records, whose rows read their titles
+    and details off it, and to the record sheet, whose References and
+    referrers do.
+  - `reviewed-plan.tsx` — `ReviewedPlan`, the review on screen.
+    The screen renders it for the `Reviewing`, `Writing` and `Done`
+    phases, at the same place, so it stays mounted from Reviewing to
+    Writing to Done. It takes that phase; the components under it read the
+    actions from the screen's context. Each of the three
+    phases holds the Review machine's state alike, as `reviewing`, and the
+    page reads the `Review` off it (`reviewing.review`). The import's machine makes the review, so the page resolves
+    nothing: a settings change, a write failure or the move to Writing
+    keeps the same review. The `Review` holds the batch as read (its file
+    sets, each with the settings it was read under), `readAt`, the `plan`, its `resolution`, `totals` and
+    `write`, and its `possibleMerges`. The components read these off it
+    and derive none of them. It renders the `ImportPlanPage` at Reviewing
+    and Writing, and the `WriteCompleteNotice` at Done, with the screen's
+    Import more files (`onImportMoreFiles`), under whether the write is in
+    flight (`WriteInFlightContext`): `false` at Reviewing, `true` at
+    Writing. At Reviewing the
+    page's `writeFailure` is the phase's `lastWriteFailure`. At Reviewing
+    and Writing its `choicesNotKept` is the count of the Review machine's
+    `choicesNotKept`, and its `editsNotKept` the count of the machine's
+    `editsNotKept`, so the lines stay through a write asked right after a
+    read again. At Writing it has no write failure.
+    `settingsStatusOf({ requestedSettings, fileSets, isReadingAgain,
+    lastReadAgainFailure })` gives the page's `SettingsStatus`:
+    `ReadingAgain`, `Applied` or `NotApplied { fileSetIds, readAgainFailure }`,
+    from the phase's `requestedSettings`, each file set's settings as last
+    set, which the page also hands down to each section's Settings.
+    It is `ReadingAgain` at Reviewing while a read again is under way, and
+    never at Writing. `lastReadAgainFailure` is the phase's, at Reviewing
+    and at Writing. It is derived, never held. Its tests render it under
+    `useImportMachine`. They pin that a settings change at Reviewing and
+    the moves to Writing and Done keep the same review, that a choice
+    shows a new review with the choice made, that the settings are never shown as read again
+    at Writing, and that settings changed while a write is sent are said
+    not applied, with no failure of a read again and no Try again, at Writing and back at
+    Reviewing when the write fails, and that neither a settings change at
+    Reviewing nor a write asked renders a row, or any other memoised
+    component, again.
+    While a read again runs the plan shown stays and Import is disabled,
+    and the page is never unmounted, so the settings field being typed in
+    keeps its element and focus. The first read failing leaves the import
+    at Failed, which holds nothing of the failure: the screen says one
+    sentence for it.
+  - `merge-differences.ts` — the `MergeDifferences` namespace: the page's
+    reading of each entry's **possible merges**. The review holds them
+    (`Review.possibleMerges`), read once per
+    plan value: every choice makes a new plan and reads them again. A
+    possible merge is a `PossibleMerge`: the stored resource a choice names
+    (`existing`), how the plan knows of it (`knownBy`, an
+    `ExistingRecord.KnownBy`), that record with what has accumulated into
+    it applied (`existingWithContributionsApplied`), and the `differences` of
+    the resource the entry brings to that merge from it: its edit when the
+    merge keeps it, else its record's resource. The page holds the entry,
+    so whatever reads a choice's values is also handed that resource
+    (`PlanEntry.reviewedResourceIfChosen(entry, choice)`) by the component
+    that holds the entry.
+    An entry's possible merges are its existing records
+    (`PlanEntry.existingRecordsOf`): the search's matches, best grade
+    first, then the record under its derived id, then the one the reviewer
+    chose when it is none of those. Every entry that has an existing record
+    has them, since a card's options and a row's options read them. `importer-core`'s `possibleMergesOfRecord`
+    finds a record's. This namespace reads off possible
+    merges whether one differs on a field, the fields they differ on, the
+    identity fields none differs on, the fields a choice takes into one, how
+    much of its differences a merge takes (`takenShareOf`: `Every`, `Some`
+    or `None`, over its current differences only), the identifiers a
+    merge into one adds (`IdentifierUnion.missingFrom`), the one of a
+    record's possible merges its choice merges into
+    (`possibleMergeChosenBy`), that merge with the fields it takes and
+    what it differs on, when it differs on something
+    (`chosenMergeWithDifferencesOf`), and the merge that
+    reverses whether it takes one field (`mergeReversingTake`).
+  - `import-plan-page.tsx` — the Reviewing / Writing view: one column,
+    as wide as the screen it sits in, holding the summary, the records that need a
+    decision, the Import these records section, the records decided automatically with each
+    file's notes and Settings, and a centred **Cancel import**, which is
+    gone while the write is in flight (`startOver`). In the Import these records
+    section, before what it says of the write, settings, choices and edits,
+    `action-required-notices.tsx` (`ActionRequiredNotices`) says each
+    distinct `ActionRequired` note the batch's decodes left (`FileSetNote`)
+    as one warning `Notice`: the note once, then, as its `details`, a list of
+    every file set that carries it, one item each, named as each set's
+    section is (`fileSetTitleOf`: the format's title, then its files in mono); the
+    note is not said again in
+    any file's section, and it disables nothing. `action-required-notes.ts`'s
+    `actionRequiredNotesOf` gives them, pure: notes equal as values
+    (`Equal`) once, in the order each is first met (formats in batch order,
+    file sets in order), each beside its file sets in that order
+    (`groupInOrder`). It never reads a note's text. Where a note is said
+    follows its job: `ActionRequired` in the Import these records section,
+    `AttentionNeeded` a line in its section, `Routine` folded in its
+    section; the notices, the sections and each section filter the notes
+    by it (`FileSetNote.is`). It gives the Import these
+    records section the write's failure, the settings status and the choices and edits not kept, and the records
+    decided automatically the settings. It puts the record sheet's host
+    (`record-sheet/record-sheet-host.tsx`) around the cards, the Import these
+    records section and the records decided automatically, and gives the
+    host and the last of them the ref of the Decided automatically heading.
+  - `record-sheet/record-sheet-host.tsx` — `RecordSheetHost`, the page's record sheet:
+    its active record, any record of the plan, the one stable
+    action that opens it, which it provides to its children as it is
+    (`open-record-action-context.ts`, `OpenRecordActionContext`) and each
+    row and card reads with `useOpenRecordAction()`, and the sheet, which it shows
+    after its children. Opening or closing the sheet renders the host, not
+    the page, so its children are not rendered again. The host renders the
+    sheet, not the record's row or card, so the sheet stays until its dialog closes though a
+    choice made in it folds the row away or sorts it off its group's shown
+    page. The `Dialog` puts focus back on the row's or card's button when it closes;
+    when that is gone from the page, focus goes to the Decided
+    automatically heading (the host's `fallbackFocus`), which is focusable
+    from script. When a read
+    again drops the active record, the sheet closes from that render on,
+    focus going to the same heading, so a later read that brings the record
+    back does not open it. Its
+    active record, its opener and that fallback are a record
+    dialog's (`use-record-dialog.ts`). A read
+    again that keeps the record leaves it open, and a choice made in it
+    while one runs is taken as any other is. While the write is in flight
+    no row can open it, since the rows sit in a disabled fieldset, and each
+    card's button is disabled. It also
+    hands the sheet a stable `switchActiveRecord(key)`, which makes another
+    record the sheet's active record and leaves what opened the sheet as it was, so focus
+    still goes back to that when the sheet closes.
+  - `record-sheet/` — the **record sheet**, one folder.
+    - `record-sheet.tsx` — `RecordSheet`: everything about one record and
+      its choice, in react-tundraish's `Dialog`, which is a bottom sheet at
+      every width, titled by the record's FHIR resource type. It takes the
+      review, the records the page titled once (`useReferencedRecords`) and
+      the record as the review resolves it
+      (`PlanResolution.ResolvedRecord`) and lays out, in one column, its
+      heading (`record-sheet-heading.tsx`, the record's title, the row's,
+      `rowTitleOf`, with a Changed `Chip` once the reviewer changed its
+      choice and an Edited `Chip` once they edited it, over the file set it
+      is listed under in mono), then **On import**, **Changed fields**,
+      **Referencing records**, **Referenced by**, **References**, the links
+      into its JSON editor (`record-edit/record-edit-links.tsx`) and its
+      Details
+      (`details/written-reference-details.tsx`, `WrittenReferenceDetails`, a
+      `<details>` holding the literal reference the record is written under
+      or links to, `PlanResolution.idIfWrittenOrLinked`, in mono on the
+      sunken surface, or that it is not written). It knows no section's rules: each
+      section decides what it shows, and whether it shows, in its own
+      folder.
+    - `use-record-sheet-model.ts` — `useRecordSheetModel`, the sheet's logic, data
+      only: the title's ref and text, the literal its Details show, the
+      record's referrers (`useReferrers`), which three sections read, the
+      existing-record picker its choice opens (`useExistingRecordPicking`
+      over its one record and the review, which names its file: `openExistingRecordPicker`, and
+      `existingRecordPicker`, props the sheet renders after its
+      own dialog so the picker opens over the sheet), the editor of its JSON
+      the same way (`openResourceEditor`, and `resourceEditor`, props the
+      sheet renders after its own dialog, over where an edit of the record
+      starts (`resourceEditStartsFrom`): its edit, so an edit is changed from where it
+      stands; else, for a merge, what the merge writes, under the existing
+      record's id; else the record's resource, which has no id. The editor's
+      line is the merge's or the new record's by the record's effective
+      choice. A kept edit is the record's, by the import's `setRecordEdit`),
+      and the handler a
+      reference follows. Following a reference makes the record it names the
+      sheet's active record (`switchActiveRecord`), committed at once so focus can go to
+      that record's title: the row followed is gone. When the picker closes,
+      focus goes back to what opened it, or to the record's title when that
+      is gone.
+    - `use-referrers.ts` — `useReferrers`, a record's referrers, read once
+      per sheet, over the records the page titled once
+      (`useReferencedRecords`), for the sections that show them. `referrersOf`,
+      beside it, is the records the plan counts as referencing a record
+      (`RecordReferences.referrersOf`: by provisional literal, source URL
+      or logical reference), the same records On import and the row cards
+      count, in plan order, each once, a record never its own referrer.
+      Each carries the top-level fields it does so in
+      (`ReferencingField`), read off its resolved references
+      (`PlanResolution.ResolvedReference`'s `namedRecordKey`, which
+      importer-core reads off the record's resource as reviewed, before its
+      references are resolved), each with the `display` its reference
+      there holds once resolved. Who references the record is read off
+      each record's resource before any edit: a referrer whose edit takes
+      out every reference to the record names it in no field, and is not
+      listed, and a record whose edit adds one is no referrer, and is not
+      listed either.
+    - `record-sheet-host.tsx` — `RecordSheetHost` (above).
+    - One folder per section, each the same three parts: the section's
+      reading, a pure function exported for its test, beside a hook that
+      holds it in a `useMemo` and returns data only, both named for the data
+      they give (`chosenContributionOf`, `useChosenContribution`, a
+      `ChosenContribution`);
+      and the component, named for the kind of thing it is
+      (`ChangedFieldsSection`), which calls its hook on a line of its own and
+      shows nothing, no wrapper, while the reading is `None`. Every section
+      sits under a `RecordSheetSection` (`record-sheet-section.tsx`, a
+      region named by its small heading).
+    - `record-choice/` — **On import**, the record's `RecordChoice`, always
+      shown: `RecordChoiceSection` hands `RecordChoiceRadioGroup` what the
+      review says of the record (importer-core's `recordReviewOf`): how many
+      records reference it and its possible merges, and, through
+      `ReasonTag.suggestionReasonOf`, why its suggestion was made.
+    - `record-choice/record-choice-radio-group.tsx` —
+      `RecordChoiceRadioGroup`, a record's choice in its sheet: one radio
+      group named "On import", a card of stacked options, the chosen one
+      tinted. Each option is a `ChoiceOption` (`choice-option.tsx`), its
+      radio named by its label and
+      described by what choosing it does: **Use this existing record** ("22
+      records will reference it instead.", "Linked to it." when nothing
+      references the record), **Save as a new record** ("22 records will
+      reference the new record.", "Written as a new record.") and **Don't
+      add** ("Not written. 22 records keep a reference to “Tyra Banks” by
+      identifier only.", "Not written."), what the referrers keep read off
+      the stub their references land on (`ReferenceTarget.stubOf`): a
+      reference by identifier, quoting the stub's display when it has one,
+      for a record with a key identifier, else "keep the display “Weight”
+      with no reference". For a record that is `Unneeded`, Use
+      this existing record and Save as a new record each say "Not written:
+      no record written references it.", as its row does. The option the record's suggestion chose
+      carries a Suggested `Chip` and why it was suggested
+      (`ReasonTag.suggestionReasonOf`: a row's reason tag, or what a card's
+      meta line says for a record that needs a decision). Use this existing
+      record is offered when the record has an existing record, or is of a
+      type an existing-record query can be made for
+      (`ExistingRecordQuery.queriableResourceTypeOf`, the only thing that
+      decides whether the sheet links into the picker). The existing record
+      it uses is the one the record's choice merges into, else the one its
+      suggestion merges into, else the first of its possible merges, and it
+      carries the Suggested chip only while that record is the suggestion's.
+      `MergeIntoThisExistingOption` (`merge-into-this-existing-option.tsx`) is that
+      option with the record: choosing it
+      merges into that record taking the
+      fields that fill a gap (`RecordChoice.mergeFillingGaps`). Chosen or
+      not, it names that record ("Tyra Banks · existing record"), which
+      describes its radio after what choosing it does. Once chosen it has, for a
+      queriable type, a **Change** link into the existing-record picker, and,
+      when the import differs from it, the card tray's update checkbox
+      (`differences-tray.tsx`' `UpdateWithImportCheckbox`). While the record
+      has no existing record, `ChooseExistingRecordOption`
+      (`choose-existing-record-option.tsx`) is the option: its
+      radio is disabled, it says "Select
+      an existing record.", and a **Choose an existing record…** button opens
+      the picker: nothing is chosen until a record is picked there, so
+      arrowing through the radios never opens it. For a type no
+      existing-record query can be made for, the sheet shows the one existing
+      record and cannot change it; the row's select can. While the write is
+      in flight one `<fieldset disabled>` disables every control in it.
+    - `changed-fields/` — **Changed fields**, while the record's choice
+      merges into an existing record the import differs from
+      (`chosenContributionOf`, over
+      `MergeDifferences.chosenMergeWithDifferencesOf`): the record's chosen
+      contribution, a `ChosenContribution` named for core's `Contribution`,
+      as `TakenFields`: the taken share (`takenShareOf`) and each field, a `ChangedField`, with
+      its two values as `field-value-text.ts` words them, as JSON where the
+      two would read alike, whether it is shown in mono, taken, or taken over
+      a value the existing record holds, and the choice reversing its take
+      (`choiceReversingTake`, `mergeReversingTake`). `ChangedFieldsSection` shows them as one card of
+      fields: the field's name in mono and a **Take** checkbox named "Take
+      birthDate", over its value in the existing record ("Existing") and in
+      the import ("Imported"), side by side where there is room, "Not
+      recorded" for none. Once a field is taken the import's value is bold
+      in the success colour and an existing value it overwrites is struck
+      through; left, the import's value is muted. A checkbox makes the
+      field's `choiceReversingTake` the record's (the import's `makeChoice`,
+      `useImportActions`). Over the card, `ChosenContributionHeadline` says how many are taken: "Takes 1 of 2
+      fields from the import." in the success colour, "No fields taken from
+      the import." muted. While the write is in flight one `<fieldset
+      disabled>` disables every checkbox. Once the record is edited the
+      edit decides its content, and `chosenContributionOf` gives a
+      `Rewrite` in place of `TakenFields`, each field an
+      `EditedField`: first each the edit writes another value for than the
+      existing record (`Written`, a `ChangedField`), its value the one
+      written; then each field the existing record holds that the edit
+      removes (`Removed`, a `RemovedField`, importer-core's
+      `fieldsRemovedBy`), shown as the existing value alone under
+      "Removed", struck through. A field empty on either side is no
+      removal, and `identifier` never is. The section shows whenever the edit differs on a field,
+      even when it only removes, over the possible merge the choice merges
+      into (`MergeDifferences.possibleMergeChosenBy`). The card then has no
+      checkbox and no count. Over it, `ChosenContributionHeadline` says "Your edit decides
+      this record's content." and **Remove edit** (`RemoveEditButton`).
+      Once the removal is applied, focus goes to the first Take checkbox,
+      or to the sheet's title (`titleRef`) when the record no longer
+      differs on any field and the section is gone. The fields ticked stay
+      on the choice, so they are back as they were once the edit is
+      removed.
+    - `stubbed-referrers/` — **Referencing records**, while the record is
+      not added and records written (new or updated) reference it, so each
+      of their references to it becomes a stub (`stubbedReferrersOf`, the
+      `StubbedReferrers`; `StubbedReferrersSection`): the first three of
+      those referrers, each its title
+      over the display its stub keeps in each field that references it
+      (`subject.display “Tyra Banks”, no reference value`; `subject: no display or
+      reference value` when it keeps none), then "And N more.",
+      counting records. Over them, for a Patient, while one references it as
+      its subject, a warning `Notice`: "22 records will have a subject with no
+      linked Patient record.".
+    - `incoming-reference-counts/` — **Referenced by**, while records
+      reference the record (`incomingReferenceCountsOf`, each an
+      `IncomingReferenceCount`; `IncomingReferenceCountsSection`): one line
+      per type and field that references it, `MedicationRequest.subject` in
+      mono, with how many records do, in the order each first comes.
+    - `outgoing-references/` — **References**, while the record makes a
+      reference with something to show (`outgoingReferencesOf`, each an
+      `OutgoingReference`; `OutgoingReferencesSection`): one card of
+      rows, one per reference, each with its path, its top-level field, the
+      type it names (its `type`, else the R4 type its literal states,
+      versioned or not, when it names no record of the import), and what it shows. `subject → Patient`
+      in mono (the field alone when the reference says no type) over what it
+      shows. A reference to a record of the import is a button, with a
+      chevron, that shows that record in the sheet, a record that needs a
+      decision included; any other is a plain row. Each says its state when
+      it has one: what became of the record it names, by its label
+      (`LABEL_WORDING`'s `referencedState`: "New", "Updated", "Linked", "Not
+      added", "Not needed", "Select…" while it has no choice), or "Display
+      only".
+    - `record-edit/record-edit-links.tsx` — `RecordEditLinks`: under a
+      divider, the link **Edit JSON**, which reads **Change edit** once the
+      record is edited, beside **Remove edit**
+      (`record-edit/remove-edit-button.tsx`, `RemoveEditButton`), which
+      asks first in a `ConfirmDialog` titled "Remove your edit?", "What
+      you typed will be lost.", and on **Remove edit** closes it,
+      takes the edit away (the import's `setRecordEdit` with `None`,
+      `useImportActions`) and moves focus to the link beside it, which
+      stays, since it takes itself away. Cancel changes nothing. The
+      edited merge's Changed fields show the same button. Both are
+      disabled while the write is in flight, and
+      **Edit JSON** and **Change edit** while the files are read again
+      (`isReadingAgain`, which the page reads off its settings status and
+      passes down through `RecordSheetHost` and `RecordSheet`), since the
+      read again keeps no edit. **Remove edit** stays, and moves focus to
+      the sheet's title then (`titleRef`).
+    - `resource-editor/resource-editor.tsx` — `ResourceEditor`, the
+      reviewer's JSON editor for one record's resource, in a `Dialog`
+      titled "Edit JSON": the record's title, its `consequence` (`editConsequenceOf`,
+      by the record's choice: for a merge "Written as is over the existing
+      record. Its resourceType, id and identifiers can't be changed.", for
+      Save as new "Saved as is, in place of the record read from the file.
+      Its resourceType and identifiers can't be changed.", for Don't add or
+      no choice "Used in place of the record read from the file if you
+      save it. Its resourceType and identifiers can't be changed."), a mono
+      `<textarea>` named "Record JSON", why an edit is refused
+      (`EditRefusalBanner`) above **Cancel** and **Keep edit**. The text is the
+      resource as it is written, encoded through `FhirResourceSchema` and
+      pretty-printed, seeded once when the editor mounts. It leaves out
+      each field, at any depth, that holds null or an empty array and that
+      decoding puts back, tried one field at a time: a field a schema
+      defaults, never one a passthrough holds. So the untouched text
+      decodes to the resource it was seeded from. A kept edit
+      closes the dialog; a refused one leaves it open. Keep edit with text
+      that decodes to the resource as it stood, untouched or only laid out
+      another way, keeps nothing and closes, so no record is marked edited
+      for no edit. `resource-editor-helpers.ts` holds its pure parts:
+      `editableJsonOf`, the JSON the text is printed from; `isSameResource` (`Schema.equivalence`), which
+      tells an edit that is no edit; `prettyPrintResource`, which shows a
+      string value of 10,000 characters or more as a placeholder, `[N
+      bytes]`, each one of a print its own (`[N bytes #2]` for a second
+      value of one length), and tracks each one;
+      `parseRestoringShortenedValues`, which parses the text and puts back
+      the value of each placeholder left in it, wherever the edit moved it;
+      and `tryKeep({ original, substitutions, text,
+      keepEditedShortenedValues })`, a pipe of named steps that each give
+      an `EditRefusal`, a `Data.TaggedError`: text that is not JSON
+      (`EditNotJson`); unless `keepEditedShortenedValues`, an edit that
+      changes or drops a placeholder (`ShortenedValuesEdited`, since what
+      is typed there replaces the whole value); a changed `resourceType` or
+      `id` (`ReadOnlyFieldChanged`, "The id can't be changed from pat-1. The
+      edit has pat-2."; a record not yet written has no id, and an edit
+      cannot give it one: "This record has no id until it's written. Take
+      the id out of the edit."); changed identifiers, added, removed,
+      reordered or altered (`IdentifiersChanged`, "The identifiers can't be
+      changed. Put them back as they were.": the import keeps them to
+      itself, since it matches records by them, and a merge only ever adds
+      to the existing record's); and an edit that does not decode as a FHIR
+      resource (`EditNotValidRecord`, which holds the first field it goes
+      wrong at and what was expected there, not the `ParseError`, whose
+      message spells out every resource type).
+    - `resource-editor/edit-refusal-banner.tsx` — `EditRefusalBanner`, why
+      the editor did not keep an edit, by its `_tag`: a
+      `ShortenedValuesEditedWarningBanner` for `ShortenedValuesEdited`, a
+      warning `Notice` with **Go back** and **Keep anyway** under its message
+      (`shortened-values-edited-warning-banner.tsx`); else an
+      `ErrorBanner`. The editor holds one `Option<EditRefusal>`.
+  - `summary-card/summary-card.tsx` — `SummaryCard`, over the totals and
+    the batch: the kicker ("Import plan · not imported yet", "Import plan ·
+    importing…" while the write is in flight; `aria-live="polite"`, so a screen
+    reader hears that the write started; the step focus at Writing says only "Import"),
+    "N records from M files" (M counts every picked file, those nothing was
+    read from included; `summary-files.ts`' `pickedFileCountOf`), the four
+    counts
+    (New, Updated, Linked, each the count word of its label in
+    `LABEL_WORDING` capitalised, `summaryHeadingOf`, then Needs a decision, the last
+    warning-coloured with "N open" while any record has no choice; two
+    columns below 768px, four from it), one line per file set
+    (`file-set-lines.ts`' `fileSetLinesOf`: each count's file set, looked
+    up in the batch by its id (`fileSetWithId`), titled, beside
+    `fileSetLine`, which Import complete lists too; the card shows the
+    title's file names), one red line per
+    unreadable or unrecognised file (`fileLinesFromBatch`): each pick in no
+    file set, then each picked file of a file set that could not be read,
+    then each pick no format claimed, and then one line per duplicate,
+    "Skipped: the same file as" the pick it duplicates
+    (`skippedAsSameFileLine`), each keyed by `FormatDecode.makeFileId`
+    under its format (`unrecognized` and `duplicate` for the last two) and
+    titled by its file name.
+  - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
+    record needs one (`RecordReviewed.isAskedOfReviewer`, read off its
+    suggestion, so a decided record stays listed): the heading, why these
+    records are asked about, and one `ManualInspectionRecordCard` per record in plan
+    order, rendered inline, each given what the review says of its record
+    (importer-core's `recordReviewOf`: its entry, how many records
+    reference it, its possible merges), narrowed to one that needs a
+    decision (`ReasonTag.isAskedRecordReview`), its DOM id (its
+    index in the plan's entries, which a choice never changes;
+    `manual-inspection-record-card-ids.ts`, which also gives its React key, its record key
+    as text).
+  - `manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.tsx` — `ManualInspectionRecordCard`,
+    one record that needs a decision: "Select a
+    Patient record for Tyra Banks from `b.har`", with an Edited `Chip` once
+    the reviewer edited the record, a button that opens the record's sheet as
+    a row's text does (`useOpenRecordAction`, `OpenRecordChevron` at its
+    end), a meta line ("Not
+    selected" while nothing is chosen; "N identifier matches" for a record
+    with several identity matches, "names no Patient record" for a clinical
+    record that names no patient, else "N possible
+    matches" and the identity fields no match differs on; the referrers),
+    and one
+    react-tundraish `RadioCardGroup` named by the title: the incoming
+    record's dashed option (`SaveAsNewOptionCard`, Save as a new record), one
+    raised option per possible merge (`MergeIntoThisExistingOptionCard`, Use this existing
+    record: its kicker's parts, each kept whole, its last-updated date and
+    grade, each identifier the merge adds, and a `DifferencesTray` when it
+    has differences), then a full-width Don't add line (`DontAddOptionRow`).
+    Each option is its own file beside the card (`save-as-new-option-card.tsx`,
+    `merge-into-this-existing-option-card.tsx`, `dont-add-option-row.tsx`, each with its own CSS
+    module) and reads what it shows from its own props; the first two show
+    an `OptionBody` (`option-body.tsx`: the kicker, the title and a row per
+    field), and the card and its options set file titles and identifiers in
+    `Code` (`code.tsx`). Each option shows the
+    fields any possible merge differs on (never `name`, the option's title), its
+    own value, "Not recorded" when it has none, an existing record's bold
+    where the field is one of its differences, and as JSON where it would
+    read alike with the incoming record's though it differs; the selected
+    option says what the choice does. Using an existing record takes the
+    fields that fill a gap and none that overwrite one
+    (`RecordChoice.mergeFillingGaps`). Its edge is the warning colour while
+    nothing is chosen. A card says why its record was asked about whatever
+    the reviewer does since, so a record that named no patient still says so
+    once an edit gives it one, beside its Edited chip; the edit is written
+    only if the record is saved. While the write is in flight the title's
+    button is disabled, and one `<fieldset
+    disabled>` disables every other control in it, and react-tundraish's
+    `RadioCard` picks nothing for a click on a card whose radio is
+    disabled. Under the options, outside the radio group but inside the
+    fieldset, a link "Choose another existing record…" opens the
+    existing-record picker, for a Patient or a Practitioner; the
+    record picked is then an option of the card, selected, since a record
+    the reviewer's choice merges into that nothing else lists is one of its
+    existing records (`ExistingRecord.ChosenByReviewer`).
+  - `differences-tray.tsx` — an existing record's differences, in its
+    option's tray, given the incoming resource and the possible merge: "Differences" over one line per difference (`field gains
+    value` for a gap, green; `field existing → incoming` for an overwrite, each
+    side as JSON where the two would read alike) while
+    the option is not selected; once it is, one "Update with import details
+    · K of N" checkbox over the same list (the count only when more than one
+    field differs), checked when every differing field is taken, empty when
+    none is, partly checked otherwise. A click
+    takes none when every one is taken (a link), else every one. The card takes
+    every differing field or none; the sheet's Changed fields takes them one by
+    one.
+  - `write-bar/write-section.tsx` — `WriteSection`, the **Import these
+    records** section, over the review, the write's failure, the settings'
+    status and the choices and edits not kept. Its heading, then, while there is an Import, its line ("The
+    records are written to the server together. If the server refuses any
+    one of them, none are written."); then, full width, four lines, each in
+    its own file in `write-bar/` and each only when it has something to
+    say; then the write bar. `WriteFailureNotice` is why the last write did
+    not end in an import, in a danger `Notice` listing each distinct
+    refusal. It mounts only when a write has just failed, so it takes focus
+    as it mounts (a stable callback ref, `tabIndex={-1}`), scrolled into
+    view, and its live region is off (`aria-live="off"`) so focus announces
+    it once. `SettingsNotAppliedNotice` is settings not applied to the plan
+    shown, once, in a danger `Notice` with **Try again**
+    (`settingsNotAppliedMessage`), each file set the status names by id
+    looked up in the batch (`fileSetWithId`). Try again starts a read
+    again, which takes the notice away, so focus moves to the section's
+    heading (`tabIndex={-1}`, the notice's `fallbackFocus`); it is gone
+    while the write is in flight, since the import reads again only at
+    Reviewing. It names one file set by its files,
+    "chest.dcm", and several by their number, "2 groups of files", the
+    page's word for file sets. The notice opens with why, by the last read
+    again's `PlanningFailure`: "The files could not be read again under the
+    new settings for chest.dcm." when it failed in its read; "The files
+    took too long to read again on this device under the new settings for
+    chest.dcm." when its read outlasted its time limit; "The files were
+    read again under the new settings for chest.dcm, but their records
+    could not be matched against the server." when it failed in its plan;
+    "The files were read again under the new settings for chest.dcm, but
+    the server did not answer in time, so their records could not be
+    matched against it." when its plan outlasted its time limit; "The
+    files were read again under the new settings for chest.dcm, but the
+    server found more records than this app can read from it, so their
+    records could not be matched against it." when a search of its plan has
+    matches out of reach; "The new
+    settings for chest.dcm were not applied." when none failed under the
+    requested settings. It ends "The import plan
+    shown was read under the settings before, and Import writes that
+    plan.". `NotKeptLines` is the choices the last
+    read again could not keep, as a plain muted line ("2 choices were not
+    kept when the files were read again under the new settings."), and the
+    edits it did not keep, as another ("1 edit was
+    not kept: the files were read again under the new settings."): a read
+    again keeps no edit. The two sit in a live region (`aria-live="polite"`)
+    that is always there and takes no room while they say nothing, so each
+    is announced as it comes. When nothing would be written the section ends in
+    `NothingToWriteSentence`, a sentence alone with no Import and no bar,
+    chosen by the plan's counts: one for files no record could be read
+    from, one for a plan whose records are all the same as existing ones
+    (each linked, or not needed by any record written), and one for a plan
+    with records not added ("Nothing to import. No record is new or
+    updated.").
+  - `write-bar/write-bar.tsx` — `WriteBar`, a card with the text that
+    describes Import at its start and the Import button (`WriteButton`,
+    always "Import", tundra's `button-2 filled`, 44px tall below 768px,
+    at least 8rem wide from 768px, and as wide as **Importing…** after its
+    spinner) at its end; when the two do not fit on one row,
+    Import wraps below. The text is one status line, there in every state
+    so each change is announced, and says, first that applies: while the files are
+    read again under changed settings, "Reading the files again under the
+    new settings…", and Import waits; while a record has no choice, how
+    many need a decision ("2 records need a decision", visually hidden,
+    since `GoToRecordButton` beside it says the same and scrolls the first
+    one's card into view, smoothly unless the reader asked for reduced
+    motion, and focuses its first radio), and Import waits; else what the write holds, over the plan's counts, on two
+    lines: how many records (`recordCountLine`: "62 records"), then,
+    quieter, what becomes of them (`recordGroupLine`: "11 new · 2 updated ·
+    49 linked"). Import is described by the status line through the id
+    the bar makes, and is busy while the write is in flight (`aria-busy`,
+    react-tundraish's `InlineSpinner`, **Importing…**). The card stays where it is in the page. Once
+    its top edge is scrolled past the window's (react-kitchen-sink's
+    `useIsTopAboveViewport`), the same content (`WriteBarContent`, rendered
+    in both places, each Import described by its own status line, and only
+    the card's a live region) docks to the window's bottom edge
+    (`DockedWriteBar`, after the card in the document and in the tab
+    order), as wide as the card (react-kitchen-sink's `useElementSize`)
+    and over the content, its background running to the window's sides
+    with the docked bar's shadow cast upward (react-tundraish's
+    `--docked-bar-filter`) and the home indicator's inset kept clear below
+    it, never taller than half the window (past that it scrolls within
+    itself). It fades in as it comes; once all of the card is back in the window
+    it fades out, inert, and is gone when the fade ends, handing focus to
+    the same control in the card if it held it; under reduced motion it
+    comes and goes at once. Nothing is docked while the card is in the
+    window or below it. The docked bar's height is kept on the document's
+    root (`--write-bar-docked-height`) while it is on the page: the
+    document ends in room that tall, so it covers nothing after the page
+    (the app's Show walkthrough again included), and the root's
+    `scroll-padding-bottom` keeps what is focused or scrolled to clear of
+    it.
+  - `automatic-choice-records/automatic-choice-records.tsx` — `AutomaticChoiceRecords`, the **Decided automatically** section,
+    only when it has a section: a divider, the kicker "Optional",
+    the heading, "N records. Matched by identifier, or with no similar
+    existing record. Change any; changes are listed first." when it lists a
+    record, then its
+    sections (`useAutomaticChoiceRecords`, computed once per review over the
+    records the page titled once), all in one
+    `<fieldset disabled>`, named by the heading, while the write is in
+    flight, so every select, menu, Reset, Show more, fold line and settings
+    field is disabled. Each section is a region named by its visible heading
+    (`aria-labelledby`); a file set's by the format and the files' title.
+    The page passes each section its data and the section decides what it
+    shows. `people-section/people-section.tsx` is the Patients and
+    Practitioners, wherever they come from ("Patient and Practitioner",
+    "Other records reference these.", a group per type, no menu), and
+    nothing when there are none;
+    `file-set-section/file-set-section.tsx` (`FileSetSection`) is one file
+    set (`fileSet`, given the batch as read, `batch`, whose file sets its
+    Settings and the existing-record picker use), under its title (`fileSetTitleOf`), the format's title
+    and the files' names in mono: a group
+    per type of its other records, then each `AttentionNeeded` note as a
+    line, one plain line each (information, not a
+    `Notice`), then its Settings, and last the notes it folds
+    (`Routine`)
+    (`file-set-section/routine-notes.tsx`, `RoutineNotes`: a card whose fold
+    line reads "6 routine notes · Show", the notes in the DOM only while it
+    is open, which is its own state). It reads a note's job alone, never its
+    text or format.
+    A section is keyed by its set's id (`FileSet.Type`'s `id`), which a
+    read again under other settings keeps, so it and its groups' paging,
+    folds and open Settings survive one.
+  - `file-set-section/file-settings.tsx` — a file set's Settings, at the end
+    of its section, for a format with a settings picker in the registry: a
+    `<details>`, its marker hidden, whose summary reads "Settings" in the
+    accent and, muted, what the file set's settings say (the registry's
+    `settingsLineOf`: a DICOM image's time zone, a LifeLabs report's time
+    zone and health card province); its panel holds the format's registered
+    picker, wired to `changeSettings` with this file set's id alone.
+    Below the picker, while another file set of the format in the batch,
+    unreadable ones counted, has other requested settings
+    (`RequestedSettings.settingsAreEqual`, by value), a
+    `LinkButton`, "Apply to all 3 groups of DICOM images"
+    (`applySettingsToAllLabel`: how many file sets of the format, this one
+    among them, and the format's `display.pluralTitle`), makes one
+    `changeSettings` call naming every file set of the format with this
+    file set's requested settings, which takes it away, so focus moves to
+    the summary; otherwise nothing is rendered. A file
+    set already read under equal settings is not read again. It takes the file set (`FileSet.Of<K>`), the batch's file sets
+    and the requested settings, and shows this file set's requested
+    settings, else as read (`RequestedSettings.requestedSettingsOf`). The summary says the settings
+    as the reviewer set them; whether the plan shown was read under them is
+    said once, above the import bar. Whether it is open is the element's own
+    state. The picker being typed in keeps its element, focus and draft:
+    that is `react-tundraish`'s `TimeZoneField`'s own rule, which takes a
+    zone set from outside and leaves its own report echoing back alone. The panel is a card whose gap
+    spaces the picker's fields (`file-settings.module.css`).
+  - `automatic-choice-records/automatic-choice-sections.ts` — the
+    `AutomaticChoiceSections` namespace, pure: the sections of the
+    automatic-choice records read off a review and the records the page titled
+    once (`sectionsFromReview`; `use-automatic-choice-records.ts` holds them, with how many
+    records they hold, in a `useMemo`), every record
+    that does not need a decision in exactly one resource type's rows, so a card's record
+    is never also a row. `Sections` holds the `people`, the Patients and
+    Practitioners that need no decision by resource type (Patient, then
+    Practitioner, `PEOPLE_TYPES`; empty when there are none), and the
+    `fileSets`, each a `FileSetSection` (its file set as Place gave it, `fileSet`, read or
+    not, with the settings it was read under, and the notes its section
+    says, every one of `notesOf` but an `ActionRequired` note, which is said
+    above the write bar) holding its `rowsByResourceType` in the order the
+    types first come. `isEmpty` is whether there are neither, and
+    `rowsByResourceTypeOf` every section's rows in order. The file sets are
+    the batch's as read, in plan order: format by format in registry order,
+    each format's in the order of their first picked files (so a section
+    keeps its place when a file set is read again). A file set that could
+    not be read is one section however many files it holds, since a
+    setting may be why and its Settings are where that is put right. A set
+    has a section when it has a row, a note its section says, or settings
+    (`hasSettings`). A record several sets bring is under the set it is listed
+    under (`FileSetMember.takenFrom`). Its rows come from
+    `automatic-choice-record-row/automatic-choice-record-rows.ts`, the
+    `AutomaticChoiceRecordRows` namespace: a `Row` holds what the review says
+    of the record (the fields of importer-core's `RecordReview`, from `recordReviewOf`:
+    its plan entry, its label and how many records reference it), its label a `RowLabel`,
+    never `Open`, since a record decided automatically always has a choice,
+    its possible merges each with the title its option names it by, its
+    title and detail (`wording/row-text.ts`, over the records the page
+    titled once), and its reason line (`reasonLineOf`): its
+    reason tag, for a Patient or Practitioner (`isPerson`) also its file and
+    how many records reference it, then whether it is not needed; a person
+    that is not needed says so in place of the count, since none of the
+    records that reference it is written naming it. A row is
+    made by `rowFromResolved`, for each record of the resolution that is
+    decided (`isDecidedRecord`). Its entry is a `DecidedEntry` (`wording/reason-tag.ts`),
+    one suggested for a `DecidedAutomaticallyReason`, so the reason is read off the entry
+    and held nowhere else. A row is a class (`Row`) that is record keyed
+    (`RecordKeyed`) and holds its record as reviewed (`RecordReviewed`),
+    each by asking its entry, so its key, its resource type, whether it is
+    changed or edited and its effective choice are asked of the row itself
+    (`RecordKeyed.keyOf(row)`, `RecordReviewed.isChanged(row)`);
+    `rowFromParts` builds one from exactly the parts given, for a test. A
+    row is a `Data` value of only what its row
+    shows, not the record's resolution: two rows are `Equal.equals` when each
+    part is (the entry and the differences the same objects, the text the
+    same, the possible merges equal), so a choice that resolves a record
+    again but changes nothing its row shows gives an equal row. The sections
+    are found again for each review, each row through the plan page memo
+    (`PlanPageMemo.rowOf`), so a row is made again only when what it is made
+    from changed, and the rest is grouping, in time proportional to the plan.
+    `resource-type-group/resource-type-rows.ts`, the `ResourceTypeRows`
+    namespace, is one type's rows (`fromRows`): its `listed` rows run
+    changed or edited first, then by label (Update, Create, Don't add and
+    not needed, Link to existing), plan order among equals (`rowOrder`);
+    its `folded` rows are those the same as existing (`isFolded`:
+    the suggestion's reason says so, `ReasonTag.isSameAsExisting`, and the
+    reviewer neither changed nor edited the record, so a choice or an edit
+    of another record never folds or unfolds it); and it holds its counts
+    by label. It gives the rows' keys (a
+    file set's menu acts on every record, folded ones included) and a page
+    of rows (`pageOf`), by a `Paging` per kind of row: the listed rows
+    `LISTED_PAGING`, the first 6, then 20 more per "Show more"; the folded
+    rows `FOLDED_PAGING`, 750 at a time, so unfolding a group of
+    thousands mounts one page of them. Long
+    groups page with "Show N more" where the style guide prefers infinite
+    scroll: the design chose it for these groups.
+  - `automatic-choice-records/resource-type-group/resource-type-group.tsx` — `ResourceTypeGroup`, one type's rows, no landmark of its own:
+    "MedicationRequest · 9" (every row, folded ones included), its status
+    line ("2 new · 7 linked"), the `menu` its section passes in, if any,
+    then its `ResourceTypeRowList`. A file set's section passes
+    `file-set-section/set-every-record-menu.tsx`'s `SetEveryRecordMenu`, a
+    `Menu` "Set every MedicationRequest" (Create all N, Reset to suggested,
+    Don't add any, the last destructive); the people's section passes none.
+    The group holds which of its records the existing-record picker is open
+    for (`existing-picker/use-existing-record-picking.ts`, over
+    `useRecordDialog`, handed the batch, whose file sets name the record's
+    file): each row gets
+    the one stable `openExistingRecordPicker`, and the group shows the
+    picker itself, after its rows, from what the hook gives while it is open
+    (`existingRecordPicker`, the picker's props, never markup).
+    `ManualInspectionRecords` does the same for its cards. So a row and a card take
+    neither the picker nor the plan it reads. A list hands the hook the
+    entries of its own records, shown or not, and its heading.
+  - `resource-type-group/resource-type-row-list/resource-type-row-list.tsx`
+    — `ResourceTypeRowList`, the listed rows a page at a time, "Show N
+    more", then "N same as existing · Show/Hide" over the folded rows, a
+    page at a time too, with a "Show N more" of their own after them; each
+    "Show N more" is the file's `ShowMoreItem`. The
+    fold line is `automatic-choice-records/fold-line.tsx`'s `FoldLine`, which
+    a file set's routine notes fold under too: a full-width button on the
+    sunken surface, its line and Show or Hide, whose state and content are
+    its caller's. The
+    rows, each "Show N more" and the fold line are one keyed list, so a row
+    keeps its element, and its select its focus, when a choice moves it
+    between the folded and the listed rows, and a "Show N more" keeps its
+    focus as its rows come in above it. The last page takes its "Show N
+    more" away, so focus moves to the select of the first row it shows. How many rows of each kind are
+    shown and whether the fold is open are its own state, kept across a
+    choice since the group is keyed by its type within its section; folding
+    again puts the folded rows back to their first page, so unfolding never
+    mounts more than one page.
+  - `automatic-choice-record-row.tsx` and `manual-inspection-record-card.tsx` are `React.memo` over
+    `propsAreEffectTsEqual` (react-kitchen-sink): a row or card renders again only
+    when a prop changes in value (`Equal.equals`). The row is a `Data`
+    value, a card's record review a `Data` value whose possible merges are a
+    `Data` list (importer-core; `possibleMergesOfRecord` answers a record
+    with none with the same empty list each time), and `openExistingRecordPicker` the same function on every
+    render. The actions and `openRecord` they read from context are the
+    same on every render too, so opening or closing the record sheet renders
+    no row again. So after
+    a choice a row renders again only when what it shows changed: the
+    record chosen for; a record whose detail names a record whose title or
+    "not added" changes; a record whose label, and so its last line,
+    changes, an implied record becoming needed or not among them; and a record
+    whose possible merges change. A card renders again when it is chosen
+    for, when its possible merges change, and, every card, when the write
+    starts or settles. A record merging into an existing record that
+    records ahead of it in merge order contribute to has new possible
+    merges once one of those records' entries changes, unless what they
+    then contribute changes nothing (importer-core), and its row or card
+    renders again then.
+  - `automatic-choice-records/automatic-choice-record-row/automatic-choice-record-row.tsx` —
+    `AutomaticChoiceRecordRow`, one row, its own markup: the
+    row's title, detail and last line as one button that opens the record's
+    sheet (`openRecord`), with a chevron at its end and a fill on hover, a Changed `Chip` and Reset (the import's `resetChoices`) only when
+    the reviewer changed its choice (`RecordReviewed.isChanged`; Reset takes
+    itself away, so it moves focus to the row's select), an Edited `Chip`
+    once the reviewer edited the record, and its
+    choice. Reset moves focus once its reset resolves `Changed`, so a
+    reset the reviewer confirms first (`ImportActionsProvider`) moves
+    focus once it is made. A reset or a choice can sort the row off its
+    group's shown page or into its closed fold, unmounting it: a row that
+    leaves the page holding focus hands it, as it goes, to its group's
+    heading (`fallbackFocus`, the group's `headingRef`, passed through
+    `ResourceTypeRowList`; react-kitchen-sink's `useFallbackFocusOnUnmount`). Its choice is `row-choice-select/row-choice-select.tsx`'s
+    `RowChoiceSelect`, a native select (16px below 768px, so iOS does not
+    zoom in on it, 14px from 768px) named "On import: {title}" of
+    `row-choices.ts`' choices (`choicesOf`), each one's value its place in
+    the list: one "Use {title}" per existing record
+    (choosing it merges taking the fields that fill a gap,
+    `RecordChoice.mergeFillingGaps` over its current differences; ", updated"
+    and the success tone exactly when the merge the option stands for, the
+    record's own when it merges into that record, else the one picking it
+    makes, takes at least one of that possible merge's current differences, the
+    neutral tone otherwise), then Save
+    as a new record (accent) and Don't add (muted). The selected choice is
+    the row's effective choice (`selectedIndexOf`): a merge selects its existing record's
+    choice whatever fields it takes. While none is, "Select…" fills the
+    select in the warning tone. The select holds choices only. Since a
+    closed select changes its value per option on Windows and in Firefox,
+    a choice the keys moved it to is held, shown (its tone too) but not
+    made, and made on Enter or when focus leaves the select, so an edited
+    record's confirm (below) opens once, not at each option passed.
+    Arrowing back to the record's choice drops the one held, and so does
+    Escape. The opened list changes the value once, on the pick, after a
+    pointer press (a click or a tap) or the Enter that picks in a list the
+    page sees keys in (Windows, Linux, Firefox), so that choice is made at
+    once; a macOS menu opened from the keyboard keeps its keys from the
+    page, so its pick is held like an arrowed one. A Patient's or
+    a Practitioner's row also carries a link into the existing-record
+    picker, under its select, which asks its group to
+    open the picker for its record: "Use existing…" while the
+    record has no existing record, else "Choose another existing record…".
+    It is a link rather than an option because arrowing through a closed
+    select changes its value per option on Windows and in Firefox, so an
+    option that opened the picker would open it under a keyboard reader.
+    The picker puts focus back on the link when it closes; the link keeps
+    its element when the row moves among the changed rows.
+  - `import-actions-provider.tsx` — `ImportActionsProvider`, which
+    `ImporterScreen` puts around the review on screen with the screen's
+    actions and the Review machine's state the phase holds (`reviewing`). A record's edit is made over where it starts, so a choice,
+    a reset or a pick that moves where an edited record's edit starts
+    removes the edit (importer-core's `PlanEntry.withChoice`, `PlanEntry.keepsEdit`):
+    one into, out of, or between merges into different existing records.
+    One among no choice, Save as new and Don't add, which each start from
+    the record's own resource, keeps it. One that changes what a record
+    contributes to an existing record also removes the edit of every record
+    after it into that record (importer-core's `ImportPlan.choose`). The provider provides the import's
+    actions (`ImportActionsContext`), its `makeChoice`, `resetChoices`
+    and `pickExistingRecord` each built, when called, by `choiceActionsOf`
+    over its own `changeChoices` (built during render, they would hand the
+    ref's reader to `choiceActionsOf` there). That builds no event: it takes the one the action
+    built, asks the Review machine which edits it removes
+    (importer-core's `ReviewMachine.editsRemovedBy`) and delivers that same
+    event through the screen's `changeChoices`. None, and the
+    event is delivered at once; else the one `ChoiceChangeConfirmDialog`
+    (`choice-change-confirm-dialog.tsx`) after the review asks first, worded by `choiceChangeConfirmWording` for a change
+    of one record ("Remove your edits to this record?", "Your edits were made
+    for this record's current choice, so changing it removes them. What
+    you typed will be lost.") or several, by how many lose their edits
+    ("Remove your edits to N records?", "N of these records have edits made for
+    their current choice, so changing it removes them. What you typed in
+    them will be lost."), and, when it removes edits of later records into
+    the same existing record (`choice-change-confirm-scope.ts`'s `makeConfirmScope`), however many records it
+    names, "Remove your edits to N records?" and "Your edits were made for
+    the current choices of their records and of the records before them
+    that update the same existing record, so this change removes them. What
+    you typed will be lost.", each with **Change and remove edits**. The
+    wording says edits, plural: one edit can change many fields. The change is made only on its yes, once
+    the confirm has closed, and the action then resolves as the screen's
+    does (`Changed`), so its caller can move focus; Cancel changes nothing
+    and resolves `Cancelled`. So no control knows of the confirm: the row's select
+    and Reset, the menu's items, the sheet's On import, a card's options
+    the sheet's Take checkboxes, the update checkbox and the picker's **Use this record** call the actions with no
+    knowledge of the confirm. Reset focuses the row's select on `Changed`, and the picker
+    closes itself on `Changed`, so on Cancel it stays open. The actions are
+    one object while the screen's are, each reading the Review machine as
+    it is when called (react-kitchen-sink's `useLatestAsRef`), so a memoised row or card is not rendered
+    again by a new plan or by the confirm. A change that is slow to apply
+    is delivered behind its status (`useApplyingChoiceStatus`, below), once
+    the reviewer has said yes, if asked. Its test pins a change asked about and
+    not, Cancel and yes with the outcome each resolves,
+    the wording for one record and several, a reset and a pick, and the
+    one actions object; and, for a change that lands many records'
+    references elsewhere, the status shown before the change is delivered
+    and, with the action unresolved, until the review is another, none below the threshold, none on
+    Cancel and shown on the yes before the change is delivered, and the
+    status a modal dialog that has closed by the time the action resolves.
+  - `choice-change-confirm-scope.ts` — `ChoiceChangeConfirmScope` and
+    `makeConfirmScope({ change, editsRemoved })`, which records a choice
+    change removes the edits of: the one record it names, the several it
+    names, or records after them into the same existing record too.
+  - `use-applying-choice-status.ts` — `useApplyingChoiceStatus`, which
+    delivers a choice change that is slow to apply behind its status. Its
+    `deliverBehindStatusIfSlow` delivers a change at once unless it lands
+    many records' references elsewhere (`referrersRetargetedIfMany`,
+    below). Then it commits the status (`flushSync`; the hook's
+    `retargetedReferrerCount` is how many the status says), waits for it
+    to be painted (react-kitchen-sink's `afterNextPaint`: a task after the
+    next frame) and only then delivers the change, since applying it holds
+    the main thread for seconds at 10,000 records and a status set in the
+    same task would never paint. The screen's `changeChoices` returns
+    before the change is applied, so the status shows until the review on
+    screen is another than the one the change was delivered to, and the
+    action resolves only after that commit (react-kitchen-sink's
+    `useValueChangeEffect`), so a caller that moves focus on `Changed`
+    does so on a page that is no longer inert.
+  - `many-referrers-retargeted.ts` — when a choice change is slow to
+    apply: **`MANY_REFERRERS_RETARGETED`** (300), the one threshold, and
+    `referrersRetargetedIfMany({ state, change })`, the records whose
+    references the change lands elsewhere (importer-core's
+    `ReviewMachine.referrersRetargetedBy`) when they are that many or
+    more. Each is resolved again, at about 0.35 to 0.45 ms a record at
+    10,000 records (#1566), so 300 take about the 100 ms a choice may take
+    without a sign of work. Its test pins one fewer and exactly the
+    threshold, and none for the same choice again and for a record no one
+    references.
+  - `applying-choice-status-overlay.tsx` — `ApplyingChoiceStatusOverlay`, the status of a
+    choice change being applied: a `role="status"` line with
+    react-tundraish's `InlineSpinner`, "Updating the references of N
+    records…" (`updatingReferencesMessage`), in a card at the top of the
+    window. It is a modal `<dialog>` for as long as it is rendered, so it
+    is over everything open, a dialog the choice was made in too, and all
+    of that is inert until it closes: nothing else can be asked of the
+    page meanwhile, and no key closes it. It takes focus as it opens, and
+    closing gives focus back to what had it.
+  - `use-record-dialog.ts` — `useRecordDialog`, which item of a list is a
+    dialog's active record (`activeRecord`), under its record's key, found
+    by the function the list hands it (`itemUnder`: the record sheet's host
+    reads the resolution by key, `OnePerRecord.get`; a picker's list finds
+    among its own entries):
+    `openRecord(key)` remembers the element that has focus and opens it,
+    `switchActiveRecord(key)` makes another record active in its place and
+    keeps what opened it (remembering what has focus only when the dialog
+    was closed), both stable, and `close()` closes it and, when what opened
+    it is gone from the page, focuses the list's fallback (focusable from
+    script). Once the list no longer holds the active record, the dialog
+    closes from that render on, unmounted rather than closed, so the hook
+    then forgets the record and focuses the fallback itself. The record sheet's host and
+    the existing-record picker's lists hold their dialog with it, each
+    unpacking it under its own names (`openRecordSheet`,
+    `openExistingRecordPicker`).
+  - `existing-picker/existing-picker.tsx` — the **existing-record picker**: point an
+    incoming Patient or Practitioner at an existing record Find candidates did
+    not offer. It opens for a record of a type an existing-record query can
+    be made for (`ExistingRecordQuery.queriableResourceTypeOf`), from its
+    row's link, its card's link or its sheet. It is react-tundraish's
+    `Dialog`, titled "Existing records", and opens over the record sheet
+    when the sheet opens it. It heads "Choose an existing Patient record", "For Tyra
+    Banks from a.har" (the file the hook that opens it names, `fileTitle`), then a search field ("Search", its placeholder what
+    a search of the type looks at), then the records as radio rows in two
+    groups: **Similar records**, the record's existing records
+    (`PlanEntry.existingRecordsOf`: the search's matches, each with its
+    grade as a badge in a tone no screen reader announces as a success or a
+    warning, Certain and Probable info, Possible neutral, then
+    the record under its derived id and the one the reviewer chose, with no
+    grade), filtered by the search's words over their title, subtitle and
+    identifiers; and **Other existing records**, the server records of the
+    type the search finds, those already listed left out. A row shows the
+    record's title (`existingRecordTitleOf`), a Patient's birthDate and
+    gender (`existingRecordSubtitleIfAny`), its qualified identifiers' values in
+    mono, and "updated YYYY-MM-DD" when it says. Under the groups, never inside one, so it is
+    there when a group lists none: the list's end, which reads the next
+    page as it scrolls into view (infinite scroll), says with Try again that
+    a next page could not be read (the records before it still listed, the
+    selection with them; Try again takes itself away as the page is read
+    again, so it moves focus to the status line), or says the
+    server found more records than are listed, whether the page limit or a
+    next page the client can't ask for cut the list off; one status line, always mounted so it is announced,
+    saying "Searching the existing records…" while nothing is read yet,
+    while a new search is read under the last one's records (which stay
+    listed, the selection with them), or while more pages are read for a
+    list that lists none yet; a danger `Notice` when a search fails before
+    any records are read (never an empty list); and, only once the list is read to its end, "No records
+    match “q”." or, with no text, "There are no existing Patient records.".
+    A selected record the search no longer lists once it lands is not
+    selected, nor is it once a later search lists it again. Once one is, what merging into it would change in the plan
+    under review (`possibleMergeIntoPicked`, once per selection): the
+    card tray's list of differences (`DifferenceList`), or "No fields
+    differ", and each identifier the merge adds. Last, a footnote saying
+    what a grade is read off, while a record listed has one, over Cancel
+    and Use this record, which reads "Choose a record" and is disabled until
+    a record listed is selected. Using it calls the hook's
+    `pickExistingRecord` and closes the dialog; Cancel, Escape and the × close it
+    leaving the choice as it was. The search field takes focus once the
+    dialog opens, and the `Dialog` puts focus back on what opened it (the
+    row's link, the card's link) when it closes. The list that holds the
+    row or card holds which record the picker is open for and renders the
+    picker itself, after its rows or cards, so the picker stays until its
+    dialog closes though a pick folds the row away or sorts it below its
+    group's shown page. The link that opened it is then gone from the page,
+    so focus goes to the list's heading, which is focusable from script.
+    The picker is open only for one of the list's own records: when a read
+    again drops the record, or moves it to the other list, the list holds
+    none from that render on, so a later read that brings the record back
+    does not open it. `ManualInspectionRecords` asks the hook before it shows
+    nothing, so this holds while no record needs a decision. The lists it shows are
+    computed once per search and selection,
+    not per keystroke. A third
+    group, "Other imported records", picking which would merge two incoming
+    records, is #1470 and not built.
+  - `existing-picker/use-existing-record-search.ts` — `useExistingRecordSearch`, the
+    picker's records: the search field's text, searched once typing pauses
+    300ms (`useDebouncedCallback`), through TanStack Query and
+    `useRunAuthed`, keyed under `SERVER_RESOURCES_QUERY_KEY` so a write
+    invalidates it, never stale on its own, and the last search's records
+    kept while the next is read (`keepPreviousData`). Its paging
+    (`ListPaging`, `LIST_PAGING`: 50 to a page, 10 pages at most) is a
+    parameter, which a test makes short. No text lists the type's stored
+    records a page at a time (`fhir-r4/clients`' `searchPageOfType`), up to
+    the page limit or to a next page the client can't ask the server for,
+    then said to be cut off. Any other text is searched on
+    the server, each search read up to the same end and said to be cut off alike
+    (`searchPagesOfType` under the type's own search parameters: the
+    importer builds only the parameters). What it finds is `Searching`,
+    `Failed` (a search that read no records failing) or `Found` with its
+    records, split as react-kitchen-sink's `pagedQueryStatusOf` splits a
+    paged read; where its list ends (`ListEnd`: `Complete`, `MorePages`
+    with a stable way to read the next page, `NextPageFailed` with the same
+    way to read it again, `CutOff`) and whether they are the last search's
+    (`isUpdating`).
+  - `existing-picker/existing-record-query.ts` — the `ExistingRecordQuery` namespace, pure:
+    what the text asks for, by the type searched (`fromSearchText`), and the one list
+    of the types it has a query for (`QueriableResourceType`: a Patient and a
+    Practitioner): blank text every record
+    (`Everything`); for a Patient, text typed as a date (`1990`, `1990-01`,
+    `1990-01-02`) those born on it, within the year or month for a partial
+    one, and for a bare year those carrying it as an identifier's value too
+    (`BornOn`, a `birthdate` search, and an `identifier` search); for a
+    Patient or a Practitioner, any other text those whose name holds every
+    word (a `name` search for any of the words, each found kept only when
+    its title holds them all) and, for one word, those carrying it as an
+    identifier's value of any system (`NameOrIdentifier`). Also
+    `holdsEveryWord` (case and accents aside) and `queriableResourceTypeOf`, a
+    record's type when a query can be made for it. A row and a card ask
+    `queriableResourceTypeOf` whether to link into the picker, the list asks it
+    before showing the picker, the picker and its search are typed by
+    `QueriableResourceType`, and the picker's text by type (`SEARCH_PLACEHOLDERS`,
+    `GRADED_ON_LINES`) is keyed by it.
+  - `wording/reason-tag.ts` — why a record is suggested what it is: what a card's
+    meta line says (`decisionReasonOf`), either kind of record's reason in
+    one line, as its sheet says it (`suggestionReasonOf`, from the record's
+    `RecordReview`), and a row's tag,
+    the suggestion's whatever the reviewer
+    chose or edited since (`reasonTagOf`, of the reason alone, which holds
+    what the suggested merge changes as the plan was made): "Identifier
+    match · same as existing" (`isSameAsExisting`, which the fold reads
+    too), "Identifier match · N field(s) differ", or, with no field
+    differing but an identifier the existing record lacks,
+    "Identifier match · adds an identifier"; "New · no match",
+    "New · not referenced". `DecidedAutomaticallyReason` is a suggestion's reason that
+    `Suggestion.isAskedOfReviewer` does not list under Needs a decision, so a
+    row's tag is exhaustive over what a row can have; `AskedReason` is its
+    complement, so what a card says is exhaustive over what a card can
+    have: a card takes an `AskedRecordReview`, a record review whose entry
+    is suggested for one. A person's last line adds its file and its
+    referrers; a record that is `Unneeded` adds that it is not written, for
+    a person in place of its referrers.
+  - `open-record-chevron.tsx` — `OpenRecordChevron`, the chevron at the end of
+    a control that shows a record in the sheet: a row's text, a card's title
+    and a reference in the sheet.
+  - `row-detail-text.tsx` — `RowDetailText`, a row's detail as shown: its
+    text, or an identifier's value in mono.
+  - `wording/row-text.ts` — a record's title, which its row, its Needs a
+    decision card and its sheet all show (`rowTitleOf`, read off its resource
+    as reviewed: a person's name, else the resource's one-line summary,
+    `wording/describe-resource.ts`' `summaryIfDescribed`, else its designation
+    (`RecordDesignation.designationOf`)), an existing record's title in an option (`existingRecordTitleOf`:
+    the same, else its literal reference), an existing record's subtitle in
+    the existing-record picker (`existingRecordSubtitleIfAny`, read off the
+    stored resource), and a row's
+    detail (`RowDetail`): a
+    Patient's birthDate and gender ("No birthDate"), a Practitioner's key
+    identifier in mono ("No identifier"), any other record's resolved
+    references as `field: display`, but those held in an extension
+    (`extension`, `modifierExtension`: `isListedInRowDetail`), which are
+    counted last, "3 extension references" ("No references to these records" for none), the display
+    being what a reference shows a reader (`readableDisplayOf`): the title
+    of the record of the import it names
+    (`PlanResolution.ResolvedReference`'s `namedRecordKey`, the plan's own
+    naming, `namedRecordOf`), whatever its choice, else the reference's own
+    display, either with " (display only)" when the reference as resolved
+    names nothing by literal or identifier (`isDisplayOnly`), as a
+    reference to a record not added with no key identifier does. A reference with neither has no part, and two
+    parts that read the same are one. A record's sheet shows such a
+    reference by its literal, else its identifier's value
+    (`referenceDisplayOf`), so a reference to an identifier several
+    records carry, which the plan names none of them by, still shows there.
+    `referencedRecordOf` is a record as a reference names it: its key, its
+    type, its title and how the plan counts it; the plan page memo holds every
+    record of the resolution so by its key (`ReferencedRecords`), which a
+    record's sheet also reads.
+  - `wording/describe-resource.ts` — a resource's one-line summary per type, read
+    off the decoded resource's summary fields (`summaryIfDescribed`, `None`
+    for a type with no summary or one whose summary fields say nothing).
+    A summary field left `null` by the decode, or `undefined` by a resource
+    no decode made, says nothing. A MedicationRequest or MedicationDispense
+    names its drug however it states it (`MedicationChoice.labelOrCode`: the
+    inline concept, else the `display` of `medicationReference`), then its
+    status. A CodeableConcept and a Quantity are
+    shown as fhir-r4 gives them (`CodeableConcept.labelOrCode`,
+    `Quantity.text`), the same two rules `field-value-text.ts` reads them
+    by, so a value reads the same in a title and in a difference.
+    An ImagingStudy reads as its modalities' codes in series order and its
+    description, then the day it started (`CT Chest · 2024-03-02`,
+    `PT CT Whole body · 2024-03-02`): a date as written, an instant as the
+    day it falls on in the reader's own time zone (`nameIfAny` reads
+    the zone of the review's `readAt`, which `useImportMachine` reads in
+    `DateTime.layerCurrentZoneLocal`), which is the zone a DICOM import reads its
+    files' dates in unless its settings say another, so the row and the
+    study's name at Choose files say the same day. A DiagnosticReport
+    reads as its code, the day of its `effective[x]` in the same time zone
+    (a period's start and end days, one day when they are the same), how
+    many results it lists, and its status
+    (`Laboratory report · 2026-08-13 · 2 results · final`); its decode holds
+    `effective[x]` as an instant, so a date written without a time is its
+    UTC midnight and reads as the day before west of UTC (LifeLabs, the
+    only format that makes one, writes an instant). A
+    ServiceRequest reads as its `code`, else as its first identifier typed
+    an accession number (`fhir-r4`'s `IdentifierTypeCoding.AccessionNumber`,
+    HL7 v2-0203 `ACSN`, whatever its system): `Accession 12345`.
+  - `write-complete-notice.tsx` — a section labelled by its heading,
+    **Import complete**, then a success `Notice` of what was created,
+    updated and linked, with **Import more files** as its action, which the
+    screen passes in (`onImportMoreFiles`): it empties the staged batch and
+    starts over. Under the notice, react-tundraish's `ItemList` lists the
+    results by file: one item per file set of the review written, titled by
+    its format's display title, with its file names over the summary card's
+    line for it (`fileSetLinesOf`).
+  - `file-set-title.ts` — `fileSetTitleOf`, how the plan titles a file set
+    from its format and picked files: its format's display title (its
+    `format` is a `FormatKind`, so the registry always has it) and its files' names
+    (`FormatDecode.titleOf`). A file set's section, an action-required
+    notice's list and Import complete all title a set through it.
+  - `wording/plan-text.ts` — every sentence, label and plural the page shows.
+    `LABEL_WORDING` holds how the page words each label of the plan
+    (`PlanResolution.Label`), one row per label, in the order the summary
+    card and a line of counts list them: its count word, what became of a
+    record ("new", "updated", "linked", "not added", "not needed", "open"),
+    which a file set's line, a group's line and Import complete say after a
+    count; whether the summary card counts it (`isCountedOnSummaryCard`),
+    headed by its count word capitalised (`summaryHeadingOf`); and the state
+    a record's sheet gives a reference to a record with it. Counts and states
+    say what became of a record; only the choices a reviewer clicks ("Save as
+    a new record", "Use Tyra Banks", "Don't add") use action words. The page says "identifier match" for an
+    identity match (`RecordWithCandidates.identityMatchesOf`): the tag
+    "Identifier match · …" (`identityMatchTag`, `IDENTITY_MATCH_ADDS_TAG`) of
+    a record with one, and the count "N identifier matches"
+    (`DecisionReason.IdentityMatches`) of a record with several. An
+    identifier is what the page already says a record is matched by
+    ("Matched by identifier", "adds an identifier"), and a record's identity
+    match is found through its identifier: by a search for it, or under the
+    id Place derived from it. A source file's is the exception: it is found
+    under the id derived from its bytes and name, and tagged alike.
+    Everywhere but in those strings, prose and names say identity match. The
+    order of the listed rows by label is not wording, so it stays beside
+    its rule (`ResourceTypeRows`' `rowOrder`).
+    `wording/record-text.ts` — `updatedOnOf` (when a stored resource was
+    last updated), `fileTitleOf` (the names of the files of the file set a
+    record is listed under, looked up in the batch by its id with
+    `fileSetWithId`; a list computes it and hands it to a memoised card, the
+    record sheet's heading and the existing-record picker as `fileTitle`) and `statedIdentityFieldsOf` (name, birthDate, gender for a
+    Patient; name for a Practitioner). `wording/field-value-text.ts` — a top-level
+    field's value as shown (`ShownValue`: its text, and the whole of it
+    when cut short): each name as shown, an address as its lines,
+    each contact point as its system and value, each with its `use`;
+    identifiers as their values (in mono); `extension` as how many; the
+    common FHIR shapes by what they say (a Narrative as "Narrative", a
+    CodeableConcept, Coding, Reference, Period or Quantity as its text);
+    anything else as compact JSON cut short at 80 characters, the whole in a
+    tooltip (`field-value.tsx`'s `FieldValue`, which takes it as `shown`).
+    `differenceValuesOf` shows two values that
+    differ but would read alike as JSON.
 - **`src/registry.ts`** — the React half of the closed format registry (above).
-- **`src/identity/`** — the identity map in the screen.
-  The review of a batch is one hook composed of three, each in its own file:
-  - `use-link-choice-review.ts` — `useLinkChoiceReview`
-    discovers the batch's referents (`discoverReferents`) and memoizes the
-    **resolved** batch (one whose mentions are resolved) with each
-    the plan it was resolved on (`ResolvedBatch.plan`), which the rows ask
-    each referent's `LinkTarget` of (`LinkPlan.linkTargetIfReferentKey`).
-    Both are Effects on the clock, run synchronously in the memo;
-    their failures are states: a `DuplicateReferent` is `refused`, with the
-    batch's last resolving that succeeded when a re-decode is what refused
-    it (the screen keeps that review up under the refusal, confirm
-    disabled, so the reviewer can undo the setting; on a first decode it
-    says why and offers the picker), and a
-    choice that cannot be resolved after a re-decode (`InvalidLinkChoice`)
-    falls back, the reviewer's own to its matched default, a default to
-    `New`. The screen blocks its first paint on the batch's match, as it
-    does on the server diff, and hands the resolved batch and its stored
-    candidates to `useServerDiff`, and the resolved batch to `PreviewPanel` and the
-    confirm, which take a `ResolvedBatch` and so see what gets written; a
-    failed match shows an alert and leaves every referent on `New`.
-  - `link-choice-review-state.ts` — the `LinkChoiceReviewState` types: the
-    `Mapped` batch (referents, choices, the stored resources the defaults link
-    to, the batch's `storedCandidates`, the resolved batch with its plan, and the `mentionLinkOptions` the rows' mention selects offer), the
-    `Type` of states (`loading`, `ready`, `error`, `refused`) and the hook's
-    `Review` surface: `choose` for a referent, `chooseMention` for one
-    mention of one resource.
-  - `mention-link-options.ts` — `MentionLinkOptions`, the pure half of the
-    per-resource mention selects, read off the plan (`fromPlan`): exactly
-    its resolved resources (`LinkPlan.resolvedResources`), one per record
-    that will exist once the batch is written, by the type it is, each a
-    link choice option labelled by the resolved resource's `label` and
-    paired with the `LinkChoice.MentionLinkChoice` picking it makes
-    (`LinkToDecodedReferent` of its `ownerReferent`, so the mention follows
-    that referent's later link; `LinkToStoredResource` for a stored record no
-    referent owns, which no referent's later choice moves), plus each
-    record's label by literal reference, which `describeResource` names a
-    row's subject by.
-  - `use-stored-candidates.ts` — `useStoredCandidates(batchId, resources)`
-    finds the stored candidates of the batch's first decode once per batch
-    (`StoredCandidates.find`, one `ResourceMatch.findCandidates`). It is a TanStack
-    query keyed by the batch id, and gives them as an `Option`, `None` until
-    they are in and when the match failed. `useLinkChoiceReview` passes each
-    referent's own resource first, then every decoded row's resource. It
-    derives each referent's default beside the query
-    (`ReferentMatch.defaultChoices`, over `StoredCandidates.empty` until they
-    are in, so every referent takes `CreateResource`),
-    and labels the stored resources the defaults link to or update
-    (`LinkChoice.storedResourceOf`).
-  - `use-reviewer-link-choices.ts` — `useReviewerLinkChoices` keeps the
-    reviewer's choices on top of the defaults by `Referent.key` across a
-    settings re-decode in a `ReferentLinkChoiceSet`, their link choice set
-    by mention beside it in a `MentionLinkChoiceSet` (by
-    `MentionLinkChoiceSet.key`, set by `chooseMention`), and the referents and
-    resources of the batch's first decode (`FirstDecode`), which the match
-    reads. A fresh pick starts over.
-  - `use-last-resolved-batch.ts` — `useLastResolvedBatch`, the batch's last
-    resolving that succeeded, which a refusal is shown over.
-
-  The referent block, "People and providers in this import", is one file
-  per job:
-  - `referent-rows.tsx` — the block the panel renders above the format
-    groups (its `referentRows` slot): a tally of the records the referents
-    are linked to (`ReferentTally`: a stored record, or one this import
-    writes, is counted once however many referents share it), then one
-    group per `LinkableLogicalReference.RESOURCE_TYPES`
-    entry that has referents. A list that failed is said under its group,
-    and only the search's hits are offered; a list the page limit cut off is
-    said too. While the batch is `refused` the selects are disabled, since a
-    choice could neither be resolved nor shown.
-  - `referent-row.tsx` — one referent's line, memoised: its label, a select
-    of its options, and its warning.
-  - `link-choice-options.ts` — the `LinkChoiceOptions` view model: the
-    options a referent's select offers, in two groups: `New`, or an update of
-    the stored copy under its own id when one is known
-    (`UpdateStoredResource`, a re-import's default), then the stored
-    resources of its type **On the server**. A prescriber or provider the
-    import implied is a referent like any other, so it offers the same.
-  - `referent-line.ts` — the `ReferentLine` namespace: a group's lines (a
-    referent, its choice, its options, its warning), each built once per
-    change of what it is built from (its own choice and the stored list) and
-    kept
-    across every other change, so a select change rebuilds the lines it
-    changed and the memoised rows of the others skip their render. The
-    warning is `DifferingDemographics`: a Patient linked to a stored one
-    whose family name, given name or birth date (`Patient.demographics`)
-    differs gets a
-    warning line, never a block; a Practitioner has nothing compared.
-  - `use-referent-group-lines.ts` — `useReferentGroupLines`, the group's
-    React side: the stored options as one memo per group, shared by its
-    lines, and the built lines kept in state across renders.
-  - `use-stored-resources-of-type.ts` — `useStoredResourcesOfType`: the
-    server's own stored resources, every page read up front
-    (`POST <Type>/_search` through `fhir-r4/clients`' `searchPagesOfType`, capped at
-    ten pages: a select has no room for a load-more action, and a personal
-    server holds a household, not a hospital), each labelled on the way in
-    since `LinkableResource.labelOf` reads the clock. The read starts beside
-    the batch's match: `usePrefetchStoredResources` observes the same query,
-    `storedResourcesQuery`, for each referent type through `useQueries`, as
-    soon as the batch's referents are known. It is never stale on its own. A
-    confirm invalidates it, the one thing that changes it.
-  - `referent-text.ts` — the block's strings, which say "server", never
-    "device": the importer can be pointed at any FHIR server.
-
-- **`src/run/`** — the two hooks that drive the flow's halves, held apart from
-  the view they feed: the read (`use-import-run.ts`) and the opt-in write
-  (`use-confirm-import.ts`). The confirm hook is the write half and does not
-  belong under `preview/`.
-  `use-import-run.ts` is React state around `importer-core`: `run` calls
-  `readBatch` (through `useRunAuthed`) over the whole pick and holds the
-  resulting `DecodedBatch`, `applySettings` calls `redecodeFormat` for the
-  one format whose settings changed — from the `PickedFile`s that format's
-  group holds (`files`), keeping every id and review key, so keyed selections keep
-  applying — and it owns the `FormatSettings` record, the `batchId` that tells
-  a fresh pick from a re-decode, and the in-flight ticket that drops a stale
-  result. It imports the registry rather than taking it as a parameter, so its
-  dependency arrays say what they mean. It provides the read's
-  `DecodeRequirements` there, `positioned-text-web`'s
-  `positionedTextExtractorPdfjs` for the LifeLabs decode. Grouping, decoding,
-  and folding outcomes all happen in the core.
-- **`src/preview/`** — the review view and the state it needs.
-  `use-server-diff.ts` pre-classifies every previewed resource against its
-  stored copy (`new` / `unchanged` / `changed`) for the row badges and the "already
-  there, so out by default" rule (`unchangedKeysOf`), keyed **by review group and then by resource
-  key** (`GroupComparisons`, over `importer-core`'s `ReviewGroup`) — two
-  formats can carry the same resource key, so
-  a flat map would let one format's verdict overwrite another's. Within one
-  format the keys are already distinct, because the import stage
-  (`DecodedFileSet.adopt`) namespaces each file set's keys by its first picked
-  file's slot in the batch. A resource's stored copy is the stored resource
-  its identifiers name, read off the batch's stored candidates
-  (`StoredCopy.of`) without a request. It is compared by content with its
-  `id` dropped (`compareWithStoredCopy`), so a copy stored under another id
-  still reads `unchanged`. The write still goes to the resource's own id. A
-  resource whose stored copy is `None` is compared with the copy under its
-  own id, and so is every resource when the match failed. So a stored copy
-  whose identifiers were edited reads `changed`, not `new`. Every such
-  resource goes in one `POST /` batch of GETs (`classifyAgainstServer`),
-  sent only when there is one. The screen blocks the
-  first paint on it but **not** on the re-classification a settings change or
-  a link choice triggers, since unmounting the panel mid-review would drop the
-  focus of whatever control the reviewer is using; the verdicts the batch last
-  settled on stay on screen (`refreshing`), a failed classification having
-  settled on "every id is new", and the confirm waits for the new ones, since
-  the defaults are read off them. A failed classification is retried
-  twice before it is reported; a fresh pick carries nothing over.
-  `preview-panel.tsx` renders the batch grouped by format — one group per
-  format that has a group (`ReviewGroup.entries`), its settings form (the registry's own
-  `SettingsPicker`, indexed by the format tag, in its box; neither for a
-  format with no picker) over that format's sectioned,
-  per-resource review — then the batch's **linked records** (the linked
-  records' group, `ReviewGroup.LINKED`, the records it names but holds no
-  copy of, as the referent rows link them)
-  read-only with their diff badge and no toggle or edit, under one shared
-  confirm, gated on the batch writing at least one resource. The panel's
-  counts come off `importer-core`'s `planWrite`, the plan the confirm
-  submits: the confirm names the `Included` decisions, one per `Type/id`,
-  and the `Excluded` ones. Which linked records are written is that plan's
-  too, not a toggle: none the server holds unchanged (`Unchanged`; the
-  screen hands the panel and the confirm the same `unchangedLinked`, the
-  linked group's `unchangedKeysOf`); otherwise every stored copy,
-  whatever the reviewer excluded, since the link choice is the consent to
-  it. The diff keys its verdicts by
-  `importer-core`'s `ReviewGroup.Key`, a format or `ReviewGroup.LINKED`, so the linked
-  records' badges are their own. It is the
-  panel, the actions and the editor dialog only; the review body it renders
-  per format is
-  `format-review-body.tsx` — named for what it covers, one _format's_ review
-  across every file that format claimed (per-type tallies, one titled section
-  per decoded section with include checkbox and one-line `describeResource`
-  summary, Edit/Revert, unreadable-file rows, and the notes folded into a
-  collapsed details block). Above the sections it lists every resource the
-  referent links leave a mention unlinked in again
-  (`UnlinkedMention.leftByReferentLinks` on the batch's plan, asked by
-  `unlinked-mentions.ts` of each row as edited, else as decoded in the
-  batch's `decoded`, a format's own source file never),
-  under **Needs a patient** (an unlinked or empty `subject`) or else **Needs
-  a provider**, each with why in one phrase ("names no patient", "names an
-  account you chose not to link", "names a provider you chose not to link",
-  "points outside this import", as the row reads now); the group is a second
-  view of the same rows, so a pick, which is no edit, keeps the row there
-  and in focus, while an edit that gives its subject a record of the device
-  takes it out. Every row whose resource makes a mention the
-  map can link (`Mention.linkableIn`) carries an inline select per mention,
-  read as part of its summary line ("for Tyra Banks", "requested by …"):
-  the records offered for the type the mention names
-  (`MentionLinkOptions`), the one it names now when none of them is it, plus
-  Don't link where the mention keeps something to name or the referent
-  choices leave it unlinked. A pick is a mention link choice in the identity
-  map (`onChooseMention`), never an edit: the resolved resource redirects
-  the mention there and the row is not marked edited; a row with an edit
-  override shows and writes the override resolved on the plan
-  (`StagedImport.resolvedResourceOf`), so the pick, and any later link of a
-  referent it names, moves it too. Whether a row is included is the
-  reviewer's tick, else the screen's default, so a patient picked for a
-  resource without one takes it in, Don't link leaves it out again, and
-  Revert leaves one out again when the resolved resource has no patient
-  either, unless the reviewer ticked or unticked it themselves.
-  `describe-resource.ts` reads a decoded resource in its wire form and names
-  its subject by the label of the resource it is redirected to, else its `display`,
-  never by its `Patient/<id>`. A section's tri-state heading toggle is
-  `section-toggle.tsx` — `{ title, keys, isIncluded, onSetIncluded }`, the
-  `indeterminate`-via-ref pattern — shared with the server source-file list's
-  study sections, which passes its own selected-id set where the review body
-  passes `StagedImport`. The server-diff badge and its field-level
-  disclosure are `diff-badge.tsx`, and every user-visible string is
-  `preview-text.ts` — imported from there by everything that shows one,
-  including this package's `index.ts`, rather than re-exported through the
-  panel.
-  `use-confirm-import.ts` is the opt-in write action: `planWrite` (in
-  `importer-core`), then one `persistTransactionBundle` of exactly the
-  resources of its `Included` decisions, in the plan's order, the linked
-  records first. It adds nothing to any
-  resource — no id locking, no provenance stamping — because the import stage
-  already minted the source file and stamped every extracted
-  resource's `meta.source`. The transaction lands whole or not at all, so a
-  rejected entry refuses the batch and every entry reports the one cause;
-  there is no separate upload step to fail.
-  `resource-editor.tsx` (+ `resource-editor-helpers.ts`) is the inline JSON
-  editor: **Keep** parses the text, decodes through
-  `Schema.decodeUnknown(FhirResourceSchema)`, and refuses the edit unless it
-  parses and preserves `resourceType` / `id`; `describe-resource.ts` is the
-  pure one-line summary per resource type.
-- **`src/results/`** — the outcome. `import-outcome.ts` is the pure fold: the
-  per-format `ImportOutcome` and the `FileImportResult`/`BatchOutcome`
-  aggregate (`summarizeBatch`, `isPartialBatch`) — the `files` and, beside
-  them, the `linked` records' results, counted as resources and never as
-  files — every row carrying the format result's `title` (its claimed file
-  names, or the linked records' heading) rather than a file name of its own,
-  all on `collectImportSummary` semantics (any failure ⇒ partial; nothing
-  written of what was attempted ⇒ failed);
-  `import-results.tsx` renders the batch grouped by response code — every
-  submitted resource (the source file included) with its status, plus the
-  formats that had nothing to import — under one aggregate tally, which a
-  batch that wrote linked records alone words as such rather than as
-  resources across no file. Only claimed
-  formats appear: a format that took no files is not a "nothing to import"
-  row. There is no
-  upload-failed section: a rejected source file is an ordinary failure row.
-- **`src/sources/`** — the picker. Every source here yields
-  `PickedFile.NamedBytes` (`{ fileName, bytes }`); the id a pick is known by is
-  `importer-core`'s `readBatch` to mint, and nothing in this directory does.
-  `local-file.ts` is the
-  format-blind "read a local file's bytes and identify it against the
-  registered formats' `detect`" gate — no format's `decode` runs at
-  pick time; `server-source-file-list.tsx` is the uploaded-source-files pick
-  source (one flat list of rows, paged by a bottom sentinel, a per-row
-  selection control and an explicit **Preview** with the raw-contents modal it
-  opens), spanning every registered format through
-  `PickedFile.FromDocumentReference` under that format's constants, and
-  exported for the anonymizer shell's `serverSource` slot as much as used
-  here. Its one knob is **`maxPicks`**: left out there is no cap, and the one
-  **Use selected as source** action fetches every checked row and hands them on
-  as one list; `maxPicks={1}` renders the rows as radios sharing a name — so
-  selecting one deselects every other — and names the action **Use as source**;
-  any other cap disables the remaining checkboxes once it is reached.
-  `source-picker.tsx` composes the drop-and-pick zone, the file input it opens,
-  a **Choose files** button, a **Choose a folder** button, and that server list.
-  There are no modes: a local pick is never trimmed, and the server list inside
-  it is mounted with no cap. The folder pick is the same batch path —
-  a DICOM study arrives as a directory of hundreds of `.dcm` files, and the
-  files it yields go through the same detectors and the same by-name rejection
-  notice. The list decides
-  nothing about what an import _is_ — and groups nothing: a row that names a
-  `context.related` resource shows it as a secondary line, the selected rows go
-  on as one pick, and the format's `decode` groups them.
+- **`src/sources/`** — the import's file sources, in a folder each. Every
+  source here yields `PickedFile.NamedBytes` (`{ fileName, bytes, lastModified }`,
+  the modified time `None` for a file off the server); the id a
+  pick is known by is `importer-core`'s `readPickedFiles` to mint, and nothing
+  in this directory does. Each component holds its own state and
+  handlers, but for the staged batch, which the screen holds, and shows
+  what it reads in small parts beside it.
+  `sources-text.ts` holds every word they show.
+  - `staged-batch.ts` — the `StagedBatch` namespace, pure: the files
+    gathered at Choose files and not yet read. A file from this device is a
+    `LocalFile` once identified, `Recognised` by the registered format whose
+    `detect` claimed it (a `FormatKind`, which keys the registry that titles
+    it), with its bytes, or `Unrecognised`, its name alone, either with
+    its `contentHash` (the base64 SHA-256 of its bytes, the digest a source
+    file's `Attachment.hash` carries), and a
+    `StagedLocalFile` in the batch: that `LocalFile` under an `id` no other
+    file staged since the batch was empty has, each with its own Remove.
+    Two files with one hash are the same file, whatever their names or
+    sources: a ticked row is known by its `SourceFileRow.contentHash`, when
+    it carries one. `withLocalFiles` stages a file to be read at most
+    once, and `withServerFiles` ticks a row only if it is a new file: each
+    skips a file that is the same file as one staged to be read, or as one
+    to be read brought earlier in the same drop, dialog or tick. An
+    unrecognised file is never read, so it skips only itself brought again
+    under its own name: recognition depends on the name too, and
+    `IM0001.dcm` is staged beside an unrecognised `IM0001` of the same
+    bytes. Each holds the files it skipped in `skippedDuplicateFiles`
+    until the batch's next change: each a `SkippedFile`, a `LocalFile`
+    (`Local`) or a row (`Server`), which the picker names. Two copies of
+    one file would be read as two file sets whose records share their
+    provisional ids; a row with no
+    hash is staged, and the read sets aside a pick that is the same file as
+    an earlier one (`importer-core`'s `claimPicks`). The ticked source files are a
+    `SourceFileSelection`. `localFilesToRead` is the recognised files in the
+    order staged, and `countToRead` how many files Continue sends: an
+    unrecognised file is never sent and never counted.
+  - `import-file-picker/` — `ImportFilePicker` is Choose files over the
+    staged batch it is given (`batch`, `applyBatchChange`): the drop zone (a
+    button that opens the file dialog), a line naming the formats read,
+    **Choose a folder** (a browser opens a folder in a dialog of its own),
+    the read failure, a warning naming the files the latest drop, dialog
+    or tick skipped as already added, the files staged **From this device**
+    (`staged-local-file-item.tsx`'s `StagedLocalFileItem`: titled by the
+    format's registry title over the file name, with **Remove**, which
+    takes itself away, so focus moves to the next file's Remove, else the
+    one before, else the drop zone; an
+    unrecognised one titled by its name, tinted and saying so), the server source file rows (`ServerSourceFileRows`,
+    their selection the batch's ticked source files), and **Continue with N
+    files**. The two lists' headings are `<h2>`s, one level under the
+    page's `<h1>`. A drop or a dialog stages every file it yields, recognised or
+    not, but for a file already added; `local-file.ts`'s
+    `identifyLocalFile` reads a file's bytes, hashes them, and identifies it as a `LocalFile` against the registry's formats in
+    registry order (no format's `decode` runs while staging); the picker,
+    its rows and the server rows all read the registry themselves. Continue fetches the
+    ticked source files (`fetchSourceFiles`, in the order the selection
+    holds them) and, once it is painted busy (react-kitchen-sink's
+    `afterNextPaint`), calls `onContinue` with the
+    recognised files from this device, then those, as one batch: the read's
+    first stretch holds the main thread, so a batch sent in the same task
+    would leave the page still until it ends. From the press to the plan
+    page Continue is busy: fetching, then the read and the plan (Planning),
+    and the review's start, which the import applies before the phase
+    becomes Reviewing; its spinner turns on the compositor, so it keeps
+    turning while the main thread is held. It is busy
+    (`aria-busy`, react-tundraish's `InlineSpinner`, **Reading…**) while it
+    fetches and while `readStatus` is `Reading`, doing nothing then, marked
+    unavailable with `aria-disabled` rather than `disabled` so it keeps
+    focus through a fetch or read that fails, and disabled while the batch
+    would send nothing. While `readStatus` is `Reading`, **Cancel import**
+    stands before it (`onCancelImport`, the plan's words). It takes itself
+    away, the read status back at `NotAsked`, so focus moves to Continue
+    (`useValueChangeEffect`), the batch there to send again. A fetch that
+    fails keeps the batch, and the rows say so under
+    their heading. A folder is the same batch path: a DICOM study arrives
+    as a directory of hundreds of `.dcm` files. While Continue's batch is
+    fetched and read it stays as it was sent, so the plan and the batch
+    Cancel import comes back to are the same: the drop zone, Choose a
+    folder, each Remove and the server rows' selection
+    (`selectionDisabled`) are disabled, and a drop stages nothing.
+  - `server-source-file-list/` — the uploaded source files on the FHIR
+    server. `server-source-file-rows.tsx`'s `ServerSourceFileRows` is the
+    heading, what a failed fetch of the selection says (`selectionFetchFailed`), one
+    flat list of rows, the next page loading as the list's end scrolls into
+    view, each with a selection
+    control and an explicit **Preview**; it holds no selection
+    (`selection`, `onSelectionChange`, `maxPicks`), but a toggle hands the
+    caller the selection with the row in its listed place, since only the
+    rows know the server's order. With `selectionDisabled` every row's
+    control is disabled, its Preview still open. What its caller passes as `children` (the
+    list's action) shows after the rows once the server lists any. It spans every
+    registered format through `PickedFile.FromDocumentReference` under that
+    format's constants. `SourceFileRows` shows what it holds: a failed load,
+    the first page loading, none, or a `SourceFileRowItem` per row: titled
+    by its format's registry title (`row.format`) over its file name, which
+    wraps rather than being cut short, with its date and Preview beside it,
+    or under it below 768px. A line says while the next page loads.
+    `server-source-file-list.tsx`'s `ServerSourceFileList` is those rows
+    with a selection of its own and one action that fetches every selected
+    row and hands them on as one list (`onPick`); it is exported for the
+    anonymizer shell's `serverSource` slot. The action shows once there are
+    rows, disabled while nothing is selected. `source-file-selection.ts`
+    holds a selection, the selected rows in the server's listed order (rows,
+    so a row ticked on a page no longer loaded can still be fetched, and
+    keeps its place among the ticked rows), and its one knob, **`maxPicks`**: left out there is no cap,
+    and the action is **Use selected as source**; `maxPicks={1}` renders
+    the rows as radios sharing a name, so selecting one deselects every
+    other, and names the action **Use as source**; any other cap disables
+    the remaining checkboxes once it is reached. The rows decide nothing
+    about what an import _is_, and group nothing: a row that names a
+    `context.related` resource shows it as a secondary line, "source of"
+    the reference's `display`, or "source of an imaging study" for a
+    reference with none (`sourceOfLine`), never the literal; the selected
+    rows go on as one batch, and the format's `decode` groups them.
+    - `source-file-preview/` — `SourceFilePreviewDialog`, the raw-contents
+      modal a row's Preview opens. Its body reads the source file back once
+      per open and says while it loads or that it could not be read;
+      `SourceFileContents` shows its bytes by its format's content type: DICOM through the DICOM preview, a
+      PDF in a sandboxed frame at a `blob:` URL, JSON or a HAR pretty-printed
+      (as it is when it does not parse, nothing inline above 5 MiB), anything
+      else as a notice of its size.
 - **`src/queries/`** — the reads. `source-files.ts` is the paged, format-blind
   `DocumentReference` search: one request per page with `category` set to
   the comma-joined `system|code` tokens of every registered format
@@ -382,107 +1572,59 @@ The importer has no HTTP wire union to derive, so there is no separate
   format they came from, each row dated by the stored resource's own
   `meta.lastUpdated`; plus `fetchSourceFile` — the one
   fetch-and-decode through `PickedFile.FromDocumentReference` under that
-  format's constants, which both a row selection and the preview modal read
-  through.
-  The continuation cursor comes out of a bundle's `next` link through
-  `fhir-r4/clients`' `nextPageToken` (see the trap); `keys.ts` holds the
-  query-key roots.
-- **The source file is a reviewed resource the import stage minted.** Every
-  pick's source file `DocumentReference` is minted by `importer-core`'s import
-  stage, which `readBatch` and `redecodeFormat` run over every format's
-  `decode`, under that format's constants, and arrives as its own
-  "Source file" section ahead of that file's extracted ones, keyed
-  `<pick id>/source-file/<fileName>`. The shell neither mints it nor
-  keys it, and dispatches on no format tag to get it: it reviews the row like
-  any other resource, so the reviewer can edit its JSON or skip it. A settings
-  re-decode re-mints it at the same deterministic id, so the review key and the
-  `meta.source` links survive — and so does re-picking the same file off the
-  server, which is why its row comes back `unchanged` from the diff and
-  out by default. The source-file list query is
-  invalidated once at end-of-batch (a fresh source file is a new
-  `DocumentReference` the picker should see next pick — cheap even when none
-  wrote).
+  format's constants, which a selection's fetch (`fetchSourceFiles`, every
+  row of one) and the preview modal read through.
+  A later page is the previous bundle's `next` link, followed verbatim;
+  `keys.ts` holds the query-key roots.
+- **The source file is a record of the plan Place minted.**
+  Every pick's source file `DocumentReference` is minted by `importer-core`'s
+  Place step, which `readPickedFiles` runs over every format's `decode`, under
+  that format's constants, and its file set's file-set records start with the source files of its picks, each keyed `<pick
+  id>/source-file/<fileName>`. The shell neither mints it nor keys it, and
+  dispatches on no format tag to get it: the plan suggests a choice for it like
+  any other record. Its id is deterministic in the file, so the `meta.source`
+  links survive a re-read, and a file re-picked off the server mints the source
+  file it came from, which the plan links to rather than writes again. The
+  source-file list query is invalidated after every write that was sent (a fresh
+  source file is a new `DocumentReference` the picker should list next time).
 
 ## Traps
 
-- **The read half writes nothing, and the split is the whole product.** Reaching
-  a review issues no writes — `decode` requires no client, only the PDF
-  extractor, and is run for its data only, and the confirm writes exactly the reviewed objects
-  (`planWrite`'s `Included` decisions over the formats' decoded sections)
-  with no re-parse. A test pins this on the wire (zero writes to reach a review, and
-  the reads are the source list, one identifier search per referent, the diff
-  bundle and the stored resources per referent type); do
-  not add a write to the read path (e.g. an "auto-upload on pick") that would
-  collapse the opt-in seam. A settings change re-runs `decode` — still the
-  read half, still no writes.
+- **The read half writes nothing, and the split is the whole product.**
+  Reaching the import plan issues no writes — `decode` requires no client,
+  only the PDF extractor, and planning only searches and reads the server —
+  and Import writes exactly the resolution on screen (`ImportWrite.of`) with
+  no re-parse. A test pins this on the wire (no writes to reach the plan, and
+  the reads are the source list, the identifier searches (one per type for
+  the records, one per type for the external references) and one batch
+  reading what is stored under the ids the import would write); do not add a
+  write to the read path (e.g. an "auto-upload on pick") that would collapse
+  the opt-in seam.
+- **The page resolves no plan.** The Review machine resolves the plan as
+  it makes each review, and the phase holds the review from Reviewing to
+  Done. The page shows that review, and Import sends the write it holds,
+  so the write sends exactly the resolution on screen.
+- **The write lands whole or not at all, and a failed write keeps the
+  plan.** The plan is one `transaction` bundle, which the server lands every
+  entry of or none (`fhir-r4-rust`'s `batch_bundle_at_base.rs` pins HFS doing
+  so). `persistTransactionBundle`'s error channel is `never`, so a refusal is
+  every entry's outcome failing under the one cause, not a raised error: the
+  page goes back to Reviewing with `WriteFailure.Refused` for a `4xx`, and
+  the plan and its resolution as they were, so Import can be pressed again.
+  A `5xx` (a gateway's `504` on a slow commit among them) or an outcome of
+  `HttpStatus.NO_RESPONSE_STATUS` does not say whether the transaction landed: that,
+  and a run that failed outright, is `Unanswered`, and the page says it is
+  not known whether the records were written. A transaction never sent (a
+  resource that does not encode) is `NotSent`, and the page says the
+  records could not be sent to the server. Any `2xx` answer but a
+  `202 Accepted` is the import done, since the transaction landed whole. Nothing
+  offers a way off the page while the write is in flight, since it lands
+  whatever the page shows.
 - **`ServerSourceFileList` never writes.** The list is a search, a selection is
   a `DocumentReference` GET, and a preview is the same GET plus a bytes
   render. It is exported into the anonymizer shell's `serverSource` slot
   precisely because it is read-only; do not add a write to it — the preview
   modal is deliberately not editable, either.
-- **Selection state lives in the screen, not the panel.** `PreviewPanel` is
-  controlled — the screen passes `selectionFor` in and receives every change
-  via `onSelectionChange`, holding the canonical
-  `Map<FormatKind, Selection>` so it can hand the confirm the exact selection
-  each format was reviewed with (`planWrite` reads each format's own
-  decoded sections under it). Same for
-  settings: the panel renders `settings` and reports `onSettingsChange`;
-  `useImportRun` owns the record and the re-decode. Don't move either down
-  into the panel, or the shell and the view can disagree.
-- **The confirm is one `persistTransactionBundle`, and nothing is stamped at
-  confirm.** `planWrite` (in `importer-core`) turns the formats' decoded
-  sections plus the reviewer's selections, and the batch's linked records,
-  into a **`WriteDecision`** per reviewed resource — `Included`, `Excluded`,
-  `Unchanged`, `Unreferenced` or `Superseded` — a set leading with its
-  source files in the same bundle as its
-  extracted resources, no upload-then-persist sequence and no ordering to
-  protect. `importBatch` hands the `Included` decisions' resources, in the
-  plan's order, to one `persistTransactionBundle`: it does not look for the
-  source file, lock an id, or write `meta.source`, because the import stage
-  already minted the source file at a deterministic id and stamped
-  every extracted resource with its reference. A source file row the reviewer
-  **excluded** is simply not written, and the resources keep their
-  `meta.source` — the link points at a `DocumentReference` this batch chose not
-  to upload, which is the reviewer's decision, not a rewrite the shell makes.
-  The batch is one Effect run through `runAuthed`, and its outcomes are handed
-  back by position: the write reports one outcome per resource handed in, so
-  each `Included` decision is zipped with its own outcome and the pairs
-  grouped by the decision's `ReviewGroup`, a claimed format's becoming its
-  `imported` result (attempted its `Included` count, excluded its `Excluded`
-  count) and the linked group's the linked records' results. `useConfirmImport`
-  needs nothing from the registry — persistence is format-blind.
-- **The batch lands whole or not at all, and there is no upload-failed case.**
-  The batch is resolved as one: a format's resources point at the linked records
-  and at referents another format holds, so a server holding half of it would
-  hold references to records it does not. One `transaction` bundle, which
-  the server lands every entry of or none (`fhir-r4-rust`'s
-  `batch_bundle_at_base.rs` pins HFS doing so), rather than one `batch` per
-  format. `persistTransactionBundle`'s error channel is `never`, so a refusal
-  is every entry's outcome under the one cause, not a raised error. A claimed
-  format with no `Included` decision (nothing in it decoded to a resource, the
-  reviewer left every row out, or every file unreadable; `skipReasonFor` says
-  which) is `skipped`, never a failure, and never reaches the bundle.
-  `isPartialBatch` lifts `collectImportSummary` to the batch: any rejected
-  resource, a linked record included, makes it partial, and `import-results.tsx`
-  frames a batch nothing of which wrote as failed; a `skipped` format alone does
-  neither. There is **no** whole-flow `errored` state and no `uploadFailed`
-  result — a refused batch is its rows in the results, their cause the server's
-  own response.
-- **The confirm affordance is gated on the batch having a resource to
-  write.** `PreviewPanel` shows the single confirm button only when
-  `planWrite`'s plan — over the **claimed** formats' rows and the linked
-  records — has an `Included` decision; unreadable
-  files and formats whose decode yielded nothing render their own section but
-  add nothing to write, a linked record the server holds unchanged, or a
-  new one no included resource names, adds nothing either, and two rows
-  under one `Type/id` count once, the earlier `Superseded`. A changed stored
-  copy alone is something to write, so the confirm can be offered with every
-  format's resources excluded; the results then say no file's resources
-  were imported. The confirm reads the same
-  plan, so the count and the write cannot disagree, and both walk the
-  batch's groups (`ReviewGroup.entries`): a format took part exactly when it
-  has a group, so a format that claimed nothing is not planned, tallied, or
-  reported.
 - **The source file list is format-blind and disjoint from web traces on the
   same axis.** The list searches `category` for `SOURCE_FILES_CATEGORY_TOKEN` —
   the comma-joined `system|code` tokens of every registered format's
@@ -500,31 +1642,28 @@ The importer has no HTTP wire union to derive, so there is no separate
   system; `isWebTrace` and any format's source-file predicate never both
   hold. The list must never surface a trace.
 - **The picker identifies each local file syntactically through the
-  registered formats' `detect`, not a full parse.** `acceptLocalFile`
-  runs `importer-fundamentals`' `identify` over the registered importers,
-  so every format's `detect` runs on every drop — cheap on purpose — and a
-  file no format claims is rejected _at the picker_, next to the control
-  the user just used. In a batch the accepted files are handed on together
-  and the rejected ones are named in the notice; a **lone** rejected file
-  with nothing accepted keeps its own rejection message. The full parse
-  still runs in that format's `decode` one step downstream, so a file the
-  picker accepted whose bytes are malformed lands in the preview as its own
-  unreadable row rather than a batch-wide error.
-- **`fhir-r4/clients`' `nextPageToken` reads a present-but-empty
-  `_cursor=` as token-less.** `''` is not `null`, so TanStack Query would
-  take it for a real cursor and re-request page one forever.
+  registered formats' `detect`, not a full parse.** `identifyLocalFile`
+  runs `FormatDetector.claiming` over the registry's formats, so every
+  format's `detect` runs on every file staged — cheap on purpose — and a
+  file no format claims is staged by name, shown as not recognised in the
+  list next to the control the reviewer just used, and never sent. The
+  full parse still runs in that format's `decode` one step downstream, so a
+  file staged as recognised whose bytes are malformed lands in the import
+  plan as an unreadable file set of its own rather than a batch-wide error.
 - **The list carries rows, not source files.** A source file's bytes are the whole
   file, potentially megabytes (a multi-MB HAR, a PDF); `SourceFileRow` holds
-  only the id, its classified format, the title, what it is a source of, and
-  the stored resource's `meta.lastUpdated`.
-  `fetchSourceFile` reads the one file the user selected or previewed. Listing
+  only the id, its classified format, and, each as an `Option`, the title,
+  the attachment's `hash` (`contentHash`, which Choose files compares a tick
+  by), the reference to what it is a source of, and the stored resource's
+  `meta.lastUpdated`.
+  `fetchSourceFile` reads a file the reviewer selected or previewed. Listing
   the bytes to render a title would pull every source file onto the device to
   draw a list.
-- **A row selection decodes through its format's source file codec and keeps
+- **A selected row decodes through its format's source file codec and keeps
   the bytes verbatim.** `fetchSourceFile` decodes
   `PickedFile.FromDocumentReference` with the row's format's
   `sourceFileFormat` provided as the `PickedFile.Format` service, as
-  `importer-core`'s import stage (`importDecoded`) provides it to build each
+  `importer-core`'s Place step (`fileSetsOf`) provides it to build each
   pick's source file — so a
   resource that is not a source file of that format fails as a `ParseError`,
   never yields nonsense. It hands on the stored file's own name and bytes and
@@ -541,14 +1680,14 @@ The importer has no HTTP wire union to derive, so there is no separate
   editing — a preview is inspection, not another entry point to the
   review flow.
 - **A source file's id is derived from its bytes and name, so re-importing upserts.**
-  The import stage's mint derives the resource id with `localResourceId` over the file's SHA-256 and
+  Place's mint derives the resource id with `localResourceId` over the file's SHA-256 and
   name — deterministic, not a per-pick uuid — so its bundle entry is a PUT to a
   stable `DocumentReference/<id>` and re-importing the same file under the same
   name overwrites in place rather than piling up duplicates; a file re-picked
   off the server mints the source file it came from. The attachment's
   `hash` and `size` still describe the bytes, and the source file states no instant
   at all. (Result ids are also
-  deterministic — `FormatDecode.makeId` over the format tag and each picked
+  deterministic — `FileSetId.make` over the format tag and each picked
   file's id — so there is no client-side `crypto.randomUUID()` anywhere in
   the flow.)
 - **Upload takes bytes, not text.** The source file mint stores the file
@@ -557,23 +1696,24 @@ The importer has no HTTP wire union to derive, so there is no separate
   the picker all the way to the mint, and nothing in between re-encodes it.
 - **A group format's files are re-picked together or not at all.** Picking one
   source file of a study off the server yields a one-file study, which is a
-  different `ImagingStudy` than the one that was imported. That is why the list
-  is multi-select and hands every selected row on as one pick, and why each row
+  different `ImagingStudy` than the one that was imported. That is why the rows
+  are multi-select and every ticked row goes on in one batch, and why each row
   shows what it is a source of (`context.related` — a study's source files name the
-  `ImagingStudy` they were read into, which `subject` cannot distinguish, since
-  every study of one patient shares it). The line is a label, not a grouping:
+  `ImagingStudy` they were read into, displayed as the study's title, which
+  `subject` cannot distinguish, since every study of one patient shares it). The line is a label, not a grouping:
   what the rows make up is the decode's `groupBy` to decide.
 - **The drop zone is a button, so drop is an enhancement rather than the only
   path.** The zone itself opens the file picker on click, so the whole
   surface is keyboard-reachable and screen-reader named; the
-  `<input type="file">` it opens is visually hidden but kept a named,
-  reachable input (`aria-label="Import file"`), not `display: none` — some
-  upload implementations refuse an invisible input. The folder pick's input is
+  `<input type="file">` it opens is visually hidden (the global `.sr-only`)
+  but kept a named input (`aria-label="Import file"`), not `display: none` —
+  some upload implementations refuse an invisible input — and is out of the tab
+  order (`tabIndex={-1}`), since the button already opens it. The folder pick's input is
   the same, named `aria-label="Import folder"`; `webkitdirectory` is set on it
   through a ref rather than as JSX, since React does not declare the attribute
   and writing it as a prop would need a cast.
 - **The source-file list runs on the page's SMART runtime, one way.**
-  `useSourceFilesQuery`, the picker's row-select, and the preview modal's
+  `useSourceFilesQuery`, the fetch of a selection, and the preview modal's
   fetch all read `useRunSmart()` (`SmartRuntimeContext`, which
   `SmartHandshakeGate` provides), since the listing's next-link read needs
   `SmartClient`, which the router context's `useRunAuthed()` runner is not
@@ -581,6 +1721,21 @@ The importer has no HTTP wire union to derive, so there is no separate
   `sourceFilesInfiniteQueryOptions(runSmart)` taking the runner, for a test
   that drives the query itself. The rest of the slice reads
   `useRunAuthed()`. There is no prop-threaded way in.
+- **A button whose label changes in place holds its widest label.** It
+  spreads react-tundraish's `widestLabel(...)` with every label it can
+  show, none assumed the widest, so it does not change width, nor move
+  what sits beside it: Continue ("Choose files to continue", "Continue
+  with 1 file", "Continue with N files" at the widest count of as many
+  digits as files are staged, **Reading…** as its busy label), Import
+  (**Importing…** as its busy label), `GoToRecordButton` (the label at 1
+  and at the widest count of the plan's records), the existing-record
+  picker's Use this record ("Choose a record"), a row's "Use existing…"
+  ("Choose another existing record…", its label at the end of that width
+  from 768px), Edit JSON (Change edit) and the fold line's Show (Hide).
+  A count is given at `widestCountUpTo` the most it can reach. "Show N
+  more" fills its row, and the other buttons' labels do not change while
+  they are on screen. Such a button is an inline block, not a flexbox: a
+  rule that places its label uses `text-align`.
 
 ## Testing
 
@@ -590,81 +1745,448 @@ behaviour to document — see
 and [React Testing Reference](../../../docs/Testing/React%20Testing%20Reference.md).
 Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
 
-- `sources/source-picker.test.tsx` mocks only the two runner seams
+- `sources/import-file-picker/import-file-picker.test.tsx` mocks only the two runner seams
   (`useRunAuthed` and `fhir-r4-react/smart`'s `useRunSmart`), both one real
   SMART runtime, and drives the whole picker over
   a stub `HttpClient`; the runner is built through `fhir-r4-react/smart`'s
   `buildSmartRouterContext` so a bearer token rides the wire and the test can
   assert `Authorization: Bearer …` and the search URL against the recorded
-  requests. The three-paths test synthesizes a `DataTransfer` for the drop,
-  uploads to the hidden input for the pick, and clicks a row for the server source;
+  requests. It holds the staged batch above the picker as the screen does
+  (`StagingPicker`). The three-paths test synthesizes a `DataTransfer` for the drop,
+  uploads to the hidden input for the pick, and ticks a row for the server source,
+  then sends all three with one Continue (each local `harFile` carries its
+  own HAR text, so two names are two files); the rest stage over two picks
+  and skip a file already added and its renamed copy, saying so,
+  leave a row unticked that is the same file as one staged, naming it as
+  the list does (an untitled row as untitled) until a Remove,
+  Remove one file of two, move focus from a Remove to the next file's,
+  the previous one's or the drop zone, disable the drop zone, Choose a
+  folder, Remove and the server rows while the batch is read, a drop then
+  staging nothing, list an unrecognised file without
+  sending or counting it, disable Continue while it would send nothing,
+  send the batch only in a task after the next frame, once Continue is
+  painted busy, show it busy, unavailable and focused while the batch is read and keep the
+  batch, and the focus, when the read fails, offer Cancel import only
+  while the batch is read, focus moving to Continue when the read is left,
+  and keep both when a ticked source file cannot be fetched;
   the server source file fixtures are hand-built `DocumentReference` JSON with base64
   `data` so a `Uint8Array` from jsdom's realm never has to satisfy the codec's
   `instanceof` check.
+- `sources/server-source-file-list/server-source-file-list.test.tsx` drives the
+  list over the same seams: paging, selection under each cap, the selection
+  handed on in the server's order, a failed fetch keeping the selection,
+  an untitled row, what a row is a source of (by its reference's display, or
+  by kind when it has none), a failed first load, and Preview (JSON, a PDF, JSON
+  above the size limit, and any other content type as a notice of its
+  size); and `ServerSourceFileRows` alone holding no selection and saying
+  when its caller's fetch failed.
+  The sources' pure rules are tested beside them without rendering:
+  `sources-text.test.ts` the failed read's notice, whole, for each
+  `PlanningFailure`;
+  `staged-batch.test.ts` staging, Remove, what is sent and what is counted;
+  `server-source-file-list/source-file-selection.test.ts` the selection
+  under each cap and in the server's listed order; and
+  `import-file-picker/local-file.test.ts` how a local file is identified.
 - `importer-screen.test.tsx` is the end-to-end one: it replaces only the router
-  seam and drives the whole flow over a recording stub `HttpClient`, reading one
-  ordered write log back. It pins the opt-in seam (zero writes to reach a review),
-  the confirm (the source file and the extracted resources go out in one
-  bundle, every resource write carrying the `meta.source` the import stage set),
-  the re-picked server source file (its row present and pre-excluded, nothing
-  uploaded), the multi-file batch (the resources two files share under one
-  `Type/id` counted and written once), the per-file source file failure, the
-  partial-write fold,
-  that a single-format import reports no blank "nothing to import" rows, and
-  cancel. It re-wraps `TextEncoder` output through the ambient `Uint8Array` (a
-  jsdom single-realm workaround; the production encode stays `new
-  TextEncoder().encode(text)`). Its stub server holds what it is seeded with
-  and what is written to it, and answers identifier searches, the name stage's
-  `birthdate` and `name` searches (as HFS does: any of the dates; a name part
-  starting with any of the words, case and accents folded) and paged lists
-  from that, so it also
-  pins the identity map: the reads to reach a review, a confirm linked to a
-  stored Patient (only the stored one written, carrying the source's
-  identifier, every subject on it), a re-import that defaults the Patient to
-  an update of the copy it stored and is `unchanged` and left out, one referent for one identity two files name,
-  a resource naming no patient left out until one is assigned, a subject
-  picked onto the Patient redirected to the stored record the Patient is later
-  linked to, and an edit on a Patient's row dropped when that Patient is
-  linked to a stored one.
-  Its stub refuses a `transaction` one of whose entries fails as a whole, as
-  HFS does, which pins the confirm landing nothing and saying so.
-- `identity/referent-rows.test.tsx` drives `useLinkChoiceReview` and the rows over a
-  hand-built batch and a stub server answering the identifier searches, the
-  name stage's `birthdate` and `name` searches as HFS does, and the stored
-  list (one that continues for ever, cut off by the page limit): a line per referent, people before
-  providers, `New` without a hit, a hit pre-selected, an update over the copy
-  found under the decoded id, the demographics warning,
-  and a changed select resolving the batch.
-- `preview/format-review-body.test.tsx` drives one format's body over its
-  rows resolved on the identity map: Needs a patient only when a subject is
-  unlinked, a pick that is a mention link choice and includes the row, Don't
-  link leaving it out again, a pick following its referent's later link,
-  where Don't link is offered, an edit override resolved on the plan (a
-  pick, or a later link of the patient it names, moves it), Revert leaving
-  a row without a patient out again, an untouched row taken back in when its
-  patient is linked, and a ticked row kept in.
-  `identity/mention-link-options.test.ts` pins what a select offers: the
-  plan's resolved resources, a record two referents are linked to once, as
-  the choice of the referent whose record it is.
-- `preview/preview-panel.test.tsx` drives the pure panel by props — no router —
-  and pins that a claimed format renders each decoded section under its own
-  title with per-resource checkboxes, that an unreadable file renders its own
-  alert, that a mixed batch sums to one confirm over every claimed format's
-  sections, that two rows under one `Type/id` count once, that each
-  format with settings mounts its own settings picker in its box while HAR
-  renders no settings form, and that the confirm
-  appears only when at least one resource is included.
-  `results/import-outcome.test.ts` is the property/example test for the folds.
+  seam and drives the whole flow over `fhir-r4-in-process-server`, which
+  `screen-server.test-helpers.ts` wraps with
+  `fhir-r4-in-process-server-test-helpers` to log every request, which the
+  tests read back through the importer's own views, and to refuse a write,
+  fail a search or hold a transaction. It
+  pins the opt-in seam (no writes to reach the plan, and only searches and
+  reads), the summary of a capture, Import as one transaction holding every
+  record and its source file (each record's `meta.source` naming it), the
+  complete notice, a refused transaction keeping the plan and Import pressed
+  again, a re-import with nothing to import and no Import button, a source
+  file re-picked off the server linked rather than written, a Patient two
+  server records carry the identifier of left open and blocking Import, the
+  Needs a decision cards (a capture of one person off a second FHIR server,
+  `screen-fixtures.ts`' `tyraBanksHar` over `SERVER_A` and `SERVER_B`,
+  offered the stored Patient already selected and written as one Patient
+  carrying both servers' identifiers that both subjects name; two stored
+  namesakes left not selected, blocking Import, with its need-a-decision count focusing
+  the card's first radio, and each of the namesake chosen, Save as a new
+  record and Don't add written as chosen; the update checkbox partly
+  checked, then taking every field, then none; every control of a card
+  disabled while a held transaction is in flight; a refused write still
+  said after a choice, and gone once Import lands; each Observation that
+  names no patient on a card saying so, Don't add selected and Import not
+  waiting, and only the one saved as new written; one given the import's
+  Patient as its `subject` in the editor of the sheet its card opens, its
+  reference followed to that Patient's sheet, focus back on the card, still
+  not added until it is saved as new, then written on that Patient), the Decided
+  automatically rows (a re-import with every row folded behind "N same as
+  existing", each tagged the same as existing once shown, nothing written;
+  a person changed to Don't add, its Changed chip, the counts moving, its
+  referrers' detail still naming her, by identifier, and Reset; a group's Don't add any,
+  Reset to suggested, and Create all writing new records; an identifier
+  match whose field differs, its update selected and written; a folded
+  row's select keeping focus when it is changed, and getting it back on
+  Reset; focus on the group's heading when Reset puts a row back into the
+  closed fold; every select and menu disabled while a held transaction is in
+  flight), the record sheet (a row's text opening its record's sheet,
+  Don't add chosen there the row's choice and the counts', and focus back
+  on the row; an identity match's overwritten field taken in its changed
+  fields, the row then its update, an Observation's reference followed to
+  its subject's sheet with focus on that title and back on the
+  Observation's row once closed, and the field taken written; a record's
+  JSON edited in its sheet's editor, its row then Edited with the detail as
+  edited, and the transaction carrying the edit; the edit removed in the
+  sheet and the record written as decoded; a read again under another time
+  zone not keeping an edit, said above the write bar until the next
+  choice), the existing-record picker (a Patient with no birth date, which
+  no search matches, merged into a server Patient picked from every
+  existing Patient through the row's link, its select listing choices
+  only, focus in the search field and back on the link, the same element
+  once the row is changed,
+  written as one Patient under the stored id carrying both identifiers that
+  both subjects name; a row's identity match, graded Certain, merged into
+  another stored Patient picked, both then its options; a card's stored
+  record picked, then an option of the card, selected; Cancel and Escape
+  leaving the choice and putting focus back; a search finding none, and a
+  failed search's notice; a person found by every word of a name, a birth
+  date, a bare year (born in it, or carrying it as an identifier), a year
+  and month, and an identifier's value; Reset taking the record picked
+  away; a record picked still merged into it once a study is read again
+  under another time zone; a record picked while the files are read again
+  taken at once and kept on the plan read again; what merging would change
+  shown before it is used, and only the field that fills a gap written,
+  the stored phone number kept; Escape as a `cancel` event closing it), a
+  file set's Settings (a DICOM study read again when its time zone
+  changes, the plan read before kept on screen and Import disabled until
+  the read lands, the settings field keeping its element and focus, a
+  capture's row keeping its Don't add, a choice made while the read is in
+  flight kept, and the plan read again written; a field a merge took that
+  no longer differs dropped, so the update becomes a link; a change made
+  in one study's Settings setting that study alone, the other study's
+  summary and field as they were; a read
+  again whose search fails keeping the plan and saying once, above
+  Import, that the records could not be matched; one whose read is
+  rejected saying that the files could not be read again, its Try again
+  moving focus to the Import these records heading; still saying
+  why after a refused write, and Try again reading again and writing the
+  plan read again;
+  a study's routine notes folded after its Settings, and no Settings for a
+  capture), two DICOM file sets stating one StudyInstanceUID under two
+  PatientIDs saying their shared note as one warning above the write bar,
+  listing both files apart under it, not in either section, Import still
+  enabled, two such studies in one pick as two warnings, each naming its
+  own files, the red lines of an unreadable and an unrecognised file with no record read
+  from either, Continue busy and focused while a read is in flight,
+  Continue busy at every change to the page from its press until the plan
+  page shows, Cancel
+  import while it is in flight coming back to the batch with focus on
+  Continue, the read's signal aborted and nothing written, a failed search
+  and a runner that rejects the read each keeping the batch to send
+  again, Import busy, the plan saying it is importing and no way to leave
+  while a held transaction is in flight, Import complete listing each
+  file's results, focus moving to the current step after Continue reaches
+  the plan and Import reaches Import complete but not on first render, and
+  to the write failure notice when a refused write comes back to the plan, Cancel
+  import coming back to the batch, and to the batch the plan holds
+  when Remove and a drop are tried while it is read, Import more files coming back to an
+  empty one, and a batch of
+  several files with a DICOM study among them. It
+  re-wraps `TextEncoder` output through the ambient `Uint8Array` (a jsdom
+  single-realm workaround; the production encode stays `new
+  TextEncoder().encode(text)`). A transaction holding a write
+  `failWrite` picks is refused whole, as HFS refuses it.
+- `rexall-external-ids.test.ts` pins, with no page, that prescriptions
+  sharing one of carebook's external ids stay apart: captures
+  (`rexall-captures.test-helpers.ts`) imported by `importWithSuggestions`
+  onto the in-process FHIR server.
+- `importer-screen.settings-keys.test.tsx` replaces the DICOM decode with
+  one that keys each file's Patient by the equipment time zone (no format a
+  jsdom test can read changes a key with a setting), and pins that a time
+  zone change says the choice it could not keep above the write bar, keeps
+  the other, and stops saying so at the next choice.
+- `plan/wording/plan-text.test.ts` pins the page's sentences as whole values (the editor's refusals, each write failure's and a file's settings' among them), and as a property that a file set's line
+  leaves out exactly its zero parts and its parts sum to its records; `plan/wording/record-text.test.ts` pins the file title
+  a record is listed under and the identity fields a resource states; `plan/wording/field-value-text.test.ts` pins each field's text, and as
+  properties that a scalar reads as itself and a value of no common shape as
+  compact JSON cut short at 80 characters, and the two sides of a difference
+  that would read alike shown as JSON;
+  `plan/merge-differences.test.ts` pins what the page reads off a record's
+  possible merges (the fields they differ on, whether one differs on a
+  field, the identity fields none differs on, the fields taken and their
+  share, a field taken that no longer differs counting for nothing, the
+  identifiers a merge adds, the possible merge a choice merges into, and a
+  field taken or left keeping the rest); the lookups that find them are importer-core's
+  and tested there;
+  `plan/automatic-choice-records/automatic-choice-sections.test.ts`
+  pins as properties over arbitrary plans (records two file sets bring,
+  implied file-set records, records not needed, identity matches whose suggestion
+  fills gaps) that every record that needs no decision is in exactly one
+  group and none that needs one is, that the people's section holds
+  exactly the Patients and Practitioners and each file set's section its
+  own records, and that changed rows come first and the fold holds exactly the unchanged identity matches with nothing to merge, and as examples the order by label, an edited record listed first, out of the fold as an update, its row not equal to its row before the edit, a record the same as the existing record another record merges into folded whatever the reviewer chooses for that other record, and a file set
+  with a row, with notes alone, or of a format with settings (an unreadable
+  file set of one included, a DICOM study of two files one section) getting
+  a section, in the batch's order, one
+  with none of them, or with an action-required note alone, not, an
+  action-required note left out of its section's notes;
+  `plan/automatic-choice-records/resource-type-group/resource-type-rows.test.ts`
+  pins a page of listed rows (6, then 20 more) and of folded rows (750 at a
+  time), each to the last, and none more after exactly one page; `plan/wording/reason-tag.test.ts` and
+  `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a
+  reference to a record with no choice yet titled by that record), and the
+  suggestion reason a sheet says for a record that needs a decision and
+  one decided automatically, an identity match's tag the same whatever
+  the reviewer chooses for it or edits;
+  `plan/automatic-choice-records/automatic-choice-record-row/row-choice-select/row-choices.test.ts` pins the choice each effective choice selects, ", updated"
+  exactly when the merge a choice stands for takes a current difference,
+  and a choice's merge filling that possible merge's gaps, and
+  `row-choice-select.test.tsx` renders the select picking a choice and its
+  placeholder while none is the record's, its arrowed choices (the keys
+  pressed with user-event, the change per press fired as Windows and
+  Firefox fire it) held, under the provider over an edited record with
+  nothing asked mid-sweep and the one held asked for on Enter, the one
+  held made on leaving, none once arrowed back or after Escape, and a
+  pointer's pick and an Enter pick in the opened list made at once, the
+  pointer's dropping the one held;
+  `automatic-choice-record-row/automatic-choice-record-rows.test.ts` pins a
+  person's reason line naming its file and another record's not, and a
+  person not needed counting no referrer, whether its referrer is not added
+  or written without naming it;
+  `plan/existing-picker/existing-record-query.test.ts` pins what text asks for by type
+  (and, as a property, exactly the words typed whatever the spacing), the
+  words a text holds and the types a query can be made for;
+  `plan/use-record-dialog.test.tsx` pins that the dialog has the record
+  it is opened with active and switches to another in its place, closes
+  once its active record leaves the list and stays closed when it comes
+  back, focuses the fallback on close only once what opened it is gone,
+  and keeps what opened it through a switch;
+  `plan/existing-picker/existing-picker.test.tsx`
+  renders the picker searching, with no server record, with a failed
+  search, paging as its end comes into view until a short page limit cuts
+  it off (three reads), saying a search was cut off though nothing it read
+  holds every word, and keeping
+  the last search's records and selection while the next is read, the
+  selection dropped once it lands without it and not back once a wider
+  search lists the record again;
+  `plan/automatic-choice-records/resource-type-group/resource-type-group.test.tsx`
+  renders a group's heading, counting its folded rows, its status line,
+  and the menu its section passes, if any;
+  `resource-type-row-list/resource-type-row-list.test.tsx` its first page,
+  "Show N more" and the fold line, the folded rows only while it is open,
+  with no "Show N more" of their own when they fit one page, else
+  a page at a time with their own "Show N more", back to their first page
+  when folded again, the pages shown kept across a choice that moves a
+  folded row to the listed rows, focus on the first row the last "Show
+  N more" shows, and focus on the group's heading when a reset sorts a row
+  off the shown page or a choice puts it back into the closed fold;
+  `plan/action-required-notes.test.ts` pins two sets carrying an equal
+  note as one note naming both, different notes each their own, in the
+  order first met, and other jobs left out;
+  `plan/automatic-choice-records/fold-line.test.tsx` the fold line's Show and
+  Hide, `aria-expanded` and its toggle;
+  `plan/automatic-choice-records/file-set-section/file-set-section.test.tsx`
+  a note that needs attention as a line and the routine notes folded until
+  unfolded;
+  `plan/automatic-choice-records/file-set-section/set-every-record-menu.test.tsx`
+  sets every record of a group from its menu, the rows not shown and those
+  folded included;
+  `plan/write-bar/write-section.test.tsx` renders what the Import these
+  records section, its bar and the lines above it say for each state, that the bar's status line and the lines not kept are announced from live regions there before they change, that nothing is docked while the card is in the window or below it, that the same content docks once it is scrolled past with its own descriptions and no second live region, inert while it fades out and gone with its height on the root once the fade ends, and that it hands focus to the card's Import as it leaves, `plan/summary-card/summary-card.test.tsx`
+  the summary's title and open count and `summary-files.test.ts` its file
+  lines and picked-file count, and
+  `plan/manual-inspection-records/manual-inspection-records.test.tsx` a card per
+  record that needs a decision, under its DOM id, its title opening its
+  record's sheet but not while the write is in flight;
+  `plan/automatic-choice-records/automatic-choice-record-row/automatic-choice-record-row.test.tsx` renders a row suggested new, whose text
+  opens its record's sheet, an
+  identity match's update, each with its choices only and its link into
+  the existing-record picker, a changed row reset, and an edited row's
+  chip, with Reset only for a changed choice;
+  `plan/manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.test.tsx` renders a
+  card not selected, with an existing record selected, with Don't add
+  selected, for a record several existing records carry the identifier
+  of, and for an Observation, which the card and its existing record's
+  option title by their summaries, as their rows do. Both pin that a row or card is not rendered again when its parent
+  renders it with the same props, and is rendered again once a prop
+  changes. `plan/manual-inspection-records/manual-inspection-records.test.tsx` pins that the list, rendered
+  again with the same review under the same actions, renders no card again.
+  `plan/import-actions-context.test.tsx` pins that the two lists, rendered
+  again by their parent under the same actions, render no row or card
+  again, and every one under new actions, and that `useImportActions`,
+  `useOpenRecordAction` and `useWriteInFlight` throw outside their providers.
+  `plan/automatic-choice-records/automatic-choice-records.test.tsx` pins, over the batch
+  `plan/generated-batch.test-helpers.ts` builds, which rows and cards one
+  step renders again, one test per case this file lists under
+  `automatic-choice-record-row.tsx` above, and
+  that every card and no row renders again when the write is sent and when
+  a write that failed settles back at its review.
+  `plan/automatic-choice-records/automatic-choice-records.warm-and-cold.test.tsx` holds, over random
+  steps (choices, merges taking fields, existing records picked, resets,
+  reads again under renamed records), that the two lists rendered through
+  every step show what they show rendered once from a review of the same
+  plan through a new memo, every fold open.
+  `plan/record-sheet/record-sheet.test.tsx` renders the sheet of a record suggested
+  new, of an identity match and of a record that needs a decision, each
+  option with what describes it, the Suggested chip and its reason, each
+  option's choice made by a click and by the arrow keys, the update
+  checkbox partly checked, then taking every field, then none, the picker
+  opened over the sheet from Change and from the button of a record with no
+  existing record, neither offered for a type with no existing-record
+  query, the existing record named while another option is chosen, with
+  Change only once it is used, the existing record the suggestion merges into used over one
+  listed ahead of it, and no Suggested chip on another, the Details' reference, and the sheet closing on its × and on
+  Escape; then the changed fields with their two values, one field taken
+  and another left with the rest of the merge kept, none taken, and no
+  changed fields for a merge the import does not differ from or a record
+  that merges into none; how many records reference a record by type and
+  field; the records that reference a Patient not added, with the warning;
+  a Patient referenced by its provisional literal alone counted alike in
+  On import, Referencing records and Referenced by;
+  and the references a record makes, one followed to the record it names
+  with focus on its title, and a reference that names no record of the
+  import as a plain row; and the editor opened over the sheet on the record
+  as written, an edit kept, the record then Edited under its edited title,
+  the edit changed from where it stands and removed with focus on the link
+  left, text that is not JSON refused with the editor left open, and
+  nothing kept for text kept as it was; the editor of a merge opened on
+  what the merge writes under the existing record's id, with the merge's
+  line, nothing kept for it untouched, and an edit of it kept with the
+  fields only the existing record holds; the new record's line; and Edit
+  JSON and Change edit disabled while the files are read again, Remove edit
+  not; Remove edit asking first and keeping the edit on Cancel; and an
+  edited merge's changed fields read only under "Your edit decides this
+  record's content.", Remove edit there bringing back the fields ticked
+  with focus on the first checkbox.
+  `resource-editor/resource-editor.test.tsx` pins the editor's helpers
+  (what `tryKeep` refuses and keeps, a record with no id included, the
+  resource as written decoding back to itself, the empty arrays and nulls
+  decoding puts back left out of it at every depth and those a passthrough
+  holds kept, long values shown as
+  placeholders, each its own, and restored where an edit removes, inserts
+  or swaps the elements around them) and its dialog as a whole: an edit
+  kept, nothing kept for unchanged text, for text only laid out another
+  way or on Cancel, each refusal said, a placeholder's edit warned of,
+  kept anyway or gone back from, and a long value kept whole where its
+  placeholder moved. Each
+  section's folder holds its reading's test:
+  `changed-fields/use-chosen-contribution.test.ts` each changed field's
+  values, whether it is taken or overwritten and the choice reversing its
+  take, an
+  edited merge's fields under its edit with none to take, and none for a
+  record that merges into none;
+  `stubbed-referrers/use-stubbed-referrers.test.ts` the referrers listed,
+  how many more, the Patient warning counting subject referrers only, none
+  of either for a record that is no Patient, only referrers written (new
+  or updated) listed, counted and warned of, and no section while the
+  record is added or no record written references it, with
+  `stubbed-referrers-section.test.tsx` rendering three listed records,
+  each with the display its stub keeps, with "And 2 more." and no warning,
+  "no display" for a stub that keeps none, and nothing for a record that
+  is added;
+  `incoming-reference-counts/use-incoming-reference-counts.test.ts` the
+  counts by type and field in the order each first comes, and none for a
+  record nothing references; and
+  `outgoing-references/use-outgoing-references.test.ts` the references a
+  record makes, to a record of the import and to none (a literal that
+  spells no R4 type stating none, a versioned literal its type), each with its state whatever the named
+  record's choice, a reference by an identifier two records carry, one
+  keyed by it, naming neither, and none for a record that makes no
+  reference.
+  `record-sheet/use-referrers.test.ts` pins the referrers with their
+  fields, a referrer by provisional literal the plan counts too, the
+  display each field keeps (a person's name, none for a record keyed by
+  identifier), a referrer listed once whatever fields and however
+  many references name the record, and no referrer by an identifier two
+  records carry, for the one keyed by it or the other, and that
+  `useReferrers` gives the same list again while nothing it reads changes.
+  `record-sheet/record-sheet.test-helpers.ts` holds the reviews of records
+  that reference each other these share.
+  `plan/record-sheet/record-sheet-host.test.tsx`, under StrictMode, renders the
+  import plan page and pins that a row's text opens its record's sheet, a
+  choice made there is the row's, focus goes back to the row, or to the
+  Decided automatically heading when the choice folded the row away, the
+  sheet stays open through a read again that keeps its record, does not
+  open again for a record a read again dropped once a later one brings it
+  back, focus on the Decided automatically heading once it is dropped, renders no row again when it opens or closes, and follows a
+  reference without rendering a row again, focus back on the row that
+  opened it once closed.
+  `plan/existing-picker/use-existing-record-picking.test.tsx`, under StrictMode, pins that
+  the picker does not open again for a row a pick folded away once it is
+  unfolded, nor for a row a pick sorted below its group's shown page once
+  "Show more" shows it, nor for a record a read again dropped while it was
+  open once a later read again brings it back, focus on the group's heading
+  once it is dropped, nor for a card whose record
+  stopped needing a decision once it needs one again; that it closes when
+  a read again moves its record from its group to the cards; and that
+  focus goes back to the link that opened it, or to the group's heading
+  when a pick folded that link's row away. It pins too the hook's
+  `existingRecordPicker`: none while closed or for a record of a type no server query
+  is made for, else the picker's props for the record, whose pick is that
+  record's. They build
+  records and plans with `plan/plan.test-helpers.ts`, built on
+  `importer-core/testing`'s `planOf` and reviewed by
+  `ReviewMachine.startReviewing`, whose
+  `automaticChoiceSectionsOf` reads a review's automatic-choice sections with every
+  record titled as the page titles it. A test that renders a
+  component of the page without the screen or the page renders it under
+  the page's three contexts with `plan/plan-contexts.test-helpers.tsx`:
+  `renderInPlanContexts`, or `PlanContexts` over actions a test holds,
+  the write not in flight unless a test gives `writeInFlight`,
+  where `importActionsOf` makes the actions a test gives and every other
+  one a function that fails the test when called. A test that opens a
+  `Dialog` jsdom cannot show stubs `showModal` and `close` for each of its
+  tests with `native-dialog.test-helpers.ts`'s
+  `stubNativeDialogPerTest`, under which `focus()` does nothing on the page
+  behind the topmost modal dialog, as on a browser's inert page. These tests, and
+  `plan/reviewed-plan.test.tsx`'s, count renders with
+  `plan/render-counts.test-helpers.ts`: the file mocks `react` with
+  `withCountedMemo`, whose `memo` counts each render of the function
+  component it wraps, and reads a component's count with
+  `rendersOf(ManualInspectionRecordCard)`, or every memoised component's together with
+  `rendersOfEveryMemoised()`.
+- `shoppers-prescription-number.test.ts` pins, with no page, that two
+  people's Shoppers prescriptions under one number stay two: captures
+  (`shoppers-captures.test-helpers.ts`) imported by `importWithSuggestions`
+  onto the in-process FHIR server.
+
+### The plan page in Chromium: `perf-harness/`
+
+`perf-harness/` times a reviewer's choices on the import plan page in
+headless Chromium (#1566). `main.tsx` mounts the real `ImportPlanPage`
+(`harnessed.tsx`) over plans built by `importer-core`'s plan-at-scale test
+helpers, and `run.ts` drives it through `playwright-core`, making each timed
+choice on a newly built plan and a newly started review, mounted fresh. The
+page's actions apply a choice to the Review machine within the event's
+handler, so no timing holds the screen's own path from a choice to the page:
+the event delivered to the import machine, its apply, and `ImporterScreen` and
+`ReviewedPlan` rendering again. `mergingIntoOne`'s file set holds none of its
+records, a page the screen never shows. No
+task builds or runs it: `vp pack` and `vp test` leave it out, and `vp check`
+lints and type-checks it. From `perf-harness/`:
+
+```sh
+HARNESS_MODE=timing vp build -c vite.config.ts  # dist-timing/; HARNESS_MODE=count builds dist-count/
+node run.ts timing first:500 again:500          # writes results/timing.json
+node summarise.ts                               # prints results/*.json as table rows
+```
+
+`run.ts` takes a mode and scenarios. `timing` runs the minified build and
+keeps the median and minimum of `RUNS` runs after `WARMUP` (7 and 2), with
+the model's own timings when `MODEL=1`; `count` (renders per component),
+`discover` (what the page shows) and `profile` (a CPU profile of one choice)
+run the count build. A scenario is `first`, `again` or `mergingIntoOne` at a
+size, as `first:500`; with none it runs `first` and `again` at 500, 2000 and
+10000, then `mergingIntoOne:50`. `OUT` names the results file, `CHROMIUM` the
+browser (the Playwright cache's `chromium_headless_shell-1248` by default) and
+`WATCHDOG_MS` how long a run may take before it gives up (30 minutes).
 
 ## References
 
+- [Pipeline Explanation](../docs/Pipeline%20Explanation.md) — the import's
+  phases and machines, and what the page reads of them.
 - [slices/importer AGENTS.md](../../../slices/importer/AGENTS.md) — the slice's package roles,
-  guardrails, and the per-URL pick-review-confirm pipeline this package's flow
+  guardrails, and the pick → import plan → import pipeline this package's flow
   drives.
 - [importer-fundamentals AGENTS.md](../../../slices/importer/importer-fundamentals/AGENTS.md) — the
-  `FileImporter` contract and the `StagedImport` model this shell drives.
+  `FileImporter` contract.
 - [importer-core AGENTS.md](../importer-core/AGENTS.md) — the importer
-  registry and the batch machinery these hooks wrap.
+  registry, the read and the import plan this shell drives.
 - [har-importer-core AGENTS.md](../../../slices/importer/har-importer-core/AGENTS.md) — the HAR
   importer (`decode` plus the server-read seam) the core registry lists.
 - [slices AGENTS.md](../../../slices/AGENTS.md) — the slice layering rules this package

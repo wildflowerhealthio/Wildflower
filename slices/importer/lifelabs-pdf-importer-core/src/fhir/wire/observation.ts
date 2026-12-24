@@ -1,7 +1,9 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import type { DateTime } from 'effect'
 
-import type * as Report from '../../entities/report.ts'
-import type * as TestTableRow from '../../entities/test-table-row.ts'
+import type * as Report from '../../models/report.ts'
+import type * as TestTableRow from '../../models/test-table-row.ts'
 import { LifeLabsIdentifierSystem } from '../../source-system.ts'
 import { parseReferenceRange } from '../reference-range.ts'
 import { parseResultValue } from '../result-value.ts'
@@ -28,7 +30,7 @@ const observationKeyOf = (
   section: string,
   row: TestTableRow.Type,
   ordinal: number
-): DetachedResource.Key => ({
+): IdentifierAndReference.QualifiedIdentifierEncoded => ({
   system: LifeLabsIdentifierSystem.Observation,
   value: [report.labNo, section, row.name, String(ordinal)].join('/'),
 })
@@ -69,11 +71,11 @@ interface ObservationSource {
   /** The group heading the row is printed under, or `''`. */
   readonly group: string
   /** The Observation's own key, its `identifier[0]`. */
-  readonly key: DetachedResource.Key
+  readonly key: IdentifierAndReference.QualifiedIdentifierEncoded
   /** The key of the report's Patient, the Observation's subject. */
-  readonly patientKey: DetachedResource.Key
+  readonly patientKey: IdentifierAndReference.QualifiedIdentifierEncoded
   /** The IANA time zone the report's printed clock is in. */
-  readonly timeZone: string
+  readonly timeZone: DateTime.TimeZone.Named
 }
 
 const observationWire = ({
@@ -90,7 +92,7 @@ const observationWire = ({
   const categoryText = [section, group].filter((part) => part.length > 0).join(' · ')
   const wire: Wire = {
     resourceType: 'Observation',
-    identifier: [DetachedResource.keyIdentifierWire(key)],
+    identifier: [key],
     status: reportStatus(report),
     category: [
       {
@@ -101,7 +103,7 @@ const observationWire = ({
       },
     ],
     code: { text: row.name },
-    subject: DetachedResource.logicalReferenceWire('Patient', patientKey),
+    subject: LogicalReference.makeEncodedReference('Patient', patientKey),
     ...timingWire(report, timeZone),
     ...valueWire(row),
   }

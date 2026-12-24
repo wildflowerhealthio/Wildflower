@@ -1,31 +1,33 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { Patient } from '@wildflowerhealthio/fhir-r4/resources'
+import { IdentifierAndReference, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { Patient, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as DecodeFunction from './decode-function.ts'
 import * as DecodedFileSet from './decoded-file-set.ts'
+import * as FileSetNote from './file-set-note.ts'
 import type * as PickedFile from './picked-file.ts'
 import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
 
-// A decode through `importer-core`'s import stage, source files and all, is
-// tested there (`import-decoded.test.ts`). What this file covers is what the
+// A decode through `importer-core`'s Place step, source files and all, is
+// tested there (`place-decoded.test.ts`). What this file covers is what the
 // constructor itself returns: the file sets, apart, and their records.
 
 const BASE_URL = 'https://source.example/fhir'
 
-/** A Patient its source calls `id`, detached from {@link BASE_URL}. */
-const fakeResource = (id: string): DetachedResource.Type =>
-  DetachedResource.fromServerRecord(BASE_URL)(
-    Schema.decodeUnknownSync(Patient.Schema)({ resourceType: 'Patient', id })
-  )
+/** A Patient its source calls `id`, detached: keyed by that id in the source's Patient system. */
+const fakeResource = (id: string): FhirResourceWithoutId =>
+  Schema.decodeUnknownSync(withForbiddenId(Patient.Schema))({
+    resourceType: 'Patient',
+    identifier: [{ system: `${BASE_URL}/Patient`, value: id }],
+  })
 
 const pickedFile = (index: number, fileName: string, bytes: number[]): PickedFile.Type => ({
   id: `${index}:${fileName}`,
   fileName,
   bytes: new Uint8Array(bytes),
+  lastModified: Option.none(),
 })
 
 /** Files grouped by the prefix before their `-`; a set with an empty file rejects whole. */
@@ -45,18 +47,19 @@ const decode = DecodeFunction.make({
             Section.make(
               pickedFiles[0].fileName,
               pickedFiles.map((file) => ({
-                localKey: file.fileName,
+                fileSetScopedKey: file.fileName,
                 resource: fakeResource(`${file.bytes[0]}`),
                 sourceUrl: Option.none(),
               }))
             ),
           ]),
-          notes: [`${pickedFiles.length} files`],
+          notes: [FileSetNote.routine(`${pickedFiles.length} files`)],
+          asOfTimes: [],
         }),
 })
 
 describe('DecodeFunction.make', () => {
-  it('returns each set apart, its picked files in the order they were picked and its records under their local keys', async () => {
+  it('returns each set apart, its picked files in the order they were picked and its records under their file-set-scoped keys', async () => {
     const files = [
       pickedFile(0, 'a-1.bin', [1]),
       pickedFile(1, 'b-1.bin', [2]),
@@ -74,36 +77,48 @@ describe('DecodeFunction.make', () => {
             Section.make(
               'a-1.bin',
               [a1, a2].map((file) => ({
-                localKey: file.fileName,
+                fileSetScopedKey: file.fileName,
                 resource: fakeResource(`${file.bytes[0]}`),
                 sourceUrl: Option.none(),
               }))
             ),
           ]),
-          notes: ['2 files'],
+          notes: [FileSetNote.routine('2 files')],
+          asOfTimes: [],
         },
         {
           pickedFiles: [b1].map(DecodedFileSet.unidentified),
           sectionedList: SectionedList.make([
             Section.make('b-1.bin', [
-              { localKey: 'b-1.bin', resource: fakeResource('2'), sourceUrl: Option.none() },
+              {
+                fileSetScopedKey: 'b-1.bin',
+                resource: fakeResource('2'),
+                sourceUrl: Option.none(),
+              },
             ]),
           ]),
-          notes: ['1 files'],
+          notes: [FileSetNote.routine('1 files')],
+          asOfTimes: [],
         },
       ],
       unreadableFiles: [],
+      unreadableFileSets: [],
     })
   })
 
-  it('reports every file of a set that rejects, leaving its neighbours decoded', async () => {
+  it('keeps a set that rejects apart, every file of it, leaving its neighbours decoded', async () => {
     const decoded = await Effect.runPromise(
       decode([pickedFile(0, 'a-1.bin', [1]), pickedFile(1, 'b-1.bin', [])], null)
     )
     expect(
       decoded.fileSets.map((fileSet) => fileSet.pickedFiles.map((one) => one.pickedFile.id))
     ).toEqual([['0:a-1.bin']])
-    expect(decoded.unreadableFiles.map((one) => one.id)).toEqual(['test/1:b-1.bin'])
+    expect({
+      unreadableFiles: decoded.unreadableFiles,
+      unreadableFileSets: decoded.unreadableFileSets.map(({ pickedFiles }) =>
+        pickedFiles.map(({ id }) => id)
+      ),
+    }).toEqual({ unreadableFiles: [], unreadableFileSets: [['1:b-1.bin']] })
   })
 
   it('keeps each picked file beside what its decode says it identifies itself as', async () => {
@@ -124,6 +139,7 @@ describe('DecodeFunction.make', () => {
           })),
           sectionedList: SectionedList.empty(),
           notes: [],
+          asOfTimes: [],
         }),
     })
     const decoded = await Effect.runPromise(identifying(files, null))

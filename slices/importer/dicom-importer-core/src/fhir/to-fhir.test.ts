@@ -1,17 +1,17 @@
 import { type DicomHeader, PersonName } from '@wildflowerhealthio/dicom'
 import { dicomHeaderArb } from '@wildflowerhealthio/dicom/test-helpers'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   Practitioner,
   type ImagingStudy,
   type ServiceRequest,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, FastCheck as fc, Option, Schema } from 'effect'
+import { DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { DicomSettings } from '../settings.ts'
+import { type DicomSettings, makeDicomSettings } from '../settings.ts'
 import { DICOM_PRACTITIONER_NAME_SYSTEM, DicomIdentifierSystem } from '../source-system.ts'
 import {
   fhirDate,
@@ -32,7 +32,10 @@ import {
  * `America/Toronto` observes DST, so it also exercises the offset actually
  * changing across the year.
  */
-const SETTINGS: DicomSettings = { timeZone: 'America/Toronto' }
+const zone = DateTime.zoneUnsafeMakeNamed
+const TORONTO = zone('America/Toronto')
+const VANCOUVER = zone('America/Vancouver')
+const SETTINGS: DicomSettings = makeDicomSettings({ timeZone: TORONTO })
 
 const minimalHeader = (overrides: Partial<DicomHeader.Type> = {}): DicomHeader.Type => ({
   patientName: { family: 'Doe', given: 'John', text: 'Doe John' },
@@ -99,7 +102,7 @@ describe('toFhirResources', () => {
         (header) => {
           const run1 = Effect.runSync(toFhirResources(oneFileStudy(header), SETTINGS))
           const run2 = Effect.runSync(toFhirResources(oneFileStudy(header), SETTINGS))
-          expect(run1.map(DetachedResource.keyOf)).toEqual(run2.map(DetachedResource.keyOf))
+          expect(run1.map(DecodedResource.keyOf)).toEqual(run2.map(DecodedResource.keyOf))
           expect(run1).toEqual(run2)
         }
       ),
@@ -115,9 +118,12 @@ describe('toFhirResources', () => {
         (header, [firstPatientId, secondPatientId]) => {
           const keysOf = (
             patientId: string
-          ): readonly (readonly [string, Option.Option<DetachedResource.Key>])[] =>
+          ): readonly (readonly [
+            string,
+            Option.Option<IdentifierAndReference.QualifiedIdentifierEncoded>,
+          ])[] =>
             Effect.runSync(toFhirResources(oneFileStudy({ ...header, patientId }), SETTINGS)).map(
-              (resource) => [resource.resourceType, DetachedResource.keyOf(resource)] as const
+              (resource) => [resource.resourceType, DecodedResource.keyOf(resource)] as const
             )
           const [firstPatient, ...firstRest] = keysOf(firstPatientId)
           const [secondPatient, ...secondRest] = keysOf(secondPatientId)
@@ -405,7 +411,9 @@ describe('record keys', () => {
   })
 
   it('keys a Patient named only by name under its name and birth date', () => {
-    const keyOf = (overrides: Partial<DicomHeader.Type>): Option.Option<DetachedResource.Key> =>
+    const keyOf = (
+      overrides: Partial<DicomHeader.Type>
+    ): Option.Option<IdentifierAndReference.QualifiedIdentifierEncoded> =>
       patientKeyOf(minimalHeader({ patientId: undefined, ...overrides }))
     const system = DicomIdentifierSystem.PatientNameBirthDate
     expect(keyOf({})).toEqual(Option.some({ system, value: 'Doe John, 1980-01-01' }))
@@ -447,7 +455,7 @@ describe('record keys', () => {
     expect(serviceRequest?.identifier[0]?.assigner?.display).toBe('RADIOLOGY')
   })
 
-  it('keys an ImagingStudy by its Study Instance UID and names the others by their keys', () => {
+  it('keys an ImagingStudy by its Study Instance UID and names the others by their keys, displayed', () => {
     const header = minimalHeader({ issuerOfAccessionNumber: ISO_ISSUER })
     const { imagingStudy } = resourcesOfHeader(header)
     expect(imagingStudyKeyOf(header)).toEqual({
@@ -461,20 +469,64 @@ describe('record keys', () => {
       referenceOf({
         type: 'Patient',
         identifier: { system: DicomIdentifierSystem.PatientId, value: 'P001' },
+        display: 'Doe John',
       })
     )
     expect(imagingStudy?.basedOn).toEqual([
       referenceOf({
         type: 'ServiceRequest',
         identifier: { system: 'urn:oid:2.16.840.1.113883.3.42', value: 'ACC001' },
+        display: 'CT of Chest',
       }),
     ])
   })
 
   it('keys one Patient for one Patient ID under two local issuers', () => {
-    const keyOf = (issuerOfPatientId: string): Option.Option<DetachedResource.Key> =>
+    const keyOf = (
+      issuerOfPatientId: string
+    ): Option.Option<IdentifierAndReference.QualifiedIdentifierEncoded> =>
       patientKeyOf(minimalHeader({ issuerOfPatientId }))
     expect(keyOf('NORTH')).toEqual(keyOf('SOUTH'))
+  })
+})
+
+describe('reference displays', () => {
+  it('displays each subject as the name the Patient record goes by', () => {
+    // Act
+    const { serviceRequest, imagingStudy } = resourcesOfHeader(minimalHeader())
+
+    // Assert
+    expect([serviceRequest?.subject.display, imagingStudy?.subject.display]).toEqual([
+      'Doe John',
+      'Doe John',
+    ])
+  })
+
+  it('leaves each subject undisplayed when the file states no patient name', () => {
+    // Act
+    const { serviceRequest, imagingStudy } = resourcesOfHeader(
+      minimalHeader({ patientName: undefined })
+    )
+
+    // Assert
+    expect([serviceRequest?.subject.display, imagingStudy?.subject.display]).toEqual([null, null])
+  })
+
+  it('displays basedOn as the order’s procedure, else the study’s description, else its accession number', () => {
+    // Arrange
+    const headers = [
+      minimalHeader(),
+      minimalHeader({ requestedProcedureDescription: undefined }),
+      minimalHeader({ requestedProcedureDescription: undefined, studyDescription: undefined }),
+    ]
+
+    // Act
+    const displays = headers.map((header) =>
+      resourcesOfHeader(header).imagingStudy?.basedOn.map(({ display }) => display)
+    )
+
+    // Assert
+    expect(displays).toEqual([['CT of Chest'], ['CT Chest'], ['Accession ACC001']])
   })
 })
 
@@ -498,37 +550,33 @@ describe('fhirDate', () => {
 
 describe('fhirDateTime', () => {
   it('resolves date and time against the zone and writes the instant in UTC', () => {
-    expect(fhirDateTime('20240315', '143022', 'America/Toronto')).toBe('2024-03-15T18:30:22.000Z')
+    expect(fhirDateTime('20240315', '143022', TORONTO)).toBe('2024-03-15T18:30:22.000Z')
   })
 
   it('applies the zone in force on that date, not a fixed offset', () => {
     // Jan 15 is EST (UTC-5) in Toronto; Mar 15 is EDT (UTC-4).
-    expect(fhirDateTime('20240115', '143022', 'America/Toronto')).toBe('2024-01-15T19:30:22.000Z')
+    expect(fhirDateTime('20240115', '143022', TORONTO)).toBe('2024-01-15T19:30:22.000Z')
   })
 
   it('reads the same wall clock as a different instant in a different zone', () => {
-    const toronto = fhirDateTime('20240315', '143022', 'America/Toronto')
-    const vancouver = fhirDateTime('20240315', '143022', 'America/Vancouver')
+    const toronto = fhirDateTime('20240315', '143022', TORONTO)
+    const vancouver = fhirDateTime('20240315', '143022', VANCOUVER)
     expect(toronto).not.toBe(vancouver)
   })
 
   it('returns date-only when time is absent', () => {
-    expect(fhirDateTime('20240315', undefined, 'America/Toronto')).toBe('2024-03-15')
+    expect(fhirDateTime('20240315', undefined, TORONTO)).toBe('2024-03-15')
   })
 
   it('returns date-only when time is too short to name a minute', () => {
-    expect(fhirDateTime('20240315', '14', 'America/Toronto')).toBe('2024-03-15')
-  })
-
-  it('returns date-only when the zone is not a zone', () => {
-    expect(fhirDateTime('20240315', '143022', 'Mars/Olympus')).toBe('2024-03-15')
+    expect(fhirDateTime('20240315', '14', TORONTO)).toBe('2024-03-15')
   })
 
   it('never emits a time without an offset (property)', () => {
     fc.assert(
       fc.property(
         fc.date({ min: new Date('1900-01-01T00:00:00Z'), max: new Date('2099-12-31T00:00:00Z') }),
-        fc.constantFrom('America/Toronto', 'America/Vancouver', 'UTC', 'Australia/Eucla'),
+        fc.constantFrom(TORONTO, VANCOUVER, zone('UTC'), zone('Australia/Eucla')),
         (date, timeZone) => {
           const iso = date.toISOString()
           const da = iso.slice(0, 10).replaceAll('-', '')

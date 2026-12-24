@@ -1,0 +1,271 @@
+/**
+ * Keep choices: the reviewer's choices on one plan of a batch kept on
+ * another plan of the same batch, read again under other settings.
+ *
+ * @packageDocumentation
+ */
+import {
+  type FhirResource,
+  type FhirResourceWithId,
+  isMissingPatient,
+  literalReferenceOf,
+  sameStoredResource,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { Array as Arr, HashMap, HashSet, Match, Option, pipe } from 'effect'
+
+import {
+  type ContributionsMemo,
+  type DifferencesMemo,
+  ExistingRecord,
+  ImportPlan,
+  IncomingResource,
+  PlanEntry,
+  RecordChoice,
+  type RecordKey,
+  RecordKeyed,
+  RecordReviewed,
+  RecordWithCandidates,
+} from '../domain/index.ts'
+import { type MergeSequencesByExistingRecord, decideEntriesInMergeOrder } from '../merging/index.ts'
+import { possibleMergeOf } from './possible-merges.ts'
+
+/**
+ * The reviewer's choices kept on a plan read again. `plan` is that plan
+ * with the choices kept. `keysOfChoicesNotKept` are the keys of the records
+ * whose choice is not kept ({@link keptChoiceOf}), in the order of the plan
+ * the choices were made on. `keysOfEditsNotKept` are
+ * the keys of the records the reviewer edited, in the same order: no edit
+ * is kept.
+ */
+interface KeptChoices {
+  readonly plan: ImportPlan.Type
+  readonly keysOfChoicesNotKept: readonly RecordKey.Type[]
+  readonly keysOfEditsNotKept: readonly RecordKey.Type[]
+}
+
+/** A reviewer's choice beside the entry it was made on. */
+interface ReviewerChoiceMade {
+  readonly earlierEntry: PlanEntry.Type
+  readonly reviewerChoice: RecordChoice.Type
+}
+
+/** The reviewer's choice in each entry of `plan` that holds one, by its record's key. */
+const reviewerChoicesOf = (
+  plan: ImportPlan.Type
+): HashMap.HashMap<RecordKey.Type, ReviewerChoiceMade> =>
+  HashMap.fromIterable(
+    Arr.filterMap(plan.entries, (entry) =>
+      Option.map(
+        entry.chosen,
+        (reviewerChoice) =>
+          [RecordKeyed.keyOf(entry), { earlierEntry: entry, reviewerChoice }] as const
+      )
+    )
+  )
+
+/**
+ * `existing`, the server record a reviewer's merge names, as the plan read
+ * again knows it. That is the existing record `entryReadAgain` lists for
+ * the same server record (`PlanEntry.existingRecordsOf`: its candidates and
+ * the record under its derived id). When `entryReadAgain` lists none, it is
+ * `existing` itself, the reviewer's own (`ChosenByReviewer`).
+ */
+const existingRecordAsReadAgain = (
+  entryReadAgain: PlanEntry.Type,
+  existing: FhirResourceWithId
+): ExistingRecord.Type =>
+  Arr.findFirst(PlanEntry.existingRecordsOf(entryReadAgain), ({ resource }) =>
+    sameStoredResource(resource, existing)
+  ).pipe(
+    Option.getOrElse((): ExistingRecord.Type => ({
+      resource: existing,
+      knownBy: ExistingRecord.ChosenByReviewer(),
+    }))
+  )
+
+/**
+ * `reviewerChoice`, made on `earlierEntry`, as it is kept on
+ * `entryReadAgain`, the entry of the plan read again for the same record.
+ * `mergeSequencesBeforeEntry` is what has accumulated into existing when
+ * the record's turn comes.
+ *
+ * - A merge is kept, adjusted. It goes into its server record as the plan
+ *   read again found it ({@link existingRecordAsReadAgain}). Of its fields taken, it
+ *   keeps only those that differ from that record with what has accumulated
+ *   into it applied (`possibleMergeOf`).
+ * - Save as new is kept as it is, unless the record read again has an
+ *   identity match it lacked ({@link hasNewIdentityMatch}): saved as new, it
+ *   would be a second copy of that server record, so the reviewer decides
+ *   again and it is `None`. It is `None` too for a record only its edit,
+ *   which is not kept, names a patient of ({@link onlyEditNamesPatient}).
+ * - Don't add is kept as it is.
+ */
+const keptChoiceOf = (
+  differencesMemo: DifferencesMemo.Type,
+  contributionsMemo: ContributionsMemo.Type,
+  mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
+  earlierEntry: PlanEntry.Type,
+  entryReadAgain: PlanEntry.Type,
+  reviewerChoice: RecordChoice.Type
+): Option.Option<RecordChoice.Type> =>
+  Match.value(reviewerChoice).pipe(
+    Match.tag('MergeIntoExistingRecord', ({ existing, fieldsTaken }) => {
+      const existingAsReadAgain = existingRecordAsReadAgain(entryReadAgain, existing)
+      const { differences } = possibleMergeOf(
+        differencesMemo,
+        contributionsMemo,
+        mergeSequencesBeforeEntry,
+        entryReadAgain,
+        existingAsReadAgain
+      )
+      const fieldsStillDiffering = HashSet.fromIterable(differences.map(({ field }) => field))
+      return Option.some(
+        RecordChoice.MergeIntoExistingRecord({
+          existing: existingAsReadAgain.resource,
+          fieldsTaken: HashSet.intersection(fieldsTaken, fieldsStillDiffering),
+        })
+      )
+    }),
+    Match.tag('SaveAsNewRecord', () => {
+      const mayAlreadyBeOnServer = hasNewIdentityMatch(earlierEntry, entryReadAgain)
+      if (mayAlreadyBeOnServer) return Option.none()
+
+      const editNotKept = RecordReviewed.editIfAny(earlierEntry)
+      const resourceReadAgain = IncomingResource.resourceOf(entryReadAgain)
+      const wouldLosePatient = Option.exists(editNotKept, (edit) =>
+        onlyEditNamesPatient({ edit, resourceReadAgain })
+      )
+      if (wouldLosePatient) return Option.none()
+
+      return Option.some(reviewerChoice)
+    }),
+    Match.tag('DontAdd', () => Option.some(reviewerChoice)),
+    Match.exhaustive
+  )
+
+/**
+ * Whether `entryReadAgain`'s record has an identity match `earlierEntry`'s
+ * lacked (`RecordWithCandidates.identityMatchesOf`): a server record the
+ * earlier read did not find, as a write that got no answer but landed
+ * leaves.
+ */
+const hasNewIdentityMatch = (
+  earlierEntry: PlanEntry.Type,
+  entryReadAgain: PlanEntry.Type
+): boolean => {
+  const earlierMatches = new Set(
+    RecordWithCandidates.identityMatchesOf(earlierEntry).map(literalReferenceOf)
+  )
+  return RecordWithCandidates.identityMatchesOf(entryReadAgain).some(
+    (match) => !earlierMatches.has(literalReferenceOf(match))
+  )
+}
+
+/**
+ * Whether `edit` names a patient and `resourceReadAgain`, the same record
+ * read again without it, does not (`isMissingPatient`): saved as new without
+ * the edit, the record would be on no patient.
+ */
+const onlyEditNamesPatient = ({
+  edit,
+  resourceReadAgain,
+}: {
+  readonly edit: FhirResource
+  readonly resourceReadAgain: FhirResource
+}): boolean => isMissingPatient(resourceReadAgain) && !isMissingPatient(edit)
+
+/**
+ * The reviewer's choices on `from` kept on `onto`, a plan of the same batch
+ * read again under other settings.
+ *
+ * @param from - The plan the reviewer made choices on
+ * @param onto - The plan of the batch as read again, as suggested
+ * @returns `onto` with each reviewer's choice in `from` that is kept, on
+ *   the entry under the same key, beside the keys of the records whose
+ *   choice is not kept
+ *
+ * @remarks
+ * Only a reviewer's choice is kept (`PlanEntry.chosen`), never a
+ * suggestion. A record the reviewer made no choice for in `from` has
+ * `onto`'s suggestion, and so does a record only `onto` holds. A choice for
+ * a record only `from` holds has nowhere to go, and its key is in
+ * `keysOfChoicesNotKept`. A setting that changes a record's key makes it
+ * another record: a health card province changing a Patient's identifier,
+ * for example.
+ *
+ * Don't add is kept as it is, and so is Save as new, but for two records.
+ * One is read again with an identity match it lacked: a write that got no
+ * answer may have landed it, so saving it as new could write a second copy.
+ * The other names a patient only in the reviewer's edit, which is not kept:
+ * saving it as new would write it on no patient. That choice is not kept,
+ * the entry has `onto`'s suggestion, and its key is in
+ * `keysOfChoicesNotKept`. A kept merge can be
+ * adjusted. It goes into the server record as `onto` found it, when `onto`
+ * lists that server record for the record; else into the server record the
+ * reviewer chose. It keeps only the fields taken that still differ from that
+ * server record in the plan returned. So a field that is the same in both
+ * never turns a link into an update.
+ *
+ * A record's differences depend on what has accumulated into existing when
+ * its turn comes (`possibleMergeOf`). So the choices are kept in merge order
+ * (`decideEntriesInMergeOrder`). When an entry's choice is kept, every entry
+ * before it in merge order holds its final choice, and the entries after it
+ * do not count. Every kept merge's fields taken are a subset of its
+ * differences in the plan returned.
+ *
+ * A reviewer's edit (`PlanEntry.edit`) is not kept: `onto`'s entries
+ * have their own, read under other settings, which the edit was not made
+ * over. The key of each record edited in `from` is in `keysOfEditsNotKept`.
+ */
+const keepChoices = ({
+  from,
+  onto,
+}: {
+  readonly from: ImportPlan.Type
+  readonly onto: ImportPlan.Type
+}): KeptChoices => {
+  const reviewerChoices = reviewerChoicesOf(from)
+  /** `entryReadAgain` with the reviewer's choice for its record, when they made one and it is kept. */
+  const keepNext = (
+    mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
+    entryReadAgain: PlanEntry.Type
+  ): PlanEntry.Type =>
+    pipe(
+      HashMap.get(reviewerChoices, RecordKeyed.keyOf(entryReadAgain)),
+      Option.flatMap(({ earlierEntry, reviewerChoice }) =>
+        keptChoiceOf(
+          onto.differencesMemo,
+          onto.contributionsMemo,
+          mergeSequencesBeforeEntry,
+          earlierEntry,
+          entryReadAgain,
+          reviewerChoice
+        )
+      ),
+      Option.map((keptChoice) => PlanEntry.withChoice(entryReadAgain, keptChoice)),
+      Option.getOrElse(() => entryReadAgain)
+    )
+  const plan = ImportPlan.withEntries(
+    onto,
+    decideEntriesInMergeOrder(onto.contributionsMemo, onto.entries, keepNext)
+  )
+  const keysOfChoicesNotKept = from.entries
+    .filter((earlierEntry) => {
+      const hasReviewerChoice = Option.isSome(earlierEntry.chosen)
+      const keptChoice = Option.flatMap(
+        ImportPlan.get(plan, RecordKeyed.keyOf(earlierEntry)),
+        ({ chosen }) => chosen
+      )
+      return hasReviewerChoice && Option.isNone(keptChoice)
+    })
+    .map(RecordKeyed.keyOf)
+  return {
+    plan,
+    keysOfChoicesNotKept,
+    keysOfEditsNotKept: from.entries
+      .filter(({ edit }) => Option.isSome(edit))
+      .map(RecordKeyed.keyOf),
+  }
+}
+
+export { keepChoices }

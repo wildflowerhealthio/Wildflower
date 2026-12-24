@@ -4,10 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type * as SmartReads from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
   CallbackStateMismatch,
-  RootArrival,
   SmartHandshake,
-  type SignInLanding,
   type SmartConnection,
+  smartRuntimeFor,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
   answerJson,
@@ -25,7 +24,10 @@ import { withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { MedicationRequest, Observation } from '@wildflowerhealthio/fhir-r4/resources'
 import { SERIES_PARAM, decodeSelection, readRecord } from '@wildflowerhealthio/plots-core-js'
 import { PlotsWalkthroughAnchor, seriesColors } from '@wildflowerhealthio/plots-react'
-import { SignInLandingContext } from '@wildflowerhealthio/smart-app-react'
+import {
+  type PendingConnection,
+  PendingConnectionContext,
+} from '@wildflowerhealthio/smart-app-react'
 import {
   readSeenWalkthrough,
   WALKTHROUGH_ANCHOR_ATTRIBUTE,
@@ -43,14 +45,13 @@ import {
 } from './plots-walkthrough.ts'
 
 // Only the handshake is stubbed: the page reads are the real `fhir-r4-react/smart`
-// ones, on the runtime the real gate builds, over a stub transport that answers
+// ones, on the handshake's real runtime, over a stub transport that answers
 // from a table of FHIR responses. So decoding — an Observation, a
 // MedicationRequest without its id — is exercised end to end rather than
 // assumed.
-const { handshakeMock, launchFailureRedirectMock, launchTransport } = vi.hoisted(() => ({
+const { handshakeMock, launchFailureRedirectMock } = vi.hoisted(() => ({
   handshakeMock: vi.fn<() => SmartHandshake>(),
   launchFailureRedirectMock: vi.fn<(handshake: SmartHandshake) => void>(),
-  launchTransport: { current: undefined as Layer.Layer<HttpClient.HttpClient> | undefined },
 }))
 vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
   const actual: typeof SmartReads = await importOriginal()
@@ -60,8 +61,6 @@ vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
     useRedirectToRootOnFailure: (handshake: SmartHandshake) => {
       launchFailureRedirectMock(handshake)
     },
-    smartRuntimeFor: (connection: SmartConnection, transport = launchTransport.current) =>
-      actual.smartRuntimeFor(connection, transport),
   }
 })
 
@@ -197,21 +196,24 @@ const recordResponses = (overrides: StubAnswers = {}): StubAnswers => ({
 })
 
 const launchWith = ({ connection, transport }: StubLaunch): void => {
-  launchTransport.current = transport
-  handshakeMock.mockReturnValue(SmartHandshake.Ready({ connection }))
+  handshakeMock.mockReturnValue(
+    SmartHandshake.Ready({ runtime: smartRuntimeFor(connection, transport) })
+  )
 }
 
-/** The sign-in the app root hands the app: a return to the app root. */
-const SIGN_IN_LANDING: SignInLanding = {
-  arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz' }),
-  registration: { clientId: 'plots', scope: 'launch' },
+/**
+ * The connection the app root hands the app: a sign-in back at the app root.
+ * The handshake is mocked, so `completing` never runs.
+ */
+const PENDING_SIGN_IN: PendingConnection = {
+  completing: Effect.never,
   appRootRedirectUri: `${window.location.origin}/health-viewer/`,
-  onSignedIn: () => undefined,
+  onConnected: () => undefined,
 }
 
 /**
  * Render `App` under StrictMode over a retry-free client (fast failures), on
- * the sign-in landing the app root would hand it.
+ * the pending sign-in the app root would hand it.
  */
 const renderApp = (): void => {
   render(
@@ -219,9 +221,9 @@ const renderApp = (): void => {
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <SignInLandingContext value={SIGN_IN_LANDING}>
+        <PendingConnectionContext value={PENDING_SIGN_IN}>
           <App />
-        </SignInLandingContext>
+        </PendingConnectionContext>
       </QueryClientProvider>
     </StrictMode>
   )

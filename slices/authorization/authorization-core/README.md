@@ -306,8 +306,8 @@ The React SMART apps sign in through this client too, by way of
 `beginSignInAt` at the endpoints its probe discovered, for an EHR launch's
 `iss` and a picked server alike, and its
 `completeSignInAfterRedirectHere` runs `completeSignIn` on the redirect
-target, under the app's own registration, which the app root's
-`SignInLanding` hands it, and on the sign-in services the page's edges provide
+target, under the app's own registration, which the app root hands it in a
+`SignInLanding`, and on the sign-in services the page's edges provide
 (`smartSignInLayer`: `BrowserSignIn.layerFromWindow` at the package's own key,
 and a store of its own for the self-addressed request). What it adds is what
 the apps need beyond a token:

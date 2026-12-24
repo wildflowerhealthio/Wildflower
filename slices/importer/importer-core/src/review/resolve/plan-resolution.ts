@@ -1,0 +1,345 @@
+/**
+ * A plan's resolution: each record of an import plan resolved, with what
+ * becomes of it, which says how the plan counts it, the id it is written
+ * under or links to and what is written for it, and its references once
+ * resolved.
+ *
+ * @packageDocumentation
+ */
+import {
+  type FhirResource,
+  type FhirResourceWithId,
+  ResourceReferences,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { Data, HashMap, Match, Option, pipe } from 'effect'
+
+import {
+  IncomingResource,
+  type OnePerRecord,
+  type PlanEntry,
+  RecordChoice,
+  RecordDesignation,
+  FileSetMember,
+  type RecordKey,
+  RecordKeyed,
+  type RecordKeyIndex,
+  RecordReviewed,
+  Contribution,
+} from '../../domain/index.ts'
+
+/**
+ * Every label the plan counts a resolved record by ({@link Label}), in the
+ * order the plan's totals list them.
+ */
+const labels = [
+  'Create',
+  'Update',
+  'LinkToExisting',
+  'DontAdd',
+  'Open',
+  'Unneeded',
+] as const satisfies readonly Outcome['_tag'][]
+
+/** How the plan counts a resolved record: the tag of its {@link Outcome}. */
+type Label = (typeof labels)[number]
+
+/**
+ * What becomes of a resolved record, each case holding what it has.
+ *
+ * - `Create`: saved as new; `written` is its resolved resource under its
+ *   id.
+ * - `Update`: merged into a server record that something is written for (a
+ *   taken field, an edit, an identifier or a link it gains); `written` is
+ *   that record's write, which every record merging into it shares.
+ * - `LinkToExisting`: merged into a server record that nothing is written
+ *   for; `existingId` is that record's id.
+ * - `DontAdd`: not added.
+ * - `Open`: no choice.
+ * - `Unneeded`: an implied record that nothing written names, whose choice
+ *   would write something (save it as new, or add a field, an edit, an
+ *   identifier or a link to the server record it merges into), so nothing
+ *   is written for it.
+ */
+type Outcome = Data.TaggedEnum<{
+  Create: { readonly written: FhirResourceWithId }
+  Update: { readonly written: FhirResourceWithId }
+  LinkToExisting: { readonly existingId: string }
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  DontAdd: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  Open: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  Unneeded: Record<never, never>
+}>
+
+const Outcome = Data.taggedEnum<Outcome>()
+
+/**
+ * One reference of a record's resource as reviewed, once resolved, at its
+ * path, beside the key of the record of the import it names as the record
+ * holds it, before it is resolved (`RecordKeyIndex.namedRecordKeysIn`);
+ * `None` when it names none.
+ */
+interface ResolvedReference extends ResourceReferences.ReferenceAt {
+  readonly namedRecordKey: Option.Option<RecordKey.Type>
+}
+
+/**
+ * One record of the plan resolved, beside its `entry`: what becomes of it
+ * (`outcome`), read by {@link labelOf}, {@link idIfWrittenOrLinked} and
+ * {@link writtenOf}.
+ *
+ * @remarks
+ * A class, so that it is keyed (`RecordKeyed.Type`), holds its record's
+ * designation (`RecordDesignation.Type`) and file sets
+ * (`FileSetMember.Type`), and holds its record as reviewed
+ * (`RecordReviewed.Type`), which takes holding the record's incoming
+ * resource (`IncomingResource.Type`), and only {@link makeResolvedRecord} and
+ * {@link makeUnneededRecord} make one.
+ */
+class ResolvedRecord
+  extends Data.Class<{
+    readonly entry: PlanEntry.Type
+    readonly outcome: Outcome
+    /** Every reference of the entry's resource as reviewed (its edit, else its record's resource), once resolved, in the order it holds them. */
+    readonly resolvedReferences: readonly ResolvedReference[]
+  }>
+  implements
+    RecordKeyed.Type,
+    IncomingResource.Type,
+    RecordDesignation.Type,
+    FileSetMember.Type,
+    RecordReviewed.Type
+{
+  /** The key of the record its entry is for. */
+  [RecordKeyed.symbol](): RecordKey.Type {
+    return RecordKeyed.keyOf(this.entry)
+  }
+
+  /** The incoming resource of its entry's record: the record as it came, not as resolved or written. */
+  [IncomingResource.symbol](): FhirResourceWithoutId {
+    return IncomingResource.resourceOf(this.entry)
+  }
+
+  /** The designation of its entry's record. */
+  [RecordDesignation.symbol](): string {
+    return RecordDesignation.designationOf(this.entry)
+  }
+
+  /** The file sets its entry's record is in. */
+  [FileSetMember.symbol](): FileSetMember.Membership {
+    return FileSetMember.membershipOf(this.entry)
+  }
+
+  /** What review made of its entry's record: what its `outcome` and `resolvedReferences` were resolved from. */
+  [RecordReviewed.symbol](): RecordReviewed.Review {
+    return RecordReviewed.reviewOf(this.entry)
+  }
+}
+
+/** How the plan counts `resolved`: the tag of its outcome. */
+const labelOf = ({ outcome }: ResolvedRecord): Label => outcome._tag
+
+/**
+ * The id `resolved`'s record is written under or links to: its write's for
+ * `Create` and `Update`, the server record's for `LinkToExisting`. `None`
+ * for every other outcome, which neither writes nor links it.
+ */
+const idIfWrittenOrLinked = ({ outcome }: ResolvedRecord): Option.Option<string> =>
+  Outcome.$match(outcome, {
+    Create: ({ written }) => Option.some(written.id),
+    Update: ({ written }) => Option.some(written.id),
+    LinkToExisting: ({ existingId }) => Option.some(existingId),
+    DontAdd: () => Option.none(),
+    Open: () => Option.none(),
+    Unneeded: () => Option.none(),
+  })
+
+/**
+ * What is written for `resolved`'s record, for `Create` and `Update`;
+ * `None` for every other outcome. Records that merge into one server
+ * record share its one write.
+ */
+const writtenOf = ({ outcome }: ResolvedRecord): Option.Option<FhirResourceWithId> =>
+  Outcome.$match(outcome, {
+    Create: ({ written }) => Option.some(written),
+    Update: ({ written }) => Option.some(written),
+    LinkToExisting: () => Option.none(),
+    DontAdd: () => Option.none(),
+    Open: () => Option.none(),
+    Unneeded: () => Option.none(),
+  })
+
+/**
+ * Every record of a plan resolved: one resolved record per record, in plan
+ * order, each found by its record's key (`OnePerRecord.Type`).
+ */
+type Type = OnePerRecord.Type<ResolvedRecord>
+
+/**
+ * What a landed record's choice makes of its resolved resource.
+ *
+ * - `MergedIntoExisting`: what the record contributes to the existing
+ *   record it merges into, bringing the resolved resource
+ *   (`Contribution.fromMerge`).
+ * - `SavedAsNew`: the resolved resource under the entry's id if saved as
+ *   new (`PlanEntry.idIfSavedAsNew`).
+ * - `NotAdded`: nothing, for don't add and for no choice.
+ */
+type LandedChoice = Data.TaggedEnum<{
+  MergedIntoExisting: { readonly contribution: Contribution.Type }
+  SavedAsNew: { readonly newRecord: FhirResourceWithId }
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  NotAdded: Record<never, never>
+}>
+
+const { MergedIntoExisting, SavedAsNew, NotAdded, $is } = Data.taggedEnum<LandedChoice>()
+
+/**
+ * A record of the plan once its references have landed: its entry, and
+ * what the entry's resource as reviewed (its edit, else the record's
+ * resource) gives once its references are resolved: that resolved
+ * resource's references, and what the entry's choice makes of it.
+ *
+ * @remarks
+ * A class, so that it is keyed (`RecordKeyed.Type`), is of a member of file
+ * sets (`FileSetMember.Type`) and holds its record as reviewed
+ * (`RecordReviewed.Type`), which takes holding the record's incoming
+ * resource (`IncomingResource.Type`): each by asking its entry. Only
+ * {@link makeLandedRecord} makes one.
+ */
+class LandedRecord
+  extends Data.Class<{
+    readonly entry: PlanEntry.Type
+    /** Every reference of the resolved resource, beside the record of the import it names. */
+    readonly references: readonly ResolvedReference[]
+    readonly landedChoice: LandedChoice
+  }>
+  implements RecordKeyed.Type, IncomingResource.Type, FileSetMember.Type, RecordReviewed.Type
+{
+  /** The key of the record its entry is for. */
+  [RecordKeyed.symbol](): RecordKey.Type {
+    return RecordKeyed.keyOf(this.entry)
+  }
+
+  /** The incoming resource of its entry's record: the record as it came, not as landed. */
+  [IncomingResource.symbol](): FhirResourceWithoutId {
+    return IncomingResource.resourceOf(this.entry)
+  }
+
+  /** Its entry's record's membership of file sets. */
+  [FileSetMember.symbol](): FileSetMember.Membership {
+    return FileSetMember.membershipOf(this.entry)
+  }
+
+  /** What review made of its entry's record, which `landedChoice` was made from. */
+  [RecordReviewed.symbol](): RecordReviewed.Review {
+    return RecordReviewed.reviewOf(this.entry)
+  }
+}
+
+/**
+ * What `entry`'s effective choice makes of `resolvedResource`, its resource
+ * with its references resolved. No choice makes nothing of it, as don't add
+ * does.
+ */
+const landedChoiceOf = (entry: PlanEntry.Type, resolvedResource: FhirResource): LandedChoice =>
+  pipe(
+    RecordReviewed.effectiveChoiceOf(entry),
+    Option.map(
+      RecordChoice.match({
+        MergeIntoExistingRecord: (merge) =>
+          MergedIntoExisting({
+            contribution: Contribution.fromMerge(entry, merge, resolvedResource),
+          }),
+        SaveAsNewRecord: () =>
+          SavedAsNew({ newRecord: { ...resolvedResource, id: entry.idIfSavedAsNew } }),
+        DontAdd: () => NotAdded(),
+      })
+    ),
+    Option.getOrElse(() => NotAdded())
+  )
+
+/**
+ * The record of `entry` landed: `resolvedResource` is its resource as
+ * reviewed with its references resolved, and `namedRecordKeys` the record
+ * each reference of its resource as reviewed names, by its path.
+ */
+const makeLandedRecord = (
+  entry: PlanEntry.Type,
+  namedRecordKeys: RecordKeyIndex.NamedRecordKeys,
+  resolvedResource: FhirResource
+): LandedRecord =>
+  new LandedRecord({
+    entry,
+    references: ResourceReferences.collect(resolvedResource).map(
+      (resolvedReference): ResolvedReference => ({
+        ...resolvedReference,
+        namedRecordKey: HashMap.get(namedRecordKeys, resolvedReference.path),
+      })
+    ),
+    landedChoice: landedChoiceOf(entry, resolvedResource),
+  })
+
+/** What `landed`'s record contributes to the existing record it merges into; `None` when its choice is not a merge. */
+const contributionIfMerged = ({ landedChoice }: LandedRecord): Option.Option<Contribution.Type> =>
+  $is('MergedIntoExisting')(landedChoice) ? Option.some(landedChoice.contribution) : Option.none()
+
+/** Whether `landed`'s record is saved as new. */
+const isSavedAsNew = ({ landedChoice }: LandedRecord): boolean => $is('SavedAsNew')(landedChoice)
+
+/**
+ * `landed`'s record resolved, by what its choice makes of its resolved
+ * resource (`LandedChoice`): saved as new is `Create`, writing its new
+ * record; merged into existing is `Update` when `written` holds the server
+ * record's write and `LinkToExisting` when it holds none; not added is
+ * `DontAdd`, or `Open` when it has no choice.
+ *
+ * @param written - What is written for the server record it merges into,
+ *   when it merges into one. A record saved as new writes its own new
+ *   record and one not added writes nothing, so neither reads it.
+ */
+const makeResolvedRecord = (
+  landed: LandedRecord,
+  written: Option.Option<FhirResourceWithId>
+): ResolvedRecord =>
+  new ResolvedRecord({
+    entry: landed.entry,
+    outcome: Match.value(landed.landedChoice).pipe(
+      Match.tagsExhaustive({
+        SavedAsNew: ({ newRecord }) => Outcome.Create({ written: newRecord }),
+        MergedIntoExisting: ({ contribution }) =>
+          Option.match(written, {
+            onNone: () => Outcome.LinkToExisting({ existingId: contribution.existing.id }),
+            onSome: (writtenForExisting) => Outcome.Update({ written: writtenForExisting }),
+          }),
+        NotAdded: () =>
+          Option.isSome(RecordReviewed.effectiveChoiceOf(landed))
+            ? Outcome.DontAdd()
+            : Outcome.Open(),
+      })
+    ),
+    resolvedReferences: landed.references,
+  })
+
+/** The record of `landed` resolved as unneeded: its choice would write something, but nothing written names it, so it is neither written nor linked. */
+const makeUnneededRecord = (landed: LandedRecord): ResolvedRecord =>
+  new ResolvedRecord({
+    entry: landed.entry,
+    outcome: Outcome.Unneeded(),
+    resolvedReferences: landed.references,
+  })
+
+export {
+  contributionIfMerged,
+  idIfWrittenOrLinked,
+  isSavedAsNew,
+  labelOf,
+  labels,
+  makeLandedRecord,
+  makeResolvedRecord,
+  makeUnneededRecord,
+  writtenOf,
+}
+export type { Label, LandedRecord, Outcome, ResolvedRecord, ResolvedReference, Type }

@@ -37,8 +37,7 @@ packages:
   # The relay's admin UI and the packages it is built from. Their sibling
   # apps/relay/relay-server is the Rust crate.
   - apps/relay/*
-  # The Synthetic Data Loader: the app, and the story model and per-source
-  # generators its snapshot is built from.
+  # The Synthetic Data Loader: the app and its screen.
   - apps/synthetic-data/*
   - apps/watch-lifts/watch-lifts-watchapp/pkjs
   - apps/watch-lifts/watch-lifts-watchapp/test
@@ -149,6 +148,11 @@ catalog:
   mermaid: 13.0.0
   nanoid: ^6.0.2
   pdfjs-dist: 6.5.438
+  # The import plan page's timing harness drives headless Chromium with it
+  # (slices/importer/importer-react/perf-harness). Exact, so the driver stays
+  # the one its timings were taken with; the harness launches a Chromium it
+  # is pointed at, not the build this version would download.
+  playwright-core: 1.56.1
   protobufjs: 8.8.1
   qrcode-generator: 2.0.4
   react: 19.3.1

@@ -1,4 +1,5 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { ServerRecord } from '@wildflowerhealthio/fhir-r4-source'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Bundle,
   MedicationDispense,
@@ -92,10 +93,11 @@ const medicationListUrl = new RegExp(`^${EffectRegExp.escape(REXALL_PHARMACY_LOC
  * Carebook is a FHIR server rooted at {@link REXALL_STU3_BASE_URL}, so each
  * medication is detached from it: a `MedicationRequest` keyed in
  * `<base>/MedicationRequest`, its `Patient/<uid>` subject naming the key in
- * `<base>/Patient`. Carebook's non-R4 `PrescriptionOrder/<id>` literals pass
- * through as carebook wrote them.
+ * `<base>/Patient`. A dispense's carebook `PrescriptionOrder/<id>` link is
+ * promoted to a reference to its request first, so it is detached the same
+ * way.
  */
-const MedicationListResponseKind: HttpResponseKind.HttpResponseKind<DetachedResource.Type> =
+const MedicationListResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWithoutId> =
   HttpResponseKind.make({
     name: 'MedicationListResponseKind',
     tryRecognize: recognizePortal(tunnelGetMatcher(medicationListUrl)),
@@ -107,7 +109,7 @@ const MedicationListResponseKind: HttpResponseKind.HttpResponseKind<DetachedReso
           .map(({ resource }) => resource)
           .filter((resource) => isMedication(resource))
           .map(promote)
-          .map(DetachedResource.fromServerRecord(REXALL_STU3_BASE_URL))
+          .map(ServerRecord.withServerIdsAsKeys(REXALL_STU3_BASE_URL))
         const droppedCount = allEntries.length - resources.length
         if (droppedCount > 0) {
           yield* Effect.logInfo(

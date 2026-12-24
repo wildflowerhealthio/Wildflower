@@ -170,16 +170,7 @@ const nameIdentifier = (
   const value = name.trim().replaceAll(/\s+/g, ' ')
   return value.length === 0
     ? Option.none()
-    : Option.some({
-        id: null,
-        extension: [],
-        assigner: null,
-        period: null,
-        system: new URL(system),
-        type: null,
-        use: null,
-        value,
-      })
+    : Option.some(IdentifierAndReference.makeIdentifier(new URL(system), value))
 }
 
 /**
@@ -194,9 +185,9 @@ const nameIdentifier = (
  * A reference that names its target by identifier alone must say what type
  * it names, or an importer reading it cannot tell a provider's name from a
  * patient's account number. With a `display` beside the identifier, the
- * import stage implies the Practitioner it names when no record of the
- * import holds one, named by the `display`; one name spelt two ways is one
- * key, so it shows as one name too.
+ * importer's Place step adds an implied record for the Practitioner it names when
+ * no record of the import holds one, named by the `display`; one name spelt two
+ * ways is one key, so it shows as one name too.
  */
 const tryReferenceFromName = (
   system: string,
@@ -218,7 +209,7 @@ const encodeReference = Schema.encodeSync(IdentifierAndReference.ReferenceSchema
 const tryReferenceWireFromName = (system: string, name: string): Option.Option<FhirR4.Reference> =>
   Option.map(tryReferenceFromName(system, name), encodeReference)
 
-/** A `Practitioner` on, or bound for, the device: one with an `id`. */
+/** A `Practitioner` on, or bound for, the server: one with an `id`. */
 type WithId = Type & { readonly id: string }
 
 export {

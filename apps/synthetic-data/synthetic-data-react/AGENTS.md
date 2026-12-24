@@ -10,7 +10,9 @@ fetches, writes and shows.
 
 ## Shape
 
-The root entry exports `SyntheticDataScreen` (`initialSnapshotAddress`).
+The root entry exports `SyntheticDataScreen` (`initialSnapshotAddress`). The
+snapshot's address and files are `synthetic-data-published-snapshot`'s
+(`snapshotRootOf`, `fetcherAt`).
 
 - `src/synthetic-data-screen.tsx` — the screen, top to bottom:
   - the **address form**: a `Snapshot` field, read by `snapshotRootOf`, whose
@@ -20,32 +22,31 @@ The root entry exports `SyntheticDataScreen` (`initialSnapshotAddress`).
     static host answers the same twice; submitting the same address again
     refetches it), then a line with the as-of day, the totals and the
     generating commit, and a checkbox per member, all checked to begin with;
-  - **Load n people**: the chosen members' resource paths
-    (`Snapshot.Header.pathsOf`) handed to `useSnapshotLoad`;
+  - **Load n people**: the chosen members, as the header lists them, handed to
+    `useSnapshotLoad`;
   - the load's **progress** (`Reading files… n of m`,
     `Writing resources… n of m`), the files that did not read, a defect's
     `ErrorBanner`, or the results.
-- `src/use-snapshot-load.ts` — `useSnapshotLoad`: reads every chosen file
-  with `Snapshot.Reader.readResource` (eight at a time), and only when every
-  one reads, writes `Snapshot.WriteOrder.bundlesOf`'s bundles one after another with
+- `src/use-snapshot-load.ts` — `useSnapshotLoad`: reads the chosen members
+  with `Snapshot.Reader.readMemberResources`, one file each and one per source
+  file, counting each as it is fetched, and only when every one reads, writes
+  `Snapshot.WriteOrder.bundlesOf`'s bundles one after another with
   `fhir-r4/clients`' `persistBatchBundle`, through `fhir-r4-react`'s
   `useRunAuthed`. States: `idle`, `reading`, `writing`, `unreadable` (nothing
-  written), `done` (every entry's `BatchEntryOutcome`), `failed` (a defect).
+  written), `done` (every entry's `EntryOutcome.Type`), `failed` (a defect).
   A reset or a newer load makes an older load's updates stale.
-- `src/snapshot-files.ts` — `snapshotRootOf` (an `http`/`https` address
-  naming the snapshot's folder or its `index.json`, as the root URL every
-  path resolves under) and `fetcherAt`, the `Snapshot.Reader.FileFetcher`
-  that `fetch`es each file with `credentials: 'omit'`; a network error or a
-  non-2xx is an `UnreadableFile`.
 - `src/load-results.tsx` — `LoadResults`: `Wrote n of m resources.`, then
-  every resource under `fhir-r4/clients`' `groupByStatus`, failures open with
-  the server's issues, successes folded.
+  every resource under its status, failures open with the server's issues,
+  successes folded.
+- `src/status-groups.ts` — `statusGroupsOf`: the outcomes grouped by status
+  line, failures first, then by ascending HTTP code, a line with no code last
+  among the failures.
 
 ## Rules
 
-- **Read everything, then write.** A file that cannot be fetched, holds
-  another resource than its path names, or whose source file is not the
-  bytes its attachment describes stops the load before the first bundle; the
+- **Read everything, then write.** A file that cannot be fetched, a member's
+  file that is not exactly the resources the header lists as theirs, or a
+  source file that is not the bytes its attachment describes stops the load before the first bundle; the
   alert lists every such file and says nothing was written.
 - **Write in reference order.** Bundles come from
   `Snapshot.WriteOrder.bundlesOf`,
@@ -70,7 +71,6 @@ The root entry exports `SyntheticDataScreen` (`initialSnapshotAddress`).
   asserts what reached the server: every resource once, each after what it
   references, source files with their data inline, only the chosen members,
   nothing on a tampered source file, and the server's rejections shown.
-- `snapshot-files.test.ts` — the addresses `snapshotRootOf` reads and refuses.
 
 ## Traps
 
@@ -81,7 +81,7 @@ The root entry exports `SyntheticDataScreen` (`initialSnapshotAddress`).
 
 ## References
 
-- [synthetic-data-core-js AGENTS.md](../synthetic-data-core-js/AGENTS.md) — the
+- [synthetic-data-core-js AGENTS.md](../../../slices/synthetic-data/synthetic-data-core-js/AGENTS.md) — the
   snapshot, its header, its reader and the write order.
 - [apps/synthetic-data/AGENTS.md](../AGENTS.md) — the slice.
 - [apps/synthetic-data/synthetic-data-web](../../../apps/synthetic-data/synthetic-data-web/AGENTS.md) — the

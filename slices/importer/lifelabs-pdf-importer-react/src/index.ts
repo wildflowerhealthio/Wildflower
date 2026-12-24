@@ -2,11 +2,11 @@
  * The LifeLabs PDF format's UI for the importer slice: the
  * {@link LifeLabsPdfSettingsPicker} (the report's time zone and health card
  * province). The LifeLabs PDF
- * format needs no interactive review body — every resource the decode pipeline
- * yields is a candidate, and the general per-resource selection (exclude/edit)
- * is rendered by the shell.
+ * format needs no review UI of its own — every record the decode yields is a
+ * record of the shell's import plan page, where the reviewer makes one choice
+ * per record.
  *
  * @packageDocumentation
  */
-export { LifeLabsPdfSettingsPicker, UNKNOWN_ZONE_MESSAGE } from './settings-picker.tsx'
+export { LifeLabsPdfSettingsPicker } from './settings-picker.tsx'
 export { SUGGESTED_TIME_ZONES } from './time-zones.ts'

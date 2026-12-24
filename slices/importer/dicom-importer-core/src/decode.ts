@@ -6,27 +6,30 @@
  * @packageDocumentation
  */
 import { DicomHeader } from '@wildflowerhealthio/dicom'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { DocumentReferenceContext } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type AdoptedFileSet,
+  DocumentReferenceContext,
+  type FhirResourceWithId,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import {
   type DecodedFileSet,
-  type FileSetRecord,
-  type FormatDecode,
+  FileSetNote,
+  type DecodedRecord,
   type PickedFile,
   Section,
   SectionedList,
+  DecodedResource,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { checkTimeZone } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effect'
 
-import { dicomCalendarDate } from './fhir/dates.ts'
+import { dicomCalendarDate, dicomInstantOrStartOfDay } from './fhir/dates.ts'
 import type { IssuedIdentifier } from './fhir/issuer.ts'
 import {
   orderedInstances,
   patientKeyOf,
   studyIdentifiersOf,
+  studyInstanceUidOf,
   toFhirResources,
 } from './fhir/to-fhir.ts'
 import type { StudyIdentifiers, StudyInstance } from './fhir/to-fhir.ts'
@@ -37,18 +40,18 @@ import { DicomIdentifierSystem } from './source-system.ts'
 type StudyResource = Effect.Effect.Success<ReturnType<typeof toFhirResources>>[number]
 
 /**
- * Each study record's local key, fixed and unique within one study: a study
+ * Each study record's file-set-scoped key, fixed and unique within one study: a study
  * synthesizes at most one record of each type.
  */
-const STUDY_LOCAL_KEYS = {
+const STUDY_FILE_SET_SCOPED_KEYS = {
   Patient: 'patient',
   ServiceRequest: 'service-request',
   ImagingStudy: 'imaging-study',
 } as const satisfies Record<StudyResource['resourceType'], string>
 
-/** A study record as a row of its section, under its type's fixed local key. */
-const studyRecordOf = (resource: StudyResource): FileSetRecord.Type => ({
-  localKey: STUDY_LOCAL_KEYS[resource.resourceType],
+/** A study record as a row of its section, under its type's fixed file-set-scoped key. */
+const studyRecordOf = (resource: StudyResource): DecodedRecord.Type => ({
+  fileSetScopedKey: STUDY_FILE_SET_SCOPED_KEYS[resource.resourceType],
   resource,
   sourceUrl: Option.none(),
 })
@@ -93,7 +96,7 @@ const headerOf = (
  * patient's images in another's record — so a differing patient splits the set
  * instead, and the reviewer sees two sets with the same UID rather than one
  * silently merged. Both sets key one `ImagingStudy`, its Study Instance UID
- * (accepted), and {@link withSharedStudyNotes} says so on each. The patient is
+ * (accepted), and {@link sharedStudyNotesOf} says so on each. The patient is
  * the key the synthesis gives the `Patient` (Patient ID under its issuer, else
  * name and birth date), not the raw tag, so two spellings that key one
  * `Patient` stay one set.
@@ -122,14 +125,18 @@ const studyGroupKey = (file: PickedFile.Type): Either.Either<string, ParseResult
   Either.map(headerOf(file), studyKey)
 
 /**
- * Build the section title from the study's representative header:
- * `<Modality> <StudyDescription> · <StudyDate>`, the date read as
+ * Build the section title of a study from its files, in study order:
+ * `<Modalities> <StudyDescription> · <StudyDate>`, as the import plan titles
+ * the study's `ImagingStudy`. Every modality its files state comes first, in
+ * study order (`PT CT` for a PET/CT); the description and date are its
+ * representative header's, the first file's, the date read as
  * `dicomCalendarDate` reads it and left out when it names no real day.
  * Modality is required of every header, so a study always names at least
  * that.
  */
-const sectionTitle = (header: DicomHeader.Type): string => {
-  const parts: string[] = [header.modality]
+const sectionTitle = (ordered: Arr.NonEmptyReadonlyArray<StudyFile>): string => {
+  const { header } = Arr.headNonEmpty(ordered)
+  const parts: string[] = Arr.dedupe(ordered.map((file) => file.header.modality))
   if (header.studyDescription !== undefined) parts.push(header.studyDescription)
   const prefix = parts.join(' ')
   return Option.match(dicomCalendarDate(header.studyDate), {
@@ -139,32 +146,39 @@ const sectionTitle = (header: DicomHeader.Type): string => {
 }
 
 /** How one file reads in the notes: which series and instance of the study it is. */
-const contributionNote = ({ fileName, header }: StudyFile): string =>
-  `${fileName}: series ${header.seriesNumber ?? header.seriesInstanceUid}, instance ${header.instanceNumber ?? header.sopInstanceUid}.`
+const contributionNote = ({ fileName, header }: StudyFile): FileSetNote.Type =>
+  FileSetNote.routine(
+    `${fileName}: series ${header.seriesNumber ?? header.seriesInstanceUid}, instance ${header.instanceNumber ?? header.sopInstanceUid}.`
+  )
 
 /**
  * The notes for an issuer the study's keys could not use: one whose text
  * cannot be decoded, read as absent, and a stated universal issuer that names
  * no URI — its number is then keyed as one whose issuer the file does not
- * state, beside every other such number.
+ * state, beside every other such number. Each needs the reviewer's
+ * attention: a number keyed without its issuer may match another issuer's.
  */
 const issuerNotes = (
   ordered: readonly StudyFile[],
   { patient, accessions }: StudyIdentifiers
-): readonly string[] => [
-  ...Arr.dedupe(ordered.flatMap(({ header }) => header.undecodableIssuers)).map(
-    (reason) => `${reason} The issuer is read as not stated.`
+): readonly FileSetNote.Type[] => [
+  ...Arr.dedupe(ordered.flatMap(({ header }) => header.undecodableIssuers)).map((reason) =>
+    FileSetNote.attentionNeeded(`${reason} The issuer is read as not stated.`)
   ),
   ...Arr.getSomes([
     Option.map(
       Option.flatMap(patient, ({ unresolvedIssuer }) => unresolvedIssuer),
       (issuer) =>
-        `IssuerOfPatientIDQualifiersSequence states ${issuer} — the PatientID is keyed as one whose issuer is not stated.`
+        FileSetNote.attentionNeeded(
+          `IssuerOfPatientIDQualifiersSequence states ${issuer} — the PatientID is keyed as one whose issuer is not stated.`
+        )
     ),
     Option.map(
       Option.flatMap(Arr.head(accessions), ({ unresolvedIssuer }) => unresolvedIssuer),
       (issuer) =>
-        `IssuerOfAccessionNumberSequence states ${issuer} — the AccessionNumber is keyed as one whose issuer is not stated.`
+        FileSetNote.attentionNeeded(
+          `IssuerOfAccessionNumberSequence states ${issuer} — the AccessionNumber is keyed as one whose issuer is not stated.`
+        )
     ),
   ]),
 ]
@@ -178,15 +192,24 @@ const accessionDisplay = ({ key }: IssuedIdentifier): string =>
  *
  * @param ordered - The study's files in study order ({@link orderedInstances})
  */
-const studyNotes = (ordered: readonly StudyFile[]): readonly string[] => {
+const studyNotes = (ordered: readonly StudyFile[]): readonly FileSetNote.Type[] => {
   const identifiers = studyIdentifiersOf(ordered)
-  const notes: string[] = [...issuerNotes(ordered, identifiers)]
+  const notes: FileSetNote.Type[] = [...issuerNotes(ordered, identifiers)]
   const { accessions } = identifiers
   if (accessions.length === 0) {
-    notes.push('No AccessionNumber — no ServiceRequest will be created.')
+    notes.push(FileSetNote.routine('No AccessionNumber — no ServiceRequest will be created.'))
   } else if (accessions.length > 1) {
     notes.push(
-      `Files disagree on AccessionNumber (${accessions.map(accessionDisplay).join(', ')}) — the ServiceRequest uses ${accessionDisplay(accessions[0])}.`
+      FileSetNote.attentionNeeded(
+        `Files disagree on AccessionNumber (${accessions.map(accessionDisplay).join(', ')}) — the ServiceRequest uses ${accessionDisplay(accessions[0])}.`
+      )
+    )
+  }
+  if (ordered.every(({ header }) => header.studyDescription === undefined)) {
+    notes.push(
+      FileSetNote.attentionNeeded(
+        'No StudyDescription — the study is named by its modality and date alone.'
+      )
     )
   }
   // A one-file study's contribution is its whole section; only a study spread
@@ -197,21 +220,37 @@ const studyNotes = (ordered: readonly StudyFile[]): readonly string[] => {
   return notes
 }
 
-/** The reference to an adopted resource of the given type, when the decode produced one. */
-const referenceTo = (
-  adopted: AdoptedFileSet.Type,
-  resourceType: 'Patient' | 'ImagingStudy'
-): Option.Option<string> =>
-  Arr.findFirst(
-    SectionedList.rows(adopted.sectionedList),
-    (row) => row.resource.resourceType === resourceType
-  ).pipe(Option.map((row) => `${resourceType}/${row.resource.id}`))
-
 /** A `Reference` naming one resource, built through the resource schema's own value. */
 const referenceValue = (reference: string): typeof IdentifierAndReference.ReferenceSchema.Type => ({
   ...IdentifierAndReference.emptyReference,
   reference,
 })
+
+/** The reference to the study's `Patient` under its provisional id, when the decode produced one. */
+const patientReferenceOf = (
+  studyResources: SectionedList.Type<FhirResourceWithId>
+): Option.Option<typeof IdentifierAndReference.ReferenceSchema.Type> =>
+  Arr.findFirst(
+    SectionedList.rows(studyResources),
+    (resource) => resource.resourceType === 'Patient'
+  ).pipe(Option.map((patient) => referenceValue(`Patient/${patient.id}`)))
+
+/**
+ * The reference to the study's `ImagingStudy` under its provisional id, when
+ * the decode produced one, displayed as the title of the study's section
+ * ({@link sectionTitle}): `CT Chest · 2024-03-02`.
+ */
+const studyReferenceOf = (
+  studyResources: SectionedList.Type<FhirResourceWithId>
+): Option.Option<typeof IdentifierAndReference.ReferenceSchema.Type> =>
+  Arr.findFirst(studyResources.sections, ({ title, rows }) =>
+    Arr.findFirst(rows, (resource) => resource.resourceType === 'ImagingStudy').pipe(
+      Option.map((study) => ({
+        ...referenceValue(`ImagingStudy/${study.id}`),
+        display: title,
+      }))
+    )
+  )
 
 const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
 
@@ -221,14 +260,16 @@ const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
  * read into.
  *
  * @param sourceFile - The source file as `PickedFile.FromDocumentReference` minted it
- * @param adopted - The whole study's records, adopted
- * @returns The source file to store and list, with the same id it was minted under
+ * @param studyResources - The resource of every record of the study, under
+ *   its provisional id, in the study's sections
+ * @returns The source file to write and list, with the same id it was minted under
  *
  * @remarks
  * `subject` is the epic's deliberate departure from the HAR/PDF source file
  * convention — a DICOM file is a clinical document and belongs in
  * `Patient/$everything`. `context.related` is what separates two studies of one
- * patient, whose `subject` is the same `Patient`.
+ * patient, whose `subject` is the same `Patient`; its `display` is what the
+ * server's source-file list names the study by.
  *
  * Read off the decode's *own* resources rather than re-derived from the
  * headers, so a source file names exactly the resources this decode is about to
@@ -238,21 +279,18 @@ const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
  */
 const linkToPatientAndStudy = (
   sourceFile: PickedFile.SourceFile,
-  adopted: AdoptedFileSet.Type
+  studyResources: SectionedList.Type<FhirResourceWithId>
 ): PickedFile.SourceFile => {
-  const subject = referenceTo(adopted, 'Patient')
-  const study = referenceTo(adopted, 'ImagingStudy')
+  const patientReference = patientReferenceOf(studyResources)
+  const studyReference = studyReferenceOf(studyResources)
   return {
     ...sourceFile,
-    subject: Option.match(subject, {
-      onNone: () => sourceFile.subject,
-      onSome: (reference) => referenceValue(reference),
-    }),
-    context: Option.match(study, {
+    subject: Option.getOrElse(patientReference, () => sourceFile.subject),
+    context: Option.match(studyReference, {
       onNone: () => sourceFile.context,
       onSome: (reference) => ({
         ...(sourceFile.context ?? emptyContext),
-        related: [referenceValue(reference)],
+        related: [reference],
       }),
     }),
   }
@@ -265,37 +303,29 @@ const linkToPatientAndStudy = (
  * @param pickedFiles - Every picked `.dcm` of one study, in the order they were
  *   picked
  * @param settings - The import's settings; its `timeZone` is what
- *   `ImagingStudy.started` is resolved against
+ *   `ImagingStudy.started` and the `asOfTimes` are resolved against
  * @returns One section when the study carries a patient, plus notes for what
  *   could not be extracted and what each file contributed, and each picked
  *   file identified as its SOP Instance UID ({@link sopInstanceIdentifier});
  *   fails with a
- *   `ParseError` when a header does not parse, when the time zone is not one
- *   the runtime resolves, or when a synthesized resource does not satisfy its
- *   schema
+ *   `ParseError` when a header does not parse or when a synthesized resource
+ *   does not satisfy its schema
  *
  * @remarks
  * Each picked file's header is parsed here, having already been parsed once in
  * `groupBy` for the study key. A header that parsed there parses again; a
  * `Left` here is a `ParseError` for the whole set, which the decode constructor
- * folds into one `unreadableFiles` row per picked file.
+ * keeps as one `unreadableFileSets` entry, every picked file of the set with it.
  *
- * The local keys are fixed — `patient`, `service-request`,
- * `imaging-study` — and are unique only *within* one study; the import
- * stage prefixes them by the set's first picked file.
- *
- * The time zone is rejected rather than substituted — a guess would write
- * `started` instants hours from what the equipment recorded — and it is one
- * setting for every study the format claimed, so an unresolvable zone fails
- * every set.
+ * The file-set-scoped keys are fixed — `patient`, `service-request`,
+ * `imaging-study` — and are unique only *within* one study; Place prefixes them
+ * by the set's first picked file.
  */
-const decodeStudy = (
-  pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>,
+const decodeStudy = <P extends PickedFile.Type>(
+  pickedFiles: Arr.NonEmptyReadonlyArray<P>,
   settings: DicomSettings
-): Effect.Effect<DecodedFileSet.Type, ParseResult.ParseError> =>
+): Effect.Effect<DecodedFileSet.Type<P>, ParseResult.ParseError> =>
   Effect.gen(function* () {
-    yield* checkTimeZone(settings.timeZone)
-
     const pickedFilesWithHeaders = yield* Effect.forEach(pickedFiles, (pickedFile) =>
       Effect.map(headerOf(pickedFile), (header) => ({ pickedFile, header }))
     )
@@ -307,21 +337,30 @@ const decodeStudy = (
       pickedFile,
       identifiedAs: Option.some(sopInstanceIdentifier(header.sopInstanceUid)),
     }))
+    const asOfTimes = Arr.filterMap(files, ({ header: { studyDate, studyTime } }) =>
+      dicomInstantOrStartOfDay(studyDate, studyTime, settings.timeZone)
+    )
     const ordered = orderedInstances(files)
-    const head = ordered[0]
-    if (head === undefined) {
+    if (!Arr.isNonEmptyReadonlyArray(ordered)) {
       return {
         pickedFiles: identifiedPickedFiles,
         sectionedList: SectionedList.empty(),
         notes: [],
+        asOfTimes,
       }
     }
+    const head = Arr.headNonEmpty(ordered)
 
     if (Option.isNone(patientKeyOf(head.header))) {
       return {
         pickedFiles: identifiedPickedFiles,
         sectionedList: SectionedList.empty(),
-        notes: ['No patient identity in the DICOM header (no PatientID or PatientName).'],
+        notes: [
+          FileSetNote.attentionNeeded(
+            'No patient identity in the DICOM header (no PatientID or PatientName).'
+          ),
+        ],
+        asOfTimes,
       }
     }
 
@@ -330,69 +369,63 @@ const decodeStudy = (
     const resources = yield* toFhirResources(ordered, settings)
     const sectionedList = SectionedList.make(
       resources.length > 0
-        ? [Section.make(sectionTitle(head.header), resources.map(studyRecordOf))]
+        ? [Section.make(sectionTitle(ordered), resources.map(studyRecordOf))]
         : []
     )
 
-    return { pickedFiles: identifiedPickedFiles, sectionedList, notes }
+    return { pickedFiles: identifiedPickedFiles, sectionedList, notes, asOfTimes }
   })
 
 /**
- * The note a set earns when another set of its batch states its Study
- * Instance UID: under a different patient key, which is a different person or
- * the same Patient ID under an issuer spelled differently.
+ * The note each set earns when another set of its batch states its Study
+ * Instance UID, `studyInstanceUid`: under a different patient key, which is
+ * a different person or the same Patient ID under an issuer spelled
+ * differently. It names the UID, so two such collisions in one pick are two
+ * notes.
  */
-const SHARED_STUDY_NOTE =
-  "Other files in this pick state the same StudyInstanceUID under a different PatientID or issuer — they are read apart but key one ImagingStudy, so whichever is imported last replaces the other's series and patient. Import only one of them."
+const sharedStudyNote = (studyInstanceUid: string): FileSetNote.Type =>
+  FileSetNote.actionRequired(
+    `These file sets state the same StudyInstanceUID, ${studyInstanceUid}, under different PatientIDs or issuers — they are read apart but key one ImagingStudy, so the one with the latest study date and time (file modified time, if it states no date), or the last picked when they are equal, replaces the others' series and patient. Import only one of them.`
+  )
 
-/** The `ImagingStudy` keys a set's records carry: one per study, so at most one. */
-const imagingStudyKeysOf = (fileSet: DecodedFileSet.Type): readonly string[] =>
-  Arr.filterMap(SectionedList.rows(fileSet.sectionedList), ({ resource }) =>
+/** The Study Instance UIDs a file set's `ImagingStudy` records are keyed by: one per study, so at most one. */
+const studyInstanceUidsOf = (resources: readonly FhirResourceWithoutId[]): readonly string[] =>
+  Arr.filterMap(resources, (resource) =>
     resource.resourceType === 'ImagingStudy'
-      ? Option.map(DetachedResource.keyOf(resource), ({ system, value }) =>
-          JSON.stringify([system, value])
-        )
+      ? Option.flatMap(DecodedResource.keyOf(resource), studyInstanceUidOf)
       : Option.none()
   )
 
 /**
- * The format's decode with {@link SHARED_STUDY_NOTE} on each set whose
- * `ImagingStudy` another set of the batch keys too.
+ * A {@link sharedStudyNote} for each `ImagingStudy` of `fileSet` that one of
+ * `otherFileSets` keys too, each file set given by its resources: DICOM's
+ * `notesAcrossFileSets`.
  *
  * @remarks
  * Files stating one Study Instance UID under two patient keys — two people,
  * or one Patient ID whose issuer the files spell differently — decode as two
  * sets ({@link studyKey}), and both key one `ImagingStudy` by that UID: the import
- * files them as one study (accepted). Only the format's whole decode sees both sets, so
- * the note is added here rather than in {@link decodeStudy}.
+ * files them as one study (accepted). No decode of one set sees the other, so
+ * the note is made from the file sets together rather than in {@link decodeStudy}.
  */
-const withSharedStudyNotes = <TFormat extends string>(
-  decoded: FormatDecode.Decoded<TFormat>
-): FormatDecode.Decoded<TFormat> => {
-  const studyKeysBySet = decoded.fileSets.map(imagingStudyKeysOf)
-  const setCountByStudyKey = Arr.reduce(
-    studyKeysBySet.flat(),
-    new Map<string, number>(),
-    (counts, key) => counts.set(key, (counts.get(key) ?? 0) + 1)
-  )
-  return {
-    ...decoded,
-    fileSets: Arr.zipWith(decoded.fileSets, studyKeysBySet, (fileSet, studyKeys) =>
-      studyKeys.some((key) => (setCountByStudyKey.get(key) ?? 0) > 1)
-        ? { ...fileSet, notes: [...fileSet.notes, SHARED_STUDY_NOTE] }
-        : fileSet
-    ),
-  }
+const sharedStudyNotesOf = (
+  fileSet: readonly FhirResourceWithoutId[],
+  otherFileSets: readonly (readonly FhirResourceWithoutId[])[]
+): readonly FileSetNote.Type[] => {
+  const otherStudyUids = new Set(otherFileSets.flatMap(studyInstanceUidsOf))
+  return studyInstanceUidsOf(fileSet)
+    .filter((uid) => otherStudyUids.has(uid))
+    .map(sharedStudyNote)
 }
 
 export {
   decodeStudy,
   linkToPatientAndStudy,
   sectionTitle,
-  SHARED_STUDY_NOTE,
+  sharedStudyNote,
+  sharedStudyNotesOf,
   sopInstanceIdentifier,
   studyGroupKey,
   studyKey,
-  withSharedStudyNotes,
 }
 export type { StudyFile }

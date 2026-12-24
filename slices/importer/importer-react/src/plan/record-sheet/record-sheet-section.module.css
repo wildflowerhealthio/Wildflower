@@ -1,0 +1,12 @@
+/* One section of a record's sheet: a small, spaced-out heading over its content. */
+.record-sheet-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.record-sheet-section__heading {
+  margin: 0;
+  font-weight: var(--font-weight-2);
+  color: var(--color-neutral-4);
+}

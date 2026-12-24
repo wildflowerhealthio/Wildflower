@@ -5,27 +5,31 @@
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { HumanName, type IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  HumanName,
+  type IdentifierAndReference,
+  withForbiddenId,
+} from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
   type LogicalReference,
   Patient,
   Practitioner,
+  type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { type Either, Option, type ParseResult, Record } from 'effect'
+import { type Either, Option, type ParseResult, Record, Schema } from 'effect'
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
 /**
- * Makes the record a reference to one type implies, from the identifier and
+ * Makes the implied record a reference to one type calls for, from the identifier and
  * the display the reference gives: the record as its schema decodes it, or
  * the `ParseError` its schema rejects it with.
  */
 type ImpliedRecordMaker = (
   identifier: IdentifierAndReference.QualifiedIdentifierType,
   display: string
-) => Either.Either<DetachedResource.Type, ParseResult.ParseError>
+) => Either.Either<FhirResourceWithoutId, ParseResult.ParseError>
 
 /**
  * The wire of a record of `resourceType` keyed by `identifier`, its one name
@@ -37,7 +41,7 @@ const namedRecordWire = (
   name: FhirR4.HumanName
 ): unknown => ({
   resourceType,
-  identifier: [DetachedResource.keyIdentifierWire({ system: system.href, value })],
+  identifier: [{ system: system.href, value }],
   name: [name],
 })
 
@@ -59,11 +63,11 @@ const practitionerNameOf = (display: string): FhirR4.HumanName =>
     }),
   })
 
-const decodePatient = DetachedResource.decodeUnknownEither(Patient.Schema)
-const decodePractitioner = DetachedResource.decodeUnknownEither(Practitioner.Schema)
+const decodePatient = Schema.decodeUnknownEither(withForbiddenId(Patient.Schema))
+const decodePractitioner = Schema.decodeUnknownEither(withForbiddenId(Practitioner.Schema))
 
 /**
- * The maker of the record a reference to each type `fhir-r4` models implies:
+ * The maker of the implied record a reference to each type `fhir-r4` models calls for:
  * a Patient named by its display, a Practitioner named by its display and
  * the parts it reads as ({@link practitionerNameOf}), and none for a
  * Location, which the pharmacy sources name by a literal reference, or for a
@@ -73,7 +77,7 @@ const decodePractitioner = DetachedResource.decodeUnknownEither(Practitioner.Sch
  *
  * @remarks
  * Exhaustive over `FhirResource`, so a type added to it states here whether
- * a reference implies its record.
+ * a reference calls for its implied record.
  */
 const IMPLIED_RECORD_MAKERS: {
   readonly [TType in FhirResource['resourceType']]: Option.Option<ImpliedRecordMaker>
@@ -139,7 +143,7 @@ const impliedRecordMakersByType: Record.ReadonlyRecord<
 > = IMPLIED_RECORD_MAKERS
 
 /**
- * The record `logicalReference`, shown as `display`, implies: keyed by its
+ * The implied record `logicalReference`, shown as `display`, calls for: keyed by its
  * identifier, with no `id`, as every decoded record is.
  *
  * @returns `None` for a type `fhir-r4` does not model and a type
@@ -149,28 +153,31 @@ const impliedRecordMakersByType: Record.ReadonlyRecord<
 const tryFromLogicalReference = (
   logicalReference: LogicalReference.Type,
   display: string
-): Option.Option<Either.Either<DetachedResource.Type, ParseResult.ParseError>> =>
+): Option.Option<Either.Either<FhirResourceWithoutId, ParseResult.ParseError>> =>
   Option.map(
     Option.flatten(Record.get(impliedRecordMakersByType, logicalReference.resourceType)),
     (makeImpliedRecord) => makeImpliedRecord(logicalReference.identifier[0], display)
   )
 
 /**
- * The local key of the record `logicalReference` implies, first named by the
- * record under `referencingLocalKey`:
- * `<referencingLocalKey>#implied:<Type>|<system>|<value>`.
+ * The file-set-scoped key of the implied record `logicalReference` calls for, first named by the
+ * record under `referencingFileSetScopedKey`:
+ * `<referencingFileSetScopedKey>#placeholder:<Type>|<system>|<value>`.
  *
  * @remarks
  * Only a key, stable and unique within the set, which the review tracks the
- * row by once the import stage makes it a review key: stable across a
+ * record by once Place makes it a batch-scoped key: stable across a
  * settings re-decode, since it is read off the referencing record and the
- * reference, and unique within the set, since the referencing record's local
- * key is. Nothing reads it back: a row says it is implied by its
- * `isImplied` (`ReviewRow.Type`).
+ * reference, and unique within the set, since the referencing record's file-set-scoped
+ * key is. Nothing reads it back: a record with its provisional id says it is implied by
+ * its `isImplied` (`DecodedFileSet.RecordWithProvisionalId`).
+ *
+ * The text `#placeholder:` stays as it is: it is key text, and the import
+ * goldens hold keys made with it.
  */
-const localKeyOf = (
-  referencingLocalKey: string,
+const fileSetScopedKeyOf = (
+  referencingFileSetScopedKey: string,
   { resourceType, identifier: [{ system, value }] }: LogicalReference.Type
-): string => `${referencingLocalKey}#implied:${resourceType}|${system.href}|${value}`
+): string => `${referencingFileSetScopedKey}#placeholder:${resourceType}|${system.href}|${value}`
 
-export { localKeyOf, tryFromLogicalReference }
+export { fileSetScopedKeyOf, tryFromLogicalReference }

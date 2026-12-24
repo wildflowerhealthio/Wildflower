@@ -1,14 +1,14 @@
 import { HealthCardIdentifier } from '@wildflowerhealthio/fhir-ca-infoway'
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, FastCheck as fc, Option } from 'effect'
+import { DateTime, Effect, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as LabNumber from '../entities/lab-number.ts'
-import { arbitrary as reportArbitrary } from '../entities/report-arbitrary.ts'
-import type * as Report from '../entities/report.ts'
-import type * as TestTableRow from '../entities/test-table-row.ts'
+import * as LabNumber from '../models/lab-number.ts'
+import { arbitrary as reportArbitrary } from '../models/report-arbitrary.ts'
+import type * as Report from '../models/report.ts'
+import type * as TestTableRow from '../models/test-table-row.ts'
 import { LifeLabsIdentifierSystem } from '../source-system.ts'
 import {
   observationKeyOf,
@@ -20,7 +20,10 @@ import {
 } from './to-fhir.ts'
 import { UCUM_SYSTEM } from './units.ts'
 
-const OPTIONS: SynthesisOptions = { timeZone: 'America/Toronto', healthCardProvince: 'ON' }
+const OPTIONS: SynthesisOptions = {
+  timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto'),
+  healthCardProvince: 'ON',
+}
 
 const ONTARIO_HEALTH_CARD = HealthCardIdentifier.HealthCardNumberSystem.ON
 
@@ -28,7 +31,8 @@ const ONTARIO_HEALTH_CARD = HealthCardIdentifier.HealthCardNumberSystem.ON
 const patientKeyIn = (
   patient: Report.Type['patient'],
   province: SynthesisOptions['healthCardProvince']
-): DetachedResource.Key => Effect.runSync(patientKeyOf(patient, province))
+): IdentifierAndReference.QualifiedIdentifierEncoded =>
+  Effect.runSync(patientKeyOf(patient, province))
 
 /** A group's resources, in order; none for no group. */
 const resourcesOf = (group: ReportResources | undefined): readonly FhirResource[] =>
@@ -50,7 +54,8 @@ const ofType = <T extends FhirResource['resourceType']>(
   )
 
 /** `key` as `<system>|<value>`, the spelling the helpers below compare keys in. */
-const keyText = ({ system, value }: DetachedResource.Key): string => `${system}|${value}`
+const keyText = ({ system, value }: IdentifierAndReference.QualifiedIdentifierEncoded): string =>
+  `${system}|${value}`
 
 /** An identifier as `<system>|<value>`, or `null` when it has neither. */
 const identifierText = (
@@ -202,7 +207,7 @@ describe('toFhirResources', () => {
         }
 
         // No provider is a record: every resultsInterpreter reference names
-        // one by the printed name, for the import stage to imply.
+        // one by the printed name, for Place to add as an implied record.
         expect(ofType(resources, 'Practitioner')).toEqual([])
         for (const report of diagnosticReports) {
           for (const interpreter of report.resultsInterpreter) {

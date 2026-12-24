@@ -127,7 +127,7 @@ const dicomCalendarDate = (da: string | undefined): Option.Option<string> =>
  * @param timeZone - The IANA zone the acquiring equipment's clock was set to
  *   (`America/Toronto`)
  * @returns The UTC instant, or `None` when either value is absent or
- *   malformed, the date or time is impossible, or `timeZone` is not a zone
+ *   malformed, or the date or time is impossible
  *
  * @remarks
  * `None` rather than a failure: a header that omits `StudyTime` is ordinary,
@@ -136,7 +136,7 @@ const dicomCalendarDate = (da: string | undefined): Option.Option<string> =>
 const dicomInstant = (
   da: string | undefined,
   tm: string | undefined,
-  timeZone: string
+  timeZone: DateTime.TimeZone.Named
 ): Option.Option<DateTime.Utc> =>
   Option.flatMap(dateParts(da), (date) =>
     Option.flatMap(timeParts(tm), (time) =>
@@ -150,4 +150,16 @@ const dicomInstant = (
     )
   )
 
-export { dicomCalendarDate, dicomInstant }
+/**
+ * {@link dicomInstant}, or the start of `da`'s day in `timeZone` when `tm` is
+ * absent or malformed. For telling which study is newer, never for a record:
+ * the file states no such time of day.
+ */
+const dicomInstantOrStartOfDay = (
+  da: string | undefined,
+  tm: string | undefined,
+  timeZone: DateTime.TimeZone.Named
+): Option.Option<DateTime.Utc> =>
+  Option.orElse(dicomInstant(da, tm, timeZone), () => dicomInstant(da, '0000', timeZone))
+
+export { dicomCalendarDate, dicomInstant, dicomInstantOrStartOfDay }

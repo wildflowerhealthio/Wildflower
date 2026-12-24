@@ -1,10 +1,11 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { FhirString } from '@wildflowerhealthio/fhir-r4/data-types'
+import { FhirString, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   MedicationDispense,
   MedicationRequest,
   Practitioner,
+  type FhirResourceWithoutId,
+  LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
@@ -27,6 +28,7 @@ import { DecodableEntries } from '../lenient-schemas.ts'
 import { portalGetMatcher, SHOPPERS_API_BASE_URL } from '../portal-url.ts'
 import {
   PRESCRIPTION_STATUS_TYPE_SYSTEM,
+  prescriptionNumberIdentifier,
   ShoppersIdentifierSystem,
   shoppersStoreDisplay,
   shoppersStoreLocatorUrl,
@@ -120,8 +122,8 @@ const SourcePrescription = Schema.Struct({
 type SourcePrescription = typeof SourcePrescription.Type
 
 const decodePrescription = Schema.decode(Schema.parseJson(SourcePrescription))
-const decodeRequest = DetachedResource.decodeUnknown(MedicationRequest.Schema)
-const decodeDispense = DetachedResource.decodeUnknown(MedicationDispense.Schema)
+const decodeRequest = Schema.decodeUnknown(withForbiddenId(MedicationRequest.Schema))
+const decodeDispense = Schema.decodeUnknown(withForbiddenId(MedicationDispense.Schema))
 
 /** Map the portal dispense status onto the FHIR R4 `MedicationDispense.status` value set. */
 const dispenseStatus = (status: string | undefined): string => {
@@ -142,7 +144,7 @@ const dispenseStatus = (status: string | undefined): string => {
 
 /** The logical reference wire to the managed person keyed by `patientId`. */
 const patientReference = (patientId: string): Record<string, unknown> => ({
-  ...DetachedResource.logicalReferenceWire('Patient', {
+  ...LogicalReference.makeEncodedReference('Patient', {
     system: ShoppersIdentifierSystem.PatientId,
     value: patientId,
   }),
@@ -241,7 +243,7 @@ const statusReasonWire = (rx: SourcePrescription): Record<string, unknown> | und
  * `fhir-r4`'s `Practitioner.tryReferenceWireFromName` in
  * `ShoppersIdentifierSystem.PractitionerName`, a logical reference that
  * states its type, names the provider by the name identifier and shows the
- * name as printed, so the import stage implies the Practitioner it names.
+ * name as printed, so Place adds an implied record for the Practitioner it names.
  * `undefined` for a blank name.
  */
 const requesterWireOfName = (
@@ -271,18 +273,13 @@ const requestWire = (
   const wire: Record<string, unknown> = {
     resourceType: 'MedicationRequest',
     identifier: [
-      DetachedResource.keyIdentifierWire({
+      {
         system: ShoppersIdentifierSystem.PrescriptionId,
         value: rx.id,
-      }),
+      },
       ...(rx.prescriptionNumber == null
         ? []
-        : [
-            {
-              system: ShoppersIdentifierSystem.PrescriptionNumber,
-              value: String(rx.prescriptionNumber),
-            },
-          ]),
+        : [prescriptionNumberIdentifier(rx.prescriptionNumber)]),
     ],
     status: requestStatus(rx),
     intent: 'order',
@@ -301,14 +298,11 @@ const requestWire = (
     wire['note'] = [{ text: labelDescription }]
   }
 
-  // The prior rx's number as an identifier-only reference (its uuid is unknown;
-  // it stays as written through import).
+  // The prior rx's number, for a reader: its uuid is unknown, so the reference
+  // links to nothing and stays as written through import.
   if (rx.previousPrescription != null) {
     wire['priorPrescription'] = {
-      identifier: {
-        system: ShoppersIdentifierSystem.PrescriptionNumber,
-        value: String(rx.previousPrescription),
-      },
+      identifier: prescriptionNumberIdentifier(rx.previousPrescription),
     }
   }
 
@@ -338,15 +332,15 @@ const dispenseWire = (
   const wire: Record<string, unknown> = {
     resourceType: 'MedicationDispense',
     identifier: [
-      DetachedResource.keyIdentifierWire({
+      {
         system: ShoppersIdentifierSystem.DispenseId,
         value: dispense.dispenseId,
-      }),
+      },
     ],
     status: dispenseStatus(dispense.status),
     subject: patientReference(rx.patientId),
     authorizingPrescription: [
-      DetachedResource.logicalReferenceWire('MedicationRequest', {
+      LogicalReference.makeEncodedReference('MedicationRequest', {
         system: ShoppersIdentifierSystem.PrescriptionId,
         value: rx.id,
       }),
@@ -385,7 +379,7 @@ const prescriptionStatusUrl = new RegExp(
  * run where that XHR fails leaves these `subject` references dangling (tolerated;
  * not FK-enforced).
  */
-const PrescriptionResponseKind: HttpResponseKind.HttpResponseKind<DetachedResource.Type> =
+const PrescriptionResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWithoutId> =
   HttpResponseKind.make({
     name: 'PrescriptionResponseKind',
     tryRecognize: recognizePortal(portalGetMatcher(prescriptionStatusUrl)),

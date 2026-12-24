@@ -1,12 +1,17 @@
-import { Array as Arr, Effect, Either, Option } from 'effect'
+import { Array as Arr, Effect, Either, Match, Option } from 'effect'
 
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { ServerRecord } from '@wildflowerhealthio/fhir-r4-source'
+import {
+  type FhirResourceWithoutId,
+  resourceTypeCannotHoldIdentifiers,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { type Extraction, SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import {
   DecodedFileSet,
   DecodeFunction,
   type FileImporter,
-  type FileSetRecord,
+  FileSetNote,
+  type DecodedRecord,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 
@@ -23,23 +28,25 @@ import { fhirSources } from './fhir-pool.ts'
 import { mergeSharedResources } from './merge-shared-resources.ts'
 import { preview, type PreviewedResponse } from './review.ts'
 
-type FhirPreview = PreviewedResponse<DetachedResource.Type>
+type FhirPreview = PreviewedResponse<FhirResourceWithoutId>
 
 const fhirPool = SourceDescriptor.poolOf(fhirSources)
 
 /**
  * The URL a record a response at `responseUrl` held was served at, when
- * nothing else names it: for a `Binary` a read served, the server's URL for
- * it (`DetachedResource.serverBinaryUrlIfRead`); `None` for any other record.
+ * nothing else names it: for a record of a type that cannot hold identifiers
+ * (a `Binary`, a `Provenance`) that a read served, the server's URL for it
+ * (`ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers`); `None` for any other
+ * record.
  *
  * @remarks
- * A Binary has no identifier, so this URL is what names it: a reference or an
- * `Attachment.url` naming it is detached to the same URL, and the import
- * stage resolves one to the other.
+ * Such a record has no identifier, so this URL is what names it: a reference
+ * or an `Attachment.url` naming it is detached to the same URL, and Place
+ * resolves one to the other.
  */
-const sourceUrlOf = (responseUrl: string, resource: DetachedResource.Type): Option.Option<URL> =>
-  resource.resourceType === 'Binary'
-    ? DetachedResource.serverBinaryUrlIfRead(responseUrl)
+const sourceUrlOf = (responseUrl: string, resource: FhirResourceWithoutId): Option.Option<URL> =>
+  resourceTypeCannotHoldIdentifiers(resource.resourceType)
+    ? ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers(responseUrl)
     : Option.none()
 
 /**
@@ -50,8 +57,8 @@ const sourceUrlOf = (responseUrl: string, resource: DetachedResource.Type): Opti
  * @remarks
  * So a Binary served by two reads (one with a query string, one without) is
  * one record, and the second read is noted as a duplicate, as a response
- * repeated byte for byte is. Only a Binary has a source URL, so only a
- * Binary repeats.
+ * repeated byte for byte is. Only a record that cannot hold identifiers has
+ * a source URL, so only such a record repeats.
  */
 const withRepeatedRecordsAsDuplicates = (
   previews: readonly FhirPreview[]
@@ -87,17 +94,21 @@ const withRepeatedRecordsAsDuplicates = (
 
 /**
  * The previews' records as one section per response URL, in the order each
- * URL first appears in the archive, each record's local key its preview key
+ * URL first appears in the archive, each record's file-set-scoped key its preview key
  * (`<response id>:<index>`) and its source URL from {@link sourceUrlOf}.
  */
-const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<FileSetRecord.Type> =>
+const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<DecodedRecord.Type> =>
   SectionedList.map(
     SectionedList.groupBy(
       previews.flatMap(({ ref, outcome }) =>
         outcome._tag === 'resources'
           ? outcome.resources.map(({ key, resource }) => ({
               url: ref.url,
-              record: { localKey: key, resource, sourceUrl: sourceUrlOf(ref.url, resource) },
+              record: {
+                fileSetScopedKey: key,
+                resource,
+                sourceUrl: sourceUrlOf(ref.url, resource),
+              },
             }))
           : []
       ),
@@ -106,26 +117,48 @@ const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<Fil
     ({ record }) => record
   )
 
-const notesFor = (previews: readonly FhirPreview[]): readonly string[] =>
-  previews.flatMap((entry) => {
-    const url = entry.ref.url
-    const tag = entry.outcome._tag
-    if (tag === 'resources') {
-      // A Binary read that parsed to nothing was served as its raw content.
-      return entry.outcome.resources.length === 0 &&
-        Option.isSome(DetachedResource.serverBinaryUrlIfRead(url))
-        ? [`A Binary served as its raw content, not as FHIR JSON — not imported: ${url}`]
-        : []
-    }
-    if (tag === 'duplicate') return [`Duplicate of an earlier response — not imported: ${url}`]
-    if (tag === 'parseError') return [`Could not be parsed and will not import: ${url}`]
-    if (tag === 'bodyAbsent') return [`The archive captured no response body: ${url}`]
-    return [`Matched no importer: ${url}`]
-  })
+/**
+ * What the archive's decode notes, response by response, each by its job
+ * for the reviewer: a response it could not read, or a Binary it would not
+ * import, is a record they may have expected and will not see; a page of the
+ * session no importer reads, or a response it already read, is how the
+ * decode ran.
+ */
+const notesFor = (previews: readonly FhirPreview[]): readonly FileSetNote.Type[] =>
+  previews.flatMap(({ ref: { url }, outcome }) =>
+    Match.value(outcome).pipe(
+      // A read of a type that cannot hold identifiers that parsed to nothing is a
+      // Binary served as its raw content: the Binary kind alone reads a body it
+      // cannot parse as no records.
+      Match.tag('resources', ({ resources }) =>
+        resources.length === 0 &&
+        Option.isSome(ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers(url))
+          ? [
+              FileSetNote.attentionNeeded(
+                `A Binary served as its raw content, not as FHIR JSON — not imported: ${url}`
+              ),
+            ]
+          : []
+      ),
+      Match.tag('duplicate', () => [
+        FileSetNote.routine(`Duplicate of an earlier response — not imported: ${url}`),
+      ]),
+      Match.tag('parseError', () => [
+        FileSetNote.attentionNeeded(`Could not be parsed and will not import: ${url}`),
+      ]),
+      Match.tag('bodyAbsent', () => [
+        FileSetNote.attentionNeeded(`The archive captured no response body: ${url}`),
+      ]),
+      Match.tag('noPick', () => [FileSetNote.routine(`Matched no importer: ${url}`)]),
+      Match.exhaustive
+    )
+  )
+
 const format = 'har'
 
 const display = {
   title: 'HAR archive',
+  pluralTitle: 'HAR archives',
   description: 'Import FHIR records from a captured browsing session.',
 }
 
@@ -157,16 +190,18 @@ const harImporter: FileImporter.Type<null, typeof format> = {
   decode: DecodeFunction.make({
     format,
     decodeFileSet: (pickedFiles) =>
-      decodeHar(pickedFiles[0].bytes).pipe(
-        Effect.flatMap((responses) => preview(fhirPool, responses)),
-        Effect.map((previews) => mergeSharedResources(fhirSources, previews)),
-        Effect.map(withRepeatedRecordsAsDuplicates),
-        Effect.map((previews) => ({
+      Effect.gen(function* () {
+        const responses = yield* decodeHar(pickedFiles[0].bytes)
+        const previews = withRepeatedRecordsAsDuplicates(
+          mergeSharedResources(fhirSources, yield* preview(fhirPool, responses))
+        )
+        return {
           pickedFiles: Arr.map(pickedFiles, DecodedFileSet.unidentified),
           sectionedList: sectionsByUrl(previews),
           notes: notesFor(previews),
-        }))
-      ),
+          asOfTimes: responses.map(({ startedAt }) => startedAt),
+        }
+      }),
   }),
 }
 

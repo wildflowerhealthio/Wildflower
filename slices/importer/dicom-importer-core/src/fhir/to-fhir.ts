@@ -18,20 +18,28 @@ import type { DicomHeader, PersonName } from '@wildflowerhealthio/dicom'
  * Patient by its Patient ID under its issuer, a ServiceRequest by its
  * Accession Number under its issuer, an ImagingStudy by its Study Instance
  * UID, as FHIR R4's own DICOM mapping for `ImagingStudy.identifier` reads
- * them. The same study picked twice, or from two discs, keys the same
+ * them. Each reference also displays its target as the import plan titles
+ * it, the Patient by name, the ServiceRequest by its procedure; a display is
+ * no part of a key. The same study picked twice, or from two discs, keys the same
  * records, and the order the files were picked in changes nothing (see
  * {@link compareInstances}). Each wire is validated through
- * `fhir-r4-adoption`'s `DetachedResource.decodeUnknown`.
+ * `fhir-r4`'s `withForbiddenId`.
  *
  * @packageDocumentation
  */
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { HumanName, type IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  HumanName,
+  type IdentifierAndReference,
+  IdentifierTypeCoding,
+  type WithoutId,
+  withForbiddenId,
+} from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   ImagingStudy,
   Patient,
   Practitioner,
   ServiceRequest,
+  LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Array as Arr,
@@ -40,7 +48,9 @@ import {
   Option,
   Order,
   type ParseResult,
+  pipe,
   String as Str,
+  Schema,
 } from 'effect'
 
 import type { DicomSettings } from '../settings.ts'
@@ -49,6 +59,9 @@ import { dicomCalendarDate, dicomInstant } from './dates.ts'
 import { issuedIdentifierOf, issuedIdentifierWire, type IssuedIdentifier } from './issuer.ts'
 
 type Wire = Record<string, unknown>
+
+/** A `Reference` on the wire, by which one record names another. */
+type ReferenceWire = typeof IdentifierAndReference.ReferenceSchema.Encoded
 
 const DCM_CODING_SYSTEM = 'http://dicom.nema.org/resources/ontology/DCM'
 
@@ -91,7 +104,7 @@ const fhirDate = (da: string | undefined): string | undefined =>
 const fhirDateTime = (
   da: string | undefined,
   tm: string | undefined,
-  timeZone: string
+  timeZone: DateTime.TimeZone.Named
 ): string | undefined => {
   const instant = dicomInstant(da, tm, timeZone)
   if (Option.isSome(instant)) return DateTime.formatIso(instant.value)
@@ -121,8 +134,8 @@ const humanNameWire = (pn: PersonName.Type): Wire => {
  *
  * @remarks
  * The PN `text` prints the family name first, so a name matched against
- * other sources is built from the parsed parts instead, by the same rule the
- * identity map renders a `Practitioner`'s name by. The parser keeps only the
+ * other sources is built from the parsed parts instead, by the same rule a
+ * `Practitioner`'s name is displayed by (`HumanName.displayName`). The parser keeps only the
  * family and given components apart, so the middle name, prefix and suffix the
  * `text` carries are left out.
  */
@@ -174,8 +187,27 @@ const patientIdentifierOf = (header: DicomHeader.Type): Option.Option<IssuedIden
 }
 
 /** The key a header's `Patient` is stored under, `None` when the header names no patient. */
-const patientKeyOf = (header: DicomHeader.Type): Option.Option<DetachedResource.Key> =>
+const patientKeyOf = (
+  header: DicomHeader.Type
+): Option.Option<IdentifierAndReference.QualifiedIdentifierEncoded> =>
   Option.map(patientIdentifierOf(header), (identifier) => identifier.key)
+
+/**
+ * The reference to a study's `Patient` by its key, displayed as the name
+ * `patient`, the record the decode synthesized, goes by
+ * (`HumanName.displayName`); undisplayed when it states no name.
+ */
+const patientReferenceWire = (
+  patient: typeof Patient.Schema.Type,
+  patientKey: IdentifierAndReference.QualifiedIdentifierEncoded
+): ReferenceWire => {
+  const reference = LogicalReference.makeEncodedReference('Patient', patientKey)
+  return pipe(
+    Option.fromNullable(HumanName.displayName(patient.name)),
+    Option.map((display) => ({ ...reference, display })),
+    Option.getOrElse(() => reference)
+  )
+}
 
 const patientWire = (header: DicomHeader.Type, identifier: IssuedIdentifier): Wire => {
   const wire: Wire = { resourceType: 'Patient', identifier: [issuedIdentifierWire(identifier)] }
@@ -196,9 +228,7 @@ const patientWire = (header: DicomHeader.Type, identifier: IssuedIdentifier): Wi
 // ---------------------------------------------------------------------------
 
 /** HL7 v2 table 0203's code for an accession number, the `type` FHIR's DICOM mapping gives one. */
-const ACCESSION_IDENTIFIER_TYPE = {
-  coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v2-0203', code: 'ACSN' }],
-}
+const ACCESSION_IDENTIFIER_TYPE = { coding: [IdentifierTypeCoding.AccessionNumber] }
 
 /**
  * The identifier a file gives the order it was acquired for: its Accession
@@ -222,8 +252,8 @@ const accessionIdentifierOf = (
 /**
  * The `requester` wire for the referring physician, whom a DICOM header names
  * only by `ReferringPhysicianName`: `fhir-r4`'s `Practitioner.tryReferenceWireFromName`
- * of the {@link naturalOrderName} in `DICOM_PRACTITIONER_NAME_SYSTEM`, so the
- * import stage implies one Practitioner for every study that names them.
+ * of the {@link naturalOrderName} in `DICOM_PRACTITIONER_NAME_SYSTEM`, so Place
+ * adds one implied Practitioner for every study that names them.
  * `None` when the PN has neither a given nor a family name.
  */
 const requesterWire = (
@@ -234,23 +264,46 @@ const requesterWire = (
     naturalOrderName(referringPhysician)
   )
 
+/**
+ * The procedure a header names its order for: RequestedProcedureDescription,
+ * else StudyDescription; `None` when it states neither.
+ */
+const procedureDescriptionOf = (header: DicomHeader.Type): Option.Option<string> =>
+  Option.fromNullable(header.requestedProcedureDescription ?? header.studyDescription).pipe(
+    Option.filter(Str.isNonEmpty)
+  )
+
+/**
+ * The reference to a study's `ServiceRequest` by its accession, displayed as
+ * its procedure ({@link procedureDescriptionOf}), else as its accession
+ * number, `Accession 12345`: the title the import plan gives the request.
+ */
+const serviceRequestReferenceWire = (
+  header: DicomHeader.Type,
+  accession: IssuedIdentifier
+): ReferenceWire => ({
+  ...LogicalReference.makeEncodedReference('ServiceRequest', accession.key),
+  display: Option.getOrElse(
+    procedureDescriptionOf(header),
+    () => `Accession ${accession.key.value}`
+  ),
+})
+
 const serviceRequestWire = (
   header: DicomHeader.Type,
   accession: IssuedIdentifier,
-  patientKey: DetachedResource.Key
+  patientReference: ReferenceWire
 ): Wire => {
   const wire: Wire = {
     resourceType: 'ServiceRequest',
     status: 'completed',
     intent: 'order',
-    subject: DetachedResource.logicalReferenceWire('Patient', patientKey),
+    subject: patientReference,
     identifier: [{ ...issuedIdentifierWire(accession), type: ACCESSION_IDENTIFIER_TYPE }],
   }
 
-  const description = header.requestedProcedureDescription ?? header.studyDescription
-  if (description !== undefined && description !== '') {
-    wire['code'] = { text: description }
-  }
+  const description = procedureDescriptionOf(header)
+  if (Option.isSome(description)) wire['code'] = { text: description.value }
 
   const requester = Option.flatMap(
     Option.fromNullable(header.referringPhysicianName),
@@ -294,6 +347,9 @@ interface StudySeries<T extends StudyInstance = StudyInstance> {
   readonly instances: readonly T[]
 }
 
+/** How FHIR spells a DICOM UID as a URI: `urn:oid:<uid>`. */
+const URN_OID_PREFIX = 'urn:oid:'
+
 /**
  * The key a study's `ImagingStudy` is stored under: its Study Instance UID as
  * FHIR spells a DICOM UID, `urn:oid:<uid>` in `urn:dicom:uid`.
@@ -302,10 +358,24 @@ interface StudySeries<T extends StudyInstance = StudyInstance> {
  * The UID alone, so two patients' files stating one UID key one
  * `ImagingStudy` (accepted); `studyKey` still decodes them as two sets.
  */
-const imagingStudyKeyOf = (header: DicomHeader.Type): DetachedResource.Key => ({
+const imagingStudyKeyOf = (
+  header: DicomHeader.Type
+): IdentifierAndReference.QualifiedIdentifierEncoded => ({
   system: DicomIdentifierSystem.Uid,
-  value: `urn:oid:${header.studyInstanceUid}`,
+  value: `${URN_OID_PREFIX}${header.studyInstanceUid}`,
 })
+
+/**
+ * The Study Instance UID an `ImagingStudy` key states ({@link imagingStudyKeyOf}),
+ * or none for a key it does not spell.
+ */
+const studyInstanceUidOf = ({
+  system,
+  value,
+}: IdentifierAndReference.QualifiedIdentifierEncoded): Option.Option<string> =>
+  system === DicomIdentifierSystem.Uid && Str.startsWith(URN_OID_PREFIX)(value)
+    ? Option.some(value.slice(URN_OID_PREFIX.length))
+    : Option.none()
 
 /**
  * Where an absent `SeriesNumber` / `InstanceNumber` sorts: after every stated
@@ -486,9 +556,9 @@ const seriesWire = (series: StudySeries): Wire => {
 
 const imagingStudyWire = (
   instances: readonly StudyInstance[],
-  patientKey: DetachedResource.Key,
-  serviceRequestKey: Option.Option<DetachedResource.Key>,
-  timeZone: string
+  patientReference: ReferenceWire,
+  serviceRequestReference: Option.Option<ReferenceWire>,
+  timeZone: DateTime.TimeZone.Named
 ): Wire => {
   const series = studySeries(instances)
   const head = series[0].instances[0].header
@@ -496,8 +566,8 @@ const imagingStudyWire = (
   const wire: Wire = {
     resourceType: 'ImagingStudy',
     status: 'available',
-    subject: DetachedResource.logicalReferenceWire('Patient', patientKey),
-    identifier: [DetachedResource.keyIdentifierWire(imagingStudyKeyOf(head))],
+    subject: patientReference,
+    identifier: [imagingStudyKeyOf(head)],
     numberOfSeries: series.length,
     numberOfInstances: instances.length,
     series: series.map(seriesWire),
@@ -519,11 +589,7 @@ const imagingStudyWire = (
   )
   if (Option.isSome(described)) wire['description'] = described.value.header.studyDescription
 
-  if (Option.isSome(serviceRequestKey)) {
-    wire['basedOn'] = [
-      DetachedResource.logicalReferenceWire('ServiceRequest', serviceRequestKey.value),
-    ]
-  }
+  if (Option.isSome(serviceRequestReference)) wire['basedOn'] = [serviceRequestReference.value]
 
   return wire
 }
@@ -532,11 +598,11 @@ const imagingStudyWire = (
 // Orchestration
 // ---------------------------------------------------------------------------
 
-const decodePatient = DetachedResource.decodeUnknown(Patient.Schema)
-const decodeServiceRequest = DetachedResource.decodeUnknown(ServiceRequest.Schema)
-const decodeImagingStudy = DetachedResource.decodeUnknown(ImagingStudy.Schema)
+const decodePatient = Schema.decodeUnknown(withForbiddenId(Patient.Schema))
+const decodeServiceRequest = Schema.decodeUnknown(withForbiddenId(ServiceRequest.Schema))
+const decodeImagingStudy = Schema.decodeUnknown(withForbiddenId(ImagingStudy.Schema))
 
-type DicomFhirResources = DetachedResource.Detached<
+type DicomFhirResources = WithoutId<
   typeof Patient.Schema.Type | typeof ServiceRequest.Schema.Type | typeof ImagingStudy.Schema.Type
 >
 
@@ -579,8 +645,9 @@ const toFhirResources = (
     const identifiers = studyIdentifiersOf(ordered)
     const patientIdentifier = identifiers.patient
     if (Option.isNone(patientIdentifier)) return resources
-    const patientKey = patientIdentifier.value.key
-    resources.push(yield* decodePatient(patientWire(head.header, patientIdentifier.value)))
+    const patient = yield* decodePatient(patientWire(head.header, patientIdentifier.value))
+    resources.push(patient)
+    const patientReference = patientReferenceWire(patient, patientIdentifier.value.key)
 
     // The accession the request is built from: the first stated in study
     // order, under the issuer the file stating it gives, which is the same one
@@ -588,7 +655,9 @@ const toFhirResources = (
     const accession = Arr.head(identifiers.accessions)
     if (Option.isSome(accession)) {
       resources.push(
-        yield* decodeServiceRequest(serviceRequestWire(head.header, accession.value, patientKey))
+        yield* decodeServiceRequest(
+          serviceRequestWire(head.header, accession.value, patientReference)
+        )
       )
     }
 
@@ -596,8 +665,8 @@ const toFhirResources = (
       yield* decodeImagingStudy(
         imagingStudyWire(
           instances,
-          patientKey,
-          Option.map(accession, (one) => one.key),
+          patientReference,
+          Option.map(accession, (one) => serviceRequestReferenceWire(head.header, one)),
           settings.timeZone
         )
       )
@@ -613,6 +682,7 @@ export {
   orderedInstances,
   patientKeyOf,
   studyIdentifiersOf,
+  studyInstanceUidOf,
   studySeries,
   toFhirResources,
 }

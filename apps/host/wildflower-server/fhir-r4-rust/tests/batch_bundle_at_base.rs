@@ -1,9 +1,13 @@
 //! The FHIR batch/transaction endpoint lives at the server *base* — a client
-//! submits one `POST /` Bundle of PUT entries (this is what `fhir-r4`'s
-//! `persistBatchBundle`, `persistTransactionBundle` and `classifyAgainstServer`
-//! clients do). Wildflower serves FHIR at the root, so that base is the bare
-//! `/`, a path the per-resource PUT/GET tests never touch: it must reach HFS
-//! through `setup_fhir_r4`'s overrides rather than match none of them.
+//! submits one `POST /` Bundle: of PUT entries from `fhir-r4`'s
+//! `persistBatchBundle` and `persistTransactionBundle` clients, of GET entries
+//! from its `readInBatch` client. Wildflower serves FHIR
+//! at the root, so that base is the bare `/`, a path the per-resource PUT/GET
+//! tests never touch: it must reach HFS through `setup_fhir_r4`'s overrides
+//! rather than match none of them.
+//!
+//! `readInBatch` reads a GET entry answered `404` or `410` as nothing stored
+//! and fails on any other non-`2xx` status, so a batch read pins both answers.
 //!
 //! A `transaction` Bundle is atomic on HFS's SQLite backend: every entry lands
 //! or none does. The importer's confirm writes a batch, its linked records
@@ -147,6 +151,48 @@ async fn batch_bundle_posts_to_base() {
     assert_eq!(get_status, StatusCode::OK, "body: {got}");
     assert_eq!(got["resourceType"], "Patient");
     assert_eq!(got["id"], "p1");
+}
+
+/// A batch Bundle of GET entries POSTed to the base reads each entry on its
+/// own: the stored resource comes back `200` with its body, the missing one
+/// `404` or `410` — what `readInBatch` reads as nothing stored.
+#[tokio::test]
+async fn batch_of_reads_answers_each_entry() {
+    let (router, _db) = build_router();
+    let (put_status, put_body) = send(&router, "POST", "/", Some(one_put_batch())).await;
+    assert_eq!(put_status, StatusCode::OK, "body: {put_body}");
+    let reads = json!({
+        "resourceType": "Bundle",
+        "type": "batch",
+        "entry": [
+            { "request": { "method": "GET", "url": "Patient/p1" } },
+            { "request": { "method": "GET", "url": "Patient/missing" } },
+        ],
+    });
+
+    let (status, body) = send(&router, "POST", "/", Some(reads)).await;
+
+    assert_eq!(status, StatusCode::OK, "body: {body}");
+    assert_eq!(body["type"], "batch-response", "body: {body}");
+    let entries = body["entry"]
+        .as_array()
+        .unwrap_or_else(|| panic!("batch-response without entries: {body}"));
+    assert_eq!(entries.len(), 2, "body: {body}");
+    let stored_status = entries[0]["response"]["status"].as_str().unwrap_or("");
+    assert!(
+        stored_status.starts_with("200"),
+        "the stored resource's read failed: {stored_status} in {body}"
+    );
+    assert_eq!(
+        entries[0]["resource"]["resourceType"], "Patient",
+        "body: {body}"
+    );
+    assert_eq!(entries[0]["resource"]["id"], "p1", "body: {body}");
+    let missing_status = entries[1]["response"]["status"].as_str().unwrap_or("");
+    assert!(
+        missing_status.starts_with("404") || missing_status.starts_with("410"),
+        "the missing resource's read is not a 404 or 410: {missing_status} in {body}"
+    );
 }
 
 /// The web UI's session store `setup_fhir_r4` takes, as the host builds it.

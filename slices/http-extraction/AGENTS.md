@@ -22,15 +22,6 @@ persistence, HAR, files, or apps.
   `Source` value (a `SourceDescriptor` recognizes nothing).
   Imports from no slice. See its
   [AGENTS.md](./http-extraction-fundamentals/AGENTS.md).
-- **`fhir-r4-adoption`** — the FHIR R4 side of extraction, above `fhir-r4`:
-  `DetachedResource`, the shape every response kind yields (no id, keyed by
-  its first identifier, its references logical) and how a kind writes one;
-  `DetachedResource.fromServerRecord(baseUrl)`, which takes a FHIR server's
-  record (its ids and literal references as the server spelled them) to a
-  detached one keyed in `<baseUrl>/<Type>`, for the kinds whose responses are
-  a FHIR server's; and `adopt`, which stores a detached record
-  under the id its key derives, or a minted one when it has no key. See its
-  [AGENTS.md](./fhir-r4-adoption/AGENTS.md).
 - **`fhir-r4-source`** — the first per-source package: `fhirR4Source`, a
   `SourceDescriptor` whose `responseKinds` parse a FHIR R4 server's resources
   and detach them under the root of the URL each claims — the single definition an
@@ -70,9 +61,19 @@ which is exactly what keeps the dependency graph acyclic.
 
 - **This slice imports from no slice but the resource and dialect packages it
   decodes with.** `http-extraction-fundamentals` depends only on `effect` and
-  `kitchen-sink`; `fhir-r4-adoption` adds `fhir-r4`, and a source package adds
+  `kitchen-sink`, and a source package adds
   the resource/dialect packages it decodes with (`fhir-r4-source` →
-  `fhir-r4`). Never `importer-*`.
+  `fhir-r4`), and `fhir-r4-source` itself when its response is a FHIR
+  server's (`rexall-be-well-source`). Never `importer-*`.
+- **Every response kind of a source package yields a detached resource, `fhir-r4`'s
+  `FhirResourceWithoutId`** (`fhir-r4/resources`): no id, keyed by its first
+  identifier, its references logical. A kind whose response is a FHIR
+  server's detaches each record with `fhir-r4-source`'s
+  `ServerRecord.withServerIdsAsKeys(baseUrl)`, which keys it in
+  `<baseUrl>/<Type>`; a kind that synthesizes its records writes them
+  detached (its key first in `identifier`, `LogicalReference.makeEncodedReference`,
+  `withForbiddenId`).
+  See [fhir-r4-source AGENTS.md](./fhir-r4-source/AGENTS.md).
 
 ## References
 
@@ -82,7 +83,7 @@ which is exactly what keeps the dependency graph acyclic.
   source package.
 - [slices/importer/AGENTS.md](../importer/AGENTS.md) — the archive-driven
   consumer.
-- [Source Identity Explanation](./fhir-r4-adoption/docs/Source%20Identity%20Explanation.md)
+- [Source Identity Explanation](../fhir/fhir-r4/docs/Source%20Identity%20Explanation.md)
   — how each source package's response kinds key their records, and what
-  detaching and adopting do.
+  detaching and resolving do.
 - [slices/AGENTS.md](../AGENTS.md) — slice layering rules this slice follows.

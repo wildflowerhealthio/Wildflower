@@ -1,20 +1,14 @@
 /**
- * The structural leaf-level diff between two wire-form resources — the "what
- * actually differs" behind a `changed` {@link DiffStatus}. Where
- * {@link classifyAgainstServer} collapses the compare to one status, this
- * enumerates each differing leaf as a `path`, the server's value, and the
- * incoming value, so a reviewer can see `name[0].family "Smith" -> "Smyth"`
- * rather than a bare "differs" badge — and, per leaf, reset the incoming value
- * back to the server's ({@link setAtPath}).
+ * The structural leaf-level diff between two wire-form resources: what
+ * actually differs. It gives each differing leaf as a `path`, the server's
+ * value and the incoming value, so a reviewer can see
+ * `name[0].family "Smith" -> "Smyth"` and not a bare "differs".
  *
  * @remarks
- * Pure JSON, no schema: it diffs the two *already-encoded, normalized* wire
- * objects the classifier compares (see {@link normalizedEncode}), so both
- * sides share the same schema-emitted key set and a diff is almost always a
- * scalar-value delta at a matching path. The schema round-trip (encode a
- * resource, set a leaf, decode it back) lives with the schema in
- * `classify-against-server.ts`; this module is the value-level machinery it
- * builds on.
+ * Pure JSON, no schema: it diffs two already-encoded, normalized wire objects
+ * (see {@link normalizedEncode}), so both sides share the same schema-emitted
+ * key set and a diff is almost always a scalar-value delta at a matching
+ * path.
  *
  * @packageDocumentation
  */
@@ -49,34 +43,6 @@ const ABSENT: DiffSlot = { _tag: 'absent' }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/**
- * Read `key` as an own property, or `undefined` when it is not one — so
- * descending through a `__proto__` segment reads the object's own value rather
- * than the inherited prototype.
- */
-const ownValue = (object: Record<string, unknown>, key: string): unknown =>
-  Object.hasOwn(object, key) ? object[key] : undefined
-
-/**
- * Set `key` to `value` as an own data property and return `object`. A plain
- * `object[key] = value` would hit `Object.prototype`'s `__proto__` setter for
- * that one key (silently dropping a non-object value) rather than writing an
- * own property, so define the property explicitly.
- */
-const withKey = (
-  object: Record<string, unknown>,
-  key: string,
-  value: unknown
-): Record<string, unknown> => {
-  Object.defineProperty(object, key, {
-    value,
-    writable: true,
-    enumerable: true,
-    configurable: true,
-  })
-  return object
-}
 
 /** `Array.isArray`, narrowing to `readonly unknown[]` rather than `any[]`. */
 const isArray = (value: unknown): value is readonly unknown[] => Array.isArray(value)
@@ -171,53 +137,12 @@ const formatPath = (path: readonly PathSegment[]): string =>
 const formatSlot = (slot: DiffSlot): string =>
   slot._tag === 'absent' ? '(absent)' : JSON.stringify(slot.value)
 
-/**
- * Immutably set (or, for an `absent` slot, remove) the value at `path` in a
- * wire object, cloning only the spine along the path. Removing a leaf splices
- * the array element or deletes the object key; setting overwrites it. A
- * missing intermediate container is created as the shape the next segment
- * needs (an array for a numeric segment, else an object) — the schema-symmetric
- * inputs mean this only bites for added array elements.
- *
- * @param root - The wire object to patch
- * @param path - The leaf path to set
- * @param slot - The value to set, or {@link ABSENT} to remove the leaf
- * @returns A new wire object with the one leaf changed; `root` is untouched
- */
-const setAtPath = (root: unknown, path: readonly PathSegment[], slot: DiffSlot): unknown => {
-  const [head, ...rest] = path
-  if (head === undefined) return slot._tag === 'value' ? slot.value : root
-  if (typeof head === 'number') {
-    const array: unknown[] = isArray(root) ? [...root] : []
-    if (rest.length === 0) {
-      if (slot._tag === 'absent') {
-        array.splice(head, 1)
-        return array
-      }
-      array[head] = slot.value
-      return array
-    }
-    array[head] = setAtPath(array[head], rest, slot)
-    return array
-  }
-  const object: Record<string, unknown> = isRecord(root) ? { ...root } : {}
-  if (rest.length === 0) {
-    if (slot._tag === 'absent') {
-      delete object[head]
-      return object
-    }
-    return withKey(object, head, slot.value)
-  }
-  return withKey(object, head, setAtPath(ownValue(object, head), rest, slot))
-}
-
 export {
   ABSENT,
   diffJson,
   formatPath,
   formatSlot,
   present,
-  setAtPath,
   type DiffSlot,
   type FieldDiff,
   type PathSegment,

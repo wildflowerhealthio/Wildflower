@@ -1,0 +1,46 @@
+/*
+ * One resource type's rows in one card: the listed rows, "Show more", then
+ * the fold line (`fold-line.module.css`) over the rows it folds and their
+ * own "Show more".
+ */
+.resource-type-row-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  background: var(--card-color-background);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  box-shadow: var(--card-box-shadow);
+}
+
+/* A divider between items, none at the card's edges. */
+.resource-type-row-list__item + .resource-type-row-list__item {
+  border-top: 1px solid var(--color-divider);
+}
+
+.resource-type-row-list__more {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  width: 100%;
+  padding: var(--space-5) var(--space-6);
+  border: 0;
+  background: transparent;
+  color: var(--app-accent-text);
+  font: inherit;
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-2);
+  text-align: start;
+  justify-content: flex-start;
+  cursor: pointer;
+}
+
+.resource-type-row-list__more:focus-visible {
+  outline: 2px solid var(--color-accent-4);
+  outline-offset: -2px;
+}
+
+.resource-type-row-list__more:disabled {
+  cursor: default;
+}

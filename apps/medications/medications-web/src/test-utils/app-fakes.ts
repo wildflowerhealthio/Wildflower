@@ -10,6 +10,7 @@ import { withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { MedicationRequest, Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import type { InteractionCatalog } from '@wildflowerhealthio/medication-interaction-core-js'
 import { stubRouteTabsBrowserApis } from '@wildflowerhealthio/react-tundraish/test-helpers'
+import type { PendingConnection } from '@wildflowerhealthio/smart-app-react'
 import { Effect, Option, Schema } from 'effect'
 import { afterEach, beforeEach, expect, vi } from 'vite-plus/test'
 
@@ -24,8 +25,8 @@ import { afterEach, beforeEach, expect, vi } from 'vite-plus/test'
 // query wiring, routing, paging, the load-everything driver, and error
 // surfacing.
 
-// The real module, for the parts of it the fake keeps: the gate builds its
-// runtime and provides it for real. `importActual` reads past the mock this
+// The real module, for the parts of it the fake keeps: the handshake's
+// runtime is a real one, which the gate provides. `importActual` reads past the mock this
 // file stands in for, so loading it here does not load the fake again.
 const smart = await vi.importActual<typeof Smart>('@wildflowerhealthio/fhir-r4-react/smart')
 
@@ -87,12 +88,14 @@ const BASEPATH = '/medications/'
  */
 const handshakeLaunchedWith = (patientId: string | null): SmartHandshake =>
   smart.SmartHandshake.Ready({
-    connection: new smart.SmartConnection({
-      fhirBaseUrl: smart.decodeFhirBaseUrl('https://fhir.example'),
-      accessToken: Option.some('token'),
-      launchPatientId: Option.fromNullable(patientId),
-      grantedScopes: [],
-    }),
+    runtime: smart.smartRuntimeFor(
+      new smart.SmartConnection({
+        fhirBaseUrl: smart.decodeFhirBaseUrl('https://fhir.example'),
+        accessToken: Option.some('token'),
+        launchPatientId: Option.fromNullable(patientId),
+        grantedScopes: [],
+      })
+    ),
   })
 
 /** A handshake still exchanging the code. */
@@ -103,14 +106,13 @@ const failedHandshake = (reason: string): SmartHandshake =>
   smart.SmartHandshake.Failed({ error: new smart.CallbackStateMismatch({ reason }) })
 
 /**
- * The sign-in the app root hands the app's `SmartHandshakeGate`: a sign-in's
- * return to {@link BASEPATH}.
+ * The connection the app root hands the app's `SmartHandshakeGate`: a sign-in
+ * back at {@link BASEPATH}. The handshake is mocked, so `completing` never runs.
  */
-const signInLanding: Smart.SignInLanding = {
-  arrival: smart.RootArrival.SignInReturn({ code: 'abc', state: 'xyz' }),
-  registration: { clientId: 'medications', scope: 'launch' },
+const PENDING_SIGN_IN: PendingConnection = {
+  completing: Effect.never,
   appRootRedirectUri: `https://medications.example${BASEPATH}`,
-  onSignedIn: () => undefined,
+  onConnected: () => undefined,
 }
 
 /** A launch with patient `p1` in context, which the app opens on. */
@@ -169,7 +171,7 @@ const arrangePages = (pageCount: number): void => {
   fetchMock.mockResolvedValueOnce(lastPage)
 }
 
-/** A quiet IntersectionObserver: the sentinel mounts but never fires. */
+/** A quiet IntersectionObserver: the end of the list mounts but never enters the view. */
 const stubQuietIntersectionObserver = (): void => {
   vi.stubGlobal(
     'IntersectionObserver',
@@ -220,7 +222,7 @@ const setUpEachAppTest = (): void => {
 export {
   connectingHandshake,
   failedHandshake,
-  signInLanding,
+  PENDING_SIGN_IN,
   arrangePages,
   atorvastatin,
   awaitFirstPage,

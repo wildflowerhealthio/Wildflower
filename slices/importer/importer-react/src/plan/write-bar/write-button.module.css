@@ -1,0 +1,18 @@
+/*
+ * Below 768px, tall enough to tap and growing into the card's row, the full
+ * width of the card when it wraps below the text. From 768px it keeps its
+ * own height and width, at least 8rem. Its label is centred.
+ */
+.write-button {
+  flex: 1 1 auto;
+  min-height: var(--tap-target);
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .write-button {
+    flex: none;
+    min-width: 8rem;
+    min-height: 0;
+  }
+}

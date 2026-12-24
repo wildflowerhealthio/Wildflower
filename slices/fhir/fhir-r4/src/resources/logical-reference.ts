@@ -18,7 +18,9 @@ import { Brand, Equivalence, Option } from 'effect'
 import {
   type IdentifierType,
   isQualifiedIdentifier,
+  type QualifiedIdentifierEncoded,
   type QualifiedIdentifierType,
+  type ReferenceSchema,
   type ReferenceType,
 } from '../data-types/complex/identifier-and-reference.ts'
 import * as ResourceType from './resource-type.ts'
@@ -43,7 +45,7 @@ const make = <TResourceType extends ResourceType.Type>(
 
 /**
  * A logical reference spelt as a key ({@link key}): a string no other string
- * passes for, so a map keyed by logical references takes no review key, no
+ * passes for, so a map keyed by logical references takes no batch-scoped key, no
  * literal reference and no hand-spelt key.
  */
 type Key = string & Brand.Brand<'LogicalReferenceKey'>
@@ -87,5 +89,18 @@ const tryFromReference = (reference: ReferenceType): Option.Option<Type> => {
     : tryFromIdentifier(type, identifier)
 }
 
-export { equivalence, key, make, tryFromIdentifier, tryFromReference }
+/**
+ * The `Reference` wire of the logical reference to the `resourceType` record
+ * `identifier` names: `type` and `identifier`, no literal.
+ *
+ * @remarks
+ * For a caller that writes a resource as wire and names another resource by
+ * what identifies it, not by where a server stores it.
+ */
+const makeEncodedReference = (
+  resourceType: ResourceType.Type,
+  identifier: QualifiedIdentifierEncoded
+): typeof ReferenceSchema.Encoded => ({ type: resourceType, identifier })
+
+export { equivalence, key, make, makeEncodedReference, tryFromIdentifier, tryFromReference }
 export type { Key, Type }

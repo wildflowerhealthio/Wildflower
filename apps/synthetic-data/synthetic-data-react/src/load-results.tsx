@@ -1,11 +1,9 @@
-import {
-  type BatchEntryOutcome,
-  groupByStatus,
-  type StatusGroup,
-} from '@wildflowerhealthio/fhir-r4/clients'
+import type { EntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
+import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
 import type { JSX } from 'react'
 
 import { countOf } from './count-of.ts'
+import { type StatusGroup, statusGroupsOf } from './status-groups.ts'
 import styles from './load-results.module.css'
 
 /** Heading when every resource wrote. */
@@ -15,11 +13,11 @@ const COMPLETE_HEADING = 'Snapshot loaded'
 const PARTIAL_HEADING = 'Loaded with some failures'
 
 /** One resource's `Type/id`, as the server addressed it. */
-const targetLabel = (outcome: BatchEntryOutcome): string =>
+const targetLabel = (outcome: EntryOutcome.Type): string =>
   `${outcome.target.label}/${outcome.target.id}`
 
 /** One resource's row: its `Type/id` and any diagnostics the server attached. */
-const OutcomeRow = ({ outcome }: { readonly outcome: BatchEntryOutcome }): JSX.Element => (
+const OutcomeRow = ({ outcome }: { readonly outcome: EntryOutcome.Type }): JSX.Element => (
   <li className={styles['load-results__row']}>
     <span className={styles['load-results__target']}>{targetLabel(outcome)}</span>
     {outcome.issues.length > 0 && (
@@ -42,27 +40,26 @@ const OutcomeRow = ({ outcome }: { readonly outcome: BatchEntryOutcome }): JSX.E
 )
 
 /** A status and its resources, folded away when it succeeded and open when it failed. */
-const StatusSection = ({
-  group,
-}: {
-  readonly group: StatusGroup<BatchEntryOutcome>
-}): JSX.Element => (
-  <details className={styles['load-results__section']} open={!group.ok} data-status-ok={group.ok}>
-    <summary className={styles['load-results__summary']}>
-      {group.status} · {countOf(group.outcomes.length, 'resource')}
-    </summary>
-    <ul className={styles['load-results__rows']}>
-      {group.outcomes.map((outcome) => (
-        <OutcomeRow key={targetLabel(outcome)} outcome={outcome} />
-      ))}
-    </ul>
-  </details>
-)
+const StatusSection = ({ group }: { readonly group: StatusGroup }): JSX.Element => {
+  const ok = HttpStatus.lineIsSuccess(group.status)
+  return (
+    <details className={styles['load-results__section']} open={!ok} data-status-ok={ok}>
+      <summary className={styles['load-results__summary']}>
+        {group.status} · {countOf(group.outcomes.length, 'resource')}
+      </summary>
+      <ul className={styles['load-results__rows']}>
+        {group.outcomes.map((outcome) => (
+          <OutcomeRow key={targetLabel(outcome)} outcome={outcome} />
+        ))}
+      </ul>
+    </details>
+  )
+}
 
 /** Props for {@link LoadResults}. */
 interface LoadResultsProps {
   /** Every written resource's outcome. */
-  readonly outcomes: readonly BatchEntryOutcome[]
+  readonly outcomes: readonly EntryOutcome.Type[]
   /** Called to put the results away and load again. */
   readonly onDone: () => void
 }
@@ -83,7 +80,7 @@ const LoadResults = ({ outcomes, onDone }: LoadResultsProps): JSX.Element => {
         Wrote {written} of {countOf(outcomes.length, 'resource')}.
       </p>
       <div className={styles['load-results__groups']}>
-        {groupByStatus(outcomes).map((group) => (
+        {statusGroupsOf(outcomes).map((group) => (
           <StatusSection key={group.status} group={group} />
         ))}
       </div>

@@ -12,6 +12,7 @@ import {
   referencedIdOf,
   referenceTo,
   isQualifiedIdentifier,
+  QualifiedIdentifierSchema,
 } from './identifier-and-reference.ts'
 
 // ---------------------------------------------------------------------------
@@ -291,5 +292,21 @@ describe('isQualifiedIdentifier', () => {
     [{}, false],
   ])('%j → %s', (wire, qualified) => {
     expect(isQualifiedIdentifier(decodeIdentifier(wire))).toBe(qualified)
+  })
+
+  it('property: should answer as the qualified identifier schema does', () => {
+    const isOfSchema = Schema.is(QualifiedIdentifierSchema)
+    fc.assert(
+      fc.property(
+        fc.option(fc.webUrl().map((url) => new URL(url))),
+        fc.option(fc.string()),
+        (system, value) => {
+          const identifier = { ...sampleIdentifier, system, value }
+
+          expect(isQualifiedIdentifier(identifier)).toBe(isOfSchema(identifier))
+        }
+      ),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
   })
 })

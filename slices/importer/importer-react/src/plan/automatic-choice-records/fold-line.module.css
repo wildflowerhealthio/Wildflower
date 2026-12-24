@@ -1,0 +1,35 @@
+/* A fold line: what is folded under it, then Show or Hide, on the sunken surface. */
+.fold-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  width: 100%;
+  padding: var(--space-5) var(--space-6);
+  border: 0;
+  background: var(--color-sunken);
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-size-3);
+  text-align: start;
+  justify-content: flex-start;
+  cursor: pointer;
+}
+
+.fold-line:focus-visible {
+  outline: 2px solid var(--color-accent-4);
+  outline-offset: -2px;
+}
+
+.fold-line:disabled {
+  cursor: default;
+}
+
+.fold-line__line {
+  flex: 1;
+  color: var(--color-neutral-3);
+}
+
+.fold-line__action {
+  font-weight: var(--font-weight-2);
+  color: var(--app-accent-text);
+}

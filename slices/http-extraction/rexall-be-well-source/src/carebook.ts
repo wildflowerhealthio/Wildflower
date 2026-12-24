@@ -114,11 +114,18 @@ const CarebookExtension = {
   MedicationDescription: `${EXTENSION_BASE}/medication/extension/description`,
 } as const
 
-/** Carebook identifier systems (all under the singular `schema.carebook.com`). */
+/**
+ * Carebook identifier systems (all under the singular `schema.carebook.com`),
+ * as carebook's wire carries them.
+ *
+ * @remarks
+ * No imported record keeps an external id's system: `promote/external-ids.ts`
+ * labels the id instead.
+ */
 const CarebookIdentifierSystem = {
-  /** External id assigned to a medication record by the source system. */
+  /** External id assigned to a medication record by the source system. A request's dispense carries it too. */
   MedicationRequestExternalId: `${SYSTEM_BASE}/identifier/medicationrequest-external-id`,
-  /** External id of the authorizing prescription. */
+  /** External id of the authorizing prescription, which an original and its refills can share. */
   MedicationRequestExternalAuthorizingId: `${SYSTEM_BASE}/identifier/medicationrequest-external-authorizing-id`,
   /**
    * Marks an `authorizingPrescription` entry as the original order. The dialect

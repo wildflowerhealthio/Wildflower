@@ -1,8 +1,11 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { MedicationDispense } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type MedicationDispense,
+  type FhirResourceWithoutId,
+  identifiersOf,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
-import { Effect, Option, Schema } from 'effect'
+import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { mergeShoppersResources } from './merge-resources.ts'
@@ -25,8 +28,13 @@ const STORE_NAME = 'SDM Pharmacy #9000'
 
 const decodeReference = Schema.decodeUnknownSync(IdentifierAndReference.ReferenceSchema)
 
+/** The identifier `resource` lists first, which is what keys it. */
+const firstIdentifierOf = (
+  resource: FhirResourceWithoutId
+): Option.Option<IdentifierAndReference.IdentifierType> => Arr.head(identifiersOf(resource))
+
 /** What the source's kinds make of `payload` served at `url`. */
-const extract = (url: string, payload: unknown): readonly DetachedResource.Type[] => {
+const extract = (url: string, payload: unknown): readonly FhirResourceWithoutId[] => {
   const kind = shoppersDrugMartSource.responseKinds.find((candidate) =>
     Option.isSome(candidate.tryRecognize(url, Option.some('GET')))
   )
@@ -38,16 +46,16 @@ const extract = (url: string, payload: unknown): readonly DetachedResource.Type[
 type DetachedDispense = MedicationDispense.Type & { readonly id: null }
 
 /** Whether `resource` is a dispense, keeping whatever else its type says of it. */
-const isDispense = <TResource extends DetachedResource.Type>(
+const isDispense = <TResource extends FhirResourceWithoutId>(
   resource: TResource
 ): resource is TResource & MedicationDispense.Type => resource.resourceType === 'MedicationDispense'
 
-const dispensesOf = <TResource extends DetachedResource.Type>(
+const dispensesOf = <TResource extends FhirResourceWithoutId>(
   resources: readonly TResource[]
 ): readonly (TResource & MedicationDispense.Type)[] => resources.filter(isDispense)
 
 /** The one dispense `resources` holds. */
-const onlyDispenseOf = <TResource extends DetachedResource.Type>(
+const onlyDispenseOf = <TResource extends FhirResourceWithoutId>(
   resources: readonly TResource[]
 ): TResource & MedicationDispense.Type => {
   const [dispense, ...rest] = dispensesOf(resources)
@@ -57,7 +65,7 @@ const onlyDispenseOf = <TResource extends DetachedResource.Type>(
 
 const CUSTOMERS_PAYLOAD = { customer: { patients: [{ id: PERSON_ID, firstName: 'Ada' }] } }
 
-const customers = (): readonly DetachedResource.Type[] =>
+const customers = (): readonly FhirResourceWithoutId[] =>
   extract(customerUrlOf(ACCOUNT_ID), CUSTOMERS_PAYLOAD)
 
 /** The status feed's payload; `din` is the prescription's, when it states one. */
@@ -71,8 +79,8 @@ const statusPayload = (din?: string): unknown => ({
   dispenses: [{ dispenseId: DISPENSE_ID, status: 'IN_PROGRESS', quantityDispensed: 30 }],
 })
 
-/** The status feed's copy of the fill, detached. */
-const statusCopy = (din?: string): DetachedDispense =>
+/** The status feed's dispense for the fill, detached. */
+const statusFeedDispense = (din?: string): DetachedDispense =>
   onlyDispenseOf(extract(prescriptionStatusUrlOf(PRESCRIPTION_ID), statusPayload(din)))
 
 const HISTORY_PAYLOAD = {
@@ -89,8 +97,8 @@ const HISTORY_PAYLOAD = {
   ],
 }
 
-/** The history feed's copy of the same fill, detached. */
-const historyCopy = (): DetachedDispense =>
+/** The history feed's dispense for the same fill, detached. */
+const historyFeedDispense = (): DetachedDispense =>
   onlyDispenseOf(extract(prescriptionHistoryUrlOf(ACCOUNT_ID), HISTORY_PAYLOAD))
 
 /** `system` and `value` as the qualified identifier a detached record or reference carries. */
@@ -108,20 +116,35 @@ describe('shoppersDrugMartSource', () => {
       (resource) => resource.resourceType === 'MedicationRequest'
     )
 
-    expect(Option.flatMap(Option.fromNullable(person), DetachedResource.keyOf)).toStrictEqual(
-      Option.some({ system: ShoppersIdentifierSystem.PatientId, value: PERSON_ID })
+    expect(Option.flatMap(Option.fromNullable(person), firstIdentifierOf)).toStrictEqual(
+      Option.some(
+        IdentifierAndReference.makeIdentifier(
+          new URL(ShoppersIdentifierSystem.PatientId),
+          PERSON_ID
+        )
+      )
     )
-    expect(Option.flatMap(Option.fromNullable(request), DetachedResource.keyOf)).toStrictEqual(
-      Option.some({ system: ShoppersIdentifierSystem.PrescriptionId, value: PRESCRIPTION_ID })
+    expect(Option.flatMap(Option.fromNullable(request), firstIdentifierOf)).toStrictEqual(
+      Option.some(
+        IdentifierAndReference.makeIdentifier(
+          new URL(ShoppersIdentifierSystem.PrescriptionId),
+          PRESCRIPTION_ID
+        )
+      )
     )
-    expect(DetachedResource.keyOf(statusCopy())).toStrictEqual(
-      Option.some({ system: ShoppersIdentifierSystem.DispenseId, value: DISPENSE_ID })
+    expect(firstIdentifierOf(statusFeedDispense())).toStrictEqual(
+      Option.some(
+        IdentifierAndReference.makeIdentifier(
+          new URL(ShoppersIdentifierSystem.DispenseId),
+          DISPENSE_ID
+        )
+      )
     )
   })
 
   // One wording per fact: the family says what a Shoppers id is, so the key is
   // written once and the prescription keeps its number beside it.
-  it('should carry each key once, the prescription its number behind it', () => {
+  it('should carry each key once, the prescription its number behind it, in no system', () => {
     const [person] = customers()
     const request = extract(prescriptionStatusUrlOf(PRESCRIPTION_ID), statusPayload()).find(
       (resource) => resource.resourceType === 'MedicationRequest'
@@ -133,26 +156,29 @@ describe('shoppersDrugMartSource', () => {
     expect(request?.resourceType === 'MedicationRequest' ? request.identifier : null).toStrictEqual(
       [
         identifierIn(ShoppersIdentifierSystem.PrescriptionId, PRESCRIPTION_ID),
-        identifierIn(ShoppersIdentifierSystem.PrescriptionNumber, '9534360'),
+        Schema.decodeUnknownSync(IdentifierAndReference.IdentifierSchema)({
+          type: { text: 'Prescription number' },
+          value: '9534360',
+        }),
       ]
     )
-    expect(historyCopy().identifier).toStrictEqual([
+    expect(historyFeedDispense().identifier).toStrictEqual([
       identifierIn(ShoppersIdentifierSystem.DispenseId, DISPENSE_ID),
     ])
   })
 
-  it('should name the person by their key in the status copy, and no one in the history copy', () => {
-    expect(statusCopy().subject).toStrictEqual(
+  it("should name the person by their key in the status feed's dispense, and no one in the history feed's dispense", () => {
+    expect(statusFeedDispense().subject).toStrictEqual(
       decodeReference({
         type: 'Patient',
         identifier: { system: ShoppersIdentifierSystem.PatientId, value: PERSON_ID },
       })
     )
-    expect(historyCopy().subject).toBeNull()
+    expect(historyFeedDispense().subject).toBeNull()
   })
 
-  it("should name the history copy's prescription by its key, which replaces the number on the reference", () => {
-    expect(historyCopy().authorizingPrescription).toStrictEqual([
+  it("should name the prescription of the history feed's dispense by its key", () => {
+    expect(historyFeedDispense().authorizingPrescription).toStrictEqual([
       decodeReference({
         type: 'MedicationRequest',
         identifier: { system: ShoppersIdentifierSystem.PrescriptionId, value: PRESCRIPTION_ID },
@@ -160,24 +186,24 @@ describe('shoppersDrugMartSource', () => {
     ])
   })
 
-  it('should give both copies of one fill the same key', () => {
-    expect(DetachedResource.keyOf(historyCopy())).toStrictEqual(
-      DetachedResource.keyOf(statusCopy())
+  it("should give both feeds' dispenses for one fill the same key", () => {
+    expect(firstIdentifierOf(historyFeedDispense())).toStrictEqual(
+      firstIdentifierOf(statusFeedDispense())
     )
   })
 })
 
 describe('mergeShoppersResources', () => {
-  it('should merge the two copies of a fill to the same dispense in either arrival order', () => {
-    expect(mergeShoppersResources(historyCopy(), statusCopy())).toStrictEqual(
-      mergeShoppersResources(statusCopy(), historyCopy())
+  it("should merge the two feeds' dispenses for a fill to the same dispense in either arrival order", () => {
+    expect(mergeShoppersResources(historyFeedDispense(), statusFeedDispense())).toStrictEqual(
+      mergeShoppersResources(statusFeedDispense(), historyFeedDispense())
     )
   })
 
-  it("should keep the status copy's subject, status, request link and store link", () => {
-    const status = statusCopy()
+  it("should keep the status feed's subject, status, request link and store link", () => {
+    const status = statusFeedDispense()
 
-    const merged = mergeShoppersResources(historyCopy(), status)
+    const merged = mergeShoppersResources(historyFeedDispense(), status)
 
     if (merged.resourceType !== 'MedicationDispense') throw new Error('expected a dispense')
     expect({
@@ -193,33 +219,33 @@ describe('mergeShoppersResources', () => {
     })
   })
 
-  it('should name the store as the history copy does, and take its DIN when the status copy has none', () => {
-    const history = historyCopy()
+  it("should name the store as the history feed's dispense does, and take its DIN when the status feed's dispense has none", () => {
+    const history = historyFeedDispense()
 
-    const merged = mergeShoppersResources(statusCopy(), history)
+    const merged = mergeShoppersResources(statusFeedDispense(), history)
 
     if (merged.resourceType !== 'MedicationDispense') throw new Error('expected a dispense')
     expect(merged.location?.display).toBe(STORE_NAME)
     expect(merged.medicationCodeableConcept).toStrictEqual(history.medicationCodeableConcept)
   })
 
-  it("should keep the status copy's medication when it carries a DIN", () => {
-    const status = statusCopy('51480840')
+  it("should keep the status feed's medication when it carries a DIN", () => {
+    const status = statusFeedDispense('51480840')
 
-    const merged = mergeShoppersResources(historyCopy(), status)
+    const merged = mergeShoppersResources(historyFeedDispense(), status)
 
     if (merged.resourceType !== 'MedicationDispense') throw new Error('expected a dispense')
     expect(merged.medicationCodeableConcept).toStrictEqual(status.medicationCodeableConcept)
   })
 
-  it('should keep the later of two copies from one feed', () => {
-    const earlier = statusCopy()
-    const later = statusCopy('51480840')
+  it('should keep the later of two dispenses from one feed', () => {
+    const earlier = statusFeedDispense()
+    const later = statusFeedDispense('51480840')
 
     expect(mergeShoppersResources(earlier, later)).toBe(later)
   })
 
-  it('should keep the later copy of anything but a dispense', () => {
+  it('should keep the later resource of anything but a dispense', () => {
     const [earlier] = customers()
     const [later] = customers()
     if (earlier === undefined || later === undefined) throw new Error('expected a Patient')

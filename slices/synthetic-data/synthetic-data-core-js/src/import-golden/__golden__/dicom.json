@@ -1,0 +1,335 @@
+{
+  "notes": {
+    "dicom": []
+  },
+  "plan": [
+    {
+      "designation": "chest-x-ray.dcm",
+      "isImplied": false,
+      "keys": [
+        "0:chest-x-ray.dcm/source-file/chest-x-ray.dcm"
+      ],
+      "label": "Create",
+      "reason": "NoMatch",
+      "written": "DocumentReference/wf-11213b67ef664dc2deed2557c3585185"
+    },
+    {
+      "designation": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524",
+      "isImplied": false,
+      "keys": [
+        "0:chest-x-ray.dcm/patient"
+      ],
+      "label": "Create",
+      "reason": "NoMatch",
+      "written": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524"
+    },
+    {
+      "designation": "ServiceRequest/wf-b00c3a0ae723d30921e15d659e32746a",
+      "isImplied": false,
+      "keys": [
+        "0:chest-x-ray.dcm/service-request"
+      ],
+      "label": "Create",
+      "reason": "NoMatch",
+      "written": "ServiceRequest/wf-b00c3a0ae723d30921e15d659e32746a"
+    },
+    {
+      "designation": "ImagingStudy/wf-f3ba3c309dbf22d6a316d589b1e9968b",
+      "isImplied": false,
+      "keys": [
+        "0:chest-x-ray.dcm/imaging-study"
+      ],
+      "label": "Create",
+      "reason": "NoMatch",
+      "written": "ImagingStudy/wf-f3ba3c309dbf22d6a316d589b1e9968b"
+    }
+  ],
+  "sourceFileRePicks": [
+    {
+      "rePicked": [
+        "DocumentReference/wf-11213b67ef664dc2deed2557c3585185"
+      ],
+      "written": "DocumentReference/wf-11213b67ef664dc2deed2557c3585185"
+    }
+  ],
+  "written": [
+    {
+      "author": [],
+      "category": [
+        {
+          "coding": [
+            {
+              "code": "dicom-source-file",
+              "extension": [],
+              "system": "https://wildflowerhealth.io/fhir/sid/dicom"
+            }
+          ],
+          "extension": []
+        }
+      ],
+      "contained": [],
+      "content": [
+        {
+          "attachment": {
+            "contentType": "application/dicom",
+            "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABESUNNAgAAAFVMBACCAAAAAgACAFVJGgAxLjIuODQwLjEwMDA4LjUuMS40LjEuMS4xAAIAAwBVSTwAMi4yNS4xMzYyNTczMjE1MzM1MjI4ODcyODM0ODIxMTE3NTIzNzk5NzgwNTkuMzA2OTY4NjM1NTAyNjg5AgAQAFVJFAAxLjIuODQwLjEwMDA4LjEuMi4xAAgACABDUxYAREVSSVZFRFxQUklNQVJZXEFYSUFMIAgAFgBVSRoAMS4yLjg0MC4xMDAwOC41LjEuNC4xLjEuMQAIABgAVUk8ADIuMjUuMTM2MjU3MzIxNTMzNTIyODg3MjgzNDgyMTExNzUyMzc5OTc4MDU5LjMwNjk2ODYzNTUwMjY4OQgAIABEQQgAMjAyNTEwMzEIACEAREEIADIwMjUxMDMxCAAiAERBCAAyMDI1MTAzMQgAIwBEQQgAMjAyNTEwMzEIACoARFQOADIwMjUxMDMxMTc1MDU0CAAwAFRNBgAxNzUwNTQIADEAVE0GADE3NTA1NAgAMgBUTQYAMTc1MDU0CAAzAFRNBgAxNzUwNTQIAFAAU0gEAEFDQzEIAGAAQ1MCAENSCAAwEExPCABDSEVTVCBQQRAAEABQTgwAT2thZm9yXkF2ZXJ5EAAgAExPBABNUk4xEAAwAERBCAAxOTc0MDkyMRAAQABDUwIARiASAGIAQ1MEAFlFUyASAGMATE9QAERDTToxMTMxMDAvMTEzMTA1XFN5bnRoZXRpYyByZS1pZGVudGlmaWNhdGlvbjogcGF0aWVudCwgZGF0ZXMgYW5kIFVJRHMgcmVwbGFjZWQgGAAVAENTBgBDSEVTVCAgAA0AVUk8ADIuMjUuMTM2MjU3MzIxNTMzNTIyODg3MjgzNDgyMTExNzUyMzc5OTc4MDU5LjIzNjExMDc5MjEwNTkwMiAADgBVSTwAMi4yNS4xMzYyNTczMjE1MzM1MjI4ODcyODM0ODIxMTE3NTIzNzk5NzgwNTkuODAxMjc2NDk5MTc3MDQzIAARAElTAgAxICAAEwBJUwIAMSAgAFIAVUk8ADIuMjUuMTM2MjU3MzIxNTMzNTIyODg3MjgzNDgyMTExNzUyMzc5OTc4MDU5LjMzMTY2OTMzODU2Nzg5NCgAAgBVUwIAAQAoAAQAQ1MMAE1PTk9DSFJPTUUyICgAEABVUwIAAgAoABEAVVMCAAIAKAAAAVVTAgAIACgAAQFVUwIACAAoAAIBVVMCAAcAKAADAVVTAgAAACgAAwNDUwgATU9ESUZJRUTgfxAAT0IAAAQAAAB/f39/",
+            "extension": [],
+            "hash": "L5CHbGGmw4RXOourY6NUlzAm6uz0GWIVVomcqut2/rE=",
+            "size": 1104,
+            "title": "chest-x-ray.dcm"
+          },
+          "extension": [],
+          "modifierExtension": []
+        }
+      ],
+      "context": {
+        "encounter": [],
+        "event": [],
+        "extension": [],
+        "modifierExtension": [],
+        "related": [
+          {
+            "display": "CR CHEST PA · 2025-10-31",
+            "extension": [],
+            "reference": "ImagingStudy/wf-f3ba3c309dbf22d6a316d589b1e9968b"
+          }
+        ]
+      },
+      "description": "DICOM image: chest-x-ray.dcm",
+      "extension": [],
+      "id": "wf-11213b67ef664dc2deed2557c3585185",
+      "identifier": [],
+      "masterIdentifier": {
+        "extension": [],
+        "system": "urn:ietf:rfc:3986",
+        "value": "urn:oid:2.25.136257321533522887283482111752379978059.306968635502689"
+      },
+      "modifierExtension": [],
+      "relatesTo": [],
+      "resourceType": "DocumentReference",
+      "securityLabel": [],
+      "status": "current",
+      "subject": {
+        "extension": [],
+        "reference": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524"
+      },
+      "type": {
+        "coding": [
+          {
+            "code": "dicom-source-file",
+            "extension": [],
+            "system": "https://wildflowerhealth.io/fhir/sid/dicom"
+          }
+        ],
+        "extension": []
+      }
+    },
+    {
+      "basedOn": [
+        {
+          "display": "CHEST PA",
+          "extension": [],
+          "identifier": {
+            "extension": [],
+            "system": "https://wildflowerhealth.io/fhir/sid/dicom/accession-number",
+            "value": "ACC1"
+          },
+          "reference": "ServiceRequest/wf-b00c3a0ae723d30921e15d659e32746a",
+          "type": "ServiceRequest"
+        }
+      ],
+      "contained": [],
+      "description": "CHEST PA",
+      "endpoint": [],
+      "extension": [],
+      "id": "wf-f3ba3c309dbf22d6a316d589b1e9968b",
+      "identifier": [
+        {
+          "extension": [],
+          "system": "urn:dicom:uid",
+          "value": "urn:oid:2.25.136257321533522887283482111752379978059.236110792105902"
+        }
+      ],
+      "interpreter": [],
+      "meta": {
+        "profile": [],
+        "security": [],
+        "source": "DocumentReference/wf-11213b67ef664dc2deed2557c3585185",
+        "tag": []
+      },
+      "modality": [
+        {
+          "code": "CR",
+          "extension": [],
+          "system": "http://dicom.nema.org/resources/ontology/DCM"
+        }
+      ],
+      "modifierExtension": [],
+      "note": [],
+      "numberOfInstances": 1,
+      "numberOfSeries": 1,
+      "procedureCode": [],
+      "reasonCode": [],
+      "reasonReference": [],
+      "resourceType": "ImagingStudy",
+      "series": [
+        {
+          "bodySite": {
+            "display": "CHEST",
+            "extension": []
+          },
+          "endpoint": [],
+          "extension": [],
+          "instance": [
+            {
+              "extension": [
+                {
+                  "extension": [],
+                  "url": "gridfsFileId",
+                  "valueString": "wf-11213b67ef664dc2deed2557c3585185"
+                }
+              ],
+              "modifierExtension": [],
+              "number": 1,
+              "sopClass": {
+                "code": "1.2.840.10008.5.1.4.1.1.1",
+                "extension": [],
+                "system": "urn:dicom:uid"
+              },
+              "uid": "2.25.136257321533522887283482111752379978059.306968635502689"
+            }
+          ],
+          "modality": {
+            "code": "CR",
+            "extension": [],
+            "system": "http://dicom.nema.org/resources/ontology/DCM"
+          },
+          "modifierExtension": [],
+          "number": 1,
+          "numberOfInstances": 1,
+          "performer": [],
+          "specimen": [],
+          "uid": "2.25.136257321533522887283482111752379978059.801276499177043"
+        }
+      ],
+      "started": "2025-10-31T21:50:54.000Z",
+      "status": "available",
+      "subject": {
+        "display": "Okafor Avery",
+        "extension": [],
+        "identifier": {
+          "extension": [],
+          "system": "https://wildflowerhealth.io/fhir/sid/dicom/patient-id",
+          "value": "MRN1"
+        },
+        "reference": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524",
+        "type": "Patient"
+      }
+    },
+    {
+      "address": [],
+      "birthDate": "1974-09-21",
+      "communication": [],
+      "contact": [],
+      "contained": [],
+      "extension": [],
+      "gender": "female",
+      "generalPractitioner": [],
+      "id": "wf-1663f041018c0f6bb4bbdc67ce94f524",
+      "identifier": [
+        {
+          "extension": [],
+          "system": "https://wildflowerhealth.io/fhir/sid/dicom/patient-id",
+          "value": "MRN1"
+        }
+      ],
+      "link": [],
+      "meta": {
+        "profile": [],
+        "security": [],
+        "source": "DocumentReference/wf-11213b67ef664dc2deed2557c3585185",
+        "tag": []
+      },
+      "modifierExtension": [],
+      "name": [
+        {
+          "extension": [],
+          "family": "Okafor",
+          "given": [
+            "Avery"
+          ],
+          "prefix": [],
+          "suffix": [],
+          "text": "Okafor Avery"
+        }
+      ],
+      "photo": [],
+      "resourceType": "Patient",
+      "telecom": []
+    },
+    {
+      "basedOn": [],
+      "bodySite": [],
+      "category": [],
+      "code": {
+        "coding": [],
+        "extension": [],
+        "text": "CHEST PA"
+      },
+      "contained": [],
+      "extension": [],
+      "id": "wf-b00c3a0ae723d30921e15d659e32746a",
+      "identifier": [
+        {
+          "extension": [],
+          "system": "https://wildflowerhealth.io/fhir/sid/dicom/accession-number",
+          "type": {
+            "coding": [
+              {
+                "code": "ACSN",
+                "extension": [],
+                "system": "http://terminology.hl7.org/CodeSystem/v2-0203"
+              }
+            ],
+            "extension": []
+          },
+          "value": "ACC1"
+        }
+      ],
+      "instantiatesCanonical": [],
+      "instantiatesUri": [],
+      "insurance": [],
+      "intent": "order",
+      "locationCode": [],
+      "locationReference": [],
+      "meta": {
+        "profile": [],
+        "security": [],
+        "source": "DocumentReference/wf-11213b67ef664dc2deed2557c3585185",
+        "tag": []
+      },
+      "modifierExtension": [],
+      "note": [],
+      "orderDetail": [],
+      "performer": [],
+      "reasonCode": [],
+      "reasonReference": [],
+      "relevantHistory": [],
+      "replaces": [],
+      "resourceType": "ServiceRequest",
+      "status": "completed",
+      "subject": {
+        "display": "Okafor Avery",
+        "extension": [],
+        "identifier": {
+          "extension": [],
+          "system": "https://wildflowerhealth.io/fhir/sid/dicom/patient-id",
+          "value": "MRN1"
+        },
+        "reference": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524",
+        "type": "Patient"
+      },
+      "supportingInfo": []
+    }
+  ]
+}

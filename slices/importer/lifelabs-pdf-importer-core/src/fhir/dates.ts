@@ -71,14 +71,16 @@ const namesSameDay = (
  * @param text - The printed value (`Aug 13 2026 13:02`)
  * @param timeZone - The IANA zone the report's clock is in (`America/Toronto`)
  * @returns The UTC instant, or `None` when the text is not a printed
- *   timestamp, names an impossible date or clock time, or `timeZone` is not
- *   a zone
+ *   timestamp or names an impossible date or clock time
  *
  * @remarks
  * A masked value (`Xxx 00 0000`, what the anonymizer leaves) is `None`, not a
  * failure: the field is simply absent from the resource.
  */
-const parsePrintedDateTime = (text: string, timeZone: string): Option.Option<DateTime.Utc> =>
+const parsePrintedDateTime = (
+  text: string,
+  timeZone: DateTime.TimeZone.Named
+): Option.Option<DateTime.Utc> =>
   Option.flatMap(parts(text), (p) =>
     Option.flatMap(
       DateTime.makeZoned(

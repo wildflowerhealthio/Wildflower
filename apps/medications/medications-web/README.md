@@ -33,7 +33,13 @@ reads on mount which arrival the URL is:
 - **A refusal or a bare visit** — renders the full Wildflower chrome:
   `<SiteHeader>`, the app's `<AppLanding>` introduction beside `<ConnectMenu>`,
   the telemetry status control, `<SiteFooter>`, with nav links resolving as
-  absolute URLs back to `wildflowerhealth.io`.
+  absolute URLs back to `wildflowerhealth.io`. Its "Demo in this browser"
+  (`openDemo`) opens `<App />` with no sign-in, on a FHIR server in the page
+  holding the published synthetic patients
+  (`synthetic-data-published-snapshot/open-demo`, loaded once the sign-in the
+  button starts, to the server inside the page, comes back:
+  `scripts/demo-loads-when-opened.test.ts` walks what the page imports as it boots
+  and fails if any of it is the demo's).
 
 The app and the connect menu share the root's single
 `QueryClientProvider`.

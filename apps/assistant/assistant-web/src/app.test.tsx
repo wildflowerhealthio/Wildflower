@@ -1,13 +1,10 @@
-import type { HttpClient } from '@effect/platform'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type * as SmartReads from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
   CallbackStateMismatch,
-  RootArrival,
   SmartHandshake,
-  type SignInLanding,
-  type SmartConnection,
+  smartRuntimeFor,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
   answerJson,
@@ -18,18 +15,20 @@ import {
   type StubAnswers,
   type StubFhirServer,
 } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
-import { SignInLandingContext } from '@wildflowerhealthio/smart-app-react'
-import { type Layer, Option } from 'effect'
+import {
+  type PendingConnection,
+  PendingConnectionContext,
+} from '@wildflowerhealthio/smart-app-react'
+import { Effect, Option } from 'effect'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 // Only the handshake is stubbed: the patient reads are the real
-// `fhir-r4-react/smart` ones, on the runtime the real gate builds, over a stub
+// `fhir-r4-react/smart` ones, on the handshake's real runtime, over a stub
 // transport that answers from a table of FHIR responses.
-const { handshakeMock, launchFailureRedirectMock, launchTransport } = vi.hoisted(() => ({
+const { handshakeMock, launchFailureRedirectMock } = vi.hoisted(() => ({
   handshakeMock: vi.fn<() => SmartHandshake>(),
   launchFailureRedirectMock: vi.fn<(handshake: SmartHandshake) => void>(),
-  launchTransport: { current: undefined as Layer.Layer<HttpClient.HttpClient> | undefined },
 }))
 vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
   const actual: typeof SmartReads = await importOriginal()
@@ -39,8 +38,6 @@ vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
     useRedirectToRootOnFailure: (handshake: SmartHandshake) => {
       launchFailureRedirectMock(handshake)
     },
-    smartRuntimeFor: (connection: SmartConnection, transport = launchTransport.current) =>
-      actual.smartRuntimeFor(connection, transport),
   }
 })
 
@@ -57,10 +54,12 @@ const stubServers: StubFhirServer[] = []
 const launchWith = (patientId: string | null, responses: StubAnswers): void => {
   const server = stubFhirServer(responses)
   stubServers.push(server)
-  launchTransport.current = server.transport
   handshakeMock.mockReturnValue(
     SmartHandshake.Ready({
-      connection: stubConnection({ launchPatientId: Option.fromNullable(patientId) }),
+      runtime: smartRuntimeFor(
+        stubConnection({ launchPatientId: Option.fromNullable(patientId) }),
+        server.transport
+      ),
     })
   )
 }
@@ -86,17 +85,19 @@ const patientResponses: StubAnswers = {
   'Patient?': answerJson(bundleOf([patientWire, otherPatientWire])),
 }
 
-/** The sign-in the app root hands the app: a return to the app root. */
-const SIGN_IN_LANDING: SignInLanding = {
-  arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz' }),
-  registration: { clientId: 'assistant', scope: 'launch' },
+/**
+ * The connection the app root hands the app: a sign-in back at the app root.
+ * The handshake is mocked, so `completing` never runs.
+ */
+const PENDING_SIGN_IN: PendingConnection = {
+  completing: Effect.never,
   appRootRedirectUri: `${window.location.origin}/`,
-  onSignedIn: () => undefined,
+  onConnected: () => undefined,
 }
 
 /**
  * Render `App` under StrictMode over a retry-free client (fast failures), on
- * the sign-in landing the app root would hand it.
+ * the pending sign-in the app root would hand it.
  */
 const renderApp = (): void => {
   render(
@@ -104,9 +105,9 @@ const renderApp = (): void => {
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <SignInLandingContext value={SIGN_IN_LANDING}>
+        <PendingConnectionContext value={PENDING_SIGN_IN}>
           <App />
-        </SignInLandingContext>
+        </PendingConnectionContext>
       </QueryClientProvider>
     </StrictMode>
   )

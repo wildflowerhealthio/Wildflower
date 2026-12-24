@@ -16,7 +16,7 @@ import {
   type SmartSignInServices,
 } from './retained-sign-in-requests.ts'
 import type { SelfAddressedSignInConfig, SmartLaunchConfig } from './sign-in-redirect.ts'
-import { decodeFhirBaseUrl } from './smart-connection.ts'
+import { decodeFhirBaseUrl, IN_PROCESS_BASE_URL } from './smart-connection.ts'
 import {
   detectSmartSupport,
   insecureTargetReason,
@@ -237,6 +237,23 @@ describe('detectSmartSupport', () => {
   it('is `Open` when the ok response is not JSON', async () => {
     const support = await supportOf('https://open.example/fhir', answerText('<!doctype html>'))
     expect(support).toEqual(SmartSupport.Open())
+  })
+
+  it('is `Open` for the server inside the page, which it sends no probe', async () => {
+    const services = servicesAnswering(dropRequest)
+    const support = await Effect.runPromise(
+      Effect.provide(
+        detectSmartSupport(decodeFhirBaseUrl(IN_PROCESS_BASE_URL.href)),
+        services.layer
+      )
+    )
+    expect(support).toEqual(SmartSupport.Open())
+    expect(services.urls).toEqual([])
+  })
+
+  it('is `Unreachable` (not `Open`) for any other address on the in-page server’s host', async () => {
+    const support = await supportOf(`${IN_PROCESS_BASE_URL.origin}/other`, dropRequest)
+    expect(support).toEqual(SmartSupport.Unreachable({ reason: 'Failed to fetch' }))
   })
 
   it('is `Unreachable` (not `Open`) when the probe gets no response — a CORS/down server is not open access', async () => {
