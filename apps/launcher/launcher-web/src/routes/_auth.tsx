@@ -10,7 +10,7 @@ import { wildflowerRouteOptions } from '../session/auth-gated-route-options.ts'
  * `context.awaitAuthReady()` — with no token it bubbles a TanStack
  * `redirect` to the landing page. Every route under it calls
  * Wildflower-only endpoints, so the same `beforeLoad` then redirects a
- * session on a plain SMART server to its own Home, `/fhir-home`
+ * session on any other server to its own Home, `/fhir-home`
  * (`wildflowerRouteOptions`). Once the gate passes the matched child route
  * renders through `<Outlet>`, with its authed loaders guaranteed a token and
  * a Wildflower server.

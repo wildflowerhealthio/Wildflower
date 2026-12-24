@@ -5,11 +5,19 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { APP_DESCRIPTIONS, SMART_APP_LAUNCH_PAGES } from '@wildflowerhealthio/branding-core'
-import { afterEach, describe, expect, test } from 'vite-plus/test'
+import {
+  decodeFhirBaseUrl,
+  EMPTY_IN_PROCESS_BASE_URL,
+  IN_PROCESS_BASE_URL,
+} from '@wildflowerhealthio/fhir-r4-react/smart'
+import { inProcessServerAt } from '@wildflowerhealthio/smart-app-react'
+import { Option } from 'effect'
+import type { JSX } from 'react'
+import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 
-import { FhirServerHome } from './fhir-home.tsx'
+import { FhirServerHome, InProcessServerHome } from './fhir-home.tsx'
 
 /** The SMART Health IT launcher's "Launch as logged in patient" demo server. */
 const LAUNCHER_FHIR_BASE_URL =
@@ -18,21 +26,24 @@ const LAUNCHER_FHIR_BASE_URL =
 /** A plain SMART server that is not the launcher. */
 const OTHER_FHIR_BASE_URL = 'https://fhir.example.org/r4'
 
-/**
- * Mount {@link FhirServerHome} at `/fhir-home` inside a minimal router (its
- * header is a router-aware component).
- */
+/** Mount {@link FhirServerHome} on `server`. */
 const renderFhirServerHome = (
   server: { readonly fhirBaseUrl: string; readonly patient: string | undefined } = {
     fhirBaseUrl: LAUNCHER_FHIR_BASE_URL,
     patient: undefined,
   }
-): void => {
+): void => renderAtFhirHome(<FhirServerHome server={server} />)
+
+/**
+ * Mount `home` at `/fhir-home` inside a minimal router (its header is a
+ * router-aware component).
+ */
+const renderAtFhirHome = (home: JSX.Element): void => {
   const rootRoute = createRootRoute()
   const fhirHomeRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/fhir-home',
-    component: () => <FhirServerHome server={server} />,
+    component: () => home,
   })
   const router = createRouter({
     routeTree: rootRoute.addChildren([fhirHomeRoute]),
@@ -131,4 +142,43 @@ describe('FhirServerHome', () => {
       expect([...launchSearch.entries()]).toStrictEqual([['iss', OTHER_FHIR_BASE_URL]])
     }
   })
+})
+
+describe('InProcessServerHome', () => {
+  test.each([
+    {
+      address: IN_PROCESS_BASE_URL.href,
+      text: 'This is a demo with made-up records. Each app you open from here starts its own copy of this server. Changes made in one app don’t show in another, and last until you leave the app.',
+      leaveLabel: 'Leave the demo',
+    },
+    {
+      address: EMPTY_IN_PROCESS_BASE_URL.href,
+      text: 'This server started with no records. Each app you open from here starts its own copy of this server. Changes made in one app don’t show in another, and last until you leave the app.',
+      leaveLabel: 'Leave this server',
+    },
+  ])(
+    'at $address, says which server it is, opens each app on its own, and offers the way out',
+    async ({ address, text, leaveLabel }) => {
+      // Arrange
+      const server = Option.getOrThrow(inProcessServerAt(decodeFhirBaseUrl(address)))
+      const onLeaveServer = vi.fn<() => void>()
+
+      // Act
+      renderAtFhirHome(<InProcessServerHome server={server} onLeaveServer={onLeaveServer} />)
+
+      // Assert
+      const appLinks = await findAppLinks()
+      expect(screen.getByText(text)).toBeDefined()
+      expect(appLinks.map((link) => [...new URL(link.href).searchParams.entries()])).toStrictEqual(
+        SMART_APP_LAUNCH_PAGES.map(() => [['iss', address]])
+      )
+      expect(screen.getAllByRole('link')).toEqual(appLinks)
+
+      // Act
+      fireEvent.click(screen.getByRole('button', { name: leaveLabel }))
+
+      // Assert
+      expect(onLeaveServer).toHaveBeenCalledOnce()
+    }
+  )
 })
