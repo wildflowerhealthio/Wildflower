@@ -295,8 +295,10 @@ consent dialog and owns the `QueryClientProvider` and the chrome gate:
   server in the page holding the published synthetic patients
   (`synthetic-data-published-snapshot/open-demo`, loaded only then). What an
   import writes there lasts until the tab closes or refreshes, which the line
-  above the app says. It is also the way to try a change to the Importer by hand
-  under `vp dev`.
+  above the app says. "Empty server in this browser", `SmartAppRoot`'s own, opens
+  it the same way on a server with no records, so a first import can be seen on
+  its own. The two are also the way to try a change to the Importer by hand under
+  `vp dev`.
 
 `smartAppTelemetry` in `src/config.ts` names the app's Sentry project through
 the `VITE_SENTRY_DSN_IMPORTER_WEB` build variable (see `.env.example`).
@@ -328,7 +330,9 @@ workspace `source` condition at bundle time.
   `smart-app-root.test.tsx`.
 - `app-root-demo.test.tsx` — the connect menu's demo opens the real app on the
   published people, says it is a demo, and takes an import to its end with no
-  request but the snapshot's.
+  request but the snapshot's. Its empty server lists no source files, takes the
+  same import with no request at all, and matches every record when the file is
+  chosen again.
 - `app.test.tsx` — the whole tree over a recording stub transport, through the
   real `buildSmartRouterContext`. It walks a synthesized HAR (built with
   `web-trace-core`'s `emitHar` + `test-helpers`, the established pattern —
