@@ -3,7 +3,7 @@ import { Effect, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { PUBLISHED_DEMO_PEOPLE } from './demo-seed.ts'
-import { openEmptyDemo, openPublishedDemo } from './open-demo.ts'
+import { openPublishedDemo } from './open-demo.ts'
 import { publishedSnapshotStub } from './test-helpers.ts'
 
 beforeEach(() => {
@@ -12,21 +12,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
-})
-
-describe('openEmptyDemo', () => {
-  it('opens on a server that holds nobody, without reading the snapshot', async () => {
-    const fetchMock = vi.fn<typeof fetch>()
-    vi.stubGlobal('fetch', fetchMock)
-
-    const { runSmart } = await openEmptyDemo()
-    const people = await runSmart(
-      Effect.flatMap(SmartClient, (client) => client.request('Patient'))
-    )
-
-    expect(people).toMatchObject({ resourceType: 'Bundle', type: 'searchset', entry: [] })
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
 })
 
 describe('openPublishedDemo', () => {

@@ -15,10 +15,6 @@ import { fetchDemoSeed, PUBLISHED_DEMO_PEOPLE } from './demo-seed.ts'
  * @packageDocumentation
  */
 
-/** The runtime of a demo on `server`: every scope granted, and no launch patient. */
-const runtimeOver = (server: Server.Type): SmartRuntime =>
-  inProcessSmartRuntime({ server, launchPatientId: Option.none() })
-
 /**
  * The runtime of a demo over everyone the data repo publishes: a new FHIR
  * server in the page, holding their records, with every scope granted and no
@@ -30,18 +26,8 @@ const runtimeOver = (server: Server.Type): SmartRuntime =>
 const openPublishedDemo = (): Promise<SmartRuntime> =>
   fetchDemoSeed(PUBLISHED_DEMO_PEOPLE).pipe(
     Effect.flatMap((seedResources) => Server.make({ baseUrl: IN_PROCESS_BASE_URL, seedResources })),
-    Effect.map(runtimeOver),
+    Effect.map((server) => inProcessSmartRuntime({ server, launchPatientId: Option.none() })),
     Effect.runPromise
   )
 
-/**
- * The runtime of a demo over a new FHIR server in the page that holds nothing,
- * for the app that loads the records itself.
- */
-const openEmptyDemo = (): Promise<SmartRuntime> =>
-  Server.make({ baseUrl: IN_PROCESS_BASE_URL, seedResources: [] }).pipe(
-    Effect.map(runtimeOver),
-    Effect.runPromise
-  )
-
-export { openEmptyDemo, openPublishedDemo }
+export { openPublishedDemo }

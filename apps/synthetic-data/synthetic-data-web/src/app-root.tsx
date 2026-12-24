@@ -7,9 +7,9 @@ import { smartAppTelemetry, smartRegistration } from './config.ts'
 
 /** The app's in-browser demo, loaded with its FHIR server only when it is opened. */
 const openDemo = async (): Promise<SmartRuntime> => {
-  const { openEmptyDemo } =
+  const { openPublishedDemo } =
     await import('@wildflowerhealthio/synthetic-data-published-snapshot/open-demo')
-  return openEmptyDemo()
+  return openPublishedDemo()
 }
 
 /**
