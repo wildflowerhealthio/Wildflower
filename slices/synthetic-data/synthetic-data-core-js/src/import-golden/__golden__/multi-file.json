@@ -976,19 +976,11 @@
           "extension": [],
           "identifier": {
             "extension": [],
-            "system": "http://schema.carebook.com/v1/fhir/identifier/medication-request-type-order",
+            "system": "https://rexall-prd-tunnel.letsbewell.ca/enduser/health/v1/fhir/stu3/MedicationRequest",
             "value": "c7cf6d14-8422-44fa-ae89-8e176b49feeb"
           },
-          "reference": "PrescriptionOrder/e23cb27c-2050-40ea-90dd-926b866c886c"
-        },
-        {
-          "extension": [],
-          "identifier": {
-            "extension": [],
-            "system": "http://schema.carebook.com/v1/fhir/identifier/medication-request-type-refill",
-            "value": "c7cf6d14-8422-44fa-ae89-8e176b49feeb"
-          },
-          "reference": "PrescriptionOrder/e23cb27c-2050-40ea-90dd-926b866c886c"
+          "reference": "MedicationRequest/wf-ec1eb2f83df5ebca00522ea9a5cd2fd5",
+          "type": "MedicationRequest"
         }
       ],
       "contained": [],
@@ -1127,19 +1119,11 @@
           "extension": [],
           "identifier": {
             "extension": [],
-            "system": "http://schema.carebook.com/v1/fhir/identifier/medication-request-type-order",
+            "system": "https://rexall-prd-tunnel.letsbewell.ca/enduser/health/v1/fhir/stu3/MedicationRequest",
             "value": "f6c0c793-b0be-4177-b852-6214a1559e5b"
           },
-          "reference": "PrescriptionOrder/f415051e-4207-4475-a1a1-08d37bb52edc"
-        },
-        {
-          "extension": [],
-          "identifier": {
-            "extension": [],
-            "system": "http://schema.carebook.com/v1/fhir/identifier/medication-request-type-refill",
-            "value": "f6c0c793-b0be-4177-b852-6214a1559e5b"
-          },
-          "reference": "PrescriptionOrder/f415051e-4207-4475-a1a1-08d37bb52edc"
+          "reference": "MedicationRequest/wf-efcc018fbef8bb2c57a6dad7598132d7",
+          "type": "MedicationRequest"
         }
       ],
       "contained": [],
@@ -1278,19 +1262,11 @@
           "extension": [],
           "identifier": {
             "extension": [],
-            "system": "http://schema.carebook.com/v1/fhir/identifier/medication-request-type-order",
+            "system": "https://rexall-prd-tunnel.letsbewell.ca/enduser/health/v1/fhir/stu3/MedicationRequest",
             "value": "833a7ade-b420-4501-bb77-584c11aa9e61"
           },
-          "reference": "PrescriptionOrder/ddee1205-f792-4b31-8565-24fb2fdc7cb9"
-        },
-        {
-          "extension": [],
-          "identifier": {
-            "extension": [],
-            "system": "http://schema.carebook.com/v1/fhir/identifier/medication-request-type-refill",
-            "value": "833a7ade-b420-4501-bb77-584c11aa9e61"
-          },
-          "reference": "PrescriptionOrder/ddee1205-f792-4b31-8565-24fb2fdc7cb9"
+          "reference": "MedicationRequest/wf-522e02b6a9336219dd71d9d54c32d9e6",
+          "type": "MedicationRequest"
         }
       ],
       "contained": [],
