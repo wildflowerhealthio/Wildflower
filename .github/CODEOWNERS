@@ -31,3 +31,26 @@
 /apps/synthetic-data/**/src/
 /apps/synthetic-data/**/docs/
 /apps/synthetic-data/**/AGENTS.md
+
+# Strength, the lifting app.
+/apps/strength/**/src/
+/apps/strength/**/*.md
+
+# The Pebble watchapps, WatchLifts and FHIR Sync for Pebble. Their tests, and the
+# C those drive, sit outside `src/`.
+/apps/watch-lifts/**/src/
+/apps/watch-lifts/**/*.test.ts
+/apps/watch-lifts/**/*.c
+/apps/watch-lifts/**/*.h
+/apps/watch-lifts/**/*.md
+/apps/fhir-sync-pebble/**/src/
+/apps/fhir-sync-pebble/**/*.test.ts
+/apps/fhir-sync-pebble/**/*.c
+/apps/fhir-sync-pebble/**/*.h
+/apps/fhir-sync-pebble/**/*.md
+/slices/fhir-sync-pebble-core/**/src/
+/slices/fhir-sync-pebble-core/**/*.md
+
+# The Pebble packages both watchapps are built on.
+/global/pebble/**/src/
+/global/pebble/**/*.md
