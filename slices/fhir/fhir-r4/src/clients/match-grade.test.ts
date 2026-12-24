@@ -4,7 +4,21 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { HumanName } from '../data-types/index.ts'
 import { Patient, Practitioner } from '../resources/index.ts'
-import { MatchGrade } from './index.ts'
+import { MatchBasis, MatchGrade } from './index.ts'
+
+/** The grade of what the stored Patient is a match of `query` on. */
+const patientGradeOf = (
+  query: Patient.Type,
+  stored: Patient.Type
+): Option.Option<MatchGrade.Type> =>
+  Option.map(MatchGrade.patientBasisOf(query, stored), MatchBasis.gradeOf)
+
+/** The grade of what the stored Practitioner is a match of `query` on. */
+const practitionerGradeOf = (
+  query: Practitioner.Type,
+  stored: Practitioner.Type
+): Option.Option<MatchGrade.Type> =>
+  Option.map(MatchGrade.practitionerBasisOf(query, stored), MatchBasis.gradeOf)
 
 describe('MatchGrade.mayNotNeedAdditionalReview', () => {
   it.each([
@@ -17,7 +31,7 @@ describe('MatchGrade.mayNotNeedAdditionalReview', () => {
   })
 })
 
-describe('MatchGrade.patientGradeOf', () => {
+describe('MatchGrade.patientBasisOf', () => {
   it.each([
     {
       rule: 'family, every given and birth date equal is probable',
@@ -78,21 +92,21 @@ describe('MatchGrade.patientGradeOf', () => {
   ])('$rule', ({ stored, grade }) => {
     const query = patient([{ family: 'Brown', given: ['Ann'] }], '1980-02-03')
 
-    expect(MatchGrade.patientGradeOf(query, stored)).toEqual(grade)
+    expect(patientGradeOf(query, stored)).toEqual(grade)
   })
 
   it('should grade a query with a family and no given name possible, not probable', () => {
     const query = patient([{ family: 'Brown' }], '1980-02-03')
     const stored = patient([{ family: 'Brown', given: ['Ann'] }], '1980-02-03')
 
-    expect(MatchGrade.patientGradeOf(query, stored)).toEqual(Option.some('possible'))
+    expect(patientGradeOf(query, stored)).toEqual(Option.some('possible'))
   })
 
   it('should grade nothing for a query with no birth date', () => {
     const query = patient([{ family: 'Brown', given: ['Ann'] }], null)
     const stored = patient([{ family: 'Brown', given: ['Ann'] }], null)
 
-    expect(MatchGrade.patientGradeOf(query, stored)).toEqual(Option.none())
+    expect(patientGradeOf(query, stored)).toEqual(Option.none())
   })
 
   it('should take the best grade any query name takes', () => {
@@ -105,11 +119,59 @@ describe('MatchGrade.patientGradeOf', () => {
     )
     const stored = patient([{ family: 'Brown', given: ['Ann'] }], '1980-02-03')
 
-    expect(MatchGrade.patientGradeOf(query, stored)).toEqual(Option.some('probable'))
+    expect(patientGradeOf(query, stored)).toEqual(Option.some('probable'))
   })
 })
 
-describe('MatchGrade.practitionerGradeOf', () => {
+describe('MatchGrade.patientBasisOf: what the names agree on', () => {
+  it.each([
+    {
+      agreeing: 'family and every given name',
+      stored: patient([{ family: 'Brown', given: ['Ann', 'Marie'] }], '1980-02-03'),
+      basis: MatchBasis.FamilyAndGivenNamesAgree(),
+    },
+    {
+      agreeing: 'the family name only',
+      stored: patient([{ family: 'Brown', given: ['Beth'] }], '1980-02-03'),
+      basis: MatchBasis.OnlyFamilyNameAgrees(),
+    },
+    {
+      agreeing: 'a given name only',
+      stored: patient([{ family: 'Green', given: ['Ann'] }], '1980-02-03'),
+      basis: MatchBasis.OnlyGivenNameAgrees(),
+    },
+  ])('should name $agreeing', ({ stored, basis }) => {
+    const query = patient([{ family: 'Brown', given: ['Ann'] }], '1980-02-03')
+
+    expect(MatchGrade.patientBasisOf(query, stored)).toEqual(Option.some(basis))
+  })
+})
+
+describe('MatchGrade.practitionerBasisOf: what the names agree on', () => {
+  it.each([
+    {
+      agreeing: 'family and every given name',
+      query: [{ family: 'Brown', given: ['Jonathan'] }],
+      basis: MatchBasis.FamilyAndGivenNamesAgree(),
+    },
+    {
+      agreeing: 'the family name only, for a query with no given name',
+      query: [{ family: 'Brown' }],
+      basis: MatchBasis.OnlyFamilyNameAgrees(),
+    },
+    {
+      agreeing: 'the family name only, for first initials that agree',
+      query: [{ family: 'Brown', given: ['J'] }],
+      basis: MatchBasis.OnlyFamilyNameAgrees(),
+    },
+  ])('should name $agreeing', ({ query, basis }) => {
+    const stored = practitioner([{ family: 'Brown', given: ['Jonathan', 'Q'] }])
+
+    expect(MatchGrade.practitionerBasisOf(practitioner(query), stored)).toEqual(Option.some(basis))
+  })
+})
+
+describe('MatchGrade.practitionerBasisOf', () => {
   it.each([
     {
       rule: 'family and every given equal is probable',
@@ -178,7 +240,7 @@ describe('MatchGrade.practitionerGradeOf', () => {
       grade: Option.some('probable'),
     },
   ])('$rule', ({ query, stored, grade }) => {
-    expect(MatchGrade.practitionerGradeOf(practitioner(query), practitioner(stored))).toEqual(grade)
+    expect(practitionerGradeOf(practitioner(query), practitioner(stored))).toEqual(grade)
   })
 
   it('should grade a text name against the parts it reads as probable, or possible with no given name', () => {
@@ -190,7 +252,7 @@ describe('MatchGrade.practitionerGradeOf', () => {
         const stored = practitioner(Option.toArray(parts))
 
         // Act
-        const grade = MatchGrade.practitionerGradeOf(query, stored)
+        const grade = practitionerGradeOf(query, stored)
 
         // Assert
         expect(grade).toEqual(

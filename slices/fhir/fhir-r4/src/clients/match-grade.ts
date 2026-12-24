@@ -4,11 +4,13 @@ import { HumanName } from '../data-types/index.ts'
 import type { FhirResource } from '../resources/fhir-resource.ts'
 import type * as Patient from '../resources/patient/patient.ts'
 import type * as Practitioner from '../resources/practitioner/practitioner.ts'
+import * as MatchBasis from './match-basis.ts'
 
 /**
  * How well a stored resource matches a query, graded as FHIR's `$match` grades
- * a candidate (the `match-grade` extension's value set), and the grading of
- * Patients and Practitioners by name (and a Patient's birth date).
+ * a candidate (the `match-grade` extension's value set), and what Patients
+ * and Practitioners match on by name (and a Patient's birth date), each a
+ * basis that gives its grade (`MatchBasis.gradeOf`).
  *
  * @packageDocumentation
  */
@@ -108,58 +110,74 @@ const firstInitialsAgree = (queryName: ComparableName, storedName: ComparableNam
   ).pipe(Option.getOrElse(() => false))
 
 /**
- * A patient's name against a stored one, their birth dates already equal:
- * `probable` when the family names are equal and the stored name has every
- * given name the query's has (at least one); `possible` when the family
- * names are equal and the given names are not so covered, or when the family
- * names differ and any given name is shared.
+ * What a patient's name matches a stored one on, their birth dates already
+ * equal: `FamilyAndGivenNamesAgree` (`probable`) when the family names are
+ * equal and the stored name has every given name the query's has (at least
+ * one); `OnlyFamilyNameAgrees` (`possible`) when the family names are equal
+ * and the given names are not so covered; `OnlyGivenNameAgrees` (`possible`)
+ * when the family names differ and any given name is shared.
  */
-const patientNameGrade = (
+const patientNameBasis = (
   queryName: ComparableName,
   storedName: ComparableName
-): Option.Option<Type> => {
+): Option.Option<MatchBasis.Type> => {
   if (queryName.family === storedName.family) {
-    return Option.some(givenNamesCovered(queryName, storedName) ? 'probable' : 'possible')
+    return Option.some(
+      givenNamesCovered(queryName, storedName)
+        ? MatchBasis.FamilyAndGivenNamesAgree()
+        : MatchBasis.OnlyFamilyNameAgrees()
+    )
   }
-  return anyGivenNameShared(queryName, storedName) ? Option.some('possible') : Option.none()
-}
-
-/**
- * A practitioner's name against a stored one: `probable` when the family
- * names are equal and the stored name has every given name the query's has
- * (at least one); `possible` when the family names are equal and the query
- * has no given name ("Dr. Smith"), or the first given names share their
- * initial (`J` and `Jonathan`).
- */
-const practitionerNameGrade = (
-  queryName: ComparableName,
-  storedName: ComparableName
-): Option.Option<Type> => {
-  if (queryName.family !== storedName.family) return Option.none()
-  if (givenNamesCovered(queryName, storedName)) return Option.some('probable')
-  return Array.isEmptyReadonlyArray(queryName.given) || firstInitialsAgree(queryName, storedName)
-    ? Option.some('possible')
+  return anyGivenNameShared(queryName, storedName)
+    ? Option.some(MatchBasis.OnlyGivenNameAgrees())
     : Option.none()
 }
 
-/** The best grade any name of `queryNames` takes against any of `storedNames` by `nameGrade`. */
-const bestNameGrade = (
+/**
+ * What a practitioner's name matches a stored one on:
+ * `FamilyAndGivenNamesAgree` (`probable`) when the family names are equal
+ * and the stored name has every given name the query's has (at least one);
+ * `OnlyFamilyNameAgrees` (`possible`) when the family names are equal and
+ * the query has no given name ("Dr. Smith"), or the first given names share
+ * their initial (`J` and `Jonathan`).
+ */
+const practitionerNameBasis = (
+  queryName: ComparableName,
+  storedName: ComparableName
+): Option.Option<MatchBasis.Type> => {
+  if (queryName.family !== storedName.family) return Option.none()
+  if (givenNamesCovered(queryName, storedName)) {
+    return Option.some(MatchBasis.FamilyAndGivenNamesAgree())
+  }
+  return Array.isEmptyReadonlyArray(queryName.given) || firstInitialsAgree(queryName, storedName)
+    ? Option.some(MatchBasis.OnlyFamilyNameAgrees())
+    : Option.none()
+}
+
+/** Bases by the grade each gives ({@link MatchBasis.gradeOf}), best grade first ({@link bestFirst}). */
+const bestBasisFirst: Order.Order<MatchBasis.Type> = Order.mapInput(bestFirst, MatchBasis.gradeOf)
+
+/** The basis of the best grade any name of `queryNames` matches any of `storedNames` on by `nameBasis`. */
+const bestNameBasis = (
   queryNames: readonly (typeof HumanName.Schema.Type)[],
   storedNames: readonly (typeof HumanName.Schema.Type)[],
-  nameGrade: (queryName: ComparableName, storedName: ComparableName) => Option.Option<Type>
-): Option.Option<Type> => {
+  nameBasis: (
+    queryName: ComparableName,
+    storedName: ComparableName
+  ) => Option.Option<MatchBasis.Type>
+): Option.Option<MatchBasis.Type> => {
   const comparableStoredNames = comparableNamesOf(storedNames)
-  const grades = comparableNamesOf(queryNames).flatMap((queryName) =>
-    Array.filterMap(comparableStoredNames, (storedName) => nameGrade(queryName, storedName))
+  const bases = comparableNamesOf(queryNames).flatMap((queryName) =>
+    Array.filterMap(comparableStoredNames, (storedName) => nameBasis(queryName, storedName))
   )
-  return Array.isNonEmptyReadonlyArray(grades)
-    ? Option.some(Array.min(grades, bestFirst))
+  return Array.isNonEmptyReadonlyArray(bases)
+    ? Option.some(Array.min(bases, bestBasisFirst))
     : Option.none()
 }
 
 /**
  * Whether the Patient `query` can grade any stored Patient
- * ({@link patientGradeOf}): it states a birth date and has a name with a
+ * ({@link patientBasisOf}): it states a birth date and has a name with a
  * family name.
  */
 const canGradePatient = (query: Patient.Type): boolean =>
@@ -167,35 +185,38 @@ const canGradePatient = (query: Patient.Type): boolean =>
 
 /**
  * Whether the Practitioner `query` can grade any stored Practitioner
- * ({@link practitionerGradeOf}): it has a name with a family name.
+ * ({@link practitionerBasisOf}): it has a name with a family name.
  */
 const canGradePractitioner = (query: Practitioner.Type): boolean =>
   Array.isNonEmptyReadonlyArray(comparableNamesOf(query.name))
 
 /**
- * The grade the stored Patient `stored` takes as a match of `query`:
- * `probable` or `possible` by name ({@link patientNameGrade}) when both state
- * the same birth date, else `None`.
+ * What the stored Patient `stored` is a match of `query` on: what their
+ * names agree on ({@link patientNameBasis}) when both state the same birth
+ * date, else `None`.
  *
  * @remarks
  * Names compare as {@link comparableNameOf} reads them, any name of the
  * query against any name of the stored resource, the best grade winning. The
  * comparison is exact once normalised: no phonetic or fuzzy matching.
  */
-const patientGradeOf = (query: Patient.Type, stored: Patient.Type): Option.Option<Type> =>
+const patientBasisOf = (
+  query: Patient.Type,
+  stored: Patient.Type
+): Option.Option<MatchBasis.Type> =>
   query.birthDate !== null && query.birthDate === stored.birthDate
-    ? bestNameGrade(query.name, stored.name, patientNameGrade)
+    ? bestNameBasis(query.name, stored.name, patientNameBasis)
     : Option.none()
 
 /**
- * The grade the stored Practitioner `stored` takes as a match of `query`:
- * `probable` or `possible` by name ({@link practitionerNameGrade}), else
- * `None`. Names compare as {@link patientGradeOf}'s do.
+ * What the stored Practitioner `stored` is a match of `query` on: what their
+ * names agree on ({@link practitionerNameBasis}), else `None`. Names compare
+ * as {@link patientBasisOf}'s do.
  */
-const practitionerGradeOf = (
+const practitionerBasisOf = (
   query: Practitioner.Type,
   stored: Practitioner.Type
-): Option.Option<Type> => bestNameGrade(query.name, stored.name, practitionerNameGrade)
+): Option.Option<MatchBasis.Type> => bestNameBasis(query.name, stored.name, practitionerNameBasis)
 
 /**
  * Whether `first` and `second` are two Patients born on different days: both
@@ -217,7 +238,7 @@ export {
   comparableNamesOf,
   familySearchWordsOf,
   mayNotNeedAdditionalReview,
-  patientGradeOf,
-  practitionerGradeOf,
+  patientBasisOf,
+  practitionerBasisOf,
 }
 export type { ComparableName, Type }

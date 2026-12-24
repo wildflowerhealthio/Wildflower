@@ -24,12 +24,8 @@ import * as ReasonTag from './reason-tag.ts'
 
 /** Every reason a suggestion can give. */
 const REASONS: readonly Suggestion.Reason[] = [
-  Suggestion.SeveralIdentityMatches({ ofAnotherPatient: [] }),
-  Suggestion.IdentityMatchOfAnotherPatient({
-    identityMatch: storedOf({ ...tyraWire(), id: 's-1' }),
-  }),
-  Suggestion.IdentityMatchBornAnotherDay(),
-  Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] }),
+  Suggestion.IdentityMatchNotCertain(),
+  Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] }),
   Suggestion.NamesNoPatient(),
   Suggestion.NoMatch(),
   Suggestion.NameMatchReferenced(),
@@ -45,10 +41,8 @@ describe('ReasonTag.isDecided', () => {
         Suggestion.isAskedOfReviewer(reason),
       ])
     ).toEqual([
-      ['SeveralIdentityMatches', false, true],
-      ['IdentityMatchOfAnotherPatient', false, true],
-      ['IdentityMatchBornAnotherDay', false, true],
-      ['OneIdentityMatch', true, false],
+      ['IdentityMatchNotCertain', false, true],
+      ['IdentityMatchCertain', true, false],
       ['NamesNoPatient', false, true],
       ['NoMatch', true, false],
       ['NameMatchReferenced', false, true],
@@ -95,7 +89,7 @@ describe('ReasonTag.reasonTagOf', () => {
       differences: readonly Difference.Type[],
       identifiersAdded: readonly (typeof chart)[]
     ): ReasonTag.DecidedAutomaticallyReason =>
-      Suggestion.OneIdentityMatch({ differences, identifiersAdded })
+      Suggestion.IdentityMatchCertain({ differences, identifiersAdded })
     expect(
       [
         identityMatch([], []),

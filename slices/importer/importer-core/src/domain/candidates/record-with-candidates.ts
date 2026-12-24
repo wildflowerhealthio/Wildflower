@@ -5,13 +5,18 @@
  *
  * @packageDocumentation
  */
-import { MatchGrade, MatchQuery, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  gradeExactMatches,
+  MatchGrade,
+  MatchQuery,
+  type PatientOfQuery,
+  ResourceMatch,
+} from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResourceWithId,
-  literalReferenceOf,
   type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { dedupeInOrderBy, onlyElement } from '@wildflowerhealthio/kitchen-sink'
+import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Data, Option } from 'effect'
 
 import * as FileSetMember from '../records/file-set-member.ts'
@@ -37,6 +42,22 @@ interface Parts {
   readonly searchResult: ResourceMatch.SearchResult
   readonly serverRecordUnderDerivedId: Option.Option<FhirResourceWithId>
   readonly idIfSavedAsNew: string
+  /**
+   * The record's identity matches, the server records that say they are of
+   * the same entity as it, by an identifier in common or by its derived id:
+   * the resources found exactly by identifier and the one under its derived
+   * id, each once by literal reference. Each is held with what it is a match
+   * on (`MatchBasis.Type`), the one answer to how sure it is that the two
+   * are records of one entity. Sources reuse numbers, so one can be a
+   * stranger's.
+   *
+   * @remarks
+   * {@link make} grades them by what the record and they say alone.
+   * Telling a record of another patient apart takes the rest of the import,
+   * so `suggestPlan` grades them again knowing the record's patient
+   * ({@link withIdentityMatchesGraded}) before any record is suggested.
+   */
+  readonly gradedIdentityMatches: readonly ResourceMatch.GradedMatch[]
 }
 
 /**
@@ -47,7 +68,8 @@ interface Parts {
  * A class, so that it is record keyed (`RecordKeyed.Type`), holds its
  * record's incoming resource (`IncomingResource.Type`) and is of a member
  * of file sets (`FileSetMember.Type`), each by asking its record, and only
- * {@link make} and {@link nothingFound} make one.
+ * {@link make}, {@link nothingFound} and
+ * {@link withIdentityMatchesGraded} make one.
  */
 class RecordWithCandidates
   extends Data.Class<Parts>
@@ -72,9 +94,34 @@ class RecordWithCandidates
 /** A record with candidates ({@link RecordWithCandidates}). */
 type Type = RecordWithCandidates
 
+/** What a record's identity matches are read from: its resource, and what was found for it. */
+type Found = Pick<Parts, 'record' | 'searchResult' | 'serverRecordUnderDerivedId'>
+
+/**
+ * The identity matches of a record for which `found` was found, each with
+ * what it is a match on (`gradeExactMatches`): the resources found exactly
+ * by identifier and the one under its derived id, each once by literal
+ * reference.
+ *
+ * @param patientOfRecord - What is known of the record's patient; `None`
+ *   when none of its identity matches is to be told apart by its patient
+ */
+const gradeIdentityMatches = (
+  { record, searchResult, serverRecordUnderDerivedId }: Found,
+  patientOfRecord: Option.Option<PatientOfQuery>
+): readonly ResourceMatch.GradedMatch[] =>
+  gradeExactMatches({
+    query: MatchQuery.fromResource(IncomingResource.resourceOf(record)),
+    exactMatches: ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult),
+    storedUnderDerivedId: serverRecordUnderDerivedId,
+    patientOfQuery: patientOfRecord,
+  })
+
 /**
  * `record` beside what was found for it: its `searchResult`, the server
- * record under its derived id, and its id if saved as new. That id is its
+ * record under its derived id, its id if saved as new, and its identity
+ * matches, graded knowing nothing of its patient
+ * ({@link gradeIdentityMatches}). That id is its
  * provisional id (`IncomingRecord.provisionalIdOf`) unless a server record
  * sits under it (`serverRecordUnderDerivedId`). A record is never saved as
  * new under an id a server record holds; it draws a fresh id instead.
@@ -83,18 +130,16 @@ type Type = RecordWithCandidates
  *   outside tests. Called once when a server record sits under the
  *   provisional id, and not otherwise.
  */
-const make = (
-  mintId: () => string,
-  { record, searchResult, serverRecordUnderDerivedId }: Omit<Parts, 'idIfSavedAsNew'>
-): Type =>
+const make = (mintId: () => string, found: Found): Type =>
   new RecordWithCandidates({
-    record,
-    searchResult,
-    serverRecordUnderDerivedId,
-    idIfSavedAsNew: Option.match(serverRecordUnderDerivedId, {
-      onNone: () => IncomingRecord.provisionalIdOf(record).id,
+    record: found.record,
+    searchResult: found.searchResult,
+    serverRecordUnderDerivedId: found.serverRecordUnderDerivedId,
+    idIfSavedAsNew: Option.match(found.serverRecordUnderDerivedId, {
+      onNone: () => IncomingRecord.provisionalIdOf(found.record).id,
       onSome: () => mintId(),
     }),
+    gradedIdentityMatches: gradeIdentityMatches(found, Option.none()),
   })
 
 /**
@@ -108,6 +153,7 @@ const nothingFound = (record: IncomingRecord.Type): Type =>
     searchResult: ResourceMatch.NothingFound(),
     serverRecordUnderDerivedId: Option.none(),
     idIfSavedAsNew: IncomingRecord.provisionalIdOf(record).id,
+    gradedIdentityMatches: [],
   })
 
 /** The server resources the record's search found exactly, by identifier: each carries an identifier of the record. */
@@ -116,56 +162,49 @@ const resourcesFoundExactlyByIdentifier = (
 ): readonly FhirResourceWithId[] =>
   ResourceMatch.resourcesFoundExactlyByIdentifierOf(recordWithCandidates.searchResult)
 
-/**
- * The record's identity matches, the server records that say they are of the
- * same entity as it, by an identifier in common or by its derived id: the
- * resources found exactly by identifier and the one under its derived id,
- * each once by literal reference. Sources reuse numbers, so one can be a
- * stranger's.
- */
+/** The record's identity matches (`Parts`' `gradedIdentityMatches`), without what each is a match on. */
 const identityMatchesOf = (
-  recordWithCandidates: Pick<Parts, 'searchResult' | 'serverRecordUnderDerivedId'>
+  recordWithCandidates: Pick<Parts, 'gradedIdentityMatches'>
 ): readonly FhirResourceWithId[] =>
-  dedupeInOrderBy(
-    [
-      ...resourcesFoundExactlyByIdentifier(recordWithCandidates),
-      ...Option.toArray(recordWithCandidates.serverRecordUnderDerivedId),
-    ],
-    literalReferenceOf
-  )
+  recordWithCandidates.gradedIdentityMatches.map(({ resource }) => resource)
 
-/** What a record's matches are graded from: its resource and what was found for it. */
-type Graded = Pick<Parts, 'record' | 'searchResult' | 'serverRecordUnderDerivedId'>
-
-/**
- * The record's identity matches ({@link identityMatchesOf}), each at the
- * grade the matcher gives it as an exact match
- * (`ResourceMatch.gradeExactMatches`).
- */
-const gradedIdentityMatchesOf = (
-  recordWithCandidates: Graded
-): readonly ResourceMatch.GradedMatch[] =>
-  ResourceMatch.gradeExactMatches(
-    MatchQuery.fromResource(IncomingResource.resourceOf(recordWithCandidates.record)),
-    identityMatchesOf(recordWithCandidates)
-  )
-
-/** The record's only identity match, when it is graded `certain` ({@link gradedIdentityMatchesOf}). */
-const certainIdentityMatchOf = (recordWithCandidates: Graded): Option.Option<FhirResourceWithId> =>
-  onlyElement(gradedIdentityMatchesOf(recordWithCandidates)).pipe(
-    Option.filter(({ grade }) => grade === 'certain'),
+/** The record's only identity match, when it is graded `certain`. */
+const certainIdentityMatchOf = (
+  recordWithCandidates: Pick<Parts, 'gradedIdentityMatches'>
+): Option.Option<FhirResourceWithId> =>
+  onlyElement(recordWithCandidates.gradedIdentityMatches).pipe(
+    Option.filter((identityMatch) => ResourceMatch.gradeOf(identityMatch) === 'certain'),
     Option.map(({ resource }) => resource)
   )
 
 /**
- * Every server record matched to the record, each at its grade: its
- * identity matches ({@link gradedIdentityMatchesOf}), then its fuzzy matches
- * at the grade the search gave them, best grade first.
+ * Every server record matched to the record, each with what it is a match
+ * on: its identity matches, then its fuzzy matches on the basis the search
+ * gave them, best grade first.
  */
-const gradedMatchesOf = (recordWithCandidates: Graded): readonly ResourceMatch.GradedMatch[] => [
-  ...gradedIdentityMatchesOf(recordWithCandidates),
+const gradedMatchesOf = (
+  recordWithCandidates: Pick<Parts, 'gradedIdentityMatches' | 'searchResult'>
+): readonly ResourceMatch.GradedMatch[] => [
+  ...recordWithCandidates.gradedIdentityMatches,
   ...ResourceMatch.fuzzyMatchesOf(recordWithCandidates.searchResult),
 ]
+
+/**
+ * `recordWithCandidates` with its identity matches graded knowing
+ * `patientOfRecord`, what is known of its patient
+ * ({@link gradeIdentityMatches}).
+ */
+const withIdentityMatchesGraded = (
+  recordWithCandidates: Type,
+  patientOfRecord: Option.Option<PatientOfQuery>
+): Type =>
+  new RecordWithCandidates({
+    record: recordWithCandidates.record,
+    searchResult: recordWithCandidates.searchResult,
+    serverRecordUnderDerivedId: recordWithCandidates.serverRecordUnderDerivedId,
+    idIfSavedAsNew: recordWithCandidates.idIfSavedAsNew,
+    gradedIdentityMatches: gradeIdentityMatches(recordWithCandidates, patientOfRecord),
+  })
 
 /**
  * The fuzzy matches a suggestion counts: those graded so they may not need
@@ -176,17 +215,19 @@ const probableFuzzyMatchesOf = (
   recordWithCandidates: Pick<Parts, 'searchResult'>
 ): readonly FhirResourceWithId[] =>
   ResourceMatch.fuzzyMatchesOf(recordWithCandidates.searchResult)
-    .filter(({ grade }) => MatchGrade.mayNotNeedAdditionalReview(grade))
+    .filter((fuzzyMatch) =>
+      MatchGrade.mayNotNeedAdditionalReview(ResourceMatch.gradeOf(fuzzyMatch))
+    )
     .map(({ resource }) => resource)
 
 export {
   certainIdentityMatchOf,
-  gradedIdentityMatchesOf,
   gradedMatchesOf,
-  resourcesFoundExactlyByIdentifier,
-  make,
-  probableFuzzyMatchesOf,
   identityMatchesOf,
+  make,
   nothingFound,
+  probableFuzzyMatchesOf,
+  resourcesFoundExactlyByIdentifier,
+  withIdentityMatchesGraded,
 }
 export type { Parts, Type }

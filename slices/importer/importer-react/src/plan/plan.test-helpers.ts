@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   FhirResourceSchema,
   type FhirResourceWithId,
@@ -163,7 +163,7 @@ const fuzzyMatches = (
 /** `resource` as a `probable` fuzzy match, found by name. */
 const probableMatch = (resource: FhirResourceWithId): ResourceMatch.GradedMatch => ({
   resource,
-  grade: 'probable',
+  basis: MatchBasis.FamilyAndGivenNamesAgree(),
 })
 
 /**
@@ -334,7 +334,7 @@ const storedObservationOf = (index: number): PlanEntry.Type => {
     }),
     Suggestion.make(
       Option.some(RecordChoice.mergeTakingNoField(stored)),
-      Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
+      Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] })
     )
   )
 }

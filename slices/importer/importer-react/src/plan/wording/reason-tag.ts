@@ -8,13 +8,13 @@
  */
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
-  RecordWithCandidates,
   type PlanEntry,
   Suggestion,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type PossibleMerge, type RecordReview } from '@wildflowerhealthio/importer-core/review'
-import { Match } from 'effect'
+import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
+import { Match, Option } from 'effect'
 
 import * as MergeDifferences from '../merge-differences.ts'
 import {
@@ -34,14 +34,7 @@ import * as RecordText from './record-text.ts'
  */
 type DecidedAutomaticallyReason = Exclude<
   Suggestion.Reason,
-  {
-    readonly _tag:
-      | 'SeveralIdentityMatches'
-      | 'IdentityMatchOfAnotherPatient'
-      | 'IdentityMatchBornAnotherDay'
-      | 'NamesNoPatient'
-      | 'NameMatchReferenced'
-  }
+  { readonly _tag: 'IdentityMatchNotCertain' | 'NamesNoPatient' | 'NameMatchReferenced' }
 >
 
 /**
@@ -69,7 +62,7 @@ const isDecidedEntry = (entry: PlanEntry.Type): entry is DecidedEntry =>
  * and no identifier is added. Its tag says "same as existing".
  */
 const isSameAsExisting = (reason: Suggestion.Reason): boolean =>
-  reason._tag === 'OneIdentityMatch' &&
+  reason._tag === 'IdentityMatchCertain' &&
   reason.differences.length === 0 &&
   reason.identifiersAdded.length === 0
 
@@ -112,12 +105,26 @@ const isAskedRecordReview = (recordReview: RecordReview): recordReview is AskedR
 const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
   Match.value(reason).pipe(
     Match.tagsExhaustive({
-      OneIdentityMatch: ({ differences, identifiersAdded }) =>
+      IdentityMatchCertain: ({ differences, identifiersAdded }) =>
         differences.length === 0 && identifiersAdded.length > 0
           ? IDENTITY_MATCH_ADDS_TAG
           : identityMatchTag(differences.length),
       NoMatch: () => NO_MATCH_TAG,
       NameMatchNotReferenced: () => NOT_REFERENCED_TAG,
+    })
+  )
+
+/**
+ * Why `entry`, none of whose identity matches is certain, needs a decision:
+ * how many it has when there are several; else what its one is a match on
+ * (`RecordWithCandidates.Parts`' `gradedIdentityMatches`), which says what
+ * tells the two apart.
+ */
+const identityMatchesReasonOf = ({ gradedIdentityMatches }: AskedEntry): DecisionReason =>
+  onlyElement(gradedIdentityMatches).pipe(
+    Option.match({
+      onNone: () => DecisionReason.IdentityMatches({ count: gradedIdentityMatches.length }),
+      onSome: ({ basis }) => DecisionReason.IdentityMatchToldApart({ basis }),
     })
   )
 
@@ -135,14 +142,7 @@ const decisionReasonOf = (
 ): DecisionReason =>
   Match.value(entry.suggestion.reason).pipe(
     Match.tagsExhaustive({
-      SeveralIdentityMatches: () =>
-        DecisionReason.IdentityMatches({
-          count: RecordWithCandidates.identityMatchesOf(entry).length,
-        }),
-      IdentityMatchOfAnotherPatient: () =>
-        DecisionReason.IdentityMatchToldApart({ toldApartBy: 'patient' }),
-      IdentityMatchBornAnotherDay: () =>
-        DecisionReason.IdentityMatchToldApart({ toldApartBy: 'birth date' }),
+      IdentityMatchNotCertain: () => identityMatchesReasonOf(entry),
       NamesNoPatient: () => DecisionReason.NoPatientNamed(),
       NameMatchReferenced: () =>
         DecisionReason.NameMatches({

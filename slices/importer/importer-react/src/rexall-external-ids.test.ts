@@ -138,7 +138,10 @@ const rowsOf = ({ drug, patientUid }: Prescription): readonly string[] => [
 ]
 
 const BOTH_NEW = ['MedicationRequest NoMatch', 'MedicationDispense NoMatch']
-const BOTH_MATCHED = ['MedicationRequest OneIdentityMatch', 'MedicationDispense OneIdentityMatch']
+const BOTH_MATCHED = [
+  'MedicationRequest IdentityMatchCertain',
+  'MedicationDispense IdentityMatchCertain',
+]
 
 describe("a Rexall import and carebook's external ids", () => {
   it("should save a prescription as new beside a stranger's imported earlier under its external id", async () => {

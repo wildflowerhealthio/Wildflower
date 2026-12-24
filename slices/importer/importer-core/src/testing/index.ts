@@ -6,6 +6,9 @@
  *
  * @packageDocumentation
  */
-export { incomingRecordOfFileSetRecords } from './import-plan.test-helpers.ts'
+export {
+  incomingRecordOfFileSetRecords,
+  PATIENT_MATCHED_TO_NONE,
+} from './import-plan.test-helpers.ts'
 export { planOf } from './resolve-plan.test-helpers.ts'
 export { recordReviewWithReferrers } from './record-review.test-helpers.ts'

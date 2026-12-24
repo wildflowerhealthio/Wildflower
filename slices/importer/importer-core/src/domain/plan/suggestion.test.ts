@@ -1,7 +1,6 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { storedTyra } from '../../testing/import-plan.test-helpers.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as Suggestion from './suggestion.ts'
 
@@ -12,25 +11,23 @@ describe('Suggestion.make', () => {
     // Arrange / Act
     const suggestions = [
       Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
-      Suggestion.make(Option.none(), Suggestion.IdentityMatchBornAnotherDay()),
+      Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain()),
     ]
 
     // Assert
     expect(suggestions).toEqual([
       { choice: Option.some(RecordChoice.SaveAsNewRecord()), reason: Suggestion.NoMatch() },
-      { choice: Option.none(), reason: Suggestion.IdentityMatchBornAnotherDay() },
+      { choice: Option.none(), reason: Suggestion.IdentityMatchNotCertain() },
     ])
   })
 })
 
 describe('Suggestion.isAskedOfReviewer', () => {
-  it('should list a record under Needs a decision when it has several identity matches or one that may be another person, it names no patient or a fuzzy match is referenced', () => {
+  it('should list a record under Needs a decision when no identity match of it is certain, it names no patient or a fuzzy match is referenced', () => {
     // Arrange
     const reasons: readonly Suggestion.Reason[] = [
-      Suggestion.SeveralIdentityMatches({ ofAnotherPatient: [] }),
-      Suggestion.IdentityMatchOfAnotherPatient({ identityMatch: storedTyra }),
-      Suggestion.IdentityMatchBornAnotherDay(),
-      Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] }),
+      Suggestion.IdentityMatchNotCertain(),
+      Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] }),
       Suggestion.NamesNoPatient(),
       Suggestion.NoMatch(),
       Suggestion.NameMatchReferenced(),
@@ -45,10 +42,8 @@ describe('Suggestion.isAskedOfReviewer', () => {
 
     // Assert
     expect(needsDecision).toEqual([
-      ['SeveralIdentityMatches', true],
-      ['IdentityMatchOfAnotherPatient', true],
-      ['IdentityMatchBornAnotherDay', true],
-      ['OneIdentityMatch', false],
+      ['IdentityMatchNotCertain', true],
+      ['IdentityMatchCertain', false],
       ['NamesNoPatient', true],
       ['NoMatch', false],
       ['NameMatchReferenced', true],

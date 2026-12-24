@@ -1,7 +1,13 @@
-import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  MatchBasis,
+  MatchGrade,
+  type PatientOfQuery,
+  ResourceMatch,
+} from '@wildflowerhealthio/fhir-r4/clients'
 import { withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
+  EquivalentLiteralReferences,
   FhirResourceSchema,
   type FhirResourceWithId,
   type LogicalReference,
@@ -114,13 +120,30 @@ const exactMatches = (
   ...resources: Arr.NonEmptyReadonlyArray<FhirResourceWithId>
 ): ResourceMatch.SearchResult => ResourceMatch.ExactMatches({ resources })
 
+/** A basis a match found by name takes at `grade`: every name agreeing for `probable`, the family name only for `possible`. */
+const nameBasisGraded = (grade: 'probable' | 'possible'): MatchBasis.Type =>
+  grade === 'probable' ? MatchBasis.FamilyAndGivenNamesAgree() : MatchBasis.OnlyFamilyNameAgrees()
+
 /** A search that found each of `matches`, a resource and its grade, by name, in that order. */
 const fuzzyMatches = (
-  ...matches: Arr.NonEmptyReadonlyArray<readonly [FhirResourceWithId, MatchGrade.Type]>
+  ...matches: Arr.NonEmptyReadonlyArray<readonly [FhirResourceWithId, 'probable' | 'possible']>
 ): ResourceMatch.SearchResult =>
   ResourceMatch.FuzzyMatches({
-    matches: Arr.map(matches, ([resource, grade]) => ({ resource, grade })),
+    matches: Arr.map(matches, ([resource, grade]) => ({
+      resource,
+      basis: nameBasisGraded(grade),
+    })),
   })
+
+/**
+ * What is known of a patient the server holds no match of, no two literals
+ * equivalent: a server record that names another patient than a record of
+ * hers, as written, is told apart from it.
+ */
+const PATIENT_MATCHED_TO_NONE: PatientOfQuery = {
+  matches: [],
+  equivalentLiteralReferences: EquivalentLiteralReferences.make([]),
+}
 
 /** Tyra's Patient wire, keyed by `value` under `system`, with `fields` over it. */
 const tyraWire = (value: string, fields: object = {}, system: string = SOURCE): object => ({
@@ -292,7 +315,7 @@ const samplePlan = (): ImportPlan.Type => {
             fieldsTaken: HashSet.make('gender'),
           })
         ),
-        Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
+        Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] })
       )
     ),
     entryOf(
@@ -386,12 +409,16 @@ const tyraSearchResultArbitrary: fc.Arbitrary<ResourceMatch.SearchResult> = fc.o
   nonEmptyArrayOf(
     fc.record({
       resource: storedTyraArbitrary,
-      grade: fc.constantFrom<MatchGrade.Type>('certain', 'probable', 'possible'),
+      basis: fc.constantFrom(
+        MatchBasis.FamilyAndGivenNamesAgree(),
+        MatchBasis.OnlyFamilyNameAgrees(),
+        MatchBasis.OnlyGivenNameAgrees()
+      ),
     }),
     5
   ).map((matches) =>
     ResourceMatch.FuzzyMatches({
-      matches: Arr.sortWith(matches, ({ grade }) => grade, MatchGrade.bestFirst),
+      matches: Arr.sortWith(matches, ResourceMatch.gradeOf, MatchGrade.bestFirst),
     })
   )
 )
@@ -469,6 +496,7 @@ export {
   noExternalReferenceTargets,
   observationWire,
   OTHER_SOURCE,
+  PATIENT_MATCHED_TO_NONE,
   prescription,
   prescriptionWire,
   reviewerStepArbitrary,

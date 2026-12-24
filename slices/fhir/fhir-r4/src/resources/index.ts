@@ -13,6 +13,7 @@ export {
   StoredResourceSchema,
 } from './fhir-resource-with-id.ts'
 export type { FhirResourceWithoutId } from './fhir-resource-without-id.ts'
+export * as EquivalentLiteralReferences from './equivalent-literal-references.ts'
 export * as LiteralReference from './literal-reference.ts'
 export * as LogicalReference from './logical-reference.ts'
 export * as DateSearchParam from './search/date-search-param.ts'

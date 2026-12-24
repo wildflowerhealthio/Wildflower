@@ -12,7 +12,7 @@ import {
   tyraWithCandidatesArbitrary,
   tyraRecord,
 } from '../../testing/import-plan.test-helpers.ts'
-import type * as ExistingRecord from '../candidates/existing-record.ts'
+import * as ExistingRecord from '../candidates/existing-record.ts'
 import * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
@@ -55,8 +55,11 @@ const summaryOf = ({ resource, knownBy }: ExistingRecord.Type): unknown => ({
   resource: literalReferenceOf(resource),
   knownBy: Match.value(knownBy).pipe(
     Match.tagsExhaustive({
-      FoundBySearch: ({ grade }) => `${grade} match`,
-      FoundUnderDerivedId: () => 'under derived id',
+      Matched: () =>
+        Option.match(ExistingRecord.searchGradeOf(knownBy), {
+          onNone: () => 'under derived id',
+          onSome: (grade) => `${grade} match`,
+        }),
       ChosenByReviewer: () => 'chosen',
     })
   ),
@@ -151,11 +154,14 @@ describe('PlanEntry.existingRecordsOf', () => {
           const foundExactly =
             RecordWithCandidates.resourcesFoundExactlyByIdentifier(withCandidates)
           const gradedLiterals = [
-            ...RecordWithCandidates.gradedIdentityMatchesOf(withCandidates).filter(({ resource }) =>
+            ...withCandidates.gradedIdentityMatches.filter(({ resource }) =>
               foundExactly.includes(resource)
             ),
             ...ResourceMatch.fuzzyMatchesOf(withCandidates.searchResult),
-          ].map(({ resource, grade }) => ({ literal: literalReferenceOf(resource), grade }))
+          ].map((gradedMatch) => ({
+            literal: literalReferenceOf(gradedMatch.resource),
+            grade: ResourceMatch.gradeOf(gradedMatch),
+          }))
           const searched = Arr.dedupe(gradedLiterals.map(({ literal }) => literal))
           const underDerivedId = Option.toArray(withCandidates.serverRecordUnderDerivedId)
             .map(literalReferenceOf)

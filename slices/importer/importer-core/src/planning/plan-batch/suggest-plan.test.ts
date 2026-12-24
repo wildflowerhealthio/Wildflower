@@ -125,11 +125,18 @@ describe('suggestPlan', () => {
     // Assert
     expect({
       records: plan.entries.map(
-        ({ record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }) => ({
+        ({
           record,
           searchResult,
           serverRecordUnderDerivedId,
           idIfSavedAsNew,
+          gradedIdentityMatches,
+        }) => ({
+          record,
+          searchResult,
+          serverRecordUnderDerivedId,
+          idIfSavedAsNew,
+          gradedIdentityMatches,
         })
       ),
       equivalentLiteralReferences: plan.differencesMemo.equivalentLiteralReferences,
@@ -247,8 +254,8 @@ describe('suggestPlan', () => {
         ),
       }))
     ).toEqual([
-      { reason: 'OneIdentityMatch', fieldsTaken: Option.some(['gender']) },
-      { reason: 'OneIdentityMatch', fieldsTaken: Option.some([]) },
+      { reason: 'IdentityMatchCertain', fieldsTaken: Option.some(['gender']) },
+      { reason: 'IdentityMatchCertain', fieldsTaken: Option.some([]) },
     ])
   })
 
@@ -293,12 +300,12 @@ describe('suggestPlan', () => {
     ).toEqual([
       {
         batchScopedKey: 'a.har/rx-1#placeholder',
-        reason: 'OneIdentityMatch',
+        reason: 'IdentityMatchCertain',
         fieldsTaken: Option.some([]),
       },
       {
         batchScopedKey: 'b.pdf/brown',
-        reason: 'OneIdentityMatch',
+        reason: 'IdentityMatchCertain',
         fieldsTaken: Option.some(['name']),
       },
     ])
@@ -309,19 +316,19 @@ describe('suggestPlan', () => {
       when: 'the server’s names the Patient its own Patient matches',
       tyraBirthDate: '1990-01-02',
       storedSubject: 'Patient/p-1',
-      reasons: ['OneIdentityMatch', 'OneIdentityMatch'],
+      reasons: ['IdentityMatchCertain', 'IdentityMatchCertain'],
     },
     {
       when: 'the server’s names a Patient its own Patient does not match',
       tyraBirthDate: '1990-01-02',
       storedSubject: 'Patient/p-2',
-      reasons: ['OneIdentityMatch', 'IdentityMatchOfAnotherPatient'],
+      reasons: ['IdentityMatchCertain', 'IdentityMatchNotCertain'],
     },
     {
       when: 'its own Patient is born another day than the one the two share a number with',
       tyraBirthDate: '1950-06-07',
       storedSubject: 'Patient/p-1',
-      reasons: ['IdentityMatchBornAnotherDay', 'IdentityMatchOfAnotherPatient'],
+      reasons: ['IdentityMatchNotCertain', 'IdentityMatchNotCertain'],
     },
   ])(
     'should suggest a Patient and a record that names it by identifier, the record’s identity match read against the Patient’s, when $when',
@@ -362,15 +369,15 @@ describe('suggestPlan', () => {
   )
 
   it.each([
-    { storedSubject: { reference: 'Patient/p-1' }, reason: 'OneIdentityMatch' },
+    { storedSubject: { reference: 'Patient/p-1' }, reason: 'IdentityMatchCertain' },
     {
       storedSubject: {
         type: 'Patient',
         identifier: { system: OTHER_SOURCE, value: 'tyra-at-other' },
       },
-      reason: 'OneIdentityMatch',
+      reason: 'IdentityMatchCertain',
     },
-    { storedSubject: { reference: 'Patient/p-2' }, reason: 'IdentityMatchOfAnotherPatient' },
+    { storedSubject: { reference: 'Patient/p-2' }, reason: 'IdentityMatchNotCertain' },
   ])(
     'should tell by the stored Patient carrying the identifier a record names its patient by, when the import holds no such Patient, whose record the server’s is, its subject $storedSubject',
     ({ storedSubject, reason }) => {

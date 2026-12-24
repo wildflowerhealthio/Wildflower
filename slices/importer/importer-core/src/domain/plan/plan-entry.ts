@@ -90,7 +90,13 @@ type Type = PlanEntry
 
 /** The entry of `recordWithCandidates` as suggested `suggestion`: nothing chosen and nothing edited. */
 const make = (
-  { record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }: RecordWithCandidates.Parts,
+  {
+    record,
+    searchResult,
+    serverRecordUnderDerivedId,
+    idIfSavedAsNew,
+    gradedIdentityMatches,
+  }: RecordWithCandidates.Parts,
   suggestion: Suggestion.Type
 ): Type =>
   new PlanEntry({
@@ -98,6 +104,7 @@ const make = (
     searchResult,
     serverRecordUnderDerivedId,
     idIfSavedAsNew,
+    gradedIdentityMatches,
     suggestion,
     chosen: Option.none(),
     edit: Option.none(),
@@ -116,6 +123,7 @@ const withChanges = (
     searchResult: entry.searchResult,
     serverRecordUnderDerivedId: entry.serverRecordUnderDerivedId,
     idIfSavedAsNew: changes.idIfSavedAsNew ?? entry.idIfSavedAsNew,
+    gradedIdentityMatches: entry.gradedIdentityMatches,
     suggestion: entry.suggestion,
     chosen: changes.chosen ?? entry.chosen,
     edit: changes.edit ?? entry.edit,
@@ -209,43 +217,37 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
   )
 
 /**
- * The existing records `entry`'s search found, in the search's order, each
- * at its grade: an exact match at its grade among the record's identity
- * matches (`RecordWithCandidates.gradedIdentityMatchesOf`), a fuzzy match at
- * the grade the search gave it.
- */
-const existingRecordsFoundBySearchOf = (entry: Type): readonly ExistingRecord.Type[] => {
-  const foundExactly = RecordWithCandidates.resourcesFoundExactlyByIdentifier(entry)
-  return [
-    ...RecordWithCandidates.gradedIdentityMatchesOf(entry).filter(({ resource }) =>
-      foundExactly.includes(resource)
-    ),
-    ...ResourceMatch.fuzzyMatchesOf(entry.searchResult),
-  ].map(({ resource, grade }): ExistingRecord.Type => ({
-    resource,
-    knownBy: ExistingRecord.FoundBySearch({ grade }),
-  }))
-}
-
-/**
- * Every existing record `entry`'s record could merge into, each stored resource once
- * (`sameStoredResource`, the first one listed): what its search found
- * ({@link existingRecordsFoundBySearchOf}), `possible` matches included; then the record
- * stored under its derived id, when the search did not find that stored resource;
- * then the existing record the reviewer's own choice merges into, when
- * none of those is it.
+ * Every existing record `entry`'s record could merge into, each stored
+ * resource once (`sameStoredResource`, the first one listed), each with how
+ * the plan knows of it:
+ *
+ * - what matches it (`Matched`), each on its basis: what its search found,
+ *   in the search's order, exact matches among the record's identity
+ *   matches (`RecordWithCandidates.Parts`' `gradedIdentityMatches`) or
+ *   fuzzy matches, `possible` ones included; then its identity match no
+ *   search found, the record stored under its derived id;
+ * - then the existing record the reviewer's own choice merges into
+ *   (`ChosenByReviewer`), when none of those is it.
  *
  * @remarks
  * A `possible` match is listed though no suggestion counts it
  * (`RecordWithCandidates.probableFuzzyMatchesOf`).
  */
-const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
-  Arr.dedupeWith(
+const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] => {
+  const foundExactly = RecordWithCandidates.resourcesFoundExactlyByIdentifier(entry)
+  const [underDerivedId, exactMatches] = Arr.partition(
+    entry.gradedIdentityMatches,
+    ({ resource }) => foundExactly.includes(resource)
+  )
+  return Arr.dedupeWith(
     [
-      ...existingRecordsFoundBySearchOf(entry),
-      ...Option.toArray(entry.serverRecordUnderDerivedId).map((resource): ExistingRecord.Type => ({
+      ...[
+        ...exactMatches,
+        ...ResourceMatch.fuzzyMatchesOf(entry.searchResult),
+        ...underDerivedId,
+      ].map(({ resource, basis }): ExistingRecord.Type => ({
         resource,
-        knownBy: ExistingRecord.FoundUnderDerivedId(),
+        knownBy: ExistingRecord.Matched({ basis }),
       })),
       ...Option.toArray(
         Option.filter(entry.chosen, RecordChoice.is('MergeIntoExistingRecord'))
@@ -256,6 +258,7 @@ const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
     ],
     (left, right) => sameStoredResource(left.resource, right.resource)
   )
+}
 
 export {
   existingRecordsOf,

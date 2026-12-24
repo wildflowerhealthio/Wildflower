@@ -1,5 +1,5 @@
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
-import type { EntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
+import { type EntryOutcome, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
 import {
   ExistingRecord,
@@ -264,12 +264,15 @@ describe('decisionMetaLine', () => {
     ).toEqual(['names no Patient record', 'names no Patient record · referenced by 2 records'])
   })
 
-  it('says an identity match is about another patient, or has another birth date', () => {
+  it('says an identity match is about another patient, or has another birth date, by what it is a match on', () => {
     expect(
-      (['patient', 'birth date'] as const).map((toldApartBy) =>
+      [
+        MatchBasis.IdentifierSharedByRecordsOfDifferentPatients(),
+        MatchBasis.IdentifierSharedByPatientsBornOnDifferentDays(),
+      ].map((basis) =>
         decisionMetaLine({
           isOpen: true,
-          reason: DecisionReason.IdentityMatchToldApart({ toldApartBy }),
+          reason: DecisionReason.IdentityMatchToldApart({ basis }),
           referrers: 1,
         })
       )
@@ -324,37 +327,54 @@ describe('decisionMetaLine', () => {
 })
 
 describe('existingKicker', () => {
+  it('says a Patient born on another day is a possible match, however it was found', () => {
+    expect(
+      existingKicker({
+        updatedOn: Option.none(),
+        knownBy: ExistingRecord.Matched({
+          basis: MatchBasis.IdentifierSharedByPatientsBornOnDifferentDays(),
+        }),
+      })
+    ).toEqual(['Existing', 'possible match'])
+  })
+
   it('gives the parts that say when the record was updated and how well it matches, each when known, or that it is another patient’s', () => {
     expect([
       existingKicker({
         updatedOn: Option.some('2026-06-02'),
-        knownBy: ExistingRecord.FoundBySearch({ grade: 'probable' }),
-        isOfAnotherPatient: false,
+        knownBy: ExistingRecord.Matched({ basis: MatchBasis.FamilyAndGivenNamesAgree() }),
       }),
       existingKicker({
         updatedOn: Option.none(),
-        knownBy: ExistingRecord.FoundBySearch({ grade: 'possible' }),
-        isOfAnotherPatient: false,
+        knownBy: ExistingRecord.Matched({ basis: MatchBasis.OnlyFamilyNameAgrees() }),
       }),
       existingKicker({
         updatedOn: Option.some('2025-02-11'),
-        knownBy: ExistingRecord.FoundUnderDerivedId(),
-        isOfAnotherPatient: false,
+        knownBy: ExistingRecord.Matched({
+          basis: MatchBasis.StoredUnderIdDerivedFromIdentifier(),
+        }),
+      }),
+      existingKicker({
+        updatedOn: Option.none(),
+        knownBy: ExistingRecord.Matched({
+          basis: MatchBasis.IdentifierSharedByRecordsOfDifferentPatients(),
+        }),
       }),
       existingKicker({
         updatedOn: Option.none(),
         knownBy: ExistingRecord.ChosenByReviewer(),
-        isOfAnotherPatient: false,
       }),
       existingKicker({
         updatedOn: Option.none(),
-        knownBy: ExistingRecord.FoundBySearch({ grade: 'certain' }),
-        isOfAnotherPatient: true,
+        knownBy: ExistingRecord.Matched({
+          basis: MatchBasis.IdentifierSharedByRecordsOfDifferentPatients(),
+        }),
       }),
     ]).toEqual([
       ['Existing', 'updated 2026-06-02', 'probable match'],
       ['Existing', 'possible match'],
       ['Existing', 'updated 2025-02-11'],
+      ['Existing', 'another patient'],
       ['Existing'],
       ['Existing', 'another patient'],
     ])

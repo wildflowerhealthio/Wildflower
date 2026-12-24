@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { userEvent } from '@testing-library/user-event'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
+import { MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   Difference,
   ImportPlan,
@@ -249,14 +250,17 @@ const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): R
   const suggested = PlanEntry.make(
     RecordWithCandidates.make(countingMinter(), {
       record: tyra,
-      searchResult: fuzzyMatches({ resource: fuzzyMatchTyra, grade: 'possible' }),
+      searchResult: fuzzyMatches({
+        resource: fuzzyMatchTyra,
+        basis: MatchBasis.OnlyFamilyNameAgrees(),
+      }),
       serverRecordUnderDerivedId: Option.some(storedTyra),
     }),
     Suggestion.make(
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+      Suggestion.IdentityMatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
     )
   )
   return reviewedPlanOf(
@@ -386,7 +390,7 @@ describe('RecordSheet', () => {
           Option.some(
             RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
           ),
-          Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+          Suggestion.IdentityMatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
         )
       ),
       'Tyra'
@@ -647,7 +651,7 @@ describe('RecordSheet', () => {
         storedWeight,
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedWeight)),
-          Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
+          Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] })
         )
       ),
       'Weight'
@@ -714,7 +718,7 @@ const reviewOfTyraFillingGaps = (): Review =>
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+      Suggestion.IdentityMatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
     )
   )
 
@@ -1091,7 +1095,7 @@ describe('RecordSheet edit', () => {
             Difference.FillsGap({ field: 'gender' }),
           ])
         ),
-        Suggestion.OneIdentityMatch({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+        Suggestion.IdentityMatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
       )
     )
 
@@ -1266,7 +1270,7 @@ describe('RecordSheet edit', () => {
         storedAsRead,
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedAsRead)),
-          Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
+          Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] })
         )
       ),
       'Tyra'

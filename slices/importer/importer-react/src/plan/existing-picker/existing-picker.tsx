@@ -7,7 +7,7 @@ import {
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type ExistingRecord,
+  ExistingRecord,
   type ImportPlan,
   PlanEntry,
   RecordChoice,
@@ -122,10 +122,7 @@ interface ListedRecord {
 /** `existing` as the picker lists it, graded when a search matched it. */
 const listedOf = ({ resource, knownBy }: ExistingRecord.Type): ListedRecord => ({
   resource,
-  grade: Match.value(knownBy).pipe(
-    Match.tag('FoundBySearch', ({ grade }) => Option.some(grade)),
-    Match.orElse(() => Option.none())
-  ),
+  grade: ExistingRecord.searchGradeOf(knownBy),
 })
 
 /** The values of the qualified identifiers `resource` carries. */

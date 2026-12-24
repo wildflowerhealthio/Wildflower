@@ -1,4 +1,4 @@
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Difference,
@@ -99,10 +99,8 @@ const arbitraryShape: fc.Arbitrary<RecordShape> = fc
     files: arbitraryFiles,
     isImplied: fc.boolean(),
     reason: fc.constantFrom<RecordShape['reason']>(
-      'SeveralIdentityMatches',
-      'IdentityMatchOfAnotherPatient',
-      'OneIdentityMatch',
-      'IdentityMatchBornAnotherDay',
+      'IdentityMatchNotCertain',
+      'IdentityMatchCertain',
       'NamesNoPatient',
       'NoMatch',
       'NameMatchReferenced',
@@ -177,34 +175,20 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
     shape
   )
   const fuzzyMatch = ResourceMatch.FuzzyMatches({
-    matches: [{ resource: existing, grade: 'probable' }],
+    matches: [{ resource: existing, basis: MatchBasis.FamilyAndGivenNamesAgree() }],
   })
   const linkExisting = RecordChoice.mergeTakingNoField(existing)
   const differences = shape.differs ? [Difference.FillsGap({ field: 'language' })] : []
   const { searchResult, suggestion } = {
-    SeveralIdentityMatches: {
+    IdentityMatchNotCertain: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing, other] }),
-      suggestion: Suggestion.make(
-        Option.none(),
-        Suggestion.SeveralIdentityMatches({ ofAnotherPatient: [] })
-      ),
+      suggestion: Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain()),
     },
-    IdentityMatchOfAnotherPatient: {
-      searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),
-      suggestion: Suggestion.make(
-        Option.none(),
-        Suggestion.IdentityMatchOfAnotherPatient({ identityMatch: existing })
-      ),
-    },
-    IdentityMatchBornAnotherDay: {
-      searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),
-      suggestion: Suggestion.make(Option.none(), Suggestion.IdentityMatchBornAnotherDay()),
-    },
-    OneIdentityMatch: {
+    IdentityMatchCertain: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),
       suggestion: Suggestion.make(
         Option.some(RecordChoice.mergeFillingGaps(existing, differences)),
-        Suggestion.OneIdentityMatch({ differences, identifiersAdded: [] })
+        Suggestion.IdentityMatchCertain({ differences, identifiersAdded: [] })
       ),
     },
     NamesNoPatient: {
@@ -324,7 +308,7 @@ describe('automaticChoiceSectionsOf', () => {
         const shapeOf = (row: AutomaticChoiceRecordRows.Row): RecordShape | undefined =>
           shapes[Number(keyTextOf(row).split('stage-')[1])]
         const isFoldedShape = (shape: RecordShape | undefined): boolean =>
-          shape?.reason === 'OneIdentityMatch' &&
+          shape?.reason === 'IdentityMatchCertain' &&
           !shape.differs &&
           (shape.chosen === 'None' || shape.chosen === 'MergeIntoExisting')
         expect(
@@ -360,12 +344,12 @@ describe('automaticChoiceSectionsOf', () => {
       chosen,
     })
     const plan = planOf([
-      shape('OneIdentityMatch', 'None', true),
+      shape('IdentityMatchCertain', 'None', true),
       shape('NoMatch', 'None'),
       shape('NameMatchNotReferenced', 'None'),
       shape('NoMatch', 'DontAdd'),
       shape('NoMatch', 'None'),
-      shape('OneIdentityMatch', 'MergeIntoExisting', true),
+      shape('IdentityMatchCertain', 'MergeIntoExisting', true),
     ])
 
     // Act
@@ -399,7 +383,7 @@ describe('automaticChoiceSectionsOf, a record the reviewer edited', () => {
     fileName: 'a.har',
     alsoIn: Option.none(),
     isImplied: false,
-    reason: 'OneIdentityMatch',
+    reason: 'IdentityMatchCertain',
     differs: false,
     chosen: 'None',
   }

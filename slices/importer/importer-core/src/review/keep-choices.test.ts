@@ -508,7 +508,7 @@ describe('keepChoices', () => {
     }).toEqual({
       choice: Option.some('Merge into p-9 taking [gender]'),
       knownBy: [
-        ['p-1', 'FoundBySearch'],
+        ['p-1', 'Matched'],
         ['p-9', 'ChosenByReviewer'],
       ],
     })
@@ -657,7 +657,7 @@ describe('keepChoices, the plan read again', () => {
       choices: reviewerChoicesOf(plan),
       keysOfChoicesNotKept,
     }).toEqual({
-      reasons: ['IdentityMatchOfAnotherPatient', 'IdentityMatchOfAnotherPatient'],
+      reasons: ['IdentityMatchNotCertain', 'IdentityMatchNotCertain'],
       choices: [
         ['a.har/rx-1', 'Merge into rx-1-stranger taking []'],
         ['a.har/rx-2', 'SaveAsNewRecord'],

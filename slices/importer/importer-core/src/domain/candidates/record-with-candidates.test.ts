@@ -14,6 +14,11 @@ import {
   storedTyraUnder,
   tyraA,
   tyraWire,
+  SOURCE,
+  incomingRecordOfFileSetRecords,
+  fileSetRecordOf,
+  detached,
+  PATIENT_MATCHED_TO_NONE,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
 import * as RecordWithCandidates from './record-with-candidates.ts'
@@ -149,11 +154,11 @@ describe('RecordWithCandidates.resourcesFoundExactlyByIdentifier', () => {
 })
 
 describe('RecordWithCandidates.probableFuzzyMatchesOf', () => {
-  it('should give the fuzzy matches graded certain or probable, best first, and no possible one', () => {
+  it('should give the fuzzy matches graded probable, in the order found, and no possible one', () => {
     // Arrange
     const withCandidates = tyraFound(
       fuzzyMatches(
-        [storedTyraUnder('p-2'), 'certain'],
+        [storedTyraUnder('p-2'), 'probable'],
         [storedTyraUnder('p-3'), 'probable'],
         [storedTyraUnder('p-4'), 'possible']
       )
@@ -187,11 +192,10 @@ describe('RecordWithCandidates, its matches graded', () => {
       record: tyraRecord,
       ...parts,
     })
-    const literalAndGradeOf = ({ resource, grade }: ResourceMatch.GradedMatch): string =>
-      `${literalReferenceOf(resource)} ${grade}`
+    const literalAndGradeOf = (gradedMatch: ResourceMatch.GradedMatch): string =>
+      `${literalReferenceOf(gradedMatch.resource)} ${ResourceMatch.gradeOf(gradedMatch)}`
     return {
-      identityMatches:
-        RecordWithCandidates.gradedIdentityMatchesOf(withCandidates).map(literalAndGradeOf),
+      identityMatches: withCandidates.gradedIdentityMatches.map(literalAndGradeOf),
       certain: Option.map(
         RecordWithCandidates.certainIdentityMatchOf(withCandidates),
         literalReferenceOf
@@ -258,6 +262,47 @@ describe('RecordWithCandidates, its matches graded', () => {
       all: ['Patient/p-1 possible'],
     }
     expect(graded).toEqual([onePossible, onePossible])
+  })
+
+  it('should grade its identity matches again knowing its patient, and give no certain one for a record of another patient', () => {
+    // Arrange
+    const weightWire = {
+      resourceType: 'Observation',
+      identifier: [{ system: SOURCE, value: 'weight' }],
+      status: 'final',
+      code: { text: 'Weight' },
+    }
+    const found = RecordWithCandidates.make(countingMinter(), {
+      record: incomingRecordOfFileSetRecords([
+        fileSetRecordOf(
+          detached({ ...weightWire, subject: { reference: 'Patient/tyra' } }),
+          'weight'
+        ),
+      ]),
+      searchResult: exactMatches(
+        stored({ ...weightWire, id: 'o-1', subject: { reference: 'Patient/stranger' } })
+      ),
+      serverRecordUnderDerivedId: Option.none(),
+    })
+
+    // Act
+    const knowingPatient = RecordWithCandidates.withIdentityMatchesGraded(
+      found,
+      Option.some(PATIENT_MATCHED_TO_NONE)
+    )
+
+    // Assert
+    const basesOf = (withCandidates: RecordWithCandidates.Type): readonly string[] =>
+      withCandidates.gradedIdentityMatches.map(({ basis }) => basis._tag)
+    expect({
+      knowingNothing: basesOf(found),
+      knowingPatient: basesOf(knowingPatient),
+      certain: RecordWithCandidates.certainIdentityMatchOf(knowingPatient),
+    }).toEqual({
+      knowingNothing: ['IdentifierCarriedByOneRecord'],
+      knowingPatient: ['IdentifierSharedByRecordsOfDifferentPatients'],
+      certain: Option.none(),
+    })
   })
 
   it('should give fuzzy matches at the grade the search gave them, and no identity match', () => {

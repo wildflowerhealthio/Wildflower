@@ -22,9 +22,9 @@ import {
 } from '../../merging/index.ts'
 import type * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
 import {
-  identityMatchesOfAnotherPatient,
+  gradeIdentityMatchesKnowingPatients,
   type ImportWithCandidates,
-} from './identity-matches-of-another-patient.ts'
+} from './patient-of-record.ts'
 import { suggestRecord } from './suggest-record.ts'
 
 /**
@@ -69,7 +69,7 @@ const suggestPlan = (
     recordsWithCandidates: OnePerRecord.fromValues(recordsWithCandidates),
     recordKeyIndex: recordReferences.recordKeyIndex,
     externalReferenceExactMatches,
-    differencesMemo,
+    equivalentLiteralReferences: differencesMemo.equivalentLiteralReferences,
   }
   /**
    * The entry made for the next record in merge order: the record with
@@ -84,10 +84,6 @@ const suggestPlan = (
       recordWithCandidates,
       suggestRecord({
         recordWithCandidates,
-        identityMatchesOfAnotherPatient: identityMatchesOfAnotherPatient(
-          importWithCandidates,
-          recordWithCandidates
-        ),
         isReferenced: RecordReferences.isReferenced(
           recordReferences,
           RecordKeyed.keyOf(recordWithCandidates)
@@ -98,7 +94,11 @@ const suggestPlan = (
       })
     )
   return ImportPlan.make({
-    entries: decideEntriesInMergeOrder(contributionsMemo, recordsWithCandidates, suggestNext),
+    entries: decideEntriesInMergeOrder(
+      contributionsMemo,
+      gradeIdentityMatchesKnowingPatients(importWithCandidates, recordsWithCandidates),
+      suggestNext
+    ),
     recordReferences,
     differencesMemo,
     contributionsMemo,

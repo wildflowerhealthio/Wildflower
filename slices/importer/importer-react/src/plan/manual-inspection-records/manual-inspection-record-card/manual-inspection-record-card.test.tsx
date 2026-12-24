@@ -11,7 +11,10 @@ import {
   OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
-import { recordReviewWithReferrers } from '@wildflowerhealthio/importer-core/testing'
+import {
+  recordReviewWithReferrers,
+  PATIENT_MATCHED_TO_NONE,
+} from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -253,7 +256,7 @@ describe('ManualInspectionRecordCard', () => {
         searchResult: ResourceMatch.ExactMatches({ resources: [carrying('s-3'), carrying('s-4')] }),
         serverRecordUnderDerivedId: Option.none(),
       }),
-      Suggestion.make(Option.none(), Suggestion.SeveralIdentityMatches({ ofAnotherPatient: [] }))
+      Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain())
     )
 
     // Act
@@ -279,18 +282,25 @@ describe('ManualInspectionRecordCard', () => {
       status: 'final',
       code: { text: 'Weight' },
     }
-    const hers = storedOf({ ...wire, id: 's-hers' })
-    const strangers = storedOf({ ...wire, id: 's-stranger' })
+    const hers = storedOf({ ...wire, id: 's-hers', subject: { reference: 'Patient/tyra' } })
+    const strangers = storedOf({
+      ...wire,
+      id: 's-stranger',
+      subject: { reference: 'Patient/stranger' },
+    })
     const entry = PlanEntry.make(
-      RecordWithCandidates.make(countingMinter(), {
-        record: incomingRecordOf(wire, 'Observation/o-1'),
-        searchResult: ResourceMatch.ExactMatches({ resources: [hers, strangers] }),
-        serverRecordUnderDerivedId: Option.none(),
-      }),
-      Suggestion.make(
-        Option.none(),
-        Suggestion.SeveralIdentityMatches({ ofAnotherPatient: [strangers] })
-      )
+      RecordWithCandidates.withIdentityMatchesGraded(
+        RecordWithCandidates.make(countingMinter(), {
+          record: incomingRecordOf(
+            { ...wire, subject: { reference: 'Patient/tyra' } },
+            'Observation/o-1'
+          ),
+          searchResult: ResourceMatch.ExactMatches({ resources: [hers, strangers] }),
+          serverRecordUnderDerivedId: Option.none(),
+        }),
+        Option.some(PATIENT_MATCHED_TO_NONE)
+      ),
+      Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain())
     )
 
     // Act

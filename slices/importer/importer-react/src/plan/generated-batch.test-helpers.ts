@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   FhirResourceSchema,
   type FhirResourceWithId,
@@ -199,7 +199,7 @@ const generatedBatchOf = (
                 gender: 'male',
               })
             ),
-            (resource) => ({ resource, grade: 'probable' as const })
+            (resource) => ({ resource, basis: MatchBasis.FamilyAndGivenNamesAgree() })
           ),
         }),
       },
