@@ -34,10 +34,17 @@ offers the same choices; this package re-exports its preset groups.
   standalone connect flow. `target: 'fhir-r4'` signs a SMART app in to a FHIR R4
   base with `redirectToSignIn`; `target: 'wildflower'` hands the Wildflower
   launcher's own sign-in (`connect`) the picked URL (a Wildflower server's
-  API base, or the demo server's FHIR base), and also runs the
+  API base, or a preset's URL), and also runs the
   page's "Sign in to …" row (`chosenServer`) and sign-in on arrival
   (`autoConnect`). Either target shows the problem the page arrived with
-  (`arrivalProblem`).
+  (`arrivalProblem`), and takes the preset groups to show (`presetGroups`) in
+  place of its own.
+- `IN_PROCESS_SERVER_PRESET_GROUPS`, `inProcessServerAt(fhirBaseUrl)` and
+  `InProcessServerLine({ server, leaveServer })` — the servers inside the page
+  as a menu lists them, the one at an address, and the line above a page open on
+  one. An app gets all three from `SmartAppRoot`; they are exported for a page
+  that mounts `ConnectMenu` itself. See
+  [The servers inside the page](#the-servers-inside-the-page).
 - `openSmartAppPage(import.meta.url)`, its `SmartAppPage` (`history`,
   `basepath`), `SmartHandshakeGate({ connecting, children })`,
   `PendingConnectionContext` (the `PendingConnection` the root provides the

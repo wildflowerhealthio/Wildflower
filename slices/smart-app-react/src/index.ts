@@ -5,6 +5,12 @@ export {
   type ServerPreset,
   type ServerPresetGroup,
 } from '@wildflowerhealthio/smart-app-core'
+export { InProcessServerLine, type InProcessServerLineProps } from './in-process-server-line.tsx'
+export {
+  IN_PROCESS_SERVER_PRESET_GROUPS,
+  type InProcessServer,
+  inProcessServerAt,
+} from './in-process-servers.ts'
 export {
   LoadingLine,
   LoadingMoreLine,
