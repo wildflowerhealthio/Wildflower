@@ -50,6 +50,7 @@ import {
   type SignInServices,
   type SignInWindow,
 } from '@wildflowerhealthio/authorization-core/smart-client'
+import type { BearerSession } from '@wildflowerhealthio/authorization-react'
 import {
   AuthedUntil,
   type AuthState,
@@ -317,6 +318,24 @@ const finishSignIn = (
       : ({ tag: 'Failed', problem: { reason: step.reason, serverUrl } } as const)
   }).pipe(Effect.provide(signInLayer(page)), Effect.runPromise)
 
+/** The session a page load opens the app with: what `main-web`'s boot sets the app up from. */
+interface ServerSession extends BearerSession {
+  /** The bearer's lifetime; `undefined` when the server reported none. */
+  readonly expiresInSeconds: number | undefined
+  /** The in-app path to open, unsanitised; `undefined` when none was named. */
+  readonly returnTo: string | undefined
+  readonly serverKind: ServerKind
+}
+
+/** The {@link ServerSession} a redeemed sign-in opens the app with. */
+const serverSessionFor = (session: Session): ServerSession => ({
+  serverUrl: session.smartServer.fhirBaseUrl,
+  bearer: session.accessToken,
+  expiresInSeconds: session.expiresInSeconds,
+  returnTo: session.returnTo,
+  serverKind: serverKindForSession(session),
+})
+
 /**
  * The auth signal a redeemed `session` publishes, given the current time in unix
  * seconds.
@@ -327,7 +346,10 @@ const finishSignIn = (
  * `AuthedExpiryUnknown` rather than an `AuthedUntil` carrying an invented
  * `exp`, which would claim a freshness nothing established.
  */
-const authStateForSession = (session: Session, nowSeconds: number): AuthState =>
+const authStateForSession = (
+  session: Pick<ServerSession, 'expiresInSeconds'>,
+  nowSeconds: number
+): AuthState =>
   session.expiresInSeconds === undefined
     ? AuthedExpiryUnknown()
     : AuthedUntil({ exp: nowSeconds + session.expiresInSeconds })
@@ -431,8 +453,9 @@ export {
   returnToOnPage,
   scheduleExpiry,
   serverKindForSession,
+  serverSessionFor,
   signInRegistration,
   startSignIn,
   unsentEhrLaunch,
 }
-export type { EhrLaunch, FinishedSignIn, SignInProblem, SignInStep, UnsentEhrLaunch }
+export type { EhrLaunch, FinishedSignIn, ServerSession, SignInProblem, SignInStep, UnsentEhrLaunch }
