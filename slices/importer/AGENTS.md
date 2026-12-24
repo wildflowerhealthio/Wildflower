@@ -320,6 +320,7 @@ sits above `http-extraction` and below every binding.
   `web-trace-core` for the HAR codec and the source-file coding constants only —
   the `meta.source` stamping and the source-file mint are `importer-core`'s
   Place step — plus `http-extraction-fundamentals` (extraction + recognition),
+  `import-diagnostics` (the archive's diagnostic questions),
   `fhir-r4-source` (the pool),
   `importer-fundamentals` (the contract), and `fhir-r4` (resources). It
   re-derives none of them.

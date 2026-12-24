@@ -1,17 +1,13 @@
 import type { WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
-import { type HttpResponseKind, UrlMatch } from '@wildflowerhealthio/http-extraction-fundamentals'
+import type { HttpResponseKind } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Schema } from 'effect'
 
+import { fieldsNotReadInEach, observationsStateAStatus } from '../fhir-server-diagnostics.ts'
 import * as FhirServerResponseKind from '../fhir-server-response-kind.ts'
+import { observationUrl } from '../server-urls.ts'
 
 const decode = Schema.decode(Schema.parseJson(Observation.Schema))
-
-/** `…://host/Observation/<id>` with optional query string, no further path. */
-const observationUrl = UrlMatch.make({
-  verb: ['GET'],
-  segments: [UrlMatch.literal('Observation'), UrlMatch.id],
-})
 
 /** A FHIR R4 `Observation` read, `…/Observation/<id>`: the one Observation. */
 const ObservationResponseKind: HttpResponseKind.HttpResponseKind<
@@ -20,6 +16,7 @@ const ObservationResponseKind: HttpResponseKind.HttpResponseKind<
   name: 'ObservationResponseKind',
   url: observationUrl,
   readRecords: (body) => Effect.map(decode(body), (observation) => [observation]),
+  bodyQuestions: [observationsStateAStatus, fieldsNotReadInEach('Observation', Observation.Schema)],
 })
 
 export { ObservationResponseKind }

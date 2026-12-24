@@ -33,15 +33,21 @@ owner can share the answers without sharing the files.
   per object holding it. It walks the schema's encoded side beside the JSON,
   through unions (a key any member names is read), suspensions, refinements
   and transformations; it names nothing under an unread field and no key of
-  a map, and a declared value (`Schema.declare`, `unknown`) is read whole.
+  a map. A declaration that wraps exactly one schema (an optional-or-null
+  wrapper such as `kitchen-sink`'s `OrNullAsOptional`) is read through to it;
+  any other declared value (`Schema.declare`, `unknown`) is read whole. Each
+  path may start with given steps (`['Patient']` for `Patient.name[].x`).
 
 ## Layering
 
 `effect` and `kitchen-sink` (`groupInOrder`). It knows nothing of FHIR,
 HTTP or the import plan, and sits below both: `importer-fundamentals`
 writes the content questions and a file set's answers in it, and
-`importer-core` sums them into the batch's import diagnostics. No HTTP
-source and no format binding states questions of its own yet.
+`importer-core` sums them into the batch's import diagnostics.
+`http-extraction-fundamentals` carries an HTTP source's questions (a
+response kind's `bodyQuestions`, a source's `questions`), `fhir-r4-source`
+states the FHIR server's, and `har-importer-core` the archive's and answers
+them all.
 
 ## An answer holds no value from a file
 

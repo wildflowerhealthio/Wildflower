@@ -193,6 +193,7 @@ const CustomerResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWithou
   HttpResponseKind.make({
     name: 'CustomerResponseKind',
     tryRecognize: recognizePortal(portalGetMatcher(customerUrl)),
+    bodyQuestions: [],
     parse: (response) =>
       Effect.gen(function* () {
         const { customer } = yield* decodeCustomer(extractJson(response.text()))

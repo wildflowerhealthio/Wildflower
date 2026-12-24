@@ -2,7 +2,7 @@
   "name": "@wildflowerhealthio/http-extraction-fundamentals",
   "version": "0.0.0",
   "private": true,
-  "description": "The vocabulary of extracting entities from HTTP traffic: HttpResponseKind / UrlMatch / HttpResponse (how one response is recognized and decoded into resources), Extraction (routeTo / recognize / parseWith over archived responses), SourceDescriptor (a source package's name/display/kinds, and how it merges resources that share an id, as one value), and Specificity (the cross-source tiers routing ranks a claim by). Pure — no DOM, no fs, no React, and no dependency on any slice; the HAR importer runs this vocabulary over archives, and builds on this package, never the reverse.",
+  "description": "The vocabulary of extracting entities from HTTP traffic: HttpResponseKind / UrlMatch / HttpResponse (how one response is recognized and decoded into resources), Extraction (routeTo / recognize / parseWith over archived responses), SourceDescriptor (a source package's name/display/kinds, and how it merges resources that share an id, as one value), and Specificity (the cross-source tiers routing ranks a claim by). Pure — no DOM, no fs, no React, and no dependency on any slice but import-diagnostics, the vocabulary of a kind's body questions and a source's questions about its records; the HAR importer runs this vocabulary over archives, and builds on this package, never the reverse.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -32,6 +32,7 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@wildflowerhealthio/import-diagnostics": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "effect": "catalog:",
     "typescript": "catalog:",
@@ -40,6 +41,7 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
+    "@wildflowerhealthio/import-diagnostics": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "effect": "catalog:"
   }

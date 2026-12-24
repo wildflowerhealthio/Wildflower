@@ -258,6 +258,13 @@ file of its own, and give their answers as the file set's
   answers "which fields does the schema not read?"), a lab report's text,
   the resources before two feeds merge. Answer each with
   `DiagnosticQuestion.ask(question, read)` inside `decodeFileSet`.
+- **An HTTP source states its questions where it reads.** A response kind's
+  `bodyQuestions` are answered from one body as parsed JSON, and a
+  `SourceDescriptor`'s `questions` from each response it claimed, its
+  request beside its resources, before its merge (`ResponseResources`,
+  `http-extraction-fundamentals`); the HAR
+  binding asks both, beside its own questions about the archive
+  (`har-importer-core`'s `archive-diagnostics.ts`).
 - **Counts under words, never values.** Count with `countYesOrNo` or
   `countByWord`. A word is the question's own, or a status or flag word
   copied from the file through `CopiedName.statusWordOf`, and only from a

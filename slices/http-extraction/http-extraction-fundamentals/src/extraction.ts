@@ -1,5 +1,7 @@
+import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, Effect, Option, type ParseResult, pipe } from 'effect'
 
+import { parsedJsonOf } from './extract-json.ts'
 import type { HttpMethod } from './http-method.ts'
 import type * as HttpResponseKind from './http-response-kind.ts'
 import type { RecognizedUrlData } from './http-response-kind.ts'
@@ -214,5 +216,30 @@ const parseWith = <TParsed>(
         })
       )
 
-export { dedupeKeyOf, findDuplicates, parseWith, recognize, routeTo }
+/**
+ * Ask `kind`'s body questions of one response it claimed, beside
+ * {@link parseWith}: answered from the body read as JSON
+ * (`parsedJsonOf`), whether `parse` reads it or fails.
+ *
+ * @param kind - The chosen response kind (only its `bodyQuestions` are read)
+ * @param response - The response it claimed
+ * @returns Each body question with its answer from this one body; none
+ *   for a kind with no body questions (the body is not read), an absent
+ *   body, or one that is not JSON
+ */
+const askBodyQuestions = (
+  kind: Pick<HttpResponseKind.HttpResponseKind<unknown>, 'bodyQuestions'>,
+  response: Input
+): readonly DiagnosticQuestion.Answered[] =>
+  response.bodyAbsent || kind.bodyQuestions.length === 0
+    ? []
+    : pipe(
+        parsedJsonOf(HttpResponse.make(response).text()),
+        Option.map((json) =>
+          kind.bodyQuestions.map((question) => DiagnosticQuestion.ask(question, json))
+        ),
+        Option.getOrElse((): readonly DiagnosticQuestion.Answered[] => [])
+      )
+
+export { askBodyQuestions, dedupeKeyOf, findDuplicates, parseWith, recognize, routeTo }
 export type { Input, ParseOutcome, RecognitionCandidate, RecognizedResponse, ResponseRef }

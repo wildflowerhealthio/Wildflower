@@ -68,7 +68,8 @@ shell's shared `persistTransactionBundle`.
   yielded nothing, each by its job for the reviewer (`FileSetNote`): no kind
   matched and a duplicate are `Routine`; a parse failure, an absent body and
   a `Binary` read served as its raw content, which parses to no record, are
-  `AttentionNeeded`. Place
+  `AttentionNeeded`. Its `answeredQuestions` are `archive-diagnostics.ts`'s
+  `askAboutArchive` over the previews before the merge. Place
   places the records and puts them under the source-file section described
   above. Never fails: a malformed source file comes back as that file's
   `unreadableFileSets` entry, leaving the batch's other files reviewable. File-set-scoped
@@ -78,10 +79,33 @@ shell's shared `persistTransactionBundle`.
 - `src/review.ts` — the **HAR preview pipeline**: `preview(pool, responses)`
   routes each response to its top-specificity kind (`Extraction.routeTo` —
   there are no per-response overrides) and parses through it
-  (`Extraction.parseWith`). A previewed
-  response keeps its response ref and the name of the kind it routed to. Every
+  (`Extraction.parseWith`), answering the kind's body questions beside the
+  parse (`Extraction.askBodyQuestions`, `bodyAnswers`), whether it reads or
+  fails. A previewed
+  response keeps its response and the name of the kind it routed to. Every
   non-resource outcome is folded to data so one bad response cannot abort the
-  archive's decode. Consumed by the importer's `decodeFileSet`.
+  archive's decode. Consumed by the importer's `decodeFileSet`. A
+  response's source, for the merge and the questions, is
+  `SourceDescriptor.findByKindName` of the kind that claimed it; a test
+  pins that kind names are unique across `fhirSources`.
+- `src/archive-diagnostics.ts` — **`askAboutArchive(sources, previews)`**,
+  what a HAR decode answers about its archive, from the previews before
+  `mergeSharedResources`: first the archive's own questions,
+  `har/claimed-responses-by-status` (by status class, expecting `2xx`),
+  `har/claimed-responses-by-outcome` (`<kind name>: read`, `not parsed`,
+  `no body`), `har/unclaimed-fhir-by-type` (the R4 resource types of the
+  JSON bodies no kind claimed, a Bundle's entries included, read with
+  `fhir-r4-source`'s `BodyResource`; a body is read as JSON only when its
+  content type or first byte says JSON) and
+  `har/records-read-twice-agree` (for a source with no `mergeResources`,
+  whose later record the import plan writes); then every kind's body
+  questions, each summed across the archive's responses
+  (`DiagnosticQuestion.sumById`); then each source's questions, from each
+  response it claimed and parsed beside its records
+  (`SourceDescriptor.ResponseResources`), for a source that claimed a
+  response. A
+  word is a status class, a kind's name, an outcome or an R4 resource type,
+  never a URL.
 - `src/merge-shared-resources.ts` — **`mergeSharedResources`**, where a
   source's `mergeResources` runs. Over the whole preview, for each source that
   gives one, the detached records sharing a key,
@@ -121,8 +145,9 @@ shell's shared `persistTransactionBundle`.
 
 Depends on `http-archive` (the HAR format + `HttpArchive` projection it decodes
 through), `importer-fundamentals` (the contract), `http-extraction-fundamentals`
-(`Extraction.Input`), `fhir-r4-source` and the portal sources
-(the pool), `web-trace-core`
+(`Extraction.Input`), `import-diagnostics` (the archive's questions),
+`fhir-r4-source` (the pool, and `BodyResource` for unclaimed bodies) and the
+portal sources (the pool), `web-trace-core`
 (`sha256Base64` from `capture`, and the trace-side codec constants the source file
 codec still shares — transitional until #578 dissolves that slice), `fhir-r4`
 (resources), and `effect`. Never imports `importer-react`.

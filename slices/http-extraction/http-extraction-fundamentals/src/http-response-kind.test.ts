@@ -1,3 +1,4 @@
+import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { numRunsFor, utilityExpectations } from '@wildflowerhealthio/kitchen-sink/test'
 import { Effect, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -77,6 +78,7 @@ describe('HttpResponseKind.make', () => {
       tryRecognize: (url: string) =>
         url.endsWith('/keep') ? Option.some({ specificity: 10 }) : Option.none(),
       parse: () => Effect.succeed([]),
+      bodyQuestions: [],
       surprise: 'dropped',
     }
     const made = HttpResponseKind.make(definition)
@@ -85,5 +87,31 @@ describe('HttpResponseKind.make', () => {
     expect(Option.isSome(made.tryRecognize('https://x/keep', Option.none()))).toBe(true)
     expect(Option.isNone(made.tryRecognize('https://x/drop', Option.none()))).toBe(true)
     expect(Object.isFrozen(made)).toBe(true)
+  })
+
+  it('keeps the kind’s body questions, frozen, without freezing their Options', () => {
+    const question = DiagnosticQuestion.answerable(
+      DiagnosticQuestion.make({
+        id: 'sample/bodies',
+        asks: 'Is the body an object?',
+        tells: 'The bodies.',
+        expecting: { only: [DiagnosticQuestion.YES] },
+      }),
+      (json: unknown) => DiagnosticQuestion.countYesOrNo([json], (body) => typeof body === 'object')
+    )
+
+    const made = HttpResponseKind.make({
+      name: 'QuestioningKind',
+      tryRecognize: () => Option.none(),
+      parse: () => Effect.succeed([]),
+      bodyQuestions: [question],
+    })
+
+    // A question holds `Option`s, which are shared and must stay unfrozen.
+    expect([
+      made.bodyQuestions,
+      made.bodyQuestions.map(Object.isFrozen),
+      Object.isFrozen(question.expectation),
+    ]).toEqual([[question], [true], false])
   })
 })

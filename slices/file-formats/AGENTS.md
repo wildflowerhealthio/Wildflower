@@ -19,8 +19,8 @@ consumer slices.
   files a decode was given and is answered with counts, never a value from a
   file; `CopiedName` bounds a word copied from a file into an answer, and
   `unreadFieldsOf` counts the fields of a JSON body its schema does not read.
-  `importer-fundamentals` and `importer-core` depend on it; no HTTP source or
-  format binding states questions of its own yet. `effect` and `kitchen-sink`.
+  The importer packages and the `http-extraction` packages that state or
+  carry questions depend on it. `effect` and `kitchen-sink`.
 - **[`http-archive`](./http-archive/AGENTS.md)** — the HTTP Archive format
   (HAR 1.2): `Har`/`HarFromJson`, `emitHar`/`emitHarFromLog`, the
   `HttpArchive` projection an importer and a replay consume, and `ChromeHar`

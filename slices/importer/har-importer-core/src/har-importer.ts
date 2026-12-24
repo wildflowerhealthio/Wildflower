@@ -22,6 +22,7 @@ import {
   WEB_TRACE_REDACTION_SYSTEM,
 } from '@wildflowerhealthio/web-trace-core/codec'
 
+import { askAboutArchive } from './archive-diagnostics.ts'
 import { decodeHar } from './decode-har.ts'
 import { detectHar } from './detect-har.ts'
 import { fhirSources } from './fhir-pool.ts'
@@ -64,25 +65,28 @@ const withRepeatedRecordsAsDuplicates = (
   previews: readonly FhirPreview[]
 ): readonly FhirPreview[] => {
   const firstHolders = new Map<string, Extraction.ResponseRef>()
-  return previews.map((response): FhirPreview => {
-    const { outcome, ref } = response
-    if (outcome._tag !== 'resources') return response
+  return previews.map((previewed): FhirPreview => {
+    const {
+      outcome,
+      response: { id, url },
+    } = previewed
+    if (outcome._tag !== 'resources') return previewed
     // Each record kept, or the response that first held its source URL.
     const [kept, holdersOfRepeats] = Arr.partitionMap(outcome.resources, (record) =>
-      Option.match(sourceUrlOf(ref.url, record.resource), {
+      Option.match(sourceUrlOf(url, record.resource), {
         onNone: () => Either.left(record),
         onSome: ({ href }) => {
           const holder = firstHolders.get(href)
           if (holder !== undefined) return Either.right(holder)
-          firstHolders.set(href, ref)
+          firstHolders.set(href, { id, url })
           return Either.left(record)
         },
       })
     )
     return Arr.match(holdersOfRepeats, {
-      onEmpty: () => response,
+      onEmpty: () => previewed,
       onNonEmpty: ([firstHolder]) => ({
-        ...response,
+        ...previewed,
         outcome:
           kept.length === 0
             ? { _tag: 'duplicate', of: firstHolder }
@@ -100,14 +104,14 @@ const withRepeatedRecordsAsDuplicates = (
 const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<DecodedRecord.Type> =>
   SectionedList.map(
     SectionedList.groupBy(
-      previews.flatMap(({ ref, outcome }) =>
+      previews.flatMap(({ response: { url }, outcome }) =>
         outcome._tag === 'resources'
           ? outcome.resources.map(({ key, resource }) => ({
-              url: ref.url,
+              url,
               record: {
                 fileSetScopedKey: key,
                 resource,
-                sourceUrl: sourceUrlOf(ref.url, resource),
+                sourceUrl: sourceUrlOf(url, resource),
               },
             }))
           : []
@@ -125,7 +129,7 @@ const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<Dec
  * decode ran.
  */
 const notesFor = (previews: readonly FhirPreview[]): readonly FileSetNote.Type[] =>
-  previews.flatMap(({ ref: { url }, outcome }) =>
+  previews.flatMap(({ response: { url }, outcome }) =>
     Match.value(outcome).pipe(
       // A read of a type that cannot hold identifiers that parsed to nothing is a
       // Binary served as its raw content: the Binary kind alone reads a body it
@@ -192,15 +196,16 @@ const harImporter: FileImporter.Type<null, typeof format> = {
     decodeFileSet: (pickedFiles) =>
       Effect.gen(function* () {
         const responses = yield* decodeHar(pickedFiles[0].bytes)
-        const previews = withRepeatedRecordsAsDuplicates(
-          mergeSharedResources(fhirSources, yield* preview(fhirPool, responses))
+        const previews = yield* preview(fhirPool, responses)
+        const heldPreviews = withRepeatedRecordsAsDuplicates(
+          mergeSharedResources(fhirSources, previews)
         )
         return {
           pickedFiles: Arr.map(pickedFiles, DecodedFileSet.unidentified),
-          sectionedList: sectionsByUrl(previews),
-          notes: notesFor(previews),
+          sectionedList: sectionsByUrl(heldPreviews),
+          notes: notesFor(heldPreviews),
           asOfTimes: responses.map(({ startedAt }) => startedAt),
-          answeredQuestions: [],
+          answeredQuestions: askAboutArchive(fhirSources, previews),
         }
       }),
   }),

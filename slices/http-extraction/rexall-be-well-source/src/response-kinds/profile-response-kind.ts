@@ -89,6 +89,7 @@ const ProfileResponseKind: HttpResponseKind.HttpResponseKind<
 > = HttpResponseKind.make({
   name: 'ProfileResponseKind',
   tryRecognize: recognizePortal(tunnelGetMatcher(profileUrl)),
+  bodyQuestions: [],
   parse: (response) =>
     Effect.gen(function* () {
       const profile = yield* decodeProfile(extractJson(response.text()))
