@@ -142,17 +142,23 @@ template rather than a special case.
 - `strength-react` — the screens, over `strength-core`'s types as plain props
   and callbacks:
   - `PlannedWorkoutView` — the `PlannedWorkout` due: its day, and per
-    exercise the load, sets × reps and "failure N of M", with a button per
-    set (tap to enter the reps asked for, again to take one off). "Submit
+    exercise the load (its largest text), sets × reps and "failure N of M",
+    with a button per set: one tap on a set not done enters the reps asked
+    for, and a tap on a done set opens a row of its rep counts (0 to the reps
+    asked for) and "Not done", so a set is put right in two taps; one set's
+    row is open at a time. The next
+    set to do — the first not done of the first exercise with one — has a
+    heavier ring and is `aria-current="step"`. "Submit
     workout" asks first when sets are not entered, saying how many, and
     hands back a `WorkoutSubmission` — the reps per set by exercise
     id and the workout's span, read from the `now` it is passed — which is
     what `PlannedWorkout.submit` takes beside the lifter and `mintId`.
-    `setsFixed` disables the set buttons alone, for the retry of a failed
-    write. It keeps nothing past its unmount: it reports what is entered so
-    far (a `WorkoutEntry`) through `onEntryChange` after each tap, and opens
-    on a `resumedEntry` it is handed. The workout's start is the first set
-    entered; a tap that leaves no set entered clears it.
+    `setsFixed` disables the set buttons alone, and shows no reps row, for
+    the retry of a failed write. It keeps nothing past its unmount: it
+    reports what is entered so far (a `WorkoutEntry`) through
+    `onEntryChange` after each set entered or chosen, and opens on a
+    `resumedEntry` it is handed. The workout's start is the first set
+    entered; a change that leaves no set entered clears it.
   - `SubmittedWorkoutView` — what `PlannedWorkout.submit` returned: per
     exercise its decision, old → new load and the reps entered.
   - `StartTrainingPlanDefinitionView` — choose among training plan

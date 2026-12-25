@@ -1,0 +1,41 @@
+/*
+ * SetRepsChoices skin — a soft panel under the sets: the set's caption with
+ * "Not done" beside it, over one row of thumb-sized count buttons that share
+ * the width. Tokens only, so dark mode needs no rule here.
+ */
+
+.set-reps-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-3);
+  background: var(--color-sunken);
+}
+
+.set-reps-choices__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.set-reps-choices__caption {
+  font-weight: var(--font-weight-3);
+}
+
+.set-reps-choices__not-done {
+  min-height: var(--space-12);
+}
+
+.set-reps-choices__counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--space-12), 1fr));
+  gap: var(--space-3);
+}
+
+.set-reps-choices__count {
+  justify-content: center;
+  min-height: var(--space-13);
+  padding-inline: 0;
+}

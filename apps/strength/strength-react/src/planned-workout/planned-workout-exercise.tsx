@@ -5,11 +5,14 @@ import {
   PlannedWorkout,
   TrainingPlanDefinition,
 } from '@wildflowerhealthio/strength-core'
+import { Array as Arr, Match, Option } from 'effect'
 import type { JSX } from 'react'
+import { useId } from 'react'
 
 import { formatLoad } from '../load-format.ts'
 import type { EnteredSetReps } from './entered-set-reps.ts'
-import { SetRepsButton } from './set-reps-button.tsx'
+import { type SetMark, SetRepsButton } from './set-reps-button.tsx'
+import { SetRepsChoices } from './set-reps-choices.tsx'
 import styles from './planned-workout-exercise.module.css'
 
 /** The exercise's name, from its exercise (definition). */
@@ -21,41 +24,104 @@ const exerciseNameOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): string
   )
 
 /**
- * One exercise of a planned workout, as a card: its name, load and sets ×
- * reps, "failure N of M" once it has failed at its load, and a
- * {@link SetRepsButton} per set.
+ * One exercise of a planned workout: its name, its load (the largest thing
+ * on it) with sets × reps, "failure N of M" once it has failed at its load,
+ * and a {@link SetRepsButton} per set.
+ *
+ * @remarks
+ * A tap on a set not done enters the reps asked for. A tap on a done set
+ * opens its {@link SetRepsChoices} under the sets (the form keeps one set's
+ * open at a time), and a tap on it again closes them; choosing a count, or
+ * "Not done", enters it, closes them and puts focus back on the set.
  */
 const PlannedWorkoutExercise = ({
   plannedWorkoutExercise,
   enteredSetReps,
+  holdsNextSet,
   setsDisabled,
-  onTapSet,
+  choosingSetIndex,
+  onChoosingSetIndexChange,
+  onEnterSetReps,
 }: {
   readonly plannedWorkoutExercise: PlannedWorkout.Exercise
   /** The reps entered for each of its sets so far. */
   readonly enteredSetReps: EnteredSetReps
-  /** The set buttons are disabled: the workout is being written, or its sets are fixed. */
+  /** Its first set not done is the workout's next set to do, which its button marks. */
+  readonly holdsNextSet: boolean
+  /**
+   * The set buttons are disabled — the workout is being written, or its sets
+   * are fixed — and no reps choices show.
+   */
   readonly setsDisabled: boolean
-  /** Called with the index of the set tapped. */
-  readonly onTapSet: (setIndex: number) => void
+  /** The set whose reps choices are open, if it is one of this exercise's. */
+  readonly choosingSetIndex: Option.Option<number>
+  /** Called to open a set's reps choices (closing any others in the workout) or, with `None`, close them. */
+  readonly onChoosingSetIndexChange: (choosingSetIndex: Option.Option<number>) => void
+  /** Called with a set's index and the reps it now holds (`None`: not done). */
+  readonly onEnterSetReps: (enteredSet: {
+    readonly setIndex: number
+    readonly setReps: Option.Option<number>
+  }) => void
 }): JSX.Element => {
+  const domId = useId()
   const { exerciseRequest } = plannedWorkoutExercise
   const exerciseName = exerciseNameOf(plannedWorkoutExercise)
   const repsAskedFor = ExerciseRequest.repsOf(exerciseRequest)
   const consecutiveFailures = PlannedWorkout.consecutiveFailuresOf(plannedWorkoutExercise)
+  const nextSetIndex = holdsNextSet
+    ? Arr.findFirstIndex(enteredSetReps, Option.isNone)
+    : Option.none()
+  const setButtonDomIdOf = (setIndex: number): string => `${domId}-set-${setIndex}`
+  const choicesDomId = `${domId}-choices`
+  const shownChoicesSetIndex = setsDisabled ? Option.none() : choosingSetIndex
+
+  const setMarkOf = (setIndex: number): SetMark =>
+    Match.value(setIndex).pipe(
+      Match.when(
+        (index) => Option.contains(nextSetIndex, index),
+        (): SetMark => 'next'
+      ),
+      Match.when(
+        (index) => Option.contains(shownChoicesSetIndex, index),
+        (): SetMark => 'choosing'
+      ),
+      Match.orElse((): SetMark => 'none')
+    )
+
+  const tapSet = (setIndex: number, setReps: Option.Option<number>): void => {
+    if (Option.isNone(setReps)) {
+      onChoosingSetIndexChange(Option.none())
+      onEnterSetReps({ setIndex, setReps: Option.some(repsAskedFor) })
+    } else {
+      onChoosingSetIndexChange(
+        Option.contains(choosingSetIndex, setIndex) ? Option.none() : Option.some(setIndex)
+      )
+    }
+  }
+
+  const chooseSetReps = (setIndex: number, setReps: Option.Option<number>): void => {
+    onChoosingSetIndexChange(Option.none())
+    onEnterSetReps({ setIndex, setReps })
+    document.getElementById(setButtonDomIdOf(setIndex))?.focus()
+  }
+
   return (
     <li className={styles['planned-workout-exercise']}>
       <div className={styles['planned-workout-exercise__header']}>
-        <h3 className={cn('text-body-2', styles['planned-workout-exercise__name'])}>
+        <h3 className={cn('text-heading-2', styles['planned-workout-exercise__name'])}>
           {exerciseName}
         </h3>
-        <span className="text-body-3">
-          {formatLoad(ExerciseRequest.loadOf(exerciseRequest))} ·{' '}
-          {ExerciseRequest.setsOf(exerciseRequest)}×{repsAskedFor}
-        </span>
+        <p className={styles['planned-workout-exercise__prescription']}>
+          <span className={cn('text-heading-5', styles['planned-workout-exercise__load'])}>
+            {formatLoad(ExerciseRequest.loadOf(exerciseRequest))}
+          </span>{' '}
+          <span className={cn('text-heading-1', styles['planned-workout-exercise__sets-reps'])}>
+            · {ExerciseRequest.setsOf(exerciseRequest)}×{repsAskedFor}
+          </span>
+        </p>
       </div>
       {consecutiveFailures > 0 ? (
-        <p className={cn('text-body-3', styles['planned-workout-exercise__failures'])}>
+        <p className={cn('text-body-4', styles['planned-workout-exercise__failures'])}>
           Failure {consecutiveFailures} of{' '}
           {PlannedWorkout.failuresBeforeDeloadOf(plannedWorkoutExercise)} before a deload
         </p>
@@ -69,17 +135,37 @@ const PlannedWorkoutExercise = ({
           <SetRepsButton
             // oxlint-disable-next-line react/no-array-index-key -- sets have no id; set N is always the Nth button
             key={setIndex}
+            domId={setButtonDomIdOf(setIndex)}
             exerciseName={exerciseName}
             setIndex={setIndex}
             setReps={setReps}
             repsAskedFor={repsAskedFor}
+            mark={setMarkOf(setIndex)}
+            choicesDomId={choicesDomId}
             disabled={setsDisabled}
             onTap={() => {
-              onTapSet(setIndex)
+              tapSet(setIndex, setReps)
             }}
           />
         ))}
       </div>
+      {shownChoicesSetIndex.pipe(
+        Option.flatMap((setIndex) =>
+          Option.map(Option.flatten(Arr.get(enteredSetReps, setIndex)), (setReps) => (
+            <SetRepsChoices
+              exerciseName={exerciseName}
+              setIndex={setIndex}
+              setReps={setReps}
+              repsAskedFor={repsAskedFor}
+              domId={choicesDomId}
+              onChoose={(chosenSetReps) => {
+                chooseSetReps(setIndex, chosenSetReps)
+              }}
+            />
+          ))
+        ),
+        Option.getOrNull
+      )}
     </li>
   )
 }

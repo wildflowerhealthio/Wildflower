@@ -8,7 +8,7 @@ interface WorkoutEntry {
   readonly enteredSetRepsByExerciseId: EffectRecord.ReadonlyRecord<string, EnteredSetReps>
   /**
    * When the first set was entered; `None` while no set is entered, so a
-   * workout whose every set is tapped back to not done starts again.
+   * workout whose every set is made not done again starts again.
    */
   readonly start: Option.Option<DateTime.Utc>
 }

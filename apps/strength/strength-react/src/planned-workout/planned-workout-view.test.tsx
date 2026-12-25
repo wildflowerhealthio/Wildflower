@@ -91,19 +91,84 @@ describe('PlannedWorkoutView', () => {
     expect(submitButton()).toHaveProperty('disabled', true)
   })
 
-  it('should enter the reps asked for, take one off per tap, and make a set not done after 0', async () => {
+  it("should enter the reps asked for in one tap, and open a done set's choices on the next", async () => {
     const user = userEvent.setup()
     render(<PlannedWorkoutView {...plannedWorkoutProps()} />)
     const setButton = screen.getByRole('button', { name: 'Squat set 2: not done' })
 
     await user.click(setButton)
     expect(setButton.getAttribute('aria-label')).toBe('Squat set 2: 5 of 5 reps')
-    await user.pointer(
-      Array.from({ length: 5 }, () => ({ keys: '[MouseLeft]', target: setButton }))
-    )
-    expect(setButton.getAttribute('aria-label')).toBe('Squat set 2: 0 of 5 reps')
+    expect(setButton.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('group', { name: 'Squat set 2 reps' })).toBeNull()
+
     await user.click(setButton)
+    expect(setButton.getAttribute('aria-label')).toBe('Squat set 2: 5 of 5 reps')
+    expect(setButton.getAttribute('aria-expanded')).toBe('true')
+    const choices = screen.getByRole('group', { name: 'Squat set 2 reps' })
+    expect(setButton.getAttribute('aria-controls')).toBe(choices.id)
+    expect(
+      within(choices)
+        .getAllByRole('button')
+        .map((choice) => [choice.textContent, choice.getAttribute('aria-pressed')])
+    ).toEqual([
+      ['Not done', null],
+      ['0', 'false'],
+      ['1', 'false'],
+      ['2', 'false'],
+      ['3', 'false'],
+      ['4', 'false'],
+      ['5', 'true'],
+    ])
+
+    await user.click(setButton)
+    expect(setButton.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('group', { name: 'Squat set 2 reps' })).toBeNull()
+  })
+
+  it('should put a done set right in two taps: its button, then the reps or "Not done"', async () => {
+    const user = userEvent.setup()
+    render(<PlannedWorkoutView {...plannedWorkoutProps()} />)
+    const setButton = screen.getByRole('button', { name: 'Squat set 2: not done' })
+    await user.click(setButton)
+
+    await user.click(setButton)
+    await user.click(
+      within(screen.getByRole('group', { name: 'Squat set 2 reps' })).getByRole('button', {
+        name: '3',
+      })
+    )
+
+    expect(setButton.getAttribute('aria-label')).toBe('Squat set 2: 3 of 5 reps')
+    expect(screen.queryByRole('group', { name: 'Squat set 2 reps' })).toBeNull()
+    expect(document.activeElement).toBe(setButton)
+
+    await user.click(setButton)
+    await user.click(
+      within(screen.getByRole('group', { name: 'Squat set 2 reps' })).getByRole('button', {
+        name: 'Not done',
+      })
+    )
+
     expect(setButton.getAttribute('aria-label')).toBe('Squat set 2: not done')
+    expect(setButton.getAttribute('aria-expanded')).toBeNull()
+    expect(document.activeElement).toBe(setButton)
+  })
+
+  it('should mark the next set to do: the first set not done of the first exercise with one', async () => {
+    const user = userEvent.setup()
+    render(<PlannedWorkoutView {...plannedWorkoutProps()} />)
+    expect(nextSetLabels()).toEqual(['Squat set 1: not done'])
+
+    await tapSets('Squat', 5)
+    expect(nextSetLabels()).toEqual(['Bench Press set 1: not done'])
+
+    await user.click(screen.getByRole('button', { name: 'Squat set 3: 5 of 5 reps' }))
+    await user.click(
+      within(screen.getByRole('group', { name: 'Squat set 3 reps' })).getByRole('button', {
+        name: 'Not done',
+      })
+    )
+    expect(nextSetLabels()).toEqual(['Squat set 3: not done'])
   })
 
   it('should submit in one tap, without asking, once every set is entered', async () => {
@@ -115,9 +180,11 @@ describe('PlannedWorkoutView', () => {
       .mockReturnValueOnce(firstSetAt)
       .mockReturnValueOnce(submittedAt)
     render(<PlannedWorkoutView {...plannedWorkoutProps({ onSubmit, now })} />)
-    await tapEachSet('Squat', [1, 1, 1, 3, 1])
-    await tapEachSet('Bench Press', [1, 1, 1, 1, 1])
-    await tapEachSet('Barbell Row', [1, 1, 1, 1, 6])
+    await tapSets('Squat', 5)
+    await chooseSetReps('Squat', 4, '3')
+    await tapSets('Bench Press', 5)
+    await tapSets('Barbell Row', 5)
+    await chooseSetReps('Barbell Row', 5, '0')
 
     // Act
     await user.click(submitButton())
@@ -145,8 +212,9 @@ describe('PlannedWorkoutView', () => {
       .mockReturnValueOnce(firstSetAt)
       .mockReturnValueOnce(submittedAt)
     render(<PlannedWorkoutView {...plannedWorkoutProps({ onSubmit, now })} />)
-    await tapEachSet('Squat', [1, 1, 1, 3, 1])
-    await tapEachSet('Bench Press', [1, 1])
+    await tapSets('Squat', 5)
+    await chooseSetReps('Squat', 4, '3')
+    await tapSets('Bench Press', 2)
 
     // Act: "Submit workout" only asks.
     await user.click(submitButton())
@@ -177,9 +245,9 @@ describe('PlannedWorkoutView', () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
     render(<PlannedWorkoutView {...plannedWorkoutProps({ onSubmit })} />)
-    await tapEachSet('Squat', [1, 1, 1, 1, 1])
-    await tapEachSet('Bench Press', [1, 1, 1, 1, 1])
-    await tapEachSet('Barbell Row', [1, 1, 1, 1])
+    await tapSets('Squat', 5)
+    await tapSets('Bench Press', 5)
+    await tapSets('Barbell Row', 4)
     await user.click(submitButton())
     const dialog = screen.getByRole('dialog', { name: 'Finish Workout?' })
     expect(within(dialog).getByRole('paragraph').textContent).toBe(
@@ -267,6 +335,38 @@ describe('PlannedWorkoutView', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it("should close a set's reps choices once the sets are fixed", async () => {
+    const user = userEvent.setup()
+    const props = plannedWorkoutProps()
+    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    const setButton = screen.getByRole('button', { name: 'Squat set 1: not done' })
+    await user.click(setButton)
+    await user.click(setButton)
+    expect(screen.getByRole('group', { name: 'Squat set 1 reps' })).toBeDefined()
+
+    rerender(<PlannedWorkoutView {...props} setsFixed />)
+
+    expect(screen.queryByRole('group', { name: 'Squat set 1 reps' })).toBeNull()
+    expect(setButton.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it("should keep one set's reps choices open at a time across the workout", async () => {
+    const user = userEvent.setup()
+    render(<PlannedWorkoutView {...plannedWorkoutProps()} />)
+    await tapSets('Squat', 2)
+    await tapSets('Bench Press', 1)
+
+    await user.click(screen.getByRole('button', { name: 'Squat set 1: 5 of 5 reps' }))
+    await user.click(screen.getByRole('button', { name: 'Bench Press set 1: 5 of 5 reps' }))
+    expect(openChoicesLabels()).toEqual(['Bench Press set 1 reps'])
+
+    await user.click(screen.getByRole('button', { name: 'Squat set 2: 5 of 5 reps' }))
+    expect(openChoicesLabels()).toEqual(['Squat set 2 reps'])
+
+    await user.click(screen.getByRole('button', { name: 'Barbell Row set 1: not done' }))
+    expect(openChoicesLabels()).toEqual([])
+  })
+
   it('should show a failed write in an alert', () => {
     render(<PlannedWorkoutView {...plannedWorkoutProps({ error: 'The server is unreachable' })} />)
 
@@ -333,7 +433,7 @@ describe('PlannedWorkoutView', () => {
     ])
   })
 
-  it('should start the workout again once every set is tapped back to not done', async () => {
+  it('should start the workout again once its last set entered is made "Not done" from its reps row', async () => {
     const onEntryChange = vi.fn<(workoutEntry: WorkoutEntry) => void>()
     const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
     let clock = resumedStart
@@ -341,8 +441,9 @@ describe('PlannedWorkoutView', () => {
       <PlannedWorkoutView {...plannedWorkoutProps({ onEntryChange, onSubmit, now: () => clock })} />
     )
 
-    // A set entered, then tapped round to 0 and back to not done
-    await tapEachSet('Squat', [7])
+    // A set entered, then made not done again from its row
+    await tapSets('Squat', 1)
+    await chooseSetReps('Squat', 1, 'Not done')
     expect(onEntryChange.mock.lastCall).toEqual([
       {
         enteredSetRepsByExerciseId: { squat: Arr.replicate(Option.none(), 5) },
@@ -350,7 +451,7 @@ describe('PlannedWorkoutView', () => {
       },
     ])
     clock = firstSetAt
-    await tapEachSet('Squat', [1])
+    await tapSets('Squat', 1)
     clock = submittedAt
     const user = userEvent.setup()
     await user.click(submitButton())
@@ -438,16 +539,33 @@ const nameOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): string =>
     )
   )
 
-/** Taps the named exercise's sets in order, the Nth `taps[N]` times. */
-const tapEachSet = async (exerciseName: string, taps: readonly number[]): Promise<void> => {
-  const setButtons = within(setGroup(exerciseName)).getAllByRole('button')
+/** Taps the named exercise's first `sets` sets once each, in order: each done at the reps asked for. */
+const tapSets = async (exerciseName: string, sets: number): Promise<void> => {
   await userEvent.setup({ delay: null }).pointer(
-    taps.flatMap((tapCount, setIndex) =>
-      Array.from({ length: tapCount }, () => ({
-        keys: '[MouseLeft]',
-        target: setButtons[setIndex] ?? document.body,
-      }))
-    )
+    within(setGroup(exerciseName))
+      .getAllByRole('button')
+      .slice(0, sets)
+      .map((target) => ({ keys: '[MouseLeft]', target }))
+  )
+}
+
+/**
+ * Put a done set right: tap the named exercise's set `setNumber` (counting
+ * from 1) to open its reps row, then choose `choice` — a count, or "Not done".
+ */
+const chooseSetReps = async (
+  exerciseName: string,
+  setNumber: number,
+  choice: string
+): Promise<void> => {
+  const user = userEvent.setup({ delay: null })
+  await user.click(
+    screen.getByRole('button', { name: new RegExp(`^${exerciseName} set ${setNumber}: \\d+ of`) })
+  )
+  await user.click(
+    within(
+      screen.getByRole('group', { name: `${exerciseName} set ${setNumber} reps` })
+    ).getByRole('button', { name: choice })
   )
 }
 
@@ -474,6 +592,18 @@ const setGroup = (exerciseName: string): HTMLElement =>
  * `! !`.
  */
 const accessibleNameOf = (text: string): string => text.replace(/\s+/g, ' ').trim()
+
+/** The labels of the set buttons marked as the next set to do. */
+const nextSetLabels = (): readonly (string | null)[] =>
+  screen
+    .getAllByRole('button', { current: 'step' })
+    .map((setButton) => setButton.getAttribute('aria-label'))
+
+/** The labels of the reps choices showing, in page order. */
+const openChoicesLabels = (): readonly (string | null)[] =>
+  screen
+    .queryAllByRole('group', { name: / reps$/ })
+    .map((choices) => choices.getAttribute('aria-label'))
 
 /** The submit action. */
 const submitButton = (): HTMLElement => screen.getByRole('button', { name: 'Submit workout' })

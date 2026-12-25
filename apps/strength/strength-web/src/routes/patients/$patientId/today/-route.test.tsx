@@ -97,7 +97,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     await user.click(screen.getByRole('button', { name: 'Next workout' }))
     expect(await screen.findByRole('heading', { name: 'Workout B' })).toBeDefined()
-    expect(screen.getByText('50 lb · 5×5')).toBeDefined()
+    expect(screen.getByText('50 lb').closest('p')?.textContent).toBe('50 lb · 5×5')
   })
 
   it('should retry a partly rejected workout under the same ids, leaving one workout on the record', async () => {
