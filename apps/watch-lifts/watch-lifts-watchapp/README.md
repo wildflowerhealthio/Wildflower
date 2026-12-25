@@ -41,7 +41,7 @@ of Up or Down. The screens are for emery's 200 x 228.
 | workout            | One lifter's sets as entered                                                                                 | Shared: two lifters, two workouts                                              |
 | enter, entered set | Putting a set on the watch, and the set once there. Strength's word ("the reps entered")                     | "Record", which here is a person's FHIR record. "Log", which in C is `APP_LOG` |
 | turn               | The set to enter next: exercise, lifter, set number                                                          | Stored                                                                         |
-| take back          | Remove the latest entry, as if it had not been entered                                                       | An edit of an earlier set                                                      |
+| take back          | Remove an entry, as if it had not been entered                                                               | Changing the reps of a set, which keeps its time                               |
 | sit out            | A lifter takes no more turns at the exercise under way                                                       | Skipping the exercise for both                                                 |
 | rest               | How long since the lifter whose turn it is entered their own last set, against how long is enough            | A countdown, or a state the watch is in                                        |
 
@@ -171,11 +171,11 @@ finished and kept instead.
 
 ### The rules
 
-The watch stores only what was entered: for each lifter, at each exercise, the
-reps of each set, and when it or a sit-out was entered (`workouts.h`). Whose
-turn it is, which exercise and which set are read from that every time and
-never stored, so taking an entry back puts the turn back where it was, and a
-restart can't land in a state the sets disagree with.
+The watch stores what was entered (for each lifter, at each exercise, the reps
+of each set, and when it or a sit-out was entered) and the exercise the lifters
+chose, which nothing entered says before the first set there (`workouts.h`).
+Whose turn it is, which exercise and which set are read from those every time
+and never stored, so a restart can't land in a state the sets disagree with.
 
 **The plates** (`bar-loading.c`). The watch works them out from the session's
 unit and bar and the lifter's load; the phone sends none. The rule is
@@ -185,9 +185,11 @@ or of 25, 20, 15, 10, 5, 2.5 and 1.25 kg (`AvailablePlates.COMMON`).
 `test/bar-loading.test.ts` holds the two together, so a plate or a rule changed
 in one and not the other fails it. Which plates a gym has is not a setting.
 
-**The turn** (`workouts_turn`). The exercise under way is the first, in the
-session's order, at which some lifter has a set left. At it, the turn is the
-lifter with sets left who has entered the fewest, the first lifter on a tie.
+**The turn** (`workouts_turn`). The exercise under way is the one chosen, while
+some lifter has a set left there, and otherwise the first, in the session's
+order, at which some lifter has. At it, the turn is the lifter with sets left
+who has entered the fewest, the first lifter on a tie. No screen chooses an
+exercise (`state_choose_exercise`), so they come in the session's order.
 Everything else follows:
 
 - Two lifters alternate from set 1, the first lifter first.
@@ -196,6 +198,8 @@ Everything else follows:
   for one and 3x5 for the other goes Ruth, Chloe, Chloe, Chloe.
 - At an exercise one lifter's planned workout lacks, the other lifts alone.
 - When nobody has a set left at the exercise, the next one is under way.
+- An exercise left part-done for a chosen one keeps its sets, and is under way
+  again when the chosen one is done and no earlier one has sets left.
 
 A pair's workout of 30 sets is 32 presses: start, a Select for each set, and
 Select on the finish screen.
@@ -230,10 +234,27 @@ to turn it off.
   set back since the set; none is scheduled.
 
 **The order of entries.** Each entry is stamped with the seconds since the
-start, and always later than the entry before it: one made in the same second
-(a double press), or after the watch's clock was set back, is a second after
-that one. The latest entry is then always the one made last, which is the one
-"Take back" names.
+start, and always later than every entry standing: one made in the same second
+as the latest (a double press), or after the watch's clock was set back, is a
+second after that one. The entries then have one order across exercises, the
+one they were made in (`workouts_next_entry`), and the latest is the one "Take
+back" names.
+
+**Changing what was entered.** Until the workouts finish, the reps of any set
+can be changed (`workouts_change_reps`), its time staying, and any entry taken
+back (`workouts_take_back_entry`): the lifter's sets after it at the exercise
+move up one, keeping their times. Taking back the latest entry makes its
+exercise the one under way. Taking back an earlier one leaves the exercise
+under way as it is, though an exercise before it then has a set left. In both
+the exercise is chosen when the turn rule would give another. The menu takes
+back the latest entry; no screen does the rest.
+
+**The timeline** (`timeline.c`). The workouts as one line of stops: the entries
+as made, the turn now, the turns to come in the order the turn rule gives them
+if every set is entered, and the finish, with a heading wherever the exercise
+changes. Before the workouts start it begins with the start. It is made from
+the session and the workouts every time and never stored, and no screen shows
+it.
 
 **Finishing.** Each workout runs from the Start press to the last set entered,
 whenever Finish is pressed. Finish with no set entered by anyone keeps
@@ -414,22 +435,23 @@ stored is put aside under `settings-undecodable` and logged, in
 start (`state_load`), so leaving the app, or the watch restarting, shows the
 same turn:
 
-| Key | Holds                                                                                                                                                                   | Written                                                |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| 1   | Nothing this build reads: an earlier build's table of weights                                                                                                           | Never                                                  |
-| 2   | The session, as its 206 wire bytes                                                                                                                                      | When a session is taken                                |
-| 3   | The progress, 16 bytes: a version, the session's id, under way or finished, when the workouts started, and for each lifter whether the phone has their finished workout | At start, at finish, and at each answer from the phone |
-| 4   | The first lifter's workout, 168 bytes: for each exercise the sets entered, their reps and when, a sit-out                                                               | At start, and at every entry that lifter makes         |
-| 5   | The second lifter's workout, the same                                                                                                                                   | At start, and at every entry that lifter makes         |
-| 6   | The id of the wakeup for the rest vibration, 4 bytes; absent when no wakeup is scheduled                                                                                | At every change to the workouts                        |
-| 7   | The id of the session the lifter refused for these workouts, 8 bytes; absent when none is                                                                               | When the lifter answers "keep"                         |
+| Key | Holds                                                                                                                                                                                        | Written                                                                                  |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 1   | Nothing this build reads: an earlier build's table of weights                                                                                                                                | Never                                                                                    |
+| 2   | The session, as its 206 wire bytes                                                                                                                                                           | When a session is taken                                                                  |
+| 3   | The progress, 17 bytes: a version, the session's id, under way or finished, when the workouts started, for each lifter whether the phone has their finished workout, and the exercise chosen | At start, at finish, when the exercise chosen changes, and at each answer from the phone |
+| 4   | The first lifter's workout, 168 bytes: for each exercise the sets entered, their reps and when, a sit-out                                                                                    | At start, and at every entry that lifter makes                                           |
+| 5   | The second lifter's workout, the same                                                                                                                                                        | At start, and at every entry that lifter makes                                           |
+| 6   | The id of the wakeup for the rest vibration, 4 bytes; absent when no wakeup is scheduled                                                                                                     | At every change to the workouts                                                          |
+| 7   | The id of the session the lifter refused for these workouts, 8 bytes; absent when none is                                                                                                    | When the lifter answers "keep"                                                           |
 
-Every entry is persisted as it is made: a set entered, a sit-out or an entry
-taken back writes the one lifter's workout it changes. The layouts of keys 3
+Every entry is persisted as it is made: a set entered or its reps changed, a
+sit-out or an entry taken back writes the one lifter's workout it changes. The layouts of keys 3
 to 5 are `src/c/workouts-persisted.h`'s, each within the 256 bytes one persist
-value holds. The progress an earlier build persisted, 14 bytes under version
-1, is read as no workout on the phone, so an update mid-workout keeps every
-set entered. Key 6 is `rest-vibration.c`'s, numbered in `state.h`. Workouts
+value holds. The progress an earlier build persisted is read as nothing where
+it ends, so an update mid-workout keeps every set entered: 16 bytes under
+version 2, no exercise chosen, and 14 under version 1, no workout on the phone
+either. Key 6 is `rest-vibration.c`'s, numbered in `state.h`. Workouts
 not started are not persisted: keys 3 to 5 and 7 are deleted when a session is
 taken and when Finish finds no set entered. At start the workouts are read only under the progress of the session held,
 and whole: a value that is missing, is another session's or holds what the
@@ -565,13 +587,22 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   per-side arithmetic (`session.c`) through `session-text-driver.c`.
 - `workouts.test.ts` drives `workouts.c` and `workouts-persisted.c` through
   `workouts-driver.c`, one scenario (a session, then presses) per command
-  line: an example for each line of the turn rule, sitting out, taking back,
-  finishing and the time-out; and properties over generated sessions and
-  presses, against the rule written again in TypeScript. The turn is the
-  rule's after any presses, and never a lifter's with no set left; taking each
-  entry back restores exactly the workouts and the turn before it, whatever
-  the clock said; and the persisted workouts come back from their bytes as
-  they were, each within one persist value.
+  line: an example for each line of the turn rule, choosing an exercise,
+  sitting out, changing reps, taking back, finishing and the time-out; and
+  properties over generated sessions and presses, against the rule written
+  again in TypeScript (`workouts-model.ts`, which the timeline's, the rest's
+  and the finished workout's tests share). The turn is the rule's after any
+  presses, the session order's while no exercise is chosen, and never a
+  lifter's with no set left; what is held is the entries standing and nothing
+  else; taking each entry back from the latest restores exactly the workouts
+  and the turn before it, whatever the clock said; and the persisted workouts
+  come back from their bytes as they were, each within one persist value, the
+  progress of earlier versions among them.
+- `timeline.test.ts` drives `timeline.c` through the same driver: over
+  generated sessions and presses, the entries as made behind the stop that is
+  now, the turns then taken when every set is entered ahead of it, and a
+  heading for each run of stops at one exercise; and that the largest session,
+  its exercises taken in turns, fits.
 - `rest.test.ts` drives the rest (`rest.c`) through the same driver: an
   example for each sentence of the rule, and over generated sessions and
   presses, the rest and the moment of the vibration against the entries the
@@ -597,8 +628,8 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   refuses. And what the phone's answer changes: a finished workout marked
   received in the progress and across a restart, another session left while
   one waits and taken once all are on the phone, no session held after a
-  discard, and the same workouts after an update from the build that persisted
-  version 1 of the progress, mid-workout or finished.
+  discard, and the same workouts after an update from a build that persisted
+  an earlier version of the progress, mid-workout or finished.
   `state.c` and `rest-vibration.c` include `pebble.h`, so the build puts
   `test/pebble-stand-in/` on the include path: its `pebble.h` declares the
   persist, wakeup, timer and vibration calls, and the driver keeps them in

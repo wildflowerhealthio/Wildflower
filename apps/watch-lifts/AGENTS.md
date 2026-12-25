@@ -90,12 +90,13 @@ generic over the settings.
   (`watch-lifts-watchapp/src/c/session-wire.c`) reads, and `Session`'s caps
   are `session.h`'s; the app's `test/session-wire.test.ts` round-trips one
   through the other and compares the caps.
-- **The watch stores only the sets entered.** Whose turn it is, the exercise
-  under way and the end are read from them every time
+- **The watch stores only the sets entered and the exercise chosen.** Whose
+  turn it is, the exercise under way and the end are read from them every time
   (`watch-lifts-watchapp/src/c/workouts.c`), so nothing stores a turn or
-  advances one, and taking the latest entry back needs no bookkeeping.
-  `workouts.c` and the words of the screens (`workouts-text.c`) stay free of
-  `pebble.h`, and the host tests drive them.
+  advances one. The turn rule is written once, in `workouts.c`: what looks
+  ahead, as the timeline of the workouts (`timeline.c`) does, walks
+  `workouts_next_turn`. `workouts.c`, `timeline.c` and the words of the screens
+  (`workouts-text.c`) stay free of `pebble.h`, and the host tests drive them.
 - **The watch's plates are `strength-core`'s `BarLoading` in C**
   (`watch-lifts-watchapp/src/c/bar-loading.c`): the same plates per unit and
   the same greedy rule. The app's `test/bar-loading.test.ts` holds the two
