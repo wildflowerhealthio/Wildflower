@@ -4,7 +4,7 @@
 #include "timeline-layout.h"
 #include "../state.h"
 
-#define NOTCH_MIDDLE 62
+#define NOTCH_MIDDLE (TIMELINE_CARD_TOP + 15)
 #define NOTCH_HALF_HEIGHT 11
 #define ICON_STROKE_WIDTH 4
 // How far above and below Select the buttons Up and Down are.

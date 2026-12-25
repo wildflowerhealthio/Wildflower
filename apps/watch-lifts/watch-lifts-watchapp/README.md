@@ -32,7 +32,7 @@ on the `PATH`. To build the bundle alone, `vp run -F @wildflowerhealthio/watch-l
 One window, the timeline (`windows/timeline-window.c`), is up from the
 session's arrival until the workouts are finished: the workouts as one line of
 stops. Up goes back through them and Down on, and each set of both lifters is a
-stop, in the order they lift. Every window has the same thin line at the top,
+stop, in the order they lift. Every window has the same line at the top,
 the time and the heart rate. The screens are for emery's 200 x 228.
 
 | Word               | What it is                                                                                                   | What it is not                                                                 |
@@ -63,8 +63,8 @@ nothing.
   exercise's heading, now, the start or the finish.
 - **Back** returns to now. At now it leaves the app, and nothing is lost by
   leaving.
-- Away from now, the rest of the lifter whose turn it is takes the heart rate's
-  place in the top line.
+- Away from now, the rest of the lifter whose turn it is takes the clock's
+  place in the top line. The heart rate is always there.
 
 Whatever the watch asks, it asks on the card itself, which fills with the bar's
 colour: Up and Down change the answer, Select gives it and Back asks no more.
