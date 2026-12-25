@@ -183,3 +183,35 @@ describe('the words of the summary', () => {
     expect(lastOf(SESSION, [`text entered-set-count ${count}`])).toBe(text)
   })
 })
+
+describe('the words of a rest', () => {
+  /** The first lifter's set entered a minute after start, their rest 3 minutes. */
+  const SET_ENTERED_AT = STARTED_AT + 60
+  const aloneAfterOneSet = [`start ${STARTED_AT}`, `enter 5 ${SET_ENTERED_AT}`]
+  const ALONE: Session.Type = {
+    ...SESSION,
+    lifters: [{ name: 'Ruth' }],
+    exercises: [{ exerciseId: 'squat', name: 'Squat', planned: [fiveByFive(60)] }],
+  }
+
+  it.each([
+    ['the second the set is entered', 0, 'rest 0:00'],
+    ['counting up in minutes and seconds', 102, 'rest 1:42'],
+    ['a second before rested enough', 179, 'rest 2:59'],
+    ['rested enough', 180, 'rested 3:00'],
+    ['counting on once rested enough', 642, 'rested 10:42'],
+    ['past an hour, still in minutes', 3725, 'rested 62:05'],
+    ['the longest text', 59_999, 'rested 999:59'],
+    ['stopped at the longest text', 60_000, 'rested 999:59'],
+  ])('should word %s', (_, secondsRested, expected) => {
+    expect(
+      lastOf(ALONE, [...aloneAfterOneSet, `text rest ${SET_ENTERED_AT + secondsRested}`])
+    ).toBe(expected)
+  })
+
+  it("should count nothing while the watch's clock, set back, is before the set", () => {
+    expect(lastOf(ALONE, [...aloneAfterOneSet, `text rest ${SET_ENTERED_AT - 30}`])).toBe(
+      'rest 0:00'
+    )
+  })
+})
