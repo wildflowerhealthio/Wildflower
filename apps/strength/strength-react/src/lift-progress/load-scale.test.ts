@@ -4,7 +4,13 @@ import { afterWorkout, startedLifterRecord } from '@wildflowerhealthio/strength-
 import { Array as Arr, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { gridLoadValuesOf, type PlacedAttempt, type PlotArea, pointLabelsOf } from './load-scale.ts'
+import {
+  gridLoadValuesOf,
+  type PlacedAttempt,
+  placedAttemptsOf,
+  type PlotArea,
+  pointLabelsOf,
+} from './load-scale.ts'
 
 describe('gridLoadValuesOf', () => {
   it('should step evenly from 0 to the first value at or above the heaviest load, in at most five steps', () => {
@@ -27,7 +33,50 @@ describe('gridLoadValuesOf', () => {
   })
 })
 
+describe('placedAttemptsOf', () => {
+  it('should place attempts that all started at one instant in the middle, as a lone one', () => {
+    expect(
+      placedAttemptsOf({
+        loadScale: { plotArea: PLOT_AREA, loadAtTop: 100 },
+        unitRun: [squatAttemptAt(45), squatAttemptAt(45)],
+      }).map(({ x }) => x)
+    ).toEqual([183, 183])
+  })
+})
+
 describe('pointLabelsOf', () => {
+  it('should label the latest attempt alone when the first, at the same instant, would overprint it', () => {
+    // Two at one load, and two so near the baseline that neither label has room below.
+    const atOneLoad = placedAt(
+      [45, 45],
+      [
+        [183, 90],
+        [183, 90],
+      ]
+    )
+    const nearTheBaseline = placedAt(
+      [45, 50],
+      [
+        [183, 140],
+        [183, 136],
+      ]
+    )
+
+    expect([atOneLoad, nearTheBaseline].map(labelTextsOf)).toEqual([['45 lb'], ['50 lb']])
+  })
+
+  it('should label both attempts of one instant when their loads are far enough apart', () => {
+    const placedAttempts = placedAt(
+      [45, 70],
+      [
+        [183, 110],
+        [183, 50],
+      ]
+    )
+
+    expect(labelTextsOf(placedAttempts)).toEqual(['45 lb', '70 lb'])
+  })
+
   it('should label the first, the peak and the latest attempt when the peak label has room', () => {
     const placedAttempts = placedAt(
       [45, 70, 50, 65],
@@ -93,6 +142,10 @@ const squatAttemptByLoad: ReadonlyMap<number, LiftProgress.JudgedAttempt> = new 
   ).judgedAttempts.map((judgedAttempt) => [LiftProgress.loadValueOf(judgedAttempt), judgedAttempt])
 )
 
+/** The squat attempt at `load`, one of {@link squatAttemptByLoad}'s. */
+const squatAttemptAt = (load: number): LiftProgress.JudgedAttempt =>
+  Option.getOrThrow(Option.fromNullable(squatAttemptByLoad.get(load)))
+
 /**
  * Squat attempts at `loads` (each a multiple of 5 from 45 to 70) placed at
  * `points`, in order: only their loads and positions matter to the labels.
@@ -102,7 +155,7 @@ const placedAt = (
   points: Arr.NonEmptyReadonlyArray<readonly [number, number]>
 ): Arr.NonEmptyReadonlyArray<PlacedAttempt> =>
   Arr.zipWith(loads, points, (load, [x, y]) => ({
-    judgedAttempt: Option.getOrThrow(Option.fromNullable(squatAttemptByLoad.get(load))),
+    judgedAttempt: squatAttemptAt(load),
     x,
     y,
   }))

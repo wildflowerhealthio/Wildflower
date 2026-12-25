@@ -3,12 +3,14 @@ import { Array as Arr, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as ExerciseRequest from '../exercise-request/exercise-request.ts'
+import * as ExerciseSetObservation from '../exercise-set-observation/exercise-set-observation.ts'
 import * as ExerciseConcept from '../exercise/exercise-concept.ts'
 import * as Load from '../load/load.ts'
 import * as StrongLifts5x5 from '../plans/strong-lifts.ts'
 import {
   afterTrainingPlanDefinitionChange,
   afterWorkout,
+  inOneWorkout,
   type LifterRecord,
   made,
   plannedWorkoutOf,
@@ -56,6 +58,57 @@ describe('LiftProgress.forEachLift', () => {
     })
 
     expect(LiftProgress.forEachLift({ ...lifterRecord, exerciseRequests: [] })).toEqual([])
+  })
+
+  it('should make one attempt of a workout that names its ExerciseRequest twice', () => {
+    // Two failed workouts hold the squat's one request, so the merged workout is based on it twice.
+    const lifterRecord = inOneWorkout(afterWorkouts(strongLifts, 2, [4]))
+
+    expect(squatProgressOf(lifterRecord).judgedAttempts.map(attemptSummaryOf)).toEqual([
+      { workoutId: 'workout-0', load: [45, '[lb_av]'], setReps: [4, 4], met: false },
+    ])
+  })
+
+  it('should keep both attempts of a workout that carried out two ExerciseRequests of one lift, each at its own load', () => {
+    // Another app's one workout: the squat's sets at 45 lb, met, and at 50 lb, failed.
+    const lifterRecord = inOneWorkout(
+      afterWorkouts(afterWorkouts(strongLifts, 1), 1, [5, 5, 5, 5, 4])
+    )
+
+    const { judgedAttempts } = squatProgressOf(lifterRecord)
+
+    expect(judgedAttempts.map(attemptSummaryOf)).toEqual([
+      { workoutId: 'workout-0', load: [45, '[lb_av]'], setReps: [5, 5, 5, 5, 5], met: true },
+      { workoutId: 'workout-0', load: [50, '[lb_av]'], setReps: [5, 5, 5, 5, 4], met: false },
+    ])
+    expect(new Set(judgedAttempts.map(LiftProgress.attemptIdOf)).size).toBe(2)
+  })
+})
+
+describe('LiftProgress.workoutProceduresLeftOut', () => {
+  it('should be each completed workout with a set whose ExerciseRequest is not passed, once, and no other', () => {
+    fc.assert(
+      fc.property(workoutOutcomesArb, fc.func(fc.boolean()), (workoutOutcomes, isReturned) => {
+        const { lifterRecord } = performed(workoutOutcomes)
+        const exerciseRequests = lifterRecord.exerciseRequests.filter(({ id }) => isReturned(id))
+        const returnedIds = exerciseRequests.map(({ id }) => id)
+
+        const leftOut = LiftProgress.workoutProceduresLeftOut({ ...lifterRecord, exerciseRequests })
+
+        expect(leftOut.map(({ id }) => id)).toEqual(
+          lifterRecord.workoutProcedures
+            .map(({ id }) => id)
+            .filter((workoutId) =>
+              lifterRecord.exerciseSetObservations.some(
+                (set) =>
+                  ExerciseSetObservation.procedureIdOf(set) === workoutId &&
+                  !returnedIds.includes(ExerciseSetObservation.serviceRequestIdOf(set))
+              )
+            )
+        )
+      }),
+      { numRuns: numRunsFor({ base: 15 }) }
+    )
   })
 })
 
