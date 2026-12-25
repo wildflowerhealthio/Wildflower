@@ -14,8 +14,8 @@ import { trainingPlanDefinitionChangeResources } from './training-plan-definitio
 
 /**
  * What one start writes from, fixed at its first attempt so a retry writes the
- * same resources: the `ExerciseRequest`s it revokes, the ids of those it
- * starts, and when they are issued.
+ * same resources: the `ExerciseRequest`s it keeps or revokes, the ids of
+ * those it starts, and when they are issued.
  */
 interface StartAttempt {
   readonly activeExerciseRequests: readonly ExerciseRequest.Type[]
@@ -35,7 +35,7 @@ interface StartProgramProps {
   readonly storesTrainingPlanDefinition: boolean
   /** The loads each starting-load field begins at, by exercise id. */
   readonly suggestedStartingLoads: ExerciseRequest.StartingLoads
-  /** The lifter's active `ExerciseRequest`s, every one revoked by the start. */
+  /** The lifter's active `ExerciseRequest`s, each kept or revoked by the start. */
   readonly activeExerciseRequests: readonly ExerciseRequest.Type[]
   /** Called once the start has landed and the record has been read again. */
   readonly onStarted?: () => void
@@ -44,14 +44,15 @@ interface StartProgramProps {
 /**
  * Start (or restart) a training plan definition: `StartTrainingPlanDefinitionView`
  * hands back the training plan definition and a starting load per exercise,
- * `ExerciseRequest.changeTrainingPlanDefinition` revokes every active
- * `ExerciseRequest` and starts one per exercise, and all of it is written in
- * one batch.
+ * `ExerciseRequest.changeTrainingPlanDefinition` keeps each active
+ * `ExerciseRequest` that already asks for that work, revokes the others and
+ * starts one per exercise left without, and all of it is written in one
+ * batch — nothing at all when every one is kept.
  *
  * @remarks
  * The first attempt fixes what the start writes from ({@link StartAttempt}),
- * and a retry after a failed write reuses it: the same requests revoked and
- * the same ids started, so what already landed is overwritten rather than
+ * and a retry after a failed write reuses it: the same requests kept and
+ * revoked and the same ids started, so what already landed is overwritten rather than
  * duplicated — and a request the failed write started is not revoked by the
  * retry.
  */

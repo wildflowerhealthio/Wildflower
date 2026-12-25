@@ -1,4 +1,4 @@
-import type { ExerciseRequest, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
+import { type ExerciseRequest, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import { TrainingPlanDefinitionEditor } from '@wildflowerhealthio/strength-react'
 import { Array as Arr, Option } from 'effect'
 import { type JSX, useState } from 'react'
@@ -14,9 +14,9 @@ interface PlanEditorProps {
   readonly session: StrengthSession
   /** The training plan definition the lifter follows, which the editor begins from; `None` for an empty form. */
   readonly currentTrainingPlanDefinition: Option.Option<TrainingPlanDefinition.Type>
-  /** Every active `ExerciseRequest` of the lifter's: their current loads, revoked by the start. */
+  /** Every active `ExerciseRequest` of the lifter's: their current loads, kept or revoked by the start. */
   readonly activeExerciseRequests: readonly ExerciseRequest.Type[]
-  /** Called once the saved training plan definition has been started. */
+  /** Called once the training plan definition "Save" made has been started. */
   readonly onStarted: () => void
 }
 
@@ -27,9 +27,15 @@ interface PlanEditorProps {
  * starts it at the lifter's current loads.
  *
  * @remarks
- * Every save is a new `PlanDefinition` under an id minted when the tab opens,
- * never the current one rewritten: the closed `ExerciseRequest`s and the
- * workouts already performed instantiate the current one's url, and keep
+ * A save that made the same program as the current one
+ * (`TrainingPlanDefinition.isSameProgram`) writes nothing, and
+ * {@link StartProgram} restarts the current one: the workouts performed under
+ * it still say which day is due, and each lift left at its load keeps its
+ * `ExerciseRequest` and the attempts at it.
+ *
+ * Any other save is a new `PlanDefinition` under an id minted when the tab
+ * opens, never the current one rewritten: the closed `ExerciseRequest`s and
+ * the workouts already performed instantiate the current one's url, and keep
  * reading against it. A retry of a failed save writes the same id.
  */
 const PlanEditor = ({
@@ -41,15 +47,15 @@ const PlanEditor = ({
   const trainingPlanDefinitionWrite = useStrengthWrite(session, 'training-plan-definition')
   const writing = useStrengthWriting(session)
   const [planDefinitionId] = useState(mintResourceId)
-  const [savedTrainingPlanDefinition, setSavedTrainingPlanDefinition] = useState<
+  const [trainingPlanDefinitionToStart, setTrainingPlanDefinitionToStart] = useState<
     Option.Option<TrainingPlanDefinition.Type>
   >(Option.none())
 
-  if (Option.isSome(savedTrainingPlanDefinition)) {
+  if (Option.isSome(trainingPlanDefinitionToStart)) {
     return (
       <StartProgram
         session={session}
-        trainingPlanDefinitions={Arr.of(savedTrainingPlanDefinition.value)}
+        trainingPlanDefinitions={Arr.of(trainingPlanDefinitionToStart.value)}
         storesTrainingPlanDefinition={false}
         suggestedStartingLoads={currentLoadsOf(activeExerciseRequests)}
         activeExerciseRequests={activeExerciseRequests}
@@ -61,10 +67,22 @@ const PlanEditor = ({
     <TrainingPlanDefinitionEditor
       initial={Option.getOrNull(currentTrainingPlanDefinition)}
       planDefinitionId={planDefinitionId}
-      onSave={(trainingPlanDefinition) => {
-        trainingPlanDefinitionWrite.mutate([trainingPlanDefinition], {
+      onSave={(madeTrainingPlanDefinition) => {
+        const sameProgramAlreadyFollowed = Option.filter(
+          currentTrainingPlanDefinition,
+          (followedTrainingPlanDefinition) =>
+            TrainingPlanDefinition.isSameProgram({
+              firstTrainingPlanDefinition: followedTrainingPlanDefinition,
+              laterTrainingPlanDefinition: madeTrainingPlanDefinition,
+            })
+        )
+        if (Option.isSome(sameProgramAlreadyFollowed)) {
+          setTrainingPlanDefinitionToStart(sameProgramAlreadyFollowed)
+          return
+        }
+        trainingPlanDefinitionWrite.mutate([madeTrainingPlanDefinition], {
           onSuccess: () => {
-            setSavedTrainingPlanDefinition(Option.some(trainingPlanDefinition))
+            setTrainingPlanDefinitionToStart(Option.some(madeTrainingPlanDefinition))
           },
         })
       }}

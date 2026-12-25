@@ -236,6 +236,50 @@ const exerciseOf = ({
       TrainingPlanDefinitionExercise.exerciseIdOf(trainingPlanDefinitionExercise) === exerciseId
   )
 
+/** Whether two exercises (definitions) run the same exercise the same way. */
+const isSameExerciseDefinedAlike = (
+  firstTrainingPlanDefinitionExercise: TrainingPlanDefinitionExercise.Type,
+  laterTrainingPlanDefinitionExercise: TrainingPlanDefinitionExercise.Type
+): boolean =>
+  TrainingPlanDefinitionExercise.exerciseIdOf(firstTrainingPlanDefinitionExercise) ===
+    TrainingPlanDefinitionExercise.exerciseIdOf(laterTrainingPlanDefinitionExercise) &&
+  isDefinedAlike({ firstTrainingPlanDefinitionExercise, laterTrainingPlanDefinitionExercise })
+
+/** Whether two days carry one label and run the same exercises in the same order, each defined alike. */
+const isSameDayRunAlike = (
+  firstTrainingPlanDefinitionDay: TrainingPlanDefinitionDay.Type,
+  laterTrainingPlanDefinitionDay: TrainingPlanDefinitionDay.Type
+): boolean =>
+  TrainingPlanDefinitionDay.labelOf(firstTrainingPlanDefinitionDay) ===
+    TrainingPlanDefinitionDay.labelOf(laterTrainingPlanDefinitionDay) &&
+  Arr.getEquivalence(isSameExerciseDefinedAlike)(
+    TrainingPlanDefinitionDay.exercisesOf(firstTrainingPlanDefinitionDay),
+    TrainingPlanDefinitionDay.exercisesOf(laterTrainingPlanDefinitionDay)
+  )
+
+/**
+ * Whether two training plan definitions are the same program: one title and
+ * the same days in the same cycle order, each with its label and its
+ * exercises (definitions) in order, defined alike — whatever `id` and `url`
+ * each is stored under.
+ *
+ * @remarks
+ * What tells an editor's save that changed nothing from one that made
+ * another program: a lifter following the first already follows the later.
+ */
+const isSameProgram = ({
+  firstTrainingPlanDefinition,
+  laterTrainingPlanDefinition,
+}: {
+  readonly firstTrainingPlanDefinition: TrainingPlanDefinition
+  readonly laterTrainingPlanDefinition: TrainingPlanDefinition
+}): boolean =>
+  firstTrainingPlanDefinition.title === laterTrainingPlanDefinition.title &&
+  Arr.getEquivalence(isSameDayRunAlike)(
+    firstTrainingPlanDefinition.action,
+    laterTrainingPlanDefinition.action
+  )
+
 /**
  * The day due next: the one after the day `latestCompletedWorkoutProcedure`
  * performed, in `trainingPlanDefinition`'s cycle order, wrapping from the last
@@ -271,7 +315,15 @@ const nextDay = ({
     Option.getOrElse(() => Arr.headNonEmpty(trainingPlanDefinition.action))
   )
 
-export { daysOf, exerciseOf, exercisesOf, make, nextDay, TrainingPlanDefinitionSchema as Schema }
+export {
+  daysOf,
+  exerciseOf,
+  exercisesOf,
+  isSameProgram,
+  make,
+  nextDay,
+  TrainingPlanDefinitionSchema as Schema,
+}
 export type { TrainingPlanDefinition as Type }
 export * as Day from './day.ts'
 export * as Exercise from './exercise.ts'

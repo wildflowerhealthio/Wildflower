@@ -5,7 +5,8 @@ import { Option } from 'effect'
 /**
  * Everything starting a training plan definition writes, in one batch: the
  * training plan definition itself when it is not stored yet (a template),
- * every `ExerciseRequest` it revokes and every one it starts.
+ * every `ExerciseRequest` it revokes and every one it starts — none for an
+ * `ExerciseRequest` it keeps.
  */
 const trainingPlanDefinitionChangeResources = ({
   unstoredTrainingPlanDefinition,
