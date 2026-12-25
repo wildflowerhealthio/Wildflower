@@ -7,6 +7,7 @@ import {
 import { type DateTime, Either, Option } from 'effect'
 import { useState } from 'react'
 
+import type { TrainingRecord } from '@wildflowerhealthio/strength-record'
 import { now } from '../../../../clock.ts'
 import { mintResourceId } from '../../../../ids/mint-resource-id.ts'
 import type { StrengthSession } from '../../../../session/strength-session.ts'
@@ -26,6 +27,8 @@ interface LoadChangeAttempt {
   readonly authoredOn: DateTime.Utc
   /** Whether its write has succeeded: it then only waits for the record read again. */
   readonly isWritten: boolean
+  /** The record as read when its latest write started: one read after that write is another. */
+  readonly writtenOver: TrainingRecord
 }
 
 /** A lifter's change of one exercise's load from Today, as {@link useLoadChange} writes it. */
@@ -42,7 +45,8 @@ interface LoadChangeWrite {
   readonly unwritten: Option.Option<LoadChangeAttempt>
   /**
    * The planned workout to keep showing: the one a change was made on, until
-   * the change is written and the record read again plans a workout with it.
+   * the change is written and the record read after the write has arrived,
+   * whatever that record plans.
    */
   readonly pinnedPlannedWorkout: Option.Option<PlannedWorkout.Type>
   /** Why the last change was refused or its write failed; `null` when it was not. */
@@ -64,19 +68,22 @@ interface LoadChangeWrite {
  * `ExerciseRequest.changeLoad` refuses starts no write and fixes nothing.
  *
  * A write can settle a render before the record read after it arrives, and
- * after a retry that stale record still plans no workout. So a written
- * attempt is let go only once `plannedWorkout`, planned from the record, is
- * one again.
+ * that stale record may plan a workout without the change, or none. So a
+ * written attempt is let go once `trainingRecord` is another read than the
+ * one its write started over — each read is a new object — whether or not it
+ * plans a workout: a record holding two active requests for the lift (say,
+ * another device changed it too) shows its refusal and restart, rather than
+ * the workout the change was made on, whose request is now closed.
  *
- * @param write - The lifter's session, and the workout planned from the
- *   record as it was last read, or its refusal
+ * @param write - The lifter's session, and their training record as it was
+ *   last read
  */
 const useLoadChange = ({
   session,
-  plannedWorkout,
+  trainingRecord,
 }: {
   readonly session: StrengthSession
-  readonly plannedWorkout: Either.Either<PlannedWorkout.Type, unknown>
+  readonly trainingRecord: TrainingRecord
 }): LoadChangeWrite => {
   const loadChangeWrite = useStrengthWrite(session, 'load-change')
   const [loadChangeAttempt, setLoadChangeAttempt] = useState<Option.Option<LoadChangeAttempt>>(
@@ -85,19 +92,23 @@ const useLoadChange = ({
   const [loadChangeRefusal, setLoadChangeRefusal] = useState<unknown>(null)
   const unwritten = Option.filter(loadChangeAttempt, (attempt) => !attempt.isWritten)
   if (
-    Option.isSome(loadChangeAttempt) &&
-    Option.isNone(unwritten) &&
-    Either.isRight(plannedWorkout)
+    Option.exists(
+      loadChangeAttempt,
+      (attempt) => attempt.isWritten && attempt.writtenOver !== trainingRecord
+    )
   )
     setLoadChangeAttempt(Option.none())
 
   const changeLoad: LoadChangeWrite['changeLoad'] = (loadChange) => {
-    const attempt = Option.getOrElse(unwritten, (): LoadChangeAttempt => ({
-      ...loadChange,
-      nextServiceRequestId: mintResourceId(),
-      authoredOn: now(),
-      isWritten: false,
-    }))
+    const attempt: LoadChangeAttempt = {
+      ...Option.getOrElse(unwritten, () => ({
+        ...loadChange,
+        nextServiceRequestId: mintResourceId(),
+        authoredOn: now(),
+        isWritten: false,
+      })),
+      writtenOver: trainingRecord,
+    }
     Either.match(
       ExerciseRequest.changeLoad({
         exerciseRequest: attempt.plannedWorkoutExercise.exerciseRequest,

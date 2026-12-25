@@ -145,7 +145,11 @@ withdrawn, not unreadable.
   `ExerciseRequest.changeLoad` with the load saved (`-use-load-change.ts`)
   and writes the closed request and the one issued in its place in one
   batch; the sets entered for the other exercises stay, and the changed
-  exercise, now at another request, has none. With no program, `StartProgram`
+  exercise, now at another request, has none. A written change keeps its
+  workout shown until the record read after it arrives, then shows whatever
+  that record plans, a refusal included. With no program, and no unwritten
+  workout or change of weight holding one shown (a one-lift program whose
+  change half landed reads as none), `StartProgram`
   (`src/start-program/start-program.tsx`) offers StrongLifts 5×5 at
   `StrongLifts5x5.STARTING_LOADS`, and writes the template's
   `PlanDefinition` with its requests in one batch. When the day due has an

@@ -1,11 +1,17 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   ExerciseConcept,
   ExerciseRequest,
   ExerciseSetObservation,
+  Load,
+  PlannedWorkout,
+  StrongLifts5x5,
+  TrainingPlanDefinition,
   WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core'
+import { made, squatInKilograms } from '@wildflowerhealthio/strength-core/test-helpers'
 import { DateTime, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -19,6 +25,8 @@ import {
   loadsByExerciseId,
   mountStrengthApp,
   PATIENT_ID,
+  SEEDED_PLAN_DEFINITION_ID,
+  seededExerciseRequests,
   seedStartedLifter,
   seedWorkout,
   startStrengthTest,
@@ -461,6 +469,93 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       'enteredSetRepsByExerciseRequestId',
       'sr-squat',
     ])
+  })
+
+  it('should show the refusal and its restart once a written change of weight is read back as two requests for the lift', async () => {
+    // Arrange — Today open here, then another device changes the squat to 50 lb
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    const [squat] = made(
+      PlannedWorkout.make({
+        trainingPlanDefinition: StrongLifts5x5.trainingPlanDefinition(SEEDED_PLAN_DEFINITION_ID),
+        exerciseRequests: seededExerciseRequests(),
+        workoutProcedures: [],
+        exerciseSetObservations: [],
+      })
+    ).plannedWorkoutExercises
+    if (squat === undefined) throw new Error('no squat planned')
+    const elsewhere = made(
+      ExerciseRequest.changeLoad({
+        exerciseRequest: squat.exerciseRequest,
+        progressionRule: TrainingPlanDefinition.Exercise.progressionRuleOf(
+          squat.trainingPlanDefinitionExercise
+        ),
+        load: made(Load.withValue(ExerciseRequest.loadOf(squat.exerciseRequest), 50)),
+        nextServiceRequestId: 'sr-squat-elsewhere',
+        authoredOn: DateTime.unsafeMake(SUBMITTED_AT),
+      })
+    )
+    server.seedResource(elsewhere.current)
+    server.seedResource(elsewhere.next)
+
+    // Act — this device, still on the record it read, changes the squat to 60 lb
+    await changeWeight(user, 'Squat', '60')
+
+    // Assert — the record has two active squat requests: its refusal and restart, not the old workout
+    expect(
+      await screen.findAllByText(/needs exactly one active ExerciseRequest per exercise/)
+    ).not.toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Start program' })).toBeDefined()
+    expect(screen.queryByRole('heading', { name: 'Workout A' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Submit workout' })).toBeNull()
+  })
+
+  it('should hold a one-lift program’s failed change of weight open for its retry when the record reads as no program', async () => {
+    // Arrange — a program of one lift; the batch's closed request lands and the one issued is refused
+    const user = userEvent.setup()
+    server.seedResource(squatInKilograms)
+    for (const exerciseRequest of made(
+      ExerciseRequest.makeForEachExercise({
+        subject: IdentifierAndReference.referenceTo({ resourceType: 'Patient', id: PATIENT_ID }),
+        trainingPlanDefinition: squatInKilograms,
+        startingLoads: { squat: made(Load.make({ value: 20, unit: 'kg' })) },
+        mintServiceRequestId: (exerciseId) => `sr-kg-${exerciseId}`,
+        authoredOn: DateTime.unsafeMake('2026-09-01T09:00:00Z'),
+      })
+    ))
+      server.seedResource(exerciseRequest)
+    server.rejectOnce('ServiceRequest', 1)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Change Squat weight' }))
+    const field = screen.getByRole('textbox', { name: 'Squat weight (kg)' })
+    await user.clear(field)
+    await user.type(field, '25')
+    const editor = screen.getByRole('group', { name: 'Change Squat weight' })
+    await user.click(within(editor).getByRole('button', { name: 'Save' }))
+
+    // Assert — no active request is left, yet the change waits for its retry, not a new program
+    expect(await screen.findAllByText(/1 of 2 batch entries were rejected/)).not.toHaveLength(0)
+    expect(activeExerciseRequests()).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Start program' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Workout A' })).toBeDefined()
+    expect(editor.textContent).toContain('Save it again to finish')
+    const saveButton = within(editor).getByRole('button', { name: 'Save' })
+    await waitFor(() => {
+      expect(saveButton).toHaveProperty('disabled', false)
+    })
+
+    // Act — the retry
+    await user.click(saveButton)
+
+    // Assert — the same batch again, and the program back at 25 kg
+    expect(await screen.findByText('25 kg')).toBeDefined()
+    expect(server.writes[1]).toEqual(server.writes[0])
+    expect(loadsByExerciseId(activeExerciseRequests())).toStrictEqual({ squat: 25 })
   })
 
   it('should fix a changed weight whose write failed, so its retry writes the same two requests', async () => {

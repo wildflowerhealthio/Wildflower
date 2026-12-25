@@ -126,8 +126,11 @@ interface FakeFhirServer {
   readonly seedResource: (resource: unknown) => void
   /** Every stored resource of `resourceType`, decoded through `schema`. */
   readonly stored: <A, I>(resourceType: string, schema: Schema.Schema<A, I>) => readonly A[]
-  /** Refuse the first entry of `resourceType` the next batch carries, once. */
-  readonly rejectOnce: (resourceType: string) => void
+  /**
+   * Refuse one entry of `resourceType` the next batch carries, once: the
+   * first, or the `nth` (from 0) of that type.
+   */
+  readonly rejectOnce: (resourceType: string, nth?: number) => void
   /** Hold every batch's response until the returned function is called. */
   readonly holdWrites: () => () => void
   /** Fail every search from now on. */
@@ -198,6 +201,8 @@ const fakeFhirServer = (): FakeFhirServer => {
   const requests: RecordedRequest[] = []
   const writes: (readonly unknown[])[] = []
   let rejectOnceType: string | null = null
+  /** How many more entries of `rejectOnceType` pass before the one refused. */
+  let rejectOnceAfter = 0
   let held: Promise<void> = Promise.resolve()
   let searchesFail = false
 
@@ -251,7 +256,8 @@ const fakeFhirServer = (): FakeFhirServer => {
     writes.push(bundle.entry.map((entry) => entry.resource))
     const responses = bundle.entry.map((entry) => {
       const entryType = entry.request.url.split('/')[0] ?? ''
-      if (rejectOnceType === entryType) {
+      if (rejectOnceType === entryType && rejectOnceAfter > 0) rejectOnceAfter -= 1
+      else if (rejectOnceType === entryType) {
         rejectOnceType = null
         return { response: { status: '422 Unprocessable Entity' } }
       }
@@ -298,8 +304,9 @@ const fakeFhirServer = (): FakeFhirServer => {
           ? Option.some(Schema.decodeUnknownSync(schema)(wire))
           : Option.none()
       ),
-    rejectOnce: (resourceType) => {
+    rejectOnce: (resourceType, nth = 0) => {
       rejectOnceType = resourceType
+      rejectOnceAfter = nth
     },
     holdWrites: () => {
       let release: (() => void) | undefined
