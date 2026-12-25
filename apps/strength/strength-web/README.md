@@ -131,7 +131,8 @@ withdrawn, not unreadable.
 
 - **Today** (`src/routes/patients/$patientId/today/`). With a current program,
   `PlannedWorkout.make` over it, shown by `PlannedWorkoutView`
-  (`-workout-due.tsx`). "Submit workout" runs
+  (`-workout-due.tsx`). "Submit workout", confirmed first when sets are not
+  entered ("10 sets not entered. Finish the workout anyway?"), runs
   `PlannedWorkout.submit` with the launch patient as `subject` and a `mintId`
   from `workoutIdMinter`, and writes the completed `Procedure`, every set's
   `Observation`, and each moved request's closed `current` and its `next` (a

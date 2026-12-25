@@ -17,7 +17,7 @@ import {
   startedLifterRecord,
 } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Array as Arr, DateTime, FastCheck as fc, Option } from 'effect'
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
   PlannedWorkoutView,
@@ -26,8 +26,29 @@ import {
   type WorkoutSubmission,
 } from './planned-workout-view.tsx'
 
+// jsdom has no native `<dialog>`: `showModal` and `close` are modelled as the
+// `open` attribute, and the original descriptors are put back after each test.
+const dialogMethodDescriptors = (['showModal', 'close'] as const).map(
+  (method) =>
+    [method, Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, method)] as const
+)
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function showModal(): void {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function close(): void {
+    this.removeAttribute('open')
+    this.dispatchEvent(new Event('close'))
+  }
+})
+
 afterEach(() => {
   cleanup()
+  for (const [method, descriptor] of dialogMethodDescriptors) {
+    if (descriptor === undefined) Reflect.deleteProperty(HTMLDialogElement.prototype, method)
+    else Object.defineProperty(HTMLDialogElement.prototype, method, descriptor)
+  }
 })
 
 describe('PlannedWorkoutView', () => {
@@ -85,8 +106,38 @@ describe('PlannedWorkoutView', () => {
     expect(setButton.getAttribute('aria-label')).toBe('Squat set 2: not done')
   })
 
-  it('should submit the sets entered per exercise with the span from the first set to submitting', async () => {
+  it('should submit in one tap, without asking, once every set is entered', async () => {
     // Arrange: the clock reads the first set's time, then the submit's.
+    const user = userEvent.setup()
+    const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
+    const now = vi
+      .fn<() => DateTime.Utc>()
+      .mockReturnValueOnce(firstSetAt)
+      .mockReturnValueOnce(submittedAt)
+    render(<PlannedWorkoutView {...plannedWorkoutProps({ onSubmit, now })} />)
+    await tapEachSet('Squat', [1, 1, 1, 3, 1])
+    await tapEachSet('Bench Press', [1, 1, 1, 1, 1])
+    await tapEachSet('Barbell Row', [1, 1, 1, 1, 6])
+
+    // Act
+    await user.click(submitButton())
+
+    // Assert: a set entered at fewer reps, or at 0, is entered all the same.
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(onSubmit).toHaveBeenCalledOnce()
+    expect(onSubmit.mock.calls[0]?.[0]).toStrictEqual({
+      setRepsByExerciseId: {
+        squat: [5, 5, 5, 3, 5],
+        'bench-press': [5, 5, 5, 5, 5],
+        'barbell-row': [5, 5, 5, 5, 0],
+      },
+      start: firstSetAt,
+      end: submittedAt,
+    })
+  })
+
+  it('should ask before submitting with sets not entered, saying how many, and submit on "Finish workout"', async () => {
+    // Arrange: the clock reads the first set's time, then the confirmation's.
     const user = userEvent.setup()
     const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
     const now = vi
@@ -97,17 +148,59 @@ describe('PlannedWorkoutView', () => {
     await tapEachSet('Squat', [1, 1, 1, 3, 1])
     await tapEachSet('Bench Press', [1, 1])
 
-    // Act
+    // Act: "Submit workout" only asks.
     await user.click(submitButton())
+
+    // Assert: three bench press sets and the barbell row's five are missing.
+    const dialog = screen.getByRole('dialog', { name: 'Finish Workout?' })
+    expect(within(dialog).getByRole('paragraph').textContent).toBe(
+      '8 sets not entered. Finish the workout anyway?'
+    )
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    // Act
+    await user.click(within(dialog).getByRole('button', { name: 'Finish workout' }))
 
     // Assert: the squat's fourth set is 3 reps, the bench press stops at two
     // sets, and the barbell row, with none entered, is left out.
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(onSubmit).toHaveBeenCalledOnce()
     expect(onSubmit.mock.calls[0]?.[0]).toStrictEqual({
       setRepsByExerciseId: { squat: [5, 5, 5, 3, 5], 'bench-press': [5, 5] },
       start: firstSetAt,
       end: submittedAt,
     })
+  })
+
+  it('should submit nothing and keep the sets entered when the lifter cancels, and count one set as "1 set"', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
+    render(<PlannedWorkoutView {...plannedWorkoutProps({ onSubmit })} />)
+    await tapEachSet('Squat', [1, 1, 1, 1, 1])
+    await tapEachSet('Bench Press', [1, 1, 1, 1, 1])
+    await tapEachSet('Barbell Row', [1, 1, 1, 1])
+    await user.click(submitButton())
+    const dialog = screen.getByRole('dialog', { name: 'Finish Workout?' })
+    expect(within(dialog).getByRole('paragraph').textContent).toBe(
+      '1 set not entered. Finish the workout anyway?'
+    )
+
+    // Act
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    // Assert: back at the sets, the last one still to enter.
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Barbell Row set 4: 5 of 5 reps' })).toBeDefined()
+
+    // Act: entering it leaves nothing to ask about.
+    await user.click(screen.getByRole('button', { name: 'Barbell Row set 5: not done' }))
+    await user.click(submitButton())
+
+    // Assert
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(onSubmit).toHaveBeenCalledOnce()
   })
 
   it('should say how far a lift is from a deload once it has failed at its load', () => {

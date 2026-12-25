@@ -17,6 +17,7 @@ import {
   seedStartedLifter,
   seedWorkout,
   startStrengthTest,
+  submitWorkoutWithSetsNotEntered,
   SUBMITTED_AT,
   tabLink,
   tapEverySet,
@@ -49,7 +50,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     // Act — every set of squat and bench press, none of barbell row
     await tapEverySet(user, 'Squat', 5)
     await tapEverySet(user, 'Bench Press', 5)
-    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    await submitWorkoutWithSetsNotEntered(user)
 
     // Assert — the outcome, then the next day once the lifter moves on
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
@@ -107,12 +108,12 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     mountStrengthApp(server)
     await screen.findByRole('heading', { name: 'Workout A' })
     await tapEverySet(user, 'Squat', 5)
-    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    await submitWorkoutWithSetsNotEntered(user)
     expect(await screen.findAllByText(/1 of 8 batch entries were rejected/)).not.toHaveLength(0)
 
     // Act — the same planned workout is still shown; submit it again
     expect(screen.getByRole('heading', { name: 'Workout A' })).toBeDefined()
-    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    await submitWorkoutWithSetsNotEntered(user)
 
     // Assert
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()

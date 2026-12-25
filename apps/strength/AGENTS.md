@@ -143,8 +143,9 @@ template rather than a special case.
   and callbacks:
   - `PlannedWorkoutView` — the `PlannedWorkout` due: its day, and per
     exercise the load, sets × reps and "failure N of M", with a button per
-    set (tap to enter the reps asked for, again to take one off). One "Submit
-    workout" hands back a `WorkoutSubmission` — the reps per set by exercise
+    set (tap to enter the reps asked for, again to take one off). "Submit
+    workout" asks first when sets are not entered, saying how many, and
+    hands back a `WorkoutSubmission` — the reps per set by exercise
     id and the workout's span, read from the `now` it is passed — which is
     what `PlannedWorkout.submit` takes beside the lifter and `mintId`.
     `setsFixed` disables the set buttons alone, for the retry of a failed
