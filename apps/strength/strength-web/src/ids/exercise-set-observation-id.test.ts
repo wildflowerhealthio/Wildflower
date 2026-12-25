@@ -1,8 +1,9 @@
+import { FHIR_ID_MAX_LENGTH } from '@wildflowerhealthio/fhir-r4/data-types'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { exerciseSetObservationIdOf, FHIR_ID_MAX_LENGTH } from './exercise-set-observation-id.ts'
+import { exerciseSetObservationIdOf } from './exercise-set-observation-id.ts'
 import { exerciseIdArb, FHIR_ID } from './ids.test-helpers.ts'
 import { mintResourceId } from './mint-resource-id.ts'
 

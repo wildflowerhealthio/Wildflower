@@ -1,4 +1,5 @@
 import { dicomImporter } from '@wildflowerhealthio/dicom-importer-core'
+import { FHIR_ID_PATTERN, IdSchema } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type DocumentReference,
   type FhirResource,
@@ -59,9 +60,6 @@ const FormatSchema = Schema.Literal(...FORMATS)
 
 type Format = typeof FormatSchema.Type
 
-/** FHIR R4's `id` grammar. */
-const FHIR_ID_PATTERN = '[A-Za-z0-9\\-.]{1,64}'
-
 /**
  * The file names an attachment may have: a letter or digit, then letters,
  * digits, `.`, `_` or `-` — nothing a path or URL would read as a separator,
@@ -69,12 +67,10 @@ const FHIR_ID_PATTERN = '[A-Za-z0-9\\-.]{1,64}'
  */
 const FILE_NAME_PATTERN = '[A-Za-z0-9][A-Za-z0-9._\\-]{0,127}'
 
-const FHIR_ID = new RegExp(`^${FHIR_ID_PATTERN}$`)
-
 /** A resource id in FHIR R4's id grammar. */
-const ResourceIdSchema = Schema.String.pipe(Schema.pattern(FHIR_ID)).annotations({
-  identifier: 'SnapshotResourceId',
-})
+const ResourceIdSchema = IdSchema.annotations({ identifier: 'SnapshotResourceId' })
+
+const isResourceId = Schema.is(ResourceIdSchema)
 
 /** An attachment's file name: the source file's `title`, the name it was picked under. */
 const FileNameSchema = Schema.String.pipe(
@@ -119,7 +115,7 @@ type StoredResource = FhirResource & { readonly id: string }
 
 /** A stored resource whose id is in FHIR's id grammar: what a snapshot's {@link Resource} holds. */
 const SnapshotResourceSchema = Schema.typeSchema(StoredResourceSchema).pipe(
-  Schema.filter((resource) => FHIR_ID.test(resource.id), {
+  Schema.filter((resource) => isResourceId(resource.id), {
     message: () => `A resource in a snapshot has an id in FHIR's id grammar (${FHIR_ID_PATTERN}).`,
   })
 )
