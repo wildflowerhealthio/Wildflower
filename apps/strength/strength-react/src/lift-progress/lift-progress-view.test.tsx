@@ -49,7 +49,7 @@ describe('LiftProgressView', () => {
     )
 
     expect(screen.getByRole('status').textContent).toBe(
-      '1 workout on your record has a lift that could not be read, and is left out of that lift’s progress.'
+      '1 workout has a lift whose weight is not known, so it is left out of that lift’s progress.'
     )
     expect(rowButtons().map((button) => button.textContent)).toEqual([
       'SquatOne workout, Sep 2250 lb',
@@ -58,7 +58,7 @@ describe('LiftProgressView', () => {
     rerender(<LiftProgressView {...progressProps(lifterRecord)} exerciseRequests={[]} />)
 
     expect(screen.getByRole('status').textContent).toBe(
-      '2 workouts on your record have a lift that could not be read, and are left out of that lift’s progress.'
+      '2 workouts have a lift whose weight is not known, so they are left out of that lift’s progress.'
     )
     expect(screen.queryByRole('list')).toBeNull()
 

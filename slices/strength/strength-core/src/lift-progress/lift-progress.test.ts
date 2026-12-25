@@ -10,14 +10,17 @@ import * as StrongLifts5x5 from '../plans/strong-lifts.ts'
 import {
   afterTrainingPlanDefinitionChange,
   afterWorkout,
+  exerciseSetObservationAt,
   inOneWorkout,
   type LifterRecord,
   made,
   plannedWorkoutOf,
+  someOrFail,
   squatInKilograms,
   startedLifterRecord,
 } from '../test-helpers.ts'
 import * as TrainingPlanDefinition from '../training-plan-definition/training-plan-definition.ts'
+import * as WorkoutProcedure from '../workout-procedure/workout-procedure.ts'
 import * as LiftProgress from './lift-progress.ts'
 
 describe('LiftProgress.forEachLift', () => {
@@ -90,10 +93,31 @@ describe('LiftProgress.workoutProceduresLeftOut', () => {
     fc.assert(
       fc.property(workoutOutcomesArb, fc.func(fc.boolean()), (workoutOutcomes, isReturned) => {
         const { lifterRecord } = performed(workoutOutcomes)
+        // One more workout, under way, with a set against a request never returned.
+        const latest = someOrFail(Arr.last(lifterRecord.workoutProcedures))
+        const underWay = {
+          ...latest,
+          id: 'under-way',
+          status: 'in-progress' as const,
+          performedPeriod: { ...latest.performedPeriod, end: null },
+        }
+        const setUnderWay = exerciseSetObservationAt({
+          exerciseRequest: {
+            ...someOrFail(Arr.head(lifterRecord.exerciseRequests)),
+            id: 'sr-gone',
+          },
+          workoutProcedure: underWay,
+          start: WorkoutProcedure.startOf(underWay),
+          reps: 5,
+        })
         const exerciseRequests = lifterRecord.exerciseRequests.filter(({ id }) => isReturned(id))
         const returnedIds = exerciseRequests.map(({ id }) => id)
 
-        const leftOut = LiftProgress.workoutProceduresLeftOut({ ...lifterRecord, exerciseRequests })
+        const leftOut = LiftProgress.workoutProceduresLeftOut({
+          exerciseRequests,
+          workoutProcedures: [...lifterRecord.workoutProcedures, underWay],
+          exerciseSetObservations: [...lifterRecord.exerciseSetObservations, setUnderWay],
+        })
 
         expect(leftOut.map(({ id }) => id)).toEqual(
           lifterRecord.workoutProcedures
