@@ -5,8 +5,6 @@ import {
   type TrainingPlanDefinition,
 } from '@wildflowerhealthio/strength-core'
 import {
-  type PlannedWorkoutIdentity,
-  plannedWorkoutIdentityOf,
   plannedWorkoutKeyOf,
   SubmittedWorkoutView,
   type WorkoutSubmission,
@@ -31,6 +29,7 @@ import {
   removePastWorkoutDrafts,
   removeWorkoutDraft,
   runOnLocalStorage,
+  workoutDraftKeyOf,
 } from './-workout-draft.ts'
 import styles from './-workout-due.module.css'
 
@@ -47,10 +46,10 @@ interface WorkoutAttempt {
   readonly mayAlreadyBeSaved: boolean
 }
 
-/** A submitted workout to write, and the planned workout it was entered for, whose draft goes once it is written. */
+/** A submitted workout to write, and where its draft is kept, which goes once it is written. */
 interface WorkoutToWrite {
   readonly submittedWorkout: PlannedWorkout.Submitted
-  readonly plannedWorkoutIdentity: PlannedWorkoutIdentity
+  readonly workoutDraftKey: string
 }
 
 /** Props for {@link WorkoutDue}. */
@@ -112,10 +111,8 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
     'workout',
     ({ submittedWorkout }: WorkoutToWrite) =>
       Promise.resolve(PlannedWorkout.resourcesToWriteOf(submittedWorkout)),
-    ({ plannedWorkoutIdentity }) => {
-      runOnLocalStorage(
-        removeWorkoutDraft({ patientId: session.patientId, plannedWorkoutIdentity })
-      )
+    ({ workoutDraftKey }) => {
+      runOnLocalStorage(removeWorkoutDraft(workoutDraftKey))
     }
   )
   useEffect(() => {
@@ -165,6 +162,12 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
     )
   }
 
+  const draftKeyOf = (draftedWorkout: PlannedWorkout.Type): string =>
+    workoutDraftKeyOf({
+      patientId: session.patientId,
+      plannedWorkoutKey: plannedWorkoutKeyOf(draftedWorkout),
+    })
+
   const submit = (attempt: WorkoutAttempt): void => {
     const {
       workoutSubmission: { setRepsByExerciseId, start, end },
@@ -186,7 +189,7 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
           workoutWrite.mutate(
             {
               submittedWorkout,
-              plannedWorkoutIdentity: plannedWorkoutIdentityOf(attempt.plannedWorkout),
+              workoutDraftKey: draftKeyOf(attempt.plannedWorkout),
             },
             {
               onSuccess: () => {
@@ -223,9 +226,11 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
       </>
     )
   }
+  const workoutDraftKey = draftKeyOf(shownPlannedWorkoutDue.right)
   return (
     <DraftedWorkoutView
-      key={plannedWorkoutKeyOf(shownPlannedWorkoutDue.right)}
+      key={workoutDraftKey}
+      workoutDraftKey={workoutDraftKey}
       patientId={session.patientId}
       plannedWorkout={shownPlannedWorkoutDue.right}
       now={now}

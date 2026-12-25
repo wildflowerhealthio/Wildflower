@@ -22,11 +22,7 @@ export {
   LiftProgressView,
   type LiftProgressViewProps,
 } from './lift-progress/lift-progress-view.tsx'
-export {
-  PlannedWorkoutIdentity,
-  plannedWorkoutIdentityOf,
-  plannedWorkoutKeyOf,
-} from './planned-workout/planned-workout-identity.ts'
+export { plannedWorkoutKeyOf } from './planned-workout/planned-workout-key.ts'
 export {
   PlannedWorkoutView,
   type PlannedWorkoutViewProps,

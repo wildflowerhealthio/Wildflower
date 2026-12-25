@@ -1,62 +1,74 @@
+import { useQueryClient } from '@tanstack/react-query'
+import type { PlannedWorkout } from '@wildflowerhealthio/strength-core'
 import {
-  plannedWorkoutIdentityOf,
   PlannedWorkoutView,
   type PlannedWorkoutViewProps,
   type WorkoutEntry,
   type WorkoutSubmission,
 } from '@wildflowerhealthio/strength-react'
-import { Option } from 'effect'
-import { type JSX, useEffect, useState } from 'react'
+import { DateTime, Duration, Option } from 'effect'
+import { type JSX, useEffect, useRef, useState } from 'react'
 
+import { strengthKeyOf } from '../../../../session/strength-session.ts'
 import {
   isUnderWayAt,
-  isWorkoutDraftChange,
   readWorkoutDraft,
+  removeWorkoutDraft,
   runOnLocalStorage,
+  WORKOUT_UNDER_WAY_FOR,
   type WorkoutDraft,
+  workoutDraftFrom,
   writeWorkoutDraft,
 } from './-workout-draft.ts'
 import styles from './-drafted-workout-view.module.css'
 
-/** Props for {@link DraftedWorkoutView}: the view's own, but for the entry this keeps. */
+/** Props for {@link DraftedWorkoutView}: the view's own, but for the entry this holds. */
 interface DraftedWorkoutViewProps extends Omit<
   PlannedWorkoutViewProps,
-  'resumedEntry' | 'onEntryChange'
+  'entry' | 'onEntryChange' | 'ref'
 > {
   readonly patientId: string
-}
-
-/** What is entered of the planned workout, and the form it was entered in. */
-interface EnteredWorkout {
-  readonly workoutDraft: Option.Option<WorkoutDraft>
-  /** Counts the forms opened, each on `workoutDraft` as it then stood: a form takes an entry only as it opens. */
-  readonly formNumber: number
-  /** The form was opened again because a set entered in the last one came too late. */
-  readonly refusedLateSet: boolean
+  /** Where the draft is kept (`workoutDraftKeyOf`), and this component's `key`. */
+  readonly workoutDraftKey: string
 }
 
 /** Put the lifter, whose tap changed nothing, at the line that says why. */
-const focusOnMount = (notice: HTMLElement | null): void => {
-  notice?.focus()
+const focusOnMount = (lateLine: HTMLElement | null): void => {
+  lateLine?.focus()
 }
 
+/** Whether `workoutEntry` holds sets against an `ExerciseRequest` that `plannedWorkout` does not work at. */
+const namesUnplannedRequest = (
+  plannedWorkout: PlannedWorkout.Type,
+  workoutEntry: WorkoutEntry
+): boolean =>
+  Object.keys(workoutEntry.enteredSetRepsByExerciseRequestId).some(
+    (exerciseRequestId) =>
+      !plannedWorkout.plannedWorkoutExercises.some(
+        ({ exerciseRequest }) => exerciseRequest.id === exerciseRequestId
+      )
+  )
+
 /**
- * `PlannedWorkoutView` with what is entered kept on this device as the
- * lifter's draft (`-workout-draft.ts`), and resumed as it opens. Keyed by its
- * planned workout (`plannedWorkoutKeyOf`), it opens afresh on another one.
+ * `PlannedWorkoutView` with what is entered held here, kept on this device as
+ * the lifter's draft (`-workout-draft.ts`), and resumed as it opens.
  *
  * @remarks
- * - **A workout no longer under way** (12 hours after its start) takes no more
- *   sets: a set entered is undone, and a line above says why, with a way to
- *   start again. Submitting it ends it when its last set was entered, so a
- *   page left open overnight never writes a workout spanning days.
- * - **Another tab** changing this workout's draft changes the sets shown here
- *   too, so neither tab writes over the other's and a workout submitted in
- *   one is not submitted again from the other. While a submission from here
- *   is unwritten its own sets stay.
+ * - **A workout no longer under way** ({@link WORKOUT_UNDER_WAY_FOR} after its
+ *   start) takes no more sets: a set entered is not applied, and a line above
+ *   says why, with a way to start again. Submitting it ends it when a set was
+ *   last entered or put right, so a page left open overnight never writes a
+ *   workout spanning days.
+ * - **Another tab** keeping this draft has its sets shown here. One removing
+ *   it, or entering sets at a request not planned here, shows that the record
+ *   may have changed, so it is read again: a workout submitted there moves
+ *   this tab on to the next, and any other removal leaves the sets here.
+ * - **While a submission is unwritten** the sets shown are the ones submitted,
+ *   whatever another tab enters; those show once it is refused.
  */
 const DraftedWorkoutView = ({
   patientId,
+  workoutDraftKey,
   onSubmit,
   ...plannedWorkoutViewProps
 }: DraftedWorkoutViewProps): JSX.Element => {
@@ -67,116 +79,100 @@ const DraftedWorkoutView = ({
     submitting = false,
     setsFixed = false,
   } = plannedWorkoutViewProps
-  const readKept = (): Option.Option<WorkoutDraft> =>
-    runOnLocalStorage(
-      readWorkoutDraft({
-        patientId,
-        plannedWorkoutIdentity: plannedWorkoutIdentityOf(plannedWorkout),
-        now: now(),
-      })
-    )
-  const [{ workoutDraft, formNumber, refusedLateSet }, setEnteredWorkout] =
-    useState<EnteredWorkout>(() => ({
-      workoutDraft: readKept(),
-      formNumber: 0,
-      refusedLateSet: false,
-    }))
+  const queryClient = useQueryClient()
+  const formRef = useRef<HTMLFormElement>(null)
+  const [workoutDraft, setWorkoutDraft] = useState(() =>
+    runOnLocalStorage(readWorkoutDraft({ workoutDraftKey, now: now() }))
+  )
+  const [submittedDraft, setSubmittedDraft] = useState<Option.Option<WorkoutDraft>>(Option.none())
+  /** How many sets in a row came too late, each saying so afresh. */
+  const [lateSetCount, setLateSetCount] = useState(0)
+  const shownDraft = submitting || setsFixed ? submittedDraft : workoutDraft
 
-  const reopenOnKept = (): void => {
-    const keptWorkoutDraft = readKept()
-    setEnteredWorkout((entered) => ({
-      workoutDraft: keptWorkoutDraft,
-      formNumber: entered.formNumber + 1,
-      refusedLateSet: false,
-    }))
-  }
-
-  const submissionUnwritten = submitting || setsFixed
   useEffect(() => {
-    if (submissionUnwritten) return undefined
-    const followOtherTab = (event: StorageEvent): void => {
-      const plannedWorkoutIdentity = plannedWorkoutIdentityOf(plannedWorkout)
-      if (isWorkoutDraftChange({ event, patientId, plannedWorkoutIdentity, now: now() }))
-        reopenOnKept()
+    const followOtherTab = ({ key, newValue }: StorageEvent): void => {
+      if (key !== workoutDraftKey) return
+      const keptDraft = workoutDraftFrom(newValue)
+      if (Option.isSome(keptDraft)) {
+        setWorkoutDraft(keptDraft)
+        setLateSetCount(0)
+      }
+      if (
+        !Option.exists(
+          keptDraft,
+          ({ workoutEntry }) => !namesUnplannedRequest(plannedWorkout, workoutEntry)
+        )
+      )
+        void queryClient.invalidateQueries({ queryKey: strengthKeyOf(patientId) })
     }
     window.addEventListener('storage', followOtherTab)
     return () => {
       window.removeEventListener('storage', followOtherTab)
     }
-  })
+  }, [patientId, plannedWorkout, queryClient, workoutDraftKey])
 
-  const keepEntry = (workoutEntry: WorkoutEntry): void => {
+  const enter = (workoutEntry: WorkoutEntry): void => {
     const lastEnteredAt = now()
-    const isLate = Option.exists(
-      workoutEntry.start,
-      (start) => !isUnderWayAt({ start, now: lastEnteredAt })
-    )
-    if (isLate) {
-      setEnteredWorkout((entered) => ({
-        ...entered,
-        formNumber: entered.formNumber + 1,
-        refusedLateSet: true,
-      }))
+    if (
+      Option.exists(workoutEntry.start, (start) => !isUnderWayAt({ start, now: lastEnteredAt }))
+    ) {
+      setLateSetCount((count) => count + 1)
       return
     }
-    const enteredWorkoutDraft: WorkoutDraft = {
-      plannedWorkoutIdentity: plannedWorkoutIdentityOf(plannedWorkout),
-      workoutEntry,
-      lastEnteredAt,
-    }
-    runOnLocalStorage(writeWorkoutDraft({ patientId, workoutDraft: enteredWorkoutDraft }))
-    setEnteredWorkout((entered) => ({
-      ...entered,
-      workoutDraft: Option.some(enteredWorkoutDraft),
-      refusedLateSet: false,
-    }))
+    const enteredDraft: WorkoutDraft = { workoutEntry, lastEnteredAt }
+    runOnLocalStorage(writeWorkoutDraft({ workoutDraftKey, workoutDraft: enteredDraft }))
+    setWorkoutDraft(Option.some(enteredDraft))
+    setLateSetCount(0)
   }
 
-  /** `workoutSubmission`, ended when its last set was entered if it is submitted once past. */
-  const endedWhileUnderWay = (workoutSubmission: WorkoutSubmission): WorkoutSubmission =>
-    isUnderWayAt({ start: workoutSubmission.start, now: workoutSubmission.end })
-      ? workoutSubmission
-      : {
-          ...workoutSubmission,
-          end: Option.match(workoutDraft, {
-            onNone: () => workoutSubmission.start,
-            onSome: ({ lastEnteredAt }) => lastEnteredAt,
-          }),
-        }
+  const clearSets = (): void => {
+    runOnLocalStorage(removeWorkoutDraft(workoutDraftKey))
+    setWorkoutDraft(Option.none())
+    setLateSetCount(0)
+    formRef.current?.focus()
+  }
+
+  const submit = (workoutSubmission: WorkoutSubmission): void => {
+    const { start, end } = workoutSubmission
+    setSubmittedDraft(workoutDraft)
+    setLateSetCount(0)
+    onSubmit({
+      ...workoutSubmission,
+      end: workoutDraft.pipe(
+        Option.filter(() => !isUnderWayAt({ start, now: end })),
+        // The clock may have been set back since the start.
+        Option.map(({ lastEnteredAt }) => DateTime.max(start, lastEnteredAt)),
+        Option.getOrElse(() => end)
+      ),
+    })
+  }
 
   return (
     <>
-      {refusedLateSet && (
+      {lateSetCount > 0 && (
         <div className={styles['drafted-workout-view__late']}>
           <p
-            key={formNumber}
+            key={lateSetCount}
             ref={focusOnMount}
             tabIndex={-1}
             role="alert"
             className={styles['drafted-workout-view__late-line']}
           >
-            You started this workout more than 12 hours ago, so its sets can’t be changed. Submit it
-            to save them as they are, or clear them to start it again now.
+            You started this workout more than {Duration.toHours(WORKOUT_UNDER_WAY_FOR)} hours ago,
+            so its sets can’t be changed. Submit it to save them as they are, or clear them to start
+            it again now.
           </p>
-          <button
-            type="button"
-            className="button-3 outline"
-            disabled={pending}
-            onClick={reopenOnKept}
-          >
+          <button type="button" className="button-3 outline" disabled={pending} onClick={clearSets}>
             Clear sets
           </button>
         </div>
       )}
       <PlannedWorkoutView
-        key={formNumber}
         {...plannedWorkoutViewProps}
-        resumedEntry={Option.map(workoutDraft, ({ workoutEntry }) => workoutEntry)}
-        onEntryChange={keepEntry}
-        onSubmit={(workoutSubmission) => {
-          setEnteredWorkout((entered) => ({ ...entered, refusedLateSet: false }))
-          onSubmit(endedWhileUnderWay(workoutSubmission))
-        }}
+        ref={formRef}
+        entry={Option.map(shownDraft, ({ workoutEntry }) => workoutEntry)}
+        onEntryChange={enter}
+        onSubmit={submit}
       />
     </>
   )

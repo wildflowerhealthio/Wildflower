@@ -1,8 +1,5 @@
-import { KeyValueStore } from '@effect/platform'
-import { PlannedWorkoutIdentity } from '@wildflowerhealthio/strength-react'
-import { DateTime, Duration, Effect, Layer, Option, pipe, Schema } from 'effect'
-
-const isSamePlannedWorkout = Schema.equivalence(PlannedWorkoutIdentity)
+import { KeyValueStore, type Error as PlatformError } from '@effect/platform'
+import { DateTime, Duration, Effect, Layer, Option, Schema } from 'effect'
 
 /**
  * An `ExerciseRequest`'s id, which the sets entered against it are kept
@@ -14,12 +11,12 @@ const ExerciseRequestId = Schema.String.pipe(Schema.pattern(/^[A-Za-z0-9\-.]{1,6
 
 /**
  * The sets entered of one planned workout, by the `ExerciseRequest` each was
- * entered against, its start and when a set was last entered, kept until it
- * is submitted: a set not done is `null`, the start an ISO instant or `null`.
- * Its lifter is the key it is kept under ({@link workoutDraftKeyOf}).
+ * entered against, its start and when a set was last entered or put right,
+ * kept until it is submitted: a set not done is `null`, the start an ISO
+ * instant or `null`. Its lifter and planned workout are the key it is kept
+ * under ({@link workoutDraftKeyOf}).
  */
 const WorkoutDraft = Schema.Struct({
-  plannedWorkoutIdentity: PlannedWorkoutIdentity,
   workoutEntry: Schema.Struct({
     enteredSetRepsByExerciseRequestId: Schema.Record({
       key: ExerciseRequestId,
@@ -27,21 +24,21 @@ const WorkoutDraft = Schema.Struct({
     }),
     start: Schema.OptionFromNullOr(Schema.DateTimeUtc),
   }),
-  /** When a set was last entered or put right. */
   lastEnteredAt: Schema.DateTimeUtc,
 })
 type WorkoutDraft = typeof WorkoutDraft.Type
 
-/** A kept draft's start alone, which reads whatever shape the rest was kept in. */
-const WorkoutDraftStart = Schema.Struct({
-  workoutEntry: Schema.Struct({ start: WorkoutDraft.fields.workoutEntry.fields.start }),
-})
-
 /** What every draft's key starts with, and no other key this app keeps does. */
 const WORKOUT_DRAFT_KEY_PREFIX = 'wildflower.strength.workout-draft.'
 
-/** The key a lifter's one draft is kept under. */
-const workoutDraftKeyOf = (patientId: string): string => `${WORKOUT_DRAFT_KEY_PREFIX}${patientId}`
+/** The key a lifter's draft of one planned workout (`plannedWorkoutKeyOf`) is kept under. */
+const workoutDraftKeyOf = ({
+  patientId,
+  plannedWorkoutKey,
+}: {
+  readonly patientId: string
+  readonly plannedWorkoutKey: string
+}): string => `${WORKOUT_DRAFT_KEY_PREFIX}${patientId}.${plannedWorkoutKey}`
 
 const workoutDraftStore = Effect.map(KeyValueStore.KeyValueStore, (store) =>
   store.forSchema(WorkoutDraft)
@@ -69,108 +66,71 @@ const isUnderWayAt = ({
   readonly now: DateTime.Utc
 }): boolean => DateTime.lessThanOrEqualTo(now, DateTime.addDuration(start, WORKOUT_UNDER_WAY_FOR))
 
-/**
- * Whether `workoutDraft` is resumed at `now` for the planned workout
- * `plannedWorkoutIdentity` names: it is for that one, and still under way.
- */
-const isResumable = ({
-  workoutDraft,
-  plannedWorkoutIdentity,
+/** The draft kept under `workoutDraftKey` if it reads and has a start under way at `now`. */
+const keptUnderWayAt = ({
+  workoutDraftKey,
   now,
 }: {
-  readonly workoutDraft: WorkoutDraft
-  readonly plannedWorkoutIdentity: PlannedWorkoutIdentity
+  readonly workoutDraftKey: string
   readonly now: DateTime.Utc
-}): boolean =>
-  isSamePlannedWorkout(workoutDraft.plannedWorkoutIdentity, plannedWorkoutIdentity) &&
-  Option.exists(workoutDraft.workoutEntry.start, (start) => isUnderWayAt({ start, now }))
+}): Effect.Effect<
+  Option.Option<WorkoutDraft>,
+  PlatformError.PlatformError,
+  KeyValueStore.KeyValueStore
+> =>
+  workoutDraftStore.pipe(
+    Effect.flatMap((store) => store.get(workoutDraftKey)),
+    Effect.map(
+      Option.filter(({ workoutEntry }) =>
+        Option.exists(workoutEntry.start, (start) => isUnderWayAt({ start, now }))
+      )
+    ),
+    Effect.catchTag('ParseError', () => Effect.succeedNone)
+  )
 
 /**
- * The lifter `patientId`'s draft, if it is resumed at `now` for the planned
- * workout `plannedWorkoutIdentity` names ({@link isResumable}). Any other,
- * one that does not decode, or a store that refuses the read, reads as none.
- *
- * @remarks
- * A read removes nothing: the tab reading may show an older record than the
- * one the draft was entered on. A draft not resumed is written over by the
- * lifter's next one, or removed once its workout is no longer under way
- * ({@link removePastWorkoutDrafts}).
+ * The draft kept under `workoutDraftKey`, if its workout is still under way
+ * at `now`; one that does not decode, or a store that refuses the read, reads
+ * as none. A read removes nothing.
  */
-const readWorkoutDraft = ({
-  patientId,
-  plannedWorkoutIdentity,
-  now,
-}: {
-  readonly patientId: string
-  readonly plannedWorkoutIdentity: PlannedWorkoutIdentity
+const readWorkoutDraft = (kept: {
+  readonly workoutDraftKey: string
   readonly now: DateTime.Utc
 }): Effect.Effect<Option.Option<WorkoutDraft>, never, KeyValueStore.KeyValueStore> =>
-  workoutDraftStore.pipe(
-    Effect.flatMap((store) => store.get(workoutDraftKeyOf(patientId))),
-    Effect.map(
-      Option.filter((workoutDraft) => isResumable({ workoutDraft, plannedWorkoutIdentity, now }))
-    ),
-    Effect.catchTag('ParseError', () => Effect.succeedNone),
+  keptUnderWayAt(kept).pipe(
     Effect.catchAll((refusal) =>
       logRefusal('read')(refusal).pipe(Effect.as(Option.none<WorkoutDraft>()))
     )
   )
 
-/**
- * Remove the lifter `patientId`'s draft of `plannedWorkoutIdentity`: its
- * workout is written, or nothing of it is entered. A draft of another planned
- * workout, kept since by another tab, stays.
- */
-const removeWorkoutDraft = ({
-  patientId,
-  plannedWorkoutIdentity,
-}: {
-  readonly patientId: string
-  readonly plannedWorkoutIdentity: PlannedWorkoutIdentity
-}): Effect.Effect<void, never, KeyValueStore.KeyValueStore> =>
-  Effect.gen(function* () {
-    const store = yield* workoutDraftStore
-    const key = workoutDraftKeyOf(patientId)
-    const keptWorkoutDraft = yield* store.get(key)
-    if (
-      Option.exists(keptWorkoutDraft, (kept) =>
-        isSamePlannedWorkout(kept.plannedWorkoutIdentity, plannedWorkoutIdentity)
-      )
-    )
-      yield* store.remove(key)
-  }).pipe(
-    // Not a draft this tab kept, so not one it lets go.
-    Effect.catchTag('ParseError', () => Effect.void),
+/** Remove the draft kept under `workoutDraftKey`: its workout is written, or the lifter cleared it. */
+const removeWorkoutDraft = (
+  workoutDraftKey: string
+): Effect.Effect<void, never, KeyValueStore.KeyValueStore> =>
+  Effect.flatMap(workoutDraftStore, (store) => store.remove(workoutDraftKey)).pipe(
     Effect.catchAll(logRefusal('remove'))
   )
 
 /**
- * Keep `workoutDraft` as the lifter `patientId`'s draft, replacing any other.
- * An entry with no start has no set entered, so there is nothing to keep: the
- * draft of that planned workout is removed instead.
+ * Keep `workoutDraft` under `workoutDraftKey`, one with no set entered too:
+ * another tab then shows none either, where a draft removed says that its
+ * workout may be submitted.
  */
 const writeWorkoutDraft = ({
-  patientId,
+  workoutDraftKey,
   workoutDraft,
 }: {
-  readonly patientId: string
+  readonly workoutDraftKey: string
   readonly workoutDraft: WorkoutDraft
 }): Effect.Effect<void, never, KeyValueStore.KeyValueStore> =>
-  Option.isNone(workoutDraft.workoutEntry.start)
-    ? removeWorkoutDraft({
-        patientId,
-        plannedWorkoutIdentity: workoutDraft.plannedWorkoutIdentity,
-      })
-    : Effect.flatMap(workoutDraftStore, (store) =>
-        store.set(workoutDraftKeyOf(patientId), workoutDraft)
-      ).pipe(Effect.catchAll(logRefusal('keep')))
+  Effect.flatMap(workoutDraftStore, (store) => store.set(workoutDraftKey, workoutDraft)).pipe(
+    Effect.catchAll(logRefusal('keep'))
+  )
 
 /**
- * Remove, of the drafts kept under `storedKeys`, every lifter's whose workout
- * is no longer under way at `now`, so no patient id or reps outlive it on the
- * device. A key that is not a draft's is left alone, and so is a draft still
- * under way, in whatever shape another version of the app kept it: only its
- * start is read. One with no readable start can never be resumed, and goes.
+ * Remove, of the drafts kept under `storedKeys`, every one that would not be
+ * resumed at `now`, whoever's it is, so no patient id or reps outlive their
+ * workout on the device. A key that is not a draft's is left alone.
  */
 const removePastWorkoutDrafts = ({
   storedKeys,
@@ -181,49 +141,22 @@ const removePastWorkoutDrafts = ({
 }): Effect.Effect<void, never, KeyValueStore.KeyValueStore> =>
   Effect.forEach(
     storedKeys.filter((key) => key.startsWith(WORKOUT_DRAFT_KEY_PREFIX)),
-    (key) =>
-      Effect.gen(function* () {
-        const store = yield* KeyValueStore.KeyValueStore
-        const start = yield* store
-          .forSchema(WorkoutDraftStart)
-          .get(key)
-          .pipe(
-            Effect.map(Option.flatMap(({ workoutEntry }) => workoutEntry.start)),
-            Effect.catchTag('ParseError', () => Effect.succeedNone)
-          )
-        if (!Option.exists(start, (started) => isUnderWayAt({ start: started, now })))
-          yield* store.remove(key)
-      }).pipe(Effect.catchAll(logRefusal('remove'))),
+    (workoutDraftKey) =>
+      keptUnderWayAt({ workoutDraftKey, now }).pipe(
+        Effect.flatMap(
+          Option.match({
+            onNone: () => removeWorkoutDraft(workoutDraftKey),
+            onSome: () => Effect.void,
+          })
+        ),
+        Effect.catchAll(logRefusal('read'))
+      ),
     { discard: true }
   )
 
-const decodeWorkoutDraft = Schema.decodeOption(Schema.parseJson(WorkoutDraft))
-
-/**
- * Whether `event`, another tab's change to storage, changed what the lifter
- * `patientId` has entered of the planned workout `plannedWorkoutIdentity`
- * names: a draft of it still under way was kept, or removed because its
- * workout was submitted or its last set made not done. A draft of another
- * planned workout written over it, and a past one removed, change nothing of
- * what was entered.
- */
-const isWorkoutDraftChange = ({
-  event,
-  patientId,
-  plannedWorkoutIdentity,
-  now,
-}: {
-  readonly event: StorageEvent
-  readonly patientId: string
-  readonly plannedWorkoutIdentity: PlannedWorkoutIdentity
-  readonly now: DateTime.Utc
-}): boolean =>
-  event.key === workoutDraftKeyOf(patientId) &&
-  pipe(
-    Option.fromNullable(event.newValue ?? event.oldValue),
-    Option.flatMap((keptOrRemoved) => decodeWorkoutDraft(keptOrRemoved)),
-    Option.exists((workoutDraft) => isResumable({ workoutDraft, plannedWorkoutIdentity, now }))
-  )
+/** The draft another tab has just kept, from its `storage` event's `newValue`; none when it removed one. */
+const workoutDraftFrom = (newValue: string | null): Option.Option<WorkoutDraft> =>
+  Option.flatMap(Option.fromNullable(newValue), Schema.decodeOption(Schema.parseJson(WorkoutDraft)))
 
 /**
  * The page's `localStorage`. A browser that refuses even to hand it over
@@ -253,7 +186,6 @@ const localStorageKeys = (): readonly string[] =>
 
 export {
   isUnderWayAt,
-  isWorkoutDraftChange,
   localStorageKeys,
   readWorkoutDraft,
   removePastWorkoutDrafts,
@@ -261,6 +193,7 @@ export {
   runOnLocalStorage,
   WORKOUT_UNDER_WAY_FOR,
   WorkoutDraft,
+  workoutDraftFrom,
   workoutDraftKeyOf,
   writeWorkoutDraft,
 }

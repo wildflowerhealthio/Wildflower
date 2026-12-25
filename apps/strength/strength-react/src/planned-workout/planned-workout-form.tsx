@@ -7,10 +7,9 @@ import {
   TrainingPlanDefinition,
 } from '@wildflowerhealthio/strength-core'
 import { Array as Arr, type DateTime, Option, pipe, Record as EffectRecord } from 'effect'
-import type { JSX, SubmitEvent } from 'react'
+import type { JSX, Ref, SubmitEvent } from 'react'
 import { useId, useState } from 'react'
 
-import { useFormState } from '../form/use-form-state.ts'
 import type { EnteredSetReps } from './entered-set-reps.ts'
 import { PlannedWorkoutExercise } from './planned-workout-exercise.tsx'
 import { SetsNotEnteredConfirmDialog } from './sets-not-entered-confirm-dialog.tsx'
@@ -21,13 +20,14 @@ import styles from './planned-workout-form.module.css'
 interface PlannedWorkoutFormProps {
   /** The workout due, as `PlannedWorkout.make` planned it. */
   readonly plannedWorkout: PlannedWorkout.Type
-  /** What was entered of this planned workout before, to carry on from; nothing when absent. */
-  readonly resumedEntry?: Option.Option<WorkoutEntry>
+  /** What is entered of this planned workout, which the caller holds; `None` with nothing entered. */
+  readonly entry: Option.Option<WorkoutEntry>
   /**
-   * Called with everything entered so far after each set entered — a tap on a
-   * set not done, or a choice from a done set's reps row — for the caller to keep.
+   * Called with everything entered after each set entered — a tap on a
+   * set not done, or a choice from a done set's reps row. It is entered once
+   * the caller passes it back as `entry`.
    */
-  readonly onEntryChange?: (workoutEntry: WorkoutEntry) => void
+  readonly onEntryChange: (workoutEntry: WorkoutEntry) => void
   /**
    * The clock, read when the first set is entered (the workout's start) and
    * when it is submitted (its end) — never while rendering.
@@ -73,6 +73,8 @@ interface PlannedWorkoutFormProps {
    * through — shown in an `ErrorBanner`; `null` or absent when it didn't.
    */
   readonly error?: unknown
+  /** The form's element, which takes focus only from a script. */
+  readonly ref?: Ref<HTMLFormElement>
 }
 
 /** Nothing entered yet. */
@@ -83,12 +85,11 @@ const EMPTY_WORKOUT_ENTRY: WorkoutEntry = {
 
 /**
  * `PlannedWorkoutView`'s body for one planned workout: its heading, an
- * exercise card per exercise and the submit action, holding the reps entered
- * so far.
+ * exercise card per exercise and the submit action.
  */
 const PlannedWorkoutForm = ({
   plannedWorkout,
-  resumedEntry = Option.none(),
+  entry,
   onEntryChange,
   now,
   onSubmit,
@@ -98,9 +99,10 @@ const PlannedWorkoutForm = ({
   setsFixed = false,
   unwrittenLoadChange = Option.none(),
   error,
+  ref,
 }: PlannedWorkoutFormProps): JSX.Element => {
   const headingId = useId()
-  const form = useFormState(() => Option.getOrElse(resumedEntry, () => EMPTY_WORKOUT_ENTRY))
+  const shownEntry = Option.getOrElse(entry, () => EMPTY_WORKOUT_ENTRY)
   const [confirmingSetsNotEntered, setConfirmingSetsNotEntered] = useState(false)
   /** The one set whose reps choices are open, if any: opening another's closes them. */
   const [openSetChoices, setOpenSetChoices] = useState<
@@ -110,7 +112,7 @@ const PlannedWorkoutForm = ({
   const enteredSetRepsOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): EnteredSetReps =>
     Option.getOrElse(
       EffectRecord.get(
-        form.value.enteredSetRepsByExerciseRequestId,
+        shownEntry.enteredSetRepsByExerciseRequestId,
         plannedWorkoutExercise.exerciseRequest.id
       ),
       () =>
@@ -132,7 +134,7 @@ const PlannedWorkoutForm = ({
    * When the first set still entered was: `None` once none is, as when a
    * changed exercise's sets were the only ones, so the next set reads the clock.
    */
-  const start = anySetEntered ? form.value.start : Option.none()
+  const start = anySetEntered ? shownEntry.start : Option.none()
   const setsNotEnteredCount = plannedWorkout.plannedWorkoutExercises
     .flatMap(enteredSetRepsOf)
     .filter(Option.isNone).length
@@ -171,7 +173,7 @@ const PlannedWorkoutForm = ({
             : Option.toArray(
                 Option.map(
                   EffectRecord.get(
-                    form.value.enteredSetRepsByExerciseRequestId,
+                    shownEntry.enteredSetRepsByExerciseRequestId,
                     exerciseRequest.id
                   ),
                   (enteredSetReps) => [exerciseRequest.id, enteredSetReps] as const
@@ -187,8 +189,7 @@ const PlannedWorkoutForm = ({
       // With every set back to not done the workout has not started: the next set reads the clock.
       start: anySetStillEntered ? Option.orElse(start, () => Option.some(now())) : Option.none(),
     }
-    form.replace(workoutEntry)
-    onEntryChange?.(workoutEntry)
+    onEntryChange(workoutEntry)
   }
 
   const submitWorkout = (): void => {
@@ -220,6 +221,8 @@ const PlannedWorkoutForm = ({
   const dayLabel = TrainingPlanDefinition.Day.labelOf(plannedWorkout.trainingPlanDefinitionDay)
   return (
     <form
+      ref={ref}
+      tabIndex={-1}
       className={styles['planned-workout-form']}
       aria-labelledby={headingId}
       noValidate
