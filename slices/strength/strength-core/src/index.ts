@@ -21,8 +21,9 @@
  * record and `SubmittedWorkout.correct` puts its reps right, each making the
  * progression that followed again. {@link LiftProgress} is
  * a lift's attempts over the completed workouts, each at the load it was
- * judged against, also derived. {@link StrongLifts5x5}
- * is a template; {@link ExerciseParameter} and {@link StrengthFeature} hold
+ * judged against, and a {@link PerformedWorkout} one completed workout with how
+ * long its sets took and the rest between them, both also derived.
+ * {@link StrongLifts5x5} is a template; {@link ExerciseParameter} and {@link StrengthFeature} hold
  * the lifting codes. {@link BarLoading} says which plates load a bar to a
  * load, {@link WarmUpSet} the warm-up sets before a work load, and
  * {@link BarbellLift} both for an exercise of a planned workout.
@@ -43,6 +44,7 @@ export { StrengthFeature } from './strength-feature/index.ts'
 export { ExerciseParameter } from './exercise-parameter/index.ts'
 export { LiftProgress } from './lift-progress/index.ts'
 export { Load } from './load/index.ts'
+export { PerformedWorkout } from './performed-workout/index.ts'
 export { PlannedWorkout } from './planned-workout/index.ts'
 export { StrongLifts5x5 } from './plans/index.ts'
 export { SubmittedWorkout } from './submitted-workout/index.ts'

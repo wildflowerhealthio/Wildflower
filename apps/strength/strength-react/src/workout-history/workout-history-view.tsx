@@ -1,18 +1,17 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { ItemList } from '@wildflowerhealthio/react-tundraish'
 import {
   type ExerciseRequest,
   type ExerciseSetObservation,
-  WorkoutProcedure,
+  PerformedWorkout,
+  type WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core'
 import { Array as Arr, Option, pipe } from 'effect'
 import type { JSX } from 'react'
 import { useId } from 'react'
 
-import { workoutTitleOf } from '../workout-title.ts'
 import { LatestWorkoutActions } from './latest-workout-actions.tsx'
 import type { LatestWorkoutChange } from './latest-workout-change.ts'
-import { workoutExerciseItemOf } from './workout-exercise-item.tsx'
+import { PerformedWorkoutLifts } from './performed-workout-lifts.tsx'
 import styles from './workout-history-view.module.css'
 
 interface WorkoutHistoryViewProps {
@@ -35,17 +34,15 @@ interface WorkoutHistoryViewProps {
 /**
  * The **workout history**: every completed workout, newest first, each under
  * its day's label and the date it started, listing the exercises it carried
- * out with their load, sets × reps, the reps of each set logged, and whether
- * they met it.
+ * out with their load, the reps of each set logged, and whether they met it.
+ * One whose sets are timed says how long it took, draws them on a line of
+ * time and opens to how long each took and the rest before it.
  *
  * @remarks
  * Grouped by workout, not by calendar day: two workouts on one day are two
- * groups. Order is `WorkoutProcedure.completedByStart`, reversed; met or
- * failed is `ExerciseRequest.isMetBy` over the workout's attempt
- * (`ExerciseRequest.attemptsAt`). An exercise the workout carried out with no
- * set logged is no attempt, and reads "Skipped". A set's exercise is named
- * even when its `ExerciseRequest` is not among `exerciseRequests` — history
- * is never hidden for a missing `ServiceRequest` — but then has no badge.
+ * groups. What each shows is `PerformedWorkout`'s to say: an exercise with no
+ * set logged reads "Skipped", and one whose `ExerciseRequest` is not among
+ * `exerciseRequests` has neither load nor badge.
  *
  * With a `latestWorkoutChange`, the workout it names has "Correct" and
  * "Remove" under its exercises, or the sentence that says why it can no
@@ -59,35 +56,34 @@ const WorkoutHistoryView = ({
   latestWorkoutChange = Option.none(),
 }: WorkoutHistoryViewProps): JSX.Element => {
   const headingId = useId()
-  const completedNewestFirst = Arr.reverse(WorkoutProcedure.completedByStart(workoutProcedures))
+  const newestFirst = Arr.reverse(
+    PerformedWorkout.forEachCompleted({
+      workoutProcedures,
+      exerciseSetObservations,
+      exerciseRequests,
+    })
+  )
   return (
     <section className={styles['workout-history-view']} aria-labelledby={headingId}>
       <h2 id={headingId} className={cn('text-heading-6', styles['workout-history-view__heading'])}>
         History
       </h2>
-      {completedNewestFirst.length === 0 ? (
+      {newestFirst.length === 0 ? (
         <p className={cn('text-body-2', styles['workout-history-view__empty'])}>
           No workouts yet. Submit one and it will show up here.
         </p>
       ) : (
-        completedNewestFirst.map((workoutProcedure) => (
-          <div key={workoutProcedure.id} className={styles['workout-history-view__workout']}>
-            <ItemList
-              title={workoutTitleOf(workoutProcedure)}
-              items={Arr.filterMap(
-                WorkoutProcedure.serviceRequestIdsOf(workoutProcedure),
-                (serviceRequestId) =>
-                  workoutExerciseItemOf({
-                    workoutProcedure,
-                    serviceRequestId,
-                    exerciseSetObservations,
-                    exerciseRequests,
-                  })
-              )}
-            />
+        newestFirst.map((performedWorkout) => (
+          <div
+            key={performedWorkout.workoutProcedure.id}
+            className={styles['workout-history-view__workout']}
+          >
+            <PerformedWorkoutLifts performedWorkout={performedWorkout} />
             {pipe(
               latestWorkoutChange,
-              Option.filter(({ procedureId }) => procedureId === workoutProcedure.id),
+              Option.filter(
+                ({ procedureId }) => procedureId === performedWorkout.workoutProcedure.id
+              ),
               Option.map((latestWorkoutChangeHere) => (
                 <LatestWorkoutActions key="actions" latestWorkoutChange={latestWorkoutChangeHere} />
               )),

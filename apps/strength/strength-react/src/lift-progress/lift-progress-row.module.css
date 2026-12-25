@@ -29,7 +29,7 @@
 
 .lift-progress-row__text {
   display: flex;
-  flex: 1;
+  flex: 0 1 auto;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
@@ -52,20 +52,6 @@
   font-weight: var(--font-weight-3);
   font-variant-numeric: tabular-nums;
   color: var(--color-foreground);
-}
-
-.lift-progress-row__chevron {
-  flex: 0 0 auto;
-  fill: none;
-  stroke: var(--color-neutral-5);
-  stroke-width: 1.5px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform 150ms ease;
-}
-
-.lift-progress-row__chevron--expanded {
-  transform: rotate(90deg);
 }
 
 .lift-progress-row__detail {

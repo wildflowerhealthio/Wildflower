@@ -702,16 +702,16 @@ const plannedWorkoutOf = (lifterRecord: LifterRecord): PlannedWorkout.Type =>
   made(PlannedWorkout.make(lifterRecord))
 
 /**
- * The workout due next submitted with `setRepsByExerciseId`, as the
+ * The workout due next submitted with `setsByExerciseId`, as the
  * `workoutProcedures.length`th workout ({@link lifterWorkoutStartAt} to
  * {@link lifterWorkoutEndAt}), every id minted from that index.
  */
-const submittedOf = ({
+const submittedSetsOf = ({
   lifterRecord,
-  setRepsByExerciseId,
+  setsByExerciseId,
 }: {
   readonly lifterRecord: LifterRecord
-  readonly setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+  readonly setsByExerciseId: PlannedWorkout.SetsByExerciseId
 }): PlannedWorkout.Submitted => {
   const index = lifterRecord.workoutProcedures.length
   return made(
@@ -720,7 +720,7 @@ const submittedOf = ({
       subject: SUBJECT,
       start: lifterWorkoutStartAt(index),
       end: lifterWorkoutEndAt(index),
-      setsByExerciseId: PlannedWorkout.untimedSetsOf(setRepsByExerciseId),
+      setsByExerciseId,
       mintId: (idToMint) => {
         if (idToMint.resourceType === 'Procedure') return `workout-${index}`
         if (idToMint.resourceType === 'Observation')
@@ -730,6 +730,19 @@ const submittedOf = ({
     })
   )
 }
+
+/** {@link submittedSetsOf} for `setRepsByExerciseId`, no set timed. */
+const submittedOf = ({
+  lifterRecord,
+  setRepsByExerciseId,
+}: {
+  readonly lifterRecord: LifterRecord
+  readonly setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+}): PlannedWorkout.Submitted =>
+  submittedSetsOf({
+    lifterRecord,
+    setsByExerciseId: PlannedWorkout.untimedSetsOf(setRepsByExerciseId),
+  })
 
 /**
  * The lifter's record with some of its sets timed on their own, as a watch
@@ -799,6 +812,54 @@ const afterWorkout = ({
     lifterRecord,
     submitted: submittedOf({ lifterRecord, setRepsByExerciseId }),
   })
+
+/** A set as it was paced. */
+interface PacedSet {
+  readonly reps: number
+  /** Seconds from the end of the set before it, or the workout's start; negative when the two overlap. */
+  readonly restSeconds: number
+  readonly tookSeconds: number
+  /** Whether when it was done is on the record. */
+  readonly isTimed: boolean
+}
+
+/**
+ * The lifter's record once the workout due is submitted with
+ * `pacedSetsByExerciseId` and written: its sets one after another, lift by
+ * lift in the order given.
+ */
+const afterPacedWorkout = ({
+  lifterRecord,
+  pacedSetsByExerciseId,
+}: {
+  readonly lifterRecord: LifterRecord
+  readonly pacedSetsByExerciseId: Readonly<Record<string, readonly PacedSet[]>>
+}): LifterRecord => {
+  const workoutStart = lifterWorkoutStartAt(lifterRecord.workoutProcedures.length)
+  const [, performedSetsByLift] = Arr.mapAccum(
+    Object.entries(pacedSetsByExerciseId),
+    workoutStart,
+    (liftBeforeEnd, [exerciseId, pacedSets]) => {
+      const [liftEnd, performedSets] = Arr.mapAccum(
+        pacedSets,
+        liftBeforeEnd,
+        (setBeforeEnd, { reps, restSeconds, tookSeconds, isTimed }) => {
+          const start = DateTime.add(setBeforeEnd, { seconds: restSeconds })
+          const end = DateTime.add(start, { seconds: tookSeconds })
+          return [end, { reps, span: isTimed ? Option.some({ start, end }) : Option.none() }]
+        }
+      )
+      return [liftEnd, [exerciseId, performedSets] as const]
+    }
+  )
+  return withSubmitted({
+    lifterRecord,
+    submitted: submittedSetsOf({
+      lifterRecord,
+      setsByExerciseId: Object.fromEntries(performedSetsByLift),
+    }),
+  })
+}
 
 /**
  * The lifter's record as an app that logs several attempts at one lift in one
@@ -1096,6 +1157,7 @@ const squatInKilograms: TrainingPlanDefinition.Type = made(
 )
 
 export {
+  afterPacedWorkout,
   afterLoadChange,
   afterTrainingPlanDefinitionChange,
   afterWorkout,
@@ -1146,6 +1208,7 @@ export {
   dayLabelArb,
 }
 export type {
+  PacedSet,
   InPlaceEdit,
   LifterRecord,
   PerformedWorkout,

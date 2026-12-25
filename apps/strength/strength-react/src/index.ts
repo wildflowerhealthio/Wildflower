@@ -6,7 +6,7 @@
  * training plan definition at a load per exercise;
  * {@link TrainingPlanDefinitionEditor} creates or edits one (or seeds one from
  * StrongLifts 5×5); {@link WorkoutHistoryView} lists the completed
- * workouts, offering a correction or a removal on the latest;
+ * workouts, with how long timed sets took and the rests between them, offering a correction or a removal on the latest;
  * {@link WorkoutCorrectionView} puts that workout's reps right; and
  * {@link LiftProgressView} charts each lift's load across them.
  *

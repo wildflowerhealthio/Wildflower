@@ -264,6 +264,12 @@ const correctSquatSet5Elsewhere = (): void => {
   })
 }
 
+/** The lift of a workout in the history whose row shows `loadAndReps`, e.g. `"45 lb 5/5/5/5/4"`, once there is one. */
+const findLiftShowing = (loadAndReps: string): Promise<HTMLElement> =>
+  screen.findByText(
+    (_, element) => element?.tagName === 'LI' && element.textContent.includes(loadAndReps)
+  )
+
 /** The reps the server holds for a set. */
 const storedRepsOf = (observationId: string): number | null | undefined =>
   server.stored('Observation', Observation.Schema).find(({ id }) => id === observationId)
@@ -382,7 +388,7 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     // Assert — back on the history, the workout as corrected
-    expect(await screen.findByText(/45 lb · 5×5 · 5\/5\/5\/5\/3/)).toBeDefined()
+    expect(await findLiftShowing('45 lb 5/5/5/5/3')).toBeDefined()
     expect(server.writeTypes).toEqual(['transaction'])
     expect(statusesOf('Procedure')).toEqual({ 'workout-0': 'completed' })
     expect(statusesOf('Observation')).toEqual({
@@ -409,7 +415,7 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     seedStartedLifter(server)
     seedWorkout(server, { squat: [8, 5, 5, 5, 5] })
     await openWorkoutsTab(user, 'B')
-    expect(await screen.findByText(/45 lb · 5×5 · 8\/5\/5\/5\/5/)).toBeDefined()
+    expect(await findLiftShowing('45 lb 8/5/5/5/5')).toBeDefined()
     expect(screen.getAllByText('Met').length).toBeGreaterThan(0)
 
     // Act — the fifth set made 7 reps too
@@ -421,7 +427,7 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     // Assert — only the fifth set changed, and the squat's next load stands
-    expect(await screen.findByText(/45 lb · 5×5 · 8\/5\/5\/5\/7/)).toBeDefined()
+    expect(await findLiftShowing('45 lb 8/5/5/5/7')).toBeDefined()
     expect(storedRepsOf('set-0-squat-00')).toBe(8)
     expect(statusesOf('Observation')).toMatchObject({
       'set-0-squat-00': 'final',
@@ -500,7 +506,7 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     // Assert
-    expect(await screen.findByText(/45 lb · 5×5 · 5\/5\/5\/5\/4/)).toBeDefined()
+    expect(await findLiftShowing('45 lb 5/5/5/5/4')).toBeDefined()
     expect(server.writeTypes).toEqual(['transaction', 'transaction'])
     expect(statusesOf('ServiceRequest')).toMatchObject({
       'sr-squat': 'active',
@@ -713,7 +719,7 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     // Assert — the record is as the lost write left it
-    expect(await screen.findByText(/45 lb · 5×5 · 5\/5\/5\/5\/3/)).toBeDefined()
+    expect(await findLiftShowing('45 lb 5/5/5/5/3')).toBeDefined()
     expect(server.writeTypes).toEqual(['transaction', 'transaction'])
     expect({
       ServiceRequest: statusesOf('ServiceRequest'),

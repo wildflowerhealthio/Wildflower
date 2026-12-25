@@ -205,7 +205,10 @@ requests it issued become.
 - **Workouts** (`src/routes/patients/$patientId/workouts/`).
   `LiftProgressView`, each lift's load over the lifter's workouts, above
   `WorkoutHistoryView`, both over the lifter's workouts read
-  (`routes/-workouts-list.tsx`, the read both lists share). The latest
+  (`routes/-workouts-list.tsx`, the read both lists share). A workout with
+  timed sets, as WatchLifts writes them, shows how long it took and opens to
+  how long each set took and the rest before it; Today's form times no set, so
+  a workout submitted there has nothing to open. The latest
   workout under the program the lifter follows has "Correct" and "Remove"
   under it (`-lifter-workouts.tsx`), and no other workout has either:
   - **Correct** opens `WorkoutCorrectionView` in place of the lists: the

@@ -4,7 +4,7 @@ import type { JSX } from 'react'
 import { heaviestLoadValueOf, placedAttemptsOf, polylinePointsOf } from './load-scale.ts'
 import styles from './load-sparkline.module.css'
 
-/** The sparkline's size in CSS pixels; it is drawn at that size, never stretched. */
+/** The sparkline's size in CSS pixels: the most it is drawn at, and smaller in the same shape where its row is short of room. */
 const WIDTH = 96
 const HEIGHT = 32
 /** Room for the line's width at each edge. */
