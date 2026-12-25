@@ -155,10 +155,8 @@ they cover.
   drafts, every lifter's, go as Today opens (`removePastWorkoutDrafts`).
   `DraftedWorkoutView` holds the entry `PlannedWorkoutView` shows: past the 12
   hours it takes no more sets, and a workout then submitted ends when a set
-  was last entered, so none is ever written spanning days. Another tab's
-  change to the draft shows through the `storage` event; a draft it removed,
-  or sets at a request not planned here, reads the record again, since
-  nothing else would. Storage refused never breaks the page. The lifter's
+  was last entered, so none is ever written spanning days.
+  Storage refused never breaks the page. The lifter's
   record itself is never kept there.
 - **Set ids sort in set order.** `exerciseSetObservationIdOf` zero-pads the
   set index and keeps the id within FHIR's grammar; change it only with its
@@ -202,8 +200,8 @@ they cover.
   nothing; a draft is written over or removed for no other lifter or planned
   workout; one that does not decode reads as none; past drafts are removed,
   whoever's, and no key but a draft's; and a store refusing every call reads
-  as no draft without failing. Another tab's changes, and a page left open
-  overnight, are driven in Today's `-route.test.tsx`.
+  as no draft without failing. A page left open
+  overnight is driven in Today's `-route.test.tsx`.
 - `ids/*.test.ts` — property tests: set ids are FHIR ids and sort in set
   order, long exercise ids stay apart, and a minter names one resource with
   one id on every call.
