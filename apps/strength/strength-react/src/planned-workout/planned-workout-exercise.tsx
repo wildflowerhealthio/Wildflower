@@ -1,5 +1,6 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import {
+  BarbellLift,
   ExerciseConcept,
   ExerciseRequest,
   type Load,
@@ -11,8 +12,10 @@ import type { JSX } from 'react'
 import { useId } from 'react'
 
 import { formatLoad } from '../load-format.ts'
+import { barLoadingLineOf } from './bar-loading-line.ts'
 import type { EnteredSetReps } from './entered-set-reps.ts'
 import { ExerciseLoadChange } from './exercise-load-change.tsx'
+import { ExerciseWarmUp } from './exercise-warm-up.tsx'
 import { failuresLineOf } from './failures-line.ts'
 import { type SetMark, SetRepsButton } from './set-reps-button.tsx'
 import { SetRepsChoices } from './set-reps-choices.tsx'
@@ -28,8 +31,8 @@ const exerciseNameOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): string
 
 /**
  * One exercise of a planned workout: its name, its load (the largest thing
- * on it) with sets × reps, "failure N of M" once it has failed at its load,
- * and a {@link SetRepsButton} per set.
+ * on it) with sets × reps, the plates for each side of the bar, "failure N of
+ * M" once it has failed at its load, and a {@link SetRepsButton} per set.
  *
  * @remarks
  * A tap on a set not done enters the reps asked for. A tap on a done set
@@ -37,7 +40,10 @@ const exerciseNameOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): string
  * open at a time), and a tap on it again closes them; choosing a count, or
  * "Not done", enters it, closes them and puts focus back on the set.
  * "Change weight" ({@link ExerciseLoadChange}) sits under the load it
- * changes, beside "failure N of M", and its editor opens there, above the sets.
+ * changes, and its editor opens there, above the sets. Its warm-up sets
+ * ({@link ExerciseWarmUp}) open beside it, when it has any. The plates and the
+ * warm-up are for the lifter at the rack, so a workout already submitted
+ * shows neither.
  */
 const PlannedWorkoutExercise = ({
   plannedWorkoutExercise,
@@ -77,7 +83,8 @@ const PlannedWorkoutExercise = ({
   /**
    * Called with the load the lifter saved for the exercise, another than the
    * one it has. Absent where the load is not the lifter's to change (a
-   * workout already submitted): "Change weight" is then not offered.
+   * workout already submitted): "Change weight", the plates and the warm-up
+   * are then not shown.
    */
   readonly onChangeLoad?: (load: Load.Type) => void
 }): JSX.Element => {
@@ -91,6 +98,11 @@ const PlannedWorkoutExercise = ({
     : Option.none()
   const setButtonDomIdOf = (setIndex: number): string => `${domId}-set-${setIndex}`
   const choicesDomId = `${domId}-choices`
+  const isStillToLift = onChangeLoad !== undefined
+  const barLoading = isStillToLift
+    ? BarbellLift.barLoadingOf(plannedWorkoutExercise)
+    : Option.none()
+  const warmUpSets = isStillToLift ? BarbellLift.warmUpSetsOf(plannedWorkoutExercise) : []
   const shownChoicesSetIndex = setsDisabled ? Option.none() : choosingSetIndex
 
   const setMarkOf = (setIndex: number): SetMark =>
@@ -129,22 +141,38 @@ const PlannedWorkoutExercise = ({
         <h3 className={cn('text-heading-2', styles['planned-workout-exercise__name'])}>
           {exerciseName}
         </h3>
-        <p className={styles['planned-workout-exercise__prescription']}>
-          <span className={cn('text-heading-5', styles['planned-workout-exercise__load'])}>
-            {formatLoad(ExerciseRequest.loadOf(exerciseRequest))}
-          </span>{' '}
-          <span className={cn('text-heading-1', styles['planned-workout-exercise__sets-reps'])}>
-            · {ExerciseRequest.setsOf(exerciseRequest)}×{repsAskedFor}
-          </span>
-        </p>
-      </div>
-      <div className={styles['planned-workout-exercise__load-row']}>
-        {consecutiveFailures > 0 ? (
-          <p className={cn('text-body-4', styles['planned-workout-exercise__failures'])}>
-            {failuresLineOf(plannedWorkoutExercise)}
+        <div className={styles['planned-workout-exercise__load-and-plates']}>
+          <p className={styles['planned-workout-exercise__prescription']}>
+            <span className={cn('text-heading-5', styles['planned-workout-exercise__load'])}>
+              {formatLoad(ExerciseRequest.loadOf(exerciseRequest))}
+            </span>{' '}
+            <span className={cn('text-heading-1', styles['planned-workout-exercise__sets-reps'])}>
+              · {ExerciseRequest.setsOf(exerciseRequest)}×{repsAskedFor}
+            </span>
           </p>
-        ) : null}
-        {onChangeLoad === undefined ? null : (
+          {barLoading.pipe(
+            Option.map((loading) => (
+              <p
+                key="plates"
+                className={cn('text-heading-1', styles['planned-workout-exercise__plates'])}
+              >
+                {barLoadingLineOf(loading)}
+              </p>
+            )),
+            Option.getOrNull
+          )}
+        </div>
+      </div>
+      {consecutiveFailures > 0 ? (
+        <p className={cn('text-body-4', styles['planned-workout-exercise__failures'])}>
+          {failuresLineOf(plannedWorkoutExercise)}
+        </p>
+      ) : null}
+      {onChangeLoad === undefined ? null : (
+        <div className={styles['planned-workout-exercise__load-actions']}>
+          {warmUpSets.length > 0 ? (
+            <ExerciseWarmUp exerciseName={exerciseName} warmUpSets={warmUpSets} />
+          ) : null}
           <ExerciseLoadChange
             key={exerciseRequest.id}
             exerciseName={exerciseName}
@@ -154,8 +182,8 @@ const PlannedWorkoutExercise = ({
             disabled={loadChangeDisabled}
             onChangeLoad={onChangeLoad}
           />
-        )}
-      </div>
+        </div>
+      )}
       <div
         className={styles['planned-workout-exercise__sets']}
         role="group"
