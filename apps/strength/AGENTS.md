@@ -198,7 +198,7 @@ template rather than a special case.
     id and the workout's span, read from the `now` it is passed — which is
     what `PlannedWorkout.submit` takes beside the lifter and `mintId`.
     `setsFixed` disables the set buttons alone, and shows no reps row, for
-    the retry of a failed write. It keeps nothing past its unmount: it
+    the retry of a write that got no answer and may already be saved. It keeps nothing past its unmount: it
     reports what is entered so far (a `WorkoutEntry`) through
     `onEntryChange` after each set entered or chosen, its sets keyed by
     `ExerciseRequest` id, and opens on a `resumedEntry` it is handed, showing

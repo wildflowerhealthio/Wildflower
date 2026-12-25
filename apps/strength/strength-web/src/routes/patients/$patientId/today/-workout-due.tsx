@@ -13,7 +13,11 @@ import type { TrainingRecord } from '@wildflowerhealthio/strength-record'
 import { now } from '../../../../clock.ts'
 import { workoutIdMinter } from '../../../../ids/workout-id-minter.ts'
 import { type StrengthSession, subjectOf } from '../../../../session/strength-session.ts'
-import { useStrengthWrite, useStrengthWriting } from '../../../../session/use-strength-write.ts'
+import {
+  mayHaveBeenWritten,
+  useStrengthTransactionWrite,
+  useStrengthWriting,
+} from '../../../../session/use-strength-write.ts'
 import { currentLoadsOf } from '../../../../start-program/current-loads.ts'
 import { StartProgram } from '../../../../start-program/start-program.tsx'
 import { useLoadChange } from './-use-load-change.ts'
@@ -34,6 +38,8 @@ interface WorkoutAttempt {
   readonly plannedWorkout: PlannedWorkout.Type
   readonly workoutSubmission: WorkoutSubmission
   readonly mintId: (idToMint: PlannedWorkout.IdToMint) => string
+  /** A write of it got no answer, so it may be on the record: only a write under its ids is safe now. */
+  readonly mayAlreadyBeSaved: boolean
 }
 
 /** Props for {@link WorkoutDue}. */
@@ -54,15 +60,19 @@ type PlannedWorkoutDue = Either.Either<
 /**
  * The workout due: `PlannedWorkout.make` over the current program, shown by
  * `PlannedWorkoutView`; a submission goes through `PlannedWorkout.submit` and
- * everything it returns is written in one batch, then shown by
+ * everything it returns is written as one transaction, then shown by
  * `SubmittedWorkoutView` until the lifter moves on.
  *
  * @remarks
  * The first attempt at a submission fixes the planned workout, the sets
  * entered, the workout's span and its ids ({@link WorkoutAttempt}); while it
  * is unwritten the view keeps showing that planned workout — not the one a
- * refetch after a partly landed write would plan — with its sets fixed, and a
- * retry submits it again under the same ids, overwriting what landed. An
+ * refetch would plan after a write that landed and lost its answer — with its
+ * sets fixed, and a retry submits it again under the same ids, overwriting
+ * what landed. A refusal wrote nothing, so it lets the attempt go and the sets
+ * open again, unless an earlier write of it went unanswered. A reload,
+ * leaving Today or a read that fails forgets the attempt: the record then holds the whole workout, and plans the next, or
+ * none of it, and the draft is resumed. An
  * attempt is fixed once its write starts, so a submission
  * `PlannedWorkout.submit` refuses leaves the sets open to change.
  *
@@ -81,14 +91,20 @@ type PlannedWorkoutDue = Either.Either<
  * `ExerciseRequest`, or several, the refusal is shown above a restart of the
  * program at the lifter's current loads. With no current program it shows
  * `noProgram` — but only once no attempt holds a workout shown: a partly
- * landed write can leave a one-exercise program with no active request, and
+ * landed change of weight can leave a one-exercise program with no active request, and
  * its retry is still what the lifter is offered. So `WorkoutDue` stays
  * mounted across the record's reads, holding its attempts.
  */
 const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JSX.Element => {
-  const workoutWrite = useStrengthWrite(session, 'workout', () => {
-    runOnLocalStorage(removeWorkoutDraft(session.patientId))
-  })
+  const workoutWrite = useStrengthTransactionWrite(
+    session,
+    'workout',
+    (submittedWorkout: PlannedWorkout.Submitted) =>
+      Promise.resolve(PlannedWorkout.resourcesToWriteOf(submittedWorkout)),
+    () => {
+      runOnLocalStorage(removeWorkoutDraft(session.patientId))
+    }
+  )
   const writing = useStrengthWriting(session)
   const [workoutAttempt, setWorkoutAttempt] = useState<Option.Option<WorkoutAttempt>>(Option.none())
   const [submitRefusal, setSubmitRefusal] = useState<unknown>(null)
@@ -175,10 +191,17 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
         onRight: (submittedWorkout) => {
           setSubmitRefusal(null)
           setWorkoutAttempt(Option.some(attempt))
-          workoutWrite.mutate(PlannedWorkout.resourcesToWriteOf(submittedWorkout), {
+          workoutWrite.mutate(submittedWorkout, {
             onSuccess: () => {
               setWorkoutAttempt(Option.none())
               setSubmitted(Option.some(submittedWorkout))
+            },
+            onError: (writeError) => {
+              setWorkoutAttempt(
+                attempt.mayAlreadyBeSaved || mayHaveBeenWritten(writeError)
+                  ? Option.some({ ...attempt, mayAlreadyBeSaved: true })
+                  : Option.none()
+              )
             },
           })
         },
@@ -222,12 +245,14 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
             plannedWorkout: shownPlannedWorkoutDue.right,
             workoutSubmission,
             mintId: workoutIdMinter(shownPlannedWorkoutDue.right),
+            mayAlreadyBeSaved: false,
           }))
         )
       }}
       onChangeLoad={(plannedWorkoutExercise, load) => {
-        // A refused submission said nothing about this change.
+        // A refused submission said nothing about this change, whoever refused it.
         setSubmitRefusal(null)
+        workoutWrite.reset()
         loadChange.changeLoad({
           plannedWorkout: shownPlannedWorkoutDue.right,
           plannedWorkoutExercise,
