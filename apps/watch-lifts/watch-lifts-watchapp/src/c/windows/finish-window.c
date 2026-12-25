@@ -29,7 +29,21 @@ typedef struct FinishWindow {
   Layer *footer_layer;
   ScrollLayer *exercises_scroll_layer;
   Layer *exercises_layer;
+  // When the window appeared, in milliseconds since the epoch.
+  uint64_t appeared_at_ms;
 } FinishWindow;
+
+// How long after the window appears Select does not finish: the Select that
+// entered the last set opens this window, and a double press of it is a set
+// entered twice at most, which can be taken back, not a workout finished.
+#define SELECT_IGNORED_AFTER_APPEARING_MS 1000
+
+static uint64_t prv_now_ms(void) {
+  time_t seconds;
+  uint16_t milliseconds;
+  time_ms(&seconds, &milliseconds);
+  return (uint64_t)seconds * 1000 + milliseconds;
+}
 
 static void prv_draw_exercise(GContext *ctx, int width, uint8_t exercise) {
   GRect line = GRect(
@@ -48,12 +62,28 @@ static void prv_draw_exercise(GContext *ctx, int width, uint8_t exercise) {
   );
   for (uint8_t lifter = 0; lifter < s_session.lifter_count; lifter++) {
     line.origin.y += LINE_HEIGHT;
-    GRect reps_line = line;
+    char entered_reps[WORKOUTS_TEXT_ENTERED_REPS_SIZE];
+    workouts_text_format_entered_reps(entered_reps, &s_session, &s_workouts, exercise, lifter);
     // A lifter alone is the only one the reps can be.
-    if (s_session.lifter_count > 1) {
+    int name_width = s_session.lifter_count > 1 ? LIFTER_NAME_WIDTH : 0;
+    int indent = s_session.lifter_count > 1 ? LIFTER_LINE_INDENT : 0;
+    int gap = s_session.lifter_count > 1 ? GAP_AFTER_LIFTER_NAME : 0;
+    // Every set shows: reps too wide for their place are set smaller, and
+    // then take from the name what they still need.
+    const char *reps_font_key = FONT_KEY_GOTHIC_18_BOLD;
+    int reps_width = text_line_width(entered_reps, reps_font_key);
+    if (reps_width > line.size.w - indent - name_width - gap) {
+      reps_font_key = FONT_KEY_GOTHIC_14_BOLD;
+      reps_width = text_line_width(entered_reps, reps_font_key);
+      int width_left_for_name = line.size.w - indent - gap - reps_width;
+      if (width_left_for_name < name_width) {
+        name_width = width_left_for_name > 0 ? width_left_for_name : 0;
+      }
+    }
+    if (name_width > 0) {
       GRect name_line = line;
-      name_line.origin.x += LIFTER_LINE_INDENT;
-      name_line.size.w = LIFTER_NAME_WIDTH;
+      name_line.origin.x += indent;
+      name_line.size.w = name_width;
       text_line_draw(
         ctx,
         s_session.lifter_names[lifter],
@@ -62,20 +92,14 @@ static void prv_draw_exercise(GContext *ctx, int width, uint8_t exercise) {
         GTextAlignmentLeft,
         QUIET_TEXT_COLOR
       );
-      int reps_indent = LIFTER_LINE_INDENT + LIFTER_NAME_WIDTH + GAP_AFTER_LIFTER_NAME;
-      reps_line.origin.x += reps_indent;
-      reps_line.size.w -= reps_indent;
     }
-    char entered_reps[WORKOUTS_TEXT_ENTERED_REPS_SIZE];
-    workouts_text_format_entered_reps(entered_reps, &s_session, &s_workouts, exercise, lifter);
-    text_line_draw(
-      ctx,
-      entered_reps,
-      FONT_KEY_GOTHIC_18_BOLD,
-      reps_line,
-      GTextAlignmentLeft,
-      GColorBlack
-    );
+    GRect reps_line = line;
+    reps_line.origin.x += indent + name_width + gap;
+    reps_line.size.w -= indent + name_width + gap;
+    // Smaller capitals sit on the same baseline.
+    reps_line.origin.y +=
+      text_line_cap_height(FONT_KEY_GOTHIC_18_BOLD) - text_line_cap_height(reps_font_key);
+    text_line_draw(ctx, entered_reps, reps_font_key, reps_line, GTextAlignmentLeft, GColorBlack);
   }
 }
 
@@ -144,6 +168,15 @@ static void prv_on_down_click(ClickRecognizerRef recognizer, void *context) {
 }
 
 static void prv_on_select_click(ClickRecognizerRef recognizer, void *context) {
+  FinishWindow *finish_window = context;
+  uint64_t now_ms = prv_now_ms();
+  // A clock set back makes the press look early for no longer than this.
+  if (
+    now_ms >= finish_window->appeared_at_ms &&
+    now_ms - finish_window->appeared_at_ms < SELECT_IGNORED_AFTER_APPEARING_MS
+  ) {
+    return;
+  }
   if (phase_window_show_if_timed_out()) {
     return;
   }
@@ -196,6 +229,11 @@ static void prv_window_load(Window *window) {
   layer_add_child(root_layer, finish_window->footer_layer);
 }
 
+static void prv_window_appear(Window *window) {
+  FinishWindow *finish_window = window_get_user_data(window);
+  finish_window->appeared_at_ms = prv_now_ms();
+}
+
 static void prv_window_unload(Window *window) {
   FinishWindow *finish_window = window_get_user_data(window);
   layer_destroy(finish_window->footer_layer);
@@ -217,6 +255,7 @@ Window *finish_window_push(void) {
     window,
     (WindowHandlers){
       .load = prv_window_load,
+      .appear = prv_window_appear,
       .unload = prv_window_unload,
     }
   );

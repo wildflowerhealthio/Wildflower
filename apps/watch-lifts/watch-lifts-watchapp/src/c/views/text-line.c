@@ -13,10 +13,10 @@ typedef struct {
 
 // The fonts the app draws lines in.
 static const FontMetrics s_font_metrics[] = {
-  { FONT_KEY_GOTHIC_18, 5, 13, 26 },      { FONT_KEY_GOTHIC_18_BOLD, 5, 13, 26 },
-  { FONT_KEY_GOTHIC_24, 7, 17, 30 },      { FONT_KEY_GOTHIC_24_BOLD, 7, 17, 30 },
-  { FONT_KEY_GOTHIC_28_BOLD, 9, 19, 34 }, { FONT_KEY_BITHAM_30_BLACK, 5, 21, 36 },
-  { FONT_KEY_BITHAM_42_BOLD, 9, 30, 50 },
+  { FONT_KEY_GOTHIC_14_BOLD, 4, 10, 22 },  { FONT_KEY_GOTHIC_18, 5, 13, 26 },
+  { FONT_KEY_GOTHIC_18_BOLD, 5, 13, 26 },  { FONT_KEY_GOTHIC_24, 7, 17, 30 },
+  { FONT_KEY_GOTHIC_24_BOLD, 7, 17, 30 },  { FONT_KEY_GOTHIC_28_BOLD, 9, 19, 34 },
+  { FONT_KEY_BITHAM_30_BLACK, 5, 21, 36 }, { FONT_KEY_BITHAM_42_BOLD, 9, 30, 50 },
 };
 
 static const FontMetrics *prv_metrics(const char *font_key) {
@@ -26,7 +26,7 @@ static const FontMetrics *prv_metrics(const char *font_key) {
     }
   }
   // Another font is drawn as Gothic 18 is placed.
-  return &s_font_metrics[0];
+  return &s_font_metrics[1];
 }
 
 void text_line_draw(
