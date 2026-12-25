@@ -1,6 +1,6 @@
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, DateTime, Either, FastCheck as fc, Option, Schema } from 'effect'
+import { Array as Arr, BigDecimal, DateTime, Either, FastCheck as fc, Option, Schema } from 'effect'
 import { assert, describe, expect, it } from 'vite-plus/test'
 
 import * as ExerciseSetObservation from '../exercise-set-observation/exercise-set-observation.ts'
@@ -9,6 +9,7 @@ import * as StrongLifts5x5 from '../plans/strong-lifts.ts'
 import {
   AUTHORED_ON,
   deloadCaseArb,
+  exerciseRequestAt,
   fewFailuresCaseArb,
   incrementCaseArb,
   made,
@@ -99,6 +100,13 @@ const history = ({
     ),
   }
 }
+
+/** `value` as an exact decimal, read as it is written: 0.1 is 0.1. */
+const decimalOf = (value: number): BigDecimal.BigDecimal => BigDecimal.unsafeFromNumber(value)
+
+/** An exact decimal as it is written, so two that are equal read the same: `22.2`, not `22.20`. */
+const writtenOf = (decimal: BigDecimal.BigDecimal): string =>
+  BigDecimal.format(BigDecimal.normalize(decimal))
 
 /** The load value of an issued `ExerciseRequest`. */
 const loadValueOf = (exerciseRequest: ExerciseRequest.Type): number =>
@@ -224,11 +232,20 @@ describe('ExerciseRequest.progress', () => {
         expect(decision).toBe(expected)
         if (expected === 'increment') {
           expect(current.status).toBe('completed')
+          // The sum as exact decimals, then the number nearest it.
           expect(loadValueOf(someOrFail(next))).toBe(
-            loadValueOf(exerciseRequest) +
-              TrainingPlanDefinition.ProgressionRule.incrementOf(
-                TrainingPlanDefinition.Exercise.progressionRuleOf(trainingPlanDefinitionExercise)
+            BigDecimal.unsafeToNumber(
+              BigDecimal.sum(
+                decimalOf(loadValueOf(exerciseRequest)),
+                decimalOf(
+                  TrainingPlanDefinition.ProgressionRule.incrementOf(
+                    TrainingPlanDefinition.Exercise.progressionRuleOf(
+                      trainingPlanDefinitionExercise
+                    )
+                  )
+                )
               )
+            )
           )
         } else if (expected === 'deload') {
           expect(current.status).toBe('revoked')
@@ -381,6 +398,211 @@ describe('ExerciseRequest.progress', () => {
   })
 })
 
+/** The StrongLifts squat, as an exercise any generated rule can move. */
+const SQUAT = TrainingPlanDefinition.Exercise.exerciseConceptOf(
+  someOrFail(TrainingPlanDefinition.exerciseOf({ trainingPlanDefinition, exerciseId: 'squat' }))
+)
+
+const ONE = BigDecimal.fromBigInt(1n)
+
+/** A decimal written to at most `places` places: `minimum` to `maximum` units of its last place. */
+const decimalArb = ({
+  places,
+  minimum,
+  maximum,
+}: {
+  readonly places: number
+  readonly minimum: number
+  readonly maximum: number
+}): fc.Arbitrary<BigDecimal.BigDecimal> =>
+  fc
+    .tuple(fc.integer({ min: minimum, max: maximum }), fc.integer({ min: 0, max: places }))
+    .map(([units, scale]) => BigDecimal.make(BigInt(units), scale))
+
+/** What a lifter does at one `ExerciseRequest` before the next step: meet it, miss it until a deload is due, or not try it. */
+type ExactRunAttempt = 'met' | 'missed' | 'untried'
+
+/** The one set of a one-set, one-rep `ExerciseRequest`, met or missed. */
+const MET: readonly number[] = [1]
+const MISSED: readonly number[] = [0]
+
+/** The workouts, by reps per set, each attempt is, given the rule's failures before a deload. */
+const ATTEMPT_REPS: {
+  readonly [Attempt in ExactRunAttempt]: (
+    failuresBeforeDeload: number
+  ) => readonly (readonly number[])[]
+} = {
+  met: () => [MET],
+  missed: (failuresBeforeDeload) => Array.from({ length: failuresBeforeDeload }, () => MISSED),
+  untried: () => [],
+}
+
+/**
+ * A progression rule and a starting load each written to a few decimals —
+ * the kind a person types — and a run of attempts to step through.
+ */
+const exactRunArb = fc
+  .record({
+    progressionRuleParameters: fc.record({
+      increment: decimalArb({ places: 3, minimum: 1, maximum: 20_000 }),
+      failuresBeforeDeload: fc.integer({ min: 1, max: 2 }),
+      deloadFraction: fc
+        .integer({ min: 1, max: 99 })
+        .map((hundredths) => BigDecimal.make(BigInt(hundredths), 2)),
+      minimumLoad: decimalArb({ places: 3, minimum: 0, maximum: 100_000 }),
+      loadStep: decimalArb({ places: 3, minimum: 1, maximum: 20_000 }),
+    }),
+    aboveMinimum: decimalArb({ places: 3, minimum: 0, maximum: 500_000 }),
+    attempts: fc.array(fc.constantFrom<ExactRunAttempt>('met', 'missed', 'untried'), {
+      maxLength: 8,
+    }),
+  })
+  .map(({ progressionRuleParameters, aboveMinimum, attempts }) => ({
+    progressionRuleParameters,
+    startingLoad: BigDecimal.sum(progressionRuleParameters.minimumLoad, aboveMinimum),
+    attempts,
+  }))
+
+describe('ExerciseRequest.progress in exact decimals', () => {
+  /** A one-set, one-rep exercise moving by `progressionRule`, as its first `ExerciseRequest` at `value`. */
+  const exerciseRequestUnder = ({
+    progressionRule,
+    value,
+  }: {
+    readonly progressionRule: TrainingPlanDefinition.ProgressionRule.Type
+    readonly value: number
+  }): ExerciseRequest.Type =>
+    exerciseRequestAt(
+      made(
+        TrainingPlanDefinition.Exercise.make({
+          exerciseConcept: SQUAT,
+          sets: 1,
+          reps: 1,
+          progressionRule,
+        })
+      ),
+      value
+    )
+
+  it('should add a 1.1 kg increment to 20 kg twice and land on 22.2 kg', () => {
+    // Arrange
+    const progressionRule = made(
+      TrainingPlanDefinition.ProgressionRule.make({
+        unit: 'kg',
+        increment: 1.1,
+        failuresBeforeDeload: 3,
+        deloadFraction: 0.1,
+        minimumLoad: 20,
+        loadStep: 1.1,
+      })
+    )
+    const metOnce = (exerciseRequest: ExerciseRequest.Type): ExerciseRequest.Type =>
+      someOrFail(
+        made(
+          step({
+            exerciseRequest,
+            progressionRule,
+            ...history({ exerciseRequest, repsPerWorkout: [MET] }),
+          })
+        ).next
+      )
+
+    // Act
+    const twice = metOnce(metOnce(exerciseRequestUnder({ progressionRule, value: 20 })))
+
+    // Assert: 20 + 1.1 + 1.1 in floating point is 22.200000000000003.
+    expect(loadValueOf(twice)).toBe(22.2)
+  })
+
+  it('should deload 0.4 by a tenth in 0.1 steps to 0.3', () => {
+    // Arrange
+    const progressionRule = made(
+      TrainingPlanDefinition.ProgressionRule.make({
+        unit: 'kg',
+        increment: 0.1,
+        failuresBeforeDeload: 1,
+        deloadFraction: 0.1,
+        minimumLoad: 0,
+        loadStep: 0.1,
+      })
+    )
+    const current = exerciseRequestUnder({ progressionRule, value: 0.4 })
+
+    // Act
+    const progress = made(
+      step({
+        exerciseRequest: current,
+        progressionRule,
+        ...history({ exerciseRequest: current, repsPerWorkout: [MISSED] }),
+      })
+    )
+
+    // Assert: 0.36 rounds down to 0.3; floor(0.36 / 0.1) × 0.1 in floating point is 0.30000000000000004.
+    expect(progress.decision).toBe('deload')
+    expect(loadValueOf(someOrFail(progress.next))).toBe(0.3)
+  })
+
+  it('should keep every load to the decimals of the rule and the starting load, after any run of decisions', () => {
+    fc.assert(
+      fc.property(exactRunArb, ({ progressionRuleParameters, startingLoad, attempts }) => {
+        // Arrange
+        const progressionRule = made(
+          TrainingPlanDefinition.ProgressionRule.make({
+            unit: '[lb_av]',
+            increment: BigDecimal.unsafeToNumber(progressionRuleParameters.increment),
+            failuresBeforeDeload: progressionRuleParameters.failuresBeforeDeload,
+            deloadFraction: BigDecimal.unsafeToNumber(progressionRuleParameters.deloadFraction),
+            minimumLoad: BigDecimal.unsafeToNumber(progressionRuleParameters.minimumLoad),
+            loadStep: BigDecimal.unsafeToNumber(progressionRuleParameters.loadStep),
+          })
+        )
+        const { increment, minimumLoad, loadStep } = progressionRuleParameters
+        const decimalPlaces = Math.max(
+          ...[startingLoad, increment, minimumLoad, loadStep].map(
+            (decimal) => BigDecimal.normalize(decimal).scale
+          )
+        )
+        const startingExerciseRequest = exerciseRequestUnder({
+          progressionRule,
+          value: BigDecimal.unsafeToNumber(startingLoad),
+        })
+
+        attempts.reduce(
+          ({ exerciseRequest, load }, attempt) => {
+            // Act
+            const progress = made(
+              step({
+                exerciseRequest,
+                progressionRule,
+                ...history({
+                  exerciseRequest,
+                  repsPerWorkout: ATTEMPT_REPS[attempt](
+                    progressionRuleParameters.failuresBeforeDeload
+                  ),
+                }),
+              })
+            )
+
+            // Assert
+            const movedLoad = expectMovedInExactDecimals({
+              progressionRuleParameters,
+              load,
+              progress,
+            })
+            expect(BigDecimal.normalize(movedLoad).scale).toBeLessThanOrEqual(decimalPlaces)
+            return {
+              exerciseRequest: Option.getOrElse(progress.next, () => exerciseRequest),
+              load: movedLoad,
+            }
+          },
+          { exerciseRequest: startingExerciseRequest, load: startingLoad }
+        )
+      }),
+      { numRuns: RUNS }
+    )
+  })
+})
+
 describe('ExerciseRequest.consecutiveFailures', () => {
   it('should count exactly the failed workouts since the last met one', () => {
     fc.assert(
@@ -478,5 +700,48 @@ function expectDeloadedWithinRule({
     expect(Math.abs(steps - Math.round(steps))).toBeLessThan(1e-6)
     expect(deloaded).toBeLessThanOrEqual(load * (1 - deloadFraction) + 1e-6)
     expect(deloaded).toBeGreaterThan(load * (1 - deloadFraction) - loadStep - 1e-6)
+  }
+}
+
+/**
+ * The load `progress` moved `load` to, checked against the same decision in
+ * exact decimals: an increment adds the increment exactly; a deload lands on
+ * the floor, or on the multiple of the load step at most one step under the
+ * cut load; a hold keeps the load.
+ */
+function expectMovedInExactDecimals({
+  progressionRuleParameters: { increment, deloadFraction, minimumLoad, loadStep },
+  load,
+  progress: { decision, next },
+}: {
+  readonly progressionRuleParameters: {
+    readonly increment: BigDecimal.BigDecimal
+    readonly deloadFraction: BigDecimal.BigDecimal
+    readonly minimumLoad: BigDecimal.BigDecimal
+    readonly loadStep: BigDecimal.BigDecimal
+  }
+  readonly load: BigDecimal.BigDecimal
+  readonly progress: ExerciseRequest.Progress
+}): BigDecimal.BigDecimal {
+  const nextLoad = Option.map(next, (issued) => decimalOf(loadValueOf(issued)))
+  if (decision === 'increment') {
+    const incremented = BigDecimal.sum(load, increment)
+    expect(Option.map(nextLoad, writtenOf)).toEqual(Option.some(writtenOf(incremented)))
+    return incremented
+  } else if (decision === 'deload') {
+    const deloaded = someOrFail(nextLoad)
+    const cut = BigDecimal.multiply(load, BigDecimal.subtract(ONE, deloadFraction))
+    if (!BigDecimal.equals(deloaded, minimumLoad))
+      expect({
+        isStepMultiple: BigDecimal.isZero(BigDecimal.unsafeRemainder(deloaded, loadStep)),
+        isAtMostTheCut: BigDecimal.lessThanOrEqualTo(deloaded, cut),
+        isWithinAStepOfTheCut: BigDecimal.greaterThan(deloaded, BigDecimal.subtract(cut, loadStep)),
+      }).toEqual({ isStepMultiple: true, isAtMostTheCut: true, isWithinAStepOfTheCut: true })
+    return deloaded
+  } else if (decision === 'hold') {
+    expect(next).toEqual(Option.none())
+    return load
+  } else {
+    return assert.fail(`no expectation for ${String(decision satisfies never)}`)
   }
 }
