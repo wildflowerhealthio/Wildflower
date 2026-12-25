@@ -24,6 +24,8 @@ interface LoadChangeAttempt {
   readonly load: Load.Type
   readonly nextServiceRequestId: string
   readonly authoredOn: DateTime.Utc
+  /** Whether its write has succeeded: it then only waits for the record read again. */
+  readonly isWritten: boolean
 }
 
 /** A lifter's change of one exercise's load from Today, as {@link useLoadChange} writes it. */
@@ -38,6 +40,11 @@ interface LoadChangeWrite {
   ) => void
   /** The change whose write has started and not succeeded; `None` with none. */
   readonly unwritten: Option.Option<LoadChangeAttempt>
+  /**
+   * The planned workout to keep showing: the one a change was made on, until
+   * the change is written and the record read again plans a workout with it.
+   */
+  readonly pinnedPlannedWorkout: Option.Option<PlannedWorkout.Type>
   /** Why the last change was refused or its write failed; `null` when it was not. */
   readonly error: unknown
 }
@@ -55,17 +62,41 @@ interface LoadChangeWrite {
  * its planned workout and offers nothing but the same change again, which
  * writes the same load under the same ids, overwriting what landed. A change
  * `ExerciseRequest.changeLoad` refuses starts no write and fixes nothing.
+ *
+ * A write can settle a render before the record read after it arrives, and
+ * after a retry that stale record still plans no workout. So a written
+ * attempt is let go only once `plannedWorkout`, planned from the record, is
+ * one again.
+ *
+ * @param write - The lifter's session, and the workout planned from the
+ *   record as it was last read, or its refusal
  */
-const useLoadChange = (session: StrengthSession): LoadChangeWrite => {
+const useLoadChange = ({
+  session,
+  plannedWorkout,
+}: {
+  readonly session: StrengthSession
+  readonly plannedWorkout: Either.Either<PlannedWorkout.Type, unknown>
+}): LoadChangeWrite => {
   const loadChangeWrite = useStrengthWrite(session, 'load-change')
-  const [unwritten, setUnwritten] = useState<Option.Option<LoadChangeAttempt>>(Option.none())
+  const [loadChangeAttempt, setLoadChangeAttempt] = useState<Option.Option<LoadChangeAttempt>>(
+    Option.none()
+  )
   const [loadChangeRefusal, setLoadChangeRefusal] = useState<unknown>(null)
+  const unwritten = Option.filter(loadChangeAttempt, (attempt) => !attempt.isWritten)
+  if (
+    Option.isSome(loadChangeAttempt) &&
+    Option.isNone(unwritten) &&
+    Either.isRight(plannedWorkout)
+  )
+    setLoadChangeAttempt(Option.none())
 
   const changeLoad: LoadChangeWrite['changeLoad'] = (loadChange) => {
     const attempt = Option.getOrElse(unwritten, (): LoadChangeAttempt => ({
       ...loadChange,
       nextServiceRequestId: mintResourceId(),
       authoredOn: now(),
+      isWritten: false,
     }))
     Either.match(
       ExerciseRequest.changeLoad({
@@ -81,10 +112,10 @@ const useLoadChange = (session: StrengthSession): LoadChangeWrite => {
         onLeft: setLoadChangeRefusal,
         onRight: ({ current, next }) => {
           setLoadChangeRefusal(null)
-          setUnwritten(Option.some(attempt))
+          setLoadChangeAttempt(Option.some(attempt))
           loadChangeWrite.mutate([current, next], {
             onSuccess: () => {
-              setUnwritten(Option.none())
+              setLoadChangeAttempt(Option.some({ ...attempt, isWritten: true }))
             },
           })
         },
@@ -92,7 +123,12 @@ const useLoadChange = (session: StrengthSession): LoadChangeWrite => {
     )
   }
 
-  return { changeLoad, unwritten, error: loadChangeRefusal ?? loadChangeWrite.error }
+  return {
+    changeLoad,
+    unwritten,
+    pinnedPlannedWorkout: Option.map(loadChangeAttempt, (attempt) => attempt.plannedWorkout),
+    error: loadChangeRefusal ?? loadChangeWrite.error,
+  }
 }
 
 export { useLoadChange, type LoadChangeAttempt, type LoadChangeWrite }

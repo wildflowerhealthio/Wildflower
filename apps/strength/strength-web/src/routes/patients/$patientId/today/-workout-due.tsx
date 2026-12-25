@@ -67,9 +67,10 @@ interface WorkoutDueProps {
  * whether or not Today is still open.
  *
  * "Change weight" on an exercise goes through {@link useLoadChange}. A change
- * whose write failed pins the planned workout shown the same way, and the view
- * holds its editor open on the load attempted, with no workout submitted,
- * until a retry has written it.
+ * pins the planned workout shown the same way until the record read again
+ * plans a workout with it, and one whose write failed has its editor held
+ * open on the load attempted, with no workout submitted, until a retry has
+ * written it.
  *
  * When the program has an exercise of the day due with no active
  * `ExerciseRequest`, or several, the refusal is shown above a restart of the
@@ -83,24 +84,22 @@ const WorkoutDue = ({
   const workoutWrite = useStrengthWrite(session, 'workout', () => {
     runOnLocalStorage(removeWorkoutDraft(session.patientId))
   })
-  const loadChange = useLoadChange(session)
   const writing = useStrengthWriting(session)
   const [workoutAttempt, setWorkoutAttempt] = useState<Option.Option<WorkoutAttempt>>(Option.none())
   const [submitRefusal, setSubmitRefusal] = useState<unknown>(null)
   const [submitted, setSubmitted] = useState<Option.Option<PlannedWorkout.Submitted>>(Option.none())
   const plannedWorkout = useMemo(() => PlannedWorkout.make(currentTraining), [currentTraining])
+  const loadChange = useLoadChange({ session, plannedWorkout })
   // A submission under way keeps showing the planned workout it submitted,
   // and an unwritten change of load the one it was made on.
   const shownPlannedWorkout = useMemo(
     () =>
       pipe(
         Option.map(workoutAttempt, (attempt) => attempt.plannedWorkout),
-        Option.orElse(() =>
-          Option.map(loadChange.unwritten, (unwritten) => unwritten.plannedWorkout)
-        ),
+        Option.orElse(() => loadChange.pinnedPlannedWorkout),
         Option.match({ onNone: () => plannedWorkout, onSome: Either.right })
       ),
-    [plannedWorkout, workoutAttempt, loadChange.unwritten]
+    [plannedWorkout, workoutAttempt, loadChange.pinnedPlannedWorkout]
   )
   // Read once per planned workout shown: the form takes it only as it opens.
   const resumedEntry = useMemo(
