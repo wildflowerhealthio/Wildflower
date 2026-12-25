@@ -1,6 +1,7 @@
 #include <pebble.h>
 
 #include "exercise-window.h"
+#include "appear-guard.h"
 #include "finish-window.h"
 #include "menu-window.h"
 #include "phase-window.h"
@@ -23,6 +24,8 @@ typedef struct ExerciseWindow {
   TitleLayer *title_layer;
   Layer *halves_layer;
   StatsBarLayer *stats_bar_layer;
+  // Running for a second after the window is pushed.
+  AppearGuard appear_guard;
   // Whether there is a turn, and then which: read from the workouts whenever
   // the window appears or enters a set.
   bool has_turn;
@@ -393,6 +396,11 @@ static void prv_reload(Window *window) {
 static void prv_on_select_click(ClickRecognizerRef recognizer, void *context) {
   Window *window = context;
   ExerciseWindow *exercise_window = window_get_user_data(window);
+  // The Select that starts the workouts pushes this window, and a double
+  // press of it is not a set lifted.
+  if (appear_guard_ignores_press(&exercise_window->appear_guard)) {
+    return;
+  }
   if (phase_window_show_if_timed_out()) {
     return;
   }
@@ -471,6 +479,7 @@ static void prv_window_appear(Window *window) {
 
 static void prv_window_unload(Window *window) {
   ExerciseWindow *exercise_window = window_get_user_data(window);
+  appear_guard_stop(&exercise_window->appear_guard);
   stats_bar_layer_destroy(exercise_window->stats_bar_layer);
   layer_destroy(exercise_window->halves_layer);
   title_layer_destroy(exercise_window->title_layer);
@@ -482,6 +491,7 @@ Window *exercise_window_push(void) {
   ExerciseWindow *exercise_window = malloc(sizeof(ExerciseWindow));
   // The layers are created when the window loads.
   *exercise_window = (ExerciseWindow){ 0 };
+  appear_guard_start(&exercise_window->appear_guard);
   Window *window = window_create();
   window_set_user_data(window, exercise_window);
   window_set_click_config_provider_with_context(window, prv_click_config_provider, window);

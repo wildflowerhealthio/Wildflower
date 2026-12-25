@@ -1,6 +1,7 @@
 #include <pebble.h>
 
 #include "finish-window.h"
+#include "appear-guard.h"
 #include "phase-window.h"
 #include "../session-text.h"
 #include "../state.h"
@@ -29,21 +30,9 @@ typedef struct FinishWindow {
   Layer *footer_layer;
   ScrollLayer *exercises_scroll_layer;
   Layer *exercises_layer;
-  // When the window appeared, in milliseconds since the epoch.
-  uint64_t appeared_at_ms;
+  // Running for a second after the window appears.
+  AppearGuard appear_guard;
 } FinishWindow;
-
-// How long after the window appears Select does not finish: the Select that
-// entered the last set opens this window, and a double press of it is a set
-// entered twice at most, which can be taken back, not a workout finished.
-#define SELECT_IGNORED_AFTER_APPEARING_MS 1000
-
-static uint64_t prv_now_ms(void) {
-  time_t seconds;
-  uint16_t milliseconds;
-  time_ms(&seconds, &milliseconds);
-  return (uint64_t)seconds * 1000 + milliseconds;
-}
 
 static void prv_draw_exercise(GContext *ctx, int width, uint8_t exercise) {
   GRect line = GRect(
@@ -169,12 +158,10 @@ static void prv_on_down_click(ClickRecognizerRef recognizer, void *context) {
 
 static void prv_on_select_click(ClickRecognizerRef recognizer, void *context) {
   FinishWindow *finish_window = context;
-  uint64_t now_ms = prv_now_ms();
-  // A clock set back makes the press look early for no longer than this.
-  if (
-    now_ms >= finish_window->appeared_at_ms &&
-    now_ms - finish_window->appeared_at_ms < SELECT_IGNORED_AFTER_APPEARING_MS
-  ) {
+  // The Select that entered the last set opens this window, and a double
+  // press of it is a set entered, which can be taken back, not a workout
+  // finished.
+  if (appear_guard_ignores_press(&finish_window->appear_guard)) {
     return;
   }
   if (phase_window_show_if_timed_out()) {
@@ -231,11 +218,12 @@ static void prv_window_load(Window *window) {
 
 static void prv_window_appear(Window *window) {
   FinishWindow *finish_window = window_get_user_data(window);
-  finish_window->appeared_at_ms = prv_now_ms();
+  appear_guard_start(&finish_window->appear_guard);
 }
 
 static void prv_window_unload(Window *window) {
   FinishWindow *finish_window = window_get_user_data(window);
+  appear_guard_stop(&finish_window->appear_guard);
   layer_destroy(finish_window->footer_layer);
   layer_destroy(finish_window->exercises_layer);
   scroll_layer_destroy(finish_window->exercises_scroll_layer);
