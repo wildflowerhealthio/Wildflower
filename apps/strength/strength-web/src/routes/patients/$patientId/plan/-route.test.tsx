@@ -398,7 +398,7 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     const squatRow = screen
       .getAllByText('Squat')
       .map((squatName) => squatName.closest('li'))
-      .find((row) => row?.textContent.includes('5/5/5/5/4'))
+      .find((row) => row?.textContent.includes('· 5×5 ·'))
     if (squatRow === undefined || squatRow === null) throw new Error('no row for the squat')
     expect(squatRow.textContent).toContain('45 lb · 5×5 · 5/5/5/5/4')
     expect(within(squatRow).getByRole('status').textContent?.trim()).toBe('Error: Failed')
