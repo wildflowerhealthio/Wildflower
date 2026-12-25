@@ -1,7 +1,7 @@
 import type { JSX } from 'react'
 
 import { PlannedWorkoutForm, type PlannedWorkoutFormProps } from './planned-workout-form.tsx'
-import { plannedWorkoutKeyOf } from './planned-workout-identity.ts'
+import { plannedWorkoutKeyOf } from './planned-workout-key.ts'
 
 /** {@link PlannedWorkoutView}'s props: those of the form it shows for the workout due. */
 type PlannedWorkoutViewProps = PlannedWorkoutFormProps
@@ -37,12 +37,12 @@ type PlannedWorkoutViewProps = PlannedWorkoutFormProps
  * other exercises stay. A change whose write failed is passed back as
  * `unwrittenLoadChange` until it is written.
  *
- * What is entered resets when another workout is planned: one with another
- * `PlannedWorkoutIdentity` (`planned-workout-identity.ts`). The view keeps
- * nothing past its unmount: a caller that keeps the entry has each change
- * through `onEntryChange` and hands it back as `resumedEntry` when a planned
- * workout of the same identity opens again; sets it holds for a request the
- * workout no longer works at are not shown, and not handed back again.
+ * The caller holds what is entered: each set entered is handed to
+ * `onEntryChange`, and shows once it comes back as `entry`. Sets it holds for
+ * a request the workout no longer works at are not shown, and not handed
+ * back. What is open on the form (a reps row, an editor, the ask before
+ * finishing) closes when another workout is planned: one with another
+ * `plannedWorkoutKeyOf`, under which a caller keeps the entry too.
  */
 const PlannedWorkoutView = (props: PlannedWorkoutViewProps): JSX.Element => (
   <PlannedWorkoutForm key={plannedWorkoutKeyOf(props.plannedWorkout)} {...props} />

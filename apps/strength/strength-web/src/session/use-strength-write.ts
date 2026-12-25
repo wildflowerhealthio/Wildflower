@@ -45,13 +45,15 @@ const useStrengthWriteThrough = <Variables>({
   readonly session: StrengthSession
   readonly writeName: string
   readonly write: (variables: Variables) => Promise<readonly BatchEntryOutcome[]>
-  readonly onWritten: () => void
+  readonly onWritten: (variables: Variables) => void
 }): StrengthWrite<Variables> => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...strengthKeyOf(session.patientId), writeName],
     mutationFn: write,
-    onSuccess: onWritten,
+    onSuccess: (_outcomes, variables) => {
+      onWritten(variables)
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: strengthKeyOf(session.patientId) }),
   })
 }
@@ -155,7 +157,7 @@ const persistTransactionOrFail = (
  * @param resourcesToWrite - What a change writes, worked out when the write
  *   starts — after reading the record afresh, say; when it rejects, nothing
  *   is written and the write fails with what it rejected with
- * @param onWritten - Run once a write succeeds, even after the screen that
+ * @param onWritten - Run with the change once a write of it succeeds, even after the screen that
  *   started it has unmounted (a `mutate` call's own `onSuccess` is not)
  *
  * @remarks
@@ -166,7 +168,7 @@ const useStrengthTransactionWrite = <Change>(
   session: StrengthSession,
   writeName: string,
   resourcesToWrite: (change: Change) => Promise<readonly FhirResourceWithId[]>,
-  onWritten: () => void = () => undefined
+  onWritten: (change: Change) => void = () => undefined
 ): StrengthWrite<Change> =>
   useStrengthWriteThrough({
     session,
