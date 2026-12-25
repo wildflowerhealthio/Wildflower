@@ -1,7 +1,7 @@
 #include <pebble.h>
 
 #include "new-session-window.h"
-#include "appear-guard.h"
+#include "discard-confirmation.h"
 #include "phase-window.h"
 #include "../state.h"
 #include "../ui-constants.h"
@@ -18,10 +18,8 @@ typedef struct NewSessionWindow {
   TitleLayer *title_layer;
   Layer *question_layer;
   StatsBarLayer *stats_bar_layer;
-  // Whether Select held has been answered with "Discard these workouts?".
-  bool asks_to_confirm_discard;
-  // Running for a second after the question now up was put up.
-  AppearGuard appear_guard;
+  // What a hold of Select does, and whether "Discard these workouts?" is up.
+  DiscardConfirmation discard_confirmation;
 } NewSessionWindow;
 
 // What the window asks, the question in bold and under it what Select and
@@ -68,7 +66,7 @@ static void prv_draw_question(
 static void prv_update_question_layer(Layer *layer, GContext *ctx) {
   const NewSessionWindow *new_session_window = window_get_user_data(layer_get_window(layer));
   GRect bounds = layer_get_bounds(layer);
-  if (new_session_window->asks_to_confirm_discard) {
+  if (new_session_window->discard_confirmation.asks_to_confirm) {
     prv_draw_question(
       ctx,
       bounds,
@@ -97,7 +95,7 @@ static void prv_keep(Window *window) {
 
 static void prv_on_select_click(ClickRecognizerRef recognizer, void *context) {
   NewSessionWindow *new_session_window = window_get_user_data(context);
-  if (appear_guard_ignores_press(&new_session_window->appear_guard)) {
+  if (discard_confirmation_ignores_press(&new_session_window->discard_confirmation)) {
     return;
   }
   prv_keep(context);
@@ -108,19 +106,17 @@ static void prv_on_back_click(ClickRecognizerRef recognizer, void *context) {
 }
 
 // The first hold asks once more; only a second, on that question, discards
-// the workouts. Neither counts for a second after its question appears: the
-// first question appears unasked, when the phone's message arrives, and a
-// hold meant for the exercise window's menu can land on it.
+// the workouts (discard-confirmation.h).
 static void prv_on_select_long_click(ClickRecognizerRef recognizer, void *context) {
   NewSessionWindow *new_session_window = window_get_user_data(context);
-  if (appear_guard_ignores_press(&new_session_window->appear_guard)) {
-    return;
-  }
-  if (!new_session_window->asks_to_confirm_discard) {
-    new_session_window->asks_to_confirm_discard = true;
-    appear_guard_start(&new_session_window->appear_guard);
-    layer_mark_dirty(new_session_window->question_layer);
-    return;
+  switch (discard_confirmation_on_select_held(&new_session_window->discard_confirmation)) {
+    case DiscardHoldIgnored:
+      return;
+    case DiscardHoldAsksToConfirm:
+      layer_mark_dirty(new_session_window->question_layer);
+      return;
+    case DiscardHoldDiscards:
+      break;
   }
   // Workouts that have timed out are finished and stay; the finished window
   // then says the session is waiting.
@@ -161,7 +157,7 @@ static void prv_window_load(Window *window) {
 
 static void prv_window_unload(Window *window) {
   NewSessionWindow *new_session_window = window_get_user_data(window);
-  appear_guard_stop(&new_session_window->appear_guard);
+  discard_confirmation_stop(&new_session_window->discard_confirmation);
   stats_bar_layer_destroy(new_session_window->stats_bar_layer);
   layer_destroy(new_session_window->question_layer);
   title_layer_destroy(new_session_window->title_layer);
@@ -177,7 +173,7 @@ void new_session_window_show(void) {
   NewSessionWindow *new_session_window = malloc(sizeof(NewSessionWindow));
   // The layers are created when the window loads.
   *new_session_window = (NewSessionWindow){ 0 };
-  appear_guard_start(&new_session_window->appear_guard);
+  discard_confirmation_start(&new_session_window->discard_confirmation);
   s_window = window_create();
   window_set_user_data(s_window, new_session_window);
   window_set_click_config_provider_with_context(s_window, prv_click_config_provider, s_window);
@@ -189,4 +185,10 @@ void new_session_window_show(void) {
     }
   );
   window_stack_push(s_window, true);
+}
+
+void new_session_window_hide(void) {
+  if (s_window != NULL) {
+    window_stack_remove(s_window, true);
+  }
 }

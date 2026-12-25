@@ -1,6 +1,7 @@
 #include <pebble.h>
 
 #include "finished-window.h"
+#include "discard-confirmation.h"
 #include "phase-window.h"
 #include "../state.h"
 #include "../ui-constants.h"
@@ -17,6 +18,9 @@ typedef struct FinishedWindow {
   TitleLayer *title_layer;
   Layer *workouts_layer;
   StatsBarLayer *stats_bar_layer;
+  // What a hold of Select does while a session is waiting, and whether
+  // "Discard these workouts?" is up.
+  DiscardConfirmation discard_confirmation;
 } FinishedWindow;
 
 // A time of day as the watch's clock is set to show it: "17:02", "5:02".
@@ -30,7 +34,19 @@ static void prv_format_time_of_day(char text[TIME_OF_DAY_SIZE], uint32_t at) {
   snprintf(text, TIME_OF_DAY_SIZE, "%s", has_leading_zero ? &padded[1] : padded);
 }
 
+// The last words of the window: where the workouts are, or what a waiting
+// session and Select held would do to them.
+static const char *prv_words_on_keeping(const FinishedWindow *finished_window) {
+  if (!s_has_waiting_session) {
+    return "Kept on this watch.";
+  }
+  return finished_window->discard_confirmation.asks_to_confirm
+    ? "Discard these workouts? Hold Select again to discard, Select to keep."
+    : "New session from the phone. Hold Select to replace these workouts.";
+}
+
 static void prv_update_workouts_layer(Layer *layer, GContext *ctx) {
+  const FinishedWindow *finished_window = window_get_user_data(layer_get_window(layer));
   GRect bounds = layer_get_bounds(layer);
   GRect line = GRect(side_margin, 6, bounds.size.w - 2 * side_margin, 0);
 
@@ -81,8 +97,7 @@ static void prv_update_workouts_layer(Layer *layer, GContext *ctx) {
   graphics_context_set_text_color(ctx, GColorBlack);
   graphics_draw_text(
     ctx,
-    s_has_waiting_session ? "New session from the phone. Hold Select to replace these workouts."
-                          : "Kept on this watch.",
+    prv_words_on_keeping(finished_window),
     fonts_get_system_font(FONT_KEY_GOTHIC_18),
     GRect(side_margin, words_top, bounds.size.w - 2 * side_margin, bounds.size.h - words_top),
     GTextOverflowModeWordWrap,
@@ -91,15 +106,39 @@ static void prv_update_workouts_layer(Layer *layer, GContext *ctx) {
   );
 }
 
+// The first hold asks once more; only a second, on that question, discards
+// the workouts (discard-confirmation.h). The watch is the only place they
+// are.
 static void prv_on_select_long_click(ClickRecognizerRef recognizer, void *context) {
+  FinishedWindow *finished_window = window_get_user_data(context);
   if (!s_has_waiting_session) {
     return;
   }
-  state_take_waiting_session();
-  phase_window_show();
+  switch (discard_confirmation_on_select_held(&finished_window->discard_confirmation)) {
+    case DiscardHoldIgnored:
+      return;
+    case DiscardHoldAsksToConfirm:
+      layer_mark_dirty(finished_window->workouts_layer);
+      return;
+    case DiscardHoldDiscards:
+      state_take_waiting_session();
+      phase_window_show();
+      return;
+  }
+}
+
+// Select keeps the workouts: "Discard these workouts?" is asked no more.
+static void prv_on_select_click(ClickRecognizerRef recognizer, void *context) {
+  FinishedWindow *finished_window = window_get_user_data(context);
+  if (discard_confirmation_ignores_press(&finished_window->discard_confirmation)) {
+    return;
+  }
+  discard_confirmation_keep(&finished_window->discard_confirmation);
+  layer_mark_dirty(finished_window->workouts_layer);
 }
 
 static void prv_click_config_provider(void *context) {
+  window_single_click_subscribe(BUTTON_ID_SELECT, prv_on_select_click);
   // 0 is the default delay before a press is a long one.
   window_long_click_subscribe(BUTTON_ID_SELECT, 0, prv_on_select_long_click, NULL);
 }
@@ -127,6 +166,7 @@ static void prv_window_load(Window *window) {
 
 static void prv_window_unload(Window *window) {
   FinishedWindow *finished_window = window_get_user_data(window);
+  discard_confirmation_stop(&finished_window->discard_confirmation);
   stats_bar_layer_destroy(finished_window->stats_bar_layer);
   layer_destroy(finished_window->workouts_layer);
   title_layer_destroy(finished_window->title_layer);
@@ -138,9 +178,12 @@ Window *finished_window_push(void) {
   FinishedWindow *finished_window = malloc(sizeof(FinishedWindow));
   // The layers are created when the window loads.
   *finished_window = (FinishedWindow){ 0 };
+  // The window may appear unasked, with a session already waiting: when
+  // workouts time out as the phone's session arrives.
+  discard_confirmation_start(&finished_window->discard_confirmation);
   Window *window = window_create();
   window_set_user_data(window, finished_window);
-  window_set_click_config_provider(window, prv_click_config_provider);
+  window_set_click_config_provider_with_context(window, prv_click_config_provider, window);
   window_set_window_handlers(
     window,
     (WindowHandlers){

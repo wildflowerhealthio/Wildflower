@@ -13,3 +13,7 @@
 // question is already up, it is about whichever session is waiting when it is
 // answered.
 void new_session_window_show(void);
+
+// Takes the question down, when it is up, answering nothing: the session it
+// asked about is no longer waiting.
+void new_session_window_hide(void);

@@ -30,8 +30,10 @@ static void prv_inbox_received(DictionaryIterator *iterator, void *context) {
       break;
     case SessionAlreadyHeld:
       // The question, or the finished window's line, was about a session
-      // that is no longer the phone's.
-      if (had_waiting_session) {
+      // that is no longer the phone's. The exercise window stays as it is,
+      // with the reps a lifter has counted down for a short set.
+      new_session_window_hide();
+      if (had_waiting_session && s_workouts.phase == WorkoutsFinished) {
         phase_window_show();
       }
       break;
@@ -39,7 +41,8 @@ static void prv_inbox_received(DictionaryIterator *iterator, void *context) {
       new_session_window_show();
       break;
     case SessionWaits:
-      // The finished window says a session is waiting.
+      // The finished window says a session is waiting, and guards the hold
+      // that would take it from the moment it says so.
       if (s_workouts.phase == WorkoutsFinished) {
         phase_window_show();
       }

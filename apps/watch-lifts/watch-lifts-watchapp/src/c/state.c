@@ -72,6 +72,13 @@ static bool prv_load_workouts(void) {
   }
   for (uint8_t lifter = 0; lifter < s_session.lifter_count; lifter++) {
     if (!prv_load_workout(lifter)) {
+      // The workouts are whole or not at all, so every lifter's sets go with
+      // this one's: say so in the log.
+      APP_LOG(
+        APP_LOG_LEVEL_ERROR,
+        "Workouts started, but lifter %u's is not persisted whole: none kept",
+        (unsigned)lifter
+      );
       return false;
     }
   }
