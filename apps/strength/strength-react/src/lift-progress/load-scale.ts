@@ -72,8 +72,8 @@ const yOfLoad = ({ plotArea, loadAtTop }: LoadScale, loadValue: number): number 
 
 /**
  * A run's attempts placed on a load scale: x by when the workout started,
- * from the first workout at the left edge to the latest at the right (a lone
- * one in the middle), so a break from lifting shows as a gap; y by load
+ * from the first workout at the left edge to the latest at the right (in the
+ * middle when every one started at one instant, as a lone one does), so a break from lifting shows as a gap; y by load
  * ({@link yOfLoad}). Points are joined straight, never smoothed.
  */
 const placedAttemptsOf = ({
@@ -188,10 +188,11 @@ const labelsCollide = (one: PointLabel, other: PointLabel): boolean => {
 }
 
 /**
- * The labelled points of a run: its first and latest attempts, and its peak
- * (`LiftProgress.peakOf`) when that is heavier than both and its label
- * clears theirs. A peak label that would overprint another is left off
- * rather than moved: the table beside the chart names every load.
+ * The labelled points of a run: its latest attempt; its first, when its label
+ * clears the latest's, as it does unless every attempt started at one
+ * instant; and its peak (`LiftProgress.peakOf`) when that is heavier than
+ * both and its label clears theirs. A label that would overprint another is
+ * left off rather than moved: the table beside the chart names every load.
  *
  * @param labelText - What a point's label says, e.g. its load
  */
@@ -210,9 +211,12 @@ const pointLabelsOf = ({
     pointLabelOf({ plotArea, markRadius, placed, neighbour, text: labelText(placed.judgedAttempt) })
   const first = Arr.headNonEmpty(placedAttempts)
   const latest = Arr.lastNonEmpty(placedAttempts)
-  const firstLabel = labelFor(first, Arr.get(placedAttempts, 1))
-  if (placedAttempts.length === 1) return [firstLabel]
   const latestLabel = labelFor(latest, Arr.get(placedAttempts, placedAttempts.length - 2))
+  if (placedAttempts.length === 1) return [latestLabel]
+  const firstLabel = Option.liftPredicate(
+    labelFor(first, Arr.get(placedAttempts, 1)),
+    (label) => !labelsCollide(label, latestLabel)
+  )
   const peak = LiftProgress.peakOf(Arr.map(placedAttempts, ({ judgedAttempt }) => judgedAttempt))
   const peakLabel = Arr.findFirst(
     placedAttempts,
@@ -223,10 +227,12 @@ const pointLabelsOf = ({
   ).pipe(
     Option.map((placed) => labelFor(placed, Option.none())),
     Option.filter(
-      (label) => !labelsCollide(label, firstLabel) && !labelsCollide(label, latestLabel)
+      (label) =>
+        !labelsCollide(label, latestLabel) &&
+        !Option.exists(firstLabel, (shownFirstLabel) => labelsCollide(label, shownFirstLabel))
     )
   )
-  return [firstLabel, ...Arr.fromOption(peakLabel), latestLabel]
+  return Arr.append(Arr.getSomes([firstLabel, peakLabel]), latestLabel)
 }
 
 export {

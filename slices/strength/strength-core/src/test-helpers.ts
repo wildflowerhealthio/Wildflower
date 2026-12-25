@@ -772,6 +772,35 @@ const afterWorkout = ({
     submitted: submittedOf({ lifterRecord, setRepsByExerciseId }),
   })
 
+/**
+ * The lifter's record as an app that logs several attempts at one lift in one
+ * workout would have written it: every workout's sets in the first workout,
+ * which carries out the `ExerciseRequest`s of them all.
+ */
+const inOneWorkout = (lifterRecord: LifterRecord): LifterRecord => {
+  const { workoutProcedures, exerciseSetObservations } = lifterRecord
+  const firstWorkoutProcedure = someOrFail(Arr.head(workoutProcedures))
+  const basedOn = workoutProcedures.flatMap((workoutProcedure) => workoutProcedure.basedOn)
+  return {
+    ...lifterRecord,
+    workoutProcedures: [
+      {
+        ...firstWorkoutProcedure,
+        basedOn: Arr.isNonEmptyReadonlyArray(basedOn) ? basedOn : firstWorkoutProcedure.basedOn,
+      },
+    ],
+    exerciseSetObservations: exerciseSetObservations.map((exerciseSetObservation) => ({
+      ...exerciseSetObservation,
+      partOf: [
+        IdentifierAndReference.referenceTo({
+          resourceType: 'Procedure',
+          id: firstWorkoutProcedure.id,
+        }),
+      ],
+    })),
+  }
+}
+
 /** `resources` with each of `written` in place of the one stored under its id, or added after them. */
 const withWritten = <Resource extends { readonly id: string }>(
   resources: readonly Resource[],
@@ -1054,6 +1083,7 @@ export {
   failedRepsArb,
   fewFailuresCaseArb,
   incrementCaseArb,
+  inOneWorkout,
   instantArb,
   issueMessagesOf,
   issuePathsOf,

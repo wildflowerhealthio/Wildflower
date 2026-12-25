@@ -6,6 +6,14 @@ import * as ExerciseConcept from '../exercise/exercise-concept.ts'
 import * as Load from '../load/load.ts'
 import * as WorkoutProcedure from '../workout-procedure/workout-procedure.ts'
 
+/** What a lifter's progress is read from, each list in any order. */
+interface History {
+  readonly workoutProcedures: readonly WorkoutProcedure.Type[]
+  readonly exerciseSetObservations: readonly ExerciseSetObservation.Type[]
+  /** Closed ones too, since each attempt is placed at the load of the one it was judged against. */
+  readonly exerciseRequests: readonly ExerciseRequest.Type[]
+}
+
 /**
  * One completed workout's attempt at a lift, beside the `ExerciseRequest` it
  * was judged against — what a lift's progress is made of.
@@ -36,23 +44,19 @@ type UnitRun = Arr.NonEmptyReadonlyArray<JudgedAttempt>
  * The progress of each lift the lifter's completed workouts attempted, in the
  * order the lifts were first attempted.
  *
- * @param history - The lifter's workouts, sets and `ExerciseRequest`s, in any
- *   order — closed `ExerciseRequest`s too, since each attempt is placed at the
- *   load of the one it was judged against
- *
  * @remarks
  * A lift's attempts are `ExerciseRequest.attemptsAt` across every
  * `ExerciseRequest` of it, so a workout in progress, or one with no set of the
  * lift logged, is no attempt. A set whose `ExerciseRequest` is not passed has
- * no load to place it at, so it is left out. Workouts that tie on start keep
+ * no load to place it at, so it is left out ({@link workoutProceduresLeftOut}).
+ * A workout that carried out two `ExerciseRequest`s of one lift, as another
+ * app may write one with heavy sets then lighter ones, made two attempts at
+ * it: each is at its own load and judged against its own `ExerciseRequest`, in
+ * the order the workout carries them out. Workouts that tie on start keep
  * `WorkoutProcedure.completedByStart`'s order, and lifts first attempted in
  * one workout the order it carried them out in.
  */
-const forEachLift = (history: {
-  readonly workoutProcedures: readonly WorkoutProcedure.Type[]
-  readonly exerciseSetObservations: readonly ExerciseSetObservation.Type[]
-  readonly exerciseRequests: readonly ExerciseRequest.Type[]
-}): readonly Type[] => {
+const forEachLift = (history: History): readonly Type[] => {
   const exerciseSetObservationsByWorkoutId = Arr.groupBy(
     history.exerciseSetObservations,
     ExerciseSetObservation.procedureIdOf
@@ -83,6 +87,27 @@ const forEachLift = (history: {
     )
   )
 }
+
+/**
+ * The completed workouts {@link forEachLift} leaves out of a lift's progress,
+ * earliest first: each has a set logged against an `ExerciseRequest` that is
+ * not passed, so the load it was at is not known.
+ */
+const workoutProceduresLeftOut = (history: History): readonly WorkoutProcedure.Type[] => {
+  const exerciseRequestIds = new Set(history.exerciseRequests.map(({ id }) => id))
+  const leftOutWorkoutIds = new Set(
+    history.exerciseSetObservations
+      .filter((set) => !exerciseRequestIds.has(ExerciseSetObservation.serviceRequestIdOf(set)))
+      .map(ExerciseSetObservation.procedureIdOf)
+  )
+  return WorkoutProcedure.completedByStart(history.workoutProcedures).filter(({ id }) =>
+    leftOutWorkoutIds.has(id)
+  )
+}
+
+/** An attempt's own id: its workout's and its `ExerciseRequest`'s, since a workout may hold two at one lift. */
+const attemptIdOf = ({ exerciseRequest, attempt }: JudgedAttempt): string =>
+  `${attempt.workoutProcedure.id}/${exerciseRequest.id}`
 
 /** The id of the lift an attempt is at. */
 const exerciseIdOf = (judgedAttempt: JudgedAttempt): string =>
@@ -128,6 +153,7 @@ const peakOf = (unitRun: UnitRun): JudgedAttempt =>
   )
 
 export {
+  attemptIdOf,
   forEachLift,
   isMet,
   loadOf,
@@ -137,5 +163,6 @@ export {
   unitOfRun,
   unitRunsOf,
   workoutProcedureOf,
+  workoutProceduresLeftOut,
 }
-export type { JudgedAttempt, Type, UnitRun }
+export type { History, JudgedAttempt, Type, UnitRun }

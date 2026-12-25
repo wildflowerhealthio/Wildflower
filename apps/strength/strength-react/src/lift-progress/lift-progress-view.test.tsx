@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
   afterTrainingPlanDefinitionChange,
   afterWorkout,
+  inOneWorkout,
   type LifterRecord,
   squatInKilograms,
   startedLifterRecord,
@@ -35,6 +36,57 @@ describe('LiftProgressView', () => {
     )
 
     expect(container.innerHTML).toBe('')
+  })
+
+  it('should say how many workouts are left out of a lift’s progress for want of its ExerciseRequest', () => {
+    // The squat's first request is not returned, nor is any in the second render.
+    const lifterRecord = afterWorkouts(strongLifts, 2)
+    const { rerender } = render(
+      <LiftProgressView
+        {...progressProps(lifterRecord)}
+        exerciseRequests={lifterRecord.exerciseRequests.filter(({ id }) => id !== 'sr-squat')}
+      />
+    )
+
+    expect(screen.getByRole('status').textContent).toBe(
+      '1 workout has a lift whose weight is not known, so it is left out of that lift’s progress.'
+    )
+    expect(rowButtons().map((button) => button.textContent)).toEqual([
+      'SquatOne workout, Sep 2250 lb',
+    ])
+
+    rerender(<LiftProgressView {...progressProps(lifterRecord)} exerciseRequests={[]} />)
+
+    expect(screen.getByRole('status').textContent).toBe(
+      '2 workouts have a lift whose weight is not known, so they are left out of that lift’s progress.'
+    )
+    expect(screen.queryByRole('list')).toBeNull()
+
+    rerender(<LiftProgressView {...progressProps(lifterRecord)} />)
+
+    expect(rowButtons()).toHaveLength(1)
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('should show both attempts at a lift another app logged in one workout, each at its own load', async () => {
+    // Arrange — squat at 45 lb and at 50 lb in one workout
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const user = userEvent.setup()
+    render(<LiftProgressView {...progressProps(inOneWorkout(afterWorkouts(strongLifts, 2)))} />)
+    const squat = screen.getByRole('button', { name: /^Squat/ })
+    expect(squat.textContent).toBe('SquatOne workout, Sep 2150 lb')
+
+    // Act
+    await user.click(squat)
+
+    // Assert — a row each, one date under the chart, and React has no two of a key
+    expect(attemptRows()).toEqual([
+      ['Sep 21, 2026', '50 lb', '5/5/5/5/5', 'Met'],
+      ['Sep 21, 2026', '45 lb', '5/5/5/5/5', 'Met'],
+    ])
+    expect(within(screen.getByRole('img')).getAllByText('Sep 21, 2026')).toHaveLength(1)
+    expect(consoleError).not.toHaveBeenCalled()
+    consoleError.mockRestore()
   })
 
   it('should show a row per lift attempted, in the order first attempted, with its latest load and how far it moved', () => {
