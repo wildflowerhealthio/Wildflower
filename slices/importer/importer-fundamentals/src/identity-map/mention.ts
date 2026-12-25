@@ -13,7 +13,7 @@
  * @packageDocumentation
  */
 
-import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { FHIR_ID_PATTERN, IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
   type FhirResourceWithId,
@@ -42,8 +42,9 @@ const madeIn = (resource: FhirResource): readonly Type[] => ResourceReferences.c
  * (https://hl7.org/fhir/R4/references.html#literal) without the base URL,
  * its type and id under FHIR's own patterns.
  */
-const RELATIVE_LITERAL_REFERENCE =
-  /^[A-Z][A-Za-z]+\/[A-Za-z0-9\-.]{1,64}(\/_history\/[A-Za-z0-9\-.]{1,64})?$/
+const RELATIVE_LITERAL_REFERENCE = new RegExp(
+  `^[A-Z][A-Za-z]+/${FHIR_ID_PATTERN}(/_history/${FHIR_ID_PATTERN})?$`
+)
 
 /**
  * Whether a reference is a relative literal reference, `Type/<id>`, as

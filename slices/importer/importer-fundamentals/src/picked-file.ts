@@ -19,7 +19,11 @@
  * @packageDocumentation
  */
 
-import { type WithMandatoryId, withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  IdSchema,
+  type WithMandatoryId,
+  withMandatoryId,
+} from '@wildflowerhealthio/fhir-r4/data-types'
 import { joinIdComponents, localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import { DocumentReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { Context, Effect, Encoding, ParseResult, Schema } from 'effect'
@@ -104,7 +108,7 @@ const isSourceFile =
       )
     )
 
-const IdSchema = Schema.NonEmptyString.pipe(Schema.pattern(/^[A-Za-z0-9\-.]{1,64}$/u)).annotations({
+const StoredIdSchema = IdSchema.annotations({
   identifier: `ImportPickedFileId`,
   description: `FHIR resource id of a stored pick; deterministic in the file hash and name.`,
 })
@@ -114,7 +118,7 @@ const IdSchema = Schema.NonEmptyString.pipe(Schema.pattern(/^[A-Za-z0-9\-.]{1,64
  * and the shape every field of it is validated against.
  */
 const ValueSchema = Schema.Struct({
-  // A plain string, not {@link IdSchema}: a picked file's id is the batch slot
+  // A plain string, not {@link StoredIdSchema}: a picked file's id is the batch slot
   // `readBatch` stamped it with (`0:report.pdf`), which the mint ignores — only
   // an id *read back off a stored source file* is a FHIR resource id.
   id: Schema.NonEmptyString,
@@ -124,7 +128,7 @@ const ValueSchema = Schema.Struct({
 
 /** The fields a stored source file carries as strings, read back off its attachment. */
 const StoredFieldsSchema = Schema.Struct({
-  id: IdSchema,
+  id: StoredIdSchema,
   fileName: Schema.NonEmptyString,
   bytes: Schema.Uint8ArrayFromBase64,
 })
