@@ -156,6 +156,8 @@ interface FakeFhirServer {
    * transit, as when the connection drops after the server has written.
    */
   readonly loseNextResponse: () => void
+  /** Lose the next `Bundle` on its way: nothing of it is applied, and the request fails in transit. */
+  readonly loseNextRequest: () => void
   /** Fail every search made once the next `Bundle` has been received: the write is read for, the read after it fails. */
   readonly failSearchesAfterNextWrite: () => void
   /** The ids of the stored resources of `resourceType`, sorted. */
@@ -240,6 +242,7 @@ const fakeFhirServer = (): FakeFhirServer => {
   let held: Promise<void> = Promise.resolve()
   let failsSearch: (query: string) => boolean = failsNoSearch
   let nextResponseIsLost = false
+  let nextRequestIsLost = false
   let searchesFailAfterNextWrite = false
 
   const seedWire = (wire: unknown): void => {
@@ -291,6 +294,10 @@ const fakeFhirServer = (): FakeFhirServer => {
     request: HttpClientRequest.HttpClientRequest
   ): Effect.Effect<HttpClientResponse.HttpClientResponse, HttpClientError.RequestError> => {
     requests.push({ url: request.url, authorization: request.headers['authorization'] })
+    if (nextRequestIsLost) {
+      nextRequestIsLost = false
+      return Effect.fail(new HttpClientError.RequestError({ request, reason: 'Transport' }))
+    }
     const bundle = Schema.decodeUnknownSync(BatchBundle)(decodeBody(request.body))
     writes.push(bundle.entry.map((entry) => entry.resource))
     writeTypes.push(bundle.type)
@@ -410,6 +417,9 @@ const fakeFhirServer = (): FakeFhirServer => {
     },
     failSearchesAfterNextWrite: () => {
       searchesFailAfterNextWrite = true
+    },
+    loseNextRequest: () => {
+      nextRequestIsLost = true
     },
     loseNextResponse: () => {
       nextResponseIsLost = true

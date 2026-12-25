@@ -9,14 +9,13 @@ import {
 } from '@wildflowerhealthio/strength-core'
 import {
   afterLoadChange,
-  afterTrainingPlanDefinitionChange,
   afterWorkout,
   type LifterRecord,
   progressionCaseArb,
   someOrFail,
   startedLifterRecord,
 } from '@wildflowerhealthio/strength-core/test-helpers'
-import { Array as Arr, FastCheck as fc, Option } from 'effect'
+import { Array as Arr, Either, FastCheck as fc, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { type LatestWorkoutChange, WorkoutHistoryView } from './workout-history-view.tsx'
@@ -242,27 +241,23 @@ describe('WorkoutHistoryView with a latest workout to change', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('should say why, with no action, once a lift’s weight has changed since the workout', () => {
-    const lifterRecord = afterTrainingPlanDefinitionChange({
-      lifterRecord: afterWorkout({
-        lifterRecord: strongLifts,
-        setRepsByExerciseId: { squat: [5, 5, 5, 5, 5], 'bench-press': [5, 5, 5, 5, 5] },
-      }),
-      trainingPlanDefinition: strongLifts.trainingPlanDefinition,
-      startingLoads: StrongLifts5x5.STARTING_LOADS,
-    })
+  it('should say why, with no action, when the workout can no longer be changed', () => {
+    const lifterRecord = afterWorkout({ lifterRecord: strongLifts, setRepsByExerciseId: {} })
 
     render(
       <WorkoutHistoryView
         {...historyProps(lifterRecord)}
-        latestWorkoutChange={Option.some(latestWorkoutChangeOf(lifterRecord))}
+        latestWorkoutChange={Option.some({
+          ...latestWorkoutChangeOf(lifterRecord),
+          removal: Either.left(
+            'A later workout has started, so this one can no longer be changed.'
+          ),
+        })}
       />
     )
 
     expect(
-      screen.getByText(
-        'Squat and Bench Press changed after this workout (the program or a weight), so it can no longer be corrected or removed.'
-      )
+      screen.getByText('A later workout has started, so this one can no longer be changed.')
     ).toBeDefined()
     expect(screen.queryByRole('button')).toBeNull()
   })
@@ -303,10 +298,13 @@ const latestWorkoutChangeOf = (lifterRecord: LifterRecord): LatestWorkoutChange 
   const submittedWorkout = someOrFail(SubmittedWorkout.latest(lifterRecord))
   return {
     submittedWorkout,
-    removal: SubmittedWorkout.remove({
-      submittedWorkout,
-      workoutProcedures: lifterRecord.workoutProcedures,
-    }),
+    removal: Either.mapLeft(
+      SubmittedWorkout.remove({
+        submittedWorkout,
+        workoutProcedures: lifterRecord.workoutProcedures,
+      }),
+      ({ message }) => message
+    ),
     startRemoval: vi.fn(),
     startCorrection: vi.fn(),
     removeWorkout: vi.fn(),
