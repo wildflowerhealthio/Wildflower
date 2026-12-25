@@ -111,11 +111,7 @@ const removeWorkoutDraft = (
     Effect.catchAll(logRefusal('remove'))
   )
 
-/**
- * Keep `workoutDraft` under `workoutDraftKey`, one with no set entered too:
- * another tab then shows none either, where a draft removed says that its
- * workout may be submitted.
- */
+/** Keep `workoutDraft` under `workoutDraftKey`; one with no set entered is never resumed, and goes with the past ones. */
 const writeWorkoutDraft = ({
   workoutDraftKey,
   workoutDraft,
@@ -154,10 +150,6 @@ const removePastWorkoutDrafts = ({
     { discard: true }
   )
 
-/** The draft another tab has just kept, from its `storage` event's `newValue`; none when it removed one. */
-const workoutDraftFrom = (newValue: string | null): Option.Option<WorkoutDraft> =>
-  Option.flatMap(Option.fromNullable(newValue), Schema.decodeOption(Schema.parseJson(WorkoutDraft)))
-
 /**
  * The page's `localStorage`. A browser that refuses even to hand it over
  * gets an empty store in memory instead, so nothing is kept and nothing
@@ -193,7 +185,6 @@ export {
   runOnLocalStorage,
   WORKOUT_UNDER_WAY_FOR,
   WorkoutDraft,
-  workoutDraftFrom,
   workoutDraftKeyOf,
   writeWorkoutDraft,
 }

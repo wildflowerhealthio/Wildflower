@@ -227,11 +227,13 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
     )
   }
   const workoutDraftKey = draftKeyOf(shownPlannedWorkoutDue.right)
+  // The read after a failed submission may plan the next workout, which it says nothing about.
+  const submitWriteError =
+    workoutWrite.variables?.workoutDraftKey === workoutDraftKey ? workoutWrite.error : null
   return (
     <DraftedWorkoutView
       key={workoutDraftKey}
       workoutDraftKey={workoutDraftKey}
-      patientId={session.patientId}
       plannedWorkout={shownPlannedWorkoutDue.right}
       now={now}
       onSubmit={(workoutSubmission) => {
@@ -258,7 +260,7 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
       submitting={workoutWrite.isPending}
       setsFixed={Option.isSome(workoutAttempt) && !writing}
       unwrittenLoadChange={Option.filter(loadChange.unwritten, () => !writing)}
-      error={submitRefusal ?? workoutWrite.error ?? loadChange.error}
+      error={submitRefusal ?? submitWriteError ?? loadChange.error}
     />
   )
 }
