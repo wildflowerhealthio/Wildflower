@@ -10,6 +10,7 @@ import * as fc from 'fast-check'
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import { idArbitrary, sessionArbitrary, wireText } from './session-arbitrary.ts'
+import { lastWorkoutsOf, play, pressesArbitrary, STARTED_AT } from './workouts-model.ts'
 
 // The two ends of the finished workout's wire, tested together: the bytes
 // finished_workout_wire_encode writes are fed to watch-lifts-core-js's
@@ -42,6 +43,7 @@ beforeAll(() => {
       join(packageDir, 'src/c/bar-loading.c'),
       join(packageDir, 'src/c/finished-workout-wire.c'),
       join(packageDir, 'src/c/rest.c'),
+      join(packageDir, 'src/c/timeline.c'),
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),
       join(packageDir, 'src/c/workouts-text.c'),
@@ -85,9 +87,6 @@ const runScenario = (session: Session.Type, steps: ReadonlyArray<string>): Reado
   driver.run(`${wireText(session)} | ${steps.join('; ')}`).split('; ')
 
 const bytesOfText = (text: string): ReadonlyArray<number> => text.split(' ').map(Number)
-
-/** When the scenarios press start, in seconds since the epoch. */
-const STARTED_AT = 1_800_000_000
 
 const SESSION: Session.Type = {
   id: '0123456789abcdef',
@@ -260,6 +259,78 @@ describe('finished_workout_wire_encode', () => {
         }
       }),
       { numRuns: numRunsFor({ base: 40 }) }
+    )
+  })
+})
+
+describe('finished_workout_wire_encode, of exercises done in any order and entries changed since', () => {
+  it('should write the reps by the exercise index, without the middle set taken back, ending at the latest set', () => {
+    // Arrange: Deadlift first, then Squat, Ruth's first set there taken back
+    // and Chloe's corrected.
+    const results = runScenario(SESSION, [
+      `start ${STARTED_AT}`,
+      `choose 1 ${STARTED_AT}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      `enter 3 ${STARTED_AT + 120}`,
+      `enter 5 ${STARTED_AT + 180}`,
+      `enter 4 ${STARTED_AT + 240}`,
+      `change-reps 0 1 0 2 ${STARTED_AT + 250}`,
+      `take-back-set 0 0 0 ${STARTED_AT + 260}`,
+      'finish',
+      'finished-workout 0',
+      'finished-workout 1',
+    ])
+
+    // Act
+    const [ruth = '', chloe = ''] = results.slice(-2)
+    const decoded = [ruth, chloe].map((bytes) =>
+      FinishedWorkout.decodeWatchMessage(bytesOfText(bytes))
+    )
+
+    // Assert
+    expect(decoded.map((workout) => [workout?.endedAt, workout?.setRepsByExerciseIndex])).toEqual([
+      [STARTED_AT + 240, [[4], [5], [], [], [], []]],
+      [STARTED_AT + 240, [[2], [], [], [], [], []]],
+    ])
+  })
+
+  it('should write, after any presses, the sets standing in the order each lifter made them', () => {
+    fc.assert(
+      fc.property(sessionArbitrary, pressesArbitrary, (session, presses) => {
+        // Arrange
+        const played = play(session, presses)
+        const { entries } = lastWorkoutsOf(played)
+        const sets = entries.filter((entry) => entry.kind === 'set')
+        fc.pre(sets.length > 0)
+
+        // Act
+        const results = runScenario(session, [
+          `start ${STARTED_AT}`,
+          ...played.map(({ step }) => step),
+          'finish',
+          ...session.lifters.map((_, lifterIndex) => `finished-workout ${lifterIndex}`),
+        ])
+
+        // Assert
+        expect(
+          results
+            .slice(-session.lifters.length)
+            .map((bytes) => FinishedWorkout.decodeWatchMessage(bytesOfText(bytes)))
+        ).toEqual(
+          session.lifters.map((_, lifterIndex) => ({
+            sessionId: session.id,
+            lifterIndex,
+            startedAt: STARTED_AT,
+            endedAt: STARTED_AT + (sets.at(-1)?.enteredAfterSeconds ?? 0),
+            setRepsByExerciseIndex: Array.from({ length: Session.MAX_EXERCISES }, (__, exercise) =>
+              sets
+                .filter((set) => set.exercise === exercise && set.lifter === lifterIndex)
+                .map(({ reps }) => reps)
+            ),
+          }))
+        )
+      }),
+      { numRuns: numRunsFor({ base: 60 }) }
     )
   })
 })

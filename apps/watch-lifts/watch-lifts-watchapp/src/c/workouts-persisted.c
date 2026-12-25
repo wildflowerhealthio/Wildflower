@@ -17,6 +17,7 @@ enum {
   ProgressOffsetPhase = ProgressOffsetSessionId + SESSION_ID_SIZE,
   ProgressOffsetStartedAt = ProgressOffsetPhase + 1,
   ProgressOffsetReceivedByPhone = ProgressOffsetStartedAt + 4,
+  ProgressOffsetChosenExercise = ProgressOffsetReceivedByPhone + SESSION_MAX_LIFTERS,
 };
 
 static uint16_t prv_read_seconds(const uint8_t *bytes) {
@@ -70,7 +71,8 @@ static bool prv_read_exercise(
   uint8_t sat_out = bytes[ExerciseOffsetSatOut];
   uint16_t sat_out_after_seconds = prv_read_seconds(&bytes[ExerciseOffsetSatOutAfterSeconds]);
   if (
-    entered_set_count > planned->sets || sat_out > 1 || (sat_out == 1 && planned->sets == 0) ||
+    entered_set_count > planned->sets || sat_out > 1 ||
+    (sat_out == 1 && entered_set_count == planned->sets) ||
     (sat_out == 0 && sat_out_after_seconds != 0)
   ) {
     return false;
@@ -140,6 +142,23 @@ void workouts_progress_persisted_encode(
     out[ProgressOffsetReceivedByPhone + lifter] =
       workouts->phase == WorkoutsFinished && workouts->received_by_phone[lifter] ? 1 : 0;
   }
+  out[ProgressOffsetChosenExercise] =
+    workouts->has_chosen_exercise ? (uint8_t)(1 + workouts->chosen_exercise) : 0;
+}
+
+// How many bytes version persists the progress as; 0 for one no build has
+// written.
+static size_t prv_progress_size(uint8_t version) {
+  switch (version) {
+    case WORKOUTS_PROGRESS_PERSISTED_VERSION:
+      return WORKOUTS_PROGRESS_PERSISTED_SIZE;
+    case WORKOUTS_PROGRESS_PERSISTED_VERSION_2:
+      return WORKOUTS_PROGRESS_PERSISTED_VERSION_2_SIZE;
+    case WORKOUTS_PROGRESS_PERSISTED_VERSION_1:
+      return WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE;
+    default:
+      return 0;
+  }
 }
 
 bool workouts_progress_persisted_decode(
@@ -148,32 +167,36 @@ bool workouts_progress_persisted_decode(
   size_t length,
   Workouts *out
 ) {
-  // Version 1 ends where the confirmations begin.
-  bool is_version_1 = length == WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE &&
-    bytes[ProgressOffsetVersion] == WORKOUTS_PROGRESS_PERSISTED_VERSION_1;
-  bool is_this_version = length == WORKOUTS_PROGRESS_PERSISTED_SIZE &&
-    bytes[ProgressOffsetVersion] == WORKOUTS_PROGRESS_PERSISTED_VERSION;
+  if (length == 0 || length != prv_progress_size(bytes[ProgressOffsetVersion])) {
+    return false;
+  }
+  // Zeros past where an earlier version ends say what it is read as there.
+  uint8_t progress[WORKOUTS_PROGRESS_PERSISTED_SIZE] = { 0 };
+  memcpy(progress, bytes, length);
+  uint8_t phase = progress[ProgressOffsetPhase];
+  uint8_t chosen_exercise = progress[ProgressOffsetChosenExercise];
   if (
-    !(is_version_1 || is_this_version) ||
-    !session_has_id(session, &bytes[ProgressOffsetSessionId]) ||
-    (bytes[ProgressOffsetPhase] != WorkoutsUnderway &&
-     bytes[ProgressOffsetPhase] != WorkoutsFinished)
+    !session_has_id(session, &progress[ProgressOffsetSessionId]) ||
+    (phase != WorkoutsUnderway && phase != WorkoutsFinished) ||
+    chosen_exercise > session->exercise_count
   ) {
     return false;
   }
-  bool received_by_phone[SESSION_MAX_LIFTERS] = { false };
-  for (uint8_t lifter = 0; is_this_version && lifter < SESSION_MAX_LIFTERS; lifter++) {
-    uint8_t received = bytes[ProgressOffsetReceivedByPhone + lifter];
-    if (received > 1 || (received == 1 && bytes[ProgressOffsetPhase] != WorkoutsFinished)) {
+  for (uint8_t lifter = 0; lifter < SESSION_MAX_LIFTERS; lifter++) {
+    uint8_t received = progress[ProgressOffsetReceivedByPhone + lifter];
+    if (received > 1 || (received == 1 && phase != WorkoutsFinished)) {
       return false;
     }
-    received_by_phone[lifter] = received == 1;
   }
-  memcpy(out->received_by_phone, received_by_phone, sizeof(received_by_phone));
-  out->phase = (WorkoutsPhase)bytes[ProgressOffsetPhase];
+  out->phase = (WorkoutsPhase)phase;
   out->started_at = 0;
   for (int i = 0; i < 4; i++) {
-    out->started_at |= (uint32_t)bytes[ProgressOffsetStartedAt + i] << (8 * i);
+    out->started_at |= (uint32_t)progress[ProgressOffsetStartedAt + i] << (8 * i);
   }
+  for (uint8_t lifter = 0; lifter < SESSION_MAX_LIFTERS; lifter++) {
+    out->received_by_phone[lifter] = progress[ProgressOffsetReceivedByPhone + lifter] == 1;
+  }
+  out->has_chosen_exercise = chosen_exercise > 0;
+  out->chosen_exercise = chosen_exercise > 0 ? (uint8_t)(chosen_exercise - 1) : 0;
   return true;
 }

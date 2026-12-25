@@ -10,6 +10,14 @@ import * as fc from 'fast-check'
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import { sessionArbitrary, wireText } from './session-arbitrary.ts'
+import {
+  lastWorkoutsOf,
+  modelTurn,
+  plannedAt,
+  play,
+  pressesArbitrary as everyPressArbitrary,
+  STARTED_AT,
+} from './workouts-model.ts'
 
 // rest.c reads the rest of the lifter whose turn it is, and the moment the
 // watch vibrates, from the sets entered. It needs no SDK: buildHostCDriver
@@ -27,6 +35,7 @@ beforeAll(() => {
       join(packageDir, 'test/workouts-driver.c'),
       join(packageDir, 'src/c/bar-loading.c'),
       join(packageDir, 'src/c/rest.c'),
+      join(packageDir, 'src/c/timeline.c'),
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),
       join(packageDir, 'src/c/workouts-text.c'),
@@ -45,9 +54,6 @@ afterAll(() => {
 /** Runs `steps` on workouts of `session` that begin reset, and returns each step's output. */
 const runScenario = (session: Session.Type, steps: ReadonlyArray<string>): ReadonlyArray<string> =>
   driver.run(`${wireText(session)} | ${steps.join('; ')}`).split('; ')
-
-/** When the scenarios press start, in seconds since the epoch. */
-const STARTED_AT = 1_800_000_000
 
 const THREE_MINUTES_IN_SECONDS = 180
 const FIVE_MINUTES_IN_SECONDS = 300
@@ -442,6 +448,43 @@ describe('the rest rule, over any presses', () => {
           restText(lifterOfTurn, ownLastSet.at, lengthSeconds),
           turnCameAt < restedEnoughAt ? String(restedEnoughAt) : 'none',
         ])
+      }),
+      { numRuns: numRunsFor({ base: 60 }) }
+    )
+  })
+
+  it("should run from the lifter's own latest set standing, with its reps as last changed, whichever exercise was chosen", () => {
+    fc.assert(
+      fc.property(sessionArbitrary, everyPressArbitrary, (session, presses) => {
+        // Arrange
+        const played = play(session, presses)
+        const workouts = lastWorkoutsOf(played)
+
+        // Act
+        const rest = runScenario(session, [
+          `start ${STARTED_AT}`,
+          ...played.map(({ step }) => step),
+          'rest',
+        ]).at(-1)
+
+        // Assert
+        const turn = modelTurn(session, workouts)
+        const ownLastSet = workouts.entries
+          .filter((entry) => entry.kind === 'set')
+          .findLast(({ lifter }) => lifter === turn?.lifter)
+        if (ownLastSet === undefined) {
+          expect(rest).toBe('none')
+          return
+        }
+        const { exercise, lifter, reps, enteredAfterSeconds } = ownLastSet
+        const reachedItsReps = reps === plannedAt(session, exercise, lifter)?.reps
+        expect(rest).toBe(
+          restText(
+            lifter,
+            STARTED_AT + enteredAfterSeconds,
+            reachedItsReps ? THREE_MINUTES_IN_SECONDS : FIVE_MINUTES_IN_SECONDS
+          )
+        )
       }),
       { numRuns: numRunsFor({ base: 60 }) }
     )

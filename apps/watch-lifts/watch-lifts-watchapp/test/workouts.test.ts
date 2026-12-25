@@ -10,6 +10,22 @@ import * as fc from 'fast-check'
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import { sessionArbitrary, wireText } from './session-arbitrary.ts'
+import {
+  entryPressesArbitrary,
+  hasSetsLeft,
+  lastWorkoutsOf,
+  type ModelEntry,
+  type ModelTurn,
+  modelTurn,
+  plannedAt,
+  play,
+  pressesArbitrary,
+  pressesWithNoChoiceArbitrary,
+  setNumberOf,
+  STARTED_AT,
+  takeBackStep,
+  turnInSessionOrder,
+} from './workouts-model.ts'
 
 // workouts.c keeps the sets entered on the wrist and reads the turn from
 // them, and workouts-persisted.c lays them out for persist storage. Neither
@@ -26,6 +42,7 @@ beforeAll(() => {
     sources: [
       join(packageDir, 'test/workouts-driver.c'),
       join(packageDir, 'src/c/bar-loading.c'),
+      join(packageDir, 'src/c/timeline.c'),
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),
       join(packageDir, 'src/c/workouts-text.c'),
@@ -49,8 +66,6 @@ const runScenario = (session: Session.Type, steps: ReadonlyArray<string>): Reado
 /** pebble.h's PERSIST_DATA_MAX_LENGTH: the most one persist value holds. */
 const PERSIST_VALUE_MAX_BYTES = 256
 
-/** When the scenarios press start, in seconds since the epoch. */
-const STARTED_AT = 1_800_000_000
 const TWELVE_HOURS_IN_SECONDS = 12 * 60 * 60
 
 const fiveByFive = (load: number): Session.PlannedExercise => ({ load, sets: 5, reps: 5 })
@@ -105,63 +120,6 @@ const turnsWhileEntering = (count: number): ReadonlyArray<string> => [
 const turnsOf = (results: ReadonlyArray<string>): ReadonlyArray<string> =>
   results.filter((_, index) => index % 2 === 1)
 
-// The model the properties hold workouts.c to: the entries in the order made,
-// and the turn rule over them, written from the document's wording.
-type ModelEntry =
-  | {
-      readonly kind: 'set'
-      readonly exercise: number
-      readonly lifter: number
-      readonly reps: number
-    }
-  | { readonly kind: 'sit-out'; readonly exercise: number; readonly lifter: number }
-
-interface ModelTurn {
-  readonly exercise: number
-  readonly lifter: number
-  readonly set: number
-}
-
-const plannedAt = (
-  session: Session.Type,
-  exercise: number,
-  lifter: number
-): Session.PlannedExercise | null => session.exercises[exercise]?.planned[lifter] ?? null
-
-const enteredSetCount = (
-  entries: ReadonlyArray<ModelEntry>,
-  exercise: number,
-  lifter: number
-): number =>
-  entries.filter(
-    (entry) => entry.kind === 'set' && entry.exercise === exercise && entry.lifter === lifter
-  ).length
-
-const hasSetsLeft = (
-  session: Session.Type,
-  entries: ReadonlyArray<ModelEntry>,
-  exercise: number,
-  lifter: number
-): boolean =>
-  enteredSetCount(entries, exercise, lifter) < (plannedAt(session, exercise, lifter)?.sets ?? 0) &&
-  !entries.some(
-    (entry) => entry.kind === 'sit-out' && entry.exercise === exercise && entry.lifter === lifter
-  )
-
-/** The first exercise at which some lifter has sets left, and there the lifter with the fewest entered, the first on a tie. */
-const modelTurn = (session: Session.Type, entries: ReadonlyArray<ModelEntry>): ModelTurn | null => {
-  for (const exercise of session.exercises.keys()) {
-    const turns = [...session.lifters.keys()]
-      .filter((lifter) => hasSetsLeft(session, entries, exercise, lifter))
-      .map((lifter) => ({ exercise, lifter, set: enteredSetCount(entries, exercise, lifter) }))
-      .toSorted((one, other) => one.set - other.set)
-    if (turns[0] !== undefined) {
-      return turns[0]
-    }
-  }
-  return null
-}
-
 const turnText = (turn: ModelTurn | null): string =>
   turn === null ? 'none' : `${turn.exercise} ${turn.lifter} ${turn.set}`
 
@@ -172,102 +130,7 @@ const lastEntryText = (entries: ReadonlyArray<ModelEntry>): string => {
   }
   return last.kind === 'sit-out'
     ? `sit-out ${last.exercise} ${last.lifter}`
-    : `set ${last.exercise} ${last.lifter} ${enteredSetCount(entries, last.exercise, last.lifter) - 1} ${last.reps}`
-}
-
-/** Something a lifter does at the watch, whatever the turn is when they do it. */
-type Press =
-  | { readonly kind: 'enter'; readonly repsShort: number; readonly secondsLater: number }
-  | { readonly kind: 'sit-out'; readonly lifterSeed: number; readonly secondsLater: number }
-  | { readonly kind: 'take-back' }
-
-/** The same second as the press before, a clock set back, or up to a long rest later. */
-const secondsLaterArbitrary = fc.oneof(
-  { weight: 1, arbitrary: fc.constant(0) },
-  { weight: 1, arbitrary: fc.integer({ min: -30, max: -1 }) },
-  { weight: 6, arbitrary: fc.integer({ min: 1, max: 400 }) }
-)
-
-const enterArbitrary: fc.Arbitrary<Press> = fc.record({
-  kind: fc.constant('enter' as const),
-  // Most sets reach their reps.
-  repsShort: fc.oneof(
-    { weight: 3, arbitrary: fc.constant(0) },
-    { weight: 1, arbitrary: fc.nat({ max: 99 }) }
-  ),
-  secondsLater: secondsLaterArbitrary,
-})
-
-const sitOutArbitrary: fc.Arbitrary<Press> = fc.record({
-  kind: fc.constant('sit-out' as const),
-  lifterSeed: fc.nat(),
-  secondsLater: secondsLaterArbitrary,
-})
-
-const entryPressesArbitrary = fc.array(
-  fc.oneof({ weight: 8, arbitrary: enterArbitrary }, { weight: 1, arbitrary: sitOutArbitrary }),
-  { maxLength: 60 }
-)
-
-const pressesArbitrary = fc.array(
-  fc.oneof(
-    { weight: 8, arbitrary: enterArbitrary },
-    { weight: 1, arbitrary: sitOutArbitrary },
-    { weight: 2, arbitrary: fc.constant<Press>({ kind: 'take-back' }) }
-  ),
-  { maxLength: 60 }
-)
-
-interface PlayedPress {
-  /** The driver step that makes the press. */
-  readonly step: string
-  /** What workouts.c should answer it with. */
-  readonly answer: string
-  /** The model's entries once it is made. */
-  readonly entries: ReadonlyArray<ModelEntry>
-}
-
-/** Each of `presses` as a driver step with the answer and entries the model gives it, after a start at `STARTED_AT`. */
-const play = (session: Session.Type, presses: ReadonlyArray<Press>): ReadonlyArray<PlayedPress> => {
-  const played: Array<PlayedPress> = []
-  let entries: ReadonlyArray<ModelEntry> = []
-  let now = STARTED_AT
-  for (const press of presses) {
-    const turn = modelTurn(session, entries)
-    if (press.kind === 'take-back') {
-      const answer = entries.length > 0 ? 'taken-back' : 'refused'
-      entries = entries.slice(0, -1)
-      played.push({ step: 'take-back', answer, entries })
-      continue
-    }
-    // A clock set back may land a little before the start.
-    now = Math.max(STARTED_AT - 10, now + press.secondsLater)
-    if (press.kind === 'enter') {
-      const repsAskedFor =
-        turn === null ? 0 : (plannedAt(session, turn.exercise, turn.lifter)?.reps ?? 0)
-      const reps = Math.max(0, repsAskedFor - press.repsShort)
-      if (turn !== null) {
-        entries = [...entries, { kind: 'set', exercise: turn.exercise, lifter: turn.lifter, reps }]
-      }
-      played.push({
-        step: `enter ${reps} ${now}`,
-        answer: turn === null ? 'refused' : 'entered',
-        entries,
-      })
-      continue
-    }
-    const lifter = press.lifterSeed % session.lifters.length
-    const sitsOut = turn !== null && hasSetsLeft(session, entries, turn.exercise, lifter)
-    if (turn !== null && sitsOut) {
-      entries = [...entries, { kind: 'sit-out', exercise: turn.exercise, lifter }]
-    }
-    played.push({
-      step: `sit-out ${lifter} ${now}`,
-      answer: sitsOut ? 'sat-out' : 'refused',
-      entries,
-    })
-  }
-  return played
+    : `set ${last.exercise} ${last.lifter} ${setNumberOf(entries, entries.length - 1)} ${last.reps}`
 }
 
 /** The persisted bytes of each lifter's workout, from what the driver's `workouts` step prints. */
@@ -348,6 +211,32 @@ describe('workouts_turn', () => {
     expect(turnsOf(results)).toEqual(['0 0 0', '0 1 0', '0 1 1', '0 1 2', '1 0 0', '1 1 0'])
   })
 
+  it('should give the turn in the session order while no exercise is chosen', () => {
+    fc.assert(
+      fc.property(sessionArbitrary, pressesWithNoChoiceArbitrary, (session, presses) => {
+        // Arrange
+        const played = play(session, presses)
+
+        // Act
+        const results = runScenario(session, [
+          `start ${STARTED_AT}`,
+          ...played.flatMap(({ step }) => [step, 'turn', 'last-entry']),
+        ])
+
+        // Assert
+        expect(results).toEqual([
+          'started',
+          ...played.flatMap(({ answer, workouts: { entries } }) => [
+            answer,
+            turnText(turnInSessionOrder(session, entries)),
+            lastEntryText(entries),
+          ]),
+        ])
+      }),
+      { numRuns: numRunsFor({ base: 60 }) }
+    )
+  })
+
   it('should follow the turn rule through any presses, and never give a turn to a lifter with no set left', () => {
     fc.assert(
       fc.property(sessionArbitrary, pressesArbitrary, (session, presses) => {
@@ -363,17 +252,17 @@ describe('workouts_turn', () => {
         // Assert
         expect(results).toEqual([
           'started',
-          ...played.flatMap(({ answer, entries }) => [
+          ...played.flatMap(({ answer, workouts }) => [
             answer,
-            turnText(modelTurn(session, entries)),
-            lastEntryText(entries),
+            turnText(modelTurn(session, workouts)),
+            lastEntryText(workouts.entries),
           ]),
         ])
-        for (const { entries } of played) {
-          const turn = modelTurn(session, entries)
-          expect(turn === null || hasSetsLeft(session, entries, turn.exercise, turn.lifter)).toBe(
-            true
-          )
+        for (const { workouts } of played) {
+          const turn = modelTurn(session, workouts)
+          expect(
+            turn === null || hasSetsLeft(session, workouts.entries, turn.exercise, turn.lifter)
+          ).toBe(true)
         }
       }),
       { numRuns: numRunsFor({ base: 60 }) }
@@ -458,7 +347,7 @@ describe('workouts_turn_after', () => {
 
   it('should be the turn that entering the current one gives', () => {
     fc.assert(
-      fc.property(sessionArbitrary, entryPressesArbitrary, (session, presses) => {
+      fc.property(sessionArbitrary, pressesArbitrary, (session, presses) => {
         const played = play(session, presses)
 
         const results = runScenario(session, [
@@ -572,7 +461,7 @@ describe('workouts_sit_out', () => {
   })
 })
 
-describe('workouts_take_back_last_entry', () => {
+describe('workouts_take_back_entry, of the latest entry', () => {
   it('should take back a set, then the one before, into the exercise before', () => {
     const session = sessionOf(['Ruth', 'Chloe'], [DEADLIFT, SQUAT])
 
@@ -694,6 +583,331 @@ describe('workouts_take_back_last_entry', () => {
   })
 })
 
+describe('workouts_choose_exercise', () => {
+  it('should put the chosen exercise under way, and bring the one left part-done back with its sets once the chosen one is done', () => {
+    const session = sessionOf(['Ruth', 'Chloe'], [SQUAT, DEADLIFT, BENCH_PRESS])
+
+    const results = runScenario(session, [
+      `start ${STARTED_AT}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      `choose 1 ${STARTED_AT + 90}`,
+      ...turnsWhileEntering(4).slice(1),
+      'last-entry',
+    ])
+
+    expect(results.slice(2)).toEqual([
+      'chosen',
+      '1 0 0',
+      'entered',
+      '1 1 0',
+      'entered',
+      '1 1 1',
+      'entered',
+      '1 1 2',
+      'entered',
+      '0 1 0',
+      'set 1 1 2 5',
+    ])
+  })
+
+  it('should refuse an exercise nobody has sets left at, and one the session lacks, leaving the turn', () => {
+    const session = sessionOf(['Ruth', 'Chloe'], [DEADLIFT, SQUAT])
+
+    const results = runScenario(session, [
+      `start ${STARTED_AT}`,
+      `sit-out 0 ${STARTED_AT + 60}`,
+      `sit-out 1 ${STARTED_AT + 120}`,
+      `choose 0 ${STARTED_AT + 180}`,
+      `choose 2 ${STARTED_AT + 180}`,
+      'turn',
+    ])
+
+    expect(results.slice(3)).toEqual(['refused', 'refused', '1 0 0'])
+  })
+
+  it('should choose nothing before start, once timed out or after finish', () => {
+    const results = runScenario(PAIR_AT_SQUAT_THEN_BENCH, [
+      `choose 1 ${STARTED_AT}`,
+      `start ${STARTED_AT}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      `choose 1 ${STARTED_AT + TWELVE_HOURS_IN_SECONDS + 1}`,
+      'turn',
+      'finish',
+      `choose 1 ${STARTED_AT + 120}`,
+    ])
+
+    expect(results).toEqual([
+      'refused',
+      'started',
+      'entered',
+      'refused',
+      '0 1 0',
+      'finished',
+      'refused',
+    ])
+  })
+})
+
+/** The scenario's workouts under way after `played`, then `steps`. */
+const runAfter = (
+  session: Session.Type,
+  played: ReturnType<typeof play>,
+  steps: ReadonlyArray<string>
+): ReadonlyArray<string> =>
+  runScenario(session, [`start ${STARTED_AT}`, ...played.map(({ step }) => step), ...steps]).slice(
+    1 + played.length
+  )
+
+/** Any session, any presses in it, and an entry standing after them by its index. */
+const enteredArbitrary = fc
+  .tuple(sessionArbitrary, pressesArbitrary, fc.nat())
+  .map(([session, presses, entrySeed]) => {
+    const played = play(session, presses)
+    const workouts = lastWorkoutsOf(played)
+    return { session, played, workouts, index: entrySeed % Math.max(1, workouts.entries.length) }
+  })
+  .filter(({ workouts }) => workouts.entries.length > 0)
+
+/** The workout bytes `entries` should be persisted as for `lifter`, written from workouts-persisted.h's layout. */
+const expectedWorkoutBytes = (entries: ReadonlyArray<ModelEntry>, lifter: number): string => {
+  const secondsBytes = (seconds: number): ReadonlyArray<number> => [seconds % 256, seconds >> 8]
+  const exerciseBytes = Array.from({ length: 6 }, (_, exercise) => {
+    const atExercise = entries.filter(
+      (entry) => entry.exercise === exercise && entry.lifter === lifter
+    )
+    const sets = atExercise.flatMap((entry) =>
+      entry.kind === 'set' ? [[...secondsBytes(entry.enteredAfterSeconds), entry.reps]] : []
+    )
+    const satOut = atExercise.find(({ kind }) => kind === 'sit-out')
+    const bytes = [
+      sets.length,
+      satOut === undefined ? 0 : 1,
+      ...secondsBytes(satOut?.enteredAfterSeconds ?? 0),
+      ...sets.flat(),
+    ]
+    return [...bytes, ...Array.from({ length: 28 - bytes.length }, () => 0)]
+  })
+  return exerciseBytes.flat().join(' ')
+}
+
+describe('workouts_change_reps', () => {
+  it('should change the reps of a set at any exercise, from 0 to the reps asked for, and refuse more', () => {
+    const session = sessionOf(['Ruth', 'Chloe'], [DEADLIFT, SQUAT])
+
+    const results = runScenario(session, [
+      ...turnsWhileEntering(5),
+      `change-reps 0 1 1 0 ${STARTED_AT + 400}`,
+      `change-reps 1 0 0 4 ${STARTED_AT + 400}`,
+      `change-reps 0 1 1 6 ${STARTED_AT + 400}`,
+      'text entered-reps 0 1',
+      'last-entry',
+      'turn',
+    ])
+
+    expect(results.slice(-6)).toEqual([
+      'changed',
+      'changed',
+      'refused',
+      '5 0 5',
+      'set 1 0 0 4',
+      '1 1 0',
+    ])
+  })
+
+  it('should refuse a set not entered, a sit-out, and an exercise or lifter the session lacks', () => {
+    const results = runScenario(PAIR_AT_SQUAT, [
+      `start ${STARTED_AT}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      `sit-out 1 ${STARTED_AT + 120}`,
+      `change-reps 0 0 1 4 ${STARTED_AT + 180}`,
+      `change-reps 0 1 0 4 ${STARTED_AT + 180}`,
+      `change-reps-of-sit-out 0 1 4 ${STARTED_AT + 180}`,
+      `change-reps 1 0 0 4 ${STARTED_AT + 180}`,
+      `change-reps 0 2 0 4 ${STARTED_AT + 180}`,
+    ])
+
+    expect(results.slice(3)).toEqual(['refused', 'refused', 'refused', 'refused', 'refused'])
+  })
+
+  it('should change nothing once timed out or after finish', () => {
+    const results = runScenario(PAIR_AT_SQUAT, [
+      `start ${STARTED_AT}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      `change-reps 0 0 0 4 ${STARTED_AT + TWELVE_HOURS_IN_SECONDS + 1}`,
+      'finish',
+      `change-reps 0 0 0 4 ${STARTED_AT + 120}`,
+      'last-entry',
+    ])
+
+    expect(results.slice(2)).toEqual(['refused', 'finished', 'refused', 'set 0 0 0 5'])
+  })
+})
+
+describe('workouts_take_back_entry, of any entry', () => {
+  it('should take back a middle set, move the ones after it up with their times, and leave the exercise under way', () => {
+    const session = sessionOf(['Ruth', 'Chloe'], [DEADLIFT, SQUAT])
+
+    const results = runScenario(session, [
+      `start ${STARTED_AT}`,
+      ...[5, 5, 3, 4, 5].map((reps, index) => `enter ${reps} ${STARTED_AT + 60 * (index + 1)}`),
+      `take-back-set 0 1 1 ${STARTED_AT + 400}`,
+      'turn',
+      'last-entry',
+      'timeline',
+    ])
+
+    // Chloe's third deadlift set, 4 reps at 240 seconds, is now her second,
+    // and the set she has left comes back after the squats under way.
+    expect(results.slice(6, 9)).toEqual(['taken-back', '1 1 0', 'set 1 0 0 5'])
+    expect(results[9]).toMatch(
+      /exercise 0, set 0 0 0 5 60, set 0 1 0 5 120, set 0 1 1 4 240, exercise 1, set 1 0 0 5 300, turn 1 1 0,.*, exercise 0, turn 0 1 2, finish$/
+    )
+  })
+
+  it('should put the exercise of the latest entry under way, in place of the one chosen since', () => {
+    const results = runScenario(PAIR_AT_SQUAT_THEN_BENCH, [
+      `start ${STARTED_AT}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      `choose 1 ${STARTED_AT + 90}`,
+      'turn',
+      `take-back-set 0 0 0 ${STARTED_AT + 120}`,
+      'turn',
+    ])
+
+    expect(results.slice(2)).toEqual(['chosen', '1 0 0', 'taken-back', '0 0 0'])
+  })
+
+  // The chosen exercise has sets left again once one is taken back there.
+  it('should leave the exercise under way when a set is taken back at the one chosen before it', () => {
+    const session = sessionOf(['Ruth', 'Chloe'], [SQUAT, DEADLIFT])
+
+    const results = runScenario(session, [
+      `start ${STARTED_AT}`,
+      `choose 1 ${STARTED_AT}`,
+      ...[1, 2, 3, 4, 5].map((minute) => `enter 5 ${STARTED_AT + 60 * minute}`),
+      'turn',
+      `take-back-set 1 1 0 ${STARTED_AT + 400}`,
+      'turn',
+    ])
+
+    expect(results.slice(-3)).toEqual(['0 1 0', 'taken-back', '0 1 0'])
+  })
+
+  it('should bring a lifter who sat out back, though entries were made since', () => {
+    const results = runScenario(PAIR_AT_SQUAT, [
+      `start ${STARTED_AT}`,
+      `sit-out 0 ${STARTED_AT + 60}`,
+      `enter 5 ${STARTED_AT + 120}`,
+      `take-back-sit-out 0 0 ${STARTED_AT + 180}`,
+      'turn',
+      `take-back-sit-out 0 0 ${STARTED_AT + 180}`,
+    ])
+
+    expect(results.slice(2)).toEqual(['entered', 'taken-back', '0 0 0', 'refused'])
+  })
+
+  it('should refuse what is not entered, and anything once timed out or after finish', () => {
+    const results = runScenario(PAIR_AT_SQUAT, [
+      `start ${STARTED_AT}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      `take-back-set 0 0 1 ${STARTED_AT + 120}`,
+      `take-back-set 0 1 0 ${STARTED_AT + 120}`,
+      `take-back-sit-out 0 0 ${STARTED_AT + 120}`,
+      `take-back-set 1 0 0 ${STARTED_AT + 120}`,
+      `take-back-set 0 2 0 ${STARTED_AT + 120}`,
+      `take-back-set 0 0 0 ${STARTED_AT + TWELVE_HOURS_IN_SECONDS + 1}`,
+      'finish',
+      `take-back-set 0 0 0 ${STARTED_AT + 120}`,
+      'last-entry',
+    ])
+
+    expect(results.slice(2)).toEqual([
+      ...Array.from({ length: 6 }, () => 'refused'),
+      'finished',
+      'refused',
+      'set 0 0 0 5',
+    ])
+  })
+
+  it('should hold, after any presses, the entries standing and nothing else', () => {
+    fc.assert(
+      fc.property(sessionArbitrary, pressesArbitrary, (session, presses) => {
+        const played = play(session, presses)
+
+        const [workouts = ''] = runAfter(session, played, ['workouts'])
+
+        const { entries } = lastWorkoutsOf(played)
+        expect(workoutBytesOf(workouts)).toEqual(
+          session.lifters.map((_, lifter) => expectedWorkoutBytes(entries, lifter))
+        )
+      }),
+      { numRuns: numRunsFor({ base: 60 }) }
+    )
+  })
+
+  it('should leave the exercise under way for an earlier entry, and return to the exercise of the latest', () => {
+    fc.assert(
+      fc.property(enteredArbitrary, ({ session, played, workouts, index }) => {
+        const { entries } = workouts
+        const results = runAfter(session, played, [
+          'turn',
+          takeBackStep(entries, index, STARTED_AT),
+          'turn',
+        ])
+
+        const [turnBefore = '', answer, turnAfter = ''] = results
+        const isLatest = index === entries.length - 1
+        const expectedExercise =
+          isLatest || turnBefore === 'none'
+            ? String(entries[index]?.exercise)
+            : turnBefore.split(' ')[0]
+        expect(answer).toBe('taken-back')
+        // A set of a lifter who then sat out gives nobody a set back.
+        fc.pre(turnAfter !== 'none')
+        expect(turnAfter.split(' ')[0]).toBe(expectedExercise)
+      }),
+      { numRuns: numRunsFor({ base: 60 }) }
+    )
+  })
+
+  // Once an earlier entry is taken back the turn may be the other lifter's,
+  // so the presses here take back none.
+  it('should give the turn back to the latest entry, which entered again leaves the workouts just as they were', () => {
+    const pressesTakingNothingBackArbitrary = pressesArbitrary.map((presses) =>
+      presses.filter(({ kind }) => kind !== 'take-back' && kind !== 'take-back-entry')
+    )
+    fc.assert(
+      fc.property(sessionArbitrary, pressesTakingNothingBackArbitrary, (session, presses) => {
+        // Arrange
+        const played = play(session, presses)
+        const latest = lastWorkoutsOf(played).entries.at(-1)
+        fc.pre(latest !== undefined)
+        const enteredAt = STARTED_AT + latest.enteredAfterSeconds
+        const again =
+          latest.kind === 'set'
+            ? `enter ${latest.reps} ${enteredAt}`
+            : `sit-out ${latest.lifter} ${enteredAt}`
+
+        // Act
+        const [before, takenBack, enteredAgain, after] = runAfter(session, played, [
+          'workouts',
+          'take-back',
+          again,
+          'workouts',
+        ])
+
+        // Assert
+        expect([takenBack, enteredAgain, after]).toEqual([
+          'taken-back',
+          latest.kind === 'set' ? 'entered' : 'sat-out',
+          before,
+        ])
+      }),
+      { numRuns: numRunsFor({ base: 60 }) }
+    )
+  })
+})
+
 describe('workouts_timed_out', () => {
   it('should time out more than 12 hours after start, and then enter nothing', () => {
     const results = runScenario(PAIR_AT_SQUAT, [
@@ -743,6 +957,20 @@ describe('workouts_finish', () => {
     ])
 
     expect(results.slice(4)).toEqual(['finished', String(STARTED_AT + 150), 'none', '1', '1'])
+  })
+
+  it('should end at the latest set standing, whatever order the exercises were done in', () => {
+    fc.assert(
+      fc.property(sessionArbitrary, pressesArbitrary, (session, presses) => {
+        const played = play(session, presses)
+
+        const [endedAt] = runAfter(session, played, ['ended-at'])
+
+        const lastSet = lastWorkoutsOf(played).entries.findLast(({ kind }) => kind === 'set')
+        expect(endedAt).toBe(String(STARTED_AT + (lastSet?.enteredAfterSeconds ?? 0)))
+      }),
+      { numRuns: numRunsFor({ base: 60 }) }
+    )
   })
 
   it('should go back to not started, keeping nothing, when nobody entered a set', () => {
@@ -859,6 +1087,8 @@ describe('the persisted workouts', () => {
       // A sat-out byte that is neither, and a time with no sit-out.
       `decode-workout 0 ${withByte(1, 2)}`,
       `decode-workout 0 ${withByte(2, 1)}`,
+      // A sit-out after every set asked for.
+      `decode-workout 0 5 1 ${bytes.slice(2).join(' ')}`,
       // A set past the count, and a set at an exercise the session lacks.
       `decode-workout 0 ${withByte(9, 5)}`,
       `decode-workout 0 ${withByte(exerciseBytes, 1)}`,
@@ -868,7 +1098,7 @@ describe('the persisted workouts', () => {
     // Assert
     expect(results).toEqual([
       'decoded',
-      ...Array.from({ length: 8 }, () => 'rejected untouched'),
+      ...Array.from({ length: 9 }, () => 'rejected untouched'),
       `not-started 0 | ${bytes.join(' ')} | ${bytes.map(() => 0).join(' ')}`,
     ])
   })
@@ -894,14 +1124,16 @@ describe('the persisted workouts', () => {
     const inOtherSession = runScenario(otherSession, [`decode-progress ${progress}`, 'workouts'])
     const results = runScenario(PAIR_AT_SQUAT, [
       // Another version, a phase that is not persisted, another length, a
-      // confirmation that is neither yes nor no, and one for workouts under
-      // way.
+      // confirmation that is neither yes nor no, one for workouts under way,
+      // and a chosen exercise past the session's one.
       `decode-progress ${withByte(0, (bytes[0] ?? 0) + 1)}`,
       `decode-progress ${withByte(9, 0)}`,
       `decode-progress ${withByte(9, 3)}`,
       `decode-progress ${bytes.slice(1).join(' ')}`,
       `decode-progress ${withByte(14, 2)}`,
       `decode-progress ${withByte(15, 1)}`,
+      `decode-progress ${withByte(16, 2)}`,
+      'decode-progress',
       'phase',
       `decode-progress ${progress}`,
       'workouts',
@@ -910,18 +1142,78 @@ describe('the persisted workouts', () => {
     // Assert
     expect(inOtherSession[0]).toBe('rejected')
     expect(inOtherSession[1]).toMatch(/^not-started 0 /)
-    expect(results.slice(0, 8)).toEqual([
-      'rejected',
-      'rejected',
-      'rejected',
-      'rejected',
-      'rejected',
-      'rejected',
+    expect(results.slice(0, 10)).toEqual([
+      ...Array.from({ length: 8 }, () => 'rejected'),
       'not-started',
       'decoded',
     ])
-    expect(results[8]).toMatch(new RegExp(`^underway ${STARTED_AT} `))
+    expect(results[10]).toMatch(new RegExp(`^underway ${STARTED_AT} `))
   })
+})
+
+// What earlier builds persisted: the progress cut short, under their version's
+// number.
+describe('the progress of an earlier version', () => {
+  /** Each earlier version and its size, the first version first. */
+  const earlierVersions = (): ReadonlyArray<{
+    readonly version: number
+    readonly size: number
+  }> => {
+    const [versionOne = 0, sizeOfOne = 0, versionTwo = 0, sizeOfTwo = 0] =
+      runScenario(PAIR_AT_SQUAT, ['earlier-progress-versions'])[0]?.split(' ').map(Number) ?? []
+    return [
+      { version: versionOne, size: sizeOfOne },
+      { version: versionTwo, size: sizeOfTwo },
+    ]
+  }
+
+  it('should be versions 1 and 2, of 14 and 16 bytes', () => {
+    expect(earlierVersions()).toEqual([
+      { version: 1, size: 14 },
+      { version: 2, size: 16 },
+    ])
+  })
+
+  it.each([
+    ['under way', [`choose 1 ${STARTED_AT + 130}`]],
+    ['finished', [`choose 1 ${STARTED_AT + 130}`, 'finish', 'mark-received 0']],
+  ])(
+    'should be read, %s, as nothing where it ends: no exercise chosen, and in version 1 no workout confirmed',
+    (_, lastSteps) => {
+      const progress =
+        runScenario(PAIR_AT_SQUAT_THEN_BENCH, [
+          `start ${STARTED_AT}`,
+          `enter 5 ${STARTED_AT + 60}`,
+          `enter 5 ${STARTED_AT + 120}`,
+          ...lastSteps,
+          'progress',
+        ])
+          .at(-1)
+          ?.split(' ')
+          .map(Number) ?? []
+      const [currentVersion = 0] = progress
+
+      for (const { version, size } of earlierVersions()) {
+        const asVersion = [version, ...progress.slice(1, size)]
+        const results = runScenario(PAIR_AT_SQUAT_THEN_BENCH, [
+          `decode-progress ${asVersion.join(' ')}`,
+          'progress',
+          // Another version's length.
+          `decode-progress ${asVersion.join(' ')} 0`,
+          `decode-progress ${[version, ...progress.slice(1)].join(' ')}`,
+        ])
+
+        const readAs = progress.map((byte, offset) => (offset < size ? byte : 0))
+        expect(readAs).not.toEqual(progress)
+        expect(results).toEqual([
+          'decoded',
+          [currentVersion, ...readAs.slice(1)].join(' '),
+          'rejected',
+          'rejected',
+        ])
+      }
+    }
+  )
 })
 
 describe('workouts_all_received_by_phone', () => {
@@ -968,53 +1260,6 @@ describe('workouts_all_received_by_phone', () => {
     ])
 
     expect(results.slice(3)).toEqual(['refused', 'marked', 'yes'])
-  })
-
-  // What a build before finished workouts went to the phone persisted: the
-  // progress without its last bytes, under version 1.
-  it('should read version 1 of the progress, under way or finished, as no workout confirmed', () => {
-    const steps = [
-      `start ${STARTED_AT}`,
-      `enter 5 ${STARTED_AT + 60}`,
-      `enter 5 ${STARTED_AT + 120}`,
-    ]
-    const [, , , underway = ''] = runScenario(PAIR_AT_SQUAT, [...steps, 'progress'])
-    const [, , , , , finished = ''] = runScenario(PAIR_AT_SQUAT, [
-      ...steps,
-      'finish',
-      'mark-received 0',
-      'progress',
-    ])
-    const [, versionOneSize = 0, , versionOne = 0] = runScenario(PAIR_AT_SQUAT, [
-      'progress-sizes',
-    ])[0]
-      ?.split(' ')
-      .map(Number) ?? [0, 0, 0, 0]
-    const asVersionOne = (progress: string): string =>
-      [versionOne, ...progress.split(' ').slice(1, versionOneSize)].join(' ')
-
-    const results = runScenario(PAIR_AT_SQUAT, [
-      `decode-progress ${asVersionOne(underway)}`,
-      'progress',
-      `decode-progress ${asVersionOne(finished)}`,
-      'progress',
-      `decode-progress ${asVersionOne(underway)} 0`,
-      // Too long for version 1, and version 1's number on this version's length.
-      `decode-progress ${[versionOne, ...underway.split(' ').slice(1)].join(' ')}`,
-    ])
-
-    const finishedWithNoneConfirmed = [...finished.split(' ').slice(0, versionOneSize), 0, 0].join(
-      ' '
-    )
-    expect(finished).not.toBe(finishedWithNoneConfirmed)
-    expect(results).toEqual([
-      'decoded',
-      underway,
-      'decoded',
-      finishedWithNoneConfirmed,
-      'rejected',
-      'rejected',
-    ])
   })
 
   it('should come back from the persisted progress', () => {
