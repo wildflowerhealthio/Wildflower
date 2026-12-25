@@ -14,6 +14,7 @@ import { now } from '../../../../clock.ts'
 import { workoutIdMinter } from '../../../../ids/workout-id-minter.ts'
 import { type StrengthSession, subjectOf } from '../../../../session/strength-session.ts'
 import {
+  mayHaveBeenWritten,
   useStrengthTransactionWrite,
   useStrengthWriting,
 } from '../../../../session/use-strength-write.ts'
@@ -37,6 +38,8 @@ interface WorkoutAttempt {
   readonly plannedWorkout: PlannedWorkout.Type
   readonly workoutSubmission: WorkoutSubmission
   readonly mintId: (idToMint: PlannedWorkout.IdToMint) => string
+  /** A write of it got no answer, so it may be on the record: only a write under its ids is safe now. */
+  readonly mayAlreadyBeSaved: boolean
 }
 
 /** Props for {@link WorkoutDue}. */
@@ -66,9 +69,10 @@ type PlannedWorkoutDue = Either.Either<
  * is unwritten the view keeps showing that planned workout — not the one a
  * refetch would plan after a write that landed and lost its answer — with its
  * sets fixed, and a retry submits it again under the same ids, overwriting
- * what landed. A reload forgets the attempt and needs nothing of it: the
- * record holds the whole workout, and plans the next, or none of it, and the
- * draft is resumed. An
+ * what landed. A refusal wrote nothing, so it lets the attempt go and the sets
+ * open again, unless an earlier write of it went unanswered. A reload forgets
+ * the attempt: the record then holds the whole workout, and plans the next, or
+ * none of it, and the draft is resumed. An
  * attempt is fixed once its write starts, so a submission
  * `PlannedWorkout.submit` refuses leaves the sets open to change.
  *
@@ -192,6 +196,13 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
               setWorkoutAttempt(Option.none())
               setSubmitted(Option.some(submittedWorkout))
             },
+            onError: (writeError) => {
+              setWorkoutAttempt(
+                attempt.mayAlreadyBeSaved || mayHaveBeenWritten(writeError)
+                  ? Option.some({ ...attempt, mayAlreadyBeSaved: true })
+                  : Option.none()
+              )
+            },
           })
         },
       }
@@ -234,6 +245,7 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
             plannedWorkout: shownPlannedWorkoutDue.right,
             workoutSubmission,
             mintId: workoutIdMinter(shownPlannedWorkoutDue.right),
+            mayAlreadyBeSaved: false,
           }))
         )
       }}

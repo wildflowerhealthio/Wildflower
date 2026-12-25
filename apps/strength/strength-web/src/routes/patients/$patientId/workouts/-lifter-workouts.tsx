@@ -18,7 +18,7 @@ import { workoutCorrectionIdMinter } from '../../../../ids/workout-correction-id
 import { trainingRecordQueryOf, workoutHistoryQueryOf } from '../../../../record/record-queries.ts'
 import { strengthKeyOf, type StrengthSession } from '../../../../session/strength-session.ts'
 import {
-  TransactionNotAccepted,
+  mayHaveBeenWritten,
   useStrengthTransactionWrite,
   useStrengthWriting,
 } from '../../../../session/use-strength-write.ts'
@@ -55,10 +55,6 @@ interface OpenCorrection {
    */
   readonly mayAlreadyBeSaved: boolean
 }
-
-/** Whether a write failed with nothing to say what the server did, so it may have landed. */
-const mayHaveBeenWritten = (writeError: unknown): boolean =>
-  writeError instanceof TransactionNotAccepted && writeError.mayHaveBeenWritten
 
 /**
  * The lifter's record read from the server now, whatever is cached: the

@@ -138,7 +138,7 @@ requests it issued become.
   `PlannedWorkout.submit` with the launch patient as `subject` and a `mintId`
   from `workoutIdMinter`, and writes the completed `Procedure`, every set's
   `Observation`, and each moved request's closed `current` and its `next` (a
-  hold writes nothing) in one batch; `SubmittedWorkoutView` shows the outcome
+  hold writes nothing) as one transaction; `SubmittedWorkoutView` shows the outcome
   until "Next workout". The sets entered and the workout's start are kept on
   this device until the workout's write succeeds (see "Kept on this device"
   below), so leaving Today, changing patient and coming back, or reloading
@@ -241,7 +241,8 @@ starting loads of a start, the requests it keeps or revokes, its
 changes, the load, the next request's id and its `authoredOn` — and a retry
 writes from the same, overwriting what landed under the same ids rather than
 writing beside it. While a workout's attempt is unwritten its set buttons are
-disabled, so the sets shown are the sets a retry writes; while a start's
+disabled, so the sets shown are the sets a retry writes; a refusal writes
+nothing, so it opens them again; while a start's
 attempt is unwritten its starting loads are disabled, so the retry keeps,
 revokes and starts the same requests. While a change of load is unwritten its
 editor stays open on that load, which can be saved again but not edited or
@@ -267,7 +268,7 @@ Submitting a workout, and correcting or removing the latest one, is a
 record never holds a workout with some of its sets, one withdrawn with its
 loads still moved, or two active requests at one lift. It needs a server that accepts a FHIR
 transaction of `PUT` entries; one that refuses it writes nothing, and the
-page says so above the actions ("The server refused the change (…), so
+page says so above the actions ("The server refused this (…), so
 nothing was saved…"). When no readable answer came back, or only a
 gateway's `502` or `504`, the server may have applied it, and the page says
 the workout may or may not have been saved (`TransactionNotAccepted`). The
@@ -294,7 +295,12 @@ anew. A read that fails writes nothing either, and says so. Tapping
 "Correct" or "Remove" reads afresh too, with the controls disabled until it
 lands, so what is shown and confirmed is current.
 
-**The window that remains** is between an attempt's read and its write, one
+A transaction the server is still applying when its answer is lost can land
+after the record is read again. Today keeps the attempt and its ids until it is
+written, but a reload in that moment resumes the draft, and submitting it then
+writes the workout a second time.
+
+**The window that remains** for a correction or a removal is between an attempt's read and its write, one
 request apart: a workout submitted from another device inside it is written
 over, leaving that workout's sets against a withdrawn request and two
 active requests at the lift. Only a precondition on the write closes it —

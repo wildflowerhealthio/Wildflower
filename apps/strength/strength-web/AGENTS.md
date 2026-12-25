@@ -119,8 +119,9 @@ they cover.
   `SubmittedWorkout.correct` or `remove` returns through
   `persistTransactionBundle`, failing with `TransactionNotAccepted` (whose
   message the page shows) unless the server accepted it whole. So a submission
-  forgotten by a reload leaves nothing to repair: the whole workout is on the
-  record, or none of it and the draft is resumed. The record a correction or a
+  forgotten by a reload leaves no part of a workout: all of it is on the
+  record, or none and the draft is resumed. (A transaction still being applied
+  as the page reloads is the exception; see README, Writes.) The record a correction or a
   removal starts from is a cached read, so each attempt, a retry too, first reads the training
   record and the workout history afresh (`record/record-queries.ts`) and is
   judged and made from that read (`-workout-change.ts`), never from what the

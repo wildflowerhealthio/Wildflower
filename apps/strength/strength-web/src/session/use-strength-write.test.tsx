@@ -74,7 +74,7 @@ describe('TransactionNotAccepted', () => {
 
     expect(refused.mayHaveBeenWritten).toBe(false)
     expect(refused.message).toBe(
-      'The server refused the change (403 Forbidden: Insufficient scope), so nothing was saved. A workout is written as one FHIR transaction, which this server may not accept.'
+      'The server refused this (403 Forbidden: Insufficient scope), so nothing was saved. A workout is written as one FHIR transaction, which this server may not accept.'
     )
   })
 

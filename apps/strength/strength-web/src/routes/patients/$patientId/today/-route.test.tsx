@@ -15,7 +15,7 @@ import { made, squatInKilograms } from '@wildflowerhealthio/strength-core/test-h
 import { DateTime, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { type FakeFhirServer, idsOf } from '../../../../fake-fhir-server.test-helpers.ts'
+import type { FakeFhirServer } from '../../../../fake-fhir-server.test-helpers.ts'
 import {
   decodedOfType,
   END_TO_END_TIMEOUT_MILLIS,
@@ -113,7 +113,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(screen.getByText('50 lb').closest('p')?.textContent).toBe('50 lb · 5×5')
   })
 
-  it('should write nothing of a refused workout, and retry it under the same ids', async () => {
+  it('should write nothing of a refused workout, and write it whole when submitted again', async () => {
     // Arrange — the server refuses the workout for its first set
     const user = userEvent.setup()
     seedStartedLifter(server)
@@ -127,15 +127,19 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     for (const resourceType of ['Procedure', 'Observation']) {
       expect(server.storedIds(resourceType)).toHaveLength(0)
     }
+    expect(server.storedIds('ServiceRequest')).toEqual(
+      seededExerciseRequests()
+        .map(({ id }) => id)
+        .toSorted()
+    )
 
     // Act — the same planned workout is still shown; submit it again
     expect(screen.getByRole('heading', { name: 'Workout A' })).toBeDefined()
-    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    await submitWorkoutWithSetsNotEntered(user)
 
     // Assert
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
     expect(server.writes).toHaveLength(2)
-    expect(server.writes.map(idsOf)).toEqual([idsOf(server.writes[0]), idsOf(server.writes[0])])
     expect(server.storedIds('Procedure')).toHaveLength(1)
     expect(server.storedIds('Observation')).toHaveLength(5)
   })
@@ -205,8 +209,8 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
   })
 
-  it('should fix the sets of a failed write, so its retry writes the same resources', async () => {
-    // Arrange — the server refuses the workout for its first set, then the record is read again
+  it('should open the sets again after a refusal, which saved nothing', async () => {
+    // Arrange
     const user = userEvent.setup()
     seedStartedLifter(server)
     server.rejectOnce('Observation')
@@ -215,6 +219,65 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await tapEverySet(user, 'Squat', 5)
     await submitWorkoutWithSetsNotEntered(user)
     expect(await screen.findAllByText(/so nothing was saved/)).not.toHaveLength(0)
+    expect(screen.queryByText(/may already be saved/)).toBeNull()
+
+    // Act — a rep off the last set, then submitted again
+    const lastSquatSet = screen.getByRole('button', { name: 'Squat set 5: 5 of 5 reps' })
+    await waitFor(() => {
+      expect(lastSquatSet).toHaveProperty('disabled', false)
+    })
+    await user.click(lastSquatSet)
+    await user.click(
+      within(screen.getByRole('group', { name: 'Squat set 5 reps' })).getByRole('button', {
+        name: '4',
+      })
+    )
+    await submitWorkoutWithSetsNotEntered(user)
+
+    // Assert
+    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
+    expect(
+      decodedOfType(server.writes[1], 'Observation', exerciseSetObservationWireSchema).map(
+        ExerciseSetObservation.repsOf
+      )
+    ).toEqual([5, 5, 5, 5, 4])
+    expect(server.storedIds('Procedure')).toHaveLength(1)
+  })
+
+  it('should keep the sets fixed when a retry of an unanswered workout is refused', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    server.loseNextResponse()
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+    await submitWorkoutWithSetsNotEntered(user)
+    expect(await screen.findAllByText(/may or may not have been saved/)).not.toHaveLength(0)
+
+    // Act
+    server.rejectOnce('Observation')
+    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+
+    // Assert — then the retry under the same ids leaves the one workout
+    expect(await screen.findAllByText(/so nothing was saved/)).not.toHaveLength(0)
+    expect(screen.getByText(/its sets can’t be changed/)).toBeDefined()
+    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
+    expect(server.storedIds('Procedure')).toHaveLength(1)
+    expect(server.storedIds('Observation')).toHaveLength(5)
+  })
+
+  it('should fix the sets of an unanswered write, so its retry writes the same resources', async () => {
+    // Arrange — the answer is lost, then the record is read again
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    server.loseNextResponse()
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+    await submitWorkoutWithSetsNotEntered(user)
+    expect(await screen.findAllByText(/may or may not have been saved/)).not.toHaveLength(0)
     const submitButton = screen.getByRole('button', { name: 'Submit workout' })
     await waitFor(() => {
       expect(submitButton).toHaveProperty('disabled', false)
@@ -373,7 +436,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     // Assert — the draft stays until a retry is written
     expect(await screen.findAllByText(/so nothing was saved/)).not.toHaveLength(0)
     expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).not.toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    await submitWorkoutWithSetsNotEntered(user)
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
     expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
   })
