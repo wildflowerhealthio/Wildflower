@@ -214,7 +214,8 @@ requests it issued become.
 
   When a later workout has started, or the program or a lift's weight has
   changed since, a line under the workout says so in place of the two
-  actions. When any part of the workout history could not be read, neither
+  actions; so too when the program was edited in place and no longer has the
+  workout's day or one of its lifts. When any part of the workout history could not be read, neither
   action is offered and a line says why: a later workout, or one of the
   latest one's sets, may be among what did not decode. When the training record, which names the program, could
   not be read, that is said above the history, where nothing can then be
@@ -282,8 +283,13 @@ that read found and writes what it then makes (`-workout-change.ts`):
 `SubmittedWorkout.correct` for the reps entered. A workout submitted or a
 weight changed elsewhere before that read is refused, with nothing written
 ("Nothing was changed. …"); so is a workout no longer the latest or no
-longer on the record, and one whose program was changed on another device
-since it was shown. A read that fails writes nothing either, and says so. Tapping
+longer on the record, one whose program was changed on another device
+since it was shown, and one the program, edited in place, no longer
+matches. A Save is also held to what the lifter saw: when the fresh read
+holds other sets for the workout than the form was entered over, or the
+program's rules were edited since the decisions were shown, it is refused
+once, the page shows the record as read, and the same Save is then judged
+anew. A read that fails writes nothing either, and says so. Tapping
 "Correct" or "Remove" reads afresh too, with the controls disabled until it
 lands, so what is shown and confirmed is current.
 

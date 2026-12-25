@@ -128,7 +128,11 @@ they cover.
   any of the history is unreadable. Every refusal is worded by
   `sentenceOf` there, exhaustive over the `Refusal` union, and nowhere
   else: add a refusal and it does not compile until it has its sentence. A
-  correction's sets are fixed from a write that went unanswered
+  Save is refused once when the read finds the workout corrected, or the
+  program's rules edited, since the form showed them (`CorrectionShown`).
+  The route test's opening comment tables every case of another device
+  changing the record, and of an attempt's end, against its test: keep it
+  true. A correction's sets are fixed from a write that went unanswered
   (`TransactionNotAccepted.mayHaveBeenWritten`) until a write is answered. Never write either
   as a batch: a part-landed one reads as a valid record that plans the wrong
   workout. The two actions sit on the latest workout of a lifter's Workouts

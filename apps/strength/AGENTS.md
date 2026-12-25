@@ -127,7 +127,10 @@ template rather than a special case.
     returns the workout's `WorkoutProcedure`, its day and, per
     `ExerciseRequest` it carried out, the sets entered, the earlier attempts
     and every `ExerciseRequest` that `replaces` it (`decisionOf`,
-    `plannedWorkoutBefore` — the workout as it was planned). `remove` takes
+    `plannedWorkoutBefore` — the workout as it was planned); or, when the
+    latest workout is there and no longer matches what it is read against,
+    `LatestWorkoutNotReadWhole`, saying how (its day or one of its exercises
+    is no longer in the program, or a request it carried out was not read). `remove` takes
     it off the record: the `Procedure` and every set withdrawn, each request
     it closed reopened, each one it issued withdrawn. `correct` puts its reps
     right: `remove` then `PlannedWorkout.submit` under the workout's own ids,
@@ -224,8 +227,9 @@ template rather than a special case.
   - `WorkoutHistoryView` — the completed workouts, newest first, one group
     per workout: its day and date, and per exercise the load, sets × reps,
     reps per set and met / failed (`ExerciseRequest.isMetBy`). Handed a
-    `LatestWorkoutChange`, it offers "Correct" and "Remove" under that
-    workout and no other; "Remove" tells the caller (`startRemoval`, the
+    `LatestWorkoutChange` — the latest workout as `changeable`, or as
+    `unchangeable` with the sentence that says why — it offers "Correct" and
+    "Remove" under that workout and no other; "Remove" tells the caller (`startRemoval`, the
     moment to read the record afresh) and asks first, saying each load that
     goes back and the day due again, and when the workout can no longer be
     changed the sentence it is handed says why in place of the two.
@@ -234,8 +238,10 @@ template rather than a special case.
     at the loads and "failure N of M" from before the workout
     (`SubmittedWorkout.plannedWorkoutBefore`); under them what each decision
     becomes ("was Increase" beside one that changes), from the `correct` it
-    is passed, run on every change; "Save" hands back the reps entered, for
-    the caller to make the correction from the record as it then reads. A
+    is passed, run on every change, with "was → 50 lb" beside a lift whose
+    next load alone changes (its rule was edited); "Save" hands back the
+    reps entered and the recorded reps they were entered over, for the
+    caller to make the correction from the record as it then reads. A
     refusal from `correct` is shown by its message where the decisions would
     be. Handed the same workout again as a later read
     found it, with other sets than it opened on, it says above its actions
@@ -416,11 +422,13 @@ template rather than a special case.
   workout's own when its `authoredOn` is the workout's end; a change of the
   lift's weight by hand (`changeLoad`) replaces a request too, at another
   instant, and is a change since. Decisions are made again by the rule as
-  the program has it now, which an edit in place may have moved. Both
+  the program has it now, which an edit in place may have moved: correcting
+  one lift then also rewrites the next request of every other lift whose
+  rule the edit touched. Both
   refuse once another workout has started or a request the workout closed or
   issued has changed (a hand change of its weight, or an edit that reissued
-  it), and a workout whose day the program no longer has is not offered
-  either; both are written as one FHIR
+  it), and a workout the program, edited in place, no longer matches (its
+  day or one of its lifts gone) can be neither, which `latest` says; both are written as one FHIR
   `transaction`, so no reader ever plans from part of one.
 - **Loads carry their unit, and a rule moves only its own unit.** A
   progression rule's `increment`, `minimumLoad` and `loadStep` are in its
