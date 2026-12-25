@@ -18,7 +18,7 @@ The [watchapp's README](../watch-lifts-watchapp/README.md) and the [page's AGENT
 
 **The reps are what was performed, not what was asked for.** A lifter can do more reps than planned, and the set goes to the record as done. The number of sets is the plan's: no more than asked for are taken.
 
-**A set has a start and an end on the watch.** Its lifter starts it and ends it with the reps, so the watch knows how long each set took and how long its lifter had rested, and asks who has the watch on, so it knows whose sets it was worn for. Neither is guessed: a set entered after the fact has no time. The finished workout the phone gets carries the reps, not these.
+**A set has a start and an end on the watch.** Its lifter starts it and ends it with the reps, so the watch knows how long each set took and how long its lifter had rested, and asks who has the watch on, so it knows whose sets it was worn for. Neither is guessed: how long a set entered after the fact took is not known, nor one the watch's clock was set back around. The finished workout the phone gets carries, beside each set's reps, when it was entered and how long it took or that this isn't known. A set's start is worked out from the two, and a rest from two sets; neither is sent.
 
 **The watch works out the plates.** The session already carries the unit, the bar and each load, so which plates go on each side needs no more of the message. The rule is Strength's (`strength-core`'s `BarLoading`), written a second time in C, and a test compares the two at every load a session can carry.
 

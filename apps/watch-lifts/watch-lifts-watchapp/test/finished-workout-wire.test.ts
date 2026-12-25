@@ -10,7 +10,12 @@ import * as fc from 'fast-check'
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import { idArbitrary, sessionArbitrary, wireText } from './session-arbitrary.ts'
-import { lastWorkoutsOf, play, pressesArbitrary, STARTED_AT } from './workouts-model.ts'
+import {
+  lastWorkoutsOf,
+  play,
+  pressesWithSetsStartedArbitrary,
+  STARTED_AT,
+} from './workouts-model.ts'
 
 // The two ends of the finished workout's wire, tested together: the bytes
 // finished_workout_wire_encode writes are fed to watch-lifts-core-js's
@@ -33,6 +38,8 @@ let sizes: {
   readonly offsetOfStartedAt: number
   readonly offsetOfEndedAt: number
   readonly offsetOfExercises: number
+  readonly offsetOfSetTimes: number
+  readonly exerciseSetTimesSize: number
 }
 
 beforeAll(() => {
@@ -63,6 +70,8 @@ beforeAll(() => {
     offsetOfStartedAt = 0,
     offsetOfEndedAt = 0,
     offsetOfExercises = 0,
+    offsetOfSetTimes = 0,
+    exerciseSetTimesSize = 0,
   ] = runScenario(SESSION, ['wire-sizes'])[0]?.split(' ').map(Number) ?? []
   sizes = {
     wireSize,
@@ -75,6 +84,8 @@ beforeAll(() => {
     offsetOfStartedAt,
     offsetOfEndedAt,
     offsetOfExercises,
+    offsetOfSetTimes,
+    exerciseSetTimesSize,
   }
 })
 
@@ -110,14 +121,20 @@ const SESSION: Session.Type = {
   ],
 }
 
-/** Ruth 5 and 4 at Squat and 5 at Deadlift; Chloe 5 and 0 at Squat. */
+/**
+ * Ruth 5 and 4 at Squat and 5 at Deadlift; Chloe 5 and 0 at Squat. Ruth's
+ * first took 40 seconds and Chloe's first the longest a set is timed; the
+ * rest were entered after the fact.
+ */
 const SESSION_ENTERED: ReadonlyArray<string> = [
   `start ${STARTED_AT}`,
+  `start-set ${STARTED_AT + 20}`,
   `enter 5 ${STARTED_AT + 60}`,
-  `enter 5 ${STARTED_AT + 120}`,
-  `enter 4 ${STARTED_AT + 180}`,
-  `enter 0 ${STARTED_AT + 240}`,
-  `enter 5 ${STARTED_AT + 300}`,
+  `start-set ${STARTED_AT + 65}`,
+  `enter 5 ${STARTED_AT + 320}`,
+  `enter 4 ${STARTED_AT + 380}`,
+  `enter 0 ${STARTED_AT + 440}`,
+  `enter 5 ${STARTED_AT + 500}`,
   'finish',
 ]
 
@@ -163,17 +180,37 @@ describe('finished_workout_wire_encode', () => {
         sessionId: SESSION.id,
         lifterIndex: 0,
         startedAt: STARTED_AT,
-        endedAt: STARTED_AT + 300,
+        endedAt: STARTED_AT + 500,
         setRepsByExerciseIndex: [[5, 4], [5], [], [], [], []],
-        setTimesByExerciseIndex: [[null, null], [null], [], [], [], []],
+        setTimesByExerciseIndex: [
+          [
+            { enteredAt: STARTED_AT + 60, tookSeconds: 40 },
+            { enteredAt: STARTED_AT + 380, tookSeconds: null },
+          ],
+          [{ enteredAt: STARTED_AT + 500, tookSeconds: null }],
+          [],
+          [],
+          [],
+          [],
+        ],
       },
       {
         sessionId: SESSION.id,
         lifterIndex: 1,
         startedAt: STARTED_AT,
-        endedAt: STARTED_AT + 300,
+        endedAt: STARTED_AT + 500,
         setRepsByExerciseIndex: [[5, 0], [], [], [], [], []],
-        setTimesByExerciseIndex: [[null, null], [], [], [], [], []],
+        setTimesByExerciseIndex: [
+          [
+            { enteredAt: STARTED_AT + 320, tookSeconds: 255 },
+            { enteredAt: STARTED_AT + 440, tookSeconds: null },
+          ],
+          [],
+          [],
+          [],
+          [],
+          [],
+        ],
       },
     ])
   })
@@ -186,6 +223,8 @@ describe('finished_workout_wire_encode', () => {
 
     const squat = sizes.offsetOfExercises
     const deadlift = squat + sizes.exerciseSize
+    const squatTimes = sizes.offsetOfSetTimes
+    const deadliftTimes = squatTimes + sizes.exerciseSetTimesSize
     expect({
       length: bytes.length,
       version: bytes[0],
@@ -196,21 +235,32 @@ describe('finished_workout_wire_encode', () => {
       endedAt: bytes.slice(sizes.offsetOfEndedAt, sizes.offsetOfExercises),
       squat: bytes.slice(squat, deadlift),
       deadlift: bytes.slice(deadlift, deadlift + sizes.exerciseSize),
-      pastTheSession: bytes.slice(deadlift + sizes.exerciseSize).every((byte) => byte === 0),
+      pastTheSession: bytes
+        .slice(deadlift + sizes.exerciseSize, squatTimes)
+        .every((byte) => byte === 0),
+      // Low byte first, then how long it took.
+      squatTimes: bytes.slice(squatTimes, deadliftTimes),
+      deadliftTimes: bytes.slice(deadliftTimes, deadliftTimes + sizes.exerciseSetTimesSize),
+      timesPastTheSession: bytes
+        .slice(deadliftTimes + sizes.exerciseSetTimesSize)
+        .every((byte) => byte === 0),
     }).toEqual({
       length: sizes.wireSize,
       version: sizes.wireVersion,
       sessionId: Session.bytesOfId(SESSION.id),
       lifter: 0,
       startedAt: [0x00, 0xd2, 0x49, 0x6b],
-      endedAt: [0x2c, 0xd3, 0x49, 0x6b],
+      endedAt: [0xf4, 0xd3, 0x49, 0x6b],
       squat: [2, 5, 4, 0, 0, 0, 0, 0, 0],
       deadlift: [1, 5, 0, 0, 0, 0, 0, 0, 0],
       pastTheSession: true,
+      squatTimes: [60, 0, 40, 0x7c, 0x01, 0, ...Array.from({ length: 18 }, () => 0)],
+      deadliftTimes: [0xf4, 0x01, 0, ...Array.from({ length: 21 }, () => 0)],
+      timesPastTheSession: true,
     })
   })
 
-  it('should write, for any session and any sets entered, the workout the phone decodes: the id, the lifter, the times and the reps of every set', () => {
+  it('should write, for any session and any sets entered, the workout the phone decodes: the id, the lifter, its start and end and the reps of every set', () => {
     const entriesArbitrary = fc.array(
       fc.record({
         repsShort: fc.oneof(
@@ -249,16 +299,12 @@ describe('finished_workout_wire_encode', () => {
             { length: Session.MAX_EXERCISES - exerciseIndexes.length },
             () => []
           )
-          expect(FinishedWorkout.decodeWatchMessage(bytesOfText(bytesText))).toEqual({
+          expect(FinishedWorkout.decodeWatchMessage(bytesOfText(bytesText))).toMatchObject({
             sessionId: session.id,
             lifterIndex,
             startedAt: STARTED_AT,
             endedAt: Number(endedAt),
             setRepsByExerciseIndex: [...enteredReps.map(setRepsOfEnteredRepsText), ...noSets],
-            setTimesByExerciseIndex: [
-              ...enteredReps.map((text) => setRepsOfEnteredRepsText(text).map(() => null)),
-              ...noSets,
-            ],
           })
         }
       }),
@@ -268,15 +314,17 @@ describe('finished_workout_wire_encode', () => {
 })
 
 describe('finished_workout_wire_encode, of exercises done in any order and entries changed since', () => {
-  it('should write the reps by the exercise index, without the middle set taken back, ending at the latest set', () => {
+  it('should write the sets by the exercise index, without the middle one taken back, each with its own time, ending at the latest set', () => {
     // Arrange: Deadlift first, then Squat, Ruth's first set there taken back
-    // and Chloe's corrected.
+    // and Chloe's corrected. Each of the two left took 30 seconds.
     const results = runScenario(SESSION, [
       `start ${STARTED_AT}`,
       `choose 1 ${STARTED_AT}`,
       `enter 5 ${STARTED_AT + 60}`,
       `enter 3 ${STARTED_AT + 120}`,
+      `start-set ${STARTED_AT + 150}`,
       `enter 5 ${STARTED_AT + 180}`,
+      `start-set ${STARTED_AT + 210}`,
       `enter 4 ${STARTED_AT + 240}`,
       `change-reps 0 1 0 180 2 ${STARTED_AT + 250}`,
       `take-back-set 0 0 0 120 ${STARTED_AT + 260}`,
@@ -292,15 +340,37 @@ describe('finished_workout_wire_encode, of exercises done in any order and entri
     )
 
     // Assert
-    expect(decoded.map((workout) => [workout?.endedAt, workout?.setRepsByExerciseIndex])).toEqual([
-      [STARTED_AT + 240, [[4], [5], [], [], [], []]],
-      [STARTED_AT + 240, [[2], [], [], [], [], []]],
+    expect(decoded).toMatchObject([
+      {
+        endedAt: STARTED_AT + 240,
+        setRepsByExerciseIndex: [[4], [5], [], [], [], []],
+        setTimesByExerciseIndex: [
+          [{ enteredAt: STARTED_AT + 240, tookSeconds: 30 }],
+          [{ enteredAt: STARTED_AT + 60, tookSeconds: null }],
+          [],
+          [],
+          [],
+          [],
+        ],
+      },
+      {
+        endedAt: STARTED_AT + 240,
+        setRepsByExerciseIndex: [[2], [], [], [], [], []],
+        setTimesByExerciseIndex: [
+          [{ enteredAt: STARTED_AT + 180, tookSeconds: 30 }],
+          [],
+          [],
+          [],
+          [],
+          [],
+        ],
+      },
     ])
   })
 
-  it('should write, after any presses, the sets standing in the order each lifter made them', () => {
+  it('should write, after any presses, the sets standing in the order each lifter made them, each with its own time', () => {
     fc.assert(
-      fc.property(sessionArbitrary, pressesArbitrary, (session, presses) => {
+      fc.property(sessionArbitrary, pressesWithSetsStartedArbitrary, (session, presses) => {
         // Arrange
         const played = play(session, presses)
         const { entries } = lastWorkoutsOf(played)
@@ -334,10 +404,50 @@ describe('finished_workout_wire_encode, of exercises done in any order and entri
             setTimesByExerciseIndex: Array.from({ length: Session.MAX_EXERCISES }, (__, exercise) =>
               sets
                 .filter((set) => set.exercise === exercise && set.lifter === lifterIndex)
-                .map(() => null)
+                .map(({ enteredAfterSeconds, tookSeconds }) => ({
+                  enteredAt: STARTED_AT + enteredAfterSeconds,
+                  tookSeconds: tookSeconds === 0 ? null : tookSeconds,
+                }))
             ),
           }))
         )
+      }),
+      { numRuns: numRunsFor({ base: 60 }) }
+    )
+  })
+})
+
+describe('the time of a set', () => {
+  it('should lie within the workout and overlap no other set of either lifter, whatever the clock was set to', () => {
+    fc.assert(
+      fc.property(sessionArbitrary, pressesWithSetsStartedArbitrary, (session, presses) => {
+        // Arrange
+        const played = play(session, presses)
+        fc.pre(lastWorkoutsOf(played).entries.some(({ kind }) => kind === 'set'))
+
+        // Act
+        const workouts = runScenario(session, [
+          `start ${STARTED_AT}`,
+          ...played.map(({ step }) => step),
+          'finish',
+          ...session.lifters.map((_, lifterIndex) => `finished-workout ${lifterIndex}`),
+        ])
+          .slice(-session.lifters.length)
+          .map((bytes) => FinishedWorkout.decodeWatchMessage(bytesOfText(bytes)))
+
+        // Assert: end to end, each set's own seconds between the entries around it.
+        const setTimes = workouts
+          .flatMap((workout) => workout?.setTimesByExerciseIndex.flat() ?? [])
+          .flatMap((setTime) => (setTime === null ? [] : [setTime]))
+          .toSorted((one, other) => one.enteredAt - other.enteredAt)
+        const moments = setTimes.flatMap(({ enteredAt, tookSeconds }) => [
+          enteredAt - (tookSeconds ?? 0),
+          enteredAt,
+        ])
+        expect(moments).toEqual(moments.toSorted((one, other) => one - other))
+        expect(new Set(setTimes.map(({ enteredAt }) => enteredAt)).size).toBe(setTimes.length)
+        expect(moments[0]).toBeGreaterThanOrEqual(STARTED_AT)
+        expect(moments.at(-1)).toBe(workouts[0]?.endedAt)
       }),
       { numRuns: numRunsFor({ base: 60 }) }
     )
@@ -350,7 +460,7 @@ describe('FinishedWorkout.decodeWatchMessage', () => {
   const withByte = (offset: number, value: number): ReadonlyArray<number> =>
     encoded().map((byte, index) => (index === offset ? value : byte))
 
-  it('should refuse another length, another version, and a lifter, set count or reps past its cap', () => {
+  it('should refuse another length, a version after, and a lifter, set count or reps past its cap', () => {
     expect([
       FinishedWorkout.decodeWatchMessage(encoded().slice(1)),
       FinishedWorkout.decodeWatchMessage([...encoded(), 0]),
@@ -368,7 +478,7 @@ describe('FinishedWorkout.decodeWatchMessage', () => {
   it.each([
     ['nothing', undefined],
     ['text', 'not bytes'],
-    ['numbers that are no bytes', Array.from({ length: 72 }, () => 256)],
+    ['numbers that are no bytes', Array.from({ length: 216 }, () => 256)],
   ])('should refuse %s', (_, payload) => {
     expect(FinishedWorkout.decodeWatchMessage(payload)).toBeNull()
   })

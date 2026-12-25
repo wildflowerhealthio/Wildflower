@@ -17,6 +17,10 @@
 //   [14..17]   when the last set was entered, the same way
 //   [18..71]   each exercise of the session, by index, 1 + SESSION_MAX_SETS
 //              bytes: how many sets the lifter entered, then each one's reps
+//   [72..215]  the time of each of those sets, in the same places:
+//              SESSION_MAX_SETS of FINISHED_WORKOUT_WIRE_SET_TIME_SIZE bytes
+//              for each exercise, a set's entered_after_seconds, low byte
+//              first, then its took_seconds, 0 when it is not known
 // The session's id and the lifter's index are the finished workout's id: the
 // phone kept the session, and finds the exercise ids and whose record it is
 // there. An exercise past the session's has no sets. Decoded by
@@ -26,8 +30,13 @@
 // workout in localStorage: FINISHED_WORKOUT_RECEIVED_WIRE_SIZE bytes, the
 // session's id then the lifter's index. Kept free of pebble.h so the host
 // tests build it.
-#define FINISHED_WORKOUT_WIRE_VERSION 1
+//
+// Version 1 ends at [71] and has no times. The phone reads both.
+#define FINISHED_WORKOUT_WIRE_VERSION 2
 #define FINISHED_WORKOUT_WIRE_EXERCISE_SIZE (1 + SESSION_MAX_SETS)
+#define FINISHED_WORKOUT_WIRE_SET_TIME_SIZE 3
+#define FINISHED_WORKOUT_WIRE_EXERCISE_SET_TIMES_SIZE \
+  (SESSION_MAX_SETS * FINISHED_WORKOUT_WIRE_SET_TIME_SIZE)
 
 // Where each part of the layout above starts.
 enum {
@@ -37,9 +46,12 @@ enum {
   FinishedWorkoutWireOffsetStartedAt = FinishedWorkoutWireOffsetLifter + 1,
   FinishedWorkoutWireOffsetEndedAt = FinishedWorkoutWireOffsetStartedAt + 4,
   FinishedWorkoutWireOffsetExercises = FinishedWorkoutWireOffsetEndedAt + 4,
+  FinishedWorkoutWireOffsetSetTimes = FinishedWorkoutWireOffsetExercises +
+    SESSION_MAX_EXERCISES * FINISHED_WORKOUT_WIRE_EXERCISE_SIZE,
 };
 #define FINISHED_WORKOUT_WIRE_SIZE \
-  (FinishedWorkoutWireOffsetExercises + SESSION_MAX_EXERCISES * FINISHED_WORKOUT_WIRE_EXERCISE_SIZE)
+  (FinishedWorkoutWireOffsetSetTimes + \
+   SESSION_MAX_EXERCISES * FINISHED_WORKOUT_WIRE_EXERCISE_SET_TIMES_SIZE)
 #define FINISHED_WORKOUT_RECEIVED_WIRE_SIZE (SESSION_ID_SIZE + 1)
 
 // The AppMessage outbox main opens: the dictionary's 1-byte header, then the
