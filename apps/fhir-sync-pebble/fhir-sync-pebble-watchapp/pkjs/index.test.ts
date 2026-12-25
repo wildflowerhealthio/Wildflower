@@ -1,11 +1,16 @@
 import { PhoneSettings } from '@wildflowerhealthio/fhir-sync-pebble-core/pkjs'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { makeMessageKeyRecorder, type MessageKeyRecorder } from '@wildflowerhealthio/pebble-pkjs'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vite-plus/test'
+
+import manifest from '../package.json' with { type: 'json' }
 
 // src/index.ts is the glue between PebbleKit JS and the core: what it does
 // with each message is WatchSync.receive's, tested in the core. These run the
 // glue itself, loaded fresh per test over stand-ins for the PebbleKit JS
 // globals (pebble-pkjs/pebble-kit-js), with fake timers: the settings sent
-// again, the answer sent exactly once, the request's timeout.
+// again, the answer sent exactly once, the request's failures and timeout. Every
+// message passes through a MessageKeyRecorder, so a test also fails when a key
+// the phone reads or writes isn't in the Pebble manifest.
 
 /** src/index.ts, imported by URL so the Node-side type-check never loads its ES5 globals. */
 const INDEX_URL = new URL('src/index.ts', import.meta.url).href
@@ -65,15 +70,19 @@ class FakeXmlHttpRequest {
 
 let listeners: Record<string, (event?: unknown) => void>
 let sent: Array<unknown>
+/** The message keys the glue and the core used. */
+let messageKeys: MessageKeyRecorder
 let requests: Array<FakeXmlHttpRequest>
 let storage: Map<string, string>
 let sendSucceeds: boolean
 let throwOnSend: boolean
 let watchToken: () => unknown
+let logError: MockInstance<typeof console.error>
 
 beforeEach(async () => {
   listeners = {}
   sent = []
+  messageKeys = makeMessageKeyRecorder(manifest.pebble.messageKeys)
   requests = []
   storage = new Map()
   sendSucceeds = true
@@ -84,7 +93,8 @@ beforeEach(async () => {
       listeners[type] = listener
     },
     openURL: () => {},
-    sendAppMessage: (message: unknown, onSuccess: () => void, onFailure: (e: unknown) => void) => {
+    sendAppMessage: (message: object, onSuccess: () => void, onFailure: (e: unknown) => void) => {
+      messageKeys.recordWrites(message)
       if (sendSucceeds) {
         sent.push(message)
         onSuccess()
@@ -106,7 +116,7 @@ beforeEach(async () => {
     },
   })
   vi.stubGlobal('XMLHttpRequest', FakeXmlHttpRequest)
-  vi.spyOn(console, 'error').mockImplementation(() => {})
+  logError = vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.resetModules()
   await import(/* @vite-ignore */ INDEX_URL)
 })
@@ -115,10 +125,11 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  expect(messageKeys.unlistedKeys()).toEqual([])
 })
 
 const receive = (payload: unknown): void => {
-  listeners['appmessage']?.({ payload })
+  listeners['appmessage']?.({ payload: messageKeys.recordReads(payload) })
 }
 
 const storeSettings = (): void => {
@@ -187,6 +198,64 @@ describe('a sync', () => {
       entry: [{ request: { method: 'PUT' } }],
     })
     expect(sent).toEqual([{ SyncSucceeded: 1, SyncId: 7 }])
+  })
+
+  // A 401 is what an expired access token gets.
+  it.each<[string, (request: FakeXmlHttpRequest) => void, string]>([
+    ['refuses the token with a 401', (request) => request.answer(401), '401'],
+    ['fails with a 500', (request) => request.answer(500), '500'],
+    ['cannot be reached', (request) => request.onerror?.(), SETTINGS.fhirBaseUrl],
+  ])(
+    'should answer failure once and log why when the server %s, and write the next sync',
+    (_, fail, logged) => {
+      // Arrange
+      storeSettings()
+      sendWalkSync(7)
+      const [failedRequest] = requests
+      if (failedRequest === undefined) {
+        throw new Error('The sync made no request')
+      }
+
+      // Act
+      fail(failedRequest)
+      vi.advanceTimersByTime(120_000)
+      const answersToFailed = [...sent]
+      sendWalkSync(8)
+      requests[1]?.answer(200)
+
+      // Assert
+      expect(answersToFailed).toEqual([{ SyncSucceeded: 0, SyncId: 7 }])
+      expect(logError).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(logged))
+      expect(requests[1]?.body).toEqual(failedRequest.body)
+      expect(sent.slice(answersToFailed.length)).toEqual([{ SyncSucceeded: 1, SyncId: 8 }])
+    }
+  )
+
+  it('should write an hour of minute history', () => {
+    // Arrange
+    storeSettings()
+
+    // Act: an hour of 6-byte minutes of 2 steps each, their invalid flag clear,
+    // sent for the steps alone (type bit 2).
+    receive({ SyncStart: 7, ConnectionId: CONNECTION_ID })
+    receive({
+      MinuteHourStart: 1_789_999_200,
+      MinuteTypes: 1 << 2,
+      MinuteData: Array.from({ length: 360 }, () => 2),
+    })
+    receive({ ActivityCount: 0, MinuteHourCount: 1 })
+    requests[0]?.answer(200)
+
+    // Assert
+    expect(requests[0]?.body).toMatchObject({ entry: [{ request: { method: 'PUT' } }] })
+    expect(sent).toEqual([{ SyncSucceeded: 1, SyncId: 7 }])
+  })
+
+  // A message of no kind is asked for every kind's key.
+  it('should answer nothing to a message of no kind it knows', () => {
+    receive({})
+    expect(requests).toEqual([])
+    expect(sent).toEqual([])
   })
 
   it('should answer failure once and abort when the server takes 60 s', () => {
