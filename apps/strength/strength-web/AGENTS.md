@@ -29,8 +29,8 @@ screen or concern:
   (`NoPatientCard`) saying when the server has none; `-lifter-tab.tsx`'s `LifterTab` is the
   lifter's training record read, under Today and Plan. Each tab is a folder
   under it, `today/`, `plan/`, `workouts/`: its `route.tsx`, the
-  `-`-prefixed files only it uses (Today's `-workout-due.tsx`, the draft it keeps,
-  `-workout-draft.ts`, and `-use-load-change.ts`, the write behind "Change
+  `-`-prefixed files only it uses (Today's `-workout-due.tsx`, the entry view that
+  keeps a draft, `-drafted-workout-view.tsx`, the draft, `-workout-draft.ts`, and `-use-load-change.ts`, the write behind "Change
   weight"; Plan's `-plan-editor.tsx`),
   and its `-route.test.tsx`. `-workouts-list.tsx` is the workouts read both
   the Workouts tab and `/workouts` show; Workouts' `-lifter-workouts.tsx`
@@ -149,9 +149,15 @@ they cover.
   the day and the latest completed workout, so a workout at held loads is
   another one and a weight changed by hand is not; its sets are kept by
   `ExerciseRequest`, so the changed lift's are let go) and within 12 hours of its start
-  (`WORKOUT_DRAFT_RESUMABLE_FOR`, read against the `now` it is passed); it is removed once the workout's write succeeds, by the
+  (`WORKOUT_UNDER_WAY_FOR`, read against the `now` it is passed); it is removed once the workout's write succeeds, by the
   write's own `onWritten` (`useStrengthTransactionWrite`), which runs even after Today
-  unmounts. Storage refused never
+  unmounts. Reading a draft never removes one, and a removal names the
+  planned workout it is for: another tab may have kept a newer one. Past
+  drafts, every lifter's, go as Today opens (`removePastWorkoutDrafts`). A
+  page left open past the 12 hours takes no more sets, and a workout then
+  submitted ends at its last set, so none is ever written spanning days. A
+  `storage` event keeps two tabs on one workout showing the same sets.
+  Storage refused never
   breaks the page. The lifter's record itself is never kept there.
 - **Set ids sort in set order.** `exerciseSetObservationIdOf` zero-pads the
   set index and keeps the id within FHIR's grammar; change it only with its
@@ -191,10 +197,13 @@ they cover.
   and Back through the picker. `RouteTabs`'s browser APIs are stubbed with `react-tundraish`'s
   `stubRouteTabsBrowserApis`.
 - `routes/patients/$patientId/today/-workout-draft.test.ts` — property
-  tests: a draft reads back for the planned workout it was written for, is
-  removed for any other, past 12 hours from its start, or when it does not
-  decode, an entry with no set
-  entered is not kept, one lifter's removal leaves another's, and a store
+  tests: a draft reads back for the planned workout it was written for, and
+  not for any other, past 12 hours from its start, or when it does not
+  decode; a read removes nothing; an entry with no set
+  entered is not kept, a removal leaves another planned workout's draft and
+  another lifter's, the removal of past drafts leaves every other key and
+  every draft under way, only another tab's change to the workout shown
+  counts as one, and a store
   refusing every call reads as no draft without failing; and examples that
   a draft in the shape kept before sets were kept by request is dropped, a
   weight changed by hand is the same planned workout and a workout logged at

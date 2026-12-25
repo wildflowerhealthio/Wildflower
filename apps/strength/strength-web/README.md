@@ -143,6 +143,10 @@ requests it issued become.
   this device until the workout's write succeeds (see "Kept on this device"
   below), so leaving Today, changing patient and coming back, or reloading
   the page opens the workout as it was left, within 12 hours of its start.
+  A workout left open on the page for longer takes no more sets: a set
+  tapped is not entered, and a line above the workout says so, over a "Clear
+  sets" button that starts it again. Submitting it still writes it, ended
+  when its last set was entered.
   "Change weight" on an exercise runs
   `ExerciseRequest.changeLoad` with the load saved (`-use-load-change.ts`)
   and writes the closed request and the one issued in its place in one
@@ -338,27 +342,48 @@ order.
 
 Today keeps a workout being entered on the device, in `localStorage`: one
 draft per lifter (`wildflower.strength.workout-draft.<patientId>`,
-`-workout-draft.ts` in Today's folder), written on every set entered or put right. It
-holds the reps of each set entered, under the `ExerciseRequest` it was
-entered against, the workout's start, and which planned workout they were
-entered for (`PlannedWorkoutIdentity` from `strength-react`, the same identity
-that starts Today's form afresh): the training plan definition url, the day,
-and the latest completed workout it follows. Today resumes it when it opens
-on a planned workout with that same identity within 12 hours of the workout's
-start, the time the watch keeps a workout under way; an older draft would be
-written as one workout spanning days, so it is removed instead. Any workout
-logged moves the latest completed one on, so a draft for any other workout
-is removed rather than shown, as is one that does not decode — a draft kept
-in an earlier shape among them. A weight changed by hand leaves the workout
-the same one: the changed lift works at the request issued in its place, so
-its sets entered at the old one are not resumed, and the other lifts' are. So
-does a plan edit that leaves the same day due: a lift it reissues loses its
-sets entered, and the lifts it keeps resume theirs. A change that leaves no set entered removes the draft too, and the next set entered
-starts the workout afresh. The draft is removed once the workout's write
-succeeds, even if Today was left while it was written; while a failed write
-awaits its retry it stays, as it does when the lifter cancels the ask about
-sets not entered. A browser that refuses storage keeps no draft,
-and the page works as before.
+`-workout-draft.ts` in Today's folder), written on every set entered or put
+right (`-drafted-workout-view.tsx`). It holds the reps of each set entered,
+under the `ExerciseRequest` it was entered against, the workout's start, when
+a set was last entered, and which planned workout they were entered for
+(`PlannedWorkoutIdentity` from `strength-react`, the same identity that starts
+Today's form afresh): the training plan definition url, the day, and the
+latest completed workout it follows.
+
+**Resuming.** Today resumes a draft when it opens on a planned workout with
+that same identity while the workout is under way: within 12 hours of its
+start, longer than anyone lifts for and short of the same hour the next day.
+Any workout logged moves the latest completed one on, so a draft for any
+other workout is not shown, nor is one that does not decode. A weight changed
+by hand leaves the workout the same one: the changed lift works at the
+request issued in its place, so its sets entered at the old one are not
+resumed, and the other lifts' are. So does a plan edit that leaves the same
+day due: a lift it reissues loses its sets entered, and the lifts it keeps
+resume theirs.
+
+**Removing.** Reading a draft removes nothing, since the tab reading may show
+an older record than the one the draft was entered on. A draft goes:
+
+- once its workout's write succeeds, even if Today was left while it was
+  written, or once a change leaves no set entered (the next set then starts
+  the workout afresh). Either removes only a draft of that same planned
+  workout, never one kept since for another;
+- when the lifter enters a set of another planned workout, which is written
+  over it;
+- when any lifter's Today opens more than 12 hours after its start. That
+  clears every lifter's, and touches no key but a draft's.
+
+While a failed write awaits its retry the draft stays, as it does when the
+lifter cancels the ask about sets not entered.
+
+**Two tabs.** A tab showing the workout another tab enters a set of shows that
+set too, from the browser's `storage` event, so neither writes over the
+other's sets; when the other tab submits the workout, this one has none
+entered. A tab whose own submission is unwritten keeps its sets, and a tab
+left open past 12 hours keeps them when another clears the past draft.
+
+A browser that refuses storage keeps no draft, and the page works without
+one.
 
 ## Scopes
 
