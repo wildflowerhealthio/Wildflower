@@ -47,8 +47,8 @@ const PlannedWorkoutExercise = ({
   choosingSetIndex,
   onChoosingSetIndexChange,
   onEnterSetReps,
-  unwrittenLoad,
-  loadChangeDisabled,
+  unwrittenLoad = Option.none(),
+  loadChangeDisabled = false,
   onChangeLoad,
 }: {
   readonly plannedWorkoutExercise: PlannedWorkout.Exercise
@@ -71,11 +71,15 @@ const PlannedWorkoutExercise = ({
     readonly setReps: Option.Option<number>
   }) => void
   /** The load a change of the exercise's that failed to write was to; `None` with none. */
-  readonly unwrittenLoad: Option.Option<Load.Type>
+  readonly unwrittenLoad?: Option.Option<Load.Type>
   /** "Change weight" and its editor are disabled: a write is under way, or another change comes first. */
-  readonly loadChangeDisabled: boolean
-  /** Called with the load the lifter saved for the exercise, another than the one it has. */
-  readonly onChangeLoad: (load: Load.Type) => void
+  readonly loadChangeDisabled?: boolean
+  /**
+   * Called with the load the lifter saved for the exercise, another than the
+   * one it has. Absent where the load is not the lifter's to change (a
+   * workout already submitted): "Change weight" is then not offered.
+   */
+  readonly onChangeLoad?: (load: Load.Type) => void
 }): JSX.Element => {
   const domId = useId()
   const { exerciseRequest } = plannedWorkoutExercise
@@ -140,15 +144,17 @@ const PlannedWorkoutExercise = ({
             {failuresLineOf(plannedWorkoutExercise)}
           </p>
         ) : null}
-        <ExerciseLoadChange
-          key={exerciseRequest.id}
-          exerciseName={exerciseName}
-          plannedWorkoutExercise={plannedWorkoutExercise}
-          hasEnteredSets={enteredSetReps.some(Option.isSome)}
-          unwrittenLoad={unwrittenLoad}
-          disabled={loadChangeDisabled}
-          onChangeLoad={onChangeLoad}
-        />
+        {onChangeLoad === undefined ? null : (
+          <ExerciseLoadChange
+            key={exerciseRequest.id}
+            exerciseName={exerciseName}
+            plannedWorkoutExercise={plannedWorkoutExercise}
+            hasEnteredSets={enteredSetReps.some(Option.isSome)}
+            unwrittenLoad={unwrittenLoad}
+            disabled={loadChangeDisabled}
+            onChangeLoad={onChangeLoad}
+          />
+        )}
       </div>
       <div
         className={styles['planned-workout-exercise__sets']}

@@ -6,7 +6,9 @@
  * training plan definition at a load per exercise;
  * {@link TrainingPlanDefinitionEditor} creates or edits one (or seeds one from
  * StrongLifts 5×5); {@link WorkoutHistoryView} lists the completed
- * workouts; and {@link LiftProgressView} charts each lift's load across them.
+ * workouts, offering a correction or a removal on the latest;
+ * {@link WorkoutCorrectionView} puts that workout's reps right; and
+ * {@link LiftProgressView} charts each lift's load across them.
  *
  * Components take `strength-core`'s narrowed FHIR resources as plain props and
  * hand back callbacks; they never fetch, mint an id or read the clock unless
@@ -44,6 +46,11 @@ export {
   type TrainingPlanDefinitionEditorProps,
 } from './training-plan-definition-editor/training-plan-definition-editor.tsx'
 export {
+  WorkoutCorrectionView,
+  type WorkoutCorrectionViewProps,
+} from './workout-correction/workout-correction-view.tsx'
+export {
+  type LatestWorkoutChange,
   WorkoutHistoryView,
   type WorkoutHistoryViewProps,
 } from './workout-history/workout-history-view.tsx'

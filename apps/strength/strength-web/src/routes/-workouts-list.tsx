@@ -5,11 +5,9 @@ import {
   patientScopeOf,
   ReadFailureLine,
 } from '@wildflowerhealthio/smart-app-react'
-import { LiftProgressView, WorkoutHistoryView } from '@wildflowerhealthio/strength-react'
 import type { JSX } from 'react'
 
 import { readWorkoutHistory, type WorkoutHistory } from '@wildflowerhealthio/strength-record'
-import { now } from '../clock.ts'
 import { UnreadableNotice } from '../record/unreadable-notice.tsx'
 import { useStrengthContext } from '../router-context.ts'
 import { strengthKeyOf } from '../session/strength-session.ts'
@@ -40,15 +38,19 @@ const useWorkoutHistory = (patientChoice: PatientChoice): WorkoutHistoryRead => 
   }
 }
 
+/** Props for {@link WorkoutsList}. */
+interface WorkoutsListProps {
+  readonly patientChoice: PatientChoice
+  /** The list's body, over the workouts once they are read. */
+  readonly children: (workoutHistory: WorkoutHistory) => JSX.Element
+}
+
 /**
- * The completed workouts of `patientChoice`, newest first, shown by
- * `WorkoutHistoryView`, with what could not be read said above them: a
- * lifter's Workouts tab, and every patient's `/workouts`. A lifter's tab opens
- * on `LiftProgressView`, each lift's load over those workouts; every
- * patient's has none, since their lifts would mix on one scale. It only
- * reads, so it needs no lifter.
+ * The workouts of `patientChoice` read (`readWorkoutHistory`), what of them
+ * could not be read said above, and `children` over them: a lifter's
+ * Workouts tab, and every patient's `/workouts`.
  */
-function WorkoutsList({ patientChoice }: { readonly patientChoice: PatientChoice }): JSX.Element {
+function WorkoutsList({ patientChoice, children }: WorkoutsListProps): JSX.Element {
   const { subject, workoutHistory } = useWorkoutHistory(patientChoice)
   if (workoutHistory.isError) {
     return <ReadFailureLine subject={subject} error={workoutHistory.error} />
@@ -57,21 +59,9 @@ function WorkoutsList({ patientChoice }: { readonly patientChoice: PatientChoice
   return (
     <>
       <UnreadableNotice unreadable={workoutHistory.data.unreadable} />
-      {patientChoice.kind === 'patient' ? (
-        <LiftProgressView
-          workoutProcedures={workoutHistory.data.workoutProcedures}
-          exerciseSetObservations={workoutHistory.data.exerciseSetObservations}
-          exerciseRequests={workoutHistory.data.exerciseRequests}
-          now={now}
-        />
-      ) : null}
-      <WorkoutHistoryView
-        workoutProcedures={workoutHistory.data.workoutProcedures}
-        exerciseSetObservations={workoutHistory.data.exerciseSetObservations}
-        exerciseRequests={workoutHistory.data.exerciseRequests}
-      />
+      {children(workoutHistory.data)}
     </>
   )
 }
 
-export { WorkoutsList }
+export { WorkoutsList, type WorkoutsListProps }

@@ -72,4 +72,4 @@ const LifterTab = ({ children }: LifterTabProps): JSX.Element => {
   )
 }
 
-export { LifterTab, type LifterRecord, type LifterTabProps }
+export { LifterTab, type LifterRecord, type LifterRecordRead, type LifterTabProps, useLifterRecord }
