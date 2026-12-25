@@ -582,7 +582,9 @@ The drivers take a session as its wire bytes; `session-arbitrary.ts` generates
 them.
 
 `vp test --project @wildflowerhealthio/watch-lifts-pkjs` runs the PebbleKit JS over stand-ins for
-the PebbleKit JS globals (`pkjs/index.test.ts`). Run the C ones with
+the PebbleKit JS globals (`pkjs/index.test.ts`), and checks every message key
+the phone reads or writes against the manifest's `messageKeys`
+([how](../../../global/pebble/pebble-pkjs/README.md#testing-the-message-keys)). Run the C ones with
 `vp test --project @wildflowerhealthio/watch-lifts-test`; the root `vp test` includes both.
 `test/` and `pkjs/` are separate packages because this `package.json` is also
 the Pebble manifest, and `pebble build` runs `npm install` if it lists any
