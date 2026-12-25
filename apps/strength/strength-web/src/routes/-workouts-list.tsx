@@ -9,6 +9,7 @@ import { LiftProgressView, WorkoutHistoryView } from '@wildflowerhealthio/streng
 import type { JSX } from 'react'
 
 import { readWorkoutHistory, type WorkoutHistory } from '@wildflowerhealthio/strength-record'
+import { now } from '../clock.ts'
 import { UnreadableNotice } from '../record/unreadable-notice.tsx'
 import { useStrengthContext } from '../router-context.ts'
 import { strengthKeyOf } from '../session/strength-session.ts'
@@ -61,6 +62,7 @@ function WorkoutsList({ patientChoice }: { readonly patientChoice: PatientChoice
           workoutProcedures={workoutHistory.data.workoutProcedures}
           exerciseSetObservations={workoutHistory.data.exerciseSetObservations}
           exerciseRequests={workoutHistory.data.exerciseRequests}
+          now={now}
         />
       ) : null}
       <WorkoutHistoryView

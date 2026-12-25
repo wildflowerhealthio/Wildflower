@@ -2,14 +2,15 @@ import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import {
   ExerciseConcept,
   type ExerciseRequest,
+  LiftProgress,
   type ExerciseSetObservation,
   type WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core'
+import type { DateTime } from 'effect'
 import type { JSX } from 'react'
 import { useId } from 'react'
 
 import { LiftProgressRow } from './lift-progress-row.tsx'
-import { liftProgressesOf } from './lift-progress.ts'
 import styles from './lift-progress-view.module.css'
 
 interface LiftProgressViewProps {
@@ -22,17 +23,20 @@ interface LiftProgressViewProps {
    * each attempt is placed at the load of the one it was judged against.
    */
   readonly exerciseRequests: readonly ExerciseRequest.Type[]
+  /** The clock, read once per render: a row's date carries its year unless it is in the current one. */
+  readonly now: () => DateTime.Utc
 }
 
 /**
  * **Progress per lift**: one row per lift the lifter's completed workouts
- * attempted (`liftProgressesOf`), in the order first attempted, each with its
+ * attempted (`LiftProgress.forEachLift`), in the order first attempted, each with its
  * latest load, how far it moved and a sparkline, opening to a chart and the
  * list of every attempt. Nothing when no lift has been attempted.
  */
-const LiftProgressView = (props: LiftProgressViewProps): JSX.Element | null => {
+const LiftProgressView = ({ now, ...history }: LiftProgressViewProps): JSX.Element | null => {
   const headingId = useId()
-  const liftProgresses = liftProgressesOf(props)
+  const liftProgresses = LiftProgress.forEachLift(history)
+  const readAt = now()
   if (liftProgresses.length === 0) return null
   return (
     <section className={styles['lift-progress-view']} aria-labelledby={headingId}>
@@ -43,6 +47,7 @@ const LiftProgressView = (props: LiftProgressViewProps): JSX.Element | null => {
         {liftProgresses.map((liftProgress) => (
           <LiftProgressRow
             key={ExerciseConcept.idOf(liftProgress.exercise)}
+            now={readAt}
             liftProgress={liftProgress}
           />
         ))}
