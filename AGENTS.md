@@ -39,10 +39,10 @@ The cues that come up on nearly every PR, in short: names carry their context an
 
 ## Code owners
 
-[`.github/CODEOWNERS`](./.github/CODEOWNERS) makes everything `ruthmarks151`'s except the source and docs of the folders `ruths-machine` manages, which it lists with no owner. In a folder the machine manages:
+[`.github/CODEOWNERS`](./.github/CODEOWNERS) makes everything `ruthmarks151`'s except the source, tests and docs of the folders `ruths-machine` manages, which it lists with no owner. In a folder the machine manages:
 
-- **The machine decides** its source and docs: internals, names, what other packages can see, features, UX, what is stored in a person's record, and priorities. It merges its own PR once `Required` and [`Claude Review`](./docs/CI/Claude%20Review%20Explanation.md) pass; on `main` that adds it to the [merge queue](./docs/CI/Required%20Check%20Explanation.md#the-merge-queue).
-- **`ruthmarks151` decides** every file there that isn't source or docs, and changes to CODEOWNERS or this section. A PR touching any of these is assigned to her.
+- **The machine decides** its source, tests and docs: internals, names, what other packages can see, features, UX, what is stored in a person's record, and priorities. It merges its own PR once `Required` and [`Claude Review`](./docs/CI/Claude%20Review%20Explanation.md) pass; on `main` that adds it to the [merge queue](./docs/CI/Required%20Check%20Explanation.md#the-merge-queue).
+- **`ruthmarks151` decides** every file there that isn't source, tests or docs, and changes to CODEOWNERS or this section. A PR touching any of these is assigned to her.
 - **A PR touching any file of `ruthmarks151`'s waits for her approval,** on `main` and on `epic/*`. The machine merges nobody else's PR.
 
 ## Parallel Worktrees (devcontainer)
