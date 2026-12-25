@@ -141,7 +141,11 @@ withdrawn, not unreadable.
   this device until the workout's write succeeds (see "Kept on this device"
   below), so leaving Today, changing patient and coming back, or reloading
   the page opens the workout as it was left, within 12 hours of its start.
-  With no program, `StartProgram`
+  "Change weight" on an exercise runs
+  `ExerciseRequest.changeLoad` with the load saved (`-use-load-change.ts`)
+  and writes the closed request and the one issued in its place in one
+  batch; the sets entered for the other exercises stay, and the changed
+  exercise, now at another request, has none. With no program, `StartProgram`
   (`src/start-program/start-program.tsx`) offers StrongLifts 5×5 at
   `StrongLifts5x5.STARTING_LOADS`, and writes the template's
   `PlanDefinition` with its requests in one batch. When the day due has an
@@ -183,14 +187,18 @@ again, and every screen's controls stay disabled until that lands
 
 A batch's entries land independently, so a failed write may have partly
 landed. Its first attempt fixes what it writes from — the planned workout, the
-reps of each set entered, the workout's start and end and its `mintId`, or the
+reps of each set entered, the workout's start and end and its `mintId`; the
 starting loads of a start, the requests it keeps or revokes, its
-`mintServiceRequestId` and its `authoredOn` — and a retry writes from the same,
-overwriting what landed under the same ids rather than writing beside it. While
-a workout's attempt is unwritten its set buttons are disabled, so the sets
-shown are the sets a retry writes; while a start's attempt is unwritten its
-starting loads are disabled, so the retry keeps, revokes and starts the same
-requests.
+`mintServiceRequestId` and its `authoredOn`; or the exercise whose load
+changes, the load, the next request's id and its `authoredOn` — and a retry
+writes from the same, overwriting what landed under the same ids rather than
+writing beside it. While a workout's attempt is unwritten its set buttons are
+disabled, so the sets shown are the sets a retry writes; while a start's
+attempt is unwritten its starting loads are disabled, so the retry keeps,
+revokes and starts the same requests. While a change of load is unwritten its
+editor stays open on that load, which can be saved again but not edited or
+cancelled, and no workout is submitted: the workout shown is the one the
+change was made on, whatever the half-written record would plan.
 
 Ids are random UUIDs, except each set's `Observation`:
 `<procedureId>-<exerciseId>-<setIndex>`, the set index zero-padded to two

@@ -810,6 +810,49 @@ const afterTrainingPlanDefinitionChange = ({
 }
 
 /**
+ * The lifter's record once the load of the exercise `exerciseId` of the
+ * workout due is changed by hand to `value`, in its unit, and written: the
+ * next `ServiceRequest` stored as `sr-changed-<exercise id>`.
+ */
+const afterLoadChange = ({
+  lifterRecord,
+  exerciseId,
+  value,
+}: {
+  readonly lifterRecord: LifterRecord
+  readonly exerciseId: string
+  readonly value: number
+}): LifterRecord => {
+  const plannedWorkoutExercise = Option.getOrThrow(
+    Arr.findFirst(
+      plannedWorkoutOf(lifterRecord).plannedWorkoutExercises,
+      (planned) => PlannedWorkout.exerciseIdOf(planned) === exerciseId
+    )
+  )
+  const { current, next } = made(
+    ExerciseRequest.changeLoad({
+      exerciseRequest: plannedWorkoutExercise.exerciseRequest,
+      progressionRule: TrainingPlanDefinition.Exercise.progressionRuleOf(
+        plannedWorkoutExercise.trainingPlanDefinitionExercise
+      ),
+      load: made(
+        Load.withValue(ExerciseRequest.loadOf(plannedWorkoutExercise.exerciseRequest), value)
+      ),
+      nextServiceRequestId: `sr-changed-${exerciseId}`,
+      authoredOn: AUTHORED_ON,
+    })
+  )
+  return {
+    ...lifterRecord,
+    exerciseRequests: [
+      ...lifterRecord.exerciseRequests.filter(({ id }) => id !== current.id),
+      current,
+      next,
+    ],
+  }
+}
+
+/**
  * A one-day training plan definition, stored as `plan-kg`, running the squat
  * 5×5 in kilograms: +2.5 kg a success, a 10% deload after three failures in
  * 2.5 kg steps, never under the 20 kg bar.
@@ -848,6 +891,7 @@ const squatInKilograms: TrainingPlanDefinition.Type = made(
 )
 
 export {
+  afterLoadChange,
   afterTrainingPlanDefinitionChange,
   afterWorkout,
   amountArb,

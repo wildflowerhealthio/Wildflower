@@ -30,8 +30,9 @@ screen or concern:
   lifter's training record read, under Today and Plan. Each tab is a folder
   under it, `today/`, `plan/`, `workouts/`: its `route.tsx`, the
   `-`-prefixed files only it uses (Today's `-workout-due.tsx`, the write
-  it builds, `-submitted-workout-resources.ts`, and the draft it keeps,
-  `-workout-draft.ts`; Plan's `-plan-editor.tsx`),
+  it builds, `-submitted-workout-resources.ts`, the draft it keeps,
+  `-workout-draft.ts`, and `-use-load-change.ts`, the write behind "Change
+  weight"; Plan's `-plan-editor.tsx`),
   and its `-route.test.tsx`. `-workouts-list.tsx` is the workouts list both
   the Workouts tab and `/workouts` show.
 - `start-program/` — `StartProgram`, the start of a training plan definition

@@ -65,7 +65,11 @@ template rather than a special case.
     unit than the exercise's rule, or one under its floor. `progress` is the
     increment / hold / deload step: it returns the `Decision`, the current
     `ExerciseRequest` closed as it says, and the next one issued in its place
-    (`None` on a hold). `makeForEachExercise` starts a training plan
+    (`None` on a hold). `changeLoad` is the lifter's own change of one load:
+    it checks the new load as a starting load is checked (the rule's unit, at
+    or above its floor, any multiple of the load step or none) and returns
+    the current `ExerciseRequest` closed (`revoked`) and the next one issued
+    in its place. `makeForEachExercise` starts a training plan
     definition — one `ExerciseRequest` per exercise it runs, from a starting
     `Load` per exercise id (`StrongLifts5x5.STARTING_LOADS` is the
     template's), refusing exercises with none, naming every one
@@ -96,7 +100,8 @@ template rather than a special case.
     set was performed against and the `WorkoutProcedure` it was part of.
   - `PlannedWorkout` — the workout due next, derived and never stored: `make`
     takes a training plan definition, the lifter's `ExerciseRequest`s and
-    their workouts and sets, and returns the `nextDay` and, per exercise of
+    their workouts and sets, and returns the `nextDay`, the latest completed
+    workout it follows (`None` before the first) and, per exercise of
     it (once each, in order), its exercise (definition), its one active
     `ExerciseRequest` and the attempts at it (`consecutiveFailuresOf`,
     `failuresBeforeDeloadOf` — "failure N of M"), refusing exercises with no
@@ -148,7 +153,13 @@ template rather than a special case.
     asked for) and "Not done", so a set is put right in two taps; one set's
     row is open at a time. The next
     set to do — the first not done of the first exercise with one — has a
-    heavier ring and is `aria-current="step"`. "Submit
+    heavier ring and is `aria-current="step"`. "Change
+    weight" on an exercise opens an editor of its load in place, checked by
+    its rule's `startingLoadSchema` with the refusal said in the lifter's
+    words above "Save" and "Cancel"; a saved load is handed back with its
+    exercise, for `ExerciseRequest.changeLoad`. Sets are entered against the
+    `ExerciseRequest` shown, so a changed exercise starts with none while the
+    others keep theirs. "Submit
     workout" asks first when sets are not entered, saying how many, and
     hands back a `WorkoutSubmission` — the reps per set by exercise
     id and the workout's span, read from the `now` it is passed — which is
@@ -261,16 +272,23 @@ template rather than a special case.
   moves. The load lives on the `ExerciseRequest` — one per exercise the
   lifter is working at — and each is one load: a met attempt closes it
   (`completed`) and issues the next one heavier, a deload closes it
-  (`revoked`) and issues the next one lighter, and a change of program
+  (`revoked`) and issues the next one lighter, a load the lifter changes by
+  hand closes it (`revoked`) and issues the next one at that load
+  (`changeLoad`), and a change of program
   (`changeTrainingPlanDefinition`) revokes every one but those that already
   ask for the work it starts — the same exercise under the same training plan
   definition url, at the same load for the same sets × reps — and issues one
   for each exercise left without. So restarting the training plan definition
   followed at the loads the lifter is at writes nothing, moving one lift's
   load reissues that lift alone, and a change to another training plan
-  definition revokes them all. Because every set logged against one is at its
+  definition revokes them all. `revoked` is FHIR's "terminated prior to the
+  known full completion of the intended actions", whatever ended it; the
+  status each cause closes with is set in one place per cause in
+  `exercise-request.ts`. Because every set logged against one is at its
   load, `consecutiveFailures` is just its trailing failed attempts, and the
-  next one starts with none.
+  next one starts with none. A workout keeps reading against the
+  `ExerciseRequest` it carried out, closed or not, so the history shows it at
+  the load it was done at.
 - **An exercise on several days is defined on each, identically.** A day
   carries its exercises (definitions) in full, so a day never names an
   exercise the training plan definition does not define;

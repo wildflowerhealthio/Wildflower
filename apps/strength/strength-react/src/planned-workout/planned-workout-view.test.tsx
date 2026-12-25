@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   ExerciseConcept,
+  Load,
   PlannedWorkout,
   StrongLifts5x5,
   TrainingPlanDefinition,
@@ -12,6 +13,7 @@ import {
   startingLoadsAtFloorOf,
   SUBJECT,
   trainingPlanDefinitionArb,
+  afterLoadChange,
   afterWorkout,
   plannedWorkoutOf,
   startedLifterRecord,
@@ -499,6 +501,169 @@ describe('PlannedWorkoutView', () => {
     ])
   })
 
+  it('should open "Change weight" on the load the lift has and hand back the load saved', async () => {
+    const user = userEvent.setup()
+    const onChangeLoad = vi.fn<PlannedWorkoutViewProps['onChangeLoad']>()
+    render(<PlannedWorkoutView {...plannedWorkoutProps({ onChangeLoad })} />)
+
+    await user.click(screen.getByRole('button', { name: 'Change Barbell Row weight' }))
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Barbell Row weight (lb)' })
+    expect([field.value, field.inputMode]).toEqual(['65', 'decimal'])
+    await user.clear(field)
+    await user.type(field, '72.5')
+    await user.click(within(loadEditor('Barbell Row')).getByRole('button', { name: 'Save' }))
+
+    expect(
+      onChangeLoad.mock.calls.map(([plannedWorkoutExercise, load]) => [
+        nameOf(plannedWorkoutExercise),
+        Load.valueOf(load),
+        Load.unitOf(load),
+      ])
+    ).toEqual([['Barbell Row', 72.5, '[lb_av]']])
+  })
+
+  it('should say a refused weight in plain words above the buttons, and save nothing', async () => {
+    const user = userEvent.setup()
+    const onChangeLoad = vi.fn<PlannedWorkoutViewProps['onChangeLoad']>()
+    render(<PlannedWorkoutView {...plannedWorkoutProps({ onChangeLoad })} />)
+    await user.click(screen.getByRole('button', { name: 'Change Squat weight' }))
+    const field = screen.getByRole('textbox', { name: 'Squat weight (lb)' })
+    const saveButton = within(loadEditor('Squat')).getByRole('button', { name: 'Save' })
+
+    await user.clear(field)
+    await user.type(field, '40')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.click(saveButton)
+
+    const refusal = screen.getByRole('alert')
+    expect(refusal.textContent).toBe('Enter a weight of at least 45 lb.')
+    expect(refusal.compareDocumentPosition(saveButton) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(
+      0
+    )
+    await user.clear(field)
+    expect(screen.getByRole('alert').textContent).toBe('Enter a number')
+    await user.click(saveButton)
+    expect(onChangeLoad).not.toHaveBeenCalled()
+  })
+
+  it('should close the editor with nothing saved on "Cancel", and on "Save" of the load the lift has', async () => {
+    const user = userEvent.setup()
+    const onChangeLoad = vi.fn<PlannedWorkoutViewProps['onChangeLoad']>()
+    render(<PlannedWorkoutView {...plannedWorkoutProps({ onChangeLoad })} />)
+
+    await user.click(screen.getByRole('button', { name: 'Change Squat weight' }))
+    await user.click(within(loadEditor('Squat')).getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Change Squat weight' }))
+    await user.click(within(loadEditor('Squat')).getByRole('button', { name: 'Save' }))
+
+    expect(screen.getByRole('button', { name: 'Change Squat weight' })).toBeDefined()
+    expect(onChangeLoad).not.toHaveBeenCalled()
+  })
+
+  it('should save the weight on Enter in its field, not submit the workout', async () => {
+    const user = userEvent.setup()
+    const onChangeLoad = vi.fn<PlannedWorkoutViewProps['onChangeLoad']>()
+    const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
+    render(<PlannedWorkoutView {...plannedWorkoutProps({ onChangeLoad, onSubmit })} />)
+    await user.click(screen.getByRole('button', { name: 'Bench Press set 1: not done' }))
+    expect(submitButton()).toHaveProperty('disabled', false)
+    await user.click(screen.getByRole('button', { name: 'Change Squat weight' }))
+
+    await user.clear(screen.getByRole('textbox', { name: 'Squat weight (lb)' }))
+    await user.type(screen.getByRole('textbox', { name: 'Squat weight (lb)' }), '60{Enter}')
+
+    expect(onChangeLoad.mock.calls.map(([, load]) => Load.valueOf(load))).toEqual([60])
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('should keep every set entered until the change is written, then clear only the changed lift’s', async () => {
+    // Arrange: sets entered for two lifts, and the squat's weight saved as 60 lb.
+    const user = userEvent.setup()
+    const props = plannedWorkoutProps()
+    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    await tapSets('Squat', 2)
+    await tapSets('Bench Press', 3)
+    await chooseSetReps('Bench Press', 2, '4')
+    await user.click(screen.getByRole('button', { name: 'Change Squat weight' }))
+    expect(loadEditor('Squat').textContent).toContain(
+      'The sets entered for Squat were at 45 lb, so saving another weight clears them.'
+    )
+    await user.clear(screen.getByRole('textbox', { name: 'Squat weight (lb)' }))
+    await user.type(screen.getByRole('textbox', { name: 'Squat weight (lb)' }), '60')
+    await user.click(within(loadEditor('Squat')).getByRole('button', { name: 'Save' }))
+
+    // Assert: while the change is unwritten the same workout is shown, nothing cleared.
+    rerender(<PlannedWorkoutView {...props} pending />)
+    rerender(<PlannedWorkoutView {...props} />)
+    expect(setLabels('Squat').slice(0, 2)).toEqual([
+      'Squat set 1: 5 of 5 reps',
+      'Squat set 2: 5 of 5 reps',
+    ])
+
+    // Act: the change is written, and the workout is planned again from the record.
+    rerender(
+      <PlannedWorkoutView
+        {...props}
+        plannedWorkout={plannedWorkoutOf(
+          afterLoadChange({ lifterRecord: strongLifts, exerciseId: 'squat', value: 60 })
+        )}
+      />
+    )
+
+    // Assert
+    expect(exerciseCard('Squat').textContent).toContain('60 lb · 5×5')
+    expect(screen.getByRole('button', { name: 'Change Squat weight' })).toBeDefined()
+    expect(setLabels('Squat')).toEqual([1, 2, 3, 4, 5].map((set) => `Squat set ${set}: not done`))
+    expect(setLabels('Bench Press')).toEqual([
+      'Bench Press set 1: 5 of 5 reps',
+      'Bench Press set 2: 4 of 5 reps',
+      'Bench Press set 3: 5 of 5 reps',
+      'Bench Press set 4: not done',
+      'Bench Press set 5: not done',
+    ])
+  })
+
+  it('should hold a change whose write failed open on its load, offering only to save it again', async () => {
+    const user = userEvent.setup()
+    const onChangeLoad = vi.fn<PlannedWorkoutViewProps['onChangeLoad']>()
+    const plannedWorkout = plannedWorkoutOf(strongLifts)
+    const [squat] = plannedWorkout.plannedWorkoutExercises
+    if (squat === undefined) throw new Error('no squat planned')
+    const { rerender } = render(
+      <PlannedWorkoutView {...plannedWorkoutProps({ plannedWorkout, onChangeLoad })} />
+    )
+    await user.click(screen.getByRole('button', { name: 'Bench Press set 1: not done' }))
+
+    rerender(
+      <PlannedWorkoutView
+        {...plannedWorkoutProps({ plannedWorkout, onChangeLoad })}
+        unwrittenLoadChange={Option.some({
+          plannedWorkoutExercise: squat,
+          load: made(Load.make({ value: 60, unit: '[lb_av]' })),
+        })}
+      />
+    )
+
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Squat weight (lb)' })
+    expect([field.value, field.disabled]).toEqual(['60', true])
+    expect(loadEditor('Squat').textContent).toContain(
+      'Part of this change may already be saved, so it can’t be edited or cancelled.'
+    )
+    expect(within(loadEditor('Squat')).getByRole('button', { name: 'Cancel' })).toHaveProperty(
+      'disabled',
+      true
+    )
+    expect(screen.getByRole('button', { name: 'Change Bench Press weight' })).toHaveProperty(
+      'disabled',
+      true
+    )
+    expect(submitButton()).toHaveProperty('disabled', true)
+    await user.click(within(loadEditor('Squat')).getByRole('button', { name: 'Save' }))
+    expect(
+      onChangeLoad.mock.calls.map(([planned, load]) => [nameOf(planned), Load.valueOf(load)])
+    ).toEqual([['Squat', 60]])
+  })
+
   it("should submit what PlannedWorkout.submit takes, every lift met, for any plan's first workout", async () => {
     await fc.assert(
       fc.asyncProperty(trainingPlanDefinitionArb, async (trainingPlanDefinition) => {
@@ -643,6 +808,16 @@ const openChoicesLabels = (): readonly (string | null)[] =>
   screen
     .queryAllByRole('group', { name: / reps$/ })
     .map((choices) => choices.getAttribute('aria-label'))
+
+/** The open "Change weight" editor of the named exercise. */
+const loadEditor = (exerciseName: string): HTMLElement =>
+  screen.getByRole('group', { name: `Change ${exerciseName} weight` })
+
+/** The labels of the named exercise's set buttons, in set order. */
+const setLabels = (exerciseName: string): readonly (string | null)[] =>
+  within(setGroup(exerciseName))
+    .getAllByRole('button')
+    .map((setButton) => setButton.getAttribute('aria-label'))
 
 /** The submit action. */
 const submitButton = (): HTMLElement => screen.getByRole('button', { name: 'Submit workout' })
