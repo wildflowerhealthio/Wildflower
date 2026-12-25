@@ -90,6 +90,17 @@ describe('session_text_format_load', () => {
   })
 })
 
+describe('session_text_format_quarters', () => {
+  it('should write any number of quarters exactly', () => {
+    fc.assert(
+      fc.property(fc.nat({ max: 0xffff }), (quarters) => {
+        expect(driver.run(`quarters ${quarters}`)).toBe(loadText(quarters / 4))
+      }),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
+  })
+})
+
 describe('session_text_format_lifters', () => {
   it('should join two lifters with "and"', () => {
     expect(driver.run(`lifters ${wireText(SESSION)}`)).toBe('Ruth and Chloe')

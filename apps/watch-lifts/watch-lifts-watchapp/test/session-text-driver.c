@@ -1,8 +1,9 @@
 // Host-side driver for session-text.c, built and run by session-text.test.ts.
 // Reads one command per stdin line and prints the text one function writes.
-// Every command but load and exercises-shown ends with a session's wire bytes,
+// Every command but load, quarters and exercises-shown ends with a session's wire bytes,
 // which must decode:
 //   load <halves>                     ->  session_text_format_load
+//   quarters <quarters>               ->  session_text_format_quarters
 //   lifters <bytes>                   ->  session_text_format_lifters
 //   unit-and-bar <bytes>              ->  session_text_format_unit_and_bar
 //   shared <exercise> <bytes>         ->  session_text_format_shared_sets_and_reps
@@ -51,6 +52,10 @@ int main(void) {
     if (strcmp(line, "load") == 0) {
       char *text = malloc(SESSION_TEXT_LOAD_SIZE);
       session_text_format_load(text, (Load){ .halves = (uint16_t)prv_take_number(&args) });
+      prv_print_and_free(text);
+    } else if (strcmp(line, "quarters") == 0) {
+      char *text = malloc(SESSION_TEXT_QUARTERS_SIZE);
+      session_text_format_quarters(text, (uint16_t)prv_take_number(&args));
       prv_print_and_free(text);
     } else if (strcmp(line, "lifters") == 0) {
       Session session = prv_take_session(args);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bar-loading.h"
 #include "rest.h"
 #include "session-text.h"
 #include "session.h"
@@ -33,6 +34,26 @@ void workouts_text_format_load_and_reps(
   const Session *session,
   Load load,
   uint8_t reps
+);
+
+// Which plates go on each side of the bar, heaviest first, and of two or more
+// of a weight how many: "2x45+5 a side". For the bar alone, "empty bar"; for a
+// load lighter than it, "less than the bar". Where the plates can't make the
+// load, what each side still lacks comes after them: "45+5 a side, 1.25
+// short", "empty bar, 1.25 short".
+typedef enum {
+  BarLoadingInFull,
+  // For a narrow line: "2x45+5", "empty bar", "below the bar", "45+5, 1.25
+  // short", "bar, 1.25 short".
+  BarLoadingInShort,
+} BarLoadingLength;
+#define WORKOUTS_TEXT_BAR_LOADING_SIZE \
+  (BAR_LOADING_MAX_PLATE_WEIGHTS * sizeof("10x1.25+") + sizeof(" a side,  short") + \
+   SESSION_TEXT_QUARTERS_SIZE)
+void workouts_text_format_bar_loading(
+  char text[WORKOUTS_TEXT_BAR_LOADING_SIZE],
+  const BarLoading *loading,
+  BarLoadingLength length
 );
 
 // The reps about to be entered for a short set, against the reps asked for:
