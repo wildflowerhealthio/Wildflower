@@ -141,14 +141,26 @@ withdrawn, not unreadable.
   `StrongLifts5x5.STARTING_LOADS`, and writes the template's
   `PlanDefinition` with its requests in one batch. When the day due has an
   exercise with no active request or several, the refusal is shown above a
-  restart of the program at the current loads.
+  restart of the program at the current loads, which keeps one request per
+  lift that has one at that load, revokes any other and starts the missing.
 - **Plan** (`src/routes/patients/$patientId/plan/`). `TrainingPlanDefinitionEditor` over the
   current program (or an empty form, which offers StrongLifts 5×5). "Save"
   writes the made training plan definition as a new `PlanDefinition` — under an
   id minted when the tab opens, so workouts and closed requests of the old one
   keep reading against its url — then `StartProgram` starts it at the current
   loads: `ExerciseRequest.changeTrainingPlanDefinition`'s revoked and started
-  requests in one batch, and Today opens on it.
+  requests in one batch, and Today opens on it. A program started under a new
+  `PlanDefinition` begins at its first day with no failure counted, since the
+  workouts read are those under its url.
+
+  A save that made the same program as the current one
+  (`TrainingPlanDefinition.isSameProgram`: title, days and how each exercise
+  is run) writes no `PlanDefinition`, and `StartProgram` restarts the current
+  one. The day due stays as it was. Each lift left at its load keeps its
+  request, and so its failure count; a lift whose load is changed has its
+  request revoked and a new one started. With no load changed, nothing is
+  written.
+
 - **Workouts** (`src/routes/patients/$patientId/workouts/`).
   `WorkoutHistoryView` over the lifter's workouts read
   (`routes/-workouts-list.tsx`, which `/workouts` shows for every patient).
@@ -164,7 +176,7 @@ again, and every screen's controls stay disabled until that lands
 A batch's entries land independently, so a failed write may have partly
 landed. Its first attempt fixes what it writes from — the planned workout, the
 reps of each set entered, the workout's start and end and its `mintId`, or the
-requests a start revokes, its `mintServiceRequestId` and its `authoredOn` — and
+requests a start keeps or revokes, its `mintServiceRequestId` and its `authoredOn` — and
 a retry writes from the same, overwriting what landed under the same ids rather
 than writing beside it. While a workout's attempt is unwritten its set buttons
 are disabled, so the sets shown are the sets a retry writes.
