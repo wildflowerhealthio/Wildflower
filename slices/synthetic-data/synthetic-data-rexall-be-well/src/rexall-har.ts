@@ -17,7 +17,8 @@ import type { RexallAccount } from './rexall-account.ts'
  * The page sequence is the one a signed-in session walks
  * (`letsbewell.ca/sign-in`, then `app.letsbewell.ca/health/prescriptions`);
  * the XHR URLs are `rexall-be-well-source`'s, so its response kinds recognize
- * them. The capture happens on the as-of day at 15:00 UTC; the two pages carry
+ * them. The capture happens on the as-of day at 22:00 UTC, after anything
+ * carebook dates that day; the two pages carry
  * small HTML bodies that no importer claims, as a real export's navigations do.
  */
 
@@ -43,9 +44,14 @@ const PRESCRIPTIONS_PAGE_AFTER_MILLIS = 18_400
 const PROFILE_XHR_AFTER_MILLIS = 19_650
 const LIST_XHR_AFTER_MILLIS = 19_910
 
-/** The session's first request: 15:00 UTC on the as-of day, late morning in Toronto. */
+/**
+ * The session's first request: 22:00 UTC on the as-of day, late afternoon in
+ * Toronto. A fill on the as-of day is prepared by 19:00 UTC and handed over
+ * within three hours (`carebook-searchset.ts`), so everything the session
+ * shows has happened by then.
+ */
 const captureStartOf = (asOf: DateTime.Utc): DateTime.Utc =>
-  DateTime.add(StoryDay.toDateTime(asOf, 0), { hours: 15 })
+  DateTime.add(StoryDay.toDateTime(asOf, 0), { hours: 22 })
 
 /**
  * `story`, filled under `account`, as `.har` file text.

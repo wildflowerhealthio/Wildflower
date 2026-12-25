@@ -30,6 +30,15 @@ const filledArbitrary: fc.Arbitrary<{
   account: rexallAccountArbitrary,
 })
 
+/** {@link filledArbitrary}, its last fill on the as-of day itself. */
+const filledUpToTheAsOfDayArbitrary: fc.Arbitrary<{
+  readonly story: Story.Story
+  readonly account: RexallAccount
+}> = fc.record({
+  story: storyCaseArbitrary('person-1', { lastEventOnAsOfDay: true }).map(({ story }) => story),
+  account: rexallAccountArbitrary,
+})
+
 /** Every carebook timestamp (`…+00:00`) in the archive's bodies, in order. */
 const carebookTimestampsIn = (har: string): readonly number[] =>
   [...har.matchAll(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00/g)].map(([timestamp]) =>
@@ -79,9 +88,9 @@ describe('RexallHar.render', () => {
     )
   })
 
-  test('property: every carebook timestamp precedes the capture', () => {
+  test('property: every carebook timestamp precedes the capture, a fill on the as-of day included', () => {
     fc.assert(
-      fc.property(asOfArbitrary, filledArbitrary, (asOf, { story, account }) => {
+      fc.property(asOfArbitrary, filledUpToTheAsOfDayArbitrary, (asOf, { story, account }) => {
         const har = renderSync(asOf, story, account)
         const [firstEntry] = decodeLog(har).entries
         const captureStart = firstEntry?.startedAt.epochMillis ?? Number.NaN
