@@ -9,6 +9,9 @@ the workspace packages they import, into that file and proves it is ES5.
   of the app's PebbleKit JS `vite.config.ts`.
 - `lowerToEs5` and `checkEs5Library` (`src/es5.ts`) — the lowering and checks
   `pkjsPack` runs, exported for tests.
+- `makeMessageKeyRecorder(manifestMessageKeys)` — for the tests of the app's
+  PebbleKit JS: the message keys it reads and writes that the Pebble manifest
+  doesn't list. See [Testing the message keys](#testing-the-message-keys).
 - `pebble-pkjs/pebble-kit-js` (`types/pebble-kit-js.d.ts`) — the PebbleKit JS
   globals: `Pebble`, `localStorage`, `XMLHttpRequest`, `setTimeout`,
   `clearTimeout` and `console`, as far as the apps built with it use them.
@@ -29,8 +32,8 @@ import { fileURLToPath } from 'node:url'
 
 import { defineConfig } from 'vite-plus'
 
-import { pkjsPack } from '../../../global/pebble/pebble-pkjs/src/index.ts'
-import base from '../../../vite.config.base.ts'
+import { pkjsPack } from '../../../../global/pebble/pebble-pkjs/src/index.ts'
+import base from '../../../../vite.config.base.ts'
 
 export default defineConfig({
   ...base,
@@ -59,7 +62,7 @@ own:
 def build(ctx):
     ctx.load('pebble_sdk')
 
-    sys.path.insert(0, ctx.path.find_dir('../../global/pebble/pebble-pkjs/waf').abspath())
+    sys.path.insert(0, ctx.path.find_dir('../../../global/pebble/pebble-pkjs/waf').abspath())
     import pebble_pkjs
     pebble_pkjs.bundle_pkjs(ctx)
     ...
@@ -67,6 +70,22 @@ def build(ctx):
 
 `bundle_pkjs` runs the workspace's `node_modules/.bin/vp`, found from the app's
 directory upwards, else a `vp` on the `PATH`, so `vp install` must have run.
+
+## Testing the message keys
+
+The SDK generates the C's `MESSAGE_KEY_*` from the manifest's
+`pebble.messageKeys`, so a wrong key there doesn't compile. The PebbleKit JS
+names keys as strings, and one the manifest lacks is dropped without an error.
+The app's `pkjs/index.test.ts` runs `src/index.ts` over a stand-in for `Pebble`,
+passing every message through a recorder made from the manifest:
+
+- `recordReads(payload)` before the `appmessage` listener gets it;
+- `recordWrites(message)` in `sendAppMessage`;
+- `expect(recorder.unlistedKeys()).toEqual([])` in `afterEach`.
+
+The keys are the ones the code itself used, so there is no list to keep. A key
+only counts once a test reaches the code that uses it: give each new message a
+test there.
 
 ## Getting to ES5
 
