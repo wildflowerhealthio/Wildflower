@@ -52,6 +52,7 @@ const waitingOf = (
     startedAt: STARTED_AT,
     endedAt: STARTED_AT + 3600,
     setRepsByExerciseIndex: session.exercises.map(() => [5, 5, 5, 5, 5]),
+    setTimesByExerciseIndex: [],
     ...finishedWorkout,
   },
 })

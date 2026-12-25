@@ -214,6 +214,7 @@ describe('workouts waiting on the phone', () => {
         startedAt: 1_800_000_000,
         endedAt: 1_800_002_940,
         setRepsByExerciseIndex: [[5, 5, 5, 5, 5]],
+        setTimesByExerciseIndex: [Array.from({ length: 5 }, () => null)],
       },
     },
   ]
@@ -395,9 +396,8 @@ const lowByteFirst = (seconds: number): ReadonlyArray<number> => [
 ]
 
 /**
- * The watch's FinishedWorkout bytes for a lifter who entered `squatReps` at
- * the first exercise and nothing after. The watchapp's
- * test/finished-workout-wire.test.ts holds this layout to the watch's C.
+ * The watch's FinishedWorkout bytes, of the version with no set times, for a
+ * lifter who entered `squatReps` at the first exercise and nothing after.
  */
 const finishedWorkoutBytes = (
   sessionId: string,
@@ -405,7 +405,7 @@ const finishedWorkoutBytes = (
   squatReps: ReadonlyArray<number>
 ): ReadonlyArray<number> => {
   const untilSecondExercise = [
-    FinishedWorkout.WIRE_VERSION,
+    1,
     ...Session.bytesOfId(sessionId),
     lifterIndex,
     ...lowByteFirst(STARTED_AT),
@@ -414,7 +414,7 @@ const finishedWorkoutBytes = (
     ...squatReps,
   ]
   const zerosAfter = Array.from(
-    { length: FinishedWorkout.WIRE_BYTES - untilSecondExercise.length },
+    { length: (FinishedWorkout.WIRE_BYTES_BY_VERSION[1] ?? 0) - untilSecondExercise.length },
     () => 0
   )
   return [...untilSecondExercise, ...zerosAfter]
@@ -449,6 +449,7 @@ const waitingOf = (
     startedAt: STARTED_AT,
     endedAt: ENDED_AT,
     setRepsByExerciseIndex: [squatReps, [], [], [], []],
+    setTimesByExerciseIndex: [squatReps.map(() => null), [], [], [], []],
   },
 })
 
@@ -498,6 +499,7 @@ describe('a session sent', () => {
             startedAt: STARTED_AT,
             endedAt: ENDED_AT,
             setRepsByExerciseIndex: [[5, 5, 5, 5, 4]],
+            setTimesByExerciseIndex: [[null, null, null, null, null]],
           },
         },
       ],

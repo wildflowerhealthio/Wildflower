@@ -14,6 +14,14 @@ const idArbitrary: fc.Arbitrary<string> = fc
 /** Text that is an id to whoever made the session; never empty. */
 const recordIdArbitrary = fc.string({ minLength: 1, maxLength: 12 })
 
+/** The time of a set: known, entered with how long it took not known, or none sent. */
+const setTimeArbitrary: fc.Arbitrary<FinishedWorkout.SetTime | null> = fc.option(
+  fc.record({
+    enteredAt: fc.nat({ max: 0xffffffff }),
+    tookSeconds: fc.option(fc.integer({ min: 1, max: 255 })),
+  })
+)
+
 const plannedArbitrary = (ofRecords: boolean): fc.Arbitrary<Session.PlannedExercise> =>
   fc
     .record({
@@ -83,6 +91,7 @@ const waitingArbitrary: fc.Arbitrary<FinishedWorkout.Waiting> = sessionArbitrary
         startedAt: fc.nat({ max: 0xffffffff }),
         endedAt: fc.nat({ max: 0xffffffff }),
         setRepsByExerciseIndex: fc.constant([]),
+        setTimesByExerciseIndex: fc.constant([]),
       }),
     })
   )
@@ -95,13 +104,21 @@ const waitingArbitrary: fc.Arbitrary<FinishedWorkout.Waiting> = sessionArbitrary
         ...waiting.session.exercises.map(({ planned }) => {
           const asked = planned[waiting.finishedWorkout.lifterIndex] ?? null
           return asked === null
-            ? fc.constant<ReadonlyArray<number>>([])
-            : fc.array(fc.nat({ max: Session.MAX_REPS }), { maxLength: asked.sets })
+            ? fc.constant<ReadonlyArray<readonly [number, FinishedWorkout.SetTime | null]>>([])
+            : fc.array(fc.tuple(fc.nat({ max: Session.MAX_REPS }), setTimeArbitrary), {
+                maxLength: asked.sets,
+              })
         })
       )
-      .map((setRepsByExerciseIndex) => ({
+      .map((setsByExerciseIndex) => ({
         session: waiting.session,
-        finishedWorkout: { ...waiting.finishedWorkout, setRepsByExerciseIndex },
+        finishedWorkout: {
+          ...waiting.finishedWorkout,
+          setRepsByExerciseIndex: setsByExerciseIndex.map((sets) => sets.map(([reps]) => reps)),
+          setTimesByExerciseIndex: setsByExerciseIndex.map((sets) =>
+            sets.map(([, setTime]) => setTime)
+          ),
+        },
       }))
   )
 

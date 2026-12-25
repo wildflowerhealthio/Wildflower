@@ -21,6 +21,17 @@ interface FinishedWorkoutId {
   readonly lifterIndex: number
 }
 
+/** When a set was entered on the wrist and how long it took. */
+interface SetTime {
+  /**
+   * When its reps were entered, in seconds since the epoch: the end of a set
+   * whose {@link tookSeconds} is known.
+   */
+  readonly enteredAt: number
+  /** How long it took, over 0; `null` when the watch doesn't know. */
+  readonly tookSeconds: number | null
+}
+
 /** One lifter's sets as entered on the wrist. */
 interface FinishedWorkout extends FinishedWorkoutId {
   /** When start was pressed, in seconds since the epoch. */
@@ -34,6 +45,13 @@ interface FinishedWorkout extends FinishedWorkoutId {
    * its session.
    */
   readonly setRepsByExerciseIndex: ReadonlyArray<ReadonlyArray<number>>
+  /**
+   * The time of each set in {@link setRepsByExerciseIndex}, in the same
+   * places; `null` for one the watch sent no time of, as an earlier build of
+   * the watchapp doesn't. Beside the reps and not one list with them, so that
+   * a settings page that knows nothing of times still reads the reps.
+   */
+  readonly setTimesByExerciseIndex: ReadonlyArray<ReadonlyArray<SetTime | null>>
 }
 
 /**
@@ -90,9 +108,6 @@ type Received =
    */
   | { readonly kind: 'NotOfItsSession' }
 
-/** The watch's `FINISHED_WORKOUT_WIRE_VERSION`. */
-const WIRE_VERSION = 1
-
 /** Where each part of the watch's `FinishedWorkout` bytes starts (`finished-workout-wire.h`); the app's `test/finished-workout-wire.test.ts` holds the two together. */
 const WIRE_OFFSET_SESSION_ID = 1
 const WIRE_OFFSET_LIFTER_INDEX = WIRE_OFFSET_SESSION_ID + Session.ID_BYTES
@@ -101,9 +116,24 @@ const WIRE_OFFSET_ENDED_AT = WIRE_OFFSET_STARTED_AT + 4
 const WIRE_OFFSET_EXERCISES = WIRE_OFFSET_ENDED_AT + 4
 /** One exercise on the wire: how many sets, then each one's reps. */
 const WIRE_EXERCISE_BYTES = 1 + Session.MAX_SETS
+/** Where the set times start: past the end of a message with none. */
+const WIRE_OFFSET_SET_TIMES = WIRE_OFFSET_EXERCISES + Session.MAX_EXERCISES * WIRE_EXERCISE_BYTES
+/** One set's time: the seconds from the start to its entry, two bytes, low byte first, then the seconds it took, 0 when the watch doesn't know. */
+const WIRE_SET_TIME_BYTES = 3
+const WIRE_EXERCISE_SET_TIMES_BYTES = Session.MAX_SETS * WIRE_SET_TIME_BYTES
 
-/** The watch's `FINISHED_WORKOUT_WIRE_SIZE`. */
-const WIRE_BYTES = WIRE_OFFSET_EXERCISES + Session.MAX_EXERCISES * WIRE_EXERCISE_BYTES
+/** The version of the watch's message that carries no set times. */
+const WIRE_VERSION_WITHOUT_SET_TIMES = 1
+
+/**
+ * How long the message is in each `FINISHED_WORKOUT_WIRE_VERSION` this build
+ * reads. Version 2 is version 1 with each set's time after it. A watch not
+ * updated yet sends version 1.
+ */
+const WIRE_BYTES_BY_VERSION: Readonly<Record<number, number>> = {
+  [WIRE_VERSION_WITHOUT_SET_TIMES]: WIRE_OFFSET_SET_TIMES,
+  2: WIRE_OFFSET_SET_TIMES + Session.MAX_EXERCISES * WIRE_EXERCISE_SET_TIMES_BYTES,
+}
 
 /** The watch's `FINISHED_WORKOUT_RECEIVED_WIRE_SIZE`. */
 const RECEIVED_WIRE_BYTES = Session.ID_BYTES + 1
@@ -144,9 +174,19 @@ const setRepsAt = (bytes: ReadonlyArray<number>, offset: number): ReadonlyArray<
   return setReps.every((reps) => reps <= Session.MAX_REPS) ? setReps : null
 }
 
+/** The time whose bytes start at `offset`, of a set in workouts started at `startedAt`. */
+const setTimeAt = (bytes: ReadonlyArray<number>, offset: number, startedAt: number): SetTime => {
+  const enteredAfterSeconds = (bytes[offset] ?? 0) + (bytes[offset + 1] ?? 0) * 0x100
+  const tookSeconds = bytes[offset + 2] ?? 0
+  return {
+    enteredAt: startedAt + enteredAfterSeconds,
+    tookSeconds: tookSeconds === 0 ? null : tookSeconds,
+  }
+}
+
 /**
  * The watch's `FinishedWorkout` message decoded (`finished-workout-wire.h`),
- * with a list of reps for each of `Session.MAX_EXERCISES`.
+ * with a list of reps and one of times for each of `Session.MAX_EXERCISES`.
  *
  * @param payload - The message's `FinishedWorkout` value, whatever it is
  * @returns `null` for anything but bytes this build reads: another length or
@@ -156,26 +196,38 @@ const decodeWatchMessage = (payload: unknown): FinishedWorkout | null => {
   const bytes = bytesOf(payload)
   if (
     bytes === null ||
-    bytes.length !== WIRE_BYTES ||
-    bytes[0] !== WIRE_VERSION ||
+    bytes.length !== WIRE_BYTES_BY_VERSION[bytes[0] ?? 0] ||
     (bytes[WIRE_OFFSET_LIFTER_INDEX] ?? 0) >= Session.MAX_LIFTERS
   ) {
     return null
   }
+  const startedAt = secondsAt(bytes, WIRE_OFFSET_STARTED_AT)
+  const hasSetTimes = bytes[0] !== WIRE_VERSION_WITHOUT_SET_TIMES
   const setRepsByExerciseIndex: Array<ReadonlyArray<number>> = []
+  const setTimesByExerciseIndex: Array<ReadonlyArray<SetTime | null>> = []
   for (let exerciseIndex = 0; exerciseIndex < Session.MAX_EXERCISES; exerciseIndex++) {
     const setReps = setRepsAt(bytes, WIRE_OFFSET_EXERCISES + exerciseIndex * WIRE_EXERCISE_BYTES)
     if (setReps === null) {
       return null
     }
     setRepsByExerciseIndex.push(setReps)
+    const exerciseSetTimesOffset =
+      WIRE_OFFSET_SET_TIMES + exerciseIndex * WIRE_EXERCISE_SET_TIMES_BYTES
+    setTimesByExerciseIndex.push(
+      setReps.map((_, setIndex) =>
+        hasSetTimes
+          ? setTimeAt(bytes, exerciseSetTimesOffset + setIndex * WIRE_SET_TIME_BYTES, startedAt)
+          : null
+      )
+    )
   }
   return {
     sessionId: Session.idOfBytes(bytes.slice(WIRE_OFFSET_SESSION_ID, WIRE_OFFSET_LIFTER_INDEX)),
     lifterIndex: bytes[WIRE_OFFSET_LIFTER_INDEX] ?? 0,
-    startedAt: secondsAt(bytes, WIRE_OFFSET_STARTED_AT),
+    startedAt,
     endedAt: secondsAt(bytes, WIRE_OFFSET_ENDED_AT),
     setRepsByExerciseIndex,
+    setTimesByExerciseIndex,
   }
 }
 
@@ -264,6 +316,10 @@ const receive = (kept: PhoneKept, finishedWorkout: FinishedWorkout): Received =>
         0,
         session.exercises.length
       ),
+      setTimesByExerciseIndex: finishedWorkout.setTimesByExerciseIndex.slice(
+        0,
+        session.exercises.length
+      ),
     },
   }
   return {
@@ -348,6 +404,41 @@ const decodeSetReps = (value: unknown, what: string): ReadonlyArray<number> => {
   return setReps
 }
 
+/** The item of `list` at `index`; `undefined` when `list` is no list or is shorter. */
+const itemAt = (list: unknown, index: number): unknown =>
+  Array.isArray(list) ? list[index] : undefined
+
+/** `value` as a set's time; `null` when it is not one. */
+const setTimeOf = (value: unknown): SetTime | null => {
+  if (!isObject(value) || !('enteredAt' in value) || !('tookSeconds' in value)) {
+    return null
+  }
+  const { enteredAt, tookSeconds } = value
+  if (!isWholeFrom0(enteredAt)) {
+    return null
+  }
+  if (tookSeconds === null) {
+    return { enteredAt, tookSeconds }
+  }
+  return isWholeFrom0(tookSeconds) && tookSeconds > 0 ? { enteredAt, tookSeconds } : null
+}
+
+/**
+ * The time of each set in `setRepsByExerciseIndex`, read from
+ * `setTimesByExerciseIndex`: `null` where that has none, as all of a workout
+ * kept by a build that kept no times. A time that can't be read is `null` too
+ * and never costs the reps, which may be their only copy.
+ */
+const setTimesOfSets = (
+  setRepsByExerciseIndex: FinishedWorkout['setRepsByExerciseIndex'],
+  setTimesByExerciseIndex: unknown
+): FinishedWorkout['setTimesByExerciseIndex'] =>
+  setRepsByExerciseIndex.map((setReps, exerciseIndex) =>
+    setReps.map((_, setIndex) =>
+      setTimeOf(itemAt(itemAt(setTimesByExerciseIndex, exerciseIndex), setIndex))
+    )
+  )
+
 /** `value` checked as a finished workout; throws otherwise. */
 const decodeFinishedWorkout = (value: unknown, what: string): FinishedWorkout => {
   const id = decodeId(value, what)
@@ -363,16 +454,21 @@ const decodeFinishedWorkout = (value: unknown, what: string): FinishedWorkout =>
   if (!isWholeFrom0(startedAt) || !isWholeFrom0(endedAt)) {
     throw new Error(`${what} must start and end at whole seconds`)
   }
+  const setRepsByExerciseIndex = decodeList(
+    value.setRepsByExerciseIndex,
+    `${what}.setRepsByExerciseIndex`
+  ).map((setReps, exerciseIndex) =>
+    decodeSetReps(setReps, `${what}.setRepsByExerciseIndex[${exerciseIndex}]`)
+  )
   return {
     sessionId: id.sessionId,
     lifterIndex: id.lifterIndex,
     startedAt,
     endedAt,
-    setRepsByExerciseIndex: decodeList(
-      value.setRepsByExerciseIndex,
-      `${what}.setRepsByExerciseIndex`
-    ).map((setReps, exerciseIndex) =>
-      decodeSetReps(setReps, `${what}.setRepsByExerciseIndex[${exerciseIndex}]`)
+    setRepsByExerciseIndex,
+    setTimesByExerciseIndex: setTimesOfSets(
+      setRepsByExerciseIndex,
+      'setTimesByExerciseIndex' in value ? value.setTimesByExerciseIndex : undefined
     ),
   }
 }
@@ -504,8 +600,7 @@ export {
   sessionToSend,
   toReceivedMessage,
   toWaitingJson,
-  WIRE_BYTES,
-  WIRE_VERSION,
+  WIRE_BYTES_BY_VERSION,
 }
 export type {
   DecodedKept,
@@ -515,5 +610,6 @@ export type {
   PhoneKept,
   Received,
   ReceivedMessage,
+  SetTime,
   Waiting,
 }

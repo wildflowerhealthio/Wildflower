@@ -30,7 +30,16 @@ const FRIDAY = sessionWithId('00000000000000a3')
 
 const STARTED_AT = 1_800_000_000
 
-/** A lifter's workout of `session` as the watch's message decodes: a list of reps for each exercise the wire carries. */
+/** Times for sets of `setReps`, a minute apart: each took 40 seconds but every second one, whose time isn't known. */
+const setTimesFor = (
+  setReps: ReadonlyArray<number>
+): ReadonlyArray<FinishedWorkout.SetTime | null> =>
+  setReps.map((_, setIndex) => ({
+    enteredAt: STARTED_AT + 60 * (setIndex + 1),
+    tookSeconds: setIndex % 2 === 0 ? 40 : null,
+  }))
+
+/** A lifter's workout of `session` as the watch's message decodes: a list of reps and one of times for each exercise the wire carries. */
 const decodedWorkout = (
   session: Session.Type,
   lifterIndex: number,
@@ -42,12 +51,21 @@ const decodedWorkout = (
   endedAt: STARTED_AT + 2940,
   // Only the first lifter's planned workout has the deadlift.
   setRepsByExerciseIndex: [squatReps, lifterIndex === 0 ? [5] : [], [], [], [], []],
+  setTimesByExerciseIndex: [
+    setTimesFor(squatReps),
+    setTimesFor(lifterIndex === 0 ? [5] : []),
+    [],
+    [],
+    [],
+    [],
+  ],
 })
 
-/** `decoded` as the phone keeps it: a list of reps for each exercise of its session. */
+/** `decoded` as the phone keeps it: a list of reps and one of times for each exercise of its session. */
 const keptWorkout = (decoded: FinishedWorkout.Type): FinishedWorkout.Type => ({
   ...decoded,
   setRepsByExerciseIndex: decoded.setRepsByExerciseIndex.slice(0, 2),
+  setTimesByExerciseIndex: decoded.setTimesByExerciseIndex.slice(0, 2),
 })
 
 const waitingOf = (
@@ -62,6 +80,93 @@ const keptAfterSending = (...sessions: ReadonlyArray<Session.Type>): FinishedWor
   sent: sessions,
   waiting: [],
   written: [],
+})
+
+/** `seconds` as four bytes, low byte first. */
+const secondsBytes = (seconds: number): ReadonlyArray<number> => [
+  seconds % 0x100,
+  Math.floor(seconds / 0x100) % 0x100,
+  Math.floor(seconds / 0x10000) % 0x100,
+  Math.floor(seconds / 0x1000000),
+]
+
+/** Bytes for six exercises, `perExercise` each: `exercises`' own, then zeros. */
+const exercisesBytes = (
+  perExercise: number,
+  exercises: ReadonlyArray<ReadonlyArray<number>>
+): ReadonlyArray<number> =>
+  Array.from({ length: 6 }, (_, exerciseIndex) => exercises[exerciseIndex] ?? []).flatMap(
+    (bytes) => [...bytes, ...Array.from({ length: perExercise - bytes.length }, () => 0)]
+  )
+
+// The watch's bytes written out, so what a build already on a wrist sends is
+// held to whatever the C writes now, which the watchapp's
+// test/finished-workout-wire.test.ts holds to the decode.
+describe('decodeWatchMessage', () => {
+  /** Ruth's 5 and 4 at Squat and 5 at Deadlift. */
+  const afterVersion = [
+    ...Session.bytesOfId('0123456789abcdef'),
+    0,
+    ...secondsBytes(STARTED_AT),
+    ...secondsBytes(STARTED_AT + 2940),
+    ...exercisesBytes(9, [
+      [2, 5, 4],
+      [1, 5],
+    ]),
+  ]
+  const withoutSetTimes = [1, ...afterVersion]
+  const withSetTimes = [
+    2,
+    ...afterVersion,
+    ...exercisesBytes(24, [
+      // 60 seconds after the start, having taken 40; 300 after, not known.
+      [60, 0, 40, 0x2c, 0x01, 0],
+      [0x7c, 0x0b, 255],
+    ]),
+  ]
+  const ruths = {
+    sessionId: '0123456789abcdef',
+    lifterIndex: 0,
+    startedAt: STARTED_AT,
+    endedAt: STARTED_AT + 2940,
+    setRepsByExerciseIndex: [[5, 4], [5], [], [], [], []],
+  }
+
+  it('should read the message of a watch that sends no set times, each time null', () => {
+    expect(withoutSetTimes).toHaveLength(72)
+    expect(FinishedWorkout.decodeWatchMessage(withoutSetTimes)).toEqual({
+      ...ruths,
+      setTimesByExerciseIndex: [[null, null], [null], [], [], [], []],
+    })
+  })
+
+  it('should read when each set was entered and how long it took, or that it is not known', () => {
+    expect(withSetTimes).toHaveLength(216)
+    expect(FinishedWorkout.decodeWatchMessage(withSetTimes)).toEqual({
+      ...ruths,
+      setTimesByExerciseIndex: [
+        [
+          { enteredAt: STARTED_AT + 60, tookSeconds: 40 },
+          { enteredAt: STARTED_AT + 300, tookSeconds: null },
+        ],
+        [{ enteredAt: STARTED_AT + 2940, tookSeconds: 255 }],
+        [],
+        [],
+        [],
+        [],
+      ],
+    })
+  })
+
+  it("should refuse a version it doesn't know, and one under another's length", () => {
+    expect([
+      FinishedWorkout.decodeWatchMessage([0, ...afterVersion]),
+      FinishedWorkout.decodeWatchMessage([2, ...afterVersion]),
+      FinishedWorkout.decodeWatchMessage([1, ...withSetTimes.slice(1)]),
+      FinishedWorkout.decodeWatchMessage([3, ...withSetTimes.slice(1)]),
+      FinishedWorkout.decodeWatchMessage([]),
+    ]).toEqual([null, null, null, null, null])
+  })
 })
 
 describe('receive', () => {
@@ -224,6 +329,69 @@ describe('a workout with sets of more reps than asked for', () => {
       waiting,
       undecodable: [],
     })
+  })
+})
+
+describe('the times of a waiting workout', () => {
+  const waiting = waitingOf(MONDAY, decodedWorkout(MONDAY, 0, [5, 4]))
+  const { setTimesByExerciseIndex, ...withoutTimes } = waiting.finishedWorkout
+
+  /** `waiting` read back from JSON with `times` where its set times were. */
+  const readBackWith = (times: object): FinishedWorkout.DecodedWaiting =>
+    FinishedWorkout.decodeWaitingJson(
+      JSON.stringify([{ session: MONDAY, finishedWorkout: { ...withoutTimes, ...times } }])
+    )
+
+  // What a build before set times kept in localStorage, and what its
+  // PebbleKit JS hands the page.
+  it('should each be null in a workout kept before set times were', () => {
+    expect(readBackWith({})).toEqual({
+      waiting: [
+        {
+          session: MONDAY,
+          finishedWorkout: { ...withoutTimes, setTimesByExerciseIndex: [[null, null], [null]] },
+        },
+      ],
+      undecodable: [],
+    })
+    expect(readBackWith({ setTimesByExerciseIndex })).toEqual({
+      waiting: [waiting],
+      undecodable: [],
+    })
+  })
+
+  it('should leave beside them the reps under the field a page that knows no times reads', () => {
+    expect(JSON.parse(FinishedWorkout.toWaitingJson([waiting]))).toMatchObject([
+      { finishedWorkout: withoutTimes },
+    ])
+  })
+
+  it('should never cost the workout its reps, whatever stands in their place', () => {
+    fc.assert(
+      fc.property(fc.jsonValue(), (times) => {
+        const readBack = readBackWith({ setTimesByExerciseIndex: times })
+
+        expect(readBack.undecodable).toEqual([])
+        expect(readBack.waiting).toMatchObject([{ finishedWorkout: withoutTimes }])
+        expect(
+          readBack.waiting[0]?.finishedWorkout.setTimesByExerciseIndex.map(({ length }) => length)
+        ).toEqual([2, 1])
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
+  it.each([
+    ['a set too few', [setTimesByExerciseIndex[0]?.slice(0, 1)]],
+    [
+      'no time where one took no seconds',
+      [[setTimesByExerciseIndex[0]?.[0], { enteredAt: STARTED_AT, tookSeconds: 0 }]],
+    ],
+  ])('should be read one by one, over %s', (_, times) => {
+    expect(
+      readBackWith({ setTimesByExerciseIndex: times }).waiting[0]?.finishedWorkout
+        .setTimesByExerciseIndex
+    ).toEqual([[setTimesByExerciseIndex[0]?.[0], null], [null]])
   })
 })
 

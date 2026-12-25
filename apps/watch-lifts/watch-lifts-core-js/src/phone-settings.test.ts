@@ -217,6 +217,9 @@ const WAITING_OF_RECORDS: FinishedWorkout.Waiting = {
     startedAt: 1_800_000_000,
     endedAt: 1_800_002_940,
     setRepsByExerciseIndex: SESSION_OF_RECORDS.exercises.map(() => [5]),
+    setTimesByExerciseIndex: SESSION_OF_RECORDS.exercises.map(() => [
+      { enteredAt: 1_800_000_060, tookSeconds: 40 },
+    ]),
   },
 }
 
@@ -259,6 +262,7 @@ describe('a response naming workouts written', () => {
           ...WAITING_OF_RECORDS.finishedWorkout,
           sessionId: SAVED.sessionId,
           setRepsByExerciseIndex: [[5]],
+          setTimesByExerciseIndex: [[null]],
         },
       },
     ],
