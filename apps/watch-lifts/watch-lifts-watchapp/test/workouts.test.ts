@@ -28,6 +28,7 @@ beforeAll(() => {
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),
       join(packageDir, 'src/c/workouts-text.c'),
+      join(packageDir, 'src/c/finished-workout-wire.c'),
       join(packageDir, 'src/c/rest.c'),
       join(packageDir, 'src/c/session-text.c'),
       join(packageDir, 'src/c/session-wire.c'),
@@ -891,11 +892,15 @@ describe('the persisted workouts', () => {
     // Act
     const inOtherSession = runScenario(otherSession, [`decode-progress ${progress}`, 'workouts'])
     const results = runScenario(PAIR_AT_SQUAT, [
-      // Another version, a phase that is not persisted, another length.
-      `decode-progress ${withByte(0, 2)}`,
+      // Another version, a phase that is not persisted, another length, a
+      // confirmation that is neither yes nor no, and one for workouts under
+      // way.
+      `decode-progress ${withByte(0, (bytes[0] ?? 0) + 1)}`,
       `decode-progress ${withByte(9, 0)}`,
       `decode-progress ${withByte(9, 3)}`,
       `decode-progress ${bytes.slice(1).join(' ')}`,
+      `decode-progress ${withByte(14, 2)}`,
+      `decode-progress ${withByte(15, 1)}`,
       'phase',
       `decode-progress ${progress}`,
       'workouts',
@@ -904,7 +909,9 @@ describe('the persisted workouts', () => {
     // Assert
     expect(inOtherSession[0]).toBe('rejected')
     expect(inOtherSession[1]).toMatch(/^not-started 0 /)
-    expect(results.slice(0, 6)).toEqual([
+    expect(results.slice(0, 8)).toEqual([
+      'rejected',
+      'rejected',
       'rejected',
       'rejected',
       'rejected',
@@ -912,6 +919,6 @@ describe('the persisted workouts', () => {
       'not-started',
       'decoded',
     ])
-    expect(results[6]).toMatch(new RegExp(`^underway ${STARTED_AT} `))
+    expect(results[8]).toMatch(new RegExp(`^underway ${STARTED_AT} `))
   })
 })

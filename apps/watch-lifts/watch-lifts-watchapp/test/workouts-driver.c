@@ -44,6 +44,15 @@
 //                               left the workout as it was
 //   decode-progress <bytes>  ->  workouts_progress_persisted_decode into the
 //                               workouts: "decoded" or "rejected"
+//   mark-received <lifter>  ->  workouts_mark_received_by_phone: "marked" or
+//                               "refused"
+//   all-received            ->  workouts_all_received_by_phone: "yes" or "no"
+//   finished-workout <lifter>  ->  the bytes finished_workout_wire_encode
+//                               writes for the lifter's workout
+//   decode-received <bytes>  ->  finished_workout_received_wire_decode: the
+//                               lifter, or "rejected"
+//   wire-sizes              ->  finished-workout-wire.h's sizes and offsets,
+//                               in the order prv_print_wire_sizes prints them
 //   sizes                   ->  WORKOUT_PERSISTED_SIZE,
 //                               WORKOUTS_PROGRESS_PERSISTED_SIZE and
 //                               WORKOUTS_MAX_SECONDS
@@ -64,12 +73,14 @@
 //     sits-out <lifter>                  workouts_text_format_sits_out
 //     entered-reps <exercise> <lifter>   workouts_text_format_entered_reps
 //     entered-set-count <count>          workouts_text_format_entered_set_count
+//     finished-workout-place <lifter>    workouts_text_finished_workout_place
 // Every buffer of persisted bytes or of text is malloc'd at exactly its size,
 // so the tests' AddressSanitizer build fails on any read or write past it.
 
 #include <stdbool.h>
 
 #include "driver-bytes.h"
+#include "../src/c/finished-workout-wire.h"
 #include "../src/c/rest.h"
 #include "../src/c/session-wire.h"
 #include "../src/c/workouts-persisted.h"
@@ -202,6 +213,42 @@ static void prv_enter_short(char *args) {
   printf(workouts_enter_set(&s_session, &s_workouts, reps, now) ? "entered" : "refused");
 }
 
+static void prv_print_finished_workout(char *args) {
+  uint8_t lifter = (uint8_t)prv_take_number(&args);
+  uint8_t *bytes = malloc(FINISHED_WORKOUT_WIRE_SIZE);
+  finished_workout_wire_encode(&s_session, &s_workouts, lifter, bytes);
+  driver_bytes_print(bytes, FINISHED_WORKOUT_WIRE_SIZE);
+  free(bytes);
+}
+
+static void prv_decode_received(char *args) {
+  size_t length;
+  uint8_t *bytes = driver_bytes_parse(args, &length);
+  uint8_t lifter;
+  if (finished_workout_received_wire_decode(&s_session, bytes, length, &lifter)) {
+    printf("%u", lifter);
+  } else {
+    printf("rejected");
+  }
+  free(bytes);
+}
+
+static void prv_print_wire_sizes(void) {
+  printf(
+    "%d %d %d %d %d %d %d %d %d %d",
+    (int)FINISHED_WORKOUT_WIRE_SIZE,
+    FINISHED_WORKOUT_WIRE_VERSION,
+    (int)FINISHED_WORKOUT_RECEIVED_WIRE_SIZE,
+    (int)FINISHED_WORKOUT_WIRE_OUTBOX_SIZE,
+    (int)FINISHED_WORKOUT_WIRE_EXERCISE_SIZE,
+    FinishedWorkoutWireOffsetSessionId,
+    FinishedWorkoutWireOffsetLifter,
+    FinishedWorkoutWireOffsetStartedAt,
+    FinishedWorkoutWireOffsetEndedAt,
+    FinishedWorkoutWireOffsetExercises
+  );
+}
+
 static void prv_print_and_free(char *text) {
   printf("%s", text);
   free(text);
@@ -289,6 +336,9 @@ static void prv_text(char *words) {
     char *text = malloc(WORKOUTS_TEXT_ENTERED_SET_COUNT_SIZE);
     workouts_text_format_entered_set_count(text, (uint8_t)prv_take_number(&args));
     prv_print_and_free(text);
+  } else if (prv_is_command(words, "finished-workout-place", &args)) {
+    uint8_t lifter = (uint8_t)prv_take_number(&args);
+    printf("%s", workouts_text_finished_workout_place(&s_workouts, lifter));
   } else {
     fprintf(stderr, "unknown words: %s\n", words);
     exit(1);
@@ -378,6 +428,17 @@ static void prv_step(char *step) {
     prv_decode_progress(args);
   } else if (prv_is_command(step, "text", &args)) {
     prv_text(args);
+  } else if (prv_is_command(step, "mark-received", &args)) {
+    uint8_t lifter = (uint8_t)prv_take_number(&args);
+    printf(workouts_mark_received_by_phone(&s_workouts, lifter) ? "marked" : "refused");
+  } else if (prv_is_command(step, "all-received", &args)) {
+    printf(workouts_all_received_by_phone(&s_workouts) ? "yes" : "no");
+  } else if (prv_is_command(step, "finished-workout", &args)) {
+    prv_print_finished_workout(args);
+  } else if (prv_is_command(step, "decode-received", &args)) {
+    prv_decode_received(args);
+  } else if (prv_is_command(step, "wire-sizes", &args)) {
+    prv_print_wire_sizes();
   } else if (prv_is_command(step, "sizes", &args)) {
     printf(
       "%d %d %d",

@@ -45,12 +45,14 @@ static void prv_persist(uint32_t key, const uint8_t *bytes, size_t size) {
   }
 }
 
+// The progress as this build persists it, or as the build before did
+// (workouts-persisted.h): the decode tells the two apart by their length.
 static bool prv_load_progress(void) {
   uint8_t bytes[WORKOUTS_PROGRESS_PERSISTED_SIZE];
-  return persist_get_size(PersistKeyWorkoutsProgress) == WORKOUTS_PROGRESS_PERSISTED_SIZE &&
-    persist_read_data(PersistKeyWorkoutsProgress, bytes, sizeof(bytes)) ==
-    WORKOUTS_PROGRESS_PERSISTED_SIZE &&
-    workouts_progress_persisted_decode(&s_session, bytes, sizeof(bytes), &s_workouts);
+  int size = persist_get_size(PersistKeyWorkoutsProgress);
+  return size > 0 && size <= (int)sizeof(bytes) &&
+    persist_read_data(PersistKeyWorkoutsProgress, bytes, (size_t)size) == size &&
+    workouts_progress_persisted_decode(&s_session, bytes, (size_t)size, &s_workouts);
 }
 
 static bool prv_load_workout(uint8_t lifter) {
@@ -146,19 +148,24 @@ SessionArrival state_session_arrived(const Session *session) {
     s_has_waiting_session = false;
     return SessionAlreadyHeld;
   }
-  if (!s_has_session || s_workouts.phase == WorkoutsNotStarted) {
+  if (
+    !s_has_session || s_workouts.phase == WorkoutsNotStarted ||
+    workouts_all_received_by_phone(&s_workouts)
+  ) {
     prv_replace_session(session);
     return SessionTaken;
+  }
+  if (s_workouts.phase == WorkoutsFinished) {
+    return SessionLeftForUnconfirmedWorkouts;
   }
   s_waiting_session = *session;
   s_has_waiting_session = true;
   bool is_refused = s_has_refused_session_id && session_has_id(session, s_refused_session_id);
-  return s_workouts.phase == WorkoutsUnderway && !is_refused ? SessionAsksToReplaceWorkouts
-                                                             : SessionWaits;
+  return is_refused ? SessionWaits : SessionAsksToReplaceWorkouts;
 }
 
 void state_take_waiting_session(void) {
-  if (s_has_waiting_session) {
+  if (s_has_waiting_session && s_workouts.phase == WorkoutsUnderway) {
     prv_replace_session(&s_waiting_session);
   }
 }
@@ -242,4 +249,23 @@ bool state_finish_timed_out_workouts(uint32_t now) {
   }
   state_finish_workouts();
   return true;
+}
+
+bool state_finished_workout_received(uint8_t lifter) {
+  if (!workouts_mark_received_by_phone(&s_workouts, lifter)) {
+    return false;
+  }
+  prv_persist_progress();
+  return true;
+}
+
+void state_discard_finished_workouts(void) {
+  if (s_workouts.phase != WorkoutsFinished) {
+    return;
+  }
+  if (s_has_waiting_session) {
+    prv_replace_session(&s_waiting_session);
+  } else {
+    prv_reset_workouts();
+  }
 }

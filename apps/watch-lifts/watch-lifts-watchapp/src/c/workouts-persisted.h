@@ -47,9 +47,15 @@ bool workout_persisted_decode(
 //   [1..8]    the id of the session the workouts are in
 //   [9]       the WorkoutsPhase: WorkoutsUnderway or WorkoutsFinished
 //   [10..13]  started_at, seconds since the epoch, low byte first
-// Workouts not started are not persisted.
-#define WORKOUTS_PROGRESS_PERSISTED_VERSION 1
-#define WORKOUTS_PROGRESS_PERSISTED_SIZE (1 + SESSION_ID_SIZE + 1 + 4)
+//   [14..15]  for each lifter, 1 when the phone has confirmed it keeps the
+//             lifter's finished workout, else 0
+// Workouts not started are not persisted. Version 1, which a build before
+// finished workouts went to the phone wrote, ends before [14]: it is read as
+// no workout confirmed, so an update loses nothing entered.
+#define WORKOUTS_PROGRESS_PERSISTED_VERSION 2
+#define WORKOUTS_PROGRESS_PERSISTED_SIZE (1 + SESSION_ID_SIZE + 1 + 4 + SESSION_MAX_LIFTERS)
+#define WORKOUTS_PROGRESS_PERSISTED_VERSION_1 1
+#define WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE (1 + SESSION_ID_SIZE + 1 + 4)
 
 void workouts_progress_persisted_encode(
   const Session *session,
@@ -57,10 +63,12 @@ void workouts_progress_persisted_encode(
   uint8_t out[WORKOUTS_PROGRESS_PERSISTED_SIZE]
 );
 
-// Decodes length bytes into out's phase and started_at. Returns false,
-// leaving out as it was, for another length or version, another session's
-// id, or a phase that is neither: workouts under another session's id are no
-// workouts.
+// Decodes length bytes, of this version or of version 1, into out's phase,
+// started_at and received_by_phone. Returns false, leaving out as it was,
+// for another version, a length that is not that version's,
+// another session's id, a phase that is neither, a confirmation byte that is
+// neither, or a workout confirmed while workouts are under way: workouts
+// under another session's id are no workouts.
 bool workouts_progress_persisted_decode(
   const Session *session,
   const uint8_t *bytes,

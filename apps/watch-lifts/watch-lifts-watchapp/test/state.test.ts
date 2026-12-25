@@ -458,7 +458,7 @@ describe('the workouts', () => {
   })
 
   // The watch holds the only copy of finished workouts.
-  it('should keep finished workouts when the session the lifter refused arrives at the next start', () => {
+  it('should keep finished workouts the phone has not confirmed when the session the lifter refused arrives at the next start', () => {
     const results = runScenario([
       `arrive ${wireText(SESSION)}`,
       ...startAndEnter(3),
@@ -481,11 +481,11 @@ describe('the workouts', () => {
     expect(results.slice(10)).toEqual([
       held(SESSION),
       expect.any(String),
-      'waits',
+      'left',
       '',
       held(SESSION),
       finished,
-      waiting(OTHER_SESSION),
+      'none',
     ])
   })
 
@@ -512,7 +512,7 @@ describe('the workouts', () => {
       'timed-out',
       finished,
       expect.any(String),
-      'waits',
+      'left',
       '',
       held(SESSION),
       finished,
@@ -521,7 +521,7 @@ describe('the workouts', () => {
     ])
   })
 
-  it('should keep finished workouts across a restart, until the lifter takes the waiting session', () => {
+  it('should keep finished workouts the phone has not confirmed across a restart and another session, until the lifter discards them', () => {
     const results = runScenario([
       `arrive ${wireText(SESSION)}`,
       ...startAndEnter(3),
@@ -539,6 +539,9 @@ describe('the workouts', () => {
       'take-waiting',
       'session',
       'workouts',
+      'discard',
+      'session',
+      'workouts',
       'keys',
     ])
 
@@ -553,11 +556,14 @@ describe('the workouts', () => {
       finished,
       'already-held',
       'refused',
-      'waits',
+      'left',
       held(SESSION),
       finished,
       'taken',
-      held(OTHER_SESSION),
+      held(SESSION),
+      finished,
+      'discarded',
+      held(SESSION),
       expect.stringMatching(/^not-started 0 /),
       String(PERSIST_KEY_SESSION),
     ])
@@ -635,7 +641,7 @@ describe('the workouts', () => {
   })
 
   it.each([
-    ['the progress', PERSIST_KEY_WORKOUTS_PROGRESS, 14],
+    ['the progress', PERSIST_KEY_WORKOUTS_PROGRESS, 16],
     ["the first lifter's workout", PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER, 168],
     ["the second lifter's workout", PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER, 168],
   ])('should hold workouts not started when %s persisted is not one', (_, key, size) => {

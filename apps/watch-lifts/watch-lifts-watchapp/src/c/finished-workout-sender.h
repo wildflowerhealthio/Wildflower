@@ -1,0 +1,18 @@
+#pragma once
+
+// Sends the phone each finished workout it has not confirmed it keeps, as the
+// FinishedWorkout message (finished-workout-wire.h), one at a time: AppMessage
+// carries one message at once.
+
+// Registers the outbox's handlers. Main does, before it opens AppMessage.
+void finished_workout_sender_init(void);
+
+// Sends every finished workout not marked received_by_phone, the first
+// lifter's first. Called when workouts finish and at every start of the app,
+// so a workout the phone never answered for is sent again. The phone's side
+// starts a moment after the app and hears nothing sent before it listens,
+// though the message is acknowledged, so a delivered message proves nothing:
+// the workouts still unconfirmed are sent again every few seconds, a few
+// times, and after that the next start sends. Does nothing while workouts are
+// not finished.
+void finished_workout_sender_send_unconfirmed(void);

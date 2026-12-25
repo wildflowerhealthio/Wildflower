@@ -116,6 +116,11 @@ void workouts_text_format_entered_reps(
   uint8_t lifter
 );
 
+// Where a lifter's finished workout is: "waiting" until the phone has
+// confirmed it keeps it, then "on the phone"; "no sets" for a lifter with no
+// workout.
+const char *workouts_text_finished_workout_place(const Workouts *workouts, uint8_t lifter);
+
 // How many sets a lifter entered over the workout: "25 sets", "1 set", and
 // "no sets" for a lifter with no workout.
 #define WORKOUTS_TEXT_ENTERED_SET_COUNT_SIZE sizeof("255 sets")

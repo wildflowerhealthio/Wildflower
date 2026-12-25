@@ -63,6 +63,9 @@ typedef struct {
   uint32_t started_at;
   // By lifter index.
   Workout workouts[SESSION_MAX_LIFTERS];
+  // By lifter index, and only meaningful when WorkoutsFinished: whether the
+  // phone has confirmed it keeps the lifter's finished workout.
+  bool received_by_phone[SESSION_MAX_LIFTERS];
 } Workouts;
 
 // The set to enter next.
@@ -171,12 +174,11 @@ uint32_t workouts_ended_at(const Workouts *workouts);
 // no workout.
 uint8_t workouts_entered_set_count(const Workouts *workouts, uint8_t lifter);
 
-// SKETCH (docs/Watch Session Explanation.md): what this header gains once the
-// finished workouts go to the phone (#1903). Nothing defines it yet.
-//
-// Workouts gains, by lifter index and only meaningful when WorkoutsFinished,
-// whether the phone has confirmed it keeps the lifter's finished workout:
-//   bool received_by_phone[SESSION_MAX_LIFTERS];
+// Marks lifter's finished workout as one the phone has confirmed it keeps.
+// Returns false, changing nothing, unless workouts are finished and the
+// lifter has a workout: a set entered.
+bool workouts_mark_received_by_phone(Workouts *workouts, uint8_t lifter);
 
-// Whether every lifter with sets has received_by_phone set.
-bool workouts_all_received_by_phone(const Session *session, const Workouts *workouts);
+// Whether workouts are finished and the phone has confirmed every lifter's
+// who has one. Nothing on the watch is then the only copy.
+bool workouts_all_received_by_phone(const Workouts *workouts);

@@ -16,6 +16,7 @@ enum {
   ProgressOffsetSessionId = 1,
   ProgressOffsetPhase = ProgressOffsetSessionId + SESSION_ID_SIZE,
   ProgressOffsetStartedAt = ProgressOffsetPhase + 1,
+  ProgressOffsetReceivedByPhone = ProgressOffsetStartedAt + 4,
 };
 
 static uint16_t prv_read_seconds(const uint8_t *bytes) {
@@ -135,6 +136,10 @@ void workouts_progress_persisted_encode(
   for (int i = 0; i < 4; i++) {
     out[ProgressOffsetStartedAt + i] = (workouts->started_at >> (8 * i)) & 0xff;
   }
+  for (uint8_t lifter = 0; lifter < SESSION_MAX_LIFTERS; lifter++) {
+    out[ProgressOffsetReceivedByPhone + lifter] =
+      workouts->phase == WorkoutsFinished && workouts->received_by_phone[lifter] ? 1 : 0;
+  }
 }
 
 bool workouts_progress_persisted_decode(
@@ -143,15 +148,28 @@ bool workouts_progress_persisted_decode(
   size_t length,
   Workouts *out
 ) {
+  // Version 1 ends where the confirmations begin.
+  bool is_version_1 = length == WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE &&
+    bytes[ProgressOffsetVersion] == WORKOUTS_PROGRESS_PERSISTED_VERSION_1;
+  bool is_this_version = length == WORKOUTS_PROGRESS_PERSISTED_SIZE &&
+    bytes[ProgressOffsetVersion] == WORKOUTS_PROGRESS_PERSISTED_VERSION;
   if (
-    length != WORKOUTS_PROGRESS_PERSISTED_SIZE ||
-    bytes[ProgressOffsetVersion] != WORKOUTS_PROGRESS_PERSISTED_VERSION ||
+    !(is_version_1 || is_this_version) ||
     !session_has_id(session, &bytes[ProgressOffsetSessionId]) ||
     (bytes[ProgressOffsetPhase] != WorkoutsUnderway &&
      bytes[ProgressOffsetPhase] != WorkoutsFinished)
   ) {
     return false;
   }
+  bool received_by_phone[SESSION_MAX_LIFTERS] = { false };
+  for (uint8_t lifter = 0; is_this_version && lifter < SESSION_MAX_LIFTERS; lifter++) {
+    uint8_t received = bytes[ProgressOffsetReceivedByPhone + lifter];
+    if (received > 1 || (received == 1 && bytes[ProgressOffsetPhase] != WorkoutsFinished)) {
+      return false;
+    }
+    received_by_phone[lifter] = received == 1;
+  }
+  memcpy(out->received_by_phone, received_by_phone, sizeof(received_by_phone));
   out->phase = (WorkoutsPhase)bytes[ProgressOffsetPhase];
   out->started_at = 0;
   for (int i = 0; i < 4; i++) {

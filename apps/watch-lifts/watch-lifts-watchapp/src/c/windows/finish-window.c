@@ -3,6 +3,7 @@
 #include "finish-window.h"
 #include "appear-guard.h"
 #include "phase-window.h"
+#include "../finished-workout-sender.h"
 #include "../session-text.h"
 #include "../state.h"
 #include "../ui-constants.h"
@@ -168,6 +169,7 @@ static void prv_on_select_click(ClickRecognizerRef recognizer, void *context) {
     return;
   }
   state_finish_workouts();
+  finished_workout_sender_send_unconfirmed();
   phase_window_show();
 }
 
