@@ -1,8 +1,13 @@
-import { PlannedWorkout, WorkoutProcedure } from '@wildflowerhealthio/strength-core'
+import {
+  PlannedWorkout,
+  type WorkoutHeartRate,
+  WorkoutProcedure,
+} from '@wildflowerhealthio/strength-core'
 import {
   Array as Arr,
   Data,
   DateTime,
+  Duration,
   Either,
   Option,
   Order,
@@ -10,7 +15,7 @@ import {
   Record as EffectRecord,
 } from 'effect'
 
-import type * as FinishedWorkout from './finished-workout.ts'
+import * as FinishedWorkout from './finished-workout.ts'
 import type * as Session from './session.ts'
 import type * as WorkoutDue from './workout-due.ts'
 
@@ -37,6 +42,12 @@ interface WorkoutSubmission {
   readonly end: DateTime.Utc
   /** Each set entered, by exercise id; an exercise with none is absent. */
   readonly setsByExerciseId: PlannedWorkout.SetsByExerciseId
+  /**
+   * The lifter's heart rate while they had the watch on, `None` when it read
+   * none. Each part of it is stored under {@link procedureId} with
+   * `-hr-<index, three digits>` after it.
+   */
+  readonly heartRate: Option.Option<WorkoutHeartRate.Type>
   /**
    * The same id for the same resource on every write: {@link procedureId} for
    * the `Procedure`, with `-<exercise index>-<set index, two digits>` after it
@@ -138,6 +149,20 @@ const performedSetsAt = (
   }))
 }
 
+/** {@link WorkoutSubmission.heartRate} of `finishedWorkout`, stored under `procedureId`. */
+const workoutHeartRateOf = (
+  { startedAt, heartRate }: FinishedWorkout.Type,
+  procedureId: string
+): WorkoutSubmission['heartRate'] =>
+  Option.map(Option.fromNullable(heartRate), (measured) => ({
+    trace: {
+      start: dateTimeOfEpochSeconds(startedAt),
+      period: Duration.seconds(measured.everySeconds),
+      samples: FinishedWorkout.heartRateSamplesOf(measured).map(Option.fromNullable),
+    },
+    mintId: (index) => `${procedureId}-hr-${String(index).padStart(3, '0')}`,
+  }))
+
 /** {@link WorkoutSubmission.mintId} for a workout of `session`. */
 const idMinterFor =
   (session: Session.Type, procedureId: string): WorkoutSubmission['mintId'] =>
@@ -198,6 +223,7 @@ const fromWaiting = ({
           .filter(({ performedSets }) => performedSets.length > 0)
           .map(({ exerciseId, performedSets }) => [exerciseId, performedSets] as const)
       ),
+      heartRate: workoutHeartRateOf(finishedWorkout, procedureId),
       mintId: idMinterFor(session, procedureId),
     }))
   )
@@ -272,6 +298,7 @@ const submit = ({
           start: submission.start,
           end: submission.end,
           setsByExerciseId: submission.setsByExerciseId,
+          heartRate: submission.heartRate,
           mintId: submission.mintId,
         }),
         ({ message }) => Refusal.NotSubmittable({ reason: message })

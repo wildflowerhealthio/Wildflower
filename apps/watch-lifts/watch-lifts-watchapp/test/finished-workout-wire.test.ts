@@ -193,6 +193,7 @@ describe('finished_workout_wire_encode', () => {
           [],
           [],
         ],
+        heartRate: null,
       },
       {
         sessionId: SESSION.id,
@@ -211,6 +212,7 @@ describe('finished_workout_wire_encode', () => {
           [],
           [],
         ],
+        heartRate: null,
       },
     ])
   })
@@ -352,6 +354,7 @@ describe('finished_workout_wire_encode, of exercises done in any order and entri
           [],
           [],
         ],
+        heartRate: null,
       },
       {
         endedAt: STARTED_AT + 240,
@@ -364,6 +367,7 @@ describe('finished_workout_wire_encode, of exercises done in any order and entri
           [],
           [],
         ],
+        heartRate: null,
       },
     ])
   })
@@ -409,6 +413,7 @@ describe('finished_workout_wire_encode, of exercises done in any order and entri
                   tookSeconds: tookSeconds === 0 ? null : tookSeconds,
                 }))
             ),
+            heartRate: null,
           }))
         )
       }),

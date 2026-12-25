@@ -2,6 +2,7 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   type ExerciseRequest,
   ExerciseSetObservation,
+  type HeartRateObservation,
   PlannedWorkout,
   SubmittedWorkout,
 } from '@wildflowerhealthio/strength-core'
@@ -54,6 +55,7 @@ const waitingOf = (
     endedAt: STARTED_AT + 3600,
     setRepsByExerciseIndex: session.exercises.map(() => [5, 5, 5, 5, 5]),
     setTimesByExerciseIndex: [],
+    heartRate: null,
     ...finishedWorkout,
   },
 })
@@ -264,6 +266,36 @@ describe('submit', () => {
         })
       )
     ).toEqual([WHOLE_WORKOUT, [0, 40], [3560, 3600], WHOLE_WORKOUT])
+  })
+
+  it('should write the heart rate of each timed set and each rest between two under ids of their own, the same on every write', () => {
+    // Arrange — squats at 10 to 20 and 30 to 40 seconds; 101 to 109 beats, a sample every 5, none at 25
+    const waiting = waitingOf(RUTHS_SESSION, {
+      setRepsByExerciseIndex: [[5, 5, 5]],
+      setTimesByExerciseIndex: [
+        [
+          { enteredAt: STARTED_AT + 20, tookSeconds: 10 },
+          { enteredAt: STARTED_AT + 40, tookSeconds: 10 },
+          null,
+        ],
+      ],
+      heartRate: { everySeconds: 5, samplesHex: '6566676869006b6c6d' },
+    })
+    const write = (): readonly HeartRateObservation.Type[] =>
+      made(submitOn(waiting, Option.some(RUTHS_TRAINING))).heartRateObservations
+
+    // Act
+    const written = write()
+
+    // Assert
+    expect(
+      written.map(({ id, code, valueSampledData }) => [id, code.text, valueSampledData.data])
+    ).toStrictEqual([
+      [`wl-${SESSION_ID}-0-hr-000`, 'Heart rate during a set of Squat', '103 104'],
+      [`wl-${SESSION_ID}-0-hr-001`, 'Heart rate between sets, before a set of Squat', '105 E'],
+      [`wl-${SESSION_ID}-0-hr-002`, 'Heart rate during a set of Squat', '107 108'],
+    ])
+    expect(write()).toStrictEqual(written)
   })
 
   it('should write every set within the workout whatever its time, each exercise read back in the order done', () => {

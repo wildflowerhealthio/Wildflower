@@ -59,6 +59,7 @@ const decodedWorkout = (
     [],
     [],
   ],
+  heartRate: { everySeconds: 5, samplesHex: '5a5f0068' },
 })
 
 /** `decoded` as the phone keeps it: a list of reps and one of times for each exercise of its session. */
@@ -130,7 +131,20 @@ describe('decodeWatchMessage', () => {
     startedAt: STARTED_AT,
     endedAt: STARTED_AT + 2940,
     setRepsByExerciseIndex: [[5, 4], [5], [], [], [], []],
+    heartRate: null,
   }
+  /** Version 2's bytes, then the heart rate: a sample every 5 seconds, `sampleCount` of them low byte first. */
+  const withHeartRate = (
+    samples: ReadonlyArray<number>,
+    sampleCount = samples.length
+  ): ReadonlyArray<number> => [
+    3,
+    ...withSetTimes.slice(1),
+    5,
+    sampleCount % 0x100,
+    Math.floor(sampleCount / 0x100),
+    ...samples,
+  ]
 
   it('should read the message of a watch that sends no set times, each time null', () => {
     expect(withoutSetTimes).toHaveLength(72)
@@ -158,14 +172,43 @@ describe('decodeWatchMessage', () => {
     })
   })
 
+  it('should read the heart rate after the times, and none where the watch read none', () => {
+    const { setTimesByExerciseIndex } = FinishedWorkout.decodeWatchMessage(withSetTimes) ?? {}
+    // More samples than the low byte of their count can say.
+    const long = Array.from({ length: 300 }, () => 0x7f)
+
+    expect(FinishedWorkout.decodeWatchMessage(withHeartRate([90, 0, 9]))).toEqual({
+      ...ruths,
+      setTimesByExerciseIndex,
+      heartRate: { everySeconds: 5, samplesHex: '5a0009' },
+    })
+    expect(FinishedWorkout.decodeWatchMessage(withHeartRate(long))?.heartRate).toEqual({
+      everySeconds: 5,
+      samplesHex: '7f'.repeat(300),
+    })
+    expect(
+      [withHeartRate([]), withHeartRate([0, 0])].map(
+        (message) => FinishedWorkout.decodeWatchMessage(message)?.heartRate
+      )
+    ).toEqual([null, null])
+  })
+
+  it('should refuse a message with more or fewer heart rate samples than it says', () => {
+    expect([
+      FinishedWorkout.decodeWatchMessage(withHeartRate([90, 91], 1)),
+      FinishedWorkout.decodeWatchMessage(withHeartRate([90, 91], 3)),
+    ]).toEqual([null, null])
+  })
+
   it("should refuse a version it doesn't know, and one under another's length", () => {
     expect([
       FinishedWorkout.decodeWatchMessage([0, ...afterVersion]),
       FinishedWorkout.decodeWatchMessage([2, ...afterVersion]),
       FinishedWorkout.decodeWatchMessage([1, ...withSetTimes.slice(1)]),
       FinishedWorkout.decodeWatchMessage([3, ...withSetTimes.slice(1)]),
+      FinishedWorkout.decodeWatchMessage([4, ...withHeartRate([]).slice(1)]),
       FinishedWorkout.decodeWatchMessage([]),
-    ]).toEqual([null, null, null, null, null])
+    ]).toEqual([null, null, null, null, null, null])
   })
 })
 
@@ -392,6 +435,44 @@ describe('the times of a waiting workout', () => {
       readBackWith({ setTimesByExerciseIndex: times }).waiting[0]?.finishedWorkout
         .setTimesByExerciseIndex
     ).toEqual([[setTimesByExerciseIndex[0]?.[0], null], [null]])
+  })
+})
+
+describe('the heart rate of a waiting workout', () => {
+  const waiting = waitingOf(MONDAY, decodedWorkout(MONDAY, 0))
+  const { heartRate: _heartRate, ...withoutHeartRate } = waiting.finishedWorkout
+
+  /** `waiting` read back from JSON with `fields` where its heart rate was. */
+  const readBackWith = (fields: object): FinishedWorkout.DecodedWaiting =>
+    FinishedWorkout.decodeWaitingJson(
+      JSON.stringify([{ session: MONDAY, finishedWorkout: { ...withoutHeartRate, ...fields } }])
+    )
+
+  it('should be null in a workout kept before the watch sent one', () => {
+    expect(readBackWith({})).toEqual({
+      waiting: [
+        { session: MONDAY, finishedWorkout: { ...waiting.finishedWorkout, heartRate: null } },
+      ],
+      undecodable: [],
+    })
+  })
+
+  it.each([
+    ['text', '5a5f'],
+    ['half a sample', { everySeconds: 5, samplesHex: '5a5' }],
+    ['no sample', { everySeconds: 5, samplesHex: '' }],
+    ['no time between samples', { everySeconds: 0, samplesHex: '5a' }],
+  ])('should be null, and never cost the workout its reps, where there is %s', (_, heartRate) => {
+    const { waiting: readBack, undecodable } = readBackWith({ heartRate })
+
+    expect(undecodable).toEqual([])
+    expect(readBack[0]?.finishedWorkout).toEqual({ ...waiting.finishedWorkout, heartRate: null })
+  })
+
+  it('should give its samples in beats per minute, null where there was no reading', () => {
+    expect(FinishedWorkout.heartRateSamplesOf({ everySeconds: 5, samplesHex: '5a5f0068' })).toEqual(
+      [90, 95, null, 104]
+    )
   })
 })
 
