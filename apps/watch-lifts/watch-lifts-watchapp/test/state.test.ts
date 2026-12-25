@@ -52,6 +52,8 @@ const PERSIST_KEY_SESSION = 2
 const PERSIST_KEY_WORKOUTS_PROGRESS = 3
 const PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER = 4
 const PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER = 5
+/** state.c's key for the id of the session the lifter refused for the workouts under way. */
+const PERSIST_KEY_REFUSED_SESSION_ID = 7
 /** The key an earlier build kept its table of weights under, as 40 bytes. */
 const PERSIST_KEY_OF_EARLIER_WEIGHTS = 1
 const EARLIER_WEIGHTS_BYTES = 40
@@ -74,6 +76,9 @@ const SESSION: Session.Type = {
 }
 
 const OTHER_SESSION: Session.Type = { ...SESSION, id: 'fedcba9876543210' }
+const THIRD_SESSION: Session.Type = { ...SESSION, id: '0011223344556677' }
+
+const waiting = (session: Session.Type): string => `waiting ${wireText(session)}`
 
 /** When the scenarios press start, in seconds since the epoch. */
 const STARTED_AT = 1_800_000_000
@@ -312,7 +317,7 @@ describe('the workouts', () => {
     )
   })
 
-  it('should keep the session and the workouts under way when another session arrives, across a restart too', () => {
+  it('should keep the session and the workouts under way when another session arrives, and ask, across a restart too', () => {
     const results = runScenario([
       `arrive ${wireText(SESSION)}`,
       ...startAndEnter(3),
@@ -322,41 +327,48 @@ describe('the workouts', () => {
       'changed',
       'session',
       'workouts',
+      'waiting',
       'restart',
       'workouts',
+      'waiting',
       `arrive ${wireText(OTHER_SESSION)}`,
     ])
 
     const workouts = results[5]
     expect(results.slice(7)).toEqual([
-      'waits-on-workouts-underway',
+      'asks',
       '',
       held(SESSION),
       workouts,
+      waiting(OTHER_SESSION),
       held(SESSION),
       workouts,
-      'waits-on-workouts-underway',
+      'none',
+      'asks',
     ])
   })
 
-  it('should discard the workouts under way when the lifter takes the other session', () => {
+  it('should discard the workouts under way when the lifter takes the waiting session', () => {
     const results = runScenario([
       `arrive ${wireText(SESSION)}`,
       ...startAndEnter(3),
+      `arrive ${wireText(OTHER_SESSION)}`,
       'changed',
-      `replace ${wireText(OTHER_SESSION)}`,
+      'take-waiting',
       'changed',
       'workouts',
       'turn',
+      'waiting',
       'keys',
       'restart',
       'workouts',
     ])
 
-    expect(results.slice(6)).toEqual([
-      'replaced',
+    expect(results.slice(7)).toEqual([
+      'taken',
       `-${PERSIST_KEY_WORKOUTS_PROGRESS} -${PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER} -${PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER} ${PERSIST_KEY_SESSION}`,
       expect.stringMatching(/^not-started 0 /),
+      'none',
       'none',
       String(PERSIST_KEY_SESSION),
       held(OTHER_SESSION),
@@ -364,7 +376,143 @@ describe('the workouts', () => {
     ])
   })
 
-  it('should keep finished workouts across a restart, and let another session replace them', () => {
+  it('should not ask again about a session the lifter refused, across a restart too, and ask about any other', () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(3),
+      'workouts',
+      `arrive ${wireText(OTHER_SESSION)}`,
+      'changed',
+      'refuse',
+      'changed',
+      `arrive ${wireText(OTHER_SESSION)}`,
+      'restart',
+      `arrive ${wireText(OTHER_SESSION)}`,
+      'waiting',
+      'workouts',
+      `arrive ${wireText(THIRD_SESSION)}`,
+      'waiting',
+    ])
+
+    const workouts = results[5]
+    expect(results.slice(6)).toEqual([
+      'asks',
+      expect.any(String),
+      'refused',
+      String(PERSIST_KEY_REFUSED_SESSION_ID),
+      'waits',
+      held(SESSION),
+      'waits',
+      waiting(OTHER_SESSION),
+      workouts,
+      'asks',
+      waiting(THIRD_SESSION),
+    ])
+  })
+
+  it('should forget the refused session once the workouts it was refused for are discarded', () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(3),
+      `arrive ${wireText(OTHER_SESSION)}`,
+      'refuse',
+      `arrive ${wireText(THIRD_SESSION)}`,
+      'take-waiting',
+      'keys',
+      ...startAndEnter(1),
+      `arrive ${wireText(OTHER_SESSION)}`,
+    ])
+
+    expect(results.slice(6)).toEqual([
+      'refused',
+      'asks',
+      'taken',
+      String(PERSIST_KEY_SESSION),
+      'started',
+      'entered',
+      'asks',
+    ])
+  })
+
+  it('should have no session waiting once the phone sends the session held again', () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(3),
+      `arrive ${wireText(OTHER_SESSION)}`,
+      `arrive ${wireText(SESSION)}`,
+      'waiting',
+      'take-waiting',
+      'session',
+    ])
+
+    expect(results.slice(5)).toEqual(['asks', 'already-held', 'none', 'taken', held(SESSION)])
+  })
+
+  // The watch holds the only copy of finished workouts.
+  it('should keep finished workouts when the session the lifter refused arrives at the next start', () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(3),
+      `arrive ${wireText(OTHER_SESSION)}`,
+      'refuse',
+      `enter 5 ${STARTED_AT + 600}`,
+      'finish',
+      'workouts',
+      'restart',
+      'changed',
+      `arrive ${wireText(OTHER_SESSION)}`,
+      'changed',
+      'session',
+      'workouts',
+      'waiting',
+    ])
+
+    const finished = results[9]
+    expect(finished).toMatch(new RegExp(`^finished ${STARTED_AT} `))
+    expect(results.slice(10)).toEqual([
+      held(SESSION),
+      expect.any(String),
+      'waits',
+      '',
+      held(SESSION),
+      finished,
+      waiting(OTHER_SESSION),
+    ])
+  })
+
+  it('should keep workouts that timed out when another session arrives at the same start', () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(3),
+      'restart',
+      `finish-timed-out ${STARTED_AT + TWELVE_HOURS_IN_SECONDS + 1}`,
+      'workouts',
+      'changed',
+      `arrive ${wireText(OTHER_SESSION)}`,
+      'changed',
+      'session',
+      'workouts',
+      'restart',
+      'workouts',
+    ])
+
+    const finished = results[7]
+    expect(finished).toMatch(new RegExp(`^finished ${STARTED_AT} `))
+    expect(results.slice(5)).toEqual([
+      held(SESSION),
+      'timed-out',
+      finished,
+      expect.any(String),
+      'waits',
+      '',
+      held(SESSION),
+      finished,
+      held(SESSION),
+      finished,
+    ])
+  })
+
+  it('should keep finished workouts across a restart, until the lifter takes the waiting session', () => {
     const results = runScenario([
       `arrive ${wireText(SESSION)}`,
       ...startAndEnter(3),
@@ -379,6 +527,10 @@ describe('the workouts', () => {
       `arrive ${wireText(OTHER_SESSION)}`,
       'session',
       'workouts',
+      'take-waiting',
+      'session',
+      'workouts',
+      'keys',
     ])
 
     const finished = (results[5] ?? '').replace('underway', 'finished')
@@ -390,9 +542,35 @@ describe('the workouts', () => {
       finished,
       'already-held',
       'refused',
+      'waits',
+      held(SESSION),
+      finished,
       'taken',
       held(OTHER_SESSION),
       expect.stringMatching(/^not-started 0 /),
+      String(PERSIST_KEY_SESSION),
+    ])
+  })
+
+  it('should take the waiting session on finishing with no set entered: there are no workouts to keep', () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(0),
+      `arrive ${wireText(OTHER_SESSION)}`,
+      'refuse',
+      'finish',
+      'session',
+      'workouts',
+      'keys',
+    ])
+
+    expect(results.slice(2)).toEqual([
+      'asks',
+      'refused',
+      'finished',
+      held(OTHER_SESSION),
+      expect.stringMatching(/^not-started 0 /),
+      String(PERSIST_KEY_SESSION),
     ])
   })
 

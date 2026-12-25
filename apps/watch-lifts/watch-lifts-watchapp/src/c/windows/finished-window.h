@@ -4,6 +4,7 @@
 
 // Pushes the window shown once the workouts are finished: when they started
 // and ended, how many sets each lifter entered, and that they are kept on the
-// watch until the phone sends another session. No button but Back does
-// anything.
+// watch. While another session is waiting (s_has_waiting_session) it says so
+// instead, and Select held discards the workouts and takes that session.
+// Nothing else but Back does anything.
 Window *finished_window_push(void);

@@ -4,12 +4,16 @@
 // run in order, each printing one result, joined by "; ":
 //   load               ->  state_load, then what the watch holds: "none", or
 //                          "held" and s_session as its wire bytes
-//   restart            ->  s_has_session, s_session and s_workouts scribbled
-//                          over, then load, as the app's next run
+//   restart            ->  s_has_session, s_session, s_workouts and the
+//                          waiting session scribbled over, then load, as the
+//                          app's next run
 //   arrive <bytes>     ->  state_session_arrived with the session the wire
-//                          bytes decode to: "taken", "already-held" or
-//                          "waits-on-workouts-underway"
-//   replace <bytes>    ->  state_replace_session with it: "replaced"
+//                          bytes decode to: "taken", "already-held", "asks"
+//                          or "waits"
+//   waiting            ->  the waiting session: "none", or "waiting" and its
+//                          wire bytes
+//   refuse             ->  state_refuse_waiting_session: "refused"
+//   take-waiting       ->  state_take_waiting_session: "taken"
 //   session            ->  what the watch holds, as load prints it
 //   keys               ->  the persist keys written, space-separated
 //   persisted <key>    ->  the bytes persisted under key, or "nothing"
@@ -152,7 +156,7 @@ static Session prv_take_session(char *args) {
 }
 
 static void prv_arrive(char *args) {
-  static const char *const arrivals[] = { "taken", "already-held", "waits-on-workouts-underway" };
+  static const char *const arrivals[] = { "taken", "already-held", "asks", "waits" };
   Session session = prv_take_session(args);
   printf("%s", arrivals[state_session_arrived(&session)]);
 }
@@ -232,6 +236,8 @@ static void prv_step(char *step) {
   } else if (strcmp(step, "restart") == 0) {
     memset(&s_session, 0x55, sizeof(s_session));
     memset(&s_workouts, 0x55, sizeof(s_workouts));
+    memset(&s_waiting_session, 0x55, sizeof(s_waiting_session));
+    s_has_waiting_session = true;
     s_has_session = true;
     state_load();
     prv_print_session();
@@ -247,10 +253,21 @@ static void prv_step(char *step) {
     prv_persisted(step + 10);
   } else if (strncmp(step, "persist ", 8) == 0) {
     prv_persist(step + 8);
-  } else if (strncmp(step, "replace ", 8) == 0) {
-    Session session = prv_take_session(step + 8);
-    state_replace_session(&session);
-    printf("replaced");
+  } else if (strcmp(step, "waiting") == 0) {
+    if (s_has_waiting_session) {
+      uint8_t bytes[SESSION_WIRE_SIZE];
+      session_wire_encode(&s_waiting_session, bytes);
+      printf("waiting ");
+      driver_bytes_print(bytes, sizeof(bytes));
+    } else {
+      printf("none");
+    }
+  } else if (strcmp(step, "refuse") == 0) {
+    state_refuse_waiting_session();
+    printf("refused");
+  } else if (strcmp(step, "take-waiting") == 0) {
+    state_take_waiting_session();
+    printf("taken");
   } else if (strcmp(step, "changed") == 0) {
     prv_print_changes();
   } else if (strncmp(step, "start ", 6) == 0) {

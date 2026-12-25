@@ -8,7 +8,7 @@
 #include "../views/text-line.h"
 #include "../views/title-layer.h"
 
-// The window while the question is up, so a session arriving then finds it.
+// The window while the question is up, so it is not put up twice.
 static Window *s_window;
 
 // Kept as the window's user data, since window handlers receive only the
@@ -17,8 +17,6 @@ typedef struct NewSessionWindow {
   TitleLayer *title_layer;
   Layer *question_layer;
   StatsBarLayer *stats_bar_layer;
-  // The session that arrived, taken if the lifter says so.
-  Session arrived_session;
 } NewSessionWindow;
 
 static void prv_update_question_layer(Layer *layer, GContext *ctx) {
@@ -54,18 +52,20 @@ static void prv_update_question_layer(Layer *layer, GContext *ctx) {
   );
 }
 
-static void prv_on_select_click(ClickRecognizerRef recognizer, void *context) {
+// Select and Back alike: the lifter keeps entering the workouts under way.
+static void prv_on_keep_click(ClickRecognizerRef recognizer, void *context) {
+  state_refuse_waiting_session();
   window_stack_remove(context, true);
 }
 
 static void prv_on_select_long_click(ClickRecognizerRef recognizer, void *context) {
-  NewSessionWindow *new_session_window = window_get_user_data(context);
-  state_replace_session(&new_session_window->arrived_session);
+  state_take_waiting_session();
   phase_window_show();
 }
 
 static void prv_click_config_provider(void *context) {
-  window_single_click_subscribe(BUTTON_ID_SELECT, prv_on_select_click);
+  window_single_click_subscribe(BUTTON_ID_SELECT, prv_on_keep_click);
+  window_single_click_subscribe(BUTTON_ID_BACK, prv_on_keep_click);
   // 0 is the default delay before a press is a long one.
   window_long_click_subscribe(BUTTON_ID_SELECT, 0, prv_on_select_long_click, NULL);
 }
@@ -101,15 +101,13 @@ static void prv_window_unload(Window *window) {
   s_window = NULL;
 }
 
-void new_session_window_show(const Session *session) {
+void new_session_window_show(void) {
   if (s_window != NULL) {
-    NewSessionWindow *shown = window_get_user_data(s_window);
-    shown->arrived_session = *session;
     return;
   }
   NewSessionWindow *new_session_window = malloc(sizeof(NewSessionWindow));
   // The layers are created when the window loads.
-  *new_session_window = (NewSessionWindow){ .arrived_session = *session };
+  *new_session_window = (NewSessionWindow){ 0 };
   s_window = window_create();
   window_set_user_data(s_window, new_session_window);
   window_set_click_config_provider_with_context(s_window, prv_click_config_provider, s_window);

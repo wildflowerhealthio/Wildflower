@@ -1,6 +1,7 @@
 #include <pebble.h>
 
 #include "finished-window.h"
+#include "phase-window.h"
 #include "../state.h"
 #include "../ui-constants.h"
 #include "../views/stats-bar-layer.h"
@@ -80,13 +81,27 @@ static void prv_update_workouts_layer(Layer *layer, GContext *ctx) {
   graphics_context_set_text_color(ctx, GColorBlack);
   graphics_draw_text(
     ctx,
-    "Kept on this watch until the phone sends a new session.",
+    s_has_waiting_session ? "New session from the phone. Hold Select to replace these workouts."
+                          : "Kept on this watch.",
     fonts_get_system_font(FONT_KEY_GOTHIC_18),
     GRect(side_margin, words_top, bounds.size.w - 2 * side_margin, bounds.size.h - words_top),
     GTextOverflowModeWordWrap,
     GTextAlignmentLeft,
     NULL
   );
+}
+
+static void prv_on_select_long_click(ClickRecognizerRef recognizer, void *context) {
+  if (!s_has_waiting_session) {
+    return;
+  }
+  state_take_waiting_session();
+  phase_window_show();
+}
+
+static void prv_click_config_provider(void *context) {
+  // 0 is the default delay before a press is a long one.
+  window_long_click_subscribe(BUTTON_ID_SELECT, 0, prv_on_select_long_click, NULL);
 }
 
 static void prv_window_load(Window *window) {
@@ -125,6 +140,7 @@ Window *finished_window_push(void) {
   *finished_window = (FinishedWindow){ 0 };
   Window *window = window_create();
   window_set_user_data(window, finished_window);
+  window_set_click_config_provider(window, prv_click_config_provider);
   window_set_window_handlers(
     window,
     (WindowHandlers){

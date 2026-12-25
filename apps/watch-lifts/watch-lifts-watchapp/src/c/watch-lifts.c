@@ -23,14 +23,26 @@ static void prv_inbox_received(DictionaryIterator *iterator, void *context) {
   // Workouts that have timed out are finished, not under way, when it comes
   // to what the session does.
   phase_window_show_if_timed_out();
+  bool had_waiting_session = s_has_waiting_session;
   switch (state_session_arrived(&session)) {
     case SessionTaken:
       phase_window_show();
       break;
     case SessionAlreadyHeld:
+      // The question, or the finished window's line, was about a session
+      // that is no longer the phone's.
+      if (had_waiting_session) {
+        phase_window_show();
+      }
       break;
-    case SessionWaitsOnWorkoutsUnderway:
-      new_session_window_show(&session);
+    case SessionAsksToReplaceWorkouts:
+      new_session_window_show();
+      break;
+    case SessionWaits:
+      // The finished window says a session is waiting.
+      if (s_workouts.phase == WorkoutsFinished) {
+        phase_window_show();
+      }
       break;
   }
 }
