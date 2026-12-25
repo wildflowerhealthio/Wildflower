@@ -9,14 +9,11 @@ import {
   type MedicationRequestPage,
   useRunSmart,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
+import { currentMedicationsOf, type Medication } from '@wildflowerhealthio/medication-core'
 import {
   type MedicationView,
   medicationRequestsToMedicationViews,
 } from '@wildflowerhealthio/medication-core/fhir'
-import {
-  dedupeMedicationsByName,
-  type Medication,
-} from '@wildflowerhealthio/medication-sponsorship-core-js'
 import type { ChunkBarPhase } from '@wildflowerhealthio/react-tundraish'
 import {
   patientChoiceKeyOf,
@@ -149,19 +146,13 @@ const useMedicationRead = (): MedicationRead => {
 }
 
 /**
- * The medications the patient currently takes: the active ones among
- * `views`, duplicate names collapsed to the most recent prescription. The
- * interactions report checks this list and Savings breaks it down, so the
- * two agree on what "your medications" means.
+ * The medications the patient currently takes among `views`
+ * ({@link currentMedicationsOf}). The interactions report checks this list
+ * and Savings breaks it down, so the two agree on what "your medications"
+ * means.
  */
 const useCurrentMedications = (views: readonly MedicationView[]): readonly Medication[] =>
-  useMemo(
-    () =>
-      dedupeMedicationsByName(
-        views.flatMap((view) => (view.medication.status === 'active' ? [view.medication] : []))
-      ),
-    [views]
-  )
+  useMemo(() => currentMedicationsOf(views.map(({ medication }) => medication)), [views])
 
 export { useCurrentMedications, useMedicationRead }
 export type { MedicationRead }

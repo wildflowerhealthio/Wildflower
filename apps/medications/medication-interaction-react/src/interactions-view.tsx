@@ -558,10 +558,12 @@ const OtcCategoryCard = ({
  * With {@link InteractionsViewProps.prescriberOf} supplied, the "Between your
  * medications" section shows each medication's prescriber as an initials avatar
  * and rings the avatar of any interaction whose two medications were prescribed
- * by different doctors. An empty catalog renders a single notice instead of the
- * sections. The non-drug section explains itself when the catalog carries no
- * non-drug entries (DDInter is a drug–drug database), and any other empty
- * section keeps its heading with a "none listed" line.
+ * by different doctors. A catalog with no drugs, which the converter makes of
+ * CSVs with no rows, renders a single notice instead of the sections, so it
+ * never reads as no interactions found. The non-drug section explains itself
+ * when the catalog carries no non-drug entries (DDInter is a drug–drug
+ * database), and any other empty section keeps its heading with a "none
+ * listed" line.
  */
 export const InteractionsView = ({
   medications,
@@ -579,7 +581,7 @@ export const InteractionsView = ({
   if (catalog.drugs.length === 0) {
     return (
       <p className={styles.notice}>
-        No interaction database is bundled in this build, so interactions cannot be checked.
+        The interaction database lists no drugs, so interactions cannot be checked.
       </p>
     )
   }
