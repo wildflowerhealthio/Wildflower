@@ -1,6 +1,6 @@
 import { type ExerciseRequest, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import { TrainingPlanDefinitionEditor } from '@wildflowerhealthio/strength-react'
-import { Array as Arr, Option, pipe } from 'effect'
+import { Array as Arr, Option } from 'effect'
 import { type JSX, useState } from 'react'
 
 import { mintResourceId } from '../../../../ids/mint-resource-id.ts'
@@ -25,7 +25,36 @@ interface ProgramToStart {
   readonly trainingPlanDefinition: TrainingPlanDefinition.Type
   /** Whether the save changed the program, so the start writes the training plan definition in its batch. */
   readonly storesTrainingPlanDefinition: boolean
+  /** The program the lifter followed when the form was saved; `None` with none followed. */
+  readonly savedOver: Option.Option<TrainingPlanDefinition.Type>
 }
+
+/** Whether two `Option`s of training plan definitions are both none, or one stored program as it stands. */
+const isSameStoredProgramIfAny = Option.getEquivalence(
+  (
+    firstTrainingPlanDefinition: TrainingPlanDefinition.Type,
+    laterTrainingPlanDefinition: TrainingPlanDefinition.Type
+  ) =>
+    TrainingPlanDefinition.isSameStoredProgram({
+      firstTrainingPlanDefinition,
+      laterTrainingPlanDefinition,
+    })
+)
+
+/**
+ * Whether the record's program is one the start itself leaves: the one saved
+ * over, or the one started, as a partly landed start leaves it. Anything else
+ * was written elsewhere since the save.
+ */
+const isProgramOfStart = (
+  programToStart: ProgramToStart,
+  currentTrainingPlanDefinition: Option.Option<TrainingPlanDefinition.Type>
+): boolean =>
+  isSameStoredProgramIfAny(programToStart.savedOver, currentTrainingPlanDefinition) ||
+  isSameStoredProgramIfAny(
+    Option.some(programToStart.trainingPlanDefinition),
+    currentTrainingPlanDefinition
+  )
 
 /**
  * Edit the program: `TrainingPlanDefinitionEditor` over the current training
@@ -43,9 +72,12 @@ interface ProgramToStart {
  * the current one (`TrainingPlanDefinition.isSameProgram`) writes no
  * `PlanDefinition`.
  *
- * The editor is not keyed on the program: a failed start stays on screen,
- * its attempt fixed, when the record is read again with whatever of it
- * landed, so the retry writes the same batch.
+ * The editor refuses to save a form edited over a program that has changed
+ * elsewhere since (see `TrainingPlanDefinitionEditor`). Once saved, the start
+ * stays on screen while the record's program is the one saved over or the one
+ * started — so a failed start's retry, its attempt fixed, writes the same
+ * batch whatever of it landed — and gives way to the editor over the program
+ * as it is now, saying the edit was not saved, when it is any other.
  */
 const PlanEditor = ({
   session,
@@ -54,21 +86,24 @@ const PlanEditor = ({
   onStarted,
 }: PlanEditorProps): JSX.Element => {
   const writing = useStrengthWriting(session)
-  const [planDefinitionId] = useState(() =>
-    pipe(
-      currentTrainingPlanDefinition,
-      Option.map(({ id }) => id),
-      Option.getOrElse(mintResourceId)
-    )
-  )
+  const [newPlanDefinitionId] = useState(mintResourceId)
   const [programToStart, setProgramToStart] = useState<Option.Option<ProgramToStart>>(Option.none())
+  const [startOvertaken, setStartOvertaken] = useState(false)
 
+  if (
+    Option.isSome(programToStart) &&
+    !isProgramOfStart(programToStart.value, currentTrainingPlanDefinition)
+  ) {
+    setProgramToStart(Option.none())
+    setStartOvertaken(true)
+  }
   if (Option.isSome(programToStart)) {
     return (
       <StartProgram
         session={session}
         trainingPlanDefinitions={Arr.of(programToStart.value.trainingPlanDefinition)}
         storesTrainingPlanDefinition={programToStart.value.storesTrainingPlanDefinition}
+        programUnsaved={programToStart.value.storesTrainingPlanDefinition}
         suggestedStartingLoads={currentLoadsOf(activeExerciseRequests)}
         activeExerciseRequests={activeExerciseRequests}
         onStarted={onStarted}
@@ -76,30 +111,39 @@ const PlanEditor = ({
     )
   }
   return (
-    <TrainingPlanDefinitionEditor
-      initial={Option.getOrNull(currentTrainingPlanDefinition)}
-      planDefinitionId={planDefinitionId}
-      onSave={(madeTrainingPlanDefinition) => {
-        const followedTrainingPlanDefinitionUnchanged = Option.filter(
-          currentTrainingPlanDefinition,
-          (followedTrainingPlanDefinition) =>
-            TrainingPlanDefinition.isSameProgram({
-              firstTrainingPlanDefinition: followedTrainingPlanDefinition,
-              laterTrainingPlanDefinition: madeTrainingPlanDefinition,
+    <>
+      {startOvertaken ? (
+        <p role="alert" className="text-body-3">
+          The program was changed on another device before your edit was started, so your edit was
+          not saved. This is the program as it is now.
+        </p>
+      ) : null}
+      <TrainingPlanDefinitionEditor
+        current={Option.getOrNull(currentTrainingPlanDefinition)}
+        newPlanDefinitionId={newPlanDefinitionId}
+        onSave={(madeTrainingPlanDefinition) => {
+          const followedTrainingPlanDefinitionUnchanged = Option.filter(
+            currentTrainingPlanDefinition,
+            (followedTrainingPlanDefinition) =>
+              TrainingPlanDefinition.isSameProgram({
+                firstTrainingPlanDefinition: followedTrainingPlanDefinition,
+                laterTrainingPlanDefinition: madeTrainingPlanDefinition,
+              })
+          )
+          setProgramToStart(
+            Option.some({
+              trainingPlanDefinition: Option.getOrElse(
+                followedTrainingPlanDefinitionUnchanged,
+                () => madeTrainingPlanDefinition
+              ),
+              storesTrainingPlanDefinition: Option.isNone(followedTrainingPlanDefinitionUnchanged),
+              savedOver: currentTrainingPlanDefinition,
             })
-        )
-        setProgramToStart(
-          Option.some({
-            trainingPlanDefinition: Option.getOrElse(
-              followedTrainingPlanDefinitionUnchanged,
-              () => madeTrainingPlanDefinition
-            ),
-            storesTrainingPlanDefinition: Option.isNone(followedTrainingPlanDefinitionUnchanged),
-          })
-        )
-      }}
-      pending={writing}
-    />
+          )
+        }}
+        pending={writing}
+      />
+    </>
   )
 }
 

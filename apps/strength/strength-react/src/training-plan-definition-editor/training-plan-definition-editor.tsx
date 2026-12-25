@@ -1,6 +1,6 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { ErrorBanner, TextField } from '@wildflowerhealthio/react-tundraish'
-import { StrongLifts5x5, type TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
+import { TextField } from '@wildflowerhealthio/react-tundraish'
+import { StrongLifts5x5, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import { Either } from 'effect'
 import type { JSX, SubmitEvent } from 'react'
 import { useState } from 'react'
@@ -21,25 +21,52 @@ import { trainingPlanDefinitionFromDraft } from './training-plan-definition-from
 import styles from './training-plan-definition-editor.module.css'
 
 interface TrainingPlanDefinitionEditorProps {
-  /** The training plan definition to edit, or `null` to create one from an empty form. */
-  readonly initial: TrainingPlanDefinition.Type | null
   /**
-   * The id the saved training plan definition is stored under — `initial.id`
-   * to replace it, or one the app minted for a new one.
+   * The training plan definition to edit, as stored now — or `null` to create
+   * one from an empty form. The form is seeded from it once; see the remarks
+   * for when it changes.
    */
-  readonly planDefinitionId: string
+  readonly current: TrainingPlanDefinition.Type | null
+  /**
+   * The id a training plan definition created here (from the empty form or the
+   * template) is stored under, minted by the app; an edit of `current` keeps
+   * `current.id`.
+   */
+  readonly newPlanDefinitionId: string
   /** Called with the training plan definition made from the form, once it saves without a problem. */
   readonly onSave: (trainingPlanDefinition: TrainingPlanDefinition.Type) => void
   /** Called when the person abandons the edit; no cancel action is shown without it. */
   readonly onCancel?: () => void
-  /** The training plan definition is being saved: the whole form is disabled until it settles. */
+  /** A write is under way: the whole form is disabled until it settles. */
   readonly pending?: boolean
-  /**
-   * Why the last save failed — e.g. a mutation's `error`, passed straight
-   * through — shown in an `ErrorBanner`; `null` or absent when it didn't.
-   */
-  readonly error?: unknown
 }
+
+/** What the form was seeded from: the training plan definition as it was then, and the draft made of it. */
+interface Seed {
+  readonly trainingPlanDefinition: TrainingPlanDefinition.Type | null
+  readonly draft: TrainingPlanDefinitionDraft
+}
+
+/** The form's seed from `trainingPlanDefinition`, or the empty form's from `null`. */
+const seedOf = (trainingPlanDefinition: TrainingPlanDefinition.Type | null): Seed => ({
+  trainingPlanDefinition,
+  draft:
+    trainingPlanDefinition === null
+      ? emptyDraft
+      : draftFromTrainingPlanDefinition(trainingPlanDefinition),
+})
+
+/**
+ * Whether `current` is still what `seed` was made from: both none, or one
+ * stored program as it stands (`TrainingPlanDefinition.isSameStoredProgram`).
+ */
+const isSeedOf = (seed: Seed, current: TrainingPlanDefinition.Type | null): boolean =>
+  seed.trainingPlanDefinition === null || current === null
+    ? seed.trainingPlanDefinition === current
+    : TrainingPlanDefinition.isSameStoredProgram({
+        firstTrainingPlanDefinition: seed.trainingPlanDefinition,
+        laterTrainingPlanDefinition: current,
+      })
 
 /** No problems — what the form shows before its first save attempt. */
 const NO_PROBLEMS: DraftProblems = new Map()
@@ -75,22 +102,35 @@ const dayNameOf = (dayDraft: DayDraft, index: number): string =>
  * exercise — the lifter's current loads offered for the ones they already
  * lift.
  *
- * `initial` seeds the form once, on mount: a caller switching training plan
- * definitions keys the editor on the id. While `pending`, the form sits in a
- * disabled `<fieldset>`.
+ * `current` seeds the form on mount, and an edit is saved under its id, so a
+ * save replaces it. When `current` stops being what the form was seeded from
+ * — the program changed elsewhere, and the record was read again — a form
+ * not yet edited seeds itself again from it; an edited one refuses to save,
+ * says why above the buttons and offers to load the changed program,
+ * dropping the edit, so a stale form never overwrites a newer program. While
+ * `pending`, the form sits in a disabled `<fieldset>`.
  */
 const TrainingPlanDefinitionEditor = ({
-  initial,
-  planDefinitionId,
+  current,
+  newPlanDefinitionId,
   onSave,
   onCancel,
   pending = false,
-  error,
 }: TrainingPlanDefinitionEditorProps): JSX.Element => {
-  const form = useFormState<TrainingPlanDefinitionDraft>(() =>
-    initial === null ? emptyDraft : draftFromTrainingPlanDefinition(initial)
-  )
+  const [seed, setSeed] = useState(() => seedOf(current))
+  const form = useFormState<TrainingPlanDefinitionDraft>(() => seed.draft)
   const [saveAttempted, setSaveAttempted] = useState(false)
+  const edited = form.value !== seed.draft
+  const seedOutdated = !isSeedOf(seed, current)
+  const seedAgain = (): void => {
+    const nextSeed = seedOf(current)
+    setSeed(nextSeed)
+    form.replace(nextSeed.draft)
+    setSaveAttempted(false)
+  }
+  // An untouched form follows the program as it is stored now.
+  if (seedOutdated && !edited) seedAgain()
+  const planDefinitionId = seed.trainingPlanDefinition?.id ?? newPlanDefinitionId
   const made = trainingPlanDefinitionFromDraft({ draft: form.value, planDefinitionId })
   const shownProblems: DraftProblems = saveAttempted
     ? Either.match(made, { onLeft: (problems) => problems, onRight: () => NO_PROBLEMS })
@@ -98,6 +138,7 @@ const TrainingPlanDefinitionEditor = ({
 
   const save = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault()
+    if (seedOutdated) return
     setSaveAttempted(true)
     Either.match(made, { onLeft: () => undefined, onRight: onSave })
   }
@@ -115,7 +156,7 @@ const TrainingPlanDefinitionEditor = ({
             autoCapitalize="words"
             description={problemDescription(shownProblems.get(DraftPath.title))}
           />
-          {initial === null ? (
+          {seed.trainingPlanDefinition === null ? (
             <button
               type="button"
               className="button-2 outline"
@@ -180,14 +221,27 @@ const TrainingPlanDefinitionEditor = ({
               : `${shownProblems.size} problems to fix — see the highlighted fields.`}
           </p>
         )}
-        <ErrorBanner error={error} />
+        {seedOutdated ? (
+          <p
+            role="alert"
+            className={cn('text-body-3', styles['training-plan-definition-editor__summary'])}
+          >
+            The program was changed on another device since you began this edit, so it can’t be
+            saved. Load the changed program to edit it as it is now; your changes here will be lost.
+          </p>
+        ) : null}
         <div className={styles['training-plan-definition-editor__actions']}>
           {onCancel === undefined ? null : (
             <button type="button" className="button-2 outline" onClick={onCancel}>
               Cancel
             </button>
           )}
-          <button type="submit" className="button-2 filled">
+          {seedOutdated ? (
+            <button type="button" className="button-2 outline" onClick={seedAgain}>
+              Load the changed program
+            </button>
+          ) : null}
+          <button type="submit" className="button-2 filled" disabled={seedOutdated}>
             {pending ? 'Saving…' : 'Save'}
           </button>
         </div>

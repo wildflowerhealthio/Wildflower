@@ -283,6 +283,26 @@ const isSameProgram = ({
   )
 
 /**
+ * Whether two training plan definitions are one stored program as it stands:
+ * the same `id` (so the same `url`) and the same program
+ * ({@link isSameProgram}).
+ *
+ * @remarks
+ * What tells an editor seeded from the first that the program it edits has
+ * not changed since: an edit is written under the same `id`, so a later one
+ * written elsewhere replaces it.
+ */
+const isSameStoredProgram = ({
+  firstTrainingPlanDefinition,
+  laterTrainingPlanDefinition,
+}: {
+  readonly firstTrainingPlanDefinition: TrainingPlanDefinition
+  readonly laterTrainingPlanDefinition: TrainingPlanDefinition
+}): boolean =>
+  firstTrainingPlanDefinition.id === laterTrainingPlanDefinition.id &&
+  isSameProgram({ firstTrainingPlanDefinition, laterTrainingPlanDefinition })
+
+/**
  * The day due next: the one after the day `latestCompletedWorkoutProcedure`
  * performed, in `trainingPlanDefinition`'s cycle order, wrapping from the last
  * back to the first. `latestCompletedWorkoutProcedure` is the lifter's most
@@ -325,6 +345,7 @@ export {
   exerciseOf,
   exercisesOf,
   isSameProgram,
+  isSameStoredProgram,
   make,
   nextDay,
   TrainingPlanDefinitionSchema as Schema,

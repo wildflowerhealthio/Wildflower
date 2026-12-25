@@ -36,6 +36,11 @@ interface StartProgramProps {
    * the start writes the one chosen in the same batch.
    */
   readonly storesTrainingPlanDefinition: boolean
+  /**
+   * Whether the training plan definition is an edit nothing has saved yet, so
+   * the view says above "Start program" that starting it is what saves it.
+   */
+  readonly programUnsaved?: boolean
   /** The loads each starting-load field begins at, by exercise id. */
   readonly suggestedStartingLoads: ExerciseRequest.StartingLoads
   /** The lifter's active `ExerciseRequest`s, each kept or revoked by the start. */
@@ -69,6 +74,7 @@ const StartProgram = ({
   session,
   trainingPlanDefinitions,
   storesTrainingPlanDefinition,
+  programUnsaved = false,
   suggestedStartingLoads,
   activeExerciseRequests,
   onStarted,
@@ -134,6 +140,7 @@ const StartProgram = ({
       }}
       pending={writing}
       startFixed={Option.isSome(startAttempt) && !writing}
+      programUnsaved={programUnsaved}
       error={startRefusal ?? startWrite.error}
     />
   )
